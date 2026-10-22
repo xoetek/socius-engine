@@ -258,3 +258,51 @@ The only remaining environment blocker is **Docker** (no daemon in this sandbox)
 testcontainers/`filterwarnings` incompatibility that would have failed the M3 suite on a Docker
 host is fixed by a narrow ignore filter in `pyproject.toml`; the toolchain is reproducible on
 3.11.
+
+---
+
+## Round 3 — testcontainers/filterwarnings blocker + Q30 correction (commit `1c8dd16`)
+
+The audit flagged a real M3 blocker beyond Docker: `tests/integration` and `tests/concurrency`
+abort at **fixture setup**, not at the "no Docker" boundary, because `pyproject.toml` sets
+`filterwarnings = ["error"]` and `testcontainers 4.13.3` emits a `DeprecationWarning` from
+`Neo4jContainer`.
+
+**Fix chosen: a narrow ignore filter** (not the `testcontainers<4.13` pin — no lockfile churn).
+
+Exact warning, verified in the installed source (`testcontainers/core/waiting_utils.py:154`):
+```python
+warnings.warn(
+    "The @wait_container_is_ready decorator is deprecated and will be removed in a future version. "
+    "Use structured wait strategies instead: …",
+    DeprecationWarning,
+    stacklevel=2,
+)
+```
+
+`pyproject.toml` `[tool.pytest.ini_options]` now:
+```toml
+filterwarnings = [
+  "error",
+  # testcontainers 4.13 emits a DeprecationWarning for @wait_container_is_ready;
+  # with "error" it aborts fixture setup (M3 race/integration suites).
+  "ignore:The @wait_container_is_ready decorator is deprecated:DeprecationWarning",
+]
+```
+
+Q30 above now records **two** blockers — (a) no Docker daemon here, (b) the
+`filterwarnings`/testcontainers incompatibility — and notes (b) is fixed, so on a Docker host
+the suite can now actually start.
+
+Verification (Python 3.11.17):
+```
+$ uv run pytest tests/unit tests/contract tests/e2e -q → 100 passed
+$ python3 tools/audit_repo.py → audit: 0 fail, 9 warn, 7 info
+$ uv run ruff format --check . → 77 files already formatted
+```
+
+On a Docker host, run the previously-broken suites:
+```
+$ uv run pytest tests/concurrency -q --repeat 20
+$ uv run pytest tests/integration -q
+```
