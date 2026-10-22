@@ -328,69 +328,76 @@ class InferenceClient:
     async def _stream_once(
         self, payload: dict[str, Any], remaining_ms: int
     ) -> tuple[str, int | None]:
-        """Two-phase deadline (T1).
+        """Three-phase budget (T1).
 
-        Phase 1 waits for the **first** content chunk under ``ttft_deadline_ms`` — this is the
-        TTFT budget and it aborts even when no byte has arrived. Phase 2 streams the rest under
-        the remaining attempt budget, so a fast first token with a slow tail still completes.
+        1. connect + send + response headers -- bounded by the TTFT budget, so a server that
+           delays headers is a TTFT miss too (not just a slow body);
+        2. first content chunk -- bounded by what is left of the TTFT budget;
+        3. the rest of the stream -- bounded by the attempt's remaining budget, so a fast first
+           token with a slow tail still completes.
         """
         ttft_budget = min(self._ttft_deadline_ms, remaining_ms)
         started = self._clock()
         ttft_ms: int | None = None
         parts: list[str] = []
 
+        request = self._client.build_request(
+            "POST", f"{self.base_url}{_CHAT_PATH}", json=payload, headers=self._headers()
+        )
+        response: httpx.Response | None = None
         try:
-            async with self._client.stream(
-                "POST", f"{self.base_url}{_CHAT_PATH}", json=payload, headers=self._headers()
-            ) as response:
-                if response.status_code == 429 or response.status_code >= 500:
-                    await response.aread()
-                    raise RetryableError(f"retryable HTTP {response.status_code}")
-                if response.status_code >= 400:
-                    await response.aread()
-                    raise InferenceClientError(
-                        f"HTTP {response.status_code}", attempts=1, cause=None
-                    )
+            # Phase 1: connect + headers.
+            try:
+                response = await asyncio.wait_for(
+                    self._client.send(request, stream=True), timeout=ttft_budget / 1000.0
+                )
+            except TimeoutError as exc:
+                raise RetryableError("response-header deadline exceeded") from exc
 
-                iterator = response.aiter_lines().__aiter__()
-                while True:
-                    elapsed = self._clock() - started
-                    budget_left = remaining_ms - elapsed
-                    if budget_left <= 0:
-                        raise RetryableError("attempt budget exhausted")
+            if response.status_code == 429 or response.status_code >= 500:
+                await response.aread()
+                raise RetryableError(f"retryable HTTP {response.status_code}")
+            if response.status_code >= 400:
+                await response.aread()
+                raise InferenceClientError(f"HTTP {response.status_code}", attempts=1, cause=None)
 
+            iterator = response.aiter_lines().__aiter__()
+            while True:
+                elapsed = self._clock() - started
+                budget_left = remaining_ms - elapsed
+                if budget_left <= 0:
+                    raise RetryableError("attempt budget exhausted")
+
+                # Phase 2 (first token) vs phase 3 (tail) differ only in the budget used.
+                if ttft_ms is None:
+                    wait_ms = min(ttft_budget - elapsed, budget_left)
+                    if wait_ms <= 0:
+                        raise RetryableError("ttft deadline exceeded")
+                else:
+                    wait_ms = budget_left
+
+                try:
+                    line = await asyncio.wait_for(iterator.__anext__(), timeout=wait_ms / 1000.0)
+                except StopAsyncIteration:
+                    break
+                except TimeoutError as exc:
+                    message = "ttft deadline exceeded" if ttft_ms is None else "stream stalled"
+                    raise RetryableError(message) from exc
+
+                if not line.startswith("data:"):
+                    continue
+                token = line[5:].strip()
+                if token == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(token)
+                    delta = chunk["choices"][0]["delta"].get("content", "")
+                except (json.JSONDecodeError, KeyError, IndexError):
+                    continue
+                if delta:
                     if ttft_ms is None:
-                        wait_ms = min(ttft_budget - elapsed, budget_left)
-                        if wait_ms <= 0:
-                            raise RetryableError("ttft deadline exceeded")
-                    else:
-                        wait_ms = budget_left
-
-                    try:
-                        line = await asyncio.wait_for(
-                            iterator.__anext__(), timeout=wait_ms / 1000.0
-                        )
-                    except StopAsyncIteration:
-                        break
-                    except TimeoutError as exc:
-                        # Before the first token this is a TTFT miss; afterwards a stalled tail.
-                        message = "ttft deadline exceeded" if ttft_ms is None else "stream stalled"
-                        raise RetryableError(message) from exc
-
-                    if not line.startswith("data:"):
-                        continue
-                    token = line[5:].strip()
-                    if token == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(token)
-                        delta = chunk["choices"][0]["delta"].get("content", "")
-                    except (json.JSONDecodeError, KeyError, IndexError):
-                        continue
-                    if delta:
-                        if ttft_ms is None:
-                            ttft_ms = self._clock() - started
-                        parts.append(delta)
+                        ttft_ms = self._clock() - started
+                    parts.append(delta)
         except (
             httpx.TimeoutException,
             httpx.ConnectError,
@@ -398,6 +405,9 @@ class InferenceClient:
             httpx.RemoteProtocolError,
         ) as exc:
             raise RetryableError(type(exc).__name__) from exc
+        finally:
+            if response is not None:
+                await response.aclose()
 
         if not parts:
             raise RetryableError("empty response")

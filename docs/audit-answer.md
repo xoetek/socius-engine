@@ -443,3 +443,41 @@ ruff check . / ruff format --check → clean (82 files)
 mypy --strict … domain graph orchestrator inference → Success (39 files)
 make audit → 0 fail, 8 warn, 7 info
 ```
+
+---
+
+## Round 10 — T1 header phase now inside the TTFT budget
+
+Round 9 correctly found the last gap: the connect/send/**headers** phase ran outside the TTFT
+budget (a 0.5 s header delay returned after 0.502 s with `ttft_deadline_ms=100`).
+
+**Fix:** `_stream_once` now has three bounded phases, all sharing the attempt budget:
+
+1. `client.send(request, stream=True)` wrapped in `asyncio.wait_for(..., ttft_budget)` — a delayed
+   header response is a TTFT miss;
+2. first content chunk under what is left of the TTFT budget;
+3. the remaining tokens under the attempt's remaining budget (the Round-9 slow-tail fix).
+
+Measured on the audit's scenario (`ttft_deadline_ms=100`, headers delayed 0.5 s):
+
+```
+delayed headers: aborted after 0.101s   (was 0.502 s)
+fast path:       content='hi'           (unchanged)
+```
+
+New tests:
+
+- `test_delayed_headers_aborts_at_ttft_deadline` — header delay → abort at the deadline, not 5 s;
+- `test_delayed_headers_retried_then_succeeded` — header-delay attempt retried → success, 2 attempts.
+
+```
+uv run pytest tests/unit/test_inference.py -q → 31 passed
+uv run pytest tests/unit tests/contract tests/e2e -q → 131 passed
+ruff check . / ruff format --check → clean (82 files)
+mypy --strict … domain graph orchestrator inference → Success (39 files)
+make audit → 0 fail, 8 warn, 7 info
+```
+
+T1 now covers all four failure shapes inside one budget: header stall, body stall before the first
+token, TTFT miss, and slow tail — while a successful generation is bounded only by the attempt
+budget.

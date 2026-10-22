@@ -150,6 +150,40 @@ async def test_ttft_miss_then_retry_succeeds():
     assert calls["n"] == 2
 
 
+async def test_delayed_headers_aborts_at_ttft_deadline():
+    """T1: a server that delays the *response headers* is a TTFT miss too."""
+
+    class SlowHeaders(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            await asyncio.sleep(5)  # headers never arrive inside the budget
+            return httpx.Response(200, text=sse("late"))
+
+    c = client(
+        SlowHeaders().handle_async_request, capabilities=_JS, ttft_deadline_ms=100, max_retries=0
+    )
+    started = asyncio.get_running_loop().time()
+    from socius_engine.inference import InferenceClientError as _Err
+
+    with pytest.raises(_Err):
+        await c.generate([{"role": "user", "content": "hi"}])
+    assert asyncio.get_running_loop().time() - started < 1.0  # not 5 s
+
+
+async def test_delayed_headers_retried_then_succeeded():
+    """T1: a header-delay attempt is retried and can then succeed."""
+    calls = {"n": 0}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            await asyncio.sleep(5)
+        return httpx.Response(200, text=sse("ok"))
+
+    c = client(handler, capabilities=_JS, ttft_deadline_ms=100, max_retries=1, timeout_ms=3000)
+    outcome = await c.generate([{"role": "user", "content": "hi"}])
+    assert outcome.content == "ok" and outcome.attempts == 2
+
+
 async def test_fast_first_token_slow_tail_succeeds():
     """T1: ttft_deadline is the *first-token* budget, not a total-generation deadline."""
 
