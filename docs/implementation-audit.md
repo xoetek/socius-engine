@@ -107,17 +107,21 @@ The implementation agent answered `docs/audit-questions.md` in `docs/audit-answe
 - Switching CI from `--frozen` to `uv sync` cleared the audit FAIL but not the reproducibility gap: still no lockfile and no 3.11 run.
 - "100 passed" is a Python 3.9 subset; `requires-python >= 3.11` and the DB suite are untested.
 
-**Still open:** Docker-backed M3/integration suite; budgets (1 200/1 800/64/160); public `session()`; write-path offenders; S2 same endpoint; M4+.
+**Still open:** Docker-backed M3/integration suite (now blocked *only* by the absent Docker daemon); budgets (1 200/1 800/64/160); public `session()`; write-path offenders; S2 same endpoint; M4+. Stale line in `audit-answer.md` Q1 ("CI uses plain `uv sync`") still contradicts CI's `--frozen`.
 
 ### Round 2 — PO directives (HEAD `81f347b`)
 
 | Directive | Claim | Verification |
 |---|---|---|
 | uv.lock + Python 3.11 | uv 0.13.5 / 3.11.17 installed; lock committed; `uv sync --frozen`; 100 passed; 74 lint + 79 type errors fixed | **verified**: installed `uv 0.13.5` from PyPI, `uv python install 3.11` → 3.11.17, `uv sync --frozen` → OK; `pytest` → 100 passed; `ruff check`/`ruff format --check` → clean; `mypy --strict` → clean |
-| M3 acceptance | Docker unavailable; README stays "partial" | **confirmed, with a second blocker**: no Docker daemon, *and* the suite errors at fixture setup — `filterwarnings=["error"]` promotes testcontainers 4.13.3's `@wait_container_is_ready` DeprecationWarning to an exception, so it would also fail on a Docker host until the dependency is pinned (<4.13) or a narrow filter is added |
+| M3 acceptance | Docker unavailable; README stays "partial" | **confirmed**: the `filterwarnings`/testcontainers blocker is fixed (commit `1c8dd16`, narrow ignore filter). Re-run on 3.11: the suites now fail only with `docker.errors.DockerException … FileNotFoundError` (no Docker socket), i.e. the environment is the sole remaining blocker |
 | Q23 DB roles | removed the 4 vars; documented the single-admin deviation | confirmed (`.env.example:7`, `README.md:42`) |
 | Commit hygiene | one amended commit `045c957` with `audit-answer.md` | **stale hash**: `045c957` was amended away; HEAD is `81f347b` (contains `uv.lock`, `audit-answer.md`, env/README fixes). The answer file still says CI uses plain `uv sync` in Q1, contradicting the actual `--frozen` |
 | `make audit` 0 fail | 0 fail, 9 warn | confirmed |
+
+### Round 3 — testcontainers filter (commit `1c8dd16`)
+
+Verified independently: `pyproject.toml` now ignores only the `@wait_container_is_ready` deprecation, `filterwarnings=["error"]` stays otherwise. On Python 3.11, `tests/integration` and `tests/concurrency` no longer abort at fixture setup; they reach the container and fail with `docker.errors.DockerException: Error while fetching server API version … FileNotFoundError` (no Docker daemon). Unit/contract/e2e remain 100 passed; `ruff`, `ruff format --check`, `mypy --strict` clean; `audit` unchanged at 0 fail / 9 warn.
 
 **Verdict on Round 2:** the lockfile/toolchain and Q23 are verified fixed, and the milestone claim is honest ("Docker-gated"). The 3.11 + lint/typecheck claim is reproduced. Two issues remain specific to M3: no Docker here, and the testcontainers/filterwarnings incompatibility that would break the suite on a Docker host too. `session()` public, budgets, write-path offenders, same-endpoint S2 and M4+ remain open.
 
