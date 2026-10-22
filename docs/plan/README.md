@@ -14,7 +14,11 @@ Detailed appendices (referenced from the master plan; section numbers are local 
 Source material:
 
 - [`../basic-plan.md`](../basic-plan.md) — the original 5-phase roadmap.
-- [`../praca inzynierska Marcin Nisio.pages`](../praca%20inzynierska%20Marcin%20Nisio.pages) — thesis draft (chapters 1–2).
-- [`../Architektura agentów oparta na bazie grafowej - Google Gemini.pdf`](../Architektura%20agentów%20oparta%20na%20bazie%20grafowej%20-%20Google%20Gemini.pdf) — supervision session that finalised scope (headless core, gatekeeper, S1/S2, zero-player, scale, no fine-tuning).
+- `docs/praca inzynierska Marcin Nisio.pages` — thesis draft (chapters 1–2). **Archival, not tracked**: the
+  `.pages` bundle and the PDF below are large binaries kept out of git (see `.gitignore`); the
+  edited chapter sources live in `docs/thesis/*.md` and the deliverable is the tracked DOCX.
+- `docs/Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` — supervision session that
+  finalised scope (headless core, gatekeeper, S1/S2, zero-player, scale, no fine-tuning). **Archival,
+  not tracked** for the same reason.
 
 Naming and requirement-ID conventions are defined in the master plan §2; where an appendix disagrees, the master plan wins.
