@@ -665,3 +665,38 @@ uv run pytest tests/integration                   → 39 passed
 uv run pytest tests/concurrency                   → 6 passed (120 runs)
 ruff clean (96 files) / mypy --strict clean (43 files) / make audit → 0 fail, 7 warn, 6 info
 ```
+
+---
+
+## Round 16 — M6-T2 batched payload parity
+
+The audit was right: `BatchRequest` was built without `json_schema`, so the batched path sent no
+`response_format` while the serial path did — and the old test used a mock that ignored the schema,
+hiding it.
+
+**Fix:** `TickEngine` builds each `BatchRequest` with
+`json_schema=AgentDecision.model_json_schema(mode="validation")`, i.e. the same contract the serial
+path passes. The structured-output negotiation, retries and TTFT behaviour are unchanged because the
+request goes through the same `InferenceClient.generate`.
+
+**Tests added (the equivalence the audit asked for):**
+
+- `tests/unit/test_batching.py::test_batched_request_carries_json_schema` — the schema and seed
+  reach `generate` unchanged;
+- `tests/unit/test_batching.py::test_batched_payload_equals_serial_payload` — the recorded call
+  payloads (messages + schema + seed) are **identical** between the batched and serial paths;
+- `tests/integration/test_turn_pipeline.py::test_batched_engine_sends_schema_like_serial` — the
+  *engine's* batched path is inspected and every call carries a `json_schema` equal to
+  `AgentDecision.model_json_schema(mode="validation")`.
+
+**Design note recorded in the thesis (ch. 3, concurrency paragraph):** the global version is
+checked for exact equality only for the first turn of a tick; later turns of the same tick share
+the snapshot and accept a non-decreasing version, with per-node `expected_version` providing the
+CAS. The DOCX was rebuilt.
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 169 passed
+uv run pytest tests/integration                   → 40 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff clean (96 files) / mypy --strict clean (43 files) / make audit → 0 fail, 7 warn, 6 info
+```

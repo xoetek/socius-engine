@@ -101,3 +101,55 @@ async def test_batched_equals_serial_for_fixed_seed():
     assert {k: v.content for k, v in batched.items.items()} == {
         k: v.content for k, v in serial_out.items()
     }
+
+
+class _SchemaRecording:
+    """Records the kwargs each generate call receives, to compare batched vs serial payloads."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    async def generate(self, messages, **kwargs):
+        self.calls.append({"messages": list(messages), **kwargs})
+        return InferenceOutcome(content="ok", attempts=1)
+
+
+async def test_batched_request_carries_json_schema():
+    """M6-T2: a batched request must send the same structured-output contract as serial."""
+    schema = {"type": "object", "properties": {"type": {"const": "WAIT"}}}
+    rec = _SchemaRecording()
+    coord = BatchCoordinator(rec, batch_size=4)
+    request = BatchRequest(
+        request_id="kael:0",
+        agent_id="kael",
+        messages=({"role": "user", "content": "hi"},),
+        json_schema=schema,
+        seed=7,
+    )
+    await coord.run(0, [request])
+    assert rec.calls[0]["json_schema"] == schema
+    assert rec.calls[0]["seed"] == 7
+
+
+async def test_batched_payload_equals_serial_payload():
+    """The per-item payload (messages, schema, seed) is identical in both paths."""
+    schema = {"type": "object"}
+    requests = [
+        BatchRequest(
+            request_id=f"{a}:0",
+            agent_id=a,
+            messages=({"role": "system", "content": "s"}, {"role": "user", "content": a}),
+            json_schema=schema,
+            seed=hash(a) % 1000,
+        )
+        for a in ("kael", "barris")
+    ]
+
+    batched_rec = _SchemaRecording()
+    await BatchCoordinator(batched_rec, batch_size=8).run(0, requests)
+
+    serial_rec = _SchemaRecording()
+    for req in sorted(requests, key=lambda r: r.agent_id):
+        await serial_rec.generate(list(req.messages), json_schema=req.json_schema, seed=req.seed)
+
+    assert batched_rec.calls == serial_rec.calls

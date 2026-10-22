@@ -12,6 +12,7 @@ from typing import Any
 
 from ..domain import (
     ActivationPlan,
+    AgentDecision,
     AgentTurnReport,
     CognitiveState,
     DispatchCommand,
@@ -96,6 +97,9 @@ class TickEngine:
                             request_id=f"{p.agent_id}:{tick_id}",
                             agent_id=p.agent_id,
                             messages=p.messages,
+                            # Same structured-output contract as the serial path: without this the
+                            # batched request silently drops response_format (audit round 15).
+                            json_schema=AgentDecision.model_json_schema(mode="validation"),
                             seed=derive_seed(self.session_seed, tick_id, p.agent_id),
                         )
                         for p in prepared

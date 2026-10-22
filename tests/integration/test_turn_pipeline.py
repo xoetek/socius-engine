@@ -424,3 +424,68 @@ async def _last_think(driver, key: str) -> int:
         ).single()
         assert record is not None
         return int(record["t"])
+
+
+async def test_batched_engine_sends_schema_like_serial(seeded, tmp_path):
+    """M6-T2: the engine's batched path must carry the decision schema (audit round 15)."""
+    from socius_engine.orchestrator import BatchCoordinator
+
+    await _seed(seeded)
+
+    class Recording:
+        def __init__(self) -> None:
+            self.kwargs: list[dict] = []
+
+        async def generate(self, messages, **kwargs):
+            from socius_engine.inference import InferenceOutcome
+
+            self.kwargs.append(kwargs)
+            return InferenceOutcome(content=_decision("kael"), attempts=1)
+
+    # batched path
+    rec_batched = Recording()
+    repo = GraphRepository(seeded)
+    runner_b = TurnRunner(
+        retriever=GraphRAGRetriever(repo),
+        inference=rec_batched,  # type: ignore[arg-type]
+        gatekeeper=TransactionGatekeeper(repo, Writer(seeded)),
+        executor=ActionExecutor(),
+        session_id="run:42",
+    )
+    queue = EventQueue()
+    _activate_all(queue)
+    trace = TraceWriter(tmp_path / "b.jsonl")
+    engine_b = TickEngine(
+        adapter=NullAdapter(),
+        event_queue=queue,
+        trace=trace,
+        session_seed=42,
+        agents=AGENTS,
+        session_id="run:42",
+        repository=repo,
+        writer=Writer(seeded),
+        turn_runner=runner_b,
+        batcher=BatchCoordinator(rec_batched, batch_size=8),
+    )
+    await engine_b.adapter.initialize_world({}, seed=42)
+    await engine_b.run(0, 1)
+    trace.close()
+
+    assert rec_batched.kwargs, "batched path made no calls"
+    assert all(k.get("json_schema") is not None for k in rec_batched.kwargs), (
+        "batched request dropped json_schema"
+    )
+    # identical contract to the serial path
+    serial = TurnRunner(
+        retriever=GraphRAGRetriever(GraphRepository(seeded)),
+        inference=MockInference([_decision("kael")]),
+        gatekeeper=TransactionGatekeeper(GraphRepository(seeded), Writer(seeded)),
+        executor=ActionExecutor(),
+        session_id="run:serial",
+    )
+    serial_result = await serial.run("kael", 5)
+    assert serial_result.report.degraded is False
+    batched_schema = rec_batched.kwargs[0]["json_schema"]
+    from socius_engine.domain import AgentDecision
+
+    assert batched_schema == AgentDecision.model_json_schema(mode="validation")
