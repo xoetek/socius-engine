@@ -312,3 +312,34 @@ async def test_provider_outage_degrades_turn_not_tick(seeded, tmp_path):
     assert all(r.status == "COMMIT" for r in reports)
     assert all(a.degraded for r in reports for a in r.agents)
     assert all(a.fallback_reason == "InferenceClientError" for r in reports for a in r.agents)
+
+
+async def test_adapter_failure_degrades_tick_not_crash(seeded, tmp_path):
+    """A raising adapter must be counted, not abort the tick after commits (audit residual)."""
+    await _seed(seeded)
+
+    class ExplodingAdapter(NullAdapter):
+        async def _apply_commands(self, tick, commands):
+            raise RuntimeError("environment down")
+
+    runner, repo = _runner(seeded, [_decision(a) for a in AGENTS], tmp_path)
+    env = ExplodingAdapter()
+    trace = TraceWriter(tmp_path / "t.jsonl")
+    engine = TickEngine(
+        adapter=env,
+        event_queue=EventQueue(),
+        trace=trace,
+        session_seed=42,
+        agents=AGENTS,
+        session_id="run:42",
+        repository=repo,
+        writer=Writer(seeded),
+        turn_runner=runner,
+    )
+    await env.initialize_world({}, seed=42)
+    reports = await engine.run(0, 1)
+    trace.close()
+
+    assert reports[0].status == "COMMIT"  # commits still happened
+    assert reports[0].dispatch_failures == len(AGENTS)
+    assert reports[0].degraded is True

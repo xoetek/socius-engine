@@ -78,20 +78,25 @@ class TickEngine:
             if command is not None:
                 commands.append(command)
 
-        # DISPATCH: hand validated commands to the environment adapter (after COMMIT).
+        # COMMIT: seal the tick cursor (the tick barrier) before anything leaves the core.
+        if self.writer is not None:
+            await self.writer.seal_tick(tick_id)  # type: ignore[attr-defined]
+
+        # DISPATCH: hand validated commands to the environment adapter. A failing adapter must not
+        # abort the tick (the graph is already committed); it is counted and the tick is degraded.
+        dispatch_failures = 0
         if commands:
             executor = getattr(self.turn_runner, "executor", None)
             if executor is not None:
                 world_commands = [executor.to_world_command(c) for c in commands]
-                await self.adapter.apply_actions(tick_id, world_commands)
-
-        # COMMIT: seal the tick cursor if a writer is wired (per-turn commits are M3).
-        if self.writer is not None:
-            await self.writer.seal_tick(tick_id)  # type: ignore[attr-defined]
+                try:
+                    await self.adapter.apply_actions(tick_id, world_commands)
+                except Exception:
+                    dispatch_failures = len(world_commands)
 
         graph_version_after = await self._graph_version()
         tick_duration_ms = monotonic_ms() - t0
-        degraded = any(r.degraded for r in reports)
+        degraded = any(r.degraded for r in reports) or dispatch_failures > 0
 
         report = TickReport(
             session_id=self.session_id,
@@ -108,6 +113,7 @@ class TickEngine:
             deferred_turns=len(plan.deferred),
             batch_partial_failures=0,
             batch_ids=(),
+            dispatch_failures=dispatch_failures,
             tick_duration_ms=tick_duration_ms,
             commands=tuple(commands),
             commit_tx_id=None,

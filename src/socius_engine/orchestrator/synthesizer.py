@@ -145,10 +145,13 @@ class MemorySynthesizer:
             self.rejected.append("E_JSON_PARSE")
             return None
 
-        if not self._evidence_resolves(evidence):
+        # Evidence policy: if the model names evidence it must resolve in the snapshot; a model
+        # that names none is attributed to the snapshot evidence the reflection was built from.
+        claimed = tuple(str(k) for k in (raw.get("evidence_keys") or ()))
+        if claimed and not self._evidence_resolves(claimed, ctx):
             self.rejected.append("E_EVIDENCE_UNRESOLVED")
             return None
-        proposal, error = validate_system2_proposal(raw, evidence_keys=evidence)
+        proposal, error = validate_system2_proposal(raw, evidence_keys=claimed or evidence)
         if proposal is None:
             self.rejected.append(error or "E_UNKNOWN")
             return None
@@ -175,9 +178,11 @@ class MemorySynthesizer:
         self.committed.append(proposal)
         return proposal
 
-    def _evidence_resolves(self, keys: tuple[str, ...]) -> bool:
-        """An S2 proposal is only admissible if its evidence exists in the snapshot."""
-        return bool(keys)
+    @staticmethod
+    def _evidence_resolves(keys: tuple[str, ...], ctx: GraphContext) -> bool:
+        """An S2 proposal is only admissible if every key it cites exists in the snapshot."""
+        known = {n.key for n in ctx.nodes}
+        return bool(keys) and all(k in known for k in keys)
 
 
 def _reflection_action(summary: str) -> Any:
@@ -189,11 +194,6 @@ def _reflection_action(summary: str) -> Any:
 def validated_actions_for(proposal: System2Proposal) -> tuple[ValidatedAction, ...]:
     """S2 may only produce an audited reflection event; it never writes facts or tasks directly."""
     return (ValidatedAction(kind="reflect", params={"summary": proposal.summary[:400]}),)
-
-
-def proposal_evidence_resolves(repo: GraphRepository, keys: tuple[str, ...]) -> bool:
-    del repo  # resolution is enforced by the caller's context; kept for API symmetry
-    return bool(keys)
 
 
 def _turn_id(session_id: str, tick: int, agent: str) -> str:

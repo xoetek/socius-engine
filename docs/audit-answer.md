@@ -531,3 +531,36 @@ ruff check . / ruff format --check                → clean (89 files)
 mypy --strict … domain graph orchestrator inference → Success (42 files)
 make audit                                        → 0 fail, 8 warn, 6 info
 ```
+
+---
+
+## Round 13 — M5-T3 evidence is real; dispatch ordering fixed
+
+**T3 evidence (was a stub).** `_evidence_resolves(keys, ctx)` now checks every cited key against the
+snapshot's node keys, and the model's `evidence_keys` are **no longer overwritten** by the snapshot
+list — only a model that cites nothing falls back to the snapshot evidence. The dead
+`proposal_evidence_resolves` helper (which returned `bool(keys)`) is deleted.
+
+Tests (correcting the Round-12 claim — that test covered the budget, as the audit noted):
+
+- `test_unresolved_evidence_is_rejected` — `evidence_keys=["f_nonexistent"]` → `E_EVIDENCE_UNRESOLVED`,
+  **0 gatekeeper calls**, nothing committed;
+- `test_resolved_evidence_is_accepted` — `["f_1"]` passes the check and proceeds to commit;
+- `test_model_evidence_keys_are_preserved` — asserts the validator receives `("f_1",)`, not the
+  snapshot list.
+
+**Dispatch residual.** Dispatch now runs **after** `seal_tick` (the tick barrier), and a raising
+adapter no longer aborts the tick: failures are counted in `TickReport.dispatch_failures`, the tick
+is marked degraded, and the graph stays the source of truth.
+
+- `test_adapter_failure_degrades_tick_not_crash` — exploding adapter → `status=COMMIT`,
+  `dispatch_failures == 3`, `degraded is True`.
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 151 passed
+uv run pytest tests/integration                   → 35 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff check . / ruff format --check                → clean (89 files)
+mypy --strict … domain graph orchestrator inference → Success (42 files)
+make audit                                        → 0 fail, 8 warn, 6 info
+```

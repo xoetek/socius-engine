@@ -177,3 +177,44 @@ async def test_s2_context_uses_builder_under_s2_budget():
 
     assert seen["len"] > 0
     assert estimate_tokens(str(seen["len"])) <= 3200
+
+
+async def test_unresolved_evidence_is_rejected():
+    """T3: an S2 proposal citing evidence absent from the snapshot must be refused."""
+    gate = _Gatekeeper()
+    synth = _synth(
+        [json.dumps({"kind": "REFLECTION", "summary": "x", "evidence_keys": ["f_nonexistent"]})],
+        gate,
+    )
+    result = await synth.run(10, agent_key="kael")
+    assert result is None
+    assert synth.rejected == ["E_EVIDENCE_UNRESOLVED"]
+    assert gate.calls == 0
+
+
+async def test_resolved_evidence_is_accepted():
+    """T3: evidence that exists in the snapshot passes the check."""
+    gate = _Gatekeeper()
+    synth = _synth(
+        [json.dumps({"kind": "REFLECTION", "summary": "x", "evidence_keys": ["f_1"]})],
+        gate,
+    )
+    await synth.run(10, agent_key="kael")
+    # passes evidence validation, then the gatekeeper stub raises -> commit rejection recorded
+    assert synth.rejected and synth.rejected[0].startswith("E_COMMIT_REJECTED")
+
+
+async def test_model_evidence_keys_are_preserved(monkeypatch):
+    """T3: the model's evidence_keys are kept, not overwritten by the snapshot list."""
+    captured = {}
+
+    def fake_validate(raw, *, evidence_keys=()):
+        captured["keys"] = evidence_keys
+        return None, "stop-here"
+
+    monkeypatch.setattr(
+        "socius_engine.orchestrator.synthesizer.validate_system2_proposal", fake_validate
+    )
+    synth = _synth([json.dumps({"kind": "REFLECTION", "summary": "x", "evidence_keys": ["f_1"]})])
+    await synth.run(10, agent_key="kael")
+    assert captured["keys"] == ("f_1",)

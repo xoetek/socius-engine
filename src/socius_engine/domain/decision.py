@@ -256,6 +256,7 @@ class TickReport(BaseModel):
     cognitive_active: int = 0
     deferred_turns: int = 0
     batch_partial_failures: int = 0
+    dispatch_failures: int = 0
     batch_ids: tuple[str, ...] = ()
     tick_duration_ms: int = 0
     commands: tuple[DispatchCommand, ...] = ()
