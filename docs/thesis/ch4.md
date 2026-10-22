@@ -137,8 +137,8 @@ Tabela 4.4. Wyniki skali (model zastępczy, bez opóźnienia inferencji)
 | Agenci | Aktywni na turę | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [min] | Tury zdegradowane [%] |
 |---|---|---|---|---|---|
 | 50 | 11,2 % | 5,6 | 0,20 | 0,26 | 0 |
-| 200 | 11,2 % | 22,4 | 0,65 | 0,86 | 0 |
-| 1000 | 10,9 % | 109,4 | 3,34 | 4,55 | 0 |
+| 200 | 11,2 % | 22,4 | 0,67 | 0,86 | 0 |
+| 1000 | 10,9 % | 109,4 | 3,33 | 4,54 | 0 |
 
 Wszystkie trzy wiersze zmierzono bezpośrednio (`bench/scale.py --agents 50,200,1000 --passes 100`,
 artefakt `benchmarks/scale.json`; Apple M5 Pro, Neo4j 5.26 w kontenerze, **deterministyczny model
