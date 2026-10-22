@@ -125,6 +125,27 @@ Verified independently: `pyproject.toml` now ignores only the `@wait_container_i
 
 **Verdict on Round 2:** the lockfile/toolchain and Q23 are verified fixed, and the milestone claim is honest ("Docker-gated"). The 3.11 + lint/typecheck claim is reproduced. Two issues remain specific to M3: no Docker here, and the testcontainers/filterwarnings incompatibility that would break the suite on a Docker host too. `session()` public, budgets, write-path offenders, same-endpoint S2 and M4+ remain open.
 
+### Round 4 — M3 acceptance reproduced (commits `5457939`…`dbebc8d`)
+
+Docker Desktop's socket is reachable through the relay (`DOCKER_HOST=tcp://localhost:2375`). Re-ran the acceptance on Python 3.11.17:
+
+```
+tests/integration            → 25 passed (10.3 s)
+tests/concurrency            → 6 passed (22.7 s; 6 scenarios × 20 internal repeats = 120 runs)
+tests/unit+contract+e2e      → 100 passed
+ruff check / format --check  → clean (77 files)
+mypy --strict                → clean (33 files)
+make audit                   → 0 fail, 9 warn, 7 info
+```
+
+Verified in code:
+
+- **CAS is increment-then-verify** (`T1/T5/T6/…`: `SET version = version + 1 WITH n WHERE version = $expected_version + 1`), which fixes the lost-update race the plan's literal `WHERE version = $expected` recipe would have allowed. The plan (`A §1.6`) and thesis (`3.5`, `4.4`) were corrected to describe this mechanism; the DOCX was rebuilt.
+- Replay/idempotency check runs **before** the `graph_version` guard; `L1` no longer couples lease and version; testcontainers fixture uses `password=`.
+- Race assertions are real: exactly-one-winner for move/task/item claims, delta merge produces 0.5 (not 0.4), stale version raises `Conflict`, replay is a no-op.
+
+**M3 is now “done” and verified** (README updated). Remaining open: budgets (1 200/1 800/64/160), public `session()`, direct-driver maintenance Cypher, System 2 sharing `:8080`, M4+ (inference client, context builder, batching, replay CLI, scripted adapter).
+
 ## 6. Continuous audit
 
 Run `make audit` (or `python3 tools/audit_repo.py`) whenever code or docs change. It is stdlib-only and checks: markdown links, thesis section numbering, DOCX freshness, README milestone claims vs files, CLI commands referenced by the Makefile, missing paths in the Makefile/compose, migration numbering, `.env.example` vs `Settings`, budget consistency, direct driver calls outside `graph/`, CI lockfile, credential patterns, and stub markers. `--strict` also fails on warnings.

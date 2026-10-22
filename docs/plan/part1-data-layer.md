@@ -215,7 +215,7 @@ CREATE INDEX contradiction_open  IF NOT EXISTS FOR (c:Contradiction) ON (c.statu
 CREATE INDEX rel_belief_learned  IF NOT EXISTS FOR ()-[r:KNOWS_ABOUT]-() ON (r.learned_tick);
 ```
 
-**What the optimistic-lock read returns.** Retrieval ships `GraphContext.lock_tokens: {(label,key): LockToken(version, updated_tick, writer_turn_id)}` read from the same snapshot as the slice, and nothing else — the writer never re-reads to decide, it only compares. Every write template then carries `WHERE n.version=$expected_version` plus the lease guard `AND (n.lease_owner IS NULL OR n.lease_owner=$lease_owner OR n.lease_expires_tick < $tick)` and stamps `n.version=n.version+1, n.updated_tick=$tick, n.writer_turn_id=$turn_id` (same for `r`). Zero rows means either a stale version or a live foreign lease: the writer raises `Conflict(expected, actual, holder)` with the observed values, which the orchestrator logs and lets the agent regenerate at most once. Leases are per-agent and short (`lease_expires_tick = $tick + 1`); they bound duplicate work, they do not replace `version`.
+**What the optimistic-lock read returns.** Retrieval ships `GraphContext.lock_tokens: {(label,key): LockToken(version, updated_tick, writer_turn_id)}` read from the same snapshot as the slice, and nothing else. Every write template implements compare-and-set as **increment-then-verify** — `SET n.version = n.version + 1 WITH n WHERE n.version = $expected_version + 1` — and then stamps `n.updated_tick=$tick, n.writer_turn_id=$turn_id` (same for `r`). A plain `WHERE n.version = $expected_version` is **not** sufficient: under Neo4j read-committed isolation the predicate can be evaluated against the pre-write snapshot, so two concurrent claimers both pass. The `SET` takes the write lock and the subsequent `WHERE` re-reads the property, making exactly one turn win. The per-agent lease is enforced separately by `L1_guard_lease` (agent-scoped actions) before the templates run; leases bound duplicate work, they do not replace `version`. Zero rows means either a stale version or a live foreign lease: the writer raises `Conflict(expected, actual, holder)` with the observed values, which the orchestrator logs and lets the agent regenerate at most once. Leases are per-agent and short (`lease_expires_tick = $tick + 1`); they bound duplicate work, they do not replace `version`.
 
 #### 1.3.2 Scale-oriented access paths (≈1000 agents)
 
@@ -374,12 +374,15 @@ Ordering is `(hop asc, score desc, label, key)`, so truncation always drops the 
 | `transfer_item` | T7: close `OWNS`, open new, Event | `"e_" + turn_id + ":item:" + idx` | owner mismatch -> `Conflict` |
 | `change_relation` | T8: MERGE `KNOWS`, versioned `SET trust/affinity` | `"e_" + turn_id + ":rel:" + from + ":" + to` | trust version mismatch -> `Conflict` |
 | `idle` / `reflect` | T9: Event only; narrator may also create Tasks/Facts | `"e_" + turn_id + ":idle"` | none |
-`update_task` is `MATCH (t:Task {key:$task_key}) WHERE t.version=$expected_version SET t.status=$status, t.progress=$progress, t.version=t.version+1, t.updated_tick=$tick` plus an `UPDATES` Event and, when the assignee changes, a closed/open `ASSIGNED_TO` pair.
+`update_task` is `MATCH (t:Task {key:$task_key}) SET t.version=t.version+1 WITH t WHERE t.version=$expected_version+1 SET t.status=$status, t.progress=$progress, t.updated_tick=$tick` plus an `UPDATES` Event and, when the assignee changes, a closed/open `ASSIGNED_TO` pair.
 ```cypher
-// T1 move
-MATCH (a:Entity:Agent {key:$agent_key}) WHERE a.version=$expected_version
+// T1 move — increment-then-verify CAS (a plain WHERE on a prior read is racy)
+MATCH (a:Entity:Agent {key:$agent_key})
+SET a.version = a.version + 1
+WITH a
+WHERE a.version = $expected_version + 1
 MATCH (a)-[old:LOCATED_IN]->(:Location) WHERE old.valid_to_tick IS NULL
-SET old.valid_to_tick=$tick, old.version=old.version+1, a.version=a.version+1, a.updated_tick=$tick
+SET old.valid_to_tick=$tick, old.version=old.version+1, a.updated_tick=$tick
 MATCH (l:Entity:Location {key:$to_key}) MERGE (a)-[r:LOCATED_IN]->(l)
 ON CREATE SET r.since_tick=$tick, r.valid_from_tick=$tick, r.version=1 ON MATCH SET r.version=r.version+1
 SET r.valid_to_tick=NULL, r.source=$source, r.confidence=$confidence
