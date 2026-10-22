@@ -23,7 +23,7 @@ audit:         ; python3 tools/audit_repo.py
 test:          ; uv run pytest tests/unit tests/integration tests/contract -q
 test-race:     ; uv run pytest tests/concurrency -q --repeat 20
 lint:          ; uv run ruff check . && uv run ruff format --check .
-typecheck:     ; uv run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator
+typecheck:     ; uv run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 
 # --- Benchmarks ---
 bench:         ; uv run socius bench --scenarios demo,scale-200 --configs graphrag,vector,full --seeds 1,2,3,4,5 --out benchmarks/results

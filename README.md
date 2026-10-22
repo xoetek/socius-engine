@@ -14,8 +14,9 @@ Detailed engineering references live in [`docs/plan/`](docs/plan/).
 ## What this is (and is not)
 
 - **Core library** (`socius_engine`): implemented — deterministic orchestrator skeleton, graph
-  repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor;
-  planned (M4–M5) — inference client, context builder, consistency checker, System 2 synthesizer.
+  repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor,
+  inference client + capability probe;
+  planned (M5) — context builder, consistency checker, System 2 synthesizer.
 - **`socius` CLI**: implemented now — `db`, `init-world`, `run`; planned as the
   milestones land — `gen-world`, `replay`, `conflict-test`, `bench`, `view`.
 - **Adapters**: `NullAdapter` for tests (implemented); the scripted zero-player village
@@ -32,7 +33,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M1 | graph repository, GraphRAG retrieval, budget/serializer, seed, checks | done |
 | M2 | event queue, tick engine, activation, trace, CLI `db`/`init-world`/`run`, `NullAdapter` | done |
 | M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | done (6×20 race + integration green vs Neo4j) |
-| M4 | inference client (API-only), grammar probe, batching | planned |
+| M4 | inference client (API-only), grammar + capability probe, mock backend | partial (TTFT/VRAM measurement + batching pending) |
 | M5–M8 | System 2, context builder, full activation, concurrency suite, benchmarks | planned |
 
 See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
@@ -101,7 +102,8 @@ make lint && make typecheck   # static gates
 - `src/socius_engine/domain/` — Pydantic v2 contracts: entities, action union, invariants, errors.
 - `src/socius_engine/graph/` — the only component that speaks Cypher (migrations, seed, repository).
 - `src/socius_engine/orchestrator/` — tick engine, gatekeeper, validators, activation, context.
-- `src/socius_engine/inference/` — provider-agnostic HTTP client (System 1 / System 2) — *planned, M4*.
+- `src/socius_engine/inference/` — provider-agnostic HTTP client (System 1 / System 2) with
+  capability probe + mock backend (M4 core).
 - `src/socius_engine/simulation/` — adapter seam + reference village.
 - `migrations/` — numbered Cypher DDL.
 - `world/` — seed fixtures.

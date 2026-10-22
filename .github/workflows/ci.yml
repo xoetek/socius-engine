@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
       - run: uv sync --frozen
-      - run: uv run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator
+      - run: uv run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 
   unit:
     runs-on: ubuntu-latest
