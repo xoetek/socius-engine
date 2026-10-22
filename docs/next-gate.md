@@ -21,15 +21,16 @@ Entry condition: M5 accepted. Required for M6 done; same evidence format.
 - inputs: event priority, task due proximity, mood/relationship delta, proximity to other agents, ticks since last decision;
 - `next_think_tick` scheduling and an anti-starvation floor (`max_silence_ticks`);
 - deterministic ordering and a recorded reason per agent;
-- caps: `cognitive_budget` (160) and `max_silence_ticks` from settings.
+- caps: `cognitive_budget` (160) and `max_silence_ticks` from settings;
+- **persist `last_think_tick` (and `next_think_tick`) on every committed turn** — today neither is written by the gatekeeper/templates, so `activation_signals` always reads `0`, silence grows without bound and anti-starvation forces the whole budget (16 % of 1 000) every tick. That is budget saturation, not selective activation.
 
-**Acceptance:** unit tests for each signal, anti-starvation, determinism (same input → same ACTIVE set), and budget capping. `TickReport` exposes the activation ratio and deferred count.
+**Acceptance:** unit tests for each signal, anti-starvation, determinism (same input → same ACTIVE set), and budget capping; **an integration test that commits turns and then reads the stored signal back**; and a low-event scenario (e.g. 100 agents, 5 events) where the ACTIVE ratio is well below the budget (proves selectivity, not saturation). `TickReport` exposes the ratio and deferred count.
 
 ## M6-T2. Batched inference
 
 Add the batch scheduler (`orchestrator/batching.py` or in `turn.py`): collect `AgentDecision` requests for the tick, sort by `agent_id`, send them in chunks of `batch_size`, map results by `request_id` (never by index), handle partial failures/timeouts, and preserve per-agent repair loops.
 
-**Acceptance:** test with a mock batch client: `batched(tick) == serial(tick)` for a fixed seed; partial failure retries only the failed items; out-of-order completion maps correctly; batch composition is recorded (`batch_id`) in `TickReport`. No regression of the single-turn tests.
+**Acceptance:** the coordinator must be **wired into the tick** (not just exported): `TickEngine` uses it for `ACTIVE` turns, `TickReport.batch_ids`/`batch_partial_failures` come from real batches (no hardcoded `0`/`()`), and a pipeline-level test shows `batched(tick) == serial(tick)` for a fixed seed. Unit tests for mapping/partial failure remain, but are not sufficient on their own.
 
 ## M6-T3. Scale world and measurement
 
@@ -37,7 +38,7 @@ Add the batch scheduler (`orchestrator/batching.py` or in `turn.py`): collect `A
 - `--profile scale` (1 000 agents, 100 passes, batch 16, `cognitive_budget=160`);
 - measure: wall clock for 100 passes, `calls/tick`, `ACTIVE` ratio, p95 tick, degraded turns, peak VRAM.
 
-**Acceptance:** run the scale profile end-to-end and paste the numbers together with the hardware; if it does not meet ≤30 min, report the measured curve (throughput vs activation) rather than a claim. No fabricated numbers.
+**Acceptance:** `socius run --profile scale --agents 1000 --ticks 100` must exist and run end-to-end (today `run` has no `--agents`/`--profile`; the 371 s figure came from an ad-hoc script). Commit the bench script and its CSV/trace artefact, rerun **after** the T1 signal fix (otherwise the activation ratio is just the budget), and paste hardware + numbers. Mock-only measurements must be labelled as orchestration cost, not LLM latency.
 
 ## M6-T4. CI must cover the real gates
 
@@ -322,3 +323,20 @@ Residual (not an M5 blocker, note for M6/outbox): dispatch runs before `seal_tic
 | Regression | **pass** | 151 unit/contract/e2e, 35 integration, 6 concurrency (120 runs), ruff/mypy/audit clean |
 
 **M5 accepted.** M6 gate (activation, batching, scale, CI) is now the active contract. Open residual: dispatch failure has no retry/outbox (counted and degraded only).
+
+
+---
+
+## Round 14 audit (commit `17878f0`)
+
+167 unit/contract/e2e, 37 integration, 6 concurrency pass; ruff/mypy/audit clean.
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M6-T1 activation | **fail** | scoring, stagger, budget cap and reasons exist, and unit tests inject signals — but nothing writes `last_think_tick`/`next_think_tick` (grep: only the read query and the seed’s `next_think_tick=0`; no template/gatekeeper update). The signal is therefore always `0`, silence grows forever, anti-starvation forces the whole budget every tick (160/1 000 = 16 %), and the measured “14.9 %” is saturation, not selectivity. |
+| M6-T2 batching | **partial** | `BatchCoordinator` + 6 unit tests exist, but it is exported only: no `TickEngine`/`TurnRunner` call, `TickReport.batch_ids=()` and `batch_partial_failures=0` are hardcoded. The scale run is serial. |
+| M6-T3 scale | **partial** | 1 000 × 100 measured (371 s) with mock inference — the caveat is honest — but it is not reproducible from the repo: no `run --profile scale`/`--agents`, no committed bench script/artefact, and the only automated scale test is 40 agents. |
+| M6-T4 CI | **pass (structural)** | `integration`, `concurrency`, `audit` jobs added; a GitHub run URL is still needed to confirm the runner executes them |
+| M6-T5 hygiene | — | pending the above |
+
+**M6 stays partial.** Fix the signal persistence first; otherwise the scale evidence and the thesis’s activation claim are invalid.

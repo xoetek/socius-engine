@@ -35,7 +35,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | done (6×20 race + integration green vs Neo4j) |
 | M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; 31 unit tests; `docs/next-gate.md` Round 10 |
 | M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | done — T1–T5 green; 35 integration tests; `docs/next-gate.md` Round 13 |
-| M6 | selective activation (scored signals, staggered anti-starvation, budget cap), batched inference, `gen-world`, scale measurement, CI jobs | partial — T1/T2/T3/T4 implemented; measured 1 000×100 in 371 s with mock inference (no LLM latency) |
+| M6 | selective activation (scored signals, staggered anti-starvation, budget cap), batched inference, `gen-world`, scale measurement, CI jobs | partial — T4 (CI jobs) pass; T1 `last_think_tick` is never persisted (budget saturation), T2 batching is not wired into the tick, T3 measurement is not reproducible from the CLI. See `docs/next-gate.md` Round 14 |
 
 See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
 between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
