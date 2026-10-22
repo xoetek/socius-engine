@@ -233,6 +233,10 @@ Batched requests now carry the decision schema; payload-parity tests compare bat
 
 186 unit/contract/e2e, 40 integration, 6 concurrency pass; ruff/mypy/audit clean; CLI drift warnings gone. T1 (ScriptedAdapter + conformance), T2 (replay digest/tamper exit 4), T3 (view), T5 (CLI parity) verified. **T4 partial**: `bench/evidence.py` runs `NullAdapter` with a hand-made event stream, not the reference `ScriptedAdapter`; the 50-tick traces are 49 WAIT + 1 SPEAK, and the later SPEAK target is rejected and repaired to WAIT. The determinism claim holds, but the evidence does not demonstrate the reference world or the action pipeline.
 
+### Round 18 — M7 accepted (commit `2c8f367`)
+
+Evidence rebuilt on `ScriptedAdapter` with a context-aware script: 3 identical 50-tick runs, 24 SPEAK + task lifecycle + MOVE (not 49 WAIT), replay digests verified, 0 violations. 186 unit/contract/e2e, 40 integration, 6 concurrency; ruff/mypy/audit clean. **M7 done; M8 opened** (consistency CLI, baselines/matrix, real-provider TTFT/VRAM or documented blocker, thesis tables). CI run URL still the only missing provenance item.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

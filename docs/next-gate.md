@@ -4,7 +4,7 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **M6 accepted** (Round 16). Current gate: **M7 — reference adapter, replay/view, deterministic evidence** (see “M7 gate”; M6/M5/M4 remain as archives).
+Status: **M7 accepted** (Round 18). Current gate: **M8 — consistency checker, benchmark matrix, thesis evidence** (see “M8 gate”; M7/M6/M5/M4 remain as archives).
 
 ---
 
@@ -12,17 +12,64 @@ Status: **M6 accepted** (Round 16). Current gate: **M7 — reference adapter, re
 
 ---
 
-# M7 gate — reference adapter, replay/view, deterministic evidence
+---
+
+# M8 gate — consistency checker, benchmark matrix, thesis evidence
+
+Entry condition: M7 accepted. This gate produces the numbers and tables in ch. 4.7–5. Same evidence format; **no fabricated measurements** — if hardware/provider is missing, say so and stop.
+
+## M8-T1. `socius consistency-check`
+
+Implement the command: load a run (trace + graph), execute every rule `C01–C14` via the repository checks, plus the LLM-judge cross-check where configured, and write `consistency.json` + a short Markdown report. Exit non-zero on any violation; `--rules`, `--run`, `--json`, `--fail-on` flags.
+
+**Acceptance:** on the evidence run → 0 violations, exit 0; on an injected corruption (e.g. a goal edge removed, `last_think_tick` regressed) → non-zero with the rule id named. Add an integration test for both.
+
+## M8-T2. Baselines
+
+Implement the two baselines behind the same prompt/context budget accounting:
+
+- `vector`: embeddings (`all-MiniLM-L6-v2` or equivalent), top-k chunks from the same facts/dialogue, Chroma/FAISS or a local numpy index;
+- `full`: all facts + complete dialogue, truncated to the model window.
+
+They must be selected only by the benchmark harness (never in the product path) and reuse `ContextBuilder`’s token accounting so comparisons are fair.
+
+**Acceptance:** unit/integration test that each baseline produces a context under the same budget; a documented one-paragraph description of each for ch. 4.7.
+
+## M8-T3. Benchmark matrix and cost model
+
+Enable `socius bench` (currently gated to M8): 3 configs (`graphrag`, `vector`, `full`) × 5 seeds × 2 horizons `{50, 200}` = **30 runs**, plus one-factor-off ablations (activation, batching, grammar) = 15 runs. Write `benchmarks/results/summary.csv` (one row per run), a cost-model table (wall clock, tokens, GPU-hours, local $0) and the aggregation script/figures.
+
+**Acceptance:** the matrix runs unattended; CSV + figures committed under a tracked path; every row records commit hash, seed, config, hardware, provider and model. Re-run `make audit` afterwards.
+
+## M8-T4. Real-provider TTFT / VRAM
+
+WN_01 and WN_02 need a real provider measurement, not the mock.
+
+- If `LLM_BASE_URL` is reachable: measure TTFT p50/p95/p99 at batch 1/8/16, peak VRAM, tokens/turn; write `benchmarks/results/ttft.csv`.
+- If no provider/GPU is available: **do not invent numbers**; record the blocker in `audit-answer.md` and the thesis as an explicit limitation. The gate can still pass on T1–T3, but WN_01/WN_02 remain unverified and ch. 5 must not claim them.
+
+## M8-T5. Thesis evidence and final state
+
+Fill ch. 4.7 tables (4.3–4.6) and the ch. 5 verdicts with the measured values; update the CI URL; rebuild the DOCX; run `make audit`. Rewrite the remaining “target” claims in ch. 4/5 so they match the tree at submission (or implement the missing items).
+
+**Acceptance:** no `[Do uzupełnienia]` left except documented hardware blockers; every number traceable to a committed CSV/JSON; README M8 row; audit 0 fail; DOCX rebuilt.
+
+## Carry-forward (blocking ch. 4.2 only)
+
+- `GraphRepository.session()` / `Writer.session()` public → make private or enforce `socius_ro`/`socius_rw`.
+- maintenance Cypher in `cli/commands/common.py` / `orchestrator/conflict_suite.py` → move to `graph/`.
+
+## Archive — M7 gate (accepted in Round 18)
 
 Entry condition: M6 accepted. Required for M7 done; same evidence format.
 
-## M7-T1. `ScriptedAdapter` (the reference environment)
+### M7-T1. `ScriptedAdapter` (the reference environment)
 
 Implement `simulation/scripted.py`: the deterministic 3-agent / 2-location world (Kael, Barris, Marta; Karczma, Rynek) with scripted external events (e.g. tick 10 rumour, tick 20 debt due), no wall-clock, seeded substreams. It must implement every `BaseEnvironmentAdapter` method and pass the existing conformance suite parametrised over `NullAdapter` and `ScriptedAdapter`.
 
 **Acceptance:** adapter conformance tests run against both adapters; world init is idempotent; the same seed yields identical observations.
 
-## M7-T2. `socius replay`
+### M7-T2. `socius replay`
 
 `Makefile` already references `socius replay` (registered command missing). Implement it:
 
@@ -32,23 +79,23 @@ Implement `simulation/scripted.py`: the deterministic 3-agent / 2-location world
 
 **Acceptance:** replaying a 50-tick demo trace reproduces all digests; a one-field mutation fails; command transcript pasted.
 
-## M7-T3. `socius view` (trace viewer, TUI or text)
+### M7-T3. `socius view` (trace viewer, TUI or text)
 
 Implement the read-only viewer: tick list, per-agent report (action, attempts, degraded, context tokens, latency), commands, graph-version before/after. A minimal TUI/text renderer is enough; no web UI.
 
 **Acceptance:** runs against the demo trace non-interactively (`--limit`, `--tick`, `--json`), exits 0, renders the requested tick; snapshot/screenshot in the thesis appendix optional.
 
-## M7-T4. Deterministic 50-tick evidence
+### M7-T4. Deterministic 50-tick evidence
 
 Run the scripted scenario 3× with the same seed and mock inference; assert byte-identical `deterministic_digest()` per tick and identical command payloads. Commit the artefact set under `benchmarks/evidence/` (or `traces/` is gitignored — use a tracked path) and a `Makefile` target (`make evidence`).
 
 **Acceptance:** `make evidence` produces the artefacts; the three runs match; `consistency_violations == 0`; **the run must use `ScriptedAdapter`** (today `bench/evidence.py` builds `NullAdapter` and its own event stream, so the reference world’s scripted events are never exercised), and the decision script must be context-aware: today 49/50 turns are `WAIT` and the single `SPEAK_TO` beyond tick 0 is rejected as `E_REF_UNKNOWN_NODE` and repaired to `WAIT`. Assert a minimum action mix (e.g. ≥3 SPEAK/MOVE) and no repaired-to-WAIT dominance. README M7 row updated.
 
-## M7-T5. CLI truth
+### M7-T5. CLI truth
 
 Makefile targets and README command list must match registered commands exactly (`db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`). Remove or gate `bench`/`bench-ablations` until M8. Update the README CLI reference and `docs/implementation-audit.md` gaps.
 
-## M7-T6. Gate hygiene
+### M7-T6. Gate hygiene
 
 Full suite (`unit`, `contract`, `e2e`, `integration`, `concurrency`), ruff, mypy (domain/graph/orchestrator/inference), `audit` 0 fail, README M7 row, one commit, CI run URL (the owner must paste it; private repo).
 
@@ -434,3 +481,18 @@ Note (design, not a blocker): `strict_graph_version` makes only the first turn o
 | M7-T6 hygiene | **pass with CI-URL caveat** | owner-reported green; run URL still missing (private repo) |
 
 **M7 stays partial on T4 only.** The evidence must be rebuilt on `ScriptedAdapter` with a context-aware decision script and an action-mix assertion.
+
+
+---
+
+## Round 18 audit (commit `2c8f367`)
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M7-T4 evidence on reference world | **pass** | `bench/evidence.py` uses `ScriptedAdapter` + its scripted events and a context-aware `ScriptedInference`; 3 × 50 ticks identical; actions `SPEAK_TO 24, BEGIN_TASK 1, COMPLETE_TASK 1, MOVE_TO 1, WAIT 28`; 0 degraded; `consistency_violations=0`; replay verifies 50 digests |
+| M7-T1/T2/T3/T5 | **pass** | unchanged from Round 17; replay tamper → exit 4; view renders the new ticks; CLI parity |
+| M7-T6 | **pass with caveat** | CI owner-reported green; run URL still missing (private repo) |
+
+186 unit/contract/e2e, 40 integration, 6 concurrency pass; ruff/mypy/audit clean (4 warnings: optional viewer paths + two maintenance-Cypher locations).
+
+**M7 accepted.** M8 gate (consistency checker, baselines/matrix, real-provider TTFT, thesis evidence) is the active contract.
