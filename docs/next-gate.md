@@ -16,7 +16,7 @@ Implement and test:
 
 - retry only on connect errors, `429`, `5xx` and TTFT/attempt timeout; never on `4xx` validation or grammar-compile errors;
 - max 2 retries (3 attempts), jittered backoff (≈100/300 ms), sharing one **overall** deadline (the current code retries each attempt with the full `timeout_ms`, so worst-case latency is ~3× the tick budget);
-- **two distinct budgets**, not one: a *first-token* deadline (`ttft_deadline_ms`, default 1 500 ms) that aborts **only until the first content chunk arrives**, and an *attempt/overall* deadline (`timeout_ms` / `remaining`) that bounds the rest of the generation. Wrapping the whole stream in `wait_for(ttft_deadline)` makes any decision longer than 1.5 s fail even when TTFT is 50 ms;
+- **two distinct budgets**, not one: a *first-token* deadline (`ttft_deadline_ms`, default 1 500 ms) that aborts **only until the first content chunk arrives**, and an *attempt/overall* deadline (`timeout_ms` / `remaining`) that bounds the rest of the generation. The first-token budget must also cover the wait for **response headers** (wrap `client.send(...)` with `wait_for`, not only the line iterator); otherwise a server that buffers headers can exceed the TTFT budget silently;
 - expose the outcome (`attempts`, final error class) so the orchestrator can mark a turn degraded.
 
 **Acceptance:** `tests/unit/test_inference.py` (or a new `test_inference_retry.py`) with `httpx.MockTransport` covering: success after one 503, give-up after 3 failures, no retry on 400, no retry on a schema/grammar error, timeout → retry → success. No `sleep` in the test (inject the sleep/clock).
@@ -143,3 +143,15 @@ Re-ran on 3.11: 26 inference tests, 126 unit/contract/e2e, `ruff`/`mypy` (infere
 | T6 | **pass** | json_schema on grammar-only → `mode=none`, no `grammar`/`response_format` in payload, no canary content (reproduced) |
 
 28 inference tests / 128 total pass; ruff/mypy/audit clean. **M4 remains open on T1 only.**
+
+
+---
+
+## Round 9 audit (commit `2b03f53`)
+
+| Task | Verdict | Reproduced evidence |
+|---|---|---|
+| T1 two-phase | **partial** | fast first token + 0.5 s tail now succeeds (0.502 s, 1 attempt — fixed); body stall aborts at 0.101 s (fixed). **But response-header wait is outside the TTFT budget**: a handler that delays headers by 0.5 s with `ttft_deadline_ms=100` returned after **0.502 s**. Wrap `client.send(...)` in `wait_for` and add a “delayed headers” test. |
+| T3/T4/T5/T6 | **pass** | unchanged from Round 8, re-verified in the suite |
+
+29 inference tests / 129 total pass; ruff/mypy/audit clean. One narrow T1 gap remains.
