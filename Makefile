@@ -1,4 +1,4 @@
-.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race lint typecheck bench bench-ablations viewer audit
+.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race lint typecheck bench bench-ablations bench-scale evidence viewer audit
 
 # --- Infrastructure ---
 up:            ; docker compose up -d neo4j
@@ -27,8 +27,10 @@ lint:          ; uv run ruff check . && uv run ruff format --check .
 typecheck:     ; uv run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 
 # --- Benchmarks ---
-bench:         ; uv run socius bench --scenarios demo,scale-200 --configs graphrag,vector,full --seeds 1,2,3,4,5 --out benchmarks/results
-bench-ablations: ; uv run socius bench --scenarios scale-200 --configs graphrag --ablations activation,batching,grammar --seeds 1,2,3,4,5 --out benchmarks/results/ablations
+# Benchmarks land in M8; until then the scale measurement is the committed artefact.
+bench:         ; @echo "benchmarks are not implemented yet (M8)"; exit 2
+bench-ablations: ; @echo "ablations are not implemented yet (M8)"; exit 2
+evidence:      ; uv run python bench/evidence.py --ticks 50 --seed 42 --out benchmarks/evidence
 
 # --- Optional reference viewer ---
 viewer:        ; cd ui && npm run dev

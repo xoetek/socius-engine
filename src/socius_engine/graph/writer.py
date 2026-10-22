@@ -205,6 +205,21 @@ class Writer:
             "lease_owner": "",
         }
         params.update(action.params)
+        # Templates reference optional fields; bind every one so a missing key can never raise
+        # Neo.ClientError.Statement.ParameterMissing (audit: SPEAK_TO).
+        for optional in (
+            "location_key",
+            "targets",
+            "summary",
+            "status",
+            "progress",
+            "from_status",
+            "to_status",
+            "task_key",
+            "item_key",
+            "to_key",
+        ):
+            params.setdefault(optional, None)
 
         label, key_field = _GUARD_BY_KIND.get(action.kind, (None, None))
         if label is not None and key_field is not None:

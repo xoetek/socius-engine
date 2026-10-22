@@ -771,3 +771,63 @@ README M6 row is updated to **done** in the same commit (scale numbers + CI gree
 (counted and degraded only); `session()` privacy + `socius_ro`/`socius_rw`; maintenance Cypher in
 `cli/commands/common.py` and `orchestrator/conflict_suite.py`; `socius replay`/`view`/`bench` not
 implemented; `--real-provider` measurements deferred to M8.
+
+---
+
+## Round 19 — M7 gate (reference adapter, replay, view, deterministic evidence)
+
+**M7-T1 `ScriptedAdapter`** (`simulation/scripted.py`): the 3-agent / 2-location village
+(Kael/Barris/Marta, Karczma/Rynek) with scripted events at ticks 10/20/35, seeded per-agent jitter,
+no wall clock. Implements every contract method; the conformance suite is now **parametrised over
+`NullAdapter` and `ScriptedAdapter`** (10 tests, both adapters). 7 extra unit tests cover
+same-seed determinism, differing seeds, stable snapshot checksum, scripted event ticks, MOVE,
+unknown-agent rejection and co-location.
+
+**M7-T2 `socius replay`**: read-only; recomputes `deterministic_digest()` per record by default
+(`--verify-checksums`), supports `--from-tick/--to-tick`, exits **4** on tampering with a precise
+message. `--into-session` deliberately refuses (no write path).
+
+```
+$ socius replay benchmarks/evidence/run-1/trace.jsonl --verify-checksums
+replay ok 50 ticks (50 COMMIT, 0 degraded), digests verified
+$ socius replay benchmarks/evidence/run-1/trace.jsonl --from-tick 45
+replay ok 5 ticks (5 COMMIT, 0 degraded), digests verified
+$ socius replay /tmp/tampered.jsonl        # one flipped field
+replay failed tick 10: digest mismatch (recorded b7791aa4…, recomputed 58b758ef…)
+exit code: 4
+```
+
+**M7-T3 `socius view`**: text renderer with `--limit`, `--tick`, `--json`; renders tick, status,
+activation, graph version, per-agent action/attempts/degraded/context tokens, commands and batch id.
+
+**M7-T4 deterministic evidence**: `bench/evidence.py` + `make evidence`; artefacts committed under
+`benchmarks/evidence/` (tracked).
+
+```
+{"ticks": 50, "runs": 3, "digests_match": true, "commands_match": true,
+ "consistency_violations": 0, "graph_version_after": [50, 50, 50]}
+EVIDENCE OK
+```
+
+Two real bugs this gate exposed and fixed:
+
+1. **`SPEAK_TO` was broken at runtime** — `T2_speak` referenced `$location_key` that nothing bound →
+   `Neo.ClientError.Statement.ParameterMissing`. The gatekeeper now resolves the speaker's location
+   from the snapshot, and the writer binds every optional template parameter so a missing key can
+   never raise.
+2. **The digest was not run-stable** — `DispatchCommand.issued_at` (wall clock) was inside it. It is
+   now excluded (audit metadata), and `bench/evidence.py` strips it from payload comparison too.
+
+**M7-T5 CLI truth**: registered commands are `db`, `init-world`, `run`, `gen-world`,
+`conflict-test`, `replay`, `view`; `bench`/`bench-ablations` exit 2 with an "M8" message; README and
+the Makefile agree (audit `cli` warnings dropped from 4 → 0).
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 186 passed
+uv run pytest tests/integration                   → 40 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff clean (102 files) / mypy --strict clean (43 files) / make audit → 0 fail, 4 warn, 6 info
+```
+
+**M7-T6**: the CI run URL is the only item I cannot produce (private repo, unauthenticated API);
+please paste it after the push.

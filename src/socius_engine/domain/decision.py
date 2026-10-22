@@ -267,6 +267,9 @@ class TickReport(BaseModel):
     trace_id: str
     started_at: datetime
     finished_at: datetime
+    # Digest recorded at write time; excluded from the digest itself (see below) so replay can
+    # compare the recorded value with the recomputed one (M7-T2).
+    recorded_digest: str | None = None
 
     def deterministic_digest(self) -> str:
         """SHA-256 over the tick's deterministic fields (no wall-clock, no trace id).
@@ -279,8 +282,20 @@ class TickReport(BaseModel):
 
         data = self.model_dump(
             mode="json",
-            exclude={"started_at", "finished_at", "trace_id", "tick_duration_ms", "stage_ms"},
+            exclude={
+                "started_at",
+                "finished_at",
+                "trace_id",
+                "tick_duration_ms",
+                "stage_ms",
+                "recorded_digest",
+            },
         )
+        # Dispatch commands carry a wall-clock ``issued_at`` (audit only); strip it so the digest is
+        # a function of the simulation state, not of when it ran.
+        for command in data.get("commands", []):
+            if isinstance(command, dict):
+                command.pop("issued_at", None)
         canonical = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 

@@ -17,8 +17,8 @@ Detailed engineering references live in [`docs/plan/`](docs/plan/).
   repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor,
   inference client + capability probe, context builder, System 2 synthesizer, turn pipeline;
   planned (M6–M8) — batching, activation heuristics, consistency checker, CLI/adapter, benchmarks.
-- **`socius` CLI**: implemented now — `db`, `init-world`, `run`; planned as the
-  milestones land — `gen-world`, `replay`, `conflict-test`, `bench`, `view`.
+- **`socius` CLI**: `db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`
+  (implemented); `bench`/ablations are M8.
 - **Adapters**: `NullAdapter` for tests (implemented); the scripted zero-player village
   (3 agents / 2 locations) and the procedural 1 000-agent generator are planned (M7).
 
@@ -36,6 +36,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; 31 unit tests; `docs/next-gate.md` Round 10 |
 | M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | done — T1–T5 green; 35 integration tests; `docs/next-gate.md` Round 13 |
 | M6 | selective activation (persisted think clock, scored signals, staggered anti-starvation), batched inference wired into the tick, `gen-world` + `bench/scale.py`, CI jobs for integration/concurrency/audit | done — 1 000×100 in 245 s @ 10.9 % ACTIVE (mock inference); all CI jobs green |
+| M7 | `ScriptedAdapter` reference world, `socius replay` (digest-verified), `socius view` (text), deterministic 50-tick evidence in `benchmarks/evidence/`, CLI/Makefile parity | partial — T1–T5 implemented; CI run URL pending |
 
 See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
 between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)

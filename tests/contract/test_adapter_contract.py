@@ -11,14 +11,15 @@ from socius_engine.simulation import (
     AdapterNotInitialized,
     AlreadyInitialized,
     NullAdapter,
+    ScriptedAdapter,
     StaleTickError,
     WorldCommand,
 )
 
 
-@pytest.fixture
-def adapter():
-    return NullAdapter()
+@pytest.fixture(params=["null", "scripted"])
+def adapter(request):
+    return NullAdapter() if request.param == "null" else ScriptedAdapter()
 
 
 @pytest.fixture

@@ -24,6 +24,8 @@ from .adapter import (
     WorldSnapshot,
 )
 from .rng import derive_seed, deterministic_uuid, make_rng, monotonic_ms, rand_key, utc_now
+from .scripted import DEFAULT_SCRIPT, DEMO_AGENTS, DEMO_LOCATIONS, ScriptedAdapter
+from .worldgen import generate_fixture
 
 __all__ = [
     "AbstractEnvironmentAdapter",
@@ -45,6 +47,11 @@ __all__ = [
     "UnknownAgentError",
     "WorldCommand",
     "WorldSnapshot",
+    "ScriptedAdapter",
+    "DEMO_AGENTS",
+    "DEMO_LOCATIONS",
+    "DEFAULT_SCRIPT",
+    "generate_fixture",
     "derive_seed",
     "deterministic_uuid",
     "make_rng",

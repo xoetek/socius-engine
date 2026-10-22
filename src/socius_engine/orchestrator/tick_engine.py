@@ -168,6 +168,7 @@ class TickEngine:
             started_at=started_at,
             finished_at=utc_now(),
         )
+        report = report.model_copy(update={"recorded_digest": report.deterministic_digest()})
         self.trace.write(report)
         return report
 

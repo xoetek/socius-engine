@@ -13,7 +13,9 @@ from .commands.conflict_test import conflict_test
 from .commands.db import app as db_app
 from .commands.gen_world import gen_world
 from .commands.init_world import init_world
+from .commands.replay import replay
 from .commands.run import run
+from .commands.view import view
 
 __all__ = ["app"]
 
@@ -42,3 +44,5 @@ app.command(name="init-world")(init_world)
 app.command(name="run")(run)
 app.command(name="conflict-test")(conflict_test)
 app.command(name="gen-world")(gen_world)
+app.command(name="replay")(replay)
+app.command(name="view")(view)

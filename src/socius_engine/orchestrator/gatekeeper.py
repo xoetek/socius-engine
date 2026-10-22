@@ -46,7 +46,9 @@ def strip_handle(handle: str) -> str:
     return handle[2:] if handle[:2] in ("a:", "l:") else handle
 
 
-def to_validated_actions(decision: AgentDecision) -> tuple[ValidatedAction, ...]:
+def to_validated_actions(
+    decision: AgentDecision, *, ctx: GraphContext | None = None
+) -> tuple[ValidatedAction, ...]:
     """Map a validated ``AgentDecision`` onto whitelisted write actions (B §7)."""
     action = decision.action
 
@@ -67,6 +69,7 @@ def to_validated_actions(decision: AgentDecision) -> tuple[ValidatedAction, ...]
                 params={
                     "targets": [strip_handle(action.target_agent_id)],
                     "summary": action.dialogue[:400],
+                    "location_key": _current_location(ctx, decision.agent_id),
                 },
             ),
         )
@@ -99,6 +102,16 @@ def to_validated_actions(decision: AgentDecision) -> tuple[ValidatedAction, ...]
     raise NotImplementedError(
         f"write mapping for {action.type!r} lands in M5 (memory/interact subset)"
     )
+
+
+def _current_location(ctx: GraphContext | None, agent_key: str) -> str | None:
+    """Resolve the agent's open LOCATED_IN target from the snapshot (used by the speak template)."""
+    if ctx is None:
+        return None
+    for edge in ctx.edges:
+        if edge.type == "LOCATED_IN" and edge.source == agent_key:
+            return edge.target
+    return None
 
 
 class TransactionGatekeeper:
@@ -170,7 +183,7 @@ class TransactionGatekeeper:
         actions: tuple[ValidatedAction, ...] | None = None,
         strict_graph_version: bool = True,
     ) -> ValidatedTurn:
-        actions = actions if actions is not None else to_validated_actions(decision)
+        actions = actions if actions is not None else to_validated_actions(decision, ctx=ctx)
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
         return ValidatedTurn(
             turn_id=f"{decision.session_id}:{decision.tick_id}:{decision.agent_id}",
