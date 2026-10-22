@@ -1168,3 +1168,9 @@ ruff clean (113 files) / mypy --strict clean (47 files)
 200 unit/contract/e2e · 44 integration · 6 concurrency
 make audit → 0 fail, 0 warn, 8 info
 ```
+
+**Post-commit regeneration.** The X1 fixes changed code after the local benchmark stamp, which the
+audit flagged immediately (`artefacts predate code changes … (13 files)`). Regenerated on a clean tree
+at `5f42640`: matrix 30 rows + ablations 40 rows (`dirty=false`), scale 50/200/1000 (15,6 / 51,6 /
+268,2 s), evidence 3 × 50 ticks (`EVIDENCE OK`); tables 4.4/4.5 and ch. 5 RQ3 re-synced from the CSV,
+DOCX rebuilt. `make audit` → **0 fail, 0 warn, 8 info**; tree clean.
