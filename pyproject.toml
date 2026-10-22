@@ -72,7 +72,12 @@ exclude = ["tests/"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["error"]
+filterwarnings = [
+  "error",
+  # testcontainers 4.13 emits a DeprecationWarning for @wait_container_is_ready;
+  # with "error" it aborts fixture setup (M3 race/integration suites).
+  "ignore:The @wait_container_is_ready decorator is deprecated:DeprecationWarning",
+]
 
 [tool.coverage.run]
 source = ["socius_engine"]

@@ -214,8 +214,11 @@ M4/M5). README status table updated in commit `62db1e0`: M0/M1/M2 done, M3 parti
 (Docker-gated), M4+ planned.
 
 **Q30. Definition of done (M3).** Acceptance: *"six race scenarios × 20 repeats, zero anomalies."*
-**Not passing** — `tests/concurrency/test_conflict_suite.py` collects (6 tests) but cannot
-execute: no Docker daemon in this sandbox. Blocker: environment (Docker only).
+**Not passing** — `tests/concurrency/test_conflict_suite.py` collects (6 tests) but cannot execute
+here. Two blockers, not one: (a) no Docker daemon in this sandbox, and (b) `testcontainers 4.13.3`
+emits `DeprecationWarning: The @wait_container_is_ready decorator is deprecated…`, which
+`filterwarnings = ["error"]` promoted to an error at fixture setup. (b) is fixed by a narrow ignore
+filter in `pyproject.toml`, so on a Docker host the suite can now actually start.
 
 ---
 
@@ -251,5 +254,7 @@ driver-call sites (`cli/commands/common.py`, `orchestrator/conflict_suite.py`).
    was left unstaged (independent audit).
 5. **`make audit` at 0 fail** — done: `audit: 0 fail, 9 warn, 7 info`, exit 0.
 
-The only remaining environment blocker is **Docker** (for the M3 race suite and the DB-backed
-integration tests); the toolchain is now fully reproducible on 3.11.
+The only remaining environment blocker is **Docker** (no daemon in this sandbox). The
+testcontainers/`filterwarnings` incompatibility that would have failed the M3 suite on a Docker
+host is fixed by a narrow ignore filter in `pyproject.toml`; the toolchain is reproducible on
+3.11.
