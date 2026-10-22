@@ -229,6 +229,10 @@ Delayed headers now abort at 0.101 s (was 0.502 s); body stalls at 0.101 s; a fa
 
 Batched requests now carry the decision schema; payload-parity tests compare batched vs serial calls; 169 unit/contract/e2e, 40 integration, 6 concurrency pass; ruff/mypy/audit clean. The clean-clone audit failure (links to untracked thesis archives) was fixed, and a clean `git archive` tree now passes `audit` (verified). CI jobs: owner-reported green; clean-clone simulation matches the runner commands; the run URL remains the only missing piece. **M6 done; M7 opened** (ScriptedAdapter, replay/view, deterministic 50-tick evidence, CLI truth).
 
+### Round 17 — M7 re-audit (commit `6df242b`)
+
+186 unit/contract/e2e, 40 integration, 6 concurrency pass; ruff/mypy/audit clean; CLI drift warnings gone. T1 (ScriptedAdapter + conformance), T2 (replay digest/tamper exit 4), T3 (view), T5 (CLI parity) verified. **T4 partial**: `bench/evidence.py` runs `NullAdapter` with a hand-made event stream, not the reference `ScriptedAdapter`; the 50-tick traces are 49 WAIT + 1 SPEAK, and the later SPEAK target is rejected and repaired to WAIT. The determinism claim holds, but the evidence does not demonstrate the reference world or the action pipeline.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

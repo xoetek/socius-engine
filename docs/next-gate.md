@@ -42,7 +42,7 @@ Implement the read-only viewer: tick list, per-agent report (action, attempts, d
 
 Run the scripted scenario 3× with the same seed and mock inference; assert byte-identical `deterministic_digest()` per tick and identical command payloads. Commit the artefact set under `benchmarks/evidence/` (or `traces/` is gitignored — use a tracked path) and a `Makefile` target (`make evidence`).
 
-**Acceptance:** `make evidence` produces the artefacts; the three runs match; `consistency_violations == 0`; README M7 row updated.
+**Acceptance:** `make evidence` produces the artefacts; the three runs match; `consistency_violations == 0`; **the run must use `ScriptedAdapter`** (today `bench/evidence.py` builds `NullAdapter` and its own event stream, so the reference world’s scripted events are never exercised), and the decision script must be context-aware: today 49/50 turns are `WAIT` and the single `SPEAK_TO` beyond tick 0 is rejected as `E_REF_UNKNOWN_NODE` and repaired to `WAIT`. Assert a minimum action mix (e.g. ≥3 SPEAK/MOVE) and no repaired-to-WAIT dominance. README M7 row updated.
 
 ## M7-T5. CLI truth
 
@@ -416,3 +416,21 @@ Note (design, not a blocker): `strict_graph_version` makes only the first turn o
 | M6-T4 CI | **accepted with provenance note** | all six jobs owner-reported green; clean-clone simulation reproduces every job locally; run URL still not recorded (private repo, unauthenticated API) |
 
 **M6 accepted.** M7 gate is the active contract. Design deviation recorded: only the first turn of a tick requires an exact `graph_version`; later turns accept `>=` with per-node CAS (thesis ch. 3 updated, DOCX rebuilt).
+
+
+---
+
+## Round 17 audit (commit `6df242b`)
+
+186 unit/contract/e2e, 40 integration, 6 concurrency pass; ruff/mypy/audit clean; CLI warnings dropped to 0.
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M7-T1 ScriptedAdapter | **pass** | deterministic 3-agent/2-location adapter, conformance suite parametrised over `NullAdapter` + `ScriptedAdapter` (10) plus 7 unit tests |
+| M7-T2 replay | **pass** | `socius replay --verify-checksums` → 50 ticks verified; tampered trace → exit **4** with a precise digest mismatch; filters work |
+| M7-T3 view | **pass** | text renderer for tick/agents/commands/batch; `--tick`, `--limit` work |
+| M7-T4 evidence | **partial** | artefacts committed and 3 runs identical, **but `bench/evidence.py` uses `NullAdapter`**, not the reference `ScriptedAdapter`, and the traces are 49 WAIT + 1 SPEAK; from tick 5 the SPEAK target is rejected (`E_REF_UNKNOWN_NODE`) and repaired to WAIT. So the evidence does not exercise the reference world, its scripted events, or the SPEAK fix to any meaningful degree. |
+| M7-T5 CLI truth | **pass** | `db/init-world/run/gen-world/conflict-test/replay/view` registered; `bench*` exits 2 with an M8 message; audit CLI warnings 0 |
+| M7-T6 hygiene | **pass with CI-URL caveat** | owner-reported green; run URL still missing (private repo) |
+
+**M7 stays partial on T4 only.** The evidence must be rebuilt on `ScriptedAdapter` with a context-aware decision script and an action-mix assertion.
