@@ -123,22 +123,20 @@ class InferenceClient:
         json_schema: Mapping[str, Any] | None,
         grammar: str | None,
     ) -> tuple[str, Mapping[str, Any] | None, str | None]:
-        """Pick one mode, degrading to the next supported mode instead of failing (T6)."""
+        """Degrade without changing intent (T6).
+
+        A JSON schema cannot be faithfully converted to a GBNF grammar (and vice versa), so if the
+        requested mode is unsupported we fall back to ``none`` and let the validator + repair loop
+        enforce structure. Never substitute a canary/dummy constraint for the caller's intent.
+        """
         if json_schema is not None:
-            if caps.supports_json_schema:
-                return "json_schema", json_schema, None
-            if caps.supports_grammar:
-                return "grammar", None, _schema_to_grammar_freeform()
-            return "none", None, None
+            return (
+                ("json_schema", json_schema, None)
+                if caps.supports_json_schema
+                else ("none", None, None)
+            )
         if grammar is not None:
-            if caps.supports_grammar:
-                return "grammar", None, grammar
-            if caps.supports_json_schema:
-                return "json_schema", CANARY_JSON_SCHEMA, None
-            return "none", None, None
-        # no explicit request: prefer whatever the provider supports, else plain text
-        if caps.supports_json_schema:
-            return "none", None, None
+            return ("grammar", None, grammar) if caps.supports_grammar else ("none", None, None)
         return "none", None, None
 
     async def probe(self) -> InferenceCapabilities:
@@ -183,9 +181,11 @@ class InferenceClient:
                 raise CapabilityError(f"warm-up returned non-JSON content: {exc}") from exc
             if validator is not None:
                 try:
-                    validator(outcome.content)
-                except (ValidationError, ValueError) as exc:
+                    problem = validator(outcome.content)
+                except (ValidationError, ValueError) as exc:  # raising-style validator
                     raise CapabilityError(f"warm-up output failed schema: {exc}") from exc
+                if problem is not None:  # returning-style validator (validate_decision_json)
+                    raise CapabilityError(f"warm-up output failed schema: {problem}")
         return caps.model_copy(update={"warmup_ttft_ms": outcome.ttft_ms})
 
     # -- internals -------------------------------------------------------------
@@ -328,8 +328,17 @@ class InferenceClient:
     async def _stream_once(
         self, payload: dict[str, Any], remaining_ms: int
     ) -> tuple[str, int | None]:
-        started = self._clock()
+        """Hard per-attempt deadline: aborts even when no byte has arrived yet (T1)."""
         deadline = min(self._ttft_deadline_ms, remaining_ms)
+        try:
+            return await asyncio.wait_for(
+                self._read_stream(payload, deadline), timeout=deadline / 1000.0
+            )
+        except TimeoutError as exc:
+            raise RetryableError("attempt deadline exceeded (no/first token)") from exc
+
+    async def _read_stream(self, payload: dict[str, Any], deadline: int) -> tuple[str, int | None]:
+        started = self._clock()
         ttft_ms: int | None = None
         parts: list[str] = []
 
@@ -375,8 +384,3 @@ class InferenceClient:
         if not parts:
             raise RetryableError("empty response")
         return "".join(parts), ttft_ms
-
-
-def _schema_to_grammar_freeform() -> str:
-    """A permissive grammar fallback when json_schema is requested but only grammar exists."""
-    return 'root ::= "{" "\\"canary\\"" ":" "\\"ok\\"" "}"'

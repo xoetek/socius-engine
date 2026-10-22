@@ -177,6 +177,26 @@ async def test_overall_deadline_stops_retrying():
     assert exc.value.attempts < 6  # deadline bounded the retries
 
 
+async def test_stall_before_first_byte_aborts_at_deadline():
+    """T1: a provider that never sends a byte is aborted at the deadline, not later."""
+
+    class StallingStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            await asyncio.sleep(5)  # never yields within the deadline
+            yield b"data: [DONE]\n\n"
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=StallingStream())
+
+    c = client(handler, capabilities=_JS, ttft_deadline_ms=100, max_retries=0)
+    started = asyncio.get_running_loop().time()
+    from socius_engine.inference import InferenceClientError as _Err
+
+    with pytest.raises(_Err):
+        await c.generate([{"role": "user", "content": "hi"}])
+    assert asyncio.get_running_loop().time() - started < 1.0  # aborted, did not wait 5 s
+
+
 # --- T2: TTFT is first-chunk, not total --------------------------------------
 
 
@@ -221,20 +241,15 @@ async def test_warmup_accepts_valid_json():
 
 
 async def test_warmup_schema_validation_rejects_empty_object():
-    """T3: JSON-valid but schema-invalid output is rejected by the pipeline validator."""
+    """T3: the REAL returning-style validator rejects JSON-valid but schema-invalid output."""
     from socius_engine.orchestrator.validators import validate_decision_json
-
-    def validator(text: str) -> None:
-        error = validate_decision_json(text)
-        if error is not None:
-            raise ValueError(str(error))
 
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text=sse("{}"))
 
     c = client(handler, capabilities=_JS)
     with pytest.raises(CapabilityError):
-        await c.warmup("hi", json_schema={"type": "object"}, validator=validator)
+        await c.warmup("hi", json_schema={"type": "object"}, validator=validate_decision_json)
 
 
 async def test_validate_decision_json_rejects_missing_fields():
@@ -361,19 +376,37 @@ async def test_generate_consults_capabilities_json_schema():
     assert captured["payload"]["response_format"]["type"] == "json_schema"
 
 
-async def test_generate_degrades_json_schema_to_grammar():
-    """T6: requested json_schema on a grammar-only provider degrades instead of raising."""
+async def test_generate_degrades_json_schema_to_none_without_canary():
+    """T6: json_schema on a grammar-only provider degrades to `none`, never to a canary."""
     captured: dict = {}
 
     async def handler(request: httpx.Request) -> httpx.Response:
         captured["payload"] = json.loads(request.content)
-        return httpx.Response(200, text=sse("{}"))
+        return httpx.Response(200, text=sse('{"type":"WAIT"}'))
 
     c = client(handler, capabilities=_GRAMMAR)
     outcome = await c.generate([{"role": "user", "content": "hi"}], json_schema={"type": "object"})
-    assert outcome.mode == "grammar"
-    assert "grammar" in captured["payload"]
+    assert outcome.mode == "none"
     assert "response_format" not in captured["payload"]
+    assert "grammar" not in captured["payload"]
+    # the caller's intent is not replaced by a canary constraint
+    assert "canary" not in json.dumps(captured["payload"])
+    assert outcome.content == '{"type":"WAIT"}'
+
+
+async def test_generate_degrades_grammar_to_none_without_canary():
+    """T6: grammar on a json_schema-only provider degrades to `none` (no schema substitution)."""
+    captured: dict = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(200, text=sse("plain"))
+
+    c = client(handler, capabilities=_JS)
+    outcome = await c.generate([{"role": "user", "content": "hi"}], grammar='root ::= "x"')
+    assert outcome.mode == "none"
+    assert "grammar" not in captured["payload"] and "response_format" not in captured["payload"]
+    assert "canary" not in json.dumps(captured["payload"])
 
 
 async def test_generate_degrades_to_none_when_unsupported():

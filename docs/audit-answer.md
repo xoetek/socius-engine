@@ -385,3 +385,25 @@ make audit → 0 fail, 8 warn, 7 info
 **Note on `warmup()`:** it uses the cached/negotiated capabilities rather than re-probing, so a
 warm-up with an explicitly supplied `json_schema` validates content even when the probe is
 unavailable — the canaries are the probe's job, the validator is warm-up's job.
+
+---
+
+## Round 8 — M4 T1/T3/T6 partials closed (Round 7 findings)
+
+| Finding | Fix | Test |
+|---|---|---|
+| **T1** stall before first byte not aborted (0.302 s for a 100 ms deadline) | `_stream_once` wraps the whole read in `asyncio.wait_for(..., deadline/1000)`; a stall raises `RetryableError` and counts as a timeout | `test_stall_before_first_byte_aborts_at_deadline` — measured **0.101 s** for `ttft_deadline_ms=100` (was 0.302 s) |
+| **T3** validator contract split: `validate_decision_json` *returns* an error, `warmup` caught only exceptions | `warmup` now accepts one contract: **returns** a truthy error object **or** raises; both are converted to `CapabilityError`. Tested with the real function, no local wrapper | `test_warmup_schema_validation_rejects_empty_object` (calls `validate_decision_json` directly on `{}`) |
+| **T6** degradation substituted `CANARY_GRAMMAR`, so `{"canary":"ok"}` came back as the decision | Degradation is now intent-preserving: `json_schema`→`none` and `grammar`→`none` when the requested mode is unsupported; a schema/grammar is never rewritten into a canary. Removed `_schema_to_grammar_freeform` | `test_generate_degrades_json_schema_to_none_without_canary`, `test_generate_degrades_grammar_to_none_without_canary` (assert `"canary" not in payload`) |
+
+```
+uv run pytest tests/unit/test_inference.py -q → 28 passed
+uv run pytest tests/unit tests/contract tests/e2e -q → 128 passed
+ruff check . / ruff format --check → clean (82 files)
+mypy --strict … domain graph orchestrator inference → Success (39 files)
+make audit → 0 fail, 8 warn, 7 info
+```
+
+Design note recorded for ch. 4.5: a JSON schema cannot be faithfully converted to GBNF (or the
+reverse), so an unsupported mode degrades to **`none`** and structure is enforced by the
+`GrammarValidator` + repair loop (M5) instead of a silently-substituted constraint.
