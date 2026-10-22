@@ -16,7 +16,7 @@ Implement and test:
 
 - retry only on connect errors, `429`, `5xx` and TTFT/attempt timeout; never on `4xx` validation or grammar-compile errors;
 - max 2 retries (3 attempts), jittered backoff (≈100/300 ms), sharing one **overall** deadline (the current code retries each attempt with the full `timeout_ms`, so worst-case latency is ~3× the tick budget);
-- a hard per-attempt deadline (`ttft_deadline_ms`, default 1 500 ms) that aborts the attempt **even if no byte has arrived yet** (wrap the line iteration in `asyncio.wait_for`, or set the per-attempt transport timeout to the deadline), and counts as a retryable timeout;
+- **two distinct budgets**, not one: a *first-token* deadline (`ttft_deadline_ms`, default 1 500 ms) that aborts **only until the first content chunk arrives**, and an *attempt/overall* deadline (`timeout_ms` / `remaining`) that bounds the rest of the generation. Wrapping the whole stream in `wait_for(ttft_deadline)` makes any decision longer than 1.5 s fail even when TTFT is 50 ms;
 - expose the outcome (`attempts`, final error class) so the orchestrator can mark a turn degraded.
 
 **Acceptance:** `tests/unit/test_inference.py` (or a new `test_inference_retry.py`) with `httpx.MockTransport` covering: success after one 503, give-up after 3 failures, no retry on 400, no retry on a schema/grammar error, timeout → retry → success. No `sleep` in the test (inject the sleep/clock).
@@ -128,3 +128,18 @@ Re-ran on 3.11: 26 inference tests, 126 unit/contract/e2e, `ruff`/`mypy` (infere
 | T6 mode degradation | **fail** | requesting `json_schema` on a grammar-only provider sends `CANARY_GRAMMAR` (the literal `{"canary":"ok"}` grammar) and returns `{"canary":"ok"}` as the decision (reproduced). The test asserts only that `grammar` is in the payload, not what it constrains. Degrading must fall back to `none` (validator/repair), never to a canary. |
 
 **Before M4 is done:** fix T1 stall abort, unify the validator contract (one of raise/return, tested with the real function), and make degradation intent-preserving. Add a test that the degraded payload does **not** contain the canary literal.
+
+
+---
+
+## Round 8 audit (commit `4e7ee1a`)
+
+| Task | Verdict | Reproduced evidence |
+|---|---|---|
+| T1 | **partial — regression** | stall before first byte now aborts at 0.101 s for a 100 ms deadline (fixed). But a stream that emits its first token immediately and finishes at 0.5 s is **killed at 0.201 s**: `wait_for` wraps the entire `_read_stream`, so `ttft_deadline_ms` is silently a *total generation* deadline. At 1 500 ms and ~30 tok/s, a 420-token decision can never complete. Split the first-token wait from the rest-of-stream wait; add a test “fast first token, slow tail → success”. |
+| T3 | **pass** | `warmup(..., validator=validate_decision_json)` rejects `{}` with the real function (reproduced) |
+| T4 | **pass** | `grammar` ignored → `False`; truncated json canary → `False` (Round 7 verified, unchanged) |
+| T5 | **pass** | loopback guard + tests |
+| T6 | **pass** | json_schema on grammar-only → `mode=none`, no `grammar`/`response_format` in payload, no canary content (reproduced) |
+
+28 inference tests / 128 total pass; ruff/mypy/audit clean. **M4 remains open on T1 only.**

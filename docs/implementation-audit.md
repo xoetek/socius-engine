@@ -191,6 +191,10 @@ Re-ran: 26 inference tests, 126 unit/contract/e2e, `ruff`/`mypy` (inference incl
 
 M4 is still **partial**; README corrected. Details and required tests are in `next-gate.md` Round 7.
 
+### Round 8 — M4 re-audit (commit `4e7ee1a`)
+
+28 inference tests / 128 total pass; ruff/mypy/audit clean. T3 (real validator rejects `{}`), T4 and T6 (degradation to `none`, no canary) verified. **T1 regressed**: the stall fix wraps the whole stream in `wait_for(ttft_deadline)`, so a fast first token followed by a 0.5 s completion is aborted at 0.2 s. TTFT must bound only the wait for the first chunk; the remainder runs under `timeout_ms`/remaining. M4 stays partial with one task open.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
