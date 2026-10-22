@@ -225,6 +225,10 @@ Delayed headers now abort at 0.101 s (was 0.502 s); body stalls at 0.101 s; a fa
 
 167 unit/contract/e2e, 39 integration, 6 concurrency pass; ruff/mypy/audit clean. T1 (think clock persisted, integration test, ratio below budget), T3 (reproducible `bench/scale.py` + artefact, mock-only caveat explicit) and T4 (CI jobs; run URL pending) verified. **T2 partial**: batching is wired, but `BatchRequest` is created without `json_schema`, so batched turns send no structured-output constraint while serial turns do; the `batched == serial` test uses a mock that ignores the schema. One-line fix + assertion.
 
+### Round 16 — M6 accepted (commit `81d8332`)
+
+Batched requests now carry the decision schema; payload-parity tests compare batched vs serial calls; 169 unit/contract/e2e, 40 integration, 6 concurrency pass; ruff/mypy/audit clean. The clean-clone audit failure (links to untracked thesis archives) was fixed, and a clean `git archive` tree now passes `audit` (verified). CI jobs: owner-reported green; clean-clone simulation matches the runner commands; the run URL remains the only missing piece. **M6 done; M7 opened** (ScriptedAdapter, replay/view, deterministic 50-tick evidence, CLI truth).
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

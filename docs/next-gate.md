@@ -4,17 +4,61 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **M5 accepted** (Round 13). Current gate: **M6 — batching, activation, scale + CI truth** (see “M6 gate” below; M5/M4 remain as archives).
+Status: **M6 accepted** (Round 16). Current gate: **M7 — reference adapter, replay/view, deterministic evidence** (see “M7 gate”; M6/M5/M4 remain as archives).
 
 ---
 
 ---
 
-# M6 gate — batching, activation, scale, CI
+---
+
+# M7 gate — reference adapter, replay/view, deterministic evidence
+
+Entry condition: M6 accepted. Required for M7 done; same evidence format.
+
+## M7-T1. `ScriptedAdapter` (the reference environment)
+
+Implement `simulation/scripted.py`: the deterministic 3-agent / 2-location world (Kael, Barris, Marta; Karczma, Rynek) with scripted external events (e.g. tick 10 rumour, tick 20 debt due), no wall-clock, seeded substreams. It must implement every `BaseEnvironmentAdapter` method and pass the existing conformance suite parametrised over `NullAdapter` and `ScriptedAdapter`.
+
+**Acceptance:** adapter conformance tests run against both adapters; world init is idempotent; the same seed yields identical observations.
+
+## M7-T2. `socius replay`
+
+`Makefile` already references `socius replay` (registered command missing). Implement it:
+
+- load a trace (`trace.jsonl`), verify `TickReport.deterministic_digest()` against the recorded values (`--verify-checksums`), accept `--from-tick`/`--to-tick`;
+- replay is read-only (no graph writes, no dispatch) unless `--into-session` is explicitly requested;
+- a corrupted/modified trace must fail with a non-zero exit and a precise message.
+
+**Acceptance:** replaying a 50-tick demo trace reproduces all digests; a one-field mutation fails; command transcript pasted.
+
+## M7-T3. `socius view` (trace viewer, TUI or text)
+
+Implement the read-only viewer: tick list, per-agent report (action, attempts, degraded, context tokens, latency), commands, graph-version before/after. A minimal TUI/text renderer is enough; no web UI.
+
+**Acceptance:** runs against the demo trace non-interactively (`--limit`, `--tick`, `--json`), exits 0, renders the requested tick; snapshot/screenshot in the thesis appendix optional.
+
+## M7-T4. Deterministic 50-tick evidence
+
+Run the scripted scenario 3× with the same seed and mock inference; assert byte-identical `deterministic_digest()` per tick and identical command payloads. Commit the artefact set under `benchmarks/evidence/` (or `traces/` is gitignored — use a tracked path) and a `Makefile` target (`make evidence`).
+
+**Acceptance:** `make evidence` produces the artefacts; the three runs match; `consistency_violations == 0`; README M7 row updated.
+
+## M7-T5. CLI truth
+
+Makefile targets and README command list must match registered commands exactly (`db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`). Remove or gate `bench`/`bench-ablations` until M8. Update the README CLI reference and `docs/implementation-audit.md` gaps.
+
+## M7-T6. Gate hygiene
+
+Full suite (`unit`, `contract`, `e2e`, `integration`, `concurrency`), ruff, mypy (domain/graph/orchestrator/inference), `audit` 0 fail, README M7 row, one commit, CI run URL (the owner must paste it; private repo).
+
+**Carry forward:** `session()` privacy + DB roles before ch. 4.2 is final; maintenance Cypher into `graph/`; real-provider benchmark in M8; thesis ch. 4/5 still describe the target, not current state.
+
+## Archive — M6 gate (accepted in Round 16)
 
 Entry condition: M5 accepted. Required for M6 done; same evidence format.
 
-## M6-T1. Selective activation
+### M6-T1. Selective activation
 
 `ActivationScheduler` still only promotes agents with events (`orchestrator/activation.py`). Implement the planned score:
 
@@ -26,13 +70,13 @@ Entry condition: M5 accepted. Required for M6 done; same evidence format.
 
 **Acceptance:** unit tests for each signal, anti-starvation, determinism (same input → same ACTIVE set), and budget capping; **an integration test that commits turns and then reads the stored signal back**; and a low-event scenario (e.g. 100 agents, 5 events) where the ACTIVE ratio is well below the budget (proves selectivity, not saturation). `TickReport` exposes the ratio and deferred count.
 
-## M6-T2. Batched inference
+### M6-T2. Batched inference
 
 Add the batch scheduler (`orchestrator/batching.py` or in `turn.py`): collect `AgentDecision` requests for the tick, sort by `agent_id`, send them in chunks of `batch_size`, map results by `request_id` (never by index), handle partial failures/timeouts, and preserve per-agent repair loops.
 
 **Acceptance:** the coordinator must be **wired into the tick** (not just exported): `TickEngine` uses it for `ACTIVE` turns, `TickReport.batch_ids`/`batch_partial_failures` come from real batches (no hardcoded `0`/`()`), and a pipeline-level test shows `batched(tick) == serial(tick)` for a fixed seed. **The batched request must carry the same `json_schema` as the serial path** (`AgentDecision`), and a test must assert that the batched payload contains it — today `BatchRequest` is created without it, so batched generation loses grammar/schema enforcement and only the validator catches it afterwards.
 
-## M6-T3. Scale world and measurement
+### M6-T3. Scale world and measurement
 
 - `gen-world` CLI (procedural 1 000 agents, roles, routine state machines) — `socius gen-world --agents 1000 --seed 42`;
 - `--profile scale` (1 000 agents, 100 passes, batch 16, `cognitive_budget=160`);
@@ -40,7 +84,7 @@ Add the batch scheduler (`orchestrator/batching.py` or in `turn.py`): collect `A
 
 **Acceptance:** `socius run --profile scale --agents 1000 --ticks 100` must exist and run end-to-end (today `run` has no `--agents`/`--profile`; the 371 s figure came from an ad-hoc script). Commit the bench script and its CSV/trace artefact, rerun **after** the T1 signal fix (otherwise the activation ratio is just the budget), and paste hardware + numbers. Mock-only measurements must be labelled as orchestration cost, not LLM latency.
 
-## M6-T4. CI must cover the real gates
+### M6-T4. CI must cover the real gates
 
 Current `.github/workflows/ci.yml` runs only `lint`, `typecheck`, `unit` — green checks do not cover integration, concurrency or docs drift.
 
@@ -54,7 +98,7 @@ Mark them required in branch protection. Update the stale comment in `ci.yml`.
 
 **Acceptance:** a run URL where all jobs execute and pass on `main`.
 
-## M6-T5. Gate hygiene
+### M6-T5. Gate hygiene
 
 Full suite (`unit`, `contract`, `e2e`, `integration`, `concurrency`), ruff, mypy (domain/graph/orchestrator/inference), `audit` 0 fail, README M6 row, one commit. Keep `session()` privacy and maintenance-Cypher items on the list (they are ch. 4.2 claims).
 
@@ -359,3 +403,16 @@ Residual (not an M5 blocker, note for M6/outbox): dispatch runs before `seal_tic
 Note (design, not a blocker): `strict_graph_version` makes only the first turn of a tick require an exact `graph_version`; later turns accept `>=`, relying on per-node `expected_version`. This differs from the plan’s literal C4 guard and should be stated in ch. 4.4.
 
 **M6 stays partial on T2 only.** Fix the batched `json_schema` and add the payload-equivalence assertion.
+
+
+---
+
+## Round 16 audit (commit `81d8332`)
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M6-T2 batched payload | **pass** | `BatchRequest` now carries `AgentDecision.model_json_schema(mode="validation")`; unit tests assert the schema/seed reach `generate` unchanged and the batched payload equals the serial one; integration test inspects the engine’s batched calls |
+| M6-T5 hygiene | **pass** | 169 unit/contract/e2e, 40 integration, 6 concurrency; ruff/mypy/audit clean; clean-clone audit fixed by unlinking the untracked `.pages`/`.pdf` |
+| M6-T4 CI | **accepted with provenance note** | all six jobs owner-reported green; clean-clone simulation reproduces every job locally; run URL still not recorded (private repo, unauthenticated API) |
+
+**M6 accepted.** M7 gate is the active contract. Design deviation recorded: only the first turn of a tick requires an exact `graph_version`; later turns accept `>=` with per-node CAS (thesis ch. 3 updated, DOCX rebuilt).
