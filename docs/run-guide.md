@@ -130,7 +130,29 @@ committed turns=... degraded=...
 
 A remote run with correct timeouts should have `degraded` near zero. If every turn is degraded, raise `TTFT_BUDGET_MS`/`LLM_TIMEOUT_MS` or check the API key.
 
-## 7. Inspect what happened
+## 7. Watch it live
+
+`socius run` is batch: it prints a summary at the end and writes one JSONL record per tick. To watch it while it runs, use two terminals:
+
+```bash
+# terminal 1
+uv run socius run --scenario demo --ticks 50 --out traces/live
+
+# terminal 2 (follows the append-only trace)
+uv run python scripts/watch_trace.py traces/live/demo-42/trace.jsonl --follow
+```
+
+Add `--from-start` to print the ticks already written. The output shows tick, status, ACTIVE count, degraded flag, commands, and per-agent action/attempts/context/TTFT/errors.
+
+For the graph, keep Neo4j Browser open and re-run a query after a few ticks (there is no push-based graph view); for example:
+
+```cypher
+MATCH (a:Agent)-[r:LOCATED_IN]->(l:Location) WHERE r.valid_to_tick IS NULL RETURN a, r, l
+```
+
+The trace is append-only; use a fresh `--out` directory per run, or the live viewer will show both runs.
+
+## 8. Inspect what happened
 
 ```bash
 # per-tick view: agent, action, attempts, degraded, context tokens, commands
@@ -154,7 +176,7 @@ MATCH (a:Agent)-[r:LOCATED_IN]->(l:Location) WHERE r.valid_to_tick IS NULL RETUR
 MATCH (f:Fact) WHERE f.truth = 'claim' RETURN f.key, f.predicate, f.statement;
 ```
 
-## 8. Repeatable runs / reset
+## 9. Repeatable runs / reset
 
 ```bash
 # wipe the graph and reseed
@@ -164,7 +186,7 @@ uv run socius init-world --scenario demo --seed 42 --reset
 make down
 ```
 
-## 9. Optional: remote pilot (quality + remote TTFT)
+## 10. Optional: remote pilot (quality + remote TTFT)
 
 This starts its own throwaway Neo4j via testcontainers (Docker required), so it does **not** need `make up`:
 
@@ -174,7 +196,7 @@ uv run python bench/external_pilot.py --ticks 5 --out benchmarks/results/externa
 
 It prints provider/capabilities and writes `pilot.json` + `pilot-trace.jsonl` with turns, degraded, repair rate, context tokens, TTFT per turn. Results are marked `dirty=true` until the X1 changes are committed — they are valid for “does it work”, not for citation.
 
-## 10. Quality gates (optional but recommended)
+## 11. Quality gates (optional but recommended)
 
 ```bash
 make audit        # docs/claims/benchmark provenance; must be 0 fail
