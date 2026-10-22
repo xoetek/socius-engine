@@ -1,6 +1,6 @@
 # Implementation audit — code vs. plan vs. thesis
 
-Snapshot of the repository as of the current working tree (no commits yet). Scope: does the code match the plan, and does the thesis describe the code truthfully?
+Snapshot of the repository at `HEAD 81f347b` (audit re-run on the same tree). Scope: does the code match the plan, and does the thesis describe the code truthfully?
 
 **Verdict.** The code that exists is coherent and matches the design, but the repository is at **M0–M2** (contracts, graph layer, retrieval, migration/seed, event queue, activation skeleton, tick skeleton, CLI `db`/`init-world`/`run`). The thesis chapter 4 and the README describe **M2–M8** as if finished. They are not wrong as a *target*, but they are not accurate as a *description* yet.
 
@@ -13,6 +13,7 @@ Snapshot of the repository as of the current working tree (no commits yet). Scop
 | `domain/` contracts, enums, ontology, predicates, task FSM, errors, IDs | implemented | `src/socius_engine/domain/*` (≈1 300 LOC), 94 tests total |
 | `graph/` connection, migrations, seed, repository, retriever, budget, serializer, snapshot, dialect, query templates | implemented (writer partial) | `V001–V007` migrations, `C01–C14` checks, `T1/T2/T5/T9` write templates |
 | `orchestrator/` event queue, activation, tick engine | **skeleton** | `tick_engine._turn` returns `WAIT` when no inference, `NotImplementedError` otherwise; activation only handles event-triggered ACTIVE |
+| `orchestrator/` gatekeeper, validators, executor, `conflict_suite` | **code complete, unverified** | 6 race scenarios written, parametrised ×20; no run (Docker/testcontainers unavailable) |
 | `simulation/` adapter protocol/ABC, `NullAdapter`, seeded RNG | partial | no `ScriptedAdapter`, no procedural world generator |
 | `inference/`, `api/`, `adapters/` | **empty packages** | no client, no routes, no Neo4j/llama adapters |
 | CLI | partial | `db`, `init-world`, `run`; `gen-world`, `replay`, `conflict-test`, `bench`, `view` missing |
@@ -23,9 +24,9 @@ Positive checks: determinism primitives are in place (`derive_seed`, `rand_key`,
 
 ## 2. Environment blockers (P0)
 
-1. **No working toolchain here.** No `uv`, no Python ≥ 3.11; `.venv` is Python 3.9 and lacks `testcontainers` → `pytest` fails at collection (`ModuleNotFoundError`). The project declares `requires-python = ">=3.11"`.
+1. **Toolchain is now recorded but not reproducible in this shell.** `uv.lock` is committed (`requires-python >=3.11`, dev group included) and CI uses `--frozen`; however no `uv` binary and no Python 3.11 exist in this environment, and `.venv` is Python 3.9 without `testcontainers`. The agent reports `uv 0.13.5` + `3.11.17`; that run is **reported, not reproduced** here.
 2. **CI cannot pass on a clean checkout.** `.github/workflows/ci.yml` runs `uv sync --frozen`, but `uv.lock` is in `.gitignore` (and does not exist). Either commit the lockfile (recommended) or drop `--frozen`.
-3. **No commits.** `git log` → "does not have any commits yet"; the whole tree is untracked, so there is no baseline to diff against or to tag as M2.
+3. ~~No commits~~ — baseline exists (`81f347b`, amended from `62db1e0`). Amendments rewritten while answering make cited hashes unstable (see Round 2).
 
 ## 3. Configuration / deployment drift
 
@@ -37,7 +38,8 @@ Positive checks: determinism primitives are in place (`derive_seed`, `rand_key`,
 | `ui` build context `./ui` missing | `docker-compose.yml` | `--profile viewer` fails |
 | System 2 points at the same `:8080` with a different model alias | `.env.example` | one llama.cpp container serves one model; S1/S2 split not operational |
 | 3 different context/call budgets | thesis Tab. 3.9 (1 200/3 200, 160 calls), plan B (2 048), code `max_context_tokens=1800`, `Budget.max_tokens=1200`, `cognitive_budget=64` | the thesis cannot be verified against a single source of truth |
-| `GraphRepository.session()` and `Writer.session()` are public | graph layer | thesis 4.2 claims "no generic query API"; a caller can still run arbitrary Cypher. Make them private and/or enforce `socius_ro`/`socius_rw` users (plan A §1.1), which compose does not create |
+| `GraphRepository.session()` and `Writer.session()` are public (still) | graph layer | thesis 4.2 claims "no generic query API"; a caller can still run arbitrary Cypher. `session()` remains public; DB-role split is a documented deviation, not an enforcement |
+| System 2 uses the same `:8080` endpoint as System 1 | `.env.example`, settings | one llama.cpp process serves one model; the S1/S2 split is not operational yet (M4) |
 | CLI maintenance code runs Cypher directly (`reset`, count) | `cli/commands/common.py` | audit warns: move to `graph/seed.py` so "only `graph/` speaks Cypher" stays literally true |
 
 ## 4. README accuracy
@@ -70,6 +72,54 @@ Positive checks: determinism primitives are in place (`derive_seed`, `rand_key`,
 | 5.3 contribution "selektywna aktywacja i partie czynią 1 000 agentów wykonalnymi" | not demonstrated | requires the M6 experiment |
 
 The thesis is internally consistent (requirements → design → verification structure), and the *design* chapters 2–3 are accurate. The risk is concentrated in ch. 4.7–5: they currently read as a completed implementation with measurements to be filled in, while the implementation is at M2.
+
+## 5a. Round 1 verification — answers vs. tree (commit `62db1e0`)
+
+The implementation agent answered `docs/audit-questions.md` in `docs/audit-answer.md`. Re-audit at the same tree: `audit` → **0 fail, 10 warn**; `pytest tests/unit tests/contract tests/e2e` → **100 passed**, but on **Python 3.9** (`.venv`), not the declared 3.11, and with integration/concurrency unexecutable (no `testcontainers`/Docker); `ruff`/`mypy` unproven.
+
+| Q | Claim | Verification |
+|---|---|---|
+| 1 | no uv/3.11; lock missing; CI switched to plain `uv sync` | confirmed; lockfile gap remains (audit now warns `lock`) |
+| 2 | 100 tests pass; lint/typecheck unproven | confirmed, but the run is 3.9 and excludes the DB suite |
+| 3 | baseline `62db1e0`, one commit per milestone | confirmed |
+| 4 | public `session()`; 2 write-path offenders | confirmed (`cli/commands/common.py`, `orchestrator/conflict_suite.py`) |
+| 5 | T1/T2/T3/T5/T6/T7/T8/T9 + L1–L3; `NotImplementedError` for promote/retract/create_task/transfer | confirmed (`writer.py:172`) |
+| 6 | `_TurnAudit` uniqueness + replay pre-check | code confirmed (`V008`, `writer.py:106-112`); test unexecuted |
+| 7 | tick engine not wired; `run` writes nothing | confirmed |
+| 8 | single managed tx per turn; validation before tx | code confirmed; no passing DB test |
+| 9 | leases, version guards, 3 attempts, 6 scenarios | code confirmed; **0 runs** |
+| 10 | budgets unreconciled | confirmed (audit warn) |
+| 11 | inference package empty; no engine deps | confirmed |
+| 12–16 | provider/grammar/batch/TTFT/remote guard not implemented | confirmed |
+| 17 | seed/order/digest exist; replay CLI missing | confirmed |
+| 19 | activation = events only | confirmed |
+| 21 | contract tests cover `NullAdapter` only | confirmed |
+| 22 | CLI: `db`, `init-world`, `run`, `conflict-test`; only `run` works without Docker | confirmed |
+| 23 | ro/rw in "`.env`-parsed Settings" | **inaccurate** — `Settings` has no such fields; extra env is ignored |
+| 25 | validators produce `E_*`; audit written only on commit | confirmed |
+| 26 | ch. 4 partially/not-yet per subsection | accurate |
+| 29 | 3 `NotImplementedError` left | confirmed |
+| 30 | M3 acceptance not passing | accurate |
+
+**Contradictions / process issues**
+
+- Commit message claims "M0-M3 … gatekeeper + ACID", while M3 is partial and no DB test has run. Do not claim a milestone before its acceptance test passes.
+- Switching CI from `--frozen` to `uv sync` cleared the audit FAIL but not the reproducibility gap: still no lockfile and no 3.11 run.
+- "100 passed" is a Python 3.9 subset; `requires-python >= 3.11` and the DB suite are untested.
+
+**Still open:** Docker-backed M3/integration suite; budgets (1 200/1 800/64/160); public `session()`; write-path offenders; S2 same endpoint; M4+.
+
+### Round 2 — PO directives (HEAD `81f347b`)
+
+| Directive | Claim | Verification |
+|---|---|---|
+| uv.lock + Python 3.11 | uv 0.13.5 / 3.11.17 installed; lock committed; `uv sync --frozen`; 100 passed; 74 lint + 79 type errors fixed | **partially verified**: `uv.lock` is committed and CI uses `--frozen`; no `uv`/3.11 binary in this environment, so the run and the lint/typecheck fixes are reported, not reproduced |
+| M3 acceptance | Docker unavailable; README stays "partial" | confirmed: no Docker daemon, concurrency suite still unexecuted |
+| Q23 DB roles | removed the 4 vars; documented the single-admin deviation | confirmed (`.env.example:7`, `README.md:42`) |
+| Commit hygiene | one amended commit `045c957` with `audit-answer.md` | **stale hash**: `045c957` was amended away; HEAD is `81f347b` (contains `uv.lock`, `audit-answer.md`, env/README fixes). The answer file still says CI uses plain `uv sync` in Q1, contradicting the actual `--frozen` |
+| `make audit` 0 fail | 0 fail, 9 warn | confirmed |
+
+**Verdict on Round 2:** the two substantive blockers that could be fixed without Docker (lockfile/toolchain record, Q23) are fixed, and the milestone claim is now honest ("Docker-gated"). Remaining issues are consistency of the written record (stale hash, stale Q1 sentence) and the still-unexecuted acceptance suite. `session()` public, budgets, write-path offenders, same-endpoint S2 and M4+ remain open.
 
 ## 6. Continuous audit
 
