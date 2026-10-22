@@ -199,6 +199,12 @@ M4 is still **partial**; README corrected. Details and required tests are in `ne
 
 29 inference tests / 129 total pass; ruff/mypy/audit clean. The slow-tail regression and the body-stall abort are fixed (0.502 s tail succeeds; 0.101 s stall aborts). T3/T4/T5/T6 remain green. One narrow T1 gap: the TTFT budget does not cover the response-header wait — with `ttft_deadline_ms=100`, a server that delays headers by 0.5 s returns after **0.502 s**. Wrap `client.send(...)` in `wait_for`, or state that the deadline starts at headers.
 
+### Round 10 — M4 accepted (commit `344ef09`)
+
+Delayed headers now abort at 0.101 s (was 0.502 s); body stalls at 0.101 s; a fast first token with a 0.5 s tail succeeds in 0.502 s; warm-up rejects `{}` with the real validator; canaries and degradation stay green. 31 inference / 131 total tests, ruff/mypy/audit clean.
+
+**M4 is done.** The active contract is now the **M5 gate** in `next-gate.md` (turn pipeline wiring, context builder/budget, System 2, task lifecycle). `session()` privacy, maintenance Cypher and M6+ remain open.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
