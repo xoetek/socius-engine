@@ -700,3 +700,38 @@ uv run pytest tests/integration                   → 40 passed
 uv run pytest tests/concurrency                   → 6 passed (120 runs)
 ruff clean (96 files) / mypy --strict clean (43 files) / make audit → 0 fail, 7 warn, 6 info
 ```
+
+---
+
+## Round 17 — CI readiness verified by clean-clone simulation (push at `411bd7a`)
+
+The repository is pushed (`origin/main` = `411bd7a`). The GitHub API returns **404 for
+`/repos/xoetek/socius-engine`** because the repository is **private** and this sandbox is
+unauthenticated, so I cannot read the workflow run or paste a run URL. That single piece of T4
+evidence still needs you (see below).
+
+Instead of guessing, I reproduced every CI job against a **clean clone** (`git clone` →
+`uv sync --frozen`), which is what the runner does:
+
+```
+$ git clone …/socius-engine /tmp/ci-sim && cd /tmp/ci-sim   # HEAD 411bd7a
+$ uv sync --frozen                                          # resolves from the committed lock
+-- lint        ruff check .                → All checks passed!
+-- lint        ruff format --check .       → 96 files already formatted
+-- typecheck   mypy --strict (4 packages)  → Success: no issues found in 43 source files
+-- unit        pytest tests/unit --cov-fail-under=60 → 65.07 % (gate 60 %)
+-- audit       python3 tools/audit_repo.py → 0 fail
+-- integration pytest tests/integration    → 40 passed  (testcontainers + Docker)
+-- concurrency pytest tests/concurrency    → 6 passed   (120 runs)
+```
+
+**This found a genuine CI failure before it happened.** The clean clone failed the audit job with
+two FAILs: `docs/plan/README.md` linked to `praca inzynierska Marcin Nisio.pages` and the Gemini
+`.pdf`, both deliberately gitignored — so the links were broken in any fresh checkout. Fixed by
+replacing them with plain-text references that say the archives are untracked and that
+`docs/thesis/*.md` + the DOCX are the tracked sources (commit `411bd7a`, pushed). The local audit
+never caught it because those files exist in this working tree.
+
+To confirm the runner: open **Actions → ci** on the repository and paste the run URL (or run
+`gh run list --limit 5` / `gh run view --log-failed` if you have the CLI authenticated). If any job
+is red, the failing step output is the next artefact to hand me.
