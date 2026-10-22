@@ -474,7 +474,7 @@ def check_secrets(report):
         r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
     ]
     for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in {".git", ".venv", "__pycache__", "traces"}]
+        dirs[:] = [d for d in dirs if d not in {".git", ".venv", ".runtime", "__pycache__", "traces", ".mypy_cache", ".ruff_cache", ".pytest_cache"}]
         for name in files:
             if not name.endswith((".py", ".md", ".yml", ".yaml", ".toml", ".env", ".example")):
                 continue

@@ -14,7 +14,20 @@ This is the practical, copy-paste guide. No GUI: the output is the CLI, the trac
 cd /path/to/socius-engine
 ```
 
-## 1. Install uv (skip if `uv --version` works)
+## 1. uv: bundled runtime or install
+
+This repo may contain a **local, git-ignored runtime** in `.runtime/` (uv + CPython 3.11). If present,
+you need neither system Python nor a global uv:
+
+```bash
+. scripts/use-runtime.sh      # puts .runtime/bin on PATH and points uv at the local Python/cache
+uv --version
+```
+
+The Makefile also detects it automatically (`UV := $(command -v uv || echo $(CURDIR)/.runtime/bin/uv)`),
+so `make audit`, `make init-world`, `make test` work without sourcing anything.
+
+Otherwise install uv (it brings its own Python 3.11):
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
