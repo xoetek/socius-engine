@@ -4,15 +4,64 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **M4 accepted** (Round 10). Current gate: **M5 — turn cycle wiring, context budget, System 2** (see “M5 gate” below; the M4 tasks remain as the archive).
+Status: **M5 accepted** (Round 13). Current gate: **M6 — batching, activation, scale + CI truth** (see “M6 gate” below; M5/M4 remain as archives).
 
 ---
 
-# M5 gate — turn cycle, context budget, System 2
+---
+
+# M6 gate — batching, activation, scale, CI
+
+Entry condition: M5 accepted. Required for M6 done; same evidence format.
+
+## M6-T1. Selective activation
+
+`ActivationScheduler` still only promotes agents with events (`orchestrator/activation.py`). Implement the planned score:
+
+- inputs: event priority, task due proximity, mood/relationship delta, proximity to other agents, ticks since last decision;
+- `next_think_tick` scheduling and an anti-starvation floor (`max_silence_ticks`);
+- deterministic ordering and a recorded reason per agent;
+- caps: `cognitive_budget` (160) and `max_silence_ticks` from settings.
+
+**Acceptance:** unit tests for each signal, anti-starvation, determinism (same input → same ACTIVE set), and budget capping. `TickReport` exposes the activation ratio and deferred count.
+
+## M6-T2. Batched inference
+
+Add the batch scheduler (`orchestrator/batching.py` or in `turn.py`): collect `AgentDecision` requests for the tick, sort by `agent_id`, send them in chunks of `batch_size`, map results by `request_id` (never by index), handle partial failures/timeouts, and preserve per-agent repair loops.
+
+**Acceptance:** test with a mock batch client: `batched(tick) == serial(tick)` for a fixed seed; partial failure retries only the failed items; out-of-order completion maps correctly; batch composition is recorded (`batch_id`) in `TickReport`. No regression of the single-turn tests.
+
+## M6-T3. Scale world and measurement
+
+- `gen-world` CLI (procedural 1 000 agents, roles, routine state machines) — `socius gen-world --agents 1000 --seed 42`;
+- `--profile scale` (1 000 agents, 100 passes, batch 16, `cognitive_budget=160`);
+- measure: wall clock for 100 passes, `calls/tick`, `ACTIVE` ratio, p95 tick, degraded turns, peak VRAM.
+
+**Acceptance:** run the scale profile end-to-end and paste the numbers together with the hardware; if it does not meet ≤30 min, report the measured curve (throughput vs activation) rather than a claim. No fabricated numbers.
+
+## M6-T4. CI must cover the real gates
+
+Current `.github/workflows/ci.yml` runs only `lint`, `typecheck`, `unit` — green checks do not cover integration, concurrency or docs drift.
+
+Add jobs:
+
+- `integration`: `uv sync --frozen` + `uv run pytest tests/integration -q` (ubuntu runners have Docker; testcontainers works);
+- `concurrency`: `uv run pytest tests/concurrency -q` (6 × 20);
+- `audit`: `python3 tools/audit_repo.py`.
+
+Mark them required in branch protection. Update the stale comment in `ci.yml`.
+
+**Acceptance:** a run URL where all jobs execute and pass on `main`.
+
+## M6-T5. Gate hygiene
+
+Full suite (`unit`, `contract`, `e2e`, `integration`, `concurrency`), ruff, mypy (domain/graph/orchestrator/inference), `audit` 0 fail, README M6 row, one commit. Keep `session()` privacy and maintenance-Cypher items on the list (they are ch. 4.2 claims).
+
+## Archive — M5 gate (accepted in Round 13)
 
 Entry condition: M4 accepted. Everything below is required to mark M5 done. Same evidence format.
 
-## M5-T1. Wire the turn pipeline into `TickEngine`
+### M5-T1. Wire the turn pipeline into `TickEngine`
 
 `TickEngine._turn` still raises `NotImplementedError` for an `ACTIVE` agent when an inference port is present (`orchestrator/tick_engine.py:131`), and `socius run` attaches no repository/writer.
 
@@ -30,31 +79,31 @@ Implement, per `ACTIVE` agent, in the tick's deterministic order:
 
 **Acceptance (integration, Neo4j):** 20-tick demo with a mock inference backend: every `ACTIVE` turn ends in COMMIT (not `WAIT`), `consistency_violations == 0`, replay of a tick is a no-op, one invalid decision produces one repair then succeeds, two invalid produce `WAIT` + `degraded` and leave the graph byte-identical. Paste the trace summary.
 
-## M5-T2. Context builder and budget
+### M5-T2. Context builder and budget
 
 Add `orchestrator/context_builder.py`: deterministic rendering of the retrieved subgraph into sections `AGENT`, `RELACJE`, `PRAWDA`, `PRZEKONANIA`, `ZADANIA`, `ZDARZENIA`, with provenance (`vis=`, `src=`, `tick=`). Ordering and truncation priority must be deterministic.
 
 **Acceptance:** unit tests with a synthetic oversized graph: rendered `estimate_tokens ≤ 1200` for S1 and `≤ 3200` **on the actual S2 path** (the synthesizer must not use its own unbounded 60-node renderer); truncation drops farthest/stalest first; two runs produce byte-identical context; no `SECRET`/unauthorised fact appears (visibility test). Record the token count in `AgentTurnReport`/trace.
 
-## M5-T3. System 2 narrator
+### M5-T3. System 2 narrator
 
 `orchestrator/synthesizer.py` + a worker: every `n` ticks (config) or after `k` new facts, run System 2 on a **snapshot**, produce a `System2Proposal` (reflection/task proposal), validate it with the same validators, commit it through the gatekeeper (never direct writes). The tick loop must never await it.
 
 **Acceptance:** test proving the tick wall time is unchanged when S2 runs; S2 proposal rejected if it tries a world-truth write; cadence test; **single in-flight S2** (second `maybe_spawn` while one runs is skipped, not a second task); task exceptions are caught/logged (no “Task exception was never retrieved”); the committed action is the reflection/`validated_actions_for(proposal)`, not a synthetic `WAIT`; **the evidence keys supplied by the proposal must be checked against the snapshot** (`E_EVIDENCE_UNRESOLVED` on a missing key, no commit), and the model's keys must not be silently replaced by the snapshot's own key list.
 
-## M5-T4. Task lifecycle
+### M5-T4. Task lifecycle
 
 Ensure `BEGIN_TASK`/`COMPLETE_TASK`/claim map to T5/T6 with `open → in_progress → done`, invalid transitions rejected (`domain/task_fsm.py` + validator), and the graph transition is attributable to a `turn_id`.
 
 **Acceptance:** unit FSM tests + one integration test per transition; illegal transition → `E_TASK_TRANSITION` (or documented code), no write.
 
-## M5-T5. System 2 endpoint and provider config
+### M5-T5. System 2 endpoint and provider config
 
 `.env.example` points System 2 at the same `:8080` with a different model alias; one llama.cpp process serves one model.
 
 **Decision required:** either a second provider endpoint/service on `:8081`, or document the same-model fallback and set `LLM_SYSTEM2_MODEL_ALIAS` accordingly. Whichever you choose, the config, compose, README and thesis 3.8 must agree.
 
-## M5-T6. Gate hygiene
+### M5-T6. Gate hygiene
 
 - `uv run pytest tests/unit tests/contract tests/e2e tests/integration -q` green (Docker via `DOCKER_HOST`), concurrency suite unchanged.
 - `ruff`, `ruff format --check`, `mypy --strict` (domain, graph, orchestrator, inference) green.
@@ -140,7 +189,7 @@ Wiring inference into `TickEngine` was explicitly out of the M4 gate and is now 
 
 ---
 
-## Open repo-wide items (not M5 blockers, do not lose them)
+## Open repo-wide items (not M6 blockers, do not lose them)
 
 | Item | Where | Owner action |
 |---|---|---|
@@ -260,3 +309,16 @@ Re-ran on 3.11 with Docker: 143 unit/contract/e2e, 32 integration, 6 concurrency
 148 unit/contract/e2e, 34 integration, 6 concurrency pass; ruff/mypy/audit clean. **M5 remains partial on T3 evidence only.**
 
 Residual (not an M5 blocker, note for M6/outbox): dispatch runs before `seal_tick` and its failure is unhandled — a raising adapter aborts the tick after per-turn commits, leaving graph ahead of the environment.
+
+
+---
+
+## Round 13 audit (commit `5355a39`)
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| T3 evidence | **pass** | model `evidence_keys` preserved; `_evidence_resolves(keys, ctx)` checks every key against snapshot nodes; missing key → `E_EVIDENCE_UNRESOLVED`, 0 gatekeeper calls, no commit; empty claim falls back to snapshot evidence |
+| Dispatch ordering | **pass** | `seal_tick` before dispatch; adapter failure → `dispatch_failures=3`, `degraded=True`, tick still COMMITs |
+| Regression | **pass** | 151 unit/contract/e2e, 35 integration, 6 concurrency (120 runs), ruff/mypy/audit clean |
+
+**M5 accepted.** M6 gate (activation, batching, scale, CI) is now the active contract. Open residual: dispatch failure has no retry/outbox (counted and degraded only).
