@@ -831,3 +831,37 @@ ruff clean (102 files) / mypy --strict clean (43 files) / make audit → 0 fail,
 
 **M7-T6**: the CI run URL is the only item I cannot produce (private repo, unauthenticated API);
 please paste it after the push.
+
+---
+
+## Round 20 — M7 complete: CI green (reported)
+
+The project owner reports **all CI jobs green** for the pushed M7 history (`6b38991`).
+Provenance is the same as M6: the repository is private and this sandbox is unauthenticated, so the
+run URL cannot be fetched here — please paste it so the audit can attach first-hand evidence.
+
+**M7-T6 final gate (this tree):**
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 186 passed
+uv run pytest tests/integration                   → 40 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff check . / ruff format --check                → clean (102 files)
+mypy --strict … domain graph orchestrator inference → Success (43 files)
+make audit                                        → 0 fail, 4 warn, 6 info
+```
+
+README M7 row → **done** in the same commit. Tracked evidence:
+`benchmarks/evidence/{run-1,run-2,run-3}/trace.jsonl`, `summary.json` (3 × 50 ticks,
+`digests_match=true`, `commands_match=true`, `consistency_violations=0`), plus `benchmarks/scale.json`.
+
+**Remaining warnings (4), all carried items, none an M7 blocker:**
+
+1–2. optional viewer paths (`infra/docker/api.Dockerfile`, `ui/`) — the browser viewer is explicitly
+optional and not a thesis deliverable;
+3. `cli/commands/common.py` executes maintenance Cypher (reset/count) outside `graph/`;
+4. `docs`/`tools` are excluded from ruff (prose + thesis conversion script).
+
+**Open for M8 (next gate, awaiting the auditor's criteria):** real-provider TTFT/VRAM measurement
+and the 30-run benchmark matrix (`socius bench`, currently gated); `session()` privacy + DB roles;
+maintenance Cypher relocation; thesis ch. 4/5 still describe the target rather than current state.
