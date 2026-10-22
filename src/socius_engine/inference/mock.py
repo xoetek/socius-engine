@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .capabilities import InferenceCapabilities
+from .capabilities import InferenceCapabilities, InferenceOutcome
 
 __all__ = ["MockInference"]
 
@@ -33,10 +33,9 @@ class MockInference:
         seed: int | None = None,
         json_schema: Mapping[str, Any] | None = None,
         grammar: str | None = None,
-    ) -> str:
-        if not self._responses:
-            return "{}"
-        return self._responses.pop(0)
+    ) -> InferenceOutcome:
+        content = self._responses.pop(0) if self._responses else "{}"
+        return InferenceOutcome(content=content, attempts=1, ttft_ms=1)
 
     async def probe(self) -> InferenceCapabilities:
         return self._capabilities

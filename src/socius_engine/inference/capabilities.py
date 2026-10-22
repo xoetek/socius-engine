@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["InferenceCapabilities", "CapabilityError"]
+__all__ = ["InferenceCapabilities", "InferenceOutcome", "CapabilityError"]
 
 
 class InferenceCapabilities(BaseModel):
@@ -15,6 +15,16 @@ class InferenceCapabilities(BaseModel):
     supports_json_schema: bool = False
     supports_grammar: bool = False
     warmup_ttft_ms: int | None = None
+
+
+class InferenceOutcome(BaseModel):
+    """A successful generation: content plus attempts and time-to-first-token (T1/T2)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    content: str
+    attempts: int = Field(ge=1)
+    ttft_ms: int | None = None
 
 
 class CapabilityError(RuntimeError):
