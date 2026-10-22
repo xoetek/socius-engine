@@ -513,3 +513,27 @@ Note (design, not a blocker): `strict_graph_version` makes only the first turn o
 | M8-T5 thesis | **partial** | tables 4.4–4.6 filled from artefacts and DOCX rebuilt, but ch. 4.7.4–4.7.6 and ch. 5 still contain “Tabela … zawiera miejsce na wyniki” / “zostały zaplanowane” sentences; ch. 5 RQ3 said “dla 200 i 1000” while listing 50 too. Fixed in the text; requires rebuild |
 
 **M8 stays partial on T3/T5 traceability.** Track the results, rerun the matrix at a clean HEAD, and the numbers become citable.
+
+
+---
+
+## Round 23 audit (CI green recorded; M8-T3/T5 still open)
+
+**CI provenance.** The project owner reports that after pushing, **all GitHub checks are green**. This is recorded as owner-confirmed evidence; the run URL is still not pasted (private repo), so it is not first-hand in this document.
+
+**What CI green does not cover.** The audit job (until now) did not check whether the numbers cited by the thesis come from *tracked* artefacts. I added that check:
+
+- every `benchmarks/results/...` path cited in `docs/thesis/*.md` must exist **and be tracked**;
+- benchmark summaries must be stamped with one commit and `dirty=false`.
+
+Result on the current tree:
+
+```
+FAIL bench  thesis cites an untracked benchmark artefact  benchmarks/results/summary.csv
+WARN bench  stamped a18669f, HEAD 9300eda…; rerun at a clean HEAD
+```
+
+So M8 remains open on the same two items:
+
+1. rerun `socius bench` and `bench/scale.py` at a clean HEAD (stamp the current commit, `dirty=false`);
+2. commit `benchmarks/results/summary.csv`, `summary.json`, `ablations/summary.csv` (the directory is now trackable), then rebuild the thesis artefacts/DOCX if any number changes.

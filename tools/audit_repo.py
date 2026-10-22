@@ -289,6 +289,52 @@ def check_lockfile(report):
         report.warn("lock", "uv.lock is missing; CI resolves floating versions (not reproducible)")
 
 
+
+def _git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def check_bench_artifacts(report):
+    """Thesis numbers must point at tracked benchmark artefacts, not local leftovers."""
+    if _git("rev-parse", "--verify", "HEAD").returncode != 0:
+        report.warn("bench", "no git history; cannot verify benchmark provenance")
+        return
+
+    cited = set()
+    thesis_dir = os.path.join(ROOT, "docs", "thesis")
+    for name in os.listdir(thesis_dir):
+        if not name.endswith(".md"):
+            continue
+        text = open(os.path.join(thesis_dir, name), encoding="utf-8").read()
+        cited |= set(re.findall(r"benchmarks/results/[A-Za-z0-9_./-]+", text))
+
+    for rel in sorted(cited):
+        if not exists(rel):
+            report.fail("bench", "thesis cites a missing benchmark file", rel)
+            continue
+        if _git("ls-files", "--error-unmatch", rel).returncode != 0:
+            report.fail("bench", "thesis cites an untracked benchmark artefact", rel)
+
+    head = _git("rev-parse", "HEAD").stdout.strip()
+    for rel in ("benchmarks/results/summary.csv", "benchmarks/results/ablations/summary.csv"):
+        if not exists(rel):
+            continue
+        import csv as _csv
+
+        rows = list(_csv.DictReader(open(rel, encoding="utf-8")))
+        if not rows:
+            report.warn("bench", "empty benchmark summary", rel)
+            continue
+        commits = {row.get("commit", "") for row in rows}
+        if len(commits) != 1:
+            report.warn("bench", "rows stamped with different commits", rel)
+        stamped = next(iter(commits))
+        if stamped and stamped != head:
+            report.warn("bench", "stamped %s, HEAD %s; rerun at a clean HEAD" % (stamped, head), rel)
+        if any((row.get("dirty") or "").lower() in {"1", "true", "yes"} for row in rows):
+            report.fail("bench", "benchmark rows produced from a dirty tree", rel)
+
+
 def check_ci(report):
     ci = read(".github/workflows/ci.yml")
     if "--frozen" in ci:
@@ -428,6 +474,7 @@ def main(argv=None):
         check_budgets,
         check_single_write_path,
         check_lockfile,
+        check_bench_artifacts,
         check_ci,
         check_milestones,
         check_stubs,

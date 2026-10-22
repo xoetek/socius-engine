@@ -241,6 +241,10 @@ Evidence rebuilt on `ScriptedAdapter` with a context-aware script: 3 identical 5
 
 192 unit/contract/e2e, 44 integration, 6 concurrency pass; ruff/mypy/audit clean. T1 (consistency CLI + injected corruption) and T2 (baselines through the real context seam, documented hashing embedder) verified; T4 is a documented hardware blocker. **T3/T5 partial**: benchmark summaries are gitignored (thesis cites untracked files) and stamped `commit=a18669f`, which predates the bench code; several thesis sentences still say “miejsce na wyniki”/“zaplanowane”. `.gitignore` now tracks summaries, stale wording fixed, DOCX rebuilt — the agent must rerun the matrix at a clean HEAD and commit the artefacts.
 
+### Round 23 — CI green recorded; benchmark provenance enforced
+
+Owner-confirmed: all GitHub checks green after the push (URL not provided). The audit now verifies that every `benchmarks/results/...` file cited by the thesis is **tracked** and that summaries are stamped with one commit and `dirty=false`. Current tree: `FAIL bench` — `benchmarks/results/summary.csv` is untracked; `WARN bench` — stamped `a18669f`, HEAD is later. M8 stays partial exactly on T3/T5 traceability; T1/T2 pass, T4 is a documented hardware blocker.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
