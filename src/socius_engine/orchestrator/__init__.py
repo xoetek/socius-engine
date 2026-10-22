@@ -9,6 +9,8 @@ from __future__ import annotations
 from .activation import ActivationScheduler, AgentSignals
 from .batching import BatchCoordinator, BatchItem, BatchOutcome, BatchRequest
 from .conflict_suite import SCENARIOS as CONFLICT_SCENARIOS
+from .consistency import RULES as CONSISTENCY_RULES
+from .consistency import CheckReport, ConsistencyChecker
 from .context_builder import S1_BUDGET, S2_BUDGET, BuiltContext, ContextBuilder
 from .event_queue import EventQueue
 from .executor import ActionExecutor
@@ -29,6 +31,9 @@ __all__ = [
     "EventQueue",
     "GrammarValidator",
     "SemanticValidator",
+    "ConsistencyChecker",
+    "CheckReport",
+    "CONSISTENCY_RULES",
     "ContextBuilder",
     "BuiltContext",
     "S1_BUDGET",
