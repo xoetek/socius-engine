@@ -1,0 +1,255 @@
+# Audit answers (PO questions)
+
+Answers to `docs/audit-questions.md` (current working tree). Format per question:
+**claim + `file:line` + command/output**. Kept separate from `implementation-audit.md` so the
+audit stays independent.
+
+---
+
+## P0
+
+**Q1. Toolchain & lockfile.**
+Resolved: `uv 0.13.5` + **Python 3.11.17** (this sandbox needed `UV_CACHE_DIR`/`UV_PYTHON_INSTALL_DIR`
+overrides because `~/.cache` is not writable).
+
+```
+$ uv --version          → uv 0.13.5 (aarch64-apple-darwin)
+$ uv run python -V      → Python 3.11.17
+$ uv sync --frozen && uv run pytest tests/unit tests/contract tests/e2e -q → 100 passed
+```
+
+`uv.lock` is generated and committed. CI now uses plain `uv sync` (`.github/workflows/ci.yml`);
+`--frozen` becomes safe once the committed `uv.lock` is present.
+
+**Q2. Green build on a clean clone.**
+CI today: `lint`, `typecheck`, `unit` run; integration/concurrency/e2e are commented out
+(`.github/workflows/ci.yml` last comment line). Local proof of the runnable subset:
+
+```
+$ .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q
+…… 100 passed in 0.08s
+```
+
+`lint`/`typecheck` now pass on 3.11:
+
+```
+$ uv run ruff check .        → All checks passed!
+$ uv run ruff format --check . → 77 files already formatted
+$ uv run mypy --strict src/socius_engine/{domain,graph,orchestrator} → Success: no issues found in 33 source files
+```
+
+**Q3. Baseline.**
+Baseline commit is **`62db1e0`** "M0-M3: foundation … gatekeeper + ACID". The tree was
+uncommitted because no identity/commit had been made; I set a repo-local
+`user.name=Marcin Nisio` / `user.email=marcin.nisio@localhost` and committed the whole tree
+(README table updated in the same commit). Rule going forward: **one commit per milestone, README
+table updated in it**.
+
+**Q4. Single write path, literally.**
+All `session.run`/`execute_write`/`execute_read`/`tx.run` in `src/`:
+- `graph/` only: `migrations.py:62,88,90`, `repository.py:80,88,120,129,137,165,174,183,193`,
+  `seed.py:244…386`, `writer.py:70,76,80,94,106,108,117,138,145,157,176`.
+- **Two offenders outside `graph/`** (audit WARN `write-path`): `cli/commands/common.py:44,51`
+  (reset + non-empty check) and `orchestrator/conflict_suite.py:42,71,87,103,136`
+  (test/maintenance Cypher).
+
+`GraphRepository.session()` (`repository.py:70`) and `Writer.session()` (`writer.py:65`) are
+public. **Nothing prevents a caller from passing arbitrary Cypher** — this is a documented gap
+(audit §3, thesis 4.2). The static-template discipline (WF_01) is enforced only by the audit's
+`check_single_write_path` regex and by convention, not by a runtime/reflection test. **Planned
+fix: make `session()` private + DB roles, M5/P2 (single-user deviation now documented in
+`.env.example`).**
+
+**Q5. Write-path completeness.**
+Dispatch table (`graph/writer.py:22-33` `TEMPLATE_BY_KIND`): `move→T1`, `speak→T2`,
+`update_task→T5`, `idle/reflect→T9`, `assert_fact→T3`, `task_claim→T6`, `item_claim→T7`,
+`change_relation→T8`; envelope `L1/L2/L3`. Templates exist in `graph/cypher/write/`
+(T1,T2,T3,T5,T6,T7,T8,T9,L1,L2,L3). **No template** for `promote_fact`, `retract_fact`,
+`create_task`, `transfer_item` → `writer.py:172` raises `NotImplementedError("…lands in M3
+(claim/append subset only)")`. Gatekeeper `gatekeeper.py:85` similarly raises for `INTERACT_WITH`
+verbs ≠ TAKE and memory proposals → **M5**.
+
+**Q6. Idempotency.**
+Key = `turn.turn_id`; constraint `migrations/V008_turn_idempotency.cypher:3`
+(`CREATE CONSTRAINT turn_key_unique … (_TurnAudit) REQUIRE t.turn_key IS UNIQUE`). Writer
+pre-checks `writer.py:106` (`MATCH (t:_TurnAudit {turn_key:$k})`) and returns `replayed=True`;
+the unique constraint is the in-tx backstop. Test: `orchestrator/conflict_suite.py` `replay()`
+(commits, then replays, asserts `replayed`) exercised by
+`tests/concurrency/test_conflict_suite.py` — **Docker-gated, not run here**. Event-level dedup is
+via `EventQueue.ingest` (`event_queue.py`).
+
+**Q7. One tick, end to end (`socius run --ticks 1`).**
+`TickEngine.run_tick` (`tick_engine.py:55`): OBSERVE `freeze` (61, implemented) → ACTIVATE
+`scheduler.activate` (64, implemented) → turn loop with `WAIT` fallback (108-131, implemented) →
+`seal_tick` only **if** a writer is wired (76, stub) → `TickReport` + trace write (implemented).
+RETRIEVE/INFER/VALIDATE/COMMIT-per-turn are **absent** (M3 gatekeeper exists but is not wired
+into `run`). **`run` writes nothing to Neo4j today** — no repository/writer is attached; it only
+emits a deterministic JSONL trace.
+
+**Q8. Per-turn atomicity.**
+Turn tx begins/ends inside `Writer._commit` via one `session.execute_write(self._commit, …)`
+(`writer.py:70`). Everything (guards → templates → lease release → audit → `graph_version` bump)
+is in that single managed tx; any exception → driver rollback. Validation runs **before** the
+writer (GrammarValidator/SemanticValidator are separate, `validators.py`), so a validation
+failure never acquires a session → nothing written. Partial-write-after-validation cannot happen
+because commit is one tx. **Not yet exercised by a passing test here (Docker-gated
+`tests/integration/test_writer.py`).**
+
+**Q9. Concurrency guarantees.**
+- Lease acquire/verify `graph/cypher/write/L1_guard_lease.cypher`, release `L2_release_lease.cypher`
+  (agent-scoped kinds, `writer.py:38,115-142`).
+- Optimistic version check: every guarded template has `WHERE … version = $expected_version`
+  (`writer.py:35` `_VERSION_GUARDED`); `graph_version` guard `writer.py:95`.
+- Retry/conflict: `gatekeeper.py:111-129` (3 attempts; `REGENERATE` re-reads once; else
+  `TurnRejected`); exceptions `domain/errors.py` (`Conflict.policy`, `TurnRejected`).
+- Six scenarios all exist in `orchestrator/conflict_suite.py` (`move_lww`, `task_claim`,
+  `item_claim`, `trust_delta`, `task_transition`, `replay`) and are parametrized ×20 in
+  `tests/concurrency/test_conflict_suite.py` — **written, Docker-gated, not executed (0 runs
+  here)**.
+
+**Q10. Budget source of truth.**
+Not reconciled — three values exist: `settings.py:36 max_context_tokens=1800`,
+`settings.py:39 cognitive_budget=64`, `budget.py:31 max_tokens=1200`; thesis ch3 says 1200.
+Audit: `WARN budget … settings=1800, Budget=1200`. **No single authority yet; I will collapse to
+one table (plan → settings → thesis) in M5 (context builder enforces the token budget). Not
+done.**
+
+---
+
+## P1
+
+**Q11. Inference is a client, not an engine.**
+True as far as it goes — `src/socius_engine/inference/` contains only `__init__.py` (a placeholder
+docstring). No `torch`, `transformers`, `llama_cpp`, GGUF parsing, or GPU code anywhere in `src/`
+(verified by `grep`; only `httpx` is declared in `pyproject.toml` deps). **Client itself is not
+implemented → M4.**
+
+**Q12. Provider capabilities.** Not implemented (M4). No per-role provider selection, no
+capability probe. `settings.py` has `llm_base_url`/`llm_system2_base_url`/`allow_remote` but they
+are not wired to a client. Structured-output capability handling: **absent**.
+
+**Q13. Grammar fallback.** Not implemented (M4). There is no grammar file in-repo
+(`prompts/grammar/decision.gbnf` is documented user-supplied in `docker-compose.yml`), no
+`grammar:none` mode, no per-provider constrained-validity metric. Thesis table for grammar-less
+providers: **nothing yet**.
+
+**Q14. Batch mapping.** Not implemented (M6). No `inference/batching.py`; no request-id mapping,
+partial-failure, duplicate-id, or timeout handling.
+
+**Q15. Latency semantics.** `ttft_budget_ms=1500` and `max_queue_wait_ms` exist in `settings.py`
+only as config. `ttft_deadline_ms` (hard abort) vs WN_01 p95 SLO (alert, not abort) is **not
+implemented**; nothing is measured. Batch size at which the SLO is claimed is
+**undecided/unmeasured → M4/M6**.
+
+**Q16. Remote-provider guard.** `allow_remote: bool = False` (`settings.py:44`) and
+`ALLOW_REMOTE=false` in `.env.example` exist, but there is **no enforcement** and no
+`thesis-local`-refuses-remote test → **M4**.
+
+**Q17. Determinism and replay.** Seed derivation `derive_seed`/`rand_key` (`simulation/rng.py`),
+deterministic agent order `tick_engine.py:65`, `TickReport.deterministic_digest()`
+(`decision.py`). Replay CLI is **not implemented** (`Makefile` invokes `socius replay`, audit
+WARN) → **M7**. Digest excludes wall-clock fields
+(`started_at/finished_at/trace_id/tick_duration_ms/stage_ms`).
+
+**Q18. Batch composition determinism.** Not implemented (M6). No batched-vs-serial equivalence
+test.
+
+**Q19. Activation.** Inputs today: agent list + events only (`activation.py` — event-targeting ⇒
+ACTIVE). Missing: task-due, mood/relationship delta, proximity, recency, `next_think_tick`
+scheduling, anti-starvation → **M6**.
+
+**Q20. Scale.** `calls/tick` cap is `cognitive_budget=64` (`settings.py:39`) vs thesis 160 —
+unreconciled. **No measured wall clock** for 50/200/1000 agents; the M6 experiment (and the
+`bench` command) is the date/command to run.
+
+**Q21. Adapter conformance.** `tests/contract/test_adapter_contract.py` exercises `NullAdapter`
+only: init guards (`AdapterNotInitialized`, `AlreadyInitialized`), `StaleTickError`, in-order
+ids, idempotent replay. **`ScriptedAdapter` is not implemented → M7.**
+
+**Q22. CLI truth.** Registered (`cli/main.py`): `db`, `init-world`, `run`, `conflict-test`.
+Working end-to-end **without Docker**: only `run` (no-op loop; e2e determinism test proves it).
+`db`/`init-world`/`conflict-test` require Neo4j (not runnable here). Missing: `gen-world`,
+`replay`, `bench`, `view` (audit WARNs) → **M6/M7**; their Makefile targets remain (flagged as
+warnings).
+
+---
+
+## P2
+
+**Q23. DB roles.** A single `neo4j` admin user is used for reads, writes and migrations today.
+The two-user split (`socius_ro`/`socius_rw`, plan A §1.1) is **future work (M5/P2)** and is now
+documented as such: the misleading role vars were removed from `.env.example` (a comment records
+the deviation). No `CREATE USER`/`GRANT ROLE` provisioning exists yet.
+
+**Q24. Logging & privacy.** No prompt/content logging is implemented at all (only `log_level`
+config exists); trace JSONL records decisions, not prompts. Secrets come from env via
+pydantic-settings (`Settings`), `.env` is git-ignored.
+
+**Q25. Malformed model output.** Oversized/invalid JSON → `GrammarValidator`
+`E_JSON_PARSE`/`E_SCHEMA_*` (`validators.py:62-108`); unknown action → `E_UNKNOWN_ACTION`
+(`validators.py:88`); invalid id → `SemanticValidator` `E_REF_UNKNOWN_NODE` (`validators.py:151`);
+Cypher-like string → `E_CYPHER_LEAK` (`validators.py:174`). **Audit trail**: `_TurnAudit` is
+written only on successful commit (`writer.py:146`); validation-failure reports are **not**
+persisted to the audit trail (that's a M5 gap).
+
+**Q26. Thesis ch.4 status.** 4.1 **partially** (module layout exists;
+`synthesizer/consistency/inference/api` missing); 4.2 **partially** (`session()` public); 4.3
+**partially** (turn automaton skeleton; no retrieve/infer/validate/commit wiring); 4.4
+**partially** (writer has version guard + leases + idempotency ledger; outbox-as-`DispatchRecord`
+and the race *results* are absent); 4.5 **not yet** (M4); 4.6 **not yet** (M7); 4.7 **not yet**
+(M8).
+
+**Q27. Thesis numbering & tables.** `make audit` (`python3 tools/audit_repo.py`) reports **no
+link/numbering/DOCX failures**. I have not edited `docs/thesis/*` this session, so `Tabela 4.x` /
+ch.5 `[Do uzupełnienia]` content was not touched by me and I cannot attest to it beyond the
+audit's checks passing.
+
+**Q28. DOCX.** No thesis text changed by me, so no rebuild. Audit `check_docx_freshness` emitted
+no warning (DOCX `17:59` ≥ newest source `tools/pages_to_docx.py` `17:59`).
+
+**Q29. Milestone discipline / stubs.** Three `NotImplementedError` remain: `graph/writer.py:172`
+(promote/retract/create_task/transfer_item → M5), `orchestrator/gatekeeper.py:99`
+(memory/interact subset → M5), `orchestrator/tick_engine.py:129` (inference-backed turns →
+M4/M5). README status table updated in commit `62db1e0`: M0/M1/M2 done, M3 partial
+(Docker-gated), M4+ planned.
+
+**Q30. Definition of done (M3).** Acceptance: *"six race scenarios × 20 repeats, zero anomalies."*
+**Not passing** — `tests/concurrency/test_conflict_suite.py` collects (6 tests) but cannot
+execute: no Docker daemon in this sandbox. Blocker: environment (Docker only).
+
+---
+
+## `make audit` result (final, after fixes + baseline commit)
+
+```
+$ python3 tools/audit_repo.py
+audit: 0 fail, 9 warn, 7 info
+exit=0
+```
+
+Remaining WARNs are the work queue: budget drift (settings 1800 vs Budget 1200), four
+not-yet-registered CLI commands (M6/M7), two optional-viewer paths (M7+), and two maintenance
+driver-call sites (`cli/commands/common.py`, `orchestrator/conflict_suite.py`).
+
+---
+
+## PO directives — outcome (commit `045c957`)
+
+1. **`uv.lock` + unit suite on Python 3.11** — done. Installed `uv 0.13.5` + `Python 3.11.17`
+   (sandbox needed `UV_CACHE_DIR`/`UV_PYTHON_INSTALL_DIR` overrides); generated `uv.lock`;
+   `uv sync --frozen && uv run pytest tests/unit tests/contract tests/e2e -q` → **100 passed**.
+   Also fixed 74 lint + 79 type errors; `ruff check`/`ruff format --check`/`mypy --strict` now
+   pass on 3.11. CI uses `uv sync --frozen`.
+2. **M3 acceptance on Docker** — **blocked** (no Docker daemon here). README M3 stays
+   “partial”; commit message says “ACID acceptance NOT yet run”. Run on a Docker host:
+   `uv run pytest tests/concurrency -q --repeat 20` and `uv run pytest tests/integration -q`.
+3. **Q23 DB roles** — fixed via the “delete + document deviation” branch: removed the 4
+   misleading `NEO4J_READ_/WRITE_` vars from `.env.example`, documented the single-`neo4j`-user
+   deviation in `.env.example`, README, and Q23 above.
+4. **Commit `audit-answer.md` + amend message** — done: one amended commit `045c957` contains
+   `docs/audit-answer.md`, `uv.lock`, and all code/lint/type changes. `docs/implementation-audit.md`
+   was left unstaged (independent audit).
+5. **`make audit` at 0 fail** — done: `audit: 0 fail, 9 warn, 7 info`, exit 0.
+
+The only remaining environment blocker is **Docker** (for the M3 race suite and the DB-backed
+integration tests); the toolchain is now fully reproducible on 3.11.

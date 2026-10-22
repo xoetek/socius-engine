@@ -1,0 +1,215 @@
+"""GraphRepository — typed reads over the ``socius_ro`` session.
+
+There is **no** generic ``execute()``: every method maps to one static ``.cypher`` template and
+returns a typed result (WF_01, INV-07). Retrieval runs on the read-only user; mutation lives only
+in :mod:`socius_engine.graph.writer`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from neo4j import AsyncDriver, AsyncSession
+
+from ..domain import PREDICATES
+from .queries import check_query, ego_subgraph_params, read_query
+from .snapshot import GraphContext, GraphEdge, GraphNode, LockToken
+
+__all__ = ["GraphRepository"]
+
+
+class GraphRepository:
+    def __init__(self, driver: AsyncDriver, *, database: str = "neo4j") -> None:
+        self._driver = driver
+        self.database = database
+
+    def session(self) -> AsyncSession:
+        return self._driver.session(database=self.database)
+
+    # -- helpers ---------------------------------------------------------------
+
+    @staticmethod
+    def _node_key(node: Any) -> str:
+        return str(node.get("key"))
+
+    @staticmethod
+    def _node_label(node: Any) -> str:
+        label = node.get("label")
+        if label:
+            return str(label)
+        for candidate in node.labels:  # fallback; label order is not contractual
+            if candidate != "Entity":
+                return str(candidate)
+        return "Entity"
+
+    @staticmethod
+    def _node_props(node: Any) -> dict[str, Any]:
+        return dict(node)
+
+    @staticmethod
+    def _rel_type(rel: Any) -> str:
+        t = rel.type
+        return t if isinstance(t, str) else str(t)
+
+    @staticmethod
+    def _rel_props(rel: Any) -> dict[str, Any]:
+        return dict(rel)
+
+    def _add_node(self, nodes: dict[str, GraphNode], raw: Any) -> None:
+        if raw is None:
+            return
+        key = self._node_key(raw)
+        if key not in nodes:
+            nodes[key] = GraphNode(
+                key=key, label=self._node_label(raw), props=self._node_props(raw)
+            )
+
+    def _add_edge(self, edges: dict[tuple[str, str, str], GraphEdge], raw: Any) -> None:
+        if raw is None:
+            return
+        etype = self._rel_type(raw)
+        source = self._node_key(raw.start_node)
+        target = self._node_key(raw.end_node)
+        key = (etype, source, target)
+        if key not in edges:
+            edges[key] = GraphEdge(
+                type=etype, source=source, target=target, props=self._rel_props(raw)
+            )
+
+    # -- typed reads -----------------------------------------------------------
+
+    async def world_state(self) -> dict[str, Any]:
+        query = "MATCH (w:_WorldState {key: 'world'}) RETURN w.tick AS tick, coalesce(w.graph_version, 0) AS graph_version, w.seed AS seed"
+        async with self.session() as session:
+            result = await session.run(query)
+            record = await result.single()
+            if record is None:
+                return {"tick": 0, "graph_version": 0, "seed": None}
+            return dict(record)
+
+    async def agent_core(self, agent_key: str, *, neighbour_cap: int = 16) -> dict[str, Any]:
+        async with self.session() as session:
+            result = await session.run(
+                read_query("agent_core"), agent_key=agent_key, neighbour_cap=neighbour_cap
+            )
+            record = await result.single()
+            if record is None:
+                return {"agent": None, "location": None, "neighbours": []}
+            agent = record["agent"]
+            location = record["location"]
+            return {
+                "agent": self._node_props(agent) if agent else None,
+                "location": self._node_props(location) if location else None,
+                "neighbours": record["neighbours"] or [],
+            }
+
+    async def ego_subgraph(
+        self,
+        agent_key: str,
+        tick: int,
+        *,
+        depth: int = 2,
+        allowed_visibility: Iterable[str] = ("PUBLIC",),
+        group_keys: Iterable[str] = (),
+        raw_limit: int | None = None,
+    ) -> GraphContext:
+        params = ego_subgraph_params(
+            agent_key,
+            tick,
+            allowed_visibility,
+            depth=depth,
+            group_keys=group_keys,
+            raw_limit=raw_limit,
+        )
+        query = read_query(f"ego_vis_d{depth}")
+
+        async def read_tx(
+            tx: Any,
+        ) -> tuple[dict[str, GraphNode], dict[tuple[str, str, str], GraphEdge], int]:
+            nodes: dict[str, GraphNode] = {}
+            edges: dict[tuple[str, str, str], GraphEdge] = {}
+            result = await tx.run(query, **params)
+            async for record in result:
+                self._add_node(nodes, record.get("root"))
+                for hop in (1, 2, 3):
+                    rel = record.get(f"r{hop}")
+                    nxt = record.get(f"n{hop}")
+                    if rel is not None and nxt is not None:
+                        self._add_node(nodes, nxt)
+                        self._add_edge(edges, rel)
+            version_result = await tx.run(
+                "MATCH (w:_WorldState {key: 'world'}) RETURN coalesce(w.graph_version, 0) AS gv"
+            )
+            version_record = await version_result.single()
+            gv = int(version_record["gv"]) if version_record else 0
+            return nodes, edges, gv
+
+        async with self.session() as session:
+            nodes, edges, gv = await session.execute_read(read_tx)
+
+        lock_tokens = {
+            f"{node.label}:{node.key}": LockToken(
+                version=int(node.props.get("version", 1)),
+                updated_tick=int(node.props.get("updated_tick", 0)),
+                writer_turn_id=node.props.get("writer_turn_id"),
+            )
+            for node in nodes.values()
+        }
+        return GraphContext(
+            root_key=agent_key,
+            tick=tick,
+            depth=depth,
+            graph_version=gv,
+            nodes=tuple(sorted(nodes.values(), key=lambda n: n.key)),
+            edges=tuple(sorted(edges.values(), key=lambda e: (e.type, e.source, e.target))),
+            lock_tokens=lock_tokens,
+        )
+
+    async def open_tasks(
+        self,
+        agent_key: str,
+        *,
+        statuses: Iterable[str] = ("open", "in_progress", "blocked"),
+        limit: int = 10,
+    ) -> list[dict[str, Any]]:
+        async with self.session() as session:
+            result = await session.run(
+                read_query("tasks"), agent_key=agent_key, statuses=list(statuses), limit=limit
+            )
+            return [dict(record["task"]) async for record in result]
+
+    async def recent_events(
+        self, agent_key: str, tick: int, *, window: int = 20, limit: int = 15
+    ) -> list[dict[str, Any]]:
+        async with self.session() as session:
+            result = await session.run(
+                read_query("recent_events"),
+                agent_key=agent_key,
+                tick=tick,
+                window=window,
+                limit=limit,
+            )
+            return [dict(record["event"]) async for record in result]
+
+    async def neighbours_s2(
+        self, agent_key: str, tick: int, *, fanout: int = 5, sample: int = 3
+    ) -> list[dict[str, Any]]:
+        async with self.session() as session:
+            result = await session.run(
+                read_query("neighbours_s2"),
+                agent_key=agent_key,
+                tick=tick,
+                fanout=fanout,
+                sample=sample,
+            )
+            return [dict(record) async for record in result]
+
+    async def run_check(self, name: str) -> list[dict[str, Any]]:
+        """Run a consistency check (C01..C14); returns the offending rows (empty = pass)."""
+        params: Mapping[str, Any] = (
+            {"whitelist": list(PREDICATES)} if name == "C06_predicate_whitelist" else {}
+        )
+        async with self.session() as session:
+            result = await session.run(check_query(name), **params)
+            return [dict(record) async for record in result]

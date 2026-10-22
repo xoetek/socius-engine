@@ -1,0 +1,118 @@
+"""SSoT invariants (INV-01..INV-15) and their consistency-check names (C1..C14).
+
+Each invariant is asserted either in the writer transaction, in the retrieval predicate, or by a
+``graph/cypher/checks`` query run after every turn in debug mode and always in acceptance tests
+(A §1.4).
+"""
+
+from __future__ import annotations
+
+from typing import NamedTuple
+
+__all__ = ["CHECKS", "CHECK_BY_INVARIANT", "INVARIANTS", "Invariant"]
+
+
+class Invariant(NamedTuple):
+    code: str
+    description: str
+    enforcement: str
+    check: str | None = None
+
+
+INVARIANTS: tuple[Invariant, ...] = (
+    Invariant(
+        "INV-01",
+        "Referential integrity: every *_key resolves to an existing Entity",
+        "writer resolves refs from the validated alias table before opening the tx",
+        "C1",
+    ),
+    Invariant(
+        "INV-02",
+        "No orphan facts: every Fact is produced by an Event or is world_init",
+        "assert_fact always creates (:Event)-[:PRODUCED]->(:Fact)",
+        "C2",
+    ),
+    Invariant(
+        "INV-03",
+        "No self-relationships, no duplicate open edges",
+        "templates reject from == to; MERGE on endpoints + open-edge guard",
+        "C3",
+    ),
+    Invariant(
+        "INV-04",
+        "Monotonic tick: exactly tick -> tick+1, commit marker last",
+        "_WorldState guard WHERE w.tick + 1 = $tick",
+        "C4",
+    ),
+    Invariant(
+        "INV-05",
+        "One open LOCATED_IN per agent; exactly one if alive",
+        "close-then-open template + in-tx count guard",
+        "C5",
+    ),
+    Invariant(
+        "INV-06",
+        "Whitelist predicates only",
+        "ValidatedTurn rejects unknown predicates before any DB call",
+        "C6",
+    ),
+    Invariant(
+        "INV-07",
+        "No direct LLM writes (WF_01)",
+        "only graph/writer.py holds socius_rw; retrieval uses socius_ro",
+        "test_no_dynamic_cypher",
+    ),
+    Invariant(
+        "INV-08",
+        "Facts append-only; statement/confidence never rewritten",
+        "writer has no update path; supersession/retraction only",
+        "test_fact_supersession",
+    ),
+    Invariant(
+        "INV-09",
+        "Knowledge temporally sound: learned_tick <= tick",
+        "template stamps learned_tick; retrieval filters it",
+        "C11",
+    ),
+    Invariant(
+        "INV-10",
+        "Task.assignee_key equals the open ASSIGNED_TO agent",
+        "both updated in one template",
+        "C8",
+    ),
+    Invariant(
+        "INV-11",
+        "Projection bijection: open MA_DŁUG edge iff active debt Fact",
+        "Fact and edge written in the same tx",
+        "C9",
+    ),
+    Invariant(
+        "INV-12",
+        "No overlapping validity for functional predicates",
+        "append closes the previous active Fact before opening the new one",
+        "C10",
+    ),
+    Invariant(
+        "INV-13",
+        "No visibility leakage: every rendered node is covered",
+        "retrieval predicate; serializer never expands beyond the slice",
+        "C12",
+    ),
+    Invariant(
+        "INV-14",
+        "Belief integrity: KNOWS_ABOUT/PERCEIVED refs exist and are temporally sound",
+        "writer resolves targets and stamps the tick",
+        "C13",
+    ),
+    Invariant(
+        "INV-15",
+        "Every contradicting claim has a Contradiction node in the same tx",
+        "T3/T10 create claim + CONFLICTS_WITH + DOUBTS together",
+        "C14",
+    ),
+)
+
+CHECK_BY_INVARIANT: dict[str, str] = {inv.code: inv.check for inv in INVARIANTS if inv.check}
+
+# Consistency check names, in canonical order (A §1.4).
+CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 15))

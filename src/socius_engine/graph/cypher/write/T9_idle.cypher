@@ -1,0 +1,8 @@
+// T9 idle / reflect — Event only (A §1.6).
+MATCH (a:Entity:Agent {key: $agent_key}) WHERE a.version = $expected_version
+MERGE (e:Entity:Event {key: 'e_' + $turn_id + ':idle'})
+ON CREATE SET e.id = $event_id, e.label = 'Event', e.kind = 'reflection', e.tick = $tick,
+  e.summary = $summary, e.actor_key = $agent_key, e.source = $source, e.dispatch_state = 'pending', e.version = 1
+MERGE (a)-[p:PARTICIPATED_IN {role: 'actor'}]->(e)
+SET a.version = a.version + 1, a.updated_tick = $tick
+RETURN a.version AS version;

@@ -1,0 +1,41 @@
+{
+  "world": { "key": "world", "tick": 0, "seed": 1337, "schema_version": 1 },
+  "agents": [
+    { "key": "kael", "name": "Kael", "role": "szynkarz", "mood": 0.6, "energy": 0.8, "gold": 14, "traits": ["lojalny", "podejrzliwy"] },
+    { "key": "barris", "name": "Barris", "role": "najemnik", "mood": -0.2, "energy": 0.55, "gold": 3, "traits": ["porywczy", "dumny"] },
+    { "key": "marta", "name": "Marta", "role": "gończyni", "mood": 0.4, "energy": 0.9, "gold": 9, "traits": ["spostrzegawcza"] }
+  ],
+  "locations": [
+    { "key": "karczma", "name": "Karczma", "kind": "tavern", "region": "Stare Miasto" },
+    { "key": "rynek", "name": "Rynek", "kind": "market", "region": "Stare Miasto" }
+  ],
+  "edges": [
+    { "type": "LOCATED_IN", "from": "kael", "to": "karczma", "since_tick": 0 },
+    { "type": "LOCATED_IN", "from": "barris", "to": "karczma", "since_tick": 0 },
+    { "type": "LOCATED_IN", "from": "marta", "to": "rynek", "since_tick": 0 },
+    { "type": "KNOWS", "from": "kael", "to": "barris", "trust": 0.3, "affinity": 0.4, "since_tick": 0 }
+  ],
+  "facts": [
+    { "key": "f_seed_debt", "subject": "barris", "predicate": "MA_DŁUG", "object": "kael", "amount": 20, "known_by": ["kael", "barris"], "statement": "Barris winien Kaelowi 20 grzywien", "confidence": 0.95 },
+    { "key": "f_seed_work_kael", "subject": "kael", "predicate": "PRACUJE_W", "object": "karczma", "known_by": ["kael"], "statement": "Kael prowadzi Karczmę", "confidence": 1.0 },
+    { "key": "f_seed_work_marta", "subject": "marta", "predicate": "PRACUJE_W", "object": "rynek", "known_by": ["marta", "kael"], "statement": "Marta roznosi wieści po Rynku", "confidence": 1.0 },
+    { "key": "f_seed_work_barris", "subject": "barris", "predicate": "PRACUJE_W", "object": "karczma", "known_by": ["barris", "kael"], "statement": "Barris wynajmuje się w Karczmie", "confidence": 0.9 },
+    { "key": "f_seed_kael_likes_marta", "subject": "kael", "predicate": "LUBI", "object": "marta", "known_by": ["kael"], "statement": "Kael ceni Martę", "confidence": 0.7 },
+    { "key": "f_seed_barris_likes_kael", "subject": "barris", "predicate": "LUBI", "object": "kael", "known_by": ["barris"], "statement": "Barris szanuje Kaela mimo długu", "confidence": 0.6 },
+    { "key": "f_seed_barris_hides_knife", "subject": "barris", "predicate": "UKRYWA", "object": "i_noz", "known_by": ["barris"], "statement": "Barris ukrywa nóż", "confidence": 0.8, "visibility": "SECRET", "owner": "barris" },
+    { "key": "f_seed_marta_hides_letter", "subject": "marta", "predicate": "UKRYWA", "object": "i_list", "known_by": ["marta"], "statement": "Marta ukrywa list gończy", "confidence": 0.8, "visibility": "SECRET", "owner": "marta" }
+  ],
+  "tasks": [
+    { "key": "t_seed_debt", "title": "Ściągnąć dług od Barrisa", "priority": 7, "assignee": "kael", "due_tick": 60, "created_by": "world_init" },
+    { "key": "t_seed_herbs", "title": "Dostarczyć zioła na Rynek", "priority": 5, "assignee": "marta", "created_by": "world_init" },
+    { "key": "t_seed_roof", "title": "Naprawić dach stajni", "priority": 4, "created_by": "narrator" }
+  ],
+  "events": [
+    { "key": "e_seed_01", "kind": "dialogue", "tick": 0, "summary": "Barris zaprzecza długowi", "actor": "barris", "location": "karczma", "source": "world_init" },
+    { "key": "e_seed_02", "kind": "observation", "tick": 0, "summary": "Kael przyjmuje zamówienie od kupca", "actor": "kael", "location": "karczma", "source": "world_init" }
+  ],
+  "items": [
+    { "key": "i_noz", "name": "nóż", "kind": "weapon", "value": 2, "portable": true, "owner": "barris" },
+    { "key": "i_list", "name": "list gończy", "kind": "tool", "value": 1, "portable": true, "owner": "marta" }
+  ]
+}

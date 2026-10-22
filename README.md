@@ -1,0 +1,110 @@
+# socius-engine
+
+Headless, deterministic multi-agent orchestration core built on a graph database as the
+**single source of truth** (SSoT), with topology- and visibility-scoped **GraphRAG** context
+injection and a **hybrid (System 1 / System 2)** inference split.
+
+> Celem pracy jest zaprojektowanie i implementacja architektury orkiestracji wieloagentowej,
+> wykorzystującej grafową bazę danych jako centralne, spójne źródło prawdy (SSoT) oraz modele
+> LLM do autonomicznego wnioskowania.
+
+This repository implements the plan in [`docs/implementation-plan.md`](docs/implementation-plan.md).
+Detailed engineering references live in [`docs/plan/`](docs/plan/).
+
+## What this is (and is not)
+
+- **Core library** (`socius_engine`): implemented — deterministic orchestrator skeleton, graph
+  repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor;
+  planned (M4–M5) — inference client, context builder, consistency checker, System 2 synthesizer.
+- **`socius` CLI**: implemented now — `db`, `init-world`, `run`; planned as the
+  milestones land — `gen-world`, `replay`, `conflict-test`, `bench`, `view`.
+- **Adapters**: `NullAdapter` for tests (implemented); the scripted zero-player village
+  (3 agents / 2 locations) and the procedural 1 000-agent generator are planned (M7).
+
+It is **not** a GUI. The integrator supplies the real environment behind `BaseEnvironmentAdapter`.
+The optional viewer is a read-only trace consumer, not a thesis deliverable.
+
+## Status (current working tree)
+
+| Milestone | Scope | State |
+|---|---|---|
+| M0 | repo, toolchain, compose, migrations, domain models | done |
+| M1 | graph repository, GraphRAG retrieval, budget/serializer, seed, checks | done |
+| M2 | event queue, tick engine, activation, trace, CLI `db`/`init-world`/`run`, `NullAdapter` | done |
+| M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | partial (code + suite written; Docker-gated) |
+| M4 | inference client (API-only), grammar probe, batching | planned |
+| M5–M8 | System 2, context builder, full activation, concurrency suite, benchmarks | planned |
+
+See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
+between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
+for the target.
+
+**Known deviation:** a single `neo4j` admin user is used for reads/writes/migrations today; the
+`socius_ro`/`socius_rw` two-user split (plan A §1.1) is future work (M5).
+
+## Architecture (one diagram)
+
+```
+Environment (adapter)  →  TickEngine / ActivationScheduler / BatchCoordinator
+                              │ GraphRAGRetriever · ContextBuilder
+                              │ GrammarValidator · SemanticValidator
+                              │ TransactionGatekeeper · ActionExecutor
+                              ▼
+                     Neo4j LPG SSoT (truth · beliefs · tasks · events)
+                        ▲                    ▲
+                 System 1 (4-bit LLM)   System 2 (narrator, async)
+```
+
+Only the deterministic gatekeeper writes to the graph; LLMs emit proposals that are validated,
+then committed through a single write path (`graph/writer.py`).
+
+## Quick start
+
+```bash
+cp .env.example .env
+
+# 1. Required: the graph SSoT
+make up                 # docker compose up -d neo4j
+
+# 2. Initialise the world (applies migrations, seeds the demo village)
+make init-world
+
+# 3. Run a 50-tick demo (deterministic WAIT turns until the inference client lands)
+make run
+```
+
+The core is an **API client**: it does not embed an inference engine. Point
+`LLM_BASE_URL` at any OpenAI-compatible endpoint (local llama.cpp/vLLM/Ollama, a gateway, or a
+cloud API). The bundled `llama-cpp` service is only the *reference provider* used for
+measurements:
+
+```bash
+# optional reference provider; requires ./models/sys1-q4_k_m.gguf
+# and ./prompts/grammar/decision.gbnf (both are not in the repo)
+make up-provider
+```
+
+The `api`/`ui` services are in the `viewer` profile and are optional (they are not implemented
+yet).
+
+## Development
+
+```bash
+uv sync                       # install dependencies
+make test                     # unit + integration + contract
+make test-race                # concurrency suite x20
+make lint && make typecheck   # static gates
+```
+
+## Layout
+
+- `src/socius_engine/domain/` — Pydantic v2 contracts: entities, action union, invariants, errors.
+- `src/socius_engine/graph/` — the only component that speaks Cypher (migrations, seed, repository).
+- `src/socius_engine/orchestrator/` — tick engine, gatekeeper, validators, activation, context.
+- `src/socius_engine/inference/` — provider-agnostic HTTP client (System 1 / System 2) — *planned, M4*.
+- `src/socius_engine/simulation/` — adapter seam + reference village.
+- `migrations/` — numbered Cypher DDL.
+- `world/` — seed fixtures.
+
+See [`docs/implementation-plan.md`](docs/implementation-plan.md) §2–§3 for requirements and
+architecture, and `docs/plan/part4-sim-eval.md` §4.9 for the full repository map.

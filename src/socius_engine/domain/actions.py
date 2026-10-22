@@ -1,0 +1,115 @@
+"""Agent action union and memory proposals.
+
+This is the *output contract* for System 1: the LLM emits only ``AgentDecision`` JSON, never
+Cypher or property names (B §7). The gatekeeper maps these actions onto the whitelisted write
+templates (``graph/cypher/write``).
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+__all__ = [
+    "ActionBase",
+    "AgentAction",
+    "BeginTask",
+    "CompleteTask",
+    "InteractWith",
+    "MemoryProposal",
+    "MemoryProposalKind",
+    "MoveTo",
+    "NonEmpty",
+    "SpeakTo",
+    "TaskActionStatus",
+    "WaitAction",
+]
+
+NonEmpty = Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
+
+class ActionBase(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    rationale: str = Field(min_length=1, max_length=600)
+
+
+class MoveTo(ActionBase):
+    type: Literal["MOVE_TO"]
+    target_location_id: NonEmpty
+
+
+class SpeakTo(ActionBase):
+    type: Literal["SPEAK_TO"]
+    target_agent_id: NonEmpty
+    dialogue: str = Field(min_length=1, max_length=1200)
+    tone: Literal["neutral", "warm", "cold", "hostile", "pleading"] = "neutral"
+
+
+class InteractWith(ActionBase):
+    type: Literal["INTERACT_WITH"]
+    target_object_id: NonEmpty
+    verb: Literal["TAKE", "GIVE", "OPEN", "READ", "USE", "DESTROY"]
+
+
+class TaskActionStatus(StrEnum):
+    """What the model may ask for; the gatekeeper maps this onto the task FSM."""
+
+    STARTED = "STARTED"
+    PROGRESSED = "PROGRESSED"
+    BLOCKED = "BLOCKED"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    ABANDONED = "ABANDONED"
+
+
+class BeginTask(ActionBase):
+    type: Literal["BEGIN_TASK"]
+    task_id: NonEmpty
+    status: TaskActionStatus = TaskActionStatus.STARTED
+
+
+class CompleteTask(ActionBase):
+    type: Literal["COMPLETE_TASK"]
+    task_id: NonEmpty
+    outcome: Literal["SUCCESS", "PARTIAL", "FAILED"]
+    evidence: str | None = None
+    status: TaskActionStatus = TaskActionStatus.COMPLETED
+
+
+class WaitAction(ActionBase):
+    type: Literal["WAIT"]
+    duration_ticks: int = Field(1, ge=1, le=10)
+
+
+AgentAction = Annotated[
+    MoveTo | SpeakTo | InteractWith | BeginTask | CompleteTask | WaitAction,
+    Field(discriminator="type"),
+]
+
+
+class MemoryProposalKind(StrEnum):
+    BELIEF = "BELIEF"
+    OBSERVATION = "OBSERVATION"
+    TRUTH_FACT = "TRUTH_FACT"  # System 2 only
+
+
+class MemoryProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    proposal_id: UUID
+    kind: MemoryProposalKind = MemoryProposalKind.BELIEF
+    predicate: Literal["KNOWS_ABOUT", "FEELS_ABOUT", "OWNS", "WITNESSED", "AT_LOCATION"]
+    target_id: NonEmpty
+    statement: str = Field(max_length=400)
+    confidence: float = Field(ge=0, le=1)
+    evidence_event_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _truth(self) -> MemoryProposal:
+        if self.kind is MemoryProposalKind.TRUTH_FACT and self.evidence_event_id is None:
+            raise ValueError("TRUTH_FACT requires evidence_event_id")
+        return self

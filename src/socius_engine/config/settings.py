@@ -1,0 +1,52 @@
+"""Runtime configuration (pydantic-settings).
+
+Values come from the environment / ``.env``; see ``.env.example`` for the full surface.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+__all__ = ["Settings", "get_settings"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # Graph
+    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_user: str = "neo4j"
+    neo4j_password: str = "socius"
+    neo4j_database: str = "neo4j"
+
+    # Inference (OpenAI-compatible HTTP; System 1 and System 2 are independent roles)
+    llm_base_url: str = "http://localhost:8080"
+    llm_model_alias: str = "sys1-q4_k_m"
+    llm_system2_base_url: str = "http://localhost:8080"
+    llm_system2_model_alias: str = "sys2-q4_k_m"
+    llm_timeout_ms: int = 5000
+    llm_max_retries: int = 2
+    llm_seed: int = 42
+    allow_remote: bool = False
+
+    # Budgets
+    max_context_tokens: int = 1800
+    max_queue_wait_ms: int = 8000
+    batch_size: int = Field(16, ge=1)
+    cognitive_budget: int = Field(64, ge=1)
+    ttft_budget_ms: int = 1500
+    consistency_interval: int = 10
+
+    # Runtime
+    trace_dir: str = "traces/"
+    run_seed: int = 42
+    log_level: str = "INFO"
+    api_cors_origins: str = "http://localhost:5173"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

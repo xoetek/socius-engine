@@ -1,0 +1,319 @@
+"""Decision and orchestration contracts (B §7, §2.1 stages).
+
+These are the frozen envelopes exchanged between the environment, the orchestrator, the
+inference port and the gatekeeper. ``AgentDecision`` is the grammar-constrained output of
+System 1; ``System2Proposal`` is the narrator's proposal, which the gatekeeper validates against
+world rules before any write.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .actions import AgentAction, MemoryProposal, NonEmpty
+from .enums import CognitiveState, JsonValue
+
+__all__ = [
+    "SCHEMA_VERSION",
+    "ActivationPlan",
+    "AgentContext",
+    "AgentDecision",
+    "AgentTurnReport",
+    "BatchResult",
+    "DispatchCommand",
+    "ObservationEvent",
+    "RelationshipDelta",
+    "Subgraph",
+    "SubgraphEdge",
+    "SubgraphNode",
+    "System2Proposal",
+    "System2Reflection",
+    "TaskProposal",
+    "TaskRef",
+    "TickReport",
+]
+
+SCHEMA_VERSION: Literal["1.0"] = "1.0"
+
+
+class ObservationEvent(BaseModel):
+    """Stage 1: an environment observation accepted by the event queue."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    event_id: UUID
+    session_id: NonEmpty
+    tick_id: int = Field(ge=0)
+    occurred_at: datetime
+    kind: Literal[
+        "ENV_TICK", "AGENT_SPEECH", "OBJECT_INTERACTION", "LOCATION_CHANGE", "TASK_EVENT", "SYSTEM"
+    ]
+    source: Literal["adapter", "system2", "api"]
+    priority: Literal[0, 1, 2] = 1
+    actor_id: NonEmpty | None = None
+    target_ids: tuple[NonEmpty, ...] = ()
+    location_id: NonEmpty | None = None
+    payload: dict[str, JsonValue] = Field(default_factory=dict, max_length=32)
+
+    @model_validator(mode="after")
+    def _check(self) -> ObservationEvent:
+        if self.kind == "LOCATION_CHANGE" and not self.location_id:
+            raise ValueError("location_id required for LOCATION_CHANGE")
+        return self
+
+
+class SubgraphNode(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    node_id: NonEmpty
+    label: str
+    props: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class SubgraphEdge(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    edge_id: NonEmpty
+    type: str
+    source_id: NonEmpty
+    target_id: NonEmpty
+    props: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class Subgraph(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    nodes: tuple[SubgraphNode, ...]
+    edges: tuple[SubgraphEdge, ...]
+    root_agent_id: NonEmpty
+    depth: int = Field(2, ge=1, le=3)
+    graph_version: int = Field(ge=0)
+
+
+class TaskRef(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    task_id: NonEmpty
+    title: str
+    status: str
+
+
+class TaskProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    title: str = Field(min_length=1, max_length=80)
+    description: str | None = Field(None, max_length=400)
+    assignee_id: NonEmpty | None = None
+    priority: int = Field(5, ge=0, le=10)
+
+
+class RelationshipDelta(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source_id: NonEmpty
+    target_id: NonEmpty
+    type: NonEmpty
+    trust_delta: float = Field(ge=-1, le=1)
+    reason: str = Field(max_length=400)
+
+
+class AgentTurnReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    agent_id: NonEmpty
+    decision_id: UUID | None = None
+    cognitive_state: CognitiveState = CognitiveState.ACTIVE
+    attempts: int = Field(1, ge=1)
+    degraded: bool = False
+    fallback_reason: str | None = None
+    errors: tuple[str, ...] = ()
+    ttft_ms: int | None = Field(None, ge=0)
+    total_ms: int | None = Field(None, ge=0)
+    context_tokens: int = Field(0, ge=0)
+    action_type: str | None = None
+
+
+class ActivationPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    state: dict[str, CognitiveState] = Field(default_factory=dict)
+    active: tuple[NonEmpty, ...] = ()
+    deferred: tuple[NonEmpty, ...] = ()
+    stats: dict[str, int] = Field(default_factory=dict)
+
+
+class BatchResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    batch_id: NonEmpty
+    items: tuple[AgentDecision, ...] = ()
+    partial_failures: int = Field(0, ge=0)
+
+
+class AgentContext(BaseModel):
+    """Stages 2/3 → 4: the budgeted, visibility-filtered context handed to System 1."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    context_id: UUID
+    session_id: NonEmpty
+    tick_id: int
+    agent_id: NonEmpty
+    persona: dict[str, JsonValue] = Field(default_factory=dict)
+    subgraph: Subgraph
+    active_tasks: tuple[TaskRef, ...] = ()
+    recent_observations: tuple[ObservationEvent, ...] = ()
+    known_predicates: tuple[str, ...] = ()
+    context_tokens: int = Field(0, ge=0)
+    token_budget: int = Field(2048, ge=1)
+    cognitive_state: CognitiveState = CognitiveState.ACTIVE
+    last_think_tick: int = Field(0, ge=0)
+    next_think_tick: int = Field(0, ge=0)
+    action_budget: int = Field(2, ge=1, le=4)
+    truncated: bool = False
+    prompt_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _budget(self) -> AgentContext:
+        if self.context_tokens > self.token_budget:
+            raise ValueError("context_tokens > token_budget")  # WN_04
+        if len(self.recent_observations) > 12:
+            raise ValueError("recent_observations capped at 12")
+        return self
+
+
+class AgentDecision(BaseModel):
+    """Stage 4: grammar-constrained System 1 output (a *proposal*, never a write)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    decision_id: UUID
+    session_id: NonEmpty
+    tick_id: int
+    agent_id: NonEmpty
+    context_id: UUID
+    action: AgentAction
+    dialogue: str | None = Field(None, max_length=1200)
+    task_ref: TaskRef | None = None
+    memory_proposals: tuple[MemoryProposal, ...] = ()
+    rationale: str = Field(min_length=1, max_length=600)
+    confidence: float = Field(0.6, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _consistency(self) -> AgentDecision:
+        if self.dialogue and self.action.type != "SPEAK_TO":
+            raise ValueError("dialogue requires action SPEAK_TO")
+        if self.action.type in {"BEGIN_TASK", "COMPLETE_TASK"} and not self.task_ref:
+            raise ValueError("task_ref required for BEGIN_TASK/COMPLETE_TASK")
+        from .actions import MemoryProposalKind
+
+        if any(p.kind is MemoryProposalKind.TRUTH_FACT for p in self.memory_proposals):
+            raise ValueError(
+                "the LLM may propose BELIEF/OBSERVATION only"
+            )  # E_TRUTH_FACT_FORBIDDEN
+        if len(self.memory_proposals) > 4:
+            raise ValueError("memory_proposals capped at 4")
+        return self
+
+
+class DispatchCommand(BaseModel):
+    """Stage 7: a validated command handed to the environment adapter."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    command_id: UUID
+    tick_id: int
+    session_id: NonEmpty
+    agent_id: NonEmpty
+    decision_id: UUID
+    action: AgentAction
+    commit_tx_id: str
+    graph_version: int
+    issued_at: datetime
+    idempotency_key: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class TickReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session_id: NonEmpty
+    tick_id: int
+    status: Literal["COMMIT", "FAILED"]
+    degraded: bool = False
+    rng_seed: int
+    graph_version_before: int
+    graph_version_after: int | None = None
+    agents: tuple[AgentTurnReport, ...] = ()
+    stage_ms: dict[str, int] = Field(default_factory=dict)
+    conflicts: dict[str, int] = Field(default_factory=dict)
+    cognitive_active: int = 0
+    deferred_turns: int = 0
+    batch_partial_failures: int = 0
+    batch_ids: tuple[str, ...] = ()
+    tick_duration_ms: int = 0
+    commands: tuple[DispatchCommand, ...] = ()
+    commit_tx_id: str | None = None
+    failure: str | None = None
+    trace_id: str
+    started_at: datetime
+    finished_at: datetime
+
+    def deterministic_digest(self) -> str:
+        """SHA-256 over the tick's deterministic fields (no wall-clock, no trace id).
+
+        Byte-identical replay is claimed only in the ``replay`` profile (temperature 0, fixed
+        seeds); this digest excludes the fields that vary by wall clock.
+        """
+        import hashlib
+        import json
+
+        data = self.model_dump(
+            mode="json",
+            exclude={"started_at", "finished_at", "trace_id", "tick_duration_ms", "stage_ms"},
+        )
+        canonical = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+class System2Proposal(BaseModel):
+    """Narrator proposal: reflection | global event | task | relationship | truth fact."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    proposal_id: UUID
+    session_id: NonEmpty
+    produced_at_tick: int
+    model_id: str
+    kind: Literal["REFLECTION", "GLOBAL_EVENT", "TASK_CREATION", "RELATIONSHIP_DELTA", "TRUTH_FACT"]
+    scope: Literal["AGENT", "WORLD"]
+    agent_id: NonEmpty | None = None
+    confidence: float = Field(ge=0, le=1)
+    summary: str = Field(max_length=2000)
+    evidence_keys: tuple[NonEmpty, ...] = ()
+    status: Literal["PROPOSED", "VALIDATED", "REJECTED"] = "PROPOSED"
+    payload: dict[str, JsonValue] = Field(default_factory=dict, max_length=16)
+
+
+class System2Reflection(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reflection_id: UUID
+    session_id: NonEmpty
+    produced_at_tick: int
+    scope: Literal["AGENT", "WORLD"]
+    agent_id: NonEmpty | None = None
+    summary: str = Field(max_length=2000)
+    model_id: str
+    memory_proposals: tuple[MemoryProposal, ...] = ()
+    new_tasks: tuple[TaskProposal, ...] = ()
+    relationship_deltas: tuple[RelationshipDelta, ...] = ()
+    source_subgraph_hash: str
+    confidence: float = Field(ge=0, le=1)

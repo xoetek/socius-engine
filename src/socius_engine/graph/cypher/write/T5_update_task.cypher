@@ -1,0 +1,11 @@
+// T5 update_task — versioned SET, UPDATES Event (A §1.6).
+MATCH (t:Entity:Task {key: $task_key}) WHERE t.version = $expected_version
+SET t.status = $status, t.progress = $progress, t.version = t.version + 1, t.updated_tick = $tick
+MERGE (e:Entity:Event {key: 'e_' + $turn_id + ':task:' + $task_key})
+ON CREATE SET e.id = $event_id, e.label = 'Event', e.kind = 'task_update', e.tick = $tick,
+  e.summary = $summary, e.actor_key = $agent_key, e.source = $source, e.dispatch_state = 'pending', e.version = 1
+MERGE (e)-[u:UPDATES]->(t)
+ON CREATE SET u.from_status = $from_status, u.to_status = $to_status
+MERGE (a:Entity:Agent {key: $agent_key})
+MERGE (a)-[p:PARTICIPATED_IN {role: 'actor'}]->(e)
+RETURN t.version AS version;

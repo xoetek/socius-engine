@@ -1,0 +1,204 @@
+"""Writer — the **only** mutation path to the LPG (INV-07, WF_01).
+
+One turn = one Neo4j transaction: ``graph_version`` guard (C4) → replay check (idempotency) →
+per-agent lease guard → static write templates (optimistic ``version = $expected_version`` guards)
+→ lease release → append-only ``_TurnAudit`` → ``graph_version`` bump. The tick cursor advances
+separately via :meth:`Writer.seal_tick` at the tick barrier.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from neo4j import AsyncDriver, AsyncSession
+
+from ..domain import Conflict, ErrorCode, ValidatedAction, ValidatedTurn, WriteOutcome, uuid7
+from ..simulation import monotonic_ms
+from .queries import write_query
+
+__all__ = ["TEMPLATE_BY_KIND", "Writer"]
+
+# write-action kind -> static template file (graph/cypher/write/*.cypher).
+TEMPLATE_BY_KIND: dict[str, str] = {
+    "move": "T1_move",
+    "speak": "T2_speak",
+    "update_task": "T5_update_task",
+    "idle": "T9_idle",
+    "reflect": "T9_idle",
+    "assert_fact": "T3_assert_fact",
+    "task_claim": "T6_task_claim",
+    "item_claim": "T7_item_claim",
+    "change_relation": "T8_change_relation",
+}
+
+# Kinds whose template carries an optimistic version guard (empty result => Conflict).
+_VERSION_GUARDED = {"move", "speak", "update_task", "idle", "reflect", "task_claim", "item_claim"}
+
+# Kinds that take a per-agent lease (agent-scoped writes).
+_LEASE_GUARDED = {"move", "speak", "idle", "reflect", "assert_fact", "change_relation"}
+
+_GUARD_BY_KIND = {
+    "move": ("Agent", "agent"),
+    "speak": ("Agent", "agent"),
+    "update_task": ("Task", "task_key"),
+    "idle": ("Agent", "agent"),
+    "reflect": ("Agent", "agent"),
+    "task_claim": ("Task", "task_key"),
+    "item_claim": ("Item", "item_key"),
+    "assert_fact": ("Fact", "subject_key"),
+    "change_relation": ("Agent", "agent"),
+}
+
+
+class Writer:
+    def __init__(self, driver: AsyncDriver, *, database: str = "neo4j") -> None:
+        self._driver = driver
+        self.database = database
+
+    def session(self) -> AsyncSession:
+        return self._driver.session(database=self.database)
+
+    async def commit_turn(
+        self,
+        turn: ValidatedTurn,
+        *,
+        lease_owner: str = "",
+        lease_ttl_ticks: int = 2,
+        decision_id: str | None = None,
+    ) -> WriteOutcome:
+        async with self.session() as session:
+            return await session.execute_write(
+                self._commit, turn, lease_owner, lease_ttl_ticks, decision_id
+            )
+
+    async def seal_tick(self, tick: int) -> None:
+        async with self.session() as session:
+            await session.execute_write(self._seal, tick)
+
+    @staticmethod
+    async def _seal(tx: Any, tick: int) -> None:
+        await tx.run(
+            "MATCH (w:_WorldState {key: 'world'}) SET w.tick = $tick, w.active_tick = NULL",
+            tick=tick,
+        )
+
+    async def _commit(
+        self,
+        tx: Any,
+        turn: ValidatedTurn,
+        lease_owner: str,
+        lease_ttl_ticks: int,
+        decision_id: str | None,
+    ) -> WriteOutcome:
+        # 1. graph_version guard (C4).
+        guard = await tx.run(
+            "MATCH (w:_WorldState {key: 'world'}) WHERE w.graph_version = $gv RETURN w.graph_version AS gv",
+            gv=turn.graph_version,
+        )
+        if await guard.single() is None:
+            raise Conflict(
+                "graph_version mismatch: another turn committed since the snapshot",
+                code=ErrorCode.E_STALE_SNAPSHOT,
+                expected=turn.graph_version,
+            )
+
+        # 2. Replay check (idempotency): a committed turn_id returns the stored audit.
+        replay = await tx.run("MATCH (t:_TurnAudit {turn_key: $k}) RETURN t.id", k=turn.turn_id)
+        if await replay.single() is not None:
+            version = await tx.run(
+                "MATCH (w:_WorldState {key: 'world'}) RETURN w.graph_version AS gv"
+            )
+            gv = (await version.single())["gv"]
+            return WriteOutcome(turn_id=turn.turn_id, replayed=True, graph_version_after=int(gv))
+
+        # 3. Per-agent lease guard (agent-scoped turns only).
+        agent_scoped = any(a.kind in _LEASE_GUARDED for a in turn.actions)
+        if agent_scoped:
+            lease = await tx.run(
+                write_query("L1_guard_lease"),
+                agent_key=turn.agent_key,
+                tick=turn.tick,
+                expected_version=turn.expected_version("Agent", turn.agent_key),
+                lease_owner=lease_owner,
+                lease_ttl_ticks=lease_ttl_ticks,
+            )
+            if await lease.single() is None:
+                raise Conflict(
+                    "agent lease held by another worker or stale version",
+                    code=ErrorCode.E_LEASE_HELD,
+                    holder=lease_owner or None,
+                )
+
+        # 4. Apply each action template in order (deterministic replay ordering).
+        for idx, action in enumerate(turn.actions):
+            await self._apply(tx, turn, action, idx)
+
+        # 5. Release the lease and record the writer.
+        if agent_scoped:
+            await tx.run(
+                write_query("L2_release_lease"),
+                agent_key=turn.agent_key,
+                turn_id=turn.turn_id,
+            )
+
+        # 6. Append-only turn audit (unique turn_key is the replay backstop).
+        await tx.run(
+            write_query("L3_create_audit"),
+            turn_key=turn.turn_id,
+            audit_id=uuid7(),
+            session_id=turn.session_id,
+            tick=turn.tick,
+            agent_key=turn.agent_key,
+            decision_id=decision_id,
+            created_at=monotonic_ms(),
+        )
+
+        # 7. Commit marker: bump the global graph_version.
+        bumped = await tx.run(
+            "MATCH (w:_WorldState {key: 'world'}) "
+            "SET w.graph_version = w.graph_version + 1 RETURN w.graph_version AS gv"
+        )
+        record = await bumped.single()
+        assert record is not None
+        return WriteOutcome(
+            turn_id=turn.turn_id,
+            graph_version_after=int(record["gv"]),
+            events_created=len(turn.actions),
+        )
+
+    async def _apply(self, tx: Any, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> None:
+        template_name = TEMPLATE_BY_KIND.get(action.kind)
+        if template_name is None:
+            raise NotImplementedError(
+                f"write template for action {action.kind!r} lands in M3 (claim/append subset only)"
+            )
+        params = self._params(turn, action, idx)
+        result = await tx.run(write_query(template_name), **params)
+        found = False
+        async for _ in result:
+            found = True
+        if action.kind in _VERSION_GUARDED and not found:
+            raise Conflict(
+                f"optimistic version guard failed for {action.kind}",
+                code=ErrorCode.E_STALE_SNAPSHOT,
+                expected=params.get("expected_version"),
+            )
+
+    def _params(self, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> dict[str, Any]:
+        params: dict[str, Any] = {
+            "agent_key": turn.agent_key,
+            "tick": turn.tick,
+            "turn_id": turn.turn_id,
+            "idx": str(idx),
+            "event_id": uuid7(),
+            "source": action.params.get("source", "llm"),
+            "confidence": action.params.get("confidence", 1.0),
+            "lease_owner": "",
+        }
+        params.update(action.params)
+
+        label, key_field = _GUARD_BY_KIND.get(action.kind, (None, None))
+        if label is not None and key_field is not None:
+            key = turn.agent_key if key_field == "agent" else action.params.get(key_field, "")
+            params["expected_version"] = turn.expected_version(label, key)
+        return params

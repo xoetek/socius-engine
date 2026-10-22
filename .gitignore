@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Environment / secrets
+.env
+*.local.env
+
+# Runtime artefacts
+traces/
+var/
+benchmarks/results/
+scenarios/generated/
+models/
+
+# OS / editor / office
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+~$*.docx
+
+# Archival thesis inputs (large binaries; the DOCX and the markdown sources are tracked).
+# Regenerating the DOCX from scratch requires these files locally; they are not needed to
+# read or edit the committed sources.
+docs/*.pages
+docs/Architektura agentów*.pdf

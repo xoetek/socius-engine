@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+"""Repository consistency auditor (stdlib only).
+
+Checks that the documentation, the plan, the build files and the code agree with each
+other, and that the repository is in a state that can actually be built and submitted.
+
+Usage:
+    python3 tools/audit_repo.py            # exit 1 on FAIL
+    python3 tools/audit_repo.py --strict   # exit 1 on WARN too
+    python3 tools/audit_repo.py --warn-only
+
+Exit codes: 0 clean, 1 findings at the configured threshold, 2 internal error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import os
+import re
+import subprocess
+import sys
+from urllib.parse import unquote
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+FAIL, WARN, INFO = "FAIL", "WARN", "INFO"
+RANK = {INFO: 0, WARN: 1, FAIL: 2}
+
+
+class Report:
+    def __init__(self):
+        self.items = []
+
+    def add(self, level, code, message, path=""):
+        self.items.append((level, code, message, path))
+
+    def fail(self, code, message, path=""):
+        self.add(FAIL, code, message, path)
+
+    def warn(self, code, message, path=""):
+        self.add(WARN, code, message, path)
+
+    def info(self, code, message, path=""):
+        self.add(INFO, code, message, path)
+
+    def counts(self):
+        out = {FAIL: 0, WARN: 0, INFO: 0}
+        for level, *_ in self.items:
+            out[level] += 1
+        return out
+
+    def render(self, threshold):
+        c = self.counts()
+        print("audit: %d fail, %d warn, %d info" % (c[FAIL], c[WARN], c[INFO]))
+        order = {FAIL: 0, WARN: 1, INFO: 2}
+        for level, code, message, path in sorted(self.items, key=lambda i: (order[i[0]], i[1])):
+            if RANK[level] < RANK[threshold]:
+                continue
+            location = (" " + path) if path else ""
+            print("%-4s %-18s %s%s" % (level, code, message, location))
+
+
+def read(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def exists(rel):
+    return os.path.exists(os.path.join(ROOT, rel))
+
+
+def markdown_files():
+    out = []
+    for base, _dirs, files in os.walk(os.path.join(ROOT, "docs")):
+        for name in files:
+            if name.endswith(".md"):
+                out.append(os.path.join(base, name))
+    readme = os.path.join(ROOT, "README.md")
+    if os.path.exists(readme):
+        out.append(readme)
+    return sorted(out)
+
+
+def relpath(path):
+    return os.path.relpath(path, ROOT)
+
+
+# --------------------------------------------------------------------------- checks
+
+
+def check_links(report):
+    pattern = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+    for path in markdown_files():
+        text = open(path, encoding="utf-8").read()
+        for target in pattern.findall(text):
+            if target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            clean = unquote(target.split("#", 1)[0])
+            if not clean:
+                continue
+            resolved = os.path.normpath(os.path.join(os.path.dirname(path), clean))
+            if not os.path.exists(resolved):
+                report.fail("link", "broken relative link -> %s" % target, relpath(path))
+
+
+def check_thesis_numbering(report):
+    files = sorted(
+        os.path.join(ROOT, "docs", "thesis", name)
+        for name in os.listdir(os.path.join(ROOT, "docs", "thesis"))
+        if name.endswith(".md")
+    )
+    seen = {}
+    for path in files:
+        last = None
+        for line in open(path, encoding="utf-8"):
+            match = re.match(r"^(#{2,4})\s+(\d+(?:\.\d+)*)\.?\s", line)
+            if not match:
+                continue
+            number = match.group(2)
+            if number in seen:
+                report.fail(
+                    "numbering",
+                    "duplicate section %s (also in %s)" % (number, relpath(seen[number])),
+                    relpath(path),
+                )
+            seen[number] = path
+            key = [int(part) for part in number.split(".")]
+            if last is not None and key <= last:
+                report.warn("numbering", "section %s is out of order" % number, relpath(path))
+            last = key
+
+
+def check_docx_freshness(report):
+    docx = os.path.join(ROOT, "docs", "praca inzynierska Marcin Nisio.docx")
+    if not os.path.exists(docx):
+        report.warn("thesis", "DOCX deliverable is missing")
+        return
+    sources = [os.path.join(ROOT, "tools", "pages_to_docx.py")]
+    for name in os.listdir(os.path.join(ROOT, "docs", "thesis")):
+        if name.endswith(".md"):
+            sources.append(os.path.join(ROOT, "docs", "thesis", name))
+    newest = max(os.path.getmtime(p) for p in sources if os.path.exists(p))
+    if newest > os.path.getmtime(docx):
+        report.warn("thesis", "DOCX is older than its sources; rebuild it", relpath(docx))
+
+
+def registered_cli_commands():
+    text = read("src/socius_engine/cli/main.py")
+    names = set(re.findall(r'app\.command\(name="([^"]+)"\)', text))
+    names |= set(re.findall(r'app\.add_typer\([^)]*name="([^"]+)"', text))
+    return names
+
+
+def check_cli_references(report):
+    registered = registered_cli_commands()
+    makefile = read("Makefile")
+    used = set(re.findall(r"socius ([a-z][a-z-]+)", makefile))
+    for command in sorted(used - registered):
+        report.warn(
+            "cli",
+            "Makefile invokes `socius %s`, not registered in cli/main.py" % command,
+            "Makefile",
+        )
+    report.info("cli", "registered commands: %s" % ", ".join(sorted(registered)))
+
+
+def check_makefile_paths(report):
+    makefile = read("Makefile")
+    known_outputs = {"scenarios/generated", "benchmarks/results", "traces"}
+    for token in sorted(set(re.findall(r"(?<![\w/])((?:tests|ui|infra|scenarios|prompts)/[\w./-]*)", makefile))):
+        if token.startswith(tuple(known_outputs)):
+            continue
+        if not exists(token):
+            report.warn("make", "target references missing path %s (future milestone)" % token, "Makefile")
+
+
+def check_compose_paths(report):
+    text = read("docker-compose.yml")
+    optional = ("ui", "infra")
+    tokens = set(re.findall(r"\./([A-Za-z0-9_./-]+)", text))
+    tokens |= set(re.findall(r"dockerfile:\s*([A-Za-z0-9_./-]+)", text))
+    tokens |= set(re.findall(r"context:\s*\./([A-Za-z0-9_./-]+)", text))
+    for token in sorted(tokens):
+        if token.startswith(("models", "prompts")):
+            report.info("compose", "%s is user-supplied (reference provider)" % token, "docker-compose.yml")
+            continue
+        if not exists(token):
+            if token.startswith(optional):
+                report.warn("compose", "optional viewer path missing: %s (M7+)" % token, "docker-compose.yml")
+            else:
+                report.fail("compose", "mount/build path does not exist: %s" % token, "docker-compose.yml")
+    if "llama-cpp:" in text and 'profiles: ["provider"]' not in text:
+        report.warn("compose", "reference provider should live in the `provider` profile")
+
+
+def check_migrations(report):
+    names = sorted(
+        name for name in os.listdir(os.path.join(ROOT, "migrations")) if name.endswith(".cypher")
+    )
+    ids = []
+    for name in names:
+        match = re.match(r"V(\d{3})_", name)
+        if not match:
+            report.fail("migrations", "bad filename (expected V###_name.cypher): %s" % name, "migrations")
+            continue
+        ids.append(int(match.group(1)))
+    if len(ids) != len(set(ids)):
+        report.fail("migrations", "duplicate migration number", "migrations")
+    if ids and ids != list(range(1, len(ids) + 1)):
+        report.warn("migrations", "non-contiguous numbering: %s" % ids, "migrations")
+
+
+def settings_fields():
+    tree = ast.parse(read("src/socius_engine/config/settings.py"))
+    fields = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and node.name == "Settings":
+            for item in node.body:
+                if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                    fields[item.target.id] = item
+    return fields
+
+
+def check_env_example(report):
+    env = {}
+    for line in read(".env.example").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            env[key.strip()] = value.strip()
+    fields = settings_fields()
+    expected = {name.upper() for name in fields}
+    missing = sorted(key for key in env if key not in expected)
+    absent = sorted(name.upper() for name in fields if name.upper() not in env)
+    for key in missing:
+        if key.startswith(("NEO4J_READ_", "NEO4J_WRITE_")):
+            report.info("env", "%s is a planned DB-role variable" % key, ".env.example")
+        else:
+            report.warn("env", "%s is not a Settings field" % key, ".env.example")
+    for key in absent:
+        report.warn("env", "Settings field %s is missing from .env.example" % key, ".env.example")
+
+
+def check_budgets(report):
+    settings = read("src/socius_engine/config/settings.py")
+    budget = read("src/socius_engine/graph/budget.py")
+    thesis = read("docs/thesis/ch3.md")
+    values = {
+        "settings.max_context_tokens": re.search(r"max_context_tokens:\s*int\s*=\s*(\d+)", settings),
+        "settings.cognitive_budget": re.search(r"cognitive_budget:\s*int\s*=\s*Field\((\d+)", settings),
+        "graph.budget.max_tokens": re.search(r"max_tokens:\s*int\s*=\s*(\d+)", budget),
+        "thesis.context": re.search(r"(\d[\d\s]*)\s*tokenów", thesis),
+    }
+    found = {k: int(m.group(1).replace(" ", "")) if m else None for k, m in values.items()}
+    report.info("budget", "values: %s" % {k: v for k, v in found.items() if v})
+    s1 = found["graph.budget.max_tokens"]
+    env = found["settings.max_context_tokens"]
+    if s1 and env and s1 != env:
+        report.warn(
+            "budget",
+            "two different context limits: settings=%s, Budget=%s" % (env, s1),
+            "src/socius_engine/config/settings.py",
+        )
+
+
+def check_single_write_path(report):
+    offenders = []
+    for base, _dirs, files in os.walk(os.path.join(ROOT, "src")):
+        if os.sep + "graph" + os.sep in base + os.sep:
+            continue
+        for name in files:
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(base, name)
+            text = open(path, encoding="utf-8").read()
+            if re.search(r"\bsession\.run\(|\bexecute_write\(|\bexecute_read\(", text):
+                offenders.append(relpath(path))
+    for path in offenders:
+        report.warn(
+            "write-path",
+            "direct driver call outside graph/ (maintenance code should move to graph/seed.py)",
+            path,
+        )
+
+
+def check_lockfile(report):
+    if not exists("uv.lock") and "--frozen" not in read(".github/workflows/ci.yml"):
+        report.warn("lock", "uv.lock is missing; CI resolves floating versions (not reproducible)")
+
+
+def check_ci(report):
+    ci = read(".github/workflows/ci.yml")
+    if "--frozen" in ci:
+        if not exists("uv.lock"):
+            report.fail("ci", "CI runs `uv sync --frozen` but uv.lock is absent", ".github/workflows/ci.yml")
+        if "uv.lock" in read(".gitignore"):
+            report.fail("ci", "uv.lock is git-ignored but required by CI", ".gitignore")
+
+
+MILESTONES = {
+    0: ["pyproject.toml", "src/socius_engine/domain/models.py", "migrations/V001_constraints.cypher"],
+    1: [
+        "src/socius_engine/graph/repository.py",
+        "src/socius_engine/graph/retriever.py",
+        "src/socius_engine/graph/serializer.py",
+        "src/socius_engine/graph/budget.py",
+        "src/socius_engine/graph/seed.py",
+    ],
+    2: [
+        "src/socius_engine/orchestrator/tick_engine.py",
+        "src/socius_engine/orchestrator/event_queue.py",
+        "src/socius_engine/simulation/adapter.py",
+        "src/socius_engine/telemetry/tracing.py",
+        "src/socius_engine/cli/commands/run.py",
+    ],
+    3: [
+        "src/socius_engine/orchestrator/gatekeeper.py",
+        "src/socius_engine/orchestrator/validators.py",
+        "src/socius_engine/orchestrator/executor.py",
+        "tests/concurrency",
+    ],
+    4: ["src/socius_engine/inference/client.py", "src/socius_engine/inference/grammar.py"],
+    5: [
+        "src/socius_engine/orchestrator/context_builder.py",
+        "src/socius_engine/orchestrator/synthesizer.py",
+    ],
+    6: ["src/socius_engine/orchestrator/batching.py", "src/socius_engine/simulation/worldgen.py"],
+    7: [
+        "src/socius_engine/simulation/scripted.py",
+        "src/socius_engine/cli/commands/replay.py",
+        "src/socius_engine/cli/commands/conflict_test.py",
+        "src/socius_engine/cli/commands/view.py",
+    ],
+    8: ["src/socius_engine/orchestrator/consistency.py"],
+}
+
+
+def check_milestones(report):
+    readme = read("README.md")
+    claims = {}
+    for line in readme.splitlines():
+        match = re.match(r"\|\s*M(\d)\s*\|[^|]*\|([^|]*)\|", line)
+        if match:
+            claims[int(match.group(1))] = match.group(2).strip().lower()
+    for milestone, required in MILESTONES.items():
+        present = [rel for rel in required if exists(rel)]
+        complete = len(present) == len(required)
+        claim = claims.get(milestone, "")
+        if "done" in claim and not complete:
+            missing = [rel for rel in required if not exists(rel)]
+            report.fail(
+                "milestone",
+                "README claims M%s done but %s missing" % (milestone, ", ".join(missing)),
+                "README.md",
+            )
+        if claim and "done" not in claim and "partial" not in claim and complete:
+            report.warn(
+                "milestone",
+                "M%s looks complete in the tree; update the README status table" % milestone,
+                "README.md",
+            )
+
+
+def check_stubs(report):
+    stubs = {}
+    for base, _dirs, files in os.walk(os.path.join(ROOT, "src")):
+        for name in files:
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(base, name)
+            count = len(re.findall(r"NotImplementedError", open(path, encoding="utf-8").read()))
+            if count:
+                stubs[relpath(path)] = count
+    for path, count in sorted(stubs.items()):
+        report.info("stub", "%d NotImplementedError" % count, path)
+
+
+def check_secrets(report):
+    patterns = [
+        r"sk-[A-Za-z0-9]{20,}",
+        r"AKIA[0-9A-Z]{16}",
+        r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+    ]
+    for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in {".git", ".venv", "__pycache__", "traces"}]
+        for name in files:
+            if not name.endswith((".py", ".md", ".yml", ".yaml", ".toml", ".env", ".example")):
+                continue
+            path = os.path.join(base, name)
+            try:
+                text = open(path, encoding="utf-8", errors="ignore").read()
+            except OSError:
+                continue
+            for pattern in patterns:
+                if re.search(pattern, text):
+                    report.fail("secret", "possible credential in %s" % name, relpath(path))
+
+
+def check_git(report):
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        report.warn("git", "no commits yet; create a baseline commit before the next milestone")
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True)
+    changed = [line for line in status.stdout.splitlines() if line.strip()]
+    if len(changed) > 200:
+        report.info("git", "%d changed/untracked files" % len(changed))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strict", action="store_true", help="fail on warnings too")
+    parser.add_argument("--warn-only", action="store_true", help="always exit 0")
+    args = parser.parse_args(argv)
+
+    report = Report()
+    checks = [
+        check_links,
+        check_thesis_numbering,
+        check_docx_freshness,
+        check_cli_references,
+        check_makefile_paths,
+        check_compose_paths,
+        check_migrations,
+        check_env_example,
+        check_budgets,
+        check_single_write_path,
+        check_lockfile,
+        check_ci,
+        check_milestones,
+        check_stubs,
+        check_secrets,
+        check_git,
+    ]
+    for check in checks:
+        check(report)
+
+    threshold = WARN if args.strict else FAIL
+    report.render(INFO)
+    if args.warn_only:
+        return 0
+    return 1 if report.counts()[FAIL] or (args.strict and report.counts()[WARN]) else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:  # pragma: no cover - audit must never crash a pipeline silently
+        print("audit internal error: %s" % exc, file=sys.stderr)
+        sys.exit(2)

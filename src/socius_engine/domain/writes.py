@@ -1,0 +1,68 @@
+"""Validated write contracts.
+
+The gatekeeper reduces a validated ``AgentDecision`` into a :class:`ValidatedTurn` of
+:class:`ValidatedAction` instances: whitelisted action kinds, *resolved* ``(label, key)``
+references (INV-01), and ``expected_version`` values copied from the retrieval snapshot's
+``lock_tokens`` (A §1.6, §1.3.1). Nothing in here is free-form; every value is bound to a static
+write template in ``graph/cypher/write``.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+__all__ = [
+    "ValidatedAction",
+    "ValidatedTurn",
+    "WriteActionKind",
+    "WriteOutcome",
+]
+
+WriteActionKind = Literal[
+    "move",
+    "speak",
+    "assert_fact",
+    "promote_fact",
+    "retract_fact",
+    "update_task",
+    "create_task",
+    "transfer_item",
+    "task_claim",
+    "item_claim",
+    "change_relation",
+    "idle",
+    "reflect",
+]
+
+
+class ValidatedAction(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: WriteActionKind
+    params: dict[str, Any] = Field(default_factory=dict)  # resolved, whitelisted values
+
+
+class ValidatedTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    turn_id: str = Field(min_length=1, max_length=120)
+    session_id: str = Field(min_length=1, max_length=80)
+    tick: int = Field(ge=0)
+    agent_key: str = Field(min_length=1, max_length=80)
+    graph_version: int = Field(ge=0)
+    expected_versions: dict[str, int] = Field(default_factory=dict)  # "{label}:{key}" -> version
+    actions: tuple[ValidatedAction, ...] = Field(default_factory=tuple)
+
+    def expected_version(self, label: str, key: str) -> int:
+        return self.expected_versions.get(f"{label}:{key}", 0)
+
+
+class WriteOutcome(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    turn_id: str
+    replayed: bool = False
+    graph_version_after: int
+    events_created: int = 0
