@@ -245,6 +245,10 @@ Evidence rebuilt on `ScriptedAdapter` with a context-aware script: 3 identical 5
 
 Owner-confirmed: all GitHub checks green after the push (URL not provided). The audit now verifies that every `benchmarks/results/...` file cited by the thesis is **tracked** and that summaries are stamped with one commit and `dirty=false`. Current tree: `FAIL bench` — `benchmarks/results/summary.csv` is untracked; `WARN bench` — stamped `a18669f`, HEAD is later. M8 stays partial exactly on T3/T5 traceability; T1/T2 pass, T4 is a documented hardware blocker.
 
+### Round 23 — M8 accepted
+
+Benchmark artefacts are tracked and stamped (`bbd474f`, `dirty=False`); the audit rule now accepts an ancestor stamp when `src/tests/bench` are unchanged since it (a run cannot stamp its own results commit). Thesis tables/RQ3 match the artefacts (272.8 s, 109.4 calls/tick, 10.9 % ACTIVE), DOCX rebuilt, no placeholders. T4 is a documented hardware blocker (WN_01/WN_02 unverified). Tests 192/44/6, lint/mypy clean, audit 0 fail. **M8 done; M9 submission gate opened** (claim audit, six figures, carry-forwards, delivery).
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

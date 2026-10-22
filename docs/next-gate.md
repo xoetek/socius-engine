@@ -4,7 +4,7 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **M7 accepted** (Round 18). Current gate: **M8 — consistency checker, benchmark matrix, thesis evidence** (see “M8 gate”; M7/M6/M5/M4 remain as archives).
+Status: **M8 accepted** (Round 23). Current gate: **M9 — submission readiness** (see “M9 gate”; M8–M4 remain as archives).
 
 ---
 
@@ -14,17 +14,54 @@ Status: **M7 accepted** (Round 18). Current gate: **M8 — consistency checker, 
 
 ---
 
-# M8 gate — consistency checker, benchmark matrix, thesis evidence
+---
+
+# M9 gate — submission readiness
+
+Entry condition: M8 accepted. This is the last gate; it is about the submitted artefact, not new features.
+
+## M9-T1. Thesis claims match the tree
+
+- Audit ch. 4–5 sentence by sentence against the code: no “zaimplementowano” for anything absent; WN_01/WN_02 explicitly **unverified** with the hardware reason; scale numbers explicitly mock-only.
+- State the two design deviations where the thesis describes mechanisms: per-node CAS with `strict_graph_version` only for the first turn of a tick; vector baseline uses a hashing embedder.
+- No `[Do uzupełnienia]`/“miejsce na wyniki” anywhere; tables 4.3–4.6 consistent with `benchmarks/`.
+
+**Acceptance:** a grep for the placeholder phrases returns nothing; each number in ch. 4.7 maps to a tracked file.
+
+## M9-T2. Figures
+
+The DOCX still contains six dashed placeholders: Rys. 2.2 (activity), 3.1–3.4 (layers, ontology, FSM, race), 4.1 (CLI). Replace each with a real figure **or** remove the figure and rewrite the reference into prose/table. A placeholder is not submittable.
+
+**Acceptance:** `docs`/DOCX contains no “miejsce na rysunek”; every `Rys.` reference resolves.
+
+## M9-T3. Carry-forwards that the thesis claims
+
+- `GraphRepository.session()` / `Writer.session()` public → make private or enforce `socius_ro`/`socius_rw`; or rewrite thesis 4.2 (“no generic query API”) to match reality.
+- maintenance Cypher in `cli/commands/{common,bench}.py`, `orchestrator/conflict_suite.py` → move to `graph/` or document as test/maintenance deviation.
+- optional viewer paths in compose → remove the `viewer` profile services or document them as future.
+
+**Acceptance:** `make audit` warnings for `write-path`/compose are gone or explicitly justified in the thesis; ch. 4.2 matches the enforcement.
+
+## M9-T4. Delivery
+
+- Final DOCX rebuilt from the sources; TOC/fields updated; PDF export if required by the faculty.
+- Final `make audit` → 0 fail; full test suite green; CI green (paste the run URL if possible).
+- Clean tree: no untracked files that matter; README status rows all `done`; tag `v1.0-thesis`.
+- One-page `docs/submission.md`: hardware, provider, commands to reproduce each table/figure, known limitations.
+
+**Acceptance:** tag created; `submission.md` exists; audit 0 fail; DOCX and (optional) PDF present.
+
+## Archive — M8 gate (accepted in Round 23)
 
 Entry condition: M7 accepted. This gate produces the numbers and tables in ch. 4.7–5. Same evidence format; **no fabricated measurements** — if hardware/provider is missing, say so and stop.
 
-## M8-T1. `socius consistency-check`
+### M8-T1. `socius consistency-check`
 
 Implement the command: load a run (trace + graph), execute every rule `C01–C14` via the repository checks, plus the LLM-judge cross-check where configured, and write `consistency.json` + a short Markdown report. Exit non-zero on any violation; `--rules`, `--run`, `--json`, `--fail-on` flags.
 
 **Acceptance:** on the evidence run → 0 violations, exit 0; on an injected corruption (e.g. a goal edge removed, `last_think_tick` regressed) → non-zero with the rule id named. Add an integration test for both.
 
-## M8-T2. Baselines
+### M8-T2. Baselines
 
 Implement the two baselines behind the same prompt/context budget accounting:
 
@@ -35,20 +72,20 @@ They must be selected only by the benchmark harness (never in the product path) 
 
 **Acceptance:** unit/integration test that each baseline produces a context under the same budget; a documented one-paragraph description of each for ch. 4.7.
 
-## M8-T3. Benchmark matrix and cost model
+### M8-T3. Benchmark matrix and cost model
 
 Enable `socius bench` (currently gated to M8): 3 configs (`graphrag`, `vector`, `full`) × 5 seeds × 2 horizons `{50, 200}` = **30 runs**, plus one-factor-off ablations (activation, batching, grammar) = 15 runs. Write `benchmarks/results/summary.csv` (one row per run), a cost-model table (wall clock, tokens, GPU-hours, local $0) and the aggregation script/figures.
 
 **Acceptance:** the matrix runs unattended; CSV + figures are **tracked in git** (`.gitignore` must not swallow them); every row records the **commit that produced it** (today the CSV says `a18669f`, which predates the M8 code), seed, config, hardware, provider, model and `dirty=false`; rerun on a clean HEAD. The grammar ablation is recorded as unmeasurable with the mock backend (no fabricated effect). Re-run `make audit` afterwards.
 
-## M8-T4. Real-provider TTFT / VRAM
+### M8-T4. Real-provider TTFT / VRAM
 
 WN_01 and WN_02 need a real provider measurement, not the mock.
 
 - If `LLM_BASE_URL` is reachable: measure TTFT p50/p95/p99 at batch 1/8/16, peak VRAM, tokens/turn; write `benchmarks/results/ttft.csv`.
 - If no provider/GPU is available: **do not invent numbers**; record the blocker in `audit-answer.md` and the thesis as an explicit limitation. The gate can still pass on T1–T3, but WN_01/WN_02 remain unverified and ch. 5 must not claim them.
 
-## M8-T5. Thesis evidence and final state
+### M8-T5. Thesis evidence and final state
 
 Fill ch. 4.7 tables (4.3–4.6) and the ch. 5 verdicts with the measured values; update the CI URL; rebuild the DOCX; run `make audit`. Rewrite the remaining “target” claims in ch. 4/5 so they match the tree at submission (or implement the missing items).
 
@@ -537,3 +574,16 @@ So M8 remains open on the same two items:
 
 1. rerun `socius bench` and `bench/scale.py` at a clean HEAD (stamp the current commit, `dirty=false`);
 2. commit `benchmarks/results/summary.csv`, `summary.json`, `ablations/summary.csv` (the directory is now trackable), then rebuild the thesis artefacts/DOCX if any number changes.
+
+
+---
+
+## Round 23 audit (accept M8)
+
+- `benchmarks/results/{summary,ablations/summary}.csv` are **tracked**, 30 + 40 rows, `commit=bbd474f1…`, `dirty=False`; `benchmarks/scale.json` has 50/200/1000 rows with 15.6/51.8/272.8 s and `dirty=False`.
+- The stamp-vs-HEAD warning was a genuine audit-rule bug: a run cannot be stamped with the commit that contains its own results. The audit now accepts an **ancestor** stamp when `src/`, `tests/`, `bench/` are unchanged since it; code changes after the stamp still fail.
+- Thesis: no stale “miejsce na wyniki”/“zaplanowane” sentences; tables 4.4/4.5 and ch. 5 RQ3 match the artefacts (272.8 s, 109.4 calls/tick, 10.9 % ACTIVE, 0 degraded); DOCX rebuilt.
+- T4 remains a documented hardware blocker: no provider/VRAM, WN_01/WN_02 unverified — accepted per the M8 gate.
+- Tests: 192 unit/contract/e2e, 44 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail, 5 warn.
+
+**M8 accepted. M9 (submission readiness) is the active gate.**

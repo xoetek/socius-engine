@@ -330,7 +330,21 @@ def check_bench_artifacts(report):
             report.warn("bench", "rows stamped with different commits", rel)
         stamped = next(iter(commits))
         if stamped and stamped != head:
-            report.warn("bench", "stamped %s, HEAD %s; rerun at a clean HEAD" % (stamped, head), rel)
+            ancestor = _git("merge-base", "--is-ancestor", stamped, head).returncode == 0
+            if not ancestor:
+                report.fail("bench", "stamped commit %s is not an ancestor of HEAD" % stamped, rel)
+            else:
+                changed = _git(
+                    "diff", "--name-only", "%s..%s" % (stamped, head), "--", "src", "tests", "bench"
+                ).stdout.split()
+                if changed:
+                    report.fail(
+                        "bench",
+                        "artefacts predate code changes since %s (%d files)" % (stamped, len(changed)),
+                        rel,
+                    )
+                else:
+                    report.info("bench", "stamped %s; only docs/artefacts changed since" % stamped, rel)
         if any((row.get("dirty") or "").lower() in {"1", "true", "yes"} for row in rows):
             report.fail("bench", "benchmark rows produced from a dirty tree", rel)
 
