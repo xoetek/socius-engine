@@ -1075,3 +1075,39 @@ make audit → 0 fail, 0 warn, 8 info
 
 The tag `v1.0-thesis` is moved to the corrected commit so the tagged tree is the one the audit
 accepts.
+
+---
+
+## Round 25 — M9-T2 table numbering fixed, tag moved
+
+The audit was right: my figure-replacement pass inserted tables at the top of ch. 3 as 3.4/3.5/3.6,
+which collided with the existing captions and left the chapter out of order (3 FAIL + 1 WARN).
+
+**Fix (commit `bfe3cb4`):**
+
+- **Removed the duplicated ontology table** entirely — ch. 3 already documents node labels (3.5),
+  relationship types (3.6) and visibility levels (3.7), so a second table was redundant content, not
+  just a numbering problem.
+- **Renumbered every ch. 3 caption in document order**: 3.1 layers (was 3.4, inserted at the top),
+  3.2 components, 3.3 storage models, 3.4 providers, 3.5 labels, 3.6 relations, 3.7 visibility,
+  3.8 tick FSM (new), 3.9 turn budgets, 3.10 conflict policies, 3.11 context/generation budgets,
+  3.12 profiles, 3.13 decisions.
+- **Updated every reference**: in-chapter (components 3.1→3.2, profiles 3.10→3.12, decisions
+  3.11→3.13) and cross-chapter (ch. 4 “tabeli 3.8”→3.10 for conflict policies; ch. 5 “tabeli 3.9”→3.11
+  for the reference hardware).
+
+**Verified in the rebuilt DOCX** (not just the markdown):
+
+```
+ch2 captions: 2.1 2.2 2.3 2.4                      unique
+ch3 captions: 3.1 … 3.13                           unique, increasing, contiguous
+ch4 captions: 4.1 … 4.6                            unique
+```
+
+`make audit` → **0 fail, 0 warn, 8 info**. The tag was **moved** to the corrected commit so the tagged
+tree is the one the audit accepts:
+
+```
+bfe3cb4 (tag v1.0-thesis) M9-T2: renumber ch.3 tables in document order
+192 unit/contract/e2e · 44 integration · 6 concurrency · ruff/mypy clean
+```
