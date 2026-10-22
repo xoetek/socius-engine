@@ -24,7 +24,7 @@ Positive checks: determinism primitives are in place (`derive_seed`, `rand_key`,
 
 ## 2. Environment blockers (P0)
 
-1. **Toolchain is now recorded but not reproducible in this shell.** `uv.lock` is committed (`requires-python >=3.11`, dev group included) and CI uses `--frozen`; however no `uv` binary and no Python 3.11 exist in this environment, and `.venv` is Python 3.9 without `testcontainers`. The agent reports `uv 0.13.5` + `3.11.17`; that run is **reported, not reproduced** here.
+1. **Toolchain verified (not a blocker).** `uv 0.13.5` installs from PyPI and `uv python install 3.11` provides CPython 3.11.17; `uv sync --frozen` succeeds against the committed lockfile, `pytest tests/unit tests/contract tests/e2e` → 100 passed, `ruff check`/`format --check` and `mypy --strict` pass. The repo's `.venv` (3.9) is stale and irrelevant. **Docker is absent**, so integration/concurrency cannot run here — and those tests currently fail earlier than Docker (see Round 2).
 2. **CI cannot pass on a clean checkout.** `.github/workflows/ci.yml` runs `uv sync --frozen`, but `uv.lock` is in `.gitignore` (and does not exist). Either commit the lockfile (recommended) or drop `--frozen`.
 3. ~~No commits~~ — baseline exists (`81f347b`, amended from `62db1e0`). Amendments rewritten while answering make cited hashes unstable (see Round 2).
 
@@ -113,13 +113,13 @@ The implementation agent answered `docs/audit-questions.md` in `docs/audit-answe
 
 | Directive | Claim | Verification |
 |---|---|---|
-| uv.lock + Python 3.11 | uv 0.13.5 / 3.11.17 installed; lock committed; `uv sync --frozen`; 100 passed; 74 lint + 79 type errors fixed | **partially verified**: `uv.lock` is committed and CI uses `--frozen`; no `uv`/3.11 binary in this environment, so the run and the lint/typecheck fixes are reported, not reproduced |
-| M3 acceptance | Docker unavailable; README stays "partial" | confirmed: no Docker daemon, concurrency suite still unexecuted |
+| uv.lock + Python 3.11 | uv 0.13.5 / 3.11.17 installed; lock committed; `uv sync --frozen`; 100 passed; 74 lint + 79 type errors fixed | **verified**: installed `uv 0.13.5` from PyPI, `uv python install 3.11` → 3.11.17, `uv sync --frozen` → OK; `pytest` → 100 passed; `ruff check`/`ruff format --check` → clean; `mypy --strict` → clean |
+| M3 acceptance | Docker unavailable; README stays "partial" | **confirmed, with a second blocker**: no Docker daemon, *and* the suite errors at fixture setup — `filterwarnings=["error"]` promotes testcontainers 4.13.3's `@wait_container_is_ready` DeprecationWarning to an exception, so it would also fail on a Docker host until the dependency is pinned (<4.13) or a narrow filter is added |
 | Q23 DB roles | removed the 4 vars; documented the single-admin deviation | confirmed (`.env.example:7`, `README.md:42`) |
 | Commit hygiene | one amended commit `045c957` with `audit-answer.md` | **stale hash**: `045c957` was amended away; HEAD is `81f347b` (contains `uv.lock`, `audit-answer.md`, env/README fixes). The answer file still says CI uses plain `uv sync` in Q1, contradicting the actual `--frozen` |
 | `make audit` 0 fail | 0 fail, 9 warn | confirmed |
 
-**Verdict on Round 2:** the two substantive blockers that could be fixed without Docker (lockfile/toolchain record, Q23) are fixed, and the milestone claim is now honest ("Docker-gated"). Remaining issues are consistency of the written record (stale hash, stale Q1 sentence) and the still-unexecuted acceptance suite. `session()` public, budgets, write-path offenders, same-endpoint S2 and M4+ remain open.
+**Verdict on Round 2:** the lockfile/toolchain and Q23 are verified fixed, and the milestone claim is honest ("Docker-gated"). The 3.11 + lint/typecheck claim is reproduced. Two issues remain specific to M3: no Docker here, and the testcontainers/filterwarnings incompatibility that would break the suite on a Docker host too. `session()` public, budgets, write-path offenders, same-endpoint S2 and M4+ remain open.
 
 ## 6. Continuous audit
 
