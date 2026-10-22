@@ -40,6 +40,9 @@ See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim
 between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
 for the target.
 
+**Current work contract:** [`docs/next-gate.md`](docs/next-gate.md) — the open gate, its acceptance
+tests and evidence format. Milestones are considered done only when that file's criteria are green.
+
 **Known deviation:** a single `neo4j` admin user is used for reads/writes/migrations today; the
 `socius_ro`/`socius_rw` two-user split (plan A §1.1) is future work (M5).
 

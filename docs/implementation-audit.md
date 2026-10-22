@@ -167,6 +167,8 @@ Tests cover happy-path probe/generate/warmup and grammar hashing; missing: retry
 
 ## 6. Continuous audit
 
+The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
+
 Run `make audit` (or `python3 tools/audit_repo.py`) whenever code or docs change. It is stdlib-only and checks: markdown links, thesis section numbering, DOCX freshness, README milestone claims vs files, CLI commands referenced by the Makefile, missing paths in the Makefile/compose, migration numbering, `.env.example` vs `Settings`, budget consistency, direct driver calls outside `graph/`, CI lockfile, credential patterns, and stub markers. `--strict` also fails on warnings.
 
 **P0 — make the repo buildable and honest (1–2 days)**
