@@ -124,9 +124,9 @@ Pomiar skali obejmuje światy o 50, 200 i 1000 agentach oraz sto przebiegów dla
 Tabela 4.4. Wyniki skali (model zastępczy, bez opóźnienia inferencji)
 | Agenci | Aktywni na turę | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [min] | Tury zdegradowane [%] |
 |---|---|---|---|---|---|
-| 50 | 11,2 % | 5,6 | 0,21 | 0,26 | 0,0 |
-| 200 | 11,2 % | 22,4 | 0,66 | 0,86 | 0,0 |
-| 1000 | 10,9 % | 109,4 | 3,25 | 4,41 | 0,0 |
+| 50 | 11,2 % | 5,6 | 0,21 | 0,26 | 0 |
+| 200 | 11,2 % | 22,4 | 0,66 | 0,86 | 0 |
+| 1000 | 10,9 % | 109,4 | 3,30 | 4,49 | 0 |
 
 Wszystkie trzy wiersze zmierzono bezpośrednio (`bench/scale.py --agents 50,200,1000 --passes 100`,
 artefakt `benchmarks/scale.json`; Apple M5 Pro, Neo4j 5.26 w kontenerze, **deterministyczny model
@@ -159,7 +159,7 @@ było; pozostają niezmierzone.
 
 #### 4.7.7. Spójność i odporność na zatrucie wiedzy
 
-Testy spójności obejmują dwa rodzaje dowodów. Pierwszy to testy współbieżności: sześć scenariuszy z tabeli 2.3, każdy powtórzony dwadzieścia razy, z weryfikacją, że konflikt kończy się dokładnie jednym zatwierdzeniem i brakiem utraty aktualizacji. Drugi to test wstrzyknięcia błędnej wiedzy: model otrzymuje celowo spreparowaną odpowiedź zawierającą nieistniejący identyfikator, sprzeczny fakt albo fragment przypominający zapytanie Cypher. Oczekiwany wynik jest jednoznaczny: decyzja zostaje odrzucona, graf nie zmienia się, a próba jest odnotowana w śladzie. Tabela 4.6 zawiera miejsce na zbiorcze wyniki.
+Testy spójności obejmują dwa rodzaje dowodów. Pierwszy to testy współbieżności: sześć scenariuszy z tabeli 2.3, każdy powtórzony dwadzieścia razy, z weryfikacją, że konflikt kończy się dokładnie jednym zatwierdzeniem i brakiem utraty aktualizacji. Drugi to test wstrzyknięcia błędnej wiedzy: model otrzymuje celowo spreparowaną odpowiedź zawierającą nieistniejący identyfikator, sprzeczny fakt albo fragment przypominający zapytanie Cypher. Oczekiwany wynik jest jednoznaczny: decyzja zostaje odrzucona, graf nie zmienia się, a próba jest odnotowana w śladzie. Tabela 4.6 zestawia wyniki zbiorcze: sześć scenariuszy współbieżności po 20 powtórzeń oraz kontrolę spójności po przebiegu (14 reguł, trzy przebiegi po 50 tur).
 
 Tabela 4.6. Wyniki testów spójności (zmierzone)
 | Test | Liczba prób | Naruszenia niezmienników | Utraty aktualizacji | Zaakceptowane wstrzyknięcia |
