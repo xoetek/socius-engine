@@ -4,7 +4,7 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **all gates accepted (M0–M9)**. Submission artefact: tag `v1.0-thesis`. M9 is archived below.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. Optional post-submission extension: **X1 — external provider experiment** (below). M9/M8… are archived.
 
 ---
 
@@ -13,6 +13,73 @@ Status: **all gates accepted (M0–M9)**. Submission artefact: tag `v1.0-thesis`
 ---
 
 ---
+
+---
+
+---
+
+# X1 (optional) — external provider experiment
+
+Goal: use a remote OpenAI-compatible provider (DeepSeek) to measure what the local environment could
+not: quality metrics (RQ1/RQ2) and a remote-latency datapoint. **It does not verify WN_02 (VRAM) and
+does not replace the local WN_01 reference measurement.**
+
+## X1-T0. Verify the key is actually configured (current blocker)
+
+The working tree's `.env` (32 lines) contains no `LLM_API_KEY`/`LLM_SYSTEM2_API_KEY`; only
+`LLM_BASE_URL=https://api.deepseek.com`, `LLM_MODEL_ALIAS=deepseek-flash`,
+`LLM_SYSTEM2_BASE_URL=https://api.deepseek.com`, `ALLOW_REMOTE=false`. Even if the keys existed,
+nothing would read them: `Settings` has no `llm_api_key` field and `run.py` constructs
+`InferenceClient` without `api_key`. Verify the keys are saved (locally), then:
+
+- set `ALLOW_REMOTE=true` (the client refuses non-loopback URLs otherwise);
+- confirm the model id against `GET /v1/models` (`deepseek-chat` is the documented one; verify
+  `deepseek-flash` exists before using it).
+
+## X1-T1. Secrets and settings
+
+Add `llm_api_key` / `llm_system2_api_key` as `SecretStr` to `Settings`, env names
+`LLM_API_KEY`/`LLM_SYSTEM2_API_KEY`; ensure `repr`/logs mask them; add empty placeholders to
+`.env.example` (never real values); keep `.env` git-ignored.
+
+**Acceptance:** a test asserts the client receives an `Authorization: Bearer …` header (MockTransport)
+and that `Settings.__repr__` does not contain the secret.
+
+## X1-T2. Wire run/bench
+
+Pass `base_url`, `model`, `api_key`, `allow_remote` from settings to `InferenceClient` in
+`cli/commands/run.py`; wire `bench/scale.py --real-provider` and `socius bench --provider` instead of
+the current `SystemExit`. Record `provider=deepseek`, `hardware=remote` in every row.
+
+**Acceptance:** a 5-turn pilot against the real endpoint succeeds; transcript pasted; no key in logs.
+
+## X1-T3. Structured output on the provider
+
+The client sends only `response_format={"type":"json_schema", …}`. DeepSeek is OpenAI-compatible but
+may only support JSON-object mode. Add a `json_object` mode (or a capability branch) rather than
+silently degrading to `none`; probe with a canary and record which mode was used.
+
+**Acceptance:** pilot reports schema-validity and repair rate per mode; if only `json_object` is
+supported, the validator still enforces `AgentDecision` and the rate is reported.
+
+## X1-T4. Quality metrics and judge
+
+Run a sampled matrix (state the sample size; full 30 runs is acceptable but costly — start with
+`demo`/`scale-200`, 5 seeds, 50 ticks) and a separate judge pass with a fixed rubric. Do not let the
+same model judge itself without stating the bias; prefer `deepseek-chat` for generation and
+`deepseek-reasoner` (or a different provider) for judging.
+
+**Acceptance:** `benchmarks/results/external/` with tracked CSV/JSON, cost per run, provider/model
+version; false-match / semantic-validity / hallucination rates derived from the judge outputs.
+
+## X1-T5. Thesis
+
+Add a clearly labelled “wariant zdalny” subsection/table: remote TTFT, quality metrics, token cost,
+privacy/retention caveat. Keep table 4.3 (local TTFT) and WN_02 as unverified; do not merge remote
+numbers into the local reference rows. Rebuild the DOCX; `make audit` 0 fail.
+
+**Out of scope:** CI must not run with the key on PRs; if scheduled, use a repository secret and a
+manual workflow. Do not commit `.env` or any token.
 
 ---
 
