@@ -21,7 +21,13 @@ htmlcov/
 # Runtime artefacts
 traces/
 var/
-benchmarks/results/
+benchmarks/results/*
+!benchmarks/results/*.csv
+!benchmarks/results/*.json
+!benchmarks/results/ablations/
+benchmarks/results/ablations/*
+!benchmarks/results/ablations/*.csv
+!benchmarks/results/ablations/*.json
 scenarios/generated/
 models/
 

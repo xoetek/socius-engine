@@ -237,6 +237,10 @@ Batched requests now carry the decision schema; payload-parity tests compare bat
 
 Evidence rebuilt on `ScriptedAdapter` with a context-aware script: 3 identical 50-tick runs, 24 SPEAK + task lifecycle + MOVE (not 49 WAIT), replay digests verified, 0 violations. 186 unit/contract/e2e, 40 integration, 6 concurrency; ruff/mypy/audit clean. **M7 done; M8 opened** (consistency CLI, baselines/matrix, real-provider TTFT/VRAM or documented blocker, thesis tables). CI run URL still the only missing provenance item.
 
+### Round 22 — M8 re-audit (commit `d7b7dfe`)
+
+192 unit/contract/e2e, 44 integration, 6 concurrency pass; ruff/mypy/audit clean. T1 (consistency CLI + injected corruption) and T2 (baselines through the real context seam, documented hashing embedder) verified; T4 is a documented hardware blocker. **T3/T5 partial**: benchmark summaries are gitignored (thesis cites untracked files) and stamped `commit=a18669f`, which predates the bench code; several thesis sentences still say “miejsce na wyniki”/“zaplanowane”. `.gitignore` now tracks summaries, stale wording fixed, DOCX rebuilt — the agent must rerun the matrix at a clean HEAD and commit the artefacts.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

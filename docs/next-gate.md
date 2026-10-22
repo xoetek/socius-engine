@@ -39,7 +39,7 @@ They must be selected only by the benchmark harness (never in the product path) 
 
 Enable `socius bench` (currently gated to M8): 3 configs (`graphrag`, `vector`, `full`) × 5 seeds × 2 horizons `{50, 200}` = **30 runs**, plus one-factor-off ablations (activation, batching, grammar) = 15 runs. Write `benchmarks/results/summary.csv` (one row per run), a cost-model table (wall clock, tokens, GPU-hours, local $0) and the aggregation script/figures.
 
-**Acceptance:** the matrix runs unattended; CSV + figures committed under a tracked path; every row records commit hash, seed, config, hardware, provider and model. Re-run `make audit` afterwards.
+**Acceptance:** the matrix runs unattended; CSV + figures are **tracked in git** (`.gitignore` must not swallow them); every row records the **commit that produced it** (today the CSV says `a18669f`, which predates the M8 code), seed, config, hardware, provider, model and `dirty=false`; rerun on a clean HEAD. The grammar ablation is recorded as unmeasurable with the mock backend (no fabricated effect). Re-run `make audit` afterwards.
 
 ## M8-T4. Real-provider TTFT / VRAM
 
@@ -52,7 +52,7 @@ WN_01 and WN_02 need a real provider measurement, not the mock.
 
 Fill ch. 4.7 tables (4.3–4.6) and the ch. 5 verdicts with the measured values; update the CI URL; rebuild the DOCX; run `make audit`. Rewrite the remaining “target” claims in ch. 4/5 so they match the tree at submission (or implement the missing items).
 
-**Acceptance:** no `[Do uzupełnienia]` left except documented hardware blockers; every number traceable to a committed CSV/JSON; README M8 row; audit 0 fail; DOCX rebuilt.
+**Acceptance:** no placeholders **and no stale “miejsce na wyniki”/“zostały zaplanowane” sentences**; every number traceable to a tracked CSV/JSON; the hashing-embedder deviation for the vector baseline is stated in ch. 4.7.6/5.4; README M8 row; audit 0 fail; DOCX rebuilt.
 
 ## Carry-forward (blocking ch. 4.2 only)
 
@@ -496,3 +496,20 @@ Note (design, not a blocker): `strict_graph_version` makes only the first turn o
 186 unit/contract/e2e, 40 integration, 6 concurrency pass; ruff/mypy/audit clean (4 warnings: optional viewer paths + two maintenance-Cypher locations).
 
 **M7 accepted.** M8 gate (consistency checker, baselines/matrix, real-provider TTFT, thesis evidence) is the active contract.
+
+
+---
+
+## Round 22 audit (commit `d7b7dfe`)
+
+192 unit/contract/e2e, 44 integration, 6 concurrency pass; ruff/mypy/audit clean.
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M8-T1 consistency | **pass** | `socius consistency-check` over C01–C14 + trace findings; clean graph → 0 violations, injected `LOCATED_IN`/`visibility` → exit 5 naming C05/C12; integration tests |
+| M8-T2 baselines | **pass with deviation** | `FullContextBaseline` + `VectorBaseline` packed through the same `estimate_tokens`/1200 budget and wired via `TurnRunner.context_renderer`; no product import of `adapters` (tested). The vector embedder is a deterministic hashing bag-of-words because `all-MiniLM` was unavailable — now stated in ch. 4.7.6/5.4 |
+| M8-T3 matrix | **partial** | 30 matrix rows (3 configs × 5 seeds × 2 horizons) + 40 ablation rows (incl. control) exist, but `benchmarks/results/` is **gitignored**, so the CSV/JSON cited by the thesis are untracked, and the rows record **`commit=a18669f`** — a commit that predates the M8 bench code. `grammar` ablation correctly marked unmeasurable |
+| M8-T4 real provider | **blocked (accepted as documented)** | no provider on :8080/:8081 and no discrete VRAM; no `ttft.csv`; WN_01/WN_02 marked unverified in the thesis (tables say “brak pomiaru”) — acceptable per gate |
+| M8-T5 thesis | **partial** | tables 4.4–4.6 filled from artefacts and DOCX rebuilt, but ch. 4.7.4–4.7.6 and ch. 5 still contain “Tabela … zawiera miejsce na wyniki” / “zostały zaplanowane” sentences; ch. 5 RQ3 said “dla 200 i 1000” while listing 50 too. Fixed in the text; requires rebuild |
+
+**M8 stays partial on T3/T5 traceability.** Track the results, rerun the matrix at a clean HEAD, and the numbers become citable.

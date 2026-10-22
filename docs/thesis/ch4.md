@@ -100,7 +100,7 @@ Tabela 4.2. Definicje metryk weryfikacyjnych
 
 #### 4.7.4. Wyniki opóźnień
 
-Pomiary opóźnień są wykonywane dla partii o rozmiarach 1, 8, 16 i 32, na ustalonym zestawie dwustu promptów o długości od czterystu do tysiąca sześciuset tokenów. Dla każdej partii rejestrowane są percentyle czasu do pierwszego tokenu oraz czas całkowity. Tabela 4.3 zawiera miejsce na wyniki; wartości zostaną uzupełnione po uruchomieniu zestawu pomiarowego, a wiersze odpowiadają konfiguracjom z tabeli 4.1. Celem jest spełnienie progu WN_01 dla partii interaktywnej oraz ocena, jak wzrost partii wpływa na ogon rozkładu.
+Pomiary opóźnień są wykonywane dla partii o rozmiarach 1, 8, 16 i 32, na ustalonym zestawie dwustu promptów o długości od czterystu do tysiąca sześciuset tokenów. Dla każdej partii rejestrowane są percentyle czasu do pierwszego tokenu oraz czas całkowity. Tabela 4.3 zestawia planowany zakres pomiaru; w środowisku prowadzenia prac nie było dostępnego dostawcy inferencji ani mierzalnej pamięci VRAM, więc wiersze pozostają nieuzupełnione (patrz 4.7.4 i 5.5). Celem jest spełnienie progu WN_01 dla partii interaktywnej oraz ocena, jak wzrost partii wpływa na ogon rozkładu.
 
 Tabela 4.3. Wyniki czasu do pierwszego tokenu (**brak pomiaru — ograniczenie sprzętowe**)
 | Konfiguracja | Partia | TTFT p50 [ms] | TTFT p95 [ms] | TTFT p99 [ms] |
@@ -119,7 +119,7 @@ liczby pozostają nieuzupełnione, a WN_01 i WN_02 traktuje się jako **niezwery
 
 #### 4.7.5. Wyniki skali
 
-Pomiar skali obejmuje światy o 50, 200 i 1000 agentach oraz sto przebiegów dla każdego z nich. Rejestrowane są: liczba agentów aktywnych w turze, liczba wywołań modelu, rozmiar partii, czas ścienny tury, czas stu przebiegów, odsetek tur zdegradowanych oraz szczytowe zużycie pamięci VRAM. Tabela 4.4 zawiera miejsce na wyniki. Oczekiwana zależność ma charakter nieliniowy: wraz ze wzrostem liczby agentów rośnie udział zachowań rutynowych, dzięki czemu liczba wywołań modelu nie rośnie proporcjonalnie do liczby agentów.
+Pomiar skali obejmuje światy o 50, 200 i 1000 agentach oraz sto przebiegów dla każdego z nich. Rejestrowane są: liczba agentów aktywnych w turze, liczba wywołań modelu, rozmiar partii, czas ścienny tury, czas stu przebiegów, odsetek tur zdegradowanych oraz szczytowe zużycie pamięci VRAM. Tabela 4.4 zestawia wyniki. Oczekiwana zależność ma charakter nieliniowy: wraz ze wzrostem liczby agentów rośnie udział zachowań rutynowych, dzięki czemu liczba wywołań modelu nie rośnie proporcjonalnie do liczby agentów.
 
 Tabela 4.4. Wyniki skali (model zastępczy, bez opóźnienia inferencji)
 | Agenci | Aktywni na turę | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [min] | Tury zdegradowane [%] |
@@ -138,7 +138,7 @@ wywołań rośnie liniowo od liczby aktywnych, nie od liczby agentów).
 
 #### 4.7.6. Porównanie z baseline'ami
 
-Porównanie jakości odzyskiwania wiedzy odbywa się przy tym samym budżecie tokenów i tym samym modelu. Dla każdego przebiegu rejestrowane są odsetek fałszywych dopasowań, odsetek decyzji poprawnych semantycznie, liczba halucynowanych encji oraz średnia liczba tokenów kontekstu. Tabela 4.5 zawiera miejsce na wyniki. Istotne jest raportowanie różnic wraz z przedziałem ufności, a nie wyłącznie wartości średnich, ponieważ rozrzut między ziarnami może być znaczny.
+Porównanie jakości odzyskiwania wiedzy odbywa się przy tym samym budżecie tokenów i tym samym modelu. Dla każdego przebiegu rejestrowane są odsetek fałszywych dopasowań, odsetek decyzji poprawnych semantycznie, liczba halucynowanych encji oraz średnia liczba tokenów kontekstu. Tabela 4.5 zestawia koszt kontekstu; metryki jakości wymagają sędziego LLM i pozostają niezmierzone. Istotne jest raportowanie różnic wraz z przedziałem ufności, a nie wyłącznie wartości średnich, ponieważ rozrzut między ziarnami może być znaczny.
 
 Tabela 4.5. Porównanie konfiguracji (koszt kontekstu zmierzony; metryki jakości niezmierzone)
 | Metryka | graphrag | vector | full |
@@ -150,7 +150,7 @@ Tabela 4.5. Porównanie konfiguracji (koszt kontekstu zmierzony; metryki jakośc
 | Tokeny kontekstu (średnia, 200 tur) | **849,2** | **933,0** | **1142,9** |
 | TTFT p95 [ms] | brak pomiaru | brak pomiaru | brak pomiaru |
 
-Koszt kontekstu zmierzono w macierzy 30 uruchomień (`benchmarks/results/summary.csv`, 3 konfiguracje ×
+Baseline wektorowy korzysta z deterministycznego embeddera worka słów (hashing, 256 wymiarów), ponieważ model all-MiniLM nie był dostępny w środowisku pomiarowym; ograniczenie odnotowano w podrozdziale 5.4. Koszt kontekstu zmierzono w macierzy 30 uruchomień (`benchmarks/results/summary.csv`, 3 konfiguracje ×
 5 ziaren × 2 horyzonty, ten sam budżet 1200 tokenów i ta sama arytmetyka `estimate_tokens`). GraphRAG
 zużywa najmniej kontekstu i rośnie najwolniej (779→849 tokenów), pełny kontekst jest najdroższy i
 najszybciej nasyca budżet (1125→1143, maksimum 1199). Metryki jakościowe (fałszywe dopasowania,
