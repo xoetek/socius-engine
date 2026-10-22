@@ -53,7 +53,7 @@ DECISION = json.dumps(
 )
 
 
-async def _git(*args: str) -> str:
+def _git(*args: str) -> str:
     import subprocess
 
     try:
@@ -68,7 +68,9 @@ def _stamp() -> tuple[str, bool]:
     return _git("rev-parse", "--short", "HEAD") or "unknown", bool(_git("status", "--porcelain"))
 
 
-def _measure(driver, agents: int, passes: int, *, batch_size: int, cognitive_budget: int) -> dict:
+async def _measure(
+    driver, agents: int, passes: int, *, batch_size: int, cognitive_budget: int
+) -> dict:
     fixture = generate_fixture(agents, seed=42, cognitive_ratio=0.05)
     t0 = time.perf_counter()
     await load_fixture(driver, fixture)
