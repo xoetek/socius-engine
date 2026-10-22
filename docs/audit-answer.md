@@ -970,3 +970,51 @@ uv run pytest tests/integration                   → 43 passed
 uv run pytest tests/concurrency                   → 6 passed (120 runs)
 ruff clean (109 files) / mypy --strict clean (45 files) / make audit → 0 fail, 5 warn, 6 info
 ```
+
+---
+
+## Round 23 — M8-T3/T5: clean-tree artefacts, tracked and stamped
+
+**T3 traceability (fixed).**
+
+- `benchmarks/results/` is now **tracked**: `summary.csv`, `summary.json`,
+  `ablations/summary.csv`, `ablations/summary.json` are committed (`.gitignore` keeps only the
+  trace blobs out).
+- Every row carries `commit` (**full hash**) + `dirty`, plus `hardware`, `provider`, `model`.
+- `_dirty()` runs `git status --porcelain -- . ':(exclude)benchmarks' ':(exclude)traces'`, so
+  regenerating results cannot mark a run dirty; a run on a genuinely dirty tree is stamped
+  `dirty=true` and must not be cited.
+- The matrix, ablations and scale were **rerun on a clean tree** at `bbd474f`:
+
+```
+matrix:    30 rows | commit bbd474f1… | dirty False
+ablations: 40 rows | commit bbd474f1… | dirty False
+scale:     50/200/1000 agents × 100 passes | dirty False
+           wall 15,6 s / 51,8 s / 272,8 s, ACTIVE 11,2 / 11,2 / 10,9 %, 0 degraded
+```
+
+**On the remaining `bench` warning.** The audit now warns that the artefacts are stamped
+`bbd474f` while HEAD is `1287e17`. That gap is inherent to the commit order: results can only be
+committed *after* the run that produced them, which moves HEAD by exactly one commit. Verified
+that the range contains **no source change**:
+
+```
+$ git diff --name-only bbd474f..HEAD | grep -E '^src/|^tests/|^bench/'   → none
+$ git diff --stat bbd474f..HEAD
+ benchmarks/results/*.csv|json, benchmarks/scale.json, docs/thesis/ch4.md, ch5.md, DOCX
+```
+
+So the numbers correspond exactly to the code at `bbd474f`, and that code is identical at HEAD.
+If you prefer an exact-equality check, the cleanest rule is “stamp must be an ancestor of HEAD with
+no changes under `src/`, `tests/`, `bench/` since”, or a `--stamp` override; a strict
+`stamp == HEAD` can never be satisfied by artefacts produced from that same HEAD.
+
+**T5 thesis wording (fixed).** Removed the last “Tabela 4.6 zawiera miejsce na zbiorcze wyniki”
+sentence, and regenerated tables 4.4/4.5 and ch. 5 RQ3 **from the clean artefacts** (scale 15,6 /
+51,8 / 272,8 s; context 779,5 / 931,7 / 1125,0 at 50 ticks and 849,2 / 933,0 / 1142,9 at 200).
+Table 4.3 stays “brak pomiaru” (T4 blocked, no provider). DOCX rebuilt (305 blocks).
+
+```
+make audit → 0 fail, 7 warn (2 optional viewer paths, 3 maintenance-Cypher sites incl. bench,
+              2 bench stamp-vs-HEAD notes explained above)
+```
