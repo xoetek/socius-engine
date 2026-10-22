@@ -146,6 +146,25 @@ Verified in code:
 
 **M3 is now “done” and verified** (README updated). Remaining open: budgets (1 200/1 800/64/160), public `session()`, direct-driver maintenance Cypher, System 2 sharing `:8080`, M4+ (inference client, context builder, batching, replay CLI, scripted adapter).
 
+### Round 5 — budget resolved; M4 core (commit `e43f456`)
+
+**Budget:** verified single source of truth — `settings.py` 1 200 context / 160 calls / batch 16, `.env.example` identical, thesis 3.7 already matched. Audit budget warning cleared (9 → 8 warn); `part4 §4.9` still had `--cognitive-budget 64` in the example/default, corrected now.
+
+**M4 core present** (`inference/{client,capabilities,grammar,mock}.py`, 8 unit tests): HTTP-only client (no engine/weights), OpenAI-compatible payloads with `response_format.json_schema` or llama.cpp `grammar`, `/v1/models` + `/health` probe, warm-up timing, mock backend. Re-ran: 108 unit/contract/e2e passed, ruff/mypy clean, `audit` 0 fail.
+
+**Gaps against the M4 gate** (README correctly says “partial”, so this is not overclaiming):
+
+1. `max_retries` is stored but **never used** — no retry/backoff on connect errors, 429 or 5xx; no timeout-specific handling.
+2. **No streaming**: `warmup_ttft_ms` measures the whole 1-token request, not time-to-first-token; `generate` exposes no TTFT. WN_01 cannot be evidenced from this client yet.
+3. `warmup()` claims to “verify structured output” but only checks HTTP 200 — the returned content is never parsed or schema-validated.
+4. **Capability probe is heuristic**: `supports_json_schema` is inferred from `/v1/models` returning 200. With both `/v1/models` and `/health` present (llama.cpp), the probe reports `provider=llama_cpp` **and** `supports_json_schema=True`; a canary request or `/props` check is needed.
+5. `allow_remote` exists only in settings — **no enforcement**; no `thesis-local` refusal test.
+6. No grammar fallback path: capability checks live in `warmup()` only; `generate(grammar=...)` does not consult capabilities, and `grammar: none` + validator fallback is not implemented.
+7. `json_schema` and `grammar` can be supplied together; no mutual exclusion.
+8. Not wired into `TickEngine` (expected M5).
+
+Tests cover happy-path probe/generate/warmup and grammar hashing; missing: retry/timeout paths, error statuses, both-endpoints probe precedence, grammar-unsupported-at-generate, remote guard.
+
 ## 6. Continuous audit
 
 Run `make audit` (or `python3 tools/audit_repo.py`) whenever code or docs change. It is stdlib-only and checks: markdown links, thesis section numbering, DOCX freshness, README milestone claims vs files, CLI commands referenced by the Makefile, missing paths in the Makefile/compose, migration numbering, `.env.example` vs `Settings`, budget consistency, direct driver calls outside `graph/`, CI lockfile, credential patterns, and stub markers. `--strict` also fails on warnings.

@@ -170,7 +170,7 @@ socius run --scenario demo --ticks 50 --seed 42 --model sys1 \
            --out traces/ --adapter scripted --fail-on-inconsistency \
            --max-ttft-ms 1500 --json
 socius run --profile scale --agents 1000 --ticks 100 --seed 42 --model sys1 \
-           --activation selective --cognitive-budget 64 --batch-size 16 --out traces/scale-42
+           --activation selective --cognitive-budget 160 --batch-size 16 --out traces/scale-42
 socius conflict-test --suite all --seed 42 --repeat 20 --out traces/conflict-42 --json
 socius view traces/demo-42/trace.jsonl --tui          # terminal trace viewer (reference UI)
 socius replay traces/demo-42/trace.jsonl --verify-checksums
@@ -185,7 +185,7 @@ socius bench --scenarios demo,scale-200 --configs graphrag,vector,full --seeds 1
 | `--model` | `sys1` | alias → `config/models.toml` (base URL, grammar, adapter path) |
 | `--adapter` | `scripted` | `scripted`, `null`, `ws://…` |
 | `--profile` | `demo` | `demo`, `ci-mock`, `scale-50`, `scale-200`, `scale` (= 1000 agents), `stress` (4.5.3); sets agents/ticks/batch defaults |
-| `--agents`, `--cognitive-ratio`, `--cognitive-budget` | `3`, `1.0`, `64` | world size, fraction of the population allowed a cognitive turn, per-tick LLM turn cap |
+| `--agents`, `--cognitive-ratio`, `--cognitive-budget` | `3`, `1.0`, `160` | world size, fraction of the population allowed a cognitive turn, per-tick LLM turn cap |
 | `--activation` | `all` | `all` (demo) or `selective` (scale): routine state machines + scored activation (4.5.2) |
 | `--batch-size` | `1` | prompts coalesced per inference request; recorded in `run.meta.json` |
 | `--out` | `traces/` | artifact directory, created if missing; `--json` also prints a machine-readable summary (CI) |
