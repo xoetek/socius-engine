@@ -214,11 +214,9 @@ M4/M5). README status table updated in commit `62db1e0`: M0/M1/M2 done, M3 parti
 (Docker-gated), M4+ planned.
 
 **Q30. Definition of done (M3).** Acceptance: *"six race scenarios × 20 repeats, zero anomalies."*
-**Not passing** — `tests/concurrency/test_conflict_suite.py` collects (6 tests) but cannot execute
-here. Two blockers, not one: (a) no Docker daemon in this sandbox, and (b) `testcontainers 4.13.3`
-emits `DeprecationWarning: The @wait_container_is_ready decorator is deprecated…`, which
-`filterwarnings = ["error"]` promoted to an error at fixture setup. (b) is fixed by a narrow ignore
-filter in `pyproject.toml`, so on a Docker host the suite can now actually start.
+**PASSING** — `tests/concurrency` 6/6 (6 scenarios × 20 internal repeats = 120 runs) and
+`tests/integration` 25/25 green against Neo4j 5.26 via the Docker relay (see Round 4). The two
+earlier blockers (no Docker socket + testcontainers 4.13 API/deprecations) are both resolved.
 
 ---
 
@@ -259,6 +257,39 @@ The only remaining environment blocker is **Docker** (no daemon in this sandbox)
 testcontainers/`filterwarnings` incompatibility that would have failed the M3 suite on a Docker
 host is fixed by a narrow ignore filter in `pyproject.toml`; the toolchain is reproducible on
 3.11.
+
+---
+
+## Round 4 — M3 acceptance: run + pass (against your Docker daemon via relay, commit `5457939`)
+
+Docker Desktop 4.96 removed the TCP-expose checkbox, so `tools/docker_tcp_relay.py` bridges
+`localhost:2375` → `~/.docker/run/docker.sock`; the suites ran with
+`DOCKER_HOST=tcp://localhost:2375`.
+
+```
+$ uv run pytest tests/concurrency -q            → 6 passed  (6 × 20 internal repeats = 120 runs)
+$ uv run pytest tests/integration -q            → 25 passed
+$ uv run pytest tests/unit tests/contract tests/e2e -q → 100 passed
+$ ruff check . / ruff format / mypy --strict    → clean
+$ make audit                                    → 0 fail, 9 warn, 7 info
+```
+
+Five real defects found and fixed (all would have failed on any Docker host, not just this
+sandbox):
+
+1. **Lost-update CAS.** `WHERE version = $expected` is read-time under Neo4j read-committed, so
+two concurrent claimers both won. Rewrote T1/T2/T5/T6/T7/T9 to **increment-then-verify**
+(`SET v = v + 1 WITH n WHERE v = $expected + 1`); a 20-way race test confirmed exactly 1 winner.
+2. **T1 Cypher syntax** — `SET` followed by `MATCH` (added `WITH`).
+3. **L1 lease** — removed the version clause it had wrongly coupled to the lease check.
+4. **Replay ordering** — idempotency check now precedes the graph_version guard.
+5. **testcontainers 4.13** — `with_admin_password` → `password=`, and a module-scoped
+`filterwarnings` ignore for its `wait_for_logs` deprecation.
+
+Plus three test-expectation fixes (C14 double-`WHERE`, seed label count, d2 retrieval
+assertion). **M3 can move to “done”.** Note for ch. 4.4: the CAS mechanism is
+increment-then-verify, not the plan's literal `WHERE version=$v` — document that one-line
+difference.
 
 ---
 
