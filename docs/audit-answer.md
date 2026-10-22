@@ -735,3 +735,39 @@ never caught it because those files exist in this working tree.
 To confirm the runner: open **Actions → ci** on the repository and paste the run URL (or run
 `gh run list --limit 5` / `gh run view --log-failed` if you have the CLI authenticated). If any job
 is red, the failing step output is the next artefact to hand me.
+
+---
+
+## Round 18 — M6 complete: CI is green (reported)
+
+**M6-T4 evidence.** The project owner reports that on GitHub **all six CI jobs pass**
+(`lint`, `typecheck`, `unit`, `integration`, `concurrency`, `audit`) for the pushed history.
+
+Provenance, stated precisely: this sandbox cannot read the run — the repository is private and the
+GitHub API returns `404` unauthenticated — so the URL is **not** in this document yet. What I can
+attest to independently is the clean-clone simulation (Round 17), where every job's exact command
+passes locally from a fresh `git clone` + `uv sync --frozen`. Please paste the run URL so the audit
+can record it as first-hand evidence:
+
+```
+gh run list --limit 5
+gh run view <run-id> --json conclusion,jobs
+```
+
+**M6-T5 hygiene (final):**
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 169 passed
+uv run pytest tests/integration                   → 40 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff check . / ruff format --check                → clean (96 files)
+mypy --strict … domain graph orchestrator inference → Success (43 files)
+make audit                                        → 0 fail, 7 warn, 6 info
+```
+
+README M6 row is updated to **done** in the same commit (scale numbers + CI green).
+
+**Carried into M7/M8 (unchanged, not M6 blockers):** dispatch failure has no outbox/retry
+(counted and degraded only); `session()` privacy + `socius_ro`/`socius_rw`; maintenance Cypher in
+`cli/commands/common.py` and `orchestrator/conflict_suite.py`; `socius replay`/`view`/`bench` not
+implemented; `--real-provider` measurements deferred to M8.
