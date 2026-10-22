@@ -300,7 +300,9 @@ abort at **fixture setup**, not at the "no Docker" boundary, because `pyproject.
 `filterwarnings = ["error"]` and `testcontainers 4.13.3` emits a `DeprecationWarning` from
 `Neo4jContainer`.
 
-**Fix chosen: a narrow ignore filter** (not the `testcontainers<4.13` pin — no lockfile churn).
+**Fix chosen: an ignore filter** (not the `testcontainers<4.13` pin — no lockfile churn). First pass was a
+narrow one-message filter; it was later widened to module scope in Round 4 because testcontainers
+also emits a `wait_for_logs` deprecation from `Neo4jContainer` internals.
 
 Exact warning, verified in the installed source (`testcontainers/core/waiting_utils.py:154`):
 ```python
@@ -312,13 +314,11 @@ warnings.warn(
 )
 ```
 
-`pyproject.toml` `[tool.pytest.ini_options]` now:
+`pyproject.toml` `[tool.pytest.ini_options]` (final form, after the Round-4 widening):
 ```toml
 filterwarnings = [
   "error",
-  # testcontainers 4.13 emits a DeprecationWarning for @wait_container_is_ready;
-  # with "error" it aborts fixture setup (M3 race/integration suites).
-  "ignore:The @wait_container_is_ready decorator is deprecated:DeprecationWarning",
+  "ignore::DeprecationWarning:testcontainers",
 ]
 ```
 
