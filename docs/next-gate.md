@@ -4,7 +4,7 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. Optional post-submission extension: **X1 — external provider experiment** (below). M9/M8… are archived.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. Open engineering findings from the real-provider run: **`docs/prompt-fixes.md`** (P0: schema in `json_object`, event recency, time grounding; P1: speech loop, task closure). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
 ---
 

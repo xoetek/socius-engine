@@ -45,7 +45,8 @@ between this tree and the thesis, and [`docs/implementation-plan.md`](docs/imple
 for the target.
 
 **Current work contract:** [`docs/next-gate.md`](docs/next-gate.md) — the open gate, its acceptance
-tests and evidence format. Milestones are considered done only when that file's criteria are green.
+tests and evidence format. Findings from the first real-provider run are in
+[`docs/prompt-fixes.md`](docs/prompt-fixes.md). Milestones are considered done only when that file's criteria are green.
 
 **Known deviation:** a single `neo4j` admin user is used for reads/writes/migrations today; the
 `socius_ro`/`socius_rw` two-user split (plan A §1.1) is future work (M5).
