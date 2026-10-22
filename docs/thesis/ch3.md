@@ -98,7 +98,7 @@ Tabela 3.6. Najważniejsze typy relacji
 | OCCURRED_AT | lokalizacja zdarzenia | — |
 | REQUIRES | warunek wykonania zadania | rodzaj warunku |
 
-Widoczność wiedzy jest realizowana przez własność określającą zakres dostępu oraz przez krawędzie przekonań. Agent widzi wyłącznie fakty publiczne oraz te, do których prowadzi ścieżka przekonania lub obserwacji. Wartości widoczności przedstawia tabela 3.6. Filtrowanie odbywa się w zapytaniu Cypher, a nie w promptcie, co oznacza, że dane niedozwolone w ogóle nie opuszczają bazy.
+Widoczność wiedzy jest realizowana przez własność określającą zakres dostępu oraz przez krawędzie przekonań. Agent widzi wyłącznie fakty publiczne oraz te, do których prowadzi ścieżka przekonania lub obserwacji. Wartości widoczności przedstawia tabela 3.7. Filtrowanie odbywa się w zapytaniu Cypher, a nie w promptcie, co oznacza, że dane niedozwolone w ogóle nie opuszczają bazy.
 
 Tabela 3.7. Poziomy widoczności wiedzy
 | Wartość | Znaczenie | Przykład |
@@ -143,7 +143,7 @@ Tabela 3.9. Budżety tury w profilu symulacji wioski
 
 Spójność jest realizowana przez cztery mechanizmy działające jednocześnie. Pierwszym jest bariera tury: tylko jedna tura jest w danej chwili dopuszczona do zatwierdzenia, a wszystkie jej akcje muszą osiągnąć stan końcowy przed przesunięciem kursora czasu. Drugim jest kolejka na agenta o długości jeden, która serializuje tury tego samego agenta, nie blokując równoległych wywołań modelu dla różnych agentów. Trzecim jest dzierżawa zapisu: agent przejmuje krótkoterminową dzierżawę z terminem ważności, co chroni przed podwójnym przetwarzaniem w środowisku wieloprocesowym. Czwartym jest wersjonowanie optymistyczne: odczyt zwraca numer wersji, a zapis jest warunkowany jego zgodnością. Wersja globalna jest sprawdzana dokładnie dla pierwszej tury w danej turze symulacji; kolejne tury tego samego kroku dzielą ten sam zrzut, więc wystarcza warunek niezmniejszania się wersji, a poprawność zapewnia wersjonowanie poszczególnych węzłów. W implementacji warunek ten jest realizowany jako inkrementacja wersji i weryfikacja wartości oczekiwanej w tej samej transakcji, co eliminuje wyścig między odczytem a zapisem.
 
-Konflikt jest wykrywany przed zatwierdzeniem i rozstrzygany według jawnej polityki zależnej od rodzaju zmiany, co przedstawia tabela 3.8. Polityki są deterministyczne i niezależne od modelu językowego, dzięki czemu wynik konfliktu jest przewidywalny i testowalny.
+Konflikt jest wykrywany przed zatwierdzeniem i rozstrzygany według jawnej polityki zależnej od rodzaju zmiany, co przedstawia tabela 3.10. Polityki są deterministyczne i niezależne od modelu językowego, dzięki czemu wynik konfliktu jest przewidywalny i testowalny.
 
 Tabela 3.10. Polityki rozwiązywania konfliktów
 | Rodzaj konfliktu | Polityka | Wynik przegranego |

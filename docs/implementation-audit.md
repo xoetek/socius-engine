@@ -253,6 +253,10 @@ Benchmark artefacts are tracked and stamped (`bbd474f`, `dirty=False`); the audi
 
 Private sessions, `graph/maintenance.py`, compose cleanup, submission notes and figure removal are done; the audit warnings are 0. One real submission blocker remains: replacing the placeholders introduced **duplicate table numbers in ch. 3 (3.4, 3.5, 3.6 twice)** and out-of-order captions. New audit check `tables` reports 3 FAIL. Tests are green (192/44/6). M9 stays partial until ch. 3 is renumbered, references updated, DOCX/PDF rebuilt and the tag moved.
 
+### Round 25 — M9 accepted (final)
+
+Ch. 3 tables renumbered 3.1–3.13 and the duplicate ontology table removed; the `tables` audit check passes. A manual cross-reference pass caught three stale references introduced by the renumbering (`3.6` visibility → 3.7; `3.8` conflicts → 3.10; ch. 5 hardware → 4.7.2), now fixed, DOCX rebuilt. `audit` 0 fail/0 warn; 192/44/6 tests; ruff/mypy clean. Tag `v1.0-thesis` moved to the corrected commit. The only unverified items are WN_01/WN_02, explicitly blocked by hardware and stated as such.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

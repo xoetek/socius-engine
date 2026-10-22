@@ -4,7 +4,7 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **M8 accepted** (Round 23). Current gate: **M9 — submission readiness** (see “M9 gate”; M8–M4 remain as archives).
+Status: **all gates accepted (M0–M9)**. Submission artefact: tag `v1.0-thesis`. M9 is archived below.
 
 ---
 
@@ -16,11 +16,11 @@ Status: **M8 accepted** (Round 23). Current gate: **M9 — submission readiness*
 
 ---
 
-# M9 gate — submission readiness
+## Archive — M9 gate (accepted in Round 25)
 
 Entry condition: M8 accepted. This is the last gate; it is about the submitted artefact, not new features.
 
-## M9-T1. Thesis claims match the tree
+### M9-T1. Thesis claims match the tree
 
 - Audit ch. 4–5 sentence by sentence against the code: no “zaimplementowano” for anything absent; WN_01/WN_02 explicitly **unverified** with the hardware reason; scale numbers explicitly mock-only.
 - State the two design deviations where the thesis describes mechanisms: per-node CAS with `strict_graph_version` only for the first turn of a tick; vector baseline uses a hashing embedder.
@@ -28,13 +28,13 @@ Entry condition: M8 accepted. This is the last gate; it is about the submitted a
 
 **Acceptance:** a grep for the placeholder phrases returns nothing; each number in ch. 4.7 maps to a tracked file.
 
-## M9-T2. Figures
+### M9-T2. Figures
 
 The DOCX still contains six dashed placeholders: Rys. 2.2 (activity), 3.1–3.4 (layers, ontology, FSM, race), 4.1 (CLI). Replace each with a real figure **or** remove the figure and rewrite the reference into prose/table. A placeholder is not submittable.
 
 **Acceptance:** `docs`/DOCX contains no “miejsce na rysunek”; every `Rys.` reference resolves; **table captions are unique and in document order** (the figure→table replacement introduced three duplicate numbers), and in-text references are updated.
 
-## M9-T3. Carry-forwards that the thesis claims
+### M9-T3. Carry-forwards that the thesis claims
 
 - `GraphRepository.session()` / `Writer.session()` public → make private or enforce `socius_ro`/`socius_rw`; or rewrite thesis 4.2 (“no generic query API”) to match reality.
 - maintenance Cypher in `cli/commands/{common,bench}.py`, `orchestrator/conflict_suite.py` → move to `graph/` or document as test/maintenance deviation.
@@ -42,7 +42,7 @@ The DOCX still contains six dashed placeholders: Rys. 2.2 (activity), 3.1–3.4 
 
 **Acceptance:** `make audit` warnings for `write-path`/compose are gone or explicitly justified in the thesis; ch. 4.2 matches the enforcement.
 
-## M9-T4. Delivery
+### M9-T4. Delivery
 
 - Final DOCX rebuilt from the sources; TOC/fields updated; PDF export if required by the faculty.
 - Final `make audit` → 0 fail; full test suite green; CI green (paste the run URL if possible).
@@ -604,3 +604,16 @@ So M8 remains open on the same two items:
 The bench stamp rule was also fixed as proposed (`ancestor` + no `src/tests/bench` changes since), and correctly caught the M9 code change before the rerun.
 
 **M9 stays partial on table numbering.** Renumber ch. 3 captions in document order, update every `Tabela 3.x` reference, rebuild the DOCX/PDF, re-run `make audit`, and move the tag.
+
+
+---
+
+## Round 25 audit (accept M9 — final)
+
+- Ch. 3 tables now run **3.1–3.13 in document order**, duplicates removed (the redundant ontology summary was dropped); `audit` `tables` check passes.
+- Manual reference pass found three stale cross-references left by the renumbering — `tabela 3.6` (visibility → **3.7**), `tabela 3.8` (conflict policies → **3.10**), and ch. 5 “sprzęcie z tabeli 3.11” (→ **4.7.2**). Fixed; DOCX rebuilt.
+- `audit` → **0 fail, 0 warn, 8 info**; 192 unit/contract/e2e, 44 integration, 6 concurrency; ruff/mypy clean.
+- Tag `v1.0-thesis` moved to the corrected commit, so the tagged tree contains the fixed thesis and DOCX.
+- Remaining limitation is substantive, not editorial: WN_01/WN_02 are unverified (no provider/VRAM); this is stated in table 4.3, ch. 5 and `docs/submission.md`.
+
+**M9 accepted. All milestones done.**

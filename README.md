@@ -38,7 +38,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M6 | selective activation (persisted think clock, scored signals, staggered anti-starvation), batched inference wired into the tick, `gen-world` + `bench/scale.py`, CI jobs for integration/concurrency/audit | done — 1 000×100 in 245 s @ 10.9 % ACTIVE (mock inference); all CI jobs green |
 | M7 | `ScriptedAdapter` reference world, `socius replay` (digest-verified), `socius view` (text), deterministic 50-tick evidence (`benchmarks/evidence/`, 3 runs identical), CLI/Makefile parity | done — 50-tick evidence on the reference world (24 SPEAK, task lifecycle, MOVE) ×3 identical; `docs/next-gate.md` Round 18 |
 | M8 | `socius consistency-check` (C01–C14), vector/full baselines, benchmark matrix (30 runs + 40 ablation rows, tracked + stamped), thesis tables 4.3–4.6 and ch. 5 | done — T4 blocked and documented (no provider/GPU; WN_01/02 unverified) |
-| M9 | submission readiness: thesis claims match the tree, figures replaced by tables/prose, private sessions + `graph/maintenance.py`, `docs/submission.md`, tag `v1.0-thesis` | partial — figures/carry-forwards/submission done, but ch. 3 has duplicate table numbers (3.4/3.5/3.6 twice) and tables out of order. See `docs/next-gate.md` Round 24 |
+| M9 | submission readiness: thesis claims match the tree, figures replaced by tables/prose, private sessions + `graph/maintenance.py`, `docs/submission.md`, tag `v1.0-thesis` | done — tables renumbered 3.1–3.13 and references verified; DOCX rebuilt; audit 0 fail. See `docs/next-gate.md` Round 25 |
 
 See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
 between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
