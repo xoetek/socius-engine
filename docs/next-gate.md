@@ -15,7 +15,7 @@ Current gate: **M4 — inference client (API-only)**. Batching, System 2 wiring 
 Implement and test:
 
 - retry only on connect errors, `429`, `5xx` and TTFT/attempt timeout; never on `4xx` validation or grammar-compile errors;
-- max 2 retries (3 attempts), jittered backoff (≈100/300 ms), sharing one overall deadline;
+- max 2 retries (3 attempts), jittered backoff (≈100/300 ms), sharing one **overall** deadline (the current code retries each attempt with the full `timeout_ms`, so worst-case latency is ~3× the tick budget);
 - a hard per-attempt deadline (`ttft_deadline_ms`, default 1 500 ms) that aborts the attempt and counts as a retryable timeout;
 - expose the outcome (`attempts`, final error class) so the orchestrator can mark a turn degraded.
 
@@ -36,7 +36,7 @@ Pick one and make it true:
 
 `warmup()` (`client.py:117-141`) ignores the generated content; the docstring says it "verifies structured output".
 
-**Acceptance:** parse the warm-up response and validate it against the same schema/grammar used for real turns; raise `CapabilityError` with a specific message on invalid output. Test: 200 + malformed JSON → `CapabilityError`; 200 + valid → capabilities returned.
+**Acceptance:** parse the warm-up response; raise `CapabilityError` on non-JSON. Schema conformance may live in the orchestrator's `GrammarValidator` (M5) rather than in the client — but then prove it with a test that a JSON-valid, schema-invalid decision is rejected there. Test: 200 + malformed JSON → `CapabilityError`; 200 + `{}` against a schema requiring a field → rejected somewhere in the pipeline.
 
 ## T4. Capability probe must be evidence-based
 
@@ -44,7 +44,8 @@ Pick one and make it true:
 
 **Acceptance:**
 
-- probe with a canary structured request (or an explicit `/props`/version check), not endpoint presence alone;
+- probe with a canary structured request that **verifies the content**, not just a 200: grammar must return the exact expected token sequence, json_schema must parse against a minimal schema; allow enough `max_tokens` for the canary (1 is not enough);
+- negative tests where the provider ignores `grammar`/`response_format` and returns plain text → the flag must be `False`;
 - define and test precedence when both endpoints exist;
 - test: both endpoints 200 → documented flags; `/v1/models` only → documented flags; neither → `CapabilityError`.
 
@@ -60,7 +61,7 @@ Today both `json_schema` and `grammar` can be sent together (`client.py:75-81`);
 
 **Acceptance:**
 
-- the client selects exactly one mode from capabilities: `json_schema` → `grammar` → `none` (validator + repair);
+- the client selects exactly one mode from capabilities: `json_schema` → `grammar` → `none` (validator + repair); it must **degrade** to the next supported mode when the requested one is absent, not raise;
 - passing both explicitly raises a validation error;
 - `generate()` consults the negotiated capabilities, not only `warmup()`;
 - tests: json_schema provider, grammar provider, provider with neither (fallback mode), both args → error.
@@ -92,3 +93,22 @@ Do **not** claim M4 done by wiring inference into `TickEngine`; that is the M5 e
 ## How this is audited
 
 The auditor will: re-run T1–T6 tests and the full suite on Python 3.11 with `uv sync --frozen`; diff the claimed `file:line` against the tree; check `make audit`; and update `docs/implementation-audit.md` with a pass/fail line per task. If a task is reported done without a test, it stays "partial".
+
+
+---
+
+## Round 6 audit (current, commit `6b34787`)
+
+Re-ran on 3.11: 20 inference tests, 120 unit/contract/e2e, `ruff`/`mypy` (inference included) clean, `audit` 0 fail.
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| T1 retry/timeout | **partial** | retries + backoff + `429`/`5xx`/connect handling are correct and tested; **no overall deadline**; `ttft_deadline_ms` is checked only after the first chunk arrives (it does not abort the attempt); `httpx.RemoteProtocolError` is not retried |
+| T2 TTFT | **pass** | SSE streaming; `ttft_ms` measured at the first content chunk; test uses an injected clock |
+| T3 warm-up verify | **partial** | rejects non-JSON, but `json.loads` only: `{}` passed a schema requiring `"must"` (reproduced) |
+| T4 evidence probe | **partial** | canaries exist, but: provider that ignores `grammar` and returns text → `supports_grammar=True` (reproduced); json canary uses `max_tokens=1`, so `{` → `supports_json_schema=False` on a capable provider (reproduced); precedence is only asserted in a test |
+| T5 allow_remote | **pass** | constructor guard + loopback allowlist + three tests |
+| T6 mode negotiation | **partial** | both args rejected and capabilities consulted, but no fallback to the next supported mode — it raises `CapabilityError` instead of degrading |
+| T8 tests/audit/docs | **partial** | tests/audit green, but README marked M4 done before T1/T3/T4/T6 were green |
+
+**Required before M4 can be marked done:** fix the four partial items above, add the negative canary tests and the schema-invalid decision test, then update the README row and paste the new evidence.

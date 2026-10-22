@@ -165,6 +165,22 @@ Verified in code:
 
 Tests cover happy-path probe/generate/warmup and grammar hashing; missing: retry/timeout paths, error statuses, both-endpoints probe precedence, grammar-unsupported-at-generate, remote guard.
 
+### Round 6 — M4 gate against `next-gate.md` (commit `6b34787`)
+
+Re-ran on 3.11.17: `tests/unit/test_inference.py` 20 passed; unit/contract/e2e 120 passed; `ruff`/`format` clean; `mypy --strict` now includes `inference`; `audit` 0 fail / 8 warn.
+
+| Task | Verdict | Gap |
+|---|---|---|
+| T1 retry/timeout | partial | no overall deadline; `ttft_deadline_ms` checked only after the first chunk; `RemoteProtocolError` not retried |
+| T2 TTFT | pass | SSE first-chunk measurement; injected-clock test |
+| T3 warm-up verify | partial | JSON parse only; schema-invalid `{}` accepted (reproduced) |
+| T4 evidence probe | partial | grammar canary returns True for a provider that ignores `grammar` (reproduced); json canary `max_tokens=1` truncates to `{` → False on capable providers (reproduced) |
+| T5 `allow_remote` | pass | loopback allowlist + opt-in + tests |
+| T6 mode negotiation | partial | no auto-degradation to the next supported mode; raises instead |
+| T8 tests/docs | partial | README marked M4 done prematurely; corrected to “partial” |
+
+**Verdict:** M4 is **not done**; two tasks pass, five are partial. `next-gate.md` now records the exact fixes and the reproduced evidence.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
