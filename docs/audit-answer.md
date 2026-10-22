@@ -481,3 +481,27 @@ make audit → 0 fail, 8 warn, 7 info
 T1 now covers all four failure shapes inside one budget: header stall, body stall before the first
 token, TTFT miss, and slow tail — while a successful generation is bounded only by the attempt
 budget.
+
+---
+
+## Round 11 — M5 gate implemented
+
+| Task | Change | Evidence |
+|---|---|---|
+| **M5-T1** | `orchestrator/turn.py` `TurnRunner`: retrieve → `ContextBuilder` → `generate` (negotiated mode) → `GrammarValidator`/`SemanticValidator` → repair ≤2 → `TransactionGatekeeper` commit. Degraded turns write nothing. `TickEngine.turn_runner` wired; `NotImplementedError` gone. `socius run` attaches repo+writer+inference (`--mock` for the scripted backend) | `tests/integration/test_turn_pipeline.py`: 20-tick/3-agent run with **0 degraded**, every ACTIVE turn COMMITs, `graph_version_after == turns`; all C01–C14 return zero rows; replay no-op; 1 invalid → repair → success (attempts=2); 3 invalid → WAIT+degraded with `graph_version` unchanged; context tokens ≤ 1200 |
+| **M5-T2** | `orchestrator/context_builder.py`: sections AGENT/RELACJE/PRAWDA/PRZEKONANIA/ZADANIA/ZDARZENIA + DALSZE/KRAWEDZIE, provenance `vis=`/`src=`/`t=`, priority-order truncation (core+tasks → ring-1 → facts → events → ring-2 → edges), `prompt_hash` | `tests/unit/test_context_builder.py`: 1193 ≤ 1200 tokens on an 82-node graph (`truncated=True`), S2 budget admits more, byte-identical across runs, farthest facts dropped |
+| **M5-T3** | `orchestrator/synthesizer.py` `MemorySynthesizer`: cadence (every N ticks **or** facts threshold), snapshot retrieval, `validate_system2_proposal` refuses `TRUTH_FACT`, commit **only** through the gatekeeper, `maybe_spawn` → `asyncio.create_task` (never awaited by the tick) | `tests/unit/test_synthesizer.py`: cadence both modes; `TRUTH_FACT` → `E_TRUTH_FACT_FORBIDDEN` with **0 gatekeeper calls**; `maybe_spawn` returns in <50 ms while the task runs |
+| **M5-T4** | `SemanticValidator._check_task_transition`: `BEGIN_TASK`/`COMPLETE_TASK` must be legal in `domain/task_fsm.py`, rejected before any write | integration: `open → in_progress` commits; `COMPLETE_TASK` on an `open` task → degraded WAIT, task stays `open`, `graph_version` unchanged |
+| **M5-T5** | System 2 has its **own endpoint**: `LLM_SYSTEM2_BASE_URL=:8081`, a `llama-cpp-s2` compose service (provider profile), README and thesis 3.8/Table updated | `.env.example:13`, `docker-compose.yml:60-80`, `README.md:92`, `docs/thesis/ch3.md:190,194`; DOCX rebuilt |
+
+**Bug found by the gate:** write templates created `Event` nodes without `visibility`, so
+`C12_visibility_null` failed after the first real tick — fixed in `T1/T2/T5/T9` (`e.visibility = 'PUBLIC'`).
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 143 passed
+uv run pytest tests/integration                   → 32 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff check . / ruff format --check                → clean (89 files)
+mypy --strict … domain graph orchestrator inference → Success (42 files)
+make audit                                        → 0 fail, 8 warn, 6 info
+```

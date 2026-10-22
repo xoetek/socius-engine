@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from .activation import ActivationScheduler
 from .conflict_suite import SCENARIOS as CONFLICT_SCENARIOS
+from .context_builder import S1_BUDGET, S2_BUDGET, BuiltContext, ContextBuilder
 from .event_queue import EventQueue
 from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper, strip_handle, to_validated_actions
 from .tick_engine import TickEngine
+from .turn import TurnRunner
 from .validators import GrammarValidator, SemanticValidator
 
 __all__ = [
@@ -21,6 +23,11 @@ __all__ = [
     "EventQueue",
     "GrammarValidator",
     "SemanticValidator",
+    "ContextBuilder",
+    "BuiltContext",
+    "S1_BUDGET",
+    "S2_BUDGET",
+    "TurnRunner",
     "TickEngine",
     "TransactionGatekeeper",
     "strip_handle",

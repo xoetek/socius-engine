@@ -14,9 +14,12 @@ from pydantic import ValidationError
 
 from ..domain import (
     AgentDecision,
+    BeginTask,
+    CompleteTask,
     ErrorCode,
     ValidationResult,
     ValidationStage,
+    can_transition,
 )
 from ..graph.snapshot import GraphContext, GraphNode
 
@@ -26,8 +29,14 @@ __all__ = [
     "GrammarValidator",
     "SemanticValidator",
     "resolve_handle",
+    "strip_task_key",
     "validate_decision_json",
 ]
+
+
+def strip_task_key(handle: str) -> str:
+    """Accept ``t_x`` or a ``Task:t_x`` handle."""
+    return handle.split(":", 1)[1] if handle.startswith("Task:") else handle
 
 
 def validate_decision_json(text: str) -> ValidationError | None:
@@ -219,6 +228,11 @@ class SemanticValidator:
                     agent_id=agent_id,
                 )
 
+        # Task lifecycle: the model may only request a legal FSM transition (M5-T4).
+        task_result = self._check_task_transition(decision, ctx, agent_id=agent_id, attempt=attempt)
+        if task_result is not None:
+            return task_result
+
         if any(token in _decision_text(decision).upper() for token in CYPHER_TOKENS):
             return self._fail(
                 ErrorCode.E_CYPHER_LEAK,
@@ -261,6 +275,45 @@ class SemanticValidator:
         if action_type in {"BEGIN_TASK", "COMPLETE_TASK"}:
             return (("task_id", "Task"),)
         return ()
+
+    @staticmethod
+    def _check_task_transition(
+        decision: AgentDecision,
+        ctx: GraphContext,
+        *,
+        agent_id: str,
+        attempt: int,
+    ) -> ValidationResult | None:
+        """Reject illegal task transitions before any write (open -> in_progress -> done|failed)."""
+        action = decision.action
+        if isinstance(action, BeginTask):
+            task = next((n for n in ctx.nodes if n.key == strip_task_key(action.task_id)), None)
+            if task is None:
+                return None  # reference check reports E_REF_UNKNOWN_NODE
+            if not can_transition(task.props.get("status", "open"), "in_progress"):
+                return SemanticValidator._fail(
+                    ErrorCode.E_TASK_ILLEGAL_TRANSITION,
+                    "/action/task_id",
+                    action.task_id,
+                    "a task can only be started from status 'open'",
+                    attempt=attempt,
+                    agent_id=agent_id,
+                )
+        if isinstance(action, CompleteTask):
+            task = next((n for n in ctx.nodes if n.key == strip_task_key(action.task_id)), None)
+            if task is None:
+                return None
+            target = "done" if action.outcome == "SUCCESS" else "failed"
+            if not can_transition(task.props.get("status", "open"), target):
+                return SemanticValidator._fail(
+                    ErrorCode.E_TASK_ILLEGAL_TRANSITION,
+                    "/action/task_id",
+                    action.task_id,
+                    f"illegal task transition to {target}",
+                    attempt=attempt,
+                    agent_id=agent_id,
+                )
+        return None
 
     @staticmethod
     def _fail(

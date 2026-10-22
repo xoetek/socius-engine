@@ -5,7 +5,7 @@ WITH t
 WHERE t.version = $expected_version + 1
 SET t.status = $status, t.progress = $progress, t.updated_tick = $tick
 MERGE (e:Entity:Event {key: 'e_' + $turn_id + ':task:' + $task_key})
-ON CREATE SET e.id = $event_id, e.label = 'Event', e.kind = 'task_update', e.tick = $tick,
+ON CREATE SET e.id = $event_id, e.label = 'Event', e.visibility = 'PUBLIC', e.kind = 'task_update', e.tick = $tick,
   e.summary = $summary, e.actor_key = $agent_key, e.source = $source, e.dispatch_state = 'pending', e.version = 1
 MERGE (e)-[u:UPDATES]->(t)
 ON CREATE SET u.from_status = $from_status, u.to_status = $to_status

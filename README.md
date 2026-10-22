@@ -15,8 +15,8 @@ Detailed engineering references live in [`docs/plan/`](docs/plan/).
 
 - **Core library** (`socius_engine`): implemented — deterministic orchestrator skeleton, graph
   repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor,
-  inference client + capability probe;
-  planned (M5) — context builder, consistency checker, System 2 synthesizer.
+  inference client + capability probe, context builder, System 2 synthesizer, turn pipeline;
+  planned (M6–M8) — batching, activation heuristics, consistency checker, CLI/adapter, benchmarks.
 - **`socius` CLI**: implemented now — `db`, `init-world`, `run`; planned as the
   milestones land — `gen-world`, `replay`, `conflict-test`, `bench`, `view`.
 - **Adapters**: `NullAdapter` for tests (implemented); the scripted zero-player village
@@ -34,7 +34,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M2 | event queue, tick engine, activation, trace, CLI `db`/`init-world`/`run`, `NullAdapter` | done |
 | M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | done (6×20 race + integration green vs Neo4j) |
 | M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; 31 unit tests; `docs/next-gate.md` Round 10 |
-| M5–M8 | System 2, context builder, full activation, concurrency suite, benchmarks | planned |
+| M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | done — 7 pipeline + 5 context + 7 synthesizer + 2 task tests; M5-T1…T5 green |
 
 See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
 between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
@@ -83,9 +83,13 @@ cloud API). The bundled `llama-cpp` service is only the *reference provider* use
 measurements:
 
 ```bash
-# optional reference provider; requires ./models/sys1-q4_k_m.gguf
-# and ./prompts/grammar/decision.gbnf (both are not in the repo)
+# optional reference providers; require ./models/sys1-q4_k_m.gguf, ./models/sys2-q4_k_m.gguf
+# and ./prompts/grammar/decision.gbnf (none are in the repo)
 make up-provider
+
+# System 1 and System 2 are separate OpenAI-compatible endpoints:
+#   LLM_BASE_URL=http://localhost:8080          (sys1: fast, grammar-constrained)
+#   LLM_SYSTEM2_BASE_URL=http://localhost:8081  (sys2: narrator, larger context)
 ```
 
 The `api`/`ui` services are in the `viewer` profile and are optional (they are not implemented

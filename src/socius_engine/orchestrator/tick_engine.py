@@ -33,10 +33,11 @@ class TickEngine:
         session_seed: int,
         agents: Sequence[str] = (),
         scheduler: ActivationScheduler | None = None,
-        inference: object | None = None,  # InferenceClient lands in M4
-        repository: object | None = None,  # GraphRepository for graph_version
-        writer: object | None = None,  # Writer for seal_tick
+        inference: object | None = None,
+        repository: object | None = None,
+        writer: object | None = None,
         session_id: str | None = None,
+        turn_runner: object | None = None,
     ) -> None:
         self.adapter = adapter
         self.event_queue = event_queue
@@ -48,6 +49,7 @@ class TickEngine:
         self.inference = inference
         self.repository = repository
         self.writer = writer
+        self.turn_runner = turn_runner
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
@@ -115,8 +117,8 @@ class TickEngine:
                 degraded=False,
                 action_type="ROUTINE",
             )
-        if self.inference is None:
-            # No inference port → deterministic WAIT fallback (degraded).
+        if self.turn_runner is None:
+            # No inference pipeline attached → deterministic WAIT fallback (degraded).
             return AgentTurnReport(
                 agent_id=agent_id,
                 decision_id=None,
@@ -126,7 +128,10 @@ class TickEngine:
                 fallback_reason="inference_unavailable",
                 action_type="WAIT",
             )
-        raise NotImplementedError("inference-backed turns land in M4/M5")
+
+        result = await self.turn_runner.run(agent_id, tick_id)  # type: ignore[attr-defined]
+        report: AgentTurnReport = result.report
+        return report
 
     async def _graph_version(self) -> int:
         if self.repository is None:

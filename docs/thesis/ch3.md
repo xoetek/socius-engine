@@ -187,10 +187,11 @@ Tabela 3.9. Budżety kontekstu i generacji
 | Kadencja | każda tura dla agentów ACTIVE | koniec dnia symulacji lub 50 nowych faktów |
 | Wpływ na turę | krytyczny | brak, wynik stosowany na granicy tury |
 | Model | 7B w kwantyzacji 4-bitowej | 8B lub 14B w kwantyzacji 4-bitowej |
+| Endpoint | `LLM_BASE_URL` (`:8080`) | `LLM_SYSTEM2_BASE_URL` (`:8081`, osobny proces) |
 
 ### 3.8. Warianty wdrożenia i profile uruchomieniowe
 
-System można wdrożyć na jednym hoście — lokalnie lub na serwerze brzegowym — albo w modelu hybrydowym, w którym część lub wszystkie wywołania modeli realizuje dostawca API. Minimalny zestaw systemu obejmuje bazę grafową oraz adres dostawcy modeli; w profilu referencyjnym dostawcą jest lokalny serwer inferencji uruchamiany w osobnym kontenerze, który jest elementem środowiska pomiarowego, a nie częścią rdzenia. Interfejs API i opcjonalna przeglądarka śladów są uruchamiane tylko wtedy, gdy są potrzebne. Konfiguracja w pełni lokalna spełnia wymóg trybu offline z WN_05 i jest używana jako profil referencyjny w pomiarach, ponieważ eliminuje wpływ sieci zewnętrznej.
+System można wdrożyć na jednym hoście — lokalnie lub na serwerze brzegowym — albo w modelu hybrydowym, w którym część lub wszystkie wywołania modeli realizuje dostawca API. Minimalny zestaw systemu obejmuje bazę grafową oraz adres dostawcy modeli; w profilu referencyjnym dostawcą jest lokalny serwer inferencji uruchamiany w osobnym kontenerze, który jest elementem środowiska pomiarowego, a nie częścią rdzenia. Role Systemu 1 i Systemu 2 mają **osobne endpointy** (domyślnie `:8080` i `:8081`), ponieważ jeden proces serwera inferencji obsługuje jeden model; konfiguracja, plik compose i dokumentacja używają tych samych dwóch adresów. Interfejs API i opcjonalna przeglądarka śladów są uruchamiane tylko wtedy, gdy są potrzebne. Konfiguracja w pełni lokalna spełnia wymóg trybu offline z WN_05 i jest używana jako profil referencyjny w pomiarach, ponieważ eliminuje wpływ sieci zewnętrznej.
 
 Profil referencyjny, nazwany thesis-local, korzysta wyłącznie z modeli lokalnych i ma zablokowany ruch wychodzący. Profil integrator-hybrid dopuszcza zdalny model narratora przy lokalnym modelu decyzyjnym, a profil integrator-cloud oba modele zdalne. Wszystkie trzy profile są poprawnymi wdrożeniami tego samego rdzenia; profil lokalny jest punktem odniesienia w pomiarach, a warianty z API nie są w nich używane, ponieważ wprowadzają zależność od sieci, dostawcy i wersji modelu. Tabela 3.10 zestawia parametry profili.
 

@@ -57,6 +57,30 @@ services:
       retries: 20
       start_period: 30s
 
+  llama-cpp-s2:
+    # System 2 narrator provider (separate process/model from System 1).
+    profiles: ["provider"]
+    image: ghcr.io/ggerganov/llama.cpp:server
+    container_name: socius-llama-cpp-s2
+    ports:
+      - "8081:8081"
+    command: >
+      -m /models/sys2-q4_k_m.gguf
+      --host 0.0.0.0
+      --port 8081
+      --ctx-size 8192
+      -np 2
+      --cont-batching
+      --no-context-shift
+    volumes:
+      - ./models:/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
   # Optional transport + reference viewer (never on the headless hot path).
   api:
     profiles: ["viewer"]

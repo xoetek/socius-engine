@@ -1,0 +1,235 @@
+"""Turn pipeline: retrieve → context → infer → validate (+repair) → commit → dispatch (M5-T1).
+
+One ``ACTIVE`` agent turn, in the tick's deterministic order. The LLM output is only a proposal:
+it is normalised for identity fields, validated by ``GrammarValidator`` + ``SemanticValidator``,
+and committed through ``TransactionGatekeeper``. On exhausted retries the turn degrades to a
+deterministic ``WAIT`` with **no graph write**.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID, uuid4
+
+from ..domain import (
+    AgentDecision,
+    AgentTurnReport,
+    CognitiveState,
+    TurnRejected,
+    WaitAction,
+)
+from ..graph.retriever import GraphRAGRetriever
+from ..graph.snapshot import GraphContext
+from ..inference.client import InferenceClient
+from ..inference.mock import MockInference
+from ..simulation import deterministic_uuid
+from .context_builder import ContextBuilder
+from .executor import ActionExecutor
+from .gatekeeper import TransactionGatekeeper
+from .validators import GrammarValidator, SemanticValidator
+
+__all__ = ["TurnRunner", "MAX_ATTEMPTS", "SYSTEM_PROMPT", "normalise_decision_payload"]
+
+MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
+
+SYSTEM_PROMPT = (
+    "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
+    "zgodnym ze schematem AgentDecision. Nie pisz wyjaśnień poza polem rationale. "
+    "Używaj wyłącznie identyfikatorów widocznych w kontekście."
+)
+
+_REQUIRED_IDENTITY = (
+    "schema_version",
+    "decision_id",
+    "session_id",
+    "tick_id",
+    "agent_id",
+    "context_id",
+)
+
+
+def normalise_decision_payload(
+    raw: dict[str, Any], *, session_id: str, tick_id: int, agent_id: str, context_id: UUID
+) -> dict[str, Any]:
+    """Fill identity fields the orchestrator owns; the model's action/rationale stay authoritative.
+
+    A model cannot know its own decision id, and echoing the context id is error-prone; these are
+    metadata, not decisions, so the pipeline supplies them rather than trusting the model.
+    """
+    data = dict(raw)
+    data.setdefault("schema_version", "1.0")
+    if not data.get("decision_id"):
+        data["decision_id"] = deterministic_uuid(session_id, str(tick_id), agent_id)
+    data["session_id"] = session_id
+    data["tick_id"] = tick_id
+    data["agent_id"] = agent_id
+    data["context_id"] = str(context_id)
+    return data
+
+
+@dataclass
+class TurnResult:
+    report: AgentTurnReport
+    decision: AgentDecision | None = None
+    graph_version_after: int | None = None
+
+
+class TurnRunner:
+    def __init__(
+        self,
+        *,
+        retriever: GraphRAGRetriever,
+        inference: InferenceClient | MockInference,
+        gatekeeper: TransactionGatekeeper,
+        executor: ActionExecutor,
+        context_builder: ContextBuilder | None = None,
+        grammar: GrammarValidator | None = None,
+        semantic: SemanticValidator | None = None,
+        session_id: str,
+        allowed_visibility: tuple[str, ...] = ("PUBLIC",),
+    ) -> None:
+        self.retriever = retriever
+        self.inference = inference
+        self.gatekeeper = gatekeeper
+        self.executor = executor
+        self.context_builder = context_builder or ContextBuilder()
+        self.grammar = grammar or GrammarValidator()
+        self.semantic = semantic or SemanticValidator()
+        self.session_id = session_id
+        self.allowed_visibility = allowed_visibility
+
+    async def run(self, agent_id: str, tick_id: int) -> TurnResult:
+        ctx = await self.retriever.retrieve(
+            agent_id, tick_id, allowed_visibility=self.allowed_visibility
+        )
+        tasks = await self.retriever.repository.open_tasks(agent_id)
+        built = self.context_builder.build(ctx, agent_key=agent_id, tasks=tasks)
+
+        context_id = uuid4()
+        messages: list[Mapping[str, str]] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": built.text},
+        ]
+
+        attempts = 0
+        last_errors: list[str] = []
+        decision: AgentDecision | None = None
+
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            attempts = attempt
+            outcome = await self.inference.generate(
+                messages,
+                json_schema=AgentDecision.model_json_schema(mode="validation"),
+                seed=tick_id,
+            )
+            try:
+                raw = json.loads(outcome.content)
+            except json.JSONDecodeError:
+                raw = {}
+            payload = normalise_decision_payload(
+                raw,
+                session_id=self.session_id,
+                tick_id=tick_id,
+                agent_id=agent_id,
+                context_id=context_id,
+            )
+            text = json.dumps(payload, ensure_ascii=False)
+
+            result = self.grammar.validate(
+                text, context_id=context_id, agent_id=agent_id, attempt=attempt
+            )
+            if result.ok and result.decision is not None:
+                semantic = self.semantic.validate(
+                    result.decision, ctx, agent_id=agent_id, attempt=attempt
+                )
+                if semantic.ok:
+                    decision = result.decision
+                    break
+                result = semantic
+
+            report = result.report
+            last_errors.append(f"{report.code.value}:{report.message}" if report else "unknown")
+            if report is not None and not report.retryable:
+                break
+            if report is not None:
+                messages = [
+                    *messages[:1],
+                    {
+                        "role": "user",
+                        "content": (
+                            f"{built.text}\n\nREPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — "
+                            f"code: {report.code.value} hint: {report.repair_hint}"
+                        ),
+                    },
+                ]
+
+        if decision is None:
+            return TurnResult(
+                report=AgentTurnReport(
+                    agent_id=agent_id,
+                    cognitive_state=CognitiveState.ACTIVE,
+                    attempts=attempts,
+                    degraded=True,
+                    fallback_reason=last_errors[-1] if last_errors else "invalid_output",
+                    errors=tuple(last_errors),
+                    context_tokens=built.tokens,
+                    action_type="WAIT",
+                )
+            )
+
+        try:
+            committed = await self.gatekeeper.commit_turn(ctx, decision)
+        except TurnRejected as exc:
+            return TurnResult(
+                report=AgentTurnReport(
+                    agent_id=agent_id,
+                    decision_id=decision.decision_id,
+                    cognitive_state=CognitiveState.ACTIVE,
+                    attempts=attempts,
+                    degraded=True,
+                    fallback_reason=exc.code.value,
+                    errors=(exc.code.value,),
+                    context_tokens=built.tokens,
+                    action_type=decision.action.type,
+                )
+            )
+
+        return TurnResult(
+            report=AgentTurnReport(
+                agent_id=agent_id,
+                decision_id=decision.decision_id,
+                cognitive_state=CognitiveState.ACTIVE,
+                attempts=attempts,
+                degraded=False,
+                errors=tuple(last_errors),
+                context_tokens=built.tokens,
+                action_type=decision.action.type,
+            ),
+            decision=decision,
+            graph_version_after=committed.outcome.graph_version_after,
+        )
+
+    def fallback_decision(self, agent_id: str, tick_id: int, context_id: UUID) -> AgentDecision:
+        return AgentDecision(
+            decision_id=uuid4(),
+            session_id=self.session_id,
+            tick_id=tick_id,
+            agent_id=agent_id,
+            context_id=context_id,
+            action=WaitAction(type="WAIT", duration_ticks=1, rationale="fallback"),
+            rationale="fallback",
+        )
+
+
+def build_messages(built_text: str) -> list[dict[str, str]]:
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": built_text},
+    ]
+
+
+def context_tokens_of(ctx: GraphContext) -> int:
+    return len(ctx.nodes)

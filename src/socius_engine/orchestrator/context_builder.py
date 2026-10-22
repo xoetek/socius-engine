@@ -1,0 +1,259 @@
+"""Deterministic context assembly under a hard token budget (M5-T2, WN_04).
+
+Renders the retrieved ego subgraph into fixed sections with provenance, in a deterministic order,
+and truncates by a fixed priority (agent core + tasks first, then hop-1, facts, events, hop-2).
+Two runs over the same snapshot produce byte-identical text.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..graph.budget import bfs_hops
+from ..graph.serializer import estimate_tokens
+from ..graph.snapshot import GraphContext, GraphEdge, GraphNode
+
+__all__ = ["BuiltContext", "ContextBuilder", "S1_BUDGET", "S2_BUDGET", "SECTION_ORDER"]
+
+S1_BUDGET = 1200
+S2_BUDGET = 3200
+
+SECTION_ORDER = ("AGENT", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZADANIA", "ZDARZENIA")
+
+_LABEL_RANK = {"Agent": 0, "Location": 1, "Item": 2, "Fact": 3, "Task": 4, "Event": 5}
+
+
+@dataclass(frozen=True)
+class BuiltContext:
+    text: str
+    tokens: int
+    truncated: bool
+    sections: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    prompt_hash: str = ""
+
+    def with_hash(self) -> BuiltContext:
+        digest = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+        return BuiltContext(self.text, self.tokens, self.truncated, self.sections, digest)
+
+
+class ContextBuilder:
+    """Render an ego subgraph into the S1/S2 prompt body."""
+
+    def __init__(self, *, budget_tokens: int = S1_BUDGET) -> None:
+        self.budget_tokens = budget_tokens
+
+    def build(
+        self,
+        ctx: GraphContext,
+        *,
+        agent_key: str,
+        tasks: Sequence[dict[str, Any]] = (),
+        events: Sequence[dict[str, Any]] = (),
+        mode: str = "S1",
+    ) -> BuiltContext:
+        hop = bfs_hops(agent_key, list(ctx.edges), max_depth=3)
+        agent = next((n for n in ctx.nodes if n.key == agent_key), None)
+        sections: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
+
+        # --- priority buckets (reservation order, A §1.7) ------------------------
+        core: list[str] = []
+        if agent is not None:
+            core.append(self._agent_line(agent))
+        core.extend(self._task_lines(tasks))
+
+        ring1: list[str] = []
+        ring2: list[str] = []
+        facts: list[str] = []
+        for node in sorted(ctx.nodes, key=lambda n: (_LABEL_RANK.get(n.label, 9), n.key)):
+            if node.key == agent_key:
+                continue
+            depth = hop.get(node.key, 3)
+            line = self._node_line(node, depth)
+            if node.label == "Fact":
+                (
+                    sections["PRAWDA"]
+                    if node.props.get("truth", "objective") == "objective"
+                    else sections["PRZEKONANIA"]
+                ).append(line)
+                facts.append(line)
+            elif node.label == "Task":
+                continue  # tasks come from the typed read, not the slice
+            elif node.label == "Event":
+                sections["ZDARZENIA"].append(line)
+            elif node.label in {"Agent", "Location", "Item"}:
+                sections["RELACJE"].append(line)
+                (ring1 if depth <= 1 else ring2).append(line)
+
+        sections["AGENT"] = core
+        sections["ZDARZENIA"].extend(self._event_lines(events))
+
+        # --- budgeted assembly ---------------------------------------------------
+        edge_lines = [self._edge_line(e) for e in self._sorted_edges(ctx.edges)]
+        header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"
+
+        text, truncated = self._assemble(header, sections, ring2, edge_lines)
+        built = BuiltContext(
+            text=text,
+            tokens=int(estimate_tokens(text)),
+            truncated=truncated,
+            sections={k: tuple(v) for k, v in sections.items()},
+        )
+        return built.with_hash()
+
+    # -- assembly --------------------------------------------------------------
+
+    def _assemble(
+        self,
+        header: str,
+        sections: dict[str, list[str]],
+        ring2: list[str],
+        edge_lines: list[str],
+    ) -> tuple[str, bool]:
+        """Add sections in priority order while staying under the budget."""
+        kept: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
+        lines: list[str] = [header]
+        truncated = False
+
+        # 1. mandatory core (AGENT) is always kept, even if it alone overflows.
+        for line in sections["AGENT"]:
+            kept["AGENT"].append(line)
+            lines.append(line)
+
+        # 2. remaining sections in fixed order; RELACJE ring-1 before PRAWDA/facts.
+        for name in ("RELACJE", "PRAWDA", "PRZEKONANIA", "ZADANIA", "ZDARZENIA"):
+            if kept[name]:
+                continue
+            block = sections.get(name, [])
+            if not block:
+                continue
+            candidate_header = name
+            accepted: list[str] = []
+            for line in block:
+                if (
+                    estimate_tokens("\n".join([*lines, candidate_header, *accepted, line]))
+                    > self.budget_tokens
+                ):
+                    truncated = True
+                    break
+                accepted.append(line)
+            if accepted:
+                kept[name] = accepted
+                lines.append(candidate_header)
+                lines.extend(accepted)
+            else:
+                truncated = True
+
+        # 3. hop-2 nodes and edges are the first things to drop.
+        if ring2:
+            accepted = []
+            for line in ring2:
+                if (
+                    estimate_tokens("\n".join([*lines, "DALSZE", *accepted, line]))
+                    > self.budget_tokens
+                ):
+                    truncated = True
+                    break
+                accepted.append(line)
+            if accepted:
+                lines.append("DALSZE")
+                lines.extend(accepted)
+
+        if edge_lines:
+            accepted = []
+            for line in edge_lines:
+                if (
+                    estimate_tokens("\n".join([*lines, "KRAWEDZIE", *accepted, line]))
+                    > self.budget_tokens
+                ):
+                    truncated = True
+                    break
+                accepted.append(line)
+            if accepted:
+                lines.append("KRAWEDZIE")
+                lines.extend(accepted)
+
+        return "\n".join(lines), truncated
+
+    # -- rendering -------------------------------------------------------------
+
+    @staticmethod
+    def _prov(props: dict[str, Any]) -> str:
+        parts = []
+        if props.get("visibility"):
+            parts.append(f"vis={props['visibility']}")
+        if props.get("source"):
+            parts.append(f"src={props['source']}")
+        if props.get("observed_tick") is not None:
+            parts.append(f"t={props['observed_tick']}")
+        return "|".join(parts)
+
+    def _agent_line(self, node: GraphNode) -> str:
+        p = node.props
+        bits = [f"AGENT a:{node.key}", str(p.get("name", "")), str(p.get("role") or "")]
+        for key in ("mood", "energy", "gold"):
+            if p.get(key) is not None:
+                bits.append(
+                    f"{key}={float(p[key]):.2f}" if isinstance(p[key], float) else f"{key}={p[key]}"
+                )
+        return "|".join(b for b in bits if b)
+
+    def _node_line(self, node: GraphNode, depth: int) -> str:
+        p = node.props
+        prov = self._prov(p)
+        if node.label == "Fact":
+            obj = p.get("object_key") or p.get("object_literal")
+            bits = [
+                f"FAKT {node.key}",
+                f"s={p.get('subject_key')}",
+                f"p={p.get('predicate')}",
+                f"o={obj}",
+            ]
+            if p.get("confidence") is not None:
+                bits.append(f"conf={float(p['confidence']):.2f}")
+            bits.append(f"d={depth}")
+            if prov:
+                bits.append(prov)
+            return "|".join(bits)
+        if node.label == "Event":
+            return f"ZDARZ {node.key}|{p.get('kind')}|{p.get('summary')}|d={depth}" + (
+                f"|{prov}" if prov else ""
+            )
+        if node.label == "Item":
+            return f"ITEM i:{node.key}|{p.get('name')}|{p.get('kind')}|d={depth}" + (
+                f"|{prov}" if prov else ""
+            )
+        if node.label == "Location":
+            return f"MIEJSCE l:{node.key}|{p.get('name')}|{p.get('kind')}|d={depth}" + (
+                f"|{prov}" if prov else ""
+            )
+        return f"AGENT a:{node.key}|{p.get('name')}|d={depth}" + (f"|{prov}" if prov else "")
+
+    def _task_lines(self, tasks: Iterable[dict[str, Any]]) -> list[str]:
+        out = []
+        for task in tasks:
+            bits = [
+                f"ZADANIE {task.get('key')}",
+                str(task.get("title", "")),
+                str(task.get("status", "")),
+            ]
+            for key in ("priority", "progress", "due_tick"):
+                if task.get(key) is not None:
+                    bits.append(f"{key}={task[key]}")
+            out.append("|".join(bits))
+        return out
+
+    def _event_lines(self, events: Iterable[dict[str, Any]]) -> list[str]:
+        return [
+            f"ZDARZ {e.get('key')}|{e.get('kind')}|{e.get('tick')}|{e.get('summary')}"
+            for e in events
+        ]
+
+    @staticmethod
+    def _sorted_edges(edges: Iterable[GraphEdge]) -> list[GraphEdge]:
+        return sorted(edges, key=lambda e: (e.type, e.source, e.target))
+
+    def _edge_line(self, edge: GraphEdge) -> str:
+        return f"KRAW {edge.source}|{edge.type}|{edge.target}"
