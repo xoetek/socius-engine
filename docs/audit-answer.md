@@ -18,8 +18,8 @@ $ uv run python -V      → Python 3.11.17
 $ uv sync --frozen && uv run pytest tests/unit tests/contract tests/e2e -q → 100 passed
 ```
 
-`uv.lock` is generated and committed. CI now uses plain `uv sync` (`.github/workflows/ci.yml`);
-`--frozen` becomes safe once the committed `uv.lock` is present.
+`uv.lock` is generated and committed. CI uses `uv sync --frozen` in all three jobs
+(`.github/workflows/ci.yml`).
 
 **Q2. Green build on a clean clone.**
 CI today: `lint`, `typecheck`, `unit` run; integration/concurrency/e2e are commented out
@@ -236,7 +236,7 @@ driver-call sites (`cli/commands/common.py`, `orchestrator/conflict_suite.py`).
 
 ---
 
-## PO directives — outcome (commit `045c957`)
+## PO directives — outcome
 
 1. **`uv.lock` + unit suite on Python 3.11** — done. Installed `uv 0.13.5` + `Python 3.11.17`
    (sandbox needed `UV_CACHE_DIR`/`UV_PYTHON_INSTALL_DIR` overrides); generated `uv.lock`;
@@ -249,9 +249,10 @@ driver-call sites (`cli/commands/common.py`, `orchestrator/conflict_suite.py`).
 3. **Q23 DB roles** — fixed via the “delete + document deviation” branch: removed the 4
    misleading `NEO4J_READ_/WRITE_` vars from `.env.example`, documented the single-`neo4j`-user
    deviation in `.env.example`, README, and Q23 above.
-4. **Commit `audit-answer.md` + amend message** — done: one amended commit `045c957` contains
-   `docs/audit-answer.md`, `uv.lock`, and all code/lint/type changes. `docs/implementation-audit.md`
-   was left unstaged (independent audit).
+4. **Commit `audit-answer.md` + amend message** — done: the amended M0-M3 commit `81f347b`
+   contains `uv.lock` and all code/lint/type changes; `docs/audit-answer.md` is committed in the
+   audit trail (`1c8dd16`, `3f535e9`). `docs/implementation-audit.md` was left unstaged (independent
+   audit).
 5. **`make audit` at 0 fail** — done: `audit: 0 fail, 9 warn, 7 info`, exit 0.
 
 The only remaining environment blocker is **Docker** (no daemon in this sandbox). The
