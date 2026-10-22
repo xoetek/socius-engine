@@ -128,26 +128,45 @@ async def test_timeout_retries_then_succeeds():
     assert outcome.content == "ok" and outcome.attempts == 2
 
 
-async def test_ttft_deadline_exceeded_retries():
-    """T1: an attempt that exceeds the per-attempt TTFT deadline is retried."""
+async def test_ttft_miss_then_retry_succeeds():
+    """T1: an attempt with no first token inside the TTFT budget is retried, then succeeds."""
     calls = {"n": 0}
-    elapsed = {"ms": 0}
 
-    def clock() -> int:
-        elapsed["ms"] += 1000  # every clock read advances 1s
-        return elapsed["ms"]
+    class StallingStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            await asyncio.sleep(5)
+            yield b"data: [DONE]\n\n"
 
     async def handler(request: httpx.Request) -> httpx.Response:
         calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(200, stream=StallingStream())
         return httpx.Response(200, text=sse("ok"))
 
-    c = client(handler, capabilities=_JS, ttft_deadline_ms=1500, timeout_ms=60000, clock=clock)
-    from socius_engine.inference import InferenceClientError as _Err
+    c = client(handler, capabilities=_JS, ttft_deadline_ms=100, max_retries=1, timeout_ms=3000)
+    outcome = await c.generate([{"role": "user", "content": "hi"}])
+    assert outcome.content == "ok"
+    assert outcome.attempts == 2
+    assert calls["n"] == 2
 
-    with pytest.raises(_Err) as exc:
-        await c.generate([{"role": "user", "content": "hi"}])
-    assert calls["n"] >= 2  # the over-deadline attempt was retried, not surfaced as success
-    assert exc.value.attempts >= 2
+
+async def test_fast_first_token_slow_tail_succeeds():
+    """T1: ttft_deadline is the *first-token* budget, not a total-generation deadline."""
+
+    class SlowTailStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'data: {"choices":[{"delta":{"content":"a"},"index":0}]}\n\n'
+            await asyncio.sleep(0.3)  # tail takes 3x the ttft budget
+            yield b'data: {"choices":[{"delta":{"content":"b"},"index":0}]}\n\n'
+            yield b"data: [DONE]\n\n"
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=SlowTailStream())
+
+    c = client(handler, capabilities=_JS, ttft_deadline_ms=100, timeout_ms=5000)
+    outcome = await c.generate([{"role": "user", "content": "hi"}])
+    assert outcome.content == "ab"
+    assert outcome.attempts == 1
 
 
 async def test_overall_deadline_stops_retrying():

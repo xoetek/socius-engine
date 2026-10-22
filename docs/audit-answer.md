@@ -407,3 +407,39 @@ make audit → 0 fail, 8 warn, 7 info
 Design note recorded for ch. 4.5: a JSON schema cannot be faithfully converted to GBNF (or the
 reverse), so an unsupported mode degrades to **`none`** and structure is enforced by the
 `GrammarValidator` + repair loop (M5) instead of a silently-substituted constraint.
+
+---
+
+## Round 9 — T1 regression fixed (two-phase deadline)
+
+Round 8 correctly found that the Round-8 `asyncio.wait_for(_read_stream(...))` wrapped the **whole**
+stream, so `ttft_deadline_ms` had silently become a *total-generation* deadline (a 420-token
+decision at ~30 tok/s could never finish).
+
+**Fix:** the deadline is now split into two phases inside `_stream_once`:
+
+- **phase 1** — wait for the first content chunk under `min(ttft_deadline_ms, remaining)`; this
+  aborts even when no byte has arrived (the Round-8 stall fix is preserved);
+- **phase 2** — stream the remaining tokens under the attempt's remaining budget, so a fast first
+  token with a slow tail completes normally.
+
+Measured on the audit's own scenario (`ttft_deadline_ms=200`, first token at 0 ms, tail at 500 ms):
+
+```
+slow tail: content='ab' attempts=1 total=0.502s   (success — was killed at 0.201s)
+stall:     InferenceClientError after 0.101s      (still aborts at the deadline)
+```
+
+New/changed tests:
+
+- `test_fast_first_token_slow_tail_succeeds` — first token immediate, tail 3× the TTFT budget → success, 1 attempt;
+- `test_ttft_miss_then_retry_succeeds` — no first token within the TTFT budget → retried → success, 2 attempts;
+- `test_stall_before_first_byte_aborts_at_deadline` — unchanged, still ~0.1 s.
+
+```
+uv run pytest tests/unit/test_inference.py -q → 29 passed
+uv run pytest tests/unit tests/contract tests/e2e -q → 129 passed
+ruff check . / ruff format --check → clean (82 files)
+mypy --strict … domain graph orchestrator inference → Success (39 files)
+make audit → 0 fail, 8 warn, 7 info
+```

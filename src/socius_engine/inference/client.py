@@ -328,16 +328,13 @@ class InferenceClient:
     async def _stream_once(
         self, payload: dict[str, Any], remaining_ms: int
     ) -> tuple[str, int | None]:
-        """Hard per-attempt deadline: aborts even when no byte has arrived yet (T1)."""
-        deadline = min(self._ttft_deadline_ms, remaining_ms)
-        try:
-            return await asyncio.wait_for(
-                self._read_stream(payload, deadline), timeout=deadline / 1000.0
-            )
-        except TimeoutError as exc:
-            raise RetryableError("attempt deadline exceeded (no/first token)") from exc
+        """Two-phase deadline (T1).
 
-    async def _read_stream(self, payload: dict[str, Any], deadline: int) -> tuple[str, int | None]:
+        Phase 1 waits for the **first** content chunk under ``ttft_deadline_ms`` — this is the
+        TTFT budget and it aborts even when no byte has arrived. Phase 2 streams the rest under
+        the remaining attempt budget, so a fast first token with a slow tail still completes.
+        """
+        ttft_budget = min(self._ttft_deadline_ms, remaining_ms)
         started = self._clock()
         ttft_ms: int | None = None
         parts: list[str] = []
@@ -355,10 +352,31 @@ class InferenceClient:
                         f"HTTP {response.status_code}", attempts=1, cause=None
                     )
 
-                async for line in response.aiter_lines():
-                    if self._clock() - started > deadline:
-                        # Abort mid-attempt: the budget is gone, so this attempt counts as a timeout.
-                        raise RetryableError("ttft/attempt deadline exceeded")
+                iterator = response.aiter_lines().__aiter__()
+                while True:
+                    elapsed = self._clock() - started
+                    budget_left = remaining_ms - elapsed
+                    if budget_left <= 0:
+                        raise RetryableError("attempt budget exhausted")
+
+                    if ttft_ms is None:
+                        wait_ms = min(ttft_budget - elapsed, budget_left)
+                        if wait_ms <= 0:
+                            raise RetryableError("ttft deadline exceeded")
+                    else:
+                        wait_ms = budget_left
+
+                    try:
+                        line = await asyncio.wait_for(
+                            iterator.__anext__(), timeout=wait_ms / 1000.0
+                        )
+                    except StopAsyncIteration:
+                        break
+                    except TimeoutError as exc:
+                        # Before the first token this is a TTFT miss; afterwards a stalled tail.
+                        message = "ttft deadline exceeded" if ttft_ms is None else "stream stalled"
+                        raise RetryableError(message) from exc
+
                     if not line.startswith("data:"):
                         continue
                     token = line[5:].strip()
