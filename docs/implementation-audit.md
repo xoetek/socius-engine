@@ -249,6 +249,10 @@ Owner-confirmed: all GitHub checks green after the push (URL not provided). The 
 
 Benchmark artefacts are tracked and stamped (`bbd474f`, `dirty=False`); the audit rule now accepts an ancestor stamp when `src/tests/bench` are unchanged since it (a run cannot stamp its own results commit). Thesis tables/RQ3 match the artefacts (272.8 s, 109.4 calls/tick, 10.9 % ACTIVE), DOCX rebuilt, no placeholders. T4 is a documented hardware blocker (WN_01/WN_02 unverified). Tests 192/44/6, lint/mypy clean, audit 0 fail. **M8 done; M9 submission gate opened** (claim audit, six figures, carry-forwards, delivery).
 
+### Round 24 — M9 re-audit (commit `27a207d`)
+
+Private sessions, `graph/maintenance.py`, compose cleanup, submission notes and figure removal are done; the audit warnings are 0. One real submission blocker remains: replacing the placeholders introduced **duplicate table numbers in ch. 3 (3.4, 3.5, 3.6 twice)** and out-of-order captions. New audit check `tables` reports 3 FAIL. Tests are green (192/44/6). M9 stays partial until ch. 3 is renumbered, references updated, DOCX/PDF rebuilt and the tag moved.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

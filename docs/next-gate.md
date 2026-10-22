@@ -32,7 +32,7 @@ Entry condition: M8 accepted. This is the last gate; it is about the submitted a
 
 The DOCX still contains six dashed placeholders: Rys. 2.2 (activity), 3.1–3.4 (layers, ontology, FSM, race), 4.1 (CLI). Replace each with a real figure **or** remove the figure and rewrite the reference into prose/table. A placeholder is not submittable.
 
-**Acceptance:** `docs`/DOCX contains no “miejsce na rysunek”; every `Rys.` reference resolves.
+**Acceptance:** `docs`/DOCX contains no “miejsce na rysunek”; every `Rys.` reference resolves; **table captions are unique and in document order** (the figure→table replacement introduced three duplicate numbers), and in-text references are updated.
 
 ## M9-T3. Carry-forwards that the thesis claims
 
@@ -587,3 +587,20 @@ So M8 remains open on the same two items:
 - Tests: 192 unit/contract/e2e, 44 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail, 5 warn.
 
 **M8 accepted. M9 (submission readiness) is the active gate.**
+
+
+---
+
+## Round 24 audit (commit `27a207d`)
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M9-T1 claims | **pass** | no placeholders/“miejsce na…” in md or DOCX; numbers map to tracked artefacts; WN_01/WN_02 marked unverified; CAS + hashing-embedder deviations stated |
+| M9-T2 figures | **partial** | six placeholders gone; 3.1–3.4/4.1 replaced by tables/prose/real CLI output; **but ch. 3 now has duplicate table numbers 3.4, 3.5 and 3.6 and the captions are out of order** (new tables inserted at the top without renumbering). Audit `tables` → 3 FAIL + 1 WARN |
+| M9-T3 carry-forwards | **pass** | `_session()` private; `graph/maintenance.py` backs CLI/bench/conflict/evidence; no `write-path` warning; viewer compose profile removed; audit warns 0 |
+| M9-T4 delivery | **partial** | `docs/submission.md`, DOCX, tag `v1.0-thesis` exist, but the tagged tree still has the duplicate table numbering; move the tag after the fix and rebuild |
+| Tests | **pass** | 192 unit/contract/e2e, 44 integration, 6 concurrency; ruff/mypy clean |
+
+The bench stamp rule was also fixed as proposed (`ancestor` + no `src/tests/bench` changes since), and correctly caught the M9 code change before the rerun.
+
+**M9 stays partial on table numbering.** Renumber ch. 3 captions in document order, update every `Tabela 3.x` reference, rebuild the DOCX/PDF, re-run `make audit`, and move the tag.

@@ -349,6 +349,37 @@ def check_bench_artifacts(report):
             report.fail("bench", "benchmark rows produced from a dirty tree", rel)
 
 
+
+def check_thesis_tables(report):
+    """Table captions in the thesis must be unique and in document order."""
+    thesis_dir = os.path.join(ROOT, "docs", "thesis")
+    if not os.path.isdir(thesis_dir):
+        return
+    seen = {}
+    per_file = {}
+    for name in sorted(os.listdir(thesis_dir)):
+        if not name.endswith(".md"):
+            continue
+        path = os.path.join(thesis_dir, name)
+        numbers = []
+        for line in open(path, encoding="utf-8"):
+            match = re.match(r"^Tabela\s+(\d+(?:\.\d+)?)\.", line)
+            if not match:
+                continue
+            number = match.group(1)
+            numbers.append(number)
+            seen.setdefault(number, []).append(relpath(path))
+        if numbers:
+            per_file[relpath(path)] = numbers
+    for number, paths in sorted(seen.items()):
+        if len(paths) > 1:
+            report.fail("tables", "duplicate table number %s" % number, ", ".join(sorted(set(paths))))
+    for path, numbers in per_file.items():
+        keys = [tuple(int(part) for part in number.split(".")) for number in numbers]
+        if keys != sorted(keys):
+            report.warn("tables", "table numbers are out of document order", path)
+
+
 def check_ci(report):
     ci = read(".github/workflows/ci.yml")
     if "--frozen" in ci:
@@ -479,6 +510,7 @@ def main(argv=None):
     checks = [
         check_links,
         check_thesis_numbering,
+        check_thesis_tables,
         check_docx_freshness,
         check_cli_references,
         check_makefile_paths,
