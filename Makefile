@@ -1,4 +1,4 @@
-.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race lint typecheck bench bench-ablations bench-scale evidence viewer audit
+.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race lint typecheck consistency bench bench-ablations bench-scale evidence viewer audit
 
 # --- Infrastructure ---
 up:            ; docker compose up -d neo4j
@@ -20,6 +20,7 @@ view:          ; uv run socius view traces/demo-42/trace.jsonl --tui
 replay:        ; uv run socius replay traces/demo-42/trace.jsonl --verify-checksums
 
 # --- Quality gates ---
+consistency:   ; uv run socius consistency-check --run benchmarks/evidence/run-1/trace.jsonl --out benchmarks/evidence
 audit:         ; python3 tools/audit_repo.py
 test:          ; uv run pytest tests/unit tests/integration tests/contract -q
 test-race:     ; uv run pytest tests/concurrency -q --repeat 20
@@ -28,8 +29,8 @@ typecheck:     ; uv run mypy --strict src/socius_engine/domain src/socius_engine
 
 # --- Benchmarks ---
 # Benchmarks land in M8; until then the scale measurement is the committed artefact.
-bench:         ; @echo "benchmarks are not implemented yet (M8)"; exit 2
-bench-ablations: ; @echo "ablations are not implemented yet (M8)"; exit 2
+bench:         ; uv run socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
+bench-ablations: ; uv run socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations
 evidence:      ; uv run python bench/evidence.py --ticks 50 --seed 42 --out benchmarks/evidence
 
 # --- Optional reference viewer ---

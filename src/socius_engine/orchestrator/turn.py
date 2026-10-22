@@ -9,7 +9,7 @@ deterministic ``WAIT`` with **no graph write**.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
@@ -101,6 +101,7 @@ class TurnRunner:
         gatekeeper: TransactionGatekeeper,
         executor: ActionExecutor,
         context_builder: ContextBuilder | None = None,
+        context_renderer: Callable[[GraphContext], Any] | None = None,
         grammar: GrammarValidator | None = None,
         semantic: SemanticValidator | None = None,
         session_id: str,
@@ -112,6 +113,9 @@ class TurnRunner:
         self.gatekeeper = gatekeeper
         self.executor = executor
         self.context_builder = context_builder or ContextBuilder()
+        # Benchmarks replace the renderer (vector / full baselines); the product path uses the
+        # builder. Keeping it a seam means the baselines really produce the prompt.
+        self.context_renderer = context_renderer
         self.grammar = grammar or GrammarValidator()
         self.semantic = semantic or SemanticValidator()
         self.session_id = session_id
@@ -124,7 +128,10 @@ class TurnRunner:
             agent_id, tick_id, allowed_visibility=self.allowed_visibility
         )
         tasks = await self.retriever.repository.open_tasks(agent_id)
-        built = self.context_builder.build(ctx, agent_key=agent_id, tasks=tasks)
+        if self.context_renderer is not None:
+            built = self.context_renderer(ctx)
+        else:
+            built = self.context_builder.build(ctx, agent_key=agent_id, tasks=tasks)
         return PreparedTurn(
             agent_id=agent_id,
             tick_id=tick_id,

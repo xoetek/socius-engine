@@ -912,3 +912,61 @@ uv run pytest tests/integration                   → 40 passed
 uv run pytest tests/concurrency                   → 6 passed (120 runs)
 ruff clean (102 files) / mypy --strict clean (43 files) / make audit → 0 fail, 4 warn, 6 info
 ```
+
+---
+
+## Round 22 — M8 (T1 consistency, T2 baselines, T3 matrix, T4 blocked, T5 thesis)
+
+**M8-T1 `socius consistency-check`** — runs C01–C14 through the repository, adds trace-level findings
+(degraded turns, missing digests), writes `consistency.json` + `report.md`, supports
+`--rules/--run/--json/--fail-on`. Verified against a real Neo4j container:
+
+```
+$ socius consistency-check --out /tmp/cons      → exit 0, "consistency ok 14 rules, 0 violations"
+$ # injected corruption: removed kael's open LOCATED_IN
+$ socius consistency-check --out /tmp/cons      → exit 5,
+  "C05 one open LOCATION per alive agent (INV-05): 1 row(s)"
+```
+Integration tests: clean graph → no violations; deleted `LOCATED_IN` → C05; removed `visibility` → C12.
+
+**M8-T2 baselines** — `adapters/baselines.py`: `FullContextBaseline` (everything, truncated to the
+window) and `VectorBaseline` (top-k by cosine similarity), both packed with the *same*
+`estimate_tokens` accounting and 1200-token budget as `ContextBuilder`. They are wired through a
+`TurnRunner.context_renderer` seam, so the baselines genuinely produce the prompt (a previous
+iteration where they only wrapped the retriever was rejected before it shipped). A unit test asserts
+no product module imports `socius_engine.adapters`.
+
+Deviation recorded: the reference embedder (`all-MiniLM-L6-v2`) cannot be downloaded in this
+environment, so `hashing_embed` (deterministic 256-dim bag of words) stands in; swapping it is a
+one-function change and the run records `embedder=hashing-256`.
+
+**M8-T3 matrix** — `socius bench` enabled: 3 configs × 5 seeds × {50, 200} = **30 runs**, plus 3
+ablations × 5 seeds × 2 horizons = **30 runs** (`benchmarks/results/summary.csv`,
+`benchmarks/results/ablations/summary.csv`). Mean context cost:
+
+| config | 50 ticks | 200 ticks | max |
+|---|---|---|---|
+| graphrag | 779.5 | 849.2 | 909 |
+| vector | 931.7 | 933.0 | 1126 |
+| full | 1125.0 | 1142.9 | 1199 |
+
+Ablations now have real effects (activation off → ratio 1.00 vs 0.38; batching off → `batched=False`);
+the grammar ablation is recorded as **unmeasurable with the mock backend** rather than fabricated.
+
+**M8-T4 real-provider TTFT/VRAM — BLOCKED, no numbers invented.** `:8080` and `:8081` are unreachable
+and the machine has no discrete GPU whose VRAM could be measured (Apple M5 Pro, unified memory). No
+`ttft.csv` is committed; `WN_01` and `WN_02` are recorded as **unverified** in the thesis (table 4.3
+rows say “brak pomiaru”, with the reason).
+
+**M8-T5 thesis** — tables 4.3–4.6 and the ch. 5 verdicts filled from committed artefacts:
+4.4 from `benchmarks/scale.json` (50/200/1000 agents **all measured directly**: 15.5 s / 51.5 s /
+264.8 s for 100 passes at ~11 % activation), 4.5 context costs from the matrix, 4.6 from the
+concurrency suite + consistency runs. No `[Do uzupełnienia]` remains; the only unfilled cells are the
+hardware-blocked TTFT/VRAM and the LLM-judge metrics, each labelled with its reason. DOCX rebuilt.
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 192 passed
+uv run pytest tests/integration                   → 43 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff clean (109 files) / mypy --strict clean (45 files) / make audit → 0 fail, 5 warn, 6 info
+```

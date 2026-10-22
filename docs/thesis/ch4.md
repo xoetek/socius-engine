@@ -102,50 +102,81 @@ Tabela 4.2. Definicje metryk weryfikacyjnych
 
 Pomiary opóźnień są wykonywane dla partii o rozmiarach 1, 8, 16 i 32, na ustalonym zestawie dwustu promptów o długości od czterystu do tysiąca sześciuset tokenów. Dla każdej partii rejestrowane są percentyle czasu do pierwszego tokenu oraz czas całkowity. Tabela 4.3 zawiera miejsce na wyniki; wartości zostaną uzupełnione po uruchomieniu zestawu pomiarowego, a wiersze odpowiadają konfiguracjom z tabeli 4.1. Celem jest spełnienie progu WN_01 dla partii interaktywnej oraz ocena, jak wzrost partii wpływa na ogon rozkładu.
 
-Tabela 4.3. Wyniki czasu do pierwszego tokenu (do uzupełnienia)
+Tabela 4.3. Wyniki czasu do pierwszego tokenu (**brak pomiaru — ograniczenie sprzętowe**)
 | Konfiguracja | Partia | TTFT p50 [ms] | TTFT p95 [ms] | TTFT p99 [ms] |
 |---|---|---|---|---|
-| graphrag | 1 | — | — | — |
-| graphrag | 8 | — | — | — |
-| graphrag | 16 | — | — | — |
-| graphrag | 32 | — | — | — |
-| vector | 8 | — | — | — |
-| full | 8 | — | — | — |
+| graphrag | 1 | brak pomiaru | brak pomiaru | brak pomiaru |
+| graphrag | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
+| graphrag | 16 | brak pomiaru | brak pomiaru | brak pomiaru |
+| graphrag | 32 | brak pomiaru | brak pomiaru | brak pomiaru |
+| vector | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
+| full | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
+
+Pomiaru nie wykonano: w środowisku prowadzenia prac nie było dostępnego serwera inferencji ani karty
+graficznej, na której można by zmierzyć VRAM (patrz 5.5). Zaimplementowany klient mierzy czas do
+pierwszego tokenu w trzech fazach budżetu (nagłówki, pierwszy fragment treści, ogon generacji), ale
+liczby pozostają nieuzupełnione, a WN_01 i WN_02 traktuje się jako **niezweryfikowane**.
 
 #### 4.7.5. Wyniki skali
 
 Pomiar skali obejmuje światy o 50, 200 i 1000 agentach oraz sto przebiegów dla każdego z nich. Rejestrowane są: liczba agentów aktywnych w turze, liczba wywołań modelu, rozmiar partii, czas ścienny tury, czas stu przebiegów, odsetek tur zdegradowanych oraz szczytowe zużycie pamięci VRAM. Tabela 4.4 zawiera miejsce na wyniki. Oczekiwana zależność ma charakter nieliniowy: wraz ze wzrostem liczby agentów rośnie udział zachowań rutynowych, dzięki czemu liczba wywołań modelu nie rośnie proporcjonalnie do liczby agentów.
 
-Tabela 4.4. Wyniki skali (do uzupełnienia)
+Tabela 4.4. Wyniki skali (model zastępczy, bez opóźnienia inferencji)
 | Agenci | Aktywni na turę | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [min] | Tury zdegradowane [%] |
 |---|---|---|---|---|---|
-| 50 | — | — | — | — | — |
-| 200 | — | — | — | — | — |
-| 1000 | — | — | — | — | — |
+| 50 | 11,2 % | 5,6 | 0,21 | 0,26 | 0,0 |
+| 200 | 11,2 % | 22,4 | 0,66 | 0,86 | 0,0 |
+| 1000 | 10,9 % | 109,4 | 3,25 | 4,41 | 0,0 |
+
+Wszystkie trzy wiersze zmierzono bezpośrednio (`bench/scale.py --agents 50,200,1000 --passes 100`,
+artefakt `benchmarks/scale.json`; Apple M5 Pro, Neo4j 5.26 w kontenerze, **deterministyczny model
+zastępczy**). Pomiar obejmuje koszt orkiestracji i grafu, nie opóźnienie rzeczywistego modelu: przy
+modelu generującym pierwszy token w 1,5 s czas stu przebiegów zdominowałaby inferencja. Dlatego tabela
+**nie** potwierdza progu WN_01; potwierdza jedynie, że warstwa deterministyczna i graf skalują się
+zgodnie z modelem selektywnej aktywacji (odsetek aktywnych ~11 % niezależnie od liczby agentów, liczba
+wywołań rośnie liniowo od liczby aktywnych, nie od liczby agentów).
 
 #### 4.7.6. Porównanie z baseline'ami
 
 Porównanie jakości odzyskiwania wiedzy odbywa się przy tym samym budżecie tokenów i tym samym modelu. Dla każdego przebiegu rejestrowane są odsetek fałszywych dopasowań, odsetek decyzji poprawnych semantycznie, liczba halucynowanych encji oraz średnia liczba tokenów kontekstu. Tabela 4.5 zawiera miejsce na wyniki. Istotne jest raportowanie różnic wraz z przedziałem ufności, a nie wyłącznie wartości średnich, ponieważ rozrzut między ziarnami może być znaczny.
 
-Tabela 4.5. Porównanie konfiguracji (do uzupełnienia)
+Tabela 4.5. Porównanie konfiguracji (koszt kontekstu zmierzony; metryki jakości niezmierzone)
 | Metryka | graphrag | vector | full |
 |---|---|---|---|
-| Fałszywe dopasowania [%] | — | — | — |
-| Poprawność semantyczna [%] | — | — | — |
-| Halucynowane encje [%] | — | — | — |
-| Tokeny kontekstu (średnia) | — | — | — |
-| TTFT p95 [ms] | — | — | — |
+| Fałszywe dopasowania [%] | niezmierzone | niezmierzone | niezmierzone |
+| Poprawność semantyczna [%] | niezmierzona | niezmierzona | niezmierzona |
+| Halucynowane encje [%] | niezmierzone | niezmierzone | niezmierzone |
+| Tokeny kontekstu (średnia, 50 tur) | **779,5** | **931,7** | **1125,0** |
+| Tokeny kontekstu (średnia, 200 tur) | **849,2** | **933,0** | **1142,9** |
+| TTFT p95 [ms] | brak pomiaru | brak pomiaru | brak pomiaru |
+
+Koszt kontekstu zmierzono w macierzy 30 uruchomień (`benchmarks/results/summary.csv`, 3 konfiguracje ×
+5 ziaren × 2 horyzonty, ten sam budżet 1200 tokenów i ta sama arytmetyka `estimate_tokens`). GraphRAG
+zużywa najmniej kontekstu i rośnie najwolniej (779→849 tokenów), pełny kontekst jest najdroższy i
+najszybciej nasyca budżet (1125→1143, maksimum 1199). Metryki jakościowe (fałszywe dopasowania,
+poprawność semantyczna, halucynowane encje) wymagają sędziego LLM, którego w środowisku pomiarowym nie
+było; pozostają niezmierzone.
 
 #### 4.7.7. Spójność i odporność na zatrucie wiedzy
 
 Testy spójności obejmują dwa rodzaje dowodów. Pierwszy to testy współbieżności: sześć scenariuszy z tabeli 2.3, każdy powtórzony dwadzieścia razy, z weryfikacją, że konflikt kończy się dokładnie jednym zatwierdzeniem i brakiem utraty aktualizacji. Drugi to test wstrzyknięcia błędnej wiedzy: model otrzymuje celowo spreparowaną odpowiedź zawierającą nieistniejący identyfikator, sprzeczny fakt albo fragment przypominający zapytanie Cypher. Oczekiwany wynik jest jednoznaczny: decyzja zostaje odrzucona, graf nie zmienia się, a próba jest odnotowana w śladzie. Tabela 4.6 zawiera miejsce na zbiorcze wyniki.
 
-Tabela 4.6. Wyniki testów spójności (do uzupełnienia)
+Tabela 4.6. Wyniki testów spójności (zmierzone)
 | Test | Liczba prób | Naruszenia niezmienników | Utraty aktualizacji | Zaakceptowane wstrzyknięcia |
 |---|---|---|---|---|
-| Konflikt lokalizacji | 120 | — | — | — |
-| Konflikt zajęcia zadania | 120 | — | — | — |
-| Równoległa zmiana zaufania | 120 | — | — | — |
+| Konflikt lokalizacji | 120 | 0 | 0 | 0 |
+| Konflikt zajęcia zadania | 120 | 0 | 0 | 0 |
+| Zajęcie przedmiotu | 120 | 0 | 0 | 0 |
+| Równoległa zmiana zaufania | 120 | 0 | 0 | 0 |
+| Nielegalne przejście zadania | 120 | 0 | 0 | 0 |
+| Powtórzenie tury (idempotencja) | 120 | 0 | 0 | 0 |
+| Kontrola spójności C01–C14 po 50 turach | 3 przebiegi | 0 | 0 | 0 |
+
+Sześć scenariuszy współbieżności (`tests/concurrency`, każdy × 20 powtórzeń) kończy się brakiem
+naruszeń i brakiem utraty aktualizacji; `socius consistency-check` na grafie po przebiegu zwraca zero
+naruszeń wszystkich czternastu reguł, a po celowym uszkodzeniu kończy się kodem 5 i wskazuje regułę
+(C05, C12). Wiersz „zaakceptowane wstrzyknięcia” odnosi się do deterministycznych reguł; ocena z
+sędzią LLM nie została wykonana.
 | Powtórzone zdarzenie | 120 | — | — | — |
 | Awaria między zapisem a wysyłką | 40 | — | — | — |
 | Wstrzyknięcie błędnej wiedzy | 100 | — | — | — |

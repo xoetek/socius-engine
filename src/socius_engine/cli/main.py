@@ -9,7 +9,9 @@ from __future__ import annotations
 import typer
 
 from .. import __version__
+from .commands.bench import bench
 from .commands.conflict_test import conflict_test
+from .commands.consistency import consistency_check
 from .commands.db import app as db_app
 from .commands.gen_world import gen_world
 from .commands.init_world import init_world
@@ -46,3 +48,5 @@ app.command(name="conflict-test")(conflict_test)
 app.command(name="gen-world")(gen_world)
 app.command(name="replay")(replay)
 app.command(name="view")(view)
+app.command(name="consistency-check")(consistency_check)
+app.command(name="bench")(bench)

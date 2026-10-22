@@ -15,7 +15,9 @@ class Neo4jConnection:
     def __init__(self, uri: str, user: str, password: str, database: str = "neo4j") -> None:
         self.uri = uri
         self.database = database
-        self._driver: AsyncDriver = AsyncGraphDatabase.driver(uri, auth=(user, password))
+        self._driver: AsyncDriver = AsyncGraphDatabase.driver(
+            uri, auth=(user, password), notifications_min_severity="OFF"
+        )
 
     @property
     def driver(self) -> AsyncDriver:

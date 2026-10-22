@@ -37,6 +37,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | done — T1–T5 green; 35 integration tests; `docs/next-gate.md` Round 13 |
 | M6 | selective activation (persisted think clock, scored signals, staggered anti-starvation), batched inference wired into the tick, `gen-world` + `bench/scale.py`, CI jobs for integration/concurrency/audit | done — 1 000×100 in 245 s @ 10.9 % ACTIVE (mock inference); all CI jobs green |
 | M7 | `ScriptedAdapter` reference world, `socius replay` (digest-verified), `socius view` (text), deterministic 50-tick evidence (`benchmarks/evidence/`, 3 runs identical), CLI/Makefile parity | done — 50-tick evidence on the reference world (24 SPEAK, task lifecycle, MOVE) ×3 identical; `docs/next-gate.md` Round 18 |
+| M8 | `socius consistency-check` (C01–C14), vector/full baselines, benchmark matrix (30 runs + 30 ablations), thesis tables 4.3–4.6 + ch. 5 verdicts | partial — T1/T2/T3/T5 done; T4 (real-provider TTFT/VRAM) blocked: no provider or GPU |
 
 See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
 between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
