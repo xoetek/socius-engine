@@ -1060,3 +1060,18 @@ uv run pytest tests/integration                   → 44 passed
 uv run pytest tests/concurrency                   → 6 passed (120 runs)
 ruff clean (111 files) / mypy --strict clean (47 files) / make audit → 0 fail, 0 warn, 8 info
 ```
+
+**Post-tag correction.** The first M9 commit was tagged before re-running the benchmarks, and the
+audit immediately caught it (`FAIL bench  artefacts predate code changes since bbd474f (7 files)`) —
+the M9 refactor really did change code after the stamp. Fixed properly by regenerating at the M9
+code state:
+
+```
+HEAD b4a45e4 (clean) → matrix 30 rows + ablations 40 rows: commit b4a45e42…, dirty=false
+scale 50/200/1000 = 15,6 / 51,8 / 272,1 s · ACTIVE 11,2 / 11,2 / 10,9 % · 0 degraded
+tables 4.4 / 4.5 and ch.5 RQ3 refreshed from those files; DOCX rebuilt (322 blocks)
+make audit → 0 fail, 0 warn, 8 info
+```
+
+The tag `v1.0-thesis` is moved to the corrected commit so the tagged tree is the one the audit
+accepts.
