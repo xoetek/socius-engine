@@ -96,7 +96,7 @@ At startup the adapter probes the endpoint and records capabilities; unsupported
 |---|---|---|---|---|
 | `llamacpp` | GBNF `grammar` (native), `json_schema` optional | full (temperature 0, seed, fixed slots) | GGUF SHA-256 prefix | in-process slots (`-np`) |
 | `vllm` | `guided_json` / `structured_outputs` | full (seed, deterministic kernels caveat) | image tag + weight hash | continuous batching |
-| `openai_compatible` | `json_schema` if advertised, else prompt+repair | best-effort: `seed` when supported, `system_fingerprint` recorded | provider snapshot/model version | Batch API (async) or concurrency-capped fan-out |
+| `openai_compatible` | `json_schema` if advertised; **`json_object` (DeepSeek)** when only that is supported; else prompt+validator+repair | best-effort: `seed` when supported (some providers reject it), `system_fingerprint` recorded | provider snapshot/model version | Batch API (async) or concurrency-capped fan-out |
 
 Non-OpenAI-native providers (Anthropic Messages, Gemini `generateContent`) are **not** first-class in v1: use an OpenAI-compatible gateway (LiteLLM/OpenRouter) or add a translation adapter. This keeps one wire contract and one test suite.
 

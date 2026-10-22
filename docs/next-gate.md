@@ -53,14 +53,29 @@ the current `SystemExit`. Record `provider=deepseek`, `hardware=remote` in every
 
 **Acceptance:** a 5-turn pilot against the real endpoint succeeds; transcript pasted; no key in logs.
 
-## X1-T3. Structured output on the provider
+## X1-T3. Structured output on the provider (DeepSeek = JSON-object mode)
 
-The client sends only `response_format={"type":"json_schema", …}`. DeepSeek is OpenAI-compatible but
-may only support JSON-object mode. Add a `json_object` mode (or a capability branch) rather than
-silently degrading to `none`; probe with a canary and record which mode was used.
+DeepSeek’s API documents JSON output as `response_format={"type": "json_object"}` — **not**
+`json_schema`. The current client sends only `json_schema`, so against DeepSeek it would either be
+rejected or degrade to `none`.
 
-**Acceptance:** pilot reports schema-validity and repair rate per mode; if only `json_object` is
-supported, the validator still enforces `AgentDecision` and the rate is reported.
+Implement a fourth mode, `json_object`:
+
+- payload: `response_format={"type":"json_object"}` (never `json_schema` on this provider);
+- the prompt must contain the word “json” (DeepSeek’s documented requirement) and `max_tokens` must
+  be large enough — JSON mode can return empty/truncated content otherwise;
+- negotiation order: `json_schema` (if advertised) → `json_object` (if advertised) → `grammar` →
+  `none`; `InferenceOutcome.mode` must report `json_object` and the trace must record it;
+- schema enforcement stays in `GrammarValidator`/`SemanticValidator`: JSON-object mode guarantees
+  syntax only, so the repair rate is the metric that matters;
+- capability probe: a canary with `response_format=json_object` (and a prompt containing “json”),
+  not an endpoint-presence guess; DeepSeek exposes `/v1/models`, so verify the model id there.
+
+**Acceptance:** pilot (5 turns) against DeepSeek with `mode=json_object`: non-empty JSON content,
+schema-valid rate and repair rate reported, `max_tokens` documented; a MockTransport test proves
+`json_schema` is never sent to a JSON-object-only provider, and that the request carries
+`response_type=json_object` plus the “json” prompt. If `seed` is rejected by the endpoint, retry
+without it and record the deviation.
 
 ## X1-T4. Quality metrics and judge
 
