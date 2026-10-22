@@ -865,3 +865,50 @@ optional and not a thesis deliverable;
 **Open for M8 (next gate, awaiting the auditor's criteria):** real-provider TTFT/VRAM measurement
 and the 30-run benchmark matrix (`socius bench`, currently gated); `session()` privacy + DB roles;
 maintenance Cypher relocation; thesis ch. 4/5 still describe the target rather than current state.
+
+---
+
+## Round 21 — M7-T4 evidence rebuilt on the reference world
+
+The audit's objection was correct on both counts: the harness drove `NullAdapter` and the decision
+script was mostly rejected (49 WAIT + 1 SPEAK, repair to WAIT from tick 5), so the evidence never
+exercised the reference world, its scripted events, or the `SPEAK_TO` fix.
+
+**Rewritten `bench/evidence.py`:**
+
+1. **Environment** is `ScriptedAdapter` (initialised with the run seed), and its
+   `drain_external_events(tick)` — the rumour at tick 10, the debt due at tick 20, the knife sale at
+   tick 35 — feeds the `EventQueue` alongside a deterministic involvement rotation.
+2. **Model** is a context-aware `ScriptedInference` stub: it parses the tick from the rendered
+   `SIM t=<tick>` header and the agent from the `AGENT a:<key>` line, so every decision is valid for
+   *that* agent's slice — no ordering assumptions and no repaired turns. The script deliberately
+   mixes action types: `SPEAK_TO` to a target present in the speaker's slice, Marta's
+   `BEGIN_TASK` → `COMPLETE_TASK` on `t_seed_herbs`, and a `MOVE_TO` for Kael.
+3. **Assertions** now include an action-mix check (`SPEAK_TO`, `BEGIN_TASK`, `COMPLETE_TASK` each
+   > 0) in addition to digest/command equality, zero degraded turns and zero consistency violations.
+
+Committed artefact (`benchmarks/evidence/summary.json`):
+
+```
+{"ticks": 50, "runs": 3, "digests_match": true, "commands_match": true,
+ "consistency_violations": 0, "action_mix_ok": true,
+ "actions": {"SPEAK_TO": 24, "BEGIN_TASK": 1, "COMPLETE_TASK": 1, "MOVE_TO": 1, "WAIT": 28},
+ "graph_version_after": [55, 55, 55]}
+EVIDENCE OK
+```
+
+Verified end-to-end on the new traces:
+
+```
+$ socius replay benchmarks/evidence/run-1/trace.jsonl --verify-checksums
+replay ok 50 ticks (50 COMMIT, 0 degraded), digests verified
+$ socius view benchmarks/evidence/run-1/trace.jsonl --tick 1
+tick 1 … marta COMPLETE_TASK (ctx 188) · barris WAIT · batch b1-2
+```
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 186 passed
+uv run pytest tests/integration                   → 40 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff clean (102 files) / mypy --strict clean (43 files) / make audit → 0 fail, 4 warn, 6 info
+```
