@@ -23,9 +23,11 @@ from ..domain import (
 )
 from ..graph.retriever import GraphRAGRetriever
 from ..graph.snapshot import GraphContext
+from ..inference.capabilities import CapabilityError
 from ..inference.client import InferenceClient
+from ..inference.errors import InferenceClientError
 from ..inference.mock import MockInference
-from ..simulation import deterministic_uuid
+from ..simulation import derive_seed, deterministic_uuid
 from .context_builder import ContextBuilder
 from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper
@@ -75,6 +77,7 @@ class TurnResult:
     report: AgentTurnReport
     decision: AgentDecision | None = None
     graph_version_after: int | None = None
+    command: object | None = None  # DispatchCommand
 
 
 class TurnRunner:
@@ -90,6 +93,7 @@ class TurnRunner:
         semantic: SemanticValidator | None = None,
         session_id: str,
         allowed_visibility: tuple[str, ...] = ("PUBLIC",),
+        session_seed: int = 42,
     ) -> None:
         self.retriever = retriever
         self.inference = inference
@@ -100,6 +104,7 @@ class TurnRunner:
         self.semantic = semantic or SemanticValidator()
         self.session_id = session_id
         self.allowed_visibility = allowed_visibility
+        self.session_seed = session_seed
 
     async def run(self, agent_id: str, tick_id: int) -> TurnResult:
         ctx = await self.retriever.retrieve(
@@ -120,11 +125,26 @@ class TurnRunner:
 
         for attempt in range(1, MAX_ATTEMPTS + 1):
             attempts = attempt
-            outcome = await self.inference.generate(
-                messages,
-                json_schema=AgentDecision.model_json_schema(mode="validation"),
-                seed=tick_id,
-            )
+            try:
+                outcome = await self.inference.generate(
+                    messages,
+                    json_schema=AgentDecision.model_json_schema(mode="validation"),
+                    seed=derive_seed(self.session_seed, tick_id, agent_id),
+                )
+            except (InferenceClientError, CapabilityError) as exc:
+                # A provider outage degrades this turn; it must never abort the tick.
+                return TurnResult(
+                    report=AgentTurnReport(
+                        agent_id=agent_id,
+                        cognitive_state=CognitiveState.ACTIVE,
+                        attempts=attempt,
+                        degraded=True,
+                        fallback_reason=type(exc).__name__,
+                        errors=(*last_errors, type(exc).__name__),
+                        context_tokens=built.tokens,
+                        action_type="WAIT",
+                    )
+                )
             try:
                 raw = json.loads(outcome.content)
             except json.JSONDecodeError:
@@ -197,6 +217,16 @@ class TurnRunner:
                 )
             )
 
+        command = None
+        if committed.outcome.replayed:
+            command = None  # a replayed turn is not dispatched twice
+        else:
+            command = self.executor.to_command(
+                decision,
+                commit_tx_id=committed.outcome.turn_id,
+                graph_version=committed.outcome.graph_version_after,
+            )
+
         return TurnResult(
             report=AgentTurnReport(
                 agent_id=agent_id,
@@ -210,6 +240,7 @@ class TurnRunner:
             ),
             decision=decision,
             graph_version_after=committed.outcome.graph_version_after,
+            command=command,
         )
 
     def fallback_decision(self, agent_id: str, tick_id: int, context_id: UUID) -> AgentDecision:

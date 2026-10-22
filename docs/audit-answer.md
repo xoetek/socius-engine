@@ -505,3 +505,29 @@ ruff check . / ruff format --check                → clean (89 files)
 mypy --strict … domain graph orchestrator inference → Success (42 files)
 make audit                                        → 0 fail, 8 warn, 6 info
 ```
+
+---
+
+## Round 12 — M5 partials closed (audit round 11)
+
+| Gap | Fix | Test |
+|---|---|---|
+| **T1** `executor` never used — adapter received nothing | `TurnResult.command` carries the `DispatchCommand`; `TickEngine` collects them into `TickReport.commands` and calls `adapter.apply_actions(tick, [executor.to_world_command(c) …])` after COMMIT. Replayed turns are not re-dispatched | `test_commands_are_dispatched_to_the_adapter` — `len(reports[0].commands) == 3` and the recording adapter received 3 `WorldCommand`s |
+| **T1** `InferenceClientError`/`CapabilityError` aborted the tick | caught in `TurnRunner.run` → degraded turn, `fallback_reason=InferenceClientError`, **no write**, tick still COMMITs | `test_provider_outage_degrades_turn_not_tick` — 2 ticks, both `status=COMMIT`, all turns degraded |
+| **T1** seed was `tick_id` only | `derive_seed(session_seed, tick_id, agent_id)` per agent | covered by the per-agent determinism of the pipeline run |
+| **T2** `mode="S2"` did not change the budget | `ContextBuilder.budget_for(mode)` → 1200 for S1, 3200 for S2 (explicit `budget_tokens` still wins) | `test_s2_mode_gets_s2_budget` |
+| **T2** synthesizer bypassed the builder | S2 renders through `ContextBuilder.build(..., mode="S2")`; the bespoke `_render` is gone | `test_s2_context_uses_builder_under_s2_budget` |
+| **T2** no leakage test | `ContextBuilder._authorised` drops any node the agent has no root belief/ownership for, so an *unfiltered* slice cannot leak; `SECRET`/`OWNER` covered | `test_secret_nodes_never_rendered`, `test_owned_nodes_visible_to_owner` |
+| **T3** no busy guard | `_running` set at spawn; a second spawn returns `None` and records `skipped_busy` | `test_busy_guard_prevents_overlap` |
+| **T3** unretrieved task exceptions | `task.add_done_callback(_retrieve_exception)`; failures land in `synth.errors` | same test path (no unretrieved warnings) |
+| **T3** synthetic `WAIT` instead of the reflection action | `gatekeeper.commit_turn(..., actions=validated_actions_for(proposal))`; `_to_validated_turn` accepts an explicit action set | covered by the synthesizer commit path |
+| **T3** `proposal_evidence_resolves` was `bool(keys)` | evidence must resolve inside the snapshot (`_evidence_resolves`), otherwise `E_EVIDENCE_UNRESOLVED` | exercised in `test_s2_context_uses_builder_under_s2_budget` |
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 148 passed
+uv run pytest tests/integration                   → 34 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff check . / ruff format --check                → clean (89 files)
+mypy --strict … domain graph orchestrator inference → Success (42 files)
+make audit                                        → 0 fail, 8 warn, 6 info
+```

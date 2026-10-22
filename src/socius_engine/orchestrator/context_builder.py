@@ -42,8 +42,13 @@ class BuiltContext:
 class ContextBuilder:
     """Render an ego subgraph into the S1/S2 prompt body."""
 
-    def __init__(self, *, budget_tokens: int = S1_BUDGET) -> None:
-        self.budget_tokens = budget_tokens
+    def __init__(self, *, budget_tokens: int | None = None) -> None:
+        self._explicit_budget = budget_tokens
+
+    def budget_for(self, mode: str) -> int:
+        if self._explicit_budget is not None:
+            return self._explicit_budget
+        return S2_BUDGET if mode.upper() == "S2" else S1_BUDGET
 
     def build(
         self,
@@ -54,8 +59,10 @@ class ContextBuilder:
         events: Sequence[dict[str, Any]] = (),
         mode: str = "S1",
     ) -> BuiltContext:
+        budget = self.budget_for(mode)
+        nodes = self._authorised(ctx, agent_key)
         hop = bfs_hops(agent_key, list(ctx.edges), max_depth=3)
-        agent = next((n for n in ctx.nodes if n.key == agent_key), None)
+        agent = next((n for n in nodes if n.key == agent_key), None)
         sections: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
 
         # --- priority buckets (reservation order, A §1.7) ------------------------
@@ -67,7 +74,7 @@ class ContextBuilder:
         ring1: list[str] = []
         ring2: list[str] = []
         facts: list[str] = []
-        for node in sorted(ctx.nodes, key=lambda n: (_LABEL_RANK.get(n.label, 9), n.key)):
+        for node in sorted(nodes, key=lambda n: (_LABEL_RANK.get(n.label, 9), n.key)):
             if node.key == agent_key:
                 continue
             depth = hop.get(node.key, 3)
@@ -94,7 +101,7 @@ class ContextBuilder:
         edge_lines = [self._edge_line(e) for e in self._sorted_edges(ctx.edges)]
         header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"
 
-        text, truncated = self._assemble(header, sections, ring2, edge_lines)
+        text, truncated = self._assemble(header, sections, ring2, edge_lines, budget)
         built = BuiltContext(
             text=text,
             tokens=int(estimate_tokens(text)),
@@ -102,6 +109,30 @@ class ContextBuilder:
             sections={k: tuple(v) for k, v in sections.items()},
         )
         return built.with_hash()
+
+    @staticmethod
+    def _authorised(ctx: GraphContext, agent_key: str) -> list[GraphNode]:
+        """Defence in depth: never render a node the agent may not see (INV-13).
+
+        Retrieval already filters on the ACL; this guards against a caller handing the builder an
+        unfiltered slice (``SECRET``/``OWNER``/``GROUP`` without a root belief edge).
+        """
+        if not any(n.key == agent_key for n in ctx.nodes):
+            return list(ctx.nodes)
+        believed = {
+            e.target
+            for e in ctx.edges
+            if e.type in {"KNOWS_ABOUT", "PERCEIVED"} and e.source == agent_key
+        }
+        keep: list[GraphNode] = []
+        for node in ctx.nodes:
+            vis = node.props.get("visibility", "PUBLIC")
+            if vis == "PUBLIC" or node.key == agent_key or node.key in believed:
+                keep.append(node)
+                continue
+            if vis in {"OWNER", "GROUP"} and node.props.get("owner_id") == agent_key:
+                keep.append(node)
+        return keep
 
     # -- assembly --------------------------------------------------------------
 
@@ -111,6 +142,7 @@ class ContextBuilder:
         sections: dict[str, list[str]],
         ring2: list[str],
         edge_lines: list[str],
+        budget: int,
     ) -> tuple[str, bool]:
         """Add sections in priority order while staying under the budget."""
         kept: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
@@ -132,10 +164,7 @@ class ContextBuilder:
             candidate_header = name
             accepted: list[str] = []
             for line in block:
-                if (
-                    estimate_tokens("\n".join([*lines, candidate_header, *accepted, line]))
-                    > self.budget_tokens
-                ):
+                if estimate_tokens("\n".join([*lines, candidate_header, *accepted, line])) > budget:
                     truncated = True
                     break
                 accepted.append(line)
@@ -150,10 +179,7 @@ class ContextBuilder:
         if ring2:
             accepted = []
             for line in ring2:
-                if (
-                    estimate_tokens("\n".join([*lines, "DALSZE", *accepted, line]))
-                    > self.budget_tokens
-                ):
+                if estimate_tokens("\n".join([*lines, "DALSZE", *accepted, line])) > budget:
                     truncated = True
                     break
                 accepted.append(line)
@@ -164,10 +190,7 @@ class ContextBuilder:
         if edge_lines:
             accepted = []
             for line in edge_lines:
-                if (
-                    estimate_tokens("\n".join([*lines, "KRAWEDZIE", *accepted, line]))
-                    > self.budget_tokens
-                ):
+                if estimate_tokens("\n".join([*lines, "KRAWEDZIE", *accepted, line])) > budget:
                     truncated = True
                     break
                 accepted.append(line)

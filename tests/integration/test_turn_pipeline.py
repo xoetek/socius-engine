@@ -234,3 +234,81 @@ async def test_illegal_task_transition_rejected(seeded, tmp_path):
     assert result.report.action_type == "WAIT"
     assert await _task_status(seeded, "t_seed_debt") == "open"
     assert (await repo.world_state())["graph_version"] == gv_before
+
+
+# --- M5-T1 (audit round 11): dispatch + provider outage ----------------------
+
+
+async def test_commands_are_dispatched_to_the_adapter(seeded, tmp_path):
+    """The executor must reach the adapter: TickReport.commands non-empty, adapter sees them."""
+    from socius_engine.simulation import WorldCommand
+
+    await _seed(seeded)
+    received: list[WorldCommand] = []
+
+    class RecordingAdapter(NullAdapter):
+        async def _apply_commands(self, tick, commands):
+            received.extend(commands)
+            return [c.correlation_id or "x" for c in commands]
+
+    runner, repo = _runner(seeded, [_decision(a) for a in AGENTS], tmp_path)
+    env = RecordingAdapter()
+    trace = TraceWriter(tmp_path / "t.jsonl")
+    engine = TickEngine(
+        adapter=env,
+        event_queue=EventQueue(),
+        trace=trace,
+        session_seed=42,
+        agents=AGENTS,
+        session_id="run:42",
+        repository=repo,
+        writer=Writer(seeded),
+        turn_runner=runner,
+    )
+    await env.initialize_world({}, seed=42)
+    reports = await engine.run(0, 1)
+    trace.close()
+
+    assert len(reports[0].commands) == len(AGENTS)
+    assert len(received) == len(AGENTS)
+    assert all(c.action_type in {"WAIT", "SPEAK", "MOVE", "OBSERVE", "TRADE"} for c in received)
+
+
+async def test_provider_outage_degrades_turn_not_tick(seeded, tmp_path):
+    """A provider failure must degrade the turn, never abort the tick."""
+    from socius_engine.inference.errors import InferenceClientError
+
+    await _seed(seeded)
+
+    class DownInference:
+        async def generate(self, *a, **k):
+            raise InferenceClientError("provider down", attempts=3)
+
+    repo = GraphRepository(seeded)
+    runner = TurnRunner(
+        retriever=GraphRAGRetriever(repo),
+        inference=DownInference(),  # type: ignore[arg-type]
+        gatekeeper=TransactionGatekeeper(repo, Writer(seeded)),
+        executor=ActionExecutor(),
+        session_id="run:42",
+    )
+    env = NullAdapter()
+    trace = TraceWriter(tmp_path / "t.jsonl")
+    engine = TickEngine(
+        adapter=env,
+        event_queue=EventQueue(),
+        trace=trace,
+        session_seed=42,
+        agents=AGENTS,
+        session_id="run:42",
+        repository=repo,
+        writer=Writer(seeded),
+        turn_runner=runner,
+    )
+    await env.initialize_world({}, seed=42)
+    reports = await engine.run(0, 2)
+    trace.close()
+    assert len(reports) == 2
+    assert all(r.status == "COMMIT" for r in reports)
+    assert all(a.degraded for r in reports for a in r.agents)
+    assert all(a.fallback_reason == "InferenceClientError" for r in reports for a in r.agents)

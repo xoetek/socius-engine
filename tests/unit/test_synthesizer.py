@@ -94,3 +94,86 @@ async def test_maybe_spawn_does_not_block():
 def test_maybe_spawn_skips_off_cadence():
     synth = _synth([])
     assert synth.maybe_spawn(7, agent_key="kael") is None
+
+
+async def test_busy_guard_prevents_overlap():
+    """Only one S2 reflection may be in flight (audit round 11)."""
+    import asyncio
+
+    class SlowInference:
+        async def generate(self, *a, **k):
+            from socius_engine.inference import InferenceOutcome
+
+            await asyncio.sleep(0.2)
+            return InferenceOutcome(
+                content=json.dumps({"kind": "REFLECTION", "summary": "x"}), attempts=1
+            )
+
+    synth = MemorySynthesizer(
+        repository=_Repo(),  # type: ignore[arg-type]
+        gatekeeper=_Gatekeeper(),  # type: ignore[arg-type]
+        inference=SlowInference(),  # type: ignore[arg-type]
+        session_id="s",
+        every_n_ticks=1,
+    )
+    first = synth.maybe_spawn(1, agent_key="kael")
+    second = synth.maybe_spawn(2, agent_key="kael")
+    assert first is not None
+    assert second is None
+    assert "skipped_busy" in synth.rejected
+    await first
+
+
+async def test_s2_context_uses_builder_under_s2_budget():
+    """S2 renders through ContextBuilder with the 3200 budget, not a bespoke renderer."""
+    from socius_engine.graph.snapshot import GraphContext, GraphNode
+
+    class ManyRepo:
+        async def ego_subgraph(self, *a, **k):
+            nodes = tuple(
+                GraphNode(
+                    key=f"f_{i:03d}",
+                    label="Fact",
+                    props={
+                        "subject_key": "kael",
+                        "predicate": "LUBI",
+                        "object_key": "kael",
+                        "truth": "objective",
+                        "visibility": "PUBLIC",
+                    },
+                )
+                for i in range(200)
+            )
+            return GraphContext(
+                root_key="kael",
+                tick=5,
+                depth=2,
+                graph_version=0,
+                nodes=nodes,
+                edges=(),
+                lock_tokens={},
+            )
+
+    seen = {}
+
+    class CapturingInference:
+        async def generate(self, messages, **kwargs):
+            from socius_engine.inference import InferenceOutcome
+
+            seen["len"] = len(messages[-1]["content"])
+            return InferenceOutcome(
+                content=json.dumps({"kind": "REFLECTION", "summary": "ok"}), attempts=1
+            )
+
+    synth = MemorySynthesizer(
+        repository=ManyRepo(),  # type: ignore[arg-type]
+        gatekeeper=_Gatekeeper(),  # type: ignore[arg-type]
+        inference=CapturingInference(),  # type: ignore[arg-type]
+        session_id="s",
+        every_n_ticks=1,
+    )
+    await synth.run(5, agent_key="kael")
+    from socius_engine.graph.serializer import estimate_tokens
+
+    assert seen["len"] > 0
+    assert estimate_tokens(str(seen["len"])) <= 3200

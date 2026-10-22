@@ -13,6 +13,7 @@ from ..domain import (
     ActivationPlan,
     AgentTurnReport,
     CognitiveState,
+    DispatchCommand,
     TickReport,
 )
 from ..simulation import BaseEnvironmentAdapter, derive_seed, monotonic_ms, rand_key, utc_now
@@ -70,8 +71,19 @@ class TickEngine:
 
         # Per-agent turn loop (deterministic order)
         reports: list[AgentTurnReport] = []
+        commands: list[DispatchCommand] = []
         for agent_id in turn_order:
-            reports.append(await self._turn(agent_id, tick_id, plan))
+            turn_report, command = await self._turn(agent_id, tick_id, plan)
+            reports.append(turn_report)
+            if command is not None:
+                commands.append(command)
+
+        # DISPATCH: hand validated commands to the environment adapter (after COMMIT).
+        if commands:
+            executor = getattr(self.turn_runner, "executor", None)
+            if executor is not None:
+                world_commands = [executor.to_world_command(c) for c in commands]
+                await self.adapter.apply_actions(tick_id, world_commands)
 
         # COMMIT: seal the tick cursor if a writer is wired (per-turn commits are M3).
         if self.writer is not None:
@@ -97,7 +109,7 @@ class TickEngine:
             batch_partial_failures=0,
             batch_ids=(),
             tick_duration_ms=tick_duration_ms,
-            commands=(),
+            commands=tuple(commands),
             commit_tx_id=None,
             failure=None,
             trace_id=f"{self.session_id}:tick:{tick_id}",
@@ -107,31 +119,40 @@ class TickEngine:
         self.trace.write(report)
         return report
 
-    async def _turn(self, agent_id: str, tick_id: int, plan: ActivationPlan) -> AgentTurnReport:
+    async def _turn(
+        self, agent_id: str, tick_id: int, plan: ActivationPlan
+    ) -> tuple[AgentTurnReport, DispatchCommand | None]:
         state = plan.state.get(agent_id, CognitiveState.ACTIVE)
         if state is not CognitiveState.ACTIVE:
-            return AgentTurnReport(
-                agent_id=agent_id,
-                cognitive_state=state,
-                attempts=1,
-                degraded=False,
-                action_type="ROUTINE",
+            return (
+                AgentTurnReport(
+                    agent_id=agent_id,
+                    cognitive_state=state,
+                    attempts=1,
+                    degraded=False,
+                    action_type="ROUTINE",
+                ),
+                None,
             )
         if self.turn_runner is None:
             # No inference pipeline attached → deterministic WAIT fallback (degraded).
-            return AgentTurnReport(
-                agent_id=agent_id,
-                decision_id=None,
-                cognitive_state=CognitiveState.ACTIVE,
-                attempts=1,
-                degraded=True,
-                fallback_reason="inference_unavailable",
-                action_type="WAIT",
+            return (
+                AgentTurnReport(
+                    agent_id=agent_id,
+                    decision_id=None,
+                    cognitive_state=CognitiveState.ACTIVE,
+                    attempts=1,
+                    degraded=True,
+                    fallback_reason="inference_unavailable",
+                    action_type="WAIT",
+                ),
+                None,
             )
 
         result = await self.turn_runner.run(agent_id, tick_id)  # type: ignore[attr-defined]
         report: AgentTurnReport = result.report
-        return report
+        command: DispatchCommand | None = result.command
+        return report, command
 
     async def _graph_version(self) -> int:
         if self.repository is None:

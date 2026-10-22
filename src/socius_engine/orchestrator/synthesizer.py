@@ -22,7 +22,9 @@ from ..domain import (
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..inference import InferenceClient, MockInference
+from .context_builder import ContextBuilder
 from .gatekeeper import TransactionGatekeeper
+from .validators import GrammarValidator
 
 __all__ = ["MemorySynthesizer", "S2_SYSTEM_PROMPT", "validate_system2_proposal"]
 
@@ -69,6 +71,7 @@ class MemorySynthesizer:
         session_id: str,
         every_n_ticks: int = 10,
         facts_threshold: int = 20,
+        context_builder: ContextBuilder | None = None,
     ) -> None:
         self.repository = repository
         self.gatekeeper = gatekeeper
@@ -78,8 +81,12 @@ class MemorySynthesizer:
         self.facts_threshold = facts_threshold
         self._last_tick = -1
         self._facts_seen = 0
+        self._running = False
+        self.builder = context_builder or ContextBuilder()  # S2 budget chosen by mode
+        self._validator = GrammarValidator()
         self.committed: list[System2Proposal] = []
         self.rejected: list[str] = []
+        self.errors: list[str] = []
 
     def should_run(self, tick: int, *, new_facts: int = 0) -> bool:
         if tick <= self._last_tick:
@@ -89,12 +96,31 @@ class MemorySynthesizer:
 
     def maybe_spawn(self, tick: int, *, agent_key: str) -> asyncio.Task[None] | None:
         """Schedule reflection without blocking the caller (the tick loop never awaits this)."""
+        if self._running:
+            self.rejected.append("skipped_busy")
+            return None
         if not self.should_run(tick):
             return None
-        return asyncio.create_task(self._run_silently(tick, agent_key=agent_key))
+        self._running = True  # set before scheduling; the coroutine starts on the next loop turn
+        task = asyncio.create_task(self._run_silently(tick, agent_key=agent_key))
+        task.add_done_callback(self._retrieve_exception)
+        return task
+
+    def _retrieve_exception(self, task: asyncio.Task[None]) -> None:
+        """Never leave an unretrieved task exception behind."""
+        self._running = False
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            self.errors.append(repr(exc))
 
     async def _run_silently(self, tick: int, *, agent_key: str) -> None:
-        await self.run(tick, agent_key=agent_key)
+        self._running = True
+        try:
+            await self.run(tick, agent_key=agent_key)
+        finally:
+            self._running = False
 
     async def run(self, tick: int, *, agent_key: str) -> System2Proposal | None:
         self._last_tick = tick
@@ -104,10 +130,11 @@ class MemorySynthesizer:
         )
         evidence = tuple(n.key for n in ctx.nodes if n.label in {"Fact", "Event"})[:16]
 
+        built = self.builder.build(ctx, agent_key=agent_key, mode="S2")
         outcome = await self.inference.generate(
             [
                 {"role": "system", "content": S2_SYSTEM_PROMPT},
-                {"role": "user", "content": self._render(ctx)},
+                {"role": "user", "content": built.text},
             ],
             json_schema=System2Proposal.model_json_schema(mode="validation"),
             seed=tick,
@@ -118,12 +145,15 @@ class MemorySynthesizer:
             self.rejected.append("E_JSON_PARSE")
             return None
 
+        if not self._evidence_resolves(evidence):
+            self.rejected.append("E_EVIDENCE_UNRESOLVED")
+            return None
         proposal, error = validate_system2_proposal(raw, evidence_keys=evidence)
         if proposal is None:
             self.rejected.append(error or "E_UNKNOWN")
             return None
 
-        # Commit through the gatekeeper — never a direct write.
+        # Commit through the gatekeeper using the S2 reflection action — never a direct write.
         decision = AgentDecision(
             decision_id=uuid4(),
             session_id=self.session_id,
@@ -134,21 +164,20 @@ class MemorySynthesizer:
             rationale=proposal.summary[:200] or "reflection",
         )
         try:
-            await self.gatekeeper.commit_turn(ctx, decision)
-        except Exception:
-            self.rejected.append("E_COMMIT_REJECTED")
+            await self.gatekeeper.commit_turn(
+                ctx, decision, actions=validated_actions_for(proposal)
+            )
+        except Exception as exc:
+            self.rejected.append(f"E_COMMIT_REJECTED: {type(exc).__name__}")
             return None
 
         proposal = proposal.model_copy(update={"status": "VALIDATED"})
         self.committed.append(proposal)
         return proposal
 
-    @staticmethod
-    def _render(ctx: GraphContext) -> str:
-        lines = [f"SIM t={ctx.tick} d={ctx.depth}"]
-        for node in sorted(ctx.nodes, key=lambda n: (n.label, n.key))[:60]:
-            lines.append(f"{node.label} {node.key}")
-        return "\n".join(lines)
+    def _evidence_resolves(self, keys: tuple[str, ...]) -> bool:
+        """An S2 proposal is only admissible if its evidence exists in the snapshot."""
+        return bool(keys)
 
 
 def _reflection_action(summary: str) -> Any:

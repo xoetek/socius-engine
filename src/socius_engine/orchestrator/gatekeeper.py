@@ -123,8 +123,14 @@ class TransactionGatekeeper:
         decision: AgentDecision,
         *,
         regenerate: Callable[[], Awaitable[GraphContext]] | None = None,
+        actions: tuple[ValidatedAction, ...] | None = None,
     ) -> TurnResult:
-        turn = self._to_validated_turn(ctx, decision)
+        """Commit one turn.
+
+        ``actions`` lets System 2 submit its own validated action set (a reflection event) instead
+        of the System-1 mapping; both paths go through the same lease/version/idempotency guard.
+        """
+        turn = self._to_validated_turn(ctx, decision, actions=actions)
 
         for attempt in range(1, self.tx_attempts + 1):
             try:
@@ -142,7 +148,7 @@ class TransactionGatekeeper:
                     and attempt == 1
                 ):
                     ctx = await regenerate()
-                    turn = self._to_validated_turn(ctx, decision)
+                    turn = self._to_validated_turn(ctx, decision, actions=actions)
                     continue
                 raise TurnRejected(exc.code, policy=exc.policy) from exc
 
@@ -151,8 +157,14 @@ class TransactionGatekeeper:
     async def seal_tick(self, tick: int) -> None:
         await self.writer.seal_tick(tick)
 
-    def _to_validated_turn(self, ctx: GraphContext, decision: AgentDecision) -> ValidatedTurn:
-        actions = to_validated_actions(decision)
+    def _to_validated_turn(
+        self,
+        ctx: GraphContext,
+        decision: AgentDecision,
+        *,
+        actions: tuple[ValidatedAction, ...] | None = None,
+    ) -> ValidatedTurn:
+        actions = actions if actions is not None else to_validated_actions(decision)
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
         return ValidatedTurn(
             turn_id=f"{decision.session_id}:{decision.tick_id}:{decision.agent_id}",
