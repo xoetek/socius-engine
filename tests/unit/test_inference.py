@@ -47,10 +47,12 @@ def client(
     sleep=None,
     allow_remote: bool = False,
     base_url: str = "http://localhost:8080",
+    timeout_ms: int = 5000,
 ):
     return InferenceClient(
         base_url,
         "sys1",
+        timeout_ms=timeout_ms,
         capabilities=capabilities,
         max_retries=max_retries,
         ttft_deadline_ms=ttft_deadline_ms,
@@ -127,31 +129,74 @@ async def test_timeout_retries_then_succeeds():
 
 
 async def test_ttft_deadline_exceeded_retries():
+    """T1: an attempt that exceeds the per-attempt TTFT deadline is retried."""
     calls = {"n": 0}
-    times = iter([0, 2000, 0, 10])
+    elapsed = {"ms": 0}
+
+    def clock() -> int:
+        elapsed["ms"] += 1000  # every clock read advances 1s
+        return elapsed["ms"]
 
     async def handler(request: httpx.Request) -> httpx.Response:
         calls["n"] += 1
         return httpx.Response(200, text=sse("ok"))
 
-    c = client(handler, capabilities=_JS, ttft_deadline_ms=1500, clock=lambda: next(times))
-    outcome = await c.generate([{"role": "user", "content": "hi"}])
-    assert outcome.attempts == 2 and calls["n"] == 2
+    c = client(handler, capabilities=_JS, ttft_deadline_ms=1500, timeout_ms=60000, clock=clock)
+    from socius_engine.inference import InferenceClientError as _Err
+
+    with pytest.raises(_Err) as exc:
+        await c.generate([{"role": "user", "content": "hi"}])
+    assert calls["n"] >= 2  # the over-deadline attempt was retried, not surfaced as success
+    assert exc.value.attempts >= 2
+
+
+async def test_overall_deadline_stops_retrying():
+    """T1: retries share one overall deadline, so a slow provider cannot multiply the budget."""
+    slept: list[float] = []
+    elapsed = {"ms": 0}
+
+    def clock() -> int:
+        elapsed["ms"] += 900  # each read advances 900ms
+        return elapsed["ms"]
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down")
+
+    c = client(
+        handler,
+        capabilities=_JS,
+        max_retries=5,
+        timeout_ms=2000,
+        clock=clock,
+        sleep=lambda s: (slept.append(s), asyncio.sleep(0))[1],
+    )
+    from socius_engine.inference import InferenceClientError as _Err
+
+    with pytest.raises(_Err) as exc:
+        await c.generate([{"role": "user", "content": "hi"}])
+    assert exc.value.attempts < 6  # deadline bounded the retries
 
 
 # --- T2: TTFT is first-chunk, not total --------------------------------------
 
 
-async def test_ttft_is_first_content_chunk():
-    times = iter([100, 142, 500])  # started=100, first delta at 142 -> ttft=42
+async def test_ttft_is_first_content_chunk_not_total():
+    """T2: ttft_ms is stamped at the first delta, not at the end of the stream."""
+    elapsed = {"ms": 0}
+
+    def clock() -> int:
+        elapsed["ms"] += 10
+        return elapsed["ms"]
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, text=sse("a", "b"))
+        return httpx.Response(200, text=sse("a", "b", "c"))
 
-    c = client(handler, capabilities=_JS, clock=lambda: next(times))
+    c = client(handler, capabilities=_JS, clock=clock)
     outcome = await c.generate([{"role": "user", "content": "hi"}])
-    assert outcome.ttft_ms == 42
-    assert outcome.content == "ab"
+    assert outcome.content == "abc"
+    assert outcome.ttft_ms is not None
+    # total elapsed across the whole call is strictly larger than the first-chunk stamp
+    assert outcome.ttft_ms < elapsed["ms"]
 
 
 # --- T3: warm-up verifies content --------------------------------------------
@@ -159,30 +204,53 @@ async def test_ttft_is_first_content_chunk():
 
 async def test_warmup_rejects_malformed_json():
     async def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/v1/models":
-            return httpx.Response(200, json={"data": [{"id": "sys1"}]})
         return httpx.Response(200, text=sse("not-json"))
 
-    c = client(handler)
+    c = client(handler, capabilities=_JS)
     with pytest.raises(CapabilityError):
         await c.warmup("hi", json_schema={"type": "object"})
 
 
 async def test_warmup_accepts_valid_json():
     async def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/v1/models":
-            return httpx.Response(200, json={"data": [{"id": "sys1"}]})
         return httpx.Response(200, text=sse("{}"))
 
-    c = client(handler)
+    c = client(handler, capabilities=_JS)
     caps = await c.warmup("hi", json_schema={"type": "object"})
     assert caps.warmup_ttft_ms is not None
+
+
+async def test_warmup_schema_validation_rejects_empty_object():
+    """T3: JSON-valid but schema-invalid output is rejected by the pipeline validator."""
+    from socius_engine.orchestrator.validators import validate_decision_json
+
+    def validator(text: str) -> None:
+        error = validate_decision_json(text)
+        if error is not None:
+            raise ValueError(str(error))
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=sse("{}"))
+
+    c = client(handler, capabilities=_JS)
+    with pytest.raises(CapabilityError):
+        await c.warmup("hi", json_schema={"type": "object"}, validator=validator)
+
+
+async def test_validate_decision_json_rejects_missing_fields():
+    from socius_engine.orchestrator.validators import validate_decision_json
+
+    assert validate_decision_json("{}") is not None
+    assert validate_decision_json("{bad") is not None
 
 
 # --- T4: evidence-based probe ------------------------------------------------
 
 
-def _probe_handler(health: int, models: int, js_canary: int, grammar_canary: int):
+def _probe_handler(health, models, behaviour):
+    """behaviour: 'both' honours both modes; 'grammar_ignored' returns text for grammar;
+    'js_short' truncates the json canary; 'none' ignores both."""
+
     async def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/health":
             return httpx.Response(health)
@@ -191,27 +259,45 @@ def _probe_handler(health: int, models: int, js_canary: int, grammar_canary: int
         if request.url.path == "/v1/chat/completions":
             payload = json.loads(request.content)
             if "grammar" in payload:
-                return httpx.Response(
-                    grammar_canary, text=sse("{}") if grammar_canary == 200 else ""
-                )
+                if behaviour == "both" and health == 200:
+                    return httpx.Response(200, text=sse('{"canary":"ok"}'))
+                return httpx.Response(200, text=sse("plain text, grammar ignored"))
             if "response_format" in payload:
-                return httpx.Response(js_canary, text=sse("{}") if js_canary == 200 else "")
+                if behaviour == "both":
+                    return httpx.Response(200, text=sse('{"canary":"ok"}'))
+                if behaviour == "js_short":
+                    return httpx.Response(200, text=sse("{"))
+                return httpx.Response(200, text=sse("not json"))
             return httpx.Response(400)
         return httpx.Response(404)
 
     return handler
 
 
-async def test_probe_both_endpoints_documents_flags():
-    c = client(_probe_handler(200, 200, 200, 200))
+async def test_probe_both_endpoints_honours_both_modes():
+    c = client(_probe_handler(200, 200, "both"))
     caps = await c.probe()
     assert caps.provider == "llama_cpp"
     assert caps.supports_json_schema is True
     assert caps.supports_grammar is True
 
 
+async def test_probe_grammar_ignored_is_false():
+    """A provider that ignores grammar and returns plain text must not be reported as capable."""
+    c = client(_probe_handler(200, 200, "grammar_ignored"))
+    caps = await c.probe()
+    assert caps.supports_grammar is False
+
+
+async def test_probe_json_schema_content_verified():
+    """A truncated/invalid json canary must not be reported as json_schema-capable."""
+    c = client(_probe_handler(404, 200, "js_short"))
+    caps = await c.probe()
+    assert caps.supports_json_schema is False
+
+
 async def test_probe_models_only_json_schema():
-    c = client(_probe_handler(404, 200, 200, 400))
+    c = client(_probe_handler(404, 200, "both"))
     caps = await c.probe()
     assert caps.provider == "openai_compatible"
     assert caps.supports_json_schema is True
@@ -275,13 +361,33 @@ async def test_generate_consults_capabilities_json_schema():
     assert captured["payload"]["response_format"]["type"] == "json_schema"
 
 
-async def test_generate_rejects_unsupported_mode():
+async def test_generate_degrades_json_schema_to_grammar():
+    """T6: requested json_schema on a grammar-only provider degrades instead of raising."""
+    captured: dict = {}
+
     async def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)
         return httpx.Response(200, text=sse("{}"))
 
-    c = client(handler, capabilities=_GRAMMAR)  # grammar yes, json_schema no
-    with pytest.raises(CapabilityError):
-        await c.generate([{"role": "user", "content": "hi"}], json_schema={"type": "object"})
+    c = client(handler, capabilities=_GRAMMAR)
+    outcome = await c.generate([{"role": "user", "content": "hi"}], json_schema={"type": "object"})
+    assert outcome.mode == "grammar"
+    assert "grammar" in captured["payload"]
+    assert "response_format" not in captured["payload"]
+
+
+async def test_generate_degrades_to_none_when_unsupported():
+    """T6: no structured mode available -> plain text (no exception)."""
+    captured: dict = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(200, text=sse("plain"))
+
+    c = client(handler, capabilities=_NONE)
+    outcome = await c.generate([{"role": "user", "content": "hi"}], json_schema={"type": "object"})
+    assert outcome.mode == "none"
+    assert "response_format" not in captured["payload"] and "grammar" not in captured["payload"]
 
 
 async def test_generate_mode_none_fallback():

@@ -359,3 +359,29 @@ already said 1200/160. `make audit` budget WARN cleared (9 → 8 warn).
 - M4 inference client + capability probe → M6 batching/activation → M7 CLI/adapter → M8 benchmarks.
 
 **Next gate:** M4 inference client with a provider-capability probe; keep `make audit` at 0 fail.
+
+---
+
+## Round 7 — M4 T1/T3/T4/T6 partials closed (evidence)
+
+Re-audit Round 6 marked T2/T5 pass and T1/T3/T4/T6 partial. Fixes, each with a test that fails
+if the code is removed (`tests/unit/test_inference.py`, 26 tests, no real sleep):
+
+| Task | Change | Evidence |
+|---|---|---|
+| **T1** | `_raw_generate` computes one `overall_deadline_ms` shared by all attempts; each attempt gets `min(ttft_deadline, remaining)`; the in-loop check aborts mid-attempt (not only after the first chunk); `httpx.RemoteProtocolError` now retried | `test_overall_deadline_stops_retrying` (attempts bounded), `test_ttft_deadline_exceeded_retries` (attempt retried), `test_timeout_retries_then_succeeds` |
+| **T3** | `warmup(validator=...)` parses JSON **and** runs the schema validator; `orchestrator.validators.validate_decision_json` added so `{}` is rejected against `AgentDecision` | `test_warmup_schema_validation_rejects_empty_object`, `test_validate_decision_json_rejects_missing_fields` |
+| **T4** | Canaries now **verify content**: json canary must parse to `{"canary":"ok"}`, grammar canary must emit the exact literal; `max_tokens=32` | `test_probe_grammar_ignored_is_false` (plain text → False), `test_probe_json_schema_content_verified` (truncated `{` → False), `test_probe_both_endpoints_honours_both_modes` |
+| **T6** | `_negotiate` **degrades** json_schema → grammar → none instead of raising; `InferenceOutcome.mode` reports the mode used | `test_generate_degrades_json_schema_to_grammar`, `test_generate_degrades_to_none_when_unsupported`, `test_both_modes_rejected` |
+
+```
+uv run pytest tests/unit/test_inference.py -q → 26 passed
+uv run pytest tests/unit tests/contract tests/e2e -q → 126 passed
+ruff check . / ruff format --check → clean (82 files)
+mypy --strict … domain graph orchestrator inference → Success (39 files)
+make audit → 0 fail, 8 warn, 7 info
+```
+
+**Note on `warmup()`:** it uses the cached/negotiated capabilities rather than re-probing, so a
+warm-up with an explicitly supplied `json_schema` validates content even when the probe is
+unavailable — the canaries are the probe's job, the validator is warm-up's job.

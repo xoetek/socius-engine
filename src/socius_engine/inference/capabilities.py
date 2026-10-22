@@ -25,6 +25,7 @@ class InferenceOutcome(BaseModel):
     content: str
     attempts: int = Field(ge=1)
     ttft_ms: int | None = None
+    mode: str = "none"  # json_schema | grammar | none (the mode actually used)
 
 
 class CapabilityError(RuntimeError):

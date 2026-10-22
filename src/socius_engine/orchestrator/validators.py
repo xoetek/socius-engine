@@ -26,7 +26,29 @@ __all__ = [
     "GrammarValidator",
     "SemanticValidator",
     "resolve_handle",
+    "validate_decision_json",
 ]
+
+
+def validate_decision_json(text: str) -> ValidationError | None:
+    """Return the schema ``ValidationError`` for raw model output, or ``None`` if conformant.
+
+    Reusable by ``InferenceClient.warmup(validator=...)`` so warm-up proves schema
+    conformance, not merely JSON validity (next-gate T3).
+    """
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        return ValidationError.from_exception_data(
+            "AgentDecision",
+            [{"type": "value_error", "loc": ("json",), "input": text, "ctx": {"error": str(exc)}}],
+        )
+    try:
+        AgentDecision.model_validate(data)
+    except ValidationError as exc:
+        return exc
+    return None
+
 
 KNOWN_ACTION_TYPES = frozenset(
     {"MOVE_TO", "SPEAK_TO", "INTERACT_WITH", "BEGIN_TASK", "COMPLETE_TASK", "WAIT"}

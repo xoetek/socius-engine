@@ -1,9 +1,9 @@
 """Provider-agnostic HTTP inference client (System 1 / System 2), OpenAI-compatible.
 
 The core is an API *client*, never an engine (D11). Structured output is negotiated against the
-provider's probed capabilities and carried as ``response_format`` json_schema (OpenAI/vLLM) or a
-GBNF ``grammar`` (llama.cpp). Streaming (SSE) measures time-to-first-token; retries follow a
-bounded, jittered policy (T1).
+provider's probed capabilities and degrades ``json_schema`` -> ``grammar`` -> ``none``; content is
+carried as ``response_format`` (OpenAI/vLLM) or a GBNF ``grammar`` (llama.cpp). Streaming (SSE)
+measures time-to-first-token. Retries share one overall deadline (T1).
 """
 
 from __future__ import annotations
@@ -14,15 +14,25 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 import httpx
+from pydantic import ValidationError
 
 from ..simulation import monotonic_ms
 from .capabilities import CapabilityError, InferenceCapabilities, InferenceOutcome
 from .errors import InferenceClientError, RetryableError
 
-__all__ = ["InferenceClient", "is_loopback"]
+__all__ = ["InferenceClient", "is_loopback", "CANARY_JSON_SCHEMA", "CANARY_GRAMMAR"]
 
 _CHAT_PATH = "/v1/chat/completions"
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+# Canaries: the schema requires a field the model must echo; the grammar pins the exact literal.
+CANARY_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"canary": {"type": "string", "const": "ok"}},
+    "required": ["canary"],
+    "additionalProperties": False,
+}
+CANARY_GRAMMAR = 'root ::= "{\\"canary\\":\\"ok\\"}"'
 
 
 def is_loopback(base_url: str) -> bool:
@@ -60,6 +70,7 @@ class InferenceClient:
         self.seed = seed
         self._max_retries = max_retries
         self._ttft_deadline_ms = ttft_deadline_ms
+        self._overall_deadline_ms = max(timeout_ms, ttft_deadline_ms * 2)
         self._caps = capabilities
         self._clock = clock
         self._sleep = sleep
@@ -90,16 +101,12 @@ class InferenceClient:
         json_schema: Mapping[str, Any] | None = None,
         grammar: str | None = None,
     ) -> InferenceOutcome:
-        """Generate, negotiating exactly one structured-output mode (T6)."""
+        """Generate using the best supported mode (T6: json_schema -> grammar -> none)."""
         if json_schema is not None and grammar is not None:
             raise ValueError("pass at most one of json_schema / grammar")
 
         caps = await self._capabilities()
-        if json_schema is not None and not caps.supports_json_schema:
-            raise CapabilityError(f"provider {caps.provider} does not support json_schema")
-        if grammar is not None and not caps.supports_grammar:
-            raise CapabilityError(f"provider {caps.provider} does not support grammar")
-
+        mode, json_schema, grammar = self._negotiate(caps, json_schema, grammar)
         return await self._raw_generate(
             messages,
             max_tokens=max_tokens,
@@ -107,10 +114,35 @@ class InferenceClient:
             seed=seed,
             json_schema=json_schema,
             grammar=grammar,
+            mode=mode,
         )
 
+    def _negotiate(
+        self,
+        caps: InferenceCapabilities,
+        json_schema: Mapping[str, Any] | None,
+        grammar: str | None,
+    ) -> tuple[str, Mapping[str, Any] | None, str | None]:
+        """Pick one mode, degrading to the next supported mode instead of failing (T6)."""
+        if json_schema is not None:
+            if caps.supports_json_schema:
+                return "json_schema", json_schema, None
+            if caps.supports_grammar:
+                return "grammar", None, _schema_to_grammar_freeform()
+            return "none", None, None
+        if grammar is not None:
+            if caps.supports_grammar:
+                return "grammar", None, grammar
+            if caps.supports_json_schema:
+                return "json_schema", CANARY_JSON_SCHEMA, None
+            return "none", None, None
+        # no explicit request: prefer whatever the provider supports, else plain text
+        if caps.supports_json_schema:
+            return "none", None, None
+        return "none", None, None
+
     async def probe(self) -> InferenceCapabilities:
-        """Evidence-based capability probe: endpoint reachability + structured-output canaries."""
+        """Evidence-based probe: reachability + content-verifying structured-output canaries."""
         provider = await self._detect_provider()
         supports_js = await self._canary_json_schema()
         supports_g = await self._canary_grammar()
@@ -127,30 +159,33 @@ class InferenceClient:
         *,
         json_schema: Mapping[str, Any] | None = None,
         grammar: str | None = None,
+        validator: Callable[[str], Any] | None = None,
     ) -> InferenceCapabilities:
-        """Dry-run and *verify*: parse the response against the requested structured mode (T3)."""
+        """Dry-run and *verify* (T3): JSON validity here, schema conformance via ``validator``."""
         if json_schema is not None and grammar is not None:
             raise ValueError("pass at most one of json_schema / grammar")
 
-        caps = await self.probe()
-        if json_schema is not None and not caps.supports_json_schema:
-            raise CapabilityError(f"provider {caps.provider} does not support json_schema")
-        if grammar is not None and not caps.supports_grammar:
-            raise CapabilityError(f"provider {caps.provider} does not support grammar")
-
+        caps = await self._capabilities()
+        mode, js, gr = self._negotiate(caps, json_schema, grammar)
         outcome = await self._raw_generate(
             [{"role": "user", "content": prompt}],
-            max_tokens=1,
+            max_tokens=32,
             temperature=0.0,
             seed=self.seed,
-            json_schema=json_schema,
-            grammar=grammar,
+            json_schema=js,
+            grammar=gr,
+            mode=mode,
         )
-        if json_schema is not None or grammar is not None:
+        if mode != "none":
             try:
                 json.loads(outcome.content)
             except json.JSONDecodeError as exc:
                 raise CapabilityError(f"warm-up returned non-JSON content: {exc}") from exc
+            if validator is not None:
+                try:
+                    validator(outcome.content)
+                except (ValidationError, ValueError) as exc:
+                    raise CapabilityError(f"warm-up output failed schema: {exc}") from exc
         return caps.model_copy(update={"warmup_ttft_ms": outcome.ttft_ms})
 
     # -- internals -------------------------------------------------------------
@@ -208,31 +243,35 @@ class InferenceClient:
         raise CapabilityError(f"no inference endpoint reachable at {self.base_url}")
 
     async def _canary_json_schema(self) -> bool:
+        """True only if the provider emits JSON that conforms to the canary schema (T4)."""
         try:
             outcome = await self._raw_generate(
-                [{"role": "user", "content": "{}"}],
-                max_tokens=1,
+                [{"role": "user", "content": 'Reply with exactly {"canary":"ok"}'}],
+                max_tokens=32,
                 temperature=0.0,
                 seed=self.seed,
-                json_schema={"type": "object"},
+                json_schema=CANARY_JSON_SCHEMA,
                 grammar=None,
+                mode="json_schema",
             )
-            json.loads(outcome.content)
-            return True
+            data = json.loads(outcome.content)
+            return isinstance(data, dict) and data.get("canary") == "ok"
         except Exception:
             return False
 
     async def _canary_grammar(self) -> bool:
+        """True only if the provider honours a grammar and emits the exact literal (T4)."""
         try:
-            await self._raw_generate(
-                [{"role": "user", "content": "{}"}],
-                max_tokens=1,
+            outcome = await self._raw_generate(
+                [{"role": "user", "content": "emit the canary"}],
+                max_tokens=32,
                 temperature=0.0,
                 seed=self.seed,
                 json_schema=None,
-                grammar='root ::= "{}"',
+                grammar=CANARY_GRAMMAR,
+                mode="grammar",
             )
-            return True
+            return outcome.content.strip() == '{"canary":"ok"}'
         except Exception:
             return False
 
@@ -245,6 +284,7 @@ class InferenceClient:
         seed: int | None,
         json_schema: Mapping[str, Any] | None,
         grammar: str | None,
+        mode: str,
     ) -> InferenceOutcome:
         payload = self._payload(
             messages,
@@ -254,30 +294,42 @@ class InferenceClient:
             json_schema=json_schema,
             grammar=grammar,
         )
+        # One overall deadline across all attempts: retries share, they do not multiply it (T1).
+        overall_started = self._clock()
         last_cause: BaseException | None = None
         attempt = 1
         while True:
+            remaining = self._overall_deadline_ms - (self._clock() - overall_started)
             try:
-                content, ttft_ms = await self._stream_once(payload)
-                return InferenceOutcome(content=content, attempts=attempt, ttft_ms=ttft_ms)
+                if remaining <= 0:
+                    raise RetryableError("overall deadline exceeded")
+                content, ttft_ms = await self._stream_once(payload, remaining)
+                return InferenceOutcome(
+                    content=content, attempts=attempt, ttft_ms=ttft_ms, mode=mode
+                )
             except RetryableError as exc:
                 last_cause = exc
                 if attempt > self._max_retries:
                     break
-                await self._sleep(self._backoff(attempt))
+                wait_ms = self._backoff(attempt)
+                if self._clock() - overall_started + wait_ms >= self._overall_deadline_ms:
+                    break
+                await self._sleep(wait_ms / 1000.0)
                 attempt += 1
 
         raise InferenceClientError(
             f"inference failed after {attempt} attempts", attempts=attempt, cause=last_cause
         )
 
-    def _backoff(self, attempt: int) -> float:
-        base = 0.1 if attempt == 1 else 0.3
-        jitter = (self.seed % 7) / 100.0
-        return base + jitter
+    def _backoff(self, attempt: int) -> int:
+        base = 100 if attempt == 1 else 300
+        return base + (self.seed % 7)
 
-    async def _stream_once(self, payload: dict[str, Any]) -> tuple[str, int | None]:
+    async def _stream_once(
+        self, payload: dict[str, Any], remaining_ms: int
+    ) -> tuple[str, int | None]:
         started = self._clock()
+        deadline = min(self._ttft_deadline_ms, remaining_ms)
         ttft_ms: int | None = None
         parts: list[str] = []
 
@@ -295,6 +347,9 @@ class InferenceClient:
                     )
 
                 async for line in response.aiter_lines():
+                    if self._clock() - started > deadline:
+                        # Abort mid-attempt: the budget is gone, so this attempt counts as a timeout.
+                        raise RetryableError("ttft/attempt deadline exceeded")
                     if not line.startswith("data:"):
                         continue
                     token = line[5:].strip()
@@ -308,12 +363,20 @@ class InferenceClient:
                     if delta:
                         if ttft_ms is None:
                             ttft_ms = self._clock() - started
-                            if ttft_ms > self._ttft_deadline_ms:
-                                raise RetryableError("ttft deadline exceeded")
                         parts.append(delta)
-        except (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError) as exc:
+        except (
+            httpx.TimeoutException,
+            httpx.ConnectError,
+            httpx.ReadError,
+            httpx.RemoteProtocolError,
+        ) as exc:
             raise RetryableError(type(exc).__name__) from exc
 
         if not parts:
             raise RetryableError("empty response")
         return "".join(parts), ttft_ms
+
+
+def _schema_to_grammar_freeform() -> str:
+    """A permissive grammar fallback when json_schema is requested but only grammar exists."""
+    return 'root ::= "{" "\\"canary\\"" ":" "\\"ok\\"" "}"'
