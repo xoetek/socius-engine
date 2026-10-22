@@ -40,7 +40,7 @@ Add `orchestrator/context_builder.py`: deterministic rendering of the retrieved 
 
 `orchestrator/synthesizer.py` + a worker: every `n` ticks (config) or after `k` new facts, run System 2 on a **snapshot**, produce a `System2Proposal` (reflection/task proposal), validate it with the same validators, commit it through the gatekeeper (never direct writes). The tick loop must never await it.
 
-**Acceptance:** test proving the tick wall time is unchanged when S2 runs; S2 proposal rejected if it tries a world-truth write; cadence test; **single in-flight S2** (second `maybe_spawn` while one runs is skipped, not a second task); task exceptions are caught/logged (no “Task exception was never retrieved”); the committed action is the reflection/`validated_actions_for(proposal)`, not a synthetic `WAIT`; evidence keys resolve to existing nodes (or the limitation is documented).
+**Acceptance:** test proving the tick wall time is unchanged when S2 runs; S2 proposal rejected if it tries a world-truth write; cadence test; **single in-flight S2** (second `maybe_spawn` while one runs is skipped, not a second task); task exceptions are caught/logged (no “Task exception was never retrieved”); the committed action is the reflection/`validated_actions_for(proposal)`, not a synthetic `WAIT`; **the evidence keys supplied by the proposal must be checked against the snapshot** (`E_EVIDENCE_UNRESOLVED` on a missing key, no commit), and the model's keys must not be silently replaced by the snapshot's own key list.
 
 ## M5-T4. Task lifecycle
 
@@ -244,3 +244,19 @@ Re-ran on 3.11 with Docker: 143 unit/contract/e2e, 32 integration, 6 concurrency
 | M5-T5 S2 endpoint | **pass** | `:8081` service, env, compose, README, thesis 3.8 + DOCX updated |
 
 **M5 stays partial.** The dispatch gap alone means the environment never receives an action, regardless of what is committed to the graph.
+
+
+---
+
+## Round 12 audit (commit `f3cf908`)
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M5-T1 dispatch/outage/seed | **pass** | `TickReport.commands` filled, adapter receives `WorldCommand`s (integration), replayed turns not re-dispatched; `InferenceClientError`/`CapabilityError` → degraded turn, tick COMMITs; per-agent `derive_seed(session, tick, agent)` |
+| M5-T2 budget/builder/leakage | **pass** | `budget_for(mode)` (S1 1200 / S2 3200, explicit override honoured); S2 uses `ContextBuilder`; `_authorised` drops unowned/non-public nodes; unit tests for S2 budget and SECRET |
+| M5-T3 single-flight/actions | **partial** | busy guard, done-callback and `validated_actions_for` commit verified. **Evidence is still a stub**: `_evidence_resolves(keys)` returns `bool(keys)` and the proposal's `evidence_keys` are overwritten by the snapshot's key list, so `E_EVIDENCE_UNRESOLVED` can never fire; the Round-12 answer's “exercised in test_s2_context…” is inaccurate (that test covers the budget) |
+| M5-T4/T5 | **pass** | unchanged |
+
+148 unit/contract/e2e, 34 integration, 6 concurrency pass; ruff/mypy/audit clean. **M5 remains partial on T3 evidence only.**
+
+Residual (not an M5 blocker, note for M6/outbox): dispatch runs before `seal_tick` and its failure is unhandled — a raising adapter aborts the tick after per-turn commits, leaving graph ahead of the environment.
