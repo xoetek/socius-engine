@@ -21,6 +21,7 @@ from ..domain import (
     WriteOutcome,
 )
 from ..graph import GraphRepository, Writer, load_fixture
+from ..graph.maintenance import reset_world, run_admin_query
 
 _Fixture = WorldFixture
 
@@ -46,8 +47,7 @@ def _turn(
 
 
 async def _reset_and_seed(driver: AsyncDriver, fixture: _Fixture) -> None:
-    async with driver.session() as session:
-        await session.run("MATCH (n) DETACH DELETE n")
+    await reset_world(driver)
     await load_fixture(driver, fixture)
 
 
@@ -87,11 +87,13 @@ async def move_lww(driver: AsyncDriver) -> int:
 
     failures = 0 if (successes == 1 and conflicts == 1) else 1
     # INV-05: exactly one open LOCATED_IN remains.
-    async with driver.session() as session:
-        res = await session.run(
-            "MATCH (a:Agent {key:'kael'})-[r:LOCATED_IN]->() WHERE r.valid_to_tick IS NULL RETURN count(r) AS c"
-        )
-        record = await res.single()
+    rows = await run_admin_query(
+        driver,
+        "MATCH (a:Agent {key:'kael'})-[r:LOCATED_IN]->() "
+        "WHERE r.valid_to_tick IS NULL RETURN count(r) AS c",
+    )
+    if rows:
+        record = rows[0]
         assert record is not None
         if record["c"] != 1:
             failures += 1
@@ -104,11 +106,8 @@ async def task_claim(driver: AsyncDriver) -> int:
     repo, _ = await _snapshot(driver, "kael")
     gv = (await repo.world_state())["graph_version"]
 
-    async with driver.session() as session:
-        res = await session.run("MATCH (t:Task {key:'t_seed_roof'}) RETURN t.version AS v")
-        tv_record = await res.single()
-        assert tv_record is not None
-        tv = tv_record["v"]
+    rows = await run_admin_query(driver, "MATCH (t:Task {key:'t_seed_roof'}) RETURN t.version AS v")
+    tv = rows[0]["v"]
 
     t1 = _turn(
         "run:t:0:kael:c1",
@@ -134,13 +133,13 @@ async def task_claim(driver: AsyncDriver) -> int:
 
 async def item_claim(driver: AsyncDriver) -> int:
     """Two agents take one unowned item — a single winner (FIRST_VALID_CLAIM)."""
-    async with driver.session() as session:
-        await session.run(
-            "MERGE (i:Entity:Item {key:'i_kufel'}) "
-            "SET i.label='Item', i.name='kufel', i.kind='tool', i.value=1, i.portable=true, "
-            "i.visibility='PUBLIC', i.version=1, i.source='world_init', i.confidence=1.0, "
-            "i.schema_version=1, i.created_tick=0, i.updated_tick=0, i.owner_key=NULL"
-        )
+    await run_admin_query(
+        driver,
+        "MERGE (i:Entity:Item {key:'i_kufel'}) "
+        "SET i.label='Item', i.name='kufel', i.kind='tool', i.value=1, i.portable=true, "
+        "i.visibility='PUBLIC', i.version=1, i.source='world_init', i.confidence=1.0, "
+        "i.schema_version=1, i.created_tick=0, i.updated_tick=0, i.owner_key=NULL",
+    )
     writer = Writer(driver)
     repo, _ = await _snapshot(driver, "kael")
     gv = (await repo.world_state())["graph_version"]
@@ -187,13 +186,12 @@ async def trust_delta(driver: AsyncDriver) -> int:
         outcome = await writer.commit_turn(turn)
         assert isinstance(outcome, WriteOutcome)
 
-    async with driver.session() as session:
-        res = await session.run(
-            "MATCH (a:Agent {key:'kael'})-[r:KNOWS]->(b:Agent {key:'barris'}) RETURN r.trust AS trust"
-        )
-        trust_record = await res.single()
-        assert trust_record is not None
-        trust = trust_record["trust"]
+    rows = await run_admin_query(
+        driver,
+        "MATCH (a:Agent {key:'kael'})-[r:KNOWS]->(b:Agent {key:'barris'}) RETURN r.trust AS trust",
+    )
+    assert rows
+    trust = rows[0]["trust"]
     # 0.3 (seed) + 0.1 + 0.1 = 0.5; an overwrite would leave 0.4.
     return 0 if abs(trust - 0.5) < 1e-6 else 1
 

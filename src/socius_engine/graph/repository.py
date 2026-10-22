@@ -24,7 +24,8 @@ class GraphRepository:
         self._driver = driver
         self.database = database
 
-    def session(self) -> AsyncSession:
+    def _session(self) -> AsyncSession:
+        """Private: typed readers only. No generic ``execute``/``run`` is exposed (thesis 4.2)."""
         return self._driver.session(database=self.database)
 
     # -- helpers ---------------------------------------------------------------
@@ -81,7 +82,7 @@ class GraphRepository:
 
     async def world_state(self) -> dict[str, Any]:
         query = "MATCH (w:_WorldState {key: 'world'}) RETURN w.tick AS tick, coalesce(w.graph_version, 0) AS graph_version, w.seed AS seed"
-        async with self.session() as session:
+        async with self._session() as session:
             result = await session.run(query)
             record = await result.single()
             if record is None:
@@ -89,7 +90,7 @@ class GraphRepository:
             return dict(record)
 
     async def agent_core(self, agent_key: str, *, neighbour_cap: int = 16) -> dict[str, Any]:
-        async with self.session() as session:
+        async with self._session() as session:
             result = await session.run(
                 read_query("agent_core"), agent_key=agent_key, neighbour_cap=neighbour_cap
             )
@@ -145,7 +146,7 @@ class GraphRepository:
             gv = int(version_record["gv"]) if version_record else 0
             return nodes, edges, gv
 
-        async with self.session() as session:
+        async with self._session() as session:
             nodes, edges, gv = await session.execute_read(read_tx)
 
         lock_tokens = {
@@ -173,7 +174,7 @@ class GraphRepository:
         statuses: Iterable[str] = ("open", "in_progress", "blocked"),
         limit: int = 10,
     ) -> list[dict[str, Any]]:
-        async with self.session() as session:
+        async with self._session() as session:
             result = await session.run(
                 read_query("tasks"), agent_key=agent_key, statuses=list(statuses), limit=limit
             )
@@ -182,7 +183,7 @@ class GraphRepository:
     async def recent_events(
         self, agent_key: str, tick: int, *, window: int = 20, limit: int = 15
     ) -> list[dict[str, Any]]:
-        async with self.session() as session:
+        async with self._session() as session:
             result = await session.run(
                 read_query("recent_events"),
                 agent_key=agent_key,
@@ -195,7 +196,7 @@ class GraphRepository:
     async def neighbours_s2(
         self, agent_key: str, tick: int, *, fanout: int = 5, sample: int = 3
     ) -> list[dict[str, Any]]:
-        async with self.session() as session:
+        async with self._session() as session:
             result = await session.run(
                 read_query("neighbours_s2"),
                 agent_key=agent_key,
@@ -208,7 +209,7 @@ class GraphRepository:
     async def activation_signals(self, tick: int) -> list[dict[str, Any]]:
         """Per-agent activation inputs for one tick (M6-T1), one bounded read per agent."""
         query = "MATCH (a:Agent) RETURN a.key AS agent ORDER BY a.key"
-        async with self.session() as session:
+        async with self._session() as session:
             result = await session.run(query)
             keys = [record["agent"] async for record in result]
             rows: list[dict[str, Any]] = []
@@ -225,6 +226,6 @@ class GraphRepository:
         params: Mapping[str, Any] = (
             {"whitelist": list(PREDICATES)} if name == "C06_predicate_whitelist" else {}
         )
-        async with self.session() as session:
+        async with self._session() as session:
             result = await session.run(check_query(name), **params)
             return [dict(record) async for record in result]

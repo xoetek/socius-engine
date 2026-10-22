@@ -81,34 +81,8 @@ services:
       retries: 20
       start_period: 30s
 
-  # Optional transport + reference viewer (never on the headless hot path).
-  api:
-    profiles: ["viewer"]
-    build:
-      context: .
-      dockerfile: infra/docker/api.Dockerfile
-    ports:
-      - "8000:8000"
-    environment:
-      NEO4J_URI: "bolt://neo4j:7687"
-      NEO4J_USER: "neo4j"
-      NEO4J_PASSWORD: "${NEO4J_PASSWORD:-socius}"
-      LLM_BASE_URL: "http://llama-cpp:8080"
-      API_CORS_ORIGINS: "http://localhost:5173"
-    depends_on:
-      neo4j:
-        condition: service_healthy
-
-  ui:
-    profiles: ["viewer"]
-    build:
-      context: ./ui
-    ports:
-      - "5173:80"
-    environment:
-      VITE_API_URL: "http://localhost:8000"
-    depends_on:
-      - api
+  # The optional reference viewer (api + browser UI) is NOT implemented and is therefore not
+  # part of this compose file; the committed trace viewer is the `socius view` text renderer.
 
 volumes:
   neo4j-data:

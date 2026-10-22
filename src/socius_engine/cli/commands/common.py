@@ -10,6 +10,7 @@ from rich.console import Console
 from ...config import Settings
 from ...domain import WorldFixture
 from ...graph import MigrationRunner, Neo4jConnection, load_fixture
+from ...graph.maintenance import reset_world, world_is_empty
 
 __all__ = [
     "REPO_ROOT",
@@ -47,15 +48,11 @@ def load_world_fixture(scenario: str) -> WorldFixture:
 
 async def _reset_graph(conn: Neo4jConnection) -> None:
     """Delete all nodes (data only); schema DDL stays and is reapplied idempotently."""
-    async with conn.session() as session:
-        await session.run("MATCH (n) CALL { WITH n DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS")
+    await reset_world(conn.driver, database=conn.database)
 
 
 async def _world_non_empty(conn: Neo4jConnection) -> bool:
-    async with conn.session() as session:
-        result = await session.run("MATCH (n:Entity) RETURN count(n) AS c LIMIT 1")
-        record = await result.single()
-        return bool(record and record["c"] > 0)
+    return not await world_is_empty(conn.driver, database=conn.database)
 
 
 async def init_and_seed(

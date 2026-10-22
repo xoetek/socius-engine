@@ -53,7 +53,8 @@ class Writer:
         self._driver = driver
         self.database = database
 
-    def session(self) -> AsyncSession:
+    def _session(self) -> AsyncSession:
+        """Private: the only mutation path. Callers use ``commit_turn``/``seal_tick``."""
         return self._driver.session(database=self.database)
 
     async def commit_turn(
@@ -64,13 +65,13 @@ class Writer:
         lease_ttl_ticks: int = 2,
         decision_id: str | None = None,
     ) -> WriteOutcome:
-        async with self.session() as session:
+        async with self._session() as session:
             return await session.execute_write(
                 self._commit, turn, lease_owner, lease_ttl_ticks, decision_id
             )
 
     async def seal_tick(self, tick: int) -> None:
-        async with self.session() as session:
+        async with self._session() as session:
             await session.execute_write(self._seal, tick)
 
     @staticmethod

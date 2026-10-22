@@ -23,6 +23,7 @@ logging.disable(logging.WARNING)
 
 from socius_engine.domain import ObservationEvent, WorldFixture  # noqa: E402
 from socius_engine.graph import GraphRAGRetriever, GraphRepository, MigrationRunner, load_fixture  # noqa: E402
+from socius_engine.graph.maintenance import reset_world  # noqa: E402
 from socius_engine.graph.writer import Writer  # noqa: E402
 from socius_engine.orchestrator import (  # noqa: E402
     ActionExecutor,
@@ -49,8 +50,7 @@ def _strip_volatile(command: dict) -> dict:
 
 async def _one_run(driver, ticks: int, seed: int, trace_path: Path) -> dict:
     model = ScriptedInference()
-    async with driver.session() as session:
-        await session.run("MATCH (n) DETACH DELETE n")
+    await reset_world(driver)
     fixture = WorldFixture.model_validate(json.loads(WORLD.read_text(encoding="utf-8")))
     await load_fixture(driver, fixture)
 

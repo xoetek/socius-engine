@@ -4,7 +4,14 @@
 
 Projektowana architektura jest podzielona na cztery warstwy o wyraźnie rozdzielonych odpowiedzialnościach: warstwę interfejsu i środowiska, deterministyczny rdzeń orkiestracji, warstwę wnioskowania oraz warstwę trwałego składowania. Podział ten wynika wprost z analizy z rozdziału 2: model językowy jest zawodny i niedeterministyczny, dlatego nie może uczestniczyć w zarządzaniu stanem, a środowisko zewnętrzne nie może mieć bezpośredniego dostępu do bazy. Jedyne połączenie między probabilistyczną a deterministyczną częścią systemu prowadzi przez kontrakt danych i walidację.
 
-[RYS: 3.1 | Diagram warstw architektury systemu z zaznaczeniem przepływu odczytu, wnioskowania i zapisu]
+Tabela 3.4. Warstwy architektury i kierunek przepływu
+
+| Warstwa | Zawartość | Przepływ |
+|---|---|---|
+| 1. Interfejs i środowisko | adapter środowiska, transport REST/WebSocket | obserwacje wchodzą, komendy wychodzą |
+| 2. Rdzeń deterministyczny | silnik tury, planista aktywacji, koordynator partii, retriever GraphRAG, konstruktor kontekstu, walidatory, brama transakcyjna, wykonawca akcji | czyta z grafu, wnioskuje przez port inferencji, zatwierdza jeden zapis |
+| 3. Wnioskowanie hybrydowe | System 1 (decyzje, ścieżka krytyczna), System 2 (narrator, asynchronicznie) | wyłącznie propozycje JSON, bez zapisu |
+| 4. Trwałość | graf LPG jako SSoT: prawda, przekonania, zadania, zdarzenia | jedyny cel zapisu, wyłącznie przez warstwę 2 |
 
 Projekt opiera się na pięciu zasadach, które są konsekwentnie egzekwowane w kodzie i w testach:
 
@@ -104,13 +111,43 @@ Tabela 3.6. Poziomy widoczności wiedzy
 
 Model przewiduje również wersjonowanie i znaczniki czasu. Każdy modyfikowalny węzeł i każda relacja mają numer wersji podnoszony przy zapisie, co jest podstawą weryfikacji optymistycznej. Fakty są append-only: nowa informacja nie nadpisuje starej, lecz unieważnia ją czasowo, dzięki czemu historia pozostaje odtwarzalna. Ograniczenia i indeksy są zdefiniowane w migracjach: zapewniają unikalność identyfikatorów, istnienie wymaganych własności oraz wydajne wyszukiwanie agentów wymagających aktywacji, zadań wymagających realizacji i zdarzeń z określonego przedziału tur.
 
-[RYS: 3.2 | Diagram ontologii grafu z podziałem na prawdę świata, przekonania i zadania]
+Tabela 3.5. Ontologia grafu: typy węzłów i krawędzie
+
+| Typ węzła | Rola | Najważniejsze właściwości |
+|---|---|---|
+| `Agent` | uczestnik symulacji | `status`, `cognitive_state`, `next_think_tick`, `mood`, `energy` |
+| `Location` | miejsce | `kind`, `region`, `discovered` |
+| `Fact` | asercja o świecie lub przekonanie | `truth` (`objective`/`claim`), `status`, `valid_from_tick`, `visibility`, `confidence` |
+| `Task` | jednostka pracy | `status`, `priority`, `assignee_key`, `due_tick` |
+| `Event` | niezmienny log | `kind`, `tick`, `summary`, `dispatch_state` |
+| `Item` | przedmiot | `kind`, `value`, `portable` |
+
+| Krawędź | Znaczenie |
+|---|---|
+| `LOCATED_IN` | agent w lokacji (dokładnie jedna otwarta) |
+| `KNOWS` / `KNOWS_ABOUT` | relacja międzyludzka / przekonanie agenta o fakcie |
+| `PERCEIVED` | bezpośrednia obserwacja (proveniencja wiedzy) |
+| `ASSIGNED_TO` | przypisanie zadania |
+| `PARTICIPATED_IN` / `OCCURRED_AT` / `PRODUCED` | udział w zdarzeniu, miejsce zdarzenia, pochodzenie faktu |
+| `` `MA_DŁUG` `` | projekcja aktywnego faktu długu |
 
 ### 3.4. Deterministyczny orkiestrator i cykl tury
 
 Tura jest podstawową jednostką czasu symulacji i jednocześnie jednostką spójności. Jej przebieg jest zdefiniowany jako automat o następujących stanach: obserwacja, aktywacja, odczyt, wnioskowanie, walidacja, zatwierdzenie i dyspozycja. Nowością względem klasycznego potoku RAG jest wydzielenie etapu aktywacji, który decyduje, którzy agenci w ogóle wymagają wnioskowania, oraz etapu partii, który grupuje decyzje w jedno wywołanie dostawcy.
 
-[RYS: 3.3 | Automat stanów tury z pętlą naprawy i węzłem zatwierdzenia]
+Tabela 3.6. Automat stanów tury
+
+| Stan | Wejście | Przejście |
+|---|---|---|
+| `OBSERVE` | zdarzenia z kolejki | `ACTIVATE` |
+| `ACTIVATE` | sygnały aktywacji (zdarzenie, termin zadania, nastrój, bliskość, cisza) | `RETRIEVE` dla agentów ACTIVE |
+| `RETRIEVE` | wycinek ego grafu i budżet tokenów | `BATCH` |
+| `BATCH` | żądania posortowane po `agent_id`, partie po 16 | `INFER` |
+| `INFER` | kontekst + schemat JSON | `VALIDATE` |
+| `VALIDATE` | wynik walidacji składniowej i semantycznej | `INFER` (naprawa, maks. 2) albo `COMMIT` |
+| `COMMIT` | jedna transakcja na turę z bramą wersji i dzierżawy | `DISPATCH` |
+| `DISPATCH` | komendy przez outbox | `OBSERVE` następnej tury |
+| `FAILED` | błąd nieodwracalny | zatrzymanie po progu powtórzeń |
 
 Planista aktywacji klasyfikuje każdego agenta do jednego z trzech stanów. Stan ACTIVE oznacza, że w turze występuje przesłanka decyzyjna i agent wymaga wnioskowania. Stan ROUTINE oznacza, że agent realizuje znany plan i wystarcza deterministyczna maszyna stanów. Stan ASLEEP oznacza brak zadania i brak bodźca; taka tura jest zwijana do oczekiwania. Klasyfikacja jest funkcją czystą stanu świata, zdarzeń i ziarna, dzięki czemu ten sam przebieg daje ten sam zbiór agentów aktywnych.
 
@@ -145,7 +182,15 @@ Tabela 3.8. Polityki rozwiązywania konfliktów
 
 Zapis odbywa się w jednej transakcji, która obejmuje sprawdzenie wersji i dzierżawy, operacje mutujące, wpis audytowy oraz rekord skrzynki nadawczej. Dzięki temu zatwierdzona tura zawsze ma odpowiadający jej rekord wysyłki, a awaria w dowolnym momencie prowadzi do stanu, który można bezpiecznie odtworzyć. Porządek blokad jest ustalany deterministycznie na podstawie identyfikatorów encji, co eliminuje zakleszczenia.
 
-[RYS: 3.4 | Sekwencja wyścigu dwóch agentów o tę samą relację i zadanie]
+Wyścig dwóch agentów opisano jako ciąg kroków zamiast diagramu sekwencji. Kupiec i najemnik
+odczytują ten sam wycinek przy tej samej wersji grafu (`graph_version = 17`) i obaj proponują
+zajęcie tego samego przedmiotu. Commit pierwszego z nich przechodzi, ponieważ warunek wersji
+węzła (`WHERE version = $expected`) jest spełniony; transakcja podnosi wersję węzła i globalną
+wersję grafu do 18 oraz zapisuje rekord outbox w tej samej transakcji. Commit drugiego agenta nie
+odnajduje już oczekiwanej wersji, więc kończy się konfliktem `E_ITEM_TAKEN` i **nie** przerywa
+tury: agent odczytuje wycinek ponownie (wersja 18, przedmiot ma już właściciela), otrzymuje
+strukturalną wskazówkę naprawy i podejmuje inną decyzję. Tura zostaje zamknięta dopiero, gdy oba
+przypadki są w stanie końcowym, a rekord audytu odnotowuje konflikt, politykę i numer próby.
 
 ### 3.6. Kontrakty danych i potok walidacji
 

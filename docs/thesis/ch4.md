@@ -8,13 +8,25 @@ Projekt wykorzystuje menedżer pakietów uv, plik pyproject.toml oraz zestaw nar
 
 Uruchomienie systemu wymaga bazy grafowej oraz adresu dostawcy modeli. W środowisku referencyjnym dostawca jest uruchamiany lokalnie w osobnym kontenerze, ale nie jest częścią rdzenia: bez niego działa tryb testowy z atrapą, a po wskazaniu zewnętrznego API ten sam kod realizuje wnioskowanie zdalnie. Polecenie make up uruchamia bazę (oraz opcjonalnie dostawcę referencyjnego), make init ładuje świat demonstracyjny, a make run wykonuje zadaną liczbę tur. Interfejs wiersza poleceń udostępnia również polecenia generowania świata, odtwarzania śladu, testów współbieżności i pomiarów wydajności, co pozwala przeprowadzić całą weryfikację bez interakcji z graficznym interfejsem.
 
-[RYS: 4.1 | Widok terminala z przebiegu symulacji i podsumowaniem tury]
+Zamiast zrzutu ekranu przytoczono rzeczywiste wyjście polecenia `socius view` dla tury z
+zakończeniem zadania (artefakt `benchmarks/evidence/run-1/trace.jsonl`):
+
+```text
+tick 1 status=COMMIT degraded=False graph_version 1→2 active=2 deferred=1 (41 ms)
+agent   action        attempts degraded ctx decision
+marta   COMPLETE_TASK        1       no 188 00000000
+barris  WAIT                 1       no 349 00000000
+commands
+  marta: COMPLETE_TASK (tx evidence:1:marta)
+  barris: WAIT (tx evidence:1:barris)
+batch: b1-2
+```
 
 ### 4.2. Warstwa trwałości i GraphRAG
 
 Warstwa trwałości realizuje trzy zadania: utrzymanie schematu bazy, wykonywanie parametryzowanych zapytań oraz serializację podgrafu do postaci kontekstu. Schemat jest wersjonowany przez pliki migracji w języku Cypher, których nazwy zawierają numer porządkowy. Migracje są stosowane idempotentnie, a informacja o wersji jest przechowywana w bazie, co pozwala bezpiecznie uruchomić inicjalizację wielokrotnie.
 
-Repozytorium grafu udostępnia wyłącznie metody typowane, takie jak odczyt kontekstu agenta, aktualizacja relacji czy zmiana statusu zadania. Nie istnieje metoda ogólna przyjmująca dowolny tekst zapytania, co jest technicznym sposobem realizacji wymagania WF_01: nawet gdyby model wygenerował zapytanie Cypher, nie ma ścieżki, którą mogłoby je wykonać. Zapytania są przechowywane jako stałe pliki i parametryzowane wartościami, nigdy przez konkatenację tekstu.
+Repozytorium grafu udostępnia wyłącznie metody typowane, takie jak odczyt kontekstu agenta, aktualizacja relacji czy zmiana statusu zadania. Sesje sterownika są **prywatne** (`_session()`), więc nie istnieje publiczna metoda przyjmująca dowolny tekst zapytania; to techniczny sposób realizacji wymagania WF_01: nawet gdyby model wygenerował zapytanie Cypher, nie ma ścieżki, którą mógłby je wykonać. Zapytania są przechowywane jako stałe pliki i parametryzowane wartościami, nigdy przez konkatenację tekstu. Jedynym udokumentowanym wyjątkiem są operacje utrzymaniowe i testowe (`graph/maintenance.py`: reset świata, zliczanie encji, pomocnicze zapytanie dla zestawu współbieżności), które nie są osiągalne z warstwy wnioskowania ani z API produktu; kod poza katalogiem `graph/` nie otwiera już sesji samodzielnie.
 
 Zapytanie o podgraf ego-centryczny pobiera agenta, jego relacje, przekonania, zadania oraz zdarzenia z zadanego okna czasowego. Filtrowanie widoczności odbywa się w tym samym zapytaniu: fakt jest zwracany tylko wtedy, gdy jest publiczny albo istnieje ścieżka przekonania lub obserwacji prowadząca od agenta. Wynik jest następnie ograniczany przez moduł budżetu, który sortuje elementy według odległości w skoku, znaczenia i czasu, a następnie obcina je do ustalonego limitu. Serializacja jest deterministyczna: ta sama zawartość grafu daje identyczny tekst kontekstu, co jest warunkiem odtwarzalności.
 

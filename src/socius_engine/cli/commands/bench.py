@@ -46,7 +46,9 @@ def _commit() -> str:
 def _dirty() -> bool:
     """A benchmark stamped on a dirty tree cannot be cited from the thesis."""
     # Output paths are results, not source: regenerating them must not mark the run dirty.
-    return bool(_git("status", "--porcelain", "--", ".", ":(exclude)benchmarks", ":(exclude)traces"))
+    return bool(
+        _git("status", "--porcelain", "--", ".", ":(exclude)benchmarks", ":(exclude)traces")
+    )
 
 
 def _hardware() -> str:
@@ -98,6 +100,7 @@ async def _run_matrix(
     from ... import __version__  # noqa: F401  (ensures the package is importable)
     from ...domain import WorldFixture
     from ...graph import GraphRAGRetriever, GraphRepository, MigrationRunner, load_fixture
+    from ...graph.maintenance import reset_world
     from ...graph.writer import Writer
     from ...orchestrator import (
         ActionExecutor,
@@ -137,8 +140,7 @@ async def _run_matrix(
                     plan.append(("graphrag", seed, horizon, ablation))
 
         for config, seed, horizon, ablation in plan:
-            async with driver.session() as session:
-                await session.run("MATCH (n) DETACH DELETE n")
+            await reset_world(driver)
             fixture = WorldFixture.model_validate(json.loads(world.read_text(encoding="utf-8")))
             await load_fixture(driver, fixture)
 

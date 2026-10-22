@@ -1018,3 +1018,45 @@ Table 4.3 stays “brak pomiaru” (T4 blocked, no provider). DOCX rebuilt (305 
 make audit → 0 fail, 7 warn (2 optional viewer paths, 3 maintenance-Cypher sites incl. bench,
               2 bench stamp-vs-HEAD notes explained above)
 ```
+
+---
+
+## Round 24 — M9 submission readiness
+
+**T1 claims match the tree.** `grep -rn "Do uzupełnienia|miejsce na wyniki|miejsce na rysunek|[RYS:"`
+over `docs/thesis/*.md` returns **nothing**, and the DOCX contains 0 occurrences of “miejsce na”.
+Numbers in 4.7 map to tracked files: 4.4 → `benchmarks/scale.json`, 4.5 → `benchmarks/results/summary.csv`
+(+ `ablations/`), 4.6 → `tests/concurrency` + `socius consistency-check` output, 4.7.6 CLI block →
+`benchmarks/evidence/run-1/trace.jsonl`. Table 4.3 says “brak pomiaru” with the hardware reason and
+ch. 5 marks WN_01/WN_02 **unverified**. Both deviations are stated in the thesis: the per-node CAS
+with first-turn-only `strict_graph_version` (ch. 3 + 4.4) and the hashing embedder for the vector
+baseline (4.7.6 / 5.4).
+
+**T2 figures.** The six dashed placeholders are gone:
+- 3.1 layers → Tabela 3.4 (layers, contents, flow); 3.2 ontology → Tabela 3.5 (node types + edges);
+  3.3 tick FSM → Tabela 3.6 (state/entry/transition); 3.4 race → numbered prose sequence;
+  4.1 CLI → **real** `socius view` output for tick 1; 2.2 activity diagram → the swimlane prose that
+  already followed in the draft, with the dangling “(Rysunek 2.2)” reference rewritten by the
+  converter (documented in `tools/pages_to_docx.py`).
+- Verified in the built DOCX: `miejsce na rysunek` = 0, and every remaining `Rys.` reference
+  (1.1–1.4, 2.1) is followed by its caption.
+
+**T3 carry-forwards (code changed, not just documented).**
+- `GraphRepository.session()` / `Writer.session()` → **`_session()`** (private). The product path has
+  no public method that takes a query string; ch. 4.2 was updated to describe this enforcement.
+- New `graph/maintenance.py` (`reset_world`, `count_entities`, `world_is_empty`, `run_admin_query`)
+  now backs the CLI, the benchmark harness, the concurrency suite and `bench/evidence.py`; **no module
+  outside `graph/` opens a session**. `make audit` `write-path` warnings: **0**.
+- The unimplemented `viewer` compose profile was **removed** (compose = `neo4j`, `llama-cpp`,
+  `llama-cpp-s2`); the committed viewer is `socius view`. `compose` warnings: **0**.
+
+**T4 delivery.** `docs/submission.md` (hardware, provider, per-table reproduction commands, six
+limitations), README rows M8/M9 `done`, DOCX rebuilt (322 blocks), `make audit` → **0 fail, 0 warn**,
+tag `v1.0-thesis`.
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 192 passed
+uv run pytest tests/integration                   → 44 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff clean (111 files) / mypy --strict clean (47 files) / make audit → 0 fail, 0 warn, 8 info
+```

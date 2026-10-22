@@ -929,15 +929,17 @@ def main():
             zf.extractall(tmp)
         text = bundle_text(tmp)
         blocks = normalise_blocks(build_blocks(text))
-        # the activity diagram is referenced by the text but was never drawn in the draft
-        for pos, blk in enumerate(blocks):
-            if blk.get("text", "").endswith("Zakończenie aktywności po potwierdzeniu zapisu."):
-                blocks.insert(pos + 1, {
-                    "kind": "figplaceholder",
-                    "num": "2.2",
-                    "caption": "Diagram aktywności procesu orkiestracji z torami pływackimi (do wykonania)",
-                })
-                break
+        # Rys. 2.2 (activity diagram) is delivered as the enumerated swimlane prose that follows in
+        # the draft; drop the dangling figure reference so no "Rysunek 2.2" is left unresolved.
+        for blk in blocks:
+            if "text" in blk and "Rysunek 2.2" in blk["text"]:
+                blk["text"] = blk["text"].replace(
+                    "zastosowano diagram aktywności (Rysunek 2.2).",
+                    "zastosowano opis potoku decyzyjnego w formie kolejnych kroków i torów pływackich.",
+                )
+
+        # The activity diagram (Rys. 2.2 in the draft) is delivered as prose: the stages are
+        # enumerated in the text itself, so no dashed placeholder is emitted.
         base = os.path.dirname(os.path.abspath(__file__))
         for chapter_file in ("ch2-additions.md", "ch3.md", "ch4.md", "ch5.md"):
             chapter_path = os.path.join(base, "..", "docs", "thesis", chapter_file)
