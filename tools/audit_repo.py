@@ -479,6 +479,11 @@ def check_secrets(report):
             if not name.endswith((".py", ".md", ".yml", ".yaml", ".toml", ".env", ".example")):
                 continue
             path = os.path.join(base, name)
+            if name == ".env" or name.endswith(".local.env"):
+                # Local secrets file: expected to contain keys and must stay untracked.
+                if _git("ls-files", "--error-unmatch", relpath(path)).returncode == 0:
+                    report.fail("secret", "local secrets file is tracked", relpath(path))
+                continue
             try:
                 text = open(path, encoding="utf-8", errors="ignore").read()
             except OSError:
