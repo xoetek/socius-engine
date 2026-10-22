@@ -221,6 +221,10 @@ Delayed headers now abort at 0.101 s (was 0.502 s); body stalls at 0.101 s; a fa
 
 167 unit/contract/e2e, 37 integration, 6 concurrency pass; ruff/mypy/audit clean. CI jobs added (T4, pending a run URL). Three gaps: **T1** `last_think_tick`/`next_think_tick` are never written, so activation silence is always `tick - 0` and the budget saturates (~16 %); the 14.9 % measurement is not evidence of selectivity. **T2** `BatchCoordinator` is not wired into the tick (`batch_ids=()`, partial failures hardcoded 0). **T3** the 1 000 × 100 figure has no CLI/profile or committed script, and the only automated scale test is 40 agents.
 
+### Round 15 — M6 re-audit (commit `6634b19`)
+
+167 unit/contract/e2e, 39 integration, 6 concurrency pass; ruff/mypy/audit clean. T1 (think clock persisted, integration test, ratio below budget), T3 (reproducible `bench/scale.py` + artefact, mock-only caveat explicit) and T4 (CI jobs; run URL pending) verified. **T2 partial**: batching is wired, but `BatchRequest` is created without `json_schema`, so batched turns send no structured-output constraint while serial turns do; the `batched == serial` test uses a mock that ignores the schema. One-line fix + assertion.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

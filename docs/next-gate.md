@@ -30,7 +30,7 @@ Entry condition: M5 accepted. Required for M6 done; same evidence format.
 
 Add the batch scheduler (`orchestrator/batching.py` or in `turn.py`): collect `AgentDecision` requests for the tick, sort by `agent_id`, send them in chunks of `batch_size`, map results by `request_id` (never by index), handle partial failures/timeouts, and preserve per-agent repair loops.
 
-**Acceptance:** the coordinator must be **wired into the tick** (not just exported): `TickEngine` uses it for `ACTIVE` turns, `TickReport.batch_ids`/`batch_partial_failures` come from real batches (no hardcoded `0`/`()`), and a pipeline-level test shows `batched(tick) == serial(tick)` for a fixed seed. Unit tests for mapping/partial failure remain, but are not sufficient on their own.
+**Acceptance:** the coordinator must be **wired into the tick** (not just exported): `TickEngine` uses it for `ACTIVE` turns, `TickReport.batch_ids`/`batch_partial_failures` come from real batches (no hardcoded `0`/`()`), and a pipeline-level test shows `batched(tick) == serial(tick)` for a fixed seed. **The batched request must carry the same `json_schema` as the serial path** (`AgentDecision`), and a test must assert that the batched payload contains it — today `BatchRequest` is created without it, so batched generation loses grammar/schema enforcement and only the validator catches it afterwards.
 
 ## M6-T3. Scale world and measurement
 
@@ -340,3 +340,22 @@ Residual (not an M5 blocker, note for M6/outbox): dispatch runs before `seal_tic
 | M6-T5 hygiene | — | pending the above |
 
 **M6 stays partial.** Fix the signal persistence first; otherwise the scale evidence and the thesis’s activation claim are invalid.
+
+
+---
+
+## Round 15 audit (commit `6634b19`)
+
+167 unit/contract/e2e, 39 integration, 6 concurrency pass; ruff/mypy/audit clean.
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M6-T1 think clock | **pass** | `L4_think_clock` writes `last_think_tick`/`next_think_tick` in the commit tx; `test_think_clock_advances` reads it back (0→3); bench ratio falls 14.9 %→10.9 %, below the 16 % budget cap |
+| M6-T2 batching | **partial** | wired into `TickEngine` (`batch_ids`/`batch_partial_failures` real, batched tick test); **but `BatchRequest` is created without `json_schema`**, so the batched path sends no `response_format` while the serial path does — `batched == serial` is tested with a mock that ignores the schema, so the inequality is invisible |
+| M6-T3 scale | **pass** | `bench/scale.py` + `make bench-scale` + committed `benchmarks/scale.json`; 1 000×100 = 244.6 s at 10.9 % ACTIVE, mock-only caveat stated and `--real-provider` explicitly deferred to M8 |
+| M6-T4 CI | **pass (structural)** | integration/concurrency/audit jobs added; a GitHub run URL is still required after the push |
+| M6-T5 hygiene | — | pending T2 |
+
+Note (design, not a blocker): `strict_graph_version` makes only the first turn of a tick require an exact `graph_version`; later turns accept `>=`, relying on per-node `expected_version`. This differs from the plan’s literal C4 guard and should be stated in ch. 4.4.
+
+**M6 stays partial on T2 only.** Fix the batched `json_schema` and add the payload-equivalence assertion.
