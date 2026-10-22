@@ -1,0 +1,23 @@
+{
+ "commit": "35b40c0317f2bc25b3ab23a74a0c27883a2b8041",
+ "dirty": true,
+ "timestamp": "2026-10-22T22:30:04.574996+00:00",
+ "provider": "openai_compatible",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "ticks": 10,
+ "turns": 20,
+ "degraded": 2,
+ "repair_rate": 0.5,
+ "attempts_mean": 1.6,
+ "context_tokens_mean": 467.1,
+ "wall_s": 183.68,
+ "pause_s": 2.0,
+ "hardware": "remote",
+ "note": "remote datapoint only; does not verify WN_01 locally nor WN_02 (VRAM)"
+}

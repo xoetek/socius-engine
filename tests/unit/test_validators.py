@@ -142,3 +142,14 @@ def test_semantic_valid_passes():
     )
     result = SemanticValidator().validate(d, _ctx(), agent_id="kael")
     assert result.ok
+
+
+def test_grammar_non_object_action_is_reported_not_crashed():
+    """A real model can emit `"action": "WAIT"`; that must be E_UNKNOWN_ACTION, not a crash."""
+    import json
+
+    data = _decision_json()
+    data["action"] = "WAIT"
+    result = GrammarValidator().validate(json.dumps(data), context_id=uuid4(), agent_id="kael")
+    assert not result.ok
+    assert result.report.code is ErrorCode.E_UNKNOWN_ACTION

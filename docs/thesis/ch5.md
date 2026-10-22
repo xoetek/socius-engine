@@ -47,3 +47,37 @@ Czwartym kierunkiem jest rozwój warstwy narratora: generowanie zdarzeń globaln
 Praca pokazuje, że spójna pamięć długoterminowa agentów nie jest problemem modelu językowego, lecz problemem inżynierii danych. Model może formułować propozycje, ale o stanie świata powinien decydować deterministyczny mechanizm, który potrafi zweryfikować, zapisać i odtworzyć każdą zmianę. Przyjęta architektura realizuje tę zasadę w sposób możliwy do wdrożenia lokalnie lub w modelu hybrydowym, tani w utrzymaniu i odporny na typowe błędy modeli generatywnych: halucynacje, mylenie przekonań z faktami oraz utratę spójności przy równoległych zapisach.
 
 Jednocześnie praca pokazuje granice takiego podejścia: deterministyczny rdzeń nie zastępuje jakości modelu, a mechanizmy walidacji nie eliminują błędów semantycznych, lecz ograniczają ich skutki. Dalszy rozwój powinien zatem obejmować zarówno doskonalenie modeli, jak i rozwijanie architektury w kierunku większej skali i bogatszych środowisk.
+
+### 5.7. Wariant zdalny (eksperyment opcjonalny)
+
+Po zakończeniu pomiarów lokalnych wykonano dodatkowy, wyraźnie wydzielony eksperyment z dostawcą
+zdalnym zgodnym z interfejsem OpenAI (model `deepseek-flash`, endpoint `https://api.deepseek.com`), aby
+uzyskać (a) punkt odniesienia dla opóźnienia zdalnego oraz (b) pomiar odsetka decyzji poprawnych
+semantycznie, którego środowisko lokalne nie mogło dostarczyć. **Liczby te nie wchodzą do kolumny
+lokalnej** (tabela 4.3 pozostaje pusta, WN_01 i WN_02 pozostają niezweryfikowane dla profilu
+lokalnego) i nie zastępują pomiaru VRAM (WN_02), którego dostawca zdalny nie ujawnia.
+
+| Parametr | Wartość |
+|---|---|
+| Model / endpoint | `deepseek-flash` / `https://api.deepseek.com` |
+| Wykryte możliwości | `json_schema=False`, `json_object=True`, `grammar=False` |
+| Tryb ustrukturyzowany (negocjowany) | `json_object` + kontrakt w promptcie |
+| Tury / przebiegi | 20 tur, 10 przebiegów, ziarno 42 |
+| Tury zdegradowane | 2 z 20 |
+| Odsetek tur wymagających naprawy | 50 % |
+| Średnia liczba prób na turę | 1.6 |
+| Tokeny kontekstu (średnia) | 467.1 |
+| Czas ścienny | 183.68 s (z 2 s przerwą między turami) |
+
+Pomiar ujawnił trzy rzeczy, których nie pokazałby model zastępczy. Po pierwsze, dostawca **odrzuca**
+`response_format` typu `json_schema` (HTTP 400), więc rdzeń negocjuje tryb `json_object` i przekazuje
+kontrakt decyzji w promptcie; bez tego model wymyśla własny kształt JSON i wszystkie tury degradują.
+Po drugie, ziarno 64-bitowe wykraczało poza dopuszczalny zakres dostawcy — rdzeń maskuje je teraz do
+63 bitów, co pozostaje deterministyczne. Po trzecie, `task_ref` okazał się metadanymi kontekstu, a nie
+decyzją: gdy model go pomijał, był to najczęstszy powód odrzucenia, więc potok uzupełnia go ze zrzutu.
+
+Opóźnienie zdalne jest o rząd wielkości większe niż próg WN_01 (p50 ok. 2,7 s, p95 ok. 11,5 s przy
+20 turach), co potwierdza tezę pracy, że profil lokalny jest jedynym właściwym odniesieniem dla
+wymagania czasu odpowiedzi; wariant zdalny należy traktować jako funkcjonalny, nie wydajnościowy.
+Eksperyment jest odtwarzalny poleceniem `uv run python bench/external_pilot.py --ticks 10`, a wynik
+znajduje się w `benchmarks/results/external/pilot.json`.

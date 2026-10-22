@@ -36,6 +36,7 @@ from .validators import GrammarValidator, SemanticValidator
 __all__ = ["TurnRunner", "MAX_ATTEMPTS", "SYSTEM_PROMPT", "normalise_decision_payload"]
 
 MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
+MAX_DECISION_TOKENS = 700  # JSON modes can return empty/truncated content without a budget
 
 SYSTEM_PROMPT = (
     "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
@@ -107,6 +108,7 @@ class TurnRunner:
         session_id: str,
         allowed_visibility: tuple[str, ...] = ("PUBLIC",),
         session_seed: int = 42,
+        depth: int = 2,
     ) -> None:
         self.retriever = retriever
         self.inference = inference
@@ -121,13 +123,16 @@ class TurnRunner:
         self.session_id = session_id
         self.allowed_visibility = allowed_visibility
         self.session_seed = session_seed
+        self.depth = depth
+        self._schema_hint: str | None = None
 
     async def prepare(self, agent_id: str, tick_id: int) -> PreparedTurn:
         """Retrieve + render only; no inference. Lets the engine batch the calls (M6-T2)."""
         ctx = await self.retriever.retrieve(
-            agent_id, tick_id, allowed_visibility=self.allowed_visibility
+            agent_id, tick_id, depth=self.depth, allowed_visibility=self.allowed_visibility
         )
         tasks = await self.retriever.repository.open_tasks(agent_id)
+        hint = await self._structured_hint()
         if self.context_renderer is not None:
             built = self.context_renderer(ctx)
         else:
@@ -139,10 +144,65 @@ class TurnRunner:
             ctx=ctx,
             context_tokens=built.tokens,
             messages=(
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": SYSTEM_PROMPT + hint},
                 {"role": "user", "content": built.text},
             ),
         )
+
+    @staticmethod
+    def _fill_task_ref(payload: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
+        """`task_ref` is context metadata (title/status), not a decision: derive it if omitted.
+
+        The model is told only to reference a task id; requiring it to echo the title and status was
+        the single largest validation failure with a remote provider (measured).
+        """
+        action = payload.get("action")
+        if not isinstance(action, dict) or payload.get("task_ref"):
+            return payload
+        if action.get("type") not in {"BEGIN_TASK", "COMPLETE_TASK"}:
+            return payload
+        task_key = str(action.get("task_id") or "")
+        node = next((n for n in ctx.nodes if n.key == task_key), None)
+        if node is None:
+            return payload
+        payload["task_ref"] = {
+            "task_id": task_key,
+            "title": str(node.props.get("title") or "zadanie"),
+            "status": str(node.props.get("status") or "open"),
+        }
+        return payload
+
+    async def _structured_hint(self) -> str:
+        """When the provider cannot enforce a schema, put the contract in the prompt (X1-T3).
+
+        Without this, a ``json_object``-only provider invents its own shape (measured: the model
+        returned ``{"agent":…,"type":"action","action":"INTERACT",…}``) and every turn degrades.
+        """
+        if self._schema_hint is not None:
+            return self._schema_hint
+        self._schema_hint = ""
+        probe = getattr(self.inference, "probe", None)
+        if probe is None:
+            return ""
+        try:
+            caps = await probe()
+        except Exception:
+            return ""
+        if not getattr(caps, "supports_json_schema", False):
+            # A compact example + the closed set of action shapes beats a 2 kB JSON schema for small
+            # models: without it they invent their own keys (measured with deepseek-flash).
+            self._schema_hint = (
+                "\n\nFormat odpowiedzi (jeden obiekt JSON, bez dodatkowych pól):\n"
+                '{"schema_version":"1.0","decision_id":"<uuid>","session_id":"<id>","tick_id":0,'
+                '"agent_id":"<twoj klucz>","context_id":"<id>",'
+                '"action":{"type":"WAIT","duration_ticks":1,"rationale":"<powod>"},'
+                '"rationale":"<powod>"}\n'
+                "Dozwolone typy akcji i ich pola: WAIT{duration_ticks}; MOVE_TO{target_location_id}; "
+                "SPEAK_TO{target_agent_id, dialogue}; INTERACT_WITH{target_object_id, verb}; "
+                "BEGIN_TASK{task_id}; COMPLETE_TASK{task_id, outcome}. "
+                "Każda akcja wymaga pola rationale. Używaj wyłącznie identyfikatorów z kontekstu."
+            )
+        return self._schema_hint
 
     async def run(
         self, agent_id: str, tick_id: int, *, prefetched: str | None = None
@@ -165,6 +225,8 @@ class TurnRunner:
         messages: list[Mapping[str, str]] = list(prepared.messages)
 
         attempts = 0
+        last_ttft_ms: int | None = None
+        last_mode: str | None = None
         last_errors: list[str] = []
         decision: AgentDecision | None = None
 
@@ -179,6 +241,7 @@ class TurnRunner:
                     outcome = await self.inference.generate(
                         messages,
                         json_schema=AgentDecision.model_json_schema(mode="validation"),
+                        max_tokens=MAX_DECISION_TOKENS,
                         seed=derive_seed(self.session_seed, tick_id, agent_id),
                     )
             except (InferenceClientError, CapabilityError) as exc:
@@ -188,9 +251,11 @@ class TurnRunner:
                         agent_id=agent_id,
                         cognitive_state=CognitiveState.ACTIVE,
                         attempts=attempt,
+                        ttft_ms=last_ttft_ms,
+                        structured_mode=last_mode,
                         degraded=True,
                         fallback_reason=type(exc).__name__,
-                        errors=(*last_errors, type(exc).__name__),
+                        errors=(*last_errors, f"{type(exc).__name__}: {exc}"),
                         context_tokens=built_tokens,
                         action_type="WAIT",
                     )
@@ -199,6 +264,8 @@ class TurnRunner:
                 raw = json.loads(outcome.content)
             except json.JSONDecodeError:
                 raw = {}
+            last_ttft_ms = getattr(outcome, "ttft_ms", None)
+            last_mode = getattr(outcome, "mode", None)
             payload = normalise_decision_payload(
                 raw,
                 session_id=self.session_id,
@@ -206,6 +273,7 @@ class TurnRunner:
                 agent_id=agent_id,
                 context_id=context_id,
             )
+            payload = self._fill_task_ref(payload, ctx)
             text = json.dumps(payload, ensure_ascii=False)
 
             result = self.grammar.validate(
@@ -246,6 +314,8 @@ class TurnRunner:
                     fallback_reason=last_errors[-1] if last_errors else "invalid_output",
                     errors=tuple(last_errors),
                     context_tokens=built_tokens,
+                    ttft_ms=last_ttft_ms,
+                    structured_mode=last_mode,
                     action_type="WAIT",
                 )
             )
@@ -288,6 +358,8 @@ class TurnRunner:
                 degraded=False,
                 errors=tuple(last_errors),
                 context_tokens=built_tokens,
+                ttft_ms=last_ttft_ms,
+                structured_mode=last_mode,
                 action_type=decision.action.type,
             ),
             decision=decision,

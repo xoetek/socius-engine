@@ -130,11 +130,13 @@ class InferenceClient:
         enforce structure. Never substitute a canary/dummy constraint for the caller's intent.
         """
         if json_schema is not None:
-            return (
-                ("json_schema", json_schema, None)
-                if caps.supports_json_schema
-                else ("none", None, None)
-            )
+            if caps.supports_json_schema:
+                return "json_schema", json_schema, None
+            if caps.supports_json_object:
+                # JSON-object mode constrains only the shape; the validator enforces AgentDecision
+                # and the repair loop covers the gap (X1-T3). Never substitute a canary constraint.
+                return "json_object", None, None
+            return "none", None, None
         if grammar is not None:
             return ("grammar", None, grammar) if caps.supports_grammar else ("none", None, None)
         return "none", None, None
@@ -143,11 +145,15 @@ class InferenceClient:
         """Evidence-based probe: reachability + content-verifying structured-output canaries."""
         provider = await self._detect_provider()
         supports_js = await self._canary_json_schema()
-        supports_g = await self._canary_grammar()
+        supports_jo = await self._canary_json_object()
+        # GBNF is a llama.cpp extension. OpenAI-compatible APIs silently ignore an unknown
+        # ``grammar`` field, so a canary would be a false positive there: only llama.cpp is probed.
+        supports_g = provider == "llama_cpp" and await self._canary_grammar()
         return InferenceCapabilities(
             provider=provider,
             model=self.model,
             supports_json_schema=supports_js,
+            supports_json_object=supports_jo,
             supports_grammar=supports_g,
         )
 
@@ -207,6 +213,7 @@ class InferenceClient:
         seed: int | None,
         json_schema: Mapping[str, Any] | None,
         grammar: str | None,
+        mode: str = "none",
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": self.model,
@@ -215,9 +222,13 @@ class InferenceClient:
             "stream": True,
         }
         if seed is not None:
-            payload["seed"] = seed
+            # Providers accept seeds in [0, 2^63) (llama.cpp: 32-bit); our derived seeds are
+            # 64-bit, so mask to the portable range. Deterministic, just narrower.
+            payload["seed"] = int(seed) & ((1 << 63) - 1)
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
+        if mode == "json_object":
+            payload["response_format"] = {"type": "json_object"}
         if json_schema is not None:
             payload["response_format"] = {
                 "type": "json_schema",
@@ -229,13 +240,13 @@ class InferenceClient:
 
     async def _detect_provider(self) -> str:
         try:
-            response = await self._client.get(f"{self.base_url}/health")
+            response = await self._client.get(f"{self.base_url}/health", headers=self._headers())
             if response.status_code == 200:
                 return "llama_cpp"
         except httpx.HTTPError:
             pass
         try:
-            response = await self._client.get(f"{self.base_url}/v1/models")
+            response = await self._client.get(f"{self.base_url}/v1/models", headers=self._headers())
             if response.status_code == 200:
                 return "openai_compatible"
         except httpx.HTTPError:
@@ -246,7 +257,12 @@ class InferenceClient:
         """True only if the provider emits JSON that conforms to the canary schema (T4)."""
         try:
             outcome = await self._raw_generate(
-                [{"role": "user", "content": 'Reply with exactly {"canary":"ok"}'}],
+                [
+                    {
+                        "role": "user",
+                        "content": 'Return JSON with exactly one key "canary" set to "ok".',
+                    }
+                ],
                 max_tokens=32,
                 temperature=0.0,
                 seed=self.seed,
@@ -259,11 +275,38 @@ class InferenceClient:
         except Exception:
             return False
 
+    async def _canary_json_object(self) -> bool:
+        """True if the provider accepts ``response_format={"type":"json_object"}`` (X1-T3)."""
+        try:
+            outcome = await self._raw_generate(
+                [
+                    {
+                        "role": "user",
+                        "content": 'Return JSON with exactly one key "canary" set to "ok".',
+                    }
+                ],
+                max_tokens=32,
+                temperature=0.0,
+                seed=self.seed,
+                json_schema=None,
+                grammar=None,
+                mode="json_object",
+            )
+            data = json.loads(outcome.content)
+            return isinstance(data, dict) and bool(data)
+        except Exception:
+            return False
+
     async def _canary_grammar(self) -> bool:
         """True only if the provider honours a grammar and emits the exact literal (T4)."""
         try:
             outcome = await self._raw_generate(
-                [{"role": "user", "content": "emit the canary"}],
+                [
+                    {
+                        "role": "user",
+                        "content": 'Return the JSON literal {"canary":"ok"} and nothing else.',
+                    }
+                ],
                 max_tokens=32,
                 temperature=0.0,
                 seed=self.seed,
@@ -293,6 +336,7 @@ class InferenceClient:
             seed=seed,
             json_schema=json_schema,
             grammar=grammar,
+            mode=mode,
         )
         # One overall deadline across all attempts: retries share, they do not multiply it (T1).
         overall_started = self._clock()

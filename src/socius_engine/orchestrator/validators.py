@@ -133,7 +133,8 @@ class GrammarValidator:
                 agent_id=agent_id,
             )
 
-        action_type = (data.get("action") or {}).get("type")
+        action = data.get("action")
+        action_type = action.get("type") if isinstance(action, dict) else None
         if action_type not in KNOWN_ACTION_TYPES:
             return ValidationResult.fail(
                 stage=ValidationStage.SCHEMA,

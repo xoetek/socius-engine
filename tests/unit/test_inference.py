@@ -508,3 +508,16 @@ async def test_mock_inference_scripted():
     assert (await mock.generate([])).content == "{}"
     caps = await mock.probe()
     assert caps.provider == "mock"
+
+
+async def test_seed_is_masked_to_provider_range():
+    """A 64-bit derived seed must be sent in the provider's [0, 2^63) range."""
+    captured: dict = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(200, text=sse("{}"))
+
+    c = client(handler, capabilities=_JS)
+    await c.generate([{"role": "user", "content": "x"}], seed=2**64 - 1)
+    assert 0 <= captured["payload"]["seed"] < 2**63

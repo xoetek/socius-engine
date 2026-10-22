@@ -24,7 +24,7 @@ from ...orchestrator import (
     TransactionGatekeeper,
     TurnRunner,
 )
-from ...simulation import NullAdapter
+from ...simulation import NullAdapter, ScriptedAdapter
 from ...telemetry import TraceWriter
 from .common import load_world_fixture
 
@@ -38,17 +38,16 @@ def run(
     ticks: int = typer.Option(10, help="Number of ticks."),
     seed: int = typer.Option(42, help="Session seed (determinism)."),
     out: str = typer.Option("traces/", help="Trace output directory."),
-    adapter: str = typer.Option("null", help="Environment adapter (M5: 'null')."),
+    adapter: str = typer.Option("scripted", help="Environment adapter: 'scripted' or 'null'."),
     mock: bool = typer.Option(
         False, "--mock", help="Use the deterministic mock inference backend."
     ),
     depth: int = typer.Option(2, help="GraphRAG traversal depth (1..3)."),
 ) -> None:
     """Run the tick loop, commit every ACTIVE turn, and write a JSONL trace."""
-    if adapter != "null":
-        raise SystemExit(
-            f"adapter '{adapter}' not implemented (M5 supports 'null'); 'scripted' lands in M7"
-        )
+    if adapter not in {"scripted", "null"}:
+        raise SystemExit("adapter must be 'scripted' or 'null'")
+    env = ScriptedAdapter() if adapter == "scripted" else NullAdapter()
 
     settings = get_settings()
     fixture = load_world_fixture(scenario)
@@ -72,6 +71,9 @@ def run(
                 else InferenceClient(
                     settings.llm_base_url,
                     settings.llm_model_alias,
+                    api_key=(
+                        settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
+                    ),
                     timeout_ms=settings.llm_timeout_ms,
                     max_retries=settings.llm_max_retries,
                     seed=settings.llm_seed,
@@ -86,8 +88,8 @@ def run(
                 executor=ActionExecutor(),
                 context_builder=ContextBuilder(budget_tokens=settings.max_context_tokens),
                 session_id=f"run:{seed}",
+                depth=depth,
             )
-            env = NullAdapter()
             engine = TickEngine(
                 adapter=env,
                 event_queue=EventQueue(),
@@ -98,7 +100,6 @@ def run(
                 repository=repo,
                 writer=writer,
                 turn_runner=runner,
-                depth=depth,
             )
             await env.initialize_world({}, seed=seed)
             reports = await engine.run(0, ticks)

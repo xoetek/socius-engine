@@ -8,6 +8,7 @@ M3–M5; the loop structure, RNG and trace format are established and determinis
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import UTC
 from typing import Any
 
 from ..domain import (
@@ -66,7 +67,28 @@ class TickEngine:
         t0 = monotonic_ms()
         rng_seed = derive_seed(self.session_seed, tick_id)
 
-        # OBSERVE
+        # OBSERVE: adapter-emitted external events join the queue before the tick is frozen.
+        try:
+            external = await self.adapter.drain_external_events(tick_id)
+        except Exception:
+            external = ()
+        for raw in external:
+            from datetime import datetime
+            from uuid import uuid4
+
+            from ..domain import ObservationEvent
+
+            self.event_queue.ingest(
+                ObservationEvent(
+                    event_id=uuid4(),
+                    session_id=self.session_id,
+                    tick_id=tick_id,
+                    occurred_at=datetime.now(UTC),
+                    kind="SYSTEM",
+                    source="adapter",
+                    actor_id=str(raw.get("agent_id") or ""),
+                )
+            )
         events = await self.event_queue.freeze(tick_id)
 
         # ACTIVATE (deterministic, no LLM)

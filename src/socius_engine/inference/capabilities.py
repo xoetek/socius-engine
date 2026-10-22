@@ -13,6 +13,7 @@ class InferenceCapabilities(BaseModel):
     provider: str = "unknown"
     model: str | None = None
     supports_json_schema: bool = False
+    supports_json_object: bool = False  # ``response_format={"type":"json_object"}``
     supports_grammar: bool = False
     warmup_ttft_ms: int | None = None
 

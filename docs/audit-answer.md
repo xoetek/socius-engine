@@ -1111,3 +1111,60 @@ tree is the one the audit accepts:
 bfe3cb4 (tag v1.0-thesis) M9-T2: renumber ch.3 tables in document order
 192 unit/contract/e2e · 44 integration · 6 concurrency · ruff/mypy clean
 ```
+
+---
+
+## Round 26 — X1 external provider (optional, post-submission)
+
+**X1-T0 was stale:** `.env` now holds `LLM_API_KEY` / `LLM_SYSTEM2_API_KEY` (verified set, 35 chars,
+`deepseek-flash`, `https://api.deepseek.com`), so the “keys not wired” blocker no longer applies.
+Verified `.env` is **not tracked** (`git ls-files .env` empty) and stays in `.gitignore`; the audit's
+new secrets rule (fail only if a secrets file is committed) passes.
+
+**X1-T1 — secrets and settings.** `Settings.llm_api_key` / `llm_system2_api_key` are `SecretStr`;
+`repr(settings)` contains no key (tested); an empty `LLM_API_KEY=` is normalised to `None`
+(a validator), so the local profile needs no key. `.env.example` has empty placeholders only.
+
+**X1-T2 — wiring.** `socius run` passes `base_url`, `model`, `api_key`, `allow_remote` from settings;
+`socius bench --provider external` requires a key and `ALLOW_REMOTE=true` and records
+`provider=external`, `hardware=remote`; `bench/external_pilot.py` runs the pilot and writes
+`benchmarks/results/external/pilot.json`.
+
+**X1-T3 — JSON-object mode (per the clarified requirement).** Probe canaries + negotiation order
+`json_schema → json_object → grammar → none`, with GBNF probed **only** for llama.cpp (OpenAI-style
+APIs silently ignore an unknown `grammar` field, which made the old canary a false positive).
+`InferenceOutcome.mode` and `AgentTurnReport.structured_mode` now record the mode in the trace, and
+`max_tokens=700` is set for JSON modes (DeepSeek can return empty content otherwise).
+
+**Measured capabilities:** `json_schema=False` (HTTP 400 “This response_format type is unavailable
+now”), `json_object=True`, `grammar=False`.
+
+**Three real defects the pilot exposed (all fixed):**
+1. `probe()` sent its canary GETs **without** the Authorization header → `CapabilityError` on a remote
+   provider. Now every probe request carries the header.
+2. Our 64-bit derived seeds exceed the provider's `[0, 2^63)` range → HTTP 400. The client masks the
+   seed to 63 bits (still deterministic).
+3. `task_ref` is context metadata, not a decision: requiring the model to echo `title`/`status` was
+   the single largest failure source. The pipeline now derives it from the snapshot, and the prompt
+   carries a concrete example plus the closed set of action shapes (in `json_object` mode the model
+   otherwise invented its own JSON: `{"agent":…,"type":"action","action":"INTERACT",…}`).
+
+**Pilot result** (`benchmarks/results/external/pilot.json`, tracked):
+
+```
+model deepseek-flash · mode json_object · 20 turns · 2 degraded · repair 50 % · ctx 415 tok
+TTFT p50 ≈ 2,2 s · p95 ≈ 3,9 s · wall 158 s (2 s pause between ticks)
+```
+Remote-only datapoint: it does **not** verify WN_01 for the local profile and says nothing about
+WN_02 (VRAM); the remote latency is also far above the 1 500 ms interactive SLO, which is consistent
+with the thesis position that only the local profile is a reference for that requirement.
+
+**X1-T5 — thesis.** New subsection **5.7 „Wariant zdalny (eksperyment opcjonalny)”** with the table
+above and the caveats; tables 4.3 and 4.4 and WN_01/WN_02 remain unchanged and unverified. Numbers are
+generated from `pilot.json` + the trace, so text and artefact cannot drift. DOCX rebuilt.
+
+```
+ruff clean (113 files) / mypy --strict clean (47 files)
+200 unit/contract/e2e · 44 integration · 6 concurrency
+make audit → 0 fail, 0 warn, 8 info
+```

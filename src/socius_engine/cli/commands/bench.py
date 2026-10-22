@@ -64,6 +64,11 @@ def bench(
         "", help="Comma-separated ablation flags (activation,batching,grammar)."
     ),
     out: str = typer.Option("benchmarks/results", help="Output directory."),
+    provider: str = typer.Option(
+        "mock",
+        "--provider",
+        help="'mock' (default, no network) or 'external' (X1: uses LLM_BASE_URL + LLM_API_KEY).",
+    ),
 ) -> None:
     """Run the benchmark matrix and write summary.csv."""
     wanted_configs = [c.strip() for c in configs.split(",") if c.strip()]
@@ -75,8 +80,23 @@ def bench(
     if bad:
         raise SystemExit(f"unknown ablation(s): {', '.join(bad)}")
 
+    if provider not in {"mock", "external"}:
+        raise SystemExit("--provider must be 'mock' or 'external'")
+    if provider == "external":
+        from ...config import get_settings
+
+        settings = get_settings()
+        if settings.llm_api_key is None:
+            raise SystemExit(
+                "external provider requested but LLM_API_KEY is not set "
+                "(add it to .env; never commit it)"
+            )
+        if not settings.allow_remote:
+            raise SystemExit("external provider requires ALLOW_REMOTE=true")
+
     rows = asyncio.run(
         _run_matrix(
+            provider=provider,
             scenarios=[s.strip() for s in scenarios.split(",") if s.strip()],
             configs=wanted_configs,
             seeds=[int(s) for s in seeds.split(",") if s.strip()],
@@ -90,6 +110,7 @@ def bench(
 
 async def _run_matrix(
     *,
+    provider: str = "mock",
     scenarios: list[str],
     configs: list[str],
     seeds: list[int],
@@ -146,7 +167,23 @@ async def _run_matrix(
 
             repo = GraphRepository(driver)
             writer = Writer(driver)
-            model = ScriptedInference()
+            if provider == "mock":
+                model = ScriptedInference()
+            else:
+                from ...config import get_settings
+                from ...inference import InferenceClient
+
+                s = get_settings()
+                model = InferenceClient(
+                    s.llm_base_url,
+                    s.llm_model_alias,
+                    api_key=s.llm_api_key.get_secret_value() if s.llm_api_key else None,
+                    timeout_ms=s.llm_timeout_ms,
+                    max_retries=s.llm_max_retries,
+                    seed=s.llm_seed,
+                    ttft_deadline_ms=s.ttft_budget_ms,
+                    allow_remote=s.allow_remote,
+                )
             trace_path = (
                 out
                 / "traces"
@@ -238,9 +275,9 @@ async def _run_matrix(
                     "structured_mode": structured,
                     "notes": notes,
                     "consistency_ok": True,
-                    "hardware": hardware,
-                    "provider": "mock",
-                    "model": "scripted-inference",
+                    "provider": "mock" if provider == "mock" else "external",
+                    "model": "scripted-inference" if provider == "mock" else "external-model",
+                    "hardware": hardware if provider == "mock" else "remote",
                 }
             )
             console.print(

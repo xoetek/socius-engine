@@ -31,6 +31,18 @@ Table 4.3 has no numbers and ch. 5 says so; no value in this repository was esti
 Every benchmark row carries `commit` (full hash), `dirty`, `hardware`, `provider` and `model`, so a
 number can only be cited when `dirty=false` and the commit is unchanged in `src/`, `tests/`, `bench/`.
 
+## Optional: external provider (X1, post-submission)
+
+```bash
+# requires LLM_BASE_URL + LLM_API_KEY in .env (never committed) and ALLOW_REMOTE=true in settings
+uv run python bench/external_pilot.py --ticks 10 --pause 2 --out benchmarks/results/external
+```
+
+Result (`benchmarks/results/external/pilot.json`): `deepseek-flash`, `json_schema` unsupported →
+`json_object` + schema in the prompt; 20 turns, 2 degraded, 50 % needed one repair, context 467.1 tok,
+TTFT p50 ≈ 2.2 s / p95 ≈ 3.9 s. **Remote-only datapoint**: it does not verify WN_01 for the local
+profile and says nothing about WN_02 (VRAM).
+
 ## Test and audit gates
 
 ```bash

@@ -28,6 +28,10 @@ benchmarks/results/*
 benchmarks/results/ablations/*
 !benchmarks/results/ablations/*.csv
 !benchmarks/results/ablations/*.json
+!benchmarks/results/external/
+benchmarks/results/external/*
+!benchmarks/results/external/*.json
+!benchmarks/results/external/*.csv
 scenarios/generated/
 models/
 

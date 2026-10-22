@@ -136,6 +136,8 @@ class AgentTurnReport(BaseModel):
     total_ms: int | None = Field(None, ge=0)
     context_tokens: int = Field(0, ge=0)
     action_type: str | None = None
+    # Structured-output mode actually used: json_schema | json_object | grammar | none (X1-T3)
+    structured_mode: str | None = None
 
 
 class ActivationPlan(BaseModel):
