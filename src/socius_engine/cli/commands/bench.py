@@ -40,7 +40,7 @@ def _git(*args: str) -> str:
 
 
 def _commit() -> str:
-    return _git("rev-parse", "--short", "HEAD") or "unknown"
+    return _git("rev-parse", "HEAD") or "unknown"
 
 
 def _dirty() -> bool:
