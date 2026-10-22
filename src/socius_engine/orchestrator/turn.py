@@ -106,7 +106,9 @@ class TurnRunner:
         self.allowed_visibility = allowed_visibility
         self.session_seed = session_seed
 
-    async def run(self, agent_id: str, tick_id: int) -> TurnResult:
+    async def run(
+        self, agent_id: str, tick_id: int, *, prefetched: str | None = None
+    ) -> TurnResult:
         ctx = await self.retriever.retrieve(
             agent_id, tick_id, allowed_visibility=self.allowed_visibility
         )
@@ -126,11 +128,16 @@ class TurnRunner:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             attempts = attempt
             try:
-                outcome = await self.inference.generate(
-                    messages,
-                    json_schema=AgentDecision.model_json_schema(mode="validation"),
-                    seed=derive_seed(self.session_seed, tick_id, agent_id),
-                )
+                if attempt == 1 and prefetched is not None:
+                    from ..inference import InferenceOutcome
+
+                    outcome = InferenceOutcome(content=prefetched, attempts=1)
+                else:
+                    outcome = await self.inference.generate(
+                        messages,
+                        json_schema=AgentDecision.model_json_schema(mode="validation"),
+                        seed=derive_seed(self.session_seed, tick_id, agent_id),
+                    )
             except (InferenceClientError, CapabilityError) as exc:
                 # A provider outage degrades this turn; it must never abort the tick.
                 return TurnResult(

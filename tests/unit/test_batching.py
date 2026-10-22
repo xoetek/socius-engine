@@ -1,0 +1,103 @@
+"""M6-T2: batching maps by request id, survives partial failure, is order-independent."""
+
+from __future__ import annotations
+
+import asyncio
+
+from socius_engine.inference import InferenceOutcome
+from socius_engine.inference.errors import InferenceClientError
+from socius_engine.orchestrator.batching import BatchCoordinator, BatchRequest
+
+
+def _req(agent: str, tick: int = 0) -> BatchRequest:
+    return BatchRequest(
+        request_id=f"{agent}:{tick}",
+        agent_id=agent,
+        messages=({"role": "user", "content": agent},),
+        seed=tick,
+    )
+
+
+class EchoInference:
+    """Returns the agent name, with an optional per-agent delay or failure."""
+
+    def __init__(self, *, fail=(), delay=None):
+        self.fail = set(fail)
+        self.delay = delay or {}
+
+    async def generate(self, messages, **kwargs):
+        content = messages[-1]["content"]
+        await asyncio.sleep(self.delay.get(content, 0))
+        if content in self.fail:
+            raise InferenceClientError("boom", attempts=1)
+        return InferenceOutcome(content=f"ok:{content}", attempts=1)
+
+
+async def test_results_map_by_request_id():
+    coord = BatchCoordinator(EchoInference(), batch_size=4)
+    requests = [_req(a) for a in ("kael", "barris", "marta")]
+    outcome = await coord.run(0, requests)
+    assert outcome.partial_failures == 0
+    assert outcome.get("kael:0").content == "ok:kael"
+    assert outcome.get("barris:0").content == "ok:barris"
+    assert outcome.batch_id == "b0-3"
+
+
+async def test_out_of_order_completion_still_maps_correctly():
+    coord = BatchCoordinator(EchoInference(delay={"kael": 0.05, "barris": 0.0}), batch_size=8)
+    requests = [_req(a) for a in ("kael", "barris", "marta")]
+    outcome = await coord.run(0, requests)
+    assert outcome.get("kael:0").content == "ok:kael"
+    assert outcome.get("barris:0").content == "ok:barris"
+
+
+async def test_partial_failure_only_affects_failed_item():
+    coord = BatchCoordinator(EchoInference(fail={"barris"}), batch_size=8)
+    requests = [_req(a) for a in ("kael", "barris", "marta")]
+    outcome = await coord.run(0, requests)
+    assert outcome.partial_failures == 1
+    assert outcome.get("barris:0").ok is False
+    assert outcome.get("barris:0").error == "InferenceClientError"
+    assert outcome.get("kael:0").ok and outcome.get("marta:0").ok
+
+
+async def test_chunks_respect_batch_size():
+    seen: list[int] = []
+
+    class Counting(EchoInference):
+        async def generate(self, messages, **kwargs):
+            seen.append(len(messages))
+            return await super().generate(messages, **kwargs)
+
+    coord = BatchCoordinator(Counting(), batch_size=3)
+    await coord.run(0, [_req(f"a{i}") for i in range(7)])
+    assert len(seen) == 7
+
+
+async def test_composition_is_sorted_by_agent():
+    order: list[str] = []
+
+    class Recording(EchoInference):
+        async def generate(self, messages, **kwargs):
+            order.append(messages[-1]["content"])
+            return await super().generate(messages, **kwargs)
+
+    coord = BatchCoordinator(Recording(), batch_size=2)
+    await coord.run(0, [_req("marta"), _req("barris"), _req("kael")])
+    assert order[:2] == ["barris", "kael"]  # first chunk sorted
+
+
+async def test_batched_equals_serial_for_fixed_seed():
+    requests = [_req(a) for a in ("kael", "barris", "marta")]
+
+    async def serial():
+        return {
+            r.request_id: await EchoInference().generate(list(r.messages))
+            for r in sorted(requests, key=lambda r: r.agent_id)
+        }
+
+    batched = await BatchCoordinator(EchoInference(), batch_size=2).run(0, requests)
+    serial_out = await serial()
+    assert {k: v.content for k, v in batched.items.items()} == {
+        k: v.content for k, v in serial_out.items()
+    }

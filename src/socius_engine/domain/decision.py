@@ -145,6 +145,7 @@ class ActivationPlan(BaseModel):
     active: tuple[NonEmpty, ...] = ()
     deferred: tuple[NonEmpty, ...] = ()
     stats: dict[str, int] = Field(default_factory=dict)
+    reasons: dict[str, str] = Field(default_factory=dict)  # why each agent is ACTIVE/deferred
 
 
 class BatchResult(BaseModel):
@@ -255,6 +256,7 @@ class TickReport(BaseModel):
     conflicts: dict[str, int] = Field(default_factory=dict)
     cognitive_active: int = 0
     deferred_turns: int = 0
+    activation_ratio: float = 0.0
     batch_partial_failures: int = 0
     dispatch_failures: int = 0
     batch_ids: tuple[str, ...] = ()

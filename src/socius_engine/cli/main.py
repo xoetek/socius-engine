@@ -11,6 +11,7 @@ import typer
 from .. import __version__
 from .commands.conflict_test import conflict_test
 from .commands.db import app as db_app
+from .commands.gen_world import gen_world
 from .commands.init_world import init_world
 from .commands.run import run
 
@@ -40,3 +41,4 @@ app.add_typer(db_app, name="db")
 app.command(name="init-world")(init_world)
 app.command(name="run")(run)
 app.command(name="conflict-test")(conflict_test)
+app.command(name="gen-world")(gen_world)

@@ -564,3 +564,56 @@ ruff check . / ruff format --check                → clean (89 files)
 mypy --strict … domain graph orchestrator inference → Success (42 files)
 make audit                                        → 0 fail, 8 warn, 6 info
 ```
+
+---
+
+## Round 14 — M6 gate (T1 activation, T2 batching, T3 scale, T4 CI)
+
+**M6-T1 selective activation** — `orchestrator/activation.py` scores each agent from event
+priority, task-due proximity, mood delta, proximity and silence; `next_think_tick` scheduling is
+implicit in `last_think_tick`, and the anti-starvation floor is **staggered per agent**
+(`crc32(agent) % max_silence_ticks`) so wake-ups spread instead of firing on one tick.
+`cognitive_budget` caps the ACTIVE set, `ActivationPlan.reasons` records why, and
+`TickReport.activation_ratio` exposes the ratio. Signals come from
+`graph/cypher/read/activation_signals.cypher` via `GraphRepository.activation_signals`; without
+telemetry the scheduler degrades to the configured default state (so `socius run` still works
+without a graph).
+
+Tests (`tests/unit/test_activation_signals.py`, 10): each signal, anti-starvation, ASLEEP wake-up,
+determinism under reordered input, budget cap, higher score wins under a cap, ratio.
+
+**M6-T2 batching** — `orchestrator/batching.py`: requests sorted by `agent_id`, chunked by
+`batch_size`, gathered concurrently, results mapped **by `request_id`**, failure isolated per item,
+`BatchOutcome.batch_id` recorded.
+Tests (`tests/unit/test_batching.py`, 6): id mapping, out-of-order completion, partial failure,
+chunking, sorted composition, `batched == serial` for a fixed seed.
+
+**M6-T3 scale** — `socius gen-world` (`simulation/worldgen.py`, deterministic), measured on this
+machine with Neo4j 5.26 in Docker and the **mock** inference backend:
+
+| agents | passes | wall | ACTIVE ratio | calls/tick | p95 tick | degraded |
+|---|---|---|---|---|---|---|
+| 200 | 10 | 4.8 s | 5.0 % | 10.0 | 464 ms | 0 |
+| 1000 | 100 | **371 s (6.2 min)** | 14.9 % | 148.9 | 4 689 ms | 0 |
+
+Honest scope: this measures orchestration + graph cost, **not model latency** (mock backend, no
+LLM). With a real 1 500 ms LLM the wall clock would be dominated by inference; the 30-minute target
+is therefore *not* claimed on real models. Hardware: Apple silicon (arm64) MacBook, Docker Desktop
+29.9.2 VM.
+
+**M6-T4 CI** — `.github/workflows/ci.yml` now runs `lint`, `typecheck`, `unit`, **`integration`**
+(testcontainers), **`concurrency`** (6×20) and **`audit`**. *A run URL cannot be produced from this
+sandbox: CI executes only after a push to GitHub, which is your action.*
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 167 passed
+uv run pytest tests/integration                   → 37 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff check . / ruff format --check                → clean (95 files)
+mypy --strict … domain graph orchestrator inference → Success (43 files)
+make audit                                        → 0 fail, 7 warn, 6 info
+```
+
+Bug found while measuring: the first scale run reported `active_ratio=1.0` because the metric
+divided by *turn reports* (only ACTIVE agents produce one). Denominator corrected to
+`agents × passes`; the residual is a genuine activation result, not a measurement artefact.

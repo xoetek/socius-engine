@@ -205,6 +205,21 @@ class GraphRepository:
             )
             return [dict(record) async for record in result]
 
+    async def activation_signals(self, tick: int) -> list[dict[str, Any]]:
+        """Per-agent activation inputs for one tick (M6-T1), one bounded read per agent."""
+        query = "MATCH (a:Agent) RETURN a.key AS agent ORDER BY a.key"
+        async with self.session() as session:
+            result = await session.run(query)
+            keys = [record["agent"] async for record in result]
+            rows: list[dict[str, Any]] = []
+            for key in keys:
+                record = await (
+                    await session.run(read_query("activation_signals"), agent_key=key, tick=tick)
+                ).single()
+                if record is not None:
+                    rows.append(dict(record))
+            return rows
+
     async def run_check(self, name: str) -> list[dict[str, Any]]:
         """Run a consistency check (C01..C14); returns the offending rows (empty = pass)."""
         params: Mapping[str, Any] = (

@@ -6,7 +6,8 @@ ContextBuilder / MemorySynthesizer / ConsistencyChecker land in M5/M8.
 
 from __future__ import annotations
 
-from .activation import ActivationScheduler
+from .activation import ActivationScheduler, AgentSignals
+from .batching import BatchCoordinator, BatchItem, BatchOutcome, BatchRequest
 from .conflict_suite import SCENARIOS as CONFLICT_SCENARIOS
 from .context_builder import S1_BUDGET, S2_BUDGET, BuiltContext, ContextBuilder
 from .event_queue import EventQueue
@@ -20,6 +21,11 @@ __all__ = [
     "CONFLICT_SCENARIOS",
     "ActionExecutor",
     "ActivationScheduler",
+    "AgentSignals",
+    "BatchCoordinator",
+    "BatchItem",
+    "BatchOutcome",
+    "BatchRequest",
     "EventQueue",
     "GrammarValidator",
     "SemanticValidator",

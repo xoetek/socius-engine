@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC
 from pathlib import Path
 
 from socius_engine.domain import WorldFixture
@@ -70,6 +71,27 @@ async def _seed(driver):
     await MigrationRunner(driver).apply()
     fixture = WorldFixture.model_validate(json.loads(WORLD.read_text(encoding="utf-8")))
     await load_fixture(driver, fixture)
+
+
+def _activate_all(queue, tick: int = 0) -> None:
+    """Give every agent an event so activation marks them ACTIVE (M6-T1 signals)."""
+    import uuid
+    from datetime import datetime
+
+    from socius_engine.domain import ObservationEvent
+
+    for agent in AGENTS:
+        queue.ingest(
+            ObservationEvent(
+                event_id=uuid.uuid4(),
+                session_id="run:42",
+                tick_id=tick,
+                occurred_at=datetime.now(UTC),
+                kind="AGENT_SPEECH",
+                source="adapter",
+                actor_id=agent,
+            )
+        )
 
 
 def _runner(driver, responses, tmp_path):
@@ -253,10 +275,12 @@ async def test_commands_are_dispatched_to_the_adapter(seeded, tmp_path):
 
     runner, repo = _runner(seeded, [_decision(a) for a in AGENTS], tmp_path)
     env = RecordingAdapter()
+    queue = EventQueue()
+    _activate_all(queue)
     trace = TraceWriter(tmp_path / "t.jsonl")
     engine = TickEngine(
         adapter=env,
-        event_queue=EventQueue(),
+        event_queue=queue,
         trace=trace,
         session_seed=42,
         agents=AGENTS,
@@ -324,10 +348,12 @@ async def test_adapter_failure_degrades_tick_not_crash(seeded, tmp_path):
 
     runner, repo = _runner(seeded, [_decision(a) for a in AGENTS], tmp_path)
     env = ExplodingAdapter()
+    queue = EventQueue()
+    _activate_all(queue)
     trace = TraceWriter(tmp_path / "t.jsonl")
     engine = TickEngine(
         adapter=env,
-        event_queue=EventQueue(),
+        event_queue=queue,
         trace=trace,
         session_seed=42,
         agents=AGENTS,

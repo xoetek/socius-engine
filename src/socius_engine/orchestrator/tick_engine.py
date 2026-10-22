@@ -8,6 +8,7 @@ M3–M5; the loop structure, RNG and trace format are established and determinis
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 from ..domain import (
     ActivationPlan,
@@ -51,6 +52,8 @@ class TickEngine:
         self.repository = repository
         self.writer = writer
         self.turn_runner = turn_runner
+        self._states: dict[str, CognitiveState] = {}
+        self.signal_errors: list[str] = []
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
@@ -64,7 +67,8 @@ class TickEngine:
         events = await self.event_queue.freeze(tick_id)
 
         # ACTIVATE (deterministic, no LLM)
-        plan = self.scheduler.activate(self.agents, None, events, tick_id)
+        signals = await self._signals(tick_id)
+        plan = self.scheduler.activate(self.agents, self._states, events, tick_id, signals=signals)
         turn_order = sorted(plan.active, key=lambda agent: rand_key(rng_seed, agent))
 
         graph_version_before = await self._graph_version()
@@ -111,6 +115,7 @@ class TickEngine:
             conflicts={},
             cognitive_active=len(turn_order),
             deferred_turns=len(plan.deferred),
+            activation_ratio=round(len(turn_order) / max(1, len(self.agents)), 4),
             batch_partial_failures=0,
             batch_ids=(),
             dispatch_failures=dispatch_failures,
@@ -159,6 +164,28 @@ class TickEngine:
         report: AgentTurnReport = result.report
         command: DispatchCommand | None = result.command
         return report, command
+
+    async def _signals(self, tick: int) -> dict[str, Any]:
+        """Per-agent activation inputs, read from the graph when a repository is attached."""
+        if self.repository is None:
+            return {}
+        try:
+            rows = await self.repository.activation_signals(tick)  # type: ignore[attr-defined]
+        except Exception as exc:
+            self.signal_errors.append(repr(exc))
+            return {}
+        from .activation import AgentSignals
+
+        out: dict[str, Any] = {}
+        for row in rows:
+            key = str(row.get("agent"))
+            out[key] = AgentSignals(
+                last_think_tick=int(row.get("last_think_tick") or 0),
+                task_due_in=row.get("task_due_in"),
+                mood_delta=float(row.get("mood_delta") or 0.0),
+                co_located=int(row.get("co_located") or 0),
+            )
+        return out
 
     async def _graph_version(self) -> int:
         if self.repository is None:
