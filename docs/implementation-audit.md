@@ -205,6 +205,10 @@ Delayed headers now abort at 0.101 s (was 0.502 s); body stalls at 0.101 s; a fa
 
 **M4 is done.** The active contract is now the **M5 gate** in `next-gate.md` (turn pipeline wiring, context builder/budget, System 2, task lifecycle). `session()` privacy, maintenance Cypher and M6+ remain open.
 
+### Round 11 — M5 re-audit (commit `983f621`)
+
+143 unit/contract/e2e, 32 integration, 6 concurrency pass; ruff/mypy/audit clean. T4/T5 pass. Three gaps: **T1** no dispatch (`ActionExecutor` unused, `TickReport.commands` empty) and uncaught inference errors; **T2** S2 budget not enforced on the real S2 path (synthesizer’s own renderer), `mode` doesn’t select a budget; **T3** no single-flight guard, unretrieved task exceptions, synthetic `WAIT` commit instead of the reflection action, evidence resolution stubbed. README corrected to partial.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

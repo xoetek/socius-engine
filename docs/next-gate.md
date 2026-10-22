@@ -22,8 +22,9 @@ Implement, per `ACTIVE` agent, in the tick's deterministic order:
 2. `ContextBuilder` render under the 1 200-token budget (M5-T2);
 3. `InferenceClient.generate` (System 1) with the negotiated structured mode;
 4. `GrammarValidator` + `SemanticValidator` (M3 code) including the repair loop (≤2);
-5. `TransactionGatekeeper` commit (lease/version/idempotency) and `ActionExecutor` dispatch;
-6. on exhausted retries: deterministic `WAIT`, `degraded=true`, **no graph write**.
+5. `TransactionGatekeeper` commit (lease/version/idempotency) and **`ActionExecutor.to_command` dispatch** — `TickReport.commands` must carry one command per committed turn and the adapter must receive it;
+6. on exhausted retries **or an inference/transport failure** (`InferenceClientError`, `CapabilityError`): deterministic `WAIT`, `degraded=true`, **no graph write**, tick continues;
+7. the inference seed must include the agent key, not only the tick.
 
 `ROUTINE`/`ASLEEP` agents stay non-LLM. `socius run` must attach repository + writer so the demo writes to Neo4j.
 
@@ -33,13 +34,13 @@ Implement, per `ACTIVE` agent, in the tick's deterministic order:
 
 Add `orchestrator/context_builder.py`: deterministic rendering of the retrieved subgraph into sections `AGENT`, `RELACJE`, `PRAWDA`, `PRZEKONANIA`, `ZADANIA`, `ZDARZENIA`, with provenance (`vis=`, `src=`, `tick=`). Ordering and truncation priority must be deterministic.
 
-**Acceptance:** unit tests with a synthetic oversized graph: rendered `estimate_tokens ≤ 1200` for S1 and `≤ 3200` for S2; truncation drops farthest/stalest first; two runs produce byte-identical context; no `SECRET`/unauthorised fact appears (visibility test). Record the token count in `AgentTurnReport`/trace.
+**Acceptance:** unit tests with a synthetic oversized graph: rendered `estimate_tokens ≤ 1200` for S1 and `≤ 3200` **on the actual S2 path** (the synthesizer must not use its own unbounded 60-node renderer); truncation drops farthest/stalest first; two runs produce byte-identical context; no `SECRET`/unauthorised fact appears (visibility test). Record the token count in `AgentTurnReport`/trace.
 
 ## M5-T3. System 2 narrator
 
 `orchestrator/synthesizer.py` + a worker: every `n` ticks (config) or after `k` new facts, run System 2 on a **snapshot**, produce a `System2Proposal` (reflection/task proposal), validate it with the same validators, commit it through the gatekeeper (never direct writes). The tick loop must never await it.
 
-**Acceptance:** test proving the tick wall time is unchanged when S2 runs; S2 proposal rejected if it tries a world-truth write; cadence test; no unvalidated write path.
+**Acceptance:** test proving the tick wall time is unchanged when S2 runs; S2 proposal rejected if it tries a world-truth write; cadence test; **single in-flight S2** (second `maybe_spawn` while one runs is skipped, not a second task); task exceptions are caught/logged (no “Task exception was never retrieved”); the committed action is the reflection/`validated_actions_for(proposal)`, not a synthetic `WAIT`; evidence keys resolve to existing nodes (or the limitation is documented).
 
 ## M5-T4. Task lifecycle
 
@@ -226,3 +227,20 @@ Re-ran on 3.11: 26 inference tests, 126 unit/contract/e2e, `ruff`/`mypy` (infere
 | T2–T6 | **pass** | unchanged; 31 inference / 131 total tests; ruff/mypy/audit clean |
 
 **M4 accepted.** M5 gate is now the active contract.
+
+
+---
+
+## Round 11 audit (commit `983f621`)
+
+Re-ran on 3.11 with Docker: 143 unit/contract/e2e, 32 integration, 6 concurrency (120 runs), ruff/mypy/audit clean.
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| M5-T1 turn pipeline | **partial** | pipeline commits and degrades correctly (integration tests), but `TurnRunner.executor` is **never used** — no `DispatchCommand`, `TickReport.commands` empty, adapter receives nothing; `InferenceClientError`/`CapabilityError` are not caught, so a provider outage aborts the tick; inference seed is `tick_id` only (same for every agent) |
+| M5-T2 context budget | **partial** | S1 ≤1200 enforced and tested; `mode="S2"` does not change the budget (constructor only), and the synthesizer bypasses `ContextBuilder` entirely with `_render` (60 nodes, no token check), so the 3 200 budget is not enforced on the real S2 path; no SECRET/OWNER leakage test in the builder |
+| M5-T3 System 2 | **partial** | cadence/TRUTH_FACT refusal/non-blocking spawn are tested, but: no busy guard (overlapping S2 tasks possible); `create_task(_run_silently)` swallows nothing — exceptions are unretrieved; the commit path builds a synthetic `WAIT` decision instead of the reflection action (`validated_actions_for`/`build_turn` unused); `proposal_evidence_resolves` returns `bool(keys)` without checking the graph |
+| M5-T4 task FSM | **pass** | open→in_progress commit; illegal transition rejected with no write (integration) |
+| M5-T5 S2 endpoint | **pass** | `:8081` service, env, compose, README, thesis 3.8 + DOCX updated |
+
+**M5 stays partial.** The dispatch gap alone means the environment never receives an action, regardless of what is committed to the graph.
