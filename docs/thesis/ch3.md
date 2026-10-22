@@ -4,7 +4,7 @@
 
 Projektowana architektura jest podzielona na cztery warstwy o wyraźnie rozdzielonych odpowiedzialnościach: warstwę interfejsu i środowiska, deterministyczny rdzeń orkiestracji, warstwę wnioskowania oraz warstwę trwałego składowania. Podział ten wynika wprost z analizy z rozdziału 2: model językowy jest zawodny i niedeterministyczny, dlatego nie może uczestniczyć w zarządzaniu stanem, a środowisko zewnętrzne nie może mieć bezpośredniego dostępu do bazy. Jedyne połączenie między probabilistyczną a deterministyczną częścią systemu prowadzi przez kontrakt danych i walidację.
 
-Tabela 3.4. Warstwy architektury i kierunek przepływu
+Tabela 3.1. Warstwy architektury i kierunek przepływu
 
 | Warstwa | Zawartość | Przepływ |
 |---|---|---|
@@ -21,9 +21,9 @@ Projekt opiera się na pięciu zasadach, które są konsekwentnie egzekwowane w 
 - **ograniczone zasoby** — kontekst, liczba wywołań modelu, rozmiar partii, czas tury i liczba prób są ograniczone z góry;
 - **I/O na brzegu** — środowisko, interfejs użytkownika i transport są adapterami; rdzeń nie zna silnika gry ani formatu klienta.
 
-Konsekwencją jest architektura typu headless: system jest biblioteką i narzędziem wiersza poleceń, a nie aplikacją z wbudowanym interfejsem graficznym. System nie zawiera również silnika inferencji: nie ładuje wag, nie zarządza pamięcią GPU i nie zna formatu GGUF. Warstwa modeli jest klientem zewnętrznego dostawcy zgodnego z interfejsem OpenAI — lokalnego (llama.cpp, vLLM, Ollama) albo chmurowego. Dostawca jest elementem środowiska wdrożenia, a nie częścią dostarczanego rdzenia. Integrator dostarcza adapter środowiska, który tłumaczy obserwacje i komendy między światem a rdzeniem. Rozszerzalność jest przy tym właściwością bieżącej architektury, a nie etapem prac: podmiana adaptera, dostawcy modelu czy warstwy interfejsu nie wymaga zmian w rdzeniu, ponieważ każdy z tych elementów jest osadzony za własnym portem. Tabela 3.1 zestawia komponenty systemu wraz z ich odpowiedzialnością i wymaganiami, które realizują.
+Konsekwencją jest architektura typu headless: system jest biblioteką i narzędziem wiersza poleceń, a nie aplikacją z wbudowanym interfejsem graficznym. System nie zawiera również silnika inferencji: nie ładuje wag, nie zarządza pamięcią GPU i nie zna formatu GGUF. Warstwa modeli jest klientem zewnętrznego dostawcy zgodnego z interfejsem OpenAI — lokalnego (llama.cpp, vLLM, Ollama) albo chmurowego. Dostawca jest elementem środowiska wdrożenia, a nie częścią dostarczanego rdzenia. Integrator dostarcza adapter środowiska, który tłumaczy obserwacje i komendy między światem a rdzeniem. Rozszerzalność jest przy tym właściwością bieżącej architektury, a nie etapem prac: podmiana adaptera, dostawcy modelu czy warstwy interfejsu nie wymaga zmian w rdzeniu, ponieważ każdy z tych elementów jest osadzony za własnym portem. Tabela 3.2 zestawia komponenty systemu wraz z ich odpowiedzialnością i wymaganiami, które realizują.
 
-Tabela 3.1. Komponenty systemu i ich odpowiedzialność
+Tabela 3.2. Komponenty systemu i ich odpowiedzialność
 | Komponent | Odpowiedzialność | Wymagania |
 |---|---|---|
 | Silnik tury (TickEngine) | realizacja automatu tury, limity czasu, ziarna, zatwierdzanie tury | WF_01, WN_01, WN_07 |
@@ -50,7 +50,7 @@ Warstwa interfejsu wykorzystuje framework FastAPI oraz bibliotekę Pydantic w we
 
 Jako bazę danych wybrano Neo4j w wersji 5 w trybie Community, uruchamianą w kontenerze Docker. Wybór jest podyktowany dojrzałością języka Cypher, wsparciem dla modelu Labeled Property Graph, transakcyjnością ACID oraz dostępnością ograniczeń i indeksów. Alternatywą braną pod uwagę był Memgraph, oferujący wyższą przepustowość zapisów i zgodność z Cypherem, jednak mniejsza dojrzałość ekosystemu oraz różnice w dialekcie DDL przesądziły o wyborze Neo4j jako celu podstawowego. Warstwa dostępu do bazy została zaprojektowana tak, aby różnice dialektu były izolowane w jednym module, co umożliwia późniejszą podmianę silnika.
 
-Tabela 3.2. Porównanie rozważanych modeli przechowywania wiedzy
+Tabela 3.3. Porównanie rozważanych modeli przechowywania wiedzy
 | Kryterium | Neo4j (LPG) | Memgraph (LPG) | RDBMS | Baza wektorowa |
 |---|---|---|---|---|
 | Reprezentacja relacji | krawędź jako obiekt pierwszej klasy z własnościami | jak w Neo4j | tabele pośredniczące i klucze obce | brak jawnej relacji |
@@ -62,7 +62,7 @@ Tabela 3.2. Porównanie rozważanych modeli przechowywania wiedzy
 
 Warstwa wnioskowania została zaprojektowana jako niezależna od dostawcy modelu. Wybór między modelem lokalnym a API należy do integratora i jest wyłącznie kwestią konfiguracji: oba warianty korzystają z tego samego kontraktu, a różnią się konsekwencjami w zakresie opóźnienia, determinizmu, prywatności i kosztu. W środowisku pomiarowym dostawcą jest serwer llama.cpp udostępniający interfejs zgodny z OpenAI, co pozwala uruchamiać modele w formacie GGUF w kwantyzacji 4-bitowej zarówno na procesorze, jak i na karcie graficznej. Alternatywnym dostawcą może być vLLM, oferujący ciągłe przetwarzanie wsadowe i ponowne wykorzystanie pamięci podręcznej prefiksu. Obaj dostawcy są ukryci za wspólnym interfejsem, dzięki czemu rdzeń nie zależy od konkretnego rozwiązania.
 
-Tabela 3.3. Porównanie dostawców inferencji
+Tabela 3.4. Porównanie dostawców inferencji
 | Kryterium | llama.cpp | vLLM | Dostawca zdalny |
 |---|---|---|---|
 | Format wag | GGUF, kwantyzacja 4-bitowa | Safetensors, kwantyzacja serwera | zależny od dostawcy |
@@ -76,7 +76,7 @@ Tabela 3.3. Porównanie dostawców inferencji
 
 Model danych opiera się na grafie właściwości. Węzły reprezentują byty świata (agentów, lokacje, fakty, zadania, zdarzenia), a krawędzie — relacje o własnościach. Kluczową decyzją projektową jest rozdzielenie trzech kategorii wiedzy: prawdy świata, przekonań agenta oraz twierdzeń pochodzących z modelu. Dzięki temu informacja wygenerowana przez model nie staje się automatycznie faktem, a agent może mieć przekonanie sprzeczne z rzeczywistością, co jest naturalne w symulacji i pozwala wykrywać zatrucie pamięci.
 
-Tabela 3.4. Etykiety węzłów i ich znaczenie
+Tabela 3.5. Etykiety węzłów i ich znaczenie
 | Etykieta | Reprezentuje | Najważniejsze własności |
 |---|---|---|
 | Agent | postać symulacji | identyfikator, nazwa, profil, nastrój, energia, stan poznawczy, wersja |
@@ -86,7 +86,7 @@ Tabela 3.4. Etykiety węzłów i ich znaczenie
 | Event | zdarzenie w świecie | identyfikator, tura, typ, opis, lokalizacja |
 | Contradiction | wykryta sprzeczność wymagająca rozstrzygnięcia | identyfikator, typ, dowody, status |
 
-Tabela 3.5. Najważniejsze typy relacji
+Tabela 3.6. Najważniejsze typy relacji
 | Relacja | Znaczenie | Własności |
 |---|---|---|
 | LOCATED_IN | agent przebywa w lokacji | od tury, wersja |
@@ -100,7 +100,7 @@ Tabela 3.5. Najważniejsze typy relacji
 
 Widoczność wiedzy jest realizowana przez własność określającą zakres dostępu oraz przez krawędzie przekonań. Agent widzi wyłącznie fakty publiczne oraz te, do których prowadzi ścieżka przekonania lub obserwacji. Wartości widoczności przedstawia tabela 3.6. Filtrowanie odbywa się w zapytaniu Cypher, a nie w promptcie, co oznacza, że dane niedozwolone w ogóle nie opuszczają bazy.
 
-Tabela 3.6. Poziomy widoczności wiedzy
+Tabela 3.7. Poziomy widoczności wiedzy
 | Wartość | Znaczenie | Przykład |
 |---|---|---|
 | PUBLIC | informacja jawna dla wszystkich | lokalizacja targu, ceny towarów |
@@ -111,31 +111,7 @@ Tabela 3.6. Poziomy widoczności wiedzy
 
 Model przewiduje również wersjonowanie i znaczniki czasu. Każdy modyfikowalny węzeł i każda relacja mają numer wersji podnoszony przy zapisie, co jest podstawą weryfikacji optymistycznej. Fakty są append-only: nowa informacja nie nadpisuje starej, lecz unieważnia ją czasowo, dzięki czemu historia pozostaje odtwarzalna. Ograniczenia i indeksy są zdefiniowane w migracjach: zapewniają unikalność identyfikatorów, istnienie wymaganych własności oraz wydajne wyszukiwanie agentów wymagających aktywacji, zadań wymagających realizacji i zdarzeń z określonego przedziału tur.
 
-Tabela 3.5. Ontologia grafu: typy węzłów i krawędzie
-
-| Typ węzła | Rola | Najważniejsze właściwości |
-|---|---|---|
-| `Agent` | uczestnik symulacji | `status`, `cognitive_state`, `next_think_tick`, `mood`, `energy` |
-| `Location` | miejsce | `kind`, `region`, `discovered` |
-| `Fact` | asercja o świecie lub przekonanie | `truth` (`objective`/`claim`), `status`, `valid_from_tick`, `visibility`, `confidence` |
-| `Task` | jednostka pracy | `status`, `priority`, `assignee_key`, `due_tick` |
-| `Event` | niezmienny log | `kind`, `tick`, `summary`, `dispatch_state` |
-| `Item` | przedmiot | `kind`, `value`, `portable` |
-
-| Krawędź | Znaczenie |
-|---|---|
-| `LOCATED_IN` | agent w lokacji (dokładnie jedna otwarta) |
-| `KNOWS` / `KNOWS_ABOUT` | relacja międzyludzka / przekonanie agenta o fakcie |
-| `PERCEIVED` | bezpośrednia obserwacja (proveniencja wiedzy) |
-| `ASSIGNED_TO` | przypisanie zadania |
-| `PARTICIPATED_IN` / `OCCURRED_AT` / `PRODUCED` | udział w zdarzeniu, miejsce zdarzenia, pochodzenie faktu |
-| `` `MA_DŁUG` `` | projekcja aktywnego faktu długu |
-
-### 3.4. Deterministyczny orkiestrator i cykl tury
-
-Tura jest podstawową jednostką czasu symulacji i jednocześnie jednostką spójności. Jej przebieg jest zdefiniowany jako automat o następujących stanach: obserwacja, aktywacja, odczyt, wnioskowanie, walidacja, zatwierdzenie i dyspozycja. Nowością względem klasycznego potoku RAG jest wydzielenie etapu aktywacji, który decyduje, którzy agenci w ogóle wymagają wnioskowania, oraz etapu partii, który grupuje decyzje w jedno wywołanie dostawcy.
-
-Tabela 3.6. Automat stanów tury
+Tabela 3.8. Automat stanów tury
 
 | Stan | Wejście | Przejście |
 |---|---|---|
@@ -153,7 +129,7 @@ Planista aktywacji klasyfikuje każdego agenta do jednego z trzech stanów. Stan
 
 Budżet tury jest ustalany przed rozpoczęciem wnioskowania i obejmuje liczbę wywołań, liczbę tokenów oraz czas ścienny. Przekroczenie budżetu wywołuje kontrolowaną degradację: najpierw deferowanie najniżej ocenionych agentów, następnie obniżenie ich stanu do ROUTINE, a w ostateczności akcję oczekiwania z oznaczeniem tury jako zdegradowanej. Żaden z tych kroków nie modyfikuje grafu w sposób częściowy.
 
-Tabela 3.7. Budżety tury w profilu symulacji wioski
+Tabela 3.9. Budżety tury w profilu symulacji wioski
 | Parametr | Wartość | Cel |
 |---|---|---|
 | Maksymalna liczba wywołań modelu | 160 na turę | ograniczenie kosztu i czasu |
@@ -169,7 +145,7 @@ Spójność jest realizowana przez cztery mechanizmy działające jednocześnie.
 
 Konflikt jest wykrywany przed zatwierdzeniem i rozstrzygany według jawnej polityki zależnej od rodzaju zmiany, co przedstawia tabela 3.8. Polityki są deterministyczne i niezależne od modelu językowego, dzięki czemu wynik konfliktu jest przewidywalny i testowalny.
 
-Tabela 3.8. Polityki rozwiązywania konfliktów
+Tabela 3.10. Polityki rozwiązywania konfliktów
 | Rodzaj konfliktu | Polityka | Wynik przegranego |
 |---|---|---|
 | Zmiana lokalizacji tego samego agenta | wygrywa zapis zatwierdzony jako pierwszy w turze; obowiązuje niezmiennik jednej otwartej krawędzi | błąd konfliktu wersji |
@@ -223,7 +199,7 @@ Kontekst dla Systemu 1 jest budowany deterministycznie z podgrafu ego-centryczne
 
 Ograniczenie generacji odbywa się na poziomie dekodowania i zależy od możliwości dostawcy. Jeżeli dostawca obsługuje dekodowanie ograniczone gramatyką, otrzymuje gramatykę wyprowadzoną ze schematu JSON, co gwarantuje poprawność składniową odpowiedzi niezależnie od jakości modelu. W przeciwnym razie składnia jest wymuszana wyłącznie przez walidację i pętlę naprawy, a odsetek poprawnych struktur jest raportowany dla danego dostawcy. Gramatyka nie gwarantuje poprawności semantycznej, dlatego walidacja opisana w podrozdziale 3.6 pozostaje konieczna niezależnie od trybu.
 
-Tabela 3.9. Budżety kontekstu i generacji
+Tabela 3.11. Budżety kontekstu i generacji
 | Element | System 1 | System 2 |
 |---|---|---|
 | Maksymalny kontekst | 1200 tokenów | 3200 tokenów |
@@ -238,9 +214,9 @@ Tabela 3.9. Budżety kontekstu i generacji
 
 System można wdrożyć na jednym hoście — lokalnie lub na serwerze brzegowym — albo w modelu hybrydowym, w którym część lub wszystkie wywołania modeli realizuje dostawca API. Minimalny zestaw systemu obejmuje bazę grafową oraz adres dostawcy modeli; w profilu referencyjnym dostawcą jest lokalny serwer inferencji uruchamiany w osobnym kontenerze, który jest elementem środowiska pomiarowego, a nie częścią rdzenia. Role Systemu 1 i Systemu 2 mają **osobne endpointy** (domyślnie `:8080` i `:8081`), ponieważ jeden proces serwera inferencji obsługuje jeden model; konfiguracja, plik compose i dokumentacja używają tych samych dwóch adresów. Interfejs API i opcjonalna przeglądarka śladów są uruchamiane tylko wtedy, gdy są potrzebne. Konfiguracja w pełni lokalna spełnia wymóg trybu offline z WN_05 i jest używana jako profil referencyjny w pomiarach, ponieważ eliminuje wpływ sieci zewnętrznej.
 
-Profil referencyjny, nazwany thesis-local, korzysta wyłącznie z modeli lokalnych i ma zablokowany ruch wychodzący. Profil integrator-hybrid dopuszcza zdalny model narratora przy lokalnym modelu decyzyjnym, a profil integrator-cloud oba modele zdalne. Wszystkie trzy profile są poprawnymi wdrożeniami tego samego rdzenia; profil lokalny jest punktem odniesienia w pomiarach, a warianty z API nie są w nich używane, ponieważ wprowadzają zależność od sieci, dostawcy i wersji modelu. Tabela 3.10 zestawia parametry profili.
+Profil referencyjny, nazwany thesis-local, korzysta wyłącznie z modeli lokalnych i ma zablokowany ruch wychodzący. Profil integrator-hybrid dopuszcza zdalny model narratora przy lokalnym modelu decyzyjnym, a profil integrator-cloud oba modele zdalne. Wszystkie trzy profile są poprawnymi wdrożeniami tego samego rdzenia; profil lokalny jest punktem odniesienia w pomiarach, a warianty z API nie są w nich używane, ponieważ wprowadzają zależność od sieci, dostawcy i wersji modelu. Tabela 3.12 zestawia parametry profili.
 
-Tabela 3.10. Profile uruchomieniowe
+Tabela 3.12. Profile uruchomieniowe
 | Profil | System 1 | System 2 | Ruch wychodzący | Zastosowanie |
 |---|---|---|---|---|
 | thesis-local | lokalny, 4-bit | lokalny, 4-bit | zablokowany | pomiary, weryfikacja, tryb offline |
@@ -250,9 +226,9 @@ Tabela 3.10. Profile uruchomieniowe
 
 ### 3.9. Podsumowanie decyzji projektowych
 
-Projekt realizuje wymagania z rozdziału 2 przez zestaw powiązanych decyzji. Tabela 3.11 zbiera je w formie skróconej, wskazując alternatywę braną pod uwagę i uzasadnienie wyboru. Zestawienie pełni rolę dokumentacji decyzji architektonicznych i ułatwia ocenę, dlaczego poszczególne elementy zostały rozwiązane właśnie w ten sposób.
+Projekt realizuje wymagania z rozdziału 2 przez zestaw powiązanych decyzji. Tabela 3.13 zbiera je w formie skróconej, wskazując alternatywę braną pod uwagę i uzasadnienie wyboru. Zestawienie pełni rolę dokumentacji decyzji architektonicznych i ułatwia ocenę, dlaczego poszczególne elementy zostały rozwiązane właśnie w ten sposób.
 
-Tabela 3.11. Zestawienie decyzji projektowych
+Tabela 3.13. Zestawienie decyzji projektowych
 | Decyzja | Alternatywa | Uzasadnienie | Wymaganie |
 |---|---|---|---|
 | rdzeń bez interfejsu graficznego | aplikacja monolityczna | rozdział odpowiedzialności i testowalność | WF_05 |
