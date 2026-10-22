@@ -30,16 +30,22 @@ CONFIGS = ("graphrag", "vector", "full")
 ABLATIONS = ("activation", "batching", "grammar")
 
 
-def _commit() -> str:
+def _git(*args: str) -> str:
     try:
-        return (
-            subprocess.run(
-                ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False
-            ).stdout.strip()
-            or "unknown"
-        )
+        return subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=False
+        ).stdout.strip()
     except OSError:
-        return "unknown"
+        return ""
+
+
+def _commit() -> str:
+    return _git("rev-parse", "--short", "HEAD") or "unknown"
+
+
+def _dirty() -> bool:
+    """A benchmark stamped on a dirty tree cannot be cited from the thesis."""
+    return bool(_git("status", "--porcelain"))
 
 
 def _hardware() -> str:
