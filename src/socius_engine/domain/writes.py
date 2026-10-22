@@ -53,6 +53,11 @@ class ValidatedTurn(BaseModel):
     agent_key: str = Field(min_length=1, max_length=80)
     graph_version: int = Field(ge=0)
     expected_versions: dict[str, int] = Field(default_factory=dict)  # "{label}:{key}" -> version
+    think_every: int = Field(5, ge=1)  # ticks until this agent is due again (next_think_tick)
+    # True = the graph_version must match exactly (the tick's first commit);
+    # False = later turns of the same tick share the tick's snapshot, so >= is enough.
+    # Correctness is still guarded per node by expected_versions (CAS).
+    strict_graph_version: bool = True
     actions: tuple[ValidatedAction, ...] = Field(default_factory=tuple)
 
     def expected_version(self, label: str, key: str) -> int:

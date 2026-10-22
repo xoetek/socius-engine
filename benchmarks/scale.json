@@ -1,0 +1,58 @@
+[
+ {
+  "agents": 200,
+  "passes": 10,
+  "wall_s": 4.91,
+  "seed_load_s": 0.5,
+  "active_turns": 100,
+  "agent_ticks": 2000,
+  "active_ratio": 0.05,
+  "calls_per_tick": 10.0,
+  "p50_tick_ms": 326,
+  "p95_tick_ms": 1559,
+  "degraded": 0,
+  "batch_ids_seen": 1
+ },
+ {
+  "agents": 200,
+  "passes": 100,
+  "wall_s": 45.58,
+  "seed_load_s": 0.03,
+  "active_turns": 2218,
+  "agent_ticks": 20000,
+  "active_ratio": 0.1109,
+  "calls_per_tick": 22.2,
+  "p50_tick_ms": 467,
+  "p95_tick_ms": 594,
+  "degraded": 0,
+  "batch_ids_seen": 1
+ },
+ {
+  "agents": 1000,
+  "passes": 10,
+  "wall_s": 15.22,
+  "seed_load_s": 0.28,
+  "active_turns": 505,
+  "agent_ticks": 10000,
+  "active_ratio": 0.0505,
+  "calls_per_tick": 50.5,
+  "p50_tick_ms": 1535,
+  "p95_tick_ms": 1686,
+  "degraded": 0,
+  "batch_ids_seen": 1
+ },
+ {
+  "agents": 1000,
+  "passes": 100,
+  "wall_s": 244.58,
+  "seed_load_s": 0.15,
+  "active_turns": 10910,
+  "agent_ticks": 100000,
+  "active_ratio": 0.1091,
+  "calls_per_tick": 109.1,
+  "p50_tick_ms": 2495,
+  "p95_tick_ms": 3014,
+  "degraded": 0,
+  "batch_ids_seen": 1
+ }
+]

@@ -369,3 +369,58 @@ async def test_adapter_failure_degrades_tick_not_crash(seeded, tmp_path):
     assert reports[0].status == "COMMIT"  # commits still happened
     assert reports[0].dispatch_failures == len(AGENTS)
     assert reports[0].degraded is True
+
+
+async def test_batched_tick_uses_batch_coordinator(seeded, tmp_path):
+    """M6-T2: the engine routes ACTIVE turns through the batch coordinator and records batch_ids."""
+    from socius_engine.orchestrator import BatchCoordinator
+
+    await _seed(seeded)
+    responses = [_decision(a) for _ in range(3) for a in AGENTS]
+    runner, repo = _runner(seeded, responses, tmp_path)
+    queue = EventQueue()
+    _activate_all(queue)
+    trace = TraceWriter(tmp_path / "t.jsonl")
+    engine = TickEngine(
+        adapter=NullAdapter(),
+        event_queue=queue,
+        trace=trace,
+        session_seed=42,
+        agents=AGENTS,
+        session_id="run:42",
+        repository=repo,
+        writer=Writer(seeded),
+        turn_runner=runner,
+        batcher=BatchCoordinator(runner.inference, batch_size=2),
+    )
+    await engine.adapter.initialize_world({}, seed=42)
+    reports = await engine.run(0, 1)
+    trace.close()
+
+    assert reports[0].batch_ids and reports[0].batch_ids[0].startswith("b0-")
+    assert reports[0].batch_partial_failures == 0
+    assert all(not a.degraded for a in reports[0].agents), [
+        (a.agent_id, a.fallback_reason) for a in reports[0].agents
+    ]
+    assert len(reports[0].commands) == len(AGENTS)
+
+
+async def test_think_clock_advances(seeded, tmp_path):
+    """M6-T1: a committed turn moves last_think_tick, so silence is not permanently saturated."""
+    await _seed(seeded)
+    runner, _ = _runner(seeded, [_decision("kael")], tmp_path)
+    before = await _last_think(seeded, "kael")
+    await runner.run("kael", 3)
+    after = await _last_think(seeded, "kael")
+    assert after == 3 and after > before
+
+
+async def _last_think(driver, key: str) -> int:
+    async with driver.session() as session:
+        record = await (
+            await session.run(
+                "MATCH (a:Agent {key:$k}) RETURN coalesce(a.last_think_tick,0) AS t", k=key
+            )
+        ).single()
+        assert record is not None
+        return int(record["t"])

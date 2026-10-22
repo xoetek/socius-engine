@@ -124,13 +124,16 @@ class TransactionGatekeeper:
         *,
         regenerate: Callable[[], Awaitable[GraphContext]] | None = None,
         actions: tuple[ValidatedAction, ...] | None = None,
+        strict_graph_version: bool = True,
     ) -> TurnResult:
         """Commit one turn.
 
         ``actions`` lets System 2 submit its own validated action set (a reflection event) instead
         of the System-1 mapping; both paths go through the same lease/version/idempotency guard.
         """
-        turn = self._to_validated_turn(ctx, decision, actions=actions)
+        turn = self._to_validated_turn(
+            ctx, decision, actions=actions, strict_graph_version=strict_graph_version
+        )
 
         for attempt in range(1, self.tx_attempts + 1):
             try:
@@ -148,7 +151,9 @@ class TransactionGatekeeper:
                     and attempt == 1
                 ):
                     ctx = await regenerate()
-                    turn = self._to_validated_turn(ctx, decision, actions=actions)
+                    turn = self._to_validated_turn(
+                        ctx, decision, actions=actions, strict_graph_version=strict_graph_version
+                    )
                     continue
                 raise TurnRejected(exc.code, policy=exc.policy) from exc
 
@@ -163,6 +168,7 @@ class TransactionGatekeeper:
         decision: AgentDecision,
         *,
         actions: tuple[ValidatedAction, ...] | None = None,
+        strict_graph_version: bool = True,
     ) -> ValidatedTurn:
         actions = actions if actions is not None else to_validated_actions(decision)
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
@@ -174,4 +180,5 @@ class TransactionGatekeeper:
             graph_version=ctx.graph_version,
             expected_versions=expected_versions,
             actions=actions,
+            strict_graph_version=strict_graph_version,
         )

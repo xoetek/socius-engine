@@ -13,7 +13,8 @@ gen-world:     ; uv run socius gen-world --agents 1000 --seed 42 --cognitive-rat
 
 # --- Simulation ---
 run:           ; uv run socius run --scenario demo --ticks 50 --seed 42 --out traces/
-run-scale:     ; uv run socius run --profile scale --ticks 100 --seed 42 --activation selective --batch-size 16 --out traces/scale-42
+run-scale:     ; uv run socius run --scenario scale --ticks 100 --seed 42 --batch-size 16 --out traces/scale-42
+bench-scale:   ; uv run python bench/scale.py --agents 200,1000 --passes 10,100 --out benchmarks/scale.json
 conflict-test: ; uv run socius conflict-test --suite all --seed 42 --repeat 20 --out traces/conflict-42 --json
 view:          ; uv run socius view traces/demo-42/trace.jsonl --tui
 replay:        ; uv run socius replay traces/demo-42/trace.jsonl --verify-checksums

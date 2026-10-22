@@ -73,6 +73,18 @@ def normalise_decision_payload(
 
 
 @dataclass
+class PreparedTurn:
+    """Everything needed to ask the model, without having asked it yet (enables batching)."""
+
+    agent_id: str
+    tick_id: int
+    context_id: UUID
+    ctx: GraphContext
+    context_tokens: int
+    messages: tuple[Mapping[str, str], ...]
+
+
+@dataclass
 class TurnResult:
     report: AgentTurnReport
     decision: AgentDecision | None = None
@@ -106,20 +118,44 @@ class TurnRunner:
         self.allowed_visibility = allowed_visibility
         self.session_seed = session_seed
 
-    async def run(
-        self, agent_id: str, tick_id: int, *, prefetched: str | None = None
-    ) -> TurnResult:
+    async def prepare(self, agent_id: str, tick_id: int) -> PreparedTurn:
+        """Retrieve + render only; no inference. Lets the engine batch the calls (M6-T2)."""
         ctx = await self.retriever.retrieve(
             agent_id, tick_id, allowed_visibility=self.allowed_visibility
         )
         tasks = await self.retriever.repository.open_tasks(agent_id)
         built = self.context_builder.build(ctx, agent_key=agent_id, tasks=tasks)
+        return PreparedTurn(
+            agent_id=agent_id,
+            tick_id=tick_id,
+            context_id=uuid4(),
+            ctx=ctx,
+            context_tokens=built.tokens,
+            messages=(
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": built.text},
+            ),
+        )
 
-        context_id = uuid4()
-        messages: list[Mapping[str, str]] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": built.text},
-        ]
+    async def run(
+        self, agent_id: str, tick_id: int, *, prefetched: str | None = None
+    ) -> TurnResult:
+        return await self.run_prepared(await self.prepare(agent_id, tick_id), prefetched=prefetched)
+
+    async def run_prepared(
+        self,
+        prepared: PreparedTurn,
+        *,
+        prefetched: str | None = None,
+        strict_graph_version: bool = True,
+    ) -> TurnResult:
+        agent_id = prepared.agent_id
+        tick_id = prepared.tick_id
+        ctx = prepared.ctx
+        context_id = prepared.context_id
+        built_tokens = prepared.context_tokens
+        built_text = prepared.messages[-1]["content"]
+        messages: list[Mapping[str, str]] = list(prepared.messages)
 
         attempts = 0
         last_errors: list[str] = []
@@ -148,7 +184,7 @@ class TurnRunner:
                         degraded=True,
                         fallback_reason=type(exc).__name__,
                         errors=(*last_errors, type(exc).__name__),
-                        context_tokens=built.tokens,
+                        context_tokens=built_tokens,
                         action_type="WAIT",
                     )
                 )
@@ -187,7 +223,7 @@ class TurnRunner:
                     {
                         "role": "user",
                         "content": (
-                            f"{built.text}\n\nREPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — "
+                            f"{built_text}\n\nREPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — "
                             f"code: {report.code.value} hint: {report.repair_hint}"
                         ),
                     },
@@ -202,13 +238,15 @@ class TurnRunner:
                     degraded=True,
                     fallback_reason=last_errors[-1] if last_errors else "invalid_output",
                     errors=tuple(last_errors),
-                    context_tokens=built.tokens,
+                    context_tokens=built_tokens,
                     action_type="WAIT",
                 )
             )
 
         try:
-            committed = await self.gatekeeper.commit_turn(ctx, decision)
+            committed = await self.gatekeeper.commit_turn(
+                ctx, decision, strict_graph_version=strict_graph_version
+            )
         except TurnRejected as exc:
             return TurnResult(
                 report=AgentTurnReport(
@@ -219,7 +257,7 @@ class TurnRunner:
                     degraded=True,
                     fallback_reason=exc.code.value,
                     errors=(exc.code.value,),
-                    context_tokens=built.tokens,
+                    context_tokens=built_tokens,
                     action_type=decision.action.type,
                 )
             )
@@ -242,7 +280,7 @@ class TurnRunner:
                 attempts=attempts,
                 degraded=False,
                 errors=tuple(last_errors),
-                context_tokens=built.tokens,
+                context_tokens=built_tokens,
                 action_type=decision.action.type,
             ),
             decision=decision,

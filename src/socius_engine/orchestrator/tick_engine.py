@@ -40,6 +40,7 @@ class TickEngine:
         writer: object | None = None,
         session_id: str | None = None,
         turn_runner: object | None = None,
+        batcher: object | None = None,
     ) -> None:
         self.adapter = adapter
         self.event_queue = event_queue
@@ -52,6 +53,7 @@ class TickEngine:
         self.repository = repository
         self.writer = writer
         self.turn_runner = turn_runner
+        self.batcher = batcher  # BatchCoordinator; None = serial turns
         self._states: dict[str, CognitiveState] = {}
         self.signal_errors: list[str] = []
 
@@ -73,14 +75,49 @@ class TickEngine:
 
         graph_version_before = await self._graph_version()
 
-        # Per-agent turn loop (deterministic order)
         reports: list[AgentTurnReport] = []
         commands: list[DispatchCommand] = []
-        for agent_id in turn_order:
-            turn_report, command = await self._turn(agent_id, tick_id, plan)
-            reports.append(turn_report)
-            if command is not None:
-                commands.append(command)
+        batch_ids: list[str] = []
+        batch_partial = 0
+
+        if self.batcher is not None and self.turn_runner is not None:
+            # Round 1: retrieve + render for every ACTIVE agent, then one batched inference pass.
+            prepared = []
+            for agent_id in turn_order:
+                if hasattr(self.turn_runner, "prepare"):
+                    prepared.append(await self.turn_runner.prepare(agent_id, tick_id))
+            if prepared:
+                from .batching import BatchRequest
+
+                outcome = await self.batcher.run(  # type: ignore[attr-defined]
+                    tick_id,
+                    [
+                        BatchRequest(
+                            request_id=f"{p.agent_id}:{tick_id}",
+                            agent_id=p.agent_id,
+                            messages=p.messages,
+                            seed=derive_seed(self.session_seed, tick_id, p.agent_id),
+                        )
+                        for p in prepared
+                    ],
+                )
+                batch_ids.append(outcome.batch_id)
+                batch_partial = outcome.partial_failures
+                for index, p in enumerate(prepared):
+                    item = outcome.get(f"{p.agent_id}:{tick_id}")
+                    prefetched = item.content if item is not None and item.ok else None
+                    result = await self.turn_runner.run_prepared(  # type: ignore[attr-defined]
+                        p, prefetched=prefetched, strict_graph_version=(index == 0)
+                    )
+                    reports.append(result.report)
+                    if result.command is not None:
+                        commands.append(result.command)
+        else:
+            for agent_id in turn_order:
+                turn_report, command = await self._turn(agent_id, tick_id, plan)
+                reports.append(turn_report)
+                if command is not None:
+                    commands.append(command)
 
         # COMMIT: seal the tick cursor (the tick barrier) before anything leaves the core.
         if self.writer is not None:
@@ -116,8 +153,8 @@ class TickEngine:
             cognitive_active=len(turn_order),
             deferred_turns=len(plan.deferred),
             activation_ratio=round(len(turn_order) / max(1, len(self.agents)), 4),
-            batch_partial_failures=0,
-            batch_ids=(),
+            batch_partial_failures=batch_partial,
+            batch_ids=tuple(batch_ids),
             dispatch_failures=dispatch_failures,
             tick_duration_ms=tick_duration_ms,
             commands=tuple(commands),

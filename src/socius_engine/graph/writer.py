@@ -98,9 +98,11 @@ class Writer:
             gv = (await version.single())["gv"]
             return WriteOutcome(turn_id=turn.turn_id, replayed=True, graph_version_after=int(gv))
 
-        # 2. graph_version guard (C4).
+        # 2. graph_version guard (C4). Turns after the first in a tick share the tick's snapshot.
+        comparison = "=" if turn.strict_graph_version else ">="
         guard = await tx.run(
-            "MATCH (w:_WorldState {key: 'world'}) WHERE w.graph_version = $gv RETURN w.graph_version AS gv",
+            f"MATCH (w:_WorldState {{key: 'world'}}) WHERE w.graph_version {comparison} $gv "
+            "RETURN w.graph_version AS gv",
             gv=turn.graph_version,
         )
         if await guard.single() is None:
@@ -130,6 +132,15 @@ class Writer:
         # 4. Apply each action template in order (deterministic replay ordering).
         for idx, action in enumerate(turn.actions):
             await self._apply(tx, turn, action, idx)
+
+        # 4b. Persist the think clock (M6-T1): activation reads last_think_tick, so it must move.
+        if agent_scoped:
+            await tx.run(
+                write_query("L4_think_clock"),
+                agent_key=turn.agent_key,
+                tick=turn.tick,
+                think_every=turn.think_every,
+            )
 
         # 5. Release the lease and record the writer.
         if agent_scoped:

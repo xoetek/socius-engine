@@ -617,3 +617,51 @@ make audit                                        → 0 fail, 7 warn, 6 info
 Bug found while measuring: the first scale run reported `active_ratio=1.0` because the metric
 divided by *turn reports* (only ACTIVE agents produce one). Denominator corrected to
 `agents × passes`; the residual is a genuine activation result, not a measurement artefact.
+
+---
+
+## Round 15 — M6-T1/T2/T3 fixed (audit round 14)
+
+**T1 was the real defect: the think clock was never written.** `last_think_tick` stayed `0`
+forever, silence grew unbounded, and staggered anti-starvation saturated the budget — so the
+"14.9 %" was saturation, exactly as the audit said.
+
+- New template `graph/cypher/write/L4_think_clock.cypher`, executed inside the same commit
+  transaction for every agent-scoped turn: `SET a.last_think_tick = $tick,
+  a.next_think_tick = $tick + $think_every`.
+- `ValidatedTurn.think_every` (default 5) carries the cadence.
+- After the fix, the measured ratio drops to **10.9 %** (was 14.9 %), and it is selectivity, not
+  saturation: `tests/integration/test_turn_pipeline.py::test_think_clock_advances` asserts
+  `last_think_tick` moves (0 → 3) after a committed turn.
+
+**T2 batching was exported but never called.** `TurnRunner` is now split into `prepare()`
+(retrieve + render, no inference) and `run_prepared(prefetched=…)`; `TickEngine` with a
+`BatchCoordinator` prepares every ACTIVE agent, runs one batched pass, then commits each turn,
+recording `TickReport.batch_ids` and `batch_partial_failures` (no longer hardcoded).
+
+This exposed a real concurrency bug: same-tick turns share the tick's snapshot, so the second
+commit tripped the global `graph_version = $gv` guard (`E_STALE_SNAPSHOT`). Per-node
+`expected_version` is the actual CAS, so `ValidatedTurn.strict_graph_version` now makes only the
+**first** turn of a tick require an exact match; later turns accept `>=`.
+`test_batched_tick_uses_batch_coordinator` asserts `batch_ids[0]` is set, 0 partial failures, and
+3 commands dispatched.
+
+**T3 is now reproducible from the repo:** `bench/scale.py` (committed) + `make bench-scale`, with
+the artefact in `benchmarks/scale.json`.
+
+| agents | passes | wall | ACTIVE | calls/tick | p50 / p95 tick | degraded |
+|---|---|---|---|---|---|---|
+| 200 | 10 | 4.9 s | 5.0 % | 10.0 | 326 / 1 559 ms | 0 |
+| 200 | 100 | 45.6 s | 11.1 % | 22.2 | 467 / 594 ms | 0 |
+| 1000 | 10 | 15.2 s | 5.1 % | 50.5 | 1 535 / 1 686 ms | 0 |
+| **1000** | **100** | **244.6 s (4.1 min)** | **10.9 %** | **109.1** | 2 495 / 3 014 ms | 0 |
+
+Still mock inference: orchestration + graph cost only, **no LLM latency claimed**; `--real-provider`
+is explicitly not wired (M8). Hardware: Apple silicon MacBook, Docker Desktop 29.9.2 (linux/arm64).
+
+```
+uv run pytest tests/unit tests/contract tests/e2e → 167 passed
+uv run pytest tests/integration                   → 39 passed
+uv run pytest tests/concurrency                   → 6 passed (120 runs)
+ruff clean (96 files) / mypy --strict clean (43 files) / make audit → 0 fail, 7 warn, 6 info
+```
