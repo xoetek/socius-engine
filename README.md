@@ -33,7 +33,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M1 | graph repository, GraphRAG retrieval, budget/serializer, seed, checks | done |
 | M2 | event queue, tick engine, activation, trace, CLI `db`/`init-world`/`run`, `NullAdapter` | done |
 | M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | done (6×20 race + integration green vs Neo4j) |
-| M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green, 26 unit tests (`docs/next-gate.md` Round 7) |
+| M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | partial — T2/T4/T5 pass; T1/T3/T6 gaps recorded in `docs/next-gate.md` Round 7 |
 | M5–M8 | System 2, context builder, full activation, concurrency suite, benchmarks | planned |
 
 See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap

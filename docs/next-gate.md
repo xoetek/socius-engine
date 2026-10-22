@@ -16,7 +16,7 @@ Implement and test:
 
 - retry only on connect errors, `429`, `5xx` and TTFT/attempt timeout; never on `4xx` validation or grammar-compile errors;
 - max 2 retries (3 attempts), jittered backoff (≈100/300 ms), sharing one **overall** deadline (the current code retries each attempt with the full `timeout_ms`, so worst-case latency is ~3× the tick budget);
-- a hard per-attempt deadline (`ttft_deadline_ms`, default 1 500 ms) that aborts the attempt and counts as a retryable timeout;
+- a hard per-attempt deadline (`ttft_deadline_ms`, default 1 500 ms) that aborts the attempt **even if no byte has arrived yet** (wrap the line iteration in `asyncio.wait_for`, or set the per-attempt transport timeout to the deadline), and counts as a retryable timeout;
 - expose the outcome (`attempts`, final error class) so the orchestrator can mark a turn degraded.
 
 **Acceptance:** `tests/unit/test_inference.py` (or a new `test_inference_retry.py`) with `httpx.MockTransport` covering: success after one 503, give-up after 3 failures, no retry on 400, no retry on a schema/grammar error, timeout → retry → success. No `sleep` in the test (inject the sleep/clock).
@@ -36,7 +36,7 @@ Pick one and make it true:
 
 `warmup()` (`client.py:117-141`) ignores the generated content; the docstring says it "verifies structured output".
 
-**Acceptance:** parse the warm-up response; raise `CapabilityError` on non-JSON. Schema conformance may live in the orchestrator's `GrammarValidator` (M5) rather than in the client — but then prove it with a test that a JSON-valid, schema-invalid decision is rejected there. Test: 200 + malformed JSON → `CapabilityError`; 200 + `{}` against a schema requiring a field → rejected somewhere in the pipeline.
+**Acceptance:** parse the warm-up response; raise `CapabilityError` on non-JSON. Schema conformance may live in the orchestrator's `GrammarValidator` (M5) rather than in the client, but there must be **one** validator contract: either it raises, or it returns an error object that `warmup` inspects — not “the test wraps it to raise while production calls it directly”. Test with the **real** `validate_decision_json` (no local wrapper): 200 + malformed JSON → `CapabilityError`; 200 + `{}` → `CapabilityError`.
 
 ## T4. Capability probe must be evidence-based
 
@@ -61,7 +61,7 @@ Today both `json_schema` and `grammar` can be sent together (`client.py:75-81`);
 
 **Acceptance:**
 
-- the client selects exactly one mode from capabilities: `json_schema` → `grammar` → `none` (validator + repair); it must **degrade** to the next supported mode when the requested one is absent, not raise;
+- the client selects exactly one mode from capabilities: `json_schema` → `grammar` → `none` (validator + repair); it must **degrade** to the next supported mode when the requested one is absent, not raise — but degradation must never substitute a dummy/canary constraint for the caller's intent. If a faithful conversion is impossible, degrade to `none` and let the validator decide;
 - passing both explicitly raises a validation error;
 - `generate()` consults the negotiated capabilities, not only `warmup()`;
 - tests: json_schema provider, grammar provider, provider with neither (fallback mode), both args → error.
@@ -112,3 +112,19 @@ Re-ran on 3.11: 20 inference tests, 120 unit/contract/e2e, `ruff`/`mypy` (infere
 | T8 tests/audit/docs | **partial** | tests/audit green, but README marked M4 done before T1/T3/T4/T6 were green |
 
 **Required before M4 can be marked done:** fix the four partial items above, add the negative canary tests and the schema-invalid decision test, then update the README row and paste the new evidence.
+
+
+---
+
+## Round 7 audit (commit `e1d1cc4`)
+
+Re-ran on 3.11: 26 inference tests, 126 unit/contract/e2e, `ruff`/`mypy` (inference included) clean, `audit` 0 fail.
+
+| Task | Verdict | Reproduced evidence |
+|---|---|---|
+| T1 overall deadline | **partial** | overall budget + `RemoteProtocolError` retry are in; but a provider that stalls before the first byte is not aborted: with `ttft_deadline_ms=100` the call returned after **0.302 s** (`InferenceClientError`), because the deadline is checked only when a line arrives. Wrap the iterator in `asyncio.wait_for` (or set the transport read timeout to the deadline). |
+| T3 schema-verified warm-up | **partial** | `validate_decision_json` **returns** a `ValidationError`; `warmup` catches exceptions only, so `warmup(..., validator=validate_decision_json)` **accepts `{}`** (reproduced). The test passes only because it wraps the validator in a local raising adapter. |
+| T4 content-verified probe | **pass** | provider ignoring `grammar` → `supports_grammar=False`; truncated json canary (`{`) → `supports_json_schema=False` (both reproduced). |
+| T6 mode degradation | **fail** | requesting `json_schema` on a grammar-only provider sends `CANARY_GRAMMAR` (the literal `{"canary":"ok"}` grammar) and returns `{"canary":"ok"}` as the decision (reproduced). The test asserts only that `grammar` is in the payload, not what it constrains. Degrading must fall back to `none` (validator/repair), never to a canary. |
+
+**Before M4 is done:** fix T1 stall abort, unify the validator contract (one of raise/return, tested with the real function), and make degradation intent-preserving. Add a test that the degraded payload does **not** contain the canary literal.

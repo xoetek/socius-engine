@@ -181,6 +181,16 @@ Re-ran on 3.11.17: `tests/unit/test_inference.py` 20 passed; unit/contract/e2e 1
 
 **Verdict:** M4 is **not done**; two tasks pass, five are partial. `next-gate.md` now records the exact fixes and the reproduced evidence.
 
+### Round 7 — M4 re-audit (commit `e1d1cc4`)
+
+Re-ran: 26 inference tests, 126 unit/contract/e2e, `ruff`/`mypy` (inference included) clean, `audit` 0 fail. T2/T4/T5 now pass; three items remain:
+
+- **T1 partial** — overall deadline and `RemoteProtocolError` exist, but a stall before the first byte is not aborted: `ttft_deadline_ms=100` returned after **302 ms** (deadline checked only when a line arrives).
+- **T3 partial** — `validate_decision_json` returns a `ValidationError`, `warmup` only catches raised exceptions, so `warmup(..., validator=validate_decision_json)` **accepts `{}`**. The unit test hides this with a local raising wrapper.
+- **T6 fail** — degradation for `json_schema` → grammar sends the **canary grammar** and returns `{"canary":"ok"}` as the decision. Degradation must be `none` (validator/repair), never a dummy constraint.
+
+M4 is still **partial**; README corrected. Details and required tests are in `next-gate.md` Round 7.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
