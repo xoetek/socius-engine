@@ -53,9 +53,22 @@ DECISION = json.dumps(
 )
 
 
-async def _measure(
-    driver, agents: int, passes: int, *, batch_size: int, cognitive_budget: int
-) -> dict:
+async def _git(*args: str) -> str:
+    import subprocess
+
+    try:
+        return subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=False
+        ).stdout.strip()
+    except OSError:
+        return ""
+
+
+def _stamp() -> tuple[str, bool]:
+    return _git("rev-parse", "--short", "HEAD") or "unknown", bool(_git("status", "--porcelain"))
+
+
+def _measure(driver, agents: int, passes: int, *, batch_size: int, cognitive_budget: int) -> dict:
     fixture = generate_fixture(agents, seed=42, cognitive_ratio=0.05)
     t0 = time.perf_counter()
     await load_fixture(driver, fixture)
@@ -111,7 +124,10 @@ async def _measure(
 
     active = sum(r.cognitive_active for r in reports)
     ticks = [r.tick_duration_ms for r in reports]
+    commit, dirty = _stamp()
     return {
+        "commit": commit,
+        "dirty": dirty,
         "agents": agents,
         "passes": passes,
         "wall_s": round(wall, 2),

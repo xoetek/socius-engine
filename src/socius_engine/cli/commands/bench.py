@@ -107,7 +107,7 @@ async def _run_matrix(
 
     out.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
-    commit, hardware = _commit(), _hardware()
+    commit, dirty, hardware = _commit(), _dirty(), _hardware()
 
     from neo4j import AsyncGraphDatabase
     from testcontainers.neo4j import Neo4jContainer
@@ -208,6 +208,7 @@ async def _run_matrix(
             rows.append(
                 {
                     "commit": commit,
+                    "dirty": dirty,
                     "config": config,
                     "ablation": ablation or "-",
                     "scenario": scenarios[0],
