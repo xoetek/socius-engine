@@ -74,9 +74,10 @@ testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = [
   "error",
-  # testcontainers 4.13 emits a DeprecationWarning for @wait_container_is_ready;
-  # with "error" it aborts fixture setup (M3 race/integration suites).
-  "ignore:The @wait_container_is_ready decorator is deprecated:DeprecationWarning",
+  # testcontainers 4.13 emits several DeprecationWarnings from its own internals
+  # (@wait_container_is_ready, wait_for_logs); "error" turns each into a failure at
+  # fixture setup. Ignore DeprecationWarnings from the testcontainers module only.
+  "ignore::DeprecationWarning:testcontainers",
 ]
 
 [tool.coverage.run]

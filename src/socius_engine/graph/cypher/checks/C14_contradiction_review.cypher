@@ -6,5 +6,5 @@ MATCH (f2:Fact)
 WHERE f2.status = 'active' AND f2.truth = 'objective'
   AND f2.predicate = f1.predicate AND f2.subject_key = f1.subject_key AND f2 <> f1
   AND coalesce(f2.object_key, f2.object_literal) <> coalesce(f1.object_key, f1.object_literal)
-WHERE NOT EXISTS { MATCH (c:Contradiction {status: 'open'})-[:CONFLICTS_WITH|DOUBTS]->(f1) }
+  AND NOT EXISTS { MATCH (c:Contradiction {status: 'open'})-[:CONFLICTS_WITH|DOUBTS]->(f1) }
 RETURN f1.key, f2.key, f1.predicate LIMIT 50;

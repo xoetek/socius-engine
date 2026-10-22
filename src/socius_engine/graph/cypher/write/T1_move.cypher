@@ -1,7 +1,13 @@
 // T1 move — close the open LOCATED_IN, open the new one, emit a movement Event (A §1.6).
-MATCH (a:Entity:Agent {key: $agent_key}) WHERE a.version = $expected_version
+// Optimistic CAS: increment version first, then verify it equals expected+1 (Neo4j re-reads the
+// property under the write lock, so the WHERE is evaluated on the post-increment value).
+MATCH (a:Entity:Agent {key: $agent_key})
+SET a.version = a.version + 1
+WITH a
+WHERE a.version = $expected_version + 1
 MATCH (a)-[old:LOCATED_IN]->(:Location) WHERE old.valid_to_tick IS NULL
-SET old.valid_to_tick = $tick, old.version = old.version + 1, a.version = a.version + 1, a.updated_tick = $tick
+SET old.valid_to_tick = $tick, old.version = old.version + 1, a.updated_tick = $tick
+WITH a
 MATCH (l:Entity:Location {key: $to_key})
 MERGE (a)-[r:LOCATED_IN]->(l)
 ON CREATE SET r.since_tick = $tick, r.valid_from_tick = $tick, r.version = 1

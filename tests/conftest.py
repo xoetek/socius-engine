@@ -28,7 +28,7 @@ WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
 def neo4j_container():
     from testcontainers.neo4j import Neo4jContainer  # lazy: unit runs don't need Docker
 
-    with Neo4jContainer("neo4j:5.26-community").with_admin_password("testpass") as container:
+    with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:
         yield container
 
 

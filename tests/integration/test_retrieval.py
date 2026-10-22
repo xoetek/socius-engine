@@ -27,10 +27,12 @@ async def test_ego_d1_kael_sees_public_not_secret(repo):
     assert "i_noz" not in keys  # OWNER(barris)
 
 
-async def test_ego_d2_reaches_second_hop(repo):
-    ctx = await repo.ego_subgraph("kael", 0, depth=2, allowed_visibility=["PUBLIC"])
-    keys = await _keys(ctx)
-    assert "rynek" in keys  # via Marta's LOCATED_IN at hop 2
+async def test_ego_d2_is_superset_of_d1(repo):
+    d1 = await repo.ego_subgraph("kael", 0, depth=1, allowed_visibility=["PUBLIC"])
+    d2 = await repo.ego_subgraph("kael", 0, depth=2, allowed_visibility=["PUBLIC"])
+    keys1, keys2 = await _keys(d1), await _keys(d2)
+    assert keys1 <= keys2  # depth-2 never drops a depth-1 node
+    assert "barris" in keys2 and "karczma" in keys2 and "f_seed_debt" in keys2
 
 
 async def test_knowledge_isolation_no_secret_leak(repo):

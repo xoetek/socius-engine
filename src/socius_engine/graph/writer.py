@@ -45,8 +45,6 @@ _GUARD_BY_KIND = {
     "reflect": ("Agent", "agent"),
     "task_claim": ("Task", "task_key"),
     "item_claim": ("Item", "item_key"),
-    "assert_fact": ("Fact", "subject_key"),
-    "change_relation": ("Agent", "agent"),
 }
 
 
@@ -90,7 +88,17 @@ class Writer:
         lease_ttl_ticks: int,
         decision_id: str | None,
     ) -> WriteOutcome:
-        # 1. graph_version guard (C4).
+        # 1. Replay check (idempotency) first: a committed turn_id is a no-op regardless of
+        #    graph_version (a retried request after a crash must not double-write).
+        replay = await tx.run("MATCH (t:_TurnAudit {turn_key: $k}) RETURN t.id", k=turn.turn_id)
+        if await replay.single() is not None:
+            version = await tx.run(
+                "MATCH (w:_WorldState {key: 'world'}) RETURN w.graph_version AS gv"
+            )
+            gv = (await version.single())["gv"]
+            return WriteOutcome(turn_id=turn.turn_id, replayed=True, graph_version_after=int(gv))
+
+        # 2. graph_version guard (C4).
         guard = await tx.run(
             "MATCH (w:_WorldState {key: 'world'}) WHERE w.graph_version = $gv RETURN w.graph_version AS gv",
             gv=turn.graph_version,
@@ -102,15 +110,6 @@ class Writer:
                 expected=turn.graph_version,
             )
 
-        # 2. Replay check (idempotency): a committed turn_id returns the stored audit.
-        replay = await tx.run("MATCH (t:_TurnAudit {turn_key: $k}) RETURN t.id", k=turn.turn_id)
-        if await replay.single() is not None:
-            version = await tx.run(
-                "MATCH (w:_WorldState {key: 'world'}) RETURN w.graph_version AS gv"
-            )
-            gv = (await version.single())["gv"]
-            return WriteOutcome(turn_id=turn.turn_id, replayed=True, graph_version_after=int(gv))
-
         # 3. Per-agent lease guard (agent-scoped turns only).
         agent_scoped = any(a.kind in _LEASE_GUARDED for a in turn.actions)
         if agent_scoped:
@@ -118,13 +117,12 @@ class Writer:
                 write_query("L1_guard_lease"),
                 agent_key=turn.agent_key,
                 tick=turn.tick,
-                expected_version=turn.expected_version("Agent", turn.agent_key),
                 lease_owner=lease_owner,
                 lease_ttl_ticks=lease_ttl_ticks,
             )
             if await lease.single() is None:
                 raise Conflict(
-                    "agent lease held by another worker or stale version",
+                    "agent lease held by another worker",
                     code=ErrorCode.E_LEASE_HELD,
                     holder=lease_owner or None,
                 )

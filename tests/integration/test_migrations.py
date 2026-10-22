@@ -15,17 +15,14 @@ async def test_migrations_apply_idempotently(seeded):
 
 
 async def test_seed_loads_demo_counts(seeded):
+    expected = {"Agent": 3, "Location": 2, "Fact": 8, "Task": 3, "Event": 2, "Item": 2}
+    counts: dict[str, int] = {}
     async with seeded.session() as session:
-        result = await session.run(
-            "MATCH (n) RETURN head(labels(n)) AS label, count(n) AS c ORDER BY label"
-        )
-        counts = {r["label"]: r["c"] async for r in result}
-    assert counts.get("Agent") == 3
-    assert counts.get("Location") == 2
-    assert counts.get("Fact") == 8
-    assert counts.get("Task") == 3
-    assert counts.get("Event") == 2
-    assert counts.get("Item") == 2
+        for label in expected:
+            result = await session.run(f"MATCH (n:{label}) RETURN count(n) AS c")
+            record = await result.single()
+            counts[label] = int(record["c"]) if record else 0
+    assert counts == expected
 
 
 @pytest.mark.parametrize("name", sorted(CHECK_QUERIES))
