@@ -32,11 +32,11 @@ class Settings(BaseSettings):
     llm_seed: int = 42
     allow_remote: bool = False
 
-    # Budgets
-    max_context_tokens: int = 1800
+    # Budgets — single source of truth: thesis ch.3 (S1 context 1200 / S2 3200, 160 calls/tick).
+    max_context_tokens: int = 1200
     max_queue_wait_ms: int = 8000
     batch_size: int = Field(16, ge=1)
-    cognitive_budget: int = Field(64, ge=1)
+    cognitive_budget: int = Field(160, ge=1)  # max LLM calls per tick (village profile)
     ttft_budget_ms: int = 1500
     consistency_interval: int = 10
 

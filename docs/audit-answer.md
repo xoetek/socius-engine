@@ -338,3 +338,24 @@ On a Docker host, run the previously-broken suites:
 $ uv run pytest tests/concurrency -q --repeat 20
 $ uv run pytest tests/integration -q
 ```
+
+---
+
+## Round 5 — M3 accepted; budget resolved; M4 gate
+
+M3 **accepted** by the audit.
+
+**Budget decision (single table).** Picked the thesis/master-plan values and propagated them:
+S1 context **1200** / S2 **3200**, **160** calls/tick, batch **16**. Fixed `settings.py`
+(1800→1200, 64→160), `.env.example` (same), and `part4 §4.9`'s drifted 1800/64. Thesis ch.3
+already said 1200/160. `make audit` budget WARN cleared (9 → 8 warn).
+
+**Remaining work queue (M4+):**
+- `GraphRepository.session()` / `Writer.session()` public — thesis 4.2 "no generic query API" gap
+  (make private or enforce DB roles).
+- write-path offenders: `cli/commands/common.py`, `orchestrator/conflict_suite.py` (maintenance
+  only, but the invariant is stated absolutely).
+- System 2 shares `:8080` — S1/S2 split not operational until a separate endpoint/model (M4).
+- M4 inference client + capability probe → M6 batching/activation → M7 CLI/adapter → M8 benchmarks.
+
+**Next gate:** M4 inference client with a provider-capability probe; keep `make audit` at 0 fail.
