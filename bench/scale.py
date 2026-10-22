@@ -65,7 +65,10 @@ def _git(*args: str) -> str:
 
 
 def _stamp() -> tuple[str, bool]:
-    return _git("rev-parse", "--short", "HEAD") or "unknown", bool(_git("status", "--porcelain"))
+    dirt = bool(
+        _git("status", "--porcelain", "--", ".", ":(exclude)benchmarks", ":(exclude)traces")
+    )
+    return _git("rev-parse", "--short", "HEAD") or "unknown", dirt
 
 
 async def _measure(

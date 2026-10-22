@@ -45,7 +45,8 @@ def _commit() -> str:
 
 def _dirty() -> bool:
     """A benchmark stamped on a dirty tree cannot be cited from the thesis."""
-    return bool(_git("status", "--porcelain"))
+    # Output paths are results, not source: regenerating them must not mark the run dirty.
+    return bool(_git("status", "--porcelain", "--", ".", ":(exclude)benchmarks", ":(exclude)traces"))
 
 
 def _hardware() -> str:
