@@ -4,11 +4,46 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate (for X2, one **close-out** commit on top of the intermediate gate commits — see the X2 intro), README table updated in it.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). Active gate: **X2** — `AUDIT_REPORT.md` Round 39 returned **PARTIAL**: the mechanical gate is green and T1/T2.x/T2b/T2c/T2d/T5.1–T5.4 are accepted. The final-tree A/B requirement is resolved by the **Round 39 waiver** below; the remaining work is to merge this file onto the branch and re-audit. Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41) and merged into `main` at `5b49a3e`**; the auditor re-checks `main` next. No gate is active after that re-check; the next planned gate is **D16** (parked in [`BACKLOG.md`](BACKLOG.md), not yet promoted). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
-Worktree: .worktrees/x2-s2-contract
-Branch: feature/x2-s2-contract
-Gate status: audit-partial — waiver recorded, awaiting re-audit
+Worktree: .worktrees/x2-s2-contract (merged; removed after the post-merge re-check)
+Branch: feature/x2-s2-contract (merged at `5b49a3e`)
+Gate status: audit-accepted — X2 merged; post-merge re-check pending
+
+---
+
+## Round 41 acceptance and merge record (architect, 2026-10-23)
+
+**Verdict.** [`AUDIT_REPORT.md`](AUDIT_REPORT.md) Round 41: **PASS**, `Ready for merge: yes`, audited tree
+`015f882`. Branch tip `513ca8a` differs from the audited tree only by `README.md` and `AUDIT_REPORT.md`
+(auditor-owned). Merged with `git merge --no-ff` into `main` as **`5b49a3e`**.
+
+**Accepted numbers.** A/B `44.7 % → 22.7 %` repairs, 16 → 0 degraded turns, 1 task closed
+(`ab-armB-final`, `deepseek-flash`, seed 42, 1 200-token context, single sample, **not < 10 %**); B+S2
+`8 calls / 72 skipped / 8 committed / 0 rejected`, `stale_snapshot=3` (ticks 12/31/71, D15 contention,
+reported not fixed). Mechanical: `audit` 0 fail/0 warn, 250 unit/contract/e2e + 45 integration + 6
+concurrency, mypy strict 47 files, every trace replay-verified.
+
+**Merge-gate exception (one-off, recorded).** `scripts/merge-gate.sh` could not pass as written:
+run from `main` it read `main`'s stale Round-32 report; run from the feature worktree it rejected
+`branch HEAD 513ca8a != audited commit 015f882`. The auditor must add the README row on PASS, so HEAD
+necessarily moves past the audited SHA — the equality check was unsatisfiable. Before merging, the
+gate's checks were verified by hand: `main` is an ancestor of the branch, the branch was not merged,
+both worktrees were clean, no source/test/bench delta, and
+`git diff --stat 015f882..513ca8a` contained only `README.md` and `docs/engineering/AUDIT_REPORT.md`.
+
+**Structural fix (already on `main`).** `d384307`, `92f61a8`, `37ee595`: the gate now reads
+`AUDIT_REPORT.md` from the active feature worktree, accepts HEAD equal to the audited commit *or* a
+descendant whose post-audit diff is limited to `README.md` / `docs/engineering/AUDIT_REPORT.md` /
+`docs/engineering/TASKS.md`, and tolerates a `main`-side delta limited to `scripts/merge-gate.sh`,
+`scripts/preflight.sh` and `docs/engineering/WORKFLOW.md`. `scripts/preflight.sh` accepts the same
+tooling delta. Verified before the merge: `preflight: 0 fail, 0 warn`; `merge-gate: OK`. No further
+exception should be needed for the next gate.
+
+**Carried forward.** The Round-39 waiver items are now **D16 acceptance criteria** (fresh B/B+S2 on a
+pinned model, transport-failure `cause`, dropped-key counter, and the re-measured A/B). D15 (S2/turn
+contention), D16, D18 (off-stage agents) and D19 (dialogue degeneracy) remain parked; none is
+authorized by this merge.
 
 ---
 
@@ -55,12 +90,10 @@ the second (process/README) closes at PASS. The X2-T3 row in the status table be
 
 # X2 (active) — narrator wired, repair measured, 80-tick A/B closed
 
-Baseline for the "before" arm: `4386cac` (P0-2 event merge). X2 lives on the branch recorded in the header
-(`feature/x2-s2-contract`); `main` is contained in it. The implementer has answered every round in
-[`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md); [`AUDIT_REPORT.md`](AUDIT_REPORT.md) **Round 39** is the current verdict
-(**PARTIAL**): the mechanical gate is green and the code tasks are accepted, the final-tree A/B requirement is
-resolved by the architect waiver above, and only the process/README items remain for PASS. The table below is
-the Round-32 snapshot and is kept for provenance — read it together with the Round 39 reconciliation.
+Baseline for the "before" arm: `4386cac` (P0-2 event merge). X2 is **closed**: accepted in Round 41 and merged
+into `main` at `5b49a3e` (see the Round 41 acceptance record above). The branch recorded in the header carried
+the gate; the waiver in the Round-39 reconciliation remains the binding explanation of why arm B is the
+recorded `c0cf5d8` sample. The table below is the Round-32 snapshot, kept for provenance.
 
 X2 commits for provenance: `ad34fed` (gate), `471eb0c` (T1/T2 provider factory, S2 wiring, repair
 fixes), `6163b00`/`832abe0`/`10272bf`/`b7c2eef`/`05b969c` (T2b), `7cd4a24` (gate), `a010974`/
