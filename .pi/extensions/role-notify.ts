@@ -9,7 +9,8 @@
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const MESSAGES: Record<string, string> = {
@@ -48,7 +49,12 @@ function soundNotify(role: string): void {
   }
 }
 
-const DEFAULT_ICON = fileURLToPath(new URL("../assets/socius-icon.png", import.meta.url));
+const DEFAULT_APPLET = process.env.PI_NOTIFY_APPLET || join(homedir(), ".pi/agent/SociusNotify.app");
+const NOTIFIER_CANDIDATES = [
+  "/opt/homebrew/bin/terminal-notifier",
+  "/usr/local/bin/terminal-notifier",
+  "terminal-notifier",
+];
 
 function osascriptNotify(title: string, body: string): void {
   const script = [
@@ -62,18 +68,28 @@ function osascriptNotify(title: string, body: string): void {
   });
 }
 
+function terminalNotifierNotify(title: string, body: string): void {
+  const notifier =
+    process.env.PI_TERMINAL_NOTIFIER ||
+    NOTIFIER_CANDIDATES.find((candidate) => existsSync(candidate)) ||
+    "terminal-notifier";
+  execFile(notifier, ["-title", title, "-message", body], (error) => {
+    if (error) osascriptNotify(title, body);
+  });
+}
+
 function desktopNotify(title: string, body: string): void {
   if (process.platform !== "darwin") return;
 
-  const icon = process.env.PI_NOTIFY_ICON || DEFAULT_ICON;
-  const args = ["-title", title, "-message", body];
-  if (existsSync(icon)) args.push("-appIcon", icon);
-
-  // terminal-notifier supports a custom icon; osascript does not.
-  // Fall back to osascript when the tool is absent.
-  execFile("terminal-notifier", args, (error) => {
-    if (error) osascriptNotify(title, body);
-  });
+  // The applet bundle carries the custom icon. terminal-notifier 3.x removed
+  // -appIcon, so it is only a no-icon fallback.
+  if (existsSync(DEFAULT_APPLET)) {
+    execFile("osascript", [DEFAULT_APPLET, title, body], (error) => {
+      if (error) terminalNotifierNotify(title, body);
+    });
+    return;
+  }
+  terminalNotifierNotify(title, body);
 }
 
 export default function (pi: ExtensionAPI) {
