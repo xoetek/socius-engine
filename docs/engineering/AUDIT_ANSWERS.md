@@ -1820,9 +1820,10 @@ cache is read-only in this sandbox). `socius bench`/`bench/evidence.py` ran agai
 ## Round 36 — X2-T5 Round-35 remediation (S2 contention, scale, post-fix trace, provenance)
 
 Scope: only the six bounded items in `AUDIT_REPORT.md` Round 35 §6. No new mechanism, no change to
-the S2 commit path, D15/D16 untouched. Code/reporting HEAD **`95c1cbb`**; this answer and the
-regenerated artefacts/thesis are committed on top (benchmark/docs only, so the matrix stamp stays an
-ancestor). Branch `feature/x2-s2-contract`, `main` is contained (merge `9cde04e`).
+the S2 commit path, D15/D16 untouched. Code/reporting HEAD **`95c1cbb`**; the regenerated
+artefacts/thesis (`6f1e5eb`), the `main` sync (`6d287e4`, main tip `7e3c029`) and the rebuilt DOCX
+(`3b60860`) sit on top, so the audited HEAD is the branch tip. Branch `feature/x2-s2-contract`,
+`main` is contained.
 
 ### 1. `E_STALE_SNAPSHOT` is now reported (T3/T5.5)
 
@@ -1943,7 +1944,7 @@ uv run pytest tests/concurrency -o addopts="" -q                     → 6 passe
 uv run ruff check .                                                  → All checks passed!
 uv run ruff format --check .                                         → 140 files already formatted
 uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference} → no issues (47 files)
-uv run python tools/audit_repo.py                                    → audit: 0 fail, 0 warn, 6 info
+uv run python tools/audit_repo.py                                    → audit: 0 fail, 0 warn, 8 info
 uv run socius replay benchmarks/results/external/ab-armA/demo-42/trace.jsonl --verify-checksums
                                                                      → replay ok 80 ticks, verified
 uv run socius replay benchmarks/results/external/ab-armB-final/trace.jsonl --verify-checksums
