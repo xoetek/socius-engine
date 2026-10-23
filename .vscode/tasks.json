@@ -46,12 +46,11 @@
     },
     {
       "label": "implementer",
-      "detail": "Feature worktree; code/tests and AUDIT_ANSWERS.md",
+      "detail": "Feature worktree from the active Worktree: in TASKS.md; code/tests and AUDIT_ANSWERS.md",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
       "args": [
-        "implementer",
-        "${input:featureWorktree}"
+        "implementer"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

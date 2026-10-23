@@ -47,8 +47,9 @@ Terminal → Run Task → start 3 roles   # architect + implementer + auditor
 
 `architect` defaults to the repo root. `implementer`, `auditor` and `cleaner` resolve the active
 `Worktree:` through `scripts/gate-root.sh`; they refuse to start if the worktree is missing or on a
-different branch. The auditor additionally requires a clean tree that contains `main`. The cleaner
-task therefore does not prompt with a cached path that may belong to an old worktree.
+different branch. The auditor additionally requires a clean tree that contains `main`. The
+implementer and cleaner tasks therefore do not prompt with a cached path that may belong to an old
+worktree; they resolve the active worktree from `TASKS.md` at launch.
 The architect session is where `/plan-next` is invoked. A slash command in one terminal cannot drive
 another terminal; handoff is through the gate worktree, not through a shared live terminal.
 
