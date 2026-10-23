@@ -58,7 +58,7 @@
    "actions": {
     "BEGIN_TASK": 1,
     "SPEAK_TO": 17,
-    "WAIT": 4
+    "WAIT": 20
    },
    "completed_tasks": 0,
    "events_kept": 135,
@@ -255,8 +255,8 @@
    "actions": {
     "BEGIN_TASK": 2,
     "COMPLETE_TASK": 1,
-    "SPEAK_TO": 7,
-    "WAIT": 5
+    "SPEAK_TO": 9,
+    "WAIT": 8
    },
    "completed_tasks": 1,
    "events_kept": 59,

@@ -1966,3 +1966,89 @@ under `benchmarks/evidence/`.
 `impl-tooling` (git mechanics only: staging/commit and `git merge main`), because the implementer
 sandbox can write only the worktree and not the main repo `.git`. No subagent edited files.
 `TASKS.md`, `BACKLOG.md` and `AUDIT_REPORT.md` were not touched; README remains auditor-owned.
+
+---
+
+## Round 38 — X2-T5 Round-37 remediation (A/B metric reconciliation, provenance)
+
+Scope: only the three bounded items in `AUDIT_REPORT.md` Round 37 §6. No code-path/S2/prompt change;
+D15/D16 remain parked. Branch `feature/x2-s2-contract`, `main` (`7e3c029`) is an ancestor.
+
+### 1. One explicit metric definition, table reconciled (T3/T5.6)
+
+The extractor now states both denominators and the table uses one consistently:
+
+- `bench/metrics.py:69`: `actions` counts **every turn**, including degraded `WAIT`s. This restores
+  A to `WAIT=20` (the audited figure); B is unchanged because it has no degraded turns.
+- `bench/metrics.py:56-63`: `errors` remains the rejection histogram (one record per failed response);
+  `turn_errors` is the per-turn `AgentTurnReport.errors` view; `degraded_reasons`/`stale_snapshot`
+  are unchanged.
+- Test `test_degraded_turn_reasons_and_stale_snapshot_are_counted` (`tests/unit/test_ab_metrics.py`)
+  now also asserts the action denominator and both error definitions:
+  `actions == {"SPEAK_TO": 1, "WAIT": 3}`, `errors == {"E_JSON_PARSE": 1, "E_SCHEMA_MISSING_FIELD": 1}`,
+  `turn_errors` contains the downstream `E_UNKNOWN_ACTION`. Reverting the `actions` filter fails the
+  test.
+
+Re-assembled from the traces (`uv run python bench/ab_external.py --assemble benchmarks/results/external`):
+
+```
+A_baseline: actions={BEGIN_TASK:1, SPEAK_TO:17, WAIT:20}  errors={}
+            turn_errors={E_SCHEMA_ENUM:2, E_TASK_ILLEGAL_TRANSITION:12,
+                         E_UNKNOWN_ACTION:17, InferenceClientError:10}
+B_x2:       actions={BEGIN_TASK:2, COMPLETE_TASK:1, SPEAK_TO:14, WAIT:5}
+            errors={E_JSON_PARSE:3, E_SCHEMA_MISSING_FIELD:2}
+            turn_errors={E_SCHEMA_MISSING_FIELD:2, E_UNKNOWN_ACTION:3}
+```
+
+Thesis table 5.1 (`docs/thesis/ch5.md:96-115`) now labels every row: `turn_errors` rows use
+`AgentTurnReport.errors`; the `E_JSON_PARSE` row uses `metrics.errors` and A is `—` (the `4386cac`
+trace predates T2b, so it has no `rejected_attempts`). B's three `E_UNKNOWN_ACTION` are stated as the
+downstream echo of the three `E_JSON_PARSE` responses (same response, one repair), so `turn_errors` is
+not a sum of repair causes; the repair histogram is 3 × `E_JSON_PARSE` + 2 × `E_SCHEMA_MISSING_FIELD`.
+The table now also lists `E_SCHEMA_ENUM` (A 2) and `InferenceClientError` (A 10), matching
+`turn_errors` exactly. No number in the table is outside the tracked `metrics` block.
+
+### 2. Provenance decision recorded (T5.5)
+
+`docs/thesis/ch5.md` now has a **“Proveniencja pomiaru A/B”** paragraph: table 5.1 is the recorded
+`c0cf5d8` B run; the B/B+S2 `recorded_digest` values were recomputed checksum-only after the digest
+fix (content/metrics/dialogue unchanged); arm A was not re-sampled; a fresh final-tree B run
+(`95c1cbb`/`9cde04e`) was attempted, aborted after 40 ticks with 80/80 degraded turns because the
+provider returned contract-incompatible JSON, and is recorded separately in
+`benchmarks/results/external/aborted-attempts.json` — never reported as an arm. The same facts are in
+`ab-summary.digest_remediation` and §5 of Round 36. The thesis therefore no longer implies a
+final-tree measurement.
+
+### 3. README and commit structure (process)
+
+- `README.md` is **not** edited: `WORKFLOW.md` makes status rows auditor-owned and the audit says to
+  add the X2 row only after a passing gate. The numbers/caveats are in Round 36/38 for that update.
+- This remediation is one code/test/thesis/answers commit plus one regenerated-artefact commit. The
+  multi-commit history is already reconciled by the X2 intro in `TASKS.md` (“one close-out commit on
+  top of the intermediate gate commits”); the implementer may not edit `TASKS.md` to record a waiver.
+
+### 4. Gate re-run (after the regenerated artefacts)
+
+```
+uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q   → 250 passed
+uv run pytest tests/integration -o addopts="" -q                     → 45 passed
+uv run pytest tests/concurrency -o addopts="" -q                     → 6 passed
+uv run ruff check .                                                  → All checks passed!
+uv run ruff format --check .                                         → 140 files already formatted
+uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference} → no issues (47 files)
+uv run python tools/audit_repo.py                                    → audit: 0 fail, 0 warn, 8 info
+uv run socius replay …/ab-armA/demo-42/trace.jsonl --verify-checksums → replay ok 80 ticks, verified
+uv run socius replay …/ab-armB-final/trace.jsonl --verify-checksums   → replay ok 80 ticks, verified
+uv run socius replay …/ab-armB-s2-final/trace.jsonl --verify-checksums → replay ok 80 ticks, verified
+uv run socius replay benchmarks/evidence/postfix-rationale/trace.jsonl → replay ok 1 tick, verified
+uv run socius replay benchmarks/evidence/run-{1,2,3}/trace.jsonl      → replay ok 50 ticks each, verified
+```
+
+Artefacts regenerated at the code commit, `dirty=False`: `summary.csv` (30), `ablations/summary.csv`
+(40), `scale.json` (3), evidence 3 × 50 replay-verified. DOCX rebuilt from the corrected sources
+(390 blocks, 5 figures).
+
+### 5. Subagents used
+
+`impl-tooling` for git mechanics only (staging/commits); no file edits. `TASKS.md`, `BACKLOG.md`,
+`AUDIT_REPORT.md` and README were not touched.

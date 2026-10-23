@@ -59,6 +59,17 @@ def test_degraded_turn_reasons_and_stale_snapshot_are_counted():
                         ),
                     ),
                 ),
+                AgentTurnReport(
+                    agent_id="marta2",
+                    action_type="WAIT",
+                    attempts=2,
+                    # one failed provider response, one repair: the turn errors also carry the
+                    # downstream E_UNKNOWN_ACTION echo (Round-37 table reconciliation).
+                    errors=("E_JSON_PARSE:Unterminated string", "E_UNKNOWN_ACTION:unknown action"),
+                    rejected_attempts=(
+                        RejectedAttempt(attempt=1, error_code="E_JSON_PARSE", error_detail="cut"),
+                    ),
+                ),
             )
         )
     ]
@@ -66,7 +77,15 @@ def test_degraded_turn_reasons_and_stale_snapshot_are_counted():
 
     assert metrics["degraded"] == 2
     assert metrics["degraded_reasons"] == {"E_CYPHER_LEAK": 1, "E_STALE_SNAPSHOT": 1}
-    assert metrics["turn_errors"] == {"E_CYPHER_LEAK": 1, "E_STALE_SNAPSHOT": 1}
+    assert metrics["turn_errors"] == {
+        "E_CYPHER_LEAK": 1,
+        "E_JSON_PARSE": 1,
+        "E_STALE_SNAPSHOT": 1,
+        "E_UNKNOWN_ACTION": 1,
+    }
+    # `errors` is rejection-only; `turn_errors` is the per-turn view used by the thesis table.
+    assert metrics["errors"] == {"E_JSON_PARSE": 1, "E_SCHEMA_MISSING_FIELD": 1}
     assert metrics["stale_snapshot"] == 1
-    assert metrics["errors"] == {"E_SCHEMA_MISSING_FIELD": 1}
-    assert metrics["repairs"] == 1
+    # Actions count every turn, including degraded WAITs (A: 20 WAIT, not 4).
+    assert metrics["actions"] == {"SPEAK_TO": 1, "WAIT": 3}
+    assert metrics["repairs"] == 2

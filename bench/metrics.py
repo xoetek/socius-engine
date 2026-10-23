@@ -66,7 +66,7 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
             if _code(a.fallback_reason) == "E_STALE_SNAPSHOT"
             or any(_code(e) == "E_STALE_SNAPSHOT" for e in a.errors)
         ),
-        "actions": _histogram([a.action_type or "UNKNOWN" for a in turns if not a.degraded]),
+        "actions": _histogram([a.action_type or "UNKNOWN" for a in turns]),
         "completed_tasks": sum(1 for a in turns if a.action_type == "COMPLETE_TASK"),
         "events_kept": sum(a.events_kept for a in turns),
         "events_dropped": sum(a.events_dropped for a in turns),

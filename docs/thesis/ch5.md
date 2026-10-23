@@ -95,15 +95,26 @@ Tabela 5.1. Porównanie A/B na dostawcy zdalnym (80 ticków, jedno ziarno)
 | Tury | 38 | 22 |
 | Tury zdegradowane | 16 | **0** |
 | Naprawy (próby > 1) | 17 (44,7 %) | **5 (22,7 %)** |
-| `E_UNKNOWN_ACTION` | 17 | **0** |
-| `E_TASK_ILLEGAL_TRANSITION` | 12 | **0** |
-| `E_JSON_PARSE` | 0 | 3 |
-| `E_SCHEMA_MISSING_FIELD` | 0 | 2 |
-| Akcje | 17 SPEAK, 20 WAIT, 1 BEGIN | 14 SPEAK, 5 WAIT, 2 BEGIN, **1 COMPLETE** |
+| `E_UNKNOWN_ACTION` (`turn_errors`) | 17 | 3 |
+| `E_TASK_ILLEGAL_TRANSITION` (`turn_errors`) | 12 | 0 |
+| `E_SCHEMA_ENUM` (`turn_errors`) | 2 | 0 |
+| `InferenceClientError` (`turn_errors`) | 10 | 0 |
+| `E_SCHEMA_MISSING_FIELD` (`turn_errors`) | 0 | 2 |
+| `E_JSON_PARSE` (`metrics.errors`, odrzucenia) | — | 3 |
+| Akcje (`actions`, wszystkie tury) | 17 SPEAK, 20 WAIT, 1 BEGIN | 14 SPEAK, 5 WAIT, 2 BEGIN, **1 COMPLETE** |
 | Zamknięte zadania | 0 | **1** |
 | Zdarzenia w kontekście (zachowane / odrzucone) | 135 / 48 | 120 / 11 |
 | Tokeny kontekstu (maks.) | 1196 | 1199 |
 | TTFT p50 / p95 [ms] | 2396 / 4080 | 2749 / 4943 |
+
+Denominatory tabeli są jawne: wiersze `turn_errors` liczą wszystkie kody w `AgentTurnReport.errors`
+(wszystkie tury), a wiersz `E_JSON_PARSE` to `metrics.errors`, czyli jedno odrzucenie na nieudaną
+odpowiedź. W B trzy `E_UNKNOWN_ACTION` są wtórne wobec trzech `E_JSON_PARSE` (ta sama odpowiedź,
+jedna naprawa), więc `turn_errors` nie jest sumą przyczyn napraw; histogram przyczyn to
+`metrics.errors` = 3 × `E_JSON_PARSE` + 2 × `E_SCHEMA_MISSING_FIELD`. Odnoga A nie ma
+`rejected_attempts` (ślad `4386cac` powstał przed T2b), dlatego `E_JSON_PARSE` dla A to `—`. Akcje
+liczą wszystkie tury, także zdegradowane `WAIT` (A: 20 `WAIT`, nie 4); obie liczby pochodzą z
+tego samego bloku `metrics` w `ab-summary.json`.
 
 Odnoga B obniża odsetek napraw z 44,7 % do 22,7 %, eliminuje tury zdegradowane i zamyka zadanie,
 zachowując stanową rozmowę. **Nie jest to wynik poniżej 10 %** i taki wniosek nie jest tu stawiany.
@@ -114,6 +125,17 @@ Pozostałe pięć napraw ma dwa źródła. Trzy to `E_JSON_PARSE`: odpowiedź do
 tylko do `action.rationale`; kontrakt w promptcie pokazuje to pole, ale nie mówi wprost, że jest
 obowiązkowe — poprawka jest odłożona (D16), a nie wykonana w tej bramie. Pomiar obejmuje jedno ziarno
 i niedeterministycznego dostawcę, więc jest porównaniem kierunkowym, a nie estatystycznym.
+
+**Proveniencja pomiaru A/B.** Tabela 5.1 opisuje zapisany przebieg B z commita `c0cf5d8` (pełny hash,
+komenda i ścieżka śladu w `ab-summary.json`); po poprawce wyliczania skrótu `recorded_digest` został
+przeliczony dla tych samych rekordów (checksum-only — treść, metryki i dialog bez zmian). Odnogi A nie
+próbkowano ponownie. Próba świeżego przebiegu B na drzewie końcowym (`95c1cbb`/`9cde04e`) została
+przerwana po 40 tickach, ponieważ dostawca modelu zwracał odpowiedzi niezgodne z kontraktem
+(`E_SCHEMA_TYPE` „Extra inputs are not permitted”, brakujące pola akcji) i wszystkie 80 tur było
+zdegradowanych; próba jest zapisana osobno w `benchmarks/results/external/aborted-attempts.json` i
+nie jest raportowana jako odnoga. Liczby A/B są więc pomiarem zapisanego przebiegu, a nie świeżym
+pomiarem drzewa końcowego; ograniczenie jest jawne, a arm A pozostaje niepróbkowany zgodnie z
+kontraktem bramy.
 
 Rozmowa pozostaje stanowa w obu odnogach, a w B wątek Kael–Barris konsekwentnie odwołuje się do
 poprzednich linii: „Barris, słyszałem cię przy ludziach…” (t48) nawiązuje do propozycji Barrisa z t47,
