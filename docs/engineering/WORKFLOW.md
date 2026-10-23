@@ -202,6 +202,14 @@ edit `main`’s copy from a role session; that would detach the evidence from th
    architect asks human → architect runs merge-gate, merges and pushes. Cleaner never merges or pushes
    itself.
 
+**Audit output depends on where it runs (two phantom link FAILs).** `make audit` is only clean in the
+main checkout. `docs/thesis/README.md` links to `praca inzynierska Marcin Nisio.pages` (gitignored,
+`.gitignore:59`) and to the Gemini PDF (untracked), and `tools/audit_repo.py` resolves links with a
+filesystem check — so **any fresh worktree reports `FAIL link` twice**, plus the DOCX freshness `WARN`
+from checkout order. None of these is a repository finding. Rule: a link FAIL is environment noise only
+if the same command fails identically on `main`; any other difference is real. (Permanent fixes: track
+the two files, or make `check_links` skip targets that git ignores.)
+
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.
 

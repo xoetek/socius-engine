@@ -4,8 +4,8 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 
 | File | Owner | What it is |
 |---|---|---|
-| [`TASKS.md`](TASKS.md) | Architect | Active gate, acceptance tests, evidence format; historical rounds below |
-| [`BACKLOG.md`](BACKLOG.md) | Architect | Parked ideas D1–D14; not authorized for implementation |
+| [`TASKS.md`](TASKS.md) | Architect | Active gate, acceptance tests, evidence format, gate-history index |
+| [`BACKLOG.md`](BACKLOG.md) | Architect | Parked ideas D1–D19 and the determinism contract; not authorized for implementation |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architect | Master design, requirements, decisions and milestone history |
 | [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
 | [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules; role prompts in `.pi/roles/` |
@@ -14,7 +14,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`CLEANUP_ANSWERS.md`](CLEANUP_ANSWERS.md) | Cleaner | Cleanup scope, TD mapping, tests and commit SHA |
 | [`TECH_DEBT.md`](TECH_DEBT.md) | Cleaner | Cleanup candidates; not a feature backlog |
 | [`PROMPT_FIXES.md`](PROMPT_FIXES.md) | Implementer | Prompt/context defect log and fixes |
-| [`archive/`](archive/) | — | Historical questions and the original roadmap; not active |
+| [`archive/`](archive/) | — | Historical questions, the original roadmap, and [`TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) (accepted gate text); not active |
 
 Rules:
 
