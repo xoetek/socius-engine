@@ -17,6 +17,13 @@ const MESSAGES: Record<string, string> = {
   cleaner: "cleanup pass finished",
 };
 
+const SOUNDS: Record<string, string> = {
+  architect: "Glass.aiff",
+  implementer: "Ping.aiff",
+  auditor: "Funk.aiff",
+  cleaner: "Pop.aiff",
+};
+
 function terminalNotify(title: string, body: string): void {
   // OSC 777 works in Ghostty, iTerm2, WezTerm, and rxvt-unicode.
   process.stdout.write(`\x1b]777;notify;${title};${body}\x07`);
@@ -24,6 +31,19 @@ function terminalNotify(title: string, body: string): void {
 
 function appleScriptString(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function soundNotify(role: string): void {
+  if (process.env.PI_ROLE_SOUND === "0") return;
+  if (process.platform === "darwin") {
+    const sound = SOUNDS[role] ?? "Glass.aiff";
+    execFile("afplay", [`/System/Library/Sounds/${sound}`], () => {
+      // Sound is best-effort; never affect the session.
+    });
+  } else {
+    // Terminal bell fallback on platforms without afplay.
+    process.stdout.write("\x07");
+  }
 }
 
 function desktopNotify(title: string, body: string): void {
@@ -51,6 +71,7 @@ export default function (pi: ExtensionAPI) {
     const title = `socius-engine: ${role}`;
     ctx.ui.notify(`${role}: ${body}`, "info");
     terminalNotify(title, body);
+    soundNotify(role);
     desktopNotify(title, body);
   });
 }
