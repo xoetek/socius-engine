@@ -81,7 +81,7 @@ class ContextBuilder:
         core: list[str] = []
         if agent is not None:
             core.append(self._agent_line(agent))
-        core.extend(self._task_lines(tasks))
+        task_lines = self._task_lines(tasks)
 
         ring1: list[str] = []
         ring2: list[str] = []
@@ -107,6 +107,7 @@ class ContextBuilder:
                 (ring1 if depth <= 1 else ring2).append(line)
 
         sections["AGENT"] = core
+        sections["ZADANIA"] = task_lines
         # Newest events first. Merge the Event nodes from the retrieved slice with the events handed
         # in by the caller (dialogue log), deduplicated by key: replacing them made every
         # conversation stateless (audit round 29).
@@ -187,22 +188,28 @@ class ContextBuilder:
             lines.append(line)
 
         # 2. remaining sections in fixed order; RELACJE ring-1 before PRAWDA/facts.
-        for name in ("RELACJE", "PRAWDA", "PRZEKONANIA", "ZADANIA", "ZDARZENIA"):
+        legends = {
+            "PRAWDA": "LEGENDA: PRAWDA = fakty obiektywne swiata",
+            "PRZEKONANIA": "LEGENDA: PRZEKONANIA = to, co agent wie lub przypuszcza (moze byc falszywe)",
+        }
+        for name in ("ZADANIA", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZDARZENIA"):
             if kept[name]:
                 continue
             block = sections.get(name, [])
             if not block:
                 continue
             candidate_header = name
+            legend = legends.get(name)
+            head = [candidate_header, legend] if legend else [candidate_header]
             accepted: list[str] = []
             for line in block:
-                if estimate_tokens("\n".join([*lines, candidate_header, *accepted, line])) > budget:
+                if estimate_tokens("\n".join([*lines, *head, *accepted, line])) > budget:
                     truncated = True
                     break
                 accepted.append(line)
             if accepted:
                 kept[name] = accepted
-                lines.append(candidate_header)
+                lines.extend(head)
                 lines.extend(accepted)
             else:
                 truncated = True
@@ -287,19 +294,25 @@ class ContextBuilder:
         return f"AGENT a:{node.key}|{p.get('name')}|d={depth}" + (f"|{prov}" if prov else "")
 
     def _task_lines(self, tasks: Iterable[dict[str, Any]]) -> list[str]:
-        out = []
+        out = [
+            "ZASADA: BEGIN_TASK tylko dla zadan ze statusem open; in_progress => kontynuuj, "
+            "COMPLETE_TASK albo WAIT (nie zaczynaj ponownie)."
+        ]
         for task in tasks:
             bits = [
                 f"ZADANIE {task.get('key')}",
                 str(task.get("title", "")),
                 str(task.get("status", "")),
             ]
+            out[-1] += ""  # keep ordering
             for key in ("priority", "progress", "due_tick"):
                 if task.get(key) is not None:
                     bits.append(f"{key}={task[key]}")
             due = task.get("due_tick")
             if due is not None and self._tick is not None:
                 bits.append(f"due_in_ticks={int(due) - int(self._tick)}")
+            status = str(task.get("status", ""))
+            bits.append(f"startable={'yes' if status == 'open' else 'no'}")
             out.append("|".join(bits))
         return out
 
@@ -309,10 +322,14 @@ class ContextBuilder:
             events,
             key=lambda e: (-int(e.get("tick") or 0), str(e.get("key") or "")),
         )
-        return [
-            f"ZDARZ {e.get('key')}|{e.get('kind')}|{e.get('tick')}|{e.get('summary')}"
-            for e in ordered
-        ]
+        lines: list[str] = []
+        for event in ordered:
+            actor = event.get("actor_key") or event.get("actor") or "?"
+            target = event.get("target_key") or event.get("target") or ""
+            arrow = f"{actor}->{target}" if target else str(actor)
+            summary = str(event.get("summary") or "").replace("|", " ")
+            lines.append(f'ZDARZ t={event.get("tick")} {arrow}: "{summary}"')
+        return lines
 
     @staticmethod
     def _sorted_edges(edges: Iterable[GraphEdge]) -> list[GraphEdge]:

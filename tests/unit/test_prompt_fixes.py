@@ -39,7 +39,9 @@ def test_events_newest_first_and_recency_property():
         ],
     )
     kept = [
-        int(line.split("|")[2]) for line in built.text.splitlines() if line.startswith("ZDARZ ")
+        int(line.split("t=")[1].split()[0])
+        for line in built.text.splitlines()
+        if line.startswith("ZDARZ ")
     ]
     assert built.events_kept == len(kept)
     assert built.events_dropped > 0
@@ -61,7 +63,8 @@ def test_events_kept_counter_reported():
     )
     assert built.events_kept == 3  # e_000 deduplicated, e_001 kept, e_new added
     assert built.events_dropped == 0
-    assert "e_new" in built.text and "najnowsza linia" in built.text
+    assert "najnowsza linia" in built.text
+    assert built.text.count('"najnowsza linia"') == 1
 
 
 def test_due_in_ticks_rendered():

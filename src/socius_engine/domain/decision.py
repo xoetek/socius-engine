@@ -145,6 +145,11 @@ class AgentTurnReport(BaseModel):
     events_dropped: int = 0
     inference_attempts: int = 0
     last_error: str | None = None
+    # System 2 (narrator) counters, cumulative for the run (X2-T1)
+    system2_calls: int = 0
+    system2_committed: int = 0
+    system2_rejected: int = 0
+    system2_errors: int = 0
 
 
 class ActivationPlan(BaseModel):

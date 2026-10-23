@@ -15,11 +15,13 @@ from rich.console import Console
 
 from ...config import get_settings
 from ...graph import GraphRAGRetriever, GraphRepository, Neo4jConnection, Writer
-from ...inference import InferenceClient, MockInference
+from ...inference import MockInference, build_inference
 from ...orchestrator import (
+    S2_BUDGET,
     ActionExecutor,
     ContextBuilder,
     EventQueue,
+    MemorySynthesizer,
     TickEngine,
     TransactionGatekeeper,
     TurnRunner,
@@ -43,6 +45,10 @@ def run(
         False, "--mock", help="Use the deterministic mock inference backend."
     ),
     depth: int = typer.Option(2, help="GraphRAG traversal depth (1..3)."),
+    system2_enabled: bool = typer.Option(
+        True, "--system2/--no-system2", help="Run the System 2 narrator (needs LLM_SYSTEM2_*)."
+    ),
+    system2_every: int = typer.Option(10, help="System 2 cadence in ticks."),
 ) -> None:
     """Run the tick loop, commit every ACTIVE turn, and write a JSONL trace."""
     if adapter not in {"scripted", "null"}:
@@ -68,19 +74,20 @@ def run(
             inference = (
                 MockInference(_mock_responses(agent_keys, ticks))
                 if mock
-                else InferenceClient(
-                    settings.llm_base_url,
-                    settings.llm_model_alias,
-                    api_key=(
-                        settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
-                    ),
-                    timeout_ms=settings.llm_timeout_ms,
-                    max_retries=settings.llm_max_retries,
-                    seed=settings.llm_seed,
-                    ttft_deadline_ms=settings.ttft_budget_ms,
-                    allow_remote=settings.allow_remote,
-                )
+                else build_inference(settings, role="s1")
             )
+            synthesizer = None
+            system2 = None
+            if system2_enabled and not mock:
+                system2 = build_inference(settings, role="s2")
+                synthesizer = MemorySynthesizer(
+                    repository=repo,
+                    gatekeeper=TransactionGatekeeper(repo, writer),
+                    inference=system2,
+                    session_id=f"run:{seed}",
+                    every_n_ticks=max(1, system2_every),
+                    context_builder=ContextBuilder(budget_tokens=S2_BUDGET),
+                )
             runner = TurnRunner(
                 retriever=GraphRAGRetriever(repo),
                 inference=inference,
@@ -100,11 +107,14 @@ def run(
                 repository=repo,
                 writer=writer,
                 turn_runner=runner,
+                synthesizer=synthesizer,
             )
             await env.initialize_world({}, seed=seed)
             reports = await engine.run(0, ticks)
             if hasattr(inference, "close"):
                 await inference.close()  # type: ignore[union-attr]
+            if system2 is not None and hasattr(system2, "close"):
+                await system2.close()
             return reports
 
     reports = asyncio.run(_main())

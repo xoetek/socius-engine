@@ -43,6 +43,7 @@ class TickEngine:
         session_id: str | None = None,
         turn_runner: object | None = None,
         batcher: object | None = None,
+        synthesizer: object | None = None,
     ) -> None:
         self.adapter = adapter
         self.event_queue = event_queue
@@ -56,6 +57,11 @@ class TickEngine:
         self.writer = writer
         self.turn_runner = turn_runner
         self.batcher = batcher  # BatchCoordinator; None = serial turns
+        self.synthesizer = synthesizer  # MemorySynthesizer (System 2); never awaited by the tick
+        self.system2_calls = 0
+        self.system2_committed = 0
+        self.system2_rejected = 0
+        self.system2_errors = 0
         self._states: dict[str, CognitiveState] = {}
         self.signal_errors: list[str] = []
 
@@ -190,7 +196,28 @@ class TickEngine:
             started_at=started_at,
             finished_at=utc_now(),
         )
-        report = report.model_copy(update={"recorded_digest": report.deterministic_digest()})
+        # System 2 (narrator): scheduled, never awaited — the tick wall clock must not depend on it.
+        if self.synthesizer is not None and self.agents:
+            try:
+                self.synthesizer.maybe_spawn(tick_id, agent_key=self.agents[0])  # type: ignore[attr-defined]
+                self.system2_calls = len(getattr(self.synthesizer, "committed", [])) + len(
+                    getattr(self.synthesizer, "rejected", [])
+                )
+                self.system2_committed = len(getattr(self.synthesizer, "committed", []))
+                self.system2_rejected = len(getattr(self.synthesizer, "rejected", []))
+                self.system2_errors = len(getattr(self.synthesizer, "errors", []))
+            except Exception:
+                self.system2_errors += 1
+
+        report = report.model_copy(
+            update={
+                "recorded_digest": report.deterministic_digest(),
+                "system2_calls": self.system2_calls,
+                "system2_committed": self.system2_committed,
+                "system2_rejected": self.system2_rejected,
+                "system2_errors": self.system2_errors,
+            }
+        )
         self.trace.write(report)
         return report
 

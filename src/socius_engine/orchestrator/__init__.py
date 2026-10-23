@@ -15,6 +15,7 @@ from .context_builder import S1_BUDGET, S2_BUDGET, BuiltContext, ContextBuilder
 from .event_queue import EventQueue
 from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper, strip_handle, to_validated_actions
+from .synthesizer import MemorySynthesizer, validate_system2_proposal
 from .tick_engine import TickEngine
 from .turn import TurnRunner
 from .validators import GrammarValidator, SemanticValidator
@@ -39,6 +40,8 @@ __all__ = [
     "S1_BUDGET",
     "S2_BUDGET",
     "TurnRunner",
+    "MemorySynthesizer",
+    "validate_system2_proposal",
     "TickEngine",
     "TransactionGatekeeper",
     "strip_handle",

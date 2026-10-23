@@ -87,9 +87,9 @@ def normalise_decision_payload(
     metadata, not decisions, so the pipeline supplies them rather than trusting the model.
     """
     data = dict(raw)
-    data.setdefault("schema_version", "1.0")
-    if not data.get("decision_id"):
-        data["decision_id"] = deterministic_uuid(session_id, str(tick_id), agent_id)
+    # Identity is server-owned: the model must not mint UUIDs, ids or tick numbers (X2-T2.1).
+    data["schema_version"] = "1.0"
+    data["decision_id"] = deterministic_uuid(session_id, str(tick_id), agent_id)
     data["session_id"] = session_id
     data["tick_id"] = tick_id
     data["agent_id"] = agent_id
@@ -292,15 +292,21 @@ class TurnRunner:
             # A compact example + the closed set of action shapes beats a 2 kB JSON schema for small
             # models: without it they invent their own keys (measured with deepseek-flash).
             self._schema_hint = (
-                "\n\nFormat odpowiedzi (jeden obiekt JSON, bez dodatkowych pól):\n"
+                "\n\nOdpowiedz JEDNYM obiektem JSON, bez dodatkowych pól. Kontrakt:\n"
                 '{"schema_version":"1.0","decision_id":"<uuid>","session_id":"<id>","tick_id":0,'
-                '"agent_id":"<twoj klucz>","context_id":"<id>",'
-                '"action":{"type":"WAIT","duration_ticks":1,"rationale":"<powod>"},'
-                '"rationale":"<powod>"}\n'
-                "Dozwolone typy akcji i ich pola: WAIT{duration_ticks}; MOVE_TO{target_location_id}; "
-                "SPEAK_TO{target_agent_id, dialogue}; INTERACT_WITH{target_object_id, verb}; "
-                "BEGIN_TASK{task_id}; COMPLETE_TASK{task_id, outcome}. "
-                "Każda akcja wymaga pola rationale. Używaj wyłącznie identyfikatorów z kontekstu."
+                '"agent_id":"<twoj klucz>","context_id":"<id>","action":<AKCJA>,"rationale":"<powod>"}\n'
+                "Dozwolone AKCJE (dokładnie jeden kształt, bez innych pól):\n"
+                'WAIT: {"type":"WAIT","duration_ticks":1,"rationale":"..."}\n'
+                'MOVE_TO: {"type":"MOVE_TO","target_location_id":"l:...","rationale":"..."}\n'
+                'SPEAK_TO: {"type":"SPEAK_TO","target_agent_id":"a:...","dialogue":"...",'
+                '"tone":"neutral|warm|cold|hostile|pleading","rationale":"..."}\n'
+                'INTERACT_WITH: {"type":"INTERACT_WITH","target_object_id":"i:...",'
+                '"verb":"TAKE|GIVE|OPEN|READ|USE|DESTROY","rationale":"..."}\n'
+                'BEGIN_TASK: {"type":"BEGIN_TASK","task_id":"t_...","rationale":"..."}\n'
+                'COMPLETE_TASK: {"type":"COMPLETE_TASK","task_id":"t_...",'
+                '"outcome":"SUCCESS|PARTIAL|FAILED","rationale":"..."}\n'
+                "Zasady: używaj wyłącznie identyfikatorów z kontekstu; nie dodawaj pól spoza kontraktu "
+                "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open."
             )
         return self._schema_hint
 
