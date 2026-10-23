@@ -120,8 +120,9 @@ async def test_busy_guard_prevents_overlap():
     second = synth.maybe_spawn(2, agent_key="kael")
     assert first is not None
     assert second is None
-    assert "skipped_busy" in synth.rejected
+    assert synth.skipped >= 1      # the second spawn was refused while the first runs
     await first
+    assert synth.calls == 1
 
 
 async def test_s2_context_uses_builder_under_s2_budget():
