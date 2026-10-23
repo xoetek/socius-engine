@@ -8,8 +8,8 @@ injection and a **hybrid (System 1 / System 2)** inference split.
 > wykorzystującej grafową bazę danych jako centralne, spójne źródło prawdy (SSoT) oraz modele
 > LLM do autonomicznego wnioskowania.
 
-This repository implements the plan in [`docs/implementation-plan.md`](docs/implementation-plan.md).
-Detailed engineering references live in [`docs/plan/`](docs/plan/).
+Documentation map: [`docs/README.md`](docs/README.md). The system design is in [`docs/engineering/ARCHITECTURE.md`](docs/engineering/ARCHITECTURE.md).
+Detailed engineering references live in [`docs/engineering/architecture/`](docs/engineering/architecture/).
 
 ## What this is (and is not)
 
@@ -33,21 +33,21 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M1 | graph repository, GraphRAG retrieval, budget/serializer, seed, checks | done |
 | M2 | event queue, tick engine, activation, trace, CLI `db`/`init-world`/`run`, `NullAdapter` | done |
 | M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | done (6×20 race + integration green vs Neo4j) |
-| M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; 31 unit tests; `docs/next-gate.md` Round 10 |
+| M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; 31 unit tests; `docs/engineering/TASKS.md` Round 10 |
 | M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | pipeline done — T1–T5 green; synthesizer unit-tested but **not wired into `socius run`**; `llm_system2_*` is dead configuration until X2-T1 closes |
 | M6 | selective activation (persisted think clock, scored signals, staggered anti-starvation), batched inference wired into the tick, `gen-world` + `bench/scale.py`, CI jobs for integration/concurrency/audit | done — 1 000×100 in 245 s @ 10.9 % ACTIVE (mock inference); all CI jobs green |
-| M7 | `ScriptedAdapter` reference world, `socius replay` (digest-verified), `socius view` (text), deterministic 50-tick evidence (`benchmarks/evidence/`, 3 runs identical), CLI/Makefile parity | done — 50-tick evidence on the reference world (24 SPEAK, task lifecycle, MOVE) ×3 identical; `docs/next-gate.md` Round 18 |
+| M7 | `ScriptedAdapter` reference world, `socius replay` (digest-verified), `socius view` (text), deterministic 50-tick evidence (`benchmarks/evidence/`, 3 runs identical), CLI/Makefile parity | done — 50-tick evidence on the reference world (24 SPEAK, task lifecycle, MOVE) ×3 identical; `docs/engineering/TASKS.md` Round 18 |
 | M8 | `socius consistency-check` (C01–C14), vector/full baselines, benchmark matrix (30 runs + 40 ablation rows, tracked + stamped), thesis tables 4.3–4.6 and ch. 5 | done — T4 blocked and documented (no provider/GPU; WN_01/02 unverified) |
-| M9 | submission readiness: thesis claims match the tree, figures replaced by tables/prose, private sessions + `graph/maintenance.py`, `docs/submission.md`, tag `v1.0-thesis` | done — tables renumbered 3.1–3.13 and references verified; DOCX rebuilt; audit 0 fail. See `docs/next-gate.md` Round 25 |
+| M9 | submission readiness: thesis claims match the tree, figures replaced by tables/prose, private sessions + `graph/maintenance.py`, `docs/thesis/SUBMISSION.md`, tag `v1.0-thesis` | done — tables renumbered 3.1–3.13 and references verified; DOCX rebuilt; audit 0 fail. See `docs/engineering/TASKS.md` Round 25 |
 
-See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim-by-claim gap
-between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
+See [`docs/engineering/AUDIT_REPORT.md`](docs/engineering/AUDIT_REPORT.md) for the claim-by-claim gap
+between this tree and the thesis, and [`docs/engineering/ARCHITECTURE.md`](docs/engineering/ARCHITECTURE.md)
 for the target.
 
-**Current work contract:** [`docs/next-gate.md`](docs/next-gate.md) — **X2 (active)**: wire the S2 narrator, fix the deterministic repair causes, and run the 80-tick A/B. Its acceptance tests and evidence format are binding. The role/worktree/blackboard rules are in [`docs/workflow.md`](docs/workflow.md); agents live in `.pi/agents/`. Findings from the first real-provider run are in
-[`docs/prompt-fixes.md`](docs/prompt-fixes.md). Milestones are considered done only when that file's criteria are green.
+**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **X2 (active)**: wire the S2 narrator, fix the deterministic repair causes, and run the 80-tick A/B. Its acceptance tests and evidence format are binding. The role/worktree/blackboard rules are in [`docs/engineering/WORKFLOW.md`](docs/engineering/WORKFLOW.md); agents live in `.pi/agents/`. Findings from the first real-provider run are in
+[`docs/engineering/PROMPT_FIXES.md`](docs/engineering/PROMPT_FIXES.md). Milestones are considered done only when that file's criteria are green.
 
-**Parked ideas:** [`docs/backlog.md`](docs/backlog.md) records the deferred day-clock, narrator-plan, world-agency, frontend, 3D and fine-tuning ideas. Nothing there is authorized for implementation until it is promoted into the active gate.
+**Parked ideas:** [`docs/engineering/BACKLOG.md`](docs/engineering/BACKLOG.md) records the deferred day-clock, narrator-plan, world-agency, frontend, 3D and fine-tuning ideas. Nothing there is authorized for implementation until it is promoted into the active gate.
 
 **Known deviation:** a single `neo4j` admin user is used for reads/writes/migrations today; the
 `socius_ro`/`socius_rw` two-user split (plan A §1.1) is future work (M5).
@@ -121,5 +121,5 @@ make lint && make typecheck   # static gates
 - `migrations/` — numbered Cypher DDL.
 - `world/` — seed fixtures.
 
-See [`docs/implementation-plan.md`](docs/implementation-plan.md) §2–§3 for requirements and
-architecture, and `docs/plan/part4-sim-eval.md` §4.9 for the full repository map.
+See [`docs/engineering/ARCHITECTURE.md`](docs/engineering/ARCHITECTURE.md) §2–§3 for requirements and
+architecture, and `docs/engineering/architecture/part4-sim-eval.md` §4.9 for the full repository map.

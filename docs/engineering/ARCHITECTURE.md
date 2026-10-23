@@ -1,20 +1,20 @@
-# socius-engine — Implementation Plan
+# ARCHITECTURE — socius-engine implementation plan
 
 | | |
 |---|---|
 | **Version** | 1.0 (aligned with the finalised scope) |
-| **Status** | Implementation in progress (M0–M1 done, M2 partial). Claim-by-claim code/plan/thesis gap: [`implementation-audit.md`](implementation-audit.md) |
-| **Sources** | `docs/basic-plan.md` (5-phase roadmap), thesis draft `docs/praca inzynierska Marcin Nisio.pages` (ch. 1–2), Gemini session `docs/Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` (scope decisions, 22/10/2026) |
+| **Status** | Core milestones M0–M9 accepted; post-submission X2 in progress. Claim-by-claim code/plan/thesis gap: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) |
+| **Sources** | `docs/engineering/archive/HISTORY.md` (5-phase roadmap), thesis draft `docs/thesis/praca inzynierska Marcin Nisio.pages` (ch. 1–2), Gemini session `docs/thesis/Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` (scope decisions, 22/10/2026) |
 | **Deliverable** | `socius-engine`: headless deterministic multi-agent orchestration core with a graph SSoT, GraphRAG context injection and hybrid inference, plus CLI, reference adapter and evaluation harness |
 
 This document is the plan of record. Detailed engineering references live in four appendices (also committed as separate files, so they can be reviewed and versioned independently):
 
 | Appendix | File | Covers |
 |---|---|---|
-| **A** | [`plan/part1-data-layer.md`](plan/part1-data-layer.md) | LPG ontology, truth/belief/visibility model, DDL, Cypher library, write path, serialization, migrations, data tests |
-| **B** | [`plan/part2-orchestrator.md`](plan/part2-orchestrator.md) | Deterministic core, tick engine, activation, batching, concurrency/ACID, contracts, validation, gatekeeper, API, config, observability |
-| **C** | [`plan/part3-inference-ft.md`](plan/part3-inference-ft.md) | Inference abstraction, System 1/2, context builder, grammar-constrained decoding, batch/cache, prompts, eval harness |
-| **D** | [`plan/part4-sim-eval.md`](plan/part4-sim-eval.md) | Adapter contract, demo world, CLI, scale & concurrency validation, tests/CI, benchmark protocol, consistency checker, repo layout, schedule |
+| **A** | [`architecture/part1-data-layer.md`](architecture/part1-data-layer.md) | LPG ontology, truth/belief/visibility model, DDL, Cypher library, write path, serialization, migrations, data tests |
+| **B** | [`architecture/part2-orchestrator.md`](architecture/part2-orchestrator.md) | Deterministic core, tick engine, activation, batching, concurrency/ACID, contracts, validation, gatekeeper, API, config, observability |
+| **C** | [`architecture/part3-inference-ft.md`](architecture/part3-inference-ft.md) | Inference abstraction, System 1/2, context builder, grammar-constrained decoding, batch/cache, prompts, eval harness |
+| **D** | [`architecture/part4-sim-eval.md`](architecture/part4-sim-eval.md) | Adapter contract, demo world, CLI, scale & concurrency validation, tests/CI, benchmark protocol, consistency checker, repo layout, schedule |
 
 Section numbers inside the appendices are local; references below use the form "A §1.2" (appendix A, section 1.2).
 
@@ -555,7 +555,7 @@ Weeks 1–4: freeze ch. 1 edits and ch. 2 (2.1–2.8) while M0–M3 run. Weeks 5
 
 ## Appendix index
 
-- **A — Data layer** (`plan/part1-data-layer.md`): LPG ontology for the demo world and the 1 000-agent variant, truth/belief/visibility model, constraints/indexes, query library with budget, single-write-path templates, deterministic serialization, seed/migrations, data-layer tests.
-- **B — Orchestrator** (`plan/part2-orchestrator.md`): tick state machine and contracts, scale/activation model, concurrency/isolation/conflict resolution, validation chain and repair, gatekeeper and outbox, API, configuration, observability, test matrix.
-- **C — Inference** (`plan/part3-inference-ft.md`): inference port and backends, System 1/2 budgets, batched/cached inference, GraphRAG context composition, GBNF/guided decoding, prompt assets and versioning, deferred LoRA track, evaluation harness.
-- **D — Simulation and evaluation** (`plan/part4-sim-eval.md`): adapter protocol, demo scenario, CLI, optional viewer, scale and concurrency validation, test/CI setup, benchmark protocol, consistency checker, repo layout, 10-week schedule with per-milestone thesis artefacts.
+- **A — Data layer** (`architecture/part1-data-layer.md`): LPG ontology for the demo world and the 1 000-agent variant, truth/belief/visibility model, constraints/indexes, query library with budget, single-write-path templates, deterministic serialization, seed/migrations, data-layer tests.
+- **B — Orchestrator** (`architecture/part2-orchestrator.md`): tick state machine and contracts, scale/activation model, concurrency/isolation/conflict resolution, validation chain and repair, gatekeeper and outbox, API, configuration, observability, test matrix.
+- **C — Inference** (`architecture/part3-inference-ft.md`): inference port and backends, System 1/2 budgets, batched/cached inference, GraphRAG context composition, GBNF/guided decoding, prompt assets and versioning, deferred LoRA track, evaluation harness.
+- **D — Simulation and evaluation** (`architecture/part4-sim-eval.md`): adapter protocol, demo scenario, CLI, optional viewer, scale and concurrency validation, test/CI setup, benchmark protocol, consistency checker, repo layout, 10-week schedule with per-milestone thesis artefacts.

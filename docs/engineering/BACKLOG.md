@@ -2,15 +2,15 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/next-gate.md`](next-gate.md), currently **X2** (S2 wiring, repair
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **X2** (S2 wiring, repair
 fixes, 80-tick A/B). Nothing in this file is part of X2. Do not write code, migrations, prompts,
 tests, thesis text or benchmark rows for these ideas until the auditor promotes an item into
-`docs/next-gate.md` with explicit acceptance tests.
+`docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
 
-Promotion rule: one item at a time, after X2 is accepted; add it to `docs/next-gate.md`, state the
+Promotion rule: one item at a time, after X2 is accepted; add it to `docs/engineering/TASKS.md`, state the
 gate, acceptance evidence, tests, scope boundaries and whether it changes the thesis claims.
 
 ---
@@ -265,9 +265,9 @@ How is repetition/quality controlled? Does an ambient beat count toward the 1 20
 
 When an item is promoted:
 
-1. Add a gate to `docs/next-gate.md` with scope boundaries and acceptance tests.
+1. Add a gate to `docs/engineering/TASKS.md` with scope boundaries and acceptance tests.
 2. State whether it changes the thesis claims; if yes, name the chapters.
 3. Add tests that fail if the behaviour is removed.
-4. Record evidence in `docs/audit-answer.md` with `file:line` + test + command/output.
+4. Record evidence in `docs/engineering/AUDIT_ANSWERS.md` with `file:line` + test + command/output.
 5. Regenerate affected benchmark artefacts; `make audit` 0 fail.
 6. Remove the item from this file or mark it **promoted — see `<gate>`**.

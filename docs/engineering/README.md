@@ -1,0 +1,23 @@
+# Engineering state
+
+One canonical file per concern. Read [`../README.md`](../README.md) first for the folder map.
+
+| File | Owner | What it is |
+|---|---|---|
+| [`TASKS.md`](TASKS.md) | Architect | Active gate, acceptance tests, evidence format; historical rounds below |
+| [`BACKLOG.md`](BACKLOG.md) | Architect | Parked ideas D1–D14; not authorized for implementation |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architect | Master design, requirements, decisions and milestone history |
+| [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
+| [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules |
+| [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | Auditor | PASS/FAIL verdicts and evidence by round |
+| [`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md) | Implementer | Implementer's claims and responses to audit questions |
+| [`TECH_DEBT.md`](TECH_DEBT.md) | Cleaner | Cleanup candidates; not a feature backlog |
+| [`PROMPT_FIXES.md`](PROMPT_FIXES.md) | Implementer | Prompt/context defect log and fixes |
+| [`archive/`](archive/) | — | Historical questions and the original roadmap; not active |
+
+Rules:
+
+- Do not duplicate `TASKS.md` as `TODO.md`, `AUDIT_REPORT.md` as `AUDIT.md`, or `ARCHITECTURE.md` as
+  `DESIGN.md`.
+- The auditor never edits source; the implementer never edits `TASKS.md`.
+- Generated benchmarks, traces, the DOCX and world fixtures are not documentation state.

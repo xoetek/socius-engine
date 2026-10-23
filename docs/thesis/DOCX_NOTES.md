@@ -2,16 +2,16 @@
 
 Sources
 - `praca inzynierska Marcin Nisio.pages` — original Apple Pages draft (chapters 1–2), untouched.
-- `thesis/ch2-additions.md` — new sections 2.7–2.9 (concurrency, scale, chapter summary).
-- `thesis/ch3.md`, `thesis/ch4.md`, `thesis/ch5.md` — drafted chapters.
-- `thesis-revision-plan.md`, `implementation-plan.md` — content decisions the draft follows.
+- `ch2-additions.md` — new sections 2.7–2.9 (concurrency, scale, chapter summary).
+- `ch3.md`, `ch4.md`, `ch5.md` — drafted chapters.
+- `REVISION_PLAN.md`, `../engineering/ARCHITECTURE.md` — content decisions the draft follows.
 
 Deliverable: `praca inzynierska Marcin Nisio.docx` (≈12 500 words, 5 chapters, 28 tables, 5 figures, 6 figure placeholders).
 
 **The DOCX is the master document.** It is a self-contained OOXML package (styles, numbering, footer fields, TOC fields, embedded images — zero external relationships), intended to be edited and submitted as a DOCX. No conversion to Apple Pages is needed or assumed anywhere in the pipeline.
 
 ```
-python3 tools/pages_to_docx.py "docs/praca inzynierska Marcin Nisio.pages" "docs/praca inzynierska Marcin Nisio.docx"
+python3 tools/pages_to_docx.py "docs/thesis/praca inzynierska Marcin Nisio.pages" "docs/thesis/praca inzynierska Marcin Nisio.docx"
 ```
 
 The `.pages` bundle is archival and intentionally **not committed** (see `.gitignore`): it is read once to import chapters 1–2 and the original figures. The generated DOCX **is** committed, so the deliverable and the markdown sources live in git while the 4 MB binary input stays local. From then on, content lives in the DOCX (or in `docs/thesis/*.md` for chapters 3–5 and sections 2.7–2.9, if you prefer regenerating over editing the DOCX directly).
@@ -46,7 +46,7 @@ The `.pages` bundle is archival and intentionally **not committed** (see `.gitig
 
 ## Known content issues still to decide
 
-- §1.4.2–1.4.3 still contain the full SFT/LoRA derivation and the consumer-GPU claim; the draft keeps them as theory, but they contradict the "no training" scope unless rewritten (see `thesis-revision-plan.md` §9.3).
+- §1.4.2–1.4.3 still contain the full SFT/LoRA derivation and the consumer-GPU claim; the draft keeps them as theory, but they contradict the "no training" scope unless rewritten (see `REVISION_PLAN.md` §9.3).
 - Tabela 2.1 priorities are reconstructed (WF_06 Must, WF_07 Should); verify against the original sheet.
 - Typos in the original: "entrompii", "rząd wymiarowości" without a closing period, quoted "Tabela 1" vs "Tabeli 1".
 - `Rys. 1.3` anchor in the source was a stray inline object; the figure is now placed after the paragraph that references it.

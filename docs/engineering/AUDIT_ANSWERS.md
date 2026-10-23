@@ -1,7 +1,7 @@
 # Audit answers (PO questions)
 
-Answers to `docs/audit-questions.md` (current working tree). Format per question:
-**claim + `file:line` + command/output**. Kept separate from `implementation-audit.md` so the
+Answers to the initial audit questions, now archived in `docs/engineering/archive/HISTORY.md`. Format per question:
+**claim + `file:line` + command/output**. Kept separate from `AUDIT_REPORT.md` so the
 audit stays independent.
 
 ---
@@ -247,9 +247,9 @@ driver-call sites (`cli/commands/common.py`, `orchestrator/conflict_suite.py`).
 3. **Q23 DB roles** — fixed via the “delete + document deviation” branch: removed the 4
    misleading `NEO4J_READ_/WRITE_` vars from `.env.example`, documented the single-`neo4j`-user
    deviation in `.env.example`, README, and Q23 above.
-4. **Commit `audit-answer.md` + amend message** — done: the amended M0-M3 commit `81f347b`
-   contains `uv.lock` and all code/lint/type changes; `docs/audit-answer.md` is committed in the
-   audit trail (`1c8dd16`, `3f535e9`). `docs/implementation-audit.md` was left unstaged (independent
+4. **Commit `AUDIT_ANSWERS.md` + amend message** — done: the amended M0-M3 commit `81f347b`
+   contains `uv.lock` and all code/lint/type changes; `docs/engineering/AUDIT_ANSWERS.md` is committed in the
+   audit trail (`1c8dd16`, `3f535e9`). `docs/engineering/AUDIT_REPORT.md` was left unstaged (independent
    audit).
 5. **`make audit` at 0 fail** — done: `audit: 0 fail, 9 warn, 7 info`, exit 0.
 
@@ -726,7 +726,7 @@ $ uv sync --frozen                                          # resolves from the 
 ```
 
 **This found a genuine CI failure before it happened.** The clean clone failed the audit job with
-two FAILs: `docs/plan/README.md` linked to `praca inzynierska Marcin Nisio.pages` and the Gemini
+two FAILs: `docs/engineering/architecture/README.md` linked to `praca inzynierska Marcin Nisio.pages` and the Gemini
 `.pdf`, both deliberately gitignored — so the links were broken in any fresh checkout. Fixed by
 replacing them with plain-text references that say the archives are untracked and that
 `docs/thesis/*.md` + the DOCX are the tracked sources (commit `411bd7a`, pushed). The local audit
@@ -1050,7 +1050,7 @@ baseline (4.7.6 / 5.4).
 - The unimplemented `viewer` compose profile was **removed** (compose = `neo4j`, `llama-cpp`,
   `llama-cpp-s2`); the committed viewer is `socius view`. `compose` warnings: **0**.
 
-**T4 delivery.** `docs/submission.md` (hardware, provider, per-table reproduction commands, six
+**T4 delivery.** `docs/engineering/SUBMISSION.md` (hardware, provider, per-table reproduction commands, six
 limitations), README rows M8/M9 `done`, DOCX rebuilt (322 blocks), `make audit` → **0 fail, 0 warn**,
 tag `v1.0-thesis`.
 
@@ -1177,7 +1177,7 @@ DOCX rebuilt. `make audit` → **0 fail, 0 warn, 8 info**; tree clean.
 
 ---
 
-## Round 27 — prompt/context fixes from `docs/prompt-fixes.md`
+## Round 27 — prompt/context fixes from `docs/engineering/PROMPT_FIXES.md`
 
 Implemented in the order the document prescribes (P0 first). Commit `66bdf7d`.
 
@@ -1222,7 +1222,7 @@ fields work for `graphrag`, `vector` and `full` alike.
 
 **Real-provider run (`socius run`, DeepSeek, 30 ticks, 3 agents — deliberately small):**
 
-| Metric | 99-tick trace (before, from `docs/prompt-fixes.md`) | this run (after) |
+| Metric | 99-tick trace (before, from `docs/engineering/PROMPT_FIXES.md`) | this run (after) |
 |---|---|---|
 | Turns | 62 | **8** (activation defers most agents; cooldown is new) |
 | Turns needing repair | ~71 % | **3/8 (37 %)** |
@@ -1244,7 +1244,7 @@ Honest reading: the contract-in-prompt plus the mechanical shape coercion remove
    decisions.
 
 I did **not** rerun the 99-tick scenario, so the "after" column above is a 30-tick sample, not a
-like-for-like comparison; the before/after table in `docs/prompt-fixes.md` should be read with that
+like-for-like comparison; the before/after table in `docs/engineering/PROMPT_FIXES.md` should be read with that
 caveat.
 
 **Artifacts (all regenerated on a clean tree at `99089da`, `dirty=false`):** matrix 30 rows,

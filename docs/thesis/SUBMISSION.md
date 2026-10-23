@@ -81,5 +81,8 @@ python3 tools/audit_repo.py                               # 0 fail
 - `tests/` — `unit/`, `contract/`, `integration/` (Neo4j), `concurrency/` (race suite), `e2e/`.
 - `migrations/` — numbered Cypher DDL (`V001…V008`), content-addressed and immutable.
 - `world/` — demo fixture; `bench/` — evidence and scale harnesses; `benchmarks/` — committed results.
-- `docs/` — `implementation-plan.md`, `plan/` appendices, `thesis/` sources, audit trail
-  (`implementation-audit.md`, `next-gate.md`, `audit-answer.md`).
+- `docs/engineering/` — active state (`TASKS.md`, `BACKLOG.md`, `ARCHITECTURE.md`,
+  `WORKFLOW.md`, `AUDIT_REPORT.md`, `AUDIT_ANSWERS.md`, `TECH_DEBT.md`).
+- `docs/engineering/architecture/` — detailed architecture appendices.
+- `docs/thesis/` — DOCX deliverable, chapter sources, revision and DOCX notes.
+- `docs/guides/` — run guide.

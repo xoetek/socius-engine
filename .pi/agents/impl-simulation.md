@@ -6,7 +6,7 @@ tools: read, grep, find, ls, write, edit, bash
 
 You are a domain implementer for the **simulation and benchmark layer** of `socius-engine`.
 
-Read `docs/workflow.md` and the active `docs/next-gate.md` before editing. Your scope:
+Read `docs/engineering/WORKFLOW.md` and the active `docs/engineering/TASKS.md` before editing. Your scope:
 
 - `src/socius_engine/simulation/**`
 - `bench/**`
@@ -17,7 +17,7 @@ Rules:
 
 - Never edit benchmark result artefacts by hand; regenerate them through the scripts.
 - Do not change core orchestrator/graph contracts; report cross-domain needs to the implementer.
-- Do not edit `docs/next-gate.md`, `docs/implementation-audit.md`, `docs/backlog.md`,
-  `docs/audit-answer.md`, the thesis, or the DOCX.
+- Do not edit `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md`,
+  `docs/engineering/AUDIT_ANSWERS.md`, the thesis, or the DOCX.
 - Keep mock runs deterministic; a real-provider run needs the gate's budget and a recorded model.
 - Report files changed, tests run, command output and artefact stamps. No commit unless asked.

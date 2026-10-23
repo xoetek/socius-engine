@@ -1,4 +1,4 @@
-# Implementation audit — code vs. plan vs. thesis
+# AUDIT_REPORT — code vs. plan vs. thesis
 
 Snapshot of the repository at `HEAD 81f347b` (audit re-run on the same tree). Scope: does the code match the plan, and does the thesis describe the code truthfully?
 
@@ -49,7 +49,7 @@ Positive checks: determinism primitives are in place (`derive_seed`, `rand_key`,
 | CLI: `gen-world`, `replay`, `conflict-test`, `bench`, `view` | not implemented (only `db`, `init-world`, `run`) |
 | Core includes gatekeeper, validators, context builder, consistency checker | not present |
 | `make up` starts Neo4j + llama.cpp as the requirement | provider is optional per D12; also broken mounts |
-| "Full repository map … §4.9" | §4.9 lives in `docs/plan/part4-sim-eval.md`, not in the master plan |
+| "Full repository map … §4.9" | §4.9 lives in `docs/engineering/architecture/part4-sim-eval.md`, not in the master plan |
 | Reference adapter: demo world + procedural 1 000 | only `NullAdapter`; `world/demo_v1.json` seed exists |
 
 ## 5. Thesis accuracy (chapter 4 and 5)
@@ -75,7 +75,7 @@ The thesis is internally consistent (requirements → design → verification st
 
 ## 5a. Round 1 verification — answers vs. tree (commit `62db1e0`)
 
-The implementation agent answered `docs/audit-questions.md` in `docs/audit-answer.md`. Re-audit at the same tree: `audit` → **0 fail, 10 warn**; `pytest tests/unit tests/contract tests/e2e` → **100 passed**, but on **Python 3.9** (`.venv`), not the declared 3.11, and with integration/concurrency unexecutable (no `testcontainers`/Docker); `ruff`/`mypy` unproven.
+The implementation agent answered `docs/engineering/archive/AUDIT_QUESTIONS.md` in `docs/engineering/AUDIT_ANSWERS.md`. Re-audit at the same tree: `audit` → **0 fail, 10 warn**; `pytest tests/unit tests/contract tests/e2e` → **100 passed**, but on **Python 3.9** (`.venv`), not the declared 3.11, and with integration/concurrency unexecutable (no `testcontainers`/Docker); `ruff`/`mypy` unproven.
 
 | Q | Claim | Verification |
 |---|---|---|
@@ -107,7 +107,7 @@ The implementation agent answered `docs/audit-questions.md` in `docs/audit-answe
 - Switching CI from `--frozen` to `uv sync` cleared the audit FAIL but not the reproducibility gap: still no lockfile and no 3.11 run.
 - "100 passed" is a Python 3.9 subset; `requires-python >= 3.11` and the DB suite are untested.
 
-**Still open:** Docker-backed M3/integration suite (now blocked *only* by the absent Docker daemon); budgets (1 200/1 800/64/160); public `session()`; write-path offenders; S2 same endpoint; M4+. Stale line in `audit-answer.md` Q1 ("CI uses plain `uv sync`") still contradicts CI's `--frozen`.
+**Still open:** Docker-backed M3/integration suite (now blocked *only* by the absent Docker daemon); budgets (1 200/1 800/64/160); public `session()`; write-path offenders; S2 same endpoint; M4+. Stale line in `AUDIT_ANSWERS.md` Q1 ("CI uses plain `uv sync`") still contradicts CI's `--frozen`.
 
 ### Round 2 — PO directives (HEAD `81f347b`)
 
@@ -116,7 +116,7 @@ The implementation agent answered `docs/audit-questions.md` in `docs/audit-answe
 | uv.lock + Python 3.11 | uv 0.13.5 / 3.11.17 installed; lock committed; `uv sync --frozen`; 100 passed; 74 lint + 79 type errors fixed | **verified**: installed `uv 0.13.5` from PyPI, `uv python install 3.11` → 3.11.17, `uv sync --frozen` → OK; `pytest` → 100 passed; `ruff check`/`ruff format --check` → clean; `mypy --strict` → clean |
 | M3 acceptance | Docker unavailable; README stays "partial" | **confirmed**: the `filterwarnings`/testcontainers blocker is fixed (commit `1c8dd16`, narrow ignore filter). Re-run on 3.11: the suites now fail only with `docker.errors.DockerException … FileNotFoundError` (no Docker socket), i.e. the environment is the sole remaining blocker |
 | Q23 DB roles | removed the 4 vars; documented the single-admin deviation | confirmed (`.env.example:7`, `README.md:42`) |
-| Commit hygiene | one amended commit `045c957` with `audit-answer.md` | **stale hash**: `045c957` was amended away; HEAD is `81f347b` (contains `uv.lock`, `audit-answer.md`, env/README fixes). The answer file still says CI uses plain `uv sync` in Q1, contradicting the actual `--frozen` |
+| Commit hygiene | one amended commit `045c957` with `AUDIT_ANSWERS.md` | **stale hash**: `045c957` was amended away; HEAD is `81f347b` (contains `uv.lock`, `AUDIT_ANSWERS.md`, env/README fixes). The answer file still says CI uses plain `uv sync` in Q1, contradicting the actual `--frozen` |
 | `make audit` 0 fail | 0 fail, 9 warn | confirmed |
 
 ### Round 3 — testcontainers filter (commit `1c8dd16`)
@@ -165,7 +165,7 @@ Verified in code:
 
 Tests cover happy-path probe/generate/warmup and grammar hashing; missing: retry/timeout paths, error statuses, both-endpoints probe precedence, grammar-unsupported-at-generate, remote guard.
 
-### Round 6 — M4 gate against `next-gate.md` (commit `6b34787`)
+### Round 6 — M4 gate against `TASKS.md` (commit `6b34787`)
 
 Re-ran on 3.11.17: `tests/unit/test_inference.py` 20 passed; unit/contract/e2e 120 passed; `ruff`/`format` clean; `mypy --strict` now includes `inference`; `audit` 0 fail / 8 warn.
 
@@ -179,7 +179,7 @@ Re-ran on 3.11.17: `tests/unit/test_inference.py` 20 passed; unit/contract/e2e 1
 | T6 mode negotiation | partial | no auto-degradation to the next supported mode; raises instead |
 | T8 tests/docs | partial | README marked M4 done prematurely; corrected to “partial” |
 
-**Verdict:** M4 is **not done**; two tasks pass, five are partial. `next-gate.md` now records the exact fixes and the reproduced evidence.
+**Verdict:** M4 is **not done**; two tasks pass, five are partial. `TASKS.md` now records the exact fixes and the reproduced evidence.
 
 ### Round 7 — M4 re-audit (commit `e1d1cc4`)
 
@@ -189,7 +189,7 @@ Re-ran: 26 inference tests, 126 unit/contract/e2e, `ruff`/`mypy` (inference incl
 - **T3 partial** — `validate_decision_json` returns a `ValidationError`, `warmup` only catches raised exceptions, so `warmup(..., validator=validate_decision_json)` **accepts `{}`**. The unit test hides this with a local raising wrapper.
 - **T6 fail** — degradation for `json_schema` → grammar sends the **canary grammar** and returns `{"canary":"ok"}` as the decision. Degradation must be `none` (validator/repair), never a dummy constraint.
 
-M4 is still **partial**; README corrected. Details and required tests are in `next-gate.md` Round 7.
+M4 is still **partial**; README corrected. Details and required tests are in `TASKS.md` Round 7.
 
 ### Round 8 — M4 re-audit (commit `4e7ee1a`)
 
@@ -203,7 +203,7 @@ M4 is still **partial**; README corrected. Details and required tests are in `ne
 
 Delayed headers now abort at 0.101 s (was 0.502 s); body stalls at 0.101 s; a fast first token with a 0.5 s tail succeeds in 0.502 s; warm-up rejects `{}` with the real validator; canaries and degradation stay green. 31 inference / 131 total tests, ruff/mypy/audit clean.
 
-**M4 is done.** The active contract is now the **M5 gate** in `next-gate.md` (turn pipeline wiring, context builder/budget, System 2, task lifecycle). `session()` privacy, maintenance Cypher and M6+ remain open.
+**M4 is done.** The active contract is now the **M5 gate** in `TASKS.md` (turn pipeline wiring, context builder/budget, System 2, task lifecycle). `session()` privacy, maintenance Cypher and M6+ remain open.
 
 ### Round 11 — M5 re-audit (commit `983f621`)
 
@@ -314,7 +314,7 @@ Still open, unchanged since rounds 28/30:
 
 ## 6. Continuous audit
 
-The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
+The active work contract for the implementing agent is [`TASKS.md`](TASKS.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `TASKS.md` records what to do next.
 
 Run `make audit` (or `python3 tools/audit_repo.py`) whenever code or docs change. It is stdlib-only and checks: markdown links, thesis section numbering, DOCX freshness, README milestone claims vs files, CLI commands referenced by the Makefile, missing paths in the Makefile/compose, migration numbering, `.env.example` vs `Settings`, budget consistency, direct driver calls outside `graph/`, CI lockfile, credential patterns, and stub markers. `--strict` also fails on warnings.
 

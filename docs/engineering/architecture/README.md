@@ -1,6 +1,6 @@
 # Plan documents
 
-Master plan: [`../implementation-plan.md`](../implementation-plan.md) — scope, requirements, architecture, concurrency/scale, milestones, risks, thesis integration.
+Master plan: [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — scope, requirements, architecture, concurrency/scale, milestones, risks, thesis integration.
 
 Detailed appendices (referenced from the master plan; section numbers are local to each file):
 
@@ -13,11 +13,11 @@ Detailed appendices (referenced from the master plan; section numbers are local 
 
 Source material:
 
-- [`../basic-plan.md`](../basic-plan.md) — the original 5-phase roadmap.
-- `docs/praca inzynierska Marcin Nisio.pages` — thesis draft (chapters 1–2). **Archival, not tracked**: the
+- [`../archive/HISTORY.md`](../archive/HISTORY.md) — the original 5-phase roadmap.
+- `docs/thesis/praca inzynierska Marcin Nisio.pages` — thesis draft (chapters 1–2). **Archival, not tracked**: the
   `.pages` bundle and the PDF below are large binaries kept out of git (see `.gitignore`); the
   edited chapter sources live in `docs/thesis/*.md` and the deliverable is the tracked DOCX.
-- `docs/Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` — supervision session that
+- `docs/thesis/Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` — supervision session that
   finalised scope (headless core, gatekeeper, S1/S2, zero-player, scale, no fine-tuning). **Archival,
   not tracked** for the same reason.
 

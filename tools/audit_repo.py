@@ -108,7 +108,7 @@ def check_thesis_numbering(report):
     files = sorted(
         os.path.join(ROOT, "docs", "thesis", name)
         for name in os.listdir(os.path.join(ROOT, "docs", "thesis"))
-        if name.endswith(".md")
+        if name.startswith("ch") and name.endswith(".md")
     )
     seen = {}
     for path in files:
@@ -132,13 +132,13 @@ def check_thesis_numbering(report):
 
 
 def check_docx_freshness(report):
-    docx = os.path.join(ROOT, "docs", "praca inzynierska Marcin Nisio.docx")
+    docx = os.path.join(ROOT, "docs", "thesis", "praca inzynierska Marcin Nisio.docx")
     if not os.path.exists(docx):
         report.warn("thesis", "DOCX deliverable is missing")
         return
     sources = [os.path.join(ROOT, "tools", "pages_to_docx.py")]
     for name in os.listdir(os.path.join(ROOT, "docs", "thesis")):
-        if name.endswith(".md"):
+        if name.startswith("ch") and name.endswith(".md"):
             sources.append(os.path.join(ROOT, "docs", "thesis", name))
     newest = max(os.path.getmtime(p) for p in sources if os.path.exists(p))
     if newest > os.path.getmtime(docx):
@@ -358,7 +358,7 @@ def check_thesis_tables(report):
     seen = {}
     per_file = {}
     for name in sorted(os.listdir(thesis_dir)):
-        if not name.endswith(".md"):
+        if not (name.startswith("ch") and name.endswith(".md")):
             continue
         path = os.path.join(thesis_dir, name)
         numbers = []

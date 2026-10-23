@@ -1,6 +1,6 @@
-# Next gate — work contract (for the implementation agent)
+# TASKS — active work contract
 
-This file is the active work contract. The **architect** owns it and the **auditor** verifies it; the implementer must not edit it. If a requirement is wrong or impossible, say so in `docs/audit-answer.md` and the architect will reconcile it. Ownership and the full loop are in [`docs/workflow.md`](workflow.md).
+This file is the active work contract. The **architect** owns it and the **auditor** verifies it; the implementer must not edit it. If a requirement is wrong or impossible, say so in `docs/engineering/AUDIT_ANSWERS.md` and the architect will reconcile it. Ownership and the full loop are in [`docs/engineering/WORKFLOW.md`](WORKFLOW.md).
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
@@ -14,7 +14,7 @@ Baseline: `b919341` (P0-2 fix + regenerated artefacts). Current verification: 21
 45 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail. The 30-tick stateful run is
 directional only: 6 turns, 0 degraded, **3/6 repaired**, `events_kept` 1→2→3→4.
 
-Do not add frontends, coordinates, movement adjacency, economy/TRANSFER, day plans, narrator-generated plans, expanded world effects, or fine-tuning in this gate. Those are out of scope; changing them invalidates the A/B. They are parked in [`docs/backlog.md`](backlog.md) and are **not authorized** by this gate.
+Do not add frontends, coordinates, movement adjacency, economy/TRANSFER, day plans, narrator-generated plans, expanded world effects, or fine-tuning in this gate. Those are out of scope; changing them invalidates the A/B. They are parked in [`docs/engineering/BACKLOG.md`](BACKLOG.md) and are **not authorized** by this gate.
 
 ## X2-T1. System 2 must actually run (separate from the A/B)
 
@@ -172,7 +172,7 @@ count and `dirty` flag. Do not reuse a run directory and do not append to an old
 any task closes. Add a short qualitative dialogue excerpt (does the Kael–Barris thread remember the
 previous line?).
 
-**Acceptance:** both arms complete 80 ticks; the table is in `docs/audit-answer.md` and a tracked
+**Acceptance:** both arms complete 80 ticks; the table is in `docs/engineering/AUDIT_ANSWERS.md` and a tracked
 `benchmarks/results/external/ab-summary.json`; B’s repair rate is lower than A’s; B has no
 `E_SCHEMA_TYPE` UUID error; the report does **not** claim <10 % unless measured. If B still has
 `E_TASK_ILLEGAL_TRANSITION`, explain why the prompt/test did not prevent it.
@@ -185,7 +185,7 @@ silently degrade.
 
 - Rebuild `summary.csv` / `ablations/` / `scale.json` / `evidence` if source or tests changed; the
   stamp must be clean (`dirty=false`) and `make audit` must return **0 fail, 0 warn**.
-- Update `docs/audit-answer.md` with claim + `file:line` + test + command/output for X2-T1…T3.
+- Update `docs/engineering/AUDIT_ANSWERS.md` with claim + `file:line` + test + command/output for X2-T1…T3.
 - Update ch. 4/5 only with the measured A/B numbers; keep WN_01/WN_02 unverified. If S2 runs, state
   which model/key/provider is used; do not publish secrets. Rebuild the DOCX.
 - One commit for the gate (code + tests + evidence), README status row updated in the same commit.
@@ -318,9 +318,9 @@ The DOCX still contains six dashed placeholders: Rys. 2.2 (activity), 3.1–3.4 
 - Final DOCX rebuilt from the sources; TOC/fields updated; PDF export if required by the faculty.
 - Final `make audit` → 0 fail; full test suite green; CI green (paste the run URL if possible).
 - Clean tree: no untracked files that matter; README status rows all `done`; tag `v1.0-thesis`.
-- One-page `docs/submission.md`: hardware, provider, commands to reproduce each table/figure, known limitations.
+- One-page `docs/thesis/SUBMISSION.md`: hardware, provider, commands to reproduce each table/figure, known limitations.
 
-**Acceptance:** tag created; `submission.md` exists; audit 0 fail; DOCX and (optional) PDF present.
+**Acceptance:** tag created; `SUBMISSION.md` exists; audit 0 fail; DOCX and (optional) PDF present.
 
 ## Archive — M8 gate (accepted in Round 23)
 
@@ -354,7 +354,7 @@ Enable `socius bench` (currently gated to M8): 3 configs (`graphrag`, `vector`, 
 WN_01 and WN_02 need a real provider measurement, not the mock.
 
 - If `LLM_BASE_URL` is reachable: measure TTFT p50/p95/p99 at batch 1/8/16, peak VRAM, tokens/turn; write `benchmarks/results/ttft.csv`.
-- If no provider/GPU is available: **do not invent numbers**; record the blocker in `audit-answer.md` and the thesis as an explicit limitation. The gate can still pass on T1–T3, but WN_01/WN_02 remain unverified and ch. 5 must not claim them.
+- If no provider/GPU is available: **do not invent numbers**; record the blocker in `AUDIT_ANSWERS.md` and the thesis as an explicit limitation. The gate can still pass on T1–T3, but WN_01/WN_02 remain unverified and ch. 5 must not claim them.
 
 ### M8-T5. Thesis evidence and final state
 
@@ -401,7 +401,7 @@ Run the scripted scenario 3× with the same seed and mock inference; assert byte
 
 ### M7-T5. CLI truth
 
-Makefile targets and README command list must match registered commands exactly (`db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`). Remove or gate `bench`/`bench-ablations` until M8. Update the README CLI reference and `docs/implementation-audit.md` gaps.
+Makefile targets and README command list must match registered commands exactly (`db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`). Remove or gate `bench`/`bench-ablations` until M8. Update the README CLI reference and `docs/engineering/AUDIT_REPORT.md` gaps.
 
 ### M7-T6. Gate hygiene
 
@@ -597,11 +597,11 @@ Wiring inference into `TickEngine` was explicitly out of the M4 gate and is now 
 | direct Cypher outside `graph/` | `cli/commands/common.py`, `orchestrator/conflict_suite.py` | move maintenance queries into `graph/seed.py` |
 | System 2 shares `:8080` with System 1 | `.env.example:12-13`, `settings.py:28-29` | separate endpoint/model or document same-model fallback |
 | M4+ CLI commands absent | `cli/main.py` | `gen-world` (M6), `replay`/`view` (M7), `bench` (M8); remove or guard Makefile targets until then |
-| plan/thesis drift | `docs/plan/part4-sim-eval.md` §4.9 | keep budget 160 consistent (fixed in `57a4177`); re-check after each change |
+| plan/thesis drift | `docs/engineering/architecture/part4-sim-eval.md` §4.9 | keep budget 160 consistent (fixed in `57a4177`); re-check after each change |
 
 ## How this is audited
 
-The auditor will: re-run T1–T6 tests and the full suite on Python 3.11 with `uv sync --frozen`; diff the claimed `file:line` against the tree; check `make audit`; and update `docs/implementation-audit.md` with a pass/fail line per task. If a task is reported done without a test, it stays "partial".
+The auditor will: re-run T1–T6 tests and the full suite on Python 3.11 with `uv sync --frozen`; diff the claimed `file:line` against the tree; check `make audit`; and update `docs/engineering/AUDIT_REPORT.md` with a pass/fail line per task. If a task is reported done without a test, it stays "partial".
 
 
 ---
@@ -869,7 +869,7 @@ So M8 remains open on the same two items:
 | M9-T1 claims | **pass** | no placeholders/“miejsce na…” in md or DOCX; numbers map to tracked artefacts; WN_01/WN_02 marked unverified; CAS + hashing-embedder deviations stated |
 | M9-T2 figures | **partial** | six placeholders gone; 3.1–3.4/4.1 replaced by tables/prose/real CLI output; **but ch. 3 now has duplicate table numbers 3.4, 3.5 and 3.6 and the captions are out of order** (new tables inserted at the top without renumbering). Audit `tables` → 3 FAIL + 1 WARN |
 | M9-T3 carry-forwards | **pass** | `_session()` private; `graph/maintenance.py` backs CLI/bench/conflict/evidence; no `write-path` warning; viewer compose profile removed; audit warns 0 |
-| M9-T4 delivery | **partial** | `docs/submission.md`, DOCX, tag `v1.0-thesis` exist, but the tagged tree still has the duplicate table numbering; move the tag after the fix and rebuild |
+| M9-T4 delivery | **partial** | `docs/thesis/SUBMISSION.md`, DOCX, tag `v1.0-thesis` exist, but the tagged tree still has the duplicate table numbering; move the tag after the fix and rebuild |
 | Tests | **pass** | 192 unit/contract/e2e, 44 integration, 6 concurrency; ruff/mypy clean |
 
 The bench stamp rule was also fixed as proposed (`ancestor` + no `src/tests/bench` changes since), and correctly caught the M9 code change before the rerun.
@@ -885,6 +885,6 @@ The bench stamp rule was also fixed as proposed (`ancestor` + no `src/tests/benc
 - Manual reference pass found three stale cross-references left by the renumbering — `tabela 3.6` (visibility → **3.7**), `tabela 3.8` (conflict policies → **3.10**), and ch. 5 “sprzęcie z tabeli 3.11” (→ **4.7.2**). Fixed; DOCX rebuilt.
 - `audit` → **0 fail, 0 warn, 8 info**; 192 unit/contract/e2e, 44 integration, 6 concurrency; ruff/mypy clean.
 - Tag `v1.0-thesis` moved to the corrected commit, so the tagged tree contains the fixed thesis and DOCX.
-- Remaining limitation is substantive, not editorial: WN_01/WN_02 are unverified (no provider/VRAM); this is stated in table 4.3, ch. 5 and `docs/submission.md`.
+- Remaining limitation is substantive, not editorial: WN_01/WN_02 are unverified (no provider/VRAM); this is stated in table 4.3, ch. 5 and `docs/thesis/SUBMISSION.md`.
 
 **M9 accepted. All milestones done.**

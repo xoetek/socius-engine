@@ -1,48 +1,49 @@
 # Workflow — architect, implementer, auditor, cleaner
 
 This is the operating contract for multi-agent work on `socius-engine`. The active product contract is
-still [`next-gate.md`](next-gate.md); this file defines **who may write what** and how the roles hand
-off. If the two disagree about scope, `next-gate.md` wins; if they disagree about ownership, this file
+still [`TASKS.md`](TASKS.md); this file defines **who may write what** and how the roles hand
+off. If the two disagree about scope, `TASKS.md` wins; if they disagree about ownership, this file
 wins.
 
-The repo already uses a two-role audit loop (`docs/audit-answer.md` by the implementer,
-`docs/implementation-audit.md` by the auditor). This workflow adds an explicit architect and an
+The repo already uses a two-role audit loop (`docs/engineering/AUDIT_ANSWERS.md` by the implementer,
+`docs/engineering/AUDIT_REPORT.md` by the auditor). This workflow adds an explicit architect and an
 event-driven cleaner, without duplicating the existing state files.
 
 ## Roles
 
 | Role | Agent file | Writes | Never writes |
 |---|---|---|---|
-| **Architect** | `.pi/agents/architect.md` | `docs/next-gate.md`, `docs/backlog.md`, `docs/workflow.md`, `docs/tech-debt.md` (review only) | source, tests, benchmark artefacts, the DOCX |
-| **Implementer** | `.pi/agents/implementer.md` | feature branch code/tests, `docs/audit-answer.md` | `docs/next-gate.md`, `docs/implementation-audit.md`, `docs/backlog.md` |
-| **Auditor** | `.pi/agents/auditor.md` | `docs/implementation-audit.md`, README status row | source, tests, `docs/next-gate.md`, `docs/backlog.md`; **never merges** |
-| **Cleaner** | `.pi/agents/cleaner.md` | `docs/tech-debt.md`, chore branch code/tests | generated docs/benchmarks, `docs/next-gate.md`, `docs/implementation-audit.md` |
+| **Architect** | `.pi/agents/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only) | source, tests, benchmark artefacts, the DOCX |
+| **Implementer** | `.pi/agents/implementer.md` | feature branch code/tests, `docs/engineering/AUDIT_ANSWERS.md` | `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md` |
+| **Auditor** | `.pi/agents/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges** |
+| **Cleaner** | `.pi/agents/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore branch code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md` |
 
 The human owner is the final authority. The architect agent is a planning assistant with read access
 to the code; it is not allowed to “just fix” source.
 
 ## Blackboard files — one writer each
 
-Do not add `TASKS.md`, `AUDIT_REPORT.md` or `ARCHITECTURE.md`; they would duplicate these:
+These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md` or another
+`AUDIT_*.md`; update the owner file instead.
 
 | File | Owner | Purpose |
 |---|---|---|
-| `docs/next-gate.md` | Architect | Active gate, acceptance criteria, evidence format |
-| `docs/backlog.md` | Architect | Parked ideas; not authorized for implementation |
-| `docs/audit-answer.md` | Implementer | Claim → `file:line` → test → command/output |
-| `docs/implementation-audit.md` | Auditor | PASS/FAIL verdicts, evidence, remediation for the current gate |
-| `docs/tech-debt.md` | Cleaner | Dead code, structural smells, cleanup candidates |
+| `docs/engineering/TASKS.md` | Architect | Active gate, acceptance criteria, evidence format |
+| `docs/engineering/BACKLOG.md` | Architect | Parked ideas; not authorized for implementation |
+| `docs/engineering/AUDIT_ANSWERS.md` | Implementer | Claim → `file:line` → test → command/output |
+| `docs/engineering/AUDIT_REPORT.md` | Auditor | PASS/FAIL verdicts, evidence, remediation for the current gate |
+| `docs/engineering/TECH_DEBT.md` | Cleaner | Dead code, structural smells, cleanup candidates |
 | `README.md` status rows | Auditor | Only after a gate passes |
 
-The implementer reads `next-gate.md` and must not edit it. If a requirement is wrong or impossible,
-say so in `docs/audit-answer.md`; the architect reconciles. The auditor never creates new feature
+The implementer reads `TASKS.md` and must not edit it. If a requirement is wrong or impossible,
+say so in `docs/engineering/AUDIT_ANSWERS.md`; the architect reconciles. The auditor never creates new feature
 work; it only verifies the current gate and reports remediation.
 
 ## The loop
 
 ```text
 [Architect]
-  reads code/tests/audit, updates next-gate + backlog
+  reads code/tests/audit, updates TASKS + BACKLOG
         │
         ▼
 [Implementer]  feature worktree
@@ -98,8 +99,8 @@ Rules:
 
 1. **One writer per file at a time.** Subagents may run in parallel only when their file sets are
    disjoint and they operate in separate worktrees. Otherwise run them sequentially.
-2. Domain subagents may edit only their directory and its tests. They must not touch `next-gate.md`,
-   `implementation-audit.md`, `backlog.md`, generated benchmarks, or the DOCX.
+2. Domain subagents may edit only their directory and its tests. They must not touch `TASKS.md`,
+   `AUDIT_REPORT.md`, `BACKLOG.md`, generated benchmarks, or the DOCX.
 3. A domain subagent that needs a cross-domain change reports it to the implementer; it does not
    “helpfully” edit another domain.
 4. The implementer is responsible for the final diff, test run and commit. Subagent output is not a
@@ -138,8 +139,8 @@ enough; do not pay the coordination cost for ceremony.
 
 ## Existing pointers
 
-- Active gate: [`next-gate.md`](next-gate.md)
-- Parked ideas: [`backlog.md`](backlog.md)
-- Implementer response: [`audit-answer.md`](audit-answer.md)
-- Audit verdicts: [`implementation-audit.md`](implementation-audit.md)
-- Cleanup register: [`tech-debt.md`](tech-debt.md)
+- Active gate: [`TASKS.md`](TASKS.md)
+- Parked ideas: [`BACKLOG.md`](BACKLOG.md)
+- Implementer response: [`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md)
+- Audit verdicts: [`AUDIT_REPORT.md`](AUDIT_REPORT.md)
+- Cleanup register: [`TECH_DEBT.md`](TECH_DEBT.md)

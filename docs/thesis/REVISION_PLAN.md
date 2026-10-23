@@ -1,6 +1,6 @@
 # Thesis revision & expansion plan (5-chapter structure)
 
-Companion to [`implementation-plan.md`](implementation-plan.md). Status: chapters 2.7–2.9 and 3–5 have been drafted into `praca inzynierska Marcin Nisio.docx` (sources in `docs/thesis/`); the remaining work is content review, figures 2.2/3.1–3.4/4.1 and filling the measurement tables in 4.7. Target: finish ch. 2, write ch. 3 (Projekt), ch. 4 (Implementacja + weryfikacja), ch. 5 (Podsumowanie i wnioski), without letting the text drift from what the code will actually do.
+Companion to [`../engineering/ARCHITECTURE.md`](../engineering/ARCHITECTURE.md). Status: chapters 2.7–2.9 and 3–5 have been drafted into `praca inzynierska Marcin Nisio.docx` (sources in `docs/thesis/`); the remaining work is content review, figures 2.2/3.1–3.4/4.1 and filling the measurement tables in 4.7. Target: finish ch. 2, write ch. 3 (Projekt), ch. 4 (Implementacja + weryfikacja), ch. 5 (Podsumowanie i wnioski), without letting the text drift from what the code will actually do.
 
 **Governing rule:** ch. 2 defines *what must hold* (requirements + measurable constraints), ch. 3 defines *how it is built* (design decisions + diagrams), ch. 4 shows *that it was built and what it does* (code + measurements), ch. 5 answers *whether the thesis claim holds*. Every design element traces left to a requirement and right to a test/figure. If something has no requirement and no test, it does not belong in the thesis.
 

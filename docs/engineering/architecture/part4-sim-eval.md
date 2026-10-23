@@ -486,7 +486,7 @@ Field semantics: `items_unauthorized / items_injected` is the reported `false_ma
 ### 4.9 Repository layout and delivery
 ```
 socius-engine/
-├── docs/       basic-plan.md  plan/part1…part4*.md  thesis/{figures,tables,chapters}
+├── docs/       engineering/{TASKS,BACKLOG,ARCHITECTURE,WORKFLOW,AUDIT_*}.md  thesis/  guides/  thesis/{figures,tables,chapters}
 ├── src/socius_engine/
 │   ├── domain/            models.py (Agent, Location, Fact, Task, Decision), actions.py, invariants.py, errors.py
 │   ├── graph/             repository.py (GraphRepository), queries.py (ORDER BY-safe Cypher), migrations.py, retriever.py (GraphRAGRetriever), snapshot.py
@@ -542,7 +542,7 @@ Compose notes: `docker compose up -d neo4j` is the whole requirement for the hea
 
 README sections: Overview (headless core + adapters) · Research question & scope · Architecture diagram · Quick start (`make up init run`, then `make run-scale`) · CLI reference · Scenario & world generation · Graph schema (ontology) · Validation & gatekeeper · Scale, activation & batching · Concurrency guarantees · Validation evidence (trace viewer, reports, consistency/concurrency JSON) · Optional reference viewer · Benchmarking & thesis results · Testing & CI · Deployment (local/edge, WN_05) · Limitations (no fine-tuning in v1) & threats to validity · License.
 
-**10-week schedule** (aligned with `docs/basic-plan.md` phases 1–5, requirement ids, and the thesis artefacts each milestone must produce). M0–M9 are milestones; M9's viewer is optional.
+**10-week schedule** (aligned with `docs/engineering/archive/BASIC_PLAN.md` phases 1–5, requirement ids, and the thesis artefacts each milestone must produce). M0–M9 are milestones; M9's viewer is optional.
 
 | Wk | Phase | Milestone | Deliverables | Acceptance (req.) | Thesis artefacts |
 |---|---|---|---|---|---|

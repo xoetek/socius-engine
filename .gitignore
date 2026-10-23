@@ -50,5 +50,5 @@ models/
 # Archival thesis inputs (large binaries; the DOCX and the markdown sources are tracked).
 # Regenerating the DOCX from scratch requires these files locally; they are not needed to
 # read or edit the committed sources.
-docs/*.pages
-docs/Architektura agentów*.pdf
+docs/thesis/*.pages
+docs/thesis/Architektura agentów*.pdf

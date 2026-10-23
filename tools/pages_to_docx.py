@@ -10,7 +10,7 @@ without any conversion step.
 Edits after the first build belong in docs/thesis/*.md (for chapters 3-5 and the
 2.7-2.9 additions) or directly in Word; the .pages file is archival.
 
-Usage: python3 tools/pages_to_docx.py "docs/praca inzynierska Marcin Nisio.pages" "docs/praca inzynierska Marcin Nisio.docx"
+Usage: python3 tools/pages_to_docx.py "docs/thesis/praca inzynierska Marcin Nisio.pages" "docs/thesis/praca inzynierska Marcin Nisio.docx"
 """
 import os
 import re
