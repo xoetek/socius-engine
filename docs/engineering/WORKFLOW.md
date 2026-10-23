@@ -75,9 +75,12 @@ without the launcher still discovers all project templates.
 
 `scripts/role.sh` exports `PI_ROLE`; `.pi/extensions/role-notify.ts` listens for `agent_settled` and
 shows a terminal OSC notification plus a macOS notification. Each role also plays a distinct macOS
-system sound (`Glass`, `Ping`, `Funk`, `Pop`); set `PI_ROLE_SOUND=0` to silence it. It skips subagent
-children (`PI_SUBAGENT_AGENT`) so `impl-*` workers do not spam you. The extension is project-local,
-so the repository must be trusted. On first use macOS may ask for notification permission.
+system sound (`Glass`, `Ping`, `Funk`, `Pop`); set `PI_ROLE_SOUND=0` to silence it. The custom icon
+`.pi/assets/socius-icon.png` is used when `terminal-notifier` is installed; otherwise the extension
+falls back to `osascript` and the default notification icon. Override the icon with
+`PI_NOTIFY_ICON`. It skips subagent children (`PI_SUBAGENT_AGENT`) so `impl-*` workers do not spam
+you. The extension is project-local, so the repository must be trusted. On first use macOS may ask
+for notification permission.
 
 ## Blackboard files — one writer each
 

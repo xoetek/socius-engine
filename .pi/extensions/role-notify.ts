@@ -8,6 +8,8 @@
  */
 
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const MESSAGES: Record<string, string> = {
@@ -46,8 +48,9 @@ function soundNotify(role: string): void {
   }
 }
 
-function desktopNotify(title: string, body: string): void {
-  if (process.platform !== "darwin") return;
+const DEFAULT_ICON = fileURLToPath(new URL("../assets/socius-icon.png", import.meta.url));
+
+function osascriptNotify(title: string, body: string): void {
   const script = [
     "display notification",
     `\"${appleScriptString(body)}\"`,
@@ -56,6 +59,20 @@ function desktopNotify(title: string, body: string): void {
   ].join(" ");
   execFile("osascript", ["-e", script], () => {
     // Notifications are best-effort; never affect the session.
+  });
+}
+
+function desktopNotify(title: string, body: string): void {
+  if (process.platform !== "darwin") return;
+
+  const icon = process.env.PI_NOTIFY_ICON || DEFAULT_ICON;
+  const args = ["-title", title, "-message", body];
+  if (existsSync(icon)) args.push("-appIcon", icon);
+
+  // terminal-notifier supports a custom icon; osascript does not.
+  // Fall back to osascript when the tool is absent.
+  execFile("terminal-notifier", args, (error) => {
+    if (error) osascriptNotify(title, body);
   });
 }
 
