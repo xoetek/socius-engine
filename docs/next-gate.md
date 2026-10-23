@@ -64,6 +64,40 @@ Implement these before the A/B; each needs a test that fails if the change is re
 Do **not** dump raw Neo4j records or a full JSON graph. If the readability change evicts events,
 revert it; the event budget wins.
 
+## X2-T2b. Rejected-response diagnostics (blocking S2 sign-off)
+
+The clean S2 confirmation reports `system2_calls=59`, `system2_rejected=59`, `system2_errors=0`,
+but stores neither the refused payload nor the rejection reason. S1 has the same gap: the
+`E_UNKNOWN_ACTION` attempts at t25/t47/t60 cannot be inspected. “59 rejected” is not diagnosable.
+
+Implement bounded, redacted rejection telemetry. This is **observability, not a model change**: do not
+fix S2 content, create tasks, or add world effects in this task.
+
+- Add a frozen `RejectedAttempt` model: `attempt`, `error_code`, `error_detail`,
+  `payload_sha256`, `payload_bytes`, `payload_excerpt`, `truncated`.
+- `AgentTurnReport.rejected_attempts`: one record per failed S1 attempt, including JSON parse,
+  grammar/semantic validation and transport failure (no content → no hash/excerpt), plus gatekeeper
+  rejection. The final accepted action and `attempts` stay as they are.
+- `TickReport`: `system2_last_error`, `system2_rejection_reasons` (histogram), and
+  `system2_last_rejection`. S2 must record the reason on every path: JSON parse, unresolved evidence,
+  schema/policy rejection, gatekeeper rejection.
+- **Default:** store `error_code`, `error_detail`, `payload_sha256` and `payload_bytes`; **no excerpt**.
+  Add `CAPTURE_REJECTIONS=false` and `REJECTION_EXCERPT_CHARS=2048` (`0..8192`) to `Settings` and
+  `.env.example`. When enabled, store a redacted, truncated excerpt; never store full prompts,
+  headers or keys.
+- Redact at least `Bearer …`, `sk-…`, `AKIA…` and `api_key/token/secret/password = …` patterns.
+  Hash and byte count always describe the **raw** content; only the excerpt is redacted.
+- Exclude all diagnostic fields from `deterministic_digest()`; diagnostics are not replay state.
+- Wire `capture_rejections` / `rejection_excerpt_chars` from settings into `socius run` (S1 and S2)
+  and `socius bench`; defaults must keep existing traces replay-stable.
+
+**Acceptance:** tests fail if capture is removed. Cover: redaction + truncation; default has hash but
+no excerpt; opt-in has excerpt; S1 bad response is captured with the expected error code; S2 truth-fact
+and unresolved-evidence rejections record a reason and last payload; `TraceWriter` serialises nested
+records; diagnostics do not change the deterministic digest. Then rerun the 20/80-tick S2 confirmation
+with `CAPTURE_REJECTIONS=true` and report the **reason histogram** plus one sanitised excerpt. Do not
+claim S2 is fixed; this task only makes the failure inspectable.
+
 ## X2-T3. 80-tick A/B (required)
 
 Run exactly **80 ticks**, 3 agents, scenario `demo-42`, seed `42`, model `deepseek-flash`,
