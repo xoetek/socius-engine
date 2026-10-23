@@ -65,6 +65,7 @@ fi
 
 cd "$workdir"
 # Each role gets only its own slash command; discovered project templates are disabled.
+export PI_ROLE="$role"
 exec pi --name "$role" \
   --append-system-prompt "$prompt" \
   --no-prompt-templates \

@@ -70,6 +70,13 @@ matching `--prompt-template`. So the architect session sees `/plan-next`, the im
 `/implement`, the auditor sees `/audit`, and the cleaner sees `/cleanup`. A manually started `pi`
 without the launcher still discovers all project templates.
 
+### Role notifications
+
+`scripts/role.sh` exports `PI_ROLE`; `.pi/extensions/role-notify.ts` listens for `agent_settled` and
+shows a terminal OSC notification plus a macOS notification. It skips subagent children
+(`PI_SUBAGENT_AGENT`) so `impl-*` workers do not spam you. The extension is project-local, so the
+repository must be trusted. On first use macOS may ask for notification permission.
+
 ## Blackboard files — one writer each
 
 These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md` or another
