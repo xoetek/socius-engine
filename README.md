@@ -47,6 +47,8 @@ for the target.
 **Current work contract:** [`docs/next-gate.md`](docs/next-gate.md) — **X2 (active)**: wire the S2 narrator, fix the deterministic repair causes, and run the 80-tick A/B. Its acceptance tests and evidence format are binding. Findings from the first real-provider run are in
 [`docs/prompt-fixes.md`](docs/prompt-fixes.md). Milestones are considered done only when that file's criteria are green.
 
+**Parked ideas:** [`docs/backlog.md`](docs/backlog.md) records the deferred day-clock, narrator-plan, world-agency, frontend, 3D and fine-tuning ideas. Nothing there is authorized for implementation until it is promoted into the active gate.
+
 **Known deviation:** a single `neo4j` admin user is used for reads/writes/migrations today; the
 `socius_ro`/`socius_rw` two-user split (plan A §1.1) is future work (M5).
 

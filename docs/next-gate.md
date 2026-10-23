@@ -14,8 +14,7 @@ Baseline: `b919341` (P0-2 fix + regenerated artefacts). Current verification: 21
 45 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail. The 30-tick stateful run is
 directional only: 6 turns, 0 degraded, **3/6 repaired**, `events_kept` 1→2→3→4.
 
-Do not add frontends, coordinates, movement adjacency, economy/TRANSFER, or fine-tuning in this gate.
-Those are out of scope; changing them invalidates the A/B.
+Do not add frontends, coordinates, movement adjacency, economy/TRANSFER, day plans, narrator-generated plans, expanded world effects, or fine-tuning in this gate. Those are out of scope; changing them invalidates the A/B. They are parked in [`docs/backlog.md`](backlog.md) and are **not authorized** by this gate.
 
 ## X2-T1. System 2 must actually run (separate from the A/B)
 
