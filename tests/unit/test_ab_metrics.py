@@ -133,24 +133,50 @@ def test_metrics_split_schema_repairs_from_transport_failures():
                     ),
                 ),
                 AgentTurnReport(agent_id="kael2", action_type="WAIT", attempts=1),
+                # A turn that repaired once and then lost the retry to the provider: it is a
+                # transport failure, not evidence that the schema needed a second repair.
+                AgentTurnReport(
+                    agent_id="barris2",
+                    action_type="WAIT",
+                    attempts=2,
+                    degraded=True,
+                    fallback_reason="InferenceClientError",
+                    transport_cause="RetryableError: response-header deadline exceeded",
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="E_SCHEMA_MISSING_FIELD",
+                            error_detail="Field required [rationale]",
+                        ),
+                        RejectedAttempt(
+                            attempt=2,
+                            error_code="InferenceClientError",
+                            error_detail="RetryableError: response-header deadline exceeded",
+                        ),
+                    ),
+                ),
             )
         )
     ]
     metrics = metrics_from_reports(reports)
 
-    assert metrics["turn_count"] == 4
+    assert metrics["turn_count"] == 5
     assert metrics["schema_repairs"] == 2
-    assert metrics["transport_failures"] == 1
+    assert metrics["transport_failures"] == 2
     assert metrics["turns_without_transport"] == 3
-    # 2 repairs over the 3 turns that reached the model (transport-failed turn excluded) ...
+    # 2 repairs over the 3 turns that reached the model (both transport-failed turns excluded,
+    # including the one that repaired before the provider died) ...
     assert metrics["schema_repair_rate"] == 0.6667
-    # ... versus the transport failure over every turn, and the raw per-turn share.
-    assert metrics["transport_failure_rate"] == 0.25
-    assert metrics["repair_rate_all_turns"] == 0.5
+    # ... versus the transport failures over every turn, and the raw per-turn share.
+    assert metrics["transport_failure_rate"] == 0.4
+    assert metrics["repair_rate_all_turns"] == 0.4
     # The X2 key names survive the split and now mean the schema-repair rate (D16-T3).
     assert metrics["repairs"] == 2
     assert metrics["repair_rate"] == metrics["schema_repair_rate"]
-    assert metrics["transport_causes"] == {"RetryableError: retryable HTTP 429": 1}
+    assert metrics["transport_causes"] == {
+        "RetryableError: response-header deadline exceeded": 1,
+        "RetryableError: retryable HTTP 429": 1,
+    }
 
 
 def test_dropped_key_telemetry_is_aggregated_per_arm():
