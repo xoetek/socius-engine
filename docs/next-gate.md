@@ -98,11 +98,66 @@ records; diagnostics do not change the deterministic digest. Then rerun the 20/8
 with `CAPTURE_REJECTIONS=true` and report the **reason histogram** plus one sanitised excerpt. Do not
 claim S2 is fixed; this task only makes the failure inspectable.
 
+## X2-T2c. S2 contract-in-prompt (blocking S2 sign-off)
+
+The diagnostics corrected the earlier count: in 30 ticks the narrator made **2 real calls** and
+**28 skips**, with `2/2` rejected as `E_SCHEMA_TYPE`. The captured response is not empty or
+malformed prose; it invents its own proposal shape:
+
+```json
+{"type":"System2Proposal","kind":"ACTION_PROPOSAL","agent":"a:kael",
+ "action":"OBSLUZUJE_ZAMOWIENIE","reasoning":[…],"expected_effects":[…],"dialogue":{…}}
+```
+
+The S2 prompt never states the `System2Proposal` contract. Fix that exactly as P0-1 fixed S1.
+
+- When the provider is in `json_object` mode, append a compact contract to the S2 system prompt:
+  one valid full example, the closed `kind` set (`REFLECTION`, `GLOBAL_EVENT`, `TASK_CREATION`,
+  `RELATIONSHIP_DELTA`), required fields (`proposal_id`, `session_id`, `produced_at_tick`,
+  `model_id`, `scope`, `confidence`, `summary`), exact field names, and “no additional fields”.
+- Do **not** silently map `ACTION_PROPOSAL`/`WAIT` to `REFLECTION`: that is the narrator trying to
+  control an agent. Reject it and record the reason. If a harmless alias (`type`, `agent`, `t`) can
+  be normalised unambiguously, normalise only that alias; never invent an action.
+- Evidence keys remain optional, but if supplied they must resolve in the snapshot. `TRUTH_FACT`
+  stays forbidden. Keep the accepted commit path as `reflect`; **do not** add task creation or world
+  effects in this gate.
+- Keep `system2_calls` / `system2_skipped` / `system2_rejected` separate and record a reason per
+  rejected call.
+
+**Acceptance:** a 30-tick real S2 run reports at least **one committed reflection**
+(`system2_committed >= 1`), with call/skip/reject counts and a reason histogram; the trace contains a
+sanitised accepted proposal; `TRUTH_FACT` is still refused with 0 gatekeeper writes. A test with a
+`json_object`-only mock proves the contract is sent; a `json_schema` provider gets no hint.
+
+## X2-T2d. S1 truncation and rejection de-duplication
+
+The captured S1 responses are coherent Polish prose cut mid-JSON:
+
+- `E_JSON_PARSE: Unterminated string starting at line 1 column 456` (Kael t14);
+- Barris t25 attempt 2 cuts mid-dialogue; t26 cuts after the decision id.
+
+Fix the cause before blaming the prompt:
+
+- Add `finish_reason` and completion-token usage to the inference outcome and trace. If the provider
+  reports `length`, retry with a larger decision budget rather than counting it as a schema error.
+- Raise or derive `MAX_DECISION_TOKENS` so a full 1 200-character dialogue plus rationale cannot be
+  truncated; alternatively cap dialogue length in the contract and test that boundary.
+- Record **one** rejection per provider attempt. After an `E_JSON_PARSE`, do not also record the
+  normalised identity-only fallback as a second `E_UNKNOWN_ACTION`; that double-counts one response
+  as two errors.
+- Distinguish in the trace whether the recorded payload is the raw provider content or a
+  server-normalised fallback.
+
+**Acceptance:** a clean 30-tick run has zero `Unterminated string` errors; a full-length dialogue is
+not truncated; `len(rejected_attempts)` equals the number of failed provider responses (not
+responses plus fallbacks); a test fails if the duplicate fallback record returns.
+
 ## X2-T3. 80-tick A/B (required)
 
 Run exactly **80 ticks**, 3 agents, scenario `demo-42`, seed `42`, model `deepseek-flash`,
 `json_object`, fresh graph before each arm (`socius init-world --reset`; verify tick 0 and a clean
-graph version). S2 is **disabled in both arms** so the A/B isolates the repair changes.
+graph version). S2 is **disabled in both arms** so the A/B isolates the repair changes. **Rerun this
+after X2-T2c/T2d**; the earlier 44.7 % → 13.6 % result predates both fixes and is superseded.
 
 | Arm | Code | What it proves |
 |---|---|---|
