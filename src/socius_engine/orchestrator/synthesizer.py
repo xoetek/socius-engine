@@ -19,6 +19,7 @@ from ..domain import (
     System2Proposal,
     ValidatedAction,
     ValidatedTurn,
+    redact,
     summarise_payload,
 )
 from ..graph.repository import GraphRepository
@@ -132,6 +133,7 @@ class MemorySynthesizer:
         self.skipped = 0  # cadence skips / busy skips (not calls, not rejections)
         self.rejection_reasons: dict[str, int] = {}
         self.last_rejection: RejectedAttempt | None = None
+        self.last_committed: str | None = None  # id/kind/redacted summary of the accepted proposal
         self.last_error: str | None = None
         self._hint_cache: str | None = None
         self.capture_rejections = capture_rejections
@@ -233,6 +235,11 @@ class MemorySynthesizer:
 
         proposal = proposal.model_copy(update={"status": "VALIDATED"})
         self.committed.append(proposal)
+        # Observability for the accepted proposal (X2-T5.1): identifier + kind + a redacted,
+        # bounded summary. Never the raw payload, prompt, headers or keys.
+        self.last_committed = (
+            f"{proposal.proposal_id} kind={proposal.kind} summary={redact(proposal.summary)[:512]}"
+        )
         return proposal
 
     def _reject(self, attempt: int, code: str, detail: str, payload: str | None) -> None:

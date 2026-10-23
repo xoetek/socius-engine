@@ -271,7 +271,9 @@ async def test_one_rejection_per_provider_attempt_after_parse_failure():
         async def retrieve(self, *_a, **_k):
             from socius_engine.graph.snapshot import GraphContext
 
-            return GraphContext(root_key="kael", tick=0, depth=1, graph_version=0, nodes=(), edges=())
+            return GraphContext(
+                root_key="kael", tick=0, depth=1, graph_version=0, nodes=(), edges=()
+            )
 
     class Gate:
         async def commit_turn(self, *_a, **_k):

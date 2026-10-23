@@ -280,6 +280,9 @@ class TickReport(BaseModel):
     system2_last_error: str | None = None
     system2_rejection_reasons: dict[str, int] = Field(default_factory=dict)
     system2_last_rejection: RejectedAttempt | None = None
+    # Last accepted S2 proposal: proposal_id, kind and a redacted summary excerpt (X2-T5.1).
+    # Diagnostics, not replay state: excluded from the deterministic digest.
+    system2_last_committed: str | None = None
     batch_ids: tuple[str, ...] = ()
     tick_duration_ms: int = 0
     commands: tuple[DispatchCommand, ...] = ()
@@ -315,6 +318,7 @@ class TickReport(BaseModel):
                 "system2_last_error",
                 "system2_rejection_reasons",
                 "system2_last_rejection",
+                "system2_last_committed",
             },
         )
         # Dispatch commands carry a wall-clock ``issued_at`` (audit only); strip it so the digest is

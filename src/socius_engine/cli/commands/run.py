@@ -135,6 +135,17 @@ def run(
         f"final tick={last.tick_id} active={last.cognitive_active} "
         f"graph_version={last.graph_version_after} digest={last.deterministic_digest()[:16]}…"
     )
+    if last.system2_calls or last.system2_skipped:
+        console.print(
+            "system2 "
+            f"calls={last.system2_calls} skipped={last.system2_skipped} "
+            f"committed={last.system2_committed} rejected={last.system2_rejected} "
+            f"errors={last.system2_errors}"
+        )
+        if last.system2_last_committed:
+            console.print(f"last reflection: {last.system2_last_committed[:200]}")
+        if last.system2_rejection_reasons:
+            console.print(f"s2 rejection reasons: {dict(last.system2_rejection_reasons)}")
 
 
 def _mock_responses(agents: list[str], ticks: int) -> list[str]:

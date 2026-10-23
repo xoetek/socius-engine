@@ -219,3 +219,47 @@ async def test_model_evidence_keys_are_preserved(monkeypatch):
     synth = _synth([json.dumps({"kind": "REFLECTION", "summary": "x", "evidence_keys": ["f_1"]})])
     await synth.run(10, agent_key="kael")
     assert captured["keys"] == ("f_1",)
+
+
+# -- X2-T5.1/T5.2: accepted-proposal observability and skip accounting ----------
+
+
+class _CommittingGatekeeper:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def commit_turn(self, ctx, decision, **kw):
+        self.calls += 1
+        return None
+
+
+async def test_accepted_proposal_is_recorded_for_the_trace():
+    gate = _CommittingGatekeeper()
+    synth = _synth(
+        [
+            json.dumps(
+                {
+                    "kind": "REFLECTION",
+                    "summary": "Kael i Barris negocjują spłatę długu.",
+                    "scope": "AGENT",
+                }
+            )
+        ],
+        gate,  # type: ignore[arg-type]
+    )
+    proposal = await synth.run(10, agent_key="kael")
+    assert proposal is not None
+    assert gate.calls == 1
+    assert synth.last_committed is not None
+    assert str(proposal.proposal_id) in synth.last_committed
+    assert "kind=REFLECTION" in synth.last_committed
+    assert "negocjują spłatę długu" in synth.last_committed
+    assert len(synth.last_committed) <= 512 + 80  # id + kind + bounded summary
+
+
+def test_cadence_skip_is_not_a_call():
+    synth = _synth([])
+    assert synth.maybe_spawn(7, agent_key="kael") is None
+    assert synth.skipped == 1
+    assert synth.calls == 0
+    assert synth.rejected == []
