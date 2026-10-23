@@ -71,6 +71,10 @@ if [[ ! -d "$workdir" ]]; then
   exit 2
 fi
 
+if [[ "$role" == "implementer" || "$role" == "cleaner" ]]; then
+  python3 "$root/scripts/prepare-worktree-sandbox.py" "$workdir"
+fi
+
 prompt="$root/.pi/roles/$role.md"
 if [[ ! -f "$prompt" ]]; then
   echo "missing role prompt: $prompt" >&2
@@ -80,7 +84,7 @@ fi
 case "$role" in
   architect)   templates=("$root/.pi/prompts/plan-next.md") ;;
   implementer) templates=("$root/.pi/prompts/implement.md" "$root/.pi/prompts/remediate.md") ;;
-  auditor)     templates=("$root/.pi/prompts/audit.md") ;;
+  auditor)     templates=("$root/.pi/prompts/audit.md" "$root/.pi/prompts/audit-cleanup.md") ;;
   cleaner)     templates=("$root/.pi/prompts/cleanup.md") ;;
 esac
 for template in "${templates[@]}"; do

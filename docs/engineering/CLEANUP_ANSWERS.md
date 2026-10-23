@@ -1,5 +1,3 @@
-# CLEANUP_ANSWERS
-
 Gate: **post-merge cleanup of X2** (after the Round-42 post-merge PASS).
 Worktree: `.worktrees/chore-x2-s2-contract`, branch `chore/x2-s2-contract`.
 Commit: `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` (cleanup commit; this file's SHA line is the
@@ -114,5 +112,8 @@ Optional tools: `vulture` reports only the recorded candidates/noise after the r
 
 ## Handoff
 
-Nothing merged or pushed. The architect asks the human for merge/push approval, then the auditor
-re-checks this chore branch against `TECH_DEBT.md` and this file.
+CLEANUP BLOCKED — architect decision required.
+
+The gate-policy failure is the benchmark stamp (TD-013), not a cleanup defect. The cleaner did not
+edit generated artefacts or weaken the audit. Hand off to the architect for a waiver / defer / revert
+decision; the auditor verifies the resulting gate with `Waiver:` in the report.
