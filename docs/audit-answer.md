@@ -1251,3 +1251,45 @@ caveat.
 ablations 40 rows, scale 50/200/1000 = 0,22 / 0,77 / 3,98 min (ACTIVE 9,1 / 9,8 / 9,8 %, 0 degraded),
 evidence 3 × 50 ticks (`EVIDENCE OK`). Thesis tables 4.4/4.5 and ch. 5 RQ3 re-synced from the CSV;
 DOCX rebuilt. `make audit` → **0 fail, 0 warn, 8 info**.
+
+---
+
+## Round 29 — P0-2 regression fixed; stateful conversation verified
+
+The audit was right, and the failure mode was worse than "truncation order": my P0-2 edit did
+`sections["ZDARZENIA"] = event_lines`, **replacing** the `Event` nodes from the retrieved slice, and
+`TurnRunner.prepare()` never passed `events=`. Every turn therefore had `events_kept=0` — agents saw
+no prior dialogue, so the "no monologue" result was statelessness, not recency.
+
+**Fixes (commit `4386cac`):**
+
+1. `ContextBuilder` **merges** slice `Event` nodes with the caller's events, deduplicated by key,
+   sorted `(-tick, key)` (recency preserved).
+2. `TurnRunner.prepare()` now passes `repository.recent_events(agent, tick)` into the builder.
+3. `recent_events.cypher` had a latent Cypher error (`RETURN DISTINCT … ORDER BY e.tick`); it had
+   never been executed. Now `WITH DISTINCT e` before the `ORDER BY`.
+
+**Tests:** unit merge/dedup test, and the integration test the audit asked for —
+`test_committed_dialogue_reaches_the_next_turn` commits a `SPEAK_TO`, then asserts the next turn's
+prepared prompt has `events_kept > 0` **and contains the exact spoken line**.
+
+**After the fix — same 30-tick real-provider run (`benchmarks/results/external/pipeline-run.json`):**
+
+| Metric | round 29 (stateless) | round 30 (stateful) |
+|---|---|---|
+| Turns / degraded | 8 / 2 | **6 / 0** |
+| Needed one repair | 3 | 3 (all ended valid) |
+| `events_kept` (total) | **0** | **10** |
+| `E_UNKNOWN_ACTION` | 1 | 2 |
+| `E_TASK_ILLEGAL_TRANSITION` | 2 | 1 |
+| Context tokens mean | 278 | 352 |
+| TTFT p50 / p95 | 2 790 / 6 435 ms | 2 673 / 3 163 ms |
+
+Honest reading: with state the run is small but clean (0 degraded), and the remaining repair pressure
+is the illegal task retry plus occasional unknown action types — not the event pipeline. The sample is
+6 turns, so this is directional only; the like-for-like 99-tick comparison has not been rerun.
+
+**Artefacts regenerated on a clean tree at `4386cac`** (`dirty=false`): matrix 30 rows, ablations 40
+rows, scale 0,23 / 0,79 / 4,12 min (ACTIVE 9,1 / 9,8 / 9,8 %, 0 degraded), evidence 3 × 50 ticks
+(`EVIDENCE OK`); thesis 4.4/4.5, ch. 5 RQ3 and the 5.7 pipeline paragraph synced; DOCX rebuilt.
+`make audit` → **0 fail, 0 warn, 8 info**.

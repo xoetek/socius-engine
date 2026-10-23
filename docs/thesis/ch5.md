@@ -81,3 +81,10 @@ Opóźnienie zdalne jest o rząd wielkości większe niż próg WN_01 (p50 ok. 2
 wymagania czasu odpowiedzi; wariant zdalny należy traktować jako funkcjonalny, nie wydajnościowy.
 Eksperyment jest odtwarzalny poleceniem `uv run python bench/external_pilot.py --ticks 10`, a wynik
 znajduje się w `benchmarks/results/external/pilot.json`.
+
+Uzupełniająco uruchomiono pełny potok (`socius run --ticks 30`, trzy agenty) na tym samym
+dostawcy, aby sprawdzić zachowanie po poprawkach kontekstu: 6 tur, **0 tur zdegradowanych**, 3 tury
+wymagały jednej naprawy, 10 zdarzeń kontekstu w promptach (rozmowa jest stanowa), 351 tokenów
+kontekstu średnio, TTFT p50 2 673 ms / p95 3 163 ms. Pozostałe błędy to dwa nieznane typy akcji i
+jedno nielegalne przejście zadania — wynik jest zapisany w
+`benchmarks/results/external/pipeline-run.json`.

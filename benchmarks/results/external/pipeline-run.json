@@ -1,0 +1,26 @@
+{
+ "note": "socius run against the remote provider; pipeline path (not the pilot harness)",
+ "provider": "openai_compatible",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "structured_mode": "json_object",
+ "ticks": 30,
+ "turns": 6,
+ "degraded": 0,
+ "needed_repair": 3,
+ "errors": {
+  "E_UNKNOWN_ACTION": 2,
+  "E_TASK_ILLEGAL_TRANSITION": 1
+ },
+ "actions": {
+  "BEGIN_TASK": 1,
+  "SPEAK_TO": 4,
+  "WAIT": 1
+ },
+ "events_kept_total": 10,
+ "events_dropped_total": 0,
+ "context_tokens_mean": 351.7,
+ "ttft_p50_ms": 2673,
+ "ttft_p95_ms": 3163,
+ "hardware": "remote"
+}
