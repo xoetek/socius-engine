@@ -50,6 +50,10 @@ class BaselineContext:
     items: int
     strategy: str
     embedder: str = "hashing-256"
+    # same prompt facts as ContextBuilder so the trace fields work for every configuration
+    prompt_hash: str = ""
+    events_kept: int = 0
+    events_dropped: int = 0
 
 
 def _node_line(node: GraphNode) -> str:
