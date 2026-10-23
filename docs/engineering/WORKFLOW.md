@@ -65,6 +65,11 @@ Each role has a project prompt template in `.pi/prompts/`:
 Run `/reload` once after adding or changing these templates. The argument is optional; without it,
 the command uses the active gate in `TASKS.md`.
 
+`scripts/role.sh` scopes the commands: it launches Pi with `--no-prompt-templates` and only the
+matching `--prompt-template`. So the architect session sees `/plan-next`, the implementer sees
+`/implement`, the auditor sees `/audit`, and the cleaner sees `/cleanup`. A manually started `pi`
+without the launcher still discovers all project templates.
+
 ## Blackboard files — one writer each
 
 These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md` or another

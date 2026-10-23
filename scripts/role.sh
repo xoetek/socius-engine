@@ -47,10 +47,26 @@ if [[ ! -f "$prompt" ]]; then
   exit 2
 fi
 
+case "$role" in
+  architect)   template="$root/.pi/prompts/plan-next.md" ;;
+  implementer) template="$root/.pi/prompts/implement.md" ;;
+  auditor)     template="$root/.pi/prompts/audit.md" ;;
+  cleaner)     template="$root/.pi/prompts/cleanup.md" ;;
+esac
+if [[ ! -f "$template" ]]; then
+  echo "missing role command template: $template" >&2
+  exit 2
+fi
+
 if ! command -v pi >/dev/null 2>&1; then
   echo "pi is not on PATH" >&2
   exit 2
 fi
 
 cd "$workdir"
-exec pi --name "$role" --append-system-prompt "$prompt" "$@"
+# Each role gets only its own slash command; discovered project templates are disabled.
+exec pi --name "$role" \
+  --append-system-prompt "$prompt" \
+  --no-prompt-templates \
+  --prompt-template "$template" \
+  "$@"
