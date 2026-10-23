@@ -136,9 +136,9 @@ Pomiar skali obejmuje światy o 50, 200 i 1000 agentach oraz sto przebiegów dla
 Tabela 4.4. Wyniki skali (model zastępczy, bez opóźnienia inferencji)
 | Agenci | Aktywni na turę | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [min] | Tury zdegradowane [%] |
 |---|---|---|---|---|---|
-| 50 | 9,1 % | 4,6 | 0,17 | 0,22 | 0 |
-| 200 | 9,8 % | 19,7 | 0,60 | 0,77 | 0 |
-| 1000 | 9,8 % | 98,2 | 2,78 | 3,98 | 0 |
+| 50 | 9,1 % | 4,6 | 0,21 | 0,23 | 0 |
+| 200 | 9,8 % | 19,7 | 0,59 | 0,79 | 0 |
+| 1000 | 9,8 % | 98,2 | 2,89 | 4,12 | 0 |
 
 Wszystkie trzy wiersze zmierzono bezpośrednio (`bench/scale.py --agents 50,200,1000 --passes 100`,
 artefakt `benchmarks/scale.json`; Apple M5 Pro, Neo4j 5.26 w kontenerze, **deterministyczny model
@@ -158,8 +158,8 @@ Tabela 4.5. Porównanie konfiguracji (koszt kontekstu zmierzony; metryki jakośc
 | Fałszywe dopasowania [%] | niezmierzone | niezmierzone | niezmierzone |
 | Poprawność semantyczna [%] | niezmierzona | niezmierzona | niezmierzona |
 | Halucynowane encje [%] | niezmierzone | niezmierzone | niezmierzone |
-| Tokeny kontekstu (średnia, 50 tur) | **503,7** | **931,7** | **1125,0** |
-| Tokeny kontekstu (średnia, 200 tur) | **531,0** | **933,0** | **1142,9** |
+| Tokeny kontekstu (średnia, 50 tur) | **812,7** | **931,7** | **1125,0** |
+| Tokeny kontekstu (średnia, 200 tur) | **964,6** | **933,0** | **1142,9** |
 | TTFT p95 [ms] | brak pomiaru | brak pomiaru | brak pomiaru |
 
 Baseline wektorowy korzysta z deterministycznego embeddera worka słów (hashing, 256 wymiarów), ponieważ model all-MiniLM nie był dostępny w środowisku pomiarowym; ograniczenie odnotowano w podrozdziale 5.4. Koszt kontekstu zmierzono w macierzy 30 uruchomień (`benchmarks/results/summary.csv`, 3 konfiguracje ×
