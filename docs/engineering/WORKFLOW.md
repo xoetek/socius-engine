@@ -61,6 +61,7 @@ Each role has a project prompt template in `.pi/prompts/`:
 |---|---|---|
 | Architect | `/plan-next [gate]` | Review state and prepare the next gate |
 | Implementer | `/implement [gate]` | Implement the active gate |
+| Implementer | `/remediate [gate]` | Fix only the audit findings |
 | Auditor | `/audit [gate]` | Verify the active gate |
 | Cleaner | `/cleanup [area]` | Start the post-merge cleanup review |
 

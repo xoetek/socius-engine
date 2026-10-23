@@ -66,15 +66,17 @@ if [[ ! -f "$prompt" ]]; then
 fi
 
 case "$role" in
-  architect)   template="$root/.pi/prompts/plan-next.md" ;;
-  implementer) template="$root/.pi/prompts/implement.md" ;;
-  auditor)     template="$root/.pi/prompts/audit.md" ;;
-  cleaner)     template="$root/.pi/prompts/cleanup.md" ;;
+  architect)   templates=("$root/.pi/prompts/plan-next.md") ;;
+  implementer) templates=("$root/.pi/prompts/implement.md" "$root/.pi/prompts/remediate.md") ;;
+  auditor)     templates=("$root/.pi/prompts/audit.md") ;;
+  cleaner)     templates=("$root/.pi/prompts/cleanup.md") ;;
 esac
-if [[ ! -f "$template" ]]; then
-  echo "missing role command template: $template" >&2
-  exit 2
-fi
+for template in "${templates[@]}"; do
+  if [[ ! -f "$template" ]]; then
+    echo "missing role command template: $template" >&2
+    exit 2
+  fi
+done
 
 if ! command -v pi >/dev/null 2>&1; then
   echo "pi is not on PATH" >&2
@@ -87,9 +89,13 @@ export PI_ROLE="$role"
 # All roles share the host Docker relay; isolation comes from separate containers/databases.
 export DOCKER_HOST="${DOCKER_HOST:-tcp://localhost:2375}"
 model="${PI_ROLE_MODEL:-deepseek/deepseek-flash}"
-exec pi --name "$role" \
-  --model "$model" \
-  --append-system-prompt "$prompt" \
-  --no-prompt-templates \
-  --prompt-template "$template" \
-  "$@"
+args=(
+  --name "$role"
+  --model "$model"
+  --append-system-prompt "$prompt"
+  --no-prompt-templates
+)
+for template in "${templates[@]}"; do
+  args+=(--prompt-template "$template")
+done
+exec pi "${args[@]}" "$@"
