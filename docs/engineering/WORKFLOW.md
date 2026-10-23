@@ -45,8 +45,8 @@ Terminal → Run Task → start 3 roles   # architect + implementer + auditor
 ```
 
 `implementer` and `cleaner` ask for their worktree path; `architect` and `auditor` default to the
-repo root. The architect session is where `/gate` (the prompt template) is invoked. A slash command
-in one terminal cannot drive another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
+repo root. The architect session is where `/plan-next` is invoked. A slash command in one terminal
+cannot drive another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
 
 The `.pi/roles/` prompts are for these standalone sessions. `.pi/agents/` contains only the domain
 subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-bench`,
@@ -136,8 +136,9 @@ work; it only verifies the current gate and reports remediation.
    `scripts/worktree.sh <gate-slug>`. It records `Worktree:` and `Branch:` in `TASKS.md` and asks the
    human to start the implementer there.
 2. **Implementer** works only in that worktree and commits the branch.
-3. **Auditor** verifies and writes `Ready for merge: yes` with the commit. This is not a merge
-   command and does not create a worktree.
+3. **Auditor** reads the `Worktree:` / `Branch:` fields, runs the diff and tests **from that
+   worktree**, and writes `Ready for merge: yes` with the audited commit. A missing or dirty
+   worktree is a FAIL; the auditor does not create one. This is not a merge command.
 4. **Architect** reads PASS, summarizes the diff/evidence/risks, and asks the human
    “Merge `<branch>` and push? [y/N]”.
 5. **Implementer or human** merges and pushes after explicit approval. **Auditor** re-runs the gate on
@@ -151,11 +152,30 @@ work; it only verifies the current gate and reports remediation.
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.
 
+Before starting a role, run:
+
+```bash
+scripts/preflight.sh
+```
+
+It checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
+worktree contains `main`, whether its `.pi`/`.vscode`/`scripts` match `main`, and `make audit`.
+
+The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree. A worktree is a
+snapshot: uncommitted gate edits will not be visible there.
+
+For a real-provider run, choose one env policy explicitly: export the variables in the parent shell,
+or create the worktree with `scripts/worktree.sh --with-env <name>` (this symlinks main’s `.env`; it
+shares secrets and the database unless `NEO4J_DATABASE` is overridden).
+
 ## Merge authority
 
 Only the implementer or the human owner merges, after the auditor has issued PASS **and** the
-architect has asked for explicit approval. The auditor’s PASS is not a merge command. After merge,
-the auditor re-runs `make audit` and the relevant tests on `main`.
+architect has asked for explicit approval. The auditor’s PASS is not a merge command. Before merging,
+run `scripts/merge-gate.sh <branch>`; it requires the `AUDIT_REPORT.md` header (`Gate:`, `Commit:`,
+`Verdict: PASS`, `Ready for merge: yes`), the audited commit to equal the branch HEAD, a clean
+`main`, and a clean feature worktree. After merge, the auditor re-runs `make audit` and the relevant
+tests on `main`.
 
 **Cleanup is event-driven:** never run the cleaner while a feature worktree is active. It starts only
 after the feature is merged and audited, in the architect-created chore worktree.
@@ -165,6 +185,7 @@ after the feature is merged and audited, in the architect-created chore worktree
 Use one worktree per feature/cleanup branch:
 
 ```bash
+scripts/preflight.sh
 scripts/worktree.sh x2-s2-contract
 cd .worktrees/x2-s2-contract
 # implement here, run tests here

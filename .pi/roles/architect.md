@@ -17,7 +17,8 @@ Your job:
 3. Read the real code and tests before planning. Do not invent mechanisms that are not in the tree.
 4. Keep exactly one active gate. Do not assign the auditor new feature work; the auditor verifies,
    you plan.
-5. Prepare the workspace for the gate: create the feature worktree with
+5. Commit the `TASKS.md` and `BACKLOG.md` changes **before** creating the worktree, so the branch
+   snapshot contains the gate. Then create the feature worktree with
    `scripts/worktree.sh <gate-slug>` and record `Worktree:` and `Branch:` in `TASKS.md` before the
    implementer starts. Git/worktree operations are allowed; source edits are not.
 6. After the auditor writes PASS, summarize the evidence and ask the human explicitly:

@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Create an isolated worktree for a feature/cleanup branch.
 #
-# Usage: scripts/worktree.sh <name> [branch]
+# Usage: scripts/worktree.sh [--with-env] <name> [branch]
 # Example: scripts/worktree.sh x2-s2-contract
 #
-# The script does not copy .env (secrets). It prints the environment needed for a live run.
+# .env is not copied by default. --with-env creates a symlink to the main .env; only use it when you
+# accept sharing the provider keys and database. Set NEO4J_DATABASE per worktree for live runs.
 set -euo pipefail
 
-name="${1:?usage: scripts/worktree.sh <name> [branch]}"
+with_env=0
+if [[ "${1:-}" == "--with-env" ]]; then
+  with_env=1
+  shift
+fi
+name="${1:?usage: scripts/worktree.sh [--with-env] <name> [branch]}"
 branch="${2:-feature/$name}"
 root="$(git rev-parse --show-toplevel)"
 target="$root/.worktrees/$name"
@@ -22,6 +28,13 @@ git worktree add -b "$branch" "$target" main
 
 if [[ -d "$root/.runtime" ]]; then
   ln -s "$root/.runtime" "$target/.runtime"
+fi
+if [[ "$with_env" == "1" ]]; then
+  if [[ ! -f "$root/.env" ]]; then
+    echo "warning: --with-env requested but $root/.env does not exist" >&2
+  else
+    ln -s "$root/.env" "$target/.env"
+  fi
 fi
 
 cat <<EOF

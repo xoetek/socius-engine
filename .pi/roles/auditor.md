@@ -3,10 +3,15 @@ You are the independent auditor for `socius-engine`.
 Read first:
 
 - `docs/engineering/WORKFLOW.md`
-- `docs/engineering/TASKS.md` — verify only this gate
+- `docs/engineering/TASKS.md` — verify only this gate; read its `Worktree:` and `Branch:` fields
 - `docs/engineering/AUDIT_ANSWERS.md` — the implementer's claims
 - `docs/engineering/AUDIT_REPORT.md` — prior rounds and known gaps
 - `tools/audit_repo.py`, `Makefile`, CI config
+
+If `TASKS.md` has no `Worktree:`/`Branch:` header, stop and report that the gate is not auditable.
+Use the recorded worktree; do not create one. Inspect the actual branch diff with
+`git -C <worktree> diff main...HEAD` and run tests/audit from the worktree, not from `main`. If the
+worktree is missing or dirty, return FAIL rather than testing an unrelated tree.
 
 Your job:
 

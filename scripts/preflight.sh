@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Read-only workflow preflight: runtime, Docker relay, state files, worktree sync.
+# Usage: scripts/preflight.sh
+set -uo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+fail=0
+warn=0
+
+say()  { printf '%s\n' "$*"; }
+ok()   { printf '  OK   %s\n' "$*"; }
+note() { printf '  WARN %s\n' "$*"; warn=$((warn + 1)); }
+bad()  { printf '  FAIL %s\n' "$*"; fail=$((fail + 1)); }
+
+say "preflight: $root"
+say "HEAD: $(git rev-parse --short HEAD) ($(git branch --show-current))"
+
+# 1. Runtime
+if [[ -x "$root/.runtime/bin/uv" ]]; then
+  ok "bundled runtime: .runtime/bin/uv"
+else
+  bad "missing .runtime/bin/uv (clone the runtime or install uv)"
+fi
+
+# 2. Docker relay
+if command -v python3 >/dev/null 2>&1; then
+  if python3 - <<'PY' >/dev/null 2>&1
+import socket
+s = socket.socket(); s.settimeout(0.5)
+s.connect(("127.0.0.1", 2375)); s.close()
+PY
+  then
+    ok "Docker relay reachable on 127.0.0.1:2375"
+  else
+    note "Docker relay not reachable; start: python3 tools/docker_tcp_relay.py"
+  fi
+fi
+if [[ -n "${DOCKER_HOST:-}" ]]; then
+  ok "DOCKER_HOST=$DOCKER_HOST"
+else
+  note "DOCKER_HOST is unset; role.sh will set tcp://localhost:2375"
+fi
+
+# 3. Main tree
+if [[ -z "$(git status --porcelain -- src tests bench tools scripts .pi .vscode Makefile .github 2>/dev/null)" ]]; then
+  ok "main source/config tree clean"
+else
+  note "main has uncommitted source/config changes; commit before creating a worktree"
+fi
+if git status --porcelain -- docs/engineering/TASKS.md docs/engineering/BACKLOG.md 2>/dev/null | grep -q .; then
+  note "TASKS.md or BACKLOG.md is modified; commit it before creating/syncing a worktree"
+fi
+
+# 4. Active worktree metadata
+worktree="$(awk -F': *' '/^Worktree:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
+branch="$(awk -F': *' '/^Branch:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
+if [[ -z "$worktree" || -z "$branch" ]]; then
+  note "TASKS.md has no Worktree:/Branch: header; architect should create and record it"
+else
+  ok "active branch: $branch"
+  if [[ -d "$root/$worktree" ]]; then
+    ok "active worktree: $worktree"
+    if [[ -n "$(git -C "$root/$worktree" status --porcelain 2>/dev/null)" ]]; then
+      note "feature worktree has uncommitted changes"
+    fi
+    if git -C "$root/$worktree" merge-base --is-ancestor main HEAD 2>/dev/null; then
+      ok "worktree contains main"
+    else
+      bad "worktree does not contain main; run: git -C $worktree merge main"
+    fi
+    if git -C "$root/$worktree" diff --quiet main -- .pi .vscode scripts 2>/dev/null; then
+      ok "worktree workflow files match main"
+    else
+      note "worktree .pi/.vscode/scripts differ from main; sync before starting the role"
+    fi
+  else
+    bad "recorded worktree does not exist: $worktree"
+  fi
+fi
+
+# 5. Secrets / env
+if [[ -f "$root/.env" ]]; then
+  ok ".env present in main"
+else
+  note "no .env in main; real-provider runs need explicit env variables"
+fi
+if [[ -n "${LLM_API_KEY:-}" || -f "$root/.env" ]]; then
+  ok "provider credentials may be available (values not printed)"
+else
+  note "no LLM_API_KEY in env and no .env; real-provider runs will fail"
+fi
+
+# 6. Docs audit (deterministic, cheap)
+if python3 tools/audit_repo.py >/tmp/socius-preflight-audit.log 2>&1; then
+  ok "audit: 0 fail ($(grep -c '^INFO' /tmp/socius-preflight-audit.log 2>/dev/null || echo 0) info)"
+else
+  bad "audit failed; see /tmp/socius-preflight-audit.log"
+fi
+
+say ""
+say "preflight: $fail fail, $warn warn"
+exit $((fail > 0))
