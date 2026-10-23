@@ -5,7 +5,7 @@
 ```text
 Gate: cleanup-X2
 Cleanup commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
-Evidence commit: <pending>
+Evidence commit: 11b19f9430b76a290a7db744e555a1e9132f6749
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
