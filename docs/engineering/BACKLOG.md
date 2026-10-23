@@ -13,9 +13,71 @@ not to do it now” — not “rejected forever” and not “approved”.
 Promotion rule: one item at a time, after X2 is accepted; add it to `docs/engineering/TASKS.md`, state the
 gate, acceptance evidence, tests, scope boundaries and whether it changes the thesis claims.
 
-**Added during the X2 close-out planning (2026-10):** D15 (S2/agent snapshot contention), D16
-(residual repair quality: missing/extra fields) and D17 (A/B statistical strength). They come from the
-Round 32 measurements; none is authorized now, and none may be used to expand X2.
+**Provenance:** D15 (S2/agent snapshot contention), D16 (residual repair quality) and D17 (A/B
+statistical strength) come from the Round 32 measurements. D18 (off-stage agents) and D19 (dialogue
+degeneracy) were added on **2026-10-23** from a read-only measurement of the tracked traces. Nothing
+here is authorized now, and nothing here may be used to expand X2.
+
+---
+
+## Determinism contract (standing conclusion, 2026-10-23)
+
+The thesis never claimed that the *simulation* is deterministic. It claims that the layer which owns
+state is deterministic, so that a sampled generator can be used safely. That distinction is binding for
+every item in this file:
+
+| Layer | Deterministic? | Mechanism |
+|---|---|---|
+| **Generation** — what an agent or the narrator chooses | **No, by design.** | model sampling; temperature/seed only narrow the distribution |
+| **Orchestration** — activation, retrieval, context rendering, ordering, validation, commit | **Yes**, as a function of world state + events + seed | pure scheduler, static Cypher, sorted iteration, optimistic versions |
+| **Replay** — auditing a past run | **Yes, from the log** | recorded decisions + `deterministic_digest()`; `socius replay --verify-checksums` |
+
+Rules that follow:
+
+1. **Proposals, not writes.** Nondeterminism may enter through *what agents and the narrator propose*;
+   it never enters through *what gets committed*. The gatekeeper stays the only writer (`ADR-02`).
+2. **“Same seed ⇒ same run” is not a claim.** The supported claim is “same recorded decisions ⇒ same
+   run”. Byte-identity is claimed only in the `replay`/mock profile (`benchmarks/evidence/`), never for
+   a remote provider.
+3. **Agency grows by adding proposal kinds and actors, not by relaxing validation.** D2/D8/D12/D14 add
+   actors or proposal kinds; D3/D4 add validated effects. D15 and D16 add **no** freedom — they schedule
+   commits and narrow what the validator accepts.
+4. **Widening generative nondeterminism is a measurement decision.** Any item that samples more behaviour
+   must state how the affected numbers are re-measured (see D17).
+
+Wording rule for the repo: “deterministic orchestrator”, “deterministic commit path”, “deterministic
+replay” — never “deterministic simulation” or “deterministic agents”.
+
+---
+
+## Importance ranking (2026-10-23)
+
+Ranked by expected value per unit of cost/risk, **assuming X2 is accepted first**. Tiers: T1 = next
+gates, T2 = product depth, T3 = expansion, T4 = long horizon. *Contract* is the effect on the determinism
+contract above: `narrows` (less freedom), `neutral`, `extends` (more generative freedom), `rewrites`
+(changes the claim). Ranked position is informational; it does not authorize work.
+
+| # | Item | Tier | Contract | Why this rank |
+|---|---|---|---|---|
+| 1 | **D16** residual repairs | T1 | narrows | Smallest change with the strongest evidence: 2 of the 5 remaining repairs are one missing field on `WAIT`, and server-derived fields remove model freedom rather than adding it. |
+| 2 | **D18** off-stage agents | T1 | neutral | Biggest visible product defect: 2 of 3 agents idle, Marta speaks 0 lines in every trace. Blocked only on a policy decision (option 3 is a fixture change). |
+| 3 | **D15** S2/agent contention | T1 | narrows (ordering) | S2-on quality loss (3 stale + 2 cypher-leak degraded turns, Kael nearly silent). Needs an ordering/visibility rule first, and the counter fixed. |
+| 4 | **D19** dialogue degeneracy | T1 | neutral → narrows | Cheap and read-only at first; prevents a quality ceiling (34/48 stock-phrase reuse in the older run). Any control must be re-measured on the A/B design. |
+| 5 | **D3** typed world effects | T2 | extends (validated) | Without effects a “delivery” task cannot complete and ownership cannot change; foundation for D4/D12/D13. |
+| 6 | **D4** economy / debt settlement | T2 | extends | Makes the flagship Kael–Barris thread resolvable (the debt can only be talked about today). Depends on D3. |
+| 7 | **D11** log-based reproducibility | T2 | rewrites (wording) | Cheap doc/decision item that must precede any deliberate widening of nondeterminism (D2/D8), or the claims drift. |
+| 8 | **D1** day clock and plans | T2 | extends (deterministic) | Gives agents goals and a `task_due` signal; only pays off once D18 makes an isolated agent reachable. |
+| 9 | **D7** conversation model | T2 | neutral | Needed for D8/D9 and for thread memory beyond `:Event`; medium size, no new actor. |
+| 10 | **D17** seeds, repetitions, second provider | T2 | neutral | Strengthens every number and every claim; cost is the only reason it is not #1. |
+| 11 | **D5** movement realism | T3 | neutral | Teleporting undermines location semantics and the co-location signal; changes every trace. |
+| 12 | **D13** 80-tick plan evaluation | T3 | neutral | Only meaningful after D1–D3 exist; defines the metric suite this backlog now uses informally. |
+| 13 | **D2** narrator daily plans | T3 | extends | Adds sampled authorship of goals; needs D1's deterministic template and D11's log-based claim. |
+| 14 | **D12** expanded narrator powers | T3 | extends | Needs an authority policy and overlaps D2/D3; high risk of becoming an unrestricted truth writer. |
+| 15 | **D14** ambient beats | T3 | extends | Liveliness/cosmetic; needs the S2 contract plus visibility rules; must not puppet an agent. |
+| 16 | **D8** human interaction | T4 | extends (unlogged actor) | New actor class with no recorded log by default — worst case for reproducibility. Needs D7 and an input/log policy. |
+| 17 | **D9** multiple frontends | T4 | extends | Requires D7/D8 settled; new transport and authority surface. |
+| 18 | **D10** fine-tuning | T4 | neutral | Independent of the core; gated on budget/hardware and on a decision to change inference claims. |
+| 19 | **D6** coordinates / 3D | T4 | neutral | Explicitly not a thesis deliverable; needs D5 and a real adapter contract. |
 
 ---
 
@@ -45,8 +107,10 @@ how plans interact with existing `due_tick`; scale behaviour for 1 000 agents.
 target/window) instead of using fixed templates. The engine validates feasibility and commits via
 the gatekeeper; one repair attempt, then a deterministic fallback.
 
-**Why parked:** S2 is not wired yet (X2-T1); the current `System2Proposal` path commits only a
-`reflect` event, and `TASK_CREATION` is not implemented. LLM plans also weaken bit-reproducibility.
+**Why parked:** S2 is wired on the X2 branch but unaudited; the `System2Proposal` path commits only a
+`reflect` event, and `TASK_CREATION` is not implemented. Plans authored by a model extend generative
+nondeterminism (see the contract above), so they need D1's deterministic template and D11's log-based
+claim first.
 
 **Prerequisites:** D1; X2-T1; a decision on plan persistence/replay.
 
@@ -199,17 +263,21 @@ explicit thesis approval to change the inference claims.
 
 ---
 
-## D11 — Stochastic policy and the determinism claim
+## D11 — Log-based reproducibility (the determinism claim, stated correctly)
 
-**Idea:** accept nondeterministic LLM decisions and emergent worlds; keep deterministic
-tick/commit/validation and replay from a recorded decision log. Replace “same seed → same run” with
-“same event log → same run”.
+**Idea:** stop promising “same seed → same run” and state the contract the system actually implements:
+the *orchestrator* is deterministic given world state + events + seed; the *agents* are sampled; a run is
+reproducible from its recorded decision log. The architecture already claims this (`ch3` §3.4, `ch5`
+§5.1, `WN_07`, `ARCHITECTURE.md` §3.1 principle 2); D11 makes it explicit everywhere and retires the
+seed-based wording. It does **not** make the simulation deterministic — it makes the claim honest.
 
-**Why parked:** it is a thesis-level change, not a code tweak. It affects A/B methodology
-(repetitions vs single runs), regression tests (invariants instead of exact snapshots) and the
-claims in ch. 1/3/5.
+**Why parked:** it is a claims/wording decision, not a mechanism change — which is exactly why it must be
+taken before D2/D8 add deliberately sampled behaviour. It affects A/B methodology (repetitions vs single
+runs, see D17), regression tests (invariants instead of exact snapshots) and the wording in ch. 1/3/5 and
+`README.md`.
 
-**Prerequisites:** a decision from the project owner; X2 accepted; a replay/log design.
+**Prerequisites:** owner decision; X2 accepted; one documentation pass (see the documentation follow-ups
+at the end of this file). No code change required.
 
 ---
 
@@ -267,14 +335,23 @@ How is repetition/quality controlled? Does an ambient beat count toward the 1 20
 
 ## D15 — S2 commits vs. agent turns (snapshot contention)
 
-**Idea:** stop the narrator's gateway commits from costing agent turns a repair. In the 80-tick B+S2
-confirmation, 5 of 28 turns were repaired as `E_STALE_SNAPSHOT` because the S2 commit advanced the
-graph while the tick's agent turns were committing — the first-turn `strict_graph_version` rule working
-as documented, but the interaction is expensive.
+**Idea:** stop the narrator's gateway commits from costing agent turns a repair. In the tracked 80-tick
+B+S2 confirmation, **5 of 20 turns were degraded: 3 × `E_STALE_SNAPSHOT` and 2 × `E_CYPHER_LEAK`**
+(`benchmarks/results/external/ab-armB-s2-final/trace.jsonl`) because the S2 commit advanced the graph
+while the tick's agent turns were committing — the first-turn `strict_graph_version` rule working as
+documented, but the interaction is expensive. The same run also nearly silences one agent (Kael: 3 turns,
+mean gap 19.5 ticks), so this is a quality issue, not only a counter issue.
+
+**Measurement caveat:** `summary.json.metrics.errors` does not include fallback/degraded errors, so the
+summary under-reports these codes (it lists 2 × `E_CYPHER_LEAK` + 1 × `E_REF_UNKNOWN_NODE` +
+2 × `E_SCHEMA_MISSING_FIELD`). Fix the aggregation before citing the summary as evidence for this item.
 
 **Options when promoted (pick one, do not implement all):** commit S2 only at the tick barrier after
 all agent commits; give the S2 write its own non-blocking retry until the next barrier (no agent
-repair); or keep the current behaviour and report S2-on repair rates separately forever.
+repair); or keep the current behaviour and report S2-on repair rates separately forever. Option 1 keeps
+every write inside its tick, so the recorded log stays a complete ordering; option 2 floats a write across
+a tick boundary and therefore needs an explicit visibility rule before it can be promoted (see the
+determinism contract above).
 
 **Why parked:** it would change the meaning of the repair metric mid-gate and the A/B runs S2 off. The
 current gate only needs the counters and the honest caveat.
@@ -289,10 +366,11 @@ one after? Does deferring S2 to the barrier make `system2_committed` lag by one 
 
 ## D16 — Residual repair quality: missing and extra fields
 
-**Idea:** reduce the remaining repair pressure below the X2 result (44.7 % → 20.0 %, `deepseek-flash`).
-Two measured causes are left: `E_SCHEMA_MISSING_FIELD` (5/5 residual failures in arm B) and the
-unhandled “extra field” shape (X2 kept only the prompt-level prohibition; `extra="forbid"` still turns
-`tone` on `WAIT` into a repair).
+**Idea:** reduce the remaining repair pressure below the X2 result (44.7 % → 22.7 % in the tracked
+`ab-armB-final`, `deepseek-flash`). The 5 remaining repairs are 3 × `E_JSON_PARSE` (dialogue cut
+mid-string) and **2 × `E_SCHEMA_MISSING_FIELD`, both Marta's `WAIT` turns missing `action.rationale`**
+(ticks 15 and 60 of `benchmarks/results/external/ab-armB-final/trace.jsonl`). The “extra field” shape is
+still only prohibited at prompt level: `extra="forbid"` turns `tone` on `WAIT` into a repair.
 
 **Sketch when promoted:** use `RejectedAttempt.payload_excerpt` to list the fields the model actually
 omits per action; then either (a) make the omitted field server-derived like `task_ref`/identity, or
@@ -323,6 +401,76 @@ a `runs[]` array rather than one object per arm (schema change, so its own gate)
 
 **Open questions:** per-seed freshness of the graph vs. one reset per arm; whether the thesis may cite
 a median across seeds when the provider is non-deterministic at temperature 0.
+
+---
+
+## D18 — Off-stage agents: activation fairness and actionable tasks
+
+**Idea:** make an isolated agent with no due task a first-class case instead of a silent one.
+
+**Measured cause (2026-10-23, arm B / B+S2):** Marta takes 6 of 22 turns in arm B and delivers **0 of
+the 14 spoken lines** (also 0 in arm A and in the older 120-tick trace); her mean gap between decisions
+is 13 ticks. `ActivationScheduler` scores her `event 0 + task_due 0 + mood 0 + proximity 0 + recency
+≤ 0.5`, below `DEFAULT_THRESHOLD = 1.0` (`orchestrator/activation.py:20,22-27,178`), so only the
+anti-starvation deadline (`max_silence_ticks = 10` + `crc32(agent) % 10`) wakes her. Her only task
+`t_seed_herbs` has no `due_tick`, no target and no matching item (`world/demo_v1.json:30,38-39`), so even
+when awake she can only `WAIT` — her own rationales say “brak … obiektu ziół do dostarczenia”. Both
+`E_SCHEMA_MISSING_FIELD` repairs in arm B are these `WAIT` turns (see D16).
+
+**Options when promoted (pick one, do not implement all):**
+1. give `task_due` a priority-based fallback, so a known task is a signal even without `due_tick`;
+2. add a social pull over `KNOWS` edges (or an off-stage percept) instead of requiring co-location;
+3. fix the scenario contract instead: give the task a target/location/item and Marta a `KNOWS` edge;
+4. accept idle agents as intended and document the behaviour (cheapest, changes nothing).
+
+**Why parked:** options 1–3 change activation or the demo fixture, so they change every 80-tick trace
+and invalidate the recorded A/B arms; option 4 is a doc-only decision but needs the owner's call.
+
+**Prerequisites:** X2 accepted; a decision on whether “off-stage” is a supported state with a
+deterministic routine or a defect.
+
+**Open questions:** should an isolated agent without a task be `ROUTINE` with micro-actions rather than
+silent? Does a `KNOWS` edge justify attention without co-location? Should every task carry a target
+validated against the snapshot (ties to D16)?
+
+---
+
+## D19 — Dialogue degeneracy: measure first, then bound
+
+**Idea:** make repetition measurable from data already persisted, then decide whether to control it.
+
+**Measured (2026-10-23, from `TickReport.commands[].action.dialogue`):** the older 120-tick trace
+repeats a stock 6-gram in **34 of 48** utterances — “jeszcze dziś idę ze księgami do starszyzny” appears
+in 21 of them (`traces/demo-42/trace.jsonl`). X2 arm B reuses a 6-gram in 5 of 14 lines; arm A leaks
+engine vocabulary (“tick”, “task”, “status”) at **4.14** hits per 100 words, arm B at 2.66, B+S2 at 0.
+Verbatim duplicates: 0 in the X2 arms, 2 in the older run. Lexical variety (MATTR-50): 0.830 (B) vs
+0.880 (B+S2) vs 0.831 (older run).
+
+**Sketch when promoted:** a read-only metric block — verbatim duplicates, distinct-opener ratio, 6-gram
+document-frequency reuse, engine-vocabulary leakage, MATTR-50 — computed from the trace fields that
+already exist (no new storage). Only if a threshold is agreed: controls at prompt/context level (vary
+which prior lines are injected, add a repetition rule), each tested and re-measured on the 80-tick design.
+
+**Why parked:** no owner today; the metric changes no behaviour; any prompt change would invalidate the
+prompt under measurement in X2.
+
+**Prerequisites:** X2 accepted; an agreed threshold; a reporting home (`ab-summary.json` or a small tool).
+
+**Boundary:** this is a diagnostic, not a quality claim. It must not become an LLM-judged “quality score”
+without a separate gate.
+
+---
+
+## Documentation follow-ups (not product ideas, not ranked)
+
+- **README wording (auditor-owned).** `README.md:3` and `README.md:16` still describe the core as
+  “deterministic multi-agent orchestration core” without scoping; align them with the contract above.
+- **DOCX rebuild.** `docs/thesis/ch3.md` (§3.4) and `docs/thesis/ch5.md` (§5.1) were scoped on
+  2026-10-23; the DOCX is now older than the Markdown and must be rebuilt at the X2 close-out (X2-T5.6).
+- **Aligned in this pass (2026-10-23):** `docs/engineering/ARCHITECTURE.md` (§1.2 deliverable row, §1.2
+  adapter bullet, §3.1 principle 2), `docs/engineering/architecture/part2-orchestrator.md` (§1.3, §4.7
+  step 5, test matrix), `docs/guides/RUN_GUIDE.md` (replay comment), `docs/thesis/ch3.md` §3.4,
+  `docs/thesis/ch5.md` §5.1.
 
 ---
 
