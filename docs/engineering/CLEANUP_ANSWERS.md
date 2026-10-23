@@ -6,21 +6,37 @@
 Gate: cleanup-X2
 Cleanup commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
 Evidence commit: 11b19f9430b76a290a7db744e555a1e9132f6749
+Remediation commit: <pending>
+Main merge: 74d6739e32ea0acfe65687fb4f179a5050a74427 (main 9c6aa52)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
 ```
 
 Gate: **post-merge cleanup of X2** (after the Round-42 post-merge PASS), re-verified under the
-benchmark-neutral policy.
+benchmark-neutral policy, then remediated against cleanup audit round 1 (`AUDIT_REPORT.md`, PARTIAL
+at `eef651a`).
 Worktree: `.worktrees/chore-x2-s2-contract`, branch `chore/x2-s2-contract`.
-Commit: `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` (cleanup code commit). This evidence refresh
-changes documentation only; its own SHA is recorded in the status block above.
+Commit: `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` (cleanup code commit). The evidence and
+remediation commits' SHAs are recorded in the status block above.
 Scope: `docs/engineering/TECH_DEBT.md`, `docs/engineering/CLEANUP_ANSWERS.md`, `bench/ab_external.py`,
-`src/socius_engine/orchestrator/{synthesizer,turn}.py`, `tests/unit/test_ab_external.py`.
+`src/socius_engine/orchestrator/{synthesizer,turn}.py`, `tests/unit/test_ab_external.py`, plus the
+merge of `main` (`74d6739`).
 No generated artefact (`benchmarks/**`, `traces/**`, `world/**`, `docs/*.docx`), thesis source, test
 fixture, Cypher file, public function, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md` or
 `AUDIT_ANSWERS.md` was edited.
+
+## Remediation of the cleanup-X2 audit (round 1)
+
+Audited commit `eef651a` was **PARTIAL**. Only the findings in `AUDIT_REPORT.md` §6–7 were addressed;
+no new cleanup scope was added.
+
+| Finding | Remediation |
+|---|---|
+| **B1** branch not synced with current `main` | `git merge main` at `9c6aa52` → merge `74d6739`; `git merge-base --is-ancestor main HEAD` = 0; `scripts/preflight.sh` from `main`: `OK worktree contains main`, `0 fail`. |
+| **B2** `bench/**` change had no in-tree identity test | Added `tests/unit/test_ab_external.py::test_assemble_preserves_output_after_the_loop_dedupe`: on two temp copies it runs the old 4-entry sequence on one, calls `_assemble` on both with a shared valid trace, and asserts the two arm `summary.json` files and `ab-summary.json` are byte-identical (and that the stale metrics were recomputed). |
+| **B3** gate not formally open | **Not remediable by the cleaner**: `TASKS.md` is architect-owned and forbidden in this session. Outstanding architect action: set `Gate status: cleanup-audit` and record `ead0adb` plus the audited tree. |
+| **B4** three evidence inaccuracies | Corrected below: format count is `143`; the restamp “second pass” now says the bytes are unchanged (the writer still rewrites the same content); the dedupe claim cites the new `_assemble` identity test, not `_restamp_trace`. |
 
 ## Human decisions (asked before editing)
 
@@ -52,11 +68,15 @@ fixture, Cypher file, public function, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.m
   paths are untouched.
 - `bench/ab_external.py`: `_assemble` loops over `(ARM_B_DIR, ARM_B_S2_DIR)` once instead of four
   entries with two duplicates.
-- `tests/unit/test_ab_external.py` (new): one test for `_restamp_trace` — only `recorded_digest`
-  changes, nested `rejected_attempts.error_detail` survives, a second pass is a no-op and does not
-  rewrite the file.
-- `docs/engineering/TECH_DEBT.md`: TD-001–004 and TD-012 recorded `done`; TD-007 widened to the new
-  DEP001 finding; TD-010 evidence refreshed for this worktree; TD-011 added as a candidate.
+- `tests/unit/test_ab_external.py`: two tests. `test_restamp_changes_only_the_digest` pins the
+  checksum-only rewrite (only `recorded_digest` changes, nested `rejected_attempts.error_detail`
+  survives, and a second pass leaves the bytes unchanged — the writer still rewrites the same
+  content). `test_assemble_preserves_output_after_the_loop_dedupe` pins the `_assemble` dedupe:
+  the old 4-entry sequence and the new 2-entry loop produce byte-identical arm summaries and
+  `ab-summary.json` (audit round-1 B2/B4).
+- `docs/engineering/TECH_DEBT.md`: TD-001–004 and TD-012 recorded `done`; TD-003 evidence extended
+  with the identity test; TD-007 widened to the new DEP001 finding; TD-010 evidence refreshed for
+  this worktree; TD-011 added as a candidate.
 
 ## Why safe
 
@@ -67,8 +87,9 @@ fixture, Cypher file, public function, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.m
   behavioural paths (S2 commit, repair loop, truncation retry, degradation report) keep their tests.
 - The dedupe is identity-preserving: `ARM_B_DIR == "ab-armB-final"` and
   `ARM_B_S2_DIR == "ab-armB-s2-final"` are the constants used to read the summaries afterwards, and
-  `_recompute_arm_metrics` is idempotent (`tests/unit/test_ab_external.py` covers the analogous
-  rewrite being a no-op).
+  `tests/unit/test_ab_external.py::test_assemble_preserves_output_after_the_loop_dedupe` proves the
+  old 4-entry sequence and the new 2-entry loop leave byte-identical arm summaries and
+  `ab-summary.json` (the `_recompute_arm_metrics` rewrite is idempotent).
 
 ## Tests / audit
 
@@ -78,16 +99,21 @@ cache is read-only in this sandbox):
 | Command | Output |
 |---|---|
 | `uv run ruff check .` | `All checks passed!` |
-| `uv run ruff format --check .` | `141 files already formatted` |
+| `uv run ruff format --check .` | `143 files already formatted` |
 | `uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` | `Success: no issues found in 47 source files` |
-| `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `251 passed` |
-| `uv run pytest tests/unit -k "ab_external or synthesizer or prompt_fixes or turn"` | `28 passed` |
-| `uv run python tools/audit_repo.py` (= `make audit`) | **`0 fail, 1 warn, 8 info`** — see below |
+| `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `252 passed` |
+| `uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `45 passed` |
+| `uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed` |
+| `uv run pytest tests/unit -k "ab_external or synthesizer or prompt_fixes or turn"` | `29 passed, 210 deselected` |
+| `make UV_CACHE_DIR=/tmp/chore-uv2 audit` | **`0 fail, 1 warn, 8 info`** — see below |
+| `scripts/preflight.sh` (from `main`) | `0 fail`, `OK worktree contains main` (the pre-commit run warns that the worktree was dirty) |
+| `git merge-base --is-ancestor main HEAD` | rc=0 |
 
 ### Audit status — resolved by policy (TD-013)
 
 `check_bench_artifacts` classifies the post-stamp `src`/`tests`/`bench` diff as a benchmark-neutral
-cleanup (dead-code removal, loop dedupe, one new unit test), so the bench rows are INFO, not FAIL:
+cleanup (dead-code removal, loop dedupe, two additive unit tests), so the bench rows are INFO, not
+FAIL:
 
 ```text
 audit: 0 fail, 1 warn, 8 info
@@ -125,7 +151,11 @@ Optional tools: `vulture` reports only the recorded candidates/noise after the r
 
 CLEANUP READY — benchmark-neutral cleanup.
 
-`make audit` reports the two benchmark rows as benchmark-neutral cleanup since `8172211` (INFO, not
-FAIL) with `0 fail, 1 warn, 8 info`; the only warning is the DOCX mtime artefact. No source changed
-in this evidence refresh: TD-014/TD-015 are architect propositions, not cleanup edits. Hand off to
-the auditor with `/audit-cleanup`; no waiver is needed.
+Audit round-1 findings **B1** (main sync), **B2** (`bench/**` identity test) and **B4** (evidence)
+are remediated and re-verified: `make audit` `0 fail, 1 warn, 8 info`, `preflight` `0 fail` with
+`OK worktree contains main`, and 252/45/6 tests green. The only audit warning is the TD-010 DOCX
+mtime artefact.
+
+**B3 remains outstanding and is architect-owned**: set `Gate status: cleanup-audit` in `TASKS.md` and
+record `ead0adb` plus the audited tree; `TASKS.md` is outside the cleaner's editable scope. Hand the
+branch to the architect, then the auditor (`/audit-cleanup`); no waiver is needed.
