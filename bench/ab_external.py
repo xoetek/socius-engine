@@ -8,9 +8,10 @@ baseline commit ``4386cac`` (see ``benchmarks/results/external/ab-summary.json``
 
 Usage:
     uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 \
-        --out benchmarks/results/external/ab-armB-final
+        --out benchmarks/results/external/ab-armB-final2
     uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 \
-        --capture-rejections --out benchmarks/results/external/ab-armB-s2-final
+        --capture-rejections --out benchmarks/results/external/ab-armB-s2-final2
+    uv run python bench/ab_external.py --assemble benchmarks/results/external
 """
 
 from __future__ import annotations
@@ -19,7 +20,6 @@ import argparse
 import asyncio
 import json
 import logging
-import statistics
 import subprocess
 import sys
 import time
@@ -28,6 +28,11 @@ from pathlib import Path
 from typing import Any
 
 logging.disable(logging.WARNING)
+
+try:  # ``python bench/ab_external.py`` puts ``bench/`` on sys.path
+    from metrics import metrics_from_reports  # type: ignore[import-not-found]
+except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
+    from bench.metrics import metrics_from_reports  # type: ignore[no-redef]
 
 from socius_engine.config import get_settings  # noqa: E402
 from socius_engine.domain import WorldFixture  # noqa: E402
@@ -63,8 +68,10 @@ ARM_A_COMMAND = (
     "MAX_CONTEXT_TOKENS=1200 uv run socius run --scenario demo --ticks 80 --seed 42 "
     "--out benchmarks/results/external/ab-armA"
 )
-ARM_B_TRACE = "benchmarks/results/external/ab-armB-final/trace.jsonl"
-ARM_B_S2_TRACE = "benchmarks/results/external/ab-armB-s2-final/trace.jsonl"
+ARM_B_DIR = "ab-armB-final2"
+ARM_B_S2_DIR = "ab-armB-s2-final2"
+ARM_B_TRACE = f"benchmarks/results/external/{ARM_B_DIR}/trace.jsonl"
+ARM_B_S2_TRACE = f"benchmarks/results/external/{ARM_B_S2_DIR}/trace.jsonl"
 
 
 def _git(*args: str) -> str:
@@ -74,21 +81,6 @@ def _git(*args: str) -> str:
         ).stdout.strip()
     except OSError:
         return ""
-
-
-def _percentile(values: list[int], fraction: float) -> int:
-    if not values:
-        return 0
-    ordered = sorted(values)
-    index = min(len(ordered) - 1, max(0, round(fraction * (len(ordered) - 1))))
-    return int(ordered[index])
-
-
-def _histogram(values: list[str]) -> dict[str, int]:
-    out: dict[str, int] = {}
-    for value in values:
-        out[value] = out.get(value, 0) + 1
-    return dict(sorted(out.items()))
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -210,11 +202,6 @@ async def _run(args: argparse.Namespace) -> int:
         if s2_model is not None:
             await s2_model.close()
 
-    turns = [a for r in reports for a in r.agents if a.action_type != "ROUTINE"]
-    attempts = [a.attempts for a in turns]
-    rejected = [attempt for a in turns for attempt in a.rejected_attempts]
-    ttft = [a.ttft_ms for a in turns if a.ttft_ms is not None]
-    durations = [r.tick_duration_ms for r in reports]
     s2_committed = [
         {
             "proposal_id": str(p.proposal_id),
@@ -279,30 +266,7 @@ async def _run(args: argparse.Namespace) -> int:
         "reset_verified": reset_verified,
         "wall_s": round(wall, 2),
         "pause_s": args.pause,
-        "metrics": {
-            "turns": len(turns),
-            "degraded": sum(1 for a in turns if a.degraded),
-            "attempts": sum(attempts),
-            "repairs": sum(1 for value in attempts if value > 1),
-            "repair_rate": round(
-                sum(1 for value in attempts if value > 1) / max(1, len(attempts)), 4
-            ),
-            "errors": _histogram([a.error_code for a in rejected]),
-            "error_details": _histogram([a.error_detail for a in rejected]),
-            "actions": _histogram([a.action_type or "UNKNOWN" for a in turns if not a.degraded]),
-            "completed_tasks": sum(1 for a in turns if a.action_type == "COMPLETE_TASK"),
-            "events_kept": sum(a.events_kept for a in turns),
-            "events_dropped": sum(a.events_dropped for a in turns),
-            "context_tokens_mean": round(statistics.fmean([a.context_tokens for a in turns]), 1)
-            if turns
-            else 0.0,
-            "context_tokens_max": max((a.context_tokens for a in turns), default=0),
-            "truncated_turns": sum(1 for a in turns if a.context_truncated),
-            "ttft_p50_ms": _percentile(ttft, 0.50),
-            "ttft_p95_ms": _percentile(ttft, 0.95),
-            "tick_duration_ms_mean": round(statistics.fmean(durations), 1) if durations else 0,
-            "tick_duration_ms_max": max(durations, default=0),
-        },
+        "metrics": metrics_from_reports(reports),
         "dialogue": dialogue,
         "trace": str(trace_path),
     }
@@ -354,11 +318,39 @@ def _trace_checks() -> dict[str, dict[str, Any]]:
     return out
 
 
+def _reports_from_trace(path: Path) -> list[Any]:
+    """Load a recorded JSONL trace as validated ``TickReport`` objects (no provider call)."""
+    from socius_engine.domain import TickReport
+
+    reports = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if raw.strip():
+            reports.append(TickReport.model_validate(json.loads(raw)))
+    return reports
+
+
+def _recompute_arm_metrics(summary_path: Path) -> dict[str, Any]:
+    """Refresh one arm summary's metric block from its own trace (used by --assemble)."""
+    block = json.loads(summary_path.read_text(encoding="utf-8"))
+    trace = Path(block["trace"])
+    if trace.exists():
+        block["metrics"] = metrics_from_reports(_reports_from_trace(trace))
+        summary_path.write_text(json.dumps(block, indent=1, ensure_ascii=False), encoding="utf-8")
+    return block
+
+
 def _assemble(base: Path) -> dict[str, Any]:
     """Build the tracked A/B summary from the recorded arm summaries (never hand-edited)."""
     previous = json.loads((base / "ab-summary.json").read_text(encoding="utf-8"))
-    arm_b = json.loads((base / "ab-armB-final" / "summary.json").read_text(encoding="utf-8"))
-    arm_s2 = json.loads((base / "ab-armB-s2-final" / "summary.json").read_text(encoding="utf-8"))
+    # Refresh every known arm summary from its own trace, so the historical runs also carry the
+    # degraded-turn breakdown (E_STALE_SNAPSHOT was previously dropped by the rejection-only
+    # histogram; Round-35 finding). No provider call is made.
+    for name in ("ab-armB-final", "ab-armB-s2-final", ARM_B_DIR, ARM_B_S2_DIR):
+        summary_path = base / name / "summary.json"
+        if summary_path.exists():
+            _recompute_arm_metrics(summary_path)
+    arm_b = json.loads((base / ARM_B_DIR / "summary.json").read_text(encoding="utf-8"))
+    arm_s2 = json.loads((base / ARM_B_S2_DIR / "summary.json").read_text(encoding="utf-8"))
 
     def arm(block: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -416,10 +408,18 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "Recorded before the X2-T5 code changes and not re-sampled: the provider is "
                 "non-deterministic, so a new A run would add sampling noise, not information."
             ),
-            "metrics": baseline["metrics"],
+            "metrics": metrics_from_reports(_reports_from_trace(Path(ARM_A_TRACE))),
         },
         "B_x2": arm(arm_b),
         "B_x2_with_s2": arm(arm_s2),
+        "s2_contention": {
+            "stale_snapshot": arm_s2["metrics"]["stale_snapshot"],
+            "degraded_reasons": arm_s2["metrics"]["degraded_reasons"],
+            "note": (
+                "D15 (S2 snapshot contention) is parked, not fixed in X2; these turns are "
+                "reported, not hidden."
+            ),
+        },
         "digest_remediation": {
             "issue": (
                 "agents[].rejected_attempts changed deterministic_digest: the diagnostics were "
@@ -427,21 +427,23 @@ def _assemble(base: Path) -> dict[str, Any]:
             ),
             "fix": "nested exclude in TickReport.deterministic_digest (domain/decision.py)",
             "traces": traces,
-            "provider_resampled": False,
+            "provider_resampled": True,
             "method": (
-                "recorded_digest recomputed with the corrected function; every other field is "
-                "byte-identical. Arm A is not re-sampled by contract; re-running arm B would "
-                "replace the audited measurement with a different sample."
+                "Arm B and B+S2 were re-run at the final code (new directories, digest fix "
+                "active), so their recorded digests were written by the run. Arm A is a "
+                "historical baseline and was not re-sampled; only its recorded_digest was "
+                "recomputed with the corrected function."
             ),
         },
         "residual_missing_field": {
             "code": "E_SCHEMA_MISSING_FIELD",
             "count_in_B": arm_b["metrics"]["errors"].get("E_SCHEMA_MISSING_FIELD", 0),
             "field": "rationale",
+            "trace": arm_b["trace"],
             "evidence_path": (
-                "agents[].rejected_attempts[].error_detail; the pre-fix B trace recorded only "
-                "'Field required' (this run predates the fix). A rejection captured after the "
-                "X2-T5 fix carries the JSON pointer, e.g. 'Field required [rationale]'."
+                "agents[].rejected_attempts[].error_detail in the post-fix B trace; the "
+                "captured diagnostic carries the JSON pointer, e.g. "
+                "'Field required [rationale]'."
             ),
             "error_detail_after_fix": "Field required [rationale]",
             "cause": (
@@ -476,7 +478,7 @@ def main() -> None:
         "--context-tokens", type=int, default=1200, help="S1 context budget (A/B uses 1 200)."
     )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out", default="benchmarks/results/external/ab-armB-final")
+    parser.add_argument("--out", default=f"benchmarks/results/external/{ARM_B_DIR}")
     parser.add_argument("--pause", type=float, default=1.5, help="Seconds between ticks.")
     parser.add_argument(
         "--ttft-deadline-ms",
