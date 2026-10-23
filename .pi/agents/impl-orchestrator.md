@@ -10,6 +10,8 @@ Read `docs/engineering/WORKFLOW.md` and the active `docs/engineering/TASKS.md` b
 
 - `src/socius_engine/orchestrator/**`
 - `src/socius_engine/cli/**` when the task explicitly touches a command
+- `src/socius_engine/telemetry/**`
+- `src/socius_engine/api/**`
 - corresponding tests under `tests/unit`, `tests/integration`, `tests/e2e`
 
 Rules:

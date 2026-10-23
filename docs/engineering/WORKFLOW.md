@@ -49,8 +49,9 @@ repo root. The architect session is where `/gate` (the prompt template) is invok
 in one terminal cannot drive another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
 
 The `.pi/roles/` prompts are for these standalone sessions. `.pi/agents/` contains only the domain
-subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-docs`) that
-the implementer may dispatch.
+subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-bench`,
+`impl-tooling`, `impl-docs`) that the implementer may dispatch. The project-level `worker` is a
+read-only routing guard, not a general editor.
 
 ### Short commands
 
@@ -199,9 +200,11 @@ rules as mandatory and review the diff; do not assume the tool enforces them.
 The implementer may dispatch the domain subagents in `.pi/agents/`:
 
 - `impl-graph` — `domain/`, `graph/`, Cypher, migrations, related tests.
-- `impl-orchestrator` — `orchestrator/`, context, validation, tick/commit, CLI.
+- `impl-orchestrator` — `orchestrator/`, context, validation, tick/commit, CLI, telemetry, API.
 - `impl-inference` — `inference/`, provider/config/factory, external-provider bench.
-- `impl-simulation` — `simulation/`, benchmark/evidence scripts, world fixtures.
+- `impl-simulation` — `simulation/`, world fixtures.
+- `impl-bench` — `bench/**`, benchmark runs, evidence, scale, external pilot, bench-only baselines.
+- `impl-tooling` — `tools/**` (except `pages_to_docx.py`), `scripts/**`, CI, `Makefile`.
 - `impl-docs` — docs/thesis sources and conversion tools; not source code.
 
 Rules:

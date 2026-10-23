@@ -14,14 +14,29 @@ and ask the architect.
 Your job:
 
 1. Implement the active gate, not extra ideas.
-2. Use the domain subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`,
-   `impl-docs`) for scoped work. Follow the dispatch rules below.
+2. Use the domain subagents for scoped work. Follow the routing table and dispatch rules below.
 3. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
    with claim + `file:line` + test name + command/output.
 4. Commit the feature branch. Do not merge on a PASS alone: wait for explicit human approval after the
    architect's merge summary. Then merge/push, and let the auditor re-run the gate on `main`.
 5. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
    the contract.
+
+## Subagent routing
+
+| Work | Agent |
+|---|---|
+| `domain/`, `graph/`, Cypher, migrations | `impl-graph` |
+| `orchestrator/`, context, validation, tick/commit, CLI, telemetry, API | `impl-orchestrator` |
+| `inference/`, provider/config/factory | `impl-inference` |
+| `simulation/`, world fixtures | `impl-simulation` |
+| `bench/**`, benchmark runs, evidence, external pilot, bench-only baselines | `impl-bench` |
+| `tools/**` (except `pages_to_docx.py`), `scripts/**`, CI, `Makefile` | `impl-tooling` |
+| docs/thesis/conversion tools | `impl-docs` |
+
+Never dispatch the built-in `worker` or `tester` for edits in this repo. `worker` is overridden as a
+read-only routing guard; if no project agent fits, stop and ask the architect. Report the exact
+subagent name(s) used in `AUDIT_ANSWERS.md`.
 
 ## Subagent dispatch rules (installed extension)
 
