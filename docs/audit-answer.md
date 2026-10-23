@@ -1174,3 +1174,36 @@ audit flagged immediately (`artefacts predate code changes … (13 files)`). Reg
 at `5f42640`: matrix 30 rows + ablations 40 rows (`dirty=false`), scale 50/200/1000 (15,6 / 51,6 /
 268,2 s), evidence 3 × 50 ticks (`EVIDENCE OK`); tables 4.4/4.5 and ch. 5 RQ3 re-synced from the CSV,
 DOCX rebuilt. `make audit` → **0 fail, 0 warn, 8 info**; tree clean.
+
+---
+
+## Round 27 — prompt/context fixes from `docs/prompt-fixes.md`
+
+Implemented in the order the document prescribes (P0 first). Commit `66bdf7d`.
+
+| Task | Status | Evidence |
+|---|---|---|
+| **P0-1** contract in `json_object` mode | **done** | `TurnRunner._structured_hint()` injects a compact contract (one full `WAIT` example + the closed action set + `rationale`) **only** when the provider cannot enforce a schema; tests: contract tokens present, `response_format` stays `{"type":"json_object"}` with no `json_schema`, and a `json_schema`-capable provider gets **no** hint |
+| **P0-2** newest events survive truncation | **done** | `ContextBuilder` sorts events `(-tick, key)`; `BuiltContext.events_kept/events_dropped` exposed; test at budget 150 keeps the newest event (tick 87) and proves no kept event is older than a dropped one |
+| **P0-3** scripted time contradiction | **done** | event at tick 20 now reads „Zbliża się termin spłaty długu”; `test_scripted_deadline_events_match_task_due_ticks` ties the wording to `t_seed_debt.due_tick == 60` |
+| **P0-4** time grounding (minimal option) | **done** | tasks render `due_in_ticks`; the system prompt states times are ticks only and forbids days/weeks/hours (`test_due_in_ticks_rendered`, `test_system_prompt_forbids_invented_calendar`) |
+| **P1-5** speech loop | **partial** | a speech turn buys a **3-tick cooldown** (`next_think_tick` now read by the signals query and honoured by activation unless an event arrives) and an **exact repeat within 5 ticks** is rejected with a repair hint (`E_REPEATED_DIALOGUE`, tested). *Not done:* rendering the agent’s last own utterance / last addressed utterance explicitly in the prompt — events already render newest-first, but the dedicated “last utterance” lines are still missing |
+| **P1-6** task closure | **option B, documented** | economics declared out of scope in the prompt (“nie obiecuj przekazania pieniędzy…”); no `TRANSFER` action added. Rationale: an economic ledger is a new domain concept (balances, tamper-safety, replay) and the thesis claim is about orchestration, not economy |
+| **P2-7** trace the prompt facts | **done** | `AgentTurnReport` carries `prompt_hash`, `context_truncated`, `events_kept`, `events_dropped`, `inference_attempts`, `last_error` (transport attempts are now separate from repair attempts) |
+
+**Verification available in this environment:** 209 unit/contract/e2e pass, ruff + mypy clean.
+
+**Blocked by the environment (not by the code):**
+
+1. **Docker relay is down.** `docker compose`/testcontainers cannot start, and this sandbox cannot bind
+   the relay port or open the Docker unix socket (`PermissionError` on both), so `tests/integration`,
+   `tests/concurrency` and any benchmark/pilot run cannot execute right now. Restart with
+   `python3 tools/docker_tcp_relay.py` in a terminal and they can be re-run.
+2. **Benchmark artefacts are stale by design of the stamp rule.** The 11-file code change in
+   `66bdf7d` invalidates the stamp at `5f42640`, and `make audit` now reports the two expected
+   `FAIL bench` lines. They will clear as soon as I can regenerate `summary.csv`, `ablations/` and
+   `scale.json` at the new HEAD — which needs Docker.
+3. **The “after” column of the evaluation table** (repair rate < 10 %, `E_UNKNOWN_ACTION` → 0, latest
+   event present at t=99, task completion) needs the same rerun; I have not measured it and will not
+   claim it. The 99-tick trace itself lives in `traces/`, which is gitignored, so I cannot read your
+   run to pre-compute the effect either.
