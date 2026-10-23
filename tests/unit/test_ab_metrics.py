@@ -89,3 +89,160 @@ def test_degraded_turn_reasons_and_stale_snapshot_are_counted():
     # Actions count every turn, including degraded WAITs (A: 20 WAIT, not 4).
     assert metrics["actions"] == {"SPEAK_TO": 1, "WAIT": 3}
     assert metrics["repairs"] == 2
+
+
+def test_metrics_split_schema_repairs_from_transport_failures():
+    """D16-T3: one repair number had two meanings; the split gives each its own denominator."""
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="kael",
+                    action_type="WAIT",
+                    degraded=True,
+                    fallback_reason="InferenceClientError",
+                    transport_cause="RetryableError: retryable HTTP 429",
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="InferenceClientError",
+                            error_detail="RetryableError: retryable HTTP 429",
+                        ),
+                    ),
+                ),
+                AgentTurnReport(
+                    agent_id="barris",
+                    action_type="SPEAK_TO",
+                    attempts=2,
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="E_SCHEMA_MISSING_FIELD",
+                            error_detail="Field required [action.SPEAK_TO.dialogue]",
+                        ),
+                    ),
+                ),
+                AgentTurnReport(
+                    agent_id="marta",
+                    action_type="WAIT",
+                    attempts=2,
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1, error_code="E_JSON_PARSE", error_detail="Unterminated string"
+                        ),
+                    ),
+                ),
+                AgentTurnReport(agent_id="kael2", action_type="WAIT", attempts=1),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["turn_count"] == 4
+    assert metrics["schema_repairs"] == 2
+    assert metrics["transport_failures"] == 1
+    assert metrics["turns_without_transport"] == 3
+    # 2 repairs over the 3 turns that reached the model (transport-failed turn excluded) ...
+    assert metrics["schema_repair_rate"] == 0.6667
+    # ... versus the transport failure over every turn, and the raw per-turn share.
+    assert metrics["transport_failure_rate"] == 0.25
+    assert metrics["repair_rate_all_turns"] == 0.5
+    # The X2 key names survive the split and now mean the schema-repair rate (D16-T3).
+    assert metrics["repairs"] == 2
+    assert metrics["repair_rate"] == metrics["schema_repair_rate"]
+    assert metrics["transport_causes"] == {"RetryableError: retryable HTTP 429": 1}
+
+
+def test_dropped_key_telemetry_is_aggregated_per_arm():
+    """D16-T3: per-turn dropped-key telemetry is summed and merged into one arm histogram."""
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="kael",
+                    action_type="WAIT",
+                    dropped_keys=2,
+                    dropped_key_histogram={"action.tone": 1, "target": 1},
+                ),
+                AgentTurnReport(
+                    agent_id="marta",
+                    action_type="WAIT",
+                    dropped_keys=1,
+                    dropped_key_histogram={"target": 1},
+                ),
+                # A turn without normalisation telemetry (old trace) contributes nothing.
+                AgentTurnReport(agent_id="barris", action_type="WAIT"),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["dropped_keys"] == 3
+    assert metrics["dropped_key_histogram"] == {"action.tone": 1, "target": 2}
+
+
+def test_missing_field_and_extra_key_residuals_are_counted():
+    """A8: the residual classes are counted by class, not hand-summed from error_details."""
+    rejected = (
+        RejectedAttempt(
+            attempt=1,
+            error_code="E_SCHEMA_MISSING_FIELD",
+            error_detail="Field required [action.SPEAK_TO.dialogue]",
+        ),
+        RejectedAttempt(
+            attempt=2,
+            error_code="E_SCHEMA_MISSING_FIELD",
+            error_detail="Field required [rationale]",
+        ),
+        RejectedAttempt(
+            attempt=1,
+            error_code="E_SCHEMA_TYPE",
+            error_detail="Extra inputs are not permitted [agent]",
+        ),
+        RejectedAttempt(
+            attempt=2,
+            error_code="E_SCHEMA_TYPE",
+            error_detail="extra_forbidden at /action",
+        ),
+        RejectedAttempt(attempt=1, error_code="E_JSON_PARSE", error_detail="Unterminated string"),
+    )
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="kael",
+                    action_type="SPEAK_TO",
+                    attempts=3,
+                    rejected_attempts=rejected,
+                ),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    # Every trailing JSON pointer is counted, whatever the error class (the extra-key rejection
+    # names `agent`, which is also the field the model invented).
+    assert metrics["missing_fields"] == {
+        "action.SPEAK_TO.dialogue": 1,
+        "agent": 1,
+        "rationale": 1,
+    }
+    assert metrics["extra_key_rejections"] == 2  # "extra inputs" + "extra_forbidden"
+    assert metrics["missing_rationale_rejections"] == 1
+    assert metrics["missing_dialogue_rejections"] == 1
+
+
+def test_finish_reason_histogram_is_reported():
+    """D16-T4: a truncated provider stop (`length`) must be visible next to `stop`."""
+    reports = [
+        _report(
+            (
+                AgentTurnReport(agent_id="kael", action_type="WAIT", finish_reason="length"),
+                AgentTurnReport(agent_id="barris", action_type="WAIT", finish_reason="stop"),
+                AgentTurnReport(agent_id="marta", action_type="WAIT"),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["finish_reason"] == {"length": 1, "none": 1, "stop": 1}

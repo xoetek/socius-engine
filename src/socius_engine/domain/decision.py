@@ -148,6 +148,14 @@ class AgentTurnReport(BaseModel):
     events_dropped: int = 0
     inference_attempts: int = 0
     last_error: str | None = None
+    # D16-T1/T3: envelope normalisation telemetry. Diagnostics, not replay state: excluded from
+    # ``TickReport.deterministic_digest()`` like the other rejection diagnostics.
+    dropped_keys: int = Field(0, ge=0)
+    dropped_key_histogram: dict[str, int] = Field(default_factory=dict)
+    # D16-T2.1: transport cause class + bounded, redacted message (timeout vs 429 vs 5xx).
+    transport_cause: str | None = Field(None, max_length=400)
+    # D16-T4: provider stop reason of the last accepted/failed attempt (``stop`` / ``length``).
+    finish_reason: str | None = Field(None, max_length=40)
 
 
 class ActivationPlan(BaseModel):
@@ -316,7 +324,16 @@ class TickReport(BaseModel):
                 # diagnostics are observability, not replay state (X2-T2b). ``rejected_attempts``
                 # is nested under ``agents[]``, so it needs the nested ``__all__`` form; a
                 # top-level-only exclude silently left it in the digest (X2-T5 remediation).
-                "agents": {"__all__": {"rejected_attempts"}},
+                # D16: envelope-normalisation telemetry is diagnostics too.
+                "agents": {
+                    "__all__": {
+                        "rejected_attempts",
+                        "dropped_keys",
+                        "dropped_key_histogram",
+                        "transport_cause",
+                        "finish_reason",
+                    }
+                },
                 "system2_last_error": True,
                 "system2_rejection_reasons": True,
                 "system2_last_rejection": True,

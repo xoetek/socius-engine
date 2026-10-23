@@ -16,6 +16,8 @@ from bench import ab_external
 from bench.ab_external import (
     ARM_B_DIR,
     ARM_B_S2_DIR,
+    X2_ARM_B_DIR,
+    X2_ARM_B_S2_DIR,
     _assemble,
     _recompute_arm_metrics,
     _restamp_trace,
@@ -129,7 +131,13 @@ def _write_arm_base(base: Path, trace_path: Path) -> None:
             "trace": str(trace_path),
             # Deliberately stale: ``_assemble`` must refresh it from the trace.
             "metrics": {"stale": True},
+            # D16-T2.2 run configuration.
+            "model": "deepseek-flash",
+            "model_resolved": {"id": "deepseek-v4.1-flash", "name": "DeepSeek-V4.1-Flash"},
+            "timeout_ms": 60_000,
+            "retries": 2,
             "max_context_tokens": 1200,
+            "max_decision_tokens": 1600,
             "ttft_deadline_ms": 30_000,
             "capture_rejections": True,
             "s2": {"enabled": s2},
@@ -140,6 +148,19 @@ def _write_arm_base(base: Path, trace_path: Path) -> None:
         )
 
 
+def _patch_traces(monkeypatch: pytest.MonkeyPatch, *, arm_a: Path, missing: Path) -> None:
+    """Point every trace constant at temp files so ``--assemble`` never replays a real artefact."""
+    monkeypatch.setattr(ab_external, "ARM_A_TRACE", str(arm_a))
+    for name in (
+        "ARM_B_TRACE",
+        "ARM_B_S2_TRACE",
+        "X2_ARM_B_TRACE",
+        "X2_ARM_B_S2_TRACE",
+        "POSTFIX_TRACE",
+    ):
+        monkeypatch.setattr(ab_external, name, str(missing))
+
+
 def test_assemble_preserves_output_after_the_loop_dedupe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -147,10 +168,7 @@ def test_assemble_preserves_output_after_the_loop_dedupe(
     shared_trace = tmp_path / "trace.jsonl"
     shared_trace.write_text(json.dumps(_trace_record("assemble")) + "\n", encoding="utf-8")
     missing = tmp_path / "missing.jsonl"
-    monkeypatch.setattr(ab_external, "ARM_A_TRACE", str(shared_trace))
-    monkeypatch.setattr(ab_external, "ARM_B_TRACE", str(missing))
-    monkeypatch.setattr(ab_external, "ARM_B_S2_TRACE", str(missing))
-    monkeypatch.setattr(ab_external, "POSTFIX_TRACE", str(missing))
+    _patch_traces(monkeypatch, arm_a=shared_trace, missing=missing)
 
     old_base = tmp_path / "old"
     new_base = tmp_path / "new"
@@ -158,7 +176,7 @@ def test_assemble_preserves_output_after_the_loop_dedupe(
     _write_arm_base(new_base, shared_trace)
 
     # The pre-cleanup sequence listed the same two directories twice.
-    for name in ("ab-armB-final", "ab-armB-s2-final", ARM_B_DIR, ARM_B_S2_DIR):
+    for name in (X2_ARM_B_DIR, X2_ARM_B_S2_DIR, ARM_B_DIR, ARM_B_S2_DIR):
         summary_path = old_base / name / "summary.json"
         if summary_path.exists():
             _recompute_arm_metrics(summary_path)
@@ -176,3 +194,91 @@ def test_assemble_preserves_output_after_the_loop_dedupe(
         new_bytes = (new_base / name / "summary.json").read_bytes()
         assert old_bytes == new_bytes
         assert json.loads(old_bytes)["metrics"] != {"stale": True}
+
+
+def test_arm_summary_records_run_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A6/D16-T2.2: an arm sample is only comparable with its model id, timeout, retries and budgets."""
+    shared_trace = tmp_path / "trace.jsonl"
+    shared_trace.write_text(json.dumps(_trace_record("run-config")) + "\n", encoding="utf-8")
+    _patch_traces(monkeypatch, arm_a=shared_trace, missing=tmp_path / "missing.jsonl")
+
+    base = tmp_path / "base"
+    _write_arm_base(base, shared_trace)
+    for name, arm in ((X2_ARM_B_DIR, "B"), (X2_ARM_B_S2_DIR, "B+S2")):
+        x2_dir = base / name
+        x2_dir.mkdir(parents=True)
+        (x2_dir / "summary.json").write_text(
+            json.dumps(
+                {
+                    "arm": arm,
+                    "commit": "1" * 40,
+                    "dirty": False,
+                    "command": f"x2 {name}",
+                    "ticks_requested": 80,
+                    "ticks_completed": 80,
+                    "reset_verified": True,
+                    "trace": f"benchmarks/results/external/{name}/trace.jsonl",
+                    "model": "deepseek-flash",
+                    "model_resolved": None,
+                    "timeout_ms": 60_000,
+                    "retries": 2,
+                    "max_context_tokens": 1200,
+                    "max_decision_tokens": 1600,
+                    "ttft_deadline_ms": 30_000,
+                    "capture_rejections": True,
+                    "s2": {"enabled": name == X2_ARM_B_S2_DIR},
+                    "dialogue": [],
+                    # Historical block: ``--assemble`` must read it, never recompute or rewrite it.
+                    "metrics": {"turns": 80, "schema_repairs": 3},
+                },
+                indent=1,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+    x2_bytes = (base / X2_ARM_B_DIR / "summary.json").read_bytes()
+
+    summary = _assemble(base)
+
+    block = summary["B_d16"]
+    for key in (
+        "model",
+        "model_resolved",
+        "timeout_ms",
+        "retries",
+        "max_context_tokens",
+        "max_decision_tokens",
+    ):
+        assert block[key] is not None, key
+        assert block[key] == summary["config"][key], key
+    assert block["model"] == "deepseek-flash"
+    assert block["model_resolved"] == {"id": "deepseek-v4.1-flash", "name": "DeepSeek-V4.1-Flash"}
+    assert (block["timeout_ms"], block["retries"]) == (60_000, 2)
+    assert (block["max_context_tokens"], block["max_decision_tokens"]) == (1200, 1600)
+
+    # The fresh D16 arms and the read-only X2 arms coexist in the assembled summary.
+    assert {"B_d16", "B_d16_with_s2", "B_x2", "B_x2_with_s2"} <= set(summary)
+    assert summary["B_d16_with_s2"]["s2"]["enabled"] is True
+    assert summary["B_x2"]["arm"] == "B"
+    assert summary["B_x2"]["model"] == "deepseek-flash"
+    assert summary["B_x2"]["metrics"]["schema_repairs"] == 3
+    assert summary["B_x2_with_s2"]["arm"] == "B+S2"
+    # The historical X2 summary is read-only: --assemble never rewrites it.
+    assert (base / X2_ARM_B_DIR / "summary.json").read_bytes() == x2_bytes
+
+    # Arm A is not re-sampled: its configuration is reconstructed and its resolved id unknowable.
+    assert summary["A_baseline"]["model"] == "deepseek-flash"
+    assert summary["A_baseline"]["model_resolved"] is None
+    assert summary["A_baseline"]["run_config_reconstructed"] is True
+    assert (summary["A_baseline"]["timeout_ms"], summary["A_baseline"]["retries"]) == (60_000, 2)
+
+    # D16 evidence per arm, and the D16 residual named as the missing dialogue.
+    assert set(summary["d16_normalisation"]["per_arm"]) == {"B", "B+S2"}
+    assert summary["d16_normalisation"]["prompt_changed"] is False
+    assert summary["residual_missing_field"]["field"] == "action.SPEAK_TO.dialogue"
+    assert "rationale" in summary["residual_missing_field"]["history"]
+
+    # Deterministic: no timestamp is added, so a second assemble is byte-identical.
+    before = (base / "ab-summary.json").read_bytes()
+    _assemble(base)
+    assert (base / "ab-summary.json").read_bytes() == before

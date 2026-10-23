@@ -17,9 +17,16 @@ from uuid import UUID, uuid4
 from ..domain import (
     AgentDecision,
     AgentTurnReport,
+    BeginTask,
     CognitiveState,
+    CompleteTask,
+    InteractWith,
+    MoveTo,
     RejectedAttempt,
+    SpeakTo,
     TurnRejected,
+    WaitAction,
+    redact,
     summarise_payload,
 )
 from ..graph.retriever import GraphRAGRetriever
@@ -34,10 +41,30 @@ from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper
 from .validators import GrammarValidator, SemanticValidator
 
-__all__ = ["TurnRunner", "MAX_ATTEMPTS", "SYSTEM_PROMPT", "normalise_decision_payload"]
+__all__ = [
+    "TurnRunner",
+    "MAX_ATTEMPTS",
+    "SYSTEM_PROMPT",
+    "normalise_action_envelope",
+    "normalise_decision_payload",
+]
 
 MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
 MAX_DECISION_TOKENS = 1600  # JSON modes can return empty/truncated content without a budget
+_TRANSPORT_CAUSE_CHARS = 200  # bounded cause message (redacted before truncation)
+
+# D16-T1: the closed envelope of each concrete action model. Keeping only these keys inside
+# ``action`` is what removes ``tone`` on WAIT / ``target_id`` on WAIT etc. before validation;
+# dropping is not mapping, so no value is ever relocated on a guess.
+_ACTION_FIELDS: dict[str, frozenset[str]] = {
+    "MOVE_TO": frozenset(MoveTo.model_fields),
+    "SPEAK_TO": frozenset(SpeakTo.model_fields),
+    "INTERACT_WITH": frozenset(InteractWith.model_fields),
+    "BEGIN_TASK": frozenset(BeginTask.model_fields),
+    "COMPLETE_TASK": frozenset(CompleteTask.model_fields),
+    "WAIT": frozenset(WaitAction.model_fields),
+}
+_DECISION_FIELDS: frozenset[str] = frozenset(AgentDecision.model_fields)
 
 # Provider/model spellings of the closed action set (mechanical rename only).
 _ALIASES: dict[str, str] = {
@@ -96,6 +123,80 @@ def normalise_decision_payload(
     data["agent_id"] = agent_id
     data["context_id"] = str(context_id)
     return data
+
+
+def _non_empty_text(value: object) -> bool:
+    """A value that exists and can be hoisted: a non-blank string (never fabricated)."""
+    return isinstance(value, str) and bool(value.strip())
+
+
+def normalise_action_envelope(payload: dict[str, Any]) -> tuple[dict[str, Any], dict[str, int]]:
+    """Drop unknown envelope keys and hoist an explicitly present required string (D16-T1).
+
+    Pure and deterministic: the input is never mutated and a **new** dict is returned. Two rules
+    only, both value-preserving:
+
+    1. keep only the fields of ``AgentDecision`` at the decision level and only the fields of the
+       concrete action model inside ``action`` (a payload whose action type is not one of the six
+       known literals is left untouched, so the validators still report ``E_UNKNOWN_ACTION``);
+    2. if ``action.rationale`` is absent/empty and the decision level carries a non-empty
+       ``rationale``, move that value in (same for ``action.dialogue`` on ``SPEAK_TO``).
+
+    Dropping is not mapping: ``target`` is ambiguous (agent/location/task) so it is discarded, not
+    renamed; a missing value stays missing so the validator still rejects it.
+
+    Returns the cleaned payload and a histogram of dropped keys: the bare field name at the
+    decision level (``"target"``) and ``"action.<name>"`` inside the action (``"action.tone"``).
+    """
+    histogram: dict[str, int] = {}
+    cleaned: dict[str, Any] = {}
+    for key, value in payload.items():
+        if key in _DECISION_FIELDS:
+            cleaned[key] = value
+        else:
+            histogram[key] = histogram.get(key, 0) + 1
+
+    action = payload.get("action")
+    if isinstance(action, dict):
+        raw_type = action.get("type")
+        fields = _ACTION_FIELDS.get(raw_type) if isinstance(raw_type, str) else None
+        if fields is not None:
+            kept: dict[str, Any] = {}
+            for key, value in action.items():
+                if not isinstance(key, str):  # JSON object keys are always strings
+                    continue
+                if key in fields:
+                    kept[key] = value
+                else:
+                    name = f"action.{key}"
+                    histogram[name] = histogram.get(name, 0) + 1
+            if not _non_empty_text(kept.get("rationale")) and _non_empty_text(
+                cleaned.get("rationale")
+            ):
+                kept["rationale"] = cleaned["rationale"]
+            if (
+                kept.get("type") == "SPEAK_TO"
+                and not _non_empty_text(kept.get("dialogue"))
+                and _non_empty_text(cleaned.get("dialogue"))
+            ):
+                kept["dialogue"] = cleaned["dialogue"]
+            cleaned["action"] = kept
+    return cleaned, dict(sorted(histogram.items()))
+
+
+def transport_cause_text(exc: BaseException) -> str:
+    """``<CauseClass>: <bounded redacted message>`` for the trace (D16-T2.1).
+
+    ``InferenceClientError`` carries the last provider-side failure in ``cause``; without one the
+    exception itself is the cause (``CapabilityError``). Timeout vs 429 vs 5xx must be
+    distinguishable from the trace alone, so the message is redacted and truncated.
+    """
+    cause = getattr(exc, "cause", None)
+    if not isinstance(cause, BaseException):
+        cause = exc
+    name = type(cause).__name__
+    message = redact(str(cause)).strip()[:_TRANSPORT_CAUSE_CHARS]
+    return f"{name}: {message}" if message else name
 
 
 @dataclass
@@ -367,11 +468,15 @@ class TurnRunner:
         last_ttft_ms: int | None = None
         last_mode: str | None = None
         last_inference_attempts = 0
+        last_finish_reason: str | None = None
         decision_budget = MAX_DECISION_TOKENS
         self._rejections = []
         last_error: str | None = None
         last_errors: list[str] = []
         decision: AgentDecision | None = None
+        # D16-T1/T3: envelope-normalisation telemetry, accumulated across attempts for the turn.
+        dropped_keys = 0
+        dropped_histogram: dict[str, int] = {}
 
         for attempt in range(1, MAX_ATTEMPTS + 1):
             attempts = attempt
@@ -389,7 +494,10 @@ class TurnRunner:
                     )
             except (InferenceClientError, CapabilityError) as exc:
                 last_error = f"{type(exc).__name__}: {exc}"
-                self._record_rejection(attempt, type(exc).__name__, str(exc), None)
+                # The cause class (timeout vs 429 vs 5xx) is diagnostics, not the metric key: the
+                # metric split still keys on ``type(exc).__name__`` (D16-T2.1).
+                cause_text = transport_cause_text(exc)
+                self._record_rejection(attempt, type(exc).__name__, cause_text, None)
                 # A provider outage degrades this turn; it must never abort the tick.
                 return TurnResult(
                     report=AgentTurnReport(
@@ -405,6 +513,10 @@ class TurnRunner:
                         errors=(*last_errors, f"{type(exc).__name__}: {exc}"),
                         context_tokens=built_tokens,
                         action_type="WAIT",
+                        rejected_attempts=self.rejected_attempts(),
+                        dropped_keys=dropped_keys,
+                        dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                        transport_cause=cause_text,
                     )
                 )
             already_recorded = False
@@ -412,6 +524,7 @@ class TurnRunner:
             last_mode = getattr(outcome, "mode", None)
             last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
             finish_reason = getattr(outcome, "finish_reason", None)
+            last_finish_reason = finish_reason
             if finish_reason == "length":
                 # The response was cut by the token budget: retry with a larger budget rather than
                 # counting it as a schema error (X2-T2d). One record per provider attempt: on the
@@ -447,6 +560,12 @@ class TurnRunner:
                 context_id=context_id,
             )
             payload = self._fill_task_ref(payload, ctx)
+            # D16-T1: envelope drift is normalised *before* validation, so a valid decision with
+            # extra siblings is accepted on attempt 1 instead of costing a repair attempt.
+            payload, dropped = normalise_action_envelope(payload)
+            dropped_keys += sum(dropped.values())
+            for name, count in dropped.items():
+                dropped_histogram[name] = dropped_histogram.get(name, 0) + count
             text = json.dumps(payload, ensure_ascii=False)
 
             result = self.grammar.validate(
@@ -510,6 +629,9 @@ class TurnRunner:
                     ttft_ms=last_ttft_ms,
                     structured_mode=last_mode,
                     action_type="WAIT",
+                    dropped_keys=dropped_keys,
+                    dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                    finish_reason=last_finish_reason,
                     **prompt_facts,
                 )
             )
@@ -533,6 +655,9 @@ class TurnRunner:
                     inference_attempts=last_inference_attempts,
                     last_error=last_error,
                     action_type=decision.action.type,
+                    dropped_keys=dropped_keys,
+                    dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                    finish_reason=last_finish_reason,
                 )
             )
 
@@ -558,6 +683,9 @@ class TurnRunner:
                 ttft_ms=last_ttft_ms,
                 structured_mode=last_mode,
                 action_type=decision.action.type,
+                dropped_keys=dropped_keys,
+                dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                finish_reason=last_finish_reason,
                 **prompt_facts,
             ),
             decision=decision,

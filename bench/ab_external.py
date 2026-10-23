@@ -8,10 +8,13 @@ baseline commit ``4386cac`` (see ``benchmarks/results/external/ab-summary.json``
 
 Usage:
     uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 \
-        --out benchmarks/results/external/ab-armB-final
+        --out benchmarks/results/external/ab-armB-d16
     uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 \
-        --capture-rejections --out benchmarks/results/external/ab-armB-s2-final
+        --capture-rejections --out benchmarks/results/external/ab-armB-s2-d16
     uv run python bench/ab_external.py --assemble benchmarks/results/external
+
+The X2 arms (``ab-armB-final`` / ``ab-armB-s2-final``) stay tracked; ``--assemble`` reads them
+read-only and never rewrites their summaries (D16-T4).
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ from socius_engine.orchestrator import (  # noqa: E402
     TransactionGatekeeper,
     TurnRunner,
 )
+from socius_engine.orchestrator.turn import MAX_DECISION_TOKENS  # noqa: E402
 from socius_engine.simulation import ScriptedAdapter  # noqa: E402
 from socius_engine.telemetry import TraceWriter  # noqa: E402
 
@@ -68,10 +72,16 @@ ARM_A_COMMAND = (
     "MAX_CONTEXT_TOKENS=1200 uv run socius run --scenario demo --ticks 80 --seed 42 "
     "--out benchmarks/results/external/ab-armA"
 )
-ARM_B_DIR = "ab-armB-final"
-ARM_B_S2_DIR = "ab-armB-s2-final"
+# D16-T4: fresh arms, fresh directories, fresh traces. The historical X2 arms stay tracked and are
+# still replay-verified; ``--assemble`` reads their summaries read-only.
+ARM_B_DIR = "ab-armB-d16"
+ARM_B_S2_DIR = "ab-armB-s2-d16"
 ARM_B_TRACE = f"benchmarks/results/external/{ARM_B_DIR}/trace.jsonl"
 ARM_B_S2_TRACE = f"benchmarks/results/external/{ARM_B_S2_DIR}/trace.jsonl"
+X2_ARM_B_DIR = "ab-armB-final"
+X2_ARM_B_S2_DIR = "ab-armB-s2-final"
+X2_ARM_B_TRACE = f"benchmarks/results/external/{X2_ARM_B_DIR}/trace.jsonl"
+X2_ARM_B_S2_TRACE = f"benchmarks/results/external/{X2_ARM_B_S2_DIR}/trace.jsonl"
 # Deterministic post-fix trace (MockInference) proving the captured error_detail names the field.
 POSTFIX_TRACE = "benchmarks/evidence/postfix-rationale/trace.jsonl"
 
@@ -83,6 +93,22 @@ def _git(*args: str) -> str:
         ).stdout.strip()
     except OSError:
         return ""
+
+
+async def _resolve_model_id(model: Any | None) -> dict[str, str] | None:
+    """``GET /models`` identity of the arm's model, or ``None`` (D16-T2.2, never fatal).
+
+    ``MockInference`` has no ``resolve_model_id``, so the attribute is probed instead of assumed;
+    observability must not be able to abort a measurement run.
+    """
+    resolver = getattr(model, "resolve_model_id", None)
+    if not callable(resolver):
+        return None
+    try:
+        resolved = await resolver()
+    except Exception:  # pragma: no cover - the client itself never raises
+        return None
+    return resolved if isinstance(resolved, dict) else None
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -105,6 +131,10 @@ async def _run(args: argparse.Namespace) -> int:
         s2_caps = await s2_model.probe()
     else:
         s2_caps = None
+    # D16-T2.2: the vendor can repoint the ``deepseek-flash`` alias between runs, so a sample
+    # without the resolved provider id is not comparable. Never aborts the run.
+    model_resolved = await _resolve_model_id(model)
+    s2_resolved = await _resolve_model_id(s2_model) if s2_model is not None else None
 
     capture = (
         settings.capture_rejections
@@ -238,6 +268,7 @@ async def _run(args: argparse.Namespace) -> int:
         "provider": "deepseek" if "deepseek" in settings.llm_base_url else "openai_compatible",
         "endpoint": settings.llm_base_url,
         "model": caps.model,
+        "model_resolved": model_resolved,
         "capabilities": {
             "json_schema": caps.supports_json_schema,
             "json_object": caps.supports_json_object,
@@ -247,6 +278,7 @@ async def _run(args: argparse.Namespace) -> int:
             "enabled": bool(args.s2),
             "endpoint": settings.llm_system2_base_url,
             "model": s2_caps.model if s2_caps is not None else None,
+            "model_resolved": s2_resolved,
             "committed": s2_committed,
             "rejected": list(getattr(synthesizer, "rejected", []))
             if synthesizer is not None
@@ -263,6 +295,9 @@ async def _run(args: argparse.Namespace) -> int:
         "capture_rejections": capture,
         "rejection_excerpt_chars": excerpt_chars,
         "max_context_tokens": args.context_tokens,
+        # D16-T2.2: the full run configuration, so two arms cannot differ silently.
+        "max_decision_tokens": MAX_DECISION_TOKENS,
+        "retries": settings.llm_max_retries,
         "ttft_deadline_ms": args.ttft_deadline_ms,
         "timeout_ms": settings.llm_timeout_ms,
         "reset_verified": reset_verified,
@@ -306,14 +341,16 @@ def _restamp_trace(path: Path) -> int:
 
 
 def _trace_checks() -> dict[str, dict[str, Any]]:
-    """Verify every recorded digest in the three A/B traces with the current code."""
+    """Verify every recorded digest in the A / D16 / X2 / postfix traces with the current code."""
     from socius_engine.cli.commands.replay import replay_trace
 
     out: dict[str, dict[str, Any]] = {}
     for arm, rel in (
         ("A", ARM_A_TRACE),
-        ("B", ARM_B_TRACE),
-        ("B+S2", ARM_B_S2_TRACE),
+        ("B_d16", ARM_B_TRACE),
+        ("B_d16_with_s2", ARM_B_S2_TRACE),
+        ("B_x2", X2_ARM_B_TRACE),
+        ("B_x2_with_s2", X2_ARM_B_S2_TRACE),
         ("postfix", POSTFIX_TRACE),
     ):
         path = Path(rel)
@@ -346,50 +383,156 @@ def _recompute_arm_metrics(summary_path: Path) -> dict[str, Any]:
     return block
 
 
+def _read_json(path: Path) -> dict[str, Any] | None:
+    """The JSON object at ``path``, or ``None`` when the artefact is not present."""
+    if not path.exists():
+        return None
+    loaded = json.loads(path.read_text(encoding="utf-8"))
+    return loaded if isinstance(loaded, dict) else None
+
+
+def _arm_block(
+    block: dict[str, Any] | None, *, fallback_trace: str, note: str = ""
+) -> dict[str, Any]:
+    """One per-arm provenance + metric block, including the D16-T2.2 run configuration.
+
+    Everything is read with ``block.get`` so an older ``summary.json`` still assembles: the
+    assembler reports what the artefact records and never invents a value it cannot read.
+    """
+    if not block:
+        placeholder: dict[str, Any] = {
+            "arm": None,
+            "commit": "",
+            "dirty": None,
+            "command": "",
+            "ticks_requested": 0,
+            "ticks_completed": 0,
+            "reset_verified": None,
+            "trace": fallback_trace,
+            "model": None,
+            "model_resolved": None,
+            "timeout_ms": None,
+            "retries": None,
+            "max_context_tokens": None,
+            "max_decision_tokens": None,
+            "ttft_deadline_ms": None,
+            "capture_rejections": None,
+            "s2": None,
+            "dialogue": [],
+            "metrics": {},
+            "available": False,
+        }
+        if note:
+            placeholder["note"] = note
+        return placeholder
+    return {
+        "arm": block.get("arm"),
+        "commit": block.get("commit", ""),
+        "dirty": block.get("dirty"),
+        "command": block.get("command", ""),
+        "ticks_requested": block.get("ticks_requested", 0),
+        "ticks_completed": block.get("ticks_completed", 0),
+        "reset_verified": block.get("reset_verified"),
+        "trace": block.get("trace", fallback_trace),
+        "model": block.get("model"),
+        "model_resolved": block.get("model_resolved"),
+        "timeout_ms": block.get("timeout_ms"),
+        "retries": block.get("retries"),
+        "max_context_tokens": block.get("max_context_tokens"),
+        "max_decision_tokens": block.get("max_decision_tokens"),
+        "ttft_deadline_ms": block.get("ttft_deadline_ms"),
+        "capture_rejections": block.get("capture_rejections"),
+        "s2": block.get("s2"),
+        "dialogue": block.get("dialogue", []),
+        "metrics": block.get("metrics", {}),
+    }
+
+
+def _historical_arm(
+    base: Path, name: str, recorded: dict[str, Any] | None, trace: str
+) -> dict[str, Any]:
+    """Read a historical arm summary and never rewrite it (D16-T4).
+
+    Falls back to the block already recorded in ``ab-summary.json``, so the tracked summary stays
+    assemblable if a historical directory is pruned, then to an explicit ``available: False``
+    marker: a missing artefact is reported, never fabricated.
+    """
+    block = _read_json(base / name / "summary.json")
+    if block is None:
+        block = recorded
+    return _arm_block(
+        block,
+        fallback_trace=trace,
+        note=f"{name}/summary.json is not present; the historical block is not rewritten",
+    )
+
+
+def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
+    """The per-arm D16 evidence block: repair/transport split, dropped keys, residual classes (A8)."""
+    metrics: dict[str, Any] = block.get("metrics") or {}
+    return {
+        "schema_repairs": metrics.get("schema_repairs", 0),
+        "schema_repair_rate": metrics.get("schema_repair_rate", 0.0),
+        "transport_failures": metrics.get("transport_failures", 0),
+        "transport_failure_rate": metrics.get("transport_failure_rate", 0.0),
+        "dropped_keys": metrics.get("dropped_keys", 0),
+        "dropped_key_histogram": metrics.get("dropped_key_histogram", {}),
+        "transport_causes": metrics.get("transport_causes", {}),
+        "extra_key_rejections": metrics.get("extra_key_rejections", 0),
+        "missing_fields": metrics.get("missing_fields", {}),
+        "missing_rationale_rejections": metrics.get("missing_rationale_rejections", 0),
+        "missing_dialogue_rejections": metrics.get("missing_dialogue_rejections", 0),
+    }
+
+
 def _assemble(base: Path) -> dict[str, Any]:
-    """Build the tracked A/B summary from the recorded arm summaries (never hand-edited)."""
+    """Build the tracked A/B summary from the recorded arm summaries (never hand-edited).
+
+    Deterministic by construction: no timestamp is added, so two runs over the same inputs are
+    byte-identical (TD-003).
+    """
     previous = json.loads((base / "ab-summary.json").read_text(encoding="utf-8"))
-    # Refresh every known arm summary from its own trace, so the historical runs also carry the
-    # degraded-turn breakdown (E_STALE_SNAPSHOT was previously dropped by the rejection-only
-    # histogram; Round-35 finding). No provider call is made.
+    # Refresh the fresh arms from their own traces so their metric blocks cannot drift from the
+    # recorded evidence. The historical X2 summaries are read-only (D16-T4).
     for name in (ARM_B_DIR, ARM_B_S2_DIR):
         summary_path = base / name / "summary.json"
         if summary_path.exists():
             _recompute_arm_metrics(summary_path)
-    arm_b = json.loads((base / ARM_B_DIR / "summary.json").read_text(encoding="utf-8"))
-    arm_s2 = json.loads((base / ARM_B_S2_DIR / "summary.json").read_text(encoding="utf-8"))
+    arm_b = _arm_block(_read_json(base / ARM_B_DIR / "summary.json"), fallback_trace=ARM_B_TRACE)
+    arm_s2 = _arm_block(
+        _read_json(base / ARM_B_S2_DIR / "summary.json"), fallback_trace=ARM_B_S2_TRACE
+    )
+    x2_b = _historical_arm(base, X2_ARM_B_DIR, previous.get("B_x2"), X2_ARM_B_TRACE)
+    x2_s2 = _historical_arm(base, X2_ARM_B_S2_DIR, previous.get("B_x2_with_s2"), X2_ARM_B_S2_TRACE)
 
-    def arm(block: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "arm": block["arm"],
-            "commit": block["commit"],
-            "dirty": block["dirty"],
-            "command": block["command"],
-            "ticks_requested": block["ticks_requested"],
-            "ticks_completed": block["ticks_completed"],
-            "reset_verified": block["reset_verified"],
-            "trace": block["trace"],
-            "metrics": block["metrics"],
-            "s2": block.get("s2"),
-            "dialogue": block.get("dialogue", []),
-        }
+    prev_config: dict[str, Any] = previous.get("config", {})
+
+    def pick(key: str) -> Any:
+        """The fresh arm value when recorded, else the value already tracked in the summary."""
+        value = arm_b.get(key)
+        return value if value is not None else prev_config.get(key)
 
     baseline = previous["A_baseline"]
     traces = _trace_checks()
-    aborted_path = base / "aborted-attempts.json"
-    aborted = (
-        json.loads(aborted_path.read_text(encoding="utf-8")) if aborted_path.exists() else None
-    )
+    aborted = _read_json(base / "aborted-attempts.json")
+    b_metrics: dict[str, Any] = arm_b["metrics"]
     summary = {
         "config": {
-            **previous["config"],
+            **prev_config,
             "arm_A_commit": ARM_A_COMMIT,
             "arm_A_resampled": False,
             "arm_B_commit": arm_b["commit"],
             "arm_B_dirty": arm_b["dirty"],
-            "context_tokens": arm_b["max_context_tokens"],
-            "ttft_deadline_ms": arm_b["ttft_deadline_ms"],
-            "capture_rejections": arm_b["capture_rejections"],
+            "context_tokens": pick("max_context_tokens"),
+            "ttft_deadline_ms": pick("ttft_deadline_ms"),
+            "capture_rejections": pick("capture_rejections"),
+            # D16-T2.2: the run configuration without which two arms are not comparable.
+            "model": pick("model"),
+            "model_resolved": pick("model_resolved"),
+            "retries": pick("retries"),
+            "max_context_tokens": pick("max_context_tokens"),
+            "max_decision_tokens": pick("max_decision_tokens"),
+            "timeout_ms": pick("timeout_ms"),
         },
         "A_baseline": {
             "arm": "A",
@@ -419,13 +562,64 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "Recorded before the X2-T5 code changes and not re-sampled: the provider is "
                 "non-deterministic, so a new A run would add sampling noise, not information."
             ),
+            # D16-T2.2: arm A's run configuration, reconstructed from the recorded command and the
+            # X2 provenance and marked as such. Arm A is never re-sampled (TASKS D16-T4).
+            "model": "deepseek-flash",
+            "model_resolved": None,
+            "model_resolved_note": (
+                "GET /v1/models resolution did not exist at 4386cac, so arm A's provider-side "
+                "model id is unknowable retroactively; recorded as null, not guessed."
+            ),
+            "retries": 2,
+            "timeout_ms": 60000,
+            "max_context_tokens": 1200,
+            "max_decision_tokens": 1600,
+            "run_config_reconstructed": True,
+            "run_config_note": (
+                "Reconstructed from the recorded command and the X2 provenance "
+                "(MAX_CONTEXT_TOKENS=1200, MAX_DECISION_TOKENS=1600, LLM_MAX_RETRIES=2, "
+                "LLM_TIMEOUT_MS=60000); the original shell line did not capture them."
+            ),
             "metrics": metrics_from_reports(_reports_from_trace(Path(ARM_A_TRACE))),
         },
-        "B_x2": arm(arm_b),
-        "B_x2_with_s2": arm(arm_s2),
+        "B_d16": arm_b,
+        "B_d16_with_s2": arm_s2,
+        "B_x2": x2_b,
+        "B_x2_with_s2": x2_s2,
+        "d16_normalisation": {
+            "gate": "D16",
+            "normaliser": (
+                "drop unknown envelope keys; hoist an explicitly present decision-level "
+                "rationale/dialogue into the action"
+            ),
+            "prompt_changed": False,
+            "structured_mode_changed": False,
+            "prompt_note": (
+                "SYSTEM_PROMPT, the structured hint and the context builder are byte-identical: "
+                "the normaliser runs between parsing and validation, never on the prompt side."
+            ),
+            "arm_A_resampled": False,
+            "reference_arm": "B_x2",
+            "reference_note": (
+                "B_x2/B_x2_with_s2 are the historical X2 runs, read-only and still carrying the "
+                "X2 metric schema (no repair/transport split): they are the pre-normalisation "
+                "reference, not a D16 measurement."
+            ),
+            "per_arm": {
+                "B": _normalisation_evidence(arm_b),
+                "B+S2": _normalisation_evidence(arm_s2),
+            },
+            "note": (
+                "Fresh 80-tick runs at the gate commit with the X2 parameters; schema_repair_rate "
+                "excludes transport-failed turns from its denominator while "
+                "transport_failure_rate uses every turn. Single seed, one provider: the numbers "
+                "are reported, not generalised."
+            ),
+        },
         "s2_contention": {
-            "stale_snapshot": arm_s2["metrics"]["stale_snapshot"],
-            "degraded_reasons": arm_s2["metrics"]["degraded_reasons"],
+            "stale_snapshot": (x2_s2["metrics"] or {}).get("stale_snapshot", 0),
+            "degraded_reasons": (x2_s2["metrics"] or {}).get("degraded_reasons", {}),
+            "measured_in": X2_ARM_B_S2_DIR,
             "note": (
                 "D15 (S2 snapshot contention) is parked, not fixed in X2; these turns are "
                 "reported, not hidden."
@@ -440,12 +634,13 @@ def _assemble(base: Path) -> dict[str, Any]:
             "traces": traces,
             "provider_resampled": False,
             "method": (
-                "The B and B+S2 traces are the recorded 80-tick runs; their recorded_digest was "
+                "The X2 B and B+S2 traces are the recorded 80-tick runs; their recorded_digest was "
                 "recomputed with the corrected function (checksum-only restamp, every other field "
-                "byte-identical). A fresh B re-run at the final code was attempted and aborted "
+                "byte-identical). A fresh B re-run at the final X2 code was attempted and aborted "
                 "because the provider no longer produced admissible decisions under the "
                 "1600-token decision budget; it is recorded separately and not reported as an "
-                "arm. Arm A is a historical baseline and is not re-sampled by contract."
+                "arm. Arm A is a historical baseline and is not re-sampled by contract. The D16 "
+                "traces are fresh 80-tick runs replayed with the same function."
             ),
             "resample_attempt": (
                 {
@@ -460,25 +655,33 @@ def _assemble(base: Path) -> dict[str, Any]:
         },
         "residual_missing_field": {
             "code": "E_SCHEMA_MISSING_FIELD",
-            "count_in_B": arm_b["metrics"]["errors"].get("E_SCHEMA_MISSING_FIELD", 0),
-            "field": "rationale",
+            "field": "action.SPEAK_TO.dialogue",
+            "count_in_B": b_metrics.get("missing_dialogue_rejections", 0),
+            "missing_fields_in_B": b_metrics.get("missing_fields", {}),
+            "history": (
+                "The X2 residual was `rationale`: the model put its reason inside "
+                "action.rationale and omitted the required decision-level field. D16-T1 hoists an "
+                "explicitly present decision-level rationale, so that class is expected to be "
+                "zero and is counted separately as missing_rationale_rejections."
+            ),
             "trace": POSTFIX_TRACE,
             "evidence_path": (
-                "agents[].rejected_attempts[].error_detail in the post-fix trace; the captured "
-                "diagnostic carries the JSON pointer, e.g. 'Field required [rationale]'. The "
-                "historical B trace predates the fix and still says only 'Field required'."
+                "agents[].rejected_attempts[].error_detail in the fresh B trace; the captured "
+                "diagnostic carries the JSON pointer, e.g. 'Field required "
+                "[action.SPEAK_TO.dialogue]'. The post-fix trace is kept as the mechanism "
+                "reference for the pointer format."
             ),
-            "error_detail_after_fix": "Field required [rationale]",
+            "error_detail_after_fix": "Field required [action.SPEAK_TO.dialogue]",
+            "error_detail_reference": "Field required [rationale]",
             "cause": (
-                "The model puts its reason inside action.rationale and omits the top-level "
-                "`rationale` field; AgentDecision requires it."
+                "The model emits SPEAK_TO without a dialogue string and the measured payloads "
+                "carry no decision-level dialogue either, so there is nothing to hoist from."
             ),
             "hint_covers_it": (
-                "partly: the base example in the json_object contract carries a top-level "
-                "`rationale`, but the action shapes also show a per-action rationale and the "
-                "prompt does not state that the top-level one is mandatory."
+                "no: the SPEAK_TO shape requires a dialogue, but the model omits it and no legal "
+                "normalisation can invent content."
             ),
-            "action": "not fixed in X2 (parked as D16); follow-up gate",
+            "action": "measured and reported in D16; not fixed (see TASKS D16 out-of-scope)",
         },
     }
     (base / "ab-summary.json").write_text(
