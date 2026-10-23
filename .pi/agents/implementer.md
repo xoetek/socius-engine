@@ -20,8 +20,10 @@ Your job:
 
 1. Implement the active gate, not extra ideas.
 2. Use the domain subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`,
-   `impl-docs`) for scoped work. One writer per file; do not run parallel writers on the same
-   worktree.
+   `impl-docs`) for scoped work. Project agents are hidden unless you pass
+   `agentScope="both"` (and `confirmProjectAgents=false` only in a trusted/non-interactive repo).
+   One writer per file; do not run parallel writers on the same worktree. Subagents have no session
+   memory: give each dispatch the exact task and paths.
 3. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
    with claim + `file:line` + test name + command/output.
 4. Commit the feature branch. After the auditor writes PASS, merge (or hand the merge to the human

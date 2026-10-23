@@ -87,6 +87,23 @@ cd .worktrees/x2-s2-contract
 
 ## Subagents under the implementer
 
+The implementer may dispatch the domain subagents in `.pi/agents/`. Project agents are **not**
+visible by default: the subagent extension defaults to `agentScope: "user"`, which hides `.pi/agents`.
+Every dispatch must pass `agentScope: "both"` (or `"project"`):
+
+```text
+subagent(agent="impl-graph", task="...", agentScope="both",
+         confirmProjectAgents=false)   # false only in a trusted repo / non-interactive run
+```
+
+The extension also asks for confirmation before running repo-controlled agents in an untrusted
+project. In CI/non-interactive use, either pre-trust the repo or pass `confirmProjectAgents=false`
+after reviewing `.pi/agents/`.
+
+Subagent file scope is enforced by the prompt, not by the extension. The sandbox limits *what a
+write can reach*, but it does not know that `impl-graph` must not edit `orchestrator/`. Treat scope
+rules as mandatory and review the diff; do not assume the tool enforces them.
+
 The implementer may dispatch the domain subagents in `.pi/agents/`:
 
 - `impl-graph` — `domain/`, `graph/`, Cypher, migrations, related tests.
@@ -105,6 +122,13 @@ Rules:
    “helpfully” edit another domain.
 4. The implementer is responsible for the final diff, test run and commit. Subagent output is not a
    commit.
+5. Subagents run with `--no-session`: their context is ephemeral. A remediation round is a fresh
+   dispatch; it must re-read `TASKS.md`, `AUDIT_REPORT.md` and the relevant files.
+6. The installed sandbox uses a network proxy. Subagent shells may not be able to start
+   testcontainers/Neo4j integration tests cleanly; run those in the parent session or allow the
+   required network path. A subagent failure to start Docker is not a code failure.
+7. `subagent` is available to the lead implementer by design, but nested dispatch has not been
+   exercised as part of the workflow; prefer one lead level plus read-only/domain workers.
 
 ## Cleaner rules
 
