@@ -16,12 +16,27 @@
   ],
   "tasks": [
     {
+      "label": "workflow: start 3 roles",
+      "detail": "Architect + implementer + auditor in separate terminals",
+      "dependsOrder": "parallel",
+      "dependsOn": [
+        "workflow: architect",
+        "workflow: implementer",
+        "workflow: auditor"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "workflow: architect",
       "detail": "Planning/roadmap session; writes docs only",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
-      "args": ["architect"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        "architect"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "presentation": {
         "panel": "dedicated",
         "reveal": "always",
@@ -34,8 +49,13 @@
       "detail": "Feature worktree; code/tests and AUDIT_ANSWERS.md",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
-      "args": ["implementer", "${input:featureWorktree}"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        "implementer",
+        "${input:featureWorktree}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "presentation": {
         "panel": "dedicated",
         "reveal": "always",
@@ -48,8 +68,12 @@
       "detail": "Read-only verification; writes AUDIT_REPORT.md",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
-      "args": ["auditor"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        "auditor"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "presentation": {
         "panel": "dedicated",
         "reveal": "always",
@@ -62,8 +86,13 @@
       "detail": "Post-merge cleanup; ask questions before edits",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
-      "args": ["cleaner", "${input:choreWorktree}"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        "cleaner",
+        "${input:choreWorktree}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "presentation": {
         "panel": "dedicated",
         "reveal": "always",
