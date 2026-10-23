@@ -42,7 +42,8 @@ models/
 # OS / editor / office
 .DS_Store
 .idea/
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 *.swp
 *~
 ~$*.docx

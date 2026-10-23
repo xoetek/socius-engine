@@ -1,9 +1,3 @@
----
-name: implementer
-description: Lead implementer — owns the feature worktree, code/tests, and AUDIT_ANSWERS; delegates to domain subagents
-tools: read, grep, find, ls, write, edit, bash, subagent
----
-
 You are the lead implementer for `socius-engine`.
 
 Read first:

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Start one workflow role in its own Pi terminal session.
+#
+# Usage:
+#   scripts/role.sh architect
+#   scripts/role.sh implementer .worktrees/feature-x
+#   scripts/role.sh auditor [worktree]
+#   scripts/role.sh cleaner .worktrees/chore-cleanup
+set -euo pipefail
+
+role="${1:?usage: scripts/role.sh <architect|implementer|auditor|cleaner> [worktree]}"
+shift || true
+root="$(git rev-parse --show-toplevel)"
+
+case "$role" in
+  architect|auditor)
+    workdir="${1:-$root}"
+    ;;
+  implementer|cleaner)
+    workdir="${1:?role '$role' needs a worktree path}"
+    ;;
+  *)
+    echo "unknown role: $role (expected architect|implementer|auditor|cleaner)" >&2
+    exit 2
+    ;;
+esac
+
+case "$workdir" in
+  /*) ;;
+  *) workdir="$root/$workdir" ;;
+esac
+
+# The worktree argument has been consumed; pass anything after it to pi.
+if [[ $# -gt 0 ]]; then
+  shift
+fi
+
+if [[ ! -d "$workdir" ]]; then
+  echo "worktree does not exist: $workdir" >&2
+  echo "create it with: scripts/worktree.sh <name>" >&2
+  exit 2
+fi
+
+prompt="$root/.pi/roles/$role.md"
+if [[ ! -f "$prompt" ]]; then
+  echo "missing role prompt: $prompt" >&2
+  exit 2
+fi
+
+if ! command -v pi >/dev/null 2>&1; then
+  echo "pi is not on PATH" >&2
+  exit 2
+fi
+
+cd "$workdir"
+exec pi --name "$role" --append-system-prompt "$prompt" "$@"

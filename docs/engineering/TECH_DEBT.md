@@ -1,6 +1,6 @@
 # Tech debt register
 
-Owner: **Cleaner** (`.pi/agents/cleaner.md`). Readers: Architect, Auditor. This is not a feature
+Owner: **Cleaner** (`.pi/roles/cleaner.md`). Readers: Architect, Auditor. This is not a feature
 backlog and it is not authorization to refactor. `docs/engineering/BACKLOG.md` is for product ideas; this file is
 for cleanup candidates that need a human decision.
 

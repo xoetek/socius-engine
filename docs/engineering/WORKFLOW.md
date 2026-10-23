@@ -13,13 +13,42 @@ event-driven cleaner, without duplicating the existing state files.
 
 | Role | Agent file | Writes | Never writes |
 |---|---|---|---|
-| **Architect** | `.pi/agents/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only) | source, tests, benchmark artefacts, the DOCX |
-| **Implementer** | `.pi/agents/implementer.md` | feature branch code/tests, `docs/engineering/AUDIT_ANSWERS.md` | `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md` |
-| **Auditor** | `.pi/agents/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges** |
-| **Cleaner** | `.pi/agents/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore branch code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md` |
+| **Architect** | `.pi/roles/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only) | source, tests, benchmark artefacts, the DOCX |
+| **Implementer** | `.pi/roles/implementer.md` | feature branch code/tests, `docs/engineering/AUDIT_ANSWERS.md` | `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md` |
+| **Auditor** | `.pi/roles/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges** |
+| **Cleaner** | `.pi/roles/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore branch code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md` |
 
 The human owner is the final authority. The architect agent is a planning assistant with read access
 to the code; it is not allowed to “just fix” source.
+
+## Starting the role sessions
+
+Each role is a **separate interactive Pi process**, loaded with its prompt via
+`--append-system-prompt`. The launcher also chooses the right working directory:
+
+```bash
+scripts/role.sh architect
+scripts/role.sh implementer .worktrees/x2-s2-contract
+scripts/role.sh auditor
+scripts/role.sh cleaner .worktrees/chore-cleanup
+```
+
+The VSCode tasks mirror this:
+
+```text
+Terminal → Run Task → workflow: architect
+                   → workflow: implementer
+                   → workflow: auditor
+                   → workflow: cleaner
+```
+
+`implementer` and `cleaner` ask for their worktree path; `architect` and `auditor` default to the
+repo root. The architect session is where `/gate` (the prompt template) is invoked. A slash command
+in one terminal cannot drive another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
+
+The `.pi/roles/` prompts are for these standalone sessions. `.pi/agents/` contains only the domain
+subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-docs`) that
+the implementer may dispatch.
 
 ## Blackboard files — one writer each
 

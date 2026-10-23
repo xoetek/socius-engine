@@ -1,0 +1,75 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "featureWorktree",
+      "type": "promptString",
+      "description": "Feature worktree path (created with scripts/worktree.sh <name>)",
+      "default": ".worktrees/x2-s2-contract"
+    },
+    {
+      "id": "choreWorktree",
+      "type": "promptString",
+      "description": "Cleanup worktree path (created after merge with scripts/worktree.sh chore-<name>)",
+      "default": ".worktrees/chore-cleanup"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "workflow: architect",
+      "detail": "Planning/roadmap session; writes docs only",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/role.sh",
+      "args": ["architect"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "workflow: implementer",
+      "detail": "Feature worktree; code/tests and AUDIT_ANSWERS.md",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/role.sh",
+      "args": ["implementer", "${input:featureWorktree}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "workflow: auditor",
+      "detail": "Read-only verification; writes AUDIT_REPORT.md",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/role.sh",
+      "args": ["auditor"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "workflow: cleaner",
+      "detail": "Post-merge cleanup; ask questions before edits",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/role.sh",
+      "args": ["cleaner", "${input:choreWorktree}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

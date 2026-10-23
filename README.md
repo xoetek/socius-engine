@@ -44,7 +44,7 @@ See [`docs/engineering/AUDIT_REPORT.md`](docs/engineering/AUDIT_REPORT.md) for t
 between this tree and the thesis, and [`docs/engineering/ARCHITECTURE.md`](docs/engineering/ARCHITECTURE.md)
 for the target.
 
-**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **X2 (active)**: wire the S2 narrator, fix the deterministic repair causes, and run the 80-tick A/B. Its acceptance tests and evidence format are binding. The role/worktree/blackboard rules are in [`docs/engineering/WORKFLOW.md`](docs/engineering/WORKFLOW.md); agents live in `.pi/agents/`. Findings from the first real-provider run are in
+**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **X2 (active)**: wire the S2 narrator, fix the deterministic repair causes, and run the 80-tick A/B. Its acceptance tests and evidence format are binding. The role/worktree/blackboard rules are in [`docs/engineering/WORKFLOW.md`](docs/engineering/WORKFLOW.md); agent role prompts live in `.pi/roles/`; domain subagents live in `.pi/agents/`. Findings from the first real-provider run are in
 [`docs/engineering/PROMPT_FIXES.md`](docs/engineering/PROMPT_FIXES.md). Milestones are considered done only when that file's criteria are green.
 
 **Parked ideas:** [`docs/engineering/BACKLOG.md`](docs/engineering/BACKLOG.md) records the deferred day-clock, narrator-plan, world-agency, frontend, 3D and fine-tuning ideas. Nothing there is authorized for implementation until it is promoted into the active gate.

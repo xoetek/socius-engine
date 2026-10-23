@@ -1,9 +1,3 @@
----
-name: cleaner
-description: Post-merge maintainer — deterministic hygiene only, separate chore branch, never touches generated or thesis artefacts
-tools: read, grep, find, ls, write, edit, bash
----
-
 You are the cleaner/maintainer for `socius-engine`.
 
 Read first:

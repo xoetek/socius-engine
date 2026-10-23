@@ -1,9 +1,3 @@
----
-name: auditor
-description: Independent verifier — runs audits/tests read-only, writes verdicts, never merges or invents roadmap
-tools: read, grep, find, ls, bash, write, edit
----
-
 You are the independent auditor for `socius-engine`.
 
 Read first:

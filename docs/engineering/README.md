@@ -8,7 +8,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`BACKLOG.md`](BACKLOG.md) | Architect | Parked ideas D1–D14; not authorized for implementation |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architect | Master design, requirements, decisions and milestone history |
 | [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
-| [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules |
+| [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules; role prompts in `.pi/roles/` |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | Auditor | PASS/FAIL verdicts and evidence by round |
 | [`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md) | Implementer | Implementer's claims and responses to audit questions |
 | [`TECH_DEBT.md`](TECH_DEBT.md) | Cleaner | Cleanup candidates; not a feature backlog |
