@@ -31,7 +31,7 @@ cli               -> api, simulation, adapters, config   # composition root: bin
 Forbidden: `graph`/`inference` → `orchestrator`; `orchestrator` → `adapters`; `api` → `graph`; anything → `api`; `domain` → anything.
 
 #### 1.3 Async model, queues, backpressure
-One `asyncio` loop per process (uvloop in `prod`); inference concurrency is capped by `inference.max_concurrency` (`1` for a llama.cpp single slot) and by `inference.max_batch`. `parallel_turns=false` by default, so turns commit sequentially; agents are visited in seeded order either way, making output deterministic. `parallel_turns=true` only overlaps *batch submission* — commit order is fixed by `rand_key(session_seed, agent_id)` (§4.1).
+One `asyncio` loop per process (uvloop in `prod`); inference concurrency is capped by `inference.max_concurrency` (`1` for a llama.cpp single slot) and by `inference.max_batch`. `parallel_turns=false` by default, so turns commit sequentially; agents are visited in seeded order either way, making visit and commit *order* deterministic — the decision content itself is sampled and is not deterministic. `parallel_turns=true` only overlaps *batch submission* — commit order is fixed by `rand_key(session_seed, agent_id)` (§4.1).
 
 | Task | Count | Input | Backpressure |
 |---|---|---|---|
@@ -264,7 +264,7 @@ One managed `execute_write(tx_fn)` per turn, `tx_fn` side-effect-free outside th
 2. Commit order `rand_key(seed, …)`: Barris first. Barris commits with `WHERE o.version=3` holding, closes/creates the open `OWNS` edge, `graph_version 17→18`, outbox row in the same tx.
 3. Kael asserts `expected_version[obj_ledger]=3` and `graph_version=17` → no match ⇒ `Conflict(policy=FIRST_VALID_CLAIM, code=E_ITEM_TAKEN)`; the tick does **not** abort.
 4. `retry_after_reread` rebuilds Kael's context at `graph_version=18` (now `OWNS(barris → obj_ledger)`) with a structured repair hint; his second decision is `SPEAK_TO barris`, committed at `18→19`.
-5. `seal_tick` runs only after both turns are terminal (had regeneration failed, Kael would be `WAIT` and the tick would seal `degraded=true`). `:TurnAudit` records `conflict`, `policy`, `attempt`, `graph_version_before/after`; replaying tick 41 reproduces the same winner (same seed ⇒ same order ⇒ same conflict).
+5. `seal_tick` runs only after both turns are terminal (had regeneration failed, Kael would be `WAIT` and the tick would seal `degraded=true`). `:TurnAudit` records `conflict`, `policy`, `attempt`, `graph_version_before/after`; replaying tick 41 reproduces the same winner from the recorded decisions (same decisions ⇒ same order ⇒ same conflict; in the scripted/mock profile the same seed is sufficient).
 
 ### 5. Data contracts
 All models: `model_config = ConfigDict(extra="forbid", frozen=True)`, `schema_version: Literal["1.0"] = "1.0"`, UUIDv7 ids, UTC datetimes. Golden examples in `tests/contracts/examples/*.json` are validated in both directions.
@@ -590,7 +590,7 @@ Redaction: a structlog processor masks keys matching `password|token|authorizati
 | Unit | `test_validators.py`, `test_context_builder.py` | every `ErrorCode` reachable, JSON Pointer accuracy, Cypher payload rejected; budget never exceeded, truncation keeps freshest facts |
 | Unit | `test_gatekeeper.py` (fake repo) | one tx per turn, stale-version abort, outbox in-tx, lease enforcement + expiry, no generic execute, `TRUTH_FACT` rejected for `actor=SYSTEM_1` |
 | Concurrency | `test_concurrency_races.py`, `test_conflict_policies.py` | one winner for task/item claims (`E_TASK_TAKEN`/`E_ITEM_TAKEN`), `KNOWS` delta merges commute, `LOCATED_IN` LWW only with a matching `expected_version`, deadlock-free lock ordering under `asyncio.gather` of overlapping turns, `conflicts_total` matches the decision table (§4.5) |
-| Determinism | `test_deterministic_schedule.py`, `test_batch_order_determinism.py` | same seed ⇒ identical activation plan, turn order, batch ids, `DispatchCommand` sequence; `batched(tick) == serial(tick)` for the same scripted model; shuffled input order ⇒ identical output order |
+| Determinism | `test_deterministic_schedule.py`, `test_batch_order_determinism.py` | same seed *and the same model outputs* ⇒ identical activation plan, turn order, batch ids, `DispatchCommand` sequence; `batched(tick) == serial(tick)` for the same scripted model; shuffled input order ⇒ identical output order |
 | Contract / API | `test_contracts.py`, `test_api_*.py` (`ASGITransport`) | golden examples round-trip, schema↔GBNF hash match, `extra="forbid"`, `schema_version` everywhere; status codes, RFC 7807 shape, idempotent replay, `409`, paging, WS resume |
 | Integration / Chaos | `test_neo4j_integration.py` (testcontainers Neo4j 5), `test_chaos.py` | real Cypher, constraints, rollback on injected failure, replay after kill; inference timeout/hang, truncated JSON, 500s, DB down mid-commit, kill between COMMIT and DISPATCH |
 | Perf | `test_bench_ttft.py` (`-m slow`) | `p95 ttft_ms ≤ 1500` on reference hardware, CSV for the thesis |

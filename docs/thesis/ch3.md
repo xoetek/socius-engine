@@ -125,7 +125,7 @@ Tabela 3.8. Automat stanów tury
 | `DISPATCH` | komendy przez outbox | `OBSERVE` następnej tury |
 | `FAILED` | błąd nieodwracalny | zatrzymanie po progu powtórzeń |
 
-Planista aktywacji klasyfikuje każdego agenta do jednego z trzech stanów. Stan ACTIVE oznacza, że w turze występuje przesłanka decyzyjna i agent wymaga wnioskowania. Stan ROUTINE oznacza, że agent realizuje znany plan i wystarcza deterministyczna maszyna stanów. Stan ASLEEP oznacza brak zadania i brak bodźca; taka tura jest zwijana do oczekiwania. Klasyfikacja jest funkcją czystą stanu świata, zdarzeń i ziarna, dzięki czemu ten sam przebieg daje ten sam zbiór agentów aktywnych.
+Planista aktywacji klasyfikuje każdego agenta do jednego z trzech stanów. Stan ACTIVE oznacza, że w turze występuje przesłanka decyzyjna i agent wymaga wnioskowania. Stan ROUTINE oznacza, że agent realizuje znany plan i wystarcza deterministyczna maszyna stanów. Stan ASLEEP oznacza brak zadania i brak bodźca; taka tura jest zwijana do oczekiwania. Klasyfikacja jest funkcją czystą stanu świata, zdarzeń i ziarna: przy tym samym stanie świata i tych samych zdarzeniach zawsze wyznacza ten sam zbiór agentów aktywnych, niezależnie od tego, jakie decyzje podejmie model. Deterministyczny jest zatem plan aktywacji i kolejność przetwarzania, a nie treść decyzji agentów.
 
 Budżet tury jest ustalany przed rozpoczęciem wnioskowania i obejmuje liczbę wywołań, liczbę tokenów oraz czas ścienny. Przekroczenie budżetu wywołuje kontrolowaną degradację: najpierw deferowanie najniżej ocenionych agentów, następnie obniżenie ich stanu do ROUTINE, a w ostateczności akcję oczekiwania z oznaczeniem tury jako zdegradowanej. Żaden z tych kroków nie modyfikuje grafu w sposób częściowy.
 
