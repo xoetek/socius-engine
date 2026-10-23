@@ -4,11 +4,11 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate (for X2, one **close-out** commit on top of the intermediate gate commits — see the X2 intro), README table updated in it.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41) and merged into `main` at `5b49a3e`**; the auditor re-checks `main` next. No gate is active after that re-check; the next planned gate is **D16** (parked in [`BACKLOG.md`](BACKLOG.md), not yet promoted). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41), merged into `main` at `5b49a3e`, and the post-merge re-check of `main` (Round 42) is PASS.** No gate is active; the next planned gate is **D16** (parked in [`BACKLOG.md`](BACKLOG.md), not yet promoted). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
 Worktree: .worktrees/chore-x2-s2-contract
 Branch: chore/x2-s2-contract
-Gate status: cleanup-ready — X2 accepted at Round 41; post-merge re-check PASS
+Gate status: cleanup-ready — X2 accepted (Round 41), post-merge re-check PASS (Round 42), cleanup worktree created
 
 ---
 
@@ -44,6 +44,18 @@ exception should be needed for the next gate.
 pinned model, transport-failure `cause`, dropped-key counter, and the re-measured A/B). D15 (S2/turn
 contention), D16, D18 (off-stage agents) and D19 (dialogue degeneracy) remain parked; none is
 authorized by this merge.
+
+**Post-merge re-check (Round 42, PASS).** The auditor re-audited `main` at `a407eb7`: audit 0/0, ruff
+and mypy strict clean, 250 + 45 + 6 tests green, tracked postfix and 3×50-tick evidence replay-verified,
+and every task PASS on the merged tree. Two notes from that round:
+
+- The raw A/B traces are gitignored by policy and are **not** in `main`; the tracked A/B artefact is
+  `benchmarks/results/external/ab-summary.json`, consistent with the thesis and README.
+- A stale ignored local copy at `benchmarks/results/external/ab-armA` no longer verifies with
+  `socius replay`; that is a developer-machine hygiene item for the cleaner, not a tree defect.
+
+Cleanup worktree: `.worktrees/chore-x2-s2-contract` on `chore/x2-s2-contract` (created after the
+re-check; `.vscode/tasks.json` default points at it).
 
 ---
 
