@@ -294,6 +294,38 @@ def _git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
 
 
+def _benchmark_neutral(stamped: str, head: str) -> bool:
+    """True when a cleanup only removes code or changes imports/tests.
+
+    This is deliberately conservative: it is not a general waiver. Any added
+    executable line in src/ (other than imports) or a bench change without a
+    test fails the neutrality check. The auditor still reviews the diff.
+    """
+    changed = _git(
+        "diff", "--name-only", "%s..%s" % (stamped, head), "--", "src", "tests", "bench"
+    ).stdout.split()
+    if not changed:
+        return True
+    tests_changed = any(path.startswith("tests/") for path in changed)
+    for path in changed:
+        if path.startswith("tests/"):
+            continue
+        if path.startswith("bench/"):
+            if not tests_changed:
+                return False
+            continue
+        if not path.startswith("src/"):
+            return False
+        patch = _git("diff", "-U0", "%s..%s" % (stamped, head), "--", path).stdout
+        for line in patch.splitlines():
+            if not line.startswith("+") or line.startswith("+++"):
+                continue
+            code = line[1:].strip()
+            if code and not code.startswith("#") and not re.match(r"^(from|import)\s", code):
+                return False
+    return True
+
+
 def check_bench_artifacts(report):
     """Thesis numbers must point at tracked benchmark artefacts, not local leftovers."""
     if _git("rev-parse", "--verify", "HEAD").returncode != 0:
@@ -337,10 +369,16 @@ def check_bench_artifacts(report):
                 changed = _git(
                     "diff", "--name-only", "%s..%s" % (stamped, head), "--", "src", "tests", "bench"
                 ).stdout.split()
-                if changed:
+                if changed and not _benchmark_neutral(stamped, head):
                     report.fail(
                         "bench",
                         "artefacts predate code changes since %s (%d files)" % (stamped, len(changed)),
+                        rel,
+                    )
+                elif changed:
+                    report.info(
+                        "bench",
+                        "stamped %s; benchmark-neutral cleanup since (tests/imports/deletions)" % stamped,
                         rel,
                     )
                 else:

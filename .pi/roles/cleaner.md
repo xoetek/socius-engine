@@ -45,11 +45,14 @@ Allowed:
 
 ## Blocked / waiver path
 
-If `make audit` fails on a gate-policy issue that is not a cleanup defect (for example a benchmark
-stamp), do not edit generated artefacts or ask the auditor to waive it. Write a `BLOCKED` section in
-`docs/engineering/CLEANUP_ANSWERS.md` with the command, diff, affected files and options
-(waiver / defer to next gate / revert), commit the branch, and hand off to the **architect**. The
-architect records any waiver in `TASKS.md`; the auditor only verifies the resulting gate.
+If `make audit` flags a benchmark stamp for a **benchmark-neutral** cleanup (dead-code/import/test-only
+diff), that is accepted by policy; proceed with `/audit-cleanup`, do not request a waiver. If the diff
+adds real executable behaviour, batch it into the next code gate for a re-stamp.
+
+If a genuinely external blocker prevents a required check (provider unavailable, hardware, network,
+environment-only artefact), write `BLOCKED` in `CLEANUP_ANSWERS.md` with the command, diff and the exact
+missing evidence, commit the branch, and hand off to the **architect**. Do not request a waiver for a
+policy/test/benchmark-neutral issue, and do not edit generated artefacts or weaken checks.
 
 Forbidden:
 

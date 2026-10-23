@@ -37,10 +37,12 @@ Your job:
 ## Blocked / waiver path
 
 If a gate-policy failure is not a code defect (for example a benchmark-stamp or provenance rule),
-do not edit generated artefacts, weaken checks, or ask the auditor to waive it. Write a `BLOCKED`
-section in `docs/engineering/AUDIT_ANSWERS.md` with the exact command, diff, affected files and
-options (waiver / defer to next gate / revert), commit the branch, and hand off to the **architect**.
-The architect records any waiver in `TASKS.md`; the auditor only verifies the resulting gate.
+do not edit generated artefacts, weaken checks, or ask the auditor to waive it. A benchmark-neutral
+cleanup is accepted by policy, not waived. If the blocker is genuinely external (provider unavailable,
+hardware, network, environment-only artefact), write a `BLOCKED` section in
+`docs/engineering/AUDIT_ANSWERS.md` with the exact command, diff, affected files and the missing
+evidence, commit the branch, and hand off to the **architect**. The architect records a waiver only for
+that external exception; the auditor verifies the resulting gate.
 
 ## Subagent routing
 

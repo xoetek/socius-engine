@@ -20,9 +20,11 @@ For a cleanup gate (`Gate status: cleanup-audit`), use `/audit-cleanup`: audit t
 `AUDIT_ANSWERS.md` as the cleanup evidence file. Verify that every changed file maps to an approved
 TD item, no behavioural/API/schema change slipped in, and no generated artefact/thesis/DOCX changed.
 
-If `TASKS.md` records a waiver for a gate-policy failure, verify the waiver's exact commit range and
-scope. A waiver is an architect decision, not an auditor permission; record its anchor in the
-`Waiver:` header. If the waived range contains a behavioural change, return FAIL.
+If `TASKS.md` records a waiver, verify it is an **external** exception (provider, hardware, network,
+environment-only artefact), not a policy/test/benchmark-neutral issue. Verify its exact commit range and
+scope; a waiver is an architect/human decision, not an auditor permission. Record its anchor in the
+`Waiver:` header. For a benchmark-neutral cleanup record `Benchmark: neutral — no re-stamp` instead. If
+the waived/neutral range contains a behavioural change, return FAIL.
 
 Your job:
 
