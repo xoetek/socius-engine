@@ -4,21 +4,63 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate (for X2, one **close-out** commit on top of the intermediate gate commits — see the X2 intro), README table updated in it.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). Active gate: **X2** — the auditor inspected the implementer worktree at `feature/x2-s2-contract` and returned **FAIL** (Round 32 in `AUDIT_REPORT.md`); the remaining work is the X2-T5 remediation and a fresh audit of the synced branch. Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). Active gate: **X2** — `AUDIT_REPORT.md` Round 39 returned **PARTIAL**: the mechanical gate is green and T1/T2.x/T2b/T2c/T2d/T5.1–T5.4 are accepted. The final-tree A/B requirement is resolved by the **Round 39 waiver** below; the remaining work is to merge this file onto the branch and re-audit. Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
 Worktree: .worktrees/x2-s2-contract
 Branch: feature/x2-s2-contract
-Gate status: audit-failed — remediation required
+Gate status: audit-partial — waiver recorded, awaiting re-audit
+
+---
+
+## Round 39 reconciliation (architect, 2026-10-23)
+
+Round 39 (`AUDIT_REPORT.md`) accepted the metric work and left two blockers. This section resolves the first;
+the second (process/README) closes at PASS. The X2-T3 row in the status table below and the X2-T5.5 “B arm is
+79 ticks” text are **superseded** by this section.
+
+### Waiver — arm B is the recorded `c0cf5d8` sample (X2-T3, X2-T5.5)
+
+- **Arm B** is the recorded 80-tick run produced at `c0cf5d8`, kept byte-identical except `recorded_digest`
+  (checksum-only restamp after the nested `rejected_attempts` digest exclusion).
+- **Justification (verified at Round 39):** `git diff c0cf5d8..HEAD -- src/` touches only two files and neither
+  changes a turn: `domain/decision.py` (the `deterministic_digest()` exclusion set,
+  `"agents": {"__all__": {"rejected_attempts"}}` — hashing only) and `orchestrator/turn.py` (`error_detail`
+  gains the JSON pointer, `"Field required [rationale]"` — diagnostic text only). The prompt, acceptance
+  rules, activation, ordering and commit path are unchanged, so the recorded run is behaviourally identical to
+  the close-out tree.
+- **The final-tree rerun is recorded as aborted, not as an arm:**
+  `benchmarks/results/external/aborted-attempts.json` (40 ticks, 80/80 turns degraded, 223 attempts; provider
+  JSON-envelope drift plus 60 s deadline exhaustion). It must be named as such in `ab-summary.json`, the thesis
+  and the README.
+- **Required wording:** arm B is “the recorded sample from a tree behaviourally identical to the close-out
+  tree; the final-tree rerun was aborted and is not reproduced”. No document may describe B as a run of the
+  close-out tree.
+- **Void condition:** if any behavioural `src/**` change lands after this point, this waiver lapses and B must
+  be re-run.
+- **Not dropped:** a fresh B/B+S2 run on a **pinned** model, the transport-failure `cause` in the diagnostics,
+  and a dropped-unknown-key counter are **required acceptance items of the next gate (D16)**, together with the
+  re-measured A/B.
+
+### Process
+
+- A single close-out commit cannot be reconstructed without rewriting history, which the workflow forbids. The
+  split history (`8172211` metric reconciliation, `0de6037` artefact refresh, plus the earlier T5 commits) is
+  **accepted as the gate’s history**; the artefact stamp at `8172211` stands because no `src/tests/bench`
+  change followed it.
+- `README.md` (X2 row, stale M5 row) remains auditor-owned and is updated only on PASS.
+- The thesis provenance paragraph must add one sentence: the only `src/` changes after the B run are the digest
+  exclusion and the `error_detail` pointer, with the `git diff c0cf5d8..HEAD -- src/` check named.
 
 ---
 
 # X2 (active) — narrator wired, repair measured, 80-tick A/B closed
 
-Baseline for the "before" arm: `4386cac` (P0-2 event merge). The gate is implemented on `main`
-(HEAD `b1efd56` at this review, clean tree, `make audit` **0 fail / 0 warn**) and the implementer has
-answered it in [`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md) rounds 30–32. **The auditor has not yet verified
-X2**: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) stops at Round 31 (P0-2). X2 is therefore open, and the
-remaining work is bounded in **X2-T5** below — not a new feature list.
+Baseline for the "before" arm: `4386cac` (P0-2 event merge). X2 lives on the branch recorded in the header
+(`feature/x2-s2-contract`); `main` is contained in it. The implementer has answered every round in
+[`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md); [`AUDIT_REPORT.md`](AUDIT_REPORT.md) **Round 39** is the current verdict
+(**PARTIAL**): the mechanical gate is green and the code tasks are accepted, the final-tree A/B requirement is
+resolved by the architect waiver above, and only the process/README items remain for PASS. The table below is
+the Round-32 snapshot and is kept for provenance — read it together with the Round 39 reconciliation.
 
 X2 commits for provenance: `ad34fed` (gate), `471eb0c` (T1/T2 provider factory, S2 wiring, repair
 fixes), `6163b00`/`832abe0`/`10272bf`/`b7c2eef`/`05b969c` (T2b), `7cd4a24` (gate), `a010974`/
@@ -37,7 +79,7 @@ fixes), `6163b00`/`832abe0`/`10272bf`/`b7c2eef`/`05b969c` (T2b), `7cd4a24` (gate
 | **T2b** rejection diagnostics | `RejectedAttempt`, redaction, bound, digest exclusion; `system2_last_rejection`, histogram | `domain/diagnostics.py`, `domain/decision.py:282`, `.env.example:31-32`, `config/settings.py:56-57`, `run.py:90-102`; 12 tests in `test_rejection_diagnostics.py` | no `TraceWriter` round-trip test; `socius bench` not wired; single remaining `E_COMMIT_REJECTED` unexplained ← **T5.3** |
 | **T2c** S2 contract | hint only for `json_object`; `ACTION_PROPOSAL` refused; 30-tick `3/3` committed, 80-tick `7/8` | `orchestrator/synthesizer.py`, `validate_system2_proposal`; 4 tests | accepted proposal is not in the trace (counters only) ← **T5.1** |
 | **T2d** truncation/dedup | `finish_reason`/`completion_tokens`; budget retry; `E_TRUNCATED`; one rejection per attempt | `orchestrator/turn.py:418-445`, `inference/client.py:350-358`; `test_one_rejection_per_provider_attempt_after_parse_failure` | **no test** for the `finish_reason="length"` retry, `E_TRUNCATED`, or `payload_source` ← **T5.4** |
-| **T3** 80-tick A/B | 44.7 % → **20.0 %** repairs, 16 → 0 degraded, 0 `E_TASK_ILLEGAL_TRANSITION`, 1 task closed | `benchmarks/results/external/ab-summary.json` (tracked) | B arm is **79 ticks** (SSLError), `arm_B_commit` is the string `"(X2 state)"`, **no commands**, no dialogue excerpt in the final answer, 5 residual `E_SCHEMA_MISSING_FIELD` unexplained ← **T5.5** |
+| **T3** 80-tick A/B | 44.7 % → **22.7 %** repairs, 16 → 0 degraded, 0 `E_TASK_ILLEGAL_TRANSITION`, 1 task closed | `benchmarks/results/external/ab-summary.json` (tracked); Round 39 verification | **Superseded by the Round 39 waiver** at the top of this file: B is the recorded `c0cf5d8` sample (checksum restamp; `src/` diff is digest + `error_detail` pointer only) and the final-tree rerun is recorded as aborted. Fresh run on a pinned model → D16 |
 | **T4** housekeeping | artefacts re-stamped at `10632db` (`dirty=false`), `make audit` clean | `benchmarks/results/summary.csv`, `ablations/summary.csv`, `scale.json`; audit INFO "only docs/artefacts changed since" | thesis ch. 5 §5.7 still quotes the **30-tick** run (6 turns, 50 % repairs) and has no A/B; ch. 4 has no A/B; no README X2 row ← **T5.6** |
 
 The earlier `44.7 % → 13.6 %` figure (Round 30) is **superseded** by Round 32 and must not be cited.
@@ -214,8 +256,11 @@ After the A/B, one **80-tick B + S2** confirmation, reporting `system2_*`, the c
 and the `E_STALE_SNAPSHOT` count. If the remote provider rate-limits or fails, mark the task failed
 with the exact error; do not silently degrade.
 
-**Status:** the Round 32 result (44.7 % → 20.0 %, 0 degraded, 1 task closed) is directionally
-accepted, but the B arm is 79 ticks and the provenance block is incomplete → **T5.5**.
+**Status:** Round 39 accepted the A/B numbers (44.7 % → 22.7 %, 0 degraded, 1 task closed, B beats A) and the
+`E_STALE_SNAPSHOT` reporting (`stale_snapshot=3`, ticks 12/31/71). The “arm B must be a run of the close-out
+tree” clause is **waived** in the Round 39 reconciliation at the top of this file: B is the recorded `c0cf5d8`
+sample from a behaviourally identical tree, and the final-tree rerun is recorded as aborted. A fresh run on a
+pinned model moves to the D16 gate.
 
 ## X2-T4. Housekeeping and thesis
 
@@ -299,6 +344,12 @@ existed in T1/T2/T2b/T2c/T2d/T3/T4 or is a test for code already in the tree.
 - Rerun the 80-tick **B+S2** confirmation unconditionally: T5.1 adds `system2_last_committed` to the
   trace, so the previous run cannot supply that evidence. Report counters, the committed reflection
   (id/kind/excerpt), tick durations vs B, and `E_STALE_SNAPSHOT` (parked as D15, not fixed here).
+
+**Waived (architect, Round 39):** the “rerun arm B to 80 ticks at the final tree” clause is replaced by the
+recorded `c0cf5d8` sample under the waiver at the top of this file. Everything else in this section stands
+(full 40-char provenance per arm, the residual field named in `error_detail` — now reachable through
+`benchmarks/evidence/postfix-rationale/trace.jsonl`, the dialogue excerpt, and the B+S2 confirmation). The
+fresh run, the pinned model and the closed transport diagnostics move to the D16 gate.
 
 ### X2-T5.6 Thesis, README, artefacts (from T4)
 

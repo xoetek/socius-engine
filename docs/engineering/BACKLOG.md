@@ -378,6 +378,19 @@ omits per action; then either (a) make the omitted field server-derived like `ta
 test that fails if the rule is removed. Re-measure the same 80-tick A/B; do not claim < 10 % before it
 is measured.
 
+**Carried over from the Round 39 waiver (`TASKS.md`), required acceptance for this gate:**
+
+1. a **fresh B/B+S2 run on a pinned model version** (not the `deepseek-flash` alias), with the model id and
+the run config (`timeout_ms`, `max_retries`, `ttft_deadline_ms`, `max_context_tokens`) recorded per arm —
+the 2026-10-23 rerun is not reproducible without them;
+2. the transport failure **cause** in the rejection record (`InferenceClientError` currently stores only
+`"inference failed after 3 attempts"` while the client carries `cause=`);
+3. a **dropped-key counter** so normalisation cannot hide prompt-contract drift;
+4. measured evidence that normalisation covers the observed shapes (`target`, `task_id`, `type`, `agent`,
+`target_id`, `due_in_ticks`, hoisted `rationale`) and explicitly does **not** cover a missing
+`action.SPEAK_TO.dialogue` (23 attempts in the aborted run), which needs the prompt or a
+`json_schema`/strict mode instead.
+
 **Why parked:** X2 deliberately deferred the extra-field rule (see X2-T2.2 “Reconciled”) because the
 failure mode was unmeasured and a validator change under measurement invalidates the arm. A repair-
 rate target is a new experiment with its own hypothesis, not a close-out test.
