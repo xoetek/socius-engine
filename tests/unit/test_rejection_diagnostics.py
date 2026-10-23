@@ -251,3 +251,41 @@ def test_unambiguous_aliases_are_normalised():
     assert proposal.kind == "REFLECTION"
     assert proposal.agent_id == "a:kael"
     assert proposal.produced_at_tick == 7
+
+
+async def test_one_rejection_per_provider_attempt_after_parse_failure():
+    """X2-T2d: a JSON parse failure must not also be recorded as a schema error."""
+    from socius_engine.inference import MockInference
+    from socius_engine.orchestrator.turn import TurnRunner
+
+    class Repo:
+        async def open_tasks(self, *_a, **_k):
+            return []
+
+        async def recent_events(self, *_a, **_k):
+            return []
+
+    class Retr:
+        repository = Repo()
+
+        async def retrieve(self, *_a, **_k):
+            from socius_engine.graph.snapshot import GraphContext
+
+            return GraphContext(root_key="kael", tick=0, depth=1, graph_version=0, nodes=(), edges=())
+
+    class Gate:
+        async def commit_turn(self, *_a, **_k):
+            raise AssertionError("must not commit")
+
+    runner = TurnRunner(
+        retriever=Retr(),  # type: ignore[arg-type]
+        inference=MockInference(['{"dialogue": "urwane'] * 3),  # invalid JSON every time
+        gatekeeper=Gate(),  # type: ignore[arg-type]
+        executor=object(),  # type: ignore[arg-type]
+        session_id="s",
+        capture_rejections=True,
+    )
+    result = await runner.run("kael", 0)
+    attempts = result.report.rejected_attempts
+    assert len(attempts) == 3, [a.error_code for a in attempts]  # 3 attempts, not 6
+    assert all(a.error_code == "E_JSON_PARSE" for a in attempts)

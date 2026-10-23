@@ -365,10 +365,10 @@ class TurnRunner:
         messages: list[Mapping[str, str]] = list(prepared.messages)
 
         attempts = 0
-        counted_this_attempt = False
         last_ttft_ms: int | None = None
         last_mode: str | None = None
         last_inference_attempts = 0
+        decision_budget = MAX_DECISION_TOKENS
         self._rejections = []
         last_error: str | None = None
         last_errors: list[str] = []
@@ -385,7 +385,7 @@ class TurnRunner:
                     outcome = await self.inference.generate(
                         messages,
                         json_schema=AgentDecision.model_json_schema(mode="validation"),
-                        max_tokens=MAX_DECISION_TOKENS,
+                        max_tokens=decision_budget,
                         seed=derive_seed(self.session_seed, tick_id, agent_id),
                     )
             except (InferenceClientError, CapabilityError) as exc:
@@ -408,6 +408,7 @@ class TurnRunner:
                         action_type="WAIT",
                     )
                 )
+            already_recorded = False
             try:
                 raw = json.loads(outcome.content)
             except json.JSONDecodeError as exc:
@@ -415,11 +416,10 @@ class TurnRunner:
                 self._record_rejection(
                     attempt, "E_JSON_PARSE", str(exc), getattr(outcome, "content", None)
                 )
-                counted_this_attempt = True
+                already_recorded = True  # one rejection per provider attempt (X2-T2d)
             last_ttft_ms = getattr(outcome, "ttft_ms", None)
             last_mode = getattr(outcome, "mode", None)
             last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
-            counted_this_attempt = False
             finish_reason = getattr(outcome, "finish_reason", None)
             if finish_reason == "length" and attempt < MAX_ATTEMPTS:
                 # The response was cut by the token budget: retry with a larger budget rather than
@@ -430,7 +430,7 @@ class TurnRunner:
                     "provider stopped at max_tokens",
                     getattr(outcome, "content", None),
                 )
-                max_tokens = min(MAX_DECISION_TOKENS * (attempt + 1), MAX_DECISION_TOKENS * 3)
+                decision_budget = min(MAX_DECISION_TOKENS * (attempt + 1), MAX_DECISION_TOKENS * 3)
                 continue
             raw = self._coerce_action_shape(raw if isinstance(raw, dict) else {})
             payload = normalise_decision_payload(
@@ -456,7 +456,7 @@ class TurnRunner:
                 result = semantic
 
             report = result.report
-            if report is not None:
+            if report is not None and not already_recorded:
                 self._record_rejection(attempt, report.code.value, report.message, text)
             last_errors.append(f"{report.code.value}:{report.message}" if report else "unknown")
             if report is not None and not report.retryable:
