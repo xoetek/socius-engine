@@ -1,124 +1,112 @@
 # AUDIT_REPORT
 
-Gate: X2 — narrator wired, repair measured, 80-tick A/B (X2-T5 close-out)
-Commit: 015f88263b018a3ecbb496dcce0dc326e91e1121
+Gate: X2 — post-merge re-check of `main` (accepted Round 41)
+Commit: a407eb796f96a5fe10c86b3585921c37a9aaf687
 Verdict: PASS
-Ready for merge: yes
+Ready for merge: yes (already merged at `5b49a3e`; no action required)
 
-> Round 41 (auditor) — independent re-audit after the architect’s Round-39 waiver and the Round-40
-> thesis/answer commit. This supersedes Round 39. Read-only audit of source/tests/benchmarks/DOCX;
-> the only repository write in this round is the auditor-owned README status row and this report. No
-> source, tests, benchmarks, world, scripts, Makefile, DOCX, `TASKS.md` or `BACKLOG.md` was edited and
-> nothing was merged or pushed.
+> Round 42 (auditor) — independent post-merge re-check of `main`. This supersedes the branch-side
+> Round 41 report for the current tree. Read-only audit: no `src/**`, `tests/**`, `benchmarks/**`,
+> `world/**`, `scripts/**`, `Makefile`, DOCX, `TASKS.md` or `BACKLOG.md` was edited. Only
+> `docs/engineering/AUDIT_REPORT.md` was written. Nothing was merged or pushed.
 >
-> **Tree audited.** Worktree `.worktrees/x2-s2-contract`, branch `feature/x2-s2-contract`, HEAD
-> `015f88263b018a3ecbb496dcce0dc326e91e1121`; `main` is an ancestor and the worktree was clean before
-> this round’s README/report edits. `TASKS.md` has the `Worktree:`/`Branch:` header and contains X2-T5.
->
-> The Round-39 final-tree blocker is resolved by the architect’s recorded waiver (`TASKS.md`, Round 39
-> reconciliation): arm B is the recorded `c0cf5d8` sample from a tree behaviourally identical to the
-> close-out tree; the final-tree rerun is recorded as aborted and is not reproduced. The waiver is
-> valid because `git diff c0cf5d8..HEAD -- src/` touches only `domain/decision.py` (digest exclusion)
-> and `orchestrator/turn.py` (`error_detail` pointer), with no prompt/acceptance/activation/order/commit
-> changes. The split history is explicitly accepted by the waiver. The thesis provenance paragraph and
-> DOCX now carry the required wording. With the README X2 row added, the gate is complete.
+> **Tree audited.** Main repository `/Users/marcinnisio/Repos/socius-engine`, branch `main`, HEAD
+> `a407eb796f96a5fe10c86b3585921c37a9aaf687`. `main` is clean and includes the feature branch tip
+> `513ca8a` via the merge `5b49a3e`; `git merge-base --is-ancestor 513ca8a HEAD` is true. The
+> post-merge delta is documentation/workflow only: `TASKS.md`, `WORKFLOW.md`, `scripts/merge-gate.sh`,
+> `scripts/preflight.sh`, plus the auditor-owned README/report; there is no `src/`, `tests/` or
+> `bench/` delta from the audited X2 tree.
 
 ---
 
 ## 1. Commands run (exact)
 
-Run in `.worktrees/x2-s2-contract` with `UV_CACHE_DIR=/tmp/pi-uv-cache2` (the worktree `.runtime/cache`
-is read-only in this sandbox). Docker via the host relay
-(`DOCKER_HOST=tcp://localhost:2375`, `TESTCONTAINERS_HOST_OVERRIDE=localhost`).
+Run from `/Users/marcinnisio/Repos/socius-engine`. The worktree `.runtime/cache` and root caches are
+read-only in this sandbox, so cache paths were redirected to `/tmp`; the repository content was not
+modified.
 
 | Command | Output |
 |---|---|
 | `make UV_CACHE_DIR=/tmp/pi-uv-cache2 audit` | `audit: 0 fail, 0 warn, 8 info` |
-| `make UV_CACHE_DIR=/tmp/pi-uv-cache2 lint` | `All checks passed!` / `140 files already formatted` |
-| `make UV_CACHE_DIR=/tmp/pi-uv-cache2 typecheck` | `Success: no issues found in 47 source files` |
-| `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q` | `250 passed in 2.13s` |
-| `uv run pytest tests/integration -o addopts="" -q` | `45 passed in 13.50s` |
-| `uv run pytest tests/concurrency -o addopts="" -q` | `6 passed in 29.92s` |
-| `uv run socius replay …/ab-armA/demo-42/trace.jsonl --verify-checksums` | `replay ok 80 ticks (13 degraded), verified` |
-| `uv run socius replay …/ab-armB-final/trace.jsonl --verify-checksums` | `replay ok 80 ticks (0 degraded), verified` |
-| `uv run socius replay …/ab-armB-s2-final/trace.jsonl --verify-checksums` | `replay ok 80 ticks (5 degraded), verified` |
-| `uv run socius replay …/benchmarks/evidence/postfix-rationale/trace.jsonl --verify-checksums` | `replay ok 1 tick, verified` |
-| `uv run socius replay …/benchmarks/evidence/run-{1,2,3}/trace.jsonl --verify-checksums` | all `replay ok 50 ticks, verified` |
-| `git diff --stat c0cf5d8..HEAD -- src` | only `domain/decision.py` and `orchestrator/turn.py` |
-| `git diff --stat 8172211..HEAD -- src tests bench` | empty (artefact stamp valid) |
-| `git merge-base --is-ancestor main HEAD` | rc=0 |
-| `git status --short` | clean before the README/report edits |
+| `RUFF_CACHE_DIR=/tmp/pi-ruff-cache make UV_CACHE_DIR=/tmp/pi-uv-cache2 lint` | `All checks passed!` / `140 files already formatted` |
+| `MYPY_CACHE_DIR=/tmp/pi-mypy-cache make UV_CACHE_DIR=/tmp/pi-uv-cache2 typecheck` | `Success: no issues found in 47 source files` |
+| `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `250 passed in 2.64s` |
+| `uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `45 passed in 13.67s` |
+| `uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed in 22.50s` |
+| `uv run socius replay benchmarks/evidence/postfix-rationale/trace.jsonl --verify-checksums` | `replay ok 1 tick, verified` |
+| `uv run socius replay benchmarks/evidence/run-{1,2,3}/trace.jsonl --verify-checksums` | all `replay ok 50 ticks, verified` |
+| `git status --short` | clean |
+| `git merge-base --is-ancestor 513ca8a HEAD` | rc=0 |
+| `git diff --stat 5b49a3e..HEAD` | only `docs/engineering/TASKS.md` |
 
-`make audit` without the `UV_CACHE_DIR` override fails in this sandbox with `Could not acquire lock …
-.runtime/cache`; that is an environment permission error, not a repository finding.
+`make lint`/`make typecheck` without the cache overrides fail in this sandbox with `Operation not
+permitted` writing `.ruff_cache`/mypy cache; that is an environment permission error, not a
+repository finding. The equivalent commands above pass.
+
+**Trace availability caveat.** The A/B raw traces are gitignored by policy and are not part of
+`main`; B/B+S2 trace files are absent, and the local, ignored A trace under
+`benchmarks/results/external/ab-armA` is a stale copy whose digest does not verify. Replay verification
+of the A/B raw traces was performed on the audited feature worktree at `015f882`/`513ca8a` (Round 41).
+The tracked artefact for the A/B numbers is `benchmarks/results/external/ab-summary.json`, which is in
+`main` and is consistent with the thesis/README. The tracked postfix and 50-tick evidence traces
+replay-verify on `main`. This is a raw-evidence availability caveat, not a code or summary failure.
 
 ---
 
-## 2. Evidence by task
+## 2. Evidence by task (post-merge)
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| **T1** S2 live | **PASS** | Per-role factory, `socius run` wiring, non-blocking `maybe_spawn`; B+S2 trace `system2_calls=8 skipped=72 committed=8 rejected=0 errors=0`; `system2_last_committed` at tick 70. |
-| **T2.1–T2.4** repair fixes | **PASS** | Identity (`turn.py:83-99`), complete hint, `startable`/`BEGIN_TASK` rule, `ZDARZ t=… actor->target`, legend and `LOKALIZACJA`; named tests pass and fail under the previously verified mutations. |
-| **T2b** diagnostics | **PASS** | Nested `agents[].rejected_attempts` digest exclusion; `test_nested_rejected_attempts_do_not_change_the_digest`; trace round-trip; `socius bench` wiring. |
-| **T2c / T2d** | **PASS** | S2 contract refusals; `finish_reason="length"` retry, `E_TRUNCATED`, budget boundary, payload-source and one-rejection-per-attempt tests pass. |
-| **T3** 80-tick A/B | **PASS** | A 38 turns / 16 degraded / 17 repairs (44.7 %), 0 closed; B 22 / 0 / 5 (22.7 %), 1 closed; B beats A. `E_STALE_SNAPSHOT` reported: B+S2 `stale_snapshot=3` (ticks 12/31/71), `degraded_reasons={"E_CYPHER_LEAK":2,"E_STALE_SNAPSHOT":3}`. Arm-B sample/restamp accepted by the architect’s Round-39 waiver; final-tree rerun aborted and recorded. |
-| **T4** housekeeping | **PASS** | `summary.csv`/`ablations/summary.csv` stamped `8172211…`, `dirty=False`; no `src/tests/bench` change after the stamp; `scale.json` at `8172211` matches ch. 4/5 (`0.20/0.65/2.96`, `0.25/0.83/4.21`, `252.7/49.9/14.8`); evidence 3×50 replay-verified; DOCX rebuilt with the corrected values. |
-| **T5.1** accepted S2 proposal | **PASS** | `system2_last_committed` producer/copy/digest exclusion/redaction/cadence tests; removing the copy or `redact()` fails the named tests. |
-| **T5.2** required T2 tests | **PASS** | All named tests exist and fail under the relevant mutations; location line is budgeted and does not evict events at 1 200 tokens. |
-| **T5.3** round-trip / bench | **PASS** | `TraceWriter` round-trip with `rejected_attempts`, `system2_last_rejection`, `system2_last_committed`; bench wiring; historical `E_COMMIT_REJECTED` reported as unrecoverable without guessing. |
-| **T5.4** truncation/source | **PASS** | `finish_reason="length"` retry, `E_TRUNCATED`, 1 200-char boundary, raw/normalised `payload_source`, dedup. |
-| **T5.5** A/B provenance | **PASS** | Full 40-char commits, `dirty`, commands, ticks, `reset_verified`, trace paths and metrics for A/B/B+S2. Residual field reachable via tracked `benchmarks/evidence/postfix-rationale/trace.jsonl` (`"Field required [rationale]"`, replay-verified). Final-tree rerun is `aborted-attempts.json` (40 ticks, 80/80 degraded), named as aborted, not an arm. Waiver accepted in `TASKS.md`. |
-| **T5.6** thesis / README / artefacts | **PASS** | A/B table matches `ab-summary.json`: A `17 SPEAK/20 WAIT/1 BEGIN`, B `14/5/2/1`; `turn_errors` rows A `E_UNKNOWN_ACTION=17`, B `=3`; `E_JSON_PARSE` labelled rejection-only. Provenance paragraph names the two `src/` changes and `git diff c0cf5d8..HEAD -- src/`; DOCX rebuilt with `252,7`, `E_STALE_SNAPSHOT`, ticks 12/31/71, `4,21`, and the waiver wording. Auditor added the README X2 row and corrected the stale M5 row. |
+| **T1** S2 live | **PASS** | `inference/factory.py`, `socius run` wiring, non-blocking `maybe_spawn`; B+S2 counters `8 calls / 72 skipped / 8 committed / 0 rejected`; accepted proposal in the trace (`system2_last_committed`). |
+| **T2.1–T2.4** repair fixes | **PASS** | Server-owned identity, complete `json_object` hint, task `startable` rule, actor→target event lines, legend and location line; named tests in `test_x2_closeout.py`/`test_context_builder.py` pass and fail under the recorded mutations. |
+| **T2b** diagnostics | **PASS** | Nested `rejected_attempts` excluded from `deterministic_digest`; `TraceWriter` round-trip; `socius bench` wiring; redaction/bounds tests. |
+| **T2c / T2d** | **PASS** | S2 contract refusal for `ACTION_PROPOSAL`/`TRUTH_FACT`; `finish_reason="length"` retry, `E_TRUNCATED`, 1 200-char boundary, raw/normalised `payload_source`, one rejection per failed response. |
+| **T3** 80-tick A/B | **PASS** | Tracked `ab-summary.json`: A 38 turns / 16 degraded / 17 repairs (44.7 %), 0 closed; B 22 / 0 / 5 (22.7 %), 1 closed; B beats A. B+S2 `stale_snapshot=3` (ticks 12/31/71, D15 contention) reported in `degraded_reasons`/`turn_errors`. Arm B is the recorded `c0cf5d8` sample under the architect’s `TASKS.md` Round-39 waiver; final-tree rerun is `aborted-attempts.json`, not an arm. |
+| **T4** housekeeping | **PASS** | `summary.csv`/`ablations/summary.csv` stamped `8172211…`, `dirty=False`; `scale.json` at `8172211` matches thesis ch. 4/5; evidence 3×50 replay-verified; DOCX rebuilt with corrected values; audit 0/0. |
+| **T5.1** accepted S2 proposal | **PASS** | `system2_last_committed` producer/copy/digest exclusion/redaction/cadence tests; removing copy or `redact()` fails the named tests. |
+| **T5.2** required T2 tests | **PASS** | All named tests exist and fail under mutation; location line does not evict events at 1 200 tokens. |
+| **T5.3** round-trip / bench | **PASS** | `TraceWriter` round-trip; bench wiring; historical `E_COMMIT_REJECTED` reported as unrecoverable without guessing. |
+| **T5.4** truncation/source | **PASS** | Truncation retry, `E_TRUNCATED`, dialogue boundary, payload source and dedup covered. |
+| **T5.5** provenance | **PASS** | `ab-summary.json` carries full 40-char commits, `dirty`, commands, ticks, `reset_verified`, metrics and trace paths; the post-fix diagnostic is tracked at `benchmarks/evidence/postfix-rationale/trace.jsonl` with `error_detail="Field required [rationale]"`. The final-tree rerun is named aborted, not an arm. Round-39 waiver recorded in `TASKS.md`. |
+| **T5.6** thesis / README / artefacts | **PASS** | Thesis table matches `ab-summary.json` (`A: 17 SPEAK/20 WAIT/1 BEGIN`; B `14/5/2/1`; `turn_errors` A `E_UNKNOWN_ACTION=17`, B `=3`; `E_JSON_PARSE` rejection-only); provenance paragraph names the two `src/` changes and `git diff c0cf5d8..HEAD -- src/`; DOCX carries the corrected numbers; README X2/M5 rows are present. |
 
 ---
 
-## 3. Waiver and provenance check
+## 3. Merge and waiver record
 
-The architect’s Round-39 reconciliation (`docs/engineering/TASKS.md:15-48`) is the binding resolution
-of the “arm B = close-out tree” clause:
-
-- `git diff --stat c0cf5d8..HEAD -- src` → `domain/decision.py` (26 lines changed; digest exclusion
-  mapping only) and `orchestrator/turn.py` (7 lines; `error_detail` JSON-pointer only). No prompt,
-  acceptance, activation, ordering or commit-path change.
-- B is therefore the recorded 80-tick sample from a behaviourally identical tree, with checksum-only
-  `recorded_digest` restamping. The thesis says exactly that and does not describe B as a run of the
-  close-out tree.
-- The fresh final-tree B attempt is recorded in `benchmarks/results/external/aborted-attempts.json`
-  (40 ticks, 80/80 degraded, 223 attempts) and is explicitly not an arm. The waiver moves a fresh
-  pinned-model B/B+S2 run, the transport `cause`, and a dropped-key counter to D16.
-- The split history (`8172211`, `0de6037`, earlier T5 commits) is explicitly accepted by the waiver;
-  no history rewrite or single squash is required.
-
-These are documented limitations, not gate failures, under the architect-owned contract.
+- `main` contains the accepted feature tip `513ca8a` via `5b49a3e`; the branch X2 audit (Round 41,
+  `015f882` + README/report) is the basis. The one-off merge-gate exception is recorded in
+  `TASKS.md` and is not repeated for this post-merge check.
+- Post-merge `main` has no source/test/bench change; only documentation/workflow and the
+  `TASKS.md` acceptance record.
+- The architect’s Round-39 waiver remains valid: `git diff c0cf5d8..HEAD -- src/` touches only
+  `domain/decision.py` (digest exclusion) and `orchestrator/turn.py` (`error_detail` pointer); no
+  prompt, acceptance, activation, ordering or commit-path change. The A/B sample is therefore the
+  recorded sample from a behaviourally identical tree, not a fresh final-tree run.
 
 ---
 
 ## 4. Blockers
 
-None. The code, tests, evidence, thesis, DOCX and README status row are consistent with the active
-X2 contract and the architect’s waiver.
-
-Residual, explicitly waived/D16 items: the A/B is the recorded `c0cf5d8` sample rather than a fresh
-final-tree run; the final-tree rerun aborted due to provider JSON-envelope drift; a fresh run on a
-pinned model, the transport-failure `cause`, and a dropped-unknown-key counter belong to D16.
+None. `main` contains the accepted X2 implementation, tests, tracked summaries/evidence, thesis,
+DOCX and README status rows. The only residual is the intentionally untracked A/B raw traces, which
+are not part of `main`; the tracked `ab-summary.json` is the A/B artefact and is consistent with the
+thesis/README. The ignored stale A trace is local only and does not enter the tree.
 
 ---
 
 ## 5. Required remediation for this gate
 
-None for X2. The architect may update the `TASKS.md` status from `audit-partial` to accepted and then
-request approval to merge. The auditor has updated the README X2/M5 status rows and this report; no
-source or test remediation is required.
+None for X2. Optional hygiene for the next operator: remove or refresh the ignored local
+`benchmarks/results/external/ab-armA` trace so a manual `socius replay` on a developer machine does
+not use the stale copy; the tracked postfix/50-tick evidence already replays on `main`. Fresh A/B
+runs, the transport-failure `cause` and the dropped-key counter remain D16 acceptance items, not X2
+remediation.
 
 ---
 
 ## 6. Scope check
 
-- No parked feature was implemented. The S2 commit path remains `reflect`; `TRUTH_FACT` is still
-  refused; no task creation or world effects; D15/D16 remain parked. The evidence/reporting additions
-  (`bench/metrics.py`, `bench/postfix_trace.py`, `aborted-attempts.json`) support existing X2-T5
-  requirements.
-- No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scripts/**`, `Makefile`, DOCX, `TASKS.md`
-  or `BACKLOG.md` was edited by this audit. The only writes are `docs/engineering/AUDIT_REPORT.md`
-  and the auditor-owned README status rows.
+- No parked feature was implemented on `main` by this check. D15/D16/D18/D19 remain parked.
+- No source, tests, benchmarks, world, scripts, Makefile, DOCX, `TASKS.md` or `BACKLOG.md` was edited
+  by this audit; only `docs/engineering/AUDIT_REPORT.md` was written. Nothing was merged or pushed.
