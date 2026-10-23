@@ -167,14 +167,14 @@ edit `main`’s copy from a role session; that would detach the evidence from th
 [Architect] summarizes; asks human “merge + push? [y/N]”
   │ yes
   ▼
-[Architect] runs merge-gate; merges/pushes after human approval; Auditor re-runs main
+[Architect] runs merge-gate; merges/pushes after human approval; records the merge-tree check
         │
         ▼
 [Architect] creates chore worktree; asks human to start Cleaner
         │
         ▼
 [Cleaner]  chore worktree, questions, approved cleanup, commit
-  → Architect asks approval; Implementer/human merges; Auditor re-checks
+  → Architect asks approval; merges after auditor PASS; same rule, no post-merge audit
 ```
 
 ## Worktree lifecycle and approvals
@@ -191,7 +191,8 @@ edit `main`’s copy from a role session; that would detach the evidence from th
 4. **Architect** reads PASS, summarizes the diff/evidence/risks, and asks the human
    “Merge `<branch>` and push? [y/N]”.
 5. **Architect** runs `scripts/merge-gate.sh <branch>`, then merges and pushes after explicit human
-   approval. **Implementer** does not merge; **Auditor** re-runs the gate on `main`.
+   approval. **Implementer** does not merge. There is **no post-merge audit**: see “Why there is no
+   post-merge audit” below.
 6. **Architect** removes the merged feature worktree and creates the cleanup worktree:
    `scripts/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
 7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, fills
@@ -296,8 +297,40 @@ the active worktree and requires the `AUDIT_REPORT.md` header (`Gate:`, `Commit:
 feature worktree. A main-side change limited to the workflow tooling
 (`scripts/merge-gate.sh`, `scripts/preflight.sh`, `WORKFLOW.md`) is tolerated so the gate can be
 repaired before a pending merge. On conflict the architect stops and hands the branch back to the
-implementer; it does not resolve code. After merge, the auditor re-runs `make audit` and the relevant
-tests on `main`.
+implementer; it does not resolve code. After the merge the architect records the merge commit, the
+merge-tree equality and the tracked-evidence inventory in `TASKS.md`; no auditor round follows.
+
+### Why there is no post-merge audit
+
+Both worktree roles merge `main` before asking for an audit, and the gate enforces it
+(`scripts/preflight.sh`, then `scripts/merge-gate.sh`: the branch must contain `main`, and after the
+audited commit only `README.md` / `AUDIT_REPORT.md` / `TASKS.md` may change). With a `--no-ff` merge
+of a branch that contains `main`, the merge commit's **tree is identical to the audited branch tree**
+(e.g. cleanup-X2: `79374c5^{tree} == 9f5d7be^{tree}` = `070e86d7…`). A second audit on `main` would
+therefore re-run the same tests over the same bytes and add nothing.
+
+If `main` advances between audit and merge, the branch stops containing `main` (gate fails) or the
+audited commit stops being the tip (gate fails on the post-audit delta). Either way the tree is
+re-audited **before** the merge. So the audited tree is exactly the merged tree.
+
+What the architect still checks at merge time, because it is cheap and not covered by the tree hash:
+
+```bash
+git rev-parse <merge>^{tree} <branch>^{tree}     # must be equal
+git diff --name-only <audited>..<merge>         # only AUDIT_REPORT.md / README.md / TASKS.md
+git ls-files benchmarks/results/external benchmarks/evidence   # tracked evidence is in main
+make audit                                      # 0 fail
+```
+
+The `git ls-files` line exists because **ignored/untracked content can differ between the worktree
+and `main`** — that was the one real finding of the last post-merge round (raw A/B traces are
+gitignored by policy; a stale local copy was left in the worktree). That is a two-second inventory,
+not an audit.
+
+If a future gate is merged with anything but a fast-forward-equivalent `--no-ff` (squash, rebase,
+conflict resolution), this equivalence breaks and the rule must be revisited: the auditor then audits
+the merged tree explicitly (`scripts/role.sh auditor <main checkout>`) with the trigger recorded in
+`AUDIT_REPORT.md`.
 
 **Cleanup is event-driven:** never run the cleaner while a feature worktree is active. It starts only
 after the feature is merged and audited, in the architect-created chore worktree.

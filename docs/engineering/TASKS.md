@@ -7,10 +7,10 @@ This file is the active work contract. The **architect** owns it and the **audit
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41), merged into `main` at `5b49a3e`, and the post-merge re-check of `main` (Round 42) is PASS.** **cleanup-X2 is accepted and merged into `main` at `79374c5`; no gate is active.** The next planned gate is **D16**, parked in [`BACKLOG.md`](BACKLOG.md). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
 Gate: cleanup-X2 (merged)
-Worktree: .worktrees/chore-x2-s2-contract
-Branch: chore/x2-s2-contract
+Worktree: none — merged at `79374c5` and removed
+Branch: chore/x2-s2-contract (merged)
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-x2-s2-contract (AUDIT_ANSWERS, AUDIT_REPORT, CLEANUP_ANSWERS, TECH_DEBT)
+Evidence root: main (the worktree is gone; merged evidence is tracked)
 Lifecycle: merged
 Merge commit: 79374c5
 Execution status: see `CLEANUP_ANSWERS.md` (`READY`; historical)
@@ -50,7 +50,7 @@ pinned model, transport-failure `cause`, dropped-key counter, and the re-measure
 contention), D16, D18 (off-stage agents) and D19 (dialogue degeneracy) remain parked; none is
 authorized by this merge.
 
-**Post-merge re-check (Round 42, PASS).** The auditor re-audited `main` at `a407eb7`: audit 0/0, ruff
+**Post-merge re-check (Round 42, PASS) — the last such round.** The auditor re-audited `main` at `a407eb7`: audit 0/0, ruff
 and mypy strict clean, 250 + 45 + 6 tests green, tracked postfix and 3×50-tick evidence replay-verified,
 and every task PASS on the merged tree. Two notes from that round:
 
@@ -96,7 +96,13 @@ close), TD-011 (P1-5 repeat-dialogue gate unwired — overlaps parked **D19**, t
 TD-014/TD-015 (`ScriptedAdapter` unwired helpers, require an owning feature change). `D15`, `D16`,
 `D18`, `D19` remain parked; the next gate is **D16** if promoted.
 
-**Pending.** Auditor post-merge re-check of `main`; remove `.worktrees/chore-x2-s2-contract` after it.
+**Merge integrity — no post-merge audit.** The merged tree *is* the audited tree by construction: the
+branch contained `main` at merge time and `--no-ff` produced `79374c5^{tree}` = `9f5d7be^{tree}`
+(`070e86d7…`); `git diff 7a2108d..79374c5` is `AUDIT_REPORT.md` only; the tracked evidence
+(`ab-summary.json`, `aborted-attempts.json`, the two arm summaries) is present in `main`; `make audit`
+on `main` is `0 fail, 0 warn`. [`WORKFLOW.md`](WORKFLOW.md) no longer requires a post-merge audit
+(the Round-42 re-check was the last one, kept for provenance). The merged chore worktree was removed
+after this record; the branch remains in history.
 
 ---
 
