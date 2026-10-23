@@ -38,6 +38,26 @@ __all__ = ["TurnRunner", "MAX_ATTEMPTS", "SYSTEM_PROMPT", "normalise_decision_pa
 MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
 MAX_DECISION_TOKENS = 700  # JSON modes can return empty/truncated content without a budget
 
+# Provider/model spellings of the closed action set (mechanical rename only).
+_ALIASES: dict[str, str] = {
+    "MOVE": "MOVE_TO",
+    "MOVE_TO": "MOVE_TO",
+    "MOVE_TO_LOCATION": "MOVE_TO",
+    "SPEAK": "SPEAK_TO",
+    "SPEAK_TO": "SPEAK_TO",
+    "TALK": "SPEAK_TO",
+    "SAY": "SPEAK_TO",
+    "INTERACT": "INTERACT_WITH",
+    "INTERACT_WITH": "INTERACT_WITH",
+    "BEGIN_TASK": "BEGIN_TASK",
+    "START_TASK": "BEGIN_TASK",
+    "COMPLETE_TASK": "COMPLETE_TASK",
+    "FINISH_TASK": "COMPLETE_TASK",
+    "WAIT": "WAIT",
+    "IDLE": "WAIT",
+    "OBSERVE": "WAIT",
+}
+
 SYSTEM_PROMPT = (
     "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
     "zgodnym ze schematem AgentDecision. Nie pisz wyjaśnień poza polem rationale. "
@@ -178,6 +198,57 @@ class TurnRunner:
         return None
 
     @staticmethod
+    def _coerce_action_shape(payload: dict[str, Any]) -> dict[str, Any]:
+        """Map provider-specific key names onto the decision contract (no invented intent).
+
+        Measured with deepseek-flash: the model sometimes emits
+        ``{"agent":"a:kael","type":"SPEAK","action":"INTERACT","target":"a:barris",…}`` instead of
+        ``{"action":{"type":"SPEAK_TO",…}}``. Renaming is mechanical; missing *values* are still
+        rejected by the validators.
+        """
+        action = payload.get("action")
+        if isinstance(action, dict) and action.get("type"):
+            return payload
+        raw_type = payload.get("type") if isinstance(payload.get("type"), str) else None
+        # ``type`` may be a wrapper ("action"); fall back to the value carried in ``action``.
+        probe = _ALIASES.get(str(raw_type).upper()) if raw_type else None
+        if probe is None and isinstance(action, str):
+            raw_type, probe = action, _ALIASES.get(action.upper())
+        if raw_type is None or probe is None:
+            return payload
+
+        kind = probe
+
+        target = payload.get("target") or payload.get("target_id")
+        coerced: dict[str, Any] = {
+            "type": kind,
+            "rationale": payload.get("rationale") or payload.get("reason") or "decyzja",
+        }
+        if kind == "MOVE_TO":
+            coerced["target_location_id"] = (
+                target or payload.get("location") or payload.get("location_id")
+            )
+        elif kind == "SPEAK_TO":
+            coerced["target_agent_id"] = target or payload.get("target_agent_id")
+            coerced["dialogue"] = (
+                payload.get("dialogue") or payload.get("utterance") or payload.get("intent") or ""
+            )
+        elif kind == "INTERACT_WITH":
+            coerced["target_object_id"] = (
+                target or payload.get("object") or payload.get("object_id")
+            )
+            coerced["verb"] = str(payload.get("verb") or "USE").upper()
+        elif kind in {"BEGIN_TASK", "COMPLETE_TASK"}:
+            coerced["task_id"] = target or payload.get("task_id")
+            if kind == "COMPLETE_TASK":
+                coerced["outcome"] = str(payload.get("outcome") or "SUCCESS").upper()
+        else:
+            coerced["duration_ticks"] = int(payload.get("duration_ticks") or 1)
+        payload = dict(payload)
+        payload["action"] = {k: v for k, v in coerced.items() if v not in (None, "")}
+        return payload
+
+    @staticmethod
     def _fill_task_ref(payload: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
         """`task_ref` is context metadata (title/status), not a decision: derive it if omitted.
 
@@ -304,6 +375,7 @@ class TurnRunner:
             last_ttft_ms = getattr(outcome, "ttft_ms", None)
             last_mode = getattr(outcome, "mode", None)
             last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
+            raw = self._coerce_action_shape(raw if isinstance(raw, dict) else {})
             payload = normalise_decision_payload(
                 raw,
                 session_id=self.session_id,

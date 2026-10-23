@@ -155,3 +155,29 @@ def test_prompt_declares_economics_out_of_scope():
     """P1-6 Option B: the prompt lists the closed action set and forbids payment promises."""
     assert "MOVE_TO" in SYSTEM_PROMPT and "WAIT" in SYSTEM_PROMPT
     assert "nie obiecuj przekazania pieniędzy" in SYSTEM_PROMPT
+
+
+def test_coerces_provider_specific_action_shape():
+    """Measured model shape must map onto the contract mechanically (no invented values)."""
+    from socius_engine.orchestrator.turn import TurnRunner
+
+    # exactly the shape measured from deepseek-flash: `type` is a wrapper, the verb is in `action`
+    raw = {
+        "agent": "a:kael",
+        "type": "action",
+        "action": "SPEAK",
+        "target": "a:barris",
+        "intent": "Przypomnieć o długu",
+    }
+    out = TurnRunner._coerce_action_shape(raw)
+    assert out["action"]["type"] == "SPEAK_TO"
+    assert out["action"]["target_agent_id"] == "a:barris"
+    assert out["action"]["dialogue"]
+    # a discriminator in `type` wins when it names a real action
+    typed = {"type": "MOVE", "location": "l:rynek"}
+    assert TurnRunner._coerce_action_shape(typed)["action"]["type"] == "MOVE_TO"
+    # a canonical payload is left untouched
+    canonical = {"action": {"type": "WAIT", "duration_ticks": 1, "rationale": "x"}}
+    assert TurnRunner._coerce_action_shape(canonical) == canonical
+    # an unknown type is not guessed
+    assert TurnRunner._coerce_action_shape({"type": "DANCE"})["type"] == "DANCE"
