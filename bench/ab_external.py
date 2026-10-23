@@ -218,7 +218,15 @@ async def _run(args: argparse.Namespace) -> int:
         "arm": args.arm,
         "commit": _git("rev-parse", "HEAD"),
         "dirty": bool(
-            _git("status", "--porcelain", "--", ".", ":(exclude)benchmarks", ":(exclude)traces")
+            _git(
+                "status",
+                "--porcelain",
+                "--",
+                ".",
+                ":(exclude)benchmarks",
+                ":(exclude)traces",
+                ":(exclude).runtime",
+            )
         ),
         "command": "uv run python " + " ".join(["bench/ab_external.py", *sys.argv[1:]]),
         "timestamp": datetime.now(UTC).isoformat(),

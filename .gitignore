@@ -1,5 +1,6 @@
 # Worktrees
 .worktrees/
+.runtime
 
 # Python
 __pycache__/
