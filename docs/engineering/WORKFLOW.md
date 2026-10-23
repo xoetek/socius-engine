@@ -132,7 +132,10 @@ Rules:
 
 ## Cleaner rules
 
-Agent 3 runs after merge and only on deterministic hygiene:
+Agent 3 runs after merge and only on deterministic hygiene. It is a **separate interactive session**
+because cleanup requires questions: whether a helper is part of a public contract, whether a fixture
+is thesis-only, whether a compatibility shim must stay. Those decisions belong to the human/architect,
+not to the cleaner’s guess. Record answers in `TECH_DEBT.md` before editing.
 
 - `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`, `make audit`;
 - optional `vulture`, `deptry`, `pip-audit` where available;

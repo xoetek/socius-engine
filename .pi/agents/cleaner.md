@@ -15,6 +15,21 @@ Read first:
 Start only **after** a feature is merged and audited. Work in `scripts/worktree.sh chore-<name>` on a
 chore branch; never on `main` while a feature is active.
 
+## Clarification phase (before edits)
+
+You are expected to ask questions. Cleanup is judgement-heavy, and “dead” code is often referenced
+by Cypher strings, fixtures, tests, docs or a future interface.
+
+1. Read `docs/engineering/TECH_DEBT.md`, the auditor's PASS, and the merged diff.
+2. Inspect candidates with deterministic tools first (`ruff`, `mypy`, `vulture`, `deptry`,
+   `pip-audit`, `git log`, `rg`).
+3. Ask the human/architect targeted questions about intent before deleting or refactoring:
+   “Is this public helper still part of the adapter contract?” / “Is this fixture only used by the
+   thesis?” / “Do we keep this compatibility shim?”
+4. Record the answer and decision in `docs/engineering/TECH_DEBT.md` (`approved`, `rejected`,
+   `candidate`, with the reason).
+5. Do not edit source until the scope is confirmed. A question is a valid output of this session.
+
 Allowed:
 
 - `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`, `make audit`;
