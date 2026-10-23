@@ -2,15 +2,16 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **X2 close-out** (X2-T5:
-the tests and provenance the gate already requires; not new features). Nothing in this file is part of
-X2. Do not write code, migrations, prompts, tests, thesis text or benchmark rows for these ideas until
-the auditor promotes an item into `docs/engineering/TASKS.md` with explicit acceptance tests.
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D16 — decision-envelope
+normalisation and a fresh A/B**. **D16 was promoted out of this file on 2026-10-23** (see its section
+below, kept for provenance); nothing else here is part of D16. Do not write code, migrations, prompts,
+tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one into
+`docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
 
-Promotion rule: one item at a time, after X2 is accepted; add it to `docs/engineering/TASKS.md`, state the
+Promotion rule: one item at a time, after the previous gate is accepted; add it to `docs/engineering/TASKS.md`, state the
 gate, acceptance evidence, tests, scope boundaries and whether it changes the thesis claims.
 
 **Provenance:** D15 (S2/agent snapshot contention), D16 (residual repair quality) and D17 (A/B
@@ -59,7 +60,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 
 | # | Item | Tier | Contract | Why this rank |
 |---|---|---|---|---|
-| 1 | **D16** residual repairs | T1 | narrows | Smallest change with the strongest evidence: 2 of the 5 remaining repairs are one missing field on `WAIT`, and server-derived fields remove model freedom rather than adding it. |
+| 1 | ~~**D16** residual repairs~~ | — | narrows | **PROMOTED 2026-10-23 — see `TASKS.md` D16 (active).** Released when the final-tree rerun failed on exactly the deferred shapes. |
 | 2 | **D18** off-stage agents | T1 | neutral | Biggest visible product defect: 2 of 3 agents idle, Marta speaks 0 lines in every trace. Blocked only on a policy decision (option 3 is a fixture change). |
 | 3 | **D15** S2/agent contention | T1 | narrows (ordering) | S2-on quality loss (3 stale + 2 cypher-leak degraded turns, Kael nearly silent). Needs an ordering/visibility rule first, and the counter fixed. |
 | 4 | **D19** dialogue degeneracy | T1 | neutral → narrows | Cheap and read-only at first; prevents a quality ceiling (34/48 stock-phrase reuse in the older run). Any control must be re-measured on the A/B design. |
@@ -365,6 +366,9 @@ one after? Does deferring S2 to the barrier make `system2_committed` lag by one 
 ---
 
 ## D16 — Residual repair quality: missing and extra fields
+
+**Promoted — see [`TASKS.md`](TASKS.md) D16 (active), 2026-10-23.** The body below is the parked
+original, kept for provenance; the binding scope, acceptance and out-of-scope list live in `TASKS.md`.
 
 **Idea:** reduce the remaining repair pressure below the X2 result (44.7 % → 22.7 % in the tracked
 `ab-armB-final`, `deepseek-flash`). The 5 remaining repairs are 3 × `E_JSON_PARSE` (dialogue cut
