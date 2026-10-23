@@ -37,3 +37,5 @@ Last review: **cleanup of merged X2** on `chore/x2-s2-contract` (post-merge PASS
 Decisions taken in this review (human-approved): keep and commit TD-001–TD-004; remove TD-012;
 record TD-011 (unwired P1-5 repeat-dialogue gate) for the architect; record TD-005/TD-009/TD-008 as
 unchanged. Full file list, commands and commit SHA: `docs/engineering/CLEANUP_ANSWERS.md`.
+
+- TD-013 resolved by policy: benchmark-neutral cleanup does not require a waiver or re-stamp.

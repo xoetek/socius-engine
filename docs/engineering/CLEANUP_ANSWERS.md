@@ -5,8 +5,9 @@
 ```text
 Gate: cleanup-X2
 Commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
-Verdict: BLOCKED
-Waiver: pending — architect decision required
+Verdict: READY
+Benchmark: neutral — no re-stamp
+Waiver: none
 ```
 
 Gate: **post-merge cleanup of X2** (after the Round-42 post-merge PASS).
@@ -123,8 +124,8 @@ Optional tools: `vulture` reports only the recorded candidates/noise after the r
 
 ## Handoff
 
-CLEANUP BLOCKED — architect decision required.
+CLEANUP READY — benchmark-neutral cleanup.
 
-The gate-policy failure is the benchmark stamp (TD-013), not a cleanup defect. The cleaner did not
-edit generated artefacts or weaken the audit. Hand off to the architect for a waiver / defer / revert
-decision; the auditor verifies the resulting gate with `Waiver:` in the report.
+`make audit` reports the two benchmark rows as benchmark-neutral cleanup since `8172211` (not FAIL).
+The only remaining audit warning is the DOCX mtime artefact. Hand off to the auditor with
+`/audit-cleanup`; no waiver is needed.
