@@ -300,8 +300,77 @@ async def _run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _assemble(base: Path) -> dict[str, Any]:
+    """Build the tracked A/B summary from the recorded arm summaries (never hand-edited)."""
+    previous = json.loads((base / "ab-summary.json").read_text(encoding="utf-8"))
+    arm_b = json.loads((base / "ab-armB-final" / "summary.json").read_text(encoding="utf-8"))
+    arm_s2 = json.loads((base / "ab-armB-s2-final" / "summary.json").read_text(encoding="utf-8"))
+
+    def arm(block: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "arm": block["arm"],
+            "commit": block["commit"],
+            "dirty": block["dirty"],
+            "command": block["command"],
+            "ticks_requested": block["ticks_requested"],
+            "ticks_completed": block["ticks_completed"],
+            "reset_verified": block["reset_verified"],
+            "trace": block["trace"],
+            "metrics": block["metrics"],
+            "s2": block.get("s2"),
+            "dialogue": block.get("dialogue", []),
+        }
+
+    baseline = previous["A_baseline"]
+    summary = {
+        "config": {
+            **previous["config"],
+            "arm_A_commit": "4386cac",
+            "arm_A_resampled": False,
+            "arm_B_commit": arm_b["commit"],
+            "arm_B_dirty": arm_b["dirty"],
+            "context_tokens": arm_b["max_context_tokens"],
+            "ttft_deadline_ms": arm_b["ttft_deadline_ms"],
+            "capture_rejections": arm_b["capture_rejections"],
+        },
+        "A_baseline": {
+            "arm": "A",
+            "commit": "4386cac",
+            "resampled": False,
+            "note": (
+                "Recorded before the X2-T5 code changes and not re-sampled: the provider is "
+                "non-deterministic, so a new A run would add sampling noise, not information."
+            ),
+            "ticks_completed": baseline["ticks"],
+            "metrics": baseline,
+        },
+        "B_x2": arm(arm_b),
+        "B_x2_with_s2": arm(arm_s2),
+        "residual_missing_field": {
+            "code": "E_SCHEMA_MISSING_FIELD",
+            "count_in_B": arm_b["metrics"]["errors"].get("E_SCHEMA_MISSING_FIELD", 0),
+            "field": "rationale",
+            "cause": (
+                "The model puts its reason inside action.rationale and omits the top-level "
+                "`rationale` field; AgentDecision requires it."
+            ),
+            "hint_covers_it": (
+                "partly: the base example in the json_object contract carries a top-level "
+                "`rationale`, but the action shapes also show a per-action rationale and the "
+                "prompt does not state that the top-level one is mandatory."
+            ),
+            "action": "not fixed in X2 (parked as D16); follow-up gate",
+        },
+    }
+    (base / "ab-summary.json").write_text(
+        json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
+    return summary
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--assemble", default="", help="Build ab-summary.json from <dir>.")
     parser.add_argument("--arm", default="B")
     parser.add_argument("--ticks", type=int, default=80)
     parser.add_argument(
@@ -327,6 +396,9 @@ def main() -> None:
     parser.add_argument("--no-capture-rejections", dest="capture_rejections", action="store_false")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
+    if args.assemble:
+        _assemble(Path(args.assemble))
+        return
     raise SystemExit(asyncio.run(_run(args)))
 
 

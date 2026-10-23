@@ -12,94 +12,365 @@
   "max_decision_tokens": 1600,
   "hardware": "remote",
   "arm_A_commit": "4386cac",
-  "arm_B_commit": "(X2 state)",
+  "arm_B_commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
   "dirty": false,
   "capture_rejections": true,
-  "s2": "disabled in A and B; enabled in the confirmation run"
+  "s2": "disabled in A and B; enabled in the confirmation run",
+  "arm_A_resampled": false,
+  "arm_B_dirty": false,
+  "context_tokens": 1200,
+  "ttft_deadline_ms": 30000
  },
  "A_baseline": {
-  "ticks": 80,
-  "turns": 38,
-  "degraded": 16,
-  "repairs": 17,
-  "repair_rate": 0.4474,
-  "errors": {
-   "E_UNKNOWN_ACTION": 17,
-   "E_TASK_ILLEGAL_TRANSITION": 12,
-   "E_SCHEMA_ENUM": 2,
-   "InferenceClientError": 10
-  },
-  "actions": {
-   "BEGIN_TASK": 1,
-   "SPEAK_TO": 17,
-   "WAIT": 20
-  },
-  "completed_tasks": 0,
-  "events_kept": 135,
-  "events_dropped": 48,
-  "context_tokens_mean": 830.5,
-  "context_tokens_max": 1196,
-  "truncated_turns": 10,
-  "ttft_p50_ms": 2396,
-  "ttft_p95_ms": 4080
+  "arm": "A",
+  "commit": "4386cac",
+  "resampled": false,
+  "note": "Recorded before the X2-T5 code changes and not re-sampled: the provider is non-deterministic, so a new A run would add sampling noise, not information.",
+  "ticks_completed": 80,
+  "metrics": {
+   "ticks": 80,
+   "turns": 38,
+   "degraded": 16,
+   "repairs": 17,
+   "repair_rate": 0.4474,
+   "errors": {
+    "E_UNKNOWN_ACTION": 17,
+    "E_TASK_ILLEGAL_TRANSITION": 12,
+    "E_SCHEMA_ENUM": 2,
+    "InferenceClientError": 10
+   },
+   "actions": {
+    "BEGIN_TASK": 1,
+    "SPEAK_TO": 17,
+    "WAIT": 20
+   },
+   "completed_tasks": 0,
+   "events_kept": 135,
+   "events_dropped": 48,
+   "context_tokens_mean": 830.5,
+   "context_tokens_max": 1196,
+   "truncated_turns": 10,
+   "ttft_p50_ms": 2396,
+   "ttft_p95_ms": 4080
+  }
  },
  "B_x2": {
-  "ticks": 79,
-  "turns": 25,
-  "degraded": 0,
-  "repairs": 5,
-  "repair_rate": 0.2,
-  "errors": {
-   "E_SCHEMA_MISSING_FIELD": 5
+  "arm": "B",
+  "commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --out benchmarks/results/external/ab-armB-final",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-final/trace.jsonl",
+  "metrics": {
+   "turns": 22,
+   "degraded": 0,
+   "attempts": 27,
+   "repairs": 5,
+   "repair_rate": 0.2273,
+   "errors": {
+    "E_JSON_PARSE": 3,
+    "E_SCHEMA_MISSING_FIELD": 2
+   },
+   "error_details": {
+    "Field required": 2,
+    "Unterminated string starting at: line 1 column 25 (char 24)": 1,
+    "Unterminated string starting at: line 1 column 495 (char 494)": 1,
+    "Unterminated string starting at: line 1 column 595 (char 594)": 1
+   },
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 14,
+    "WAIT": 5
+   },
+   "completed_tasks": 1,
+   "events_kept": 120,
+   "events_dropped": 11,
+   "context_tokens_mean": 701.2,
+   "context_tokens_max": 1199,
+   "truncated_turns": 5,
+   "ttft_p50_ms": 2749,
+   "ttft_p95_ms": 4943,
+   "tick_duration_ms_mean": 2078.5,
+   "tick_duration_ms_max": 28565
   },
-  "actions": {
-   "BEGIN_TASK": 2,
-   "SPEAK_TO": 17,
-   "COMPLETE_TASK": 1,
-   "WAIT": 5
+  "s2": {
+   "enabled": false,
+   "endpoint": "https://api.deepseek.com",
+   "model": null,
+   "committed": [],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
   },
-  "completed_tasks": 1,
-  "events_kept": 167,
-  "events_dropped": 1,
-  "context_tokens_mean": 705.1,
-  "context_tokens_max": 1199,
-  "truncated_turns": 5,
-  "ttft_p50_ms": 3372,
-  "ttft_p95_ms": 8333
+  "dialogue": [
+   {
+    "tick": 45,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 47,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, tick czterdziesty minął i nie udaję, że tego nie widzę. Karczmarz wciąż nie położył mi wypłaty na stole, więc stoję przy tobie, nie za szynkwasem, i mówię to wprost. Daj mi jeszcze kilka ticków — najpierw upomnę się u karczmarza o zapłatę za ten tydzień, a potem siadamy i ustalamy konkretnie, jak rozliczymy to, co zalegam.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 48,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, słyszałem cię przy ludziach i nie udaję, że nie. Tick czterdziesty minął, więc teraz konkret: do ticka pięćdziesiątego piątego kładziesz na stół, co swoje, i to bez gadania o wypłacie karczmarza — bo on wypłaca w tym tygodniu, a ty stoisz przy mnie, nie za szynkwasem. Jeśli do pięćdziesiątki piątej nic nie leży, przestajemy mówić o długu i mówimy o tym, że mnie oszukujesz. Ja tu stoję i pa",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 58,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick pięćdziesiąty piąty minął, a na stole nie leży nic twojego. Nie mówimy już o długu — mówimy o tym, że mnie oszukujesz. Wypłata karczmarza to twoja sprawa, nie moja: do ticka sześćdziesiątego kładziesz, co swoje, albo przestajemy udawać, że to dług, a nie darowizna. Stoję przy szynkwasie i patrzę na twoje ręce, nie na twoje obietnice.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 59,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, słyszałem cię i nie udaję, że nie. Karczmarz wciąż nie położył mi wypłaty na stole — bez niej nie mam z czego położyć twojego. Daj mi jeszcze kilka ticków, do sześćdziesiątego piątego: stoję tu przy tobie, nie za szynkwasem, i pierwsze, co robię po wypłacie, to kładę twoje na stół. Nie rob sceny przy ludziach, bo to nie pomoże ani tobie, ani mnie.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 60,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 61,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick sześćdziesiąty minął, a na stole wciąż nie leży nic twojego. Sam wyznaczyłeś sześćdziesiąty piąty — więc stoję tu i patrzę na twoje ręce, nie na obietnice. Do sześćdziesiątego piątego kładziesz, co swoje, albo przestajemy mówić o długu i mówimy o tym, że mnie oszukujesz. Nie proszę drugi raz.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 64,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, został jeden tick do sześćdziesiątego piątego. Nie chcę kolejnej obietnicy — do ticka 65 kładziesz na stół, co swoje, albo uznaję dług za niespłacony i kończę rozmowę.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 67,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick sześćdziesiąty piąty minął dwa ticki temu, a na stole nie leży nic twojego. Sam wyznaczyłeś ten termin, więc nie ma już o czym rozmawiać: uznaję dług za niespłacony i kończę tę rozmowę. Wypłata karczmarza była twoją sprawą, nie moją. Nie podchodź do mnie więcej z obietnicami — jeśli kiedyś położysz, co swoje, to będzie darowizna, nie spłata.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 70,
+    "actor": "kael",
+    "target": null,
+    "summary": "task FAILED",
+    "kind": "task_update"
+   },
+   {
+    "tick": 71,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, przyjmuję to bez targowania. Dług jest niespłacony i to moja wina, nie karczmarza. Nie stawiam już żadnego terminu ani nie proszę o kolejne ticki — mówię tylko, że wiem, co zalegam, i że to nie było darowizną. Nie będę cię zaczepiał obietnicami. Jak kiedykolwiek położę swoje na stole, to będzie spłata, nie łaska.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 75,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ]
  },
  "B_x2_with_s2": {
-  "ticks": 80,
-  "turns": 28,
-  "degraded": 6,
-  "repairs": 7,
-  "repair_rate": 0.25,
-  "errors": {
-   "InferenceClientError": 1,
-   "E_STALE_SNAPSHOT": 5,
-   "E_UNKNOWN_ACTION": 3,
-   "E_SCHEMA_MISSING_FIELD": 2,
-   "E_TASK_ILLEGAL_TRANSITION": 1
+  "arm": "B+S2",
+  "commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --s2 --out benchmarks/results/external/ab-armB-s2-final",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-s2-final/trace.jsonl",
+  "metrics": {
+   "turns": 20,
+   "degraded": 5,
+   "attempts": 23,
+   "repairs": 3,
+   "repair_rate": 0.15,
+   "errors": {
+    "E_CYPHER_LEAK": 2,
+    "E_REF_UNKNOWN_NODE": 1,
+    "E_SCHEMA_MISSING_FIELD": 2
+   },
+   "error_details": {
+    "E_CYPHER_LEAK": 2,
+    "E_REF_UNKNOWN_NODE": 1,
+    "Field required": 2
+   },
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 7,
+    "WAIT": 5
+   },
+   "completed_tasks": 1,
+   "events_kept": 59,
+   "events_dropped": 0,
+   "context_tokens_mean": 497.1,
+   "context_tokens_max": 1200,
+   "truncated_turns": 1,
+   "ttft_p50_ms": 3399,
+   "ttft_p95_ms": 5599,
+   "tick_duration_ms_mean": 1461.3,
+   "tick_duration_ms_max": 14312
   },
-  "actions": {
-   "WAIT": 7,
-   "SPEAK_TO": 17,
-   "BEGIN_TASK": 2,
-   "COMPLETE_TASK": 2
+  "s2": {
+   "enabled": true,
+   "endpoint": "https://api.deepseek.com",
+   "model": "deepseek-flash",
+   "committed": [
+    {
+     "proposal_id": "3f7c1a52-9b4e-4d1e-8a6f-2c5d0b7e9a13",
+     "kind": "REFLECTION",
+     "tick": 0,
+     "summary": "Kael, obsługując zamówienie kupca przy szynkwasie, mimochodem odnotowuje w myślach, że Barris wciąż zalega mu z długiem, choć pracuje w tej samej karczmie."
+    },
+    {
+     "proposal_id": "7c1d4a52-3f0e-4b6a-9d21-8e5c0b7a1f34",
+     "kind": "REFLECTION",
+     "tick": 10,
+     "summary": "Kael, stojąc za szynkwasem tej samej karczmy, w której pracuje Barris, wciąż nosi w sobie świadomość niespłaconego długu i narastającej między nimi cichej urazy."
+    },
+    {
+     "proposal_id": "6b1f3d2a-9c47-4e88-b0a1-2f5d7c9e4a10",
+     "kind": "REFLECTION",
+     "tick": 0,
+     "summary": "Kael, stojąc za szynkwasem karczmy, w której pracuje również Barris, wciąż odczuwa ciężar niespłaconego długu i narastającą między nimi cichą urazę."
+    },
+    {
+     "proposal_id": "7c1e4b2a-93d5-4f60-b8a1-2e5d9c3f0a17",
+     "kind": "RELATIONSHIP_DELTA",
+     "tick": 30,
+     "summary": "Po wymianie zdań przy szynkwasie napięcie między Kaelem a Barrisem wokół niespłaconego długu łagodnieje, ustępując miejsca ostrożnej gotowości do rozmowy o rozliczeniu."
+    },
+    {
+     "proposal_id": "7c2e9a41-3b6d-4f18-9a05-d2e6c1b47f30",
+     "kind": "RELATIONSHIP_DELTA",
+     "tick": 40,
+     "summary": "Po przedstawieniu przez Barrisa konkretnego planu spłaty w postaci dodatkowych zmian i potrąceń z wypłat, napięcie Kaela wobec niego słabnie na rzecz ostrożnej gotowości do ustalenia warunków rozliczenia."
+    },
+    {
+     "proposal_id": "b3f1c8a2-7d64-4f0e-9a1c-52d8e6b09f13",
+     "kind": "REFLECTION",
+     "tick": 50,
+     "summary": "Kael wciąż nosi w sobie pamięć niespłaconego długu Barrisa, lecz po kilku wymianach zdań za szynkwasem jego nastawienie oscyluje między czujną rezerwą a gotowością wysłuchania konkretnych warunków rozliczenia."
+    },
+    {
+     "proposal_id": "6f1c2a9e-3b4d-4c8a-9f2e-7d1a5b6c8e90",
+     "kind": "REFLECTION",
+     "tick": 60,
+     "summary": "Kael wciąż pamięta o niespłaconym długu Barrisa, ale po przedstawieniu konkretnego planu spłaty skłania się ku ostrożnej gotowości do ustalenia warunków rozliczenia."
+    },
+    {
+     "proposal_id": "a3f1c9d2-7b64-4e58-9a01-2d6f5c8b41e7",
+     "kind": "REFLECTION",
+     "tick": 70,
+     "summary": "Kael wciąż nosi w sobie pamięć długu Barrisa, lecz po niedawnej wymianie zdań przy szynkwasie jego nieufność osłabła na rzecz ostrożnego wyczekiwania na konkrety rozliczenia."
+    }
+   ],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
   },
-  "completed_tasks": 2,
-  "events_kept": 167,
-  "events_dropped": 20,
-  "context_tokens_mean": 719.8,
-  "context_tokens_max": 1198,
-  "truncated_turns": 8,
-  "ttft_p50_ms": 3440,
-  "ttft_p95_ms": 8861,
-  "system2_calls": 8,
-  "system2_skipped": 72,
-  "system2_committed": 7,
-  "system2_rejected": 1,
-  "system2_rejection_reasons": {
-   "E_COMMIT_REJECTED": 1
-  }
+  "dialogue": [
+   {
+    "tick": 47,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, wróciłem do tematu, bo nie chcę, żeby znów ucichł. Powiedziałem ci wczoraj przy szynkwasie: uznaję dług i chcę go rozliczyć, ale nie oddam wszystkiego naraz. Zaproponowałem układ — zostaję na dodatkowych zmianach i z każdej wypłaty odkładam ustaloną część dla ciebie, aż suma się zgodzi. Czekam na twoje słowo: ile ma wynosić ta część i od której wypłaty liczymy. Dziś to ustalmy, bo pracujemy ",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 47,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 50,
+    "actor": "kael",
+    "target": null,
+    "summary": "Kael wciąż nosi w sobie pamięć niespłaconego długu Barrisa, lecz po kilku wymianach zdań za szynkwasem jego nastawienie oscyluje między czujną rezerwą a gotowością wysłuchania konkretnych warunków rozliczenia.",
+    "kind": "reflection"
+   },
+   {
+    "tick": 59,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, czekam na twoje warunki: ile z każdej wypłaty mam odkładać i od której zmiany liczymy? Dziś to domknijmy, żeby sprawa nie stała dłużej między nami.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 59,
+    "actor": "kael",
+    "target": null,
+    "summary": "task PARTIAL",
+    "kind": "task_update"
+   },
+   {
+    "tick": 60,
+    "actor": "kael",
+    "target": null,
+    "summary": "Kael wciąż pamięta o niespłaconym długu Barrisa, ale po przedstawieniu konkretnego planu spłaty skłania się ku ostrożnej gotowości do ustalenia warunków rozliczenia.",
+    "kind": "reflection"
+   },
+   {
+    "tick": 63,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 70,
+    "actor": "kael",
+    "target": null,
+    "summary": "Kael wciąż nosi w sobie pamięć długu Barrisa, lecz po niedawnej wymianie zdań przy szynkwasie jego nieufność osłabła na rzecz ostrożnego wyczekiwania na konkrety rozliczenia.",
+    "kind": "reflection"
+   },
+   {
+    "tick": 72,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, jesteśmy obaj przy szynkwasie, więc domknijmy to bez kolejnych odwlekań. Uznaję dług i proponuję konkret: zostaję na dodatkowych zmianach i z każdej wypłaty odkładam dla ciebie ustaloną część, aż suma się zgodzi. Powiedz tylko, ile ma wynosić ta część i od której wypłaty liczymy — dziś to ustalmy.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 78,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ]
+ },
+ "residual_missing_field": {
+  "code": "E_SCHEMA_MISSING_FIELD",
+  "count_in_B": 2,
+  "field": "rationale",
+  "cause": "The model puts its reason inside action.rationale and omits the top-level `rationale` field; AgentDecision requires it.",
+  "hint_covers_it": "partly: the base example in the json_object contract carries a top-level `rationale`, but the action shapes also show a per-action rationale and the prompt does not state that the top-level one is mandatory.",
+  "action": "not fixed in X2 (parked as D16); follow-up gate"
  }
 }
