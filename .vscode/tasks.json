@@ -11,7 +11,7 @@
       "id": "choreWorktree",
       "type": "promptString",
       "description": "Cleanup worktree path (created after merge with scripts/worktree.sh chore-<name>)",
-      "default": ".worktrees/chore-cleanup"
+      "default": ".worktrees/chore-x2-s2-contract"
     }
   ],
   "tasks": [

@@ -6,9 +6,9 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41) and merged into `main` at `5b49a3e`**; the auditor re-checks `main` next. No gate is active after that re-check; the next planned gate is **D16** (parked in [`BACKLOG.md`](BACKLOG.md), not yet promoted). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
-Worktree: .worktrees/x2-s2-contract (merged; removed after the post-merge re-check)
-Branch: feature/x2-s2-contract (merged at `5b49a3e`)
-Gate status: audit-accepted — X2 merged; post-merge re-check pending
+Worktree: .worktrees/chore-x2-s2-contract
+Branch: chore/x2-s2-contract
+Gate status: cleanup-ready — X2 accepted at Round 41; post-merge re-check PASS
 
 ---
 
