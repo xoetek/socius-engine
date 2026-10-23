@@ -145,11 +145,6 @@ class AgentTurnReport(BaseModel):
     events_dropped: int = 0
     inference_attempts: int = 0
     last_error: str | None = None
-    # System 2 (narrator) counters, cumulative for the run (X2-T1)
-    system2_calls: int = 0
-    system2_committed: int = 0
-    system2_rejected: int = 0
-    system2_errors: int = 0
 
 
 class ActivationPlan(BaseModel):
@@ -273,6 +268,11 @@ class TickReport(BaseModel):
     activation_ratio: float = 0.0
     batch_partial_failures: int = 0
     dispatch_failures: int = 0
+    # System 2 (narrator) counters, cumulative for the run (X2-T1)
+    system2_calls: int = 0
+    system2_committed: int = 0
+    system2_rejected: int = 0
+    system2_errors: int = 0
     batch_ids: tuple[str, ...] = ()
     tick_duration_ms: int = 0
     commands: tuple[DispatchCommand, ...] = ()

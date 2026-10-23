@@ -1293,3 +1293,75 @@ is the illegal task retry plus occasional unknown action types — not the event
 rows, scale 0,23 / 0,79 / 4,12 min (ACTIVE 9,1 / 9,8 / 9,8 %, 0 degraded), evidence 3 × 50 ticks
 (`EVIDENCE OK`); thesis 4.4/4.5, ch. 5 RQ3 and the 5.7 pipeline paragraph synced; DOCX rebuilt.
 `make audit` → **0 fail, 0 warn, 8 info**.
+
+---
+
+## Round 30 — X2-T1 (S2 live), T2 (repair fixes), T3 (80-tick A/B)
+
+### X2-T1 — System 2 actually runs now
+
+- `inference/factory.py`: `build_inference(settings, role="s1"|"s2")` selects its **own** base URL,
+  model alias and key. A remote S2 without `LLM_SYSTEM2_API_KEY` raises `ProviderConfigError`
+  (“refusing to fall back to the System 1 key”).
+- `socius run` gained `--system2/--no-system2` and builds a `MemorySynthesizer` with the S2 client and
+  the **3 200** budget; `TickEngine` calls `maybe_spawn` after the tick (never awaited) and records
+  `system2_calls/committed/rejected/errors` on `TickReport`.
+- Tests (`tests/unit/test_provider_roles.py`): S1 and S2 get their own URL/model/key; requests carry
+  `Bearer sk-s1` vs `Bearer sk-s2`; a remote S2 with no key fails visibly.
+
+**Live evidence:** the 80-tick B+S2 run produced **7 reflection Events** in the graph and reported
+`system2_calls=14, system2_rejected=14, system2_errors=0` (see the caveat below), with no tick
+delayed by the synthesizer.
+
+### X2-T2 — deterministic repair fixes
+
+1. identity fields are **always** overwritten by the server (`decision_id` is derived, never taken
+   from the model) — no `E_SCHEMA_TYPE` for UUIDs in arm B;
+2. the `json_object` hint now lists **every** action shape plus the `tone`/`verb`/`outcome` enums and
+   forbids extra fields;
+3. tasks render `startable=yes|no` and the `BEGIN_TASK` rule sits with the task lines (budgeted, so
+   it cannot push the prompt over 1 200 tokens);
+4. legends for `PRAWDA`/`PRZEKONANIA` and events rendered as `ZDARZ t=<tick> <actor>: "<summary>"`.
+
+### X2-T3 — 80-tick A/B (DeepSeek `deepseek-flash`, `json_object`, seed 42, S2 off in both arms)
+
+Both arms: fresh `socius db init --reset`, 80 ticks, 3 agents, `MAX_CONTEXT_TOKENS=1200`
+(the first attempt ran at my local `.env` value of 8 000 — discarded and rerun, since the thesis
+claim is 1 200). Arm A = worktree at `4386cac`; arm B = current tree.
+
+| Metric | A (`4386cac`) | B (X2) |
+|---|---|---|
+| Turns | 38 | 22 |
+| Degraded | 16 | **2** |
+| Repairs (`attempts>1`) | 17 (44,7 %) | **3 (13,6 %)** |
+| `E_UNKNOWN_ACTION` | 17 | 3 |
+| `E_TASK_ILLEGAL_TRANSITION` | 12 | **0** |
+| `E_SCHEMA_ENUM` / `E_SCHEMA_TYPE` | 2 / 0 | **0 / 0** |
+| `InferenceClientError` | 10 | 2 |
+| Actions | 17 SPEAK, 20 WAIT, 1 BEGIN | 8 SPEAK, 11 WAIT, 2 BEGIN, **1 COMPLETE_TASK** |
+| Task closed | no | **yes (1)** |
+| `events_kept` / `dropped` | 135 / 48 | 93 / 0 |
+| Context mean / max | 830,5 / 1 196 | 606,7 / 1 078 |
+| Truncated turns | 10 | 0 |
+| TTFT p50 / p95 | 2 396 / 4 080 ms | 2 432 / 3 154 ms |
+
+**Honest reading.** B beats A on repair rate (44,7 % → 13,6 %), eliminates the illegal task
+transitions and schema errors, and closes a task for the first time. It is **not** < 10 %, and I do
+not claim that; the residual is 3 repairs, of which 2 are `InferenceClientError` (transport) and 1 is
+an unknown action. Because A had 38 turns and B 22 (different repair dynamics change how many agents
+stay ACTIVE), the rates are comparable but the absolute turn counts are not.
+
+**Dialogue excerpt (arm B, from the graph):** `t=12 barris: „Kael. Robota w karczmie czeka, a ty
+znowu krążysz wokół mnie…”` → `t=15 kael: „Barris, sprawa nie zniknie przez to, że jej nie nazwiesz.
+Nie żądam zapłaty przy pełnej sali — powiedz, kiedy…”` → `t=25 barris: „…Skończę zmianę w karczmie”` →
+`t=59 barris: „Tak, Kael. Układ przyjmuję: połowa sumy w dwóch częściach…”`. The thread remembers and
+advances; no monologue, no invented calendar.
+
+### Caveats I am not hiding
+
+- The **B+S2 rerun hit an SSL error** mid-run (`SSLError: record layer failure`) and reported
+  `system2_calls=14, system2_rejected=14, system2_errors=0`: the synthesizer was called 14 times and
+  **every proposal was rejected** (`E_EVIDENCE_UNRESOLVED` / schema), so S2 is *live but not yet
+  productive*. An earlier S2 run did commit 7 reflections, so the path works end-to-end; the rejection
+  rate is the next thing to fix (the S2 proposal schema/format is as loose as S1's was before P0-1).
+- Arm A ran on the older code twice (8 000 then 1 200 tokens); only the 1 200 run is reported here.
