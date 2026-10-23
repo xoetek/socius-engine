@@ -44,7 +44,7 @@ no new cleanup scope was added.
 
 | Candidate | Decision | Rationale |
 |---|---|---|
-| TD-001 `build_turn` / `_turn_id` / `_unused` | **approved — remove** | No callers in `src/`, `tests/`, `bench/` or docs; `archive/TASKS-HISTORY.md:995` calls it unused and records `validated_actions_for` as the accepted fix. |
+| TD-001 `build_turn` / `_turn_id` / `_unused` | **approved — remove** | No callers in `src/`, `tests/`, `bench/` or docs; `TASKS.md:962` calls it unused and `:977` records `validated_actions_for` as the accepted fix. |
 | TD-002 `fallback_decision` / `build_messages` / `context_tokens_of` | **approved — remove** | No callers; live degradation returns an `AgentTurnReport`; `build_messages` duplicated the inline `_prepare` messages and `context_tokens_of` returned a node count, not tokens. |
 | TD-003 `_assemble` duplicate loop entries | **approved — dedupe** | `("ab-armB-final", "ab-armB-s2-final", ARM_B_DIR, ARM_B_S2_DIR)` contain the same two path strings twice; output unchanged. |
 | TD-004 `_restamp_trace` untested | **approved — add test** | The docstring promises “checksum only”; `tests/unit/test_ab_external.py` pins it. |

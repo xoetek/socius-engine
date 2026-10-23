@@ -4,7 +4,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 
 | File | Owner | What it is |
 |---|---|---|
-| [`TASKS.md`](TASKS.md) | Architect | Active gate, acceptance tests, evidence format |
+| [`TASKS.md`](TASKS.md) | Architect | Active gate, acceptance tests, evidence format; historical rounds below |
 | [`BACKLOG.md`](BACKLOG.md) | Architect | Parked ideas D1–D14; not authorized for implementation |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architect | Master design, requirements, decisions and milestone history |
 | [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
@@ -14,7 +14,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`CLEANUP_ANSWERS.md`](CLEANUP_ANSWERS.md) | Cleaner | Cleanup scope, TD mapping, tests and commit SHA |
 | [`TECH_DEBT.md`](TECH_DEBT.md) | Cleaner | Cleanup candidates; not a feature backlog |
 | [`PROMPT_FIXES.md`](PROMPT_FIXES.md) | Implementer | Prompt/context defect log and fixes |
-| [`archive/`](archive/) | — | Historical questions, the original roadmap and archived gate/round history; not active |
+| [`archive/`](archive/) | — | Historical questions and the original roadmap; not active |
 
 Rules:
 
