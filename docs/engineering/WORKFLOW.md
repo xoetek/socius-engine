@@ -24,7 +24,8 @@ to the code; it is not allowed to “just fix” source.
 ## Starting the role sessions
 
 Each role is a **separate interactive Pi process**, loaded with its prompt via
-`--append-system-prompt`. The launcher also chooses the right working directory:
+`--append-system-prompt`. The launcher also chooses the right working directory and the default model
+`deepseek/deepseek-flash` (override with `PI_ROLE_MODEL`):
 
 ```bash
 scripts/role.sh architect

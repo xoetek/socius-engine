@@ -66,7 +66,9 @@ fi
 cd "$workdir"
 # Each role gets only its own slash command; discovered project templates are disabled.
 export PI_ROLE="$role"
+model="${PI_ROLE_MODEL:-deepseek/deepseek-flash}"
 exec pi --name "$role" \
+  --model "$model" \
   --append-system-prompt "$prompt" \
   --no-prompt-templates \
   --prompt-template "$template" \
