@@ -1369,3 +1369,53 @@ advances; no monologue, no invented calendar.
 - One earlier B+S2 attempt died mid-run with `SSLError: record layer failure` (5 turns); the numbers
   above are from a clean rerun.
 - Arm A ran on the older code twice (8 000 then 1 200 tokens); only the 1 200 run is reported here.
+
+---
+
+## Round 31 — X2-T2b rejection diagnostics (S2 failure now inspectable)
+
+Implemented as specified; **no S2 content changes** were made.
+
+**Model + capture** (`src/socius_engine/domain/diagnostics.py:1`):
+
+- `RejectedAttempt` (frozen): `attempt`, `error_code`, `error_detail`, `payload_sha256`,
+  `payload_bytes`, `payload_excerpt`, `truncated`.
+- `summarise_payload()` always hashes the **raw** payload; the excerpt is `None` unless
+  `rejection_excerpt_chars > 0`, and then it is `redact()`-ed and truncated (≤ 8 192).
+- `redact()` covers `Bearer …`, `sk-…`, `AKIA…`, and `api_key|token|secret|password|authorization = …`.
+- `AgentTurnReport.rejected_attempts` records every failed S1 attempt: JSON parse, grammar/semantic
+  validation (including task-FSM and repeated-dialogue), transport failure and gatekeeper rejection.
+- `TickReport.system2_last_error`, `.system2_rejection_reasons` (histogram), `.system2_last_rejection`.
+- `Settings.capture_rejections` (default **false**) and `rejection_excerpt_chars` (0…8192), documented
+  in `.env.example`, wired into `socius run` for S1 and S2.
+- All diagnostic fields are excluded from `deterministic_digest()`; a test asserts two reports that
+  differ only in diagnostics hash identically.
+
+**Tests** (`tests/unit/test_rejection_diagnostics.py`, 7): redaction, truncation, default hash-only,
+frozen model, digest invariance, S1 bad-response capture, S2 reason+payload capture. They fail if
+capture is removed.
+
+**S2 confirmation rerun with `CAPTURE_REJECTIONS=true` (30 ticks, deepseek-flash, `--system2`):**
+
+```
+system2_calls=2  system2_skipped=28  system2_committed=0  system2_rejected=2  system2_errors=0
+reasons: {"E_SCHEMA_TYPE": 2}
+last rejection: 970 bytes, excerpt present, no credentials in the trace
+```
+
+**Two findings, both from the telemetry:**
+
+1. **My earlier "59 calls, 59 rejected" was wrong** — `system2_calls` counted cadence/busy *skips*.
+   Calls, skips and rejections are now separate counters (`system2_calls` / `system2_skipped` /
+   `system2_rejected`); on 30 ticks the narrator genuinely made **2 calls**, both rejected.
+2. **The S2 failure is now legible.** The model returns its own object
+   (`{"type":"System2Proposal","kind":"ACTION","actor":…,"task_ref":…,"expected_effects":[…]}`) because
+   the S2 prompt never states the `System2Proposal` contract — the exact bug S1 had before P0-1. Per
+   the gate I did **not** fix it; the histogram and the sanitised excerpt make it a one-line change
+   for the next round.
+
+```
+ruff clean (116 files) / mypy --strict clean (49 files)
+220 unit/contract/e2e · 45 integration · 6 concurrency
+make audit → 0 fail, 0 warn, 8 info
+```
