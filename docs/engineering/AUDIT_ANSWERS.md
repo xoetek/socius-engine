@@ -2466,10 +2466,15 @@ $ uv run socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --ho
 bench complete 40 runs → benchmarks/results/ablations/summary.csv
 ```
 
-Rows are stamped with that commit and `dirty=False`; the mock numbers are unchanged from `8172211`
-(first row `context_tokens_mean=718.7`, `max=864`, identical), and the audit reports the rows as an
-INFO (only docs/artefacts changed since the stamp, or a benchmark-neutral tests-only delta — see the
-recorded `audit` output in §4.1). No artefact was hand-edited: `ab-summary.json` and
+Rows are stamped `227617b` and `dirty=False`; the mock numbers are unchanged from `8172211` (first
+row `context_tokens_mean=718.7`, `max=864`, identical). The final audit reports (INFO, policy):
+
+```text
+INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; only docs/artefacts changed since  benchmarks/results/summary.csv
+INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; only docs/artefacts changed since  benchmarks/results/ablations/summary.csv
+```
+
+No artefact was hand-edited: `ab-summary.json` and
 both arm summaries are produced by `bench/ab_external.py` (`--assemble` / `--arm`), and the CSVs by
 `socius bench`.
 
