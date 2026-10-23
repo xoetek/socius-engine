@@ -1610,3 +1610,207 @@ were updated to the tracked artefact.
 - `mypy`/`ruff`/tests were run with a read-only uv cache copy (`/tmp/pi-uv-cache2`) and
   `DOCKER_HOST=tcp://localhost:2375` because the sandbox blocks writes outside the worktree; no
   repository file was changed by that workaround.
+
+---
+
+## Round 34 — X2-T5 remediation (digest, producer tests, arm A provenance, error_detail, traces)
+
+Scope: only the five findings in the Round-32 `AUDIT_REPORT.md` §7. No new feature, no prompt/contract
+change, no re-sampling of arm A, no thesis/DOCX/README edit.
+
+Tree: worktree `.worktrees/x2-s2-contract`, branch `feature/x2-s2-contract`. Code/artefact
+HEAD is **`84985e5b7a3fe02389d695772720002a7d949673`**; this answer is committed on top as a
+docs-only commit (no `src/`, `tests/` or `bench/` change), so the audited branch HEAD is that
+answers commit. `main` (tip `37c33d2`) is an ancestor via the merge commits `ea50bb3`/`b6fdc5e`.
+
+Commits in this round:
+
+| Commit | Content |
+|---|---|
+| `3e1e227` | digest fix, `error_detail` pointer, producer tests, `--restamp`, arm A provenance |
+| `9842183` | matrix (30) + ablations (40) regenerated at `3e1e227` |
+| `f71ea97` | evidence regenerated: 3 × 50 traces, replay-verified |
+| `ea50bb3` | merge `main` (workflow files only) |
+| `0545b25` | producer test now drives the real `MemorySynthesizer` |
+| `b6fdc5e` | merge `main` (workflow files only) |
+| `84985e5` | matrix + ablations regenerated at `b6fdc5e` (`dirty=False`) |
+
+### 1. Nested `rejected_attempts` no longer change `deterministic_digest`
+
+**Claim:** the per-agent diagnostics are excluded from the replay checksum at the nested level, not
+only at the top level of `TickReport`.
+
+- `src/socius_engine/domain/decision.py:298-325`, nested exclude at **:319**
+  (`"agents": {"__all__": {"rejected_attempts"}}`).
+- Test `test_nested_rejected_attempts_do_not_change_the_digest`
+  (`tests/unit/test_rejection_diagnostics.py:80`): two reports differ **only** in
+  `agents[0].rejected_attempts` and hash identically; a real state change (`action_type`) still changes
+  the digest.
+
+Exact reproduction (same snippet the auditor used):
+
+```
+$ uv run python - <<'PY'
+... plain = TickReport(... agents=(AgentTurnReport(agent_id="kael", attempts=2),))
+... noisy = TickReport(... AgentTurnReport(agent_id="kael", attempts=2,
+...     rejected_attempts=(RejectedAttempt(attempt=1, error_code="E_X", ...),)))
+print(plain.deterministic_digest() == noisy.deterministic_digest())
+PY
+before the fix: False   (208021c0… vs 2b17783f…)
+after  the fix: True
+```
+
+Mutation check (repository copy, nested exclude removed):
+
+```
+$ uv run pytest tests/unit/test_rejection_diagnostics.py::test_nested_rejected_attempts_do_not_change_the_digest
+1 failed
+```
+
+### 2. The missing producer / redaction tests
+
+**Claim:** the `synthesizer → TickReport → JSONL` path and the producer-side redaction now fail if the
+behaviour is removed.
+
+- `test_tick_engine_copies_the_accepted_proposal_into_the_trace`
+  (`tests/unit/test_x2_closeout.py:458`): a real `MemorySynthesizer` (MockInference proposal +
+  committing gatekeeper) is spawned by `TickEngine`; after the task completes, an off-cadence tick
+  reports `system2_last_committed` and the last JSONL line carries the same value plus
+  `system2_committed=1`. Copy site: `src/socius_engine/orchestrator/tick_engine.py:225`.
+  Mutation (copy line removed): **1 failed**.
+- `test_producer_redacts_credentials_in_the_accepted_proposal`
+  (`tests/unit/test_synthesizer.py:260`): a summary containing `Bearer sk-…` and `api_key=…` is
+  committed; `last_committed` contains `[REDACTED]` and neither secret. Producer:
+  `src/socius_engine/orchestrator/synthesizer.py:241` (`redact(proposal.summary)[:512]`).
+  Mutation (`redact` removed): **1 failed**.
+
+### 3. Arm A provenance
+
+`benchmarks/results/external/ab-summary.json` → `A_baseline` now carries the contract fields:
+
+```
+commit        4386caceaee187554d98cbc789bdd8460770ed5a   (40 chars, no placeholder)
+dirty         false
+command       MAX_CONTEXT_TOKENS=1200 uv run socius run --scenario demo --ticks 80 --seed 42 \
+                --out benchmarks/results/external/ab-armA
+command_note  reconstructed from the trace (session run:42, output demo-42) and Round 30;
+              the original shell line was not captured — the trace is authoritative
+ticks         80 requested / 80 completed
+reset_verified true   (tick 0 starts at graph_version_before=0 → graph_version_after=0)
+trace         benchmarks/results/external/ab-armA/demo-42/trace.jsonl
+trace_note    historical baseline copied into this worktree; only recorded_digest re-stamped
+resampled     false
+metrics       38 turns, 16 degraded, 17 repairs (44,7 %), 1 BEGIN/17 SPEAK/20 WAIT, 0 tasks closed
+```
+
+Assembler: `bench/ab_external.py:357` (`_assemble`), constants `:60` (`ARM_A_COMMIT`). The arm A trace
+was copied from the root repo (it is gitignored by design) and replays:
+
+```
+$ uv run socius replay benchmarks/results/external/ab-armA/demo-42/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 13 degraded), digests verified
+```
+
+(`13 degraded` is the tick-level flag; the metric block's `16` counts degraded agent turns — different
+denominators, both derived from the same trace.)
+
+### 4. Residual `error_detail` now names the field
+
+**Claim:** a schema rejection records the JSON pointer, so the named evidence path works without
+reading the payload.
+
+- `src/socius_engine/orchestrator/turn.py:471-474` appends `[json_pointer]` to the report message when
+  recording the rejection (`agents[].rejected_attempts[].error_detail`).
+- Test `test_schema_rejection_names_the_missing_field_in_error_detail`
+  (`tests/unit/test_x2_closeout.py:421`): a payload without the top-level `rationale` produces
+  `E_SCHEMA_MISSING_FIELD` and `"rationale" in error_detail` (`Field required [rationale]`), then
+  succeeds on the repair attempt.
+- Mutation (pointer removed): **1 failed**.
+- `ab-summary.json` `residual_missing_field` keeps `field: "rationale"` plus
+  `evidence_path` and `error_detail_after_fix: "Field required [rationale]"`. **The recorded B trace
+  predates the fix** and still shows the old `"Field required"` text; its excerpt shows
+  `action.rationale` and no top-level `rationale`. The diagnostic *content* of the recorded trace was
+  not rewritten — only checksums (see 5).
+
+### 5. Affected A/B traces regenerated after the digest fix
+
+The fix changes the checksum of every tick that has agents (the excluded field is now absent even when
+empty), so the old `recorded_digest` values no longer verify. Regeneration is checksum-only, by design:
+
+- `bench/ab_external.py:314` `--restamp <trace>`: parses each line with the current `TickReport`,
+  recomputes `deterministic_digest()` and rewrites **only** `recorded_digest` (compact
+  `separators=(",", ":")`, field order preserved). It refuses to touch any other field.
+- Counts: arm A **80 of 80** records changed, arm B **21 of 80**, B+S2 **79 of 80** (only ticks whose
+  agent reports carry the field change value).
+- `--assemble` (`:357`) calls `_trace_checks()` (`:342`) and records `digests_verified: true` per arm
+  under `digest_remediation.traces`.
+
+Verification on the final tree:
+
+```
+$ uv run socius replay benchmarks/results/external/ab-armA/demo-42/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 13 degraded), digests verified
+$ uv run socius replay benchmarks/results/external/ab-armB-final/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 0 degraded), digests verified
+$ uv run socius replay benchmarks/results/external/ab-armB-s2-final/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 5 degraded), digests verified
+```
+
+Why not a fresh provider run: TASKS X2-T3/T5.5 forbid re-sampling arm A, and a new arm-B sample would
+replace the measurement the auditor accepted in Round 32/33 with a different non-deterministic draw
+(and therefore change the thesis numbers and require a DOCX rebuild). The trace **content**, metrics
+and dialogue are unchanged; only the checksum was recomputed with the fixed function. This is stated in
+`ab-summary.json` under `digest_remediation` (`provider_resampled: false`, method).
+
+### 6. Housekeeping artefacts (needed because `src/`/`tests/` changed)
+
+- `benchmarks/results/summary.csv` — 30 rows, `commit=b6fdc5e29dd9d93523d39ba0421f2320ac87c9a7`,
+  `dirty=False`; `ablations/summary.csv` — 40 rows, same commit/flag. Deterministic columns are
+  unchanged (graphrag 718.7→799.7, vector 931.7→933.0, full 1125.0→1142.9 context tokens; activation
+  36.7/37.8 %).
+- `benchmarks/evidence/` — regenerated from truncated trace files (the runner appends, so the old
+  artefacts had accumulated 700 lines each). Now exactly **3 × 50** records, all replay-verified;
+  summary unchanged in substance (`digests_match=true`, `commands_match=true`,
+  `consistency_violations=0`, `degraded=[0,0,0]`, actions 24 SPEAK/28 WAIT/1 BEGIN/1 COMPLETE/1 MOVE).
+- **`benchmarks/scale.json` was not regenerated.** The X2-T5 change is on the S1 rejection/digest path;
+  the scale path uses `ScriptedInference`, never produces a rejection and does not digest a trace. A
+  rerun would only replace wall-clock columns quoted in thesis table 4.4 (and require a DOCX rebuild,
+  which is outside the implementer's authority). This is an explicit open question, not a silent skip.
+
+### 7. Commands and output (final tree `84985e5`)
+
+```
+uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q   → 249 passed in 2.14s
+uv run pytest tests/integration -o addopts="" -q                     → 45 passed in 14.39s
+uv run pytest tests/concurrency -o addopts="" -q                     → 6 passed in 32.03s
+uv run ruff check .                                                  → All checks passed!
+uv run ruff format --check .                                         → 136 files already formatted
+uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}
+                                                                     → Success: no issues (47 files)
+uv run python tools/audit_repo.py                                    → audit: 0 fail, 0 warn, 8 info
+git merge-base --is-ancestor main HEAD                               → rc=0
+git status --short                                                   → clean
+```
+
+Test suite run with `DOCKER_HOST=tcp://localhost:2375`,
+`TESTCONTAINERS_HOST_OVERRIDE=localhost` and `UV_CACHE_DIR=/tmp/pi-uv-cache2` (the repo `.runtime`
+cache is read-only in this sandbox). `socius bench`/`bench/evidence.py` ran against real
+`neo4j:5.26-community` testcontainers.
+
+### 8. Subagents used
+
+- `impl-tooling`, three dispatches, **git mechanics only** (staging/commit and `git merge main`), no
+  file edits: the implementer's sandbox profile can write only the worktree, while the main repo
+  `.git` is outside it (Seatbelt `EPERM` on `index.lock`). A subagent rooted at the repo root wrote
+  `.git`; the lead prepared and reviewed every diff and message. `TASKS.md`, `BACKLOG.md`,
+  `AUDIT_REPORT.md`, the README row, the thesis and the DOCX were not touched.
+
+### 9. Not done / decisions for the architect
+
+1. **Scale artefact:** see §6 — regenerate + update table 4.4 and rebuild the DOCX, or keep the
+   `ebbebbff` scale artefact with the rationale above. I did not edit the thesis/DOCX (hard rule).
+2. **Re-stamp vs fresh remote run:** if the auditor requires a new provider sample instead of a
+   checksum-only repair, that changes the B numbers and needs the thesis/DOCX update first; the
+   current tree keeps the audited sample.
+3. Arm A's exact shell line was not captured; the reconstructed command and its provenance are
+   recorded in `ab-summary.json` (the trace is the authoritative artefact).
