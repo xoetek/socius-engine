@@ -138,7 +138,7 @@ the second (process/README) closes at PASS. The X2-T3 row in the status table be
 # X2 (archived) — narrator wired, repair measured, 80-tick A/B closed
 
 Baseline for the "before" arm: `4386cac` (P0-2 event merge). X2 is **closed**: accepted in Round 41 and merged
-into `main` at `5b49a3e` (see the Round 41 acceptance record above). The branch recorded in the header carried
+into `main` at `5b49a3e` (see the Round 41 acceptance record in this archive). The branch recorded in the header carried
 the gate; the waiver in the Round-39 reconciliation remains the binding explanation of why arm B is the
 recorded `c0cf5d8` sample. The table below is the Round-32 snapshot, kept for provenance.
 
@@ -159,7 +159,7 @@ fixes), `6163b00`/`832abe0`/`10272bf`/`b7c2eef`/`05b969c` (T2b), `7cd4a24` (gate
 | **T2b** rejection diagnostics | `RejectedAttempt`, redaction, bound, digest exclusion; `system2_last_rejection`, histogram | `domain/diagnostics.py`, `domain/decision.py:282`, `.env.example:31-32`, `config/settings.py:56-57`, `run.py:90-102`; 12 tests in `test_rejection_diagnostics.py` | no `TraceWriter` round-trip test; `socius bench` not wired; single remaining `E_COMMIT_REJECTED` unexplained ← **T5.3** |
 | **T2c** S2 contract | hint only for `json_object`; `ACTION_PROPOSAL` refused; 30-tick `3/3` committed, 80-tick `7/8` | `orchestrator/synthesizer.py`, `validate_system2_proposal`; 4 tests | accepted proposal is not in the trace (counters only) ← **T5.1** |
 | **T2d** truncation/dedup | `finish_reason`/`completion_tokens`; budget retry; `E_TRUNCATED`; one rejection per attempt | `orchestrator/turn.py:418-445`, `inference/client.py:350-358`; `test_one_rejection_per_provider_attempt_after_parse_failure` | **no test** for the `finish_reason="length"` retry, `E_TRUNCATED`, or `payload_source` ← **T5.4** |
-| **T3** 80-tick A/B | 44.7 % → **22.7 %** repairs, 16 → 0 degraded, 0 `E_TASK_ILLEGAL_TRANSITION`, 1 task closed | `benchmarks/results/external/ab-summary.json` (tracked); Round 39 verification | **Superseded by the Round 39 waiver** at the top of this file: B is the recorded `c0cf5d8` sample (checksum restamp; `src/` diff is digest + `error_detail` pointer only) and the final-tree rerun is recorded as aborted. Fresh run on a pinned model → D16 |
+| **T3** 80-tick A/B | 44.7 % → **22.7 %** repairs, 16 → 0 degraded, 0 `E_TASK_ILLEGAL_TRANSITION`, 1 task closed | `benchmarks/results/external/ab-summary.json` (tracked); Round 39 verification | **Superseded by the Round 39 waiver** in the Round-39 reconciliation in this archive: B is the recorded `c0cf5d8` sample (checksum restamp; `src/` diff is digest + `error_detail` pointer only) and the final-tree rerun is recorded as aborted. Fresh run on a pinned model → D16 |
 | **T4** housekeeping | artefacts re-stamped at `10632db` (`dirty=false`), `make audit` clean | `benchmarks/results/summary.csv`, `ablations/summary.csv`, `scale.json`; audit INFO "only docs/artefacts changed since" | thesis ch. 5 §5.7 still quotes the **30-tick** run (6 turns, 50 % repairs) and has no A/B; ch. 4 has no A/B; no README X2 row ← **T5.6** |
 
 The earlier `44.7 % → 13.6 %` figure (Round 30) is **superseded** by Round 32 and must not be cited.
@@ -338,7 +338,7 @@ with the exact error; do not silently degrade.
 
 **Status:** Round 39 accepted the A/B numbers (44.7 % → 22.7 %, 0 degraded, 1 task closed, B beats A) and the
 `E_STALE_SNAPSHOT` reporting (`stale_snapshot=3`, ticks 12/31/71). The “arm B must be a run of the close-out
-tree” clause is **waived** in the Round 39 reconciliation at the top of this file: B is the recorded `c0cf5d8`
+tree” clause is **waived** in the Round 39 reconciliation in the Round-39 reconciliation in this archive: B is the recorded `c0cf5d8`
 sample from a behaviourally identical tree, and the final-tree rerun is recorded as aborted. A fresh run on a
 pinned model moves to the D16 gate.
 
@@ -426,7 +426,7 @@ existed in T1/T2/T2b/T2c/T2d/T3/T4 or is a test for code already in the tree.
   (id/kind/excerpt), tick durations vs B, and `E_STALE_SNAPSHOT` (parked as D15, not fixed here).
 
 **Waived (architect, Round 39):** the “rerun arm B to 80 ticks at the final tree” clause is replaced by the
-recorded `c0cf5d8` sample under the waiver at the top of this file. Everything else in this section stands
+recorded `c0cf5d8` sample under the waiver in the Round-39 reconciliation in this archive. Everything else in this section stands
 (full 40-char provenance per arm, the residual field named in `error_detail` — now reachable through
 `benchmarks/evidence/postfix-rationale/trace.jsonl`, the dialogue excerpt, and the B+S2 confirmation). The
 fresh run, the pinned model and the closed transport diagnostics move to the D16 gate.

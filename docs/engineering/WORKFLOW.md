@@ -218,10 +218,17 @@ creating one outside its role.
 `TASKS.md` is the **contract and active gate identity**, not a live heartbeat. It carries:
 
 ```text
-Gate: <id>
-Worktree / Branch: <active path>
-Lifecycle: planned | implementing | audit-requested | accepted | cleanup | cleanup-audit | merged
+Gate: <id>              # or "<id> (merged)" once it is closed
+Worktree: <active path>  # "none — merged at <sha> and removed" when closed
+Branch: <branch>
+Contract root: main       # where TASKS.md and BACKLOG.md live
+Evidence root: <worktree>  # where AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT live
+Lifecycle: planned | implementing | audit-requested | accepted | cleanup | cleanup-audit | merged | blocked
 ```
+
+`scripts/gate-root.sh` parses only `Gate:`, `Worktree:`, `Branch:` and `Lifecycle:` and resolves the
+contract from `main`. The two `root` lines are documentation for the roles — keep them consistent with
+`Worktree:`, but do not rely on a script reading them.
 
 Only the **architect** (or the human owner) changes `Lifecycle`, and only at boundaries. It may be
 stale while an implementer or cleaner is working; that is not a failure. The authoritative execution
