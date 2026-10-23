@@ -12,7 +12,7 @@ Odpowiedź na pierwsze pytanie badawcze dotyczy precyzji odzyskiwania wiedzy. Ar
 
 Odpowiedź na drugie pytanie badawcze dotyczy odporności na zatrucie wiedzy. Rozdzielenie prawdy świata i przekonań oraz brama transakcyjna tworzą mechanizm, w którym twierdzenie modelu może stać się wyłącznie przekonaniem, a nie faktem świata. Testy wstrzyknięcia błędnej wiedzy z podrozdziału 4.7.7 sprawdzają, czy przygotowane odpowiedzi są odrzucane, a graf pozostaje niezmieniony. Testy wstrzyknięcia błędnej wiedzy są wykonywane przez `socius consistency-check` na grafie po uruchomieniu: w czystym świecie wszystkie 14 reguł zwraca zero naruszeń, a po celowym uszkodzeniu (usunięcie krawędzi `LOCATED_IN`, usunięcie `visibility`) polecenie kończy się kodem 5 i wskazuje regułę (C05, C12). Wstrzyknięcie twierdzenia modelu pozostaje `truth='claim'`; promocja do prawdy świata wymaga jawnej akcji orkiestratora z dowodem. **Ograniczenie:** nie przeprowadzono serii z sędzią LLM, więc liczby z tabeli 4.6 obejmują wyłącznie reguły deterministyczne.
 
-Odpowiedź na trzecie pytanie badawcze dotyczy skali. Selektywna aktywacja i przetwarzanie wsadowe zostały zaprojektowane tak, aby liczba wywołań modelu rosła wolniej niż liczba agentów, ponieważ większość zachowań jest realizowana deterministycznie. Pomiary dla 50, 200 i 1000 agentów wykonano w podrozdziale 4.7.5 (`bench/scale.py`, artefakt `benchmarks/scale.json`, znacznik commita i flaga `dirty=false` w każdym wierszu): 1000 agentów × 100 przebiegów zakończyło się w **248,5 s** przy **10,9 %** agentów aktywnych na turę, **109,4** wywołań modelu na turę (limit 160) i **0** turach zdegradowanych; dla 200 agentów 47,8 s przy 11,2 %, a dla 50 agentów 14,3 s przy 11,2 %. Cel ≤ 30 min został zatem osiągnięty, ale **przy zastępczym, deterministycznym modelu** (bez rzeczywistej inferencji): pomiar obejmuje koszt orkiestracji i grafu, nie opóźnienie modelu.
+Odpowiedź na trzecie pytanie badawcze dotyczy skali. Selektywna aktywacja i przetwarzanie wsadowe zostały zaprojektowane tak, aby liczba wywołań modelu rosła wolniej niż liczba agentów, ponieważ większość zachowań jest realizowana deterministycznie. Pomiary dla 50, 200 i 1000 agentów wykonano w podrozdziale 4.7.5 (`bench/scale.py`, artefakt `benchmarks/scale.json`, znacznik commita i flaga `dirty=false` w każdym wierszu): 1000 agentów × 100 przebiegów zakończyło się w **259,1 s** przy **9,8 %** agentów aktywnych na turę, **98,2** wywołań modelu na turę (limit 160) i **0** turach zdegradowanych; dla 200 agentów 50,1 s przy 9,8 %, a dla 50 agentów 14,3 s przy 9,1 %. Cel ≤ 30 min został zatem osiągnięty, ale **przy zastępczym, deterministycznym modelu** (bez rzeczywistej inferencji): pomiar obejmuje koszt orkiestracji i grafu, nie opóźnienie modelu.
 
 Odpowiedź na czwarte pytanie badawcze dotyczy opóźnienia pojedynczej decyzji. Model lokalny w kwantyzacji 4-bitowej z dekodowaniem ograniczonym gramatyką jest uruchamiany z parametrami deterministycznymi i rozgrzewany przed pomiarem, co ogranicza wariancję. **Pomiaru nie wykonano.** W środowisku, w którym prowadzono prace, nie było ani serwera inferencji (porty 8080/8081 nieosiągalne), ani karty graficznej z pamięcią VRAM możliwą do zmierzenia; nie wygenerowano więc percentyli TTFT ani zużycia VRAM. Zgodnie z zasadą nieprzedstawiania niezmierzonych wartości, WN_01 i WN_02 pozostają **niezweryfikowane**, a rozdział 4.5 opisuje mechanizm (trzy fazy budżetu: nagłówki, pierwszy token, ogon generacji) i instrumentację, nie wynik. Weryfikacja wymaga uruchomienia profilu referencyjnego na sprzęcie opisanym w podrozdziale 4.7.2.
 
@@ -82,9 +82,51 @@ wymagania czasu odpowiedzi; wariant zdalny należy traktować jako funkcjonalny,
 Eksperyment jest odtwarzalny poleceniem `uv run python bench/external_pilot.py --ticks 10`, a wynik
 znajduje się w `benchmarks/results/external/pilot.json`.
 
-Uzupełniająco uruchomiono pełny potok (`socius run --ticks 30`, trzy agenty) na tym samym
-dostawcy, aby sprawdzić zachowanie po poprawkach kontekstu: 6 tur, **0 tur zdegradowanych**, 3 tury
-wymagały jednej naprawy, 10 zdarzeń kontekstu w promptach (rozmowa jest stanowa), 351 tokenów
-kontekstu średnio, TTFT p50 2 673 ms / p95 3 163 ms. Pozostałe błędy to dwa nieznane typy akcji i
-jedno nielegalne przejście zadania — wynik jest zapisany w
-`benchmarks/results/external/pipeline-run.json`.
+**Pomiar A/B (80 ticków).** Aby zmierzyć wpływ poprawek deterministycznych na odsetek napraw,
+wykonano dwie odsłony po 80 ticków: trzy agenty, scenariusz `demo-42`, ziarno 42, świeży graf przed
+każdą odsłoną (`reset_verified=true`), budżet kontekstu 1200 tokenów, System 2 **wyłączony w obu
+odnogach**. Odnoga A to commit `4386cac` i nie była próbkowana ponownie; odnoga B to stan X2-T5
+(`c0cf5d8`, `dirty=false`). Pełny zapis poleceń, commitów i metryk znajduje się w
+`benchmarks/results/external/ab-summary.json` oraz w `ab-armB-final/summary.json`.
+
+Tabela 5.1. Porównanie A/B na dostawcy zdalnym (80 ticków, jedno ziarno)
+| Metryka | A (`4386cac`) | B (X2-T5) |
+|---|---|---|
+| Tury | 38 | 22 |
+| Tury zdegradowane | 16 | **0** |
+| Naprawy (próby > 1) | 17 (44,7 %) | **5 (22,7 %)** |
+| `E_UNKNOWN_ACTION` | 17 | **0** |
+| `E_TASK_ILLEGAL_TRANSITION` | 12 | **0** |
+| `E_JSON_PARSE` | 0 | 3 |
+| `E_SCHEMA_MISSING_FIELD` | 0 | 2 |
+| Akcje | 17 SPEAK, 20 WAIT, 1 BEGIN | 14 SPEAK, 5 WAIT, 2 BEGIN, **1 COMPLETE** |
+| Zamknięte zadania | 0 | **1** |
+| Zdarzenia w kontekście (zachowane / odrzucone) | 135 / 48 | 120 / 11 |
+| Tokeny kontekstu (maks.) | 1196 | 1199 |
+| TTFT p50 / p95 [ms] | 2396 / 4080 | 2749 / 4943 |
+
+Odnoga B obniża odsetek napraw z 44,7 % do 22,7 %, eliminuje tury zdegradowane i zamyka zadanie,
+zachowując stanową rozmowę. **Nie jest to wynik poniżej 10 %** i taki wniosek nie jest tu stawiany.
+Pozostałe pięć napraw ma dwa źródła. Trzy to `E_JSON_PARSE`: odpowiedź dostawcy została urwane w
+środku napisu, a strumień nie zgłosił `finish_reason` (urwanie transportowe, nie limit tokenów;
+ścieżka `finish_reason="length"` z ponowieniem większego budżetu jest pokryta testem). Dwie to
+`E_SCHEMA_MISSING_FIELD`: model pominął najwyższego poziomu pole `rationale`, wkładając uzasadnienie
+tylko do `action.rationale`; kontrakt w promptcie pokazuje to pole, ale nie mówi wprost, że jest
+obowiązkowe — poprawka jest odłożona (D16), a nie wykonana w tej bramie. Pomiar obejmuje jedno ziarno
+i niedeterministycznego dostawcę, więc jest porównaniem kierunkowym, a nie estatystycznym.
+
+Rozmowa pozostaje stanowa w obu odnogach, a w B wątek Kael–Barris konsekwentnie odwołuje się do
+poprzednich linii: „Barris, słyszałem cię przy ludziach…” (t48) nawiązuje do propozycji Barrisa z t47,
+„tick pięćdziesiąty piąty minął…” (t58) egzekwuje termin wyznaczony w t48, a t67 zamyka wątek
+stwierdzeniem „uznaję dług za niespłacony”. To ta sama rozmowa, nie monolog.
+
+**Konfirmacja z Systemem 2 (80 ticków, poza A/B).** Osobny przebieg B z włączonym narratorem
+wykonał 80 ticków i odnotował `system2_calls=8`, `system2_skipped=72`, `system2_committed=8`,
+`system2_rejected=0`, `system2_errors=0`. Osiem propozycji trafiło do grafu przez bramę
+transakcyjną, m.in. `3f7c1a52-9b4e-4d1e-8a6f-2c5d0b7e9a13` (`REFLECTION`, tick 0) i
+`7c1e4b2a-93d5-4f60-b8a1-2e5d9c3f0a17` (`RELATIONSHIP_DELTA`, tick 30); każda jest widoczna w
+śladzie jako `system2_last_committed`. Czas ticku nie zależy od narratora: średnia/maksimum
+1461/14 312 ms w B+S2 wobec 2079/28 565 ms w B. Pięć z 20 tur wymagało naprawy z powodu treści
+agenta (`E_CYPHER_LEAK` 2, `E_REF_UNKNOWN_NODE` 1, `E_SCHEMA_MISSING_FIELD` 2), nie z powodu
+opóźnienia S2. Konkurencja zapisów S2 z turami agentów pozostaje odłożona (D15); w tym przebiegu nie
+wystąpił `E_STALE_SNAPSHOT`. Artefakt: `benchmarks/results/external/ab-armB-s2-final/summary.json`.
