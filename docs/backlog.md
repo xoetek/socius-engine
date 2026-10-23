@@ -122,23 +122,62 @@ invalidate the event-memory evidence and the A/B.
 
 ---
 
-## D8 — Interactive frontend
+## D8 — Human interaction mode (talk to / possess an NPC)
 
-**Idea:** `socius chat` (CLI), a FastAPI + WebSocket server, or an external adapter for a game client.
+**Idea:** let a human be a first-class participant, not just a spectator:
 
-**Why parked:** it is new surface area and needs a stable conversation/memory model (D7); it would
-also compete with the 80-tick A/B for time.
+- **Talk to an NPC** — the human sends a message to a chosen NPC; it enters the world as a
+  `dialogue` event with a human actor, and the NPC perceives/answers it on its next turn.
+- **Possess an NPC** — the human takes over one agent (`a:kael`) and issues the same typed actions
+  (`SPEAK_TO`, `MOVE_TO`, `BEGIN_TASK`, …) through the normal validator/gatekeeper path.
+- **Direct messages / private speech** — a visibility scope for one-to-one conversation, instead of
+  every line being `PUBLIC`.
+- **Interrupt / async input** — input may arrive between ticks, during a tick, or while the NPC is
+  waiting; the engine must decide whether it is queued for the next tick or can interrupt.
+- **Spectator mode** — read-only view of events, beliefs and state; no write authority.
 
-**Prerequisites:** D7; a decision on session ownership and write authority.
+**Why parked:** P0-2 event injection just stabilized; private visibility and human-authored events
+need a conversation model (D7), and synchronous human input changes the tick/latency contract. It
+would also contaminate the 80-tick A/B.
+
+**Prerequisites:** X2 accepted; D7; a decision on whether a human is a special `Agent` or a separate
+`Player` entity; an input queue and authority model.
+
+**Open questions:** can a human speak for an NPC while the NPC's LLM turn is in flight? Are human
+messages public by default? How are they rendered in memory/prompt? What stops a human from issuing
+actions the NPC could not take? Is there a “god mode” (explicitly not in scope) or only in-world
+affordances?
 
 ---
 
-## D9 — Multi-frontend / multi-user
+## D9 — Multiple frontends and clients
 
-**Idea:** fan-out one writer to many viewers, isolated sessions per user, or a shared graph with
-multiple humans. Needs rules for write contention, visibility and who owns an agent.
+**Idea:** one engine, several frontends at the same time — CLI, web UI, game client, spectator
+view — with a defined contract for each:
 
-**Why parked:** all of D7/D8 must be settled first; shared-graph multi-user changes the SSoT model.
+- **Fan-out** — one writer/tick loop, many read-only views (WebSocket/SSE event stream, snapshot API).
+- **Command ingress** — clients submit intents; the server validates, queues and commits them; no
+  client writes Neo4j directly.
+- **Session/agent binding** — which frontend controls which agent; one writer per agent; avoid two
+  clients issuing competing actions for the same NPC.
+- **Shared vs isolated worlds** — one shared graph with multiple humans, or separate sessions with
+  separate graphs; state the isolation boundary explicitly.
+- **Presence and visibility** — who can see which events, private conversations, spectator views.
+- **Backpressure and ordering** — slow clients must not stall the tick; inputs need idempotency keys,
+  ordering and a clear “accepted / rejected / deferred” response.
+- **Recovery** — reconnect, replay from a cursor, snapshot + event stream; no lost or duplicated
+  actions.
+- **Auth/identity** — a client identity separate from an agent identity; a spectator is not an agent.
+
+**Why parked:** all of D7/D8 must be settled first; multi-client write contention and shared-graph
+multi-user change the SSoT/authority model. It is new surface area, not an X2 repair.
+
+**Prerequisites:** D7, D8; an API/transport decision (CLI only vs FastAPI/WebSocket vs adapter
+protocol); a concurrency/authority design.
+
+**Open questions:** is the first frontend a game adapter or a text chat? Does one human own one agent
+or can they switch? Are sessions single-writer or collaborative? How does a client see a tick that
+is still committing? What is the public/private event contract?
 
 ---
 
