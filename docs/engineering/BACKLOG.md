@@ -466,7 +466,11 @@ without a separate gate.
 - **README wording (auditor-owned).** `README.md:3` and `README.md:16` still describe the core as
   “deterministic multi-agent orchestration core” without scoping; align them with the contract above.
 - **DOCX rebuild.** `docs/thesis/ch3.md` (§3.4) and `docs/thesis/ch5.md` (§5.1) were scoped on
-  2026-10-23; the DOCX is now older than the Markdown and must be rebuilt at the X2 close-out (X2-T5.6).
+  2026-10-23; the DOCX is now older than the Markdown and must be rebuilt at the X2 close-out (X2-T5.6)
+  with `python3 tools/pages_to_docx.py "docs/thesis/praca inzynierska Marcin Nisio.pages"
+  "docs/thesis/praca inzynierska Marcin Nisio.docx"` (verified: 346 blocks, 5 figures, ~0.15 s). Run it on
+  the **merged** tree, not before the merge: the X2 branch already carries its own rebuilt binary, so a
+  rebuild on `main` first would only produce a binary conflict.
 - **Aligned in this pass (2026-10-23):** `docs/engineering/ARCHITECTURE.md` (§1.2 deliverable row, §1.2
   adapter bullet, §3.1 principle 2), `docs/engineering/architecture/part2-orchestrator.md` (§1.3, §4.7
   step 5, test matrix), `docs/guides/RUN_GUIDE.md` (replay comment), `docs/thesis/ch3.md` §3.4,
