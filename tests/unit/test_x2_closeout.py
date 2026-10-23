@@ -456,28 +456,42 @@ def test_system2_last_committed_is_not_replay_state():
 
 
 async def test_tick_engine_copies_the_accepted_proposal_into_the_trace(tmp_path):
-    """X2-T5.1 producer path: synthesizer -> TickReport -> JSONL, not a hand-built report."""
-    from socius_engine.orchestrator import EventQueue, TickEngine
+    """X2-T5.1 producer path: a committing synthesizer -> TickReport -> JSONL."""
+    import asyncio
+
+    from socius_engine.orchestrator import EventQueue, MemorySynthesizer, TickEngine
     from socius_engine.simulation import NullAdapter
     from socius_engine.telemetry import TraceWriter
 
-    class _AcceptedSynth:
-        calls = 1
-        skipped = 0
-        last_error = None
-        last_rejection = None
-        last_committed = "3f7c1a52-0000-4000-8000-000000000000 kind=REFLECTION summary=Kael"
+    class _S2Repo:
+        async def ego_subgraph(self, *_a, **_k):
+            return GraphContext(
+                root_key="kael",
+                tick=0,
+                depth=2,
+                graph_version=0,
+                nodes=(GraphNode(key="f_1", label="Fact", props={"truth": "objective"}),),
+                edges=(),
+                lock_tokens={},
+            )
 
+    class _CommittingGate:
         def __init__(self) -> None:
-            self.committed = [object()]
-            self.rejected: list[str] = []
-            self.errors: list[BaseException] = []
-            self.rejection_reasons: dict[str, int] = {}
+            self.calls = 0
 
-        def maybe_spawn(self, tick, *, agent_key):
-            assert agent_key == "kael"
-            return None
+        async def commit_turn(self, ctx, decision, **_kw):
+            self.calls += 1
 
+    gate = _CommittingGate()
+    synth = MemorySynthesizer(
+        repository=_S2Repo(),  # type: ignore[arg-type]
+        gatekeeper=gate,  # type: ignore[arg-type]
+        inference=MockInference(
+            [json.dumps({"kind": "REFLECTION", "summary": "Kael nosi dług.", "scope": "AGENT"})]
+        ),
+        session_id="s",
+        every_n_ticks=5,
+    )
     path = tmp_path / "trace.jsonl"
     trace = TraceWriter(path)
     engine = TickEngine(
@@ -487,14 +501,24 @@ async def test_tick_engine_copies_the_accepted_proposal_into_the_trace(tmp_path)
         session_seed=42,
         agents=["kael"],
         session_id="s",
-        synthesizer=_AcceptedSynth(),
+        synthesizer=synth,
     )
-    report = await engine.run_tick(0)
+    await engine.run_tick(0)
+    for _ in range(100):  # the synthesizer is spawned, never awaited by the tick
+        if synth.last_committed is not None:
+            break
+        await asyncio.sleep(0.01)
+    assert gate.calls == 1
+    assert synth.last_committed is not None
+
+    # Tick 1 is off-cadence: it must copy the stored proposal, not spawn a second call.
+    report = await engine.run_tick(1)
     trace.close()
 
-    assert report.system2_last_committed == _AcceptedSynth.last_committed
-    stored = json.loads(path.read_text(encoding="utf-8").strip())
-    assert stored["system2_last_committed"] == _AcceptedSynth.last_committed
+    assert report.system2_last_committed == synth.last_committed
+    assert "kind=REFLECTION" in report.system2_last_committed
+    stored = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
+    assert stored["system2_last_committed"] == synth.last_committed
     assert stored["system2_committed"] == 1
 
 
