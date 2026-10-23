@@ -83,12 +83,14 @@ notification applet once:
 scripts/build-notifier-app.sh
 ```
 
-It creates `~/.pi/agent/SociusNotify.app` with `.pi/assets/socius-icon.png`; the extension uses that
-applet first. `terminal-notifier` is only a fallback (its 3.x release no longer supports `-appIcon`),
-and `osascript` is the final fallback with the default icon. Override the applet with
-`PI_NOTIFY_APPLET`; the icon source with `PI_NOTIFY_ICON` when building. It skips subagent children
-(`PI_SUBAGENT_AGENT`) so `impl-*` workers do not spam you. The extension is project-local, so the
-repository must be trusted. On first use macOS asks for notification permission for `SociusNotify`.
+It creates `~/.pi/agent/SociusNotifier.app` from the installed terminal-notifier bundle, with the π
+icon and a unique bundle id. The extension uses that native app first; an AppleScript applet
+`~/.pi/agent/SociusNotify.app` is the fallback, and plain `terminal-notifier`/`osascript` is the last
+resort. (`terminal-notifier` 3.x no longer supports `-appIcon`; the icon must come from the app bundle.)
+Override the applet with `PI_NOTIFY_APPLET` and the icon source with `PI_NOTIFY_ICON` when building.
+It skips subagent children (`PI_SUBAGENT_AGENT`) so `impl-*` workers do not spam you. The extension is
+project-local, so the repository must be trusted. On first use macOS asks for notification permission
+for `SociusNotifier`.
 
 ## Blackboard files — one writer each
 

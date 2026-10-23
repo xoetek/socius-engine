@@ -49,6 +49,10 @@ function soundNotify(role: string): void {
   }
 }
 
+const DEFAULT_NATIVE_NOTIFIER = join(
+  homedir(),
+  ".pi/agent/SociusNotifier.app/Contents/MacOS/terminal-notifier",
+);
 const DEFAULT_APPLET = process.env.PI_NOTIFY_APPLET || join(homedir(), ".pi/agent/SociusNotify.app");
 const NOTIFIER_CANDIDATES = [
   "/opt/homebrew/bin/terminal-notifier",
@@ -81,8 +85,20 @@ function terminalNotifierNotify(title: string, body: string): void {
 function desktopNotify(title: string, body: string): void {
   if (process.platform !== "darwin") return;
 
-  // The applet bundle carries the custom icon. terminal-notifier 3.x removed
-  // -appIcon, so it is only a no-icon fallback.
+  // Preferred: a custom copy of terminal-notifier.app with our icon and bundle id.
+  if (existsSync(DEFAULT_NATIVE_NOTIFIER)) {
+    execFile(
+      DEFAULT_NATIVE_NOTIFIER,
+      ["-title", title, "-message", body],
+      (error) => {
+        if (error) terminalNotifierNotify(title, body);
+      },
+    );
+    return;
+  }
+
+  // Fallback: AppleScript applet with the custom icon (sender is applet when launched
+  // as an app; through plain osascript the system may use its own icon).
   if (existsSync(DEFAULT_APPLET)) {
     execFile("osascript", [DEFAULT_APPLET, title, body], (error) => {
       if (error) terminalNotifierNotify(title, body);
