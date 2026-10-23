@@ -15,9 +15,11 @@ from uuid import UUID, uuid4
 
 from ..domain import (
     AgentDecision,
+    RejectedAttempt,
     System2Proposal,
     ValidatedAction,
     ValidatedTurn,
+    summarise_payload,
 )
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
@@ -72,6 +74,8 @@ class MemorySynthesizer:
         every_n_ticks: int = 10,
         facts_threshold: int = 20,
         context_builder: ContextBuilder | None = None,
+        capture_rejections: bool = False,
+        rejection_excerpt_chars: int = 0,
     ) -> None:
         self.repository = repository
         self.gatekeeper = gatekeeper
@@ -87,6 +91,11 @@ class MemorySynthesizer:
         self.committed: list[System2Proposal] = []
         self.rejected: list[str] = []
         self.errors: list[str] = []
+        self.rejection_reasons: dict[str, int] = {}
+        self.last_rejection: RejectedAttempt | None = None
+        self.last_error: str | None = None
+        self.capture_rejections = capture_rejections
+        self.rejection_excerpt_chars = rejection_excerpt_chars if capture_rejections else 0
 
     def should_run(self, tick: int, *, new_facts: int = 0) -> bool:
         if tick <= self._last_tick:
@@ -131,29 +140,35 @@ class MemorySynthesizer:
         evidence = tuple(n.key for n in ctx.nodes if n.label in {"Fact", "Event"})[:16]
 
         built = self.builder.build(ctx, agent_key=agent_key, mode="S2")
-        outcome = await self.inference.generate(
-            [
-                {"role": "system", "content": S2_SYSTEM_PROMPT},
-                {"role": "user", "content": built.text},
-            ],
-            json_schema=System2Proposal.model_json_schema(mode="validation"),
-            seed=tick,
-        )
+        try:
+            outcome = await self.inference.generate(
+                [
+                    {"role": "system", "content": S2_SYSTEM_PROMPT},
+                    {"role": "user", "content": built.text},
+                ],
+                json_schema=System2Proposal.model_json_schema(mode="validation"),
+                seed=tick,
+            )
+        except Exception as exc:
+            self._reject(1, type(exc).__name__, str(exc), None)
+            return None
         try:
             raw = json.loads(outcome.content)
         except json.JSONDecodeError:
-            self.rejected.append("E_JSON_PARSE")
+            self._reject(1, "E_JSON_PARSE", "proposal is not valid JSON", outcome.content)
             return None
 
         # Evidence policy: if the model names evidence it must resolve in the snapshot; a model
         # that names none is attributed to the snapshot evidence the reflection was built from.
         claimed = tuple(str(k) for k in (raw.get("evidence_keys") or ()))
         if claimed and not self._evidence_resolves(claimed, ctx):
-            self.rejected.append("E_EVIDENCE_UNRESOLVED")
+            self._reject(
+                1, "E_EVIDENCE_UNRESOLVED", "evidence keys are not in the snapshot", outcome.content
+            )
             return None
         proposal, error = validate_system2_proposal(raw, evidence_keys=claimed or evidence)
         if proposal is None:
-            self.rejected.append(error or "E_UNKNOWN")
+            self._reject(1, error or "E_UNKNOWN", "proposal failed schema/policy", outcome.content)
             return None
 
         # Commit through the gatekeeper using the S2 reflection action — never a direct write.
@@ -171,12 +186,24 @@ class MemorySynthesizer:
                 ctx, decision, actions=validated_actions_for(proposal)
             )
         except Exception as exc:
-            self.rejected.append(f"E_COMMIT_REJECTED: {type(exc).__name__}")
+            self._reject(1, "E_COMMIT_REJECTED", f"gatekeeper: {type(exc).__name__}", None)
             return None
 
         proposal = proposal.model_copy(update={"status": "VALIDATED"})
         self.committed.append(proposal)
         return proposal
+
+    def _reject(self, attempt: int, code: str, detail: str, payload: str | None) -> None:
+        """Record why an S2 proposal was refused (X2-T2b), with a redacted excerpt when enabled."""
+        self.rejected.append(code)
+        self.rejection_reasons[code] = self.rejection_reasons.get(code, 0) + 1
+        self.last_error = f"{code}: {detail}"
+        self.last_rejection = RejectedAttempt(
+            attempt=attempt,
+            error_code=code,
+            error_detail=detail[:400],
+            **summarise_payload(payload, excerpt_chars=self.rejection_excerpt_chars),
+        )
 
     @staticmethod
     def _evidence_resolves(keys: tuple[str, ...], ctx: GraphContext) -> bool:

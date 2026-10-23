@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     ttft_budget_ms: int = 1500
     consistency_interval: int = 10
 
+    # Rejection diagnostics (X2-T2b): off by default, excerpts bounded and redacted
+    capture_rejections: bool = False
+    rejection_excerpt_chars: int = Field(2048, ge=0, le=8192)
+
     # Runtime
     trace_dir: str = "traces/"
     run_seed: int = 42

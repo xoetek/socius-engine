@@ -1,0 +1,101 @@
+"""Bounded, redacted diagnostics for rejected model attempts (X2-T2b).
+
+A rejection without evidence is not diagnosable: "59 rejected" tells you nothing. Each failed attempt
+is recorded as a :class:`RejectedAttempt` with the error, a hash and byte count of the **raw** payload,
+and — only when explicitly enabled — a redacted, truncated excerpt.
+
+Defaults are deliberately conservative: no excerpt, secrets never stored, and every diagnostic field
+is excluded from ``TickReport.deterministic_digest()`` so replay stability is unaffected.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+__all__ = [
+    "RejectedAttempt",
+    "redact",
+    "payload_digest",
+    "summarise_payload",
+    "DEFAULT_EXCERPT_CHARS",
+    "MAX_EXCERPT_CHARS",
+]
+
+DEFAULT_EXCERPT_CHARS = 2048
+MAX_EXCERPT_CHARS = 8192
+
+# Anything that could carry a credential. Redaction runs before truncation, on raw text only.
+_REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._\-]{8,}"), "Bearer [REDACTED]"),
+    (re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"), "sk-[REDACTED]"),
+    (re.compile(r"\bAKIA[0-9A-Z]{12,}\b"), "[REDACTED-AWS-KEY]"),
+    (
+        re.compile(
+            r"(?i)\b(api[_-]?key|token|secret|password|authorization)\b\s*[:=]\s*[\"']?[^\s\"',}]{4,}"
+        ),
+        r"\1=[REDACTED]",
+    ),
+)
+
+
+def redact(text: str) -> str:
+    """Remove credential-shaped substrings from an excerpt."""
+    redacted = text
+    for pattern, replacement in _REDACTIONS:
+        redacted = pattern.sub(replacement, redacted)
+    return redacted
+
+
+def payload_digest(text: str) -> tuple[str, int]:
+    """SHA-256 and byte count of the **raw** payload (never of the redacted excerpt)."""
+    raw = text.encode("utf-8", errors="replace")
+    return hashlib.sha256(raw).hexdigest(), len(raw)
+
+
+def summarise_payload(text: str | None, *, excerpt_chars: int) -> dict[str, Any]:
+    """Build the diagnostic fields for one raw payload.
+
+    ``excerpt_chars=0`` (the default) stores no excerpt at all; the hash and byte count always
+    describe the raw content so a payload can be identified without storing it.
+    """
+    if not text:
+        return {
+            "payload_sha256": None,
+            "payload_bytes": 0,
+            "payload_excerpt": None,
+            "truncated": False,
+        }
+    digest, size = payload_digest(text)
+    if excerpt_chars <= 0:
+        return {
+            "payload_sha256": digest,
+            "payload_bytes": size,
+            "payload_excerpt": None,
+            "truncated": size > 0,
+        }
+    bounded = max(0, min(int(excerpt_chars), MAX_EXCERPT_CHARS))
+    excerpt = redact(text[:bounded])
+    return {
+        "payload_sha256": digest,
+        "payload_bytes": size,
+        "payload_excerpt": excerpt,
+        "truncated": size > bounded,
+    }
+
+
+class RejectedAttempt(BaseModel):
+    """One failed model attempt (parse, validation, transport or gatekeeper rejection)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    attempt: int = Field(ge=1)
+    error_code: str
+    error_detail: str = Field(max_length=400)
+    payload_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    payload_bytes: int = Field(default=0, ge=0)
+    payload_excerpt: str | None = None
+    truncated: bool = False

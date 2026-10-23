@@ -216,6 +216,11 @@ class TickEngine:
                 "system2_committed": self.system2_committed,
                 "system2_rejected": self.system2_rejected,
                 "system2_errors": self.system2_errors,
+                "system2_last_error": getattr(self.synthesizer, "last_error", None),
+                "system2_rejection_reasons": dict(
+                    getattr(self.synthesizer, "rejection_reasons", {})
+                ),
+                "system2_last_rejection": getattr(self.synthesizer, "last_rejection", None),
             }
         )
         self.trace.write(report)

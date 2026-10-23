@@ -87,6 +87,8 @@ def run(
                     session_id=f"run:{seed}",
                     every_n_ticks=max(1, system2_every),
                     context_builder=ContextBuilder(budget_tokens=S2_BUDGET),
+                    capture_rejections=settings.capture_rejections,
+                    rejection_excerpt_chars=settings.rejection_excerpt_chars,
                 )
             runner = TurnRunner(
                 retriever=GraphRAGRetriever(repo),
@@ -96,6 +98,8 @@ def run(
                 context_builder=ContextBuilder(budget_tokens=settings.max_context_tokens),
                 session_id=f"run:{seed}",
                 depth=depth,
+                capture_rejections=settings.capture_rejections,
+                rejection_excerpt_chars=settings.rejection_excerpt_chars,
             )
             engine = TickEngine(
                 adapter=env,

@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .actions import AgentAction, MemoryProposal, NonEmpty
+from .diagnostics import RejectedAttempt
 from .enums import CognitiveState, JsonValue
 
 __all__ = [
@@ -140,6 +141,8 @@ class AgentTurnReport(BaseModel):
     structured_mode: str | None = None
     # Prompt facts (P2-7): hash, truncation, event accounting, transport attempts
     prompt_hash: str | None = None
+    # bounded, redacted diagnostics for each failed attempt (X2-T2b); not replay state
+    rejected_attempts: tuple[RejectedAttempt, ...] = ()
     context_truncated: bool = False
     events_kept: int = 0
     events_dropped: int = 0
@@ -273,6 +276,9 @@ class TickReport(BaseModel):
     system2_committed: int = 0
     system2_rejected: int = 0
     system2_errors: int = 0
+    system2_last_error: str | None = None
+    system2_rejection_reasons: dict[str, int] = Field(default_factory=dict)
+    system2_last_rejection: RejectedAttempt | None = None
     batch_ids: tuple[str, ...] = ()
     tick_duration_ms: int = 0
     commands: tuple[DispatchCommand, ...] = ()
@@ -303,6 +309,11 @@ class TickReport(BaseModel):
                 "tick_duration_ms",
                 "stage_ms",
                 "recorded_digest",
+                # diagnostics are observability, not replay state (X2-T2b)
+                "rejected_attempts",
+                "system2_last_error",
+                "system2_rejection_reasons",
+                "system2_last_rejection",
             },
         )
         # Dispatch commands carry a wall-clock ``issued_at`` (audit only); strip it so the digest is

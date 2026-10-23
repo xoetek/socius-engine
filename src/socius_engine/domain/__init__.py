@@ -37,6 +37,14 @@ from .decision import (
     TaskRef,
     TickReport,
 )
+from .diagnostics import (
+    DEFAULT_EXCERPT_CHARS,
+    MAX_EXCERPT_CHARS,
+    RejectedAttempt,
+    payload_digest,
+    redact,
+    summarise_payload,
+)
 from .enums import (
     AgentKind,
     AgentStatus,
@@ -266,6 +274,13 @@ __all__ = [
     "TERMINAL_STATES",
     "assert_transition",
     "can_transition",
+    # diagnostics
+    "RejectedAttempt",
+    "redact",
+    "payload_digest",
+    "summarise_payload",
+    "DEFAULT_EXCERPT_CHARS",
+    "MAX_EXCERPT_CHARS",
     # writes
     "ValidatedAction",
     "ValidatedTurn",

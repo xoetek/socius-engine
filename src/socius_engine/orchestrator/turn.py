@@ -18,8 +18,10 @@ from ..domain import (
     AgentDecision,
     AgentTurnReport,
     CognitiveState,
+    RejectedAttempt,
     TurnRejected,
     WaitAction,
+    summarise_payload,
 )
 from ..graph.retriever import GraphRAGRetriever
 from ..graph.snapshot import GraphContext
@@ -137,6 +139,8 @@ class TurnRunner:
         allowed_visibility: tuple[str, ...] = ("PUBLIC",),
         session_seed: int = 42,
         depth: int = 2,
+        capture_rejections: bool = False,
+        rejection_excerpt_chars: int = 0,
     ) -> None:
         self.retriever = retriever
         self.inference = inference
@@ -152,6 +156,9 @@ class TurnRunner:
         self.allowed_visibility = allowed_visibility
         self.session_seed = session_seed
         self.depth = depth
+        self.capture_rejections = capture_rejections
+        self.rejection_excerpt_chars = rejection_excerpt_chars if capture_rejections else 0
+        self._rejections: list[RejectedAttempt] = []
         self._schema_hint: str | None = None
         # (agent, dialogue) -> tick of the last utterance; policy gate for repeated speech (P1-5)
         self._last_said: dict[str, tuple[int, str]] = {}
@@ -183,6 +190,20 @@ class TurnRunner:
                 {"role": "user", "content": built.text},
             ),
         )
+
+    def _record_rejection(self, attempt: int, code: str, detail: str, payload: str | None) -> None:
+        """Record one failed attempt with a hash always and an excerpt only when opted in."""
+        self._rejections.append(
+            RejectedAttempt(
+                attempt=attempt,
+                error_code=code,
+                error_detail=detail[:400],
+                **summarise_payload(payload, excerpt_chars=self.rejection_excerpt_chars),
+            )
+        )
+
+    def rejected_attempts(self) -> tuple[RejectedAttempt, ...]:
+        return tuple(self._rejections)
 
     def _repeated_dialogue(self, payload: dict[str, Any], agent_id: str, tick: int) -> str | None:
         """An exact repeat of the agent's own utterance within 5 ticks is a loop, not a decision."""
@@ -338,6 +359,7 @@ class TurnRunner:
         last_ttft_ms: int | None = None
         last_mode: str | None = None
         last_inference_attempts = 0
+        self._rejections = []
         last_error: str | None = None
         last_errors: list[str] = []
         decision: AgentDecision | None = None
@@ -358,6 +380,7 @@ class TurnRunner:
                     )
             except (InferenceClientError, CapabilityError) as exc:
                 last_error = f"{type(exc).__name__}: {exc}"
+                self._record_rejection(attempt, type(exc).__name__, str(exc), None)
                 # A provider outage degrades this turn; it must never abort the tick.
                 return TurnResult(
                     report=AgentTurnReport(
@@ -377,8 +400,11 @@ class TurnRunner:
                 )
             try:
                 raw = json.loads(outcome.content)
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as exc:
                 raw = {}
+                self._record_rejection(
+                    attempt, "E_JSON_PARSE", str(exc), getattr(outcome, "content", None)
+                )
             last_ttft_ms = getattr(outcome, "ttft_ms", None)
             last_mode = getattr(outcome, "mode", None)
             last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
@@ -406,6 +432,8 @@ class TurnRunner:
                 result = semantic
 
             report = result.report
+            if report is not None:
+                self._record_rejection(attempt, report.code.value, report.message, text)
             last_errors.append(f"{report.code.value}:{report.message}" if report else "unknown")
             if report is not None and not report.retryable:
                 break
@@ -422,6 +450,7 @@ class TurnRunner:
                 ]
 
         prompt_facts = {
+            "rejected_attempts": self.rejected_attempts(),
             "prompt_hash": prompt_hash,
             "context_truncated": context_truncated,
             "events_kept": events_kept,
@@ -451,6 +480,7 @@ class TurnRunner:
                 ctx, decision, strict_graph_version=strict_graph_version
             )
         except TurnRejected as exc:
+            self._record_rejection(attempts, exc.code.value, "gatekeeper rejected the turn", None)
             return TurnResult(
                 report=AgentTurnReport(
                     agent_id=agent_id,
