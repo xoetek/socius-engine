@@ -11,10 +11,24 @@ set -euo pipefail
 role="${1:?usage: scripts/role.sh <architect|implementer|auditor|cleaner> [worktree]}"
 shift || true
 root="$(git rev-parse --show-toplevel)"
+common="$(git rev-parse --git-common-dir)"
+case "$common" in
+  /*) ;;
+  *) common="$root/$common" ;;
+esac
+contract_root="$(cd "$(dirname "$common")" && pwd -P)"
+# Run the launcher from the main checkout so role prompts/scripts are shared by every worktree.
+root="$contract_root"
 
 # Make the bundled uv/Python available to the role and every subagent it spawns.
 if ! . "$root/scripts/use-runtime.sh"; then
   echo "could not load the bundled runtime from $root/.runtime" >&2
+  exit 2
+fi
+
+lifecycle="$(awk -F': *' '/^Lifecycle:/{print $2; exit}' "$contract_root/docs/engineering/TASKS.md" 2>/dev/null || true)"
+if [[ "$role" != "architect" && "$lifecycle" == "merged" ]]; then
+  echo "$role: the active gate is merged; ask the architect to open the next gate" >&2
   exit 2
 fi
 
@@ -67,13 +81,6 @@ fi
 
 workdir="$(cd "$workdir" && pwd -P)"
 
-lifecycle="$(awk -F': *' '/^Lifecycle:/{print $2; exit}' "$root/docs/engineering/TASKS.md" 2>/dev/null || true)"
-if [[ "$role" != "architect" && "$lifecycle" == "merged" ]]; then
-  echo "$role: the active gate is merged; ask the architect to open the next gate" >&2
-  echo "historical worktree: $workdir" >&2
-  exit 2
-fi
-
 if [[ "$role" == "implementer" || "$role" == "cleaner" ]]; then
   python3 "$root/scripts/prepare-worktree-sandbox.py" "$workdir"
 fi
@@ -107,6 +114,7 @@ cd "$workdir"
 export PI_ROLE="$role"
 # The active gate worktree is the evidence surface; main is the integrated contract copy.
 export PI_GATE_ROOT="$workdir"
+export PI_CONTRACT_ROOT="$contract_root"
 # All roles share the host Docker relay; isolation comes from separate containers/databases.
 export DOCKER_HOST="${DOCKER_HOST:-tcp://localhost:2375}"
 model="${PI_ROLE_MODEL:-deepseek/deepseek-flash}"
