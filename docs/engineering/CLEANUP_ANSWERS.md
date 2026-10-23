@@ -1,3 +1,14 @@
+# CLEANUP_ANSWERS
+
+## Status
+
+```text
+Gate: cleanup-X2
+Commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
+Verdict: BLOCKED
+Waiver: pending — architect decision required
+```
+
 Gate: **post-merge cleanup of X2** (after the Round-42 post-merge PASS).
 Worktree: `.worktrees/chore-x2-s2-contract`, branch `chore/x2-s2-contract`.
 Commit: `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` (cleanup commit; this file's SHA line is the
