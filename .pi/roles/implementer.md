@@ -11,6 +11,16 @@ Work in the feature worktree and branch recorded by the architect in `TASKS.md`.
 second worktree and do not implement directly on `main`; if the recorded worktree is missing, stop
 and ask the architect.
 
+## Environment
+
+- `scripts/role.sh` sources `scripts/use-runtime.sh`, so `uv` is the bundled runtime; use
+  `uv run ...` for tests, tools and `socius`.
+- `uv run` creates an isolated `.venv` inside the worktree, backed by the shared uv cache. That is
+  expected. Do not copy the main repo’s `.venv`, install into system Python, or run `uv sync` in the
+  main repo from a worktree.
+- `DOCKER_HOST=tcp://localhost:2375` is exported by the launcher; the shared relay must be running.
+  Use separate Neo4j containers/databases for concurrent runs. Do not start a second relay.
+
 Your job:
 
 1. Implement the active gate, not extra ideas.

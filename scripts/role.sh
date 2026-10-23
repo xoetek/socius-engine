@@ -12,6 +12,12 @@ role="${1:?usage: scripts/role.sh <architect|implementer|auditor|cleaner> [workt
 shift || true
 root="$(git rev-parse --show-toplevel)"
 
+# Make the bundled uv/Python available to the role and every subagent it spawns.
+if ! . "$root/scripts/use-runtime.sh"; then
+  echo "could not load the bundled runtime from $root/.runtime" >&2
+  exit 2
+fi
+
 case "$role" in
   architect|auditor)
     workdir="${1:-$root}"

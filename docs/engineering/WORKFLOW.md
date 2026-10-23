@@ -181,6 +181,9 @@ cd .worktrees/x2-s2-contract
   `DOCKER_HOST=tcp://localhost:2375`; start `python3 tools/docker_tcp_relay.py` on the host first.
   Each role/subagent still gets isolated Neo4j containers or databases; it does not get its own
   Docker daemon.
+- The launcher sources `scripts/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
+  `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
+  share the main `.venv` or install into system Python.
 
 ## Subagents under the implementer
 
