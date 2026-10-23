@@ -6,7 +6,7 @@
 Gate: cleanup-X2
 Cleanup commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
 Evidence commit: 11b19f9430b76a290a7db744e555a1e9132f6749
-Remediation commit: <pending>
+Remediation commit: 5bfdbeff538dc21f0f624063487a6807c6d1073c
 Main merge: 74d6739e32ea0acfe65687fb4f179a5050a74427 (main 9c6aa52)
 Verdict: READY
 Benchmark: neutral — no re-stamp
@@ -106,7 +106,7 @@ cache is read-only in this sandbox):
 | `uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed` |
 | `uv run pytest tests/unit -k "ab_external or synthesizer or prompt_fixes or turn"` | `29 passed, 210 deselected` |
 | `make UV_CACHE_DIR=/tmp/chore-uv2 audit` | **`0 fail, 1 warn, 8 info`** — see below |
-| `scripts/preflight.sh` (from `main`) | `0 fail`, `OK worktree contains main` (the pre-commit run warns that the worktree was dirty) |
+| `scripts/preflight.sh` (from `main`) | `0 fail, 0 warn`; `OK worktree contains main` |
 | `git merge-base --is-ancestor main HEAD` | rc=0 |
 
 ### Audit status — resolved by policy (TD-013)
