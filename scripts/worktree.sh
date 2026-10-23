@@ -29,6 +29,10 @@ git worktree add -b "$branch" "$target" main
 if [[ -d "$root/.runtime" ]]; then
   ln -s "$root/.runtime" "$target/.runtime"
 fi
+
+if [[ -f "$root/.vscode/tasks.json" ]]; then
+  python3 "$root/scripts/update-vscode-worktree.py" "$root/.vscode/tasks.json" "$name"
+fi
 if [[ "$with_env" == "1" ]]; then
   if [[ ! -f "$root/.env" ]]; then
     echo "warning: --with-env requested but $root/.env does not exist" >&2

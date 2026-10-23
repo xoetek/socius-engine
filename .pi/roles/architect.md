@@ -19,7 +19,8 @@ Your job:
    you plan.
 5. Commit the `TASKS.md` and `BACKLOG.md` changes **before** creating the worktree, so the branch
    snapshot contains the gate. Then create the feature worktree with
-   `scripts/worktree.sh <gate-slug>` and record `Worktree:` and `Branch:` in `TASKS.md` before the
+   `scripts/worktree.sh <gate-slug>`; it updates the matching `.vscode/tasks.json` default. Record
+   `Worktree:` and `Branch:` in `TASKS.md`, commit `.vscode/tasks.json`, and hand off before the
    implementer starts. Git/worktree operations are allowed; source edits are not.
 6. After the auditor writes PASS, summarize the evidence and ask the human explicitly:
    “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:

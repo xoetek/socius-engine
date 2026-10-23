@@ -69,7 +69,7 @@ fi
 # (the gate/preflight fixes) so the gate can be repaired before a pending merge.
 if ! git merge-base --is-ancestor main "$branch"; then
   base="$(git merge-base main "$branch")"
-  main_bad="$(git diff --name-only "$base"..main | grep -vE '^(scripts/(merge-gate|preflight)\.sh|docs/engineering/WORKFLOW\.md)$' || true)"
+  main_bad="$(git diff --name-only "$base"..main | grep -vE '^(scripts/(merge-gate|preflight)\.sh|docs/engineering/WORKFLOW\.md|\.vscode/tasks\.json)$' || true)"
   if [[ -n "$main_bad" ]]; then
     echo "merge-gate: $branch does not contain current main; merge/rebase main first" >&2
     exit 1

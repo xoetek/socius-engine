@@ -141,8 +141,9 @@ work; it only verifies the current gate and reports remediation.
 ## Worktree lifecycle and approvals
 
 1. **Architect** creates the feature worktree after writing the gate:
-   `scripts/worktree.sh <gate-slug>`. It records `Worktree:` and `Branch:` in `TASKS.md` and asks the
-   human to start the implementer there.
+   `scripts/worktree.sh <gate-slug>`. The script updates the matching `.vscode/tasks.json` default
+   (`featureWorktree` or `choreWorktree`); the architect records `Worktree:`/`Branch:` in `TASKS.md`,
+   commits `.vscode/tasks.json`, and asks the human to start the implementer there.
 2. **Implementer** works only in that worktree and commits the branch.
 3. **Auditor** reads the `Worktree:` / `Branch:` fields, runs the diff and tests **from that
    worktree**, and writes `Ready for merge: yes` with the audited commit. A missing or dirty
