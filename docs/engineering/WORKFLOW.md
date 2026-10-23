@@ -184,7 +184,8 @@ Immediately before merging, the architect runs `scripts/merge-gate.sh <branch>`;
 the active worktree and requires the `AUDIT_REPORT.md` header (`Gate:`, `Commit:`, `Verdict: PASS`,
 `Ready for merge: yes`), the audited commit to be the branch HEAD or its ancestor with only
 `README.md` / `AUDIT_REPORT.md` / `TASKS.md` changed after the audit, a clean `main`, and a clean
-feature worktree. A main-side change limited to `scripts/merge-gate.sh` is tolerated so the gate can be
+feature worktree. A main-side change limited to the workflow tooling
+(`scripts/merge-gate.sh`, `scripts/preflight.sh`, `WORKFLOW.md`) is tolerated so the gate can be
 repaired before a pending merge. On conflict the architect stops and hands the branch back to the
 implementer; it does not resolve code. After merge, the auditor re-runs `make audit` and the relevant
 tests on `main`.

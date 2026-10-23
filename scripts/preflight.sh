@@ -68,14 +68,14 @@ else
       ok "worktree contains main"
     else
       base="$(git -C "$root/$worktree" merge-base main HEAD 2>/dev/null || true)"
-      main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE '^scripts/merge-gate\.sh$' || true)"
+      main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE '^scripts/(merge-gate|preflight)\.sh$' || true)"
       if [[ -z "$main_bad" ]]; then
         ok "main is ahead only by the merge-gate tooling fix (allowed before merge)"
       else
         bad "worktree does not contain main; run: git -C $worktree merge main"
       fi
     fi
-    wf_delta="$(git -C "$root/$worktree" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE '^scripts/merge-gate\.sh$' || true)"
+    wf_delta="$(git -C "$root/$worktree" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE '^scripts/(merge-gate|preflight)\.sh$' || true)"
     if [[ -z "$wf_delta" ]]; then
       ok "worktree workflow files match main (merge-gate tooling may be ahead)"
     else
