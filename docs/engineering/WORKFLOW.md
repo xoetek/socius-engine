@@ -51,6 +51,20 @@ The `.pi/roles/` prompts are for these standalone sessions. `.pi/agents/` contai
 subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-docs`) that
 the implementer may dispatch.
 
+### Short commands
+
+Each role has a project prompt template in `.pi/prompts/`:
+
+| Session | Command | What it pastes |
+|---|---|---|
+| Architect | `/plan-next [gate]` | Review state and prepare the next gate |
+| Implementer | `/implement [gate]` | Implement the active gate |
+| Auditor | `/audit [gate]` | Verify the active gate |
+| Cleaner | `/cleanup [area]` | Start the post-merge cleanup review |
+
+Run `/reload` once after adding or changing these templates. The argument is optional; without it,
+the command uses the active gate in `TASKS.md`.
+
 ## Blackboard files — one writer each
 
 These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md` or another

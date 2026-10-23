@@ -1,0 +1,12 @@
+---
+description: Auditor pass — verify the active gate
+argument-hint: "[gate]"
+---
+Read `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_ANSWERS.md`, and the
+current branch diff.
+
+Audit ${1:-the active gate} independently. Run `make audit`, lint, typecheck and
+the relevant tests. Write PASS/FAIL/PARTIAL with evidence and remediation to
+`docs/engineering/AUDIT_REPORT.md`.
+
+Do not edit source and do not merge.
