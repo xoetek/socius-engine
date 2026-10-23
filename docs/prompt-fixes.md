@@ -123,3 +123,5 @@ Commit order: P0-1 + P0-2 first (they change behaviour most), then P0-3/P0-4, th
 P0-1, P0-3, P0-4, P1-5 (cooldown/duplicate gate), P1-6 (option B) and P2-7 are implemented and tested; 210 unit/44 integration/6 concurrency pass, audit 0 fail.
 
 **P0-2 is not done.** `ContextBuilder` replaces the `ZDARZENIA` section with the `events` argument, and `TurnRunner.prepare()` never passes it. Every turn in the 30-tick run has `events_kept=0`, so agents see **no** prior dialogue or event text. The recency test passes only because it supplies events directly. Fix: merge `:Event` nodes from the graph slice with adapter events, sort `(-tick, key)`, pass them from the tick pipeline, and add a turn-level test that a committed dialogue is present in the next prompt.
+
+**Update:** done in `4386cac`; `ContextBuilder` merges slice events with `repository.recent_events()`, dedupes by key, sorts newest first, and the integration test `test_committed_dialogue_reaches_the_next_turn` asserts `events_kept > 0` plus the exact spoken line. Re-run the 30-tick provider test after regenerating benchmark artefacts.
