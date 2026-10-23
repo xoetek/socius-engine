@@ -20,9 +20,9 @@
       "detail": "Architect + implementer + auditor in separate terminals",
       "dependsOrder": "parallel",
       "dependsOn": [
-        "workflow: architect",
-        "workflow: implementer",
-        "workflow: auditor"
+        "architect",
+        "implementer",
+        "auditor"
       ],
       "problemMatcher": []
     },
