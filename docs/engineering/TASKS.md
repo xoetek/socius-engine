@@ -11,7 +11,6 @@ Worktree: .worktrees/chore-x2-s2-contract
 Branch: chore/x2-s2-contract
 Lifecycle: cleanup-audit-requested
 Execution status: see `CLEANUP_ANSWERS.md` (`READY` / `BLOCKED`)
-Audit target: 6d2d817
 
 ---
 

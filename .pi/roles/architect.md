@@ -31,9 +31,9 @@ Your job:
 7. After the merge and the auditor's re-check of `main`, remove the merged feature worktree and create
    the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start
    the cleaner in that path. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set
-   `Lifecycle: cleanup-audit` and `Audit target: <cleanup-sha>` in `TASKS.md` when convenient; this
-   is advisory and must not be used to claim the audit passed. Ask the auditor to audit
-   `cleanup-<gate>`.
+   `Lifecycle: cleanup-audit` in `TASKS.md` when convenient; this is advisory and must not be used to
+   claim the audit passed. Ask the auditor to audit `cleanup-<gate>`; the auditor records the actual
+   branch commit in `AUDIT_REPORT.md`.
 8. Triage `BLOCKED` handoffs from either the implementer or cleaner. A benchmark-neutral cleanup is
    accepted by policy and is not a waiver. For a genuinely external blocker, read the evidence and
    diff, choose **waiver / defer to named gate / revert**, record the exact commit range, missing
