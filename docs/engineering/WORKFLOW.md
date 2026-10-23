@@ -176,7 +176,6 @@ creating one outside its role.
 Gate: <id>
 Worktree / Branch: <active path>
 Lifecycle: planned | implementing | audit-requested | accepted | cleanup | cleanup-audit | merged
-Audit target: <sha>
 ```
 
 Only the **architect** (or the human owner) changes `Lifecycle`, and only at boundaries. It may be
