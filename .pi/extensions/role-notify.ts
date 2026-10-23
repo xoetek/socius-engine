@@ -72,6 +72,12 @@ function osascriptNotify(title: string, body: string): void {
   });
 }
 
+function appletNotify(title: string, body: string, onFailure: () => void): void {
+  execFile("osascript", [DEFAULT_APPLET, title, body], (error) => {
+    if (error) onFailure();
+  });
+}
+
 function terminalNotifierNotify(title: string, body: string): void {
   const notifier =
     process.env.PI_TERMINAL_NOTIFIER ||
@@ -86,23 +92,23 @@ function desktopNotify(title: string, body: string): void {
   if (process.platform !== "darwin") return;
 
   // Preferred: a custom copy of terminal-notifier.app with our icon and bundle id.
+  // If macOS has not authorized that bundle, fall through to the applet before the
+  // default terminal-notifier/osascript path.
   if (existsSync(DEFAULT_NATIVE_NOTIFIER)) {
     execFile(
       DEFAULT_NATIVE_NOTIFIER,
       ["-title", title, "-message", body],
       (error) => {
-        if (error) terminalNotifierNotify(title, body);
+        if (!error) return;
+        if (existsSync(DEFAULT_APPLET)) appletNotify(title, body, () => terminalNotifierNotify(title, body));
+        else terminalNotifierNotify(title, body);
       },
     );
     return;
   }
 
-  // Fallback: AppleScript applet with the custom icon (sender is applet when launched
-  // as an app; through plain osascript the system may use its own icon).
   if (existsSync(DEFAULT_APPLET)) {
-    execFile("osascript", [DEFAULT_APPLET, title, body], (error) => {
-      if (error) terminalNotifierNotify(title, body);
-    });
+    appletNotify(title, body, () => terminalNotifierNotify(title, body));
     return;
   }
   terminalNotifierNotify(title, body);
