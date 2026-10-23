@@ -167,14 +167,46 @@ work; it only verifies the current gate and reports remediation.
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.
 
-## Waivers (implementer and cleaner)
+## Benchmark-neutral cleanup
 
-Either worktree contributor may write `BLOCKED` in `AUDIT_ANSWERS.md` / `CLEANUP_ANSWERS.md` when a
-gate-policy failure is not a code defect (benchmark stamp, provenance, environment). It must not edit
-generated artefacts or weaken a check. The **architect** triages it, records a waiver (or defer/revert
-decision) with the exact commit range in `TASKS.md`, and only then asks the auditor to verify. The
-auditor records the waiver anchor in `AUDIT_REPORT.md` and cannot grant one itself. Both implementer
-and cleaner must merge current `main` into their branch before the final test/commit/audit.
+Cleanup may remove dead `src` code; that is its purpose. A cleanup diff is **benchmark-neutral** when:
+
+- every removed symbol is unreferenced (`rg`/vulture evidence);
+- added `src` lines are imports, comments or blank lines only;
+- test changes are additive;
+- any `bench/**` change has a test proving identity/output preservation;
+- no generated artefact, thesis source or DOCX changed.
+
+The benchmark stamp remains valid for a neutral cleanup. `tools/audit_repo.py` reports it as
+`benchmark-neutral cleanup since …`, not as a FAIL. The auditor still verifies the diff and records:
+
+```text
+Benchmark: neutral — cleanup-X2 (no re-stamp)
+```
+
+If the diff adds real executable behaviour, the cleaner stops and batches that work into the next
+code gate for a normal re-stamp. It does not request a waiver.
+
+## Waivers — external exceptions only
+
+A waiver is reserved for a blocker the project cannot resolve by code or policy:
+
+- provider/API unavailable or unstable enough that a required run cannot be produced;
+- hardware/VRAM unavailable for a required measurement;
+- network sandbox prevents a required external check;
+- an environment-only artefact (for example a DOCX mtime warning with identical bytes).
+
+It is **not** for failing tests, schema/policy checks, benchmark-neutral cleanup, missing evidence that
+can be regenerated, or an unrun experiment. If the cause is policy, fix the policy; if it is missing
+evidence, produce it or defer it to a named gate.
+
+Either worktree contributor may write `BLOCKED` in `AUDIT_ANSWERS.md` / `CLEANUP_ANSWERS.md` only for
+such an external blocker. The **architect** triages it with the human, records a waiver (or defer/revert
+decision) with the exact commit range and void condition in `TASKS.md`, and only then asks the auditor to
+verify. The auditor records the waiver anchor in `AUDIT_REPORT.md` and cannot grant one itself. Waivers
+are one per gate, expire at the next behavioural gate, and must include the exact evidence that could
+not be produced. Both implementer and cleaner merge current `main` into their branch before the final
+test/commit/audit.
 
 Before starting a role, run:
 

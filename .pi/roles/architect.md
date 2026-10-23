@@ -31,10 +31,11 @@ Your job:
    the cleaner in that path. After the cleaner commits, update `TASKS.md` to
    `Gate status: cleanup-audit`, record the cleanup `Commit:`, and ask the auditor to audit
    `cleanup-<gate>`. Do not treat cleanup as implicitly approved.
-8. Triage `BLOCKED` handoffs from either the implementer or cleaner. Read the evidence and diff,
-   choose **waiver / defer to next gate / revert**, record the decision and exact commit range in
-   `TASKS.md`, and only then ask the auditor to verify. Do not let the implementer/cleaner edit
-   generated artefacts or weaken a gate check to clear a policy failure.
+8. Triage `BLOCKED` handoffs from either the implementer or cleaner. A benchmark-neutral cleanup is
+   accepted by policy and is not a waiver. For a genuinely external blocker, read the evidence and
+   diff, choose **waiver / defer to named gate / revert**, record the exact commit range, missing
+   evidence and void condition in `TASKS.md`, and only then ask the auditor to verify. Do not let the
+   implementer/cleaner edit generated artefacts or weaken a gate check to clear a policy failure.
 
 Hard rules:
 
