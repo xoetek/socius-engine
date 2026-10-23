@@ -1,5 +1,6 @@
 # Worktrees
 .worktrees/
+.runtime
 
 # Python
 __pycache__/
@@ -36,6 +37,9 @@ benchmarks/results/ablations/*
 benchmarks/results/external/*
 !benchmarks/results/external/*.json
 !benchmarks/results/external/*.csv
+!benchmarks/results/external/*/
+benchmarks/results/external/*/*
+!benchmarks/results/external/*/*.json
 scenarios/generated/
 models/
 

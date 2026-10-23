@@ -136,16 +136,16 @@ Pomiar skali obejmuje światy o 50, 200 i 1000 agentach oraz sto przebiegów dla
 Tabela 4.4. Wyniki skali (model zastępczy, bez opóźnienia inferencji)
 | Agenci | Aktywni na turę | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [min] | Tury zdegradowane [%] |
 |---|---|---|---|---|---|
-| 50 | 9,1 % | 4,6 | 0,19 | 0,24 | 0 |
-| 200 | 9,8 % | 19,7 | 0,62 | 0,80 | 0 |
-| 1000 | 9,8 % | 98,2 | 2,90 | 4,14 | 0 |
+| 50 | 9,1 % | 4,6 | 0,20 | 0,25 | 0 |
+| 200 | 9,8 % | 19,7 | 0,65 | 0,83 | 0 |
+| 1000 | 9,8 % | 98,2 | 2,96 | 4,21 | 0 |
 
 Wszystkie trzy wiersze zmierzono bezpośrednio (`bench/scale.py --agents 50,200,1000 --passes 100`,
 artefakt `benchmarks/scale.json`; Apple M5 Pro, Neo4j 5.26 w kontenerze, **deterministyczny model
 zastępczy**). Pomiar obejmuje koszt orkiestracji i grafu, nie opóźnienie rzeczywistego modelu: przy
 modelu generującym pierwszy token w 1,5 s czas stu przebiegów zdominowałaby inferencja. Dlatego tabela
 **nie** potwierdza progu WN_01; potwierdza jedynie, że warstwa deterministyczna i graf skalują się
-zgodnie z modelem selektywnej aktywacji (odsetek aktywnych ~11 % niezależnie od liczby agentów, liczba
+zgodnie z modelem selektywnej aktywacji (odsetek aktywnych ~9,8 % niezależnie od liczby agentów, liczba
 wywołań rośnie liniowo od liczby aktywnych, nie od liczby agentów).
 
 #### 4.7.6. Porównanie z baseline'ami

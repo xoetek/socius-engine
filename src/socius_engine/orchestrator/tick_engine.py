@@ -222,6 +222,7 @@ class TickEngine:
                     getattr(self.synthesizer, "rejection_reasons", {})
                 ),
                 "system2_last_rejection": getattr(self.synthesizer, "last_rejection", None),
+                "system2_last_committed": getattr(self.synthesizer, "last_committed", None),
             }
         )
         self.trace.write(report)

@@ -409,6 +409,28 @@ class TurnRunner:
                     )
                 )
             already_recorded = False
+            last_ttft_ms = getattr(outcome, "ttft_ms", None)
+            last_mode = getattr(outcome, "mode", None)
+            last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
+            finish_reason = getattr(outcome, "finish_reason", None)
+            if finish_reason == "length":
+                # The response was cut by the token budget: retry with a larger budget rather than
+                # counting it as a schema error (X2-T2d). One record per provider attempt: on the
+                # last attempt this is the only rejection for this response.
+                self._record_rejection(
+                    attempt,
+                    "E_TRUNCATED",
+                    "provider stopped at max_tokens",
+                    getattr(outcome, "content", None),
+                )
+                already_recorded = True
+                if attempt < MAX_ATTEMPTS:
+                    decision_budget = min(
+                        MAX_DECISION_TOKENS * (attempt + 1), MAX_DECISION_TOKENS * 3
+                    )
+                    continue
+                last_errors.append("E_TRUNCATED: provider stopped at max_tokens")
+                break
             try:
                 raw = json.loads(outcome.content)
             except json.JSONDecodeError as exc:
@@ -417,21 +439,6 @@ class TurnRunner:
                     attempt, "E_JSON_PARSE", str(exc), getattr(outcome, "content", None)
                 )
                 already_recorded = True  # one rejection per provider attempt (X2-T2d)
-            last_ttft_ms = getattr(outcome, "ttft_ms", None)
-            last_mode = getattr(outcome, "mode", None)
-            last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
-            finish_reason = getattr(outcome, "finish_reason", None)
-            if finish_reason == "length" and attempt < MAX_ATTEMPTS:
-                # The response was cut by the token budget: retry with a larger budget rather than
-                # counting it as a validation failure (X2-T2d).
-                self._record_rejection(
-                    attempt,
-                    "E_TRUNCATED",
-                    "provider stopped at max_tokens",
-                    getattr(outcome, "content", None),
-                )
-                decision_budget = min(MAX_DECISION_TOKENS * (attempt + 1), MAX_DECISION_TOKENS * 3)
-                continue
             raw = self._coerce_action_shape(raw if isinstance(raw, dict) else {})
             payload = normalise_decision_payload(
                 raw,
@@ -457,7 +464,16 @@ class TurnRunner:
 
             report = result.report
             if report is not None and not already_recorded:
-                self._record_rejection(attempt, report.code.value, report.message, text)
+                # ``text`` is the server-normalised payload (identity is rewritten), not the raw
+                # provider content; label it so the trace can tell the two apart (X2-T5.4).
+                # The JSON pointer names the offending field (e.g. ``rationale``) so the captured
+                # ``error_detail`` is actionable without reading the payload (X2-T5.5).
+                detail = report.message
+                if report.json_pointer:
+                    detail = f"{detail} [{report.json_pointer}]"
+                self._record_rejection(
+                    attempt, report.code.value, detail, text, payload_source="normalised"
+                )
             last_errors.append(f"{report.code.value}:{report.message}" if report else "unknown")
             if report is not None and not report.retryable:
                 break

@@ -138,3 +138,67 @@ def test_owned_nodes_visible_to_owner():
     ctx = GraphContext(root_key="kael", tick=1, depth=1, graph_version=0, nodes=nodes, edges=())
     built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
     assert "f_own" in built.text
+
+
+# -- X2-T2.4/T5.2: current location and co-location ----------------------------
+
+
+def _located() -> GraphContext:
+    nodes = tuple(
+        GraphNode(key=key, label=label, props={"name": key.title(), "visibility": "PUBLIC"})
+        for key, label in (
+            ("kael", "Agent"),
+            ("barris", "Agent"),
+            ("marta", "Agent"),
+            ("rynek", "Location"),
+            ("karczma", "Location"),
+        )
+    )
+    edges = (
+        GraphEdge(type="LOCATED_IN", source="kael", target="rynek", props={}),
+        GraphEdge(type="LOCATED_IN", source="barris", target="rynek", props={}),
+        GraphEdge(type="LOCATED_IN", source="marta", target="karczma", props={}),
+        # a closed edge must be ignored
+        GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={"valid_to_tick": 3}),
+    )
+    return GraphContext(
+        root_key="kael", tick=10, depth=2, graph_version=1, nodes=nodes, edges=edges
+    )
+
+
+def test_current_location_and_co_located_agents():
+    built = ContextBuilder(budget_tokens=1200).build(_located(), agent_key="kael")
+    line = next(x for x in built.text.splitlines() if x.startswith("LOKALIZACJA"))
+    assert line == "LOKALIZACJA l:rynek|wspolobecni=a:barris"
+    assert built.tokens <= 1200
+
+
+def test_location_line_is_deterministic():
+    a = ContextBuilder(budget_tokens=1200).build(_located(), agent_key="kael")
+    b = ContextBuilder(budget_tokens=1200).build(_located(), agent_key="kael")
+    assert a.text == b.text and a.prompt_hash == b.prompt_hash
+
+
+def test_unknown_location_is_explicit():
+    built = ContextBuilder(budget_tokens=1200).build(_graph(n_nodes=0), agent_key="kael")
+    assert "LOKALIZACJA l:?|wspolobecni=-" in built.text
+
+
+def test_location_line_does_not_evict_events():
+    """The readability line is cheap enough that all dialogue events survive the 1 200 budget."""
+    events = [
+        {
+            "key": f"e_{i:02d}",
+            "kind": "dialogue",
+            "tick": i,
+            "actor_key": "kael",
+            "target_key": "barris",
+            "summary": f"Rozmowa numer {i} o dlugu i terminie splaty.",
+        }
+        for i in range(12)
+    ]
+    built = ContextBuilder(budget_tokens=1200).build(_located(), agent_key="kael", events=events)
+    assert "LOKALIZACJA l:rynek" in built.text
+    assert built.events_kept == 12
+    assert built.events_dropped == 0
+    assert built.tokens <= 1200

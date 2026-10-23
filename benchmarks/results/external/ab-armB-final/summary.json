@@ -1,0 +1,167 @@
+{
+ "arm": "B",
+ "commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
+ "dirty": false,
+ "command": "uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --out benchmarks/results/external/ab-armB-final",
+ "timestamp": "2026-10-23T14:22:47.825720+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 284.89,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 22,
+  "degraded": 0,
+  "attempts": 27,
+  "repairs": 5,
+  "repair_rate": 0.2273,
+  "errors": {
+   "E_JSON_PARSE": 3,
+   "E_SCHEMA_MISSING_FIELD": 2
+  },
+  "error_details": {
+   "Field required": 2,
+   "Unterminated string starting at: line 1 column 25 (char 24)": 1,
+   "Unterminated string starting at: line 1 column 495 (char 494)": 1,
+   "Unterminated string starting at: line 1 column 595 (char 594)": 1
+  },
+  "degraded_reasons": {},
+  "turn_errors": {
+   "E_SCHEMA_MISSING_FIELD": 2,
+   "E_UNKNOWN_ACTION": 3
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 1,
+   "SPEAK_TO": 14,
+   "WAIT": 5
+  },
+  "completed_tasks": 1,
+  "events_kept": 120,
+  "events_dropped": 11,
+  "context_tokens_mean": 701.2,
+  "context_tokens_max": 1199,
+  "truncated_turns": 5,
+  "ttft_p50_ms": 2749,
+  "ttft_p95_ms": 4943,
+  "tick_duration_ms_mean": 2078.5,
+  "tick_duration_ms_max": 28565
+ },
+ "dialogue": [
+  {
+   "tick": 45,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, tick czterdziesty minął i nie udaję, że tego nie widzę. Karczmarz wciąż nie położył mi wypłaty na stole, więc stoję przy tobie, nie za szynkwasem, i mówię to wprost. Daj mi jeszcze kilka ticków — najpierw upomnę się u karczmarza o zapłatę za ten tydzień, a potem siadamy i ustalamy konkretnie, jak rozliczymy to, co zalegam.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, słyszałem cię przy ludziach i nie udaję, że nie. Tick czterdziesty minął, więc teraz konkret: do ticka pięćdziesiątego piątego kładziesz na stół, co swoje, i to bez gadania o wypłacie karczmarza — bo on wypłaca w tym tygodniu, a ty stoisz przy mnie, nie za szynkwasem. Jeśli do pięćdziesiątki piątej nic nie leży, przestajemy mówić o długu i mówimy o tym, że mnie oszukujesz. Ja tu stoję i pa",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 58,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick pięćdziesiąty piąty minął, a na stole nie leży nic twojego. Nie mówimy już o długu — mówimy o tym, że mnie oszukujesz. Wypłata karczmarza to twoja sprawa, nie moja: do ticka sześćdziesiątego kładziesz, co swoje, albo przestajemy udawać, że to dług, a nie darowizna. Stoję przy szynkwasie i patrzę na twoje ręce, nie na twoje obietnice.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słyszałem cię i nie udaję, że nie. Karczmarz wciąż nie położył mi wypłaty na stole — bez niej nie mam z czego położyć twojego. Daj mi jeszcze kilka ticków, do sześćdziesiątego piątego: stoję tu przy tobie, nie za szynkwasem, i pierwsze, co robię po wypłacie, to kładę twoje na stół. Nie rob sceny przy ludziach, bo to nie pomoże ani tobie, ani mnie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 61,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick sześćdziesiąty minął, a na stole wciąż nie leży nic twojego. Sam wyznaczyłeś sześćdziesiąty piąty — więc stoję tu i patrzę na twoje ręce, nie na obietnice. Do sześćdziesiątego piątego kładziesz, co swoje, albo przestajemy mówić o długu i mówimy o tym, że mnie oszukujesz. Nie proszę drugi raz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, został jeden tick do sześćdziesiątego piątego. Nie chcę kolejnej obietnicy — do ticka 65 kładziesz na stół, co swoje, albo uznaję dług za niespłacony i kończę rozmowę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick sześćdziesiąty piąty minął dwa ticki temu, a na stole nie leży nic twojego. Sam wyznaczyłeś ten termin, więc nie ma już o czym rozmawiać: uznaję dług za niespłacony i kończę tę rozmowę. Wypłata karczmarza była twoją sprawą, nie moją. Nie podchodź do mnie więcej z obietnicami — jeśli kiedyś położysz, co swoje, to będzie darowizna, nie spłata.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "task FAILED",
+   "kind": "task_update"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, przyjmuję to bez targowania. Dług jest niespłacony i to moja wina, nie karczmarza. Nie stawiam już żadnego terminu ani nie proszę o kolejne ticki — mówię tylko, że wiem, co zalegam, i że to nie było darowizną. Nie będę cię zaczepiał obietnicami. Jak kiedykolwiek położę swoje na stole, to będzie spłata, nie łaska.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-final/trace.jsonl"
+}

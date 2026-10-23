@@ -77,6 +77,49 @@ def test_diagnostics_do_not_change_the_digest():
     assert plain.deterministic_digest() == noisy.deterministic_digest()
 
 
+def test_nested_rejected_attempts_do_not_change_the_digest():
+    """The per-agent diagnostics are nested, so a top-level exclude is not enough (X2-T5)."""
+    from socius_engine.domain import AgentTurnReport
+
+    base = dict(
+        session_id="s",
+        tick_id=1,
+        status="COMMIT",
+        rng_seed=42,
+        graph_version_before=0,
+        graph_version_after=1,
+        trace_id="t",
+        started_at=datetime.now(UTC),
+        finished_at=datetime.now(UTC),
+    )
+    plain = TickReport(  # type: ignore[arg-type]
+        **base, agents=(AgentTurnReport(agent_id="kael", attempts=2),)
+    )
+    noisy = TickReport(  # type: ignore[arg-type]
+        **base,
+        agents=(
+            AgentTurnReport(
+                agent_id="kael",
+                attempts=2,
+                rejected_attempts=(
+                    RejectedAttempt(
+                        attempt=1,
+                        error_code="E_SCHEMA_MISSING_FIELD",
+                        error_detail="Field required [rationale]",
+                        payload_sha256="a" * 64,
+                    ),
+                ),
+            ),
+        ),
+    )
+    assert plain.deterministic_digest() == noisy.deterministic_digest()
+    # A real state change must still be visible to the checksum.
+    different = noisy.model_copy(
+        update={"agents": (noisy.agents[0].model_copy(update={"action_type": "WAIT"}),)}
+    )
+    assert different.deterministic_digest() != plain.deterministic_digest()
+
+
 async def test_s1_bad_response_is_captured():
     """A rejected S1 attempt must be recorded with its error code and payload hash."""
     from socius_engine.inference import MockInference
@@ -271,7 +314,9 @@ async def test_one_rejection_per_provider_attempt_after_parse_failure():
         async def retrieve(self, *_a, **_k):
             from socius_engine.graph.snapshot import GraphContext
 
-            return GraphContext(root_key="kael", tick=0, depth=1, graph_version=0, nodes=(), edges=())
+            return GraphContext(
+                root_key="kael", tick=0, depth=1, graph_version=0, nodes=(), edges=()
+            )
 
     class Gate:
         async def commit_turn(self, *_a, **_k):

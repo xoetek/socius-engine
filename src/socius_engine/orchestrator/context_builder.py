@@ -81,6 +81,9 @@ class ContextBuilder:
         core: list[str] = []
         if agent is not None:
             core.append(self._agent_line(agent))
+            # Current location + co-located agents: a compact, deterministic line in AGENT so the
+            # model never has to infer its position from the generic slice (X2-T5.2/T2.4).
+            core.append(self._location_line(agent_key, nodes, ctx.edges))
         task_lines = self._task_lines(tasks)
 
         ring1: list[str] = []
@@ -261,6 +264,36 @@ class ContextBuilder:
                     f"{key}={float(p[key]):.2f}" if isinstance(p[key], float) else f"{key}={p[key]}"
                 )
         return "|".join(b for b in bits if b)
+
+    def _location_line(
+        self, agent_key: str, nodes: Sequence[GraphNode], edges: Sequence[GraphEdge]
+    ) -> str:
+        """One deterministic line: where the agent is and who is there with it.
+
+        LOCATED_IN is closed by setting ``valid_to_tick``; only open edges count. Targets and
+        co-located agents are sorted so two runs render byte-identical text.
+        """
+
+        def open_edge(edge: GraphEdge) -> bool:
+            return edge.type == "LOCATED_IN" and edge.props.get("valid_to_tick") is None
+
+        at = sorted(e.target for e in edges if e.source == agent_key and open_edge(e))
+        if not at:
+            return "LOKALIZACJA l:?|wspolobecni=-"
+        location = at[0]
+        agent_keys = {n.key for n in nodes if n.label == "Agent"}
+        co_located = sorted(
+            {
+                e.source
+                for e in edges
+                if e.target == location
+                and e.source != agent_key
+                and e.source in agent_keys
+                and open_edge(e)
+            }
+        )
+        companions = ",".join(f"a:{key}" for key in co_located) or "-"
+        return f"LOKALIZACJA l:{location}|wspolobecni={companions}"
 
     def _node_line(self, node: GraphNode, depth: int) -> str:
         p = node.props

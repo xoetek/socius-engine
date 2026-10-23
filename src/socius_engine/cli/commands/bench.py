@@ -119,6 +119,7 @@ async def _run_matrix(
     out: Path,
 ) -> list[dict]:
     from ... import __version__  # noqa: F401  (ensures the package is importable)
+    from ...config import get_settings
     from ...domain import WorldFixture
     from ...graph import GraphRAGRetriever, GraphRepository, MigrationRunner, load_fixture
     from ...graph.maintenance import reset_world
@@ -139,6 +140,9 @@ async def _run_matrix(
     out.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
     commit, dirty, hardware = _commit(), _dirty(), _hardware()
+    # Rejection diagnostics are wired here too (X2-T5.3): the benchmark path must be able to
+    # capture the same bounded, redacted evidence as ``socius run``.
+    settings = get_settings()
 
     from neo4j import AsyncGraphDatabase
     from testcontainers.neo4j import Neo4jContainer
@@ -170,10 +174,9 @@ async def _run_matrix(
             if provider == "mock":
                 model = ScriptedInference()
             else:
-                from ...config import get_settings
                 from ...inference import InferenceClient
 
-                s = get_settings()
+                s = settings
                 model = InferenceClient(
                     s.llm_base_url,
                     s.llm_model_alias,
@@ -201,6 +204,8 @@ async def _run_matrix(
                 executor=ActionExecutor(),
                 context_builder=context_builder,
                 session_id=f"bench:{config}",
+                capture_rejections=settings.capture_rejections,
+                rejection_excerpt_chars=settings.rejection_excerpt_chars,
             )
             adapter = ScriptedAdapter()
             await adapter.initialize_world({}, seed=seed)
