@@ -269,6 +269,23 @@ Consequence: the monologue loop disappeared partly because the agent no longer s
 
 **Required before calling P0-2 done:** merge `:Event` nodes from `ctx` with adapter/queue events, sort by `(-tick, key)`, pass the tick’s events from `TurnRunner`/`TickEngine`, and add an integration test that a committed dialogue appears in the next turn’s `events_kept` and prompt. The trace already exposes the symptom (`events_kept == 0`).
 
+### Round 30 — System 2 / narrator key is dead configuration
+
+Confirmed: `LLM_SYSTEM2_API_KEY` is parsed but never read. The only client constructors are
+`cli/commands/run.py:71` and `cli/commands/bench.py:177`, and both build **one** `InferenceClient`
+from `llm_base_url` + `llm_model_alias` + `llm_api_key`. No production code reads
+`llm_system2_base_url`, `llm_system2_model_alias` or `llm_system2_api_key`; the only other hits are
+the `Settings` definition and a test that empty keys become `None`.
+
+`MemorySynthesizer` (the S2/narrator path) is instantiated **only in `tests/unit/test_synthesizer.py`**.
+`TickEngine` has no synthesizer parameter and `run.py` never creates one, so a `socius run` executes
+System 1 only. This is not merely a wrong credential: the S2 role does not run at all.
+
+Fix: one provider factory (`build_inference(settings, role="s1"|"s2")`) that selects the matching
+base URL/model/key; construct `MemorySynthesizer` with the S2 client and attach it to the tick
+pipeline (or document S2 as not enabled in this profile). Test: a fake transport asserts the S2
+request carries `Authorization: Bearer $LLM_SYSTEM2_API_KEY` and that S1 never sees that key.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
