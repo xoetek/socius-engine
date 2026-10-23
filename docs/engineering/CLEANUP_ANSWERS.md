@@ -67,7 +67,36 @@ cache is read-only in this sandbox):
 | `uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` | `Success: no issues found in 47 source files` |
 | `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `251 passed` |
 | `uv run pytest tests/unit -k "ab_external or synthesizer or prompt_fixes or turn"` | `28 passed` |
-| `uv run python tools/audit_repo.py` (= `make audit`) | `0 fail, 1 warn, 8 info` (warn = TD-010 DOCX mtime artefact) |
+| `uv run python tools/audit_repo.py` (= `make audit`) | **`2 fail, 1 warn, 8 info`** — see below |
+
+### Audit status — gate conflict (TD-013), needs the architect
+
+The two FAILs are the benchmark-stamp gate, not a code finding:
+
+```text
+FAIL bench  artefacts predate code changes since 8172211… (4 files) benchmarks/results/summary.csv
+FAIL bench  artefacts predate code changes since 8172211… (4 files) benchmarks/results/ablations/summary.csv
+WARN thesis DOCX is older than its sources (mtime artefact, DOCX bytes identical to main)
+```
+
+`check_bench_artifacts` fails for **any** `src/tests/bench` diff after the stamp; here that diff is
+exactly `bench/ab_external.py`, `synthesizer.py`, `turn.py` (dead-code removal + loop dedupe) and the
+new `tests/unit/test_ab_external.py`. The removal cannot change a benchmark number: the four
+removed symbols had no call sites. The cleaner may not re-stamp `benchmarks/results/**`, and
+re-running the matrix belongs to the implementer at a code gate. Resolution options for the
+architect (recorded as TD-013):
+
+1. **Recommended** — record a one-off waiver in `TASKS.md` (same form as Round 39) that a
+   non-behavioural dead-code removal does not lapse the `8172211` artefact stamp; the auditor
+   re-checks on `main` and confirms `git diff 8172211..HEAD -- src tests bench` contains no
+   behavioural change.
+2. Batch this cleanup into the next code gate and re-stamp `summary.csv`/`ablations/summary.csv`
+   there (generated artefacts, implementer-owned).
+3. Revert commit `ead0adb` and keep only the decisions in `TECH_DEBT.md`.
+
+All other checks are green: lint, format, mypy-strict, 251 tests, and `audit: 0 fail` was observed
+on the same tree **before** the cleanup was committed (uncommitted changes are outside the stamp
+diff), which is why the conflict only appears at the commit boundary.
 
 Optional tools: `vulture` reports only the recorded candidates/noise after the removal;
 `deptry` 49 issues, all recorded in TD-006/TD-007; `pip-audit` only TD-008 (`pytest 8.4.2`).
@@ -80,6 +109,8 @@ Optional tools: `vulture` reports only the recorded candidates/noise after the r
 - TD-011 — P1-5 repeat-dialogue gate (`_repeated_dialogue`, `E_REPEATED_DIALOGUE`) is unwired; the
   architect should schedule it as a feature change.
 - TD-010 — DOCX freshness WARN is a worktree mtime artefact, not a repo finding.
+- TD-013 — benchmark-stamp gate blocks any code cleanup commit; architect decision required
+  (waiver, batch with the next gate, or revert).
 
 ## Handoff
 
