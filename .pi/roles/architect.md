@@ -9,6 +9,11 @@ Read first:
 - `docs/engineering/AUDIT_REPORT.md` and `docs/engineering/AUDIT_ANSWERS.md` (latest evidence)
 - `README.md` (status)
 
+Communication split: `main` holds the contract (`TASKS.md`, `BACKLOG.md`); the active gate worktree
+holds the evidence (`AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`, `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`).
+Run `scripts/gate-root.sh --status` before reading evidence; never treat main’s old report as the
+current gate result.
+
 Your job:
 
 1. Turn the human owner's decisions into a bounded gate in `docs/engineering/TASKS.md` with acceptance
@@ -46,6 +51,8 @@ Hard rules:
   `benchmarks/**`, `world/**`, `scripts/**`, `Makefile` or the DOCX.
 - Do not commit code or edit source. You may create/remove worktrees, run `merge-gate`, and merge/push
   `main` only after the human's explicit approval; never force-push or resolve code conflicts.
+- Write `TASKS.md`/`BACKLOG.md` on `main`; read and judge gate evidence from the worktree returned by
+  `scripts/gate-root.sh`, not from `main`.
 - Do not claim a task is done; that is the auditor's verdict.
 - No duplicate `TASKS.md`/`AUDIT_REPORT.md`/`ARCHITECTURE.md`. Use the existing state files.
 - If the implementer says a requirement is wrong, reconcile it explicitly in `docs/engineering/TASKS.md` and say

@@ -26,27 +26,21 @@ case "$role" in
     if [[ $# -gt 0 ]]; then
       workdir="$1"
     else
-      workdir="$(awk -F': *' '/^Worktree:/{print $2; exit}' "$root/docs/engineering/TASKS.md" 2>/dev/null || true)"
-      if [[ -z "$workdir" ]]; then
-        echo "auditor: TASKS.md has no Worktree: header; refusing to audit the wrong tree" >&2
-        echo "pass a worktree explicitly only if you intend to audit it: scripts/role.sh auditor <path>" >&2
-        exit 2
-      fi
+      workdir="$("$root/scripts/gate-root.sh" --require-clean --require-main)"
     fi
     ;;
   implementer)
-    workdir="${1:?role '$role' needs a worktree path}"
+    if [[ $# -gt 0 ]]; then
+      workdir="$1"
+    else
+      workdir="$("$root/scripts/gate-root.sh")"
+    fi
     ;;
   cleaner)
     if [[ $# -gt 0 ]]; then
       workdir="$1"
     else
-      workdir="$(awk -F': *' '/^Worktree:/{print $2; exit}' "$root/docs/engineering/TASKS.md" 2>/dev/null || true)"
-      if [[ -z "$workdir" ]]; then
-        echo "cleaner: TASKS.md has no Worktree: header; refusing to guess" >&2
-        echo "pass a worktree explicitly only if you intend to clean it: scripts/role.sh cleaner <path>" >&2
-        exit 2
-      fi
+      workdir="$("$root/scripts/gate-root.sh")"
     fi
     ;;
   *)
@@ -68,6 +62,15 @@ fi
 if [[ ! -d "$workdir" ]]; then
   echo "worktree does not exist: $workdir" >&2
   echo "create it with: scripts/worktree.sh <name>" >&2
+  exit 2
+fi
+
+workdir="$(cd "$workdir" && pwd -P)"
+
+lifecycle="$(awk -F': *' '/^Lifecycle:/{print $2; exit}' "$root/docs/engineering/TASKS.md" 2>/dev/null || true)"
+if [[ "$role" != "architect" && "$lifecycle" == "merged" ]]; then
+  echo "$role: the active gate is merged; ask the architect to open the next gate" >&2
+  echo "historical worktree: $workdir" >&2
   exit 2
 fi
 
@@ -102,6 +105,8 @@ fi
 cd "$workdir"
 # Each role gets only its own slash command; discovered project templates are disabled.
 export PI_ROLE="$role"
+# The active gate worktree is the evidence surface; main is the integrated contract copy.
+export PI_GATE_ROOT="$workdir"
 # All roles share the host Docker relay; isolation comes from separate containers/databases.
 export DOCKER_HOST="${DOCKER_HOST:-tcp://localhost:2375}"
 model="${PI_ROLE_MODEL:-deepseek/deepseek-flash}"

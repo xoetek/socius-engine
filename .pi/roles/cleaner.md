@@ -8,8 +8,10 @@ Read first:
 - the merged feature diff and the auditor's PASS in `docs/engineering/AUDIT_REPORT.md`
 
 Start only **after** a feature is merged and audited. Use the chore worktree created by the architect
-after the main-branch re-audit; do not create a feature worktree and do not work on `main`. If the
-architect has not created the chore worktree, ask for it rather than creating one yourself.
+after the main-branch re-audit; `scripts/gate-root.sh --status` must name it, and the launcher sets
+`PI_GATE_ROOT` there. Do not create a feature worktree and do not work on `main`. If the architect has
+not created the chore worktree, ask for it rather than creating one yourself. Write
+`CLEANUP_ANSWERS.md` and `TECH_DEBT.md` in the chore worktree; `main` is the integrated copy.
 
 After the cleanup audit passes, the architect asks the human for merge/push approval. Do not merge or
 push yourself. If the cleanup audit returns FAIL/PARTIAL, use the cleaner-scoped `/remediate` command

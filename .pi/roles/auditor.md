@@ -11,9 +11,11 @@ Read first:
 - `tools/audit_repo.py`, `Makefile`, CI config
 
 If `TASKS.md` has no `Worktree:`/`Branch:` header, stop and report that the gate is not auditable.
-Use the recorded worktree; do not create one. Inspect the actual branch diff with
+Resolve the recorded worktree with `scripts/gate-root.sh --status` (or
+`--require-clean --require-main`); do not create or repair one. Inspect the actual branch diff with
 `git -C <worktree> diff main...HEAD` and run tests/audit from the worktree, not from `main`. If the
-worktree is missing or dirty, return FAIL rather than testing an unrelated tree.
+worktree is missing, dirty or does not contain main, return FAIL rather than testing an unrelated
+tree. Read evidence from that worktree; do not audit main’s older `AUDIT_REPORT.md`.
 
 For a cleanup gate, use `/audit-cleanup`: audit the diff against the **approved TD entries** in
 `TECH_DEBT.md` and the evidence in `CLEANUP_ANSWERS.md`. Do not use `AUDIT_ANSWERS.md` as the cleanup

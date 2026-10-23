@@ -29,9 +29,10 @@ Each role is a **separate interactive Pi process**, loaded with its prompt via
 
 ```bash
 scripts/role.sh architect
-scripts/role.sh implementer .worktrees/x2-s2-contract
+scripts/role.sh implementer             # defaults to the active Worktree: in TASKS.md
 scripts/role.sh auditor                 # defaults to the active Worktree: in TASKS.md
 scripts/role.sh cleaner                 # defaults to the active Worktree: in TASKS.md
+# explicit paths still work: scripts/role.sh implementer .worktrees/<gate>
 ```
 
 The VSCode tasks mirror this:
@@ -44,11 +45,12 @@ Terminal → Run Task → start 3 roles   # architect + implementer + auditor
                    → cleaner          # only after merge
 ```
 
-`implementer` asks for its worktree path; `architect` defaults to the repo root; `auditor` and
-`cleaner` default to the active `Worktree:` in `TASKS.md` and refuse to start if it is missing.
-The cleaner task therefore does not prompt with a cached path that may belong to an old worktree.
+`architect` defaults to the repo root. `implementer`, `auditor` and `cleaner` resolve the active
+`Worktree:` through `scripts/gate-root.sh`; they refuse to start if the worktree is missing or on a
+different branch. The auditor additionally requires a clean tree that contains `main`. The cleaner
+task therefore does not prompt with a cached path that may belong to an old worktree.
 The architect session is where `/plan-next` is invoked. A slash command in one terminal cannot drive
-another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
+another terminal; handoff is through the gate worktree, not through a shared live terminal.
 
 The `.pi/roles/` prompts are for these standalone sessions. `.pi/agents/` contains only the domain
 subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-bench`,
@@ -95,6 +97,34 @@ scripts/build-notifier-app.sh
 Rebuild this after changing `.pi/assets/socius-icon.png` or the notification text. Override the icon
 source with `PI_NOTIFY_ICON` if needed.
 
+## Communication surface — main vs worktree
+
+The active gate has two clearly separated surfaces:
+
+| Surface | Contains | Who writes | When |
+|---|---|---|---|
+| **`main`** | `TASKS.md`, `BACKLOG.md` — the contract and active gate identity | Architect (or human) | planning/boundaries only |
+| **active gate worktree** | `AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`, `CLEANUP_ANSWERS.md`, `TECH_DEBT.md` and the branch code | Implementer / auditor / cleaner | during the gate |
+
+`main` is the integrated release copy, not a live mailbox. Do not write gate evidence into `main`
+while a gate is open, and do not read `main`’s old evidence to decide whether the current gate passed.
+The audited commit and evidence must live on the same branch that will be merged.
+
+Resolve the active surface with:
+
+```bash
+scripts/gate-root.sh --status
+# Gate, Branch, Worktree, HEAD, Contains main, Clean, Contract, Evidence
+
+scripts/gate-root.sh                 # absolute path, for scripts
+scripts/gate-root.sh --require-clean --require-main   # auditor preconditions
+```
+
+`gate-root.sh` always reads `TASKS.md` from **main**, not from whatever worktree happens to be the
+current directory. That is deliberate: it prevents reading a stale branch-local contract. Handoff
+means: commit the evidence in the worktree and tell the next role the gate id; the next role resolves
+the same path. The architect reads the worktree for PASS/evidence before inventing a merge request.
+
 ## Blackboard files — one writer each
 
 These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md` or another
@@ -113,6 +143,10 @@ These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md
 The implementer reads `TASKS.md` and must not edit it. If a requirement is wrong or impossible,
 say so in `docs/engineering/AUDIT_ANSWERS.md`; the architect reconciles. The auditor never creates new feature
 work; it only verifies the current gate and reports remediation.
+
+`AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`, `CLEANUP_ANSWERS.md` and `TECH_DEBT.md` are written **in the
+active worktree** and become canonical on `main` only after the architect merges the branch. Never
+edit `main`’s copy from a role session; that would detach the evidence from the audited commit.
 
 ## The loop
 
@@ -150,9 +184,10 @@ work; it only verifies the current gate and reports remediation.
    (`featureWorktree` or `choreWorktree`); the architect records `Worktree:`/`Branch:` in `TASKS.md`,
    commits `.vscode/tasks.json`, and asks the human to start the implementer there.
 2. **Implementer** works only in that worktree and commits the branch.
-3. **Auditor** reads the `Worktree:` / `Branch:` fields, runs the diff and tests **from that
-   worktree**, and writes `Ready for merge: yes` with the audited commit. A missing or dirty
-   worktree is a FAIL; the auditor does not create one. This is not a merge command.
+3. **Auditor** resolves the recorded worktree with `scripts/gate-root.sh --status`, runs the diff
+   and tests **from that worktree**, and writes `Ready for merge: yes` with the audited commit. A
+   missing, dirty or main-behind worktree is a FAIL; the auditor does not create or repair one. This is
+   not a merge command.
 4. **Architect** reads PASS, summarizes the diff/evidence/risks, and asks the human
    “Merge `<branch>` and push? [y/N]”.
 5. **Architect** runs `scripts/merge-gate.sh <branch>`, then merges and pushes after explicit human
@@ -161,9 +196,10 @@ work; it only verifies the current gate and reports remediation.
    `scripts/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
 7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, fills
    `CLEANUP_ANSWERS.md`, merges current `main` into the chore branch, makes approved cleanup, and
-   commits the chore branch. The architect then sets `Gate status: cleanup-audit` and records the
-   commit. The same loop applies: auditor PASS on the cleanup diff → architect asks human → architect
-   runs merge-gate, merges and pushes. Cleaner never merges or pushes itself.
+   commits the chore branch. The architect may then set `Lifecycle: cleanup-audit`; execution state is
+   already in `CLEANUP_ANSWERS.md`. The same loop applies: auditor PASS on the cleanup diff →
+   architect asks human → architect runs merge-gate, merges and pushes. Cleaner never merges or pushes
+   itself.
 
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.
@@ -235,10 +271,12 @@ Before starting a role, run:
 
 ```bash
 scripts/preflight.sh
+scripts/gate-root.sh --status
 ```
 
-It checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
+`preflight` checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
 worktree contains `main`, whether its `.pi`/`.vscode`/`scripts` match `main`, and `make audit`.
+`gate-root` is the fast, agent-facing answer to “which tree is the gate?”.
 
 The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree. A worktree is a
 snapshot: uncommitted gate edits will not be visible there.

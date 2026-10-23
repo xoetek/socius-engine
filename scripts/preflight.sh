@@ -55,31 +55,44 @@ fi
 # 4. Active worktree metadata
 worktree="$(awk -F': *' '/^Worktree:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
 branch="$(awk -F': *' '/^Branch:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
+lifecycle="$(awk -F': *' '/^Lifecycle:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
 if [[ -z "$worktree" || -z "$branch" ]]; then
   note "TASKS.md has no Worktree:/Branch: header; architect should create and record it"
 else
   ok "active branch: $branch"
+  if evidence_root="$("$root/scripts/gate-root.sh" 2>/dev/null)"; then
+    ok "evidence root: ${evidence_root#"$root/"}"
+  else
+    note "cannot resolve evidence root; run scripts/gate-root.sh --status"
+  fi
   if [[ -d "$root/$worktree" ]]; then
     ok "active worktree: $worktree"
-    if [[ -n "$(git -C "$root/$worktree" status --porcelain 2>/dev/null)" ]]; then
-      note "feature worktree has uncommitted changes"
-    fi
-    if git -C "$root/$worktree" merge-base --is-ancestor main HEAD 2>/dev/null; then
-      ok "worktree contains main"
+    if [[ "$lifecycle" == "merged" ]]; then
+      ok "active gate is merged; the worktree is retained as historical evidence"
+      ok "worktree/main sync is not required for a closed gate"
     else
-      base="$(git -C "$root/$worktree" merge-base main HEAD 2>/dev/null || true)"
-      main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE '^(scripts/(merge-gate|preflight)\.sh|docs/engineering/WORKFLOW\.md|\.vscode/tasks\.json)$' || true)"
-      if [[ -z "$main_bad" ]]; then
-        ok "main is ahead only by the merge-gate tooling fix (allowed before merge)"
-      else
-        bad "worktree does not contain main; run: git -C $worktree merge main"
+      if [[ -n "$(git -C "$root/$worktree" status --porcelain 2>/dev/null)" ]]; then
+        note "feature worktree has uncommitted changes"
       fi
-    fi
-    wf_delta="$(git -C "$root/$worktree" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE '^(scripts/(merge-gate|preflight)\.sh|docs/engineering/WORKFLOW\.md|\.vscode/tasks\.json)$' || true)"
-    if [[ -z "$wf_delta" ]]; then
-      ok "worktree workflow files match main (merge-gate tooling may be ahead)"
-    else
-      note "worktree .pi/.vscode/scripts differ from main; sync before starting the role"
+      if git -C "$root/$worktree" merge-base --is-ancestor main HEAD 2>/dev/null; then
+        ok "worktree contains main"
+      else
+        base="$(git -C "$root/$worktree" merge-base main HEAD 2>/dev/null || true)"
+        workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS)\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+        main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE "$workflow_re" || true)"
+        if [[ -z "$main_bad" ]]; then
+          ok "main is ahead only by workflow tooling (allowed before merge)"
+        else
+          bad "worktree does not contain main; run: git -C $worktree merge main"
+        fi
+      fi
+      workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS)\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+      wf_delta="$(git -C "$root/$worktree" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE "$workflow_re" || true)"
+      if [[ -z "$wf_delta" ]]; then
+        ok "worktree workflow files match main (workflow tooling may be ahead)"
+      else
+        note "worktree .pi/.vscode/scripts differ from main; sync before starting the role"
+      fi
     fi
   else
     bad "recorded worktree does not exist: $worktree"

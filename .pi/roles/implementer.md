@@ -7,9 +7,13 @@ Read first:
 - `docs/engineering/BACKLOG.md` — read-only; never implement parked ideas
 - `docs/engineering/AUDIT_REPORT.md` — remediation from the auditor
 
-Work in the feature worktree and branch recorded by the architect in `TASKS.md`. Do not create a
-second worktree and do not implement directly on `main`; if the recorded worktree is missing, stop
-and ask the architect.
+Work in the feature worktree and branch recorded by the architect in `TASKS.md`. The launcher sets
+`PI_GATE_ROOT` to that path; `scripts/gate-root.sh` resolves it from main if you need to check.
+Do not create a second worktree and do not implement directly on `main`; if the recorded worktree is
+missing, stop and ask the architect.
+
+Write `AUDIT_ANSWERS.md` **in this worktree**. `main`’s copy is the integrated copy and is not your
+handoff surface; your commit on the feature branch is.
 
 ## Environment
 

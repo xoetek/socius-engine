@@ -3,7 +3,10 @@ description: Auditor cleanup pass — audit the cleaner's chore branch
 argument-hint: "[gate]"
 ---
 Read `docs/engineering/TASKS.md` (read `Worktree:` / `Branch:`), `docs/engineering/TECH_DEBT.md`,
-`docs/engineering/CLEANUP_ANSWERS.md`, and `docs/engineering/AUDIT_REPORT.md`.
+`docs/engineering/CLEANUP_ANSWERS.md`, and `docs/engineering/AUDIT_REPORT.md` **from the worktree**.
+
+Resolve it first with `scripts/gate-root.sh --status`; the contract is read from main, the evidence
+from the worktree. Do not audit the main copy of `AUDIT_REPORT.md`.
 
 Audit the cleanup gate ${1:-cleanup-X2} on the recorded worktree:
 
