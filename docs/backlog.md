@@ -232,6 +232,35 @@ X2 A/B.
 
 ---
 
+## D14 — Ambient narrator beats (world colour, not agent control)
+
+**Idea:** let the narrator write small, non-agent beats that make the world feel inhabited: a customer
+ordering at the bar, weather, a rumour in the market, a sound outside. The captured rejected S2
+response contains a good example:
+
+> „Już podaję, panie kupcze. Piwo zimne, strawa gorąca — tak jak trzeba.”
+
+These beats would be committed as `:Event` nodes with `source=narrator` and an explicit
+`AMBIENT_BEAT` kind, not as `SPEAK_TO` from an agent.
+
+**Boundary:** this is **not** permission for the narrator to choose an NPC’s action, emit
+`ACTION_PROPOSAL`/`WAIT`, or speak as a player-controlled agent. The narrator may describe the
+world; it may not puppet an agent. If a beat needs an actor, the actor is an ambient extra, not
+`a:kael`/`a:barris`/`a:marta`.
+
+**Why parked:** it depends on a stable S2 proposal contract (X2), a decision about whether ambient
+events can affect agent observations/memory, and a policy for what the narrator may write without
+director approval. It also overlaps D2/D3/D12.
+
+**Prerequisites:** X2 accepted; S2 contract fixed; typed proposal kinds; an `AMBIENT_BEAT` write
+path through the gatekeeper; visibility rules (`PUBLIC` vs location-scoped).
+
+**Open questions:** can ambient beats create facts or only events? Do agents perceive them on the
+next tick? Can the narrator create unnamed extras, or must every actor resolve to an existing node?
+How is repetition/quality controlled? Does an ambient beat count toward the 1 200-token context?
+
+---
+
 ## Promotion checklist
 
 When an item is promoted:
