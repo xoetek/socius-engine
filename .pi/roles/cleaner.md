@@ -12,7 +12,8 @@ after the main-branch re-audit; do not create a feature worktree and do not work
 architect has not created the chore worktree, ask for it rather than creating one yourself.
 
 After the cleanup audit passes, the architect asks the human for merge/push approval. Do not merge or
-push yourself.
+push yourself. If the cleanup audit returns FAIL/PARTIAL, use the cleaner-scoped `/remediate` command
+and fix only those findings.
 
 ## Clarification phase (before edits)
 

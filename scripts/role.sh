@@ -85,7 +85,7 @@ case "$role" in
   architect)   templates=("$root/.pi/prompts/plan-next.md") ;;
   implementer) templates=("$root/.pi/prompts/implement.md" "$root/.pi/prompts/remediate.md") ;;
   auditor)     templates=("$root/.pi/prompts/audit.md" "$root/.pi/prompts/audit-cleanup.md") ;;
-  cleaner)     templates=("$root/.pi/prompts/cleanup.md") ;;
+  cleaner)     templates=("$root/.pi/prompts/cleanup.md" "$root/.pi/prompts/cleaner/remediate.md") ;;
 esac
 for template in "${templates[@]}"; do
   if [[ ! -f "$template" ]]; then
