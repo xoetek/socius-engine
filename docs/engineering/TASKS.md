@@ -64,7 +64,41 @@ re-check; `.vscode/tasks.json` default points at it).
 
 ---
 
-## Round 39 reconciliation (architect, 2026-10-23)
+## Cleanup-X2 acceptance and merge record (architect, 2026-10-23)
+
+**Verdict.** `AUDIT_REPORT.md` (cleanup-X2): **PASS**, `Ready for merge: yes`, audited commit `7a2108d`,
+`Benchmark: neutral (no re-stamp)`, `Waiver: none`. Branch tip `9f5d7be` differs from the audited commit
+only by the audit report itself.
+
+**Independently re-verified in `.worktrees/chore-x2-s2-contract`** (the architect check, not the audit):
+
+- `make audit` → `0 fail, 1 warn, 8 info`; the single WARN is the DOCX mtime check and the DOCX sha256
+  (`49140a76…`) is identical to `main` — a checkout-order artefact, not a content change.
+- ruff `All checks passed!` / `143 files already formatted`; mypy strict 47 files; **252** unit/contract/e2e,
+  **45** integration, **6** concurrency; targeted `-k "ab_external or synthesizer or prompt_fixes or turn"`
+  → 29.
+- Removed symbols (`build_turn`, `_turn_id`, `_unused`, `_validator`, `fallback_decision`,
+  `build_messages`, `context_tokens_of`) have **0** references in `src/tests/bench`; the `src/` diff is
+  pure deletion, the single added import is `from uuid import uuid4` (unused `UUID` dropped).
+- `bench/ab_external.py` diff is the one-line `_assemble` dedupe; `git diff main..HEAD` shows **no** change
+  under `benchmarks/`, `traces/`, `world/` or `docs/thesis/`.
+- Benchmark-neutral classification is legitimate, not a bypass: the post-stamp delta is deletions plus
+  additive tests, and no generated artefact was rewritten (`audit` reports INFO, not FAIL).
+- `scripts/preflight.sh` from `main`: `0 fail, 0 warn`, `worktree contains main`.
+
+**Merge.** `git merge --no-ff chore/x2-s2-contract` → **`79374c5`**. Two workflow files were uncommitted on
+`main` at merge time (`scripts/gate-root.sh`, `scripts/role.sh`); they were parked in stashes so the gate
+could pass and restored byte-identically afterwards, then committed separately as `f2bba7e` / `cbc65e6`.
+Nothing of that WIP is folded into this merge.
+
+**Carried forward (not authorized by this merge).** From `TECH_DEBT.md`: TD-009 (`TraceWriter` error-path
+close), TD-011 (P1-5 repeat-dialogue gate unwired — overlaps parked **D19**, the likely owner),
+TD-014/TD-015 (`ScriptedAdapter` unwired helpers, require an owning feature change). `D15`, `D16`,
+`D18`, `D19` remain parked; the next gate is **D16** if promoted.
+
+**Pending.** Auditor post-merge re-check of `main`; remove `.worktrees/chore-x2-s2-contract` after it.
+
+---
 
 Round 39 (`AUDIT_REPORT.md`) accepted the metric work and left two blockers. This section resolves the first;
 the second (process/README) closes at PASS. The X2-T3 row in the status table below and the X2-T5.5 “B arm is
