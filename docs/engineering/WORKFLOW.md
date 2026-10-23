@@ -187,7 +187,8 @@ edit `main`’s copy from a role session; that would detach the evidence from th
 3. **Auditor** resolves the recorded worktree with `scripts/gate-root.sh --status`, runs the diff
    and tests **from that worktree**, and writes `Ready for merge: yes` with the audited commit. A
    missing, dirty or main-behind worktree is a FAIL; the auditor does not create or repair one. This is
-   not a merge command.
+   not a merge command. `scripts/preflight.sh` is only meaningful while a gate is open: with a merged
+   contract (`Worktree: none`) it fails by design — that is not a defect, it means there is no gate.
 4. **Architect** reads PASS, summarizes the diff/evidence/risks, and asks the human
    “Merge `<branch>` and push? [y/N]”.
 5. **Architect** runs `scripts/merge-gate.sh <branch>`, then merges and pushes after explicit human
