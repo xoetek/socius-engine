@@ -19,8 +19,20 @@ if ! . "$root/scripts/use-runtime.sh"; then
 fi
 
 case "$role" in
-  architect|auditor)
+  architect)
     workdir="${1:-$root}"
+    ;;
+  auditor)
+    if [[ $# -gt 0 ]]; then
+      workdir="$1"
+    else
+      workdir="$(awk -F': *' '/^Worktree:/{print $2; exit}' "$root/docs/engineering/TASKS.md" 2>/dev/null || true)"
+      if [[ -z "$workdir" ]]; then
+        echo "auditor: TASKS.md has no Worktree: header; refusing to audit the wrong tree" >&2
+        echo "pass a worktree explicitly only if you intend to audit it: scripts/role.sh auditor <path>" >&2
+        exit 2
+      fi
+    fi
     ;;
   implementer|cleaner)
     workdir="${1:?role '$role' needs a worktree path}"

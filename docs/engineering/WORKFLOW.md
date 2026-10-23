@@ -30,7 +30,7 @@ Each role is a **separate interactive Pi process**, loaded with its prompt via
 ```bash
 scripts/role.sh architect
 scripts/role.sh implementer .worktrees/x2-s2-contract
-scripts/role.sh auditor
+scripts/role.sh auditor                 # defaults to the active Worktree: in TASKS.md
 scripts/role.sh cleaner .worktrees/chore-cleanup
 ```
 
