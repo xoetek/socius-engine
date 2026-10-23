@@ -1207,3 +1207,47 @@ Implemented in the order the document prescribes (P0 first). Commit `66bdf7d`.
    event present at t=99, task completion) needs the same rerun; I have not measured it and will not
    claim it. The 99-tick trace itself lives in `traces/`, which is gitignored, so I cannot read your
    run to pre-compute the effect either.
+
+---
+
+## Round 28 — Docker back: artefacts regenerated + one real-provider run (30 ticks)
+
+**Environment restored.** With the relay up: `tests/integration` **44 passed**, `tests/concurrency`
+**6 passed** (120 runs), and all benchmark artefacts were regenerated on a clean tree.
+
+One bug the regeneration exposed and fixed: `bench` failed with
+`'BaselineContext' object has no attribute 'prompt_hash'` — the P2-7 prompt facts were only on
+`ContextBuilder`'s result. `BaselineContext` now carries `prompt_hash`/`events_kept`, so the trace
+fields work for `graphrag`, `vector` and `full` alike.
+
+**Real-provider run (`socius run`, DeepSeek, 30 ticks, 3 agents — deliberately small):**
+
+| Metric | 99-tick trace (before, from `docs/prompt-fixes.md`) | this run (after) |
+|---|---|---|
+| Turns | 62 | **8** (activation defers most agents; cooldown is new) |
+| Turns needing repair | ~71 % | **3/8 (37 %)** |
+| `E_UNKNOWN_ACTION` | 49 | **1** |
+| Other validation errors | — | `E_TASK_ILLEGAL_TRANSITION` 2, `E_SCHEMA_ENUM` 1, `E_SCHEMA_TYPE` 1, one transport failure |
+| Actions | speech loop (40 consecutive) | `SPEAK_TO` 4, `WAIT` 3, `BEGIN_TASK` 1 — no repeats (the 5-tick gate fires) |
+| Context tokens mean / max | 978 / 1200 | **278 / 391** |
+| `prompt_hash`/`events_*` recorded | no | yes (trace fields present on every turn) |
+| TTFT p50 / p95 | n/a (local stub) | 2 790 ms / 6 435 ms (remote) |
+
+Honest reading: the contract-in-prompt plus the mechanical shape coercion removed almost all
+`E_UNKNOWN_ACTION`, and the cooldown/duplicate gate removed the speech loop, but **repair is still
+37 %**, not the < 10 % target, and the sample is 8 turns. Two causes remain visible in the traces:
+
+1. `E_TASK_ILLEGAL_TRANSITION` — the model retries `BEGIN_TASK` on a task already `in_progress`
+   (state the prompt shows, but the model ignores it). A prompt line listing *actionable* tasks
+   (status `open` only) would help; that is a content change I have not made.
+2. `E_SCHEMA_ENUM` / `E_SCHEMA_TYPE` — stray enum/type values (`tone`, `outcome`) in otherwise valid
+   decisions.
+
+I did **not** rerun the 99-tick scenario, so the "after" column above is a 30-tick sample, not a
+like-for-like comparison; the before/after table in `docs/prompt-fixes.md` should be read with that
+caveat.
+
+**Artifacts (all regenerated on a clean tree at `99089da`, `dirty=false`):** matrix 30 rows,
+ablations 40 rows, scale 50/200/1000 = 0,22 / 0,77 / 3,98 min (ACTIVE 9,1 / 9,8 / 9,8 %, 0 degraded),
+evidence 3 × 50 ticks (`EVIDENCE OK`). Thesis tables 4.4/4.5 and ch. 5 RQ3 re-synced from the CSV;
+DOCX rebuilt. `make audit` → **0 fail, 0 warn, 8 info**.
