@@ -83,12 +83,11 @@
     },
     {
       "label": "cleaner",
-      "detail": "Post-merge cleanup; ask questions before edits",
+      "detail": "Post-merge cleanup in the active Worktree from TASKS.md; asks questions before edits",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
       "args": [
-        "cleaner",
-        "${input:choreWorktree}"
+        "cleaner"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

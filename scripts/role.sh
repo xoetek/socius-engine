@@ -34,8 +34,20 @@ case "$role" in
       fi
     fi
     ;;
-  implementer|cleaner)
+  implementer)
     workdir="${1:?role '$role' needs a worktree path}"
+    ;;
+  cleaner)
+    if [[ $# -gt 0 ]]; then
+      workdir="$1"
+    else
+      workdir="$(awk -F': *' '/^Worktree:/{print $2; exit}' "$root/docs/engineering/TASKS.md" 2>/dev/null || true)"
+      if [[ -z "$workdir" ]]; then
+        echo "cleaner: TASKS.md has no Worktree: header; refusing to guess" >&2
+        echo "pass a worktree explicitly only if you intend to clean it: scripts/role.sh cleaner <path>" >&2
+        exit 2
+      fi
+    fi
     ;;
   *)
     echo "unknown role: $role (expected architect|implementer|auditor|cleaner)" >&2

@@ -31,7 +31,7 @@ Each role is a **separate interactive Pi process**, loaded with its prompt via
 scripts/role.sh architect
 scripts/role.sh implementer .worktrees/x2-s2-contract
 scripts/role.sh auditor                 # defaults to the active Worktree: in TASKS.md
-scripts/role.sh cleaner .worktrees/chore-cleanup
+scripts/role.sh cleaner                 # defaults to the active Worktree: in TASKS.md
 ```
 
 The VSCode tasks mirror this:
@@ -44,9 +44,11 @@ Terminal → Run Task → start 3 roles   # architect + implementer + auditor
                    → cleaner          # only after merge
 ```
 
-`implementer` and `cleaner` ask for their worktree path; `architect` and `auditor` default to the
-repo root. The architect session is where `/plan-next` is invoked. A slash command in one terminal
-cannot drive another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
+`implementer` asks for its worktree path; `architect` defaults to the repo root; `auditor` and
+`cleaner` default to the active `Worktree:` in `TASKS.md` and refuse to start if it is missing.
+The cleaner task therefore does not prompt with a cached path that may belong to an old worktree.
+The architect session is where `/plan-next` is invoked. A slash command in one terminal cannot drive
+another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
 
 The `.pi/roles/` prompts are for these standalone sessions. `.pi/agents/` contains only the domain
 subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-bench`,
