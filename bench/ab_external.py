@@ -352,7 +352,7 @@ def _assemble(base: Path) -> dict[str, Any]:
     # Refresh every known arm summary from its own trace, so the historical runs also carry the
     # degraded-turn breakdown (E_STALE_SNAPSHOT was previously dropped by the rejection-only
     # histogram; Round-35 finding). No provider call is made.
-    for name in ("ab-armB-final", "ab-armB-s2-final", ARM_B_DIR, ARM_B_S2_DIR):
+    for name in (ARM_B_DIR, ARM_B_S2_DIR):
         summary_path = base / name / "summary.json"
         if summary_path.exists():
             _recompute_arm_metrics(summary_path)

@@ -11,14 +11,13 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from ..domain import (
     AgentDecision,
     RejectedAttempt,
     System2Proposal,
     ValidatedAction,
-    ValidatedTurn,
     redact,
     summarise_payload,
 )
@@ -27,7 +26,6 @@ from ..graph.snapshot import GraphContext
 from ..inference import InferenceClient, MockInference
 from .context_builder import ContextBuilder
 from .gatekeeper import TransactionGatekeeper
-from .validators import GrammarValidator
 
 __all__ = ["MemorySynthesizer", "S2_SYSTEM_PROMPT", "validate_system2_proposal"]
 
@@ -125,7 +123,6 @@ class MemorySynthesizer:
         self._facts_seen = 0
         self._running = False
         self.builder = context_builder or ContextBuilder()  # S2 budget chosen by mode
-        self._validator = GrammarValidator()
         self.committed: list[System2Proposal] = []
         self.rejected: list[str] = []
         self.errors: list[str] = []
@@ -287,23 +284,3 @@ def _reflection_action(summary: str) -> Any:
 def validated_actions_for(proposal: System2Proposal) -> tuple[ValidatedAction, ...]:
     """S2 may only produce an audited reflection event; it never writes facts or tasks directly."""
     return (ValidatedAction(kind="reflect", params={"summary": proposal.summary[:400]}),)
-
-
-def _turn_id(session_id: str, tick: int, agent: str) -> str:
-    return f"{session_id}:{tick}:{agent}"
-
-
-def build_turn(ctx: GraphContext, decision: AgentDecision) -> ValidatedTurn:
-    return ValidatedTurn(
-        turn_id=_turn_id(decision.session_id, decision.tick_id, decision.agent_id),
-        session_id=decision.session_id,
-        tick=decision.tick_id,
-        agent_key=decision.agent_id,
-        graph_version=ctx.graph_version,
-        expected_versions={k: v.version for k, v in ctx.lock_tokens.items()},
-        actions=((ValidatedAction(kind="reflect", params={"summary": decision.rationale}),)),
-    )
-
-
-def _unused(_: UUID) -> None:
-    return None
