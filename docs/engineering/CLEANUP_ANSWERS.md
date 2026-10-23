@@ -4,10 +4,12 @@
 
 ```text
 Gate: cleanup-X2
+Lifecycle: cleanup-audit-requested (TASKS.md)
 Cleanup commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
 Evidence commit: 11b19f9430b76a290a7db744e555a1e9132f6749
 Remediation commit: 5bfdbeff538dc21f0f624063487a6807c6d1073c
-Main merge: 74d6739e32ea0acfe65687fb4f179a5050a74427 (main 9c6aa52)
+Main merges: 0809e06 (main 99e78a5), 02fa048 (main c99db7e), 74d6739 (main 9c6aa52)
+Status update commit: <pending>
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -33,9 +35,9 @@ no new cleanup scope was added.
 
 | Finding | Remediation |
 |---|---|
-| **B1** branch not synced with current `main` | `git merge main` at `9c6aa52` → merge `74d6739`; `git merge-base --is-ancestor main HEAD` = 0; `scripts/preflight.sh` from `main`: `OK worktree contains main`, `0 fail`. |
+| **B1** branch not synced with current `main` | Follow-up merges `02fa048` (main `c99db7e`) and `0809e06` (main `99e78a5`); `git merge-base --is-ancestor main HEAD` = 0; `scripts/preflight.sh` from `main`: `OK worktree contains main`, `0 fail, 0 warn`. |
 | **B2** `bench/**` change had no in-tree identity test | Added `tests/unit/test_ab_external.py::test_assemble_preserves_output_after_the_loop_dedupe`: on two temp copies it runs the old 4-entry sequence on one, calls `_assemble` on both with a shared valid trace, and asserts the two arm `summary.json` files and `ab-summary.json` are byte-identical (and that the stale metrics were recomputed). |
-| **B3** gate not formally open | **Not remediable by the cleaner**: `TASKS.md` is architect-owned and forbidden in this session. Outstanding architect action: set `Gate status: cleanup-audit` and record `ead0adb` plus the audited tree. |
+| **B3** gate not formally open | **Resolved by the workflow model**: `TASKS.md` carries `Gate: cleanup-X2`, `Lifecycle: cleanup-audit-requested` and delegates execution status to this file (`Verdict: READY`); the auditor records the audited commit in `AUDIT_REPORT.md`, so it cannot go stale in `TASKS.md`. No architect handoff remains. |
 | **B4** three evidence inaccuracies | Corrected below: format count is `143`; the restamp “second pass” now says the bytes are unchanged (the writer still rewrites the same content); the dedupe claim cites the new `_assemble` identity test, not `_restamp_trace`. |
 
 ## Human decisions (asked before editing)
@@ -122,8 +124,10 @@ INFO bench  stamped 8172211…; benchmark-neutral cleanup since (tests/imports/d
 WARN thesis DOCX is older than its sources (mtime artefact; DOCX bytes identical to main)
 ```
 
-Policy: benchmark-neutral cleanup does not require a waiver or a re-stamp. The remaining WARN is the
-TD-010 checkout-order mtime artefact; the DOCX is not rebuilt for an mtime-only difference.
+Policy: benchmark-neutral cleanup does not require a waiver or a re-stamp. The worktree run is
+`0 fail, 1 warn, 8 info`; the WARN is the TD-010 checkout-order mtime artefact (DOCX bytes identical
+to `main`). The same audit run from `main` is `0 fail, 0 warn, 8 info` (`preflight`), so the warning
+is worktree-mtime-only and not a repo finding. No generated artefact is edited.
 
 Optional tools: `vulture` reports only the recorded candidates/noise after the removal;
 `deptry` 49 issues, all recorded in TD-006/TD-007; `pip-audit` only TD-008 (`pytest 8.4.2`).
@@ -149,13 +153,13 @@ Optional tools: `vulture` reports only the recorded candidates/noise after the r
 
 ## Handoff
 
-CLEANUP READY — benchmark-neutral cleanup.
+CLEANUP READY — benchmark-neutral cleanup; lifecycle `cleanup-audit-requested`.
 
-Audit round-1 findings **B1** (main sync), **B2** (`bench/**` identity test) and **B4** (evidence)
-are remediated and re-verified: `make audit` `0 fail, 1 warn, 8 info`, `preflight` `0 fail` with
-`OK worktree contains main`, and 252/45/6 tests green. The only audit warning is the TD-010 DOCX
-mtime artefact.
+Audit round-1 findings **B1** (main sync), **B2** (`bench/**` identity test), **B3** (contract
+lifecycle vs execution status) and **B4** (evidence) are remediated: the branch contains `main`
+(`99e78a5`), `preflight` is `0 fail, 0 warn`, 252/45/6 tests are green, and `make audit` is
+`0 fail, 1 warn, 8 info` in the worktree (`0 fail, 0 warn, 8 info` from `main`); the single warning
+is the TD-010 DOCX mtime artefact.
 
-**B3 remains outstanding and is architect-owned**: set `Gate status: cleanup-audit` in `TASKS.md` and
-record `ead0adb` plus the audited tree; `TASKS.md` is outside the cleaner's editable scope. Hand the
-branch to the architect, then the auditor (`/audit-cleanup`); no waiver is needed.
+No architect handoff remains. The auditor can proceed with `/audit-cleanup` and records the actual
+audited commit in `AUDIT_REPORT.md`; no waiver is needed.
