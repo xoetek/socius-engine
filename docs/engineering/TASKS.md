@@ -4,11 +4,14 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate (for X2, one **close-out** commit on top of the intermediate gate commits — see the X2 intro), README table updated in it.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41), merged into `main` at `5b49a3e`, and the post-merge re-check of `main` (Round 42) is PASS.** No gate is active; the next planned gate is **D16** (parked in [`BACKLOG.md`](BACKLOG.md), not yet promoted). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41), merged into `main` at `5b49a3e`, and the post-merge re-check of `main` (Round 42) is PASS.** The active gate is **cleanup-X2**, not a new feature gate; D16 remains parked. Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
+Gate: cleanup-X2
 Worktree: .worktrees/chore-x2-s2-contract
 Branch: chore/x2-s2-contract
-Gate status: cleanup-ready — X2 accepted (Round 41), post-merge re-check PASS (Round 42), cleanup worktree created
+Lifecycle: cleanup-audit-requested
+Execution status: see `CLEANUP_ANSWERS.md` (`READY` / `BLOCKED`)
+Audit target: 6d2d817
 
 ---
 

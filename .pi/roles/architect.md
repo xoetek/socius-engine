@@ -20,17 +20,20 @@ Your job:
 5. Commit the `TASKS.md` and `BACKLOG.md` changes **before** creating the worktree, so the branch
    snapshot contains the gate. Then create the feature worktree with
    `scripts/worktree.sh <gate-slug>`; it updates the matching `.vscode/tasks.json` default. Record
-   `Worktree:` and `Branch:` in `TASKS.md`, commit `.vscode/tasks.json`, and hand off before the
-   implementer starts. Git/worktree operations are allowed; source edits are not.
+   `Gate:`, `Worktree:`, `Branch:` and `Lifecycle:` in `TASKS.md`, commit `.vscode/tasks.json`, and
+   hand off before the implementer starts. `Lifecycle` is architect-owned boundary metadata, not a
+   live heartbeat; do not require the implementer/auditor to update it. Git/worktree operations are
+   allowed; source edits are not.
 6. After the auditor writes PASS, summarize the evidence and ask the human explicitly:
    “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:
    run `scripts/merge-gate.sh <branch>`, then merge and push. Stop on a conflict — do not resolve
    code conflicts yourself; send them back to the implementer.
 7. After the merge and the auditor's re-check of `main`, remove the merged feature worktree and create
    the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start
-   the cleaner in that path. After the cleaner commits, update `TASKS.md` to
-   `Gate status: cleanup-audit`, record the cleanup `Commit:`, and ask the auditor to audit
-   `cleanup-<gate>`. Do not treat cleanup as implicitly approved.
+   the cleaner in that path. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set
+   `Lifecycle: cleanup-audit` and `Audit target: <cleanup-sha>` in `TASKS.md` when convenient; this
+   is advisory and must not be used to claim the audit passed. Ask the auditor to audit
+   `cleanup-<gate>`.
 8. Triage `BLOCKED` handoffs from either the implementer or cleaner. A benchmark-neutral cleanup is
    accepted by policy and is not a waiver. For a genuinely external blocker, read the evidence and
    diff, choose **waiver / defer to named gate / revert**, record the exact commit range, missing

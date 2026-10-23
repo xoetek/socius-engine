@@ -168,6 +168,29 @@ work; it only verifies the current gate and reports remediation.
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.
 
+## State model (avoid stale-status confusion)
+
+`TASKS.md` is the **contract and active gate identity**, not a live heartbeat. It carries:
+
+```text
+Gate: <id>
+Worktree / Branch: <active path>
+Lifecycle: planned | implementing | audit-requested | accepted | cleanup | cleanup-audit | merged
+Audit target: <sha>
+```
+
+Only the **architect** (or the human owner) changes `Lifecycle`, and only at boundaries. It may be
+stale while an implementer or cleaner is working; that is not a failure. The authoritative execution
+state is in the role evidence file:
+
+- implementer: `AUDIT_ANSWERS.md` — `Status: READY_FOR_AUDIT | BLOCKED`
+- cleaner: `CLEANUP_ANSWERS.md` — `Verdict: READY | BLOCKED`, plus commit/benchmark/waiver fields
+- auditor: `AUDIT_REPORT.md` — the verdict header
+
+The auditor must not fail a gate solely because `TASKS.Lifecycle` is behind. It checks the recorded
+worktree/branch, the role evidence status and the actual diff. `merge-gate` checks the audit report,
+not the lifecycle label.
+
 ## Benchmark-neutral cleanup
 
 Cleanup may remove dead `src` code; that is its purpose. A cleanup diff is **benchmark-neutral** when:

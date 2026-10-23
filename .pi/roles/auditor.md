@@ -15,10 +15,14 @@ Use the recorded worktree; do not create one. Inspect the actual branch diff wit
 `git -C <worktree> diff main...HEAD` and run tests/audit from the worktree, not from `main`. If the
 worktree is missing or dirty, return FAIL rather than testing an unrelated tree.
 
-For a cleanup gate (`Gate status: cleanup-audit`), use `/audit-cleanup`: audit the diff against the
-**approved TD entries** in `TECH_DEBT.md` and the evidence in `CLEANUP_ANSWERS.md`. Do not use
-`AUDIT_ANSWERS.md` as the cleanup evidence file. Verify that every changed file maps to an approved
-TD item, no behavioural/API/schema change slipped in, and no generated artefact/thesis/DOCX changed.
+For a cleanup gate, use `/audit-cleanup`: audit the diff against the **approved TD entries** in
+`TECH_DEBT.md` and the evidence in `CLEANUP_ANSWERS.md`. Do not use `AUDIT_ANSWERS.md` as the cleanup
+evidence file. Verify that every changed file maps to an approved TD item, no behavioural/API/schema
+change slipped in, and no generated artefact/thesis/DOCX changed.
+
+`TASKS.Lifecycle` is advisory, not a heartbeat. Do not fail solely because it says `cleanup` or lags
+behind; use the worktree/branch, `CLEANUP_ANSWERS.md` status and the diff. The auditor still reports
+the actual phase in `AUDIT_REPORT.md`.
 
 If `TASKS.md` records a waiver, verify it is an **external** exception (provider, hardware, network,
 environment-only artefact), not a policy/test/benchmark-neutral issue. Verify its exact commit range and
