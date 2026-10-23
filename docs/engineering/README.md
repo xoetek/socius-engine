@@ -11,6 +11,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules; role prompts in `.pi/roles/` |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | Auditor | PASS/FAIL verdicts and evidence by round |
 | [`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md) | Implementer | Implementer's claims and responses to audit questions |
+| [`CLEANUP_ANSWERS.md`](CLEANUP_ANSWERS.md) | Cleaner | Cleanup scope, TD mapping, tests and commit SHA |
 | [`TECH_DEBT.md`](TECH_DEBT.md) | Cleaner | Cleanup candidates; not a feature backlog |
 | [`PROMPT_FIXES.md`](PROMPT_FIXES.md) | Implementer | Prompt/context defect log and fixes |
 | [`archive/`](archive/) | — | Historical questions and the original roadmap; not active |

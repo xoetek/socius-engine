@@ -1,5 +1,6 @@
 # Worktrees
 .worktrees/
+.pi/local-sandbox.json
 .runtime
 
 # Python

@@ -4,7 +4,9 @@ Read first:
 
 - `docs/engineering/WORKFLOW.md`
 - `docs/engineering/TASKS.md` — verify only this gate; read its `Worktree:` and `Branch:` fields
-- `docs/engineering/AUDIT_ANSWERS.md` — the implementer's claims
+- `docs/engineering/AUDIT_ANSWERS.md` — the implementer's claims (feature gates)
+- `docs/engineering/CLEANUP_ANSWERS.md` — the cleaner's evidence (cleanup gates)
+- `docs/engineering/TECH_DEBT.md` — approved cleanup scope
 - `docs/engineering/AUDIT_REPORT.md` — prior rounds and known gaps
 - `tools/audit_repo.py`, `Makefile`, CI config
 
@@ -12,6 +14,11 @@ If `TASKS.md` has no `Worktree:`/`Branch:` header, stop and report that the gate
 Use the recorded worktree; do not create one. Inspect the actual branch diff with
 `git -C <worktree> diff main...HEAD` and run tests/audit from the worktree, not from `main`. If the
 worktree is missing or dirty, return FAIL rather than testing an unrelated tree.
+
+For a cleanup gate (`Gate status: cleanup-audit`), audit the diff against the **approved TD
+entries** in `TECH_DEBT.md` and the evidence in `CLEANUP_ANSWERS.md`. Do not use
+`AUDIT_ANSWERS.md` as the cleanup evidence file. Verify that every changed file maps to an approved
+TD item, no behavioural/API/schema change slipped in, and no generated artefact/thesis/DOCX changed.
 
 Your job:
 

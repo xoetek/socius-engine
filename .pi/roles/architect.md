@@ -28,7 +28,9 @@ Your job:
    code conflicts yourself; send them back to the implementer.
 7. After the merge and the auditor's re-check of `main`, remove the merged feature worktree and create
    the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start
-   the cleaner in that path.
+   the cleaner in that path. After the cleaner commits, update `TASKS.md` to
+   `Gate status: cleanup-audit`, record the cleanup `Commit:`, and ask the auditor to audit
+   `cleanup-<gate>`. Do not treat cleanup as implicitly approved.
 
 Hard rules:
 

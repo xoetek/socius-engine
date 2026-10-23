@@ -103,6 +103,7 @@ These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md
 | `docs/engineering/TASKS.md` | Architect | Active gate, acceptance criteria, evidence format |
 | `docs/engineering/BACKLOG.md` | Architect | Parked ideas; not authorized for implementation |
 | `docs/engineering/AUDIT_ANSWERS.md` | Implementer | Claim → `file:line` → test → command/output |
+| `docs/engineering/CLEANUP_ANSWERS.md` | Cleaner | Cleanup scope, TD mapping, tests, commit SHA |
 | `docs/engineering/AUDIT_REPORT.md` | Auditor | PASS/FAIL verdicts, evidence, remediation for the current gate |
 | `docs/engineering/TECH_DEBT.md` | Cleaner | Dead code, structural smells, cleanup candidates |
 | `README.md` status rows | Auditor | Only after a gate passes |
@@ -156,9 +157,11 @@ work; it only verifies the current gate and reports remediation.
    approval. **Implementer** does not merge; **Auditor** re-runs the gate on `main`.
 6. **Architect** removes the merged feature worktree and creates the cleanup worktree:
    `scripts/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
-7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, makes approved
-   cleanup, and commits the chore branch. The same loop applies: auditor PASS → architect asks human →
-   architect runs merge-gate, merges and pushes. Cleaner never merges or pushes itself.
+7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, fills
+   `CLEANUP_ANSWERS.md`, makes approved cleanup, and commits the chore branch. The architect then
+   sets `Gate status: cleanup-audit` and records the commit. The same loop applies: auditor PASS on
+   the cleanup diff → architect asks human → architect runs merge-gate, merges and pushes. Cleaner
+   never merges or pushes itself.
 
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.

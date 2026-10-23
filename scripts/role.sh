@@ -71,6 +71,10 @@ if [[ ! -d "$workdir" ]]; then
   exit 2
 fi
 
+if [[ "$role" == "implementer" || "$role" == "cleaner" ]]; then
+  python3 "$root/scripts/prepare-worktree-sandbox.py" "$workdir"
+fi
+
 prompt="$root/.pi/roles/$role.md"
 if [[ ! -f "$prompt" ]]; then
   echo "missing role prompt: $prompt" >&2
