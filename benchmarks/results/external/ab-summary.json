@@ -11,7 +11,7 @@
   "max_context_tokens": 1200,
   "max_decision_tokens": 1600,
   "hardware": "remote",
-  "arm_A_commit": "4386cac",
+  "arm_A_commit": "4386caceaee187554d98cbc789bdd8460770ed5a",
   "arm_B_commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
   "dirty": false,
   "capture_rejections": true,
@@ -23,10 +23,18 @@
  },
  "A_baseline": {
   "arm": "A",
-  "commit": "4386cac",
+  "commit": "4386caceaee187554d98cbc789bdd8460770ed5a",
+  "dirty": false,
+  "command": "MAX_CONTEXT_TOKENS=1200 uv run socius run --scenario demo --ticks 80 --seed 42 --out benchmarks/results/external/ab-armA",
+  "command_note": "Reconstructed from the trace (session run:42, output directory demo-42) and the Round-30 record (MAX_CONTEXT_TOKENS=1200); the original shell line was not captured. The trace is the authoritative artefact.",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "reset_note": "tick 0 of the trace starts at graph_version_before=0 and graph_version_after=0 after a fresh `socius db init --reset` (Round 30).",
+  "trace": "benchmarks/results/external/ab-armA/demo-42/trace.jsonl",
+  "trace_note": "Historical baseline trace produced at 4386cac and copied into this worktree for replay verification. Only recorded_digest was re-stamped after the digest fix; the provider was not re-sampled.",
   "resampled": false,
   "note": "Recorded before the X2-T5 code changes and not re-sampled: the provider is non-deterministic, so a new A run would add sampling noise, not information.",
-  "ticks_completed": 80,
   "metrics": {
    "ticks": 80,
    "turns": 38,
@@ -365,10 +373,35 @@
    }
   ]
  },
+ "digest_remediation": {
+  "issue": "agents[].rejected_attempts changed deterministic_digest: the diagnostics were excluded only at the top level of TickReport",
+  "fix": "nested exclude in TickReport.deterministic_digest (domain/decision.py)",
+  "traces": {
+   "A": {
+    "trace": "benchmarks/results/external/ab-armA/demo-42/trace.jsonl",
+    "ticks": 80,
+    "digests_verified": true
+   },
+   "B": {
+    "trace": "benchmarks/results/external/ab-armB-final/trace.jsonl",
+    "ticks": 80,
+    "digests_verified": true
+   },
+   "B+S2": {
+    "trace": "benchmarks/results/external/ab-armB-s2-final/trace.jsonl",
+    "ticks": 80,
+    "digests_verified": true
+   }
+  },
+  "provider_resampled": false,
+  "method": "recorded_digest recomputed with the corrected function; every other field is byte-identical. Arm A is not re-sampled by contract; re-running arm B would replace the audited measurement with a different sample."
+ },
  "residual_missing_field": {
   "code": "E_SCHEMA_MISSING_FIELD",
   "count_in_B": 2,
   "field": "rationale",
+  "evidence_path": "agents[].rejected_attempts[].error_detail; the pre-fix B trace recorded only 'Field required' (this run predates the fix). A rejection captured after the X2-T5 fix carries the JSON pointer, e.g. 'Field required [rationale]'.",
+  "error_detail_after_fix": "Field required [rationale]",
   "cause": "The model puts its reason inside action.rationale and omits the top-level `rationale` field; AgentDecision requires it.",
   "hint_covers_it": "partly: the base example in the json_object contract carries a top-level `rationale`, but the action shapes also show a per-action rationale and the prompt does not state that the top-level one is mandatory.",
   "action": "not fixed in X2 (parked as D16); follow-up gate"

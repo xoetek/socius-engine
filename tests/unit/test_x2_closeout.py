@@ -418,6 +418,18 @@ async def test_validation_rejection_is_marked_normalised():
     assert first.payload_source == "normalised"
 
 
+async def test_schema_rejection_names_the_missing_field_in_error_detail():
+    """X2-T5.5: the captured diagnostic must name the field, not just ``Field required``."""
+    missing = json.loads(_wait_payload())
+    missing.pop("rationale")
+    model = MockInference([json.dumps(missing), _wait_payload()])
+    result = await _runner(model).run("kael", 3)
+    assert result.report.attempts == 2
+    first = result.report.rejected_attempts[0]
+    assert first.error_code == "E_SCHEMA_MISSING_FIELD"
+    assert "rationale" in first.error_detail
+
+
 # -- T5.1 / T5.3 diagnostics round-trip ---------------------------------------
 
 
@@ -441,6 +453,49 @@ def test_system2_last_committed_is_not_replay_state():
     plain = _report()
     with_commit = plain.model_copy(update={"system2_last_committed": "p kind=REFLECTION summary=x"})
     assert plain.deterministic_digest() == with_commit.deterministic_digest()
+
+
+async def test_tick_engine_copies_the_accepted_proposal_into_the_trace(tmp_path):
+    """X2-T5.1 producer path: synthesizer -> TickReport -> JSONL, not a hand-built report."""
+    from socius_engine.orchestrator import EventQueue, TickEngine
+    from socius_engine.simulation import NullAdapter
+    from socius_engine.telemetry import TraceWriter
+
+    class _AcceptedSynth:
+        calls = 1
+        skipped = 0
+        last_error = None
+        last_rejection = None
+        last_committed = "3f7c1a52-0000-4000-8000-000000000000 kind=REFLECTION summary=Kael"
+
+        def __init__(self) -> None:
+            self.committed = [object()]
+            self.rejected: list[str] = []
+            self.errors: list[BaseException] = []
+            self.rejection_reasons: dict[str, int] = {}
+
+        def maybe_spawn(self, tick, *, agent_key):
+            assert agent_key == "kael"
+            return None
+
+    path = tmp_path / "trace.jsonl"
+    trace = TraceWriter(path)
+    engine = TickEngine(
+        adapter=NullAdapter(),
+        event_queue=EventQueue(),
+        trace=trace,
+        session_seed=42,
+        agents=["kael"],
+        session_id="s",
+        synthesizer=_AcceptedSynth(),
+    )
+    report = await engine.run_tick(0)
+    trace.close()
+
+    assert report.system2_last_committed == _AcceptedSynth.last_committed
+    stored = json.loads(path.read_text(encoding="utf-8").strip())
+    assert stored["system2_last_committed"] == _AcceptedSynth.last_committed
+    assert stored["system2_committed"] == 1
 
 
 def test_trace_round_trips_nested_diagnostics(tmp_path):

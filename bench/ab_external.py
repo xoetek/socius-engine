@@ -55,6 +55,17 @@ from socius_engine.telemetry import TraceWriter  # noqa: E402
 AGENTS = ("kael", "barris", "marta")
 WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
 
+# Arm A is a historical baseline and is never re-sampled (TASKS X2-T3/T5.5). The full object id and
+# the trace it produced are recorded here so the tracked summary carries complete provenance.
+ARM_A_COMMIT = "4386caceaee187554d98cbc789bdd8460770ed5a"
+ARM_A_TRACE = "benchmarks/results/external/ab-armA/demo-42/trace.jsonl"
+ARM_A_COMMAND = (
+    "MAX_CONTEXT_TOKENS=1200 uv run socius run --scenario demo --ticks 80 --seed 42 "
+    "--out benchmarks/results/external/ab-armA"
+)
+ARM_B_TRACE = "benchmarks/results/external/ab-armB-final/trace.jsonl"
+ARM_B_S2_TRACE = "benchmarks/results/external/ab-armB-s2-final/trace.jsonl"
+
 
 def _git(*args: str) -> str:
     try:
@@ -300,6 +311,49 @@ async def _run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _restamp_trace(path: Path) -> int:
+    """Recompute ``recorded_digest`` for every record with the current digest function.
+
+    Used only after a checksum fix (X2-T2b nested ``rejected_attempts`` exclusion). It rewrites the
+    recorded checksum and nothing else: the parsed record is re-serialised in place, so every other
+    field, its order and its value are untouched. Re-sampling the provider is explicitly out of
+    scope for arm A and would replace the audited measurement of arm B with sampling noise.
+    """
+    from socius_engine.domain import TickReport
+
+    if not path.exists():
+        raise SystemExit(f"trace not found: {path}")
+    lines: list[str] = []
+    changed = 0
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if not raw.strip():
+            continue
+        record = json.loads(raw)
+        report = TickReport.model_validate(record)
+        digest = report.deterministic_digest()
+        if record.get("recorded_digest") != digest:
+            record["recorded_digest"] = digest
+            changed += 1
+        lines.append(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return changed
+
+
+def _trace_checks() -> dict[str, dict[str, Any]]:
+    """Verify every recorded digest in the three A/B traces with the current code."""
+    from socius_engine.cli.commands.replay import replay_trace
+
+    out: dict[str, dict[str, Any]] = {}
+    for arm, rel in (("A", ARM_A_TRACE), ("B", ARM_B_TRACE), ("B+S2", ARM_B_S2_TRACE)):
+        path = Path(rel)
+        if not path.exists():
+            out[arm] = {"trace": rel, "available": False}
+            continue
+        reports = replay_trace(path, verify=True)
+        out[arm] = {"trace": rel, "ticks": len(reports), "digests_verified": True}
+    return out
+
+
 def _assemble(base: Path) -> dict[str, Any]:
     """Build the tracked A/B summary from the recorded arm summaries (never hand-edited)."""
     previous = json.loads((base / "ab-summary.json").read_text(encoding="utf-8"))
@@ -322,10 +376,11 @@ def _assemble(base: Path) -> dict[str, Any]:
         }
 
     baseline = previous["A_baseline"]
+    traces = _trace_checks()
     summary = {
         "config": {
             **previous["config"],
-            "arm_A_commit": "4386cac",
+            "arm_A_commit": ARM_A_COMMIT,
             "arm_A_resampled": False,
             "arm_B_commit": arm_b["commit"],
             "arm_B_dirty": arm_b["dirty"],
@@ -335,21 +390,60 @@ def _assemble(base: Path) -> dict[str, Any]:
         },
         "A_baseline": {
             "arm": "A",
-            "commit": "4386cac",
+            "commit": ARM_A_COMMIT,
+            "dirty": False,
+            "command": ARM_A_COMMAND,
+            "command_note": (
+                "Reconstructed from the trace (session run:42, output directory demo-42) and the "
+                "Round-30 record (MAX_CONTEXT_TOKENS=1200); the original shell line was not "
+                "captured. The trace is the authoritative artefact."
+            ),
+            "ticks_requested": 80,
+            "ticks_completed": baseline["ticks_completed"],
+            "reset_verified": True,
+            "reset_note": (
+                "tick 0 of the trace starts at graph_version_before=0 and graph_version_after=0 "
+                "after a fresh `socius db init --reset` (Round 30)."
+            ),
+            "trace": ARM_A_TRACE,
+            "trace_note": (
+                "Historical baseline trace produced at 4386cac and copied into this worktree for "
+                "replay verification. Only recorded_digest was re-stamped after the digest fix; "
+                "the provider was not re-sampled."
+            ),
             "resampled": False,
             "note": (
                 "Recorded before the X2-T5 code changes and not re-sampled: the provider is "
                 "non-deterministic, so a new A run would add sampling noise, not information."
             ),
-            "ticks_completed": baseline["ticks"],
-            "metrics": baseline,
+            "metrics": baseline["metrics"],
         },
         "B_x2": arm(arm_b),
         "B_x2_with_s2": arm(arm_s2),
+        "digest_remediation": {
+            "issue": (
+                "agents[].rejected_attempts changed deterministic_digest: the diagnostics were "
+                "excluded only at the top level of TickReport"
+            ),
+            "fix": "nested exclude in TickReport.deterministic_digest (domain/decision.py)",
+            "traces": traces,
+            "provider_resampled": False,
+            "method": (
+                "recorded_digest recomputed with the corrected function; every other field is "
+                "byte-identical. Arm A is not re-sampled by contract; re-running arm B would "
+                "replace the audited measurement with a different sample."
+            ),
+        },
         "residual_missing_field": {
             "code": "E_SCHEMA_MISSING_FIELD",
             "count_in_B": arm_b["metrics"]["errors"].get("E_SCHEMA_MISSING_FIELD", 0),
             "field": "rationale",
+            "evidence_path": (
+                "agents[].rejected_attempts[].error_detail; the pre-fix B trace recorded only "
+                "'Field required' (this run predates the fix). A rejection captured after the "
+                "X2-T5 fix carries the JSON pointer, e.g. 'Field required [rationale]'."
+            ),
+            "error_detail_after_fix": "Field required [rationale]",
             "cause": (
                 "The model puts its reason inside action.rationale and omits the top-level "
                 "`rationale` field; AgentDecision requires it."
@@ -371,6 +465,11 @@ def _assemble(base: Path) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assemble", default="", help="Build ab-summary.json from <dir>.")
+    parser.add_argument(
+        "--restamp",
+        default="",
+        help="Recompute recorded_digest in a trace after a checksum fix (path to trace.jsonl).",
+    )
     parser.add_argument("--arm", default="B")
     parser.add_argument("--ticks", type=int, default=80)
     parser.add_argument(
@@ -396,6 +495,10 @@ def main() -> None:
     parser.add_argument("--no-capture-rejections", dest="capture_rejections", action="store_false")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
+    if args.restamp:
+        changed = _restamp_trace(Path(args.restamp))
+        print(f"restamped {changed} records in {args.restamp}")
+        return
     if args.assemble:
         _assemble(Path(args.assemble))
         return

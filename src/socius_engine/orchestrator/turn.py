@@ -466,8 +466,13 @@ class TurnRunner:
             if report is not None and not already_recorded:
                 # ``text`` is the server-normalised payload (identity is rewritten), not the raw
                 # provider content; label it so the trace can tell the two apart (X2-T5.4).
+                # The JSON pointer names the offending field (e.g. ``rationale``) so the captured
+                # ``error_detail`` is actionable without reading the payload (X2-T5.5).
+                detail = report.message
+                if report.json_pointer:
+                    detail = f"{detail} [{report.json_pointer}]"
                 self._record_rejection(
-                    attempt, report.code.value, report.message, text, payload_source="normalised"
+                    attempt, report.code.value, detail, text, payload_source="normalised"
                 )
             last_errors.append(f"{report.code.value}:{report.message}" if report else "unknown")
             if report is not None and not report.retryable:

@@ -307,18 +307,20 @@ class TickReport(BaseModel):
         data = self.model_dump(
             mode="json",
             exclude={
-                "started_at",
-                "finished_at",
-                "trace_id",
-                "tick_duration_ms",
-                "stage_ms",
-                "recorded_digest",
-                # diagnostics are observability, not replay state (X2-T2b)
-                "rejected_attempts",
-                "system2_last_error",
-                "system2_rejection_reasons",
-                "system2_last_rejection",
-                "system2_last_committed",
+                "started_at": True,
+                "finished_at": True,
+                "trace_id": True,
+                "tick_duration_ms": True,
+                "stage_ms": True,
+                "recorded_digest": True,
+                # diagnostics are observability, not replay state (X2-T2b). ``rejected_attempts``
+                # is nested under ``agents[]``, so it needs the nested ``__all__`` form; a
+                # top-level-only exclude silently left it in the digest (X2-T5 remediation).
+                "agents": {"__all__": {"rejected_attempts"}},
+                "system2_last_error": True,
+                "system2_rejection_reasons": True,
+                "system2_last_rejection": True,
+                "system2_last_committed": True,
             },
         )
         # Dispatch commands carry a wall-clock ``issued_at`` (audit only); strip it so the digest is

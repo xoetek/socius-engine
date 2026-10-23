@@ -257,6 +257,31 @@ async def test_accepted_proposal_is_recorded_for_the_trace():
     assert len(synth.last_committed) <= 512 + 80  # id + kind + bounded summary
 
 
+async def test_producer_redacts_credentials_in_the_accepted_proposal():
+    """X2-T5.1: ``redact`` runs in the producer, so the trace never carries a raw secret."""
+    gate = _CommittingGatekeeper()
+    fake_bearer = "sk-" + "abc12345" * 2
+    fake_key = "topsecretvalue"
+    synth = _synth(
+        [
+            json.dumps(
+                {
+                    "kind": "REFLECTION",
+                    "summary": f"Bearer {fake_bearer} i api_key={fake_key} w notatce",
+                    "scope": "AGENT",
+                }
+            )
+        ],
+        gate,  # type: ignore[arg-type]
+    )
+    proposal = await synth.run(10, agent_key="kael")
+    assert proposal is not None and gate.calls == 1
+    assert synth.last_committed is not None
+    assert fake_bearer not in synth.last_committed
+    assert fake_key not in synth.last_committed
+    assert "[REDACTED]" in synth.last_committed
+
+
 def test_cadence_skip_is_not_a_call():
     synth = _synth([])
     assert synth.maybe_spawn(7, agent_key="kael") is None
