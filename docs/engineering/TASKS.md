@@ -2,218 +2,390 @@
 
 This file is the active work contract. The **architect** owns it and the **auditor** verifies it; the implementer must not edit it. If a requirement is wrong or impossible, say so in `docs/engineering/AUDIT_ANSWERS.md` and the architect will reconcile it. Ownership and the full loop are in [`docs/engineering/WORKFLOW.md`](WORKFLOW.md).
 
-**Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
+**Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate (for X2, one **close-out** commit on top of the intermediate gate commits — see the X2 intro), README table updated in it.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). Open engineering findings from the real-provider runs: **S2 dead configuration**, **repair rate**, and the missing like-for-like A/B. Active gate: **X2**. Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). Active gate: **X2** — the auditor inspected the implementer worktree at `feature/x2-s2-contract` and returned **FAIL** (Round 32 in `AUDIT_REPORT.md`); the remaining work is the X2-T5 remediation and a fresh audit of the synced branch. Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
+
+Worktree: .worktrees/x2-s2-contract
+Branch: feature/x2-s2-contract
+Gate status: audit-pending
 
 ---
 
-# X2 (active) — wire the narrator, reduce repair, run the 80-tick A/B
+# X2 (active) — narrator wired, repair measured, 80-tick A/B closed
 
-Baseline: `b919341` (P0-2 fix + regenerated artefacts). Current verification: 210 unit/contract/e2e,
-45 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail. The 30-tick stateful run is
-directional only: 6 turns, 0 degraded, **3/6 repaired**, `events_kept` 1→2→3→4.
+Baseline for the "before" arm: `4386cac` (P0-2 event merge). The gate is implemented on `main`
+(HEAD `b1efd56` at this review, clean tree, `make audit` **0 fail / 0 warn**) and the implementer has
+answered it in [`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md) rounds 30–32. **The auditor has not yet verified
+X2**: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) stops at Round 31 (P0-2). X2 is therefore open, and the
+remaining work is bounded in **X2-T5** below — not a new feature list.
 
-Do not add frontends, coordinates, movement adjacency, economy/TRANSFER, day plans, narrator-generated plans, expanded world effects, or fine-tuning in this gate. Those are out of scope; changing them invalidates the A/B. They are parked in [`docs/engineering/BACKLOG.md`](BACKLOG.md) and are **not authorized** by this gate.
+X2 commits for provenance: `ad34fed` (gate), `471eb0c` (T1/T2 provider factory, S2 wiring, repair
+fixes), `6163b00`/`832abe0`/`10272bf`/`b7c2eef`/`05b969c` (T2b), `7cd4a24` (gate), `a010974`/
+`10632db` (T2c/T2d), `7491cde` (artefacts). "One commit per gate" is reconciled here: X2 is one
+**close-out** commit on top of these; the auditor audits the final tree, not a squash.
+
+## Where X2 stands (implementer-reported; each item still needs the audit)
+
+| Task | Reported | Verified by this review (`file:line`) | Still open |
+|---|---|---|---|
+| **T1** S2 live | `build_inference(settings, role)`; `socius run --system2/--no-system2`; counters on `TickReport`; 80-tick S2 run `calls=8 skipped=72 committed=7 rejected=1` | `inference/factory.py`, `cli/commands/run.py:48-88`, `orchestrator/tick_engine.py:200-225`, `domain/decision.py:275-286`; `tests/unit/test_provider_roles.py` (3), `test_synthesizer.py` (truth-fact refusal, non-blocking spawn) | skip-vs-call test; accepted proposal in the trace; "no tick delayed" evidence ← **T5.1** |
+| **T2.1** server identity | identity overwritten before validation | `orchestrator/turn.py:83-99`, applied at `:436` | **no test** that a model-supplied `decision_id`/`tick_id` is ignored without a repair ← **T5.2** |
+| **T2.2** full action contract | hint lists all six actions, `tone`/`verb`/`outcome`, "no extra fields" | `orchestrator/turn.py:318-345` | test asserts only 5 action names, no enum literals ← **T5.2**; deterministic extra-field dropping **deferred** (see T2.2 note, D16) |
+| **T2.3** actionable tasks | `ZASADA: BEGIN_TASK tylko dla zadań ze statusem open…` + `startable=yes|no` per task | `orchestrator/context_builder.py:296-317` | zero occurrences of `startable` in `tests/` ← **T5.2** |
+| **T2.4** readable events | `LEGENDA` lines; `ZDARZ t=<tick> <actor>-><target>: "<summary>"`; newest-first; `events_kept/dropped` | `orchestrator/context_builder.py:190-196, 322-333`; recency test `tests/unit/test_prompt_fixes.py:31` | **no current-location/co-location line** in the code; no legend/actor-target test ← **T5.2** |
+| **T2b** rejection diagnostics | `RejectedAttempt`, redaction, bound, digest exclusion; `system2_last_rejection`, histogram | `domain/diagnostics.py`, `domain/decision.py:282`, `.env.example:31-32`, `config/settings.py:56-57`, `run.py:90-102`; 12 tests in `test_rejection_diagnostics.py` | no `TraceWriter` round-trip test; `socius bench` not wired; single remaining `E_COMMIT_REJECTED` unexplained ← **T5.3** |
+| **T2c** S2 contract | hint only for `json_object`; `ACTION_PROPOSAL` refused; 30-tick `3/3` committed, 80-tick `7/8` | `orchestrator/synthesizer.py`, `validate_system2_proposal`; 4 tests | accepted proposal is not in the trace (counters only) ← **T5.1** |
+| **T2d** truncation/dedup | `finish_reason`/`completion_tokens`; budget retry; `E_TRUNCATED`; one rejection per attempt | `orchestrator/turn.py:418-445`, `inference/client.py:350-358`; `test_one_rejection_per_provider_attempt_after_parse_failure` | **no test** for the `finish_reason="length"` retry, `E_TRUNCATED`, or `payload_source` ← **T5.4** |
+| **T3** 80-tick A/B | 44.7 % → **20.0 %** repairs, 16 → 0 degraded, 0 `E_TASK_ILLEGAL_TRANSITION`, 1 task closed | `benchmarks/results/external/ab-summary.json` (tracked) | B arm is **79 ticks** (SSLError), `arm_B_commit` is the string `"(X2 state)"`, **no commands**, no dialogue excerpt in the final answer, 5 residual `E_SCHEMA_MISSING_FIELD` unexplained ← **T5.5** |
+| **T4** housekeeping | artefacts re-stamped at `10632db` (`dirty=false`), `make audit` clean | `benchmarks/results/summary.csv`, `ablations/summary.csv`, `scale.json`; audit INFO "only docs/artefacts changed since" | thesis ch. 5 §5.7 still quotes the **30-tick** run (6 turns, 50 % repairs) and has no A/B; ch. 4 has no A/B; no README X2 row ← **T5.6** |
+
+The earlier `44.7 % → 13.6 %` figure (Round 30) is **superseded** by Round 32 and must not be cited.
+
+---
 
 ## X2-T1. System 2 must actually run (separate from the A/B)
 
-Today `llm_system2_base_url` / `llm_system2_model_alias` / `llm_system2_api_key` are read only by
-`Settings`, and `MemorySynthesizer` is instantiated only in `tests/unit/test_synthesizer.py`.
-`socius run` is System 1 only. This is dead configuration, not an optional feature.
+`llm_system2_base_url` / `llm_system2_model_alias` / `llm_system2_api_key` were read only by
+`Settings`, and `MemorySynthesizer` was instantiated only in tests. That is dead configuration, not an
+optional feature.
 
-- Add one provider factory, e.g. `build_inference(settings, role: Literal["s1","s2"])`, selecting
-  the matching base URL, model alias and key. S1 and S2 must never share a key by accident.
-- Construct `MemorySynthesizer` with the S2 client in the `socius run` path and schedule it from the
+- One provider factory, `build_inference(settings, role: Literal["s1","s2"])`, selecting the matching
+  base URL, model alias and key. S1 and S2 must never share a key by accident.
+- `MemorySynthesizer` constructed with the S2 client in the `socius run` path and scheduled from the
   tick loop (`maybe_spawn`, cadence 10 ticks / facts threshold). It must never block the tick.
-- Keep the existing policy: S2 proposals go through `validate_system2_proposal` and the gatekeeper;
-  no `TRUTH_FACT` write path. Use the S2 context budget (3 200), not the S1 1 200 budget.
-- Record `system2_calls`, `system2_committed`, `system2_rejected`, `system2_errors` in the trace and
-  in the run summary. If the S2 endpoint is misconfigured, fail visibly; do not silently fall back
-  to the S1 key.
+- Existing policy kept: S2 proposals go through `validate_system2_proposal` and the gatekeeper; no
+  `TRUTH_FACT` write path; the S2 context budget is 3 200, not the S1 1 200.
+- `system2_calls`, `system2_committed`, `system2_rejected`, `system2_errors` recorded in the trace and
+  the run summary. A misconfigured S2 endpoint fails visibly; no silent fallback to the S1 key.
 
 **Acceptance:** MockTransport tests prove S1 sends `Authorization: Bearer $LLM_API_KEY`, S2 sends
-`$LLM_SYSTEM2_API_KEY`, each uses its own base URL/model, and S1 never receives the S2 key. An
-80-tick real-provider run with S2 enabled reports at least one S2 call and no tick delayed by the
-synthesizer; a `TRUTH_FACT` proposal is still refused with 0 gatekeeper writes.
+`$LLM_SYSTEM2_API_KEY`, each uses its own base URL/model, and S1 never receives the S2 key; a remote
+S2 without a key raises `ProviderConfigError`. An 80-tick real-provider run with S2 enabled reports at
+least one S2 call and no tick delayed by the synthesizer; a `TRUTH_FACT` proposal is still refused
+with 0 gatekeeper writes.
+
+**Status:** reported done (`tests/unit/test_provider_roles.py`, `test_synthesizer.py`); the
+accepted-proposal trace field and the tick-delay evidence are in **T5.1**.
 
 ## X2-T2. Deterministic repair fixes (the B arm)
 
-Implement these before the A/B; each needs a test that fails if the change is removed.
+Each needs a test that fails if the change is removed.
 
-1. **Server-owned identity fields.** Overwrite `decision_id`, `session_id`, `tick_id`, `agent_id` and
-   `context_id` with authoritative values in the turn pipeline. The model must not mint UUIDs.
-   *Test:* a provider payload with `decision_id: "run-1"` succeeds without a repair attempt and
-   never produces `E_SCHEMA_TYPE` for a UUID.
-2. **Complete action contract in `json_object` mode.** Replace the one-`WAIT`-example hint with the
-   exact shape of every allowed action, the exact enum values (`tone`, `outcome`), and
-   “no additional fields”. Keep it compact; do not send the full pydantic schema.
-   *Test:* the hint contains every action and enum; a payload with an extra `tone`/`outcome` field is
-   either normalised away or rejected by a deterministic rule, not a model retry.
-3. **Actionable task state.** Render tasks with their status and an explicit rule: `BEGIN_TASK` only
-   for `status=open`; `in_progress` means continue/`COMPLETE_TASK`/`WAIT`, never re-begin. Put this
-   near the task lines, not only in the validator.
-   *Test:* an `in_progress` task is labelled non-startable and the prompt contains the rule; a
-   `BEGIN_TASK` on it no longer reaches the model as a plausible action.
-4. **Readability without losing events.** Add a one-line legend for `PRAWDA` (objective facts) vs
-   `PRZEKONANIA` (beliefs), a current-location/co-location line, and event lines with
-   `t=<tick> <actor>→<target>: "<summary>"`. Keep deterministic order and newest-first.
-   *Test:* a dialogue Event renders with actor/target and survives the 1 200-token budget; no kept
-   event is older than a dropped one.
+1. **Server-owned identity fields.** `decision_id`, `session_id`, `tick_id`, `agent_id` and
+   `context_id` are overwritten with authoritative values before validation. The model must not mint
+   UUIDs. *Test:* a provider payload with `decision_id: "run-1"` and a wrong `tick_id` succeeds on
+   attempt 1, records no rejected attempt, and never produces `E_SCHEMA_TYPE` for a UUID.
+2. **Complete action contract in `json_object` mode.** The exact shape of every allowed action, the
+   exact enum values (`tone`, `verb`, `outcome`), and "no additional fields"; compact, not the full
+   pydantic schema. *Test:* the hint contains **all six** action names and every enum literal, and a
+   `json_schema` provider gets no hint.
+   **Reconciled (architect, after reviewing HEAD):** the clause "an extra `tone`/`outcome` field is
+   either normalised away or rejected by a deterministic rule, not a model retry" is **deferred**, not
+   silently dropped. Verified: `domain/actions.py:34` sets `extra="forbid"`, so `tone` on `WAIT` is
+   still a validation failure → one repair. The final 80-tick B arm recorded **zero** extra-field
+   rejections (5/5 residuals were `E_SCHEMA_MISSING_FIELD`), so the failure mode this rule targets is
+   unmeasured; adding it now would also change the prompt/validator under measurement. Parked as
+   **D16**; X2 keeps the prompt-level prohibition plus the completeness test.
+3. **Actionable task state.** Tasks render with status and the rule: `BEGIN_TASK` only for
+   `status=open`; `in_progress` means continue/`COMPLETE_TASK`/`WAIT`, never re-begin. The rule sits
+   with the task lines, not only in the validator. *Test:* an `in_progress` task is labelled
+   non-startable and the rendered `ZADANIA` block contains the rule; a `BEGIN_TASK` on it stays
+   rejected by the validator with no write.
+4. **Readability without losing events.** A one-line legend for `PRAWDA` (objective facts) vs
+   `PRZEKONANIA` (beliefs), a **current-location/co-location line**, and event lines
+   `t=<tick> <actor>-><target>: "<summary>"`, deterministic and newest-first. *Test:* a dialogue Event
+   renders with actor/target and survives the 1 200-token budget; the prompt states where the agent is
+   and who is co-located; no kept event is older than a dropped one.
 
-Do **not** dump raw Neo4j records or a full JSON graph. If the readability change evicts events,
-revert it; the event budget wins.
+**Do not** dump raw Neo4j records or a full JSON graph. If a readability change evicts events, revert
+it; the event budget wins.
+
+**Status:** 2.1/2.2/2.3/2.4 are in the tree but under-tested, and the co-location line is **missing**
+(`context_builder.py` renders `MIEJSCE`/`LOCATED_IN` only through the generic slice). Closing in
+**T5.2**.
 
 ## X2-T2b. Rejected-response diagnostics (blocking S2 sign-off)
 
-The clean S2 confirmation reports `system2_calls=59`, `system2_rejected=59`, `system2_errors=0`,
-but stores neither the refused payload nor the rejection reason. S1 has the same gap: the
-`E_UNKNOWN_ACTION` attempts at t25/t47/t60 cannot be inspected. “59 rejected” is not diagnosable.
+The clean S2 confirmation reported rejections but stored neither the refused payload nor the reason;
+"59 rejected" was not diagnosable (and was later found to be a counter bug).
 
-Implement bounded, redacted rejection telemetry. This is **observability, not a model change**: do not
-fix S2 content, create tasks, or add world effects in this task.
+Bounded, redacted rejection telemetry — **observability, not a model change**.
 
-- Add a frozen `RejectedAttempt` model: `attempt`, `error_code`, `error_detail`,
-  `payload_sha256`, `payload_bytes`, `payload_excerpt`, `truncated`.
-- `AgentTurnReport.rejected_attempts`: one record per failed S1 attempt, including JSON parse,
-  grammar/semantic validation and transport failure (no content → no hash/excerpt), plus gatekeeper
-  rejection. The final accepted action and `attempts` stay as they are.
-- `TickReport`: `system2_last_error`, `system2_rejection_reasons` (histogram), and
-  `system2_last_rejection`. S2 must record the reason on every path: JSON parse, unresolved evidence,
+- Frozen `RejectedAttempt`: `attempt`, `error_code`, `error_detail`, `payload_sha256`,
+  `payload_bytes`, `payload_excerpt`, `truncated`.
+- `AgentTurnReport.rejected_attempts`: one record per failed S1 attempt (JSON parse, grammar/semantic
+  validation, transport failure, gatekeeper rejection). The final accepted action and `attempts` stay
+  as they are.
+- `TickReport`: `system2_last_error`, `system2_rejection_reasons` (histogram),
+  `system2_last_rejection`. S2 records the reason on every path: JSON parse, unresolved evidence,
   schema/policy rejection, gatekeeper rejection.
-- **Default:** store `error_code`, `error_detail`, `payload_sha256` and `payload_bytes`; **no excerpt**.
-  Add `CAPTURE_REJECTIONS=false` and `REJECTION_EXCERPT_CHARS=2048` (`0..8192`) to `Settings` and
-  `.env.example`. When enabled, store a redacted, truncated excerpt; never store full prompts,
-  headers or keys.
-- Redact at least `Bearer …`, `sk-…`, `AKIA…` and `api_key/token/secret/password = …` patterns.
-  Hash and byte count always describe the **raw** content; only the excerpt is redacted.
-- Exclude all diagnostic fields from `deterministic_digest()`; diagnostics are not replay state.
-- Wire `capture_rejections` / `rejection_excerpt_chars` from settings into `socius run` (S1 and S2)
-  and `socius bench`; defaults must keep existing traces replay-stable.
+- **Default:** `error_code`, `error_detail`, `payload_sha256`, `payload_bytes`; **no excerpt**.
+  `CAPTURE_REJECTIONS=false` and `REJECTION_EXCERPT_CHARS=2048` (`0..8192`) in `Settings` and
+  `.env.example`. When enabled, a redacted, truncated excerpt; never full prompts, headers or keys.
+- Redact at least `Bearer …`, `sk-…`, `AKIA…` and `api_key/token/secret/password = …`. Hash and byte
+  count always describe the **raw** content; only the excerpt is redacted.
+- Diagnostic fields excluded from `deterministic_digest()`.
+- `capture_rejections` / `rejection_excerpt_chars` wired from settings into `socius run` (S1 and S2)
+  **and `socius bench`**; defaults keep existing traces replay-stable.
 
 **Acceptance:** tests fail if capture is removed. Cover: redaction + truncation; default has hash but
-no excerpt; opt-in has excerpt; S1 bad response is captured with the expected error code; S2 truth-fact
-and unresolved-evidence rejections record a reason and last payload; `TraceWriter` serialises nested
-records; diagnostics do not change the deterministic digest. Then rerun the 20/80-tick S2 confirmation
-with `CAPTURE_REJECTIONS=true` and report the **reason histogram** plus one sanitised excerpt. Do not
-claim S2 is fixed; this task only makes the failure inspectable.
+no excerpt; opt-in has excerpt; S1 bad response captured with the expected error code; S2 truth-fact
+and unresolved-evidence rejections record a reason and last payload; **`TraceWriter` serialises the
+nested `RejectedAttempt` record and the field survives a read-back**; diagnostics do not change the
+digest. Then report the **reason histogram** of the final S2 run plus one sanitised excerpt — including
+an explanation of the one remaining `E_COMMIT_REJECTED`.
+
+**Status:** capture is implemented and tested; trace round-trip, `socius bench` wiring and the final
+rejection explanation are open in **T5.3**.
 
 ## X2-T2c. S2 contract-in-prompt (blocking S2 sign-off)
 
-The diagnostics corrected the earlier count: in 30 ticks the narrator made **2 real calls** and
-**28 skips**, with `2/2` rejected as `E_SCHEMA_TYPE`. The captured response is not empty or
-malformed prose; it invents its own proposal shape:
+The S2 prompt never stated the `System2Proposal` contract, so the narrator invented
+`{"type":"System2Proposal","kind":"ACTION_PROPOSAL",…}` and every call was rejected. Fix it exactly as
+P0-1 fixed S1.
 
-```json
-{"type":"System2Proposal","kind":"ACTION_PROPOSAL","agent":"a:kael",
- "action":"OBSLUZUJE_ZAMOWIENIE","reasoning":[…],"expected_effects":[…],"dialogue":{…}}
-```
+- In `json_object` mode, append a compact contract to the S2 system prompt: one valid full example,
+  the closed `kind` set (`REFLECTION`, `GLOBAL_EVENT`, `TASK_CREATION`, `RELATIONSHIP_DELTA`),
+  required fields (`proposal_id`, `session_id`, `produced_at_tick`, `model_id`, `scope`, `confidence`,
+  `summary`), exact field names, "no additional fields".
+- Do not map `ACTION_PROPOSAL`/`WAIT` to `REFLECTION`: the narrator must not control an agent. Reject
+  and record the reason. Normalise only an unambiguous harmless alias (`type`, `agent`, `t`), never
+  invent an action.
+- Evidence keys stay optional; if supplied they must resolve in the snapshot. `TRUTH_FACT` stays
+  forbidden. The commit path stays `reflect`; **no** task creation or world effects in this gate.
+- `system2_calls` / `system2_skipped` / `system2_rejected` stay separate, with a reason per rejected
+  call.
 
-The S2 prompt never states the `System2Proposal` contract. Fix that exactly as P0-1 fixed S1.
+**Acceptance:** a 30-tick real S2 run reports at least one committed reflection
+(`system2_committed >= 1`) with call/skip/reject counts and a reason histogram; the accepted proposal
+is visible in the trace as a **sanitised** record (proposal id, kind, redacted summary excerpt); a
+`json_object`-only mock proves the contract is sent; a `json_schema` provider gets no hint;
+`TRUTH_FACT` is still refused with 0 gatekeeper writes.
 
-- When the provider is in `json_object` mode, append a compact contract to the S2 system prompt:
-  one valid full example, the closed `kind` set (`REFLECTION`, `GLOBAL_EVENT`, `TASK_CREATION`,
-  `RELATIONSHIP_DELTA`), required fields (`proposal_id`, `session_id`, `produced_at_tick`,
-  `model_id`, `scope`, `confidence`, `summary`), exact field names, and “no additional fields”.
-- Do **not** silently map `ACTION_PROPOSAL`/`WAIT` to `REFLECTION`: that is the narrator trying to
-  control an agent. Reject it and record the reason. If a harmless alias (`type`, `agent`, `t`) can
-  be normalised unambiguously, normalise only that alias; never invent an action.
-- Evidence keys remain optional, but if supplied they must resolve in the snapshot. `TRUTH_FACT`
-  stays forbidden. Keep the accepted commit path as `reflect`; **do not** add task creation or world
-  effects in this gate.
-- Keep `system2_calls` / `system2_skipped` / `system2_rejected` separate and record a reason per
-  rejected call.
-
-**Acceptance:** a 30-tick real S2 run reports at least **one committed reflection**
-(`system2_committed >= 1`), with call/skip/reject counts and a reason histogram; the trace contains a
-sanitised accepted proposal; `TRUTH_FACT` is still refused with 0 gatekeeper writes. A test with a
-`json_object`-only mock proves the contract is sent; a `json_schema` provider gets no hint.
+**Status:** reported done (`3/3` in 30 ticks, `7/8` in 80). The trace currently carries counters only —
+see **T5.1**.
 
 ## X2-T2d. S1 truncation and rejection de-duplication
 
-The captured S1 responses are coherent Polish prose cut mid-JSON:
+The captured S1 responses were coherent Polish prose cut mid-JSON (`E_JSON_PARSE: Unterminated string`).
 
-- `E_JSON_PARSE: Unterminated string starting at line 1 column 456` (Kael t14);
-- Barris t25 attempt 2 cuts mid-dialogue; t26 cuts after the decision id.
-
-Fix the cause before blaming the prompt:
-
-- Add `finish_reason` and completion-token usage to the inference outcome and trace. If the provider
-  reports `length`, retry with a larger decision budget rather than counting it as a schema error.
+- `finish_reason` and completion-token usage in the inference outcome and trace. If the provider
+  reports `length`, retry with a larger decision budget, not as a schema error.
 - Raise or derive `MAX_DECISION_TOKENS` so a full 1 200-character dialogue plus rationale cannot be
-  truncated; alternatively cap dialogue length in the contract and test that boundary.
-- Record **one** rejection per provider attempt. After an `E_JSON_PARSE`, do not also record the
-  normalised identity-only fallback as a second `E_UNKNOWN_ACTION`; that double-counts one response
-  as two errors.
-- Distinguish in the trace whether the recorded payload is the raw provider content or a
-  server-normalised fallback.
+  truncated; alternatively cap dialogue length in the contract and test the boundary.
+- **One** rejection per provider attempt. After `E_JSON_PARSE`, the identity-only fallback is not a
+  second `E_UNKNOWN_ACTION`.
+- The trace distinguishes raw provider content from a server-normalised fallback (`payload_source`).
 
 **Acceptance:** a clean 30-tick run has zero `Unterminated string` errors; a full-length dialogue is
-not truncated; `len(rejected_attempts)` equals the number of failed provider responses (not
-responses plus fallbacks); a test fails if the duplicate fallback record returns.
+not truncated; `len(rejected_attempts)` equals the number of failed provider responses; a test fails
+if the duplicate fallback record returns; a `finish_reason="length"` mock is retried with a larger
+budget and recorded as `E_TRUNCATED`.
+
+**Status:** implementation and the de-dup test are in; `finish_reason` retry, `E_TRUNCATED` and
+`payload_source` tests are open in **T5.4**.
 
 ## X2-T3. 80-tick A/B (required)
 
-Run exactly **80 ticks**, 3 agents, scenario `demo-42`, seed `42`, model `deepseek-flash`,
-`json_object`, fresh graph before each arm (`socius init-world --reset`; verify tick 0 and a clean
-graph version). S2 is **disabled in both arms** so the A/B isolates the repair changes. **Rerun this
-after X2-T2c/T2d**; the earlier 44.7 % → 13.6 % result predates both fixes and is superseded.
+Exactly **80 ticks**, 3 agents, scenario `demo-42`, seed `42`, model `deepseek-flash`, `json_object`,
+fresh graph before each arm (`socius init-world --reset`; verify tick 0 and a clean graph version).
+S2 is **disabled in both arms**. Arm **A** = `4386cac`; arm **B** = the close-out tree.
 
-| Arm | Code | What it proves |
-|---|---|---|
-| **A** | baseline at `4386cac` (current prompt/validator) | the “before” |
-| **B** | X2-T2 changes | the “after” |
-
-Use separate output directories and record the exact command, provider, model, commit, seed, tick
-count and `dirty` flag. Do not reuse a run directory and do not append to an old trace.
+Use separate output directories; record the exact command, provider, model, **full** commit hash, seed,
+tick count, `dirty` flag and reset verification. Do not reuse a run directory or append to an old
+trace. Do not re-sample arm A: the provider is non-deterministic, so a rerun adds noise, not
+information; A stays as the documented `4386cac` baseline.
 
 **Metrics per arm:** turns, degraded, attempts, repairs (`attempts > 1`), every error code, actions,
 `events_kept`/`events_dropped`, context tokens mean/max, TTFT p50/p95, task transitions, and whether
 any task closes. Add a short qualitative dialogue excerpt (does the Kael–Barris thread remember the
 previous line?).
 
-**Acceptance:** both arms complete 80 ticks; the table is in `docs/engineering/AUDIT_ANSWERS.md` and a tracked
-`benchmarks/results/external/ab-summary.json`; B’s repair rate is lower than A’s; B has no
-`E_SCHEMA_TYPE` UUID error; the report does **not** claim <10 % unless measured. If B still has
-`E_TASK_ILLEGAL_TRANSITION`, explain why the prompt/test did not prevent it.
+**Acceptance:** both arms complete **80** ticks with a recorded command; the table is in
+`docs/engineering/AUDIT_ANSWERS.md` and in the tracked
+`benchmarks/results/external/ab-summary.json`; B's repair rate is lower than A's; B has no
+`E_SCHEMA_TYPE` UUID error; the residual B error (`E_SCHEMA_MISSING_FIELD` in the current run) is
+named from the captured diagnostics and explained; the report does **not** claim < 10 % unless
+measured. If a provider error aborts an arm, restart it from a fresh graph and record the aborted
+attempt separately — do not report a partial arm as complete.
 
-After the A/B, run one **80-tick B + S2 enabled** confirmation and report the `system2_*` fields.
-If the remote provider rate-limits or fails, mark the task failed with the exact error; do not
-silently degrade.
+After the A/B, one **80-tick B + S2** confirmation, reporting `system2_*`, the committed reflection,
+and the `E_STALE_SNAPSHOT` count. If the remote provider rate-limits or fails, mark the task failed
+with the exact error; do not silently degrade.
+
+**Status:** the Round 32 result (44.7 % → 20.0 %, 0 degraded, 1 task closed) is directionally
+accepted, but the B arm is 79 ticks and the provenance block is incomplete → **T5.5**.
 
 ## X2-T4. Housekeeping and thesis
 
-- Rebuild `summary.csv` / `ablations/` / `scale.json` / `evidence` if source or tests changed; the
-  stamp must be clean (`dirty=false`) and `make audit` must return **0 fail, 0 warn**.
-- Update `docs/engineering/AUDIT_ANSWERS.md` with claim + `file:line` + test + command/output for X2-T1…T3.
+- Rebuild `summary.csv` / `ablations/` / `scale.json` / `evidence` when source **or tests** changed;
+  the stamp must be clean (`dirty=false`, `make audit` **0 fail, 0 warn**).
+- Update `docs/engineering/AUDIT_ANSWERS.md` with claim + `file:line` + test + command/output for
+  X2-T1…T3.
 - Update ch. 4/5 only with the measured A/B numbers; keep WN_01/WN_02 unverified. If S2 runs, state
-  which model/key/provider is used; do not publish secrets. Rebuild the DOCX.
-- One commit for the gate (code + tests + evidence), README status row updated in the same commit.
+  which model/key/provider is used; never publish secrets. Rebuild the DOCX.
+- One close-out commit (code + tests + evidence + thesis), README status row updated in the same
+  commit.
 
-**Definition of done:** S2 is live or explicitly disabled with a failing-config test; B beats A on the
-80-tick repair table; the stateful conversation is preserved; `audit` 0 fail; no expansion features.
-
----
-
-
+**Status:** artefacts are currently clean at `10632db`, but any test/code change in T5 invalidates
+that stamp; the thesis still quotes the 30-tick run → **T5.6**.
 
 ---
 
----
+## X2-T5. Close-out (required before the auditor can sign X2)
+
+Bounded: no new mechanism beyond the items below, and every item is a requirement that already
+existed in T1/T2/T2b/T2c/T2d/T3/T4 or is a test for code already in the tree.
+
+### X2-T5.1 Observability for the accepted S2 proposal (from T1/T2c)
+
+- `TickReport.system2_last_committed: str | None` — the validated `proposal_id`, `kind` and a
+  redacted summary excerpt (≤ 512 chars). Excluded from `deterministic_digest()`; serialised in the
+  trace.
+- Tests: the field appears in the written trace and survives a read-back; it does not change the
+  digest; a cadence-skip tick increments `system2_skipped` and not `system2_calls`.
+- Report, for the final B+S2 run: one committed reflection (id/kind/excerpt), the counter block, and
+  tick-duration evidence that no tick waited on the synthesizer (`tick_duration_ms` max/mean for
+  B+S2 vs B, plus the existing `maybe_spawn` non-blocking test).
+
+### X2-T5.2 The tests X2-T2 already requires (from T2.1/T2.2/T2.3/T2.4)
+
+- `test_model_supplied_identity_is_overwritten` — `decision_id: "run-1"`, wrong `tick_id`,
+  `agent_id: "a:impostor"`, missing `context_id` → accepted on attempt 1, no rejected attempt, stored
+  ids are authoritative. Must fail if `normalise_decision_payload` is removed.
+- `test_json_object_hint_is_complete` — all six action names, `tone`/`verb`/`outcome` literals, and
+  the "no extra fields" rule present; `json_schema` provider → `""`.
+- `test_in_progress_task_is_not_startable` — the `ZADANIA` block carries the rule and
+  `startable=no`; the validator still refuses the transition with no write.
+- `test_event_line_has_actor_and_target` + legend assertion — `ZDARZ t=<tick> <actor>-><target>` for a
+  dialogue event; `LEGENDA` for `PRAWDA`/`PRZEKONANIA`; the recency property test stays green.
+- **T2.4 remainder**: a deterministic current-location/co-location line in `AGENT` (e.g.
+  `LOKALIZACJA l:<key>|wspolobecni=a:…,a:…`, sorted), budgeted, with a test; verified not to evict
+  events (compare `events_dropped` before/after at 1 200 tokens).
+
+### X2-T5.3 Diagnostics round-trip, bench wiring, last S2 rejection (from T2b)
+
+- `TraceWriter` test: a `TickReport` with `rejected_attempts`, `system2_last_rejection` and
+  `system2_last_committed` round-trips through JSONL; the excerpt is truncated/redacted as configured.
+- Wire `capture_rejections` / `rejection_excerpt_chars` into `socius bench` (today only `socius run`
+  passes them: `cli/commands/run.py:90-102`; `cli/commands/bench.py` does not).
+- Report the final S2 histogram and a sanitised excerpt of the **one** `E_COMMIT_REJECTED`
+  (`system2_rejected=1` in the tracked `ab-summary.json`) and explain whether it is a stale snapshot,
+  a lease conflict or a policy rejection. If the excerpt cannot answer that, say so; do not guess.
+
+### X2-T5.4 Truncation and payload-source tests (from T2d)
+
+- Mock SSE/provider returning `finish_reason="length"`: the turn retries with a larger decision budget,
+  records `E_TRUNCATED`, and does not record `E_SCHEMA_*`.
+- A ~1 200-character dialogue plus rationale is not truncated at the default budget (or the contract
+  caps the dialogue and the boundary is asserted).
+- `payload_source` is `normalised` for the fallback and `raw` for provider content, and one response
+  never yields two records.
+
+### X2-T5.5 A/B rerun and provenance (from T3)
+
+- Rerun **arm B** to 80 ticks after T5.1–T5.4 land (the 79-tick run is not a complete arm): fresh
+  graph, `socius init-world --reset`, verified tick 0, S2 off, 1 200-token context, recorded command.
+  Write it to a **new** output directory (e.g. `ab-armB-final`); keep the 79-tick `ab-armB` and the
+  previous `ab-armB-s2` for the record — do not overwrite or append.
+- `benchmarks/results/external/ab-summary.json` must carry, per arm: `arm`, full `commit` (40 chars,
+  no placeholders), `dirty`, `command`, `ticks_completed`, the metric block, `reset_verified`, and the
+  trace path. Arm A keeps `4386cac` and is not re-sampled; state that explicitly in the file.
+- Name the missing field behind the residual `E_SCHEMA_MISSING_FIELD` from `rejected_attempts`
+  (`error_detail`), and state whether the hint covers it. Do not fix it in this gate (D16 covers the
+  follow-up).
+- Re-paste the dialogue excerpt from the **final** B run.
+- Rerun the 80-tick **B+S2** confirmation unconditionally: T5.1 adds `system2_last_committed` to the
+  trace, so the previous run cannot supply that evidence. Report counters, the committed reflection
+  (id/kind/excerpt), tick durations vs B, and `E_STALE_SNAPSHOT` (parked as D15, not fixed here).
+
+### X2-T5.6 Thesis, README, artefacts (from T4)
+
+- Regenerate `summary.csv`, `ablations/`, `scale.json`, `evidence` after the T5 test/code changes;
+  verify `dirty=false` and an ancestor stamp with no `src/`/`tests/`/`bench/` changes since.
+- ch. 5 (and ch. 4 where the measurement belongs): replace the 30-tick §5.7 paragraph with the
+  80-tick A/B table, labelled as a single-seed remote-provider comparison; state 44.7 % → the final B
+  value, **not** < 10 %; state the S2 counters and that S2 is excluded from the A/B; keep WN_01/WN_02
+  unverified; state the 3-agent / 1 200-token / `deepseek-flash` conditions. Rebuild the DOCX.
+- README: X2 status row with the final numbers and the honest caveats (no < 10 % claim, S2 contention
+  parked, single seed).
+- `make audit` **0 fail, 0 warn**; full suite green (unit/contract/e2e, integration, concurrency).
 
 ---
 
----
+## Evidence format (binding for X2-T5)
+
+Every claim:
+
+```text
+claim
+file:line
+test name
+command + output
+```
+
+Additionally, for this gate:
+
+- **A/B block** — `benchmarks/results/external/ab-summary.json` (tracked) with the per-arm fields in
+  T5.5, and the same table pasted in `docs/engineering/AUDIT_ANSWERS.md`. A number without a tracked
+  artefact and a command is not evidence.
+- **Diagnostics** — the reason histogram, the sanitised excerpt, and the redaction proof (the excerpt
+  contains no `Bearer`/`sk-`/key material).
+- **S2** — counters, one committed reflection (id/kind/excerpt), and the tick-duration comparison.
+- **Tests** — each required test named above must exist and fail when the behaviour is removed.
+  "Implemented without a test" stays **partial** in the audit report.
+
+Commands the auditor will run on the close-out tree:
+
+```bash
+uv run pytest tests/unit tests/contract tests/e2e -q
+uv run pytest tests/integration -q
+uv run pytest tests/concurrency -q
+uv run ruff check . && uv run ruff format --check .
+uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}
+python3 tools/audit_repo.py
+git ls-files benchmarks/results/external/ab-summary.json
+```
+
+## Out of scope (explicit — changing any of these invalidates the A/B or the gate)
+
+- Any prompt/contract experiment beyond T2.2/T2c/hint completeness; no chasing < 10 % repair in X2.
+- Deterministic normalisation/dropping of extra action fields (D16), and any fix for
+  `E_SCHEMA_MISSING_FIELD` beyond naming it.
+- S2 ↔ agent-turn snapshot contention (`E_STALE_SNAPSHOT`) — documented, parked as D15; S2 stays
+  outside the A/B.
+- Narrator authority expansion: `GLOBAL_EVENT` writes, task creation, world effects, ambient beats,
+  `ACTION_PROPOSAL`/agent steering (D12/D14).
+- Frontends, spectator mode, human interaction, coordinates, movement adjacency/travel time,
+  economy/`TRANSFER`, day plans, narrator plans, fine-tuning (D1–D11, D13).
+- Re-sampling arm A, additional seeds, or a second provider for this gate.
+- Claiming WN_01/WN_02, LLM-judge quality metrics, or an S2 quality improvement.
+- Committing a `SecretStr`, `.env`, full prompts, headers or keys into traces/docs; CI must not run
+  with a real key on PRs.
+- Touching `TASKS.md`, `AUDIT_REPORT.md`, `BACKLOG.md` from the implementer/auditor sessions (owner
+  rules in [`WORKFLOW.md`](WORKFLOW.md)).
+
+## Definition of done
+
+S2 runs or is explicitly disabled with a failing-config test; every T5.2–T5.4 test exists and fails
+without its behaviour; a complete 80-tick A/B with full provenance is tracked and B beats A; the
+stateful conversation is preserved; the thesis and README carry only measured numbers; `audit`
+**0 fail, 0 warn**; no expansion features. The auditor's PASS is the only thing that closes X2.
 
 ---
 
 # X1 (optional) — external provider experiment
 
+**Status: delivered in Round 26 (post-submission). Archived; not part of X2.** The remote-provider
+numbers live in `benchmarks/results/external/pilot.json` and thesis §5.7. The text below is kept as
+the record of what was required; do not re-open it as work unless the owner promotes a new gate.
+
 Goal: use a remote OpenAI-compatible provider (DeepSeek) to measure what the local environment could
 not: quality metrics (RQ1/RQ2) and a remote-latency datapoint. **It does not verify WN_02 (VRAM) and
 does not replace the local WN_01 reference measurement.**
 
-## X1-T0. Verify the key is actually configured (current blocker)
+## X1-T0. Verify the key is actually configured (done in Round 26)
 
 The working tree's `.env` (32 lines) contains no `LLM_API_KEY`/`LLM_SYSTEM2_API_KEY`; only
 `LLM_BASE_URL=https://api.deepseek.com`, `LLM_MODEL_ALIAS=deepseek-flash`,
@@ -362,10 +534,13 @@ Fill ch. 4.7 tables (4.3–4.6) and the ch. 5 verdicts with the measured values;
 
 **Acceptance:** no placeholders **and no stale “miejsce na wyniki”/“zostały zaplanowane” sentences**; every number traceable to a tracked CSV/JSON; the hashing-embedder deviation for the vector baseline is stated in ch. 4.7.6/5.4; README M8 row; audit 0 fail; DOCX rebuilt.
 
-## Carry-forward (blocking ch. 4.2 only)
+## Carry-forward (blocking ch. 4.2 only) — **resolved in M9-T3**
 
-- `GraphRepository.session()` / `Writer.session()` public → make private or enforce `socius_ro`/`socius_rw`.
-- maintenance Cypher in `cli/commands/common.py` / `orchestrator/conflict_suite.py` → move to `graph/`.
+- `GraphRepository.session()` / `Writer.session()` public → made private (`_session()`) in M9-T3.
+- maintenance Cypher in `cli/commands/common.py` / `orchestrator/conflict_suite.py` → moved to
+  `graph/maintenance.py` in M9-T3.
+
+Kept as the historical record; both items are closed and `make audit` reports no `write-path` warning.
 
 ## Archive — M7 gate (accepted in Round 18)
 
