@@ -4,16 +4,18 @@
 
 ```text
 Gate: cleanup-X2
-Commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
+Cleanup commit: ead0adb4c8d2b77886ebbaf03aab78a8f6394293
+Evidence commit: <pending>
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
 ```
 
-Gate: **post-merge cleanup of X2** (after the Round-42 post-merge PASS).
+Gate: **post-merge cleanup of X2** (after the Round-42 post-merge PASS), re-verified under the
+benchmark-neutral policy.
 Worktree: `.worktrees/chore-x2-s2-contract`, branch `chore/x2-s2-contract`.
-Commit: `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` (cleanup commit; this file's SHA line is the
-follow-up metadata commit).
+Commit: `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` (cleanup code commit). This evidence refresh
+changes documentation only; its own SHA is recorded in the status block above.
 Scope: `docs/engineering/TECH_DEBT.md`, `docs/engineering/CLEANUP_ANSWERS.md`, `bench/ab_external.py`,
 `src/socius_engine/orchestrator/{synthesizer,turn}.py`, `tests/unit/test_ab_external.py`.
 No generated artefact (`benchmarks/**`, `traces/**`, `world/**`, `docs/*.docx`), thesis source, test
@@ -35,6 +37,9 @@ fixture, Cypher file, public function, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.m
 | TD-008 `pytest` advisory (PYSEC-2026-1845) | **candidate — record only** | Dependency upgrade requires its own gate. |
 | TD-007 / TD-006 deptry false positives (incl. new DEP001 `from metrics import …`) | **rejected — no change** | Script-local and `python-dotenv`-via-`pydantic-settings` imports are not dependency defects. |
 | TD-010 DOCX freshness WARN | **rejected — no change** | Checkout-order mtime artefact: DOCX bytes are identical to `main` (sha256 `49140a76…`); rebuilding would dirty a generated deliverable for no content change. |
+| TD-014 `ScriptedAdapter.world_fixture_payload` | **candidate — no cleanup edit** | No caller and a stale docstring, but it is a public reference-adapter helper. Human decision: leave it and record an architect proposition to either wire it as the single demo seed source (tests + CLI) or remove it in an owning feature/API change. |
+| TD-015 `ScriptedAdapter._seed` / `_event_cursor` | **candidate — no cleanup edit** | Write-only private state that suggests an intended incremental event drain. Human decision: leave it; proposition to the architect to implement its use or remove it in the owning feature change. |
+| TD-016 `vulture` interface noise (`AdapterCapabilities`, adapter protocol methods, `warmup`, Pydantic `model_config`, `generate(**kwargs)`) | **rejected — no change** | Protocol/interface implementations and deliberate duck-typing; `warmup` is covered by `tests/unit/test_inference.py`. |
 
 ## Removed / changed
 
@@ -77,36 +82,22 @@ cache is read-only in this sandbox):
 | `uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` | `Success: no issues found in 47 source files` |
 | `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `251 passed` |
 | `uv run pytest tests/unit -k "ab_external or synthesizer or prompt_fixes or turn"` | `28 passed` |
-| `uv run python tools/audit_repo.py` (= `make audit`) | **`2 fail, 1 warn, 8 info`** — see below |
+| `uv run python tools/audit_repo.py` (= `make audit`) | **`0 fail, 1 warn, 8 info`** — see below |
 
-### Audit status — gate conflict (TD-013), needs the architect
+### Audit status — resolved by policy (TD-013)
 
-The two FAILs are the benchmark-stamp gate, not a code finding:
+`check_bench_artifacts` classifies the post-stamp `src`/`tests`/`bench` diff as a benchmark-neutral
+cleanup (dead-code removal, loop dedupe, one new unit test), so the bench rows are INFO, not FAIL:
 
 ```text
-FAIL bench  artefacts predate code changes since 8172211… (4 files) benchmarks/results/summary.csv
-FAIL bench  artefacts predate code changes since 8172211… (4 files) benchmarks/results/ablations/summary.csv
-WARN thesis DOCX is older than its sources (mtime artefact, DOCX bytes identical to main)
+audit: 0 fail, 1 warn, 8 info
+INFO bench  stamped 8172211…; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/summary.csv
+INFO bench  stamped 8172211…; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/ablations/summary.csv
+WARN thesis DOCX is older than its sources (mtime artefact; DOCX bytes identical to main)
 ```
 
-`check_bench_artifacts` fails for **any** `src/tests/bench` diff after the stamp; here that diff is
-exactly `bench/ab_external.py`, `synthesizer.py`, `turn.py` (dead-code removal + loop dedupe) and the
-new `tests/unit/test_ab_external.py`. The removal cannot change a benchmark number: the four
-removed symbols had no call sites. The cleaner may not re-stamp `benchmarks/results/**`, and
-re-running the matrix belongs to the implementer at a code gate. Resolution options for the
-architect (recorded as TD-013):
-
-1. **Recommended** — record a one-off waiver in `TASKS.md` (same form as Round 39) that a
-   non-behavioural dead-code removal does not lapse the `8172211` artefact stamp; the auditor
-   re-checks on `main` and confirms `git diff 8172211..HEAD -- src tests bench` contains no
-   behavioural change.
-2. Batch this cleanup into the next code gate and re-stamp `summary.csv`/`ablations/summary.csv`
-   there (generated artefacts, implementer-owned).
-3. Revert commit `ead0adb` and keep only the decisions in `TECH_DEBT.md`.
-
-All other checks are green: lint, format, mypy-strict, 251 tests, and `audit: 0 fail` was observed
-on the same tree **before** the cleanup was committed (uncommitted changes are outside the stamp
-diff), which is why the conflict only appears at the commit boundary.
+Policy: benchmark-neutral cleanup does not require a waiver or a re-stamp. The remaining WARN is the
+TD-010 checkout-order mtime artefact; the DOCX is not rebuilt for an mtime-only difference.
 
 Optional tools: `vulture` reports only the recorded candidates/noise after the removal;
 `deptry` 49 issues, all recorded in TD-006/TD-007; `pip-audit` only TD-008 (`pytest 8.4.2`).
@@ -119,13 +110,22 @@ Optional tools: `vulture` reports only the recorded candidates/noise after the r
 - TD-011 — P1-5 repeat-dialogue gate (`_repeated_dialogue`, `E_REPEATED_DIALOGUE`) is unwired; the
   architect should schedule it as a feature change.
 - TD-010 — DOCX freshness WARN is a worktree mtime artefact, not a repo finding.
-- TD-013 — benchmark-stamp gate blocks any code cleanup commit; architect decision required
-  (waiver, batch with the next gate, or revert).
+- TD-013 — **resolved by policy**: benchmark-neutral cleanup is reported as INFO and needs no waiver
+  or re-stamp.
+- TD-014 — `ScriptedAdapter.world_fixture_payload` is unwired and its docstring is stale; proposition
+  to the architect: make it the single demo seed source (tests + CLI) or remove it in an owning
+  feature/API change.
+- TD-015 — `ScriptedAdapter._seed` / `_event_cursor` are write-only; proposition to the architect:
+  implement the incremental event drain/seeded-state use or remove the attributes in the owning
+  feature change.
+- TD-016 — `vulture` interface noise (protocol methods, `warmup`, Pydantic `model_config`,
+  `generate(**kwargs)`); rejected, no change.
 
 ## Handoff
 
 CLEANUP READY — benchmark-neutral cleanup.
 
-`make audit` reports the two benchmark rows as benchmark-neutral cleanup since `8172211` (not FAIL).
-The only remaining audit warning is the DOCX mtime artefact. Hand off to the auditor with
-`/audit-cleanup`; no waiver is needed.
+`make audit` reports the two benchmark rows as benchmark-neutral cleanup since `8172211` (INFO, not
+FAIL) with `0 fail, 1 warn, 8 info`; the only warning is the DOCX mtime artefact. No source changed
+in this evidence refresh: TD-014/TD-015 are architect propositions, not cleanup edits. Hand off to
+the auditor with `/audit-cleanup`; no waiver is needed.
