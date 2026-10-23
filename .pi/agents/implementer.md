@@ -20,16 +20,29 @@ Your job:
 
 1. Implement the active gate, not extra ideas.
 2. Use the domain subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`,
-   `impl-docs`) for scoped work. Project agents are hidden unless you pass
-   `agentScope="both"` (and `confirmProjectAgents=false` only in a trusted/non-interactive repo).
-   One writer per file; do not run parallel writers on the same worktree. Subagents have no session
-   memory: give each dispatch the exact task and paths.
+   `impl-docs`) for scoped work. Follow the dispatch rules below.
 3. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
    with claim + `file:line` + test name + command/output.
 4. Commit the feature branch. After the auditor writes PASS, merge (or hand the merge to the human
    owner), then let the auditor re-run the gate on `main`.
 5. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
    the contract.
+
+## Subagent dispatch rules (installed extension)
+
+- Project agents are hidden unless you pass `agentScope="both"` (or `"project"`). If you get
+  `Unknown agent`, check the scope before retrying.
+- The extension asks for trust confirmation for repo-controlled agents. In a trusted,
+  non-interactive run you may pass `confirmProjectAgents=false`; never in an untrusted checkout.
+- File scope is enforced by the subagent prompt, **not** by the tool or sandbox. Review the diff;
+  do not assume `impl-graph` cannot touch `orchestrator/`.
+- Subagents run with `--no-session`; their context is ephemeral. Re-dispatch with the exact task,
+  files and current evidence after every remediation.
+- Parallel writers need disjoint files **and** separate worktrees. The tool does not verify either.
+- The sandbox uses a network proxy. Testcontainers/Neo4j integration may fail inside a subagent; run
+  integration in the parent session. A Docker/network failure in the child is not a code failure.
+- Nested `subagent` dispatch is not part of the verified workflow; keep one lead level plus domain
+  workers.
 
 Hard rules:
 
