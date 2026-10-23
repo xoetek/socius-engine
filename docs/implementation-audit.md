@@ -257,6 +257,18 @@ Private sessions, `graph/maintenance.py`, compose cleanup, submission notes and 
 
 Ch. 3 tables renumbered 3.1–3.13 and the duplicate ontology table removed; the `tables` audit check passes. A manual cross-reference pass caught three stale references introduced by the renumbering (`3.6` visibility → 3.7; `3.8` conflicts → 3.10; ch. 5 hardware → 4.7.2), now fixed, DOCX rebuilt. `audit` 0 fail/0 warn; 192/44/6 tests; ruff/mypy clean. Tag `v1.0-thesis` moved to the corrected commit. The only unverified items are WN_01/WN_02, explicitly blocked by hardware and stated as such.
 
+### Round 29 — prompt fixes re-audit (commits `66bdf7d`…`bfd2d0e`)
+
+Re-ran: 210 unit/contract/e2e, 44 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail. P0-1 (contract in `json_object`), P0-3 (deadline event wording), P0-4 (`due_in_ticks`, no invented calendar), P1-5 cooldown/duplicate gate, P1-6 option B and P2-7 trace fields are present and tested.
+
+**Regression in P0-2.** `ContextBuilder` now does `sections["ZDARZENIA"] = event_lines`, replacing Event nodes from the retrieved slice, while `TurnRunner.prepare()` calls `build(ctx, agent_key=..., tasks=tasks)` **without `events=`**. Every turn in the 30-tick real run reports `events_kept=0`, `events_dropped=0`: agents receive no prior dialogue or event content at all. The unit tests pass because they inject `events=[...]` directly; there is no integration test asserting that a committed dialogue Event reaches the next turn’s prompt.
+
+Consequence: the monologue loop disappeared partly because the agent no longer sees its own/Barris’s earlier lines, not because recency works. Conversations are stateless across turns, so concessions and deadlines cannot persist.
+
+**30-tick run** (`benchmarks/results/external/run/demo-42/trace.jsonl`): 8 turns, 2 degraded, repair 3/8 (37 %), `E_TASK_ILLEGAL_TRANSITION` 2, `E_UNKNOWN_ACTION` 1, `E_SCHEMA_ENUM` 1, `E_SCHEMA_TYPE` (invalid UUID) 1, one provider failure; TTFT 0.9–6.4 s; context 186–363 tokens. Actions: 4 SPEAK, 3 WAIT, 1 BEGIN_TASK. Conversation is coherent but shallow: Marta starts herbs; Barris offers to settle; Kael asks to agree a date; Marta hits an illegal task transition; Kael repeats a similar request at t20; Barris fails at t24 and speaks generically at t25.
+
+**Required before calling P0-2 done:** merge `:Event` nodes from `ctx` with adapter/queue events, sort by `(-tick, key)`, pass the tick’s events from `TurnRunner`/`TickEngine`, and add an integration test that a committed dialogue appears in the next turn’s `events_kept` and prompt. The trace already exposes the symptom (`events_kept == 0`).
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.

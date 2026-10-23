@@ -114,3 +114,12 @@ Run the same 40–99 tick scenario with mock and DeepSeek and report:
 | Context tokens | mean 978, max 1200 | ≤1200, truncation recorded |
 
 Commit order: P0-1 + P0-2 first (they change behaviour most), then P0-3/P0-4, then P1-5/P1-6. Rebuild the DOCX only if ch. 4.5/4.7 text changes.
+
+
+---
+
+## Round 29 verification (commits `66bdf7d`…`bfd2d0e`)
+
+P0-1, P0-3, P0-4, P1-5 (cooldown/duplicate gate), P1-6 (option B) and P2-7 are implemented and tested; 210 unit/44 integration/6 concurrency pass, audit 0 fail.
+
+**P0-2 is not done.** `ContextBuilder` replaces the `ZDARZENIA` section with the `events` argument, and `TurnRunner.prepare()` never passes it. Every turn in the 30-tick run has `events_kept=0`, so agents see **no** prior dialogue or event text. The recency test passes only because it supplies events directly. Fix: merge `:Event` nodes from the graph slice with adapter events, sort `(-tick, key)`, pass them from the tick pipeline, and add a turn-level test that a committed dialogue is present in the next prompt.
