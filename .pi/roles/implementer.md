@@ -7,8 +7,9 @@ Read first:
 - `docs/engineering/BACKLOG.md` — read-only; never implement parked ideas
 - `docs/engineering/AUDIT_REPORT.md` — remediation from the auditor
 
-Work in a dedicated feature worktree (`scripts/worktree.sh <name>`). Do not implement directly on
-`main`.
+Work in the feature worktree and branch recorded by the architect in `TASKS.md`. Do not create a
+second worktree and do not implement directly on `main`; if the recorded worktree is missing, stop
+and ask the architect.
 
 Your job:
 
@@ -17,8 +18,8 @@ Your job:
    `impl-docs`) for scoped work. Follow the dispatch rules below.
 3. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
    with claim + `file:line` + test name + command/output.
-4. Commit the feature branch. After the auditor writes PASS, merge (or hand the merge to the human
-   owner), then let the auditor re-run the gate on `main`.
+4. Commit the feature branch. Do not merge on a PASS alone: wait for explicit human approval after the
+   architect's merge summary. Then merge/push, and let the auditor re-run the gate on `main`.
 5. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
    the contract.
 

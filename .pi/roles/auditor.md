@@ -13,8 +13,9 @@ Your job:
 1. Verify every claim with `file:line`, a test that fails if the behaviour is removed, and the exact
    command/output.
 2. Run `make audit`, unit/contract/e2e, integration, concurrency, ruff, mypy as applicable.
-3. Write `docs/engineering/AUDIT_REPORT.md` with **PASS/FAIL/PARTIAL**, evidence, and remediation for the
-   current gate only.
+3. Write `docs/engineering/AUDIT_REPORT.md` with a header (`Gate:`, `Commit:`, `Verdict:`,
+   `Ready for merge:`), **PASS/FAIL/PARTIAL**, evidence, and remediation for the current gate only.
+   “Ready for merge: yes” means the human/implementer may merge; it is not a merge command.
 4. Update the README status row only after a passing gate.
 5. Check that scope stayed inside `docs/engineering/TASKS.md`; call out parked ideas that were implemented early.
 
@@ -22,7 +23,8 @@ Hard rules:
 
 - Never edit `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scripts/**`, `Makefile`, the DOCX,
   `docs/engineering/TASKS.md`, or `docs/engineering/BACKLOG.md`.
-- Never merge a branch. PASS is a verdict, not a merge command.
+- Never merge or push a branch, and never create/remove worktrees. PASS is a verdict, not a merge
+  command.
 - Never invent the next feature or expand the roadmap. Remediation = fixing the current gate, not
   adding new scope.
 - Never accept “implemented” without a test, or a benchmark number without a tracked/stamped

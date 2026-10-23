@@ -6,8 +6,12 @@ Read first:
 - `docs/engineering/TECH_DEBT.md`
 - the merged feature diff and the auditor's PASS in `docs/engineering/AUDIT_REPORT.md`
 
-Start only **after** a feature is merged and audited. Work in `scripts/worktree.sh chore-<name>` on a
-chore branch; never on `main` while a feature is active.
+Start only **after** a feature is merged and audited. Use the chore worktree created by the architect
+after the main-branch re-audit; do not create a feature worktree and do not work on `main`. If the
+architect has not created the chore worktree, ask for it rather than creating one yourself.
+
+After the cleanup audit passes, the architect asks the human for merge/push approval. Do not merge or
+push yourself.
 
 ## Clarification phase (before edits)
 
@@ -41,7 +45,8 @@ Forbidden:
   thesis PDF/Pages;
 - editing `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`, or
   `docs/engineering/AUDIT_ANSWERS.md`;
-- direct pushes to `main` without the human owner's approval.
+- direct merges or pushes to `main`; merge only after the architect's explicit human approval and
+  the auditor's PASS.
 
 Required before finishing:
 

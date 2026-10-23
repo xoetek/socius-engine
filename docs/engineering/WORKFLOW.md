@@ -13,10 +13,10 @@ event-driven cleaner, without duplicating the existing state files.
 
 | Role | Agent file | Writes | Never writes |
 |---|---|---|---|
-| **Architect** | `.pi/roles/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only) | source, tests, benchmark artefacts, the DOCX |
+| **Architect** | `.pi/roles/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only), worktree metadata | source, tests, benchmark artefacts, the DOCX; no merge/push |
 | **Implementer** | `.pi/roles/implementer.md` | feature branch code/tests, `docs/engineering/AUDIT_ANSWERS.md` | `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md` |
-| **Auditor** | `.pi/roles/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges** |
-| **Cleaner** | `.pi/roles/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore branch code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md` |
+| **Auditor** | `.pi/roles/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, worktrees, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges or pushes** |
+| **Cleaner** | `.pi/roles/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore worktree code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`; no merge/push |
 
 The human owner is the final authority. The architect agent is a planning assistant with read access
 to the code; it is not allowed to “just fix” source.
@@ -105,9 +105,10 @@ work; it only verifies the current gate and reports remediation.
 ```text
 [Architect]
   reads code/tests/audit, updates TASKS + BACKLOG
+  creates the feature worktree with scripts/worktree.sh
         │
         ▼
-[Implementer]  feature worktree
+[Implementer]  recorded feature worktree
   implements, tests, commits, writes audit-answer
         │
         ▼
@@ -115,18 +116,48 @@ work; it only verifies the current gate and reports remediation.
   PASS? ── no ──► remediation in implementation-audit ──► Implementer
   │ yes
   ▼
-[Implementer] merges after PASS; Auditor re-runs the gate on main
+[Architect] summarizes; asks human “merge + push? [y/N]”
+  │ yes
+  ▼
+[Implementer or human] merges/pushes; Auditor re-runs the gate on main
         │
         ▼
-[Cleaner]  post-merge chore branch, deterministic tools, then merge + audit
+[Architect] creates chore worktree; asks human to start Cleaner
+        │
+        ▼
+[Cleaner]  chore worktree, questions, approved cleanup, commit
+  → Architect asks approval; Implementer/human merges; Auditor re-checks
 ```
 
-**Merge authority:** only the implementer (or the human owner) merges, after the auditor has issued
-PASS. The auditor’s PASS is not a merge command. After merge, the auditor re-runs `make audit` and
-the relevant tests on `main`.
+## Worktree lifecycle and approvals
+
+1. **Architect** creates the feature worktree after writing the gate:
+   `scripts/worktree.sh <gate-slug>`. It records `Worktree:` and `Branch:` in `TASKS.md` and asks the
+   human to start the implementer there.
+2. **Implementer** works only in that worktree and commits the branch.
+3. **Auditor** verifies and writes `Ready for merge: yes` with the commit. This is not a merge
+   command and does not create a worktree.
+4. **Architect** reads PASS, summarizes the diff/evidence/risks, and asks the human
+   “Merge `<branch>` and push? [y/N]”.
+5. **Implementer or human** merges and pushes after explicit approval. **Auditor** re-runs the gate on
+   `main`.
+6. **Architect** removes the merged feature worktree and creates the cleanup worktree:
+   `scripts/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
+7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, makes approved
+   cleanup, and commits the chore branch. The same merge approval loop applies; cleaner never merges
+   or pushes itself.
+
+If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
+creating one outside its role.
+
+## Merge authority
+
+Only the implementer or the human owner merges, after the auditor has issued PASS **and** the
+architect has asked for explicit approval. The auditor’s PASS is not a merge command. After merge,
+the auditor re-runs `make audit` and the relevant tests on `main`.
 
 **Cleanup is event-driven:** never run the cleaner while a feature worktree is active. It starts only
-after the feature is merged and audited, in its own chore worktree.
+after the feature is merged and audited, in the architect-created chore worktree.
 
 ## Worktrees and isolation
 
