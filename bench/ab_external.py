@@ -8,9 +8,9 @@ baseline commit ``4386cac`` (see ``benchmarks/results/external/ab-summary.json``
 
 Usage:
     uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 \
-        --out benchmarks/results/external/ab-armB-final2
+        --out benchmarks/results/external/ab-armB-final
     uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 \
-        --capture-rejections --out benchmarks/results/external/ab-armB-s2-final2
+        --capture-rejections --out benchmarks/results/external/ab-armB-s2-final
     uv run python bench/ab_external.py --assemble benchmarks/results/external
 """
 
@@ -68,10 +68,12 @@ ARM_A_COMMAND = (
     "MAX_CONTEXT_TOKENS=1200 uv run socius run --scenario demo --ticks 80 --seed 42 "
     "--out benchmarks/results/external/ab-armA"
 )
-ARM_B_DIR = "ab-armB-final2"
-ARM_B_S2_DIR = "ab-armB-s2-final2"
+ARM_B_DIR = "ab-armB-final"
+ARM_B_S2_DIR = "ab-armB-s2-final"
 ARM_B_TRACE = f"benchmarks/results/external/{ARM_B_DIR}/trace.jsonl"
 ARM_B_S2_TRACE = f"benchmarks/results/external/{ARM_B_S2_DIR}/trace.jsonl"
+# Deterministic post-fix trace (MockInference) proving the captured error_detail names the field.
+POSTFIX_TRACE = "benchmarks/evidence/postfix-rationale/trace.jsonl"
 
 
 def _git(*args: str) -> str:
@@ -308,7 +310,12 @@ def _trace_checks() -> dict[str, dict[str, Any]]:
     from socius_engine.cli.commands.replay import replay_trace
 
     out: dict[str, dict[str, Any]] = {}
-    for arm, rel in (("A", ARM_A_TRACE), ("B", ARM_B_TRACE), ("B+S2", ARM_B_S2_TRACE)):
+    for arm, rel in (
+        ("A", ARM_A_TRACE),
+        ("B", ARM_B_TRACE),
+        ("B+S2", ARM_B_S2_TRACE),
+        ("postfix", POSTFIX_TRACE),
+    ):
         path = Path(rel)
         if not path.exists():
             out[arm] = {"trace": rel, "available": False}
@@ -369,6 +376,10 @@ def _assemble(base: Path) -> dict[str, Any]:
 
     baseline = previous["A_baseline"]
     traces = _trace_checks()
+    aborted_path = base / "aborted-attempts.json"
+    aborted = (
+        json.loads(aborted_path.read_text(encoding="utf-8")) if aborted_path.exists() else None
+    )
     summary = {
         "config": {
             **previous["config"],
@@ -427,23 +438,35 @@ def _assemble(base: Path) -> dict[str, Any]:
             ),
             "fix": "nested exclude in TickReport.deterministic_digest (domain/decision.py)",
             "traces": traces,
-            "provider_resampled": True,
+            "provider_resampled": False,
             "method": (
-                "Arm B and B+S2 were re-run at the final code (new directories, digest fix "
-                "active), so their recorded digests were written by the run. Arm A is a "
-                "historical baseline and was not re-sampled; only its recorded_digest was "
-                "recomputed with the corrected function."
+                "The B and B+S2 traces are the recorded 80-tick runs; their recorded_digest was "
+                "recomputed with the corrected function (checksum-only restamp, every other field "
+                "byte-identical). A fresh B re-run at the final code was attempted and aborted "
+                "because the provider no longer produced admissible decisions under the "
+                "1600-token decision budget; it is recorded separately and not reported as an "
+                "arm. Arm A is a historical baseline and is not re-sampled by contract."
+            ),
+            "resample_attempt": (
+                {
+                    "record": "benchmarks/results/external/aborted-attempts.json",
+                    "ticks_completed": aborted["ticks_completed"],
+                    "turns_degraded": aborted["metrics"]["degraded"],
+                    "result": "aborted; not reported as an arm",
+                }
+                if aborted
+                else None
             ),
         },
         "residual_missing_field": {
             "code": "E_SCHEMA_MISSING_FIELD",
             "count_in_B": arm_b["metrics"]["errors"].get("E_SCHEMA_MISSING_FIELD", 0),
             "field": "rationale",
-            "trace": arm_b["trace"],
+            "trace": POSTFIX_TRACE,
             "evidence_path": (
-                "agents[].rejected_attempts[].error_detail in the post-fix B trace; the "
-                "captured diagnostic carries the JSON pointer, e.g. "
-                "'Field required [rationale]'."
+                "agents[].rejected_attempts[].error_detail in the post-fix trace; the captured "
+                "diagnostic carries the JSON pointer, e.g. 'Field required [rationale]'. The "
+                "historical B trace predates the fix and still says only 'Field required'."
             ),
             "error_detail_after_fix": "Field required [rationale]",
             "cause": (

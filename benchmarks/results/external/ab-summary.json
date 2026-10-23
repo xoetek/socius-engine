@@ -36,21 +36,29 @@
   "resampled": false,
   "note": "Recorded before the X2-T5 code changes and not re-sampled: the provider is non-deterministic, so a new A run would add sampling noise, not information.",
   "metrics": {
-   "ticks": 80,
    "turns": 38,
    "degraded": 16,
+   "attempts": 63,
    "repairs": 17,
    "repair_rate": 0.4474,
-   "errors": {
-    "E_UNKNOWN_ACTION": 17,
-    "E_TASK_ILLEGAL_TRANSITION": 12,
-    "E_SCHEMA_ENUM": 2,
+   "errors": {},
+   "error_details": {},
+   "degraded_reasons": {
+    "E_TASK_ILLEGAL_TRANSITION": 3,
+    "E_UNKNOWN_ACTION": 3,
     "InferenceClientError": 10
    },
+   "turn_errors": {
+    "E_SCHEMA_ENUM": 2,
+    "E_TASK_ILLEGAL_TRANSITION": 12,
+    "E_UNKNOWN_ACTION": 17,
+    "InferenceClientError": 10
+   },
+   "stale_snapshot": 0,
    "actions": {
     "BEGIN_TASK": 1,
     "SPEAK_TO": 17,
-    "WAIT": 20
+    "WAIT": 4
    },
    "completed_tasks": 0,
    "events_kept": 135,
@@ -59,7 +67,9 @@
    "context_tokens_max": 1196,
    "truncated_turns": 10,
    "ttft_p50_ms": 2396,
-   "ttft_p95_ms": 4080
+   "ttft_p95_ms": 4080,
+   "tick_duration_ms_mean": 5687.1,
+   "tick_duration_ms_max": 42065
   }
  },
  "B_x2": {
@@ -87,6 +97,12 @@
     "Unterminated string starting at: line 1 column 495 (char 494)": 1,
     "Unterminated string starting at: line 1 column 595 (char 594)": 1
    },
+   "degraded_reasons": {},
+   "turn_errors": {
+    "E_SCHEMA_MISSING_FIELD": 2,
+    "E_UNKNOWN_ACTION": 3
+   },
+   "stale_snapshot": 0,
    "actions": {
     "BEGIN_TASK": 2,
     "COMPLETE_TASK": 1,
@@ -225,6 +241,17 @@
     "E_REF_UNKNOWN_NODE": 1,
     "Field required": 2
    },
+   "degraded_reasons": {
+    "E_CYPHER_LEAK": 2,
+    "E_STALE_SNAPSHOT": 3
+   },
+   "turn_errors": {
+    "E_CYPHER_LEAK": 2,
+    "E_REF_UNKNOWN_NODE": 1,
+    "E_SCHEMA_MISSING_FIELD": 2,
+    "E_STALE_SNAPSHOT": 3
+   },
+   "stale_snapshot": 3,
    "actions": {
     "BEGIN_TASK": 2,
     "COMPLETE_TASK": 1,
@@ -373,6 +400,14 @@
    }
   ]
  },
+ "s2_contention": {
+  "stale_snapshot": 3,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 2,
+   "E_STALE_SNAPSHOT": 3
+  },
+  "note": "D15 (S2 snapshot contention) is parked, not fixed in X2; these turns are reported, not hidden."
+ },
  "digest_remediation": {
   "issue": "agents[].rejected_attempts changed deterministic_digest: the diagnostics were excluded only at the top level of TickReport",
   "fix": "nested exclude in TickReport.deterministic_digest (domain/decision.py)",
@@ -391,16 +426,28 @@
     "trace": "benchmarks/results/external/ab-armB-s2-final/trace.jsonl",
     "ticks": 80,
     "digests_verified": true
+   },
+   "postfix": {
+    "trace": "benchmarks/evidence/postfix-rationale/trace.jsonl",
+    "ticks": 1,
+    "digests_verified": true
    }
   },
   "provider_resampled": false,
-  "method": "recorded_digest recomputed with the corrected function; every other field is byte-identical. Arm A is not re-sampled by contract; re-running arm B would replace the audited measurement with a different sample."
+  "method": "The B and B+S2 traces are the recorded 80-tick runs; their recorded_digest was recomputed with the corrected function (checksum-only restamp, every other field byte-identical). A fresh B re-run at the final code was attempted and aborted because the provider no longer produced admissible decisions under the 1600-token decision budget; it is recorded separately and not reported as an arm. Arm A is a historical baseline and is not re-sampled by contract.",
+  "resample_attempt": {
+   "record": "benchmarks/results/external/aborted-attempts.json",
+   "ticks_completed": 40,
+   "turns_degraded": 80,
+   "result": "aborted; not reported as an arm"
+  }
  },
  "residual_missing_field": {
   "code": "E_SCHEMA_MISSING_FIELD",
   "count_in_B": 2,
   "field": "rationale",
-  "evidence_path": "agents[].rejected_attempts[].error_detail; the pre-fix B trace recorded only 'Field required' (this run predates the fix). A rejection captured after the X2-T5 fix carries the JSON pointer, e.g. 'Field required [rationale]'.",
+  "trace": "benchmarks/evidence/postfix-rationale/trace.jsonl",
+  "evidence_path": "agents[].rejected_attempts[].error_detail in the post-fix trace; the captured diagnostic carries the JSON pointer, e.g. 'Field required [rationale]'. The historical B trace predates the fix and still says only 'Field required'.",
   "error_detail_after_fix": "Field required [rationale]",
   "cause": "The model puts its reason inside action.rationale and omits the top-level `rationale` field; AgentDecision requires it.",
   "hint_covers_it": "partly: the base example in the json_object contract carries a top-level `rationale`, but the action shapes also show a per-action rationale and the prompt does not state that the top-level one is mandatory.",

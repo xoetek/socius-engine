@@ -103,6 +103,17 @@
    "E_REF_UNKNOWN_NODE": 1,
    "Field required": 2
   },
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 2,
+   "E_STALE_SNAPSHOT": 3
+  },
+  "turn_errors": {
+   "E_CYPHER_LEAK": 2,
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_SCHEMA_MISSING_FIELD": 2,
+   "E_STALE_SNAPSHOT": 3
+  },
+  "stale_snapshot": 3,
   "actions": {
    "BEGIN_TASK": 2,
    "COMPLETE_TASK": 1,

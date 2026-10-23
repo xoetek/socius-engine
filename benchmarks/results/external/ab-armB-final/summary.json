@@ -54,6 +54,12 @@
    "Unterminated string starting at: line 1 column 495 (char 494)": 1,
    "Unterminated string starting at: line 1 column 595 (char 594)": 1
   },
+  "degraded_reasons": {},
+  "turn_errors": {
+   "E_SCHEMA_MISSING_FIELD": 2,
+   "E_UNKNOWN_ACTION": 3
+  },
+  "stale_snapshot": 0,
   "actions": {
    "BEGIN_TASK": 2,
    "COMPLETE_TASK": 1,

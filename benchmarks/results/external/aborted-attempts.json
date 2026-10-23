@@ -1,0 +1,64 @@
+{
+ "aborted": true,
+ "arm": "B",
+ "attempted_at": "2026-10-23",
+ "commit": "9cde04e",
+ "command": "uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --out benchmarks/results/external/ab-armB-final2",
+ "ticks_requested": 80,
+ "ticks_completed": 40,
+ "trace": "benchmarks/results/external/ab-armB-final2/trace.jsonl",
+ "reason": "Provider behaviour changed: every ACTIVE turn degraded after 3 attempts. The model spent the decision budget on reasoning/unsupported fields (E_SCHEMA_TYPE 'Extra inputs are not permitted', E_UNKNOWN_ACTION, E_SCHEMA_MISSING_FIELD) and the remaining calls hit InferenceClientError. This is not a code regression: a minimal json_object call against the same endpoint still returns valid JSON (reasoning_tokens=23, content='{\"ok\":true}'); the full 1200-token prompt no longer produces an admissible decision under the 1600-token decision budget. Not reported as an arm; the audited B/B+S2 traces are kept.",
+ "metrics": {
+  "turns": 80,
+  "degraded": 80,
+  "attempts": 223,
+  "repairs": 80,
+  "repair_rate": 1.0,
+  "errors": {
+   "E_JSON_PARSE": 4,
+   "E_SCHEMA_MISSING_FIELD": 34,
+   "E_SCHEMA_TYPE": 101,
+   "E_UNKNOWN_ACTION": 8
+  },
+  "error_details": {
+   "Extra inputs are not permitted [agent]": 4,
+   "Extra inputs are not permitted [due_in_ticks]": 1,
+   "Extra inputs are not permitted [target]": 17,
+   "Extra inputs are not permitted [target_id]": 16,
+   "Extra inputs are not permitted [task_id]": 30,
+   "Extra inputs are not permitted [type]": 33,
+   "Field required [action.BEGIN_TASK.rationale]": 7,
+   "Field required [action.SPEAK_TO.dialogue]": 23,
+   "Field required [action.SPEAK_TO.rationale]": 4,
+   "Unterminated string starting at: line 1 column 117 (char 116)": 1,
+   "Unterminated string starting at: line 1 column 36 (char 35)": 1,
+   "Unterminated string starting at: line 1 column 60 (char 59)": 1,
+   "Unterminated string starting at: line 1 column 74 (char 73)": 1,
+   "unknown action type None [/action/type]": 8
+  },
+  "degraded_reasons": {
+   "E_SCHEMA_MISSING_FIELD": 13,
+   "E_SCHEMA_TYPE": 31,
+   "E_UNKNOWN_ACTION": 5,
+   "InferenceClientError": 31
+  },
+  "turn_errors": {
+   "E_SCHEMA_MISSING_FIELD": 58,
+   "E_SCHEMA_TYPE": 121,
+   "E_UNKNOWN_ACTION": 13,
+   "InferenceClientError": 31
+  },
+  "stale_snapshot": 0,
+  "actions": {},
+  "completed_tasks": 0,
+  "events_kept": 29,
+  "events_dropped": 0,
+  "context_tokens_mean": 342.9,
+  "context_tokens_max": 416,
+  "truncated_turns": 0,
+  "ttft_p50_ms": 3850,
+  "ttft_p95_ms": 8614,
+  "tick_duration_ms_mean": 57300.8,
+  "tick_duration_ms_max": 251678
+ }
+}
