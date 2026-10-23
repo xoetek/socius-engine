@@ -246,3 +246,143 @@ def test_finish_reason_histogram_is_reported():
     metrics = metrics_from_reports(reports)
 
     assert metrics["finish_reason"] == {"length": 1, "none": 1, "stop": 1}
+
+
+def _missing_field_rejection(attempt: int, detail: str, excerpt: str | None) -> RejectedAttempt:
+    """One rejected provider attempt, optionally with the recorded payload excerpt."""
+    return RejectedAttempt(
+        attempt=attempt,
+        error_code="E_SCHEMA_MISSING_FIELD",
+        error_detail=detail,
+        payload_excerpt=excerpt,
+    )
+
+
+def test_rationale_rejection_classes_are_distinguished():
+    """D16-R2: the excerpt decides hoistable vs decision-level gap vs undecidable.
+
+    The three shapes are the ones D16-R2 separates: a decision-level value D16-T1 could hoist, an
+    action-only value with nothing to hoist from (the measured fresh residual), and a rejection
+    with no excerpt (capture disabled or a pre-X2 trace) whose class must stay undecided.
+    """
+    rejected = (
+        # (a) the decision level carries the value, the action does not: D16-T1 hoists this.
+        _missing_field_rejection(
+            1,
+            "Field required [rationale]",
+            '{"action": {"type": "WAIT", "duration_ticks": 1}, "rationale": "waiting"}',
+        ),
+        # (b) only the action carries it: nothing to hoist from.
+        _missing_field_rejection(
+            2,
+            "Field required [rationale]",
+            '{"action": {"type": "WAIT", "rationale": "waiting"}}',
+        ),
+        # (c) no excerpt: the class cannot be decided, so it is not guessed.
+        _missing_field_rejection(1, "Field required [rationale]", None),
+    )
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="kael",
+                    action_type="WAIT",
+                    attempts=3,
+                    rejected_attempts=rejected,
+                ),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["hoistable_rationale_rejections"] == 1
+    assert metrics["decision_rationale_missing_rejections"] == 1
+    # The excerpt is absent, so the attempt is neither hoistable nor a decision-level gap.
+    assert metrics["unclassified_rationale_rejections"] == 1
+    # The umbrella keeps its X2 meaning: every rejection whose pointer names `rationale` counts.
+    assert metrics["missing_rationale_rejections"] == 3
+    assert (
+        metrics["hoistable_rationale_rejections"]
+        + metrics["decision_rationale_missing_rejections"]
+        + metrics["unclassified_rationale_rejections"]
+        == metrics["missing_rationale_rejections"]
+    )
+    assert metrics["hoistable_dialogue_rejections"] == 0
+    assert metrics["decision_dialogue_missing_rejections"] == 0
+
+
+def test_dialogue_rejection_classes_are_distinguished():
+    """D16-R2: the same three classes for `action.SPEAK_TO.dialogue`.
+
+    The pointer in the fresh traces is `[action.SPEAK_TO.dialogue]`, so the class is decided from
+    the action dict, exactly as for `rationale`.
+    """
+    rejected = (
+        # (a) decision-level dialogue present, action dialogue absent: hoistable.
+        _missing_field_rejection(
+            1,
+            "Field required [action.SPEAK_TO.dialogue]",
+            '{"action": {"type": "SPEAK_TO", "target_agent_id": "a:kael"}, "dialogue": "hello"}',
+        ),
+        # (b) action dialogue present, no decision-level dialogue: nothing to hoist from.
+        _missing_field_rejection(
+            2,
+            "Field required [action.SPEAK_TO.dialogue]",
+            '{"action": {"type": "SPEAK_TO", "target_agent_id": "a:kael", "dialogue": "hello"}}',
+        ),
+        # (c) no excerpt: undecided, never guessed.
+        _missing_field_rejection(1, "Field required [action.SPEAK_TO.dialogue]", None),
+    )
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="barris",
+                    action_type="SPEAK_TO",
+                    attempts=3,
+                    rejected_attempts=rejected,
+                ),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["hoistable_dialogue_rejections"] == 1
+    assert metrics["decision_dialogue_missing_rejections"] == 1
+    assert metrics["unclassified_dialogue_rejections"] == 1
+    assert metrics["missing_dialogue_rejections"] == 3
+    assert (
+        metrics["hoistable_dialogue_rejections"]
+        + metrics["decision_dialogue_missing_rejections"]
+        + metrics["unclassified_dialogue_rejections"]
+        == metrics["missing_dialogue_rejections"]
+    )
+    assert metrics["hoistable_rationale_rejections"] == 0
+    assert metrics["decision_rationale_missing_rejections"] == 0
+
+
+def test_unparseable_excerpt_is_not_guessed():
+    """D16-R2: a truncated (unparseable) excerpt is undecidable, not "field absent"."""
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="marta",
+                    action_type="WAIT",
+                    attempts=2,
+                    rejected_attempts=(
+                        # The excerpt is cut mid-string, so it is not JSON any more.
+                        _missing_field_rejection(
+                            1, "Field required [rationale]", '{"action": {"type": "WA'
+                        ),
+                    ),
+                ),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["unclassified_rationale_rejections"] == 1
+    assert metrics["hoistable_rationale_rejections"] == 0
+    assert metrics["decision_rationale_missing_rejections"] == 0
+    assert metrics["missing_rationale_rejections"] == 1

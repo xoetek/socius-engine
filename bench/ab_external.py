@@ -468,7 +468,13 @@ def _historical_arm(
 
 
 def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
-    """The per-arm D16 evidence block: repair/transport split, dropped keys, residual classes (A8)."""
+    """The per-arm D16 evidence block: repair/transport split, dropped keys, residual classes (A8).
+
+    The residual block carries D16-R2's mechanical split: `missing_<field>` is the umbrella count
+    (the JSON pointer names the field), while the excerpt decides whether D16-T1 could have hoisted
+    the value (`hoistable_*`), whether only the action carried it (`decision_*_missing`), or whether
+    there was no readable excerpt (`unclassified_*`, never guessed).
+    """
     metrics: dict[str, Any] = block.get("metrics") or {}
     return {
         "schema_repairs": metrics.get("schema_repairs", 0),
@@ -481,7 +487,17 @@ def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
         "extra_key_rejections": metrics.get("extra_key_rejections", 0),
         "missing_fields": metrics.get("missing_fields", {}),
         "missing_rationale_rejections": metrics.get("missing_rationale_rejections", 0),
+        "hoistable_rationale_rejections": metrics.get("hoistable_rationale_rejections", 0),
+        "decision_rationale_missing_rejections": metrics.get(
+            "decision_rationale_missing_rejections", 0
+        ),
+        "unclassified_rationale_rejections": metrics.get("unclassified_rationale_rejections", 0),
         "missing_dialogue_rejections": metrics.get("missing_dialogue_rejections", 0),
+        "hoistable_dialogue_rejections": metrics.get("hoistable_dialogue_rejections", 0),
+        "decision_dialogue_missing_rejections": metrics.get(
+            "decision_dialogue_missing_rejections", 0
+        ),
+        "unclassified_dialogue_rejections": metrics.get("unclassified_dialogue_rejections", 0),
     }
 
 
@@ -516,6 +532,7 @@ def _assemble(base: Path) -> dict[str, Any]:
     traces = _trace_checks()
     aborted = _read_json(base / "aborted-attempts.json")
     b_metrics: dict[str, Any] = arm_b["metrics"]
+    s2_metrics: dict[str, Any] = arm_s2["metrics"]
     summary = {
         "config": {
             **prev_config,
@@ -609,6 +626,13 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "B": _normalisation_evidence(arm_b),
                 "B+S2": _normalisation_evidence(arm_s2),
             },
+            "hoistable_residual_note": (
+                "Measured zero: hoistable_rationale_rejections is 0 in both fresh arms (no rejected "
+                "attempt carries a decision-level rationale that D16-T1 could have hoisted), and "
+                "dropped_keys and extra_key_rejections are 0 in both arms. Envelope drift did not "
+                "occur in this sample; the normaliser is proven by the unit/contract tests, not by "
+                "this run."
+            ),
             "note": (
                 "Fresh 80-tick runs at the gate commit with the X2 parameters; schema_repair_rate "
                 "excludes transport-failed turns from its denominator while "
@@ -655,31 +679,57 @@ def _assemble(base: Path) -> dict[str, Any]:
         },
         "residual_missing_field": {
             "code": "E_SCHEMA_MISSING_FIELD",
-            "field": "action.SPEAK_TO.dialogue",
-            "count_in_B": b_metrics.get("missing_dialogue_rejections", 0),
+            # D16-R2: name what was measured. Every fresh `[rationale]` rejection puts the value in
+            # `action.<TYPE>.rationale` and omits the decision-level field, so the residual is the
+            # decision-level rationale, not the missing `action.SPEAK_TO.dialogue` of the aborted
+            # pre-D16 attempt.
+            "field": "rationale (decision level)",
+            "count_in_B": b_metrics.get("decision_rationale_missing_rejections", 0),
+            "count_in_B_plus_s2": s2_metrics.get("decision_rationale_missing_rejections", 0),
+            "hoistable_rationale_rejections": (
+                b_metrics.get("hoistable_rationale_rejections", 0)
+                + s2_metrics.get("hoistable_rationale_rejections", 0)
+            ),
             "missing_fields_in_B": b_metrics.get("missing_fields", {}),
+            "dialogue_residual": {
+                "count_in_B": b_metrics.get("missing_dialogue_rejections", 0),
+                "count_in_B_plus_s2": s2_metrics.get("missing_dialogue_rejections", 0),
+                "aborted_attempt_history": (
+                    "23 attempts missing action.SPEAK_TO.dialogue in the aborted pre-D16 attempt "
+                    "(benchmarks/results/external/aborted-attempts.json); 0 in this sample"
+                ),
+            },
             "history": (
                 "The X2 residual was `rationale`: the model put its reason inside "
                 "action.rationale and omitted the required decision-level field. D16-T1 hoists an "
-                "explicitly present decision-level rationale, so that class is expected to be "
-                "zero and is counted separately as missing_rationale_rejections."
+                "explicitly present decision-level rationale, so the hoistable class is the one it "
+                "removes (hoistable_rationale_rejections = 0 in both fresh arms). The decision-level "
+                "gap that remains is counted separately as decision_rationale_missing_rejections; "
+                "the aborted pre-D16 attempt also carried 23 missing action.SPEAK_TO.dialogue "
+                "attempts, 0 in this sample."
             ),
             "trace": POSTFIX_TRACE,
             "evidence_path": (
                 "agents[].rejected_attempts[].error_detail in the fresh B trace; the captured "
-                "diagnostic carries the JSON pointer, e.g. 'Field required "
-                "[action.SPEAK_TO.dialogue]'. The post-fix trace is kept as the mechanism "
-                "reference for the pointer format."
+                "diagnostic carries the JSON pointer, e.g. 'Field required [rationale]', and the "
+                "recorded payload_excerpt decides the class. The post-fix trace is kept as the "
+                "mechanism reference for the pointer format."
             ),
-            "error_detail_after_fix": "Field required [action.SPEAK_TO.dialogue]",
-            "error_detail_reference": "Field required [rationale]",
+            "error_detail_after_fix": "Field required [rationale]",
+            "error_detail_reference": "Field required [action.SPEAK_TO.dialogue]",
             "cause": (
-                "The model emits SPEAK_TO without a dialogue string and the measured payloads "
-                "carry no decision-level dialogue either, so there is nothing to hoist from."
+                "The decision-level `rationale` is absent from the measured payloads: every "
+                "rejected attempt carries a non-empty action.<TYPE>.rationale and no top-level "
+                "rationale, so there is nothing to hoist from."
+            ),
+            "why_not_fixed": (
+                "D16 hoists decision -> action, never the reverse: a decision-level field the model "
+                "never sent cannot be normalised into existence without inventing content, and the "
+                "dialogue class has the same constraint. Both stay measured, not fixed."
             ),
             "hint_covers_it": (
-                "no: the SPEAK_TO shape requires a dialogue, but the model omits it and no legal "
-                "normalisation can invent content."
+                "no: the schema requires a decision-level rationale, but the model emits it inside "
+                "the action and no legal normalisation can invent a missing value."
             ),
             "action": "measured and reported in D16; not fixed (see TASKS D16 out-of-scope)",
         },

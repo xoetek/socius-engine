@@ -1,0 +1,254 @@
+{
+ "arm": "B+S2",
+ "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+ "dirty": false,
+ "command": "uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --s2 --ttft-deadline-ms 30000 --out benchmarks/results/external/ab-armB-s2-d16",
+ "timestamp": "2026-10-23T22:31:06.352221+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [
+   {
+    "proposal_id": "7c1f4c2e-9a3b-4d21-8b57-2f6d0c4e5a11",
+    "kind": "REFLECTION",
+    "tick": 0,
+    "summary": "Kael krząta się za szynkwasem, ale w myślach wciąż wraca do pieniędzy, które winien mu jest Barris."
+   },
+   {
+    "proposal_id": "9c1d4f6a-2b7e-4a03-9a55-1e7c0d3b8f21",
+    "kind": "REFLECTION",
+    "tick": 10,
+    "summary": "Kael, krzątając się za szynkwasem, co jakiś czas zerka w stronę Barrisa, jakby niespłacony dług wciąż odciskał się na jego nastroju."
+   },
+   {
+    "proposal_id": "8c1d4f2a-6b7e-4a90-9d3c-2f5e1b7c4a13",
+    "kind": "REFLECTION",
+    "tick": 20,
+    "summary": "Kael nosi w sobie cichą nieufność wobec Barrisa, bo niespłacony dług kładzie się cieniem na ich wspólnej pracy w karczmie, choć sam nie jest gotów poruszyć tej sprawy przy gościach."
+   },
+   {
+    "proposal_id": "c3f1a7d2-8b64-4e19-9a05-2d7f6b41e8c0",
+    "kind": "REFLECTION",
+    "tick": 30,
+    "summary": "Kael wiąże odłożoną rozmowę o długu z rytmem zmiany Barrisa w karczmie, przez co napięcie krąży wokół tego samego szynkwasu, przy którym obaj pracują."
+   },
+   {
+    "proposal_id": "b3f7c2a1-9d4e-4f6a-8c2b-1a2b3c4d5e6f",
+    "kind": "REFLECTION",
+    "tick": 40,
+    "summary": "Kael wciąż nosi w sobie napięcie związane z niespłaconym długiem Barrisa, odkładając jego rozwiązanie do zakończenia zmiany."
+   },
+   {
+    "proposal_id": "3f1c9a7e-2b4d-4a8e-9c1f-6d0b5a2e7c13",
+    "kind": "REFLECTION",
+    "tick": 50,
+    "summary": "Napięcie Kaela wobec niespłaconego długu Barrisa pozostaje odłożone, ale skupione wokół rytmu tej samej zmiany za szynkwasem, przy której obaj pracują."
+   },
+   {
+    "proposal_id": "c2f7a1e4-5d3b-4a89-9f16-8b0e2d7c4a31",
+    "kind": "REFLECTION",
+    "tick": 60,
+    "summary": "Kael trzyma napięcie wokół długu Barrisa w ryzach odłożonej rozmowy, odkąd obaj zgodzili się ustalić termin spłaty na uboczu po zakończeniu zmiany."
+   },
+   {
+    "proposal_id": "c3f1a7de-5b29-4a86-9a10-2f7d84be6c41",
+    "kind": "REFLECTION",
+    "tick": 70,
+    "summary": "Napięcie Kaela wokół przeterminowanego długu Barrisa osiąga punkt, w którym odłożona rozmowa na uboczu przestaje wystarczać, a ciężar skupia się na żądaniu konkretnego ticka spłaty."
+   }
+  ],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 258.91,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 23,
+  "turn_count": 23,
+  "degraded": 2,
+  "attempts": 29,
+  "repairs": 4,
+  "repair_rate": 0.1739,
+  "repair_rate_all_turns": 0.1739,
+  "schema_repairs": 4,
+  "schema_repair_rate": 0.1739,
+  "turns_without_transport": 23,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "finish_reason": {
+   "none": 23
+  },
+  "errors": {
+   "E_JSON_PARSE": 1,
+   "E_SCHEMA_MISSING_FIELD": 3
+  },
+  "error_details": {
+   "Field required [rationale]": 3,
+   "Unterminated string starting at: line 1 column 426 (char 425)": 1
+  },
+  "missing_fields": {
+   "rationale": 3
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 3,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 3,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_STALE_SNAPSHOT": 2
+  },
+  "turn_errors": {
+   "E_SCHEMA_MISSING_FIELD": 3,
+   "E_STALE_SNAPSHOT": 2,
+   "E_UNKNOWN_ACTION": 1
+  },
+  "stale_snapshot": 2,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 1,
+   "SPEAK_TO": 14,
+   "WAIT": 6
+  },
+  "completed_tasks": 1,
+  "events_kept": 143,
+  "events_dropped": 4,
+  "context_tokens_mean": 663.4,
+  "context_tokens_max": 1199,
+  "truncated_turns": 4,
+  "ttft_p50_ms": 2533,
+  "ttft_p95_ms": 4495,
+  "tick_duration_ms_mean": 1753.8,
+  "tick_duration_ms_max": 21339
+ },
+ "dialogue": [
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Zmiana właśnie się kończy, więc mówmy cicho i na uboczu — bez sceny przy klientach. Słowa dotrzymuję: siądziemy tam, przy stole w kącie, i ustalimy termin spłaty do ticka 75. Do tego czasu sprawa jest ustawiona, a ja nie wychodzę z karczmy.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "kael",
+   "target": null,
+   "summary": "Kael trzyma napięcie wokół długu Barrisa w ryzach odłożonej rozmowy, odkąd obaj zgodzili się ustalić termin spłaty na uboczu po zakończeniu zmiany.",
+   "kind": "reflection"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "task PARTIAL",
+   "kind": "task_update"
+  },
+  {
+   "tick": 62,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 65,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, zmiana się skończyła — sam mówiłeś, że wtedy siadamy na uboczu i ustalamy termin. Dług jest przeterminowany, więc teraz konkretnie: do którego ticka oddajesz pieniądze?",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 68,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, zmiana się skończyła i stół w kącie jest wolny — siadamy teraz. Termin minął, więc nie pytam już o obietnice: podaj konkretny tick, do którego kładziesz pieniądze na szynkwas, albo mów wprost, że nie oddasz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "Napięcie Kaela wokół przeterminowanego długu Barrisa osiąga punkt, w którym odłożona rozmowa na uboczu przestaje wystarczać, a ciężar skupia się na żądaniu konkretnego ticka spłaty.",
+   "kind": "reflection"
+  },
+  {
+   "tick": 71,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, minął tick 60, a ty mówiłeś o ticku 75 — zostało cztery ticki. Nie chcę sceny, chcę jednego zdania: do którego ticka kładziesz pieniądze na szynkwas? Jeśli do 75 nie odłożysz, sprawa przestaje być odłożona.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, mówię wprost, bez sceny: do ticka 75 nie położę pieniędzy na szynkwas, bo ich nie mam i nie będę ci obiecywał złota, którego nie mogę dać. Długu nie wypieram się i nie wychodzę z karczmy. Do ticka 75 dam ci konkretną odpowiedź, jak go odsłużyć przy szynkwasie — na uboczu, przy stole w kącie, tak jak mówiłem.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, zostały dwa ticki do 75. Stoję przy szynkwasie, nie robię sceny, ale chcę jedno zdanie: do ticka 75 mówisz, jak odsłużysz dług przy szynkwasie — ile, kiedy i w jakich zmianach. Bez złota, bez obietnic bez pokrycia. Mów teraz, cicho, przy stole w kącie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 75 minął, a odpowiedzi nie ma. Nie podnoszę głosu i nie robię sceny przy klientach, ale kończę odraczanie: mówisz teraz jedno zdanie — ile zmian przy szynkwasie i od którego ticka zaczynasz odsługiwać dług. Jeśli do ticka 79 tego nie usłyszę, sprawa przestaje być odkładana i załatwiam ją inaczej.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-s2-d16/trace.jsonl"
+}

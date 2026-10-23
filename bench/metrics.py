@@ -15,10 +15,19 @@ D16-T3 splits the one repair number into two with different denominators:
   comparison (the raw per-turn share, transport failures included in the denominator).
 
 `repairs`/`repair_rate` keep their X2 key names but now mean the schema-repair split.
+
+D16-R2 adds a second, mechanical split inside `E_SCHEMA_MISSING_FIELD`: the trailing JSON pointer
+names the missing field, and the recorded `payload_excerpt` decides *why* it was missing.
+`hoistable_<field>_rejections` is the class D16-T1 removes (the decision level carried a value, the
+action did not), `decision_<field>_missing_rejections` is the residual with nothing to hoist from,
+and `unclassified_<field>_rejections` is an attempt whose excerpt is absent/unparseable — the class
+is then not decided, never guessed. `missing_<field>_rejections` stays the umbrella total (every
+rejection whose pointer names the field), so the three classes can be checked against it.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import statistics
 from collections.abc import Sequence
@@ -38,6 +47,59 @@ TRANSPORT_FAILURES = frozenset({"InferenceClientError", "CapabilityError"})
 _POINTER_RE = re.compile(r"\[(?P<name>[^\[\]]+)\]\s*$")
 
 _EXTRA_KEY_MARKERS = ("extra inputs", "extra_forbidden")
+
+
+def _excerpt_object(excerpt: str | None) -> dict[str, Any] | None:
+    """The recorded payload excerpt as a JSON object, or ``None`` when it cannot be read.
+
+    Capture is opt-in (``DEFAULT_EXCERPT_CHARS = 0``), so an old trace legitimately has no excerpt.
+    ``None`` means "cannot decide", never "field absent".
+    """
+    if not excerpt:
+        return None
+    try:
+        loaded = json.loads(excerpt)
+    except (TypeError, ValueError):
+        return None
+    return loaded if isinstance(loaded, dict) else None
+
+
+def _non_empty(value: Any) -> bool:
+    """A required string field counts as present only when it carries non-whitespace text."""
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _field_rejection_classes(rejected: Sequence[Any], field: str) -> dict[str, int]:
+    """Classify one required field's ``E_SCHEMA_MISSING_FIELD`` rejections (D16-R2).
+
+    ``missing`` is the umbrella (the pointer names the field, excerpt or not); ``hoistable`` means
+    D16-T1 had a decision-level value to hoist; ``decision_missing`` means the value sits in the
+    action and there is nothing to hoist from; ``unclassified`` means no readable excerpt, so the
+    class stays undecided. A readable excerpt that matches neither shape increments only the
+    umbrella key: the value is present at both levels, which is not envelope drift.
+    """
+    counts = {"missing": 0, "hoistable": 0, "decision_missing": 0, "unclassified": 0}
+    for attempt in rejected:
+        if _code(attempt.error_code) != "E_SCHEMA_MISSING_FIELD":
+            continue
+        # Same filter as X2: the trailing pointer names the field; a detail without a pointer is
+        # matched on its text so a pre-X2 record keeps its meaning.
+        named = (_pointer(attempt.error_detail) or attempt.error_detail or "").lower()
+        if field not in named:
+            continue
+        counts["missing"] += 1
+        payload = _excerpt_object(attempt.payload_excerpt)
+        if payload is None:
+            counts["unclassified"] += 1
+            continue
+        action = payload.get("action")
+        in_action = action.get(field) if isinstance(action, dict) else None
+        at_decision = payload.get(field)
+        if _non_empty(at_decision) and not _non_empty(in_action):
+            counts["hoistable"] += 1
+        elif _non_empty(in_action) and not _non_empty(at_decision):
+            counts["decision_missing"] += 1
+    return counts
 
 
 def _percentile(values: list[int], fraction: float) -> int:
@@ -87,9 +149,7 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
     # trace (`4386cac`) predates rejection diagnostics, so requiring one would silently report its
     # 17 multi-attempt turns as zero repairs and break the A/B comparison.
     schema_repair_turns = [
-        a
-        for a in turns
-        if a.attempts > 1 and _code(a.fallback_reason) not in TRANSPORT_FAILURES
+        a for a in turns if a.attempts > 1 and _code(a.fallback_reason) not in TRANSPORT_FAILURES
     ]
     schema_repairs = len(schema_repair_turns)
     transport_failures = len(transport_turns)
@@ -98,6 +158,8 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
     for turn in turns:
         _merge_histogram(dropped_histogram, turn.dropped_key_histogram)
     pointers = [pointer for pointer in (_pointer(a.error_detail) for a in rejected) if pointer]
+    rationale_classes = _field_rejection_classes(rejected, "rationale")
+    dialogue_classes = _field_rejection_classes(rejected, "dialogue")
     return {
         "turns": len(turns),
         "turn_count": len(turns),
@@ -128,18 +190,17 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
             for a in rejected
             if any(marker in (a.error_detail or "").lower() for marker in _EXTRA_KEY_MARKERS)
         ),
-        "missing_rationale_rejections": sum(
-            1
-            for a in rejected
-            if _code(a.error_code) == "E_SCHEMA_MISSING_FIELD"
-            and "rationale" in (_pointer(a.error_detail) or a.error_detail or "").lower()
-        ),
-        "missing_dialogue_rejections": sum(
-            1
-            for a in rejected
-            if _code(a.error_code) == "E_SCHEMA_MISSING_FIELD"
-            and "dialogue" in (_pointer(a.error_detail) or a.error_detail or "").lower()
-        ),
+        # A8/D16-R2: the residual classes are machine-checkable instead of hand-counted. The
+        # umbrella `missing_<field>` keys keep their X2 name and meaning; the excerpt decides
+        # whether the value was hoistable, only present in the action, or undecidable.
+        "missing_rationale_rejections": rationale_classes["missing"],
+        "hoistable_rationale_rejections": rationale_classes["hoistable"],
+        "decision_rationale_missing_rejections": rationale_classes["decision_missing"],
+        "unclassified_rationale_rejections": rationale_classes["unclassified"],
+        "missing_dialogue_rejections": dialogue_classes["missing"],
+        "hoistable_dialogue_rejections": dialogue_classes["hoistable"],
+        "decision_dialogue_missing_rejections": dialogue_classes["decision_missing"],
+        "unclassified_dialogue_rejections": dialogue_classes["unclassified"],
         # Turn-level failures: E_STALE_SNAPSHOT is not a rejected attempt, it is a degraded turn.
         "degraded_reasons": _histogram([_code(a.fallback_reason) for a in degraded]),
         "turn_errors": _histogram([_code(e) for a in turns for e in a.errors]),

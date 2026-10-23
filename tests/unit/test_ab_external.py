@@ -272,10 +272,12 @@ def test_arm_summary_records_run_config(tmp_path: Path, monkeypatch: pytest.Monk
     assert summary["A_baseline"]["run_config_reconstructed"] is True
     assert (summary["A_baseline"]["timeout_ms"], summary["A_baseline"]["retries"]) == (60_000, 2)
 
-    # D16 evidence per arm, and the D16 residual named as the missing dialogue.
+    # D16 evidence per arm, and the residual named as what was measured: the decision-level
+    # rationale (the missing action dialogue is counted separately, D16-R2).
     assert set(summary["d16_normalisation"]["per_arm"]) == {"B", "B+S2"}
     assert summary["d16_normalisation"]["prompt_changed"] is False
-    assert summary["residual_missing_field"]["field"] == "action.SPEAK_TO.dialogue"
+    assert summary["residual_missing_field"]["field"] == "rationale (decision level)"
+    assert summary["residual_missing_field"]["dialogue_residual"]["count_in_B"] == 0
     assert "rationale" in summary["residual_missing_field"]["history"]
 
     # Deterministic: no timestamp is added, so a second assemble is byte-identical.

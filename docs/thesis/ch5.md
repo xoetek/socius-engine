@@ -82,80 +82,100 @@ wymagania czasu odpowiedzi; wariant zdalny należy traktować jako funkcjonalny,
 Eksperyment jest odtwarzalny poleceniem `uv run python bench/external_pilot.py --ticks 10`, a wynik
 znajduje się w `benchmarks/results/external/pilot.json`.
 
-**Pomiar A/B (80 ticków).** Aby zmierzyć wpływ poprawek deterministycznych na odsetek napraw,
-wykonano dwie odsłony po 80 ticków: trzy agenty, scenariusz `demo-42`, ziarno 42, świeży graf przed
-każdą odsłoną (`reset_verified=true`), budżet kontekstu 1200 tokenów, System 2 **wyłączony w obu
-odnogach**. Odnoga A to commit `4386cac` i nie była próbkowana ponownie; odnoga B to stan X2-T5
-(`c0cf5d8`, `dirty=false`). Pełny zapis poleceń, commitów i metryk znajduje się w
-`benchmarks/results/external/ab-summary.json` oraz w `ab-armB-final/summary.json`.
+**Pomiar A/B (80 ticków).** Aby zmierzyć wpływ normalizacji koperty decyzji na odsetek napraw
+(D16), porównano dwie odsłony po 80 ticków: trzy agenty, scenariusz `demo-42`, ziarno 42, świeży graf
+przed każdą odsłoną (`reset_verified=true`), tryb `json_object`, budżet kontekstu 1200 tokenów,
+`MAX_DECISION_TOKENS=1600`, System 2 **wyłączony w obu odnogach**. Odnoga A to historyczny baseline
+`4386cac`, którego **nie próbkowano ponownie**: dostawca jest niedeterministyczny, więc nowy przebieg
+dodałby szum próbkowania, a nie informację. Odnoga B to świeży przebieg na commicie D16 `d95d966`
+z `dirty=false`. Parametry obu odnóg są identyczne jak w pomiarze X2, więc różnica jest
+przypisywalna normalizacji D16, a nie zmianie konfiguracji: `SYSTEM_PROMPT`, podpowiedź trybu
+strukturyzowanego i budowniczy kontekstu pozostały bajtowo identyczne, a normalizator działa między
+parsowaniem a walidacją. Dostawca to `deepseek-flash` (rozwiązany identyfikator `deepseek-flash`,
+nazwa `DeepSeek-V4.1-Flash`), limit czasu 60 000 ms, 2 ponowienia; obie nowe ślady przechodzą
+weryfikację odtwarzania. Pełny zapis poleceń, commitów i metryk znajduje się w
+`benchmarks/results/external/ab-summary.json` oraz w `ab-armB-d16/summary.json`.
 
 Tabela 5.1. Porównanie A/B na dostawcy zdalnym (80 ticków, jedno ziarno)
-| Metryka | A (`4386cac`) | B (X2-T5) |
+| Metryka | A (`4386cac`) | B (D16, `d95d966`) |
 |---|---|---|
-| Tury | 38 | 22 |
-| Tury zdegradowane | 16 | **0** |
-| Naprawy (próby > 1) | 17 (44,7 %) | **5 (22,7 %)** |
-| `E_UNKNOWN_ACTION` (`turn_errors`) | 17 | 3 |
+| Tury | 38 | 25 |
+| Tury zdegradowane | 16 | **1** |
+| Naprawy schematu (próby > 1, bez tur transportowych) | 17 (60,7 % z 28) | **7 (29,2 % z 24)** |
+| Ten sam wskaźnik liczony na wszystkich turach | 17 (44,7 % z 38) | 7 (28,0 % z 25) |
+| Awarie transportu | 10 | 1 (`RetryableError: empty response`) |
+| `E_SCHEMA_MISSING_FIELD` (`turn_errors`) | 0 | 6 |
+| `E_UNKNOWN_ACTION` (`turn_errors`) | 17 | 2 |
 | `E_TASK_ILLEGAL_TRANSITION` (`turn_errors`) | 12 | 0 |
 | `E_SCHEMA_ENUM` (`turn_errors`) | 2 | 0 |
-| `InferenceClientError` (`turn_errors`) | 10 | 0 |
-| `E_SCHEMA_MISSING_FIELD` (`turn_errors`) | 0 | 2 |
-| `E_JSON_PARSE` (`metrics.errors`, odrzucenia) | — | 3 |
-| Akcje (`actions`, wszystkie tury) | 17 SPEAK, 20 WAIT, 1 BEGIN | 14 SPEAK, 5 WAIT, 2 BEGIN, **1 COMPLETE** |
-| Zamknięte zadania | 0 | **1** |
-| Zdarzenia w kontekście (zachowane / odrzucone) | 135 / 48 | 120 / 11 |
-| Tokeny kontekstu (maks.) | 1196 | 1199 |
-| TTFT p50 / p95 [ms] | 2396 / 4080 | 2749 / 4943 |
+| `InferenceClientError` (`turn_errors`) | 10 | 1 |
+| `E_JSON_PARSE` (`metrics.errors`) | — | 2 |
+| Akcje (`actions`, wszystkie tury) | 17 SPEAK, 20 WAIT, 1 BEGIN | 16 SPEAK, 7 WAIT, 2 BEGIN |
+| Zamknięte zadania | 0 | 0 |
+| Zdarzenia w kontekście (zachowane / odrzucone) | 135 / 48 | 150 / 13 |
+| Tokeny kontekstu (maks.) | 1196 | 1197 |
+| TTFT p50 / p95 [ms] | 2396 / 4080 | 3061 / 5917 |
 
-Denominatory tabeli są jawne: wiersze `turn_errors` liczą wszystkie kody w `AgentTurnReport.errors`
-(wszystkie tury), a wiersz `E_JSON_PARSE` to `metrics.errors`, czyli jedno odrzucenie na nieudaną
-odpowiedź. W B trzy `E_UNKNOWN_ACTION` są wtórne wobec trzech `E_JSON_PARSE` (ta sama odpowiedź,
-jedna naprawa), więc `turn_errors` nie jest sumą przyczyn napraw; histogram przyczyn to
-`metrics.errors` = 3 × `E_JSON_PARSE` + 2 × `E_SCHEMA_MISSING_FIELD`. Odnoga A nie ma
-`rejected_attempts` (ślad `4386cac` powstał przed T2b), dlatego `E_JSON_PARSE` dla A to `—`. Akcje
-liczą wszystkie tury, także zdegradowane `WAIT` (A: 20 `WAIT`, nie 4); obie liczby pochodzą z
-tego samego bloku `metrics` w `ab-summary.json`.
+Denominatory tabeli są jawne, ponieważ D16 rozdzielił starą, pojedynczą liczbę napraw na dwie miary.
+`schema_repair_rate` to udział tur z próbami większymi niż jeden, które nie zakończyły się awarią
+transportu, wśród tur bez awarii transportu; `repair_rate_all_turns` to surowy udział liczony po
+wszystkich turach, czyli definicja z pomiaru X2. W odniesieniu A te same 17 napraw to 60,7 % z 28 tur
+porównywalnych i 44,7 % ze wszystkich 38 tur — licznik jest identyczny, różni się wyłącznie
+mianownik. Awarie transportu są liczone osobno (A: 10, B: 1), ponieważ nie ponawiają tury, więc nie
+są naprawami schematu. Wiersz `E_JSON_PARSE` to `metrics.errors`, czyli odrzucenia zdiagnozowane przy
+ponowieniu; dla odnogi A jest on `—`, ponieważ jej ślad powstał przed diagnostyką odrzuceń
+(`rejected_attempts`), a nie dlatego, że odrzuceń nie było. Histogram `finish_reason` jest w obu
+odnogach w całości `none` (A: 38, B: 25), ponieważ dostawca nie przesyła powodu zakończenia strumienia.
+Akcje liczą wszystkie tury, także zdegradowane `WAIT` (A: 20 `WAIT`, nie 4); wszystkie liczby pochodzą
+z jednego bloku `metrics` w `ab-summary.json`.
 
-Odnoga B obniża odsetek napraw z 44,7 % do 22,7 %, eliminuje tury zdegradowane i zamyka zadanie,
-zachowując stanową rozmowę. **Nie jest to wynik poniżej 10 %** i taki wniosek nie jest tu stawiany.
-Pozostałe pięć napraw ma dwa źródła. Trzy to `E_JSON_PARSE`: odpowiedź dostawcy została urwane w
-środku napisu, a strumień nie zgłosił `finish_reason` (urwanie transportowe, nie limit tokenów;
-ścieżka `finish_reason="length"` z ponowieniem większego budżetu jest pokryta testem). Dwie to
-`E_SCHEMA_MISSING_FIELD`: model pominął najwyższego poziomu pole `rationale`, wkładając uzasadnienie
-tylko do `action.rationale`; kontrakt w promptcie pokazuje to pole, ale nie mówi wprost, że jest
-obowiązkowe — poprawka jest odłożona (D16), a nie wykonana w tej bramie. Pomiar obejmuje jedno ziarno
-i niedeterministycznego dostawcę, więc jest porównaniem kierunkowym, a nie estatystycznym.
+Odnoga B obniża odsetek napraw schematu z 60,7 % do 29,2 % na turach porównywalnych (44,7 % → 28,0 %
+na wszystkich turach), zmniejsza liczbę awarii transportu z 10 do 1 i tur zdegradowanych z 16 do 1.
+**Nie jest to wynik poniżej 10 %** i taki wniosek nie jest tu stawiany. Normalizacja **nie** eliminuje
+tur zdegradowanych i w tej próbce **nie** zamyka żadnego zadania: wątek długu Kaela i Barrisa pozostaje
+otwarty w ticku 80, z terminem renegocjowanym na tick 90. Pozostałe siedem napraw ma dwa źródła. Dwie
+to `E_JSON_PARSE`: odpowiedź dostawcy została urwana w środku napisu, a strumień nie zgłosił
+`finish_reason` (urwanie transportowe, nie limit tokenów; ścieżka `finish_reason="length"` z
+ponowieniem większego budżetu jest pokryta testem). Sześć to `E_SCHEMA_MISSING_FIELD`: model pomija
+**poziom decyzji** pole `rationale`, wypełniając jednocześnie `action.rationale` (6/6 w B, 3/3 w
+B+S2), więc normalizator nie ma czego przenieść i nie może tego pola wymyślić. Normalizator D16
+zmierzył przy tym **zero** odrzuconych kluczy koperty (`dropped_keys` = 0) i **zero** odrzuceń
+nadmiarowych kluczy (`extra_key_rejections` = 0) w obu świeżych odnogach, czyli dryf kształtu, który
+przerwał próbę przedbramową, w tej próbce się nie powtórzył; o poprawności normalizatora rozstrzygają
+deterministyczne testy jednostkowe i kontraktowe, nie ten przebieg. Klasa braku dialogu wyniosła 0 w
+obu odnogach (w przerwanej próbie przed D16 było to 23 próby, zapisane w `aborted-attempts.json`).
 
-**Proveniencja pomiaru A/B.** Tabela 5.1 opisuje zapisaną próbkę B z commita `c0cf5d8` (pełny hash,
-komenda i ścieżka śladu w `ab-summary.json`) — próbkę z drzewa zachowaniowo identycznego z drzewem
-zamykającym; po poprawce wyliczania skrótu `recorded_digest` został przeliczony dla tych samych
-rekordów (checksum-only — treść, metryki i dialog bez zmian). Jedyne zmiany w `src/` po przebiegu B to
-wykluczenie diagnostyki z `deterministic_digest` (`domain/decision.py`) i wskaźnik pola w
-`error_detail` (`orchestrator/turn.py`); `git diff c0cf5d8..HEAD -- src/` obejmuje wyłącznie te dwa
-pliki i nie zmienia promptu, akceptacji, aktywacji, kolejności ani ścieżki zapisu. Odnogi A nie
-próbkowano ponownie. Próba świeżego przebiegu B na drzewie końcowym (`95c1cbb`/`9cde04e`) została
-przerwana po 40 tickach, ponieważ dostawca modelu zwracał odpowiedzi niezgodne z kontraktem
-(`E_SCHEMA_TYPE` „Extra inputs are not permitted”, brakujące pola akcji) i wszystkie 80 tur było
-zdegradowanych; przebieg na drzewie końcowym został przerwany i nie jest odtwarzany, a próba jest
-zapisana osobno w `benchmarks/results/external/aborted-attempts.json` i nie jest raportowana jako
-odnoga. Przyjęcie zapisanej próbki jako odnogi B jest jawną decyzją architekta (Round 39
-reconciliation w archiwum kontraktu (`archive/TASKS-HISTORY.md`)); arm A pozostaje niepróbkowany zgodnie z kontraktem bramy, a świeży
-przebieg na przypiętej wersji modelu przechodzi do bramy D16.
+**Proveniencja pomiaru A/B.** Tabela 5.1 opisuje świeżą próbkę D16 z commita `d95d966`
+(`dirty=false`); oba nowe ślady przechodzą weryfikację odtwarzania (`digests_verified=true`, 80/80
+ticków w B i w B+S2). Odnoga A to historyczna próbka `4386cac`, niepróbkowana ponownie: jej ślad
+został wyłącznie przeliczony checksumowo (treść i metryki bez zmian), a `model_resolved` jest `null`,
+ponieważ rozwiązywanie identyfikatora modelu przez `GET /v1/models` nie istniało w tym commicie, więc
+identyfikator po stronie dostawcy jest niepoznawalny retrospektywnie i nie jest zgadywany. Historyczna
+odnoga X2 (`c0cf5d8`) pozostaje w `ab-summary.json` jako `B_x2` (`B_x2_with_s2`): jest to czytana
+tylko referencja przednormalizacyjna, utrzymywana w schemacie metryk X2, a nie pomiar D16. Przerwana
+próba na drzewie końcowym pozostaje zapisana w `benchmarks/results/external/aborted-attempts.json` i
+nie jest raportowana jako odnoga. Z perspektywy inżynierskiej brama ujawniła defekt zapisu:
+`recorded_digest` był wyliczany przed dopisaniem skumulowanych liczników Systemu 2 do rekordu, więc
+każdy tick narratora był utrwalany ze skrótem, którego odtwarzanie nie mogło odtworzyć; skrót jest
+teraz liczony z rekordu końcowego i świeży ślad B+S2 przechodzi weryfikację odtwarzania. Pomiar
+obejmuje jedno ziarno (42) i niedeterministycznego dostawcę, więc jest porównaniem kierunkowym, a nie
+statystycznym.
 
 Rozmowa pozostaje stanowa w obu odnogach, a w B wątek Kael–Barris konsekwentnie odwołuje się do
-poprzednich linii: „Barris, słyszałem cię przy ludziach…” (t48) nawiązuje do propozycji Barrisa z t47,
-„tick pięćdziesiąty piąty minął…” (t58) egzekwuje termin wyznaczony w t48, a t67 zamyka wątek
-stwierdzeniem „uznaję dług za niespłacony”. To ta sama rozmowa, nie monolog.
+poprzednich linii: t48 („Dobrze, Barris — słyszałem tick 55…”) wyznacza termin, t58 („minął tick
+55…”) egzekwuje go, t60 i t61 ustalają dług jako 15 sztuk złota, z 3 płatnymi od razu i 12 wymagalnymi
+do ticka 90, t70 („Czekam na odpowiedź, o którą prosiłem w ticku 67…”) przypomina pytanie, t72
+(„potwierdzam wprost: 12 sztuk domykam do ticka 90”) je zamyka, a t73 („usłyszałem tick 72 i
+zapamiętałem…”) potwierdza odbiór. To ta sama rozmowa, nie monolog.
 
-**Konfirmacja z Systemem 2 (80 ticków, poza A/B).** Osobny przebieg B z włączonym narratorem
-wykonał 80 ticków i odnotował `system2_calls=8`, `system2_skipped=72`, `system2_committed=8`,
+**Konfirmacja z Systemem 2 (80 ticków, poza A/B).** Osobny przebieg B z włączonym narratorem wykonał
+80 ticków i odnotował `system2_calls=8`, `system2_skipped=72`, `system2_committed=8`,
 `system2_rejected=0`, `system2_errors=0`. Osiem propozycji trafiło do grafu przez bramę
-transakcyjną, m.in. `3f7c1a52-9b4e-4d1e-8a6f-2c5d0b7e9a13` (`REFLECTION`, tick 0) i
-`7c1e4b2a-93d5-4f60-b8a1-2e5d9c3f0a17` (`RELATIONSHIP_DELTA`, tick 30); każda jest widoczna w
-śladzie jako `system2_last_committed`. Czas ticku nie zależy od narratora: średnia/maksimum
-1461/14 312 ms w B+S2 wobec 2079/28 565 ms w B. Pięć z 20 tur było zdegradowanych: dwie z powodu
-`E_CYPHER_LEAK`, a trzy z powodu `E_STALE_SNAPSHOT` (ticki 12, 31 i 71). Te trzy to odłożona
-konkurencja zapisów S2 z turami agentów (D15); są raportowane, a nie ukrywane. Niezależnie od
-opóźnienia S2 trzy tury wymagały naprawy treści agenta (`E_CYPHER_LEAK` 2, `E_REF_UNKNOWN_NODE` 1,
-`E_SCHEMA_MISSING_FIELD` 2). Artefakt: `benchmarks/results/external/ab-armB-s2-final/summary.json`
-(pole `metrics.degraded_reasons` i `metrics.stale_snapshot`).
+transakcyjną, m.in. `7c1f4c2e-9a3b-4d21-8b57-2f6d0c4e5a11` (`REFLECTION`, tick 0) i
+`c3f1a7de-5b29-4a86-9a10-2f7d84be6c41` (`REFLECTION`, tick 70); każda jest widoczna w śladzie jako
+`system2_last_committed`. Czas ticku nie zależy od narratora: średnia/maksimum 2811,7/33 204 ms w B
+wobec 1753,8/21 339 ms w B+S2. Dwie z 23 tur były zdegradowane, obie z powodu `E_STALE_SNAPSHOT`
+(ticki 61 i 71) — to odłożona konkurencja zapisów S2 z turami agentów (D15); jest raportowana, a nie
+ukrywana. Niezależnie od obecności narratora cztery tury wymagały naprawy schematu (17,4 %), a przebieg
+zamknął jedno zadanie (`COMPLETE_TASK`). Artefakt: `benchmarks/results/external/ab-armB-s2-d16/summary.json`
+(pola `metrics.degraded_reasons` i `metrics.stale_snapshot`).
