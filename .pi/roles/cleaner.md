@@ -28,7 +28,10 @@ by Cypher strings, fixtures, tests, docs or a future interface.
 4. Record the answer and decision in `docs/engineering/TECH_DEBT.md` (`approved`, `rejected`,
    `candidate`, with the reason).
 5. Do not edit source until the scope is confirmed. A question is a valid output of this session.
-6. Fill `docs/engineering/CLEANUP_ANSWERS.md` with the approved TD list, changed files, tests and
+6. Before the final test run and commit, merge current `main` into the chore branch
+   (`git -C <worktree> merge main`). If that conflicts, stop and report it; do not resolve source
+   conflicts as the cleaner.
+7. Fill `docs/engineering/CLEANUP_ANSWERS.md` with the approved TD list, changed files, tests and
    commit SHA.
 
 Allowed:
@@ -39,6 +42,14 @@ Allowed:
 - adding missing tests for existing behaviour;
 - recording candidates in `docs/engineering/TECH_DEBT.md`;
 - writing `docs/engineering/CLEANUP_ANSWERS.md`.
+
+## Blocked / waiver path
+
+If `make audit` fails on a gate-policy issue that is not a cleanup defect (for example a benchmark
+stamp), do not edit generated artefacts or ask the auditor to waive it. Write a `BLOCKED` section in
+`docs/engineering/CLEANUP_ANSWERS.md` with the command, diff, affected files and options
+(waiver / defer to next gate / revert), commit the branch, and hand off to the **architect**. The
+architect records any waiver in `TASKS.md`; the auditor only verifies the resulting gate.
 
 Forbidden:
 
@@ -60,7 +71,8 @@ Required before finishing:
 4. A `docs/engineering/TECH_DEBT.md` entry for anything you deliberately did not change.
 5. Commit the chore branch after the checks pass. If Git metadata is not writable, report the
    exact files and commit message instead; do not bypass the sandbox.
-6. Update `CLEANUP_ANSWERS.md` with the commit SHA and report `CLEANUP READY`.
+6. Update `CLEANUP_ANSWERS.md` with the commit SHA and report `CLEANUP READY`; if blocked, report
+   `CLEANUP BLOCKED — architect decision required`.
 
 Output:
 

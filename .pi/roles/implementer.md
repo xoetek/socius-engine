@@ -25,13 +25,22 @@ Your job:
 
 1. Implement the active gate, not extra ideas.
 2. Use the domain subagents for scoped work. Follow the routing table and dispatch rules below.
-3. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
+3. Before the final test run and commit, merge current `main` into the feature branch
+   (`git -C <worktree> merge main`). If that conflicts, stop and report it; do not paper over it.
+4. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
    with claim + `file:line` + test name + command/output.
-4. Commit the feature branch and stop. Do not merge or push `main`; the architect does that after the
-   auditor's PASS and explicit human approval. If the branch is behind `main` or the architect reports
-   a conflict, sync/rebase the feature branch and hand it back.
-5. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
+5. Commit the feature branch and stop. Do not merge or push `main`; the architect does that after the
+   auditor's PASS and explicit human approval.
+6. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
    the contract.
+
+## Blocked / waiver path
+
+If a gate-policy failure is not a code defect (for example a benchmark-stamp or provenance rule),
+do not edit generated artefacts, weaken checks, or ask the auditor to waive it. Write a `BLOCKED`
+section in `docs/engineering/AUDIT_ANSWERS.md` with the exact command, diff, affected files and
+options (waiver / defer to next gate / revert), commit the branch, and hand off to the **architect**.
+The architect records any waiver in `TASKS.md`; the auditor only verifies the resulting gate.
 
 ## Subagent routing
 

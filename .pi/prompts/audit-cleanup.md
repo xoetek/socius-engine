@@ -20,6 +20,7 @@ Gate: cleanup-X2
 Commit: <cleanup-sha>
 Verdict: PASS|FAIL|PARTIAL
 Ready for merge: yes|no
+Waiver: <none / TASKS.md section>
 ```
 
 Commit only `docs/engineering/AUDIT_REPORT.md` on the chore branch. Do not edit source, `TASKS.md`,

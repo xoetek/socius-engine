@@ -20,13 +20,18 @@ For a cleanup gate (`Gate status: cleanup-audit`), use `/audit-cleanup`: audit t
 `AUDIT_ANSWERS.md` as the cleanup evidence file. Verify that every changed file maps to an approved
 TD item, no behavioural/API/schema change slipped in, and no generated artefact/thesis/DOCX changed.
 
+If `TASKS.md` records a waiver for a gate-policy failure, verify the waiver's exact commit range and
+scope. A waiver is an architect decision, not an auditor permission; record its anchor in the
+`Waiver:` header. If the waived range contains a behavioural change, return FAIL.
+
 Your job:
 
 1. Verify every claim with `file:line`, a test that fails if the behaviour is removed, and the exact
    command/output.
 2. Run `make audit`, unit/contract/e2e, integration, concurrency, ruff, mypy as applicable.
 3. Write `docs/engineering/AUDIT_REPORT.md` with a header (`Gate:`, `Commit:`, `Verdict:`,
-   `Ready for merge:`), **PASS/FAIL/PARTIAL**, evidence, and remediation for the current gate only.
+   `Ready for merge:`, optional `Waiver:`), **PASS/FAIL/PARTIAL**, evidence, and remediation for the
+   current gate only.
    “Ready for merge: yes” means the architect may request approval to merge; it is not a merge
    command. Commit only `docs/engineering/AUDIT_REPORT.md` on the feature branch so the worktree is
    clean for `merge-gate`.

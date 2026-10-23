@@ -9,6 +9,7 @@ Owner: **Cleaner**. Read by the Auditor and Architect. This is the cleanup equiv
 Gate: cleanup-X2
 Commit: <fill after commit>
 Verdict: <pending>
+Waiver: <none / TASKS.md section>
 ```
 
 ## Approved scope

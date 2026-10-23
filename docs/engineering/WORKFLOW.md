@@ -159,13 +159,22 @@ work; it only verifies the current gate and reports remediation.
 6. **Architect** removes the merged feature worktree and creates the cleanup worktree:
    `scripts/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
 7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, fills
-   `CLEANUP_ANSWERS.md`, makes approved cleanup, and commits the chore branch. The architect then
-   sets `Gate status: cleanup-audit` and records the commit. The same loop applies: auditor PASS on
-   the cleanup diff → architect asks human → architect runs merge-gate, merges and pushes. Cleaner
-   never merges or pushes itself.
+   `CLEANUP_ANSWERS.md`, merges current `main` into the chore branch, makes approved cleanup, and
+   commits the chore branch. The architect then sets `Gate status: cleanup-audit` and records the
+   commit. The same loop applies: auditor PASS on the cleanup diff → architect asks human → architect
+   runs merge-gate, merges and pushes. Cleaner never merges or pushes itself.
 
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.
+
+## Waivers (implementer and cleaner)
+
+Either worktree contributor may write `BLOCKED` in `AUDIT_ANSWERS.md` / `CLEANUP_ANSWERS.md` when a
+gate-policy failure is not a code defect (benchmark stamp, provenance, environment). It must not edit
+generated artefacts or weaken a check. The **architect** triages it, records a waiver (or defer/revert
+decision) with the exact commit range in `TASKS.md`, and only then asks the auditor to verify. The
+auditor records the waiver anchor in `AUDIT_REPORT.md` and cannot grant one itself. Both implementer
+and cleaner must merge current `main` into their branch before the final test/commit/audit.
 
 Before starting a role, run:
 
