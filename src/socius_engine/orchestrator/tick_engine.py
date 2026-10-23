@@ -245,6 +245,7 @@ class TickEngine:
             key = str(row.get("agent"))
             out[key] = AgentSignals(
                 last_think_tick=int(row.get("last_think_tick") or 0),
+                next_think_tick=int(row.get("next_think_tick") or 0),
                 task_due_in=row.get("task_due_in"),
                 mood_delta=float(row.get("mood_delta") or 0.0),
                 co_located=int(row.get("co_located") or 0),

@@ -33,10 +33,20 @@ class BuiltContext:
     truncated: bool
     sections: dict[str, tuple[str, ...]] = field(default_factory=dict)
     prompt_hash: str = ""
+    events_kept: int = 0
+    events_dropped: int = 0
 
     def with_hash(self) -> BuiltContext:
         digest = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
-        return BuiltContext(self.text, self.tokens, self.truncated, self.sections, digest)
+        return BuiltContext(
+            self.text,
+            self.tokens,
+            self.truncated,
+            self.sections,
+            digest,
+            self.events_kept,
+            self.events_dropped,
+        )
 
 
 class ContextBuilder:
@@ -44,6 +54,7 @@ class ContextBuilder:
 
     def __init__(self, *, budget_tokens: int | None = None) -> None:
         self._explicit_budget = budget_tokens
+        self._tick: int | None = None
 
     def budget_for(self, mode: str) -> int:
         if self._explicit_budget is not None:
@@ -60,6 +71,7 @@ class ContextBuilder:
         mode: str = "S1",
     ) -> BuiltContext:
         budget = self.budget_for(mode)
+        self._tick = ctx.tick
         nodes = self._authorised(ctx, agent_key)
         hop = bfs_hops(agent_key, list(ctx.edges), max_depth=3)
         agent = next((n for n in nodes if n.key == agent_key), None)
@@ -95,18 +107,24 @@ class ContextBuilder:
                 (ring1 if depth <= 1 else ring2).append(line)
 
         sections["AGENT"] = core
-        sections["ZDARZENIA"].extend(self._event_lines(events))
+        # Newest events first. The model repeats stale ultimatums when the newest event is dropped,
+        # so recency beats storage order (audit P0-2).
+        event_lines = self._event_lines(events)
+        sections["ZDARZENIA"] = event_lines
 
         # --- budgeted assembly ---------------------------------------------------
         edge_lines = [self._edge_line(e) for e in self._sorted_edges(ctx.edges)]
         header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"
 
         text, truncated = self._assemble(header, sections, ring2, edge_lines, budget)
+        kept_events = sum(1 for line in text.splitlines() if line.startswith("ZDARZ "))
         built = BuiltContext(
             text=text,
             tokens=int(estimate_tokens(text)),
             truncated=truncated,
             sections={k: tuple(v) for k, v in sections.items()},
+            events_kept=kept_events,
+            events_dropped=max(0, len(event_lines) - kept_events),
         )
         return built.with_hash()
 
@@ -265,13 +283,21 @@ class ContextBuilder:
             for key in ("priority", "progress", "due_tick"):
                 if task.get(key) is not None:
                     bits.append(f"{key}={task[key]}")
+            due = task.get("due_tick")
+            if due is not None and self._tick is not None:
+                bits.append(f"due_in_ticks={int(due) - int(self._tick)}")
             out.append("|".join(bits))
         return out
 
     def _event_lines(self, events: Iterable[dict[str, Any]]) -> list[str]:
+        """Events as prompt lines, newest first (deterministic tie-break on key)."""
+        ordered = sorted(
+            events,
+            key=lambda e: (-int(e.get("tick") or 0), str(e.get("key") or "")),
+        )
         return [
             f"ZDARZ {e.get('key')}|{e.get('kind')}|{e.get('tick')}|{e.get('summary')}"
-            for e in events
+            for e in ordered
         ]
 
     @staticmethod

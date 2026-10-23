@@ -185,7 +185,9 @@ class TransactionGatekeeper:
     ) -> ValidatedTurn:
         actions = actions if actions is not None else to_validated_actions(decision, ctx=ctx)
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
+        think_every = 3 if actions and actions[0].kind == "speak" else 5
         return ValidatedTurn(
+            think_every=think_every,
             turn_id=f"{decision.session_id}:{decision.tick_id}:{decision.agent_id}",
             session_id=decision.session_id,
             tick=decision.tick_id,

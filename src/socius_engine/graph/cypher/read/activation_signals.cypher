@@ -8,6 +8,7 @@ OPTIONAL MATCH (l)<-[ol:LOCATED_IN]-(other:Agent) WHERE ol.valid_to_tick IS NULL
 WITH a, min(coalesce(t.due_tick, 1000000)) AS nearest_due, count(DISTINCT other) AS co_located
 RETURN a.key AS agent,
        coalesce(a.last_think_tick, 0) AS last_think_tick,
+       coalesce(a.next_think_tick, 0) AS next_think_tick,
        CASE WHEN nearest_due = 1000000 THEN null ELSE nearest_due - $tick END AS task_due_in,
        coalesce(a.mood_delta, 0.0) AS mood_delta,
        co_located AS co_located;

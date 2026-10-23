@@ -1,0 +1,157 @@
+"""Audit P0-1/P0-2/P0-4 + P2-7: prompt contract, event recency, time grounding, trace facts."""
+
+from __future__ import annotations
+
+from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.inference import InferenceCapabilities
+from socius_engine.orchestrator import ContextBuilder
+from socius_engine.orchestrator.turn import SYSTEM_PROMPT
+
+
+def _ctx(events: int = 30, tick: int = 99) -> GraphContext:
+    nodes = [GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"})]
+    for i in range(events):
+        nodes.append(
+            GraphNode(
+                key=f"e_{i:03d}",
+                label="Event",
+                props={
+                    "kind": "dialogue",
+                    "tick": i * 3,
+                    "summary": f"zdarzenie {i}",
+                    "visibility": "PUBLIC",
+                },
+            )
+        )
+    return GraphContext(
+        root_key="kael", tick=tick, depth=2, graph_version=1, nodes=tuple(nodes), edges=()
+    )
+
+
+def test_events_newest_first_and_recency_property():
+    """P0-2: kept events must never be older than dropped events."""
+    built = ContextBuilder(budget_tokens=150).build(
+        _ctx(),
+        agent_key="kael",
+        events=[
+            {"key": f"e_{i:03d}", "kind": "dialogue", "tick": i * 3, "summary": f"s{i}"}
+            for i in range(30)
+        ],
+    )
+    kept = [
+        int(line.split("|")[2]) for line in built.text.splitlines() if line.startswith("ZDARZ ")
+    ]
+    assert built.events_kept == len(kept)
+    assert built.events_dropped > 0
+    assert built.truncated is True
+    # the newest event (87) must be present; the oldest must be the ones dropped
+    assert max(kept) == 87
+    assert min(kept) > 0
+
+
+def test_events_kept_counter_reported():
+    built = ContextBuilder(budget_tokens=3200).build(
+        _ctx(events=5),
+        agent_key="kael",
+        events=[{"key": f"e_{i}", "kind": "dialogue", "tick": i, "summary": "s"} for i in range(5)],
+    )
+    assert built.events_kept == 5 and built.events_dropped == 0
+
+
+def test_due_in_ticks_rendered():
+    """P0-4: tasks carry due_in_ticks so the model never invents a calendar."""
+    ctx = GraphContext(
+        root_key="kael",
+        tick=42,
+        depth=1,
+        graph_version=0,
+        nodes=(GraphNode(key="kael", label="Agent", props={"name": "Kael"}),),
+        edges=(),
+    )
+    built = ContextBuilder(budget_tokens=1200).build(
+        ctx,
+        agent_key="kael",
+        tasks=[{"key": "t_debt", "title": "dług", "status": "open", "due_tick": 60}],
+    )
+    assert "due_in_ticks=18" in built.text
+
+
+def test_system_prompt_forbids_invented_calendar():
+    assert "due_in_ticks" in SYSTEM_PROMPT
+    assert "nie wymyślaj dni" in SYSTEM_PROMPT
+
+
+async def test_json_object_prompt_carries_the_contract():
+    """P0-1: with a provider that cannot enforce a schema, the contract must be in the prompt."""
+    from socius_engine.inference import MockInference
+    from socius_engine.orchestrator.turn import TurnRunner
+
+    class JsonObjectOnly(MockInference):
+        async def probe(self):
+            return InferenceCapabilities(
+                provider="openai_compatible", supports_json_object=True, supports_json_schema=False
+            )
+
+    runner = TurnRunner(
+        retriever=object(),  # type: ignore[arg-type] - only the hint is exercised here
+        inference=JsonObjectOnly(),
+        gatekeeper=object(),  # type: ignore[arg-type]
+        executor=object(),  # type: ignore[arg-type]
+        session_id="t",
+    )
+    hint = await runner._structured_hint()
+    for token in (
+        "action",
+        "MOVE_TO",
+        "SPEAK_TO",
+        "BEGIN_TASK",
+        "COMPLETE_TASK",
+        "WAIT",
+        "rationale",
+    ):
+        assert token in hint, token
+    assert "json" in hint.lower()  # DeepSeek requires the word
+
+
+async def test_json_schema_provider_gets_no_prompt_hint():
+    """When the provider enforces the schema, the prompt must not carry a duplicate contract."""
+    from socius_engine.inference import MockInference
+    from socius_engine.orchestrator.turn import TurnRunner
+
+    class SchemaProvider(MockInference):
+        async def probe(self):
+            return InferenceCapabilities(provider="openai_compatible", supports_json_schema=True)
+
+    runner = TurnRunner(
+        retriever=object(),  # type: ignore[arg-type]
+        inference=SchemaProvider(),
+        gatekeeper=object(),  # type: ignore[arg-type]
+        executor=object(),  # type: ignore[arg-type]
+        session_id="t",
+    )
+    assert await runner._structured_hint() == ""
+
+
+def test_repeated_dialogue_is_rejected_then_allowed_after_cooldown():
+    """P1-5: an exact repeat within 5 ticks is flagged; later repeats are allowed."""
+    from socius_engine.orchestrator.turn import TurnRunner
+
+    runner = TurnRunner(
+        retriever=object(),  # type: ignore[arg-type]
+        inference=object(),  # type: ignore[arg-type]
+        gatekeeper=object(),  # type: ignore[arg-type]
+        executor=object(),  # type: ignore[arg-type]
+        session_id="t",
+    )
+    said = {"action": {"type": "SPEAK_TO", "dialogue": "Oddaj dług."}}
+    assert runner._repeated_dialogue(said, "kael", 10) is None  # first time: fine
+    assert runner._repeated_dialogue(said, "kael", 12) is not None  # exact repeat: rejected
+    assert runner._repeated_dialogue(said, "kael", 30) is None  # outside the window: allowed
+    other = {"action": {"type": "SPEAK_TO", "dialogue": "Co słychać?"}}
+    assert runner._repeated_dialogue(other, "kael", 31) is None
+
+
+def test_prompt_declares_economics_out_of_scope():
+    """P1-6 Option B: the prompt lists the closed action set and forbids payment promises."""
+    assert "MOVE_TO" in SYSTEM_PROMPT and "WAIT" in SYSTEM_PROMPT
+    assert "nie obiecuj przekazania pieniędzy" in SYSTEM_PROMPT

@@ -62,7 +62,7 @@ DEMO_AGENTS: dict[str, dict[str, Any]] = {
 # (tick, agent, location, summary) — deterministic scripted external events.
 DEFAULT_SCRIPT: tuple[tuple[int, str, str, str], ...] = (
     (10, "marta", "rynek", "Marta słyszy plotkę o długu Barrisa"),
-    (20, "kael", "karczma", "Termin spłaty długu mija"),
+    (20, "kael", "karczma", "Zbliża się termin spłaty długu"),
     (35, "barris", "karczma", "Barris szuka kupca na nóż"),
 )
 

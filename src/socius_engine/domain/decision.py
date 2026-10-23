@@ -138,6 +138,13 @@ class AgentTurnReport(BaseModel):
     action_type: str | None = None
     # Structured-output mode actually used: json_schema | json_object | grammar | none (X1-T3)
     structured_mode: str | None = None
+    # Prompt facts (P2-7): hash, truncation, event accounting, transport attempts
+    prompt_hash: str | None = None
+    context_truncated: bool = False
+    events_kept: int = 0
+    events_dropped: int = 0
+    inference_attempts: int = 0
+    last_error: str | None = None
 
 
 class ActivationPlan(BaseModel):

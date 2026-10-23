@@ -33,6 +33,7 @@ class AgentSignals:
     """Deterministic per-agent inputs for one tick."""
 
     last_think_tick: int = 0
+    next_think_tick: int = 0
     task_due_in: int | None = None  # ticks until the nearest due task (None = no task)
     mood_delta: float = 0.0  # |change| since last tick
     co_located: int = 0  # other agents in the same location
@@ -84,6 +85,11 @@ class ActivationScheduler:
         scored: list[_Scored] = []
         for agent in sorted(agents):
             state = current.get(agent, self.default_state)
+            sig0 = signals.get(agent, AgentSignals())
+            if sig0.next_think_tick > tick and agent not in event_agents:
+                # Cooldown after acting (e.g. a speech turn): stay routine until it elapses.
+                scored.append(_Scored(agent, 0.0, f"cooldown_until_{sig0.next_think_tick}"))
+                continue
             if state is CognitiveState.ASLEEP:
                 # ASLEEP agents only wake on an anti-starvation deadline or an event.
                 sig = signals.get(agent, AgentSignals())

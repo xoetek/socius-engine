@@ -41,7 +41,11 @@ MAX_DECISION_TOKENS = 700  # JSON modes can return empty/truncated content witho
 SYSTEM_PROMPT = (
     "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
     "zgodnym ze schematem AgentDecision. Nie pisz wyjaśnień poza polem rationale. "
-    "Używaj wyłącznie identyfikatorów widocznych w kontekście."
+    "Używaj wyłącznie identyfikatorów widocznych w kontekście. "
+    "Czas wyrażaj wyłącznie w tickach i polach due_tick / due_in_ticks; "
+    "nie wymyślaj dni, tygodni ani godzin. "
+    "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK i WAIT; "
+    "nie obiecuj przekazania pieniędzy ani przedmiotów — transakcje są poza zakresem symulacji."
 )
 
 _REQUIRED_IDENTITY = (
@@ -83,6 +87,10 @@ class PreparedTurn:
     ctx: GraphContext
     context_tokens: int
     messages: tuple[Mapping[str, str], ...]
+    prompt_hash: str = ""
+    truncated: bool = False
+    events_kept: int = 0
+    events_dropped: int = 0
 
 
 @dataclass
@@ -125,6 +133,8 @@ class TurnRunner:
         self.session_seed = session_seed
         self.depth = depth
         self._schema_hint: str | None = None
+        # (agent, dialogue) -> tick of the last utterance; policy gate for repeated speech (P1-5)
+        self._last_said: dict[str, tuple[int, str]] = {}
 
     async def prepare(self, agent_id: str, tick_id: int) -> PreparedTurn:
         """Retrieve + render only; no inference. Lets the engine batch the calls (M6-T2)."""
@@ -143,11 +153,29 @@ class TurnRunner:
             context_id=uuid4(),
             ctx=ctx,
             context_tokens=built.tokens,
+            prompt_hash=built.prompt_hash,
+            truncated=built.truncated,
+            events_kept=built.events_kept,
+            events_dropped=built.events_dropped,
             messages=(
                 {"role": "system", "content": SYSTEM_PROMPT + hint},
                 {"role": "user", "content": built.text},
             ),
         )
+
+    def _repeated_dialogue(self, payload: dict[str, Any], agent_id: str, tick: int) -> str | None:
+        """An exact repeat of the agent's own utterance within 5 ticks is a loop, not a decision."""
+        action = payload.get("action")
+        if not isinstance(action, dict) or action.get("type") != "SPEAK_TO":
+            return None
+        dialogue = str(action.get("dialogue") or "").strip()
+        previous = self._last_said.get(agent_id)
+        if previous is not None:
+            last_tick, last_dialogue = previous
+            if dialogue and dialogue == last_dialogue and tick - last_tick <= 5:
+                return dialogue[:80]
+        self._last_said[agent_id] = (tick, dialogue)
+        return None
 
     @staticmethod
     def _fill_task_ref(payload: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
@@ -221,12 +249,18 @@ class TurnRunner:
         ctx = prepared.ctx
         context_id = prepared.context_id
         built_tokens = prepared.context_tokens
+        prompt_hash = prepared.prompt_hash
+        context_truncated = prepared.truncated
+        events_kept = prepared.events_kept
+        events_dropped = prepared.events_dropped
         built_text = prepared.messages[-1]["content"]
         messages: list[Mapping[str, str]] = list(prepared.messages)
 
         attempts = 0
         last_ttft_ms: int | None = None
         last_mode: str | None = None
+        last_inference_attempts = 0
+        last_error: str | None = None
         last_errors: list[str] = []
         decision: AgentDecision | None = None
 
@@ -245,6 +279,7 @@ class TurnRunner:
                         seed=derive_seed(self.session_seed, tick_id, agent_id),
                     )
             except (InferenceClientError, CapabilityError) as exc:
+                last_error = f"{type(exc).__name__}: {exc}"
                 # A provider outage degrades this turn; it must never abort the tick.
                 return TurnResult(
                     report=AgentTurnReport(
@@ -253,6 +288,8 @@ class TurnRunner:
                         attempts=attempt,
                         ttft_ms=last_ttft_ms,
                         structured_mode=last_mode,
+                        inference_attempts=last_inference_attempts,
+                        last_error=last_error,
                         degraded=True,
                         fallback_reason=type(exc).__name__,
                         errors=(*last_errors, f"{type(exc).__name__}: {exc}"),
@@ -266,6 +303,7 @@ class TurnRunner:
                 raw = {}
             last_ttft_ms = getattr(outcome, "ttft_ms", None)
             last_mode = getattr(outcome, "mode", None)
+            last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
             payload = normalise_decision_payload(
                 raw,
                 session_id=self.session_id,
@@ -304,6 +342,14 @@ class TurnRunner:
                     },
                 ]
 
+        prompt_facts = {
+            "prompt_hash": prompt_hash,
+            "context_truncated": context_truncated,
+            "events_kept": events_kept,
+            "events_dropped": events_dropped,
+            "inference_attempts": last_inference_attempts,
+            "last_error": last_error,
+        }
         if decision is None:
             return TurnResult(
                 report=AgentTurnReport(
@@ -317,6 +363,7 @@ class TurnRunner:
                     ttft_ms=last_ttft_ms,
                     structured_mode=last_mode,
                     action_type="WAIT",
+                    **prompt_facts,
                 )
             )
 
@@ -335,6 +382,8 @@ class TurnRunner:
                     fallback_reason=exc.code.value,
                     errors=(exc.code.value,),
                     context_tokens=built_tokens,
+                    inference_attempts=last_inference_attempts,
+                    last_error=last_error,
                     action_type=decision.action.type,
                 )
             )
@@ -361,6 +410,7 @@ class TurnRunner:
                 ttft_ms=last_ttft_ms,
                 structured_mode=last_mode,
                 action_type=decision.action.type,
+                **prompt_facts,
             ),
             decision=decision,
             graph_version_after=committed.outcome.graph_version_after,

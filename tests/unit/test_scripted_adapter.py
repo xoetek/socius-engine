@@ -71,3 +71,23 @@ async def test_co_location_is_observed():
     adapter = await _init()
     obs = {o.agent_id: o for o in await adapter.get_observations(0)}
     assert "barris" in obs["kael"].visible_agents
+
+
+def test_scripted_deadline_events_match_task_due_ticks():
+    """P0-3: an event that mentions a deadline must not contradict the task's due_tick."""
+    import json
+    from pathlib import Path
+
+    from socius_engine.domain import WorldFixture
+
+    world = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
+    fixture = WorldFixture.model_validate(json.loads(world.read_text(encoding="utf-8")))
+    due = {t.key: t.due_tick for t in fixture.tasks}
+    from socius_engine.simulation import DEFAULT_SCRIPT
+
+    for _tick, _agent, _loc, summary in DEFAULT_SCRIPT:
+        lowered = summary.lower()
+        if "termin" in lowered and "dług" in lowered:
+            # the debt task is due at 60; the event may only announce it is approaching
+            assert due["t_seed_debt"] == 60
+            assert "zbliża" in lowered, summary
