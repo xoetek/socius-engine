@@ -348,6 +348,24 @@ conflict resolution), this equivalence breaks and the rule must be revisited: th
 the merged tree explicitly (`scripts/role.sh auditor <main checkout>`) with the trigger recorded in
 `AUDIT_REPORT.md`.
 
+## Contract housekeeping (architect)
+
+Closing a gate is not the same as archiving it. The order is:
+
+1. auditor PASS → the architect writes the acceptance/merge record in `TASKS.md`; it stays there;
+2. the **next** gate opens → the architect moves the closed gates' text verbatim to
+   `docs/engineering/archive/TASKS-HISTORY.md`, leaves the gate-history index in `TASKS.md`, and fixes
+   every reference that pointed at the moved headings (README milestone rows, `TECH_DEBT.md` /
+   `CLEANUP_ANSWERS.md` citations, role prompts, `.vscode` defaults);
+3. `make audit` and `scripts/preflight.sh` must be green after the move, and the new gate branch must
+   merge `main`.
+
+Housekeeping is reference maintenance, not new content: during this pass the architect may correct a
+stale path, round citation or line reference in any document. README **status rows** remain
+auditor-owned — only their references are maintained here. Never archive a gate whose acceptance record
+has not been written, and never delete history: the archive is the provenance, and `AUDIT_REPORT.md`
+stays authoritative for verdicts.
+
 **Cleanup is event-driven:** never run the cleaner while a feature worktree is active. It starts only
 after the feature is merged and audited, in the architect-created chore worktree.
 

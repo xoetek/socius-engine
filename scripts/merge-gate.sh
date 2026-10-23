@@ -41,6 +41,17 @@ ready="$(field 'Ready for merge')"
 ready_lc="$(printf '%s' "$ready" | tr '[:upper:]' '[:lower:]')"
 [[ "$ready_lc" == "yes" ]] || { echo "merge-gate: Ready for merge is '$ready', not yes" >&2; exit 1; }
 
+# The report must describe the gate that is actually open: a stale PASS from a previous gate is
+# not a merge authorization even when its commit happens to be an ancestor.
+tasks_gate="$(awk -F': *' '/^Gate:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
+tasks_gate="${tasks_gate% (merged)}"
+if [[ -n "$tasks_gate" ]]; then
+  case "$gate" in
+    "$tasks_gate"*) ;;
+    *) echo "merge-gate: report gate '$gate' is not the active gate '$tasks_gate'" >&2; exit 1 ;;
+  esac
+fi
+
 actual="$(git rev-parse --verify "refs/heads/$branch" 2>/dev/null || true)"
 [[ -n "$actual" ]] || { echo "merge-gate: branch not found: $branch" >&2; exit 1; }
 [[ -n "$commit" ]] || { echo "merge-gate: AUDIT_REPORT Commit is not a SHA" >&2; exit 2; }
@@ -69,7 +80,7 @@ fi
 # (the gate/preflight fixes) so the gate can be repaired before a pending merge.
 if ! git merge-base --is-ancestor main "$branch"; then
   base="$(git merge-base main "$branch")"
-  workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS)\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+  workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
   main_bad="$(git diff --name-only "$base"..main | grep -vE "$workflow_re" || true)"
   if [[ -n "$main_bad" ]]; then
     echo "merge-gate: $branch does not contain current main; merge/rebase main first" >&2

@@ -139,7 +139,7 @@ przerwana po 40 tickach, ponieważ dostawca modelu zwracał odpowiedzi niezgodne
 zdegradowanych; przebieg na drzewie końcowym został przerwany i nie jest odtwarzany, a próba jest
 zapisana osobno w `benchmarks/results/external/aborted-attempts.json` i nie jest raportowana jako
 odnoga. Przyjęcie zapisanej próbki jako odnogi B jest jawną decyzją architekta (Round 39
-reconciliation w `TASKS.md`); arm A pozostaje niepróbkowany zgodnie z kontraktem bramy, a świeży
+reconciliation w archiwum kontraktu (`archive/TASKS-HISTORY.md`)); arm A pozostaje niepróbkowany zgodnie z kontraktem bramy, a świeży
 przebieg na przypiętej wersji modelu przechodzi do bramy D16.
 
 Rozmowa pozostaje stanowa w obu odnogach, a w B wątek Kael–Barris konsekwentnie odwołuje się do

@@ -33,7 +33,7 @@ Your job:
    “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:
    run `scripts/merge-gate.sh <branch>`, then merge and push. Stop on a conflict — do not resolve
    code conflicts yourself; send them back to the implementer.
-7. After the merge and the auditor's re-check of `main`, remove the merged feature worktree and create
+7. After the merge, remove the merged feature worktree and create
    the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start
    the cleaner in that path. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set
    `Lifecycle: cleanup-audit` in `TASKS.md` when convenient; this is advisory and must not be used to
