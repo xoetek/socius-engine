@@ -12,9 +12,27 @@ role="${1:?usage: scripts/role.sh <architect|implementer|auditor|cleaner> [workt
 shift || true
 root="$(git rev-parse --show-toplevel)"
 
+# Make the bundled uv/Python available to the role and every subagent it spawns.
+if ! . "$root/scripts/use-runtime.sh"; then
+  echo "could not load the bundled runtime from $root/.runtime" >&2
+  exit 2
+fi
+
 case "$role" in
-  architect|auditor)
+  architect)
     workdir="${1:-$root}"
+    ;;
+  auditor)
+    if [[ $# -gt 0 ]]; then
+      workdir="$1"
+    else
+      workdir="$(awk -F': *' '/^Worktree:/{print $2; exit}' "$root/docs/engineering/TASKS.md" 2>/dev/null || true)"
+      if [[ -z "$workdir" ]]; then
+        echo "auditor: TASKS.md has no Worktree: header; refusing to audit the wrong tree" >&2
+        echo "pass a worktree explicitly only if you intend to audit it: scripts/role.sh auditor <path>" >&2
+        exit 2
+      fi
+    fi
     ;;
   implementer|cleaner)
     workdir="${1:?role '$role' needs a worktree path}"
@@ -66,6 +84,8 @@ fi
 cd "$workdir"
 # Each role gets only its own slash command; discovered project templates are disabled.
 export PI_ROLE="$role"
+# All roles share the host Docker relay; isolation comes from separate containers/databases.
+export DOCKER_HOST="${DOCKER_HOST:-tcp://localhost:2375}"
 model="${PI_ROLE_MODEL:-deepseek/deepseek-flash}"
 exec pi --name "$role" \
   --model "$model" \

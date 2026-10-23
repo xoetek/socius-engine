@@ -17,12 +17,22 @@ Your job:
 3. Read the real code and tests before planning. Do not invent mechanisms that are not in the tree.
 4. Keep exactly one active gate. Do not assign the auditor new feature work; the auditor verifies,
    you plan.
+5. Commit the `TASKS.md` and `BACKLOG.md` changes **before** creating the worktree, so the branch
+   snapshot contains the gate. Then create the feature worktree with
+   `scripts/worktree.sh <gate-slug>` and record `Worktree:` and `Branch:` in `TASKS.md` before the
+   implementer starts. Git/worktree operations are allowed; source edits are not.
+6. After the auditor writes PASS, summarize the evidence and ask the human explicitly:
+   “Merge `<branch>` into main and push? [y/N]”. Do **not** merge or push yourself.
+7. After the auditor re-checks `main`, remove the merged feature worktree and create the cleanup
+   worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start the cleaner
+   in that path.
 
 Hard rules:
 
 - Write only `docs/**` (and only the files your role owns). Never edit `src/**`, `tests/**`,
   `benchmarks/**`, `world/**`, `scripts/**`, `Makefile` or the DOCX.
-- Do not merge, commit code, or run implementation commands.
+- Do not merge, commit code, push, or run implementation commands. Worktree creation/removal and
+  read-only git inspection are the only git operations allowed.
 - Do not claim a task is done; that is the auditor's verdict.
 - No duplicate `TASKS.md`/`AUDIT_REPORT.md`/`ARCHITECTURE.md`. Use the existing state files.
 - If the implementer says a requirement is wrong, reconcile it explicitly in `docs/engineering/TASKS.md` and say

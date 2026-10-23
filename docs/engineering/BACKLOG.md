@@ -2,16 +2,20 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **X2** (S2 wiring, repair
-fixes, 80-tick A/B). Nothing in this file is part of X2. Do not write code, migrations, prompts,
-tests, thesis text or benchmark rows for these ideas until the auditor promotes an item into
-`docs/engineering/TASKS.md` with explicit acceptance tests.
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **X2 close-out** (X2-T5:
+the tests and provenance the gate already requires; not new features). Nothing in this file is part of
+X2. Do not write code, migrations, prompts, tests, thesis text or benchmark rows for these ideas until
+the auditor promotes an item into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
 
 Promotion rule: one item at a time, after X2 is accepted; add it to `docs/engineering/TASKS.md`, state the
 gate, acceptance evidence, tests, scope boundaries and whether it changes the thesis claims.
+
+**Added during the X2 close-out planning (2026-10):** D15 (S2/agent snapshot contention), D16
+(residual repair quality: missing/extra fields) and D17 (A/B statistical strength). They come from the
+Round 32 measurements; none is authorized now, and none may be used to expand X2.
 
 ---
 
@@ -258,6 +262,67 @@ path through the gatekeeper; visibility rules (`PUBLIC` vs location-scoped).
 **Open questions:** can ambient beats create facts or only events? Do agents perceive them on the
 next tick? Can the narrator create unnamed extras, or must every actor resolve to an existing node?
 How is repetition/quality controlled? Does an ambient beat count toward the 1 200-token context?
+
+---
+
+## D15 — S2 commits vs. agent turns (snapshot contention)
+
+**Idea:** stop the narrator's gateway commits from costing agent turns a repair. In the 80-tick B+S2
+confirmation, 5 of 28 turns were repaired as `E_STALE_SNAPSHOT` because the S2 commit advanced the
+graph while the tick's agent turns were committing — the first-turn `strict_graph_version` rule working
+as documented, but the interaction is expensive.
+
+**Options when promoted (pick one, do not implement all):** commit S2 only at the tick barrier after
+all agent commits; give the S2 write its own non-blocking retry until the next barrier (no agent
+repair); or keep the current behaviour and report S2-on repair rates separately forever.
+
+**Why parked:** it would change the meaning of the repair metric mid-gate and the A/B runs S2 off. The
+current gate only needs the counters and the honest caveat.
+
+**Prerequisites:** X2 accepted; a decision on whether S2 commits belong to a tick or float between
+ticks; a determinism check for replay (diagnostics are excluded from the digest, S2 writes are not).
+
+**Open questions:** does a reflection that lands between ticks become visible to the next tick or the
+one after? Does deferring S2 to the barrier make `system2_committed` lag by one tick in the summary?
+
+---
+
+## D16 — Residual repair quality: missing and extra fields
+
+**Idea:** reduce the remaining repair pressure below the X2 result (44.7 % → 20.0 %, `deepseek-flash`).
+Two measured causes are left: `E_SCHEMA_MISSING_FIELD` (5/5 residual failures in arm B) and the
+unhandled “extra field” shape (X2 kept only the prompt-level prohibition; `extra="forbid"` still turns
+`tone` on `WAIT` into a repair).
+
+**Sketch when promoted:** use `RejectedAttempt.payload_excerpt` to list the fields the model actually
+omits per action; then either (a) make the omitted field server-derived like `task_ref`/identity, or
+(b) drop unknown extra keys deterministically for known action types (never invent values), each with a
+test that fails if the rule is removed. Re-measure the same 80-tick A/B; do not claim < 10 % before it
+is measured.
+
+**Why parked:** X2 deliberately deferred the extra-field rule (see X2-T2.2 “Reconciled”) because the
+failure mode was unmeasured and a validator change under measurement invalidates the arm. A repair-
+rate target is a new experiment with its own hypothesis, not a close-out test.
+
+**Prerequisites:** X2 accepted; the diagnostics from T2b available (`CAPTURE_REJECTIONS=true`); a
+separate gate with its own before/after.
+
+---
+
+## D17 — A/B statistical strength (seeds, repetitions, second provider)
+
+**Idea:** X2 compares one 80-tick run per arm on a single seed with a non-deterministic remote model.
+A stronger design is 3–5 seeds per arm (or repeated runs per seed) with the median and the spread
+reported, plus one second provider/model to show the effect is not `deepseek-flash`-specific.
+
+**Why parked:** cost and sampling noise; the X2 claim is deliberately limited to “B beats A on this
+measured run, not < 10 %”. Arm A is not re-sampled because a rerun would not be the same baseline.
+
+**Prerequisites:** X2 accepted; a decision on how many runs the budget allows; `ab-summary.json` gain
+a `runs[]` array rather than one object per arm (schema change, so its own gate).
+
+**Open questions:** per-seed freshness of the graph vs. one reset per arm; whether the thesis may cite
+a median across seeds when the provider is non-deterministic at temperature 0.
 
 ---
 

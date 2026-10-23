@@ -13,10 +13,10 @@ event-driven cleaner, without duplicating the existing state files.
 
 | Role | Agent file | Writes | Never writes |
 |---|---|---|---|
-| **Architect** | `.pi/roles/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only) | source, tests, benchmark artefacts, the DOCX |
+| **Architect** | `.pi/roles/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only), worktree metadata | source, tests, benchmark artefacts, the DOCX; no merge/push |
 | **Implementer** | `.pi/roles/implementer.md` | feature branch code/tests, `docs/engineering/AUDIT_ANSWERS.md` | `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md` |
-| **Auditor** | `.pi/roles/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges** |
-| **Cleaner** | `.pi/roles/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore branch code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md` |
+| **Auditor** | `.pi/roles/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, worktrees, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges or pushes** |
+| **Cleaner** | `.pi/roles/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore worktree code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`; no merge/push |
 
 The human owner is the final authority. The architect agent is a planning assistant with read access
 to the code; it is not allowed to “just fix” source.
@@ -30,7 +30,7 @@ Each role is a **separate interactive Pi process**, loaded with its prompt via
 ```bash
 scripts/role.sh architect
 scripts/role.sh implementer .worktrees/x2-s2-contract
-scripts/role.sh auditor
+scripts/role.sh auditor                 # defaults to the active Worktree: in TASKS.md
 scripts/role.sh cleaner .worktrees/chore-cleanup
 ```
 
@@ -45,12 +45,13 @@ Terminal → Run Task → start 3 roles   # architect + implementer + auditor
 ```
 
 `implementer` and `cleaner` ask for their worktree path; `architect` and `auditor` default to the
-repo root. The architect session is where `/gate` (the prompt template) is invoked. A slash command
-in one terminal cannot drive another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
+repo root. The architect session is where `/plan-next` is invoked. A slash command in one terminal
+cannot drive another terminal; handoff is through `TASKS.md` / `AUDIT_REPORT.md`.
 
 The `.pi/roles/` prompts are for these standalone sessions. `.pi/agents/` contains only the domain
-subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-docs`) that
-the implementer may dispatch.
+subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`, `impl-bench`,
+`impl-tooling`, `impl-docs`) that the implementer may dispatch. The project-level `worker` is a
+read-only routing guard, not a general editor.
 
 ### Short commands
 
@@ -105,9 +106,10 @@ work; it only verifies the current gate and reports remediation.
 ```text
 [Architect]
   reads code/tests/audit, updates TASKS + BACKLOG
+  creates the feature worktree with scripts/worktree.sh
         │
         ▼
-[Implementer]  feature worktree
+[Implementer]  recorded feature worktree
   implements, tests, commits, writes audit-answer
         │
         ▼
@@ -115,24 +117,75 @@ work; it only verifies the current gate and reports remediation.
   PASS? ── no ──► remediation in implementation-audit ──► Implementer
   │ yes
   ▼
-[Implementer] merges after PASS; Auditor re-runs the gate on main
+[Architect] summarizes; asks human “merge + push? [y/N]”
+  │ yes
+  ▼
+[Implementer or human] merges/pushes; Auditor re-runs the gate on main
         │
         ▼
-[Cleaner]  post-merge chore branch, deterministic tools, then merge + audit
+[Architect] creates chore worktree; asks human to start Cleaner
+        │
+        ▼
+[Cleaner]  chore worktree, questions, approved cleanup, commit
+  → Architect asks approval; Implementer/human merges; Auditor re-checks
 ```
 
-**Merge authority:** only the implementer (or the human owner) merges, after the auditor has issued
-PASS. The auditor’s PASS is not a merge command. After merge, the auditor re-runs `make audit` and
-the relevant tests on `main`.
+## Worktree lifecycle and approvals
+
+1. **Architect** creates the feature worktree after writing the gate:
+   `scripts/worktree.sh <gate-slug>`. It records `Worktree:` and `Branch:` in `TASKS.md` and asks the
+   human to start the implementer there.
+2. **Implementer** works only in that worktree and commits the branch.
+3. **Auditor** reads the `Worktree:` / `Branch:` fields, runs the diff and tests **from that
+   worktree**, and writes `Ready for merge: yes` with the audited commit. A missing or dirty
+   worktree is a FAIL; the auditor does not create one. This is not a merge command.
+4. **Architect** reads PASS, summarizes the diff/evidence/risks, and asks the human
+   “Merge `<branch>` and push? [y/N]”.
+5. **Implementer or human** merges and pushes after explicit approval. **Auditor** re-runs the gate on
+   `main`.
+6. **Architect** removes the merged feature worktree and creates the cleanup worktree:
+   `scripts/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
+7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, makes approved
+   cleanup, and commits the chore branch. The same merge approval loop applies; cleaner never merges
+   or pushes itself.
+
+If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
+creating one outside its role.
+
+Before starting a role, run:
+
+```bash
+scripts/preflight.sh
+```
+
+It checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
+worktree contains `main`, whether its `.pi`/`.vscode`/`scripts` match `main`, and `make audit`.
+
+The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree. A worktree is a
+snapshot: uncommitted gate edits will not be visible there.
+
+For a real-provider run, choose one env policy explicitly: export the variables in the parent shell,
+or create the worktree with `scripts/worktree.sh --with-env <name>` (this symlinks main’s `.env`; it
+shares secrets and the database unless `NEO4J_DATABASE` is overridden).
+
+## Merge authority
+
+Only the implementer or the human owner merges, after the auditor has issued PASS **and** the
+architect has asked for explicit approval. The auditor’s PASS is not a merge command. Before merging,
+run `scripts/merge-gate.sh <branch>`; it requires the `AUDIT_REPORT.md` header (`Gate:`, `Commit:`,
+`Verdict: PASS`, `Ready for merge: yes`), the audited commit to equal the branch HEAD, a clean
+`main`, and a clean feature worktree. After merge, the auditor re-runs `make audit` and the relevant
+tests on `main`.
 
 **Cleanup is event-driven:** never run the cleaner while a feature worktree is active. It starts only
-after the feature is merged and audited, in its own chore worktree.
+after the feature is merged and audited, in the architect-created chore worktree.
 
 ## Worktrees and isolation
 
 Use one worktree per feature/cleanup branch:
 
 ```bash
+scripts/preflight.sh
 scripts/worktree.sh x2-s2-contract
 cd .worktrees/x2-s2-contract
 # implement here, run tests here
@@ -145,6 +198,13 @@ cd .worktrees/x2-s2-contract
   tests use testcontainers and are isolated; live runs against the shared `neo4j` database are not.
 - Never run two live benchmark/provider runs against the same Neo4j database at once.
 - `.runtime` is symlinked by the script when present.
+- Docker is shared through the host relay. `scripts/role.sh` defaults
+  `DOCKER_HOST=tcp://localhost:2375`; start `python3 tools/docker_tcp_relay.py` on the host first.
+  Each role/subagent still gets isolated Neo4j containers or databases; it does not get its own
+  Docker daemon.
+- The launcher sources `scripts/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
+  `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
+  share the main `.venv` or install into system Python.
 
 ## Subagents under the implementer
 
@@ -168,9 +228,11 @@ rules as mandatory and review the diff; do not assume the tool enforces them.
 The implementer may dispatch the domain subagents in `.pi/agents/`:
 
 - `impl-graph` — `domain/`, `graph/`, Cypher, migrations, related tests.
-- `impl-orchestrator` — `orchestrator/`, context, validation, tick/commit, CLI.
+- `impl-orchestrator` — `orchestrator/`, context, validation, tick/commit, CLI, telemetry, API.
 - `impl-inference` — `inference/`, provider/config/factory, external-provider bench.
-- `impl-simulation` — `simulation/`, benchmark/evidence scripts, world fixtures.
+- `impl-simulation` — `simulation/`, world fixtures.
+- `impl-bench` — `bench/**`, benchmark runs, evidence, scale, external pilot, bench-only baselines.
+- `impl-tooling` — `tools/**` (except `pages_to_docx.py`), `scripts/**`, CI, `Makefile`.
 - `impl-docs` — docs/thesis sources and conversion tools; not source code.
 
 Rules:

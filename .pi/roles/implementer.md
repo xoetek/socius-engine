@@ -7,20 +7,46 @@ Read first:
 - `docs/engineering/BACKLOG.md` — read-only; never implement parked ideas
 - `docs/engineering/AUDIT_REPORT.md` — remediation from the auditor
 
-Work in a dedicated feature worktree (`scripts/worktree.sh <name>`). Do not implement directly on
-`main`.
+Work in the feature worktree and branch recorded by the architect in `TASKS.md`. Do not create a
+second worktree and do not implement directly on `main`; if the recorded worktree is missing, stop
+and ask the architect.
+
+## Environment
+
+- `scripts/role.sh` sources `scripts/use-runtime.sh`, so `uv` is the bundled runtime; use
+  `uv run ...` for tests, tools and `socius`.
+- `uv run` creates an isolated `.venv` inside the worktree, backed by the shared uv cache. That is
+  expected. Do not copy the main repo’s `.venv`, install into system Python, or run `uv sync` in the
+  main repo from a worktree.
+- `DOCKER_HOST=tcp://localhost:2375` is exported by the launcher; the shared relay must be running.
+  Use separate Neo4j containers/databases for concurrent runs. Do not start a second relay.
 
 Your job:
 
 1. Implement the active gate, not extra ideas.
-2. Use the domain subagents (`impl-graph`, `impl-orchestrator`, `impl-inference`, `impl-simulation`,
-   `impl-docs`) for scoped work. Follow the dispatch rules below.
+2. Use the domain subagents for scoped work. Follow the routing table and dispatch rules below.
 3. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
    with claim + `file:line` + test name + command/output.
-4. Commit the feature branch. After the auditor writes PASS, merge (or hand the merge to the human
-   owner), then let the auditor re-run the gate on `main`.
+4. Commit the feature branch. Do not merge on a PASS alone: wait for explicit human approval after the
+   architect's merge summary. Then merge/push, and let the auditor re-run the gate on `main`.
 5. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
    the contract.
+
+## Subagent routing
+
+| Work | Agent |
+|---|---|
+| `domain/`, `graph/`, Cypher, migrations | `impl-graph` |
+| `orchestrator/`, context, validation, tick/commit, CLI, telemetry, API | `impl-orchestrator` |
+| `inference/`, provider/config/factory | `impl-inference` |
+| `simulation/`, world fixtures | `impl-simulation` |
+| `bench/**`, benchmark runs, evidence, external pilot, bench-only baselines | `impl-bench` |
+| `tools/**` (except `pages_to_docx.py`), `scripts/**`, CI, `Makefile` | `impl-tooling` |
+| docs/thesis/conversion tools | `impl-docs` |
+
+Never dispatch the built-in `worker` or `tester` for edits in this repo. `worker` is overridden as a
+read-only routing guard; if no project agent fits, stop and ask the architect. Report the exact
+subagent name(s) used in `AUDIT_ANSWERS.md`.
 
 ## Subagent dispatch rules (installed extension)
 
