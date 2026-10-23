@@ -99,3 +99,6 @@ class RejectedAttempt(BaseModel):
     payload_bytes: int = Field(default=0, ge=0)
     payload_excerpt: str | None = None
     truncated: bool = False
+    # "raw" = provider content, "normalised" = server-side rewrite (X2-T2d)
+    payload_source: str = "raw"
+    finish_reason: str | None = None

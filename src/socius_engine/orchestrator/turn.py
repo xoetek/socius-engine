@@ -38,7 +38,7 @@ from .validators import GrammarValidator, SemanticValidator
 __all__ = ["TurnRunner", "MAX_ATTEMPTS", "SYSTEM_PROMPT", "normalise_decision_payload"]
 
 MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
-MAX_DECISION_TOKENS = 700  # JSON modes can return empty/truncated content without a budget
+MAX_DECISION_TOKENS = 1600  # JSON modes can return empty/truncated content without a budget
 
 # Provider/model spellings of the closed action set (mechanical rename only).
 _ALIASES: dict[str, str] = {
@@ -191,13 +191,22 @@ class TurnRunner:
             ),
         )
 
-    def _record_rejection(self, attempt: int, code: str, detail: str, payload: str | None) -> None:
+    def _record_rejection(
+        self,
+        attempt: int,
+        code: str,
+        detail: str,
+        payload: str | None,
+        *,
+        payload_source: str = "raw",
+    ) -> None:
         """Record one failed attempt with a hash always and an excerpt only when opted in."""
         self._rejections.append(
             RejectedAttempt(
                 attempt=attempt,
                 error_code=code,
                 error_detail=detail[:400],
+                payload_source=payload_source,
                 **summarise_payload(payload, excerpt_chars=self.rejection_excerpt_chars),
             )
         )
@@ -356,6 +365,7 @@ class TurnRunner:
         messages: list[Mapping[str, str]] = list(prepared.messages)
 
         attempts = 0
+        counted_this_attempt = False
         last_ttft_ms: int | None = None
         last_mode: str | None = None
         last_inference_attempts = 0
@@ -405,9 +415,23 @@ class TurnRunner:
                 self._record_rejection(
                     attempt, "E_JSON_PARSE", str(exc), getattr(outcome, "content", None)
                 )
+                counted_this_attempt = True
             last_ttft_ms = getattr(outcome, "ttft_ms", None)
             last_mode = getattr(outcome, "mode", None)
             last_inference_attempts = int(getattr(outcome, "attempts", 1) or 1)
+            counted_this_attempt = False
+            finish_reason = getattr(outcome, "finish_reason", None)
+            if finish_reason == "length" and attempt < MAX_ATTEMPTS:
+                # The response was cut by the token budget: retry with a larger budget rather than
+                # counting it as a validation failure (X2-T2d).
+                self._record_rejection(
+                    attempt,
+                    "E_TRUNCATED",
+                    "provider stopped at max_tokens",
+                    getattr(outcome, "content", None),
+                )
+                max_tokens = min(MAX_DECISION_TOKENS * (attempt + 1), MAX_DECISION_TOKENS * 3)
+                continue
             raw = self._coerce_action_shape(raw if isinstance(raw, dict) else {})
             payload = normalise_decision_payload(
                 raw,

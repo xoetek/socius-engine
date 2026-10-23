@@ -32,21 +32,58 @@ __all__ = ["MemorySynthesizer", "S2_SYSTEM_PROMPT", "validate_system2_proposal"]
 
 S2_SYSTEM_PROMPT = (
     "Jesteś narratorem świata. Zwróć WYŁĄCZNIE jeden obiekt JSON System2Proposal. "
-    "kind=TRUTH_FACT jest zabronione: światową prawdę ustanawia wyłącznie reguła systemowa."
+    "kind=TRUTH_FACT jest zabronione: światową prawdę ustanawia wyłącznie reguła systemowa. "
+    "Nie sterujesz agentami — nie proponuj akcji, ruchów ani wypowiedzi."
 )
+
+S2_CONTRACT_HINT = (
+    "\n\nKontrakt (dokładnie te pola, bez dodatkowych):\n"
+    '{"schema_version":"1.0","proposal_id":"<uuid>","session_id":"<id>","produced_at_tick":0,'
+    '"model_id":"narrator","kind":"REFLECTION|GLOBAL_EVENT|TASK_CREATION|RELATIONSHIP_DELTA",'
+    '"scope":"AGENT|WORLD","agent_id":"<a:key lub null>","confidence":0.0,'
+    '"summary":"<jedno zdanie>","evidence_keys":["f_..."],"status":"PROPOSED"}\n'
+    "Zasady: kind=TRUTH_FACT jest zabronione; nie dodawaj pól takich jak type, action, target, "
+    "expected_effects; evidence_keys opcjonalne, ale jeśli podane muszą istnieć w kontekście."
+)
+
+# kinds an agent-action proposal would use — refused explicitly, never mapped to REFLECTION
+_FORBIDDEN_KINDS = {
+    "ACTION",
+    "ACTION_PROPOSAL",
+    "SPEAK",
+    "SPEAK_TO",
+    "MOVE",
+    "MOVE_TO",
+    "WAIT",
+    "TASK",
+}
+
+
+def _normalise_aliases(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalise only unambiguous field aliases; never invent a kind or an action (X2-T2c)."""
+    data = dict(raw)
+    if "type" in data and "kind" not in data:
+        data["kind"] = data.pop("type")
+    if "agent" in data and "agent_id" not in data:
+        data["agent_id"] = data.pop("agent")
+    if "t" in data and "produced_at_tick" not in data:
+        data["produced_at_tick"] = data.pop("t")
+    return data
 
 
 def validate_system2_proposal(
     raw: dict[str, Any], *, evidence_keys: tuple[str, ...] = ()
 ) -> tuple[System2Proposal | None, str | None]:
     """Parse + policy-check an S2 proposal. Returns ``(proposal, error)``."""
-    if raw.get("kind") == "TRUTH_FACT":
+    data = _normalise_aliases(raw)
+    kind = str(data.get("kind") or "")
+    if kind == "TRUTH_FACT":
         return None, "E_TRUTH_FACT_FORBIDDEN"
-    if raw.get("kind") == "TRUTH_FACT" or (
-        raw.get("scope") == "WORLD" and raw.get("kind") == "TRUTH_FACT"
-    ):
-        return None, "E_TRUTH_FACT_FORBIDDEN"
-    payload = dict(raw)
+    if kind.upper() in _FORBIDDEN_KINDS:
+        # The narrator tried to steer an agent; that is not a reflection and is never remapped.
+        return None, "E_S2_ACTION_FORBIDDEN"
+
+    payload = dict(data)
     payload.setdefault("schema_version", "1.0")
     payload.setdefault("proposal_id", str(uuid4()))
     payload.setdefault("session_id", "unknown")
@@ -91,11 +128,12 @@ class MemorySynthesizer:
         self.committed: list[System2Proposal] = []
         self.rejected: list[str] = []
         self.errors: list[str] = []
-        self.calls = 0   # real generate() calls
+        self.calls = 0  # real generate() calls
         self.skipped = 0  # cadence skips / busy skips (not calls, not rejections)
         self.rejection_reasons: dict[str, int] = {}
         self.last_rejection: RejectedAttempt | None = None
         self.last_error: str | None = None
+        self._hint_cache: str | None = None
         self.capture_rejections = capture_rejections
         self.rejection_excerpt_chars = rejection_excerpt_chars if capture_rejections else 0
 
@@ -147,7 +185,7 @@ class MemorySynthesizer:
         try:
             outcome = await self.inference.generate(
                 [
-                    {"role": "system", "content": S2_SYSTEM_PROMPT},
+                    {"role": "system", "content": S2_SYSTEM_PROMPT + await self._contract_hint()},
                     {"role": "user", "content": built.text},
                 ],
                 json_schema=System2Proposal.model_json_schema(mode="validation"),
@@ -210,6 +248,21 @@ class MemorySynthesizer:
             error_detail=detail[:400],
             **summarise_payload(payload, excerpt_chars=self.rejection_excerpt_chars),
         )
+
+    async def _contract_hint(self) -> str:
+        """Send the S2 contract when the provider cannot enforce a schema (X2-T2c)."""
+        if self._hint_cache is not None:
+            return self._hint_cache
+        self._hint_cache = ""
+        probe = getattr(self.inference, "probe", None)
+        if probe is not None:
+            try:
+                caps = await probe()
+            except Exception:
+                caps = None
+            if caps is not None and not getattr(caps, "supports_json_schema", False):
+                self._hint_cache = S2_CONTRACT_HINT
+        return self._hint_cache
 
     @staticmethod
     def _evidence_resolves(keys: tuple[str, ...], ctx: GraphContext) -> bool:

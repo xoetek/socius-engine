@@ -26,7 +26,10 @@ class InferenceOutcome(BaseModel):
     content: str
     attempts: int = Field(ge=1)
     ttft_ms: int | None = None
-    mode: str = "none"  # json_schema | grammar | none (the mode actually used)
+    mode: str = "none"  # json_schema | json_object | grammar | none (the mode actually used)
+    # Provider stop signal and completion usage (X2-T2d): "length" means truncation, not a schema error
+    finish_reason: str | None = None
+    completion_tokens: int | None = None
 
 
 class CapabilityError(RuntimeError):

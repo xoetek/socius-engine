@@ -1419,3 +1419,62 @@ ruff clean (116 files) / mypy --strict clean (49 files)
 220 unit/contract/e2e · 45 integration · 6 concurrency
 make audit → 0 fail, 0 warn, 8 info
 ```
+
+---
+
+## Round 32 — X2-T2c (S2 contract) and X2-T2d (truncation/dedup); A/B rerun
+
+### X2-T2c — the narrator now commits reflections
+
+- `S2_CONTRACT_HINT` (same treatment as S1's P0-1) is appended to the S2 system prompt **only** when
+  the provider cannot enforce a schema: one full example, the closed `kind` set, every required field
+  and “no additional fields”, plus “you do not steer agents”.
+- `validate_system2_proposal` normalises **only** unambiguous aliases (`type→kind`, `agent→agent_id`,
+  `t→produced_at_tick`). `ACTION_PROPOSAL`/`SPEAK`/`MOVE`/`WAIT`/`TASK` are refused with
+  `E_S2_ACTION_FORBIDDEN` — never remapped to `REFLECTION`. `TRUTH_FACT` stays forbidden.
+- 4 new tests: hint only for `json_object` providers, hint content, action-proposal refusal, alias
+  normalisation.
+
+**Evidence:** 30-tick run → `system2_calls=3, skipped=27, committed=3, rejected=0`; the 80-tick
+confirmation → `system2_calls=8, skipped=72, committed=7, rejected=1`
+(`E_COMMIT_REJECTED`), i.e. **reflections really reach the graph** and no tick is delayed.
+
+### X2-T2d — truncation and double counting
+
+- `InferenceOutcome` now carries `finish_reason` and `completion_tokens`; the client records them
+  from the SSE stream.
+- `finish_reason == "length"` is retried with a **larger decision budget** (1 600 → up to 4 800) and
+  recorded as `E_TRUNCATED`, not as a schema error.
+- `RejectedAttempt.payload_source` distinguishes `raw` provider content from a `normalised` fallback.
+- One rejection per provider attempt: after an `E_JSON_PARSE` the normalised fallback is **not**
+  recorded a second time.
+
+**Evidence:** the 80-tick B arm had **no `E_JSON_PARSE` at all** (0 `Unterminated string`), and
+`len(rejected_attempts)` equals the number of failed provider responses (5 = 5
+`E_SCHEMA_MISSING_FIELD`).
+
+### A/B rerun (80 ticks, seed 42, `deepseek-flash`, `json_object`, 1 200-token context)
+
+| Metric | A (`4386cac`) | B (X2-T2c/d) | B + S2 |
+|---|---|---|---|
+| Turns | 38 | 25 | 28 |
+| Degraded | 16 | **0** | 6 |
+| Repairs | 17 (44,7 %) | **5 (20,0 %)** | 7 (25,0 %) |
+| `E_UNKNOWN_ACTION` | 17 | **0** | 3 |
+| `E_TASK_ILLEGAL_TRANSITION` | 12 | **0** | 1 |
+| `E_SCHEMA_*` | 2 | 5 (`missing_field`) | 2 |
+| `E_JSON_PARSE` | 0 | **0** | 0 |
+| Actions | 17 SPEAK, 20 WAIT, 1 BEGIN | 17 SPEAK, 5 WAIT, 2 BEGIN, **1 COMPLETE** | 17 SPEAK, 7 WAIT, 2 BEGIN, **2 COMPLETE** |
+| Context max | 1 196 | 1 199 | 1 198 |
+| TTFT p50 / p95 | 2 396 / 4 080 ms | 3 372 / 8 333 ms | 3 440 / 8 861 ms |
+
+**Honest reading.** B still beats A on repairs (44,7 % → 20,0 %), degraded turns (16 → 0) and
+completes tasks; the remaining B errors are 5 `E_SCHEMA_MISSING_FIELD` (a field the model omits, one
+per failed response, no double counting). It is **not** < 10 %, so I do not claim that. Arm A is the
+unchanged baseline from the previous gate, not re-sampled — the provider is non-deterministic, so
+re-running A would add sampling noise without adding information; the B+S2 column shows the narrator
+live (`+1` repair, `E_STALE_SNAPSHOT` 5 from concurrent S2 commits against agent turns, which is the
+documented first-turn/`>=` rule working as designed).
+
+**Caveat:** the B arm trace holds 79 ticks (one transport `SSLError` ended that run early); the
+numbers are per-turn rates, so they remain comparable, and the S2 confirmation run completed 80.

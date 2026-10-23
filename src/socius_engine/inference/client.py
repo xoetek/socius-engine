@@ -347,9 +347,16 @@ class InferenceClient:
             try:
                 if remaining <= 0:
                     raise RetryableError("overall deadline exceeded")
-                content, ttft_ms = await self._stream_once(payload, remaining)
+                content, ttft_ms, finish_reason, completion_tokens = await self._stream_once(
+                    payload, remaining
+                )
                 return InferenceOutcome(
-                    content=content, attempts=attempt, ttft_ms=ttft_ms, mode=mode
+                    content=content,
+                    attempts=attempt,
+                    ttft_ms=ttft_ms,
+                    mode=mode,
+                    finish_reason=finish_reason,
+                    completion_tokens=completion_tokens,
                 )
             except RetryableError as exc:
                 last_cause = exc
@@ -371,7 +378,7 @@ class InferenceClient:
 
     async def _stream_once(
         self, payload: dict[str, Any], remaining_ms: int
-    ) -> tuple[str, int | None]:
+    ) -> tuple[str, int | None, str | None, int | None]:
         """Three-phase budget (T1).
 
         1. connect + send + response headers -- bounded by the TTFT budget, so a server that
@@ -383,6 +390,8 @@ class InferenceClient:
         ttft_budget = min(self._ttft_deadline_ms, remaining_ms)
         started = self._clock()
         ttft_ms: int | None = None
+        finish_reason: str | None = None
+        completion_tokens: int | None = None
         parts: list[str] = []
 
         request = self._client.build_request(
@@ -455,4 +464,4 @@ class InferenceClient:
 
         if not parts:
             raise RetryableError("empty response")
-        return "".join(parts), ttft_ms
+        return "".join(parts), ttft_ms, finish_reason, completion_tokens

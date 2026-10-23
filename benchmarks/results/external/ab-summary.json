@@ -9,11 +9,13 @@
   "model": "deepseek-flash",
   "structured_mode": "json_object",
   "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
   "hardware": "remote",
   "arm_A_commit": "4386cac",
-  "arm_B_commit": "e34a4ac",
+  "arm_B_commit": "(X2 state)",
   "dirty": false,
-  "s2": "disabled in A and B; enabled in the confirmation run (own endpoint/model/key)"
+  "capture_rejections": true,
+  "s2": "disabled in A and B; enabled in the confirmation run"
  },
  "A_baseline": {
   "ticks": 80,
@@ -42,58 +44,62 @@
   "ttft_p95_ms": 4080
  },
  "B_x2": {
-  "ticks": 80,
-  "turns": 22,
-  "degraded": 2,
-  "repairs": 3,
-  "repair_rate": 0.1364,
+  "ticks": 79,
+  "turns": 25,
+  "degraded": 0,
+  "repairs": 5,
+  "repair_rate": 0.2,
   "errors": {
-   "InferenceClientError": 2,
-   "E_UNKNOWN_ACTION": 3
+   "E_SCHEMA_MISSING_FIELD": 5
   },
   "actions": {
    "BEGIN_TASK": 2,
-   "SPEAK_TO": 8,
-   "WAIT": 11,
-   "COMPLETE_TASK": 1
+   "SPEAK_TO": 17,
+   "COMPLETE_TASK": 1,
+   "WAIT": 5
   },
   "completed_tasks": 1,
-  "events_kept": 93,
-  "events_dropped": 0,
-  "context_tokens_mean": 606.7,
-  "context_tokens_max": 1078,
-  "truncated_turns": 0,
-  "ttft_p50_ms": 2432,
-  "ttft_p95_ms": 3154
+  "events_kept": 167,
+  "events_dropped": 1,
+  "context_tokens_mean": 705.1,
+  "context_tokens_max": 1199,
+  "truncated_turns": 5,
+  "ttft_p50_ms": 3372,
+  "ttft_p95_ms": 8333
  },
  "B_x2_with_s2": {
   "ticks": 80,
-  "turns": 34,
-  "degraded": 11,
-  "repairs": 9,
-  "repair_rate": 0.2647,
+  "turns": 28,
+  "degraded": 6,
+  "repairs": 7,
+  "repair_rate": 0.25,
   "errors": {
-   "E_SCHEMA_MISSING_FIELD": 4,
-   "E_UNKNOWN_ACTION": 11,
-   "InferenceClientError": 9
+   "InferenceClientError": 1,
+   "E_STALE_SNAPSHOT": 5,
+   "E_UNKNOWN_ACTION": 3,
+   "E_SCHEMA_MISSING_FIELD": 2,
+   "E_TASK_ILLEGAL_TRANSITION": 1
   },
   "actions": {
+   "WAIT": 7,
+   "SPEAK_TO": 17,
    "BEGIN_TASK": 2,
-   "SPEAK_TO": 16,
-   "WAIT": 16
+   "COMPLETE_TASK": 2
   },
-  "completed_tasks": 0,
-  "events_kept": 166,
-  "events_dropped": 12,
-  "context_tokens_mean": 856.4,
+  "completed_tasks": 2,
+  "events_kept": 167,
+  "events_dropped": 20,
+  "context_tokens_mean": 719.8,
   "context_tokens_max": 1198,
-  "truncated_turns": 7,
-  "ttft_p50_ms": 2325,
-  "ttft_p95_ms": 3485,
-  "system2_calls": 59,
-  "system2_committed": 0,
-  "system2_rejected": 59,
-  "system2_errors": 0,
-  "s2_note": "every proposal was rejected this run; the path is live but the S2 proposal format needs the same contract treatment as S1"
+  "truncated_turns": 8,
+  "ttft_p50_ms": 3440,
+  "ttft_p95_ms": 8861,
+  "system2_calls": 8,
+  "system2_skipped": 72,
+  "system2_committed": 7,
+  "system2_rejected": 1,
+  "system2_rejection_reasons": {
+   "E_COMMIT_REJECTED": 1
+  }
  }
 }

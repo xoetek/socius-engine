@@ -159,3 +159,95 @@ async def test_s2_records_rejection_reason_and_last_payload():
         and synth.last_rejection.error_code == "E_TRUTH_FACT_FORBIDDEN"
     )
     assert synth.last_error and "E_TRUTH_FACT_FORBIDDEN" in synth.last_error
+
+
+async def test_s2_contract_hint_sent_only_for_json_object_providers():
+    """X2-T2c: the S2 contract goes into the prompt when the provider cannot enforce a schema."""
+    from socius_engine.inference import InferenceCapabilities, MockInference
+    from socius_engine.orchestrator.synthesizer import MemorySynthesizer
+
+    class Repo:
+        async def ego_subgraph(self, *_a, **_k):
+            from socius_engine.graph.snapshot import GraphContext, GraphNode
+
+            return GraphContext(
+                root_key="kael",
+                tick=1,
+                depth=2,
+                graph_version=0,
+                nodes=(GraphNode(key="f_1", label="Fact", props={}),),
+                edges=(),
+                lock_tokens={},
+            )
+
+    class Gate:
+        async def commit_turn(self, *_a, **_k):
+            raise AssertionError("must not commit")
+
+    class JsonOnly(MockInference):
+        async def probe(self):
+            return InferenceCapabilities(provider="openai_compatible", supports_json_object=True)
+
+    class SchemaProvider(MockInference):
+        async def probe(self):
+            return InferenceCapabilities(provider="openai_compatible", supports_json_schema=True)
+
+    def synth(inf):
+        return MemorySynthesizer(
+            repository=Repo(),
+            gatekeeper=Gate(),
+            inference=inf,  # type: ignore[arg-type]
+            session_id="s",
+            every_n_ticks=1,
+        )
+
+    assert await synth(JsonOnly())._contract_hint() != ""
+    assert await synth(SchemaProvider())._contract_hint() == ""
+
+
+def test_s2_contract_hint_lists_required_fields_and_forbids_puppeteering():
+    from socius_engine.orchestrator.synthesizer import S2_CONTRACT_HINT
+
+    for token in (
+        "proposal_id",
+        "session_id",
+        "produced_at_tick",
+        "model_id",
+        "scope",
+        "confidence",
+        "summary",
+        "REFLECTION",
+        "GLOBAL_EVENT",
+        "TASK_CREATION",
+        "RELATIONSHIP_DELTA",
+    ):
+        assert token in S2_CONTRACT_HINT, token
+    assert "TRUTH_FACT" in S2_CONTRACT_HINT  # stated as forbidden
+    assert "action" in S2_CONTRACT_HINT  # named among the fields not to add
+
+
+def test_action_proposal_is_refused_not_remapped():
+    """A narrator that tries to steer an agent must be rejected, never mapped to REFLECTION."""
+    from socius_engine.orchestrator.synthesizer import validate_system2_proposal
+
+    raw = {
+        "type": "System2Proposal",
+        "kind": "ACTION_PROPOSAL",
+        "agent": "a:kael",
+        "action": "OBSLUZUJE_ZAMOWIENIE",
+        "summary": "x",
+    }
+    proposal, error = validate_system2_proposal(raw)
+    assert proposal is None and error == "E_S2_ACTION_FORBIDDEN"
+
+
+def test_unambiguous_aliases_are_normalised():
+    from socius_engine.orchestrator.synthesizer import validate_system2_proposal
+
+    proposal, error = validate_system2_proposal(
+        {"type": "REFLECTION", "agent": "a:kael", "t": 7, "summary": "refleksja"}
+    )
+    assert error is None and proposal is not None
+    assert proposal.kind == "REFLECTION"
+    assert proposal.agent_id == "a:kael"
+    assert proposal.produced_at_tick == 7
