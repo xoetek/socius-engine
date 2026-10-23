@@ -276,6 +276,7 @@ class TickReport(BaseModel):
     system2_committed: int = 0
     system2_rejected: int = 0
     system2_errors: int = 0
+    system2_skipped: int = 0
     system2_last_error: str | None = None
     system2_rejection_reasons: dict[str, int] = Field(default_factory=dict)
     system2_last_rejection: RejectedAttempt | None = None

@@ -91,6 +91,8 @@ class MemorySynthesizer:
         self.committed: list[System2Proposal] = []
         self.rejected: list[str] = []
         self.errors: list[str] = []
+        self.calls = 0   # real generate() calls
+        self.skipped = 0  # cadence skips / busy skips (not calls, not rejections)
         self.rejection_reasons: dict[str, int] = {}
         self.last_rejection: RejectedAttempt | None = None
         self.last_error: str | None = None
@@ -106,9 +108,10 @@ class MemorySynthesizer:
     def maybe_spawn(self, tick: int, *, agent_key: str) -> asyncio.Task[None] | None:
         """Schedule reflection without blocking the caller (the tick loop never awaits this)."""
         if self._running:
-            self.rejected.append("skipped_busy")
+            self.skipped += 1
             return None
         if not self.should_run(tick):
+            self.skipped += 1
             return None
         self._running = True  # set before scheduling; the coroutine starts on the next loop turn
         task = asyncio.create_task(self._run_silently(tick, agent_key=agent_key))
@@ -133,6 +136,7 @@ class MemorySynthesizer:
 
     async def run(self, tick: int, *, agent_key: str) -> System2Proposal | None:
         self._last_tick = tick
+        self.calls += 1
 
         ctx = await self.repository.ego_subgraph(
             agent_key, tick, depth=2, allowed_visibility=["PUBLIC", "LOCATION", "GROUP"]
@@ -195,8 +199,10 @@ class MemorySynthesizer:
 
     def _reject(self, attempt: int, code: str, detail: str, payload: str | None) -> None:
         """Record why an S2 proposal was refused (X2-T2b), with a redacted excerpt when enabled."""
-        self.rejected.append(code)
-        self.rejection_reasons[code] = self.rejection_reasons.get(code, 0) + 1
+        # histogram keys must be short codes, not whole validation messages
+        symbolic = code.split(":", 1)[0].strip()
+        self.rejected.append(symbolic)
+        self.rejection_reasons[symbolic] = self.rejection_reasons.get(symbolic, 0) + 1
         self.last_error = f"{code}: {detail}"
         self.last_rejection = RejectedAttempt(
             attempt=attempt,

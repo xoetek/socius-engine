@@ -62,6 +62,7 @@ class TickEngine:
         self.system2_committed = 0
         self.system2_rejected = 0
         self.system2_errors = 0
+        self.system2_skipped = 0
         self._states: dict[str, CognitiveState] = {}
         self.signal_errors: list[str] = []
 
@@ -200,9 +201,8 @@ class TickEngine:
         if self.synthesizer is not None and self.agents:
             try:
                 self.synthesizer.maybe_spawn(tick_id, agent_key=self.agents[0])  # type: ignore[attr-defined]
-                self.system2_calls = len(getattr(self.synthesizer, "committed", [])) + len(
-                    getattr(self.synthesizer, "rejected", [])
-                )
+                self.system2_calls = int(getattr(self.synthesizer, "calls", 0))
+                self.system2_skipped = int(getattr(self.synthesizer, "skipped", 0))
                 self.system2_committed = len(getattr(self.synthesizer, "committed", []))
                 self.system2_rejected = len(getattr(self.synthesizer, "rejected", []))
                 self.system2_errors = len(getattr(self.synthesizer, "errors", []))
@@ -216,6 +216,7 @@ class TickEngine:
                 "system2_committed": self.system2_committed,
                 "system2_rejected": self.system2_rejected,
                 "system2_errors": self.system2_errors,
+                "system2_skipped": self.system2_skipped,
                 "system2_last_error": getattr(self.synthesizer, "last_error", None),
                 "system2_rejection_reasons": dict(
                     getattr(self.synthesizer, "rejection_reasons", {})
