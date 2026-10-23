@@ -177,6 +177,10 @@ cd .worktrees/x2-s2-contract
   tests use testcontainers and are isolated; live runs against the shared `neo4j` database are not.
 - Never run two live benchmark/provider runs against the same Neo4j database at once.
 - `.runtime` is symlinked by the script when present.
+- Docker is shared through the host relay. `scripts/role.sh` defaults
+  `DOCKER_HOST=tcp://localhost:2375`; start `python3 tools/docker_tcp_relay.py` on the host first.
+  Each role/subagent still gets isolated Neo4j containers or databases; it does not get its own
+  Docker daemon.
 
 ## Subagents under the implementer
 

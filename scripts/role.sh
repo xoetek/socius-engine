@@ -66,6 +66,8 @@ fi
 cd "$workdir"
 # Each role gets only its own slash command; discovered project templates are disabled.
 export PI_ROLE="$role"
+# All roles share the host Docker relay; isolation comes from separate containers/databases.
+export DOCKER_HOST="${DOCKER_HOST:-tcp://localhost:2375}"
 model="${PI_ROLE_MODEL:-deepseek/deepseek-flash}"
 exec pi --name "$role" \
   --model "$model" \
