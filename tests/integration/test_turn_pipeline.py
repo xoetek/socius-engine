@@ -489,3 +489,38 @@ async def test_batched_engine_sends_schema_like_serial(seeded, tmp_path):
     from socius_engine.domain import AgentDecision
 
     assert batched_schema == AgentDecision.model_json_schema(mode="validation")
+
+
+async def test_committed_dialogue_reaches_the_next_turn(seeded, tmp_path):
+    """P0-2 (round 29): a committed dialogue Event must appear in the next turn's prompt."""
+    await _seed(seeded)
+
+    spoken = json.dumps(
+        {
+            "schema_version": "1.0",
+            "decision_id": "00000000-0000-4000-8000-0000000000aa",
+            "session_id": "s",
+            "tick_id": 0,
+            "agent_id": "kael",
+            "context_id": "00000000-0000-4000-8000-0000000000bb",
+            "action": {
+                "type": "SPEAK_TO",
+                "target_agent_id": "a:barris",
+                "dialogue": "Oddaj dwadzieścia grzywien do końca tygodnia.",
+                "rationale": "upomina się o dług",
+            },
+            "dialogue": "Oddaj dwadzieścia grzywien do końca tygodnia.",
+            "rationale": "upomina się o dług",
+        },
+        ensure_ascii=False,
+    )
+    runner, repo = _runner(seeded, [spoken], tmp_path)
+    first = await runner.run("kael", 0)
+    assert first.report.degraded is False, first.report.errors
+
+    # the same agent's next turn must see the line it just spoke
+    prepared = await runner.prepare("kael", 1)
+    assert prepared.events_kept > 0, "prompt contains no events"
+    prompt = prepared.messages[-1]["content"]
+    assert "ZDARZ " in prompt
+    assert "Oddaj dwadzieścia grzywien" in prompt

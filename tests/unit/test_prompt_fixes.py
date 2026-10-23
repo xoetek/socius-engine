@@ -50,12 +50,18 @@ def test_events_newest_first_and_recency_property():
 
 
 def test_events_kept_counter_reported():
+    """Slice Event nodes and caller events are merged, not replaced (audit round 29)."""
     built = ContextBuilder(budget_tokens=3200).build(
-        _ctx(events=5),
+        _ctx(events=2),
         agent_key="kael",
-        events=[{"key": f"e_{i}", "kind": "dialogue", "tick": i, "summary": "s"} for i in range(5)],
+        events=[
+            {"key": "e_000", "kind": "dialogue", "tick": 0, "summary": "duplikat"},  # same key
+            {"key": "e_new", "kind": "dialogue", "tick": 99, "summary": "najnowsza linia"},
+        ],
     )
-    assert built.events_kept == 5 and built.events_dropped == 0
+    assert built.events_kept == 3  # e_000 deduplicated, e_001 kept, e_new added
+    assert built.events_dropped == 0
+    assert "e_new" in built.text and "najnowsza linia" in built.text
 
 
 def test_due_in_ticks_rendered():

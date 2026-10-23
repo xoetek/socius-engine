@@ -107,9 +107,23 @@ class ContextBuilder:
                 (ring1 if depth <= 1 else ring2).append(line)
 
         sections["AGENT"] = core
-        # Newest events first. The model repeats stale ultimatums when the newest event is dropped,
-        # so recency beats storage order (audit P0-2).
-        event_lines = self._event_lines(events)
+        # Newest events first. Merge the Event nodes from the retrieved slice with the events handed
+        # in by the caller (dialogue log), deduplicated by key: replacing them made every
+        # conversation stateless (audit round 29).
+        merged: dict[str, dict[str, Any]] = {}
+        for node in nodes:
+            if node.label == "Event":
+                merged[node.key] = {
+                    "key": node.key,
+                    "kind": node.props.get("kind"),
+                    "tick": node.props.get("tick"),
+                    "summary": node.props.get("summary"),
+                }
+        for event in events:
+            key = str(event.get("key") or "")
+            if key:
+                merged[key] = dict(event)
+        event_lines = self._event_lines(list(merged.values()))
         sections["ZDARZENIA"] = event_lines
 
         # --- budgeted assembly ---------------------------------------------------

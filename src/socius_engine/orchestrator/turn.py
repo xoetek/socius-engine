@@ -162,11 +162,12 @@ class TurnRunner:
             agent_id, tick_id, depth=self.depth, allowed_visibility=self.allowed_visibility
         )
         tasks = await self.retriever.repository.open_tasks(agent_id)
+        recent = await self.retriever.repository.recent_events(agent_id, tick_id)
         hint = await self._structured_hint()
         if self.context_renderer is not None:
             built = self.context_renderer(ctx)
         else:
-            built = self.context_builder.build(ctx, agent_key=agent_id, tasks=tasks)
+            built = self.context_builder.build(ctx, agent_key=agent_id, tasks=tasks, events=recent)
         return PreparedTurn(
             agent_id=agent_id,
             tick_id=tick_id,
