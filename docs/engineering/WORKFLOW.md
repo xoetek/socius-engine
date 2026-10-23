@@ -180,11 +180,14 @@ shares secrets and the database unless `NEO4J_DATABASE` is overridden).
 
 Only the **architect** merges and pushes, after the auditor has issued PASS **and** the human has
 explicitly approved. The auditor’s PASS is not a merge command. The implementer never merges `main`.
-Immediately before merging, the architect runs `scripts/merge-gate.sh <branch>`; it requires the
-`AUDIT_REPORT.md` header (`Gate:`, `Commit:`, `Verdict: PASS`, `Ready for merge: yes`), the audited
-commit to equal the branch HEAD, a clean `main`, and a clean feature worktree. On conflict the architect
-stops and hands the branch back to the implementer; it does not resolve code. After merge, the auditor
-re-runs `make audit` and the relevant tests on `main`.
+Immediately before merging, the architect runs `scripts/merge-gate.sh <branch>`; it reads the report from
+the active worktree and requires the `AUDIT_REPORT.md` header (`Gate:`, `Commit:`, `Verdict: PASS`,
+`Ready for merge: yes`), the audited commit to be the branch HEAD or its ancestor with only
+`README.md` / `AUDIT_REPORT.md` / `TASKS.md` changed after the audit, a clean `main`, and a clean
+feature worktree. A main-side change limited to `scripts/merge-gate.sh` is tolerated so the gate can be
+repaired before a pending merge. On conflict the architect stops and hands the branch back to the
+implementer; it does not resolve code. After merge, the auditor re-runs `make audit` and the relevant
+tests on `main`.
 
 **Cleanup is event-driven:** never run the cleaner while a feature worktree is active. It starts only
 after the feature is merged and audited, in the architect-created chore worktree.
