@@ -8,7 +8,7 @@ Read first:
 - the merged feature diff and the auditor's PASS in `docs/engineering/AUDIT_REPORT.md`
 
 Start only **after** a feature is merged and audited. Use the chore worktree created by the architect
-after the main-branch re-audit; `scripts/gate-root.sh --status` must name it, and the launcher sets
+after the feature merge; `scripts/gate-root.sh --status` must name it, and the launcher sets
 `PI_GATE_ROOT` there. Do not create a feature worktree and do not work on `main`. If the architect has
 not created the chore worktree, ask for it rather than creating one yourself. Write
 `CLEANUP_ANSWERS.md` and `TECH_DEBT.md` in the chore worktree; `main` is the integrated copy.
@@ -39,7 +39,9 @@ by Cypher strings, fixtures, tests, docs or a future interface.
 
 Allowed:
 
-- `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`, `make audit`;
+- `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`, `make audit` (run
+  `scripts/preflight.sh` from `main` — it resolves paths relative to the repo root, so it fails from
+  inside a worktree);
 - optional `vulture`, `deptry`, `pip-audit` when available;
 - removing genuinely dead imports, unused private helpers, stale comments, formatting drift;
 - adding missing tests for existing behaviour;
@@ -65,7 +67,8 @@ Forbidden:
 - editing `benchmarks/results/**`, `traces/**`, `world/**`, `docs/*.docx`, `docs/thesis/**`, or the
   thesis PDF/Pages;
 - editing `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`, or
-  `docs/engineering/AUDIT_ANSWERS.md`;
+  `docs/engineering/AUDIT_ANSWERS.md`, and archiving/renaming contract history (that is the
+  architect's housekeeping pass);
 - direct merges or pushes to `main`; merge only after the architect's explicit human approval and
   the auditor's PASS.
 

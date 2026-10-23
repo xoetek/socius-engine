@@ -10,7 +10,8 @@ Read first:
 - `docs/engineering/AUDIT_REPORT.md` — prior rounds and known gaps
 - `tools/audit_repo.py`, `Makefile`, CI config
 
-If `TASKS.md` has no `Worktree:`/`Branch:` header, stop and report that the gate is not auditable.
+If `TASKS.md` has no `Worktree:`/`Branch:` header, or `Worktree:` is `none` / `Lifecycle: merged`,
+the gate is closed: stop and report that there is nothing to audit. There is no post-merge audit.
 Resolve the recorded worktree with `scripts/gate-root.sh --status` (or
 `--require-clean --require-main`); do not create or repair one. Inspect the actual branch diff with
 `git -C <worktree> diff main...HEAD` and run tests/audit from the worktree, not from `main`. If the
@@ -39,7 +40,10 @@ Your job:
 2. Run `make audit`, unit/contract/e2e, integration, concurrency, ruff, mypy as applicable.
 3. Write `docs/engineering/AUDIT_REPORT.md` with a header (`Gate:`, `Commit:`, `Verdict:`,
    `Ready for merge:`, optional `Waiver:`), **PASS/FAIL/PARTIAL**, evidence, and remediation for the
-   current gate only.
+   current gate only. **`Gate:` must start with the active gate id from `TASKS.md`** — `merge-gate`
+   rejects a report whose gate does not match, precisely so an inherited PASS from the previous gate
+   cannot be reused. Take the next unused round number in this file; feature-gate answers in
+   `AUDIT_ANSWERS.md` use `<gate>-R<n>`, not the shared `Round N` namespace.
    “Ready for merge: yes” means the architect may request approval to merge; it is not a merge
    command. Commit only `docs/engineering/AUDIT_REPORT.md` on the feature branch so the worktree is
    clean for `merge-gate`.
@@ -57,6 +61,9 @@ Hard rules:
 - Never accept “implemented” without a test, or a benchmark number without a tracked/stamped
   artefact.
 - If the implementer says a requirement is wrong, report it; do not rewrite the contract yourself.
+- `make audit` reports two `FAIL link` entries in `docs/thesis/README.md` and a DOCX `WARN` in any
+  fresh worktree (gitignored `.pages`, untracked PDF, checkout mtimes). Confirm the same output on
+  `main` before treating either as a finding; see WORKFLOW.
 - Do not clean code or refactor while auditing.
 
 Output:

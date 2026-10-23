@@ -32,14 +32,23 @@ Your job:
 6. After the auditor writes PASS, summarize the evidence and ask the human explicitly:
    “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:
    run `scripts/merge-gate.sh <branch>`, then merge and push. Stop on a conflict — do not resolve
-   code conflicts yourself; send them back to the implementer.
+   code conflicts yourself; send them back to the implementer. There is **no post-merge audit**:
+   `merge-gate` refuses a report whose `Gate:` is not the active one, so a stale PASS cannot authorize
+   a merge. Record the merge commit plus the cheap merge-integrity checks in `TASKS.md`
+   (`<merge>^{tree} == <branch>^{tree}`, delta vs the audited commit is audit artefacts only,
+   `git ls-files benchmarks/results/external benchmarks/evidence`, `make audit` 0 fail).
 7. After the merge, remove the merged feature worktree and create
    the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start
    the cleaner in that path. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set
    `Lifecycle: cleanup-audit` in `TASKS.md` when convenient; this is advisory and must not be used to
    claim the audit passed. Ask the auditor to audit `cleanup-<gate>`; the auditor records the actual
    branch commit in `AUDIT_REPORT.md`.
-8. Triage `BLOCKED` handoffs from either the implementer or cleaner. A benchmark-neutral cleanup is
+8. **Contract housekeeping** when you open the *next* gate (WORKFLOW → “Contract housekeeping”):
+   move the closed gates' text verbatim to `docs/engineering/archive/TASKS-HISTORY.md`, keep the
+   gate-history index in `TASKS.md`, and fix the references that pointed at the moved headings
+   (README milestone rows, `TECH_DEBT.md`/`CLEANUP_ANSWERS.md` citations, role prompts, `.vscode`
+   defaults). Then `make audit` and `scripts/preflight.sh` must be green.
+9. Triage `BLOCKED` handoffs from either the implementer or cleaner. A benchmark-neutral cleanup is
    accepted by policy and is not a waiver. For a genuinely external blocker, read the evidence and
    diff, choose **waiver / defer to named gate / revert**, record the exact commit range, missing
    evidence and void condition in `TASKS.md`, and only then ask the auditor to verify. Do not let the
@@ -47,8 +56,10 @@ Your job:
 
 Hard rules:
 
-- Write only `docs/**` (and only the files your role owns). Never edit `src/**`, `tests/**`,
-  `benchmarks/**`, `world/**`, `scripts/**`, `Makefile` or the DOCX.
+- Write only `docs/**` (and the workflow files listed in WORKFLOW.md: `TASKS.md`, `BACKLOG.md`,
+  `WORKFLOW.md`, and references in `.pi`/`.vscode` during contract housekeeping). Never edit
+  `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scripts/**` or `Makefile`. The DOCX is
+  regenerated with `tools/pages_to_docx.py`, never hand-edited; say when you rebuilt it.
 - Do not commit code or edit source. You may create/remove worktrees, run `merge-gate`, and merge/push
   `main` only after the human's explicit approval; never force-push or resolve code conflicts.
 - Write `TASKS.md`/`BACKLOG.md` on `main`; read and judge gate evidence from the worktree returned by
@@ -64,7 +75,7 @@ Output when asked for a plan:
 ## Decision
 ...
 ## Gate
-X2-T...
+D16-T...
 ## Acceptance
 - test/command...
 ## Out of scope

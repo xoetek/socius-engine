@@ -8,6 +8,7 @@ worktree, not main’s older evidence.
 
 Audit ${1:-the active gate} independently. Run `make audit`, lint, typecheck and
 the relevant tests. Write PASS/FAIL/PARTIAL with evidence and remediation to
-`docs/engineering/AUDIT_REPORT.md`.
+`docs/engineering/AUDIT_REPORT.md`. Its `Gate:` header must start with the active gate id from
+`TASKS.md`; `merge-gate` rejects a mismatched or inherited report. Then commit only that file.
 
 Do not edit source and do not merge.

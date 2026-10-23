@@ -32,7 +32,10 @@ Your job:
 3. Before the final test run and commit, merge current `main` into the feature branch
    (`git -C <worktree> merge main`). If that conflicts, stop and report it; do not paper over it.
 4. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
-   with claim + `file:line` + test name + command/output.
+   with claim + `file:line` + test name + command/output. Label answer rounds `<gate>-R1`, `<gate>-R2`, …
+   (the plain `Round N` namespace belongs to the auditor). The two `docs/thesis` link `FAIL`s and the
+   DOCX `WARN` from `make audit` are checkout artefacts in a worktree — confirm them on `main` before
+   treating them as findings.
 5. Commit the feature branch and stop. Do not merge or push `main`; the architect does that after the
    auditor's PASS and explicit human approval.
 6. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
@@ -84,7 +87,7 @@ Hard rules:
 
 - Never edit `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`,
   `docs/engineering/TECH_DEBT.md`, the README status row, benchmark artefacts, `world/**` or the DOCX.
-- Never touch a parked D1–D14 item unless the architect has promoted it into `docs/engineering/TASKS.md`.
+- Never touch a parked D1–D19 item unless the architect has promoted it into `docs/engineering/TASKS.md`.
 - Do not let a subagent edit outside its domain. Cross-domain changes come back to you.
 - Do not claim a gate is complete; the auditor does that.
 - Keep the tree clean. Do not commit `.env`, traces, caches, or generated benchmark output.

@@ -8,7 +8,7 @@ Read `docs/engineering/TASKS.md` (read `Worktree:` / `Branch:`), `docs/engineeri
 Resolve it first with `scripts/gate-root.sh --status`; the contract is read from main, the evidence
 from the worktree. Do not audit the main copy of `AUDIT_REPORT.md`.
 
-Audit the cleanup gate ${1:-cleanup-X2} on the recorded worktree:
+Audit the cleanup gate ${1:-the active gate} on the recorded worktree:
 
 - diff the chore branch against `main` (`git -C <worktree> diff main...HEAD`);
 - verify every changed file/symbol maps to an approved TD entry;
@@ -19,7 +19,7 @@ Audit the cleanup gate ${1:-cleanup-X2} on the recorded worktree:
 Write a new `AUDIT_REPORT.md` header:
 
 ```text
-Gate: cleanup-X2
+Gate: cleanup-<gate>
 Commit: <cleanup-sha>
 Verdict: PASS|FAIL|PARTIAL
 Ready for merge: yes|no
