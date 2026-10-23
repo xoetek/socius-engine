@@ -75,9 +75,13 @@ without the launcher still discovers all project templates.
 ### Role notifications
 
 `scripts/role.sh` exports `PI_ROLE`; `.pi/extensions/role-notify.ts` listens for `agent_settled` and
-shows a terminal OSC notification plus a macOS notification. Each role also plays a distinct macOS
-system sound (`Glass`, `Ping`, `Funk`, `Pop`); set `PI_ROLE_SOUND=0` to silence it. Build the custom
-notification applet once:
+shows a terminal OSC notification plus a macOS notification from the custom
+`~/.pi/agent/SociusNotifier.app`. Each role plays a distinct macOS sound (`Glass`, `Ping`, `Funk`,
+`Pop`); set `PI_ROLE_SOUND=0` to silence it. Build the app once with
+`scripts/build-notifier-app.sh`; it copies the installed terminal-notifier bundle, replaces the icon
+with `.pi/assets/socius-icon.png`, and gives it a unique bundle id. Allow `SociusNotifier` in System
+Settings → Notifications on first use. The extension skips subagent children (`PI_SUBAGENT_AGENT`) so
+`impl-*` workers do not spam you. The repository must be trusted for the project extension to load.
 
 ```bash
 scripts/build-notifier-app.sh
