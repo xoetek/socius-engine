@@ -64,7 +64,8 @@ Each role has a project prompt template in `.pi/prompts/`:
 | Architect | `/plan-next [gate]` | Review state and prepare the next gate |
 | Implementer | `/implement [gate]` | Implement the active gate |
 | Implementer | `/remediate [gate]` | Fix only the audit findings |
-| Auditor | `/audit [gate]` | Verify the active gate |
+| Auditor | `/audit [gate]` | Verify a feature/implementer gate |
+| Auditor | `/audit-cleanup [gate]` | Verify the cleaner's chore branch |
 | Cleaner | `/cleanup [area]` | Start the post-merge cleanup review |
 
 Run `/reload` once after adding or changing these templates. The argument is optional; without it,
