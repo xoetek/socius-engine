@@ -126,16 +126,21 @@ tylko do `action.rationale`; kontrakt w promptcie pokazuje to pole, ale nie mów
 obowiązkowe — poprawka jest odłożona (D16), a nie wykonana w tej bramie. Pomiar obejmuje jedno ziarno
 i niedeterministycznego dostawcę, więc jest porównaniem kierunkowym, a nie estatystycznym.
 
-**Proveniencja pomiaru A/B.** Tabela 5.1 opisuje zapisany przebieg B z commita `c0cf5d8` (pełny hash,
-komenda i ścieżka śladu w `ab-summary.json`); po poprawce wyliczania skrótu `recorded_digest` został
-przeliczony dla tych samych rekordów (checksum-only — treść, metryki i dialog bez zmian). Odnogi A nie
+**Proveniencja pomiaru A/B.** Tabela 5.1 opisuje zapisaną próbkę B z commita `c0cf5d8` (pełny hash,
+komenda i ścieżka śladu w `ab-summary.json`) — próbkę z drzewa zachowaniowo identycznego z drzewem
+zamykającym; po poprawce wyliczania skrótu `recorded_digest` został przeliczony dla tych samych
+rekordów (checksum-only — treść, metryki i dialog bez zmian). Jedyne zmiany w `src/` po przebiegu B to
+wykluczenie diagnostyki z `deterministic_digest` (`domain/decision.py`) i wskaźnik pola w
+`error_detail` (`orchestrator/turn.py`); `git diff c0cf5d8..HEAD -- src/` obejmuje wyłącznie te dwa
+pliki i nie zmienia promptu, akceptacji, aktywacji, kolejności ani ścieżki zapisu. Odnogi A nie
 próbkowano ponownie. Próba świeżego przebiegu B na drzewie końcowym (`95c1cbb`/`9cde04e`) została
 przerwana po 40 tickach, ponieważ dostawca modelu zwracał odpowiedzi niezgodne z kontraktem
 (`E_SCHEMA_TYPE` „Extra inputs are not permitted”, brakujące pola akcji) i wszystkie 80 tur było
-zdegradowanych; próba jest zapisana osobno w `benchmarks/results/external/aborted-attempts.json` i
-nie jest raportowana jako odnoga. Liczby A/B są więc pomiarem zapisanego przebiegu, a nie świeżym
-pomiarem drzewa końcowego; ograniczenie jest jawne, a arm A pozostaje niepróbkowany zgodnie z
-kontraktem bramy.
+zdegradowanych; przebieg na drzewie końcowym został przerwany i nie jest odtwarzany, a próba jest
+zapisana osobno w `benchmarks/results/external/aborted-attempts.json` i nie jest raportowana jako
+odnoga. Przyjęcie zapisanej próbki jako odnogi B jest jawną decyzją architekta (Round 39
+reconciliation w `TASKS.md`); arm A pozostaje niepróbkowany zgodnie z kontraktem bramy, a świeży
+przebieg na przypiętej wersji modelu przechodzi do bramy D16.
 
 Rozmowa pozostaje stanowa w obu odnogach, a w B wątek Kael–Barris konsekwentnie odwołuje się do
 poprzednich linii: „Barris, słyszałem cię przy ludziach…” (t48) nawiązuje do propozycji Barrisa z t47,

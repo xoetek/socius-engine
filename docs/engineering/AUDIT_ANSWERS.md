@@ -2052,3 +2052,92 @@ Artefacts regenerated at the code commit, `dirty=False`: `summary.csv` (30), `ab
 
 `impl-tooling` for git mechanics only (staging/commits); no file edits. `TASKS.md`, `BACKLOG.md`,
 `AUDIT_REPORT.md` and README were not touched.
+
+---
+
+## Round 40 — X2-T5 Round-39 waiver merged; thesis provenance wording
+
+Scope: only the Round-39 §5 bounded items. The architect granted the final-tree A/B waiver on `main`
+(`625d356`); it is merged onto the branch and the thesis now carries the required wording. No `src/`,
+`tests/` or `bench/` change, no new run, no re-sampling of arm A, no README edit.
+
+Tree: branch `feature/x2-s2-contract`, HEAD **`2239831`** (merge of `main` `625d356` into the branch),
+`main` is an ancestor, worktree clean before this answer was written.
+
+### 1. Architect waiver merged (T3/T5.5)
+
+- Architect commit `625d356` (“docs: grant the Round-39 waiver for arm B; carry the fresh-run items
+  into D16”) changes only `docs/engineering/TASKS.md` and `docs/engineering/BACKLOG.md` and is
+  merged in `2239831`. `TASKS.md` now records the “Round 39 reconciliation”: arm B is the recorded
+  `c0cf5d8` sample from a **behaviourally identical** tree, the final-tree rerun is aborted and not
+  an arm, the split history is accepted, README stays auditor-owned, and a fresh pinned-model
+  B/B+S2 run moves to D16 (with the transport `cause` and the dropped-key counter).
+- Justification re-verified on this tree:
+
+```
+$ git diff --name-only c0cf5d8..HEAD -- src/
+src/socius_engine/domain/decision.py
+src/socius_engine/orchestrator/turn.py
+
+$ git diff --stat c0cf5d8..HEAD -- src/
+ domain/decision.py   | 26 +++++++++++++-------------
+ orchestrator/turn.py |  7 ++++++-
+ 2 files changed, 20 insertions(+), 13 deletions(-)
+```
+
+  `decision.py` only changes the `deterministic_digest()` exclusion mapping (nested
+  `agents[].rejected_attempts`); `turn.py` only appends the JSON pointer to the diagnostic
+  `error_detail`. Prompt, acceptance, activation, ordering and the commit path are untouched, so the
+  waiver’s “behaviourally identical” condition holds and its void condition is not triggered.
+- The aborted final-tree run remains named in `benchmarks/results/external/ab-summary.json`
+  (`digest_remediation.provider_resampled=false`, `resample_attempt.result="aborted; not reported as
+  an arm"`) and in `aborted-attempts.json`; it is not described as an arm.
+
+### 2. Thesis provenance wording (T5.5/T5.6)
+
+`docs/thesis/ch5.md` “Proveniencja pomiaru A/B” now says:
+
+- B is the **recorded sample from a tree behaviourally identical to the close-out tree** (not a run
+  of the close-out tree);
+- the only `src/` changes after the B run are the digest exclusion (`domain/decision.py`) and the
+  `error_detail` pointer (`orchestrator/turn.py`), verified with
+  `git diff c0cf5d8..HEAD -- src/`, and none changes the prompt/acceptance/activation/order/write
+  path;
+- the final-tree rerun **was aborted and is not reproduced** (40 ticks, 80/80 degraded, recorded
+  separately);
+- the recorded-sample decision is the architect’s explicit Round-39 reconciliation, and a fresh run
+  on a pinned model is a D16 gate item; arm A is not re-sampled.
+
+DOCX rebuilt from the merged/corrected sources: `395 blocks, 5 figures`; it contains the required
+wording (`zachowaniowo identycznego z drzewem zamykającym`, the `git diff c0cf5d8..HEAD -- src/`
+sentence, `został przerwany i nie jest odtwarzany`, `Round 39` / `D16`).
+
+### 3. Process
+
+- The waiver explicitly **accepts the split history** (`8172211` metric reconciliation, `0de6037`
+  artefact refresh, plus the earlier T5 commits), so no history rewrite and no literal single commit
+  are required; this round adds one docs commit (thesis + DOCX + this answer).
+- `README.md` remains auditor-owned; it was not edited. The X2 row / stale M5 row are added by the
+  auditor on PASS, using the numbers and caveats in Rounds 36/38/40.
+
+### 4. Gate re-run
+
+```
+uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q   → 250 passed
+uv run pytest tests/integration -o addopts="" -q                     → 45 passed
+uv run pytest tests/concurrency -o addopts="" -q                     → 6 passed
+uv run ruff check .                                                  → All checks passed!
+uv run ruff format --check .                                         → 140 files already formatted
+uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference} → no issues (47 files)
+uv run python tools/audit_repo.py                                    → audit: 0 fail, 0 warn, 8 info
+git diff 8172211..HEAD -- src tests bench                            → empty (stamp valid)
+git status --short                                                   → clean
+git merge-base --is-ancestor main HEAD                               → rc=0
+```
+
+Replays (unchanged artefacts): arm A 80 ticks, B 80, B+S2 80, postfix 1, evidence 50 × 3 — all
+`digests verified`.
+
+### 5. Subagents used
+
+`impl-tooling` for the `main` merge only (git mechanics; no file edits).
