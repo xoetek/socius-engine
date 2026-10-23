@@ -286,6 +286,32 @@ base URL/model/key; construct `MemorySynthesizer` with the S2 client and attach 
 pipeline (or document S2 as not enabled in this profile). Test: a fake transport asserts the S2
 request carries `Authorization: Bearer $LLM_SYSTEM2_API_KEY` and that S1 never sees that key.
 
+### Round 31 — P0-2 accepted; stateful conversation verified
+
+P0-2 is **accepted**. `4386cac` merges slice `:Event` nodes with `recent_events()` (dedupe by key,
+newest first), fixes the `WITH DISTINCT` ordering in the Cypher query, and adds the turn-level
+integration test. `test_committed_dialogue_reaches_the_next_turn` passes; `events_kept` now rises
+1 → 2 → 3 → 4 across the four dialogue turns of the 30-tick run and `events_dropped` is 0.
+
+Verification: 210 unit/contract/e2e, 45 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail,
+0 warn. Bench artefacts regenerated at `4386cac` (dirty=false), thesis tables and DOCX synced.
+
+The conversation is now genuinely stateful: Barris’s “znowu o tym samym?” is followed by Kael
+referencing the record and proposing instalments, then Barris proposing a talk after the shift at the
+tap. No monologue, no invented calendar. Plot is unresolved (no payment, no `COMPLETE_TASK`), which is
+acceptable for 30 ticks but should not be reported as task closure.
+
+Still open, unchanged since rounds 28/30:
+
+- **S2 is dead**: `llm_system2_*` is still read only by `Settings`; `MemorySynthesizer` is still
+  instantiated only in tests. A production run is System 1 only.
+- **Repair remains high**: 3/6 turns in this run needed a retry (50 %), with two
+  `E_UNKNOWN_ACTION` and one `E_TASK_ILLEGAL_TRANSITION`. The sample is too small to claim a rate,
+  but it is not the <10 % target.
+- **No like-for-like 99-tick run** with the event fix; the thesis “after” claims must stay limited to
+  the 30-tick sample.
+- Movement is still a one-tick teleport; no adjacency/travel time.
+
 ## 6. Continuous audit
 
 The active work contract for the implementing agent is [`next-gate.md`](next-gate.md): per-gate tasks, required tests and the evidence format. This document records the audit verdict; `next-gate.md` records what to do next.
