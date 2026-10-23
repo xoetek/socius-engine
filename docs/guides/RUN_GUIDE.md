@@ -158,7 +158,7 @@ The trace is append-only; use a fresh `--out` directory per run, or the live vie
 # per-tick view: agent, action, attempts, degraded, context tokens, commands
 uv run socius view traces/demo-42/trace.jsonl --tick 5
 
-# prove the trace is deterministic
+# verify the recorded digests (integrity of the log, not a regeneration of the model's decisions)
 uv run socius replay traces/demo-42/trace.jsonl --verify-checksums
 
 # invariants + trace checks

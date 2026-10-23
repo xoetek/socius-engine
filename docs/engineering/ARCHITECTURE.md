@@ -5,7 +5,7 @@
 | **Version** | 1.0 (aligned with the finalised scope) |
 | **Status** | Core milestones M0–M9 accepted; post-submission X2 in progress. Claim-by-claim code/plan/thesis gap: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) |
 | **Sources** | `docs/engineering/archive/HISTORY.md` (5-phase roadmap), thesis draft `docs/thesis/praca inzynierska Marcin Nisio.pages` (ch. 1–2), Gemini session `docs/thesis/Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` (scope decisions, 22/10/2026) |
-| **Deliverable** | `socius-engine`: headless deterministic multi-agent orchestration core with a graph SSoT, GraphRAG context injection and hybrid inference, plus CLI, reference adapter and evaluation harness |
+| **Deliverable** | `socius-engine`: headless multi-agent orchestration core with a graph SSoT, GraphRAG context injection and hybrid inference, plus CLI, reference adapter and evaluation harness. The **orchestration/commit/replay** path is deterministic; agent decisions are model-sampled (see §3.1 principle 2) |
 
 This document is the plan of record. Detailed engineering references live in four appendices (also committed as separate files, so they can be reviewed and versioned independently):
 
@@ -36,7 +36,7 @@ The thesis claim becomes testable: *a deterministic gatekeeper over an LPG SSoT 
 
 - **Python library** (`socius_engine`) — deterministic orchestrator, graph repository, GraphRAG retrieval, validation, inference **client** (no embedded engine), consistency checker.
 - **`socius` CLI** — `init-world`, `gen-world`, `run`, `replay`, `conflict-test`, `consistency-check`, `bench`, `view` (TUI).
-- **Reference environment adapter** — a deterministic zero-player village (3 agents / 2 locations for the demo; procedural up to 1 000 for scale tests) and a `NullAdapter` for tests.
+- **Reference environment adapter** — a scripted zero-player village (3 agents / 2 locations for the demo; procedural up to 1 000 for scale tests) and a `NullAdapter` for tests. The adapter is deterministic; runs driven by a real model are not.
 - **Optional thin viewer** (stretch only) — read-only trace/graph viewer consuming the WebSocket/trace stream; **not** a thesis deliverable.
 
 The integrator supplies the real environment (game engine, terminal, CI bot, Unity/Phaser bridge) behind `BaseEnvironmentAdapter`. This is the Arch/Neovim split the supervisor conversation converged on: the core owns correctness and memory; the edge owns I/O.
@@ -159,7 +159,12 @@ Priority column is the plan's assumption where the draft table is ambiguous; con
 ### 3.1 Principles
 
 1. **One writer.** Only the deterministic gatekeeper mutates the graph; LLMs emit proposals.
-2. **Determinism where it matters.** Seeded RNG streams, ordered iteration, temperature 0, static Cypher templates, replayable traces.
+2. **Determinism where it matters — and only there.** The *orchestrator* (activation, retrieval, context rendering, ordering, validation, commit, replay) is deterministic as a function of world state + events + seed. The *agents' decisions* are sampled from a model and are deliberately not reproducible. Three layers, three guarantees:
+   - **generation** — nondeterministic by design;
+   - **orchestration** — deterministic given the same world state, events and seed;
+   - **replay** — deterministic from the recorded decision log (`WN_07`).
+
+   Byte-identical output is claimed only in the `replay`/mock profile (`benchmarks/evidence/`), never for a remote provider. Seeded RNG streams, ordered iteration, static Cypher templates and replayable traces are mechanisms that constrain *ordering and commit*; they do not make agent behaviour deterministic. Never write "deterministic simulation" or "deterministic agents" — only "deterministic orchestrator", "deterministic commit path", "deterministic replay".
 3. **Truth is explicit.** World facts, agent beliefs, and model claims are different types with different promotion rules.
 4. **Bounded everything.** Context tokens, action budget, LLM calls per tick, tick wall clock, retry counts, batch size.
 5. **Edge owns I/O.** Environment, UI and transport are adapters; the core has no knowledge of a game engine.
