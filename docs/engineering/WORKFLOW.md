@@ -67,6 +67,7 @@ Each role has a project prompt template in `.pi/prompts/`:
 | Auditor | `/audit [gate]` | Verify a feature/implementer gate |
 | Auditor | `/audit-cleanup [gate]` | Verify the cleaner's chore branch |
 | Cleaner | `/cleanup [area]` | Start the post-merge cleanup review |
+| Cleaner | `/remediate [gate]` | Fix only the cleanup audit findings |
 
 Run `/reload` once after adding or changing these templates. The argument is optional; without it,
 the command uses the active gate in `TASKS.md`.
