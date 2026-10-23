@@ -27,8 +27,9 @@ Your job:
 2. Use the domain subagents for scoped work. Follow the routing table and dispatch rules below.
 3. Run the relevant tests, lint, mypy and `make audit`; provide evidence in `docs/engineering/AUDIT_ANSWERS.md`
    with claim + `file:line` + test name + command/output.
-4. Commit the feature branch. Do not merge on a PASS alone: wait for explicit human approval after the
-   architect's merge summary. Then merge/push, and let the auditor re-run the gate on `main`.
+4. Commit the feature branch and stop. Do not merge or push `main`; the architect does that after the
+   auditor's PASS and explicit human approval. If the branch is behind `main` or the architect reports
+   a conflict, sync/rebase the feature branch and hand it back.
 5. If a requirement is impossible or wrong, say so in `docs/engineering/AUDIT_ANSWERS.md`; do not silently change
    the contract.
 
