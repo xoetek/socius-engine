@@ -1,23 +1,27 @@
 # AUDIT_REPORT
 
 Gate: cleanup-X2
-Commit: eef651a017d6ee653386591c337850b6ac7288ee
-Verdict: PARTIAL
-Ready for merge: no
+Commit: 7a2108db3fc6256b49dfa227e3f0269da15e2c1a
+Verdict: PASS
+Ready for merge: yes
 Benchmark: neutral — cleanup-X2 (no re-stamp)
 Waiver: none
 
-> Cleanup audit round 1 (`/audit-cleanup cleanup-X2`), 2026-10-23. Supersedes the Round-42 report in
-> git history. Read-only audit: no `src/**`, `tests/**`, `bench/**`, `benchmarks/**`, `world/**`,
-> `scripts/**`, `Makefile`, DOCX, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or `CLEANUP_ANSWERS.md`
-> was edited. Only this file was written. Nothing was merged or pushed.
+> Cleanup audit round 2 (`/audit-cleanup cleanup-X2`), 2026-10-23. Supersedes the round-1 PARTIAL
+> report in git history. Read-only audit: no `src/**`, `tests/**`, `bench/**`, `benchmarks/**`,
+> `world/**`, `scripts/**`, `Makefile`, DOCX, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or
+> `CLEANUP_ANSWERS.md` was edited. Only this file was written. Nothing was merged or pushed.
 >
-> **Verdict.** The cleanup diff itself is safe: every changed file maps to an approved `done` TD
-> entry, every removed symbol is unreferenced, the one `bench/**` edit is identity-preserving (proven
-> by execution below), and no behavioural/API/schema/dependency/artefact/thesis/DOCX change is in it.
-> The gate is **PARTIAL, not PASS**, because (a) the chore branch no longer contains current `main`,
-> which fails `preflight` and `scripts/merge-gate.sh`, and (b) the `bench/**` change has no in-tree
-> test proving identity, which the benchmark-neutral policy requires.
+> **Verdict.** All four round-1 blockers are remediated and independently verified. The diff maps to
+> approved `done` TD entries only, every removed symbol is unreferenced, the one `bench/**` edit now
+> has an in-tree identity test that fails when the property is broken, and no
+> behavioural/API/schema/dependency/generated-artefact/thesis/DOCX change is present. The worktree is
+> clean, contains current `main`, and `preflight` is `0 fail, 0 warn`.
+
+**Phase (actual).** Cleanup audit, round 2. `TASKS.md` carries `Gate: cleanup-X2`,
+`Worktree: .worktrees/chore-x2-s2-contract`, `Branch: chore/x2-s2-contract`,
+`Lifecycle: cleanup-audit-requested` (advisory per `WORKFLOW.md` “State model”); execution state
+`CLEANUP_ANSWERS.md` → `Verdict: READY`.
 
 ---
 
@@ -25,139 +29,118 @@ Waiver: none
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/chore-x2-s2-contract` (from `TASKS.md`) |
-| Branch | `chore/x2-s2-contract` (from `TASKS.md`) |
-| Audited commit (branch HEAD) | `eef651a017d6ee653386591c337850b6ac7288ee` |
-| Cleanup code commit | `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` (`CLEANUP_ANSWERS.md` status block) |
-| Evidence commits | `032e67a`, `11b19f9` (docs only) |
-| `main` at audit start / end | `845df6f` → `9c6aa52` (main moved during the audit; see B1) |
-| Merge base | `845df6ff6df37786f839270ec0b4900dfd848e1a` |
+| Worktree | `.worktrees/chore-x2-s2-contract` |
+| Branch | `chore/x2-s2-contract` |
+| Audited commit (branch HEAD) | `7a2108db3fc6256b49dfa227e3f0269da15e2c1a` |
+| Cleanup code commit | `ead0adb4c8d2b77886ebbaf03aab78a8f6394293` |
+| Remediation commit | `5bfdbeff538dc21f0f624063487a6807c6d1073c` |
+| Evidence / status commits | `11b19f9`, `53c289b`, `7a2108d` (docs only) |
+| `main` | `99e78a594c21123290d04703b3cc178e7acb0b4c` — **contained** (`git merge-base --is-ancestor main HEAD` rc=0; merge base = `main`) |
 | `git status --porcelain` | empty at start and before this commit |
 
-`TASKS.md` has the required `Worktree:` / `Branch:` header. Its `Gate status` line reads
-`cleanup-ready`, **not** `cleanup-audit`, and it records no cleanup commit — see B3.
+`TASKS.md` has `Worktree:` / `Branch:` / `Gate:` headers, so the gate is auditable. The
+`Lifecycle` label is not treated as a heartbeat: `WORKFLOW.md` (“State model”) makes it advisory and
+delegates execution state to `CLEANUP_ANSWERS.md` (`READY`). Round-1 B3 was resolved by that policy,
+not by an edit to a status string.
 
 ## 2. Commands run (exact)
 
-Run from `.worktrees/chore-x2-s2-contract`. The in-repo `.runtime/cache` is read-only in this
-sandbox, so `make` was given `UV_CACHE_DIR=/tmp/audit-uv-cache` (the same environment workaround
-recorded in Round 42); repository content was not modified.
+Run from `.worktrees/chore-x2-s2-contract`; the in-repo `.runtime/cache` is read-only in this
+sandbox, so `make` received `UV_CACHE_DIR=/tmp/a2-uv` (environment workaround only; no repo change).
 
 | Command | Output |
 |---|---|
-| `make UV_CACHE_DIR=/tmp/audit-uv-cache audit` | `audit: 0 fail, 1 warn, 8 info` |
-| `RUFF_CACHE_DIR=/tmp/audit-ruff make UV_CACHE_DIR=/tmp/audit-uv-cache lint` | `All checks passed!` / `142 files already formatted` |
-| `MYPY_CACHE_DIR=/tmp/audit-mypy make UV_CACHE_DIR=/tmp/audit-uv-cache typecheck` | `Success: no issues found in 47 source files` |
-| `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `251 passed in 2.16s` |
-| `uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `45 passed in 13.57s` |
-| `uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed in 36.62s` |
-| `uv run pytest tests/unit -k "ab_external or synthesizer or prompt_fixes or turn"` | `28 passed, 210 deselected` |
-| `scripts/preflight.sh` (from `main`) | **`1 fail, 1 warn`** — `worktree does not contain main` (B1) |
-| `git merge-base --is-ancestor main HEAD` | rc=1 (`DOES NOT contain main`) |
-| `git diff --stat main...HEAD` | 6 files (see §3) |
+| `make UV_CACHE_DIR=/tmp/a2-uv audit` | `audit: 0 fail, 1 warn, 8 info` |
+| `RUFF_CACHE_DIR=/tmp/a2-ruff make UV_CACHE_DIR=/tmp/a2-uv lint` | `All checks passed!` / `143 files already formatted` |
+| `MYPY_CACHE_DIR=/tmp/a2-mypy make UV_CACHE_DIR=/tmp/a2-uv typecheck` | `Success: no issues found in 47 source files` |
+| `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `252 passed in 2.17s` |
+| `uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `45 passed in 13.66s` |
+| `uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed in 26.26s` |
+| `uv run pytest tests/unit -k "ab_external or synthesizer or prompt_fixes or turn"` | `29 passed, 210 deselected` |
+| `scripts/preflight.sh` (from `main`) | `OK worktree contains main`; `0 fail, 0 warn` |
+| `git merge-base --is-ancestor main HEAD` | rc=0 |
+| `git diff --stat main...HEAD` | 7 files (see §3) |
 | `git diff main...HEAD -- src \| grep '^+'` | only `+from uuid import uuid4` |
-| `rg -nw "build_turn\|_turn_id\|_unused\|fallback_decision\|build_messages\|context_tokens_of"` over repo | no code hits (only TD/answers prose) |
-| `git merge-base --is-ancestor 8172211 HEAD` | rc=0 (artefact stamp is an ancestor) |
-| `sha256sum "docs/thesis/… .docx"` vs `git show main:…` | both `49140a76d730de276d804658e40fb2e710aacdbc28955329a7d6309c1512c440` |
+| `git diff --name-only main...HEAD -- benchmarks traces world docs/thesis pyproject.toml uv.lock .github Makefile scripts` | empty |
+| `git merge-base --is-ancestor 8172211 HEAD` | rc=0 (benchmark stamp is an ancestor) |
+| `shasum -a 256` DOCX vs `git show main:…docx` | both `49140a76d730de276d804658e40fb2e710aacdbc28955329a7d6309c1512c440` |
 
-Notes:
-
-- The first `tests/integration` run hit `ConnectionRefusedError` in 44 fixtures while Neo4j was not
-  yet reachable; the immediate re-run (same command) was `45 passed`. The transient failure is a
-  cold-start/Testcontainers artefact, not a branch finding.
-- The single `audit` WARN is the TD-010 DOCX mtime artefact: the DOCX bytes are identical to `main`
-  (`sha256 49140a76…`). The two bench rows are INFO
-  (`benchmark-neutral cleanup since 8172211…`), not FAIL — the TD-013 policy is in effect.
+The single `audit` WARN is the TD-010 DOCX mtime artefact (bytes identical to `main`; the same audit
+run from `main` is `0 fail, 0 warn`). The two bench rows are INFO —
+`benchmark-neutral cleanup since 8172211…` — under the TD-013 policy, not FAIL.
 
 ## 3. Diff scope and TD mapping
 
-`git diff main...HEAD --numstat`:
+`git diff --name-only main...HEAD`:
 
 | File | Change | Approved TD item |
 |---|---|---|
-| `src/socius_engine/orchestrator/synthesizer.py` | 1+/24− — removes `_turn_id`, `build_turn`, `_unused`, `MemorySynthesizer._validator`, `ValidatedTurn`/`UUID`/`GrammarValidator` imports | **TD-001**, **TD-012** (`done`) |
-| `src/socius_engine/orchestrator/turn.py` | 0+/23− — removes `fallback_decision`, module-level `build_messages`, `context_tokens_of`, `WaitAction` import | **TD-002** (`done`) |
-| `bench/ab_external.py:355` | 1+/1− — `_assemble` loop `("ab-armB-final","ab-armB-s2-final",ARM_B_DIR,ARM_B_S2_DIR)` → `(ARM_B_DIR,ARM_B_S2_DIR)` | **TD-003** (`done`) |
-| `tests/unit/test_ab_external.py` (new, 69 lines) | `test_restamp_changes_only_the_digest` (`:48`) | **TD-004** (`done`) |
-| `docs/engineering/TECH_DEBT.md` | register created/updated, TD-001–016 + decisions | Cleaner-owned record (allowed) |
-| `docs/engineering/CLEANUP_ANSWERS.md` | scope, decisions, commands, handoff | Cleaner-owned evidence (allowed) |
+| `src/socius_engine/orchestrator/synthesizer.py` | 1+/24− — removes `_turn_id`, `build_turn`, `_unused`, `MemorySynthesizer._validator`, stale imports | **TD-001**, **TD-012** (`done`) |
+| `src/socius_engine/orchestrator/turn.py` | 0+/23− — removes `fallback_decision`, `build_messages`, `context_tokens_of`, stale `WaitAction` import | **TD-002** (`done`) |
+| `bench/ab_external.py:355` | 1+/1− — `_assemble` loop `a,b,a,b` → `(ARM_B_DIR, ARM_B_S2_DIR)` | **TD-003** (`done`) |
+| `tests/unit/test_ab_external.py` | +178 total; additive `test_restamp_changes_only_the_digest` (`:57`) and `test_assemble_preserves_output_after_the_loop_dedupe` (`:143`) | **TD-004**, **TD-003** (`done`) |
+| `docs/engineering/TECH_DEBT.md` | register + TD-003 evidence extended with the identity test | Cleaner-owned record (allowed) |
+| `docs/engineering/CLEANUP_ANSWERS.md` | scope, decisions, commands, remediation table, handoff | Cleaner-owned evidence (allowed) |
+| `docs/engineering/AUDIT_REPORT.md` | the branch-side round-1 report | **Auditor-owned** (not a cleaner change; merge-gate metadata delta) |
 
-No other file is in the diff: no `docs/thesis/**`, no DOCX, no `benchmarks/**`, `traces/**`,
-`world/**`, `scripts/**`, `pyproject.toml`, `.github/**`, `Makefile`, `TASKS.md`, `BACKLOG.md`,
-`AUDIT_ANSWERS.md`. Removed lines are ≥ all `src` changes; the only added `src` line is an import
-(`from uuid import uuid4`, replacing `from uuid import UUID, uuid4`).
+No `docs/thesis/**`, DOCX, `benchmarks/**`, `traces/**`, `world/**`, `scripts/**`,
+`pyproject.toml`/lock, `.github/**`, `Makefile`, `TASKS.md`, `BACKLOG.md` or `AUDIT_ANSWERS.md`
+change. `src` additions are an import line only (`from uuid import uuid4`, replacing
+`from uuid import UUID, uuid4`).
 
 ## 4. Evidence by TD item
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| **TD-001** `build_turn`/`_turn_id`/`_unused` | **PASS** | `src/…/synthesizer.py:284` (`validated_actions_for`) is the live path and is untouched; repo-wide `rg -w` finds no code caller, no `getattr`-style dynamic use; `__all__` (`synthesizer.py:29`) unchanged. Guard is call-graph evidence + full suites (251/45/6 green), not a behavioural test — dead code cannot have one. |
-| **TD-002** `fallback_decision`/`build_messages`/`context_tokens_of` | **PASS** | `src/…/turn.py:82` (`normalise_decision_payload`), `:37` `__all__` unchanged; no callers anywhere; degradation path returns an `AgentTurnReport` and is covered by the passing suites. |
-| **TD-012** `_validator` | **PASS** | No `_validator` reader in `src/`, `tests/`, `bench/`; S2 validation still via module-level `validate_system2_proposal` (`synthesizer.py:73`) and `test_synthesizer.py` passes. |
-| **TD-003** `_assemble` dedupe | **PARTIAL** | `bench/ab_external.py:355`; constants `:71-72` show `ARM_B_DIR == "ab-armB-final"`, `ARM_B_S2_DIR == "ab-armB-s2-final"`, so the old tuple was `a,b,a,b` → now `a,b`. Identity proven **by execution** in a `/tmp` copy with real recompute: `_recompute_arm_metrics` is idempotent (`1st==2nd: True`) and old-sequence vs `_assemble` produced byte-identical `ab-summary.json`, `ab-armB-final/summary.json`, `ab-armB-s2-final/summary.json` (all three hashes equal). **But no test in the tree covers `_assemble`/`_recompute_arm_metrics`** (`rg "_assemble" tests` → only `_restamp_trace` is imported) → B2. |
-| **TD-004** `_restamp_trace` test | **PASS** | `tests/unit/test_ab_external.py:48`; passes unmutated; fails under two injected regressions: (mut A) restamp does not recompute → `assert 1 == 0` at `:55`; (mut B) digest recomputed but nested `error_detail` clobbered → assertion at `:59`. So it fails if the checksum-only guarantee is removed. |
+| **TD-001** `build_turn`/`_turn_id`/`_unused` | **PASS** | `synthesizer.py:284` (`validated_actions_for`) is the live commit path and is untouched; `__all__` (`:30`) unchanged; repo-wide `rg -w` finds no caller (no `getattr`-style dynamic use); 252/45/6 suites green. Dead code is guarded by the call-graph proof, not by a behavioural test. |
+| **TD-002** `fallback_decision`/`build_messages`/`context_tokens_of` | **PASS** | `turn.py:82` (`normalise_decision_payload`), `__all__:37` unchanged; no callers in `src/`, `tests/`, `bench/`; degradation path returns an `AgentTurnReport` and is covered by the passing suites. |
+| **TD-012** `MemorySynthesizer._validator` | **PASS** | no `_validator` reader; S2 validation still `validate_system2_proposal` (`synthesizer.py:73`); `test_synthesizer.py` green. |
+| **TD-003** `_assemble` dedupe | **PASS** | `bench/ab_external.py:355`; constants `:71-72` show the old tuple duplicated the same two strings. New `tests/unit/test_ab_external.py:143` runs the old 4-entry sequence on one temp base and `_assemble` on another with a shared valid trace, then asserts equal summaries, **byte-identical** `ab-summary.json` and arm `summary.json`, and that stale metrics were refreshed. Mutation-verified: replacing `_recompute_arm_metrics` with a no-op → `KeyError`/fail at `:169`; making it non-idempotent (old 4 calls vs new 2) → `assert` fail at `:169`; unmutated → 2 passed. Test writes only to `tmp_path`; tracked artefacts untouched. |
+| **TD-004** `_restamp_trace` | **PASS** | `tests/unit/test_ab_external.py:57`; passes unmutated and fails under injected regressions (restamp that does not recompute → fail; digest recomputed but nested `error_detail` clobbered → fail). The B4 wording is corrected: the test asserts unchanged **bytes**, and the comment no longer claims the file is not rewritten. |
+| Register accuracy | **PASS** | `TECH_DEBT.md:13` now cites the identity test in TD-003 evidence; TD-001–004/012 are the approved `done` items. |
 
-## 5. Behavioural / API / schema / dependency / artefact checks
+## 5. Round-1 blocker closure
+
+| Round-1 blocker | Status | Verification |
+|---|---|---|
+| **B1** branch not synced with `main` | **CLOSED** | `main` (`99e78a5`) is an ancestor of HEAD; `main...HEAD` is the cleanup diff only; `preflight` from `main`: `OK worktree contains main`, `0 fail, 0 warn`. |
+| **B2** no test for the `bench/**` change | **CLOSED** | `test_assemble_preserves_output_after_the_loop_dedupe` exists and is mutation-verified (§4); `WORKFLOW.md` neutral-cleanup criterion is now met. |
+| **B3** gate not formally open | **CLOSED by policy** | `TASKS.md` carries `Gate:` / `Lifecycle: cleanup-audit-requested` and delegates execution status to `CLEANUP_ANSWERS.md` (`Verdict: READY`); `WORKFLOW.md` “State model” makes `Lifecycle` advisory. No stale handoff remains. |
+| **B4** evidence inaccuracies | **CLOSED** | Format count now `143` (verified: `143 files already formatted`); restamp wording states the bytes are unchanged; the dedupe claim cites the new `_assemble` test. |
+
+No new scope was added by the remediation: `git diff 89f568b..HEAD -- src bench` is empty (the only
+new code is the additive test), and TD-014/TD-015/TD-011/TD-005/TD-008/TD-009 remain untackled.
+
+## 6. Behavioural / API / schema / dependency / artefact checks
 
 | Check | Result |
 |---|---|
-| Behavioural `src` change | **None.** `src` diff is deletions plus one import line. `validated_actions_for`, `validate_system2_proposal`, `maybe_spawn`, `normalise_decision_payload` all present; suites green. |
-| Public API change | **None.** `turn.__all__` (`:37`) and `synthesizer.__all__` (`:29`) unchanged; removed names were unexported and unreferenced. |
+| Behavioural `src` change | **None.** Deletions plus one import line; live S2/repair/truncation/degradation paths intact; suites green. |
+| Public API change | **None.** `turn.__all__:37` and `synthesizer.__all__:30` unchanged; removed names were unexported and unreferenced. |
 | Schema / domain change | **None.** `src/socius_engine/domain/**` not in the diff; digests, `TickReport`, `RejectedAttempt` untouched. |
-| Dependency change | **None.** `pyproject.toml` / lock not in the diff; TD-008 upgrade stays a candidate for its own gate. |
-| Generated artefacts | **None.** `benchmarks/results/external/ab-summary.json` unchanged; stamp `8172211` is an ancestor of HEAD; `audit` reports the bench rows as benchmark-neutral INFO. `_assemble` was exercised only in `/tmp` copies, never on the tracked tree. |
-| Thesis / DOCX | **None.** No `docs/thesis` change; DOCX sha256 identical to `main`. The audit WARN is the TD-010 mtime artefact. |
-| Waiver | **None** in `TASKS.md`; the cleaner claims none. Benchmark-neutral policy applies instead of a waiver. |
-| Parked work implemented early | **None.** D15/D16/D18/D19, TD-005/TD-008/TD-009/TD-011/TD-014/TD-015 are recorded, not implemented; scope stayed inside the cleanup. |
+| Dependency change | **None.** `pyproject.toml`/lock not in the diff; TD-008 stays a candidate for its own gate. |
+| Generated artefacts | **None.** `benchmarks/results/external/ab-summary.json` unchanged; stamp `8172211` is an ancestor; audit reports the bench rows as benchmark-neutral INFO; the new test runs only on `tmp_path`. |
+| Thesis / DOCX | **None.** No `docs/thesis` change; DOCX sha256 identical to `main`. The WARN is the TD-010 environment-only mtime artefact. |
+| Waiver | **None** recorded; benchmark-neutral policy applies (no waiver, no re-stamp). |
+| Parked work implemented early | **None.** D15/D16/D18/D19 and TD-005/008/009/011/014/015 are recorded, not implemented. |
 
-## 6. Blockers
+## 7. Blockers
 
-**B1 — branch is not synced with current `main` (hard, process).** `main` advanced from `845df6f`
-to `9c6aa52` after the cleaner's last merge (`169262b`). `git merge-base --is-ancestor main HEAD`
-fails; `scripts/preflight.sh` run from `main` reports `FAIL worktree does not contain main`. The
-main-side delta is `.pi/prompts/cleaner/remediate.md`, `.pi/roles/cleaner.md`, `scripts/role.sh`,
-`docs/engineering/WORKFLOW.md`; `scripts/merge-gate.sh` tolerates only
-`scripts/(merge-gate|preflight).sh`, `docs/engineering/WORKFLOW.md`, `.vscode/tasks.json`, so the
-gate would exit 1 with “branch does not contain current main; merge/rebase main first”.
+None.
 
-**B2 — the `bench/**` change has no in-tree identity test (gate criterion).** `WORKFLOW.md`
-(“Benchmark-neutral cleanup”) requires that “any `bench/**` change has a test proving
-identity/output preservation”. The diff changes `bench/ab_external.py:355`, but the added test covers
-`_restamp_trace` — a function this diff does not modify — not `_assemble`. The cleaner's rationale
-calls it “the analogous rewrite”; analogous is not a proof. (The auditor's execution proof in §4
-confirms the output is identical, so the risk is low, but the criterion is unmet by the tree.)
+## 8. Required remediation for this gate
 
-**B3 — the gate is not formally open.** `TASKS.md` still reads `Gate status: cleanup-ready` and does
-not record the cleanup commit. `WORKFLOW.md` step 7: the architect sets `Gate status: cleanup-audit`
-and records the commit before the auditor verifies.
+None. Notes for the architect:
 
-**B4 — evidence inaccuracies in `CLEANUP_ANSWERS.md` (must be corrected, not blocking on merit).**
-1. “`141 files already formatted`” — the audited tree reports `142`; the merged-main
-   `scripts/prepare-worktree-sandbox.py` is the extra file, so the number is stale for this tree.
-2. “a second pass is a no-op and does not rewrite the file” — `_restamp_trace` always calls
-   `write_text`; the test proves the **bytes** are unchanged, not that the file is untouched.
-3. “`tests/unit/test_ab_external.py` covers the analogous rewrite being a no-op” — it covers
-   `_restamp_trace`, not `_recompute_arm_metrics` (that is B2).
+- Only `docs/engineering/AUDIT_REPORT.md` changes after the audited commit `7a2108d`; that is the
+  metadata delta `scripts/merge-gate.sh` allows. If `main` advances again before the merge, re-sync
+  the chore branch and re-run `preflight`/`audit` (normal gate hygiene, not a finding).
+- No README change is required: the X2 row (`README.md:42`) already states the accepted numbers, and
+  a cleanup gate adds no new status row.
+- The cleanup deliverables remain as recorded: TD-001/002/003/004/012 `done`; TD-014/TD-015 and
+  TD-011 are architect propositions, not implemented here.
 
-## 7. Required remediation for this gate
-
-1. **Sync the chore branch with `main`**: `git -C .worktrees/chore-x2-s2-contract merge main`, resolve
-   conflicts if any, then re-run `make audit`, `ruff`, `mypy --strict`, unit/contract/e2e,
-   integration and concurrency and confirm `git merge-base --is-ancestor main HEAD` succeeds and
-   `scripts/preflight.sh` is `0 fail`. Then request the re-audit.
-2. **Cover the `bench/**` change**: add a test (e.g.
-   `tests/unit/test_ab_external.py::test_assemble_preserves_output`) that runs the old 4-entry
-   sequence and `_assemble` on two temp copies of a fixture base and asserts identical arm summaries
-   and `ab-summary.json`; or revert TD-003 to `candidate`. Do not touch `benchmarks/results/**`.
-3. **Architect**: set `Gate status: cleanup-audit` in `TASKS.md` and record the cleanup commit
-   (`ead0adb`) plus the audited tree (`eef651a`), then re-request the audit.
-4. **Cleaner**: correct the three statements in `CLEANUP_ANSWERS.md` listed in B4.
-
-No README change is required: the X2 status row (`README.md:42`) is already present and states the
-accepted numbers, and a cleanup gate adds no new status row. No new scope is authorized; D15/D16 and
-TD-014/TD-015 remain parked.
-
-## 8. Scope and conduct check
+## 9. Scope and conduct check
 
 - Only `docs/engineering/AUDIT_REPORT.md` was written; no source, test, bench, benchmark, world,
   script, Makefile, DOCX, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or `CLEANUP_ANSWERS.md` edit.
