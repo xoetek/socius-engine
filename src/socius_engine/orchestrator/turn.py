@@ -20,7 +20,6 @@ from ..domain import (
     CognitiveState,
     RejectedAttempt,
     TurnRejected,
-    WaitAction,
     summarise_payload,
 )
 from ..graph.retriever import GraphRAGRetriever
@@ -565,25 +564,3 @@ class TurnRunner:
             graph_version_after=committed.outcome.graph_version_after,
             command=command,
         )
-
-    def fallback_decision(self, agent_id: str, tick_id: int, context_id: UUID) -> AgentDecision:
-        return AgentDecision(
-            decision_id=uuid4(),
-            session_id=self.session_id,
-            tick_id=tick_id,
-            agent_id=agent_id,
-            context_id=context_id,
-            action=WaitAction(type="WAIT", duration_ticks=1, rationale="fallback"),
-            rationale="fallback",
-        )
-
-
-def build_messages(built_text: str) -> list[dict[str, str]]:
-    return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": built_text},
-    ]
-
-
-def context_tokens_of(ctx: GraphContext) -> int:
-    return len(ctx.nodes)
