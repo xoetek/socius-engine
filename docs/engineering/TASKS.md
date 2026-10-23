@@ -8,7 +8,7 @@ Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-the
 
 Worktree: .worktrees/x2-s2-contract
 Branch: feature/x2-s2-contract
-Gate status: audit-pending
+Gate status: audit-failed — remediation required
 
 ---
 
