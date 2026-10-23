@@ -36,11 +36,11 @@ scripts/role.sh cleaner .worktrees/chore-cleanup
 The VSCode tasks mirror this:
 
 ```text
-Terminal → Run Task → workflow: start 3 roles   # architect + implementer + auditor
-                   → workflow: architect
-                   → workflow: implementer
-                   → workflow: auditor
-                   → workflow: cleaner        # only after merge
+Terminal → Run Task → start 3 roles   # architect + implementer + auditor
+                   → architect
+                   → implementer
+                   → auditor
+                   → cleaner          # only after merge
 ```
 
 `implementer` and `cleaner` ask for their worktree path; `architect` and `auditor` default to the

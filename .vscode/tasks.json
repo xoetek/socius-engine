@@ -16,7 +16,7 @@
   ],
   "tasks": [
     {
-      "label": "workflow: start 3 roles",
+      "label": "start 3 roles",
       "detail": "Architect + implementer + auditor in separate terminals",
       "dependsOrder": "parallel",
       "dependsOn": [
@@ -27,7 +27,7 @@
       "problemMatcher": []
     },
     {
-      "label": "workflow: architect",
+      "label": "architect",
       "detail": "Planning/roadmap session; writes docs only",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
@@ -45,7 +45,7 @@
       "problemMatcher": []
     },
     {
-      "label": "workflow: implementer",
+      "label": "implementer",
       "detail": "Feature worktree; code/tests and AUDIT_ANSWERS.md",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
@@ -64,7 +64,7 @@
       "problemMatcher": []
     },
     {
-      "label": "workflow: auditor",
+      "label": "auditor",
       "detail": "Read-only verification; writes AUDIT_REPORT.md",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
@@ -82,7 +82,7 @@
       "problemMatcher": []
     },
     {
-      "label": "workflow: cleaner",
+      "label": "cleaner",
       "detail": "Post-merge cleanup; ask questions before edits",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/role.sh",
