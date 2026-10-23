@@ -18,7 +18,13 @@ command -v codesign >/dev/null
 cat > "$work/notify.applescript" <<'APPLESCRIPT'
 on run argv
   if (count of argv) < 2 then return
-  display notification (item 2 of argv) with title (item 1 of argv)
+  set soundName to ""
+  if (count of argv) >= 3 then set soundName to item 3 of argv
+  if soundName is "" then
+    display notification (item 2 of argv) with title (item 1 of argv)
+  else
+    display notification (item 2 of argv) with title (item 1 of argv) sound name soundName
+  end if
 end run
 APPLESCRIPT
 

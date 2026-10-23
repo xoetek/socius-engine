@@ -21,10 +21,10 @@ const MESSAGES: Record<string, string> = {
 };
 
 const SOUNDS: Record<string, string> = {
-  architect: "Glass.aiff",
-  implementer: "Ping.aiff",
-  auditor: "Funk.aiff",
-  cleaner: "Pop.aiff",
+  architect: "Glass",
+  implementer: "Ping",
+  auditor: "Funk",
+  cleaner: "Pop",
 };
 
 function terminalNotify(title: string, body: string): void {
@@ -36,18 +36,6 @@ function appleScriptString(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 }
 
-function soundNotify(role: string): void {
-  if (process.env.PI_ROLE_SOUND === "0") return;
-  if (process.platform === "darwin") {
-    const sound = SOUNDS[role] ?? "Glass.aiff";
-    execFile("afplay", [`/System/Library/Sounds/${sound}`], () => {
-      // Sound is best-effort; never affect the session.
-    });
-  } else {
-    // Terminal bell fallback on platforms without afplay.
-    process.stdout.write("\x07");
-  }
-}
 
 const DEFAULT_NATIVE_NOTIFIER = join(
   homedir(),
@@ -60,58 +48,67 @@ const NOTIFIER_CANDIDATES = [
   "terminal-notifier",
 ];
 
-function osascriptNotify(title: string, body: string): void {
+function osascriptNotify(title: string, body: string, sound: string | null): void {
+  const soundClause = sound ? ` sound name \"${appleScriptString(sound)}\"` : "";
   const script = [
     "display notification",
     `\"${appleScriptString(body)}\"`,
     "with title",
-    `\"${appleScriptString(title)}\"`,
+    `\"${appleScriptString(title)}\"${soundClause}`,
   ].join(" ");
   execFile("osascript", ["-e", script], () => {
     // Notifications are best-effort; never affect the session.
   });
 }
 
-function appletNotify(title: string, body: string, onFailure: () => void): void {
-  execFile("osascript", [DEFAULT_APPLET, title, body], (error) => {
+function appletNotify(
+  title: string,
+  body: string,
+  sound: string | null,
+  onFailure: () => void,
+): void {
+  execFile("osascript", [DEFAULT_APPLET, title, body, sound ?? ""], (error) => {
     if (error) onFailure();
   });
 }
 
-function terminalNotifierNotify(title: string, body: string): void {
+function terminalNotifierNotify(title: string, body: string, sound: string | null): void {
   const notifier =
     process.env.PI_TERMINAL_NOTIFIER ||
     NOTIFIER_CANDIDATES.find((candidate) => existsSync(candidate)) ||
     "terminal-notifier";
-  execFile(notifier, ["-title", title, "-message", body], (error) => {
-    if (error) osascriptNotify(title, body);
+  const args = ["-title", title, "-message", body];
+  if (sound) args.push("-sound", sound);
+  execFile(notifier, args, (error) => {
+    if (error) osascriptNotify(title, body, sound);
   });
 }
 
-function desktopNotify(title: string, body: string): void {
+function desktopNotify(title: string, body: string, sound: string | null): void {
   if (process.platform !== "darwin") return;
 
   // Preferred: a custom copy of terminal-notifier.app with our icon and bundle id.
   // If macOS has not authorized that bundle, fall through to the applet before the
   // default terminal-notifier/osascript path.
   if (existsSync(DEFAULT_NATIVE_NOTIFIER)) {
-    execFile(
-      DEFAULT_NATIVE_NOTIFIER,
-      ["-title", title, "-message", body],
-      (error) => {
-        if (!error) return;
-        if (existsSync(DEFAULT_APPLET)) appletNotify(title, body, () => terminalNotifierNotify(title, body));
-        else terminalNotifierNotify(title, body);
-      },
-    );
+    const args = ["-title", title, "-message", body];
+    if (sound) args.push("-sound", sound);
+    execFile(DEFAULT_NATIVE_NOTIFIER, args, (error) => {
+      if (!error) return;
+      if (existsSync(DEFAULT_APPLET)) {
+        appletNotify(title, body, sound, () => terminalNotifierNotify(title, body, sound));
+      } else {
+        terminalNotifierNotify(title, body, sound);
+      }
+    });
     return;
   }
 
   if (existsSync(DEFAULT_APPLET)) {
-    appletNotify(title, body, () => terminalNotifierNotify(title, body));
+    appletNotify(title, body, sound, () => terminalNotifierNotify(title, body, sound));
     return;
   }
-  terminalNotifierNotify(title, body);
+  terminalNotifierNotify(title, body, sound);
 }
 
 export default function (pi: ExtensionAPI) {
@@ -126,7 +123,7 @@ export default function (pi: ExtensionAPI) {
     const title = `socius-engine: ${role}`;
     ctx.ui.notify(`${role}: ${body}`, "info");
     terminalNotify(title, body);
-    soundNotify(role);
-    desktopNotify(title, body);
+    const sound = process.env.PI_ROLE_SOUND === "0" ? null : (SOUNDS[role] ?? "Glass");
+    desktopNotify(title, body, sound);
   });
 }
