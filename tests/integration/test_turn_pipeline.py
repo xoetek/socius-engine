@@ -514,7 +514,7 @@ async def test_committed_dialogue_reaches_the_next_turn(seeded, tmp_path):
         },
         ensure_ascii=False,
     )
-    runner, repo = _runner(seeded, [spoken], tmp_path)
+    runner, _repo = _runner(seeded, [spoken], tmp_path)
     first = await runner.run("kael", 0)
     assert first.report.degraded is False, first.report.errors
 
