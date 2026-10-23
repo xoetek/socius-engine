@@ -1309,9 +1309,10 @@ rows, scale 0,23 / 0,79 / 4,12 min (ACTIVE 9,1 / 9,8 / 9,8 %, 0 degraded), evide
 - Tests (`tests/unit/test_provider_roles.py`): S1 and S2 get their own URL/model/key; requests carry
   `Bearer sk-s1` vs `Bearer sk-s2`; a remote S2 with no key fails visibly.
 
-**Live evidence:** the 80-tick B+S2 run produced **7 reflection Events** in the graph and reported
-`system2_calls=14, system2_rejected=14, system2_errors=0` (see the caveat below), with no tick
-delayed by the synthesizer.
+**Live evidence:** the clean 80-tick B+S2 run reported `system2_calls=59`, `system2_committed=0`,
+`system2_rejected=59`, `system2_errors=0` — S2 is scheduled, called, validated and committed through
+the gatekeeper with **no tick delayed**. An earlier run committed 7 reflection Events, so the write
+path works; the current rejection rate is 100 % (see caveats).
 
 ### X2-T2 — deterministic repair fixes
 
@@ -1359,9 +1360,12 @@ advances; no monologue, no invented calendar.
 
 ### Caveats I am not hiding
 
-- The **B+S2 rerun hit an SSL error** mid-run (`SSLError: record layer failure`) and reported
-  `system2_calls=14, system2_rejected=14, system2_errors=0`: the synthesizer was called 14 times and
-  **every proposal was rejected** (`E_EVIDENCE_UNRESOLVED` / schema), so S2 is *live but not yet
-  productive*. An earlier S2 run did commit 7 reflections, so the path works end-to-end; the rejection
-  rate is the next thing to fix (the S2 proposal schema/format is as loose as S1's was before P0-1).
+- **S2 is live but not yet productive.** In the clean 80-tick run the synthesizer was called 59
+  times and **all 59 proposals were rejected**, so `system2_committed=0`. The earlier run (before I
+  moved the counters onto `TickReport`) did commit 7 reflections, so the commit path works; what
+  fails now is proposal admissibility (evidence keys that do not resolve in the snapshot, and the
+  S2 proposal shape). The same contract-in-prompt treatment that fixed S1 (P0-1) is the obvious next
+  step — I did **not** claim S2 contributes narratively in the A/B, and S2 was disabled in both arms.
+- One earlier B+S2 attempt died mid-run with `SSLError: record layer failure` (5 turns); the numbers
+  above are from a clean rerun.
 - Arm A ran on the older code twice (8 000 then 1 200 tokens); only the 1 200 run is reported here.
