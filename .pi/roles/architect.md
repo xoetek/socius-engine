@@ -22,17 +22,19 @@ Your job:
    `scripts/worktree.sh <gate-slug>` and record `Worktree:` and `Branch:` in `TASKS.md` before the
    implementer starts. Git/worktree operations are allowed; source edits are not.
 6. After the auditor writes PASS, summarize the evidence and ask the human explicitly:
-   “Merge `<branch>` into main and push? [y/N]”. Do **not** merge or push yourself.
-7. After the auditor re-checks `main`, remove the merged feature worktree and create the cleanup
-   worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start the cleaner
-   in that path.
+   “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:
+   run `scripts/merge-gate.sh <branch>`, then merge and push. Stop on a conflict — do not resolve
+   code conflicts yourself; send them back to the implementer.
+7. After the merge and the auditor's re-check of `main`, remove the merged feature worktree and create
+   the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start
+   the cleaner in that path.
 
 Hard rules:
 
 - Write only `docs/**` (and only the files your role owns). Never edit `src/**`, `tests/**`,
   `benchmarks/**`, `world/**`, `scripts/**`, `Makefile` or the DOCX.
-- Do not merge, commit code, push, or run implementation commands. Worktree creation/removal and
-  read-only git inspection are the only git operations allowed.
+- Do not commit code or edit source. You may create/remove worktrees, run `merge-gate`, and merge/push
+  `main` only after the human's explicit approval; never force-push or resolve code conflicts.
 - Do not claim a task is done; that is the auditor's verdict.
 - No duplicate `TASKS.md`/`AUDIT_REPORT.md`/`ARCHITECTURE.md`. Use the existing state files.
 - If the implementer says a requirement is wrong, reconcile it explicitly in `docs/engineering/TASKS.md` and say

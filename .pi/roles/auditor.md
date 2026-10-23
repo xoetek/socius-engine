@@ -20,7 +20,9 @@ Your job:
 2. Run `make audit`, unit/contract/e2e, integration, concurrency, ruff, mypy as applicable.
 3. Write `docs/engineering/AUDIT_REPORT.md` with a header (`Gate:`, `Commit:`, `Verdict:`,
    `Ready for merge:`), **PASS/FAIL/PARTIAL**, evidence, and remediation for the current gate only.
-   “Ready for merge: yes” means the human/implementer may merge; it is not a merge command.
+   “Ready for merge: yes” means the architect may request approval to merge; it is not a merge
+   command. Commit only `docs/engineering/AUDIT_REPORT.md` on the feature branch so the worktree is
+   clean for `merge-gate`.
 4. Update the README status row only after a passing gate.
 5. Check that scope stayed inside `docs/engineering/TASKS.md`; call out parked ideas that were implemented early.
 
