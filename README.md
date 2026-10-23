@@ -34,7 +34,7 @@ The optional viewer is a read-only trace consumer, not a thesis deliverable.
 | M2 | event queue, tick engine, activation, trace, CLI `db`/`init-world`/`run`, `NullAdapter` | done |
 | M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | done (6×20 race + integration green vs Neo4j) |
 | M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; 31 unit tests; `docs/next-gate.md` Round 10 |
-| M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | done — T1–T5 green; 35 integration tests; `docs/next-gate.md` Round 13 |
+| M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | pipeline done — T1–T5 green; synthesizer unit-tested but **not wired into `socius run`**; `llm_system2_*` is dead configuration until X2-T1 closes |
 | M6 | selective activation (persisted think clock, scored signals, staggered anti-starvation), batched inference wired into the tick, `gen-world` + `bench/scale.py`, CI jobs for integration/concurrency/audit | done — 1 000×100 in 245 s @ 10.9 % ACTIVE (mock inference); all CI jobs green |
 | M7 | `ScriptedAdapter` reference world, `socius replay` (digest-verified), `socius view` (text), deterministic 50-tick evidence (`benchmarks/evidence/`, 3 runs identical), CLI/Makefile parity | done — 50-tick evidence on the reference world (24 SPEAK, task lifecycle, MOVE) ×3 identical; `docs/next-gate.md` Round 18 |
 | M8 | `socius consistency-check` (C01–C14), vector/full baselines, benchmark matrix (30 runs + 40 ablation rows, tracked + stamped), thesis tables 4.3–4.6 and ch. 5 | done — T4 blocked and documented (no provider/GPU; WN_01/02 unverified) |
@@ -44,8 +44,7 @@ See [`docs/implementation-audit.md`](docs/implementation-audit.md) for the claim
 between this tree and the thesis, and [`docs/implementation-plan.md`](docs/implementation-plan.md)
 for the target.
 
-**Current work contract:** [`docs/next-gate.md`](docs/next-gate.md) — the open gate, its acceptance
-tests and evidence format. Findings from the first real-provider run are in
+**Current work contract:** [`docs/next-gate.md`](docs/next-gate.md) — **X2 (active)**: wire the S2 narrator, fix the deterministic repair causes, and run the 80-tick A/B. Its acceptance tests and evidence format are binding. Findings from the first real-provider run are in
 [`docs/prompt-fixes.md`](docs/prompt-fixes.md). Milestones are considered done only when that file's criteria are green.
 
 **Known deviation:** a single `neo4j` admin user is used for reads/writes/migrations today; the

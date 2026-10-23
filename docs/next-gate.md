@@ -4,9 +4,110 @@ This file is the work contract between the implementing agent and the independen
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate, README table updated in it.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. Open engineering findings from the real-provider run: **`docs/prompt-fixes.md`** (P0: schema in `json_object`, event recency, time grounding; P1: speech loop, task closure). Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). Open engineering findings from the real-provider runs: **S2 dead configuration**, **repair rate**, and the missing like-for-like A/B. Active gate: **X2**. Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived.
 
 ---
+
+# X2 (active) — wire the narrator, reduce repair, run the 80-tick A/B
+
+Baseline: `b919341` (P0-2 fix + regenerated artefacts). Current verification: 210 unit/contract/e2e,
+45 integration, 6 concurrency; ruff/mypy clean; `audit` 0 fail. The 30-tick stateful run is
+directional only: 6 turns, 0 degraded, **3/6 repaired**, `events_kept` 1→2→3→4.
+
+Do not add frontends, coordinates, movement adjacency, economy/TRANSFER, or fine-tuning in this gate.
+Those are out of scope; changing them invalidates the A/B.
+
+## X2-T1. System 2 must actually run (separate from the A/B)
+
+Today `llm_system2_base_url` / `llm_system2_model_alias` / `llm_system2_api_key` are read only by
+`Settings`, and `MemorySynthesizer` is instantiated only in `tests/unit/test_synthesizer.py`.
+`socius run` is System 1 only. This is dead configuration, not an optional feature.
+
+- Add one provider factory, e.g. `build_inference(settings, role: Literal["s1","s2"])`, selecting
+  the matching base URL, model alias and key. S1 and S2 must never share a key by accident.
+- Construct `MemorySynthesizer` with the S2 client in the `socius run` path and schedule it from the
+  tick loop (`maybe_spawn`, cadence 10 ticks / facts threshold). It must never block the tick.
+- Keep the existing policy: S2 proposals go through `validate_system2_proposal` and the gatekeeper;
+  no `TRUTH_FACT` write path. Use the S2 context budget (3 200), not the S1 1 200 budget.
+- Record `system2_calls`, `system2_committed`, `system2_rejected`, `system2_errors` in the trace and
+  in the run summary. If the S2 endpoint is misconfigured, fail visibly; do not silently fall back
+  to the S1 key.
+
+**Acceptance:** MockTransport tests prove S1 sends `Authorization: Bearer $LLM_API_KEY`, S2 sends
+`$LLM_SYSTEM2_API_KEY`, each uses its own base URL/model, and S1 never receives the S2 key. An
+80-tick real-provider run with S2 enabled reports at least one S2 call and no tick delayed by the
+synthesizer; a `TRUTH_FACT` proposal is still refused with 0 gatekeeper writes.
+
+## X2-T2. Deterministic repair fixes (the B arm)
+
+Implement these before the A/B; each needs a test that fails if the change is removed.
+
+1. **Server-owned identity fields.** Overwrite `decision_id`, `session_id`, `tick_id`, `agent_id` and
+   `context_id` with authoritative values in the turn pipeline. The model must not mint UUIDs.
+   *Test:* a provider payload with `decision_id: "run-1"` succeeds without a repair attempt and
+   never produces `E_SCHEMA_TYPE` for a UUID.
+2. **Complete action contract in `json_object` mode.** Replace the one-`WAIT`-example hint with the
+   exact shape of every allowed action, the exact enum values (`tone`, `outcome`), and
+   “no additional fields”. Keep it compact; do not send the full pydantic schema.
+   *Test:* the hint contains every action and enum; a payload with an extra `tone`/`outcome` field is
+   either normalised away or rejected by a deterministic rule, not a model retry.
+3. **Actionable task state.** Render tasks with their status and an explicit rule: `BEGIN_TASK` only
+   for `status=open`; `in_progress` means continue/`COMPLETE_TASK`/`WAIT`, never re-begin. Put this
+   near the task lines, not only in the validator.
+   *Test:* an `in_progress` task is labelled non-startable and the prompt contains the rule; a
+   `BEGIN_TASK` on it no longer reaches the model as a plausible action.
+4. **Readability without losing events.** Add a one-line legend for `PRAWDA` (objective facts) vs
+   `PRZEKONANIA` (beliefs), a current-location/co-location line, and event lines with
+   `t=<tick> <actor>→<target>: "<summary>"`. Keep deterministic order and newest-first.
+   *Test:* a dialogue Event renders with actor/target and survives the 1 200-token budget; no kept
+   event is older than a dropped one.
+
+Do **not** dump raw Neo4j records or a full JSON graph. If the readability change evicts events,
+revert it; the event budget wins.
+
+## X2-T3. 80-tick A/B (required)
+
+Run exactly **80 ticks**, 3 agents, scenario `demo-42`, seed `42`, model `deepseek-flash`,
+`json_object`, fresh graph before each arm (`socius init-world --reset`; verify tick 0 and a clean
+graph version). S2 is **disabled in both arms** so the A/B isolates the repair changes.
+
+| Arm | Code | What it proves |
+|---|---|---|
+| **A** | baseline at `4386cac` (current prompt/validator) | the “before” |
+| **B** | X2-T2 changes | the “after” |
+
+Use separate output directories and record the exact command, provider, model, commit, seed, tick
+count and `dirty` flag. Do not reuse a run directory and do not append to an old trace.
+
+**Metrics per arm:** turns, degraded, attempts, repairs (`attempts > 1`), every error code, actions,
+`events_kept`/`events_dropped`, context tokens mean/max, TTFT p50/p95, task transitions, and whether
+any task closes. Add a short qualitative dialogue excerpt (does the Kael–Barris thread remember the
+previous line?).
+
+**Acceptance:** both arms complete 80 ticks; the table is in `docs/audit-answer.md` and a tracked
+`benchmarks/results/external/ab-summary.json`; B’s repair rate is lower than A’s; B has no
+`E_SCHEMA_TYPE` UUID error; the report does **not** claim <10 % unless measured. If B still has
+`E_TASK_ILLEGAL_TRANSITION`, explain why the prompt/test did not prevent it.
+
+After the A/B, run one **80-tick B + S2 enabled** confirmation and report the `system2_*` fields.
+If the remote provider rate-limits or fails, mark the task failed with the exact error; do not
+silently degrade.
+
+## X2-T4. Housekeeping and thesis
+
+- Rebuild `summary.csv` / `ablations/` / `scale.json` / `evidence` if source or tests changed; the
+  stamp must be clean (`dirty=false`) and `make audit` must return **0 fail, 0 warn**.
+- Update `docs/audit-answer.md` with claim + `file:line` + test + command/output for X2-T1…T3.
+- Update ch. 4/5 only with the measured A/B numbers; keep WN_01/WN_02 unverified. If S2 runs, state
+  which model/key/provider is used; do not publish secrets. Rebuild the DOCX.
+- One commit for the gate (code + tests + evidence), README status row updated in the same commit.
+
+**Definition of done:** S2 is live or explicitly disabled with a failing-config test; B beats A on the
+80-tick repair table; the stateful conversation is preserved; `audit` 0 fail; no expansion features.
+
+---
+
+
 
 ---
 
