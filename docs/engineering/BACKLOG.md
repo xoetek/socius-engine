@@ -79,7 +79,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 17 | **D9** multiple frontends | T4 | extends | Requires D7/D8 settled; new transport and authority surface. |
 | 18 | **D10** fine-tuning | T4 | neutral | Independent of the core; gated on budget/hardware and on a decision to change inference claims. |
 | 19 | **D6** coordinates / 3D | T4 | neutral | Explicitly not a thesis deliverable; needs D5 and a real adapter contract. |
-| 4 | ~~**D20** required-field omission~~ | T1 | narrows | **PROMOTED 2026-10-23 — see `TASKS.md` D20 (active).** Evidence corrected the idea: hoist action→decision, do not relax the contract. |
+| 4 | ~~**D20** required-field omission~~ | T1 | narrows | **PROMOTED 2026-10-23 — see `TASKS.md` D20 (active).** Evidence corrected the idea: hoist action→decision, do not relax the contract. T4/T5 also take the measure+bound halves of D19. |
 
 ---
 
@@ -462,6 +462,11 @@ validated against the snapshot (ties to D16)?
 ---
 
 ## D19 — Dialogue degeneracy: measure first, then bound
+
+**Partially promoted to D20 (2026-10-23).** D20-T4 wires the existing `E_REPEATED_DIALOGUE` gate and
+D20-T5 adds the degeneracy metric block, so the "measure" and "bound" halves are now in the gate. What
+stays parked is the **quality claim**: no LLM-judged score, no prompt/context change to raise prose
+quality. The body below is the original idea.
 
 **Idea:** make repetition measurable from data already persisted, then decide whether to control it.
 
