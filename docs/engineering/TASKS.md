@@ -11,7 +11,7 @@ Worktree: .worktrees/d16-normalise
 Branch: feature/d16-normalise
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d16-normalise (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
+Lifecycle: accepted
 Baseline: `main` at `4eeee9b` (D16 opened at `b586591`); the measured "before" arm stays `4386cac`
 
 ---
@@ -151,8 +151,11 @@ artefact and a command is not evidence.
 ## Out of scope (explicit — changing any of these invalidates the comparison)
 
 - **Any prompt change.** `SYSTEM_PROMPT`, `_structured_hint` and the context builder stay byte-identical
-  (`git diff 4386cac..HEAD -- src/socius_engine/orchestrator/context_builder.py` and the prompt
-  constants must show no change).
+  **for this gate**: `git diff main..HEAD -- src/socius_engine/orchestrator/context_builder.py` and the
+  prompt constants must be empty. *(Reconciled after Round 44: the earlier wording checked
+  `4386cac..HEAD`, which cannot be empty — arm A predates the X2 prompt/context rewrite and ran with
+  `MAX_DECISION_TOKENS=700`. The A→B delta is therefore the combined X2+D16 effect; the D16-only
+  comparison is `B_x2 → B_d16`, and `ab-summary.d16_normalisation` records this.)*
 - **Switching to `json_schema`/strict mode**, even if the provider now supports it — that is a separate
   experiment with its own hypothesis.
 - **Fixing the missing `action.SPEAK_TO.dialogue`** (23 attempts): not normalisable without inventing
@@ -174,6 +177,44 @@ is the only thing that closes D16.
 
 ---
 
+
+## D16 acceptance record (architect, Round 44)
+
+**Verdict.** `AUDIT_REPORT.md` Round 44: **PASS**, `Ready for merge: yes`, audited commit `e1b2b1b`,
+no waiver. 277 unit/contract/e2e + 45 integration + 6 concurrency, ruff `145 files`, mypy strict 47.
+`make audit` is `0 fail, 0 warn` on `main`; the worktree's `2 fail, 1 warn` are the documented
+fresh-worktree link artefacts plus the stale DOCX (rebuilt post-merge).
+
+**The mechanism works; the metric did not improve.** Both are true and both are recorded:
+
+| Arm | Turns | Multi-attempt | Strict `schema_repairs` | Degraded | Transport |
+|---|---|---|---|---|---|
+| A `4386cac` (pre-X2, `MAX_DECISION_TOKENS=700`) | 38 | 17 | 0 decidable (17 unclassified — no rejection records) | 16 | 10 |
+| `B_x2` (X2 sample, historical schema) | 22 | 5 (22.7 %) | — | 0 | — |
+| **`B_d16` (fresh at the gate)** | 25 | **7 (29.2 % of 24; 28.0 % of 25)** | **7** | 1 | 1 |
+| `B_d16_with_s2` | 23 | 4 (17.4 %) | **3 (13.0 %)** | 2 (`E_STALE_SNAPSHOT`, ticks 61/71 — D15) | 0 |
+
+- **The normaliser never fired in the fresh runs:** `dropped_keys=0`, `extra_key_rejections=0`,
+  `hoistable_rationale_rejections=0`, `missing_dialogue_rejections=0`. The envelope-drift class that
+  produced 101/147 rejections on 2026-10-23 **did not recur**, so the mechanism is proven by tests and
+  mutation, not by this sample.
+- **The residual is model-side, not envelope-side:** 7 repair turns / 8 rejections in `B_d16`
+  (6 × `E_SCHEMA_MISSING_FIELD` — a decision-level `rationale` omitted with nothing to hoist — and
+  2 × `E_JSON_PARSE`; tick 72 carries both). No validator rule can invent those values.
+- **The provider moved under us:** the live model resolved to `DeepSeek-V4.1-Flash`, not the model
+  behind the X2 sample. `B_x2 → B_d16` is therefore a different-model comparison and is labelled as
+  such; no `< 10 %` claim, no "D16 improved the repair rate" claim.
+
+**Consequences (recorded, not silently dropped).**
+- The gate's product goal (lower repair pressure) is **not** demonstrated; it is measured as flat-to-worse
+  on this sample. What D16 delivers is robustness to envelope drift and a metric that can tell a schema
+  repair from a provider timeout.
+- `resolve_model_id` + `prompt_changed_relative_to_arm_A` are now part of every arm's provenance.
+- Carry to the backlog: the required-field omission class (D20) and model-pinned comparison (D17).
+
+**Post-merge actions (architect).** Rebuild the DOCX (`ch5.md` changed) and ask the auditor for the
+D16 README row; no code change follows the audited commit.
+
 ## Gate history index
 
 Full text (acceptance and merge records, the X2/X1 gates and M9–M4) is in
@@ -190,7 +231,7 @@ Full text (acceptance and merge records, the X2/X1 gates and M9–M4) is in
 | X1 external provider pilot | Round 26 | delivered post-submission; archived | archive |
 | X2 narrator + repair A/B | Rounds 30–41 | accepted; merged `5b49a3e` (Round 42 re-audit, later retired) | archive |
 | cleanup-X2 | cleanup audits 1–2 | accepted; merged `79374c5` | archive |
-| **D16 decision-envelope normalisation** | — | **active, this file** | — |
+| **D16 decision-envelope normalisation** | Round 44 | **accepted — merge pending** | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.

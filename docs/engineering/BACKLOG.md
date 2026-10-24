@@ -79,6 +79,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 17 | **D9** multiple frontends | T4 | extends | Requires D7/D8 settled; new transport and authority surface. |
 | 18 | **D10** fine-tuning | T4 | neutral | Independent of the core; gated on budget/hardware and on a decision to change inference claims. |
 | 19 | **D6** coordinates / 3D | T4 | neutral | Explicitly not a thesis deliverable; needs D5 and a real adapter contract. |
+| new | **D20** required-field omission | T2 | narrows (contract) | Added 2026-10-23 from D16: 6/3 rejections are a missing `rationale` with nothing to hoist; the cheapest fix is making it optional for `WAIT`. |
 
 ---
 
@@ -413,6 +414,12 @@ reported, plus one second provider/model to show the effect is not `deepseek-fla
 **Why parked:** cost and sampling noise; the X2 claim is deliberately limited to “B beats A on this
 measured run, not < 10 %”. Arm A is not re-sampled because a rerun would not be the same baseline.
 
+**Evidence added by D16 (2026-10-23):** the `deepseek-flash` alias resolved to
+`DeepSeek-V4.1-Flash` during the D16 runs, while the X2 sample came from whatever the alias pointed at
+in the earlier window. `B_x2 → B_d16` is therefore a cross-model comparison and cannot be read as a
+normaliser effect. Any future arm must record the **resolved** model id and refuse to compare arms
+whose ids differ — that is now provenance, not statistics.
+
 **Prerequisites:** X2 accepted; a decision on how many runs the budget allows; `ab-summary.json` gain
 a `runs[]` array rather than one object per arm (schema change, so its own gate).
 
@@ -477,6 +484,32 @@ prompt under measurement in X2.
 without a separate gate.
 
 ---
+
+
+## D20 — Required-field omission with nothing to hoist
+
+**Idea:** the field the model omits most often is `action.<TYPE>.rationale` at the decision level, and
+the decision-level `rationale` is often missing too — so D16's hoist has nothing to lift. D16 measured
+**6 such rejections in `B_d16` and 3 in `B_d16_with_s2`** (plus 2 `E_JSON_PARSE`, one turn carrying
+both classes); the earlier aborted run had 23 `action.SPEAK_TO.dialogue` omissions. No validator rule
+can fix this class without inventing content.
+
+**Options when promoted (pick one):**
+1. **Relax the contract where the field is semantically empty** — a `WAIT` needs no justification:
+   make `rationale` optional (or defaulted) for `WAIT` and keep it required where it carries meaning
+   (`SPEAK_TO.dialogue`, task actions). This is a domain-contract change with a test; it removes
+   exactly the observed class.
+2. **Prompt-level** — restate the required fields per action in the `json_object` hint (D16 froze the
+   prompt deliberately, so this is a separate arm).
+3. **`json_schema`/strict mode** — let the provider enforce required fields instead of the validator.
+   Needs the capability probe and a new comparison arm.
+
+**Why parked:** every option changes either the action contract or the prompt under measurement, so it
+needs its own gate and its own before/after. Option 1 is the cheapest and the only one that is a
+deterministic engine rule rather than a model request.
+
+**Prerequisites:** D16 accepted; a decision on whether `rationale` is required for `WAIT`;
+`ab-summary` comparator declared per the measurement rule.
 
 ## Documentation follow-ups (not product ideas, not ranked)
 
