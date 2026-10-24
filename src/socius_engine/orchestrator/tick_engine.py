@@ -209,9 +209,11 @@ class TickEngine:
             except Exception:
                 self.system2_errors += 1
 
+        # The System-2 counters ARE part of ``deterministic_digest()``, so they must be written
+        # into the record BEFORE the digest is stamped; a single ``model_copy`` computed the digest
+        # from the pre-System-2 record and persisted a value replay could never reproduce.
         report = report.model_copy(
             update={
-                "recorded_digest": report.deterministic_digest(),
                 "system2_calls": self.system2_calls,
                 "system2_committed": self.system2_committed,
                 "system2_rejected": self.system2_rejected,
@@ -225,6 +227,7 @@ class TickEngine:
                 "system2_last_committed": getattr(self.synthesizer, "last_committed", None),
             }
         )
+        report = report.model_copy(update={"recorded_digest": report.deterministic_digest()})
         self.trace.write(report)
         return report
 

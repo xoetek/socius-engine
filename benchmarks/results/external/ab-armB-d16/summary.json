@@ -1,0 +1,210 @@
+{
+ "arm": "B",
+ "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+ "dirty": false,
+ "command": "uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --ttft-deadline-ms 30000 --out benchmarks/results/external/ab-armB-d16",
+ "timestamp": "2026-10-23T22:26:34.689979+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 343.6,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 25,
+  "turn_count": 25,
+  "degraded": 1,
+  "attempts": 33,
+  "repairs": 7,
+  "repair_rate": 0.2917,
+  "repair_rate_all_turns": 0.28,
+  "multi_attempt_turns": 7,
+  "multi_attempt_rate": 0.2917,
+  "multi_attempt_rate_all_turns": 0.28,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 7,
+  "schema_repair_rate": 0.2917,
+  "schema_repair_rate_all_turns": 0.28,
+  "turns_without_transport": 24,
+  "transport_failures": 1,
+  "transport_failure_rate": 0.04,
+  "transport_causes": {
+   "RetryableError: empty response": 1
+  },
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "finish_reason": {
+   "none": 25
+  },
+  "errors": {
+   "E_JSON_PARSE": 2,
+   "E_SCHEMA_MISSING_FIELD": 6,
+   "InferenceClientError": 1
+  },
+  "error_details": {
+   "Field required [rationale]": 6,
+   "RetryableError: empty response": 1,
+   "Unterminated string starting at: line 1 column 120 (char 119)": 1,
+   "Unterminated string starting at: line 1 column 39 (char 38)": 1
+  },
+  "missing_fields": {
+   "rationale": 6
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 6,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 6,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "InferenceClientError": 1
+  },
+  "turn_errors": {
+   "E_SCHEMA_MISSING_FIELD": 6,
+   "E_UNKNOWN_ACTION": 2,
+   "InferenceClientError": 1
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "SPEAK_TO": 16,
+   "WAIT": 7
+  },
+  "completed_tasks": 0,
+  "events_kept": 150,
+  "events_dropped": 13,
+  "context_tokens_mean": 752.8,
+  "context_tokens_max": 1197,
+  "truncated_turns": 7,
+  "ttft_p50_ms": 3061,
+  "ttft_p95_ms": 5917,
+  "tick_duration_ms_mean": 2811.7,
+  "tick_duration_ms_max": 33204
+ },
+ "dialogue": [
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Dobrze, Barris — słyszałem tick 55 i zapamiętałem. Żadnego więcej nagabywania z mojej strony do tego czasu; siadamy przy stole i zamykamy sprawę. Ale jedno ci powiem wprost: jeśli w ticku 55 nie padnie ani konkretna kwota, ani termin, to nie będzie już rozmowy po dobroci. Pilnuję ticka 55.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 58,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, minął tick 55, a konkretnej kwoty i terminu spłaty od ciebie nie usłyszałem. Do ticka 60 masz ostatnią szansę, żebyśmy przy tym stole zamknęli sprawę jasnym ustaleniem. Nie będzie już kolejnych odroczeń.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, jesteśmy przy stole w ticku 60 i mówię wprost, bez wymijania: mój dług wobec ciebie to 15 sztuk złota. Dziś mam przy sobie 3, więc oddaję ci 3 teraz jako pierwszą część, a resztę, 12 sztuk, spłacam w całości do ticka 90. To konkretna kwota i konkretny tick — jeśli do ticka 90 nie domknę całości, sam przychodzę do ciebie w ticku 90 i mówię, ile dokładnie brakuje. Chcę to zamknąć z tobą po dob",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 61,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, słyszałem tick 60 i przyjmuję: 3 sztuki złota teraz jako pierwsza część, a pozostałe 12 do ticka 90. Zapamiętam ten tick i tę kwotę. Jeśli do ticka 90 nie domkniesz całości, sam przychodzisz i mówisz, ile dokładnie brakuje — tak jak ustaliłeś. Na tym kończę nagabywanie: do ticka 90 nie wracam do sprawy.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, nie wracam do nagabywania — sam tego chciałem uniknąć. Ale skoro jesteśmy przy tym samym stole w ticku 64: 3 sztuki złota przyjąłem, zostało 12. Termin, który sam podałeś, to tick 90 — ja go pilnuję i o nic więcej nie proszę. Potwierdź mi tylko wprost, że te 12 domykasz do ticka 90, a jeśli nie, to w ticku 90 sam mi mówisz, ile brakuje. Tyle, reszta należy do ciebie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, nie wracam do sprawy długu do ticka 90 — sam tak powiedziałem i tego pilnuję. Ale w ticku 64 zadałem ci jedno pytanie i czekam na odpowiedź: potwierdź wprost, że te 12 sztuk domykasz do ticka 90. Jedno słowo, tak albo nie, i wracam do szynkwasu.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 70. Czekam na odpowiedź, o którą prosiłem w ticku 67: potwierdź wprost, że 12 sztuk domykasz do ticka 90 — tak albo nie. Jeśli nie, w ticku 90 sam mówisz, ile brakuje.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, tak — potwierdzam wprost: 12 sztuk domykam do ticka 90. Jeśli nie, w ticku 90 sam powiem, ile brakuje.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, usłyszałem tick 72 i zapamiętałem: 12 sztuk do ticka 90, a jeśli nie, w ticku 90 sam mówisz, ile brakuje. Tyle mi wystarczy — do ticka 90 nie wracam do sprawy. Wracam do szynkwasu.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 76,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d16/trace.jsonl"
+}

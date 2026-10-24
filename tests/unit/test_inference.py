@@ -521,3 +521,116 @@ async def test_seed_is_masked_to_provider_range():
     c = client(handler, capabilities=_JS)
     await c.generate([{"role": "user", "content": "x"}], seed=2**64 - 1)
     assert 0 <= captured["payload"]["seed"] < 2**63
+
+
+# --- D16-T2.2: resolved provider model id (A/B arm comparability) -------------
+
+
+def _model_client(handler, *, model="deepseek-flash", api_key=None):
+    """Loopback client (no allow_remote opt-in needed) with a MockTransport seam."""
+    return InferenceClient(
+        "http://localhost:8080",
+        model,
+        api_key=api_key,
+        capabilities=_NONE,
+        transport=httpx.MockTransport(handler),
+        clock=lambda: 0,
+        sleep=lambda s: asyncio.sleep(0),
+    )
+
+
+async def test_resolve_model_id_matches_the_configured_alias():
+    """D16-T2.2: record what the provider serves for the alias, not just the alias."""
+    seen: dict = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "deepseek-chat-v3", "name": "DeepSeek V3"},
+                    {"id": "deepseek-flash", "name": "DeepSeek Flash", "owned_by": "vendor"},
+                ]
+            },
+        )
+
+    c = _model_client(handler, api_key="sk-test")
+    try:
+        resolved = await c.resolve_model_id()
+    finally:
+        await c.close()
+
+    assert resolved == {"id": "deepseek-flash", "name": "DeepSeek Flash", "owned_by": "vendor"}
+    assert seen["path"] == "/v1/models"
+    assert seen["auth"] == "Bearer sk-test"
+
+
+async def test_resolve_model_id_matches_a_renamed_alias_by_name():
+    """The alias id is gone but the provider still advertises it by name: match on name."""
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "ds-v3-0701", "name": "DeepSeek V3 0701"},
+                    {"id": "ds-0715", "name": "DeepSeek-Flash (renamed 0715)"},
+                ]
+            },
+        )
+
+    c = _model_client(handler)
+    try:
+        resolved = await c.resolve_model_id()
+    finally:
+        await c.close()
+
+    assert resolved is not None
+    assert resolved["id"] == "ds-0715"
+    assert resolved["name"] == "DeepSeek-Flash (renamed 0715)"
+
+
+async def test_resolve_model_id_is_none_when_the_provider_does_not_expose_it():
+    """Observability only: 404 / malformed JSON / empty list return None, never raise."""
+
+    async def not_found(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404)
+
+    async def malformed(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="{not json")
+
+    async def empty(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": []})
+
+    for handler in (not_found, malformed, empty):
+        c = _model_client(handler)
+        try:
+            assert await c.resolve_model_id() is None
+        finally:
+            await c.close()
+
+
+async def test_resolve_model_id_falls_back_to_the_first_entry():
+    """No id/name match (alias repointed wholesale): the first servable entry keeps the sample
+    attributable; non-string metadata is dropped so the result stays JSON-serialisable."""
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        # bare-list form (no {"data": ...} envelope)
+        return httpx.Response(
+            200,
+            json=[
+                {"id": "some-other-model", "name": None, "owned_by": 7},
+                {"id": "another-model"},
+            ],
+        )
+
+    c = _model_client(handler)
+    try:
+        resolved = await c.resolve_model_id()
+    finally:
+        await c.close()
+
+    assert resolved == {"id": "some-other-model"}
+    assert json.loads(json.dumps(resolved)) == resolved

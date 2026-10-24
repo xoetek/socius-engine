@@ -2141,3 +2141,614 @@ Replays (unchanged artefacts): arm A 80 ticks, B 80, B+S2 80, postfix 1, evidenc
 ### 5. Subagents used
 
 `impl-tooling` for the `main` merge only (git mechanics; no file edits).
+
+---
+
+# D16 — decision-envelope normalisation and a fresh, attributable A/B
+
+Status: **READY_FOR_AUDIT**
+Round: **D16-R2** — remediates the round-43 audit (`AUDIT_REPORT.md`, verdict PARTIAL); supersedes D16-R1 for the repair metric, the A→B attribution and the numbers in §3.3. D16-R1 is kept below as the historical round; see §7 for the remediation evidence (the plain `Round N` namespace is the auditor's and is not reused).
+Gate: D16 · Worktree: `.worktrees/d16-normalise` · Branch: `feature/d16-normalise`
+`main` at hand-off: `fa56693` (merged into the branch; `git merge-base --is-ancestor main HEAD` rc=0)
+Branch commits: `5ebe5ee` (normaliser, telemetry, transport cause, metrics split), `d95d966`
+(recorded-digest stamp), `b048862` (fresh A/B + thesis), `3584b92` (benchmark re-stamp), plus one
+tests-only commit and this evidence commit. The reported arms ran at `d95d966`;
+`git diff d95d966..HEAD -- src` is **empty** (only `bench/` metric extraction, tests, docs and
+artefacts changed afterwards), so the measured tree and the audited tree are behaviourally identical.
+
+Evidence format per item: **claim · `file:line` · test · command + output**.
+
+## 0. Acceptance summary
+
+| # | Requirement | Verdict | Evidence |
+|---|---|---|---|
+| A1 | Extra keys are dropped, not rejected | **pass** | §1, §2.1 |
+| A2 | Hoisting is present-value-only | **pass** | §1, §2.2 |
+| A3 | Dropping cannot mask a missing value | **pass** | §1, §2.3 |
+| A4 | One rejection per provider attempt survives | **pass** | §2.4 |
+| A5 | Dropped keys are visible, not in the digest | **pass** | §2.5 |
+| A6 | Failures are attributable | **pass** | §2.6 |
+| A7 | Fresh measurement, both arms, replay-verified | **pass** | §3 |
+| A8 | The number is reported honestly | **pass** | §3.3, §3.5 |
+| A9 | Mechanical gate | **pass** (2 checkout link FAILs, 1 DOCX WARN — §4.3) | §4 |
+
+## 1. What changed (T1–T3)
+
+**Normaliser.** `normalise_action_envelope(payload) -> (payload, histogram)`, pure, returns a new
+dict: `src/socius_engine/orchestrator/turn.py:133`. Rule 1 (drop) filters the decision level against
+`AgentDecision.model_fields` (`turn.py:67`, used at `:154`) and the action against the concrete
+action model (`_ACTION_FIELDS`, `turn.py:59`, used at `:160-170`). Rule 2 (hoist) moves an explicitly
+present, non-empty decision-level `rationale` (and `dialogue` on `SPEAK_TO`) into the action
+(`turn.py:171-182`); it never pops the decision-level copy and never fabricates a value. The call
+site is between parsing/identity/task_ref and validation: `turn.py:565`. `_coerce_action_shape`
+(`turn.py:296`) remains the only rename path; `target` is dropped, never mapped.
+
+**Telemetry.** `AgentTurnReport` gains `dropped_keys`, `dropped_key_histogram`, `transport_cause`,
+`finish_reason`: `src/socius_engine/domain/decision.py:149-158`. All four are excluded from
+`TickReport.deterministic_digest()`: `decision.py:326-335`. The per-turn histogram is accumulated
+across attempts and set on every return path (`turn.py:517-519`, `:632-634`, `:658-660`, `:686-688`).
+
+**Transport attribution.** `transport_cause_text(exc)` returns
+`"<CauseClass>: <redacted message ≤200 chars>"` (`turn.py:187-198`); it is stored on the report and as
+the rejection's `error_detail` while `error_code` stays the exception class (`turn.py:496-519`), so the
+metric split and the cause are both visible. On the report: `transport_cause`; per attempt:
+`rejected_attempts[].error_detail`.
+
+**Run configuration per arm.** `InferenceClient.resolve_model_id()` reads `GET /v1/models` and
+returns the resolved provider identity, never raising: `src/socius_engine/inference/client.py:197`
+(matching helper `:231`). The arm summary records `model`, `model_resolved`, `retries`,
+`max_decision_tokens` next to the existing `timeout_ms`, `max_context_tokens`, `ttft_deadline_ms`:
+`bench/ab_external.py:135-136`, `:271`, `:281`, `:299-300`; the assembler carries them per arm
+(`bench/ab_external.py:430-446`) and in `config` (`:540-552`).
+
+**Metric split.** `schema_repairs` = turns with `attempts>1` that did not end in a transport failure;
+`transport_failures` = turns whose `fallback_reason` is `InferenceClientError`/`CapabilityError`
+(`TRANSPORT_FAILURES`, `bench/metrics.py:43`); each has its own denominator (`bench/metrics.py:145-170`).
+`repair_rate` now means the schema-repair rate and `repair_rate_all_turns` keeps the X2 definition.
+`dropped_keys`, `dropped_key_histogram`, `transport_causes`, `finish_reason`, `missing_fields`,
+`extra_key_rejections` and the hoistable/decision-missing/unclassified classes are aggregated per arm
+(`bench/metrics.py:159-205`; classification helper `:72`).
+
+**Incidental defect fixed (found by A7, not by T1–T3).** `run_tick` stamped `recorded_digest` inside
+the same `model_copy` that writes the cumulative System-2 counters, which are part of the digest, so
+every narrator tick was persisted with an unreproducible digest (measured: fresh B+S2 trace, tick 1:
+`recorded 409be7b0…`, `recomputed c84d44c5…`; zeroing `system2_calls`/`system2_skipped` reproduced the
+recorded value). The digest is now stamped from the final record:
+`src/socius_engine/orchestrator/tick_engine.py:214-230`. The digest function and its exclusions are
+unchanged; only newly written traces are affected.
+
+**Out-of-scope constraints honoured.** `git diff main..HEAD -- …/context_builder.py` is empty
+(`rc=0`, no output) and the prompt/`_structured_hint` text is untouched — the only `SYSTEM_PROMPT`
+occurrence in `git diff main..HEAD -- …/turn.py` is the `__all__` line (`5ebe5ee`). No `json_schema`
+switch, no timeout/retry/budget change, no dialogue fix, no re-sampling of arm A.
+
+## 2. Evidence by acceptance item
+
+### 2.1 A1 — extra keys are dropped, not rejected
+
+`turn.py:133` + call site `turn.py:565`. Tests (all in `tests/unit/test_envelope_normalisation.py`):
+
+- `test_extra_decision_keys_are_dropped_before_validation` (`:128`) — the captured final-tree shape
+  (valid `BEGIN_TASK` + decision-level `target`, `agent`, `due_in_ticks`, `type`, `task_id`) is
+  accepted on **attempt 1** with `rejected_attempts == ()`, committed once, and
+  `dropped_key_histogram == {"agent":1,"due_in_ticks":1,"target":1,"task_id":1,"type":1}`.
+- `test_extra_action_keys_are_dropped` (`:168`) — `tone` **and** `target` on `WAIT` (the exact X2-T2.2
+  deferral) accepted on attempt 1, histogram `{"action.target":1,"action.tone":1}`.
+- `test_normalisation_does_not_map_ambiguous_target` (`:182`) — decision-level `target`/`target_id`
+  are dropped and do **not** become `target_agent_id`/`target_location_id`/`task_id`.
+
+Mutation: replacing the normaliser call at `turn.py:565` with a no-op fails 6 of the 10 tests in the
+file (`test_extra_decision_keys…`, `test_extra_action_keys…`, `test_normalisation_does_not_map…`,
+`test_top_level_rationale…`, `test_normalisation_adds_no_second_rejection`,
+`test_dropped_keys…`); the four that stay green are the "must still fail / must not fabricate" cases.
+
+### 2.2 A2 — hoisting is present-value-only
+
+`turn.py:171-182`. `test_top_level_rationale_is_hoisted_into_the_action` (`:201`) — absent
+`action.rationale` + present decision-level `rationale` → accepted on attempt 1, committed action's
+`rationale` equals the decision-level value, decision-level copy retained, `dropped_keys == 0`.
+`test_missing_rationale_is_still_rejected` (`:216`) — neither value present → `E_SCHEMA_MISSING_FIELD`,
+decision `None`, and the pure function leaves `action.rationale` absent (`histogram == {}`).
+
+### 2.3 A3 — dropping cannot mask a missing value
+
+`test_dropping_extra_keys_does_not_satisfy_required_fields` (`:239`) — decision-level `task_id` is
+dropped, the action's required `task_id` is absent, and the turn still fails
+`E_SCHEMA_MISSING_FIELD` with `task_id` in `error_detail`; the value is not relocated. Guarded by the
+code path: hoisting only writes into a known action model (`turn.py:160-182`), never from action to
+decision level.
+
+### 2.4 A4 — one rejection per provider attempt survives
+
+`test_normalisation_adds_no_second_rejection` (`:264`) — a payload that still fails after normalisation
+yields exactly one `RejectedAttempt` for that response (`attempts == 2`, one rejection, second response
+commits). The X2 de-dup tests stay green:
+`tests/unit/test_rejection_diagnostics.py:299::test_one_rejection_per_provider_attempt_after_parse_failure`
+and `tests/unit/test_x2_closeout.py:350::test_all_truncated_attempts_record_one_rejection_each_and_no_parse_error`.
+
+### 2.5 A5 — dropped keys are visible and are not replay state
+
+`test_dropped_keys_are_counted_and_do_not_change_the_digest` (`:303`) — dirty turn reports
+`dropped_keys == 3` and `{"action.target_id":1,"action.tone":1,"target":1}`; after stripping only the
+telemetry the two reports are equal and the `TickReport.deterministic_digest()` values are identical.
+Mutation: removing `dropped_keys`/`dropped_key_histogram`/`transport_cause`/`finish_reason` from the
+digest exclusion (`decision.py:326-335`) makes exactly this test fail
+(`1c65c52c…` vs `e3eb7084…`).
+
+Metrics side (`tests/unit/test_ab_metrics.py`):
+`test_dropped_key_telemetry_is_aggregated_per_arm` (`:265`),
+`test_finish_reason_histogram_is_reported` (`:344`),
+`test_metrics_split_schema_repairs_from_transport_failures` (`:94`),
+`test_missing_field_and_extra_key_residuals_are_counted` (`:293`),
+`test_rationale_rejection_classes_are_distinguished` (`:370`),
+`test_dialogue_rejection_classes_are_distinguished` (`:423`),
+`test_unparseable_excerpt_is_not_guessed` (`:473`),
+`test_multi_attempt_turn_without_a_rejection_is_not_a_schema_repair` (`:191`),
+`test_historical_multi_attempt_turns_are_not_called_schema_repairs` (`:225`).
+(Line numbers are those of the D16-R2 tree; the round-43 audit correctly noted that the D16-R1
+numbers had gone stale after the test additions.)
+The split test includes a turn that repaired once and then lost the retry to the provider: it is
+excluded from `schema_repairs` **and** from the denominator (2/3, not 3/4). Mutation: dropping the
+`fallback_reason not in TRANSPORT_FAILURES` filter (`bench/metrics.py:151-153`) fails it
+(`assert 3 == 2`).
+
+### 2.6 A6 — failures are attributable
+
+- `test_transport_failure_records_the_cause` (`tests/unit/test_envelope_normalisation.py:348`) —
+  `InferenceClientError(cause=RetryableError("retryable HTTP 429"))` → `degraded=True`,
+  `fallback_reason="InferenceClientError"`, `transport_cause` contains `RetryableError` and `429`, one
+  rejection whose `error_detail` equals `transport_cause`.
+  `test_capability_failure_uses_the_exception_as_its_own_cause` (`:372`) covers `CapabilityError`.
+- In the fresh arm B the trace carries exactly this attribution: Tick 59
+  `transport_cause = "RetryableError: empty response"` (previously only "inference failed after 3
+  attempts"), and `metrics.transport_causes = {"RetryableError: empty response": 1}`.
+- Run configuration: `test_arm_summary_records_run_config` (`tests/unit/test_ab_external.py:199`) —
+  the assembled arm block and `config` carry `model`, `model_resolved`, `timeout_ms`, `retries`,
+  `max_context_tokens`, `max_decision_tokens`. Mutation: removing `max_decision_tokens` from
+  `_arm_block` fails it (`KeyError: 'max_decision_tokens'`). Resolved id:
+  `test_resolve_model_id_matches_the_configured_alias` (`tests/unit/test_inference.py:542`), plus the
+  renamed-alias (`:570`), unavailable (`:595`) and fallback (`:615`) cases. Live value recorded:
+  `{"id":"deepseek-flash","name":"DeepSeek-V4.1-Flash","owned_by":"deepseek"}`.
+
+## 3. T4 — the fresh measurement
+
+### 3.1 Recorded commands
+
+Env (from `main`'s `.env`, exported in the parent shell, never committed): `LLM_BASE_URL`,
+`LLM_MODEL_ALIAS=deepseek-flash`, `LLM_API_KEY`, `LLM_SYSTEM2_*`, `LLM_TIMEOUT_MS=60000`,
+`LLM_MAX_RETRIES=2`, `ALLOW_REMOTE=true`, `MAX_CONTEXT_TOKENS=1200`; `NEO4J_DATABASE=neo4j` (one run
+at a time; the mock benchmark used its own testcontainer). Both arms created a fresh graph in-run
+(`reset_world` + migrations + fixture) and recorded `reset_verified=true`.
+
+```text
+# arm B (S2 off)
+uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --context-tokens 1200 \
+  --pause 1.5 --capture-rejections --ttft-deadline-ms 30000 \
+  --out benchmarks/results/external/ab-armB-d16
+
+# arm B+S2 (same S2 settings as X2)
+uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --context-tokens 1200 \
+  --pause 1.5 --capture-rejections --s2 --ttft-deadline-ms 30000 \
+  --out benchmarks/results/external/ab-armB-s2-d16
+
+# assemble (generated, never hand-edited; no provider call)
+uv run python bench/ab_external.py --assemble benchmarks/results/external
+```
+
+Arm A is **not** re-sampled: it is the documented `4386cac` trace already referenced by
+`ab-summary.A_baseline`. The local trace copy (untracked by policy) failed replay verification with
+the *current* code before any D16 edit (`recorded c032d22f…`, `recomputed f480161d…`, identical in
+`main`); it was checksum-only restamped with `bench/ab_external.py --restamp` (content/metrics
+unchanged), exactly as `A_baseline.trace_note` documents, and now replays.
+
+### 3.2 Per-arm provenance (from the tracked `ab-summary.json`)
+
+| field | A | B | B+S2 |
+|---|---|---|---|
+| `arm` | A | B | B+S2 |
+| `commit` | `4386caceaee187554d98cbc789bdd8460770ed5a` | `d95d9663b6f9c74929219f9170c71cd4f89b4bed` | `d95d9663b6f9c74929219f9170c71cd4f89b4bed` |
+| `dirty` | False | False | False |
+| `model` | deepseek-flash | deepseek-flash | deepseek-flash |
+| `model_resolved` | null (resolution did not exist at 4386cac; not guessed) | deepseek-flash / DeepSeek-V4.1-Flash | deepseek-flash / DeepSeek-V4.1-Flash |
+| `timeout_ms` / `retries` | 60000 / 2 | 60000 / 2 | 60000 / 2 |
+| `max_context_tokens` / `max_decision_tokens` | 1200 / 1600 | 1200 / 1600 | 1200 / 1600 |
+| `ttft_deadline_ms` | null (not captured in 2026-10) | 30000 | 30000 |
+| `ticks_requested` / `ticks_completed` | 80 / 80 | 80 / 80 | 80 / 80 |
+| `reset_verified` | True | True | True |
+| `trace` (untracked by policy) | `ab-armA/demo-42/trace.jsonl` | `ab-armB-d16/trace.jsonl` | `ab-armB-s2-d16/trace.jsonl` |
+
+Replay verification of the new traces:
+
+```text
+$ uv run socius replay benchmarks/results/external/ab-armB-d16/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 1 degraded), digests verified
+$ uv run socius replay benchmarks/results/external/ab-armB-s2-d16/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 2 degraded), digests verified
+$ uv run socius replay benchmarks/results/external/ab-armA/demo-42/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 13 degraded), digests verified
+```
+`ab-summary.digest_remediation.traces` records A, B_d16, B_d16_with_s2 and postfix as
+`digests_verified: true`; the historical X2 traces are not present in any checkout and are reported
+`available: false` (their summaries stay read-only).
+
+### 3.3 Metric block (same block as `ab-summary.json`)
+
+> **Superseded by D16-R2 (§7.1).** This is the D16-R1 block, computed with the pre-remediation
+> predicate: `schema_repairs` there counted every non-transport multi-attempt turn. The audited
+> T3 numbers are in §7.1 (B+S2 `3/23 = 13.0 %`, A `0` classified / `17` unclassified). Everything
+> else in the block (turns, errors, transport, residuals, tokens, latencies) is unchanged.
+
+| metric | A | B | B+S2 |
+|---|---|---|---|
+| `turns` | 38 | 25 | 23 |
+| `degraded` | 16 | 1 | 2 |
+| `attempts` | 63 | 33 | 29 |
+| `schema_repairs` | 17 | 7 | 4 |
+| `schema_repair_rate` | 0.6071 | 0.2917 | 0.1739 |
+| `repair_rate_all_turns` | 0.4474 | 0.28 | 0.1739 |
+| `turns_without_transport` | 28 | 24 | 23 |
+| `transport_failures` | 10 | 1 | 0 |
+| `transport_failure_rate` | 0.2632 | 0.04 | 0.0 |
+| `transport_causes` | {} (field postdates 4386cac) | {"RetryableError: empty response": 1} | {} |
+| `errors` | {} (trace predates diagnostics) | {"E_JSON_PARSE": 2, "E_SCHEMA_MISSING_FIELD": 6, "InferenceClientError": 1} | {"E_JSON_PARSE": 1, "E_SCHEMA_MISSING_FIELD": 3} |
+| `turn_errors` | {"E_SCHEMA_ENUM": 2, "E_TASK_ILLEGAL_TRANSITION": 12, "E_UNKNOWN_ACTION": 17, "InferenceClientError": 10} | {"E_SCHEMA_MISSING_FIELD": 6, "E_UNKNOWN_ACTION": 2, "InferenceClientError": 1} | {"E_SCHEMA_MISSING_FIELD": 3, "E_STALE_SNAPSHOT": 2, "E_UNKNOWN_ACTION": 1} |
+| `degraded_reasons` | {"E_TASK_ILLEGAL_TRANSITION": 3, "E_UNKNOWN_ACTION": 3, "InferenceClientError": 10} | {"InferenceClientError": 1} | {"E_STALE_SNAPSHOT": 2} |
+| `missing_fields` | {} | {"rationale": 6} | {"rationale": 3} |
+| `missing_rationale_rejections` | 0 | 6 | 3 |
+| `hoistable_rationale_rejections` | 0 | **0** | **0** |
+| `decision_rationale_missing_rejections` | 0 | 6 | 3 |
+| `missing_dialogue_rejections` | 0 | **0** | **0** |
+| `extra_key_rejections` | 0 | **0** | **0** |
+| `dropped_keys` | 0 | **0** | **0** |
+| `finish_reason` | {"none": 38} | {"none": 25} | {"none": 23} |
+| `actions` | 1 BEGIN / 17 SPEAK / 20 WAIT | 2 BEGIN / 16 SPEAK / 7 WAIT | 2 BEGIN / 14 SPEAK / 6 WAIT / 1 COMPLETE |
+| `completed_tasks` | 0 | 0 | 1 |
+| `events_kept` / `events_dropped` | 135 / 48 | 150 / 13 | 143 / 4 |
+| `context_tokens_mean` / `max` | 830.5 / 1196 | 752.8 / 1197 | 663.4 / 1199 |
+| `truncated_turns` | 10 | 7 | 4 |
+| `ttft_p50_ms` / `p95` | 2396 / 4080 | 3061 / 5917 | 2533 / 4495 |
+| `tick_duration_ms_mean` / `max` | 5687.1 / 42065 | 2811.7 / 33204 | 1753.8 / 21339 |
+
+S2 confirmation (B+S2, from the tracked arm summary/trace): `system2_calls=8`, `system2_skipped=72`,
+`system2_committed=8`, `system2_rejected=0`, `system2_errors=0`; the 2 degraded turns are
+`E_STALE_SNAPSHOT` (ticks 61, 71 — parked D15 contention, reported not hidden).
+
+### 3.4 Normalisation outcomes (T1/T3, so the fix cannot hide drift)
+
+- `dropped_keys` 0 and `extra_key_rejections` 0 in both fresh arms: the extra-key drift that aborted
+  the pre-gate attempt did **not** recur in this sample. The normaliser is therefore proven by the
+  deterministic tests in §2, not by this run — stated in `ab-summary.d16_normalisation.hoistable_residual_note`.
+- `hoistable_rationale_rejections` 0 in both arms: no rejection carried a decision-level `rationale`
+  with an empty action-level one, i.e. the class D16-T1 removes did not survive to validation.
+- Residual **not** fixed here (`ab-summary.residual_missing_field`): 6 (B) / 3 (B+S2) attempts where
+  the model omits the **decision-level** `rationale` while filling `action.rationale` (6/6 and 3/3 of
+  the rationale rejections, verified from the captured excerpts). D16 hoists decision → action only,
+  so there is nothing to hoist from and inventing it is out of contract ("missing values stay missing").
+  The `action.SPEAK_TO.dialogue` class was **0** in both arms this sample; it was 23 attempts in the
+  aborted pre-D16 attempt (`benchmarks/results/external/aborted-attempts.json`).
+- The B repairs are **7 repair turns / 8 rejection records**: 2 × `E_JSON_PARSE` (provider response
+  cut mid-string, no `finish_reason`; `finish_reason` is `none` for every turn because the provider
+  streams no stop reason) + 6 × `E_SCHEMA_MISSING_FIELD` (the residual rationale class). Tick 72
+  carries both classes (`attempts=3`), so the cause counts sum to 8 while the turns sum to 7; the
+  transport failure is counted separately. **Corrected in D16-R2** (round-43 B3); D16-R1 originally
+  said "the 3 remaining B repairs", which was wrong.
+
+### 3.5 Honest reading
+
+B moves the schema-repair rate from 60.7 % (17/28) to 29.2 % (7/24) on comparable turns, or 44.7 % →
+28.0 % over all turns, cuts transport failures 10 → 1 and degraded turns 16 → 1 — but it is **not**
+below 10 %, it does **not** eliminate degraded turns, and it closed **no** task in this sample
+(B+S2 closed one). Single seed, one provider (`deepseek-flash`, resolved `DeepSeek-V4.1-Flash`),
+non-deterministic vendor: a directional comparison, not a statistical one.
+
+## 4. A9 — mechanical gate
+
+### 4.1 Commands and output
+
+```text
+$ uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+275 passed in 2.26s
+$ DOCKER_HOST=tcp://localhost:2375 uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider
+45 passed in 13.35s
+$ DOCKER_HOST=tcp://localhost:2375 uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 25.66s
+$ uv run ruff check .                                   → All checks passed!
+$ uv run ruff format --check .                          → 145 files already formatted
+$ uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}
+Success: no issues found in 47 source files
+$ uv run python tools/audit_repo.py
+audit: 2 fail, 1 warn, 8 info
+```
+
+(`UV_CACHE_DIR=/tmp/uvc-d16` was exported because the sandbox cannot write the checkout's
+`.runtime/cache`; no repository file was created for it.)
+
+### 4.2 Benchmark stamp
+
+The D16 code change invalidated the old stamp. `socius bench` (mock provider) was regenerated on a
+clean tree at the final gate commit (`3584b92` first, then once more after the last test-only commit,
+so the stamp is the last code/test commit) and the generated CSVs were committed as artefacts:
+
+```text
+$ uv run socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 \
+    --horizons 50,200 --out benchmarks/results
+bench complete 30 runs → benchmarks/results/summary.csv
+$ uv run socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 \
+    --ablations activation,batching,grammar --out benchmarks/results/ablations
+bench complete 40 runs → benchmarks/results/ablations/summary.csv
+```
+
+Rows are stamped `227617b` and `dirty=False`; the mock numbers are unchanged from `8172211` (first
+row `context_tokens_mean=718.7`, `max=864`, identical). The final audit reports (INFO, policy):
+
+```text
+INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; only docs/artefacts changed since  benchmarks/results/summary.csv
+INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; only docs/artefacts changed since  benchmarks/results/ablations/summary.csv
+```
+
+No artefact was hand-edited: `ab-summary.json` and
+both arm summaries are produced by `bench/ab_external.py` (`--assemble` / `--arm`), and the CSVs by
+`socius bench`.
+
+### 4.3 The 2 FAILs and the 1 WARN
+
+- **`link` ×2** (`praca … .pages`, `Architektura agentów….pdf`, `docs/thesis/README.md`) are checkout
+  artefacts: both targets are gitignored/untracked and exist only in the main checkout. Confirmed on
+  `main` (`fa56693`): `uv run python tools/audit_repo.py` → `audit: 0 fail, 0 warn, 8 info`.
+- **`thesis` WARN “DOCX is older than its sources”** is **real and expected**: `docs/thesis/ch5.md`
+  had to change (the gate's numbers). Rebuilding the DOCX is outside the implementer's write surface
+  (`TASKS`/role rules forbid editing it; the `.pages` source it is generated from is gitignored and
+  absent from the worktree). Hand-off: the architect/human must rebuild
+  `docs/thesis/praca inzynierska Marcin Nisio.docx` in the main checkout after merge
+  (`docs/thesis/DOCX_NOTES.md` has the procedure). No waiver is requested; `make audit` has **0**
+  non-artefact FAILs and the gate deliverables themselves are complete.
+
+No `benchmarks/**` artefact was edited by hand; the two new arm directories are the runner's output.
+
+## 5. Provenance, process and open questions
+
+### 5.1 Subagents used (all with `agentScope="both"`, sequential, one writer at a time)
+
+| Dispatch | Scope | Output |
+|---|---|---|
+| `impl-orchestrator` | `orchestrator/turn.py`, new `tests/unit/test_envelope_normalisation.py` | normaliser, telemetry wiring, transport cause, 10 tests |
+| `impl-inference` | `inference/client.py`, `tests/unit/test_inference.py` | `resolve_model_id()` + 4 tests |
+| `impl-bench` | `bench/metrics.py`, `bench/ab_external.py`, two unit test files | metric split, run config, D16 evidence block, tests |
+| `impl-orchestrator` | `orchestrator/tick_engine.py`, new `tests/unit/test_tick_engine.py` | recorded-digest stamp fix + regression test |
+| `impl-bench` | `bench/**` + test | rationale/dialogue rejection classification, residual block |
+| `impl-docs` | `docs/thesis/ch5.md` only | Table 5.1 and provenance rewritten to the measured numbers |
+
+The lead reviewed every diff, ran the full suites, the measurement, the re-stamp and this evidence.
+
+### 5.2 Runs that are not reported
+
+An intermediate B (80 ticks, at `5ebe5ee`) and an intermediate B+S2 (80 ticks, at `5ebe5ee`) were
+produced before the recorded-digest defect was found; the B+S2 trace could not replay-verify, and the
+digest stamp was fixed in `d95d966`. Both arms were then re-run at `d95d966` and their directories
+replaced, so the reported arms and the fixed code are the same tree. The first B sample had 3 repairs
+over 25 turns with 0 transport failures; the provider is non-deterministic, so only the reported
+sample (at the gate commit) is cited anywhere. `benchmarks/results/external/aborted-attempts.json` is
+untouched history from before the gate.
+
+### 5.3 Hand-offs and open questions
+
+1. **README status row** is auditor-owned (`WORKFLOW.md` “Blackboard files”); it was not edited. The
+   message for the new row must carry the split (schema repair 29.2 % on comparable turns / 28.0 % of
+   all turns, transport failures 1, single seed, not < 10 %, B+S2 17.4 %) and the residual classes.
+2. **DOCX rebuild** after merge (§4.3): the only audit WARN, and it exists precisely because the gate
+   was required to update the thesis. The implementer must not rebuild the DOCX.
+3. **Arm commit vs audited HEAD**: arms ran at `d95d966`; `git diff d95d966..HEAD -- src` is empty, and
+   the tracked metric blocks were recomputed from the recorded traces with the final metric code
+   (`--assemble`). No provider re-sampling was done for a docs/bench-only delta.
+4. **Historical X2 traces** are absent from every checkout (`available: false` in
+   `digest_remediation.traces`); their `summary.json` blocks stay tracked and read-only. Not a D16
+   artefact.
+5. **Arm A `ttft_deadline_ms`** is `null` in the reconstructed baseline block because the original
+   shell line did not capture it; it is recorded as reconstructed, not guessed.
+
+---
+
+# D16-R2 — remediation of `AUDIT_REPORT.md` round 43 (PARTIAL)
+
+Status: **READY_FOR_AUDIT**
+Round: **D16-R2** (remediates the round-43 audit findings B1, B2, B3; no feature added, no completed
+work re-implemented). D16-R1 above is kept as the historical round; its repair metric, A→B
+attribution and §3.3 numbers are superseded by this section, and its B3 miscount is corrected in
+place.
+
+**Diff scope of this round:** `bench/metrics.py`, `bench/ab_external.py`,
+`tests/unit/test_ab_metrics.py`, `tests/unit/test_ab_external.py`, `docs/thesis/ch5.md`,
+`docs/engineering/AUDIT_ANSWERS.md`, plus the three regenerated tracked artefacts
+`benchmarks/results/external/{ab-summary.json,ab-armB-d16/summary.json,ab-armB-s2-d16/summary.json}`
+(produced by `bench/ab_external.py --assemble`; **no provider call**, no hand edit).
+`git diff 87e4a32..HEAD -- src` is **empty**: no product code changed in this round, so
+integration/concurrency behaviour is unchanged by construction.
+
+## 7.1 B2 — `schema_repairs` now implements the TASKS T3 definition
+
+**Claim.** A schema repair is a turn with `attempts > 1` **and at least one non-transport
+`RejectedAttempt`**; the historical multi-attempt quantity is reported separately, and multi-attempt
+turns whose trace has no rejection records are reported as unclassified, never as repairs.
+
+**`file:line`.**
+- `multi_attempt_turns` (historical X2 quantity, `attempts>1`): `bench/metrics.py:159`.
+- strict `schema_repair_turns`: `bench/metrics.py:165-171` (non-transport fallback **and** a
+  non-transport rejection record).
+- `unclassified_multi_attempt_turns`: `bench/metrics.py:172` (no rejection records at all; arm A's
+  case).
+- exported keys: `bench/metrics.py:190-204` — `repairs`/`repair_rate`/`repair_rate_all_turns` are
+  documented X2 aliases of the **multi-attempt** numbers; `schema_repairs`/
+  `schema_repair_rate`/`schema_repair_rate_all_turns` are the T3 numbers;
+  `multi_attempt_rate`/`multi_attempt_rate_all_turns` are the explicit historical names.
+
+**Tests.**
+- `tests/unit/test_ab_metrics.py:191::test_multi_attempt_turn_without_a_rejection_is_not_a_schema_repair`
+  — exactly the B+S2 `tick 61 marta` shape (`attempts=3`, `degraded=True`,
+  `fallback_reason="E_STALE_SNAPSHOT"`, `rejected_attempts=()`): `schema_repairs == 0`,
+  `schema_repair_rate == 0.0`, `multi_attempt_turns == 1`, `multi_attempt_rate == 1.0`,
+  `unclassified_multi_attempt_turns == 1`.
+- `tests/unit/test_ab_metrics.py:225::test_historical_multi_attempt_turns_are_not_called_schema_repairs`
+  — an arm-A-shaped turn (`attempts=2`, no rejections, not degraded) plus a real repair: `multi_attempt_turns == 2`,
+  `schema_repairs == 1`, `unclassified == 1`, and `repairs == multi_attempt_turns != schema_repairs`.
+- updated `tests/unit/test_ab_metrics.py:94::test_metrics_split_schema_repairs_from_transport_failures`
+  — strict numerator/denominator plus `multi_attempt_turns == 3` (the repaired-then-transport turn is
+  multi-attempt but not a repair).
+- `tests/unit/test_ab_external.py:199::test_arm_summary_records_run_config` now also asserts the
+  `incremental_comparison`/`metric_definitions` blocks (the run-config assertions are unchanged).
+
+**Mutation (re-run in this round, first-hand).** Restoring the loose predicate
+(`attempts>1` only) fails the new test:
+
+```text
+$ uv run pytest tests/unit/test_ab_metrics.py::test_multi_attempt_turn_without_a_rejection_is_not_a_schema_repair -q
+E       assert 1 == 0
+tests/unit/test_ab_metrics.py:215: AssertionError
+1 failed
+(restored byte-identical: `cmp` clean)
+```
+
+**Corrected numbers** (independently recomputed from the tracked traces by `--assemble`):
+
+| arm | turns (comparable) | multi-attempt | multi-attempt rate | unclassified | **schema_repairs** | **schema_repair_rate** |
+|---|---|---|---|---|---|---|
+| A `4386cac` | 38 (28) | 17 | 0.6071 (17/28) | **17** | **0** | 0.0 (nothing classifiable) |
+| B_d16 | 25 (24) | 7 | 0.2917 (7/24) | 0 | **7** | **0.2917** (7/24; 0.28 over all turns) |
+| B_d16_with_s2 | 23 (23) | 4 | 0.1739 (4/23) | **1** | **3** | **0.1304** (3/23) ← was 4 / 0.1739 |
+| B_x2 (read-only) | 22 | 5 | 0.2273 | n/a (X2 schema) | 5 | 0.2273 |
+
+A's 17 is **not** reported as schema repairs any more: the `4386cac` trace predates
+`rejected_attempts`, so all 17 multi-attempt turns are counted under
+`unclassified_multi_attempt_turns` and the strict A value is 0/`—`, labelled as such in the summary
+and the thesis. Tick 61 (`E_STALE_SNAPSHOT`, parked D15 contention) is now
+`unclassified_multi_attempt_turns=1` in B+S2 instead of a schema repair.
+
+**Artefacts (regenerated, not hand-edited).**
+
+```text
+$ uv run python bench/ab_external.py --assemble benchmarks/results/external   # twice
+run 1 sha256: 0602fdce96f59fb8b54e16f3b957c04af501cdd94e5a2b153ac47bbc27f3914d  ab-summary.json
+run 2 sha256: 0602fdce96f59fb8b54e16f3b957c04af501cdd94e5a2b153ac47bbc27f3914d  (byte-identical)
+             808830a69225895ff4969470d418f8deddd42c8df8320ae964706a255ec8a041  ab-armB-d16/summary.json
+             fddf403d8b7314ab2898a35b9982fab92a8d68752bf98aebef990f9850bfa52b  ab-armB-s2-d16/summary.json
+$ git diff --stat -- benchmarks/results/external/ab-armB-final/summary.json \
+    benchmarks/results/external/ab-armB-s2-final/summary.json
+(empty — the historical X2 summaries stay tracked, read-only and byte-identical:
+ fabcd2cca…, cfa509c9…)
+```
+
+**Thesis.** `docs/thesis/ch5.md:108-110` now has three separate rows: multi-attempt (A 17/60.7 % of
+28, B 7/29.2 % of 24), strict T3 schema repairs (A `—` with 17 unclassified, B 7/29.2 %), and
+multi-attempt over all turns (A 17/44.7 %, B 7/28.0 %). The B+S2 paragraph
+(`docs/thesis/ch5.md:203`) now says **three** schema repairs (13.0 %) and names tick 61
+(`attempts=3`, `E_STALE_SNAPSHOT`) as parked D15 contention, not a schema repair.
+
+## 7.2 B1 — attribution: A→B is not D16 alone
+
+**Claim (docs + summary).** D16 changed no prompt/context/budget. Arm A (`4386cac`) predates the X2
+`SYSTEM_PROMPT`/`_structured_hint` rewrite, the context-builder change and the 1600-token decision
+budget (`4386cac` ran `MAX_DECISION_TOKENS=700`), so the A→B delta is the combined X2+D16 effect. The
+D16-only comparison is the pre-normalisation `B_x2` (`c0cf5d8`) → `B_d16`.
+
+**`file:line` + evidence.**
+- `bench/ab_external.py:710-711` — `prompt_changed_by_d16: false`,
+  `prompt_changed_relative_to_arm_A: true`; the corrected `prompt_note` at `:713-721` states both
+  facts and points at the D16-only comparison.
+- `bench/ab_external.py:729` — `metric_definitions` (what each repair number means).
+- `bench/ab_external.py:516` `_repair_numbers`, `:553` `_incremental_comparison`, `:758` the
+  `incremental_comparison` block, computed from the arm blocks (no hardcoded numbers).
+- `docs/thesis/ch5.md` A/B intro (replaces “Parametry obu odnóg są identyczne…”), the honest-reading
+  paragraph (`:151` reports `B_x2` 22.7 % → 29.2 % / 28.0 %) and the provenance paragraph (arm A also
+  differs in prompt/context/decision budget).
+
+```text
+$ git diff --stat main..HEAD -- src/socius_engine/orchestrator/context_builder.py
+(empty — unchanged by this gate)
+$ git show 4386cac:src/socius_engine/orchestrator/turn.py | grep -n "MAX_DECISION_TOKENS ="
+39:MAX_DECISION_TOKENS = 700
+$ grep -n "MAX_DECISION_TOKENS =" src/socius_engine/orchestrator/turn.py
+53:MAX_DECISION_TOKENS = 1600
+$ (ab-summary) B_x2.multi_attempt_rate = 0.2273 (5/22); B_d16 = 0.2917 (7/24), 0.28 (7/25)
+```
+
+**Reported honestly:** the D16-only comparison is **22.7 % → 29.2 % on comparable turns (28.0 %
+over all turns)** — i.e. **no improvement in this sample**, single seed, non-deterministic provider;
+no effect of the normalisation is established either way. The A→B number is reported only as the
+combined X2+D16 effect. The normaliser's own result is the measured zero for extra-key rejections,
+hoistable-rationale rejections and dropped keys (data, not a performance claim).
+
+**Contract hand-off (architect).** TASKS D16 “Out of scope” literally requires
+`git diff 4386cac..HEAD -- …/context_builder.py` to be empty and the prompt constants unchanged. That
+check cannot hold while the mandated arm A stays at `4386cac`: it is a *baseline-definition* problem,
+not a D16 code change. The implementer cannot edit `TASKS.md`. The architect must reconcile the
+clause (compare against the D16 baseline `main`, and state that A→B is the combined X2+D16 effect), or
+authorise a prompt-controlled arm as a new gate. Until then this round reports the incremental
+`B_x2 → B_d16` comparison instead of attributing A→B to the normaliser.
+
+## 7.3 B3 — repair counting corrected
+
+- **Thesis:** the sentence is now “siedem tur naprawy to osiem odrzuceń: dwa `E_JSON_PARSE` i sześć
+  `E_SCHEMA_MISSING_FIELD`; tick 72 niesie oba (`attempts=3`)”, so 7 turns / 8 rejection records is
+  stated explicitly (`docs/thesis/ch5.md`, honest-reading paragraph).
+- **This file:** the D16-R1 sentence “The 3 remaining B repairs…” is corrected in place to the
+  measured 7 turns / 8 rejections with the tick-72 overlap noted (§3.4).
+- Source of truth: the B trace has 7 turns with `attempts>1` and 8 `RejectedAttempt` records
+  (`E_SCHEMA_MISSING_FIELD` 6, `E_JSON_PARSE` 2); tick 72 has `attempts=3` and both classes.
+
+## 7.4 Mechanical gate after remediation
+
+```text
+$ uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+277 passed in 2.23s
+$ uv run ruff check .                                  → All checks passed!
+$ uv run ruff format --check .                         → 145 files already formatted
+$ uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}
+Success: no issues found in 47 source files
+$ uv run python tools/audit_repo.py                    → audit: 2 fail, 1 warn, 8 info
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider
+45 passed in 13.57s
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 35.11s
+```
+
+`277` is `275 + 2` new tests. The `2 fail` are the documented fresh-worktree link artefacts
+(`main` at `fa56693`: `0 fail, 0 warn`); the `1 warn` is the DOCX freshness caused by the mandated
+`ch5.md` update (rebuild is the architect/human hand-off, §6.5 of the audit report).
+
+**Benchmark stamp.** The mock benchmark rows are produced by `socius bench`
+(`src/socius_engine/cli/commands/bench.py` + the engine), not by `bench/**`, and no `src/**` file
+changed in this round (`git diff 227617b..HEAD -- src` empty) — so the rows themselves were already
+valid and the audit classified the bench/test delta as benchmark-neutral. Once the Docker relay was
+back, the matrix was regenerated anyway on the clean final commit so the stamp is newer than every
+`bench/` change (belt and braces; the deterministic rows are unchanged and `dirty=False`):
+
+```text
+$ uv run socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 \
+    --horizons 50,200 --out benchmarks/results
+bench complete 30 runs → benchmarks/results/summary.csv
+$ uv run socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 \
+    --ablations activation,batching,grammar --out benchmarks/results/ablations
+bench complete 40 runs → benchmarks/results/ablations/summary.csv
+```
+
+Rows are stamped `dc70a2aab87220e1dbde7691e0f2dd3d2bc35f9f`, `dirty=False`; the audit reports
+`only docs/artefacts changed since dc70a2a…` INFO for both CSVs.
+
+**Integration/concurrency.** The host Docker relay was briefly down at the start of this round
+(`ConnectionRefusedError` from testcontainers, no assertions failed; `tools/docker_tcp_relay.py` is a
+host-side process and the sandbox cannot reach `~/.docker/run/docker.sock`). It was restarted and
+both suites were run to completion at this tree: **integration `45 passed`, concurrency `6 passed`**
+(output above). This round changed no `src/**` file, so these also cover the unchanged product code.
+
+## 7.5 Files changed in D16-R2
+
+| File | Change |
+|---|---|
+| `bench/metrics.py` | strict T3 `schema_repairs`; explicit `multi_attempt_*`/`unclassified_multi_attempt_turns`; X2 aliases documented |
+| `bench/ab_external.py` | per-arm evidence extended; `metric_definitions`; `incremental_comparison`; corrected `prompt_note`/attribution keys |
+| `tests/unit/test_ab_metrics.py` | split test updated; 2 new tests (D15 shape, historical A shape) |
+| `tests/unit/test_ab_external.py` | asserts the new summary blocks; run-config assertions untouched |
+| `docs/thesis/ch5.md` | three-way repair rows, D16-only comparison, 7 turns / 8 rejections, tick-61 D15 classification |
+| `benchmarks/results/external/*` | regenerated by `--assemble` (B+S2 strict 3 / 13.0 %); historical X2 summaries byte-identical |
+| `docs/engineering/AUDIT_ANSWERS.md` | this round + the B3/R1 correction + current test line numbers |

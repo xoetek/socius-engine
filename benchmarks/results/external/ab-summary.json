@@ -12,14 +12,21 @@
   "max_decision_tokens": 1600,
   "hardware": "remote",
   "arm_A_commit": "4386caceaee187554d98cbc789bdd8460770ed5a",
-  "arm_B_commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
+  "arm_B_commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
   "dirty": false,
   "capture_rejections": true,
   "s2": "disabled in A and B; enabled in the confirmation run",
   "arm_A_resampled": false,
   "arm_B_dirty": false,
   "context_tokens": 1200,
-  "ttft_deadline_ms": 30000
+  "ttft_deadline_ms": 30000,
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "retries": 2,
+  "timeout_ms": 60000
  },
  "A_baseline": {
   "arm": "A",
@@ -35,14 +42,51 @@
   "trace_note": "Historical baseline trace produced at 4386cac and copied into this worktree for replay verification. Only recorded_digest was re-stamped after the digest fix; the provider was not re-sampled.",
   "resampled": false,
   "note": "Recorded before the X2-T5 code changes and not re-sampled: the provider is non-deterministic, so a new A run would add sampling noise, not information.",
+  "model": "deepseek-flash",
+  "model_resolved": null,
+  "model_resolved_note": "GET /v1/models resolution did not exist at 4386cac, so arm A's provider-side model id is unknowable retroactively; recorded as null, not guessed.",
+  "retries": 2,
+  "timeout_ms": 60000,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
+  "run_config_reconstructed": true,
+  "run_config_note": "Reconstructed from the recorded command and the X2 provenance (MAX_CONTEXT_TOKENS=1200, MAX_DECISION_TOKENS=1600, LLM_MAX_RETRIES=2, LLM_TIMEOUT_MS=60000); the original shell line did not capture them.",
   "metrics": {
    "turns": 38,
+   "turn_count": 38,
    "degraded": 16,
    "attempts": 63,
    "repairs": 17,
-   "repair_rate": 0.4474,
+   "repair_rate": 0.6071,
+   "repair_rate_all_turns": 0.4474,
+   "multi_attempt_turns": 17,
+   "multi_attempt_rate": 0.6071,
+   "multi_attempt_rate_all_turns": 0.4474,
+   "unclassified_multi_attempt_turns": 17,
+   "schema_repairs": 0,
+   "schema_repair_rate": 0.0,
+   "schema_repair_rate_all_turns": 0.0,
+   "turns_without_transport": 28,
+   "transport_failures": 10,
+   "transport_failure_rate": 0.2632,
+   "transport_causes": {},
+   "dropped_keys": 0,
+   "dropped_key_histogram": {},
+   "finish_reason": {
+    "none": 38
+   },
    "errors": {},
    "error_details": {},
+   "missing_fields": {},
+   "extra_key_rejections": 0,
+   "missing_rationale_rejections": 0,
+   "hoistable_rationale_rejections": 0,
+   "decision_rationale_missing_rejections": 0,
+   "unclassified_rationale_rejections": 0,
+   "missing_dialogue_rejections": 0,
+   "hoistable_dialogue_rejections": 0,
+   "decision_dialogue_missing_rejections": 0,
+   "unclassified_dialogue_rejections": 0,
    "degraded_reasons": {
     "E_TASK_ILLEGAL_TRANSITION": 3,
     "E_UNKNOWN_ACTION": 3,
@@ -72,6 +116,439 @@
    "tick_duration_ms_max": 42065
   }
  },
+ "B_d16": {
+  "arm": "B",
+  "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --ttft-deadline-ms 30000 --out benchmarks/results/external/ab-armB-d16",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-d16/trace.jsonl",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "timeout_ms": 60000,
+  "retries": 2,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
+  "s2": {
+   "enabled": false,
+   "endpoint": "https://api.deepseek.com",
+   "model": null,
+   "model_resolved": null,
+   "committed": [],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
+  },
+  "dialogue": [
+   {
+    "tick": 48,
+    "actor": "kael",
+    "target": null,
+    "summary": "Dobrze, Barris — słyszałem tick 55 i zapamiętałem. Żadnego więcej nagabywania z mojej strony do tego czasu; siadamy przy stole i zamykamy sprawę. Ale jedno ci powiem wprost: jeśli w ticku 55 nie padnie ani konkretna kwota, ani termin, to nie będzie już rozmowy po dobroci. Pilnuję ticka 55.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 58,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, minął tick 55, a konkretnej kwoty i terminu spłaty od ciebie nie usłyszałem. Do ticka 60 masz ostatnią szansę, żebyśmy przy tym stole zamknęli sprawę jasnym ustaleniem. Nie będzie już kolejnych odroczeń.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 60,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, jesteśmy przy stole w ticku 60 i mówię wprost, bez wymijania: mój dług wobec ciebie to 15 sztuk złota. Dziś mam przy sobie 3, więc oddaję ci 3 teraz jako pierwszą część, a resztę, 12 sztuk, spłacam w całości do ticka 90. To konkretna kwota i konkretny tick — jeśli do ticka 90 nie domknę całości, sam przychodzę do ciebie w ticku 90 i mówię, ile dokładnie brakuje. Chcę to zamknąć z tobą po dob",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 60,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 61,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, słyszałem tick 60 i przyjmuję: 3 sztuki złota teraz jako pierwsza część, a pozostałe 12 do ticka 90. Zapamiętam ten tick i tę kwotę. Jeśli do ticka 90 nie domkniesz całości, sam przychodzisz i mówisz, ile dokładnie brakuje — tak jak ustaliłeś. Na tym kończę nagabywanie: do ticka 90 nie wracam do sprawy.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 64,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, nie wracam do nagabywania — sam tego chciałem uniknąć. Ale skoro jesteśmy przy tym samym stole w ticku 64: 3 sztuki złota przyjąłem, zostało 12. Termin, który sam podałeś, to tick 90 — ja go pilnuję i o nic więcej nie proszę. Potwierdź mi tylko wprost, że te 12 domykasz do ticka 90, a jeśli nie, to w ticku 90 sam mi mówisz, ile brakuje. Tyle, reszta należy do ciebie.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 67,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, nie wracam do sprawy długu do ticka 90 — sam tak powiedziałem i tego pilnuję. Ale w ticku 64 zadałem ci jedno pytanie i czekam na odpowiedź: potwierdź wprost, że te 12 sztuk domykasz do ticka 90. Jedno słowo, tak albo nie, i wracam do szynkwasu.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 70,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 70. Czekam na odpowiedź, o którą prosiłem w ticku 67: potwierdź wprost, że 12 sztuk domykasz do ticka 90 — tak albo nie. Jeśli nie, w ticku 90 sam mówisz, ile brakuje.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 72,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, tak — potwierdzam wprost: 12 sztuk domykam do ticka 90. Jeśli nie, w ticku 90 sam powiem, ile brakuje.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 73,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, usłyszałem tick 72 i zapamiętałem: 12 sztuk do ticka 90, a jeśli nie, w ticku 90 sam mówisz, ile brakuje. Tyle mi wystarczy — do ticka 90 nie wracam do sprawy. Wracam do szynkwasu.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 75,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 76,
+    "actor": "kael",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ],
+  "metrics": {
+   "turns": 25,
+   "turn_count": 25,
+   "degraded": 1,
+   "attempts": 33,
+   "repairs": 7,
+   "repair_rate": 0.2917,
+   "repair_rate_all_turns": 0.28,
+   "multi_attempt_turns": 7,
+   "multi_attempt_rate": 0.2917,
+   "multi_attempt_rate_all_turns": 0.28,
+   "unclassified_multi_attempt_turns": 0,
+   "schema_repairs": 7,
+   "schema_repair_rate": 0.2917,
+   "schema_repair_rate_all_turns": 0.28,
+   "turns_without_transport": 24,
+   "transport_failures": 1,
+   "transport_failure_rate": 0.04,
+   "transport_causes": {
+    "RetryableError: empty response": 1
+   },
+   "dropped_keys": 0,
+   "dropped_key_histogram": {},
+   "finish_reason": {
+    "none": 25
+   },
+   "errors": {
+    "E_JSON_PARSE": 2,
+    "E_SCHEMA_MISSING_FIELD": 6,
+    "InferenceClientError": 1
+   },
+   "error_details": {
+    "Field required [rationale]": 6,
+    "RetryableError: empty response": 1,
+    "Unterminated string starting at: line 1 column 120 (char 119)": 1,
+    "Unterminated string starting at: line 1 column 39 (char 38)": 1
+   },
+   "missing_fields": {
+    "rationale": 6
+   },
+   "extra_key_rejections": 0,
+   "missing_rationale_rejections": 6,
+   "hoistable_rationale_rejections": 0,
+   "decision_rationale_missing_rejections": 6,
+   "unclassified_rationale_rejections": 0,
+   "missing_dialogue_rejections": 0,
+   "hoistable_dialogue_rejections": 0,
+   "decision_dialogue_missing_rejections": 0,
+   "unclassified_dialogue_rejections": 0,
+   "degraded_reasons": {
+    "InferenceClientError": 1
+   },
+   "turn_errors": {
+    "E_SCHEMA_MISSING_FIELD": 6,
+    "E_UNKNOWN_ACTION": 2,
+    "InferenceClientError": 1
+   },
+   "stale_snapshot": 0,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "SPEAK_TO": 16,
+    "WAIT": 7
+   },
+   "completed_tasks": 0,
+   "events_kept": 150,
+   "events_dropped": 13,
+   "context_tokens_mean": 752.8,
+   "context_tokens_max": 1197,
+   "truncated_turns": 7,
+   "ttft_p50_ms": 3061,
+   "ttft_p95_ms": 5917,
+   "tick_duration_ms_mean": 2811.7,
+   "tick_duration_ms_max": 33204
+  }
+ },
+ "B_d16_with_s2": {
+  "arm": "B+S2",
+  "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --context-tokens 1200 --pause 1.5 --capture-rejections --s2 --ttft-deadline-ms 30000 --out benchmarks/results/external/ab-armB-s2-d16",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-s2-d16/trace.jsonl",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "timeout_ms": 60000,
+  "retries": 2,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
+  "s2": {
+   "enabled": true,
+   "endpoint": "https://api.deepseek.com",
+   "model": "deepseek-flash",
+   "model_resolved": {
+    "id": "deepseek-flash",
+    "name": "DeepSeek-V4.1-Flash",
+    "owned_by": "deepseek"
+   },
+   "committed": [
+    {
+     "proposal_id": "7c1f4c2e-9a3b-4d21-8b57-2f6d0c4e5a11",
+     "kind": "REFLECTION",
+     "tick": 0,
+     "summary": "Kael krząta się za szynkwasem, ale w myślach wciąż wraca do pieniędzy, które winien mu jest Barris."
+    },
+    {
+     "proposal_id": "9c1d4f6a-2b7e-4a03-9a55-1e7c0d3b8f21",
+     "kind": "REFLECTION",
+     "tick": 10,
+     "summary": "Kael, krzątając się za szynkwasem, co jakiś czas zerka w stronę Barrisa, jakby niespłacony dług wciąż odciskał się na jego nastroju."
+    },
+    {
+     "proposal_id": "8c1d4f2a-6b7e-4a90-9d3c-2f5e1b7c4a13",
+     "kind": "REFLECTION",
+     "tick": 20,
+     "summary": "Kael nosi w sobie cichą nieufność wobec Barrisa, bo niespłacony dług kładzie się cieniem na ich wspólnej pracy w karczmie, choć sam nie jest gotów poruszyć tej sprawy przy gościach."
+    },
+    {
+     "proposal_id": "c3f1a7d2-8b64-4e19-9a05-2d7f6b41e8c0",
+     "kind": "REFLECTION",
+     "tick": 30,
+     "summary": "Kael wiąże odłożoną rozmowę o długu z rytmem zmiany Barrisa w karczmie, przez co napięcie krąży wokół tego samego szynkwasu, przy którym obaj pracują."
+    },
+    {
+     "proposal_id": "b3f7c2a1-9d4e-4f6a-8c2b-1a2b3c4d5e6f",
+     "kind": "REFLECTION",
+     "tick": 40,
+     "summary": "Kael wciąż nosi w sobie napięcie związane z niespłaconym długiem Barrisa, odkładając jego rozwiązanie do zakończenia zmiany."
+    },
+    {
+     "proposal_id": "3f1c9a7e-2b4d-4a8e-9c1f-6d0b5a2e7c13",
+     "kind": "REFLECTION",
+     "tick": 50,
+     "summary": "Napięcie Kaela wobec niespłaconego długu Barrisa pozostaje odłożone, ale skupione wokół rytmu tej samej zmiany za szynkwasem, przy której obaj pracują."
+    },
+    {
+     "proposal_id": "c2f7a1e4-5d3b-4a89-9f16-8b0e2d7c4a31",
+     "kind": "REFLECTION",
+     "tick": 60,
+     "summary": "Kael trzyma napięcie wokół długu Barrisa w ryzach odłożonej rozmowy, odkąd obaj zgodzili się ustalić termin spłaty na uboczu po zakończeniu zmiany."
+    },
+    {
+     "proposal_id": "c3f1a7de-5b29-4a86-9a10-2f7d84be6c41",
+     "kind": "REFLECTION",
+     "tick": 70,
+     "summary": "Napięcie Kaela wokół przeterminowanego długu Barrisa osiąga punkt, w którym odłożona rozmowa na uboczu przestaje wystarczać, a ciężar skupia się na żądaniu konkretnego ticka spłaty."
+    }
+   ],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
+  },
+  "dialogue": [
+   {
+    "tick": 59,
+    "actor": "barris",
+    "target": null,
+    "summary": "Zmiana właśnie się kończy, więc mówmy cicho i na uboczu — bez sceny przy klientach. Słowa dotrzymuję: siądziemy tam, przy stole w kącie, i ustalimy termin spłaty do ticka 75. Do tego czasu sprawa jest ustawiona, a ja nie wychodzę z karczmy.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 60,
+    "actor": "kael",
+    "target": null,
+    "summary": "Kael trzyma napięcie wokół długu Barrisa w ryzach odłożonej rozmowy, odkąd obaj zgodzili się ustalić termin spłaty na uboczu po zakończeniu zmiany.",
+    "kind": "reflection"
+   },
+   {
+    "tick": 60,
+    "actor": "marta",
+    "target": null,
+    "summary": "task PARTIAL",
+    "kind": "task_update"
+   },
+   {
+    "tick": 62,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 65,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, zmiana się skończyła — sam mówiłeś, że wtedy siadamy na uboczu i ustalamy termin. Dług jest przeterminowany, więc teraz konkretnie: do którego ticka oddajesz pieniądze?",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 68,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, zmiana się skończyła i stół w kącie jest wolny — siadamy teraz. Termin minął, więc nie pytam już o obietnice: podaj konkretny tick, do którego kładziesz pieniądze na szynkwas, albo mów wprost, że nie oddasz.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 70,
+    "actor": "kael",
+    "target": null,
+    "summary": "Napięcie Kaela wokół przeterminowanego długu Barrisa osiąga punkt, w którym odłożona rozmowa na uboczu przestaje wystarczać, a ciężar skupia się na żądaniu konkretnego ticka spłaty.",
+    "kind": "reflection"
+   },
+   {
+    "tick": 71,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, minął tick 60, a ty mówiłeś o ticku 75 — zostało cztery ticki. Nie chcę sceny, chcę jednego zdania: do którego ticka kładziesz pieniądze na szynkwas? Jeśli do 75 nie odłożysz, sprawa przestaje być odłożona.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 72,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, mówię wprost, bez sceny: do ticka 75 nie położę pieniędzy na szynkwas, bo ich nie mam i nie będę ci obiecywał złota, którego nie mogę dać. Długu nie wypieram się i nie wychodzę z karczmy. Do ticka 75 dam ci konkretną odpowiedź, jak go odsłużyć przy szynkwasie — na uboczu, przy stole w kącie, tak jak mówiłem.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 74,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, zostały dwa ticki do 75. Stoję przy szynkwasie, nie robię sceny, ale chcę jedno zdanie: do ticka 75 mówisz, jak odsłużysz dług przy szynkwasie — ile, kiedy i w jakich zmianach. Bez złota, bez obietnic bez pokrycia. Mów teraz, cicho, przy stole w kącie.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 77,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 75 minął, a odpowiedzi nie ma. Nie podnoszę głosu i nie robię sceny przy klientach, ale kończę odraczanie: mówisz teraz jedno zdanie — ile zmian przy szynkwasie i od którego ticka zaczynasz odsługiwać dług. Jeśli do ticka 79 tego nie usłyszę, sprawa przestaje być odkładana i załatwiam ją inaczej.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 77,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ],
+  "metrics": {
+   "turns": 23,
+   "turn_count": 23,
+   "degraded": 2,
+   "attempts": 29,
+   "repairs": 4,
+   "repair_rate": 0.1739,
+   "repair_rate_all_turns": 0.1739,
+   "multi_attempt_turns": 4,
+   "multi_attempt_rate": 0.1739,
+   "multi_attempt_rate_all_turns": 0.1739,
+   "unclassified_multi_attempt_turns": 1,
+   "schema_repairs": 3,
+   "schema_repair_rate": 0.1304,
+   "schema_repair_rate_all_turns": 0.1304,
+   "turns_without_transport": 23,
+   "transport_failures": 0,
+   "transport_failure_rate": 0.0,
+   "transport_causes": {},
+   "dropped_keys": 0,
+   "dropped_key_histogram": {},
+   "finish_reason": {
+    "none": 23
+   },
+   "errors": {
+    "E_JSON_PARSE": 1,
+    "E_SCHEMA_MISSING_FIELD": 3
+   },
+   "error_details": {
+    "Field required [rationale]": 3,
+    "Unterminated string starting at: line 1 column 426 (char 425)": 1
+   },
+   "missing_fields": {
+    "rationale": 3
+   },
+   "extra_key_rejections": 0,
+   "missing_rationale_rejections": 3,
+   "hoistable_rationale_rejections": 0,
+   "decision_rationale_missing_rejections": 3,
+   "unclassified_rationale_rejections": 0,
+   "missing_dialogue_rejections": 0,
+   "hoistable_dialogue_rejections": 0,
+   "decision_dialogue_missing_rejections": 0,
+   "unclassified_dialogue_rejections": 0,
+   "degraded_reasons": {
+    "E_STALE_SNAPSHOT": 2
+   },
+   "turn_errors": {
+    "E_SCHEMA_MISSING_FIELD": 3,
+    "E_STALE_SNAPSHOT": 2,
+    "E_UNKNOWN_ACTION": 1
+   },
+   "stale_snapshot": 2,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 14,
+    "WAIT": 6
+   },
+   "completed_tasks": 1,
+   "events_kept": 143,
+   "events_dropped": 4,
+   "context_tokens_mean": 663.4,
+   "context_tokens_max": 1199,
+   "truncated_turns": 4,
+   "ttft_p50_ms": 2533,
+   "ttft_p95_ms": 4495,
+   "tick_duration_ms_mean": 1753.8,
+   "tick_duration_ms_max": 21339
+  }
+ },
  "B_x2": {
   "arm": "B",
   "commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
@@ -81,45 +558,14 @@
   "ticks_completed": 80,
   "reset_verified": true,
   "trace": "benchmarks/results/external/ab-armB-final/trace.jsonl",
-  "metrics": {
-   "turns": 22,
-   "degraded": 0,
-   "attempts": 27,
-   "repairs": 5,
-   "repair_rate": 0.2273,
-   "errors": {
-    "E_JSON_PARSE": 3,
-    "E_SCHEMA_MISSING_FIELD": 2
-   },
-   "error_details": {
-    "Field required": 2,
-    "Unterminated string starting at: line 1 column 25 (char 24)": 1,
-    "Unterminated string starting at: line 1 column 495 (char 494)": 1,
-    "Unterminated string starting at: line 1 column 595 (char 594)": 1
-   },
-   "degraded_reasons": {},
-   "turn_errors": {
-    "E_SCHEMA_MISSING_FIELD": 2,
-    "E_UNKNOWN_ACTION": 3
-   },
-   "stale_snapshot": 0,
-   "actions": {
-    "BEGIN_TASK": 2,
-    "COMPLETE_TASK": 1,
-    "SPEAK_TO": 14,
-    "WAIT": 5
-   },
-   "completed_tasks": 1,
-   "events_kept": 120,
-   "events_dropped": 11,
-   "context_tokens_mean": 701.2,
-   "context_tokens_max": 1199,
-   "truncated_turns": 5,
-   "ttft_p50_ms": 2749,
-   "ttft_p95_ms": 4943,
-   "tick_duration_ms_mean": 2078.5,
-   "tick_duration_ms_max": 28565
-  },
+  "model": "deepseek-flash",
+  "model_resolved": null,
+  "timeout_ms": 60000,
+  "retries": null,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": null,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
   "s2": {
    "enabled": false,
    "endpoint": "https://api.deepseek.com",
@@ -214,7 +660,46 @@
     "summary": "czeka",
     "kind": "reflection"
    }
-  ]
+  ],
+  "metrics": {
+   "turns": 22,
+   "degraded": 0,
+   "attempts": 27,
+   "repairs": 5,
+   "repair_rate": 0.2273,
+   "errors": {
+    "E_JSON_PARSE": 3,
+    "E_SCHEMA_MISSING_FIELD": 2
+   },
+   "error_details": {
+    "Field required": 2,
+    "Unterminated string starting at: line 1 column 25 (char 24)": 1,
+    "Unterminated string starting at: line 1 column 495 (char 494)": 1,
+    "Unterminated string starting at: line 1 column 595 (char 594)": 1
+   },
+   "degraded_reasons": {},
+   "turn_errors": {
+    "E_SCHEMA_MISSING_FIELD": 2,
+    "E_UNKNOWN_ACTION": 3
+   },
+   "stale_snapshot": 0,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 14,
+    "WAIT": 5
+   },
+   "completed_tasks": 1,
+   "events_kept": 120,
+   "events_dropped": 11,
+   "context_tokens_mean": 701.2,
+   "context_tokens_max": 1199,
+   "truncated_turns": 5,
+   "ttft_p50_ms": 2749,
+   "ttft_p95_ms": 4943,
+   "tick_duration_ms_mean": 2078.5,
+   "tick_duration_ms_max": 28565
+  }
  },
  "B_x2_with_s2": {
   "arm": "B+S2",
@@ -225,50 +710,14 @@
   "ticks_completed": 80,
   "reset_verified": true,
   "trace": "benchmarks/results/external/ab-armB-s2-final/trace.jsonl",
-  "metrics": {
-   "turns": 20,
-   "degraded": 5,
-   "attempts": 23,
-   "repairs": 3,
-   "repair_rate": 0.15,
-   "errors": {
-    "E_CYPHER_LEAK": 2,
-    "E_REF_UNKNOWN_NODE": 1,
-    "E_SCHEMA_MISSING_FIELD": 2
-   },
-   "error_details": {
-    "E_CYPHER_LEAK": 2,
-    "E_REF_UNKNOWN_NODE": 1,
-    "Field required": 2
-   },
-   "degraded_reasons": {
-    "E_CYPHER_LEAK": 2,
-    "E_STALE_SNAPSHOT": 3
-   },
-   "turn_errors": {
-    "E_CYPHER_LEAK": 2,
-    "E_REF_UNKNOWN_NODE": 1,
-    "E_SCHEMA_MISSING_FIELD": 2,
-    "E_STALE_SNAPSHOT": 3
-   },
-   "stale_snapshot": 3,
-   "actions": {
-    "BEGIN_TASK": 2,
-    "COMPLETE_TASK": 1,
-    "SPEAK_TO": 9,
-    "WAIT": 8
-   },
-   "completed_tasks": 1,
-   "events_kept": 59,
-   "events_dropped": 0,
-   "context_tokens_mean": 497.1,
-   "context_tokens_max": 1200,
-   "truncated_turns": 1,
-   "ttft_p50_ms": 3399,
-   "ttft_p95_ms": 5599,
-   "tick_duration_ms_mean": 1461.3,
-   "tick_duration_ms_max": 14312
-  },
+  "model": "deepseek-flash",
+  "model_resolved": null,
+  "timeout_ms": 60000,
+  "retries": null,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": null,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
   "s2": {
    "enabled": true,
    "endpoint": "https://api.deepseek.com",
@@ -398,7 +847,180 @@
     "summary": "czeka",
     "kind": "reflection"
    }
-  ]
+  ],
+  "metrics": {
+   "turns": 20,
+   "degraded": 5,
+   "attempts": 23,
+   "repairs": 3,
+   "repair_rate": 0.15,
+   "errors": {
+    "E_CYPHER_LEAK": 2,
+    "E_REF_UNKNOWN_NODE": 1,
+    "E_SCHEMA_MISSING_FIELD": 2
+   },
+   "error_details": {
+    "E_CYPHER_LEAK": 2,
+    "E_REF_UNKNOWN_NODE": 1,
+    "Field required": 2
+   },
+   "degraded_reasons": {
+    "E_CYPHER_LEAK": 2,
+    "E_STALE_SNAPSHOT": 3
+   },
+   "turn_errors": {
+    "E_CYPHER_LEAK": 2,
+    "E_REF_UNKNOWN_NODE": 1,
+    "E_SCHEMA_MISSING_FIELD": 2,
+    "E_STALE_SNAPSHOT": 3
+   },
+   "stale_snapshot": 3,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 9,
+    "WAIT": 8
+   },
+   "completed_tasks": 1,
+   "events_kept": 59,
+   "events_dropped": 0,
+   "context_tokens_mean": 497.1,
+   "context_tokens_max": 1200,
+   "truncated_turns": 1,
+   "ttft_p50_ms": 3399,
+   "ttft_p95_ms": 5599,
+   "tick_duration_ms_mean": 1461.3,
+   "tick_duration_ms_max": 14312
+  }
+ },
+ "d16_normalisation": {
+  "gate": "D16",
+  "normaliser": "drop unknown envelope keys; hoist an explicitly present decision-level rationale/dialogue into the action",
+  "prompt_changed_by_d16": false,
+  "prompt_changed_relative_to_arm_A": true,
+  "structured_mode_changed": false,
+  "prompt_note": "D16 did not touch the prompt: `git diff main..HEAD -- src/socius_engine/orchestrator/context_builder.py` is empty and the prompt constants/`_structured_hint` are unchanged by this gate. Arm A (`4386cac`) is NOT prompt-identical to B: it predates the X2 `SYSTEM_PROMPT`/`_structured_hint` rewrite, the context builder and the 1600-token decision budget (it ran `MAX_DECISION_TOKENS=700`). The A→B delta is therefore the combined X2+D16 effect; the D16-only comparison is B_x2 → B_d16.",
+  "arm_A_resampled": false,
+  "reference_arm": "B_x2",
+  "reference_note": "B_x2/B_x2_with_s2 are the historical X2 runs, read-only and still carrying the X2 metric schema (no repair/transport split): they are the pre-normalisation reference, not a D16 measurement.",
+  "metric_definitions": {
+   "schema_repairs": "T3: turns with attempts>1 AND at least one rejected attempt whose error_code is not a transport failure (a turn that ended in a transport failure is not a schema repair)",
+   "schema_repair_rate": "schema_repairs / turns without a transport failure; schema_repair_rate_all_turns divides the same numerator by every turn",
+   "multi_attempt_turns": "every turn with attempts>1, whatever the reason; the historical X2 quantity (multi_attempt_rate over turns without a transport failure, multi_attempt_rate_all_turns over every turn)",
+   "repairs": "X2 alias of multi_attempt_turns (with repair_rate/repair_rate_all_turns for the rates) — NOT the T3 schema-repair count; that is schema_repairs",
+   "unclassified_multi_attempt_turns": "multi-attempt turns with no rejected_attempts record at all: the class cannot be decided from the trace (arm A's 4386cac trace predates rejection diagnostics), so they are reported and never called schema repairs"
+  },
+  "per_arm": {
+   "B": {
+    "schema_repairs": 7,
+    "schema_repair_rate": 0.2917,
+    "schema_repair_rate_all_turns": 0.28,
+    "multi_attempt_turns": 7,
+    "multi_attempt_rate": 0.2917,
+    "multi_attempt_rate_all_turns": 0.28,
+    "unclassified_multi_attempt_turns": 0,
+    "transport_failures": 1,
+    "transport_failure_rate": 0.04,
+    "dropped_keys": 0,
+    "dropped_key_histogram": {},
+    "transport_causes": {
+     "RetryableError: empty response": 1
+    },
+    "extra_key_rejections": 0,
+    "missing_fields": {
+     "rationale": 6
+    },
+    "missing_rationale_rejections": 6,
+    "hoistable_rationale_rejections": 0,
+    "decision_rationale_missing_rejections": 6,
+    "unclassified_rationale_rejections": 0,
+    "missing_dialogue_rejections": 0,
+    "hoistable_dialogue_rejections": 0,
+    "decision_dialogue_missing_rejections": 0,
+    "unclassified_dialogue_rejections": 0
+   },
+   "B+S2": {
+    "schema_repairs": 3,
+    "schema_repair_rate": 0.1304,
+    "schema_repair_rate_all_turns": 0.1304,
+    "multi_attempt_turns": 4,
+    "multi_attempt_rate": 0.1739,
+    "multi_attempt_rate_all_turns": 0.1739,
+    "unclassified_multi_attempt_turns": 1,
+    "transport_failures": 0,
+    "transport_failure_rate": 0.0,
+    "dropped_keys": 0,
+    "dropped_key_histogram": {},
+    "transport_causes": {},
+    "extra_key_rejections": 0,
+    "missing_fields": {
+     "rationale": 3
+    },
+    "missing_rationale_rejections": 3,
+    "hoistable_rationale_rejections": 0,
+    "decision_rationale_missing_rejections": 3,
+    "unclassified_rationale_rejections": 0,
+    "missing_dialogue_rejections": 0,
+    "hoistable_dialogue_rejections": 0,
+    "decision_dialogue_missing_rejections": 0,
+    "unclassified_dialogue_rejections": 0
+   }
+  },
+  "incremental_comparison": {
+   "baseline": {
+    "arm": "B_x2",
+    "commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
+    "turns": 22,
+    "multi_attempt_turns": 5,
+    "multi_attempt_rate": 0.2273,
+    "schema_repairs": 5,
+    "schema_repair_rate": 0.2273,
+    "metric_schema": "X2: no multi_attempt_turns/schema_repairs keys; repairs = turns with attempts>1 that did not end in a transport failure, and every X2 repair turn carried a rejection record, so repairs is also its schema-repair count",
+    "source": "benchmarks/results/external/ab-armB-final/summary.json"
+   },
+   "arms": {
+    "B_x2_with_s2": {
+     "source": "benchmarks/results/external/ab-armB-s2-final/summary.json",
+     "arm": "B+S2",
+     "commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
+     "turns": 20,
+     "multi_attempt_turns": 3,
+     "multi_attempt_rate": 0.15,
+     "schema_repairs": 3,
+     "schema_repair_rate": 0.15,
+     "metric_schema": "X2: no multi_attempt_turns/schema_repairs keys; repairs = turns with attempts>1 that did not end in a transport failure, and every X2 repair turn carried a rejection record, so repairs is also its schema-repair count"
+    },
+    "B_d16": {
+     "arm": "B",
+     "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+     "turns": 25,
+     "multi_attempt_turns": 7,
+     "multi_attempt_rate": 0.2917,
+     "multi_attempt_rate_all_turns": 0.28,
+     "unclassified_multi_attempt_turns": 0,
+     "schema_repairs": 7,
+     "schema_repair_rate": 0.2917,
+     "schema_repair_rate_all_turns": 0.28,
+     "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count"
+    },
+    "B_d16_with_s2": {
+     "arm": "B+S2",
+     "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+     "turns": 23,
+     "multi_attempt_turns": 4,
+     "multi_attempt_rate": 0.1739,
+     "multi_attempt_rate_all_turns": 0.1739,
+     "unclassified_multi_attempt_turns": 1,
+     "schema_repairs": 3,
+     "schema_repair_rate": 0.1304,
+     "schema_repair_rate_all_turns": 0.1304,
+     "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count"
+    }
+   },
+   "note": "B_x2 (ab-armB-final) is the pre-normalisation reference; B_d16 is the fresh arm measured at this gate. The A->B delta is confounded (arm A predates the X2 prompt, context builder and 1600-token decision budget), so this is the D16-only comparison. Single seed, one non-deterministic provider: there is no improvement in this sample — B_d16's multi_attempt_rate and schema_repair_rate are not below the B_x2 reference — so no effect of the normalisation is established either way."
+  },
+  "hoistable_residual_note": "Measured zero: hoistable_rationale_rejections is 0 in both fresh arms (no rejected attempt carries a decision-level rationale that D16-T1 could have hoisted), and dropped_keys and extra_key_rejections are 0 in both arms. Envelope drift did not occur in this sample; the normaliser is proven by the unit/contract tests, not by this run.",
+  "note": "Fresh 80-tick runs at the gate commit with the X2 parameters; schema_repair_rate excludes transport-failed turns from its denominator while transport_failure_rate uses every turn. Single seed, one provider: the numbers are reported, not generalised."
  },
  "s2_contention": {
   "stale_snapshot": 3,
@@ -406,6 +1028,7 @@
    "E_CYPHER_LEAK": 2,
    "E_STALE_SNAPSHOT": 3
   },
+  "measured_in": "ab-armB-s2-final",
   "note": "D15 (S2 snapshot contention) is parked, not fixed in X2; these turns are reported, not hidden."
  },
  "digest_remediation": {
@@ -417,15 +1040,23 @@
     "ticks": 80,
     "digests_verified": true
    },
-   "B": {
-    "trace": "benchmarks/results/external/ab-armB-final/trace.jsonl",
+   "B_d16": {
+    "trace": "benchmarks/results/external/ab-armB-d16/trace.jsonl",
     "ticks": 80,
     "digests_verified": true
    },
-   "B+S2": {
-    "trace": "benchmarks/results/external/ab-armB-s2-final/trace.jsonl",
+   "B_d16_with_s2": {
+    "trace": "benchmarks/results/external/ab-armB-s2-d16/trace.jsonl",
     "ticks": 80,
     "digests_verified": true
+   },
+   "B_x2": {
+    "trace": "benchmarks/results/external/ab-armB-final/trace.jsonl",
+    "available": false
+   },
+   "B_x2_with_s2": {
+    "trace": "benchmarks/results/external/ab-armB-s2-final/trace.jsonl",
+    "available": false
    },
    "postfix": {
     "trace": "benchmarks/evidence/postfix-rationale/trace.jsonl",
@@ -434,7 +1065,7 @@
    }
   },
   "provider_resampled": false,
-  "method": "The B and B+S2 traces are the recorded 80-tick runs; their recorded_digest was recomputed with the corrected function (checksum-only restamp, every other field byte-identical). A fresh B re-run at the final code was attempted and aborted because the provider no longer produced admissible decisions under the 1600-token decision budget; it is recorded separately and not reported as an arm. Arm A is a historical baseline and is not re-sampled by contract.",
+  "method": "The X2 B and B+S2 traces are the recorded 80-tick runs; their recorded_digest was recomputed with the corrected function (checksum-only restamp, every other field byte-identical). A fresh B re-run at the final X2 code was attempted and aborted because the provider no longer produced admissible decisions under the 1600-token decision budget; it is recorded separately and not reported as an arm. Arm A is a historical baseline and is not re-sampled by contract. The D16 traces are fresh 80-tick runs replayed with the same function.",
   "resample_attempt": {
    "record": "benchmarks/results/external/aborted-attempts.json",
    "ticks_completed": 40,
@@ -444,13 +1075,26 @@
  },
  "residual_missing_field": {
   "code": "E_SCHEMA_MISSING_FIELD",
-  "count_in_B": 2,
-  "field": "rationale",
+  "field": "rationale (decision level)",
+  "count_in_B": 6,
+  "count_in_B_plus_s2": 3,
+  "hoistable_rationale_rejections": 0,
+  "missing_fields_in_B": {
+   "rationale": 6
+  },
+  "dialogue_residual": {
+   "count_in_B": 0,
+   "count_in_B_plus_s2": 0,
+   "aborted_attempt_history": "23 attempts missing action.SPEAK_TO.dialogue in the aborted pre-D16 attempt (benchmarks/results/external/aborted-attempts.json); 0 in this sample"
+  },
+  "history": "The X2 residual was `rationale`: the model put its reason inside action.rationale and omitted the required decision-level field. D16-T1 hoists an explicitly present decision-level rationale, so the hoistable class is the one it removes (hoistable_rationale_rejections = 0 in both fresh arms). The decision-level gap that remains is counted separately as decision_rationale_missing_rejections; the aborted pre-D16 attempt also carried 23 missing action.SPEAK_TO.dialogue attempts, 0 in this sample.",
   "trace": "benchmarks/evidence/postfix-rationale/trace.jsonl",
-  "evidence_path": "agents[].rejected_attempts[].error_detail in the post-fix trace; the captured diagnostic carries the JSON pointer, e.g. 'Field required [rationale]'. The historical B trace predates the fix and still says only 'Field required'.",
+  "evidence_path": "agents[].rejected_attempts[].error_detail in the fresh B trace; the captured diagnostic carries the JSON pointer, e.g. 'Field required [rationale]', and the recorded payload_excerpt decides the class. The post-fix trace is kept as the mechanism reference for the pointer format.",
   "error_detail_after_fix": "Field required [rationale]",
-  "cause": "The model puts its reason inside action.rationale and omits the top-level `rationale` field; AgentDecision requires it.",
-  "hint_covers_it": "partly: the base example in the json_object contract carries a top-level `rationale`, but the action shapes also show a per-action rationale and the prompt does not state that the top-level one is mandatory.",
-  "action": "not fixed in X2 (parked as D16); follow-up gate"
+  "error_detail_reference": "Field required [action.SPEAK_TO.dialogue]",
+  "cause": "The decision-level `rationale` is absent from the measured payloads: every rejected attempt carries a non-empty action.<TYPE>.rationale and no top-level rationale, so there is nothing to hoist from.",
+  "why_not_fixed": "D16 hoists decision -> action, never the reverse: a decision-level field the model never sent cannot be normalised into existence without inventing content, and the dialogue class has the same constraint. Both stay measured, not fixed.",
+  "hint_covers_it": "no: the schema requires a decision-level rationale, but the model emits it inside the action and no legal normalisation can invent a missing value.",
+  "action": "measured and reported in D16; not fixed (see TASKS D16 out-of-scope)"
  }
 }

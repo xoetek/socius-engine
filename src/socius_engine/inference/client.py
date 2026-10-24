@@ -194,6 +194,55 @@ class InferenceClient:
                     raise CapabilityError(f"warm-up output failed schema: {problem}")
         return caps.model_copy(update={"warmup_ttft_ms": outcome.ttft_ms})
 
+    async def resolve_model_id(self) -> dict[str, str] | None:
+        """Resolved provider-side identity for the configured model alias (GET /v1/models).
+
+        The vendor can repoint an alias (``deepseek-flash``) between runs, so a sample without
+        the resolved id is not comparable (D16-T2). Observability only: this must never raise and
+        must never influence generation, probing or retries.
+        """
+        try:
+            response = await self._client.get(f"{self.base_url}/v1/models", headers=self._headers())
+            if response.status_code != 200:
+                return None
+            payload: Any = response.json()
+        except Exception:
+            return None
+
+        entries = payload.get("data") if isinstance(payload, dict) else payload
+        if not isinstance(entries, list):
+            return None
+        candidates: list[Mapping[str, Any]] = [
+            entry
+            for entry in entries
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+        ]
+        if not candidates:
+            return None
+
+        chosen = self._match_model_entry(candidates)
+        resolved = {"id": str(chosen["id"])}
+        for field in ("name", "owned_by"):
+            value = chosen.get(field)
+            if isinstance(value, str):
+                resolved[field] = value
+        return resolved
+
+    def _match_model_entry(self, candidates: list[Mapping[str, Any]]) -> Mapping[str, Any]:
+        """Exact alias, then a renamed/derived alias, then the first servable entry."""
+        for entry in candidates:
+            if entry["id"] == self.model:
+                return entry
+        for entry in candidates:
+            if str(entry["id"]).startswith(self.model):
+                return entry
+        alias = self.model.lower()
+        for entry in candidates:
+            name = entry.get("name")
+            if isinstance(name, str) and alias in name.lower():
+                return entry
+        return candidates[0]
+
     # -- internals -------------------------------------------------------------
 
     async def _capabilities(self) -> InferenceCapabilities:
