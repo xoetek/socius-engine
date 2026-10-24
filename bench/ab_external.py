@@ -8,13 +8,15 @@ baseline commit ``4386cac`` (see ``benchmarks/results/external/ab-summary.json``
 
 Usage:
     uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 \
-        --out benchmarks/results/external/ab-armB-d16
+        --out benchmarks/results/external/ab-armB-d20
     uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 \
-        --capture-rejections --out benchmarks/results/external/ab-armB-s2-d16
+        --capture-rejections --out benchmarks/results/external/ab-armB-s2-d20
     uv run python bench/ab_external.py --assemble benchmarks/results/external
 
-The X2 arms (``ab-armB-final`` / ``ab-armB-s2-final``) stay tracked; ``--assemble`` reads them
-read-only and never rewrites their summaries (D16-T4).
+The bare-run ``--out`` default is the current gate's arm (``ab-armB-d20``), so an unqualified run
+can never overwrite a historical arm directory. The X2 arms (``ab-armB-final`` /
+``ab-armB-s2-final``) and the D16 arms (``ab-armB-d16`` / ``ab-armB-s2-d16``) stay tracked;
+``--assemble`` reads their summaries read-only and never rewrites them (D16-T4).
 """
 
 from __future__ import annotations
@@ -78,6 +80,12 @@ ARM_B_DIR = "ab-armB-d16"
 ARM_B_S2_DIR = "ab-armB-s2-d16"
 ARM_B_TRACE = f"benchmarks/results/external/{ARM_B_DIR}/trace.jsonl"
 ARM_B_S2_TRACE = f"benchmarks/results/external/{ARM_B_S2_DIR}/trace.jsonl"
+# D20-T6: the fresh arms measured at the D20 gate. The D16/X2 directories stay tracked and are
+# never re-sampled or rewritten; ``--assemble`` refreshes only these two from their own traces.
+ARM_B_D20_DIR = "ab-armB-d20"
+ARM_B_S2_D20_DIR = "ab-armB-s2-d20"
+ARM_B_D20_TRACE = f"benchmarks/results/external/{ARM_B_D20_DIR}/trace.jsonl"
+ARM_B_S2_D20_TRACE = f"benchmarks/results/external/{ARM_B_S2_D20_DIR}/trace.jsonl"
 X2_ARM_B_DIR = "ab-armB-final"
 X2_ARM_B_S2_DIR = "ab-armB-s2-final"
 X2_ARM_B_TRACE = f"benchmarks/results/external/{X2_ARM_B_DIR}/trace.jsonl"
@@ -341,7 +349,7 @@ def _restamp_trace(path: Path) -> int:
 
 
 def _trace_checks() -> dict[str, dict[str, Any]]:
-    """Verify every recorded digest in the A / D16 / X2 / postfix traces with the current code."""
+    """Verify every recorded digest in the A / D16 / D20 / X2 / postfix traces with the current code."""
     from socius_engine.cli.commands.replay import replay_trace
 
     out: dict[str, dict[str, Any]] = {}
@@ -349,6 +357,8 @@ def _trace_checks() -> dict[str, dict[str, Any]]:
         ("A", ARM_A_TRACE),
         ("B_d16", ARM_B_TRACE),
         ("B_d16_with_s2", ARM_B_S2_TRACE),
+        ("B_d20", ARM_B_D20_TRACE),
+        ("B_d20_with_s2", ARM_B_S2_D20_TRACE),
         ("B_x2", X2_ARM_B_TRACE),
         ("B_x2_with_s2", X2_ARM_B_S2_TRACE),
         ("postfix", POSTFIX_TRACE),
@@ -467,6 +477,26 @@ def _historical_arm(
     )
 
 
+def _d20_telemetry(metrics: dict[str, Any]) -> dict[str, Any]:
+    """The per-arm D20 block: repair telemetry and the read-only degeneracy diagnostics (D20-T5).
+
+    Read with ``metrics.get`` so an arm without the D20 keys (X2, or a placeholder for a directory
+    that has not been measured yet) assembles as zeros/empty instead of inventing a value. Nothing
+    in here is a quality claim: `degeneracy` counts repeats, opener diversity, 6-gram reuse,
+    engine-vocabulary leakage and MATTR-50, and `repair_outcomes` counts recovery per rejection
+    class (one code counted once per turn).
+    """
+    return {
+        "hoisted_keys": metrics.get("hoisted_keys", 0),
+        "hoisted_key_histogram": metrics.get("hoisted_key_histogram", {}),
+        "repetitions_blocked": metrics.get("repetitions_blocked", 0),
+        "E_EMPTY_RESPONSE": metrics.get("E_EMPTY_RESPONSE", 0),
+        "truncated": metrics.get("truncated", 0),
+        "repair_outcomes": metrics.get("repair_outcomes", {}),
+        "degeneracy": metrics.get("degeneracy", {}),
+    }
+
+
 def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
     """The per-arm D16 evidence block: repair/transport split, dropped keys, residual classes (A8).
 
@@ -481,9 +511,13 @@ def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
     (the JSON pointer names the field), while the excerpt decides whether D16-T1 could have hoisted
     the value (`hoistable_*`), whether only the action carried it (`decision_*_missing`), or whether
     there was no readable excerpt (`unclassified_*`, never guessed).
+
+    D20-T5 appends the repair telemetry and the degeneracy block (`_d20_telemetry`) without
+    touching the D16 keys or their meaning.
     """
     metrics: dict[str, Any] = block.get("metrics") or {}
     return {
+        **_d20_telemetry(metrics),
         "schema_repairs": metrics.get("schema_repairs", 0),
         "schema_repair_rate": metrics.get("schema_repair_rate", 0.0),
         "schema_repair_rate_all_turns": metrics.get("schema_repair_rate_all_turns", 0.0),
@@ -550,6 +584,22 @@ def _repair_numbers(metrics: dict[str, Any], *, historical: bool) -> dict[str, A
     }
 
 
+def _d20_arm_entry(block: dict[str, Any], source: str) -> dict[str, Any]:
+    """One D20 arm for the ``d20_repair`` table: repair numbers plus the D20 telemetry.
+
+    The numbers come from the arm's own recorded metrics (never hardcoded); the source path makes
+    the row traceable to the tracked artefact.
+    """
+    metrics: dict[str, Any] = block.get("metrics") or {}
+    return {
+        "arm": block.get("arm"),
+        "commit": block.get("commit", ""),
+        "source": source,
+        **_repair_numbers(metrics, historical=False),
+        **_d20_telemetry(metrics),
+    }
+
+
 def _incremental_comparison(
     x2_b: dict[str, Any], x2_s2: dict[str, Any], arm_b: dict[str, Any], arm_s2: dict[str, Any]
 ) -> dict[str, Any]:
@@ -605,14 +655,22 @@ def _assemble(base: Path) -> dict[str, Any]:
     """
     previous = json.loads((base / "ab-summary.json").read_text(encoding="utf-8"))
     # Refresh the fresh arms from their own traces so their metric blocks cannot drift from the
-    # recorded evidence. The historical X2 summaries are read-only (D16-T4).
-    for name in (ARM_B_DIR, ARM_B_S2_DIR):
+    # recorded evidence. The historical X2 summaries are never rewritten (D16-T4); the D16 and D20
+    # fresh arms are refreshed from their own traces, and a D20 arm that has not been measured yet
+    # simply assembles as an ``available: False`` placeholder.
+    for name in (ARM_B_DIR, ARM_B_S2_DIR, ARM_B_D20_DIR, ARM_B_S2_D20_DIR):
         summary_path = base / name / "summary.json"
         if summary_path.exists():
             _recompute_arm_metrics(summary_path)
     arm_b = _arm_block(_read_json(base / ARM_B_DIR / "summary.json"), fallback_trace=ARM_B_TRACE)
     arm_s2 = _arm_block(
         _read_json(base / ARM_B_S2_DIR / "summary.json"), fallback_trace=ARM_B_S2_TRACE
+    )
+    arm_b_d20 = _arm_block(
+        _read_json(base / ARM_B_D20_DIR / "summary.json"), fallback_trace=ARM_B_D20_TRACE
+    )
+    arm_s2_d20 = _arm_block(
+        _read_json(base / ARM_B_S2_D20_DIR / "summary.json"), fallback_trace=ARM_B_S2_D20_TRACE
     )
     x2_b = _historical_arm(base, X2_ARM_B_DIR, previous.get("B_x2"), X2_ARM_B_TRACE)
     x2_s2 = _historical_arm(base, X2_ARM_B_S2_DIR, previous.get("B_x2_with_s2"), X2_ARM_B_S2_TRACE)
@@ -646,6 +704,10 @@ def _assemble(base: Path) -> dict[str, Any]:
             "max_context_tokens": pick("max_context_tokens"),
             "max_decision_tokens": pick("max_decision_tokens"),
             "timeout_ms": pick("timeout_ms"),
+            # D20-T6: the fresh D20 arm's provenance, picked from its own block; ``None`` when the
+            # arm has not been measured yet (a bare ``--out`` run targets this directory).
+            "arm_B_d20_commit": arm_b_d20.get("commit") or None,
+            "arm_B_d20_dirty": arm_b_d20.get("dirty"),
         },
         "A_baseline": {
             "arm": "A",
@@ -697,6 +759,8 @@ def _assemble(base: Path) -> dict[str, Any]:
         },
         "B_d16": arm_b,
         "B_d16_with_s2": arm_s2,
+        "B_d20": arm_b_d20,
+        "B_d20_with_s2": arm_s2_d20,
         "B_x2": x2_b,
         "B_x2_with_s2": x2_s2,
         "d16_normalisation": {
@@ -768,6 +832,65 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "excludes transport-failed turns from its denominator while "
                 "transport_failure_rate uses every turn. Single seed, one provider: the numbers "
                 "are reported, not generalised."
+            ),
+        },
+        # D20-T6: the D20-only comparison. B_d16 is the baseline (recorded, never re-sampled);
+        # B_d20/B_d20_with_s2 are the fresh arms at this gate. Every number is read from the arm
+        # blocks, so a missing arm yields zeros and the report says so instead of inventing a value.
+        "d20_repair": {
+            "gate": "D20",
+            "baseline": {
+                "arm": "B_d16",
+                "commit": arm_b.get("commit", ""),
+                "source": f"benchmarks/results/external/{ARM_B_DIR}/summary.json",
+                **_repair_numbers(b_metrics, historical=False),
+                **_d20_telemetry(b_metrics),
+            },
+            "arms": {
+                "B_d16": _d20_arm_entry(
+                    arm_b, f"benchmarks/results/external/{ARM_B_DIR}/summary.json"
+                ),
+                "B_d16_with_s2": _d20_arm_entry(
+                    arm_s2, f"benchmarks/results/external/{ARM_B_S2_DIR}/summary.json"
+                ),
+                "B_d20": _d20_arm_entry(
+                    arm_b_d20, f"benchmarks/results/external/{ARM_B_D20_DIR}/summary.json"
+                ),
+                "B_d20_with_s2": _d20_arm_entry(
+                    arm_s2_d20, f"benchmarks/results/external/{ARM_B_S2_D20_DIR}/summary.json"
+                ),
+            },
+            "metric_definitions": {
+                "schema_repairs": (
+                    "turns with attempts>1 AND at least one rejected attempt whose error_code is "
+                    "neither a transport failure nor a provider retry (E_TRUNCATED / "
+                    "E_EMPTY_RESPONSE)"
+                ),
+                "repair_outcomes": (
+                    "per non-transport rejection class, counted once per turn: recovered = the "
+                    "turn did not degrade, recovered_on_attempt_2 = recovered with attempts==2, "
+                    "degraded = the turn degraded"
+                ),
+                "truncated": (
+                    "turns carrying E_TRUNCATED (the provider output was cut at the token "
+                    "budget); distinct from truncated_turns, which is context truncation"
+                ),
+                "repetitions_blocked": (
+                    "proposals the repeat-dialogue gate blocked; a blocked proposal is a "
+                    "rejection, so it can raise the repair count"
+                ),
+                "degeneracy": (
+                    "read-only diagnostics from the committed SPEAK_TO dialogue (verbatim "
+                    "duplicates, opener diversity, 6-gram reuse, engine-vocabulary leakage, "
+                    "MATTR-50); not a quality claim"
+                ),
+            },
+            "note": (
+                "The gate reports the measured numbers only: no `< 10 %` improvement is claimed "
+                "and none follows from this sample, and the degeneracy block is a diagnostic, not "
+                "a prose-quality measure. B_d20 and B_d20_with_s2 assemble as `available: false` "
+                "until they are measured, so an absent arm is reported, never fabricated. Single "
+                "seed, one provider: the numbers are reported, not generalised."
             ),
         },
         "s2_contention": {
@@ -884,7 +1007,7 @@ def main() -> None:
         "--context-tokens", type=int, default=1200, help="S1 context budget (A/B uses 1 200)."
     )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out", default=f"benchmarks/results/external/{ARM_B_DIR}")
+    parser.add_argument("--out", default=f"benchmarks/results/external/{ARM_B_D20_DIR}")
     parser.add_argument("--pause", type=float, default=1.5, help="Seconds between ticks.")
     parser.add_argument(
         "--ttft-deadline-ms",

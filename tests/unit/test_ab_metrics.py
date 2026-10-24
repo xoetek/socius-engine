@@ -5,15 +5,24 @@ from __future__ import annotations
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from bench.metrics import metrics_from_reports
+from bench.metrics import ENGINE_VOCABULARY, NON_SCHEMA_REJECTION_CODES, metrics_from_reports
 
-from socius_engine.domain import AgentTurnReport, RejectedAttempt, TickReport
+from socius_engine.domain import (
+    AgentTurnReport,
+    DispatchCommand,
+    RejectedAttempt,
+    SpeakTo,
+    TickReport,
+)
 
 
-def _report(agents: tuple[AgentTurnReport, ...]) -> TickReport:
+def _report(
+    agents: tuple[AgentTurnReport, ...], commands: tuple[DispatchCommand, ...] = ()
+) -> TickReport:
     return TickReport(
         session_id="s",
         tick_id=0,
@@ -22,6 +31,7 @@ def _report(agents: tuple[AgentTurnReport, ...]) -> TickReport:
         graph_version_before=0,
         graph_version_after=1,
         agents=agents,
+        commands=commands,
         trace_id="t",
         started_at=datetime.now(UTC),
         finished_at=datetime.now(UTC),
@@ -495,3 +505,254 @@ def test_unparseable_excerpt_is_not_guessed():
     assert metrics["hoistable_rationale_rejections"] == 0
     assert metrics["decision_rationale_missing_rejections"] == 0
     assert metrics["missing_rationale_rejections"] == 1
+
+
+# --- D20-T5 / A10: repair telemetry and the read-only degeneracy block -------------------------
+
+_A10_IDS = [UUID(f"00000000-0000-4000-8000-{index:012d}") for index in range(1, 9)]
+
+
+def _speak(dialogue: str, index: int) -> DispatchCommand:
+    """One committed SPEAK_TO dispatch command, shaped like the executor's output."""
+    return DispatchCommand(
+        command_id=_A10_IDS[index * 2],
+        tick_id=index,
+        session_id="s",
+        agent_id="kael",
+        decision_id=_A10_IDS[index * 2 + 1],
+        action=SpeakTo(
+            type="SPEAK_TO",
+            rationale="saying something",
+            target_agent_id="barris",
+            dialogue=dialogue,
+        ),
+        commit_tx_id=f"tx-{index}",
+        graph_version=index,
+        issued_at=datetime.now(UTC),
+        idempotency_key=f"{index:064x}",
+    )
+
+
+def test_ab_metrics_reports_repair_outcomes_and_degeneracy():
+    """A10/D20-T5: hoists, blocked repeats, per-class recovery, and the degeneracy diagnostics.
+
+    The truncated turn is the point of the split: it recovered on attempt 2, but a provider token
+    cut is not evidence that the schema needed repair, so it must not enter `schema_repairs` while
+    still appearing in `repair_outcomes` and in `truncated`.
+    """
+    stock = "Jeszcze dziś idę ze księgami do starszyzny."
+    reports = [
+        _report(
+            (
+                # (1) a genuine schema repair, recovered on the second attempt.
+                AgentTurnReport(
+                    agent_id="kael",
+                    action_type="SPEAK_TO",
+                    attempts=2,
+                    hoisted_keys=2,
+                    hoisted_key_histogram={"action.rationale": 1, "dialogue": 1},
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="E_SCHEMA_MISSING_FIELD",
+                            error_detail="Field required [rationale]",
+                        ),
+                    ),
+                ),
+                # (2) the repeat-dialogue gate blocked twice and the turn still degraded.
+                AgentTurnReport(
+                    agent_id="barris",
+                    action_type="SPEAK_TO",
+                    attempts=3,
+                    degraded=True,
+                    fallback_reason="E_REPEATED_DIALOGUE",
+                    errors=("E_REPEATED_DIALOGUE",),
+                    repetitions_blocked=2,
+                    hoisted_keys=1,
+                    hoisted_key_histogram={"action.rationale": 1},
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="E_REPEATED_DIALOGUE",
+                            error_detail="normalised repeat of an earlier utterance",
+                        ),
+                        RejectedAttempt(
+                            attempt=2,
+                            error_code="E_REPEATED_DIALOGUE",
+                            error_detail="normalised repeat of an earlier utterance",
+                        ),
+                    ),
+                ),
+                # (3) a provider token cut retried at the larger budget: a retry, not a schema repair.
+                AgentTurnReport(
+                    agent_id="marta",
+                    action_type="SPEAK_TO",
+                    attempts=2,
+                    repetitions_blocked=1,
+                    errors=("E_TRUNCATED",),
+                    finish_reason="length",
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="E_TRUNCATED",
+                            error_detail="finish_reason=length",
+                        ),
+                    ),
+                ),
+            ),
+            commands=(
+                _speak(stock, 0),
+                # verbatim duplicate of the line above.
+                _speak(stock, 1),
+                # case/punctuation variant: distinct verbatim, the same phrase once normalised.
+                _speak("JESZCZE DZIŚ IDĘ ZE KSIĘGAMI DO STARSZYZNY!", 2),
+                # a genuinely different line that leaks engine vocabulary into the dialogue.
+                _speak("Kael, the tick is not a measure of words; speak plainly.", 3),
+            ),
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    # D20-T1/T4 telemetry, aggregated per arm.
+    assert metrics["hoisted_keys"] == 3
+    assert metrics["hoisted_key_histogram"] == {"action.rationale": 2, "dialogue": 1}
+    assert metrics["repetitions_blocked"] == 3
+
+    # D20-T2/T5 turn-level classes. `E_EMPTY_RESPONSE` is always present (0 here) so the key can
+    # never be silently missing from a summary; `truncated` counts provider cuts, not context trims.
+    assert metrics["E_EMPTY_RESPONSE"] == 0
+    assert metrics["truncated"] == 1
+    assert metrics["truncated_turns"] == 0
+
+    # The truncated turn recovered but is *not* a schema repair; the other two multi-attempt turns
+    # are (one schema rejection, one blocked repeat).
+    assert metrics["multi_attempt_turns"] == 3
+    assert metrics["schema_repairs"] == 2
+    assert metrics["schema_repair_rate"] == round(2 / 3, 4)
+    assert "E_TRUNCATED" in NON_SCHEMA_REJECTION_CODES
+    assert "E_EMPTY_RESPONSE" in NON_SCHEMA_REJECTION_CODES
+    assert NON_SCHEMA_REJECTION_CODES - {"E_TRUNCATED", "E_EMPTY_RESPONSE"} == {
+        "InferenceClientError",
+        "CapabilityError",
+    }
+
+    # Per-class recovery: a repeated code is counted once per turn, not once per attempt.
+    assert metrics["repair_outcomes"] == {
+        "E_REPEATED_DIALOGUE": {
+            "recovered": 0,
+            "recovered_on_attempt_2": 0,
+            "degraded": 1,
+        },
+        "E_SCHEMA_MISSING_FIELD": {
+            "recovered": 1,
+            "recovered_on_attempt_2": 1,
+            "degraded": 0,
+        },
+        "E_TRUNCATED": {"recovered": 1, "recovered_on_attempt_2": 1, "degraded": 0},
+    }
+    # Transport codes are not repair classes and never enter the block.
+    assert set(metrics["repair_outcomes"]).isdisjoint({"InferenceClientError", "CapabilityError"})
+
+    degeneracy = metrics["degeneracy"]
+    assert set(degeneracy) == {
+        "utterances",
+        "distinct_utterances",
+        "verbatim_duplicates",
+        "distinct_opener_ratio",
+        "six_gram_reuse",
+        "engine_vocabulary",
+        "mattr_50",
+    }
+    assert degeneracy["utterances"] == 4
+    # The case/punctuation variant is distinct verbatim but the same phrase normalised.
+    assert degeneracy["distinct_utterances"] == 3
+    assert degeneracy["verbatim_duplicates"] == 1
+    assert degeneracy["distinct_opener_ratio"] == 0.5
+    assert degeneracy["six_gram_reuse"]["positions"] == 12
+    assert degeneracy["six_gram_reuse"]["reused_positions"] == 6
+    assert degeneracy["six_gram_reuse"]["reused_ratio"] == 0.5
+    assert degeneracy["six_gram_reuse"]["max_document_frequency"] == 3
+    assert degeneracy["six_gram_reuse"]["top"] == "dziś idę ze księgami do starszyzny"
+    assert degeneracy["engine_vocabulary"]["utterances_with_engine_vocabulary"] == 1
+    assert degeneracy["engine_vocabulary"]["leakage_ratio"] == 0.25
+    assert degeneracy["engine_vocabulary"]["matched"] == {"tick": 1}
+    assert "tick" in ENGINE_VOCABULARY
+    assert 0.0 <= degeneracy["mattr_50"] <= 1.0
+    assert degeneracy["mattr_50"] == 1.0
+
+
+def test_empty_response_and_truncated_are_turn_level_retries_not_schema_repairs():
+    """D20-T2/T5: `E_EMPTY_RESPONSE` is counted per turn and excluded from the strict repair count."""
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="barris",
+                    action_type="WAIT",
+                    attempts=3,
+                    degraded=True,
+                    fallback_reason="E_EMPTY_RESPONSE",
+                    errors=("E_EMPTY_RESPONSE",),
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="E_TRUNCATED",
+                            error_detail="finish_reason=length",
+                        ),
+                        RejectedAttempt(
+                            attempt=2, error_code="E_EMPTY_RESPONSE", error_detail="empty content"
+                        ),
+                        RejectedAttempt(
+                            attempt=3, error_code="E_EMPTY_RESPONSE", error_detail="empty content"
+                        ),
+                    ),
+                ),
+                # An empty-response code in `errors` alone still counts (the turn degraded once).
+                AgentTurnReport(
+                    agent_id="kael",
+                    action_type="WAIT",
+                    attempts=1,
+                    degraded=True,
+                    errors=("E_EMPTY_RESPONSE",),
+                ),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["E_EMPTY_RESPONSE"] == 2
+    assert metrics["truncated"] == 1
+    # Neither retry class makes the turn a schema repair.
+    assert metrics["schema_repairs"] == 0
+    assert metrics["multi_attempt_turns"] == 1
+    assert metrics["repair_outcomes"] == {
+        "E_EMPTY_RESPONSE": {"recovered": 0, "recovered_on_attempt_2": 0, "degraded": 1},
+        "E_TRUNCATED": {"recovered": 0, "recovered_on_attempt_2": 0, "degraded": 1},
+    }
+
+
+def test_degeneracy_block_is_zeroed_without_speak_to_commands():
+    """A trace without committed dialogue still reports the block (zeros, never a missing key)."""
+    metrics = metrics_from_reports(
+        [_report((AgentTurnReport(agent_id="kael", action_type="WAIT"),))]
+    )
+
+    assert metrics["degeneracy"] == {
+        "utterances": 0,
+        "distinct_utterances": 0,
+        "verbatim_duplicates": 0,
+        "distinct_opener_ratio": 0.0,
+        "six_gram_reuse": {
+            "positions": 0,
+            "reused_positions": 0,
+            "reused_ratio": 0.0,
+            "max_document_frequency": 0,
+            "top": None,
+        },
+        "engine_vocabulary": {
+            "utterances_with_engine_vocabulary": 0,
+            "leakage_ratio": 0.0,
+            "matched": {},
+        },
+        "mattr_50": 0.0,
+    }

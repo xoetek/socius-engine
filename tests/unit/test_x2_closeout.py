@@ -419,9 +419,15 @@ async def test_validation_rejection_is_marked_normalised():
 
 
 async def test_schema_rejection_names_the_missing_field_in_error_detail():
-    """X2-T5.5: the captured diagnostic must name the field, not just ``Field required``."""
+    """X2-T5.5: the captured diagnostic must name the field, not just ``Field required``.
+
+    D20-T1 hoists ``action.<TYPE>.rationale`` up, so the missing-field case is now one where the
+    value is absent at **both** levels (a value present only in the action is no longer a
+    rejection). The diagnostic contract this test pins is unchanged.
+    """
     missing = json.loads(_wait_payload())
     missing.pop("rationale")
+    missing["action"].pop("rationale")
     model = MockInference([json.dumps(missing), _wait_payload()])
     result = await _runner(model).run("kael", 3)
     assert result.report.attempts == 2
