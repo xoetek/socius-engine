@@ -385,9 +385,11 @@ is measured.
 
 **Carried over from the Round 39 waiver (`TASKS.md`), required acceptance for this gate:**
 
-1. a **fresh B/B+S2 run on a pinned model version** (not the `deepseek-flash` alias), with the model id and
+1. a **fresh B/B+S2 run on the documented `deepseek-flash` alias**, with the **resolved** model id and
 the run config (`timeout_ms`, `max_retries`, `ttft_deadline_ms`, `max_context_tokens`) recorded per arm —
-the 2026-10-23 rerun is not reproducible without them;
+the 2026-10-23 rerun is not reproducible without them. Do not pin an undocumented snapshot: the alias is
+the vendor's documented name. The rule is **record and re-baseline**, not pin — when the resolved id
+changes, re-run the comparator in the same window instead of comparing across models;
 2. the transport failure **cause** in the rejection record (`InferenceClientError` currently stores only
 `"inference failed after 3 attempts"` while the client carries `cause=`);
 3. a **dropped-key counter** so normalisation cannot hide prompt-contract drift;

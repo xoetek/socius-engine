@@ -81,8 +81,10 @@ Same design as D16: 80 ticks, 3 agents, `demo-42`, seed 42, `json_object`, 1 200
   25 turns, model `DeepSeek-V4.1-Flash`).
 - **`B_d20`** is a fresh 80-tick run at the gate commit, `dirty=false`, recorded command.
 - **`B_d20_s2`** is the B+S2 confirmation (same S2 settings as D16).
-- Record the **resolved model id** per arm. If it differs from `B_d16`'s id, the comparison is
-  cross-model: report it as such, and use the two fresh arms for the D20-only claim.
+- Record the **resolved model id** per arm. `deepseek-flash` is the vendor's documented alias and
+  stays as the configured name — do **not** pin an undocumented snapshot. But if the resolved id
+  differs from `B_d16`'s, **re-run the baseline arm in the same window** (one extra 80-tick run) and
+  compare like with like; report both ids. A cross-model delta is never attributed to the code.
 - Report per arm: turns, attempts, strict `schema_repairs` (T3 rule), `multi_attempt_turns`,
   `transport_failures`, every error code, `hoisted_keys`, `dropped_keys`, `missing_rationale`
   rejections, `unterminated_json` rejections, actions, task completion, events kept/dropped, context
