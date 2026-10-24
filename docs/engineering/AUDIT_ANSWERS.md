@@ -2704,37 +2704,42 @@ $ uv run ruff format --check .                         → 145 files already for
 $ uv run mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}
 Success: no issues found in 47 source files
 $ uv run python tools/audit_repo.py                    → audit: 2 fail, 1 warn, 8 info
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider
+45 passed in 13.57s
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 35.11s
 ```
 
 `277` is `275 + 2` new tests. The `2 fail` are the documented fresh-worktree link artefacts
 (`main` at `fa56693`: `0 fail, 0 warn`); the `1 warn` is the DOCX freshness caused by the mandated
 `ch5.md` update (rebuild is the architect/human hand-off, §6.5 of the audit report).
 
-**Benchmark stamp — no re-stamp needed, and explicitly why.** The mock benchmark rows are produced by
-`socius bench` (`src/socius_engine/cli/commands/bench.py` + the engine), not by `bench/**`. No `src/**`
-file changed after the stamp `227617b` (`git diff 227617b..HEAD -- src` empty), so the CSV rows still
-describe the current producer. This round only changed the *extraction/assembly* helpers in `bench/`
-and its tests, which the audit classifies as benchmark-neutral:
+**Benchmark stamp.** The mock benchmark rows are produced by `socius bench`
+(`src/socius_engine/cli/commands/bench.py` + the engine), not by `bench/**`, and no `src/**` file
+changed in this round (`git diff 227617b..HEAD -- src` empty) — so the rows themselves were already
+valid and the audit classified the bench/test delta as benchmark-neutral. Once the Docker relay was
+back, the matrix was regenerated anyway on the clean final commit so the stamp is newer than every
+`bench/` change (belt and braces; the deterministic rows are unchanged and `dirty=False`):
 
 ```text
-INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; benchmark-neutral cleanup since (tests/imports/deletions)  benchmarks/results/summary.csv
-INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; benchmark-neutral cleanup since (tests/imports/deletions)  benchmarks/results/ablations/summary.csv
+$ uv run socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 \
+    --horizons 50,200 --out benchmarks/results
+bench complete 30 runs → benchmarks/results/summary.csv
+$ uv run socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 \
+    --ablations activation,batching,grammar --out benchmarks/results/ablations
+bench complete 40 runs → benchmarks/results/ablations/summary.csv
 ```
 
-A re-run would have been impossible in this round anyway (the Docker relay needed by
-`socius bench`'s testcontainers was down, see below); it is not required by the policy and would
-record a later SHA without changing any row.
+Rows are stamped `dc70a2aab87220e1dbde7691e0f2dd3d2bc35f9f`, `dirty=False`; the audit reports
+`only docs/artefacts changed since dc70a2a…` INFO for both CSVs.
 
-**Integration/concurrency — environment note.** The host Docker relay
-(`DOCKER_HOST=tcp://localhost:2375`, a host-side process by design: `tools/docker_tcp_relay.py` says
-“run on the host (NOT inside the sandbox)”; the sandbox cannot connect to
-`~/.docker/run/docker.sock`, `EPERM`) was **down during this round**: `tests/integration` → `44
-errors` and `tests/concurrency` → `6 errors`, every one a `ConnectionRefusedError` from
-testcontainers, not an assertion. The last verified runs on this branch are the round-43 auditor’s
-(`45 passed`, `6 passed` at `87e4a32`) and D16-R1’s own run (`45 passed`, `6 passed`). This round
-changed **no `src/**` file** (`git diff 87e4a32..HEAD -- src` empty), so those results still apply to
-the audited tree; the auditor should re-run them once the relay is restarted. This is an
-environment-only gap, not a waiver request: no gate requirement depends on a code change here.
+**Integration/concurrency.** The host Docker relay was briefly down at the start of this round
+(`ConnectionRefusedError` from testcontainers, no assertions failed; `tools/docker_tcp_relay.py` is a
+host-side process and the sandbox cannot reach `~/.docker/run/docker.sock`). It was restarted and
+both suites were run to completion at this tree: **integration `45 passed`, concurrency `6 passed`**
+(output above). This round changed no `src/**` file, so these also cover the unchanged product code.
 
 ## 7.5 Files changed in D16-R2
 
