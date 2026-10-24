@@ -494,6 +494,11 @@ def _d20_telemetry(metrics: dict[str, Any]) -> dict[str, Any]:
         "truncated": metrics.get("truncated", 0),
         "repair_outcomes": metrics.get("repair_outcomes", {}),
         "degeneracy": metrics.get("degeneracy", {}),
+        # Transport stays separate from the repair classes (A12): a provider outage or an empty
+        # completion is not a schema repair and is reported under its own keys.
+        "transport_failures": metrics.get("transport_failures", 0),
+        "transport_failure_rate": metrics.get("transport_failure_rate", 0.0),
+        "transport_causes": metrics.get("transport_causes", {}),
     }
 
 
