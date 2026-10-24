@@ -88,21 +88,26 @@ przed każdą odsłoną (`reset_verified=true`), tryb `json_object`, budżet kon
 `MAX_DECISION_TOKENS=1600`, System 2 **wyłączony w obu odnogach**. Odnoga A to historyczny baseline
 `4386cac`, którego **nie próbkowano ponownie**: dostawca jest niedeterministyczny, więc nowy przebieg
 dodałby szum próbkowania, a nie informację. Odnoga B to świeży przebieg na commicie D16 `d95d966`
-z `dirty=false`. Parametry obu odnóg są identyczne jak w pomiarze X2, więc różnica jest
-przypisywalna normalizacji D16, a nie zmianie konfiguracji: `SYSTEM_PROMPT`, podpowiedź trybu
-strukturyzowanego i budowniczy kontekstu pozostały bajtowo identyczne, a normalizator działa między
-parsowaniem a walidacją. Dostawca to `deepseek-flash` (rozwiązany identyfikator `deepseek-flash`,
-nazwa `DeepSeek-V4.1-Flash`), limit czasu 60 000 ms, 2 ponowienia; obie nowe ślady przechodzą
-weryfikację odtwarzania. Pełny zapis poleceń, commitów i metryk znajduje się w
-`benchmarks/results/external/ab-summary.json` oraz w `ab-armB-d16/summary.json`.
+z `dirty=false`. Odnogi B i B+S2 używają tych samych **parametrów próbkowania** co pomiar X2, ale
+odnoga A nie jest wobec B odniesieniem wyłącznie normalizacyjnym: to historyczna próbka `4386cac`,
+pobrana przed przebudową `SYSTEM_PROMPT` i `_structured_hint` w ramach X2, przed zmianą budowniczego
+kontekstu i przy budżecie decyzji 700 tokenów (`MAX_DECISION_TOKENS=700`). Sam D16 nie zmienił ani
+promptu, ani budowniczego kontekstu — `git diff main..HEAD -- src/socius_engine/orchestrator/context_builder.py`
+jest pusty, a stałe promptu pozostają przez tę bramę nietknięte — więc różnica A→B jest **efektem
+łącznym X2 i D16**, a nie samą normalizacją; porównaniem wyłącznie D16 jest `B_x2` (`c0cf5d8`) →
+`B_d16` (`d95d966`). Normalizator działa między parsowaniem a walidacją. Dostawca to `deepseek-flash`
+(rozwiązany identyfikator `deepseek-flash`, nazwa `DeepSeek-V4.1-Flash`), limit czasu 60 000 ms,
+2 ponowienia; obie nowe ślady przechodzą weryfikację odtwarzania. Pełny zapis poleceń, commitów
+i metryk znajduje się w `benchmarks/results/external/ab-summary.json` oraz w `ab-armB-d16/summary.json`.
 
 Tabela 5.1. Porównanie A/B na dostawcy zdalnym (80 ticków, jedno ziarno)
 | Metryka | A (`4386cac`) | B (D16, `d95d966`) |
 |---|---|---|
 | Tury | 38 | 25 |
 | Tury zdegradowane | 16 | **1** |
-| Naprawy schematu (próby > 1, bez tur transportowych) | 17 (60,7 % z 28) | **7 (29,2 % z 24)** |
-| Ten sam wskaźnik liczony na wszystkich turach | 17 (44,7 % z 38) | 7 (28,0 % z 25) |
+| Tury z wieloma próbami (próby > 1, bez tur transportowych) | 17 (60,7 % z 28) | **7 (29,2 % z 24)** |
+| Naprawy schematu (próby > 1 i odrzucenie inne niż transport — definicja T3) | — (ślad sprzed diagnostyki odrzuceń: 17 tur nieklasyfikowalnych) | **7 (29,2 % z 24)** |
+| Tury z wieloma próbami na wszystkich turach | 17 (44,7 % z 38) | 7 (28,0 % z 25) |
 | Awarie transportu | 10 | 1 (`RetryableError: empty response`) |
 | `E_SCHEMA_MISSING_FIELD` (`turn_errors`) | 0 | 6 |
 | `E_UNKNOWN_ACTION` (`turn_errors`) | 17 | 2 |
@@ -116,31 +121,48 @@ Tabela 5.1. Porównanie A/B na dostawcy zdalnym (80 ticków, jedno ziarno)
 | Tokeny kontekstu (maks.) | 1196 | 1197 |
 | TTFT p50 / p95 [ms] | 2396 / 4080 | 3061 / 5917 |
 
-Denominatory tabeli są jawne, ponieważ D16 rozdzielił starą, pojedynczą liczbę napraw na dwie miary.
-`schema_repair_rate` to udział tur z próbami większymi niż jeden, które nie zakończyły się awarią
-transportu, wśród tur bez awarii transportu; `repair_rate_all_turns` to surowy udział liczony po
-wszystkich turach, czyli definicja z pomiaru X2. W odniesieniu A te same 17 napraw to 60,7 % z 28 tur
-porównywalnych i 44,7 % ze wszystkich 38 tur — licznik jest identyczny, różni się wyłącznie
-mianownik. Awarie transportu są liczone osobno (A: 10, B: 1), ponieważ nie ponawiają tury, więc nie
-są naprawami schematu. Wiersz `E_JSON_PARSE` to `metrics.errors`, czyli odrzucenia zdiagnozowane przy
-ponowieniu; dla odnogi A jest on `—`, ponieważ jej ślad powstał przed diagnostyką odrzuceń
+Denominatory tabeli są jawne, ponieważ D16 rozdzielił starą, pojedynczą liczbę napraw na dwie miary,
+a trzecia pozostaje historyczna. Pierwsza to `multi_attempt_rate`: udział tur z liczbą prób większą
+niż jeden (licznik `multi_attempt_turns`), mierzony po turach bez awarii transportu; jest to ta sama
+wielkość, którą pomiar X2 zapisywał pod kluczem `repair_rate`, a wiersz „tury z wieloma próbami na
+wszystkich turach” podaje jej surowy udział po wszystkich turach (`multi_attempt_rate_all_turns`).
+Druga to wąska definicja kontraktu T3: `schema_repair_rate` liczy wyłącznie tury z liczbą prób
+większą niż jeden, w których co najmniej jedna odrzucona próba ma kod błędu inny niż awaria
+transportu; tura zakończona awarią transportu nie jest naprawą i wypada z mianownika, a licznik
+wymaga obecności rekordu odrzucenia. Trzecia, `schema_repair_rate_all_turns`, dzieli ten sam wąski
+licznik przez wszystkie tury. W odniesieniu A wąska miara jest `—`: ślad `4386cac` powstał przed
+diagnostyką odrzuceń i nie zawiera `rejected_attempts`, więc wszystkie 17 tur z wieloma próbami jest
+**nieklasyfikowalnych** (0 sklasyfikowanych) i **nie** są one raportowane jako naprawy schematu, tylko
+jako tury z wieloma próbami. W odniesieniu B nieklasyfikowalnych tur nie ma (7 = 7), a w B+S2 jest
+jedna: tick 61 z `attempts=3` i `E_STALE_SNAPSHOT`, bez rekordów odrzuceń. Awarie transportu są liczone
+osobno (A: 10, B: 1), ponieważ nie ponawiają tury, więc nie są naprawami schematu. Wiersz
+`E_JSON_PARSE` to `metrics.errors`, czyli odrzucenia zdiagnozowane przy ponowieniu; dla odnogi A jest
+on `—`, ponieważ jej ślad powstał przed diagnostyką odrzuceń
 (`rejected_attempts`), a nie dlatego, że odrzuceń nie było. Histogram `finish_reason` jest w obu
 odnogach w całości `none` (A: 38, B: 25), ponieważ dostawca nie przesyła powodu zakończenia strumienia.
 Akcje liczą wszystkie tury, także zdegradowane `WAIT` (A: 20 `WAIT`, nie 4); wszystkie liczby pochodzą
 z jednego bloku `metrics` w `ab-summary.json`.
 
-Odnoga B obniża odsetek napraw schematu z 60,7 % do 29,2 % na turach porównywalnych (44,7 % → 28,0 %
-na wszystkich turach), zmniejsza liczbę awarii transportu z 10 do 1 i tur zdegradowanych z 16 do 1.
-**Nie jest to wynik poniżej 10 %** i taki wniosek nie jest tu stawiany. Normalizacja **nie** eliminuje
-tur zdegradowanych i w tej próbce **nie** zamyka żadnego zadania: wątek długu Kaela i Barrisa pozostaje
-otwarty w ticku 80, z terminem renegocjowanym na tick 90. Pozostałe siedem napraw ma dwa źródła. Dwie
-to `E_JSON_PARSE`: odpowiedź dostawcy została urwana w środku napisu, a strumień nie zgłosił
-`finish_reason` (urwanie transportowe, nie limit tokenów; ścieżka `finish_reason="length"` z
-ponowieniem większego budżetu jest pokryta testem). Sześć to `E_SCHEMA_MISSING_FIELD`: model pomija
-**poziom decyzji** pole `rationale`, wypełniając jednocześnie `action.rationale` (6/6 w B, 3/3 w
-B+S2), więc normalizator nie ma czego przenieść i nie może tego pola wymyślić. Normalizator D16
-zmierzył przy tym **zero** odrzuconych kluczy koperty (`dropped_keys` = 0) i **zero** odrzuceń
-nadmiarowych kluczy (`extra_key_rejections` = 0) w obu świeżych odnogach, czyli dryf kształtu, który
+Odnoga B obniża odsetek tur z wieloma próbami z 60,7 % do 29,2 % na turach porównywalnych (44,7 % →
+28,0 % na wszystkich turach), a wąska miara napraw schematu zmienia się z 17 tur nieklasyfikowalnych
+w A na 7 w B; B zmniejsza przy tym liczbę awarii transportu z 10 do 1 i tur zdegradowanych z 16 do 1.
+Ta różnica A→B jest jednak **efektem łącznym X2 i D16**, a nie samą normalizacją, ponieważ odnoga A
+powstała przed przebudową promptu, budowniczego kontekstu i budżetu decyzji. Porównaniem wyłącznie
+D16 jest odniesienie przednormalizacyjne `B_x2` (`c0cf5d8`): przy 22,7 % (5 z 22 tur porównywalnych) w
+`B_x2` wielokrotne próby w B wynoszą 29,2 % (7 z 24) i 28,0 % (7 z 25), czyli w tej próbce **nie ma
+poprawy**, a przy jednym ziarnie i niedeterministycznym dostawcy wynik nie rozstrzyga o efekcie
+normalizacji w żadną stronę. **Nie jest to wynik poniżej 10 %** i taki wniosek nie jest tu stawiany.
+Normalizacja **nie** eliminuje tur zdegradowanych i w tej próbce **nie** zamyka żadnego zadania:
+wątek długu Kaela i Barrisa pozostaje otwarty w ticku 80, z terminem renegocjowanym na tick 90; jedno
+zadanie zamyka dopiero odnoga B+S2. Siedem tur naprawy to osiem odrzuceń: dwa `E_JSON_PARSE` i sześć
+`E_SCHEMA_MISSING_FIELD`; tick 72 niesie oba (`attempts=3`). Odrzucenia `E_JSON_PARSE`: odpowiedź
+dostawcy została urwana w środku napisu, a strumień nie zgłosił `finish_reason` (urwanie transportowe,
+nie limit tokenów; ścieżka `finish_reason="length"` z ponowieniem większego budżetu jest pokryta
+testem). Odrzucenia `E_SCHEMA_MISSING_FIELD`: model pomija **poziom decyzji** pole `rationale`,
+wypełniając jednocześnie `action.rationale` (6/6 w B, 3/3 w B+S2), więc normalizator nie ma czego
+przenieść i nie może tego pola wymyślić. Normalizator D16 zmierzył przy tym **zero** odrzuconych
+kluczy koperty (`dropped_keys` = 0) i **zero** odrzuceń nadmiarowych kluczy
+(`extra_key_rejections` = 0) w obu świeżych odnogach, czyli dryf kształtu, który
 przerwał próbę przedbramową, w tej próbce się nie powtórzył; o poprawności normalizatora rozstrzygają
 deterministyczne testy jednostkowe i kontraktowe, nie ten przebieg. Klasa braku dialogu wyniosła 0 w
 obu odnogach (w przerwanej próbie przed D16 było to 23 próby, zapisane w `aborted-attempts.json`).
@@ -148,7 +170,9 @@ obu odnogach (w przerwanej próbie przed D16 było to 23 próby, zapisane w `abo
 **Proveniencja pomiaru A/B.** Tabela 5.1 opisuje świeżą próbkę D16 z commita `d95d966`
 (`dirty=false`); oba nowe ślady przechodzą weryfikację odtwarzania (`digests_verified=true`, 80/80
 ticków w B i w B+S2). Odnoga A to historyczna próbka `4386cac`, niepróbkowana ponownie: jej ślad
-został wyłącznie przeliczony checksumowo (treść i metryki bez zmian), a `model_resolved` jest `null`,
+został wyłącznie przeliczony checksumowo (treść i metryki bez zmian); różni się ona od B także
+promptem, budowniczym kontekstu i budżetem decyzji, więc różnica A→B jest efektem łącznym X2 i D16
+(patrz akapit wprowadzający), a nie samą normalizacją. `model_resolved` jest `null`,
 ponieważ rozwiązywanie identyfikatora modelu przez `GET /v1/models` nie istniało w tym commicie, więc
 identyfikator po stronie dostawcy jest niepoznawalny retrospektywnie i nie jest zgadywany. Historyczna
 odnoga X2 (`c0cf5d8`) pozostaje w `ab-summary.json` jako `B_x2` (`B_x2_with_s2`): jest to czytana
@@ -176,6 +200,8 @@ transakcyjną, m.in. `7c1f4c2e-9a3b-4d21-8b57-2f6d0c4e5a11` (`REFLECTION`, tick 
 `system2_last_committed`. Czas ticku nie zależy od narratora: średnia/maksimum 2811,7/33 204 ms w B
 wobec 1753,8/21 339 ms w B+S2. Dwie z 23 tur były zdegradowane, obie z powodu `E_STALE_SNAPSHOT`
 (ticki 61 i 71) — to odłożona konkurencja zapisów S2 z turami agentów (D15); jest raportowana, a nie
-ukrywana. Niezależnie od obecności narratora cztery tury wymagały naprawy schematu (17,4 %), a przebieg
-zamknął jedno zadanie (`COMPLETE_TASK`). Artefakt: `benchmarks/results/external/ab-armB-s2-d16/summary.json`
+ukrywana. Niezależnie od obecności narratora odnotowano trzy tury naprawy schematu (13,0 %), a czwarta
+tura z wieloma próbami (tick 61, `attempts=3`, `E_STALE_SNAPSHOT`) jest odłożoną kontencją D15 i nie
+jest naprawą schematu; przebieg zamknął jedno zadanie (`COMPLETE_TASK`).
+Artefakt: `benchmarks/results/external/ab-armB-s2-d16/summary.json`
 (pola `metrics.degraded_reasons` i `metrics.stale_snapshot`).

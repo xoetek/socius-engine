@@ -470,6 +470,13 @@ def _historical_arm(
 def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
     """The per-arm D16 evidence block: repair/transport split, dropped keys, residual classes (A8).
 
+    The repair keys keep both meanings apart (D16-R2): `schema_repairs`/`schema_repair_rate` are the
+    T3 contract count (attempts>1 **with** a non-transport rejection), while
+    `multi_attempt_turns`/`multi_attempt_rate` are every turn that needed more than one attempt —
+    the historical X2 quantity (X2 keys `repairs`/`repair_rate`).
+    `unclassified_multi_attempt_turns` are the multi-attempt turns with no rejection record at all,
+    whose class the trace cannot decide; they are reported, never called schema repairs.
+
     The residual block carries D16-R2's mechanical split: `missing_<field>` is the umbrella count
     (the JSON pointer names the field), while the excerpt decides whether D16-T1 could have hoisted
     the value (`hoistable_*`), whether only the action carried it (`decision_*_missing`), or whether
@@ -479,6 +486,11 @@ def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_repairs": metrics.get("schema_repairs", 0),
         "schema_repair_rate": metrics.get("schema_repair_rate", 0.0),
+        "schema_repair_rate_all_turns": metrics.get("schema_repair_rate_all_turns", 0.0),
+        "multi_attempt_turns": metrics.get("multi_attempt_turns", 0),
+        "multi_attempt_rate": metrics.get("multi_attempt_rate", 0.0),
+        "multi_attempt_rate_all_turns": metrics.get("multi_attempt_rate_all_turns", 0.0),
+        "unclassified_multi_attempt_turns": metrics.get("unclassified_multi_attempt_turns", 0),
         "transport_failures": metrics.get("transport_failures", 0),
         "transport_failure_rate": metrics.get("transport_failure_rate", 0.0),
         "dropped_keys": metrics.get("dropped_keys", 0),
@@ -498,6 +510,90 @@ def _normalisation_evidence(block: dict[str, Any]) -> dict[str, Any]:
             "decision_dialogue_missing_rejections", 0
         ),
         "unclassified_dialogue_rejections": metrics.get("unclassified_dialogue_rejections", 0),
+    }
+
+
+def _repair_numbers(metrics: dict[str, Any], *, historical: bool) -> dict[str, Any]:
+    """One arm's repair numbers for the incremental comparison, in that arm's own schema (D16-R2).
+
+    X2 predates the T3 split: it records only `repairs`/`repair_rate` (turns with `attempts>1` that
+    did not end in a transport failure) and no per-turn `rejected_attempts` counts. Its `repairs` is
+    read as the multi-attempt count and — because every X2 repair turn carried a rejection record —
+    also as its schema-repair count. The X2 traces are no longer tracked, so the strict predicate
+    cannot be re-derived for those arms; the recorded number is reported and labelled, not guessed.
+    """
+    if historical:
+        repairs = int(metrics.get("repairs", 0))
+        rate = metrics.get("repair_rate", 0.0)
+        return {
+            "turns": metrics.get("turns", 0),
+            "multi_attempt_turns": repairs,
+            "multi_attempt_rate": rate,
+            "schema_repairs": repairs,
+            "schema_repair_rate": rate,
+            "metric_schema": (
+                "X2: no multi_attempt_turns/schema_repairs keys; repairs = turns with attempts>1 "
+                "that did not end in a transport failure, and every X2 repair turn carried a "
+                "rejection record, so repairs is also its schema-repair count"
+            ),
+        }
+    return {
+        "turns": metrics.get("turns", 0),
+        "multi_attempt_turns": metrics.get("multi_attempt_turns", 0),
+        "multi_attempt_rate": metrics.get("multi_attempt_rate", 0.0),
+        "multi_attempt_rate_all_turns": metrics.get("multi_attempt_rate_all_turns", 0.0),
+        "unclassified_multi_attempt_turns": metrics.get("unclassified_multi_attempt_turns", 0),
+        "schema_repairs": metrics.get("schema_repairs", 0),
+        "schema_repair_rate": metrics.get("schema_repair_rate", 0.0),
+        "schema_repair_rate_all_turns": metrics.get("schema_repair_rate_all_turns", 0.0),
+        "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count",
+    }
+
+
+def _incremental_comparison(
+    x2_b: dict[str, Any], x2_s2: dict[str, Any], arm_b: dict[str, Any], arm_s2: dict[str, Any]
+) -> dict[str, Any]:
+    """The B_x2 -> B_d16 comparison on comparable terms (D16-R2 / audit B1), read from the blocks.
+
+    Nothing here is hardcoded: every number comes from the tracked arm summaries, and no timestamp
+    is added, so `--assemble` stays byte-identical across runs.
+    """
+
+    def with_provenance(block: dict[str, Any], numbers: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "arm": block.get("arm"),
+            "commit": block.get("commit", ""),
+            **numbers,
+        }
+
+    return {
+        "baseline": {
+            **with_provenance(x2_b, _repair_numbers(x2_b.get("metrics") or {}, historical=True)),
+            "arm": "B_x2",
+            "source": f"benchmarks/results/external/{X2_ARM_B_DIR}/summary.json",
+        },
+        "arms": {
+            "B_x2_with_s2": {
+                "source": f"benchmarks/results/external/{X2_ARM_B_S2_DIR}/summary.json",
+                **with_provenance(
+                    x2_s2, _repair_numbers(x2_s2.get("metrics") or {}, historical=True)
+                ),
+            },
+            "B_d16": with_provenance(
+                arm_b, _repair_numbers(arm_b.get("metrics") or {}, historical=False)
+            ),
+            "B_d16_with_s2": with_provenance(
+                arm_s2, _repair_numbers(arm_s2.get("metrics") or {}, historical=False)
+            ),
+        },
+        "note": (
+            "B_x2 (ab-armB-final) is the pre-normalisation reference; B_d16 is the fresh arm "
+            "measured at this gate. The A->B delta is confounded (arm A predates the X2 prompt, "
+            "context builder and 1600-token decision budget), so this is the D16-only comparison. "
+            "Single seed, one non-deterministic provider: there is no improvement in this sample "
+            "— B_d16's multi_attempt_rate and schema_repair_rate are not below the B_x2 "
+            "reference — so no effect of the normalisation is established either way."
+        ),
     }
 
 
@@ -609,11 +705,19 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "drop unknown envelope keys; hoist an explicitly present decision-level "
                 "rationale/dialogue into the action"
             ),
-            "prompt_changed": False,
+            # D16-R2 (audit B1): D16 itself changed no prompt; arm A is a pre-X2 baseline, so the
+            # A->B delta is the combined X2+D16 effect and the D16-only comparison is B_x2 -> B_d16.
+            "prompt_changed_by_d16": False,
+            "prompt_changed_relative_to_arm_A": True,
             "structured_mode_changed": False,
             "prompt_note": (
-                "SYSTEM_PROMPT, the structured hint and the context builder are byte-identical: "
-                "the normaliser runs between parsing and validation, never on the prompt side."
+                "D16 did not touch the prompt: `git diff main..HEAD -- "
+                "src/socius_engine/orchestrator/context_builder.py` is empty and the prompt "
+                "constants/`_structured_hint` are unchanged by this gate. Arm A (`4386cac`) is NOT "
+                "prompt-identical to B: it predates the X2 `SYSTEM_PROMPT`/`_structured_hint` "
+                "rewrite, the context builder and the 1600-token decision budget (it ran "
+                "`MAX_DECISION_TOKENS=700`). The A→B delta is therefore the combined X2+D16 "
+                "effect; the D16-only comparison is B_x2 → B_d16."
             ),
             "arm_A_resampled": False,
             "reference_arm": "B_x2",
@@ -622,10 +726,36 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "X2 metric schema (no repair/transport split): they are the pre-normalisation "
                 "reference, not a D16 measurement."
             ),
+            "metric_definitions": {
+                "schema_repairs": (
+                    "T3: turns with attempts>1 AND at least one rejected attempt whose error_code "
+                    "is not a transport failure (a turn that ended in a transport failure is not a "
+                    "schema repair)"
+                ),
+                "schema_repair_rate": (
+                    "schema_repairs / turns without a transport failure; "
+                    "schema_repair_rate_all_turns divides the same numerator by every turn"
+                ),
+                "multi_attempt_turns": (
+                    "every turn with attempts>1, whatever the reason; the historical X2 quantity "
+                    "(multi_attempt_rate over turns without a transport failure, "
+                    "multi_attempt_rate_all_turns over every turn)"
+                ),
+                "repairs": (
+                    "X2 alias of multi_attempt_turns (with repair_rate/repair_rate_all_turns for "
+                    "the rates) — NOT the T3 schema-repair count; that is schema_repairs"
+                ),
+                "unclassified_multi_attempt_turns": (
+                    "multi-attempt turns with no rejected_attempts record at all: the class cannot "
+                    "be decided from the trace (arm A's 4386cac trace predates rejection "
+                    "diagnostics), so they are reported and never called schema repairs"
+                ),
+            },
             "per_arm": {
                 "B": _normalisation_evidence(arm_b),
                 "B+S2": _normalisation_evidence(arm_s2),
             },
+            "incremental_comparison": _incremental_comparison(x2_b, x2_s2, arm_b, arm_s2),
             "hoistable_residual_note": (
                 "Measured zero: hoistable_rationale_rejections is 0 in both fresh arms (no rejected "
                 "attempt carries a decision-level rationale that D16-T1 could have hoisted), and "

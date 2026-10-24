@@ -92,7 +92,7 @@ def test_degraded_turn_reasons_and_stale_snapshot_are_counted():
 
 
 def test_metrics_split_schema_repairs_from_transport_failures():
-    """D16-T3: one repair number had two meanings; the split gives each its own denominator."""
+    """D16-T3/R2: one repair number had two meanings; each keeps its own predicate and denominator."""
     reports = [
         _report(
             (
@@ -164,19 +164,102 @@ def test_metrics_split_schema_repairs_from_transport_failures():
     assert metrics["schema_repairs"] == 2
     assert metrics["transport_failures"] == 2
     assert metrics["turns_without_transport"] == 3
-    # 2 repairs over the 3 turns that reached the model (both transport-failed turns excluded,
-    # including the one that repaired before the provider died) ...
+    # 2 schema repairs over the 3 turns that reached the model (both transport-failed turns
+    # excluded, including the one that repaired before the provider died) ...
     assert metrics["schema_repair_rate"] == 0.6667
+    assert metrics["schema_repair_rate_all_turns"] == 0.4
     # ... versus the transport failures over every turn, and the raw per-turn share.
     assert metrics["transport_failure_rate"] == 0.4
-    assert metrics["repair_rate_all_turns"] == 0.4
-    # The X2 key names survive the split and now mean the schema-repair rate (D16-T3).
-    assert metrics["repairs"] == 2
-    assert metrics["repair_rate"] == metrics["schema_repair_rate"]
+    # D16-R2: the multi-attempt quantity is wider than the schema-repair count -- the turn that
+    # repaired and was then lost to the provider is a multi-attempt turn, not a schema repair.
+    assert metrics["multi_attempt_turns"] == 3
+    assert metrics["multi_attempt_rate"] == 1.0
+    assert metrics["multi_attempt_rate_all_turns"] == 0.6
+    assert metrics["repair_rate_all_turns"] == 0.6
+    assert metrics["unclassified_multi_attempt_turns"] == 0
+    # The X2 key names survive as aliases of the historical multi-attempt quantity, and are
+    # explicitly *not* the T3 schema-repair count (D16-R2).
+    assert metrics["repairs"] == metrics["multi_attempt_turns"]
+    assert metrics["repair_rate"] == metrics["multi_attempt_rate"]
+    assert metrics["repairs"] != metrics["schema_repairs"]
     assert metrics["transport_causes"] == {
         "RetryableError: response-header deadline exceeded": 1,
         "RetryableError: retryable HTTP 429": 1,
     }
+
+
+def test_multi_attempt_turn_without_a_rejection_is_not_a_schema_repair():
+    """D16-R2 / audit B2: the B+S2 tick-61 shape must not be counted as a schema repair.
+
+    `tick 61 marta`: attempts=3, degraded=True, fallback_reason="E_STALE_SNAPSHOT" and no rejection
+    record at all. It is a parked D15 contention failure, so the class cannot be decided from the
+    trace: it is a multi-attempt turn (reported) and zero schema repairs (never guessed).
+    """
+    reports = [
+        _report(
+            (
+                AgentTurnReport(
+                    agent_id="marta",
+                    action_type="WAIT",
+                    attempts=3,
+                    degraded=True,
+                    fallback_reason="E_STALE_SNAPSHOT",
+                    errors=("E_STALE_SNAPSHOT",),
+                    rejected_attempts=(),
+                ),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["schema_repairs"] == 0
+    assert metrics["schema_repair_rate"] == 0.0
+    assert metrics["multi_attempt_turns"] == 1
+    assert metrics["multi_attempt_rate"] == 1.0
+    assert metrics["unclassified_multi_attempt_turns"] == 1
+    # The X2 alias follows the multi-attempt quantity, not the strict repair count.
+    assert metrics["repairs"] == 1
+    assert metrics["schema_repairs"] == 0
+
+
+def test_historical_multi_attempt_turns_are_not_called_schema_repairs():
+    """D16-R2: an arm-A-shaped turn (attempts=2, no rejection record) stays labelled, not repaired.
+
+    The `4386cac` trace predates `rejected_attempts`, so its 17 multi-attempt turns must be reported
+    as multi-attempt/unclassified and must not be conflated with the T3 schema-repair count, which
+    is decidable only from a rejection record.
+    """
+    reports = [
+        _report(
+            (
+                # Arm-A shape: two attempts, no rejection diagnostics, not degraded.
+                AgentTurnReport(agent_id="kael", action_type="WAIT", attempts=2),
+                # A decidable strict repair: attempts>1 with a non-transport rejection.
+                AgentTurnReport(
+                    agent_id="barris",
+                    action_type="SPEAK_TO",
+                    attempts=2,
+                    rejected_attempts=(
+                        RejectedAttempt(
+                            attempt=1,
+                            error_code="E_SCHEMA_MISSING_FIELD",
+                            error_detail="Field required [rationale]",
+                        ),
+                    ),
+                ),
+            )
+        )
+    ]
+    metrics = metrics_from_reports(reports)
+
+    assert metrics["multi_attempt_turns"] == 2
+    assert metrics["schema_repairs"] == 1
+    assert metrics["unclassified_multi_attempt_turns"] == 1
+    assert metrics["multi_attempt_rate"] == 1.0
+    assert metrics["schema_repair_rate"] == 0.5
+    # The historical X2 key is the multi-attempt count and deliberately differs from the T3 count.
+    assert metrics["repairs"] == metrics["multi_attempt_turns"]
+    assert metrics["repairs"] != metrics["schema_repairs"]
 
 
 def test_dropped_key_telemetry_is_aggregated_per_arm():

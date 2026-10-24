@@ -229,7 +229,7 @@ def test_arm_summary_records_run_config(tmp_path: Path, monkeypatch: pytest.Monk
                     "s2": {"enabled": name == X2_ARM_B_S2_DIR},
                     "dialogue": [],
                     # Historical block: ``--assemble`` must read it, never recompute or rewrite it.
-                    "metrics": {"turns": 80, "schema_repairs": 3},
+                    "metrics": {"turns": 80, "repairs": 3, "repair_rate": 0.15},
                 },
                 indent=1,
                 ensure_ascii=False,
@@ -261,7 +261,7 @@ def test_arm_summary_records_run_config(tmp_path: Path, monkeypatch: pytest.Monk
     assert summary["B_d16_with_s2"]["s2"]["enabled"] is True
     assert summary["B_x2"]["arm"] == "B"
     assert summary["B_x2"]["model"] == "deepseek-flash"
-    assert summary["B_x2"]["metrics"]["schema_repairs"] == 3
+    assert summary["B_x2"]["metrics"]["repairs"] == 3
     assert summary["B_x2_with_s2"]["arm"] == "B+S2"
     # The historical X2 summary is read-only: --assemble never rewrites it.
     assert (base / X2_ARM_B_DIR / "summary.json").read_bytes() == x2_bytes
@@ -275,7 +275,49 @@ def test_arm_summary_records_run_config(tmp_path: Path, monkeypatch: pytest.Monk
     # D16 evidence per arm, and the residual named as what was measured: the decision-level
     # rationale (the missing action dialogue is counted separately, D16-R2).
     assert set(summary["d16_normalisation"]["per_arm"]) == {"B", "B+S2"}
-    assert summary["d16_normalisation"]["prompt_changed"] is False
+    normalisation = summary["d16_normalisation"]
+    # D16-R2 / audit B1: D16 changed no prompt; arm A is a pre-X2 baseline, so it is not
+    # prompt-identical to B and the A->B delta is the combined X2+D16 effect.
+    assert normalisation["prompt_changed_by_d16"] is False
+    assert normalisation["prompt_changed_relative_to_arm_A"] is True
+    assert "prompt_changed" not in normalisation
+    assert "D16 did not touch the prompt" in normalisation["prompt_note"]
+    assert "MAX_DECISION_TOKENS=700" in normalisation["prompt_note"]
+    assert "combined X2+D16" in normalisation["prompt_note"]
+
+    # D16-R2: the metrics block says which number means what, and which one is the X2 alias.
+    definitions = normalisation["metric_definitions"]
+    assert {
+        "schema_repairs",
+        "multi_attempt_turns",
+        "repairs",
+        "unclassified_multi_attempt_turns",
+    } <= set(definitions)
+    assert "NOT the T3 schema-repair count" in definitions["repairs"]
+    assert "rejected attempt" in definitions["schema_repairs"]
+
+    # D16-R2 / audit B1: the D16-only comparison is B_x2 -> B_d16, read from the arm blocks.
+    incremental = normalisation["incremental_comparison"]
+    baseline_block = incremental["baseline"]
+    assert baseline_block["arm"] == "B_x2"
+    assert baseline_block["source"].endswith(f"{X2_ARM_B_DIR}/summary.json")
+    assert baseline_block["commit"] == "1" * 40
+    # X2 has no `multi_attempt_turns`/`schema_repairs`; its `repairs` is read as both, and labelled.
+    assert baseline_block["turns"] == 80
+    assert baseline_block["multi_attempt_turns"] == 3
+    assert baseline_block["multi_attempt_rate"] == 0.15
+    assert baseline_block["schema_repairs"] == 3
+    assert "X2" in baseline_block["metric_schema"]
+    assert set(incremental["arms"]) == {"B_d16", "B_d16_with_s2", "B_x2_with_s2"}
+    d16_arm = incremental["arms"]["B_d16"]
+    assert d16_arm["turns"] == 1
+    assert d16_arm["multi_attempt_turns"] == 0
+    assert d16_arm["schema_repairs"] == 0
+    assert d16_arm["unclassified_multi_attempt_turns"] == 0
+    assert incremental["arms"]["B_x2_with_s2"]["multi_attempt_rate"] == 0.15
+    assert "no improvement in this sample" in incremental["note"]
+    assert "Single seed" in incremental["note"]
+
     assert summary["residual_missing_field"]["field"] == "rationale (decision level)"
     assert summary["residual_missing_field"]["dialogue_residual"]["count_in_B"] == 0
     assert "rationale" in summary["residual_missing_field"]["history"]

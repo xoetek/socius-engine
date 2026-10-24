@@ -7,14 +7,26 @@ Turn-level failures are not all rejection attempts: `E_STALE_SNAPSHOT` (and an i
 recorded in `AgentTurnReport.fallback_reason`/`errors`, not in `rejected_attempts`. The metric block
 therefore carries both histograms (X2-T5 / Round-35 finding).
 
-D16-T3 splits the one repair number into two with different denominators:
+D16-T3/R2 splits "repair" into two explicitly labelled quantities. They are **not** the same
+number and must never be conflated:
 
-* `schema_repair_rate` (`repair_rate`) = schema repairs / turns **without** a transport failure.
-  This is the number the normalisation gate reports.
-* `repair_rate_all_turns` = the same repairs over **every** turn, kept for the historical X2
-  comparison (the raw per-turn share, transport failures included in the denominator).
+* `schema_repairs` / `schema_repair_rate` are the **T3 contract definition**: a turn with
+  `attempts > 1` **and** at least one rejected attempt whose `error_code` is not a transport
+  failure, and which did not itself end in a transport failure. `schema_repair_rate` divides by
+  the turns **without** a transport failure — this is the number the normalisation gate reports.
+  `schema_repair_rate_all_turns` is the same numerator over every turn.
+* `multi_attempt_turns` / `multi_attempt_rate` count **every** turn with `attempts > 1`, whatever
+  the reason (a schema repair, a provider outage, a parked contention failure). This is the
+  historical X2 quantity, kept for the comparison with the X2 arms.
 
-`repairs`/`repair_rate` keep their X2 key names but now mean the schema-repair split.
+`repairs`/`repair_rate` keep their X2 key names and mean `multi_attempt_turns`/
+`multi_attempt_rate` (the historical X2 meaning). **They are NOT the T3 schema-repair count**;
+`schema_repairs`/`schema_repair_rate` are. `repair_rate_all_turns` is likewise the X2 alias of
+`multi_attempt_rate_all_turns`.
+
+`unclassified_multi_attempt_turns` are the multi-attempt turns with **no** `rejected_attempts`
+record at all: their class cannot be decided from the trace (the arm-A `4386cac` trace predates
+rejection diagnostics, so its 17 land here). They are reported, never counted as schema repairs.
 
 D16-R2 adds a second, mechanical split inside `E_SCHEMA_MISSING_FIELD`: the trailing JSON pointer
 names the missing field, and the recorded `payload_excerpt` decides *why* it was missing.
@@ -141,16 +153,24 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
     degraded = [a for a in turns if a.degraded]
     ttft = [a.ttft_ms for a in turns if a.ttft_ms is not None]
     durations = [r.tick_duration_ms for r in reports]
-    # D16-T3: the two meanings of "repair" get their own numerator and denominator.
+    # D16-T3/R2: the two meanings of "repair" get their own predicate, numerator and denominator.
     transport_turns = [a for a in turns if _code(a.fallback_reason) in TRANSPORT_FAILURES]
-    # A turn that ended in a transport failure is counted once, as a transport failure: a repair
-    # attempt that was later lost to a 429/timeout is not evidence that the schema needed repair.
-    # The classification deliberately does *not* require a `rejected_attempts` record: the arm-A
-    # trace (`4386cac`) predates rejection diagnostics, so requiring one would silently report its
-    # 17 multi-attempt turns as zero repairs and break the A/B comparison.
+    # The historical X2 quantity: every turn that needed more than one attempt, whatever the reason.
+    multi_attempt_turns = [a for a in turns if a.attempts > 1]
+    # The T3 contract definition. A turn that ended in a transport failure is counted once, as a
+    # transport failure: a repair attempt that was later lost to a 429/timeout is not evidence that
+    # the schema needed repair. And a turn with attempts>1 but no rejection record is *not* a schema
+    # repair either — its class cannot be decided from the trace (the arm-A `4386cac` trace predates
+    # `rejected_attempts`), so it is reported as unclassified instead of being called a repair.
     schema_repair_turns = [
-        a for a in turns if a.attempts > 1 and _code(a.fallback_reason) not in TRANSPORT_FAILURES
+        a
+        for a in multi_attempt_turns
+        if _code(a.fallback_reason) not in TRANSPORT_FAILURES
+        and any(_code(r.error_code) not in TRANSPORT_FAILURES for r in a.rejected_attempts)
     ]
+    # Multi-attempt turns the trace cannot classify at all: no rejection diagnostics were recorded.
+    unclassified_multi_attempt_turns = [a for a in multi_attempt_turns if not a.rejected_attempts]
+    multi_attempts = len(multi_attempt_turns)
     schema_repairs = len(schema_repair_turns)
     transport_failures = len(transport_turns)
     turns_without_transport = len(turns) - transport_failures
@@ -165,12 +185,19 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         "turn_count": len(turns),
         "degraded": len(degraded),
         "attempts": sum(attempts),
-        # X2 key names kept (D16-T3); `repair_rate` is now the transport-excluded schema rate.
-        "repairs": schema_repairs,
-        "repair_rate": round(schema_repairs / max(1, turns_without_transport), 4),
-        "repair_rate_all_turns": round(schema_repairs / max(1, len(turns)), 4),
+        # X2 key names kept (D16-T3/R2) but they mean the *historical* X2 quantity: every turn with
+        # attempts>1, not the T3 schema repair (that is `schema_repairs` below).
+        "repairs": multi_attempts,
+        "repair_rate": round(multi_attempts / max(1, turns_without_transport), 4),
+        "repair_rate_all_turns": round(multi_attempts / max(1, len(turns)), 4),
+        "multi_attempt_turns": multi_attempts,
+        "multi_attempt_rate": round(multi_attempts / max(1, turns_without_transport), 4),
+        "multi_attempt_rate_all_turns": round(multi_attempts / max(1, len(turns)), 4),
+        "unclassified_multi_attempt_turns": len(unclassified_multi_attempt_turns),
+        # The T3 contract definition: attempts>1 *and* a non-transport rejection record.
         "schema_repairs": schema_repairs,
         "schema_repair_rate": round(schema_repairs / max(1, turns_without_transport), 4),
+        "schema_repair_rate_all_turns": round(schema_repairs / max(1, len(turns)), 4),
         "turns_without_transport": turns_without_transport,
         "transport_failures": transport_failures,
         "transport_failure_rate": round(transport_failures / max(1, len(turns)), 4),
