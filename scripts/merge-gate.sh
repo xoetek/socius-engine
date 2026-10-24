@@ -63,7 +63,7 @@ if [[ "$actual" != "$commit"* ]]; then
     echo "merge-gate: audited commit $commit is not an ancestor of $actual" >&2
     exit 1
   fi
-  bad="$(git diff --name-only "$commit".."$actual" | grep -vE '^(README\.md|docs/engineering/(AUDIT_REPORT|TASKS)\.md)$' || true)"
+  bad="$(git diff --name-only "$commit".."$actual" | grep -vE '^(README\.md|docs/engineering/(AUDIT_REPORT|TASKS|BACKLOG)\.md)$' || true)"
   if [[ -n "$bad" ]]; then
     echo "merge-gate: audited commit $commit != branch HEAD $actual and post-audit changes are not audit metadata:" >&2
     printf '  %s\n' $bad >&2
@@ -80,7 +80,7 @@ fi
 # (the gate/preflight fixes) so the gate can be repaired before a pending merge.
 if ! git merge-base --is-ancestor main "$branch"; then
   base="$(git merge-base main "$branch")"
-  workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+  workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
   main_bad="$(git diff --name-only "$base"..main | grep -vE "$workflow_re" || true)"
   if [[ -n "$main_bad" ]]; then
     echo "merge-gate: $branch does not contain current main; merge/rebase main first" >&2

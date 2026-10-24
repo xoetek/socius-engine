@@ -78,7 +78,7 @@ else
         ok "worktree contains main"
       else
         base="$(git -C "$root/$worktree" merge-base main HEAD 2>/dev/null || true)"
-        workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+        workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
         main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE "$workflow_re" || true)"
         if [[ -z "$main_bad" ]]; then
           ok "main is ahead only by workflow tooling (allowed before merge)"
@@ -86,7 +86,7 @@ else
           bad "worktree does not contain main; run: git -C $worktree merge main"
         fi
       fi
-      workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+      workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
       wf_delta="$(git -C "$root/$worktree" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE "$workflow_re" || true)"
       if [[ -z "$wf_delta" ]]; then
         ok "worktree workflow files match main (workflow tooling may be ahead)"
