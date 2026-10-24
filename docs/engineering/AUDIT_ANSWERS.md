@@ -2708,9 +2708,22 @@ $ uv run python tools/audit_repo.py                    → audit: 2 fail, 1 warn
 
 `277` is `275 + 2` new tests. The `2 fail` are the documented fresh-worktree link artefacts
 (`main` at `fa56693`: `0 fail, 0 warn`); the `1 warn` is the DOCX freshness caused by the mandated
-`ch5.md` update (rebuild is the architect/human hand-off, §6.5 of the audit report). The benchmark
-stamp is refreshed on the final clean commit of this round (see the commit messages); the audit
-reports the rows as an INFO under the documented policy.
+`ch5.md` update (rebuild is the architect/human hand-off, §6.5 of the audit report).
+
+**Benchmark stamp — no re-stamp needed, and explicitly why.** The mock benchmark rows are produced by
+`socius bench` (`src/socius_engine/cli/commands/bench.py` + the engine), not by `bench/**`. No `src/**`
+file changed after the stamp `227617b` (`git diff 227617b..HEAD -- src` empty), so the CSV rows still
+describe the current producer. This round only changed the *extraction/assembly* helpers in `bench/`
+and its tests, which the audit classifies as benchmark-neutral:
+
+```text
+INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; benchmark-neutral cleanup since (tests/imports/deletions)  benchmarks/results/summary.csv
+INFO bench  stamped 227617b2ee51e38877fbe718e7a1d39076e9a7ef; benchmark-neutral cleanup since (tests/imports/deletions)  benchmarks/results/ablations/summary.csv
+```
+
+A re-run would have been impossible in this round anyway (the Docker relay needed by
+`socius bench`'s testcontainers was down, see below); it is not required by the policy and would
+record a later SHA without changing any row.
 
 **Integration/concurrency — environment note.** The host Docker relay
 (`DOCKER_HOST=tcp://localhost:2375`, a host-side process by design: `tools/docker_tcp_relay.py` says
