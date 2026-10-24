@@ -79,7 +79,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 17 | **D9** multiple frontends | T4 | extends | Requires D7/D8 settled; new transport and authority surface. |
 | 18 | **D10** fine-tuning | T4 | neutral | Independent of the core; gated on budget/hardware and on a decision to change inference claims. |
 | 19 | **D6** coordinates / 3D | T4 | neutral | Explicitly not a thesis deliverable; needs D5 and a real adapter contract. |
-| new | **D20** required-field omission | T2 | narrows (contract) | Added 2026-10-23 from D16: 6/3 rejections are a missing `rationale` with nothing to hoist; the cheapest fix is making it optional for `WAIT`. |
+| 4 | ~~**D20** required-field omission~~ | T1 | narrows | **PROMOTED 2026-10-23 — see `TASKS.md` D20 (active).** Evidence corrected the idea: hoist action→decision, do not relax the contract. |
 
 ---
 
@@ -487,6 +487,13 @@ without a separate gate.
 
 
 ## D20 — Required-field omission with nothing to hoist
+
+**Promoted — see [`TASKS.md`](TASKS.md) D20 (active), 2026-10-23.** The body below is the parked
+original, kept for provenance. The promoted gate **corrects its diagnosis**: the value is not missing,
+it is one level down (`action.<TYPE>.rationale` present while the decision-level `rationale` is absent,
+6/6 in `B_d16` and 3/3 in `B_d16_with_s2`), so the gate hoists **action → decision** instead of
+relaxing the contract, and classifies `E_JSON_PARSE` instead of guessing. `json_schema`/strict mode
+remains a separate gate; the prompt stays frozen.
 
 **Idea:** the field the model omits most often is `action.<TYPE>.rationale` at the decision level, and
 the decision-level `rationale` is often missing too — so D16's hoist has nothing to lift. D16 measured
