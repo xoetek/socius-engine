@@ -311,6 +311,34 @@ For a real-provider run, choose one env policy explicitly: export the variables 
 or create the worktree with `scripts/worktree.sh --with-env <name>` (this symlinks main’s `.env`; it
 shares secrets and the database unless `NEO4J_DATABASE` is overridden).
 
+### Unattended sessions lose the network, not the work
+
+A role session’s outbound access goes through a per-session proxy that requires a human approval. If
+nobody approves in time — the human stepped away — the session degrades to **deny-all**: every host
+returns `000`, `https://api.deepseek.com/v1/models` times out, and `pypi.org`/`github.com` fail the same
+way. The session itself looks healthy, so the failure shows up late, usually after the implementation is
+done and the measurement is due. D23-R1 was blocked exactly this way: all code and integration tests
+green, no arm runnable.
+
+Rules that follow:
+
+1. **Probe before you implement.** At the start of any gate that needs provider arms, run
+   `PREFLIGHT_NET=1 scripts/preflight.sh` (or the one-liner below). A `200`/`401` means reachable;
+   `000` means this session will never measure anything.
+
+   ```bash
+   curl -sS -m 8 -o /dev/null -w '%{http_code}\n' https://api.deepseek.com/v1/models
+   ```
+
+2. **If the probe fails, report `BLOCKED` immediately** with that output and stop. Do not write the
+   feature first and discover the block at measurement time — that is the expensive order, and it makes
+   the gate look like a code problem when it is a session problem.
+3. **The architect’s shell is not evidence.** Each session gets its own proxy, so "it works for me"
+   says nothing about the role’s session. Ask for the role’s own probe output.
+4. **Batch the measurement into one command block** (baseline arm, `--assemble`, treatment arm,
+   `--assemble`, pair table) and ask the human to stay reachable for that ~15-minute window, so one
+   approval covers the whole run instead of one prompt per command.
+
 ## Merge authority
 
 Only the **architect** merges and pushes, after the auditor has issued PASS **and** the human has

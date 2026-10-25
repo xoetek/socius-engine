@@ -42,6 +42,22 @@ else
   note "DOCKER_HOST is unset; role.sh will set tcp://localhost:2375"
 fi
 
+# 2b. Provider reachability (opt-in: PREFLIGHT_NET=1).
+# A benchmark/provider gate is worthless if the session's network approval never arrived: every host
+# then resolves to 000 and the role discovers it *after* implementing. This probe is opt-in because it
+# makes an outbound request (and may itself raise an approval prompt), and it is a note, never a FAIL.
+if [[ "${PREFLIGHT_NET:-0}" == "1" ]]; then
+  if [[ -f "$root/.env" ]]; then
+    set -a; . "$root/.env"; set +a
+  fi
+  code="$(curl -sS -m 8 -o /dev/null -w '%{http_code}' "${LLM_BASE_URL:-https://api.deepseek.com}/v1/models" \
+    ${LLM_API_KEY:+-H "Authorization: Bearer $LLM_API_KEY"} 2>/dev/null || true)"
+  case "$code" in
+    200|401) ok "provider reachable: ${LLM_BASE_URL:-https://api.deepseek.com}/v1/models → $code" ;;
+    *) note "provider NOT reachable (HTTP '$code'): a provider gate will BLOCK. Check this session's network approval — it can expire unattended; see WORKFLOW.md 'Unattended sessions'." ;;
+  esac
+fi
+
 # 3. Main tree
 if [[ -z "$(git status --porcelain -- src tests bench tools scripts .pi .vscode Makefile .github 2>/dev/null)" ]]; then
   ok "main source/config tree clean"
