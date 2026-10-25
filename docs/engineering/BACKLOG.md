@@ -2,12 +2,12 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D21 — prompt-contract
-clarity (`rationale` advertised once)**. **D16** (promoted 2026-10-23, accepted Round 44, merged
-`99ef2b2`) and **D20** (promoted 2026-10-23, accepted Round 46, merged `a4c1d2a`) are closed; their
-sections below are kept for provenance only. Nothing else here is part of D21. Do not write code,
-migrations, prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect
-promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D25 — measurement
+honesty (outcome, answerhood, degeneracy v2)**, promoted straight out of this file on 2026-10-25.
+**D16** (Round 44, merged `99ef2b2`), **D20** (Round 46, merged `a4c1d2a`) and **D21** (Round 48, merged
+`5e1d837`) are closed; their sections below are kept for provenance only. Nothing else here is part of
+D25. Do not write code, migrations, prompts, tests, thesis text or benchmark rows for the remaining
+ideas until the architect promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
@@ -64,7 +64,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 1 | ~~**D16** residual repairs~~ | — | narrows | **PROMOTED 2026-10-23 — see `TASKS.md` D16 (active).** Released when the final-tree rerun failed on exactly the deferred shapes. |
 | 2 | **D18** off-stage agents | T1 | neutral | Biggest visible product defect: 2 of 3 agents idle, Marta speaks 0 lines in every trace. Blocked only on a policy decision (option 3 is a fixture change). |
 | 3 | **D15** S2/agent contention | T1 | narrows (ordering) | S2-on quality loss (3 stale + 2 cypher-leak degraded turns, Kael nearly silent). Needs an ordering/visibility rule first, and the counter fixed. |
-| 4 | **D19** dialogue degeneracy | T1 | neutral → narrows | Measure+bound halves **delivered by D20** (metric block in `bench/metrics.py`, repeat gate wired in `turn.py`). What remains is **D21-a** recalibration and **D22** prompt-level variety: the gate as specified never fires (see the D21-a section). |
+| 4 | **D19** dialogue degeneracy | T1 | neutral → narrows | Measure+bound halves delivered by D20; the **diagnostic quality** of the block is now D25 (promoted), and **D21-a** recalibration / **D22** prompt-level variety remain parked. The block as specified cannot separate self-repetition from echo — see D25. |
 | 5 | **D3** typed world effects | T2 | extends (validated) | Without effects a “delivery” task cannot complete and ownership cannot change; foundation for D4/D12/D13. |
 | 6 | **D4** economy / debt settlement | T2 | extends | Makes the flagship Kael–Barris thread resolvable (the debt can only be talked about today). Depends on D3. |
 | 7 | **D11** log-based reproducibility | T2 | rewrites (wording) | Cheap doc/decision item that must precede any deliberate widening of nondeterminism (D2/D8), or the claims drift. |
@@ -86,6 +86,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
 | 3 | **D23** settleable debt (world affordance) | T2 | extends | The 12-tick negotiation loop is an artefact of a debt no action can settle (no coin `Item`, `gold` immutable). Absorbs the old **D4** question and is the only fix that changes what can happen, not what is said. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
+| 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
 
 ---
@@ -679,6 +680,51 @@ and it must not make the DOCX a second-class artefact.
 **Open questions:** PDF committed or CI-only? Is the DOCX still the submission artefact (currently yes,
 `DOCX_NOTES.md`), or does the PDF become the one that gets submitted? Does the PDF need the field-based
 TOC at all, or would a static TOC with page numbers be acceptable?
+
+---
+
+## D26 — Frozen-context resampling probe (temperature × context)
+
+**Parked 2026-10-25, immediately after D21.** D21 proved the model follows the hint exactly (remove
+`rationale` from the action shapes and it stops emitting it, 22/22), which means prompt-level field
+shuffling cannot buy anything the normaliser does not already buy. Three candidates remain for the
+repetition/loop problem, and the current instruments cannot tell them apart:
+
+1. **sampling lock** — every arm so far ran greedy: `inference/client.py:99` defaults
+   `temperature=0.0` and `orchestrator/turn.py:620-626` never passes one;
+2. **memory starvation** — `recent_events` returns up to 15 events in a 20-tick window
+   (`graph/repository.py:183`) but the 1 200-token budget renders ~5 (`events_kept` ≈ 5/turn,
+   `events_dropped` 0 → 14 in D21, `context_tokens_max` 1 199/1 200);
+3. **unsatisfiable goal** — `f_seed_debt` cannot be settled (no coin `Item`, `gold` immutable,
+   `SYSTEM_PROMPT` forbids promising transfers), so the only available move is renegotiation.
+
+**Design.** Freeze recorded decision points, rebuild their exact context **once**, and resample N times
+per cell. No world simulation, so no trajectory divergence.
+
+| | |
+|---|---|
+| frozen points | `barris@t59` (loop peak), `kael@t70` (escalation peak), `barris@t35` (control, no repeat) from `traces/d21/ab-armB-d21.trace.jsonl` |
+| temperatures | `0.0`, `0.7`, `1.0` |
+| context variants | as-is (1 200), budget 3 200 (all events survive), `f_seed_debt` omitted |
+| samples / cell | 5 (120 calls total, ≈6 min at the measured TTFT p50) |
+| metrics / cell | distinct openers, mean pairwise similarity, 6-gram reuse, `P(action type changes)`, verbatim duplicates, JSON-valid rate |
+
+**Decision rules, fixed before the run:**
+
+- diverse at `T=1.0` as-is → **sampling-locked**: promote a decoding-parameter arm; D21-a becomes secondary.
+- near-identical at `T=1.0` as-is → **context-locked**: D23 first; temperature deprioritised.
+- behaviour changes at `T=0.0` with budget 3 200 → **memory starvation is binding**: a memory/context gate
+  before D23.
+- topic changes when `f_seed_debt` is removed → **unsatisfiable goal confirmed**: D23 confirmed.
+
+**Why parked, not promoted:** it needs the instruments D25 is building (per-speaker/adjacency split,
+intervals) to be readable at all, and it spends provider calls. D25-T4 ships its only prerequisite.
+
+**Prerequisites:** D25 accepted (T4 in particular). **Boundary:** `bench/` only; production
+`temperature` stays 0 until a separate decision, and no prompt or world change rides along.
+
+**Open questions:** do 5 samples per cell give usable intervals, or is 10 required? Should the probe use
+`seed` fixed across samples (isolates temperature) or varied (isolates provider nondeterminism)?
 
 ---
 

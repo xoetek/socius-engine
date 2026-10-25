@@ -1598,3 +1598,213 @@ outcomes are reported; thesis/README carry only measured numbers with the single
 caveats; `make audit` 0 fail. The auditor's PASS is the only thing that closes D20.
 
 
+
+## Archive — D21 gate (accepted Round 48, merged `5e1d837`)
+
+Closed 2026-10-25. Body below is the contract as accepted, including the architect's mid-gate
+amendment of the same day; only the heading lost the word "(active)". The auditor's report is
+`docs/engineering/AUDIT_REPORT.md` at `2f3ae61` (audited commit `9d5df64`). **Round 47 FAILed** because
+the architect amended `TASKS.md` on `main` after the implementer had committed evidence — the branch no
+longer contained the binding contract. The implementer merged `main` (`73c4e81`) and aligned the
+evidence (`9d5df64`, docs-only), and Round 48 passed. Lesson recorded for the architect: amend the
+contract *before* the evidence commit, never mid-gate.
+
+**Merge record (architect, no post-merge audit).**
+
+| Check | Result |
+|---|---|
+| Merge commit | `5e1d837022898ca94b562fa4dc9a981950c9c43b` (`--no-ff`, no conflicts) |
+| Tree equality | `5e1d837^{tree} == feature/d21-prompt-contract^{tree}` = `e100bd32ad88510d0a65fd9ac51b070198f76f3f` |
+| Delta vs audited commit | `git diff --name-only 9d5df64..5e1d837` → `docs/engineering/AUDIT_REPORT.md` only |
+| Tracked evidence | `git ls-files benchmarks/results/external` → both D21 arm summaries added (14 files total under `external`) |
+| `make audit` | `0 fail, 0 warn, 8 info` on `main` after the DOCX rebuild |
+
+**Outcome (measured).** `B_d21_base` (`39ea820`, `dirty=false`) 21 turns / 22 attempts / 1 multi-attempt /
+1 truncated / 1 degraded; `B_d21` (`329ef3b`, `dirty=false`) 22 / 22 / 0 / 0 / 0. The gate's mechanism
+result holds: action → decision `rationale` hoists **2–3 → 0**. The cost is now explicit — because
+`ActionBase.rationale` is required (`domain/actions.py:37`), the reverse D16 hoist fires on **22/22**
+turns (base 1/21), so total hoists rose **15 → 36**: the prompt ambiguity was moved, not eliminated.
+No repair-rate claim (0 → 0 strict schema repairs; the ±1-turn deltas are the recorded noise band), and
+the degeneracy block worsened on all four pooled statistics (opener ratio 0.4167 → 0.1429, 6-gram reuse
+2.73 % → 17.03 %, engine vocabulary 0 → 0.3571, MATTR-50 0.9354 → 0.8506), reported as diagnostics.
+
+**Hand-offs recorded at merge:**
+
+1. DOCX rebuilt on `main` with `tools/pages_to_docx.py` at this merge (466 blocks, 5 figures; D21 added
+   a `ch5.md` measurement paragraph).
+2. Raw traces are gitignored by policy; the D21 copies were preserved in `traces/d21/*.trace.jsonl`
+   (main checkout, untracked) and remain in `.worktrees/d21-prompt-contract`. The worktree was **not**
+   removed, so the re-playable evidence is not lost.
+3. `README.md` still has no D21 row and line 49 still reads "D20 (active)" — auditor-owned, outside the
+   architect's write surface; remains an open metadata item.
+4. The measurement question D21 exposed is promoted straight into the next gate (D25) rather than parked:
+   the pooled degeneracy block cannot separate self-repetition from cross-speaker echo, and it counts
+   prompt-mandated `tick` as leakage.
+
+---
+
+# D21 — prompt-contract clarity: advertise `rationale` once
+
+D20 fixed the *symptom* of an ambiguous prompt. This gate tests the *cause* with one variable and one
+counter that already exists. No new features, no world changes, no prompt rewrite — one hint block.
+
+## Why this gate exists (measured)
+
+`_structured_hint` (`orchestrator/turn.py:529-560`) is concatenated to `SYSTEM_PROMPT` whenever the
+provider cannot enforce a schema (`deepseek-flash`: `json_schema=False`, `json_object=True`). It shows
+`rationale` **twice**:
+
+```text
+{"…","action":<AKCJA>,"rationale":"<powod>"}            ← decision level (required)
+WAIT:     {"type":"WAIT","duration_ticks":1,"rationale":"..."}   ← action level (also a real field)
+SPEAK_TO: {"type":"SPEAK_TO",…,"rationale":"..."}        ← action level
+```
+
+Only the decision level is required (`domain/decision.py:233`, `min_length=1`); `action.<TYPE>.rationale`
+is a separate field of each action model. A model reading the hint has two legitimate places for one
+required string, and D16 measured it choosing the action level in **6 of 6** `E_SCHEMA_MISSING_FIELD
+[rationale]` rejections. D20 then hoisted the value in code (`turn.py:197-205`) and its telemetry
+records the residual ambiguity rate: `hoisted_key_histogram.rationale` = **2 / 23** turns in `B_d20`
+and **3 / 25** in `B_d20_with_s2`.
+
+`SYSTEM_PROMPT` (`turn.py:101-110`) never names `rationale`, and `context_builder.py` does not either —
+so the hint block is the **only** prompt text that can be responsible, and the single variable of this
+gate.
+
+The programme-level motivation, stated honestly: the only large move in repair rate came with a prompt
+rewrite (**A → B: 60.7 % → 29.2 %**), while three gates with a frozen prompt produced none
+(D16: 22.7 % → 29.2 %; D20: 29.2 % → 0 % on a different sample; B+S2: 17.4 % → 16.0 %). A → B is
+confounded (`MAX_DECISION_TOKENS` 700 → 1600, X2 context rewrite, normaliser). This gate does not
+inherit that claim; it isolates **one** prompt variable and measures it.
+
+## D21-T1. The hint advertises `rationale` exactly once
+
+In `orchestrator/turn.py::_structured_hint`:
+
+1. keep the decision-level `"rationale":"<powod>"` in the envelope line;
+2. remove `rationale` from every action shape in the hint;
+3. every action shape must still list the fields its model requires (WAIT `duration_ticks`; SPEAK_TO
+   `target_agent_id`, `dialogue`, `tone`; MOVE_TO `target_location_id`; INTERACT_WITH
+   `target_object_id`, `verb`; BEGIN_TASK/COMPLETE_TASK `task_id`, plus `outcome`), so no other field
+   loses its only instruction;
+4. the wording rules stay: identifiers from the context only, no fields outside the contract, tick-only
+   time, `BEGIN_TASK` only for `open` tasks, and the existing "no transfers" clause.
+
+**Amendment, 2026-10-25 (architect).** Point 3 and point 2 were in tension for one field, and the
+implementer resolved it the way point 2 demands: `rationale` is **required on every action**
+(`domain/actions.py:37`, `ActionBase.rationale = Field(min_length=1)`, `extra="forbid"`), and the hint
+no longer advertises it there. That is deliberate, and it is safe only because the D16 decision → action
+hoist (`turn.py:206-211`) copies the decision-level value into the action **before validation**. Two
+consequences, both binding on this gate:
+
+- the treatment must show `hoisted_key_histogram.action.rationale` at or near **100 % of turns** (measured:
+  22/22, up from 1/21 in the base), because the request would otherwise be schema-invalid. A10 must
+  state that inversion explicitly: the prompt ambiguity was moved, not eliminated, and total hoists rise
+  (15 → 36). No "hoists eliminated" claim is admissible — only "action → decision `rationale` = 0".
+- **coupling to record:** `action.rationale` is now supplied by the normaliser on every turn, so the hint
+  and the D16 down-hoist cannot be changed independently. Any future gate that removes or narrows that
+  hoist must re-advertise `action.rationale` in the hint first, or every request fails validation.
+
+`SYSTEM_PROMPT`, `_structured_hint`'s trigger condition and `context_builder.py` stay **byte-identical**
+except for the removals in (2). This is a hint edit, not a prompt redesign.
+
+## D21-T2. A test pins the invariant and the safety net
+
+`tests/unit/test_d21_prompt_contract.py`:
+
+- exactly one occurrence of the string `rationale` as a JSON key in the assembled hint (decision level);
+- each of the six action shapes carries its required fields and no `rationale`;
+- a payload with `rationale` **only** inside the action still validates (the D20 hoist is not removed
+  and must keep working);
+- a payload with `rationale` nowhere is still rejected with `E_SCHEMA_MISSING_FIELD` (no relaxation);
+- removing the edit makes at least one named test fail (report the mutation).
+
+## D21-T3. Two arms, one window, one variable
+
+Same design as D20-T6: 80 ticks, 3 agents, `demo-42`, seed 42, `json_object`, 1 200-token context,
+`MAX_DECISION_TOKENS=1600`, S2 **off**, fresh graph per arm, fresh output directory, recorded command.
+
+- **`B_d21_base`** — run first, at the worktree's **initial HEAD** (equal to `main` at this gate commit,
+  before any edit), `dirty=false`. Do not re-use the D16/D20 arms: they answered different questions
+  on different code.
+- **`B_d21`** — run after `D21-T1`/`T2` are committed, `dirty=false`, at the commit that carries the
+  hint change.
+- If the resolved model id differs between the two runs, treat the pair as invalid and re-run the
+  baseline in the same window. Never attribute a cross-model delta to the prompt.
+- If fewer than 15 admissible turns complete in either arm, the gate is **BLOCKED, not FAIL**: record
+  the abort and hand back.
+- **Recorded 2026-10-25 — the invalid base arm was re-measured; nothing is pending.** The first
+  `ab-armB-d21-base` (17:02, commit `39ea820`) was stamped `dirty=true` because the architect's runtime
+  probe left an untracked `uv.toml` in the worktree. It was replaced by a clean re-run at the **same
+  commit** (17:07, `dirty=false`, 80/80). Both files are in `benchmarks/results/external/ab-armB-d21-base/`,
+  and the discarded one is gone — the implementer's “a re-run is not needed” is true only in the sense
+  that it is **already done**.
+- **Why the dirty arm was not interchangeable** (same config, same seed, ~5 minutes apart): attempts
+  21 → 22, `truncated` 0 → 1, `degraded` 0 → 1, `hoisted_keys.rationale` 3 → 2. So the honest noise band
+  for the base is `rationale` hoists ∈ {2, 3}, and **any acceptance comparison of ±1 turn is noise**.
+  A4 (a binary 0) is the real test; A5 must not be read as a repair-rate improvement.
+- **`dirty` means “any uncommitted or untracked path outside `benchmarks/`, `traces/`, `.runtime/`”**
+  (`bench/ab_external.py:258-267`). A stray file at the worktree root is enough to invalidate an arm, so
+  keep the tree clean for the whole run, not just while committing.
+
+## D21-T4. Report both arms with the existing instruments
+
+Per arm: `commit`, `dirty`, `command`, resolved `model` id, `ticks_completed`, `reset_verified`, and
+the metric block: turns, attempts, `multi_attempt_turns`, strict `schema_repairs`, `transport_failures`,
+`E_EMPTY_RESPONSE`, `truncated`, every error code, **`hoisted_keys` + `hoisted_key_histogram`**,
+`decision_rationale_missing_rejections`, `dropped_keys`, `repetitions_blocked`, `repair_outcomes`,
+the degeneracy block, actions, `completed_tasks`, events kept/dropped, context tokens, TTFT p50/p95.
+Add the pair to the tracked `benchmarks/results/external/ab-summary.json` and the same table to
+`AUDIT_ANSWERS.md`.
+
+## Acceptance (binding)
+
+| # | Requirement | Evidence |
+|---|---|---|
+| A1 | The hint advertises `rationale` once, at the decision level | `test_hint_advertises_rationale_once`; `file:line` |
+| A2 | Every action shape still lists its required fields | `test_hint_lists_every_action_field` |
+| A3 | The hoist still works and nothing is relaxed | `test_action_only_rationale_still_validates`; `test_missing_rationale_everywhere_is_still_rejected` |
+| A4 | **The measured effect**: treatment `hoisted_key_histogram.rationale == 0` (this key is the **action → decision** hoist, `turn.py:199-203`; the reverse `action.rationale` key is D16 and irrelevant here) | both arm summaries. Base is 2–3, so the effect is "2–3 → 0". If it is not 0, the hypothesis is **refuted on this model** and must be reported as refuted — no tuning, no second prompt edit in this gate |
+| A5 | No repair-class regression, read against the noise floor | treatment `schema_repairs` ≤ base and `truncated` ≤ base, but a ±1-turn difference in `attempts`/`truncated`/`degraded` is **noise** (measured: two runs of the identical base config differed by exactly that), so no repair-rate claim may be made from it; transport is reported separately |
+| A6 | Degeneracy block reported, not claimed | treatment 6-gram reuse / opener ratio / leakage / MATTR-50 next to base; a worse number is reported, not hidden |
+| A7 | Prompt scope | only the action shapes inside `_structured_hint` changed; `SYSTEM_PROMPT` and `context_builder.py` byte-identical (`git diff main..HEAD` evidence) |
+| A8 | Fresh, attributable arms | both 80/80, `dirty=false`, same resolved model, recorded command, traces replay-verify |
+| A9 | Mechanical gate | `make audit` 0 fail, ruff check+format, mypy strict, unit/contract/e2e + integration + concurrency green |
+| A10 | Honest reporting | the base→treatment delta is stated with its direction; zero hoists is a mechanism claim, not a quality claim; no `< 10 %` claim unless measured |
+
+**BLOCKED, not FAIL, when:** fewer than 15 admissible turns in either arm, or the provider cannot finish
+a run.
+
+## Evidence format (binding for D21)
+
+```text
+claim
+file:line
+test name
+command + output
+```
+
+Plus the per-arm block in `benchmarks/results/external/ab-summary.json` (tracked) and the same table in
+`AUDIT_ANSWERS.md`. A number without a tracked artefact and a command is not evidence.
+
+## Out of scope (explicit — changing any of these moves the variable)
+
+- **Any other prompt change.** One hint block, one variable. `SYSTEM_PROMPT`, the "no transfers" clause,
+  tone vocabulary, dialogue length and the context builder are untouched. Adding a brevity or
+  "do not repeat yourself" rule is **D22** (parked), not this gate.
+- **Removing the hoist.** It stays; D21 measures whether it becomes redundant, it does not delete it.
+- **The repeat-gate policy.** Window (`_REPEAT_WINDOW_TICKS`) and threshold
+  (`DIALOGUE_SIMILARITY_THRESHOLD`) are unchanged; recalibration is parked (D21-a).
+- **World/scenario affordances.** No coin item, no transferable `gold`, no change to `t_seed_debt` or
+  `f_seed_debt`; the settleability question is D23 (parked).
+- **Model, budget, structured mode, retries, timeouts, seeds, providers.** No `json_schema` switch.
+- **New features, new telemetry, new error codes.** The counters already exist.
+- Any quality claim about prose, agency or task success.
+
+## Definition of done
+
+A1–A10 hold on a clean tree; both arms completed in one window with `dirty=false`; the treatment's
+`rationale` hoist count is zero **or** the hypothesis is reported as refuted; no repair-class regression;
+`make audit` 0 fail. The auditor's PASS is the only thing that closes D21.
+
+
