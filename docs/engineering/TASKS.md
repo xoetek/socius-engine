@@ -11,7 +11,7 @@ Worktree: .worktrees/d25-measurement
 Branch: feature/d25-measurement
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d25-measurement (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: planned
+Lifecycle: implementing
 Baseline: none — this gate adds **no** behaviour and runs **no** new provider arms; it recomputes from the stored D16/D20/D21 traces
 
 ---
