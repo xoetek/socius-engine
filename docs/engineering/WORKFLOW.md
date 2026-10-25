@@ -413,7 +413,10 @@ cd .worktrees/x2-s2-contract
   ~0.25 s). A download shows as `Downloading cpython-3.11…` or a registry pull for the Neo4j image used
   by `tests/integration` and `tests/concurrency` (that one is Docker, not Python).
 - **If a worktree has no `.venv`,** warm it once under the bundled env instead of letting `uv run` guess:
-  `. scripts/use-runtime.sh && uv sync --frozen` (offline-capable, ~0.25 s).
+  `. scripts/use-runtime.sh && uv sync --frozen --offline` (~0.25 s, no network). `scripts/worktree.sh`
+  already does this at creation, so a new worktree is usable offline immediately; the `--offline` flag is
+  load-bearing because without it uv first resolves interpreter metadata over the network (measured: a
+  48 s timeout in a sandbox, ending in an empty `.venv`).
 - **`uv.toml` (repo root) keeps the cache inside the repo:** `cache-dir = ".runtime/cache"`, so a bare
   `uv run` in a fresh worktree resolves all 46 packages from the shared cache, fully offline
   (~0.25 s), instead of falling back to the unwritable `~/.cache/uv`. It deliberately does **not** set
