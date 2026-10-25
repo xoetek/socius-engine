@@ -91,6 +91,11 @@ Same design as D20-T6: 80 ticks, 3 agents, `demo-42`, seed 42, `json_object`, 1 
   baseline in the same window. Never attribute a cross-model delta to the prompt.
 - If fewer than 15 admissible turns complete in either arm, the gate is **BLOCKED, not FAIL**: record
   the abort and hand back.
+- **Recorded 2026-10-25 — one arm is discarded.** `benchmarks/results/external/ab-armB-d21-base/` was
+  produced at 17:02 at commit `39ea820` with `dirty=true`: the architect's runtime probe left an
+  untracked `uv.toml` in the worktree while the run was in flight. It is **not** `B_d21_base` — delete
+  it and re-run at that same commit on a clean tree. A summary stamped `dirty=true` is never admissible,
+  whoever caused it, and the architect records the cause when it is theirs.
 
 ## D21-T4. Report both arms with the existing instruments
 

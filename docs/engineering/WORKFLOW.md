@@ -395,6 +395,13 @@ cd .worktrees/x2-s2-contract
 - The launcher sources `scripts/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
   `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
   share the main `.venv` or install into system Python.
+- **`uv.toml` (repo root) keeps the cache inside the repo:** `cache-dir = ".runtime/cache"`, so a bare
+  `uv run` in a fresh worktree resolves 46 packages from the shared cache offline (~0.25 s) instead of
+  falling back to `~/.cache/uv`. `python-downloads = "never"` means a missing interpreter fails with a
+  clear hint instead of downloading a managed CPython that cannot be persisted here, and
+  `python-preference = "system"` keeps CI from trying the managed path first. Consequence for roles:
+  **warm a new worktree once** with `uv sync --frozen` under the bundled env (or just run `make`), then
+  `uv run …` works without the env being exported.
 
 ## Subagents under the implementer
 
