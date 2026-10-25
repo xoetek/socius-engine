@@ -85,7 +85,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 1 | **D21-a** repeat-gate recalibration | T1 | narrows | The wired gate is measured **inert**: window 5 ticks vs a 12–14-tick loop period, threshold 0.85 vs observed 0.615–0.746. Cheap, but it needs a policy decision (what may be blocked). |
 | 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
 | 3 | **D23** settleable debt (world affordance) | T2 | extends | The 12-tick negotiation loop is an artefact of a debt no action can settle (no coin `Item`, `gold` immutable). Absorbs the old **D4** question and is the only fix that changes what can happen, not what is said. |
-| 4 | **D24** PDF rendering of the thesis | T3 | neutral | Submission ergonomics, no engine behaviour. One command should emit both the master DOCX and a PDF; blocked mainly on the TOC-field and determinism questions, not on code. |
+| 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
 
 ---
@@ -625,7 +625,9 @@ as a "prompt fix".
 
 ## D24 — Render the thesis as PDF from the same builder
 
-**Parked 2026-10-25.** The deliverable is a DOCX built by `tools/pages_to_docx.py` (964 lines;
+**Parked 2026-10-25. Owner decision (same day): do not queue it as the next gate — keep it parked** until
+a PDF is genuinely needed. The gate queue after D21 is D21-a / D22 / D23; nothing here is authorized.
+The deliverable is a DOCX built by `tools/pages_to_docx.py` (964 lines;
 `main()` at `:922` takes exactly two positionals, `pages_path, out_path`). Submission, review and any
 future CI artefact usually want a PDF, and today none is produced: `docs/thesis/README.md` documents
 only the DOCX, and the only PDF in the tree is the untracked archival supervision file.
