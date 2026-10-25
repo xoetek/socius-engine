@@ -1808,3 +1808,238 @@ A1–A10 hold on a clean tree; both arms completed in one window with `dirty=fal
 `make audit` 0 fail. The auditor's PASS is the only thing that closes D21.
 
 
+
+## Archive — D25 gate (accepted Round 49, merged `1bfdbb6`)
+
+Closed 2026-10-25. Body below is the contract as accepted; only the heading lost the word "(active)".
+The auditor's report is `docs/engineering/AUDIT_REPORT.md` at `0809a69` (audited commit `27ba0ac`).
+**A13 is a recorded gap**: the 20-row blind review sheet was emitted and is unrated, which the contract
+allowed ("does not block the other items"). It stays open for the human owner and the architect.
+
+**Merge record (architect, no post-merge audit).**
+
+| Check | Result |
+|---|---|
+| Merge commit | `1bfdbb618251b1562ecddaf1ba56d31e92e11c54` (`--no-ff`, no conflicts) |
+| Tree equality | `1bfdbb6^{tree} == feature/d25-measurement^{tree}` = `58d0b1bcc59cc562ea708e6099f7e76ac1d06008` |
+| Delta vs audited commit | `git diff --name-only 27ba0ac..1bfdbb6` → `README.md`, `docs/engineering/AUDIT_REPORT.md` (both merge-gate–allowed metadata) |
+| Tracked evidence | `benchmarks/results/measurement-v2.json` added; arm summaries untouched (no re-stamp, measurement-only gate) |
+| `make audit` | `0 fail, 0 warn, 8 info` on `main` |
+
+**Outcome (measured, and this is the gate's real product).**
+
+| arm | `claims_completed_tasks` | `verified_task_closures` | `verified_effect_changes` |
+|---|---|---|---|
+| `B_d16` | 0 | **0 / 3** | **0 / 4** |
+| `B_d20` | 1 | **0 / 3** | **0 / 4** |
+| `B_d20_s2` | 1 | **0 / 3** | **0 / 4** |
+| `B_d21_base` | 1 | **0 / 3** | **0 / 4** |
+| `B_d21` | 1 | **0 / 3** | **0 / 4** |
+
+No run in the project's history has ever changed the world it negotiates about. The other corrections:
+
+- **"engine-vocabulary leakage" was prompt compliance**: `engine_keys = 0.0` in every arm; the ratio was
+  entirely `tick`/`ticks`, which `SYSTEM_PROMPT` mandates. It is now reported separately as
+  `prompt_mandated_time`.
+- **The D21 17.03 % "reuse" is `barris` repeating himself**, not echo: `by_speaker` gives barris
+  **0.2876** vs kael **0.0366** (`max_document_frequency = 2`, self near-duplicates = 0). The agent who
+  owes the debt is the one recycling phrases — the signature of an agent with no action to take.
+  *(Note: the `README.md` row added after the audit describes this as "cross-speaker echo"; the
+  per-speaker data contradicts that wording. README is auditor-owned, so it is flagged here, not
+  edited.)*
+- **Answerhood** is now measurable and thin: D21 0.375 within 5 ticks, Wilson [0.137, 0.694].
+- Variance honesty is live: the derived table labels comparisons `distinguishable` /
+  `indistinguishable` and carries the measured run-to-run noise floor.
+
+**Hand-offs recorded at merge:**
+
+1. DOCX not rebuilt — D25 touched no `docs/thesis/ch*.md`; `make audit` reports no DOCX warning.
+2. No new traces; the gate recomputed from the stored arms. Raw traces remain in `traces/d16|d20|d21`
+   and in the retained worktrees.
+3. `README.md` is stale: it gained a D25 row after the audit (allowed metadata) but still has **no D20 or
+   D21 row**, its D25 row calls the repetition "cross-speaker echo" (contradicted above), and
+   "Current work contract" now points at D25 while D23 is active. Auditor-owned, outside the architect's
+   write surface.
+4. A13 (blind review) is the only open item; the sheet and its separate key are gitignored artefacts in
+   `benchmarks/results/measurement-v2-review-*.md`.
+
+---
+
+# D25 — measurement honesty: outcome, answerhood, degeneracy v2
+
+Three gates (D16, D20, D21) worked the decision envelope and produced **no measured quality
+improvement**, while the diagnostics that were supposed to reveal quality got worse and were correctly
+refused as claims. The reason is now specific: the instruments cannot separate the hypotheses they are
+used to argue about. This gate fixes the instruments. It changes **no** behaviour, **no** prompt, **no**
+world, and runs **no** new provider arm.
+
+## Where this gate starts (measured, from the D21 pair)
+
+| what the current block reports | what the trace actually contains |
+|---|---|
+| 6-gram reuse 2.73 % → 17.03 % | `max_document_frequency = 2` in **both** arms: no gram appears in more than two lines, so the 17 % is many *different* pairwise overlaps — cross-speaker echo — not a recycled stock phrase (D20's `B_d20` had df = 6 for one excuse, a different phenomenon collapsed into the same number) |
+| engine-vocabulary leakage 0 → 0.3571 | every match is `tick` ×5, and `SYSTEM_PROMPT` **requires** tick-based time (“Czas wyrażaj wyłącznie w tickach”): the metric charges the agent for obeying the prompt |
+| distinct-opener ratio 0.4167 → 0.1429 | 5 of 14 lines begin with the vocative `Kael` — a naming habit, not a content signal |
+| `completed_tasks = 1` | `sum(1 for turns if action_type == "COMPLETE_TASK")` — a **claim**, not a verified state change; the debt cannot be settled at all (no coin `Item`, `gold` immutable) |
+| `events_kept` 103 → 117, `events_dropped` 0 → 14 | the dialogue log is the only memory (S2 off ⇒ `s2_committed = 0`), and long lines crowd it out of a 1 200-token budget (`context_tokens_max` 1 199/1 200) |
+
+The block is also **pooled across speakers, addressees and time**, has **no interval**, and gives no
+speaker-level view — so “the model loops”, “the memory is starved” and “the goal is unsatisfiable” all
+produce the same shape. This gate makes them distinguishable before any behaviour change is attempted.
+
+## D25-T1. Degeneracy v2 — per speaker, adjacency-aware, split vocabulary, with intervals
+
+In `bench/metrics.py` (`degeneracy_from_reports` and helpers):
+
+1. keep every existing pooled key **byte-identical in name and value** (old summaries must keep
+   rendering; a regression test recomputes the D21 pooled block and must reproduce
+   `six_gram_reuse.reused_ratio = 0.1703`, `max_document_frequency = 2`, `mattr_50 = 0.8506` exactly);
+2. add `by_speaker` and `by_pair` (speaker → addressee) sub-blocks carrying the same statistics, so
+   self-repetition and echo are separable;
+3. add adjacency-aware repetition: for each utterance, is it a near-duplicate
+   (`difflib` ratio ≥ 0.85 on the existing normalisation) of the **same speaker's** previous utterance
+   within 5 and within 15 ticks — reported as counts and ratios, not just pooled df;
+4. split `engine_vocabulary` into `prompt_mandated_time` (`tick`, `ticks`) and `engine_keys`
+   (the JSON/field words), reported as two counters plus the existing pooled ratio;
+5. report **counts + n + a Wilson 95 % interval** next to every ratio, and keep
+   `max_document_frequency` prominent (it is the only field that separates a stock phrase from echo).
+
+## D25-T2. Outcome metric — verified effects, not claims
+
+Add a deterministic per-arm summary of what the **engine committed**, distinct from what the model
+claimed:
+
+- `claims_completed_tasks` = the existing count (`COMPLETE_TASK` actions), kept and renamed in the
+  report so nobody reads it as completion;
+- `verified_task_closures` = tasks whose status actually transitioned to a closed state **as committed
+  by the gatekeeper**, not as proposed by an agent;
+- `verified_effect_changes` = the scenario's intended effects that actually changed: `f_seed_debt`
+  mutation, `t_seed_debt` closure, any `Item.owner` change;
+- each with `n` (number of tasks/facts/items examined) so a zero is interpretable.
+
+How it reads the committed state is the implementer's call (a replay of the stored trace against a fresh
+graph, or a small digest-excluded `effects` block in `TickReport`); it must be reproducible from a stored
+trace and must not change any committed decision (see A7).
+
+**Acceptance-critical fact this must expose:** on `B_d21` and `B_d21_base`,
+`claims_completed_tasks = 1` while `verified_task_closures = 0` — the single `COMPLETE_TASK` did not
+close anything. If the measurement cannot show that, it is not finished.
+
+## D25-T3. Answerhood — did the question get an answer
+
+Deterministic, from the trace only: for each `SPEAK_TO` whose dialogue is question-shaped, did the
+**addressed** agent emit a `SPEAK_TO` back to the asker within `k = 5` ticks (and within 15 as a
+secondary figure)? Report `questions`, `answered_5`, `answered_15`, the ratio with a Wilson interval, and
+`unanswered_examples` (tick, asker → addressee) capped at 5 entries. Kael asks for a concrete tick six
+times in the D21 arms; today no instrument can state whether he ever got an answer.
+
+## D25-T4. Prompt capture, so a probe can exist later
+
+Add an opt-in `--capture-prompts` to `bench/ab_external.py` that persists the **assembled prompt text**
+per turn to a gitignored sidecar next to the trace (mirroring `--capture-rejections`). Constraints:
+
+- never written into tracked artefacts and never into `deterministic_digest()` or the tick digest;
+- replay of an existing trace must still verify with capture off **and** on;
+- no prompt content is added to `summary.json`.
+
+This is the only prerequisite for the parked temperature × context probe (D26); it is not used by
+D25's own measurement.
+
+## D25-T5. Recompute over the stored traces and commit the derived table
+
+Run the new metrics over the stored arms (`B_d16`, `B_d20`, `B_d20_s2`, `B_d21_base`, `B_d21`; the raw
+traces are gitignored and live in `traces/` and the retained worktrees) and commit the result as one
+tracked derived artefact (e.g. `benchmarks/results/measurement-v2.json`). No provider calls, no
+re-stamping of existing artefacts. The table is the gate's product: it must show, per arm, the
+per-speaker split, the adjacency counts, the vocabulary split and the outcome counts.
+
+## D25-T6. Variance honesty — every number says how thin it is
+
+Every ratio currently describes **one greedy rollout** of 12–22 utterances. Make that explicit and
+quantified, without spending a provider call:
+
+1. alongside the Wilson interval (T1.5), report a **bootstrap** over utterances (1 000 resamples,
+fixed seed, 5–95 % band) for the three headline ratios — 6-gram reuse, opener ratio, vocabulary split;
+2. put a `notes` field in the derived table stating the limitation verbatim: *the numbers describe a
+single sample at `temperature=0`, not the system's behaviour distribution; for the sampling dimension
+see D26*;
+3. record the measured **run-to-run noise floor** in the same table: two runs of the identical base
+config in D21 differed by `attempts` 21 → 22, `truncated` 0 → 1, `degraded` 0 → 1,
+`hoisted_keys.rationale` 3 → 2, so any per-arm comparison smaller than that is not a difference;
+4. a ratio whose interval spans the other arm's point estimate must be labelled `indistinguishable` in
+the derived table rather than left for a reader to work out.
+
+## D25-T7. A blind review sheet — the only instrument that can see relevance
+
+Every metric in this repo is blind to whether a line *answers* the previous one or moves the situation
+forward. Add the smallest honest instrument for that:
+
+- `bench/review_sample.py` (or an `--review-sample` mode) emits a gitignored sheet with **10 rows per
+  arm**, arm labels stripped, row order shuffled with a recorded seed, each row showing the previous
+  committed utterance and a candidate line;
+- two yes/no questions per row: *(a) does the candidate respond to the previous line?* *(b) does it move
+the situation forward (new information, a decision, a concrete commitment)?*
+- the sheet carries a one-line answer key in a separate file so the rater cannot see the arm;
+- **no LLM judge, no scoring model** — the human owner and the architect fill it in, ~10 minutes, and the
+  filled sheet is committed **verbatim, with attribution**, in `AUDIT_ANSWERS.md`.
+- the result is reported as a qualitative appendix, explicitly **not** a benchmark metric and **not** a
+gate on its own.
+
+## Acceptance (binding)
+
+| # | Requirement | Evidence |
+|---|---|---|
+| A1 | Pooled degeneracy keys unchanged | regression test recomputes the D21 pooled block from the stored trace and matches `0.1703 / df 2 / 0.8506` exactly |
+| A2 | Per-speaker and per-pair sub-blocks exist and differ from the pooled number | test with a two-speaker fixture where one speaker repeats and the other does not: pooled > 0, one speaker 0 |
+| A3 | Adjacency-aware repetition counts, 5- and 15-tick windows | test with a known repeat at both distances |
+| A4 | Vocabulary split separates prompt-mandated time words from engine keys | on the D21 trace, `prompt_mandated_time` ≥ 5 and `engine_keys = 0` |
+| A5 | Intervals reported everywhere a ratio is reported | test for the Wilson formula on a known (k, n) |
+| A6 | Outcome metric separates claim from effect | on both D21 arms: `claims_completed_tasks = 1`, `verified_task_closures = 0`, with `n` recorded |
+| A7 | **No behaviour change** | `git diff main..HEAD -- src` touches no decision path; if T4 adds a telemetry field it is digest-excluded and a test proves a recorded run's `deterministic_digest` is identical with capture off and on; `socius replay --verify-checksums` still passes on all five stored traces |
+| A8 | Answerhood computed from the trace | on the D21 arms: questions / answered-5 / ratio + interval; the unanswered examples quote real ticks |
+| A9 | Derived table committed and reproducible | `benchmarks/results/measurement-v2.json` regenerated by a recorded command; byte-identical on a second run |
+| A10 | Mechanical gate | `make audit` 0 fail, ruff check+format, mypy strict, unit/contract/e2e + integration + concurrency green |
+| A11 | Honest reporting | the gate states that it improves **no** behaviour and produces **no** quality claim; it names at least one place where the old pooled number misled (D21: df = 2 echo reported as “reuse”, `tick` counted as leakage) |
+| A12 | Variance honesty | bootstrap band reproducible from a fixed seed; the derived table's `notes` states the single-sample limitation and carries the D21 run-to-run noise floor; at least one ratio is labelled `indistinguishable` where the interval spans the other arm |
+| A13 | Blind review sheet | 20 rows (10 per arm), no arm labels in the sheet, answer key separate, shuffle seed recorded; the filled replies committed verbatim with attribution. If the sheet comes back unrated, the gate records that as a **gap**, not a pass — it does not block the other items |
+
+**BLOCKED, not FAIL, when:** a stored trace needed for T5 is missing and cannot be recovered from the
+retained worktrees.
+
+## Evidence format (binding for D25)
+
+```text
+claim
+file:line
+test name
+command + output
+```
+
+Plus the derived table `benchmarks/results/measurement-v2.json` (tracked) and the same table in
+`AUDIT_ANSWERS.md`. A number without a tracked artefact and a command is not evidence.
+
+## Out of scope (explicit — each of these is its own gate)
+
+- **Any behaviour change.** No prompt edit, no decoding/temperature change, no world change, no
+  threshold change. `engine/` semantics, `SYSTEM_PROMPT`, `_structured_hint`, `_repeated_dialogue`'s
+  window or threshold, `world/**` — all untouched.
+- **Live resampling of the model** — that is D26, parked, and it is the *only* way to measure the
+  sampling dimension. D25 builds its prerequisite (T4) and the instruments it would read; it must not
+  start sampling here, which would turn a measurement-only gate into a provider-spending experiment.
+- **An LLM judge.** T7 is a human blind rating of 20 rows, not a model scoring prose. Any judge is its
+  own gate with calibration against those human ratings.
+- **The temperature × context probe** (D26, parked): D25 only builds its prerequisite (T4) and the
+  instruments it would read.
+- **Repair-rate work.** No new rejection classes, no new error codes, no retry changes.
+- New provider arms, new seeds, new model ids, re-stamping of existing benchmark artefacts.
+- D21-a (gate recalibration), D22 (brevity), D23 (settleability), D24 (PDF), D18 (off-stage agents).
+- Any quality/LLM-judge claim. A judge, if ever wanted, is its own gate with calibration.
+- Weakening `make audit`, the replay contract or any existing check.
+
+## Definition of done
+
+A1–A11 hold; the pooled numbers are unchanged; the new blocks exist with tests that fail when removed;
+the derived table is committed and reproducible; `make audit` 0 fail; replay still verifies every stored
+trace. The auditor's PASS is the only thing that closes D25.
+
+

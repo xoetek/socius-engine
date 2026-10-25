@@ -2,12 +2,13 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D25 — measurement
-honesty (outcome, answerhood, degeneracy v2)**, promoted straight out of this file on 2026-10-25.
-**D16** (Round 44, merged `99ef2b2`), **D20** (Round 46, merged `a4c1d2a`) and **D21** (Round 48, merged
-`5e1d837`) are closed; their sections below are kept for provenance only. Nothing else here is part of
-D25. Do not write code, migrations, prompts, tests, thesis text or benchmark rows for the remaining
-ideas until the architect promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D23 — settleable debt**,
+promoted out of this file on 2026-10-25 on the strength of D25's measurement (no arm in the project's
+history has ever changed the world it negotiates about). **D16** (Round 44, `99ef2b2`), **D20** (Round 46,
+`a4c1d2a`), **D21** (Round 48, `5e1d837`) and **D25** (Round 49, `1bfdbb6`) are closed; their sections
+below are kept for provenance only. Nothing else here is part of D23. Do not write code, migrations,
+prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one
+into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
@@ -84,7 +85,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | ~~**D16** residual repairs~~ | — | narrows | **CLOSED** — accepted Round 44, merged `99ef2b2`; no measured repair-rate improvement. |
 | 1 | **D21-a** repeat-gate recalibration | T1 | narrows | The wired gate is measured **inert**: window 5 ticks vs a 12–14-tick loop period, threshold 0.85 vs observed 0.615–0.746. Cheap, but it needs a policy decision (what may be blocked). |
 | 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
-| 3 | **D23** settleable debt (world affordance) | T2 | extends | The 12-tick negotiation loop is an artefact of a debt no action can settle (no coin `Item`, `gold` immutable). Absorbs the old **D4** question and is the only fix that changes what can happen, not what is said. |
+| 3 | ~~**D23** settleable debt (world affordance)~~ | — | extends | **PROMOTED 2026-10-25 — active gate.** D25 confirmed the premise with numbers: `verified_effect_changes = 0 / 4` and `verified_task_closures = 0 / 3` in **all five** arms, with the repetition concentrated in the agent who owes (barris 0.2876 vs kael 0.0366). Absorbs the old **D4** question. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
@@ -615,8 +616,14 @@ kept).
 transferable through `INTERACT_WITH`; alternatively drop `due_tick` from `t_seed_debt` so failure is not
 forced.
 
-**Why parked:** it is a world/feature change, not a prompt or policy tweak; it invalidates every
-dialogue baseline and needs its own acceptance (task completion, debt fact mutated, loop broken).
+**Promoted 2026-10-25 — see `TASKS.md` §D23 (active).** D25's instruments confirmed every premise in this
+entry: zero verified effect changes in all five arms, and the loop concentrated in the debtor. The gate
+adds the one thing this entry lacked — a deterministic settlement predicate, because today a
+`COMPLETE_TASK` proposal claims closure that nothing verifies.
+
+**Original parking rationale (kept for provenance):** it is a world/feature change, not a prompt or
+policy tweak; it invalidates every dialogue baseline and needs its own acceptance (task completion, debt
+fact mutated, loop broken).
 
 **Prerequisites:** a decision that typed world effects / an economy are in scope for the thesis (this
 absorbs the old **D4** item). **Boundary:** it changes what agents *can do*; it must not be smuggled in
