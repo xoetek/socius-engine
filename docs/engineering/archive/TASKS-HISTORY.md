@@ -1860,8 +1860,40 @@ No run in the project's history has ever changed the world it negotiates about. 
    D21 row**, its D25 row calls the repetition "cross-speaker echo" (contradicted above), and
    "Current work contract" now points at D25 while D23 is active. Auditor-owned, outside the architect's
    write surface.
-4. A13 (blind review) is the only open item; the sheet and its separate key are gitignored artefacts in
-   `benchmarks/results/measurement-v2-review-*.md`.
+4. A13 (blind review) was **completed post-merge** by the architect — see the appendix below. It is
+   *not* audit evidence for this gate (the audit had already closed with the gap recorded); it is
+   recorded here because it belongs to D25's record and informs D23. The sheet and its separate key
+   remain gitignored artefacts (`benchmarks/results/measurement-v2-review-{sheet,key}.md`).
+
+### A13 appendix — blind review, completed 2026-10-25 (architect, post-merge)
+
+Method: the sheet was read and rated **before** the key was opened. Two yes/no questions per row, 20 rows,
+10 per arm, seed 25. Nothing was scored automatically.
+
+| arm | rows | (a) responds | (b) moves the situation forward |
+|---|---|---|---|
+| `B_d21` (hint advertises `rationale` once) | 10 | 10/10 | **7/10** |
+| `B_d21_base` (old hint) | 10 | 10/10 | **2/10** |
+
+Rows judged *not* forward-moving: base R01, R02, R03, R05, R08, R12, R17, R19 (8) and treatment R07, R11,
+R13 (3).
+
+**What this says, and what it does not.**
+
+- It is the first human read that contradicts the metrics: D21's pooled 6-gram reuse went **2.73 % →
+  17.03 %** (worse) while forward movement went **2/10 → 7/10** on the same pair. Plausible explanation:
+  the base's lines are short procedural deferrals (“chodźmy za zaplecze”, R01/R02/R03/R12/R19), while the
+  treatment's long, repetitious lines are *commitments* (“trzy sztuki złota odkładam wieczorem”, R14) —
+  i.e. phrase reuse can rise while the negotiation advances. That is a direct warning against reading
+  `six_gram_reuse` as a quality proxy in either direction.
+- It is **not** a result. n = 10 per arm, one rater, and the rater could partly infer the arm from style
+  (treatment lines are longer and contain “przy szynkwasie”), so blinding was imperfect.
+- Question **(a) has no discriminating power** as applied: 20/20 for both arms. Either every line really
+  does take up the previous one, or the question is too lenient. Next time it should be “does it answer
+  the *specific question or request*”, not “does it respond in any sense”.
+- Therefore A13's honest summary is: **the instrument works and produced a signal; the signal is a hint,
+  not a verdict, and it should be re-run with two raters and length-matched sampling before anyone cites
+  it.**
 
 ---
 

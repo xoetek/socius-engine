@@ -48,6 +48,12 @@ phrases, with zero self near-duplicates — rephrasing a commitment he cannot ex
 So the dialogue is a negotiation about a payment that the action space cannot express. D20/D21 tried to
 fix the *wording* of that negotiation; this gate makes the payment channel exist.
 
+**One instrument caveat carried into this gate (D25's A13 appendix, `archive/TASKS-HISTORY.md`).** The
+blind review of the D21 pair scored forward movement **7/10 in the treatment vs 2/10 in the base** while
+pooled 6-gram reuse simultaneously got *worse* (2.73 % → 17.03 %). n = 10 and one rater, so it is a hint,
+not a result — but it means **`six_gram_reuse` must not be read as a quality proxy in either direction**
+here, and A7's loop numbers are reported, not optimized.
+
 ## D23-T1. Make the payment expressible in the world
 
 In `world/demo_v1.json` (and the loader, if it validates item shapes):
