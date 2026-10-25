@@ -3229,13 +3229,13 @@ Both arms 80/80 ticks, `reset_verified=true`, same resolved provider model
 | A1 | Hint advertises `rationale` once, at the decision level | **pass** | `turn.py:549-561` (one envelope key, no action key); `tests/unit/test_d21_prompt_contract.py:155` `test_hint_advertises_rationale_once`; mutation 1 below |
 | A2 | Every action shape still lists its required fields | **pass** | `turn.py:553-561`; `test_d21_prompt_contract.py:173` `test_hint_lists_every_action_field`; mutation 1 below |
 | A3 | Hoist still works; nothing is relaxed | **pass** | `turn.py:196-203` (action→decision) unchanged; `test_d21_prompt_contract.py:186` `test_action_only_rationale_still_validates`, `:202` `test_missing_rationale_everywhere_is_still_rejected`; mutation 2 below |
-| A4 | Treatment `hoisted_key_histogram.rationale == 0` | **pass (mechanism confirmed)** | `ab-summary.json` → `d21_prompt_contract.arms.B_d21.hoisted_key_histogram` = `{action.rationale: 22, dialogue: 14}` (no `rationale` key); base = 2. §3.3 |
+| A4 | Treatment `hoisted_key_histogram.rationale == 0` **and the amendment's inversion stated**: `hoisted_key_histogram.action.rationale` = 22/22 turns (base 1/21), total hoists 15 → 36 — the ambiguity moved, not eliminated | **pass (mechanism confirmed)** | `ab-summary.json` → `d21_prompt_contract.arms.B_d21.hoisted_key_histogram` = `{action.rationale: 22, dialogue: 14}` (no `rationale` key); base = `{action.rationale: 1, dialogue: 12, rationale: 2}`. §3.3 |
 | A5 | No repair-class regression | **pass (no claim beyond ≤)** | `schema_repairs` 0 → 0, `truncated` 1 → 0; `transport_failures` 0/0; ±1 attempt is the recorded noise band. §3.3 |
 | A6 | Degeneracy reported, not claimed | **pass** | §3.4; treatment is worse on 3 of 4 reported statistics and says so |
 | A7 | Prompt scope | **pass** | `git diff main..HEAD -- context_builder.py` empty; `SYSTEM_PROMPT` AST-equal (529 bytes); `turn.py` diff is only the six action lines. §4 |
 | A8 | Fresh, attributable arms | **pass** | §3.1–3.2: both `dirty=false`, 80/80, same resolved model, recorded command, both traces replay 80/80 with digests verified |
 | A9 | Mechanical gate | **pass (worktree DOCX artefact documented)** | §5: 314 + 45 + 6 tests, ruff/mypy clean, `make audit` 0 fail / 1 warn / 8 info; `main` 0 fail / 0 warn |
-| A10 | Honest reporting | **pass** | §3.3–3.5: direction stated (`rationale` hoists 2 → 0), zero hoists is a mechanism claim, no repair-rate or quality claim, no `< 10 %` claim |
+| A10 | Honest reporting | **pass** | §3.3–3.5: direction stated (`rationale` hoists 2–3 → 0 **and** `action.rationale` 1/21 → 22/22, total hoists 15 → 36, i.e. the ambiguity moved, not eliminated); zero action→decision hoists is a mechanism claim; no repair-rate or quality claim; no `< 10 %` claim |
 
 ### 1. What changed (D21-T1/T2)
 
@@ -3397,15 +3397,21 @@ not to a schema-shape mistake by the model; `decision_rationale_missing_rejectio
   turns). The direction is 2–3 → 0; the hypothesis is **confirmed on this model**, not refuted.
   `decision_rationale_missing_rejections` is 0 in both arms because the hoist rescued the base's two
   turns before validation counted them.
+- **A4, the amendment's inversion (binding).** Because `ActionBase.rationale` is a required field of
+  every action (`domain/actions.py:34-37`), removing it from the hint moves the ambiguity instead of
+  eliminating it: the treatment's `hoisted_key_histogram.action.rationale` is **22/22 turns** (base
+  **1/21**) and total hoists rise **15 → 36**. `action.rationale` is supplied by the D16
+  decision→action hoist (`turn.py:204-209`) before validation, so no request is schema-invalid; the
+  prompt-level duplication is gone (action→decision `rationale` = 0) but the field is now filled by
+  code on every turn. No “hoists eliminated” claim is made.
 - **A5, no regression and no improvement claim.** `schema_repairs` 0 → 0 and `truncated` 1 → 0, both
   satisfying ≤; `transport_failures` 0 in both and reported separately. The base→treatment difference
   in `attempts`/`degraded` is exactly the ±1-turn noise the contract recorded from two identical base
   runs, so **no repair-rate improvement is claimed** from this pair.
-- **A10, honest direction.** `rationale` hoists: 2 → 0. Strict schema repairs: 0 → 0. The treatment's
-  `action.rationale` hoists rise 1 → 22 because the action models still require that field
-  (`domain/actions.py:37`) and the D16 decision→action hoist now supplies it on every turn; that is a
-  consequence of the hint edit, reported rather than hidden (§6.2). Zero action→decision hoists is a
-  statement about the prompt ambiguity, **not** about prose, agency, task success or a `< 10 %`
+- **A10, honest direction.** `rationale` hoists: 2–3 → 0. `action.rationale` hoists: 1/21 → 22/22.
+  Total hoists: 15 → 36. Strict schema repairs: 0 → 0. The increase in `action.rationale` hoists is a
+  consequence of the hint edit and is reported rather than hidden (§6.2); zero action→decision hoists
+  is a statement about the prompt ambiguity, **not** about prose, agency, task success or a `< 10 %`
   improvement; none of those is claimed.
 
 #### 3.4 A6 — degeneracy block (diagnostic, not a quality claim)
@@ -3501,17 +3507,19 @@ existed during the run. It was deleted and re-run at the **same commit** on a cl
 `dirty=false`, 80/80); only that clean summary is tracked, as the contract records. The noise band it
 produced (2–3 rationale hoists, ±1 attempt) is used in §3.3.
 
-**6.2 Contract observation — `ActionBase.rationale` is required.** D21-T1.2 (remove `rationale` from
-every action shape) and D21-T1.3 (list every field the model requires) are in mild tension with the
+**6.2 The hint/schema tension — resolved by the architect's amendment.** D21-T1.2 (remove `rationale`
+from every action shape) and D21-T1.3 (list every field the model requires) were in tension with the
 domain model: `ActionBase.rationale` is a required field of every action
-(`src/socius_engine/domain/actions.py:34-37`, `min_length=1`), not an optional extra. The six action
-shapes therefore no longer name a required field. This is implementable and safe only because the D16
-normaliser fills `action.rationale` from the decision level (`turn.py:204-209`), which the treatment
-telemetry shows happening on 22/22 turns (`action.rationale = 22`). Nothing is invented (the value is
-the model's decision-level value), and the A3 test proves a payload with no `rationale` anywhere is
-still rejected. The gate contract's parenthetical “only the decision level is required”
-(`TASKS.md` §Why) is factually wrong for the action models; the implementation follows the explicit
-T1.2/T1.3 instructions and records the consequence instead of silently changing the contract.
+(`src/socius_engine/domain/actions.py:34-37`, `min_length=1`). The architect reconciled this in
+`d3e3c39` (now contained in this worktree): the removal is deliberate and safe only because the D16
+decision→action hoist (`turn.py:204-209`) copies the decision-level value into the action **before
+validation**; the treatment must show `action.rationale` at or near 100 % of turns (measured 22/22,
+base 1/21) and total hoists rise (15 → 36), so only “action→decision `rationale` = 0” is admissible,
+never “hoists eliminated”. **Recorded coupling:** the hint and the D16 down-hoist cannot be changed
+independently; any future gate that removes or narrows that hoist must re-advertise
+`action.rationale` in the hint first, or every request fails validation. Nothing is invented (the
+value is the model's decision-level value), and the A3 test proves a payload with no `rationale`
+anywhere is still rejected.
 
 **6.3 No other prompt, policy or world change.** Out-of-scope items were left alone: no repeat-gate
 change (`_REPEAT_WINDOW_TICKS`, `DIALOGUE_SIMILARITY_THRESHOLD` untouched), no new error code or
@@ -3536,3 +3544,118 @@ docs/engineering/AUDIT_ANSWERS.md                      (this section)
 
 Requesting audit of `feature/d21-prompt-contract` (docs commit on top of `329ef3b`, merged with
 `main`).
+
+---
+
+## D21-R2 — remediation of round 47 (FAIL: worktree did not contain `main`)
+
+Status: **READY_FOR_AUDIT**
+Round: **D21-R2** — remediates `AUDIT_REPORT.md` round 47 (`Verdict: FAIL`, audited commit
+`914bb8ff8cdffe747e2d5ec6263e99bb2041aa71`). D21-R1 is kept above; this round changes **only**
+`docs/engineering/AUDIT_ANSWERS.md` plus the merge commit, and no code, test, bench file or measured
+artefact.
+
+### 1. Finding accepted
+
+Round 47 declared one blocker (§1/§5): the audited worktree did not contain current `main` — the
+binding D21 amendment `d3e3c39` (“reconcile the hint/schema tension: `action.rationale` is required,
+hoist is load-bearing”) was missing. `scripts/gate-root.sh --require-clean --require-main` exited 2.
+The auditor explicitly confirmed that A1–A10 otherwise held and that the remediation is a merge plus
+an evidence refresh, not a redesign. That is exactly what this round does.
+
+### 2. Remediation
+
+**2.1 Merged `main`.** The branch did not touch `TASKS.md`, so the merge was clean:
+
+```text
+$ git merge main --no-edit
+Merge made by the 'ort' strategy.
+ docs/engineering/TASKS.md | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+$ git log --oneline -2
+73c4e81 Merge branch 'main' into feature/d21-prompt-contract
+d3e3c39 gate: D21 — reconcile the hint/schema tension (action.rationale is required, hoist is load-bearing)
+$ scripts/gate-root.sh --require-clean --require-main; echo rc=$?
+/Users/marcinnisio/Repos/socius-engine/.worktrees/d21-prompt-contract
+rc=0
+$ git log --oneline HEAD..main
+(empty)
+```
+
+**2.2 The measured arms stay attributable.** The merge changed no `src`/`tests`/`bench` byte, so the
+treatment arm was not invalidated and no re-measurement was needed (D21-T3’s one-window rule is about
+the two arms, both still as recorded):
+
+```text
+$ git diff --stat 329ef3b..HEAD -- src tests bench
+(empty)
+```
+
+`B_d21_base` remains `39ea820…` (`dirty=false`) and `B_d21` remains `329ef3b…` (`dirty=false`); both
+traces replay at the merged tree:
+
+```text
+$ uv run --python 3.11 socius replay benchmarks/results/external/ab-armB-d21-base/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 1 degraded), digests verified
+$ uv run --python 3.11 socius replay benchmarks/results/external/ab-armB-d21/trace.jsonl --verify-checksums
+replay ok 80 ticks (80 COMMIT, 0 degraded), digests verified
+```
+
+**2.3 Evidence brought in line with `d3e3c39`** (auditor §6.2):
+
+- A4 row (§0): now states the amendment’s inversion in the row itself —
+  `hoisted_key_histogram.action.rationale` = **22/22** turns (base **1/21**), total hoists **15 → 36**,
+  “the ambiguity moved, not eliminated”.
+- A10 row (§0): now states the same inversion explicitly, next to “action→decision `rationale` = 0”,
+  and keeps the no-repair-rate/no-quality/no-`< 10 %` framing.
+- §3.3: new binding sub-bullet for the amendment; the earlier count is retained and total hoists are
+  stated (15 → 36), with the reason (`ActionBase.rationale` is required and the D16 down-hoist supplies
+  it before validation).
+- §6.2: restated as **resolved by the architect’s amendment `d3e3c39`**, not as an open deviation,
+  including the recorded coupling: the hint and the D16 decision→action hoist cannot change
+  independently, and a future gate that narrows/removes that hoist must re-advertise
+  `action.rationale` first.
+
+The measured numbers are unchanged (they were already in §3.3/§3.2 and in the tracked
+`ab-summary.json`); this round only makes the acceptance rows say what the amendment requires.
+
+### 3. Mechanical gate re-run at the merged tree
+
+Run from `.worktrees/d21-prompt-contract` at the merge commit `73c4e81` (caches redirected to `/tmp`
+because the linked `.runtime` cache is read-only here — environment workaround only):
+
+```text
+$ uv run --python 3.11 pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+314 passed in 2.38s
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    uv run --python 3.11 pytest tests/integration -o addopts="" -q -p no:cacheprovider
+45 passed in 13.97s
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    uv run --python 3.11 pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 31.21s
+$ RUFF_CACHE_DIR=/tmp/d21-ruff make UV_CACHE_DIR=/tmp/d21-uv lint
+All checks passed!
+148 files already formatted
+$ MYPY_CACHE_DIR=/tmp/d21-mypy make UV_CACHE_DIR=/tmp/d21-uv typecheck
+Success: no issues found in 47 source files
+$ make UV_CACHE_DIR=/tmp/d21-uv audit
+audit: 0 fail, 1 warn, 8 info
+WARN thesis  DOCX is older than its sources; rebuild it  docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench   stamped 920a48a93d074dc211adde3cf33ded8aa93de5a5; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench   stamped 920a48a93d074dc211adde3cf33ded8aa93de5a5; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+```
+
+The single `WARN` remains the documented DOCX rebuild hand-off; `main` reports `0 fail, 0 warn, 8 info`
+and the DOCX is rebuilt there after merge (`docs/thesis/DOCX_NOTES.md`). No DOCX or README status row was
+touched on this branch, and `TASKS.md`/`BACKLOG.md`/`AUDIT_REPORT.md` were not edited in this round (the
+merge brings `TASKS.md` and the auditor’s report is read-only).
+
+### 4. Scope of this remediating commit
+
+```text
+docs/engineering/AUDIT_ANSWERS.md   (this section + the A4/A10/§3.3/§6.2 refresh)
+```
+
+No `src/**`, `tests/**`, `bench/**`, `benchmarks/**`, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`,
+`AUDIT_REPORT.md`, README or DOCX change. Requesting a fresh audit of the merged tree; the auditor’s
+precondition check (`--require-clean --require-main`) now passes.
