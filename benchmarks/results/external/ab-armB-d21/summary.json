@@ -1,0 +1,222 @@
+{
+ "arm": "B_d21",
+ "commit": "329ef3bd67554d27a5756a72a4a482d4effe0795",
+ "dirty": false,
+ "command": "uv run python bench/ab_external.py --arm B_d21 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d21",
+ "timestamp": "2026-10-25T16:16:35.834314+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 230.51,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 22,
+  "turn_count": 22,
+  "degraded": 0,
+  "attempts": 22,
+  "repairs": 0,
+  "repair_rate": 0.0,
+  "repair_rate_all_turns": 0.0,
+  "multi_attempt_turns": 0,
+  "multi_attempt_rate": 0.0,
+  "multi_attempt_rate_all_turns": 0.0,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 0,
+  "schema_repair_rate": 0.0,
+  "schema_repair_rate_all_turns": 0.0,
+  "turns_without_transport": 22,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 36,
+  "hoisted_key_histogram": {
+   "action.rationale": 22,
+   "dialogue": 14
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 0,
+  "repair_outcomes": {},
+  "finish_reason": {
+   "stop": 22
+  },
+  "errors": {},
+  "error_details": {},
+  "missing_fields": {},
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {},
+  "turn_errors": {},
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 1,
+   "SPEAK_TO": 14,
+   "WAIT": 5
+  },
+  "completed_tasks": 1,
+  "events_kept": 117,
+  "events_dropped": 14,
+  "context_tokens_mean": 718.0,
+  "context_tokens_max": 1199,
+  "truncated_turns": 6,
+  "ttft_p50_ms": 2603,
+  "ttft_p95_ms": 6435,
+  "tick_duration_ms_mean": 1398.9,
+  "tick_duration_ms_max": 9429,
+  "degeneracy": {
+   "utterances": 14,
+   "distinct_utterances": 14,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1429,
+   "six_gram_reuse": {
+    "positions": 634,
+    "reused_positions": 108,
+    "reused_ratio": 0.1703,
+    "max_document_frequency": 2,
+    "top": "biorę każdą dodatkową zmianę w karczmie"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 5,
+    "leakage_ratio": 0.3571,
+    "matched": {
+     "tick": 5
+    }
+   },
+   "mattr_50": 0.8506
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 45,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, konkret na dziś: trzy sztuki złota odkładam wieczorem, gdy zamkną szynkwas — tyle mam w garści i tego nie chowam. Do sześćdziesiątego zostało trzynaście ticków; biorę każdą dodatkową zmianę w karczmie i nie ruszam się stąd. Nie proszę o darowanie, proszę o rachunek, który sam wyznaczyłeś.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, słyszę trzy sztuki złota odkładane wieczorem przy zamknięciu szynkwasu — to pierwszy konkret, jaki od ciebie dostałem, i zapamiętam go. Do ticka 60 zostało dwanaście ticków, więc rachunek ma się domknąć: te trzy sztuki lądują u mnie, gdy zamkniesz szynkwas, i nie przyjmę wymówki, że wieczór się przesunął. Pracujesz tu, więc cię widzę — sprawdzę cię przed sześćdziesiątym. Nie daruję ani jed",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 58,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, zostały dwa ticki do sześćdziesiątego. Stoisz przy szynkwasie, więc cię widzę — trzy sztuki złota mają być odłożone, gdy zamkniesz szynkwas, i to jest ten wieczór. Nie przyjmę już ani jednej obietnicy: do ticka 60 rachunek ma być czysty, inaczej dług zostaje na tobie i mówię o tym głośno w karczmie. Liczę do dwóch.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słyszę cię i nie uciekam od rachunku — dług stoi, nie zaprzeczam mu ani słowem. Nie składam ci już obietnic, bo słowa nic tu nie ważą; stoję przy szynkwasie i stąd nie wychodzę, więc masz mnie na oczach przy każdej zmianie. To, co mam odłożone, nie zniknęło i nie chowam tego po kątach — sprawdzisz mnie tam, gdzie pracuję, nie w tym, co ci powiem. Jeśli rachunek ma się domknąć, to niech domkn",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 61,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick sześćdziesiąty minął — rachunek miał być czysty, a nie jest. Stoisz przy szynkwasie, więc cię widzę: trzy sztuki złota kładziesz teraz na szynkwas, przy mnie, i dług znika z rachunku. Nie przyjmę już ani jednego słowa o dodatkowych zmianach i odkładaniu — liczy się to, co leży między nami na blacie. Jeśli tego nie ma, mówię głośno w karczmie, że Barris nie domknął rachunku, i zadanie ",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick sześćdziesiąty minął, a na szynkwasie nie leżą trzy sztuki złota. Stoisz przy mnie, więc nie ma już gdzie się schować za obietnicą: kładziesz złoto na blat albo dług zostaje na twoim rachunku i mówię o tym głośno w karczmie. Wybieraj teraz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 60 minął siedem ticków temu, a rachunek nadal nie jest czysty. Mówię to przy wszystkich w karczmie: Barris nie domknął długu. Nie przyjmuję kolejnych obietnic — liczy się tylko to, co leży na szynkwasie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "task FAILED",
+   "kind": "task_update"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słyszę cię przy wszystkich i nie zaprzeczam ani jednemu słowu — dług stoi i stoi na moim rachunku. Nie obiecuję już niczego, bo wiem, że słowa ci nie ważą: stoję przy szynkwasie, biorę każdą zmianę, jaka się trafi, i nie ruszam się stąd, więc masz mnie na oczach choćby i co tick. To, co mam odłożone, nie zniknęło i nie chowam tego po kątach — sprawdzisz mnie tam, gdzie pracuję, nie w tym, co",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d21/trace.jsonl"
+}

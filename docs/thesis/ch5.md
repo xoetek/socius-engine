@@ -207,3 +207,31 @@ Artefakt: `benchmarks/results/external/ab-armB-s2-d16/summary.json`
 (pola `metrics.degraded_reasons` i `metrics.stale_snapshot`).
 
 **Brama D20: naprawa i degeneracja (80 ticków).** Po D16 zmierzono świeżą odnogę B na commicie D20 `0062d2d` (`dirty=false`, 80/80 ticków, `reset_verified=true`); dostawca rozwiązał ten sam identyfikator `DeepSeek-V4.1-Flash` co baseline `B_d16`, więc baseline'u nie próbkowano ponownie. Odnoga D20 ma 23 tury, **zero** tur z wieloma próbami i **zero** napraw schematu (D16: 7 z 24, 29,2 %); odrzucenia `E_SCHEMA_MISSING_FIELD` w tej próbce **nie wystąpiły** (w D16: sześć). Normalizator przeniósł na poziom decyzji 2 wartości `rationale` (3 w B+S2) i 15 wartości `dialogue` (16 w B+S2), ale tylko przeniesienie `rationale` może zmienić wynik walidacji: poziom decyzji `dialogue` jest opcjonalny, więc przeniesienia dialogu są telemetrią, a nie warunkiem akceptacji. Brak tych odrzuceń dotyczy innej próbki (23 tury wobec 25 w D16), więc nie jest przypisywany samym przeniesieniom; górna granica wpływu przeniesień `rationale` na naprawy to 2 z 23 tur. Odnoga B+S2 ma 25 tur, 4 tury z wieloma próbami i **jedną** naprawę schematu (`E_REF_UNKNOWN_NODE`, 4,0 %); trzy tury zostały urwane przez budżet tokenów (`E_TRUNCATED`) i wszystkie odzyskane w drugiej próbie przy większym budżecie, przy zerowych awariach transportu i zerowych pustych odpowiedziach. Bramka powtórzeń dialogu nie zablokowała w tej próbce żadnej propozycji (`repetitions_blocked=0`), więc liczby nie dowodzą jej wpływu — jej działanie pokrywają deterministyczne testy jednostkowe. Blok degeneracji jest diagnostyczny, nie jakościowy i **nie poprawia się** w tej próbce: w D20 15/15 wypowiedzi jest różnych (0 dosłownych powtórzeń), otwieracze 0,133 (D16: 0,188), ponowne użycie 6-gramów 15,97 % (D16: 2,88 %), MATTR-50 0,8278 (D16: 0,8368); w B+S2 13/13 różnych wypowiedzi, otwieracze 0,154 (D16: 0,385), 6-gramy 6,27 % (D16: 3,89 %), MATTR-50 0,8483 (D16: 0,8730). Jedynym dopasowaniem „słownika silnika” jest słowo `tick`, którego użycia wymaga prompt; pełny blok jest w artefakcie. To **nie** jest twierdzenie o poprawie prozy ani wynik „< 10 %”; pomiar obejmuje jedno ziarno i jednego dostawcę, więc jest kierunkowy, nie statystyczny. Artefakt: `benchmarks/results/external/ab-summary.json` (`d20_repair`).
+
+**Brama D21: kontrakt promptu — `rationale` ogłaszane raz (80 ticków).** D20 usunął objaw
+niejednoznacznego promptu (przeniesienie w kodzie), a D21 sprawdził jego przyczynę, zmieniając
+**jedną** zmienną: z bloku `_structured_hint` usunięto pole `rationale` z sześciu kształtów akcji,
+zostawiając je wyłącznie na poziomie decyzji (pole wymagane, `decision.py:233`). `SYSTEM_PROMPT`,
+warunek wstrzykiwania podpowiedzi i budowniczy kontekstu pozostały bajtowo identyczne. Zmierzono dwie
+świeże odnogi w jednym oknie, przy tym samym rozwiązanym identyfikatorze `DeepSeek-V4.1-Flash`:
+`B_d21_base` na commicie `39ea820` i `B_d21` na commicie `329ef3b`, obie `dirty=false`, 80/80 ticków,
+`reset_verified=true`. Odnoga bazowa ma 21 tur, 22 próby, jedną turę z wieloma próbami, **zero**
+napraw schematu, jedno urwanie `E_TRUNCATED` (odzyskane w drugiej próbie), jedno odrzucenie
+`E_CYPHER_LEAK` i jedno odrzucenie brakującego `/rationale` pochodzące z urwanej odpowiedzi;
+normalizator przeniósł 2 wartości `rationale` z akcji na poziom decyzji (oraz 12 `dialogue` i 1
+`action.rationale`). Odnoga po zmianie ma 22 tury, 22 próby, **zero** tur z wieloma próbami, **zero**
+napraw schematu, zero urwań i zero błędów; klucz `hoisted_key_histogram.rationale` **nie występuje**
+(0 wobec 2–3 w bazie, gdzie 2–3 to zmierzony szum między dwoma przebiegami tej samej konfiguracji
+bazowej). To potwierdza mechanizm: model umieścił wymagane `rationale` wyłącznie na poziomie decyzji,
+więc niejednoznaczność zniknęła. Ponieważ `ActionBase.rationale` jest polem wymaganym w każdym modelu
+akcji (`actions.py:37`), brak tego pola w podpowiedzi oznacza, że co turę wypełnia je normalizator
+D16 w kierunku decyzja→akcja (22/22 tury, 1 w bazie) — to nadal przeniesienie wartości obecnej w
+payloadzie, nie jej wymyślanie, a payload bez `rationale` w obu miejscach jest nadal odrzucany
+testem `test_missing_rationale_everywhere_is_still_rejected`. Zgodność klas napraw nie pogarsza się
+(`schema_repairs` 0→0, `truncated` 1→0), ale różnica ±1 próby jest szumem, więc **nie** jest
+twierdzeniem o poprawie napraw. Blok degeneracji **nie poprawia się** i jest raportowany: 14/14
+różnych wypowiedzi i 0 dosłownych powtórzeń w obu odnogach, ale otwieracze 0,143 (baza 0,417),
+ponowne użycie 6-gramów 17,03 % (baza 2,73 %), „słownik silnika” 0,357 (`tick` ×5; baza 0,0) i
+MATTR-50 0,8506 (baza 0,9354). Artefakt: `benchmarks/results/external/ab-summary.json`
+(`d21_prompt_contract`). Pomiar obejmuje jedno ziarno i jednego dostawcę; zero przeniesień
+`rationale` to twierdzenie o mechanizmie, a nie o jakości prozy ani o wyniku „< 10 %”.

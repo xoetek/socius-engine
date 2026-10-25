@@ -550,15 +550,15 @@ class TurnRunner:
                 '{"schema_version":"1.0","decision_id":"<uuid>","session_id":"<id>","tick_id":0,'
                 '"agent_id":"<twoj klucz>","context_id":"<id>","action":<AKCJA>,"rationale":"<powod>"}\n'
                 "Dozwolone AKCJE (dokładnie jeden kształt, bez innych pól):\n"
-                'WAIT: {"type":"WAIT","duration_ticks":1,"rationale":"..."}\n'
-                'MOVE_TO: {"type":"MOVE_TO","target_location_id":"l:...","rationale":"..."}\n'
+                'WAIT: {"type":"WAIT","duration_ticks":1}\n'
+                'MOVE_TO: {"type":"MOVE_TO","target_location_id":"l:..."}\n'
                 'SPEAK_TO: {"type":"SPEAK_TO","target_agent_id":"a:...","dialogue":"...",'
-                '"tone":"neutral|warm|cold|hostile|pleading","rationale":"..."}\n'
+                '"tone":"neutral|warm|cold|hostile|pleading"}\n'
                 'INTERACT_WITH: {"type":"INTERACT_WITH","target_object_id":"i:...",'
-                '"verb":"TAKE|GIVE|OPEN|READ|USE|DESTROY","rationale":"..."}\n'
-                'BEGIN_TASK: {"type":"BEGIN_TASK","task_id":"t_...","rationale":"..."}\n'
+                '"verb":"TAKE|GIVE|OPEN|READ|USE|DESTROY"}\n'
+                'BEGIN_TASK: {"type":"BEGIN_TASK","task_id":"t_..."}\n'
                 'COMPLETE_TASK: {"type":"COMPLETE_TASK","task_id":"t_...",'
-                '"outcome":"SUCCESS|PARTIAL|FAILED","rationale":"..."}\n'
+                '"outcome":"SUCCESS|PARTIAL|FAILED"}\n'
                 "Zasady: używaj wyłącznie identyfikatorów z kontekstu; nie dodawaj pól spoza kontraktu "
                 "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open."
             )
