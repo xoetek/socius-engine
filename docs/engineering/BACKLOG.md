@@ -85,6 +85,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 1 | **D21-a** repeat-gate recalibration | T1 | narrows | The wired gate is measured **inert**: window 5 ticks vs a 12–14-tick loop period, threshold 0.85 vs observed 0.615–0.746. Cheap, but it needs a policy decision (what may be blocked). |
 | 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
 | 3 | **D23** settleable debt (world affordance) | T2 | extends | The 12-tick negotiation loop is an artefact of a debt no action can settle (no coin `Item`, `gold` immutable). Absorbs the old **D4** question and is the only fix that changes what can happen, not what is said. |
+| 4 | **D24** PDF rendering of the thesis | T3 | neutral | Submission ergonomics, no engine behaviour. One command should emit both the master DOCX and a PDF; blocked mainly on the TOC-field and determinism questions, not on code. |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
 
 ---
@@ -619,6 +620,63 @@ dialogue baseline and needs its own acceptance (task completion, debt fact mutat
 **Prerequisites:** a decision that typed world effects / an economy are in scope for the thesis (this
 absorbs the old **D4** item). **Boundary:** it changes what agents *can do*; it must not be smuggled in
 as a "prompt fix".
+
+---
+
+## D24 — Render the thesis as PDF from the same builder
+
+**Parked 2026-10-25.** The deliverable is a DOCX built by `tools/pages_to_docx.py` (964 lines;
+`main()` at `:922` takes exactly two positionals, `pages_path, out_path`). Submission, review and any
+future CI artefact usually want a PDF, and today none is produced: `docs/thesis/README.md` documents
+only the DOCX, and the only PDF in the tree is the untracked archival supervision file.
+
+**Idea:** one command, two outputs — keep the DOCX as the master (it is self-contained OOXML: styles,
+numbering, footer fields, embedded images) and add a PDF rendering derived from it, e.g.
+
+```bash
+python3 tools/pages_to_docx.py "… .pages" "… .docx" --pdf "… .pdf"   # or: make thesis
+```
+
+The DOCX stays the editable source of truth; the PDF is a build product of the same run, so the two
+cannot drift.
+
+**What makes it non-trivial (read from the tree, not guessed):**
+
+1. **The table of contents is field-based.** `DOCX_NOTES.md` records “TOC fields” and that the cached
+   TOC was removed. A naive `soffice --headless --convert-to pdf` renders the TOC as it stands in the
+   field cache — i.e. empty or stale — which is worse than no PDF. The conversion needs a
+   field/index update (a LibreOffice macro, or a pre-pass that populates the cache), and that must be
+   verified on the produced pages, not just on exit code 0.
+2. **Fields and figures survive or they do not.** Footer page numbers and the 5 embedded figures
+   must be checked in the PDF; the 5 dashed placeholder boxes (figures 2.2, 3.1–3.4, 4.1) must not
+   turn into empty space. Polish diacritics and the table numbering are the cheapest smoke test.
+3. **Determinism.** PDFs embed a creation time, so a rebuild is not byte-identical even from the same
+   DOCX. Either set `SOURCE_DATE_EPOCH`/post-process the timestamp, or state the weaker claim
+   explicitly: *text extraction is stable; bytes are not.* Do not quietly claim reproducibility.
+4. **Freshness checking must not copy TD-010b.** `check_docx_freshness` (`tools/audit_repo.py:134-145`)
+   is mtime-based and therefore always warns in a fresh checkout. A PDF check must be **content-based**
+   (hash recorded in `DOCX_NOTES.md`), and doing both at once is cheaper than twice.
+5. **The PDF is ~2 MB of binary.** Decide whether it is committed like the DOCX or built only in CI;
+   committing without the hash check re-creates an untestable artefact.
+
+**Minimal scope if promoted:** a `--pdf` flag (or `make thesis`) that renders through LibreOffice, a
+committed-or-CI decision, a text-stability test (extract text, assert chapter headings and the
+correction on `ch5.md:209` are present), and one hash-based freshness check covering both artefacts.
+
+**Why parked:** no engine behaviour changes and no thesis claim depends on it; it is submission
+ergonomics, and it needs a toolchain decision (LibreOffice in CI is a ~400 MB image) plus a decision on
+whether a PDF joins the deliverable.
+
+**Prerequisites:** the TD-010b decision (make freshness content-based). Available locally: no
+LibreOffice on this machine is assumed, so the first task is a capability probe, not a code change.
+
+**Boundary:** `tools/**`, `Makefile` and `.github/**` are outside the architect's write surface; this is
+implementer/cleaner work with an explicit `TASKS.md` gate. It must never hand-edit the DOCX or the PDF,
+and it must not make the DOCX a second-class artefact.
+
+**Open questions:** PDF committed or CI-only? Is the DOCX still the submission artefact (currently yes,
+`DOCX_NOTES.md`), or does the PDF become the one that gets submitted? Does the PDF need the field-based
+TOC at all, or would a static TOC with page numbers be acceptable?
 
 ---
 

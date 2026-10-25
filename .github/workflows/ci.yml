@@ -50,5 +50,12 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
+      # The bench-stamp check needs history: it asks whether the commit recorded in
+      # benchmarks/results/*/summary.csv is an ancestor of HEAD. actions/checkout defaults to
+      # fetch-depth: 1, where that commit object does not exist and the check fails for a reason
+      # that has nothing to do with the code (reproduced: `git clone --depth 1` → 2 bench FAILs,
+      # full clone → 0). Keep the deep fetch on this job only; the others do not need history.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: python3 tools/audit_repo.py
