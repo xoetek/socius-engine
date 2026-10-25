@@ -717,8 +717,22 @@ per cell. No world simulation, so no trajectory divergence.
   before D23.
 - topic changes when `f_seed_debt` is removed → **unsatisfiable goal confirmed**: D23 confirmed.
 
-**Why parked, not promoted:** it needs the instruments D25 is building (per-speaker/adjacency split,
-intervals) to be readable at all, and it spends provider calls. D25-T4 ships its only prerequisite.
+**Why it sits under D25 rather than inside it.** It is the same family — measurement — and it answers
+the one question D25's own instruments cannot: *is a 17 % reuse figure a property of the system, or of
+one greedy rollout?* Every number we own today comes from a single sample per turn at `temperature=0`.
+But it is a different instrument **class**: D25 is deterministic code plus recomputation over stored
+traces, D26 spends provider calls and produces an experiment. Two constraints keep them apart:
+
+1. **Gate size and auditability.** D25 already carries seven tasks and thirteen acceptance items; adding
+   a 120-call experiment with fixed decision rules would mix "write the instrument" with "prove the
+   instrument", which is the conflict the auditor would have to unpick.
+2. **Ordering matters one way only.** D26 needs prompt capture, and D25-T4 ships it. Nothing in D25 needs
+   D26. So D25 first is strictly cheaper.
+
+**Status: queued as the immediate follow-on.** Promoted to a gate as soon as D25 is accepted and merged
+(no separate backlog revival step needed — the architect promotes it from this entry). Until then it is
+parked, and its results must be read through D25's instruments (per-speaker split, intervals,
+`indistinguishable` labelling) rather than through the pooled block.
 
 **Prerequisites:** D25 accepted (T4 in particular). **Boundary:** `bench/` only; production
 `temperature` stays 0 until a separate decision, and no prompt or world change rides along.
