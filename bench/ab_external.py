@@ -36,9 +36,21 @@ from typing import Any
 logging.disable(logging.WARNING)
 
 try:  # ``python bench/ab_external.py`` puts ``bench/`` on sys.path
-    from metrics import metrics_from_reports  # type: ignore[import-not-found]
+    from metrics import (  # type: ignore[import-not-found]
+        DEMO_INTENDED_FACT,
+        DEMO_INTENDED_TASK,
+        metrics_from_reports,
+        scenario_effects,
+    )
+    from prompt_capture import PromptCapture  # type: ignore[import-not-found]
 except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
-    from bench.metrics import metrics_from_reports  # type: ignore[no-redef]
+    from bench.metrics import (  # type: ignore[no-redef]
+        DEMO_INTENDED_FACT,
+        DEMO_INTENDED_TASK,
+        metrics_from_reports,
+        scenario_effects,
+    )
+    from bench.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
 from socius_engine.config import get_settings  # noqa: E402
 from socius_engine.domain import WorldFixture  # noqa: E402
@@ -101,6 +113,19 @@ X2_ARM_B_S2_TRACE = f"benchmarks/results/external/{X2_ARM_B_S2_DIR}/trace.jsonl"
 POSTFIX_TRACE = "benchmarks/evidence/postfix-rationale/trace.jsonl"
 
 
+# D25-T4: opt-in prompt capture writes this sidecar next to the trace. It is gitignored by policy
+# (the arm directory only re-includes *.json/*.csv) and never enters a TickReport or summary.json.
+PROMPT_SIDECAR = "prompts.jsonl"
+
+
+def _scenario_effects() -> dict[str, Any]:
+    """D25-T2: the demo scenario's initial effects, read from the tracked world fixture."""
+    world = json.loads(WORLD.read_text(encoding="utf-8"))
+    return scenario_effects(
+        world, intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
+    )
+
+
 def _git(*args: str) -> str:
     try:
         return subprocess.run(
@@ -157,6 +182,26 @@ async def _run(args: argparse.Namespace) -> int:
         else bool(args.capture_rejections)
     )
     excerpt_chars = settings.rejection_excerpt_chars
+    # D25-T4: the prompt capture is opt-in and lives entirely in bench/. The models are wrapped
+    # *after* probing/resolving so the run's provenance still describes the real client.
+    capture_prompts = bool(getattr(args, "capture_prompts", False))
+    prompt_capture = (
+        PromptCapture(
+            out / PROMPT_SIDECAR,
+            session_id=f"ab:{args.arm}",
+            session_seed=args.seed,
+            ticks=args.ticks,
+            agents=AGENTS,
+        )
+        if capture_prompts
+        else None
+    )
+    s1_model = prompt_capture.wrap(model, role="s1") if prompt_capture is not None else model
+    s2_inference = (
+        (prompt_capture.wrap(s2_model, role="s2") if prompt_capture is not None else s2_model)
+        if s2_model is not None
+        else None
+    )
 
     driver = AsyncGraphDatabase.driver(
         settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password)
@@ -174,7 +219,7 @@ async def _run(args: argparse.Namespace) -> int:
 
         runner = TurnRunner(
             retriever=GraphRAGRetriever(repo),
-            inference=model,
+            inference=s1_model,
             gatekeeper=TransactionGatekeeper(repo, writer),
             executor=ActionExecutor(),
             context_builder=ContextBuilder(budget_tokens=args.context_tokens),
@@ -183,11 +228,11 @@ async def _run(args: argparse.Namespace) -> int:
             rejection_excerpt_chars=excerpt_chars,
         )
         synthesizer = None
-        if args.s2 and s2_model is not None:
+        if args.s2 and s2_inference is not None:
             synthesizer = MemorySynthesizer(
                 repository=repo,
                 gatekeeper=TransactionGatekeeper(repo, writer),
-                inference=s2_model,
+                inference=s2_inference,
                 session_id=f"ab:{args.arm}",
                 every_n_ticks=10,
                 context_builder=ContextBuilder(budget_tokens=3200),
@@ -245,6 +290,8 @@ async def _run(args: argparse.Namespace) -> int:
         trace.close()
         await driver.close()
     finally:
+        if prompt_capture is not None:
+            prompt_capture.close()
         await model.close()
         if s2_model is not None:
             await s2_model.close()
@@ -308,6 +355,9 @@ async def _run(args: argparse.Namespace) -> int:
             ),
         },
         "capture_rejections": capture,
+        # D25-T4: the flag only. No prompt text ever reaches summary.json.
+        "capture_prompts": capture_prompts,
+        "prompt_sidecar": PROMPT_SIDECAR if capture_prompts else None,
         "rejection_excerpt_chars": excerpt_chars,
         "max_context_tokens": args.context_tokens,
         # D16-T2.2: the full run configuration, so two arms cannot differ silently.
@@ -318,7 +368,7 @@ async def _run(args: argparse.Namespace) -> int:
         "reset_verified": reset_verified,
         "wall_s": round(wall, 2),
         "pause_s": args.pause,
-        "metrics": metrics_from_reports(reports),
+        "metrics": metrics_from_reports(reports, effects=_scenario_effects()),
         "dialogue": dialogue,
         "trace": str(trace_path),
     }
@@ -402,7 +452,9 @@ def _recompute_arm_metrics(summary_path: Path) -> dict[str, Any]:
     block = json.loads(summary_path.read_text(encoding="utf-8"))
     trace = Path(block["trace"])
     if trace.exists():
-        block["metrics"] = metrics_from_reports(_reports_from_trace(trace))
+        block["metrics"] = metrics_from_reports(
+            _reports_from_trace(trace), effects=_scenario_effects()
+        )
         summary_path.write_text(json.dumps(block, indent=1, ensure_ascii=False), encoding="utf-8")
     return block
 
@@ -845,7 +897,9 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "(MAX_CONTEXT_TOKENS=1200, MAX_DECISION_TOKENS=1600, LLM_MAX_RETRIES=2, "
                 "LLM_TIMEOUT_MS=60000); the original shell line did not capture them."
             ),
-            "metrics": metrics_from_reports(_reports_from_trace(Path(ARM_A_TRACE))),
+            "metrics": metrics_from_reports(
+                _reports_from_trace(Path(ARM_A_TRACE)), effects=_scenario_effects()
+            ),
         },
         "B_d16": arm_b,
         "B_d16_with_s2": arm_s2,
@@ -1167,6 +1221,14 @@ def main() -> None:
         help="Store bounded, redacted rejection excerpts (default: CAPTURE_REJECTIONS).",
     )
     parser.add_argument("--no-capture-rejections", dest="capture_rejections", action="store_false")
+    parser.add_argument(
+        "--capture-prompts",
+        dest="capture_prompts",
+        action="store_true",
+        default=False,
+        help="Persist the assembled prompt per call to the gitignored prompts.jsonl sidecar "
+        "(D25-T4; never enters the trace or summary.json).",
+    )
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     if args.restamp:
