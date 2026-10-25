@@ -89,6 +89,39 @@ items can be transferred with `INTERACT_WITH/GIVE` to a co-located agent. Nothin
 `SYSTEM_PROMPT`, `_structured_hint`, the hint trigger or `context_builder.py` changes — this gate must
 not become a prompt rewrite. Because it is a prompt change, the arms are re-baselined (T4).
 
+## D23-T3a. Amendment 2026-10-25 (architect) — handle normalisation is part of the channel
+
+**The finding.** `B_d23`'s contract-compliant arm at `09d995b` shows the model *choosing to pay* —
+`GIVE` attempts at ticks 35, 36, 60 and 72 — and every attempt rejected as `E_REF_UNKNOWN_NODE` on
+`/action/target_object_id` because it wrote **`i:i_mieszec`**. That is not a model error: the context
+renderer prints items as `ITEM i:{key}` (`orchestrator/context_builder.py`, `_node_line`), agents as
+`AGENT a:{key}` and places as `MIEJSCE l:{key}`, and the engine already strips the `a:`/`l:` prefixes
+(`gatekeeper.strip_handle`) — but not `i:`. The engine teaches three prefixes and accepts two.
+
+**The decision.** Value-preserving handle normalisation for the identifier fields is **part of T1**:
+`i:` on `target_object_id` and `t:` on `task_id` are stripped exactly as `a:`/`l:` already are. This is
+the same class as D16/D20 normalisation, not a relaxation: no value is invented, no required field
+becomes optional, no action/verb/field is added, and a handle that is unknown *after* normalisation is
+still rejected.
+
+**Why now, and why this is not goal-post moving.** The asymmetry is visible in `main` without any arm:
+the renderer emits `i:`, the validator strips only `a:`/`l:`. D23 did not create it; D23 made it
+observable. Two samples already exist and **both are inadmissible as gate evidence**:
+
+- `/tmp/d23-treatment-fixed-normaliser/` (`035eeaa`) — produced under a rule the auditor had already
+  ruled out of A5, and it *wins*; adopting it now would be selection on the outcome. It is retained for
+  the record and must not appear in the gate table.
+- `09d995b` — the contract-compliant negative, which stays the record of what the unamended contract
+  does.
+
+The amended contract therefore requires **fresh evidence**: one new treatment arm at the commit that
+carries this normalisation, with the same baseline (`B_d23_base`, `af0eec8`, still valid — the
+amendment changes no baseline behaviour, because `af0eec8` predates the GIVE mapping entirely).
+
+**Void condition (binding, A15).** If the fresh arm does not clear A6 *and* A8, the normalisation is
+**reverted** (`git revert`), D23 is recorded as a **negative result** with the `09d995b` numbers, and
+nothing is merged. The amendment buys exactly one attempt, measured, not a pass.
+
 ## D23-T4. Measure with the D25 instruments, on a fresh pair
 
 Same design as D21-T3 (80 ticks, 3 agents, `demo-42`, seed 42, `json_object`, 1 200-token context,
@@ -117,7 +150,7 @@ deliberate change. If it comes back unrated, A12 records a gap — it does not b
 | A2 | Closure is an engine fact | test: satisfied predicate → `t_seed_debt` closed by the commit; unsatisfied predicate + `COMPLETE_TASK` proposal → rejected/unchanged, with the existing error path |
 | A3 | Fact and ownership stay consistent | test: after a payment `f_seed_debt.amount` reflects it; no state where coins moved and the fact says otherwise |
 | A4 | Determinism preserved | `socius replay --verify-checksums` verifies every new trace; the predicate is pure over the committed graph |
-| A5 | Scope of the contract | no new action type, no new verb, no new decision field; the diff outside `world/`, `SYSTEM_PROMPT`'s single clause, the settlement predicate, tests and docs is empty |
+| A5 | Scope of the contract | no new action type, no new verb, no new decision field; the diff outside `world/`, `SYSTEM_PROMPT`'s single clause, the settlement predicate, the T3a handle normalisation, tests and docs is empty |
 | A6 | **The measured outcome** | treatment `verified_task_closures ≥ 1` and `verified_effect_changes ≥ 1`; if the model never chooses to pay, that is a **negative result to report**, not something to tune mid-gate |
 | A7 | Loop and answerhood reported | `by_speaker` reuse for barris with numbers + intervals; `answerhood` for the pair; `indistinguishable` stays labelled as such; no claim smaller than the recorded noise floor |
 | A8 | No repair-class regression | `schema_repairs` ≤ base, `truncated` ≤ base, transport reported separately; the ±1-turn band is the floor |
@@ -126,6 +159,8 @@ deliberate change. If it comes back unrated, A12 records a gap — it does not b
 | A11 | Blind review | sheet emitted for the pair; rated, or recorded as a gap |
 | A12 | Mechanical gate | `make audit` 0 fail, ruff check+format, mypy strict, unit/contract/e2e + integration + concurrency green |
 | A13 | Honest reporting | the outcome is stated with its direction; a settlement that needs many ticks, or that never happens, is reported as such; **no quality claim about prose** |
+| A14 | Handle-normalisation parity | tests: `i:i_mieszec` and `t:t_seed_debt` are accepted by the same `strip_handle` path as `a:kael`; an unknown key stays `E_REF_UNKNOWN_NODE` **after** normalisation; an unprefixed key is still accepted; the decision contract (`AgentDecision`, `domain/actions.py`) is byte-identical to `main` |
+| A15 | The amendment's void condition | fresh treatment arm clears A6 (`verified_task_closures ≥ 1`, `verified_effect_changes ≥ 1`) **and** A8 (`schema_repairs ≤ base`, `truncated ≤ base`). If either fails: revert the normalisation, record D23 as a negative result with the `09d995b` numbers, merge nothing |
 
 **BLOCKED, not FAIL, when:** fewer than 15 admissible turns in either arm, or the provider cannot finish a
 run.
@@ -141,6 +176,24 @@ command + output
 
 Plus the per-arm block in `benchmarks/results/external/ab-summary.json` (tracked) and the D25 derived table
 regenerated for the pair. A number without a tracked artefact and a command is not evidence.
+
+## Decisions on the implementer's open questions (D23-R4 §9)
+
+1. **Engine settlement and the FSM — accepted as implemented.** The engine may close a *debt* task from
+   `open`/`blocked`/`in_progress` inside the settlement transaction, because the closure is a fact about
+   the world, not a proposal; the `UPDATES` event recording the **actual** previous status is the
+   audit trail, and T12 keeps model-driven `COMPLETE_TASK` on `ALLOWED_TRANSITIONS`. No two-event step:
+   it would add a state nobody reads. A test must pin the recorded previous status.
+2. **Denominators — accepted.** Every effect table states `verified_effect_changes_n` (base 4,
+   treatment 5) next to the counts. Never compare 0/4 with 0/5 as if they were the same denominator.
+3. **`DEPENDS_ON` visibility — deferred, not added.** Widening the ego hop map is a context change with
+   its own cost; the model already infers the fact→task link. If the amended arm still fails to settle,
+   salience of the purse/link is the *next* hypothesis, not something to bolt on inside D23.
+4. **A11 (blind review) — open for the architect and the human owner.** The sheet and key exist
+   (`benchmarks/results/external/review-d23-sheet.md`). It is rated jointly; unrated is a recorded gap,
+   exactly as in D25.
+5. **One sample — acknowledged.** The pair is not a distribution; `six_gram_reuse` is not a quality
+   measure (D25-A13). The sampling axis stays queued as D26.
 
 ## Out of scope (explicit)
 
