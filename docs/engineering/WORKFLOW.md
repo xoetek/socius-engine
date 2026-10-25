@@ -204,13 +204,21 @@ edit `main`’s copy from a role session; that would detach the evidence from th
    architect asks human → architect runs merge-gate, merges and pushes. Cleaner never merges or pushes
    itself.
 
-**Audit output depends on where it runs (two phantom link FAILs).** `make audit` is only clean in the
-main checkout. `docs/thesis/README.md` links to `praca inzynierska Marcin Nisio.pages` (gitignored,
-`.gitignore:59`) and to the Gemini PDF (untracked), and `tools/audit_repo.py` resolves links with a
-filesystem check — so **any fresh worktree reports `FAIL link` twice**, plus the DOCX freshness `WARN`
-from checkout order. None of these is a repository finding. Rule: a link FAIL is environment noise only
-if the same command fails identically on `main`; any other difference is real. (Permanent fixes: track
-the two files, or make `check_links` skip targets that git ignores.)
+**Audit output depends on where it runs.** One phantom remains. `docs/thesis/README.md` used to link
+the gitignored `.pages` draft and the untracked Gemini PDF, so every fresh worktree reported
+`FAIL link` twice; those rows are now code spans (`f688a3d`), and a fresh clone reports `0 fail`. What
+is left is the DOCX freshness `WARN`: `check_docx_freshness` (`tools/audit_repo.py:134-145`) compares
+mtimes, and a checkout stamps `tools/pages_to_docx.py` a few milliseconds after
+`docs/thesis/*.docx`, so it warns even when the DOCX is freshly rebuilt — WARN only, never a FAIL
+(TD-010b in `BACKLOG.md`).
+
+**The bench-stamp check needs git history, so CI must fetch it.** `check_bench_artifacts` asks whether
+the commit stamped in `benchmarks/results/*/summary.csv` is an ancestor of `HEAD`. `actions/checkout`
+defaults to `fetch-depth: 1`, where that commit object does not exist and the check reports
+`not an ancestor` — a checkout artefact, not a repo finding (reproduced: `--depth 1` → 2 FAILs, full
+clone → 0). The `audit` job therefore fetches full history (`.github/workflows/ci.yml`); the other jobs
+keep the shallow default. Rule: a link FAIL or a bench-stamp FAIL is environment noise only if the same
+command fails identically in a **full** clone; any other difference is real.
 
 If the architect has not created a worktree, the implementer/cleaner must stop and ask rather than
 creating one outside its role.
