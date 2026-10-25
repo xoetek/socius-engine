@@ -633,6 +633,32 @@ D20 heading now resolve into `archive/TASKS-HISTORY.md`.
 
 ---
 
+## TD-010b — the DOCX freshness check always warns on a clean checkout
+
+**Recorded 2026-10-25, measured in a fresh clone.** After the README link fix (`f688a3d`) a fresh
+checkout reports `audit: 0 fail, 1 warn`, exit code 0. The warn is structural, not content:
+
+```text
+1792943733.850207  -0.001134s  docs/thesis/ch5.md
+1792943733.851341  +0.000000s  docs/thesis/praca inzynierska Marcin Nisio.docx
+1792943733.863275  +0.011935s  tools/pages_to_docx.py    ← always stamped last
+```
+
+`check_docx_freshness` (`tools/audit_repo.py:134-145`) takes the max mtime over `tools/pages_to_docx.py`
+plus `docs/thesis/ch*.md` and compares it with the DOCX. Git writes paths in index order, so
+`tools/…` lands ~12 ms after `docs/thesis/…` on every checkout: the generator is newer than its own
+output by construction, and the WARN can never clear on CI no matter how fresh the DOCX is.
+
+**Idea (one line):** drop the generator from `sources` (its mtime says nothing about the DOCX) and/or
+compare a hash recorded in `DOCX_NOTES.md` instead of a timestamp.
+
+**Why parked:** it is a `tools/` change, outside the architect's write surface, and it is WARN-only —
+it has never failed the gate. The DOCX itself is correct and committed; only the check is wrong.
+
+**Prerequisites:** none. **Boundary:** do not "fix" it by touching the DOCX to bump its mtime.
+
+---
+
 ## Promotion checklist
 
 When an item is promoted:
