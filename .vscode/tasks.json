@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with scripts/worktree.sh <name>)",
-      "default": ".worktrees/d25-measurement"
+      "default": ".worktrees/d23-settleable-debt"
     },
     {
       "id": "choreWorktree",
