@@ -2757,7 +2757,7 @@ both suites were run to completion at this tree: **integration `45 passed`, conc
 
 ## D20-R1 — technical soundness: repair rate and dialogue degeneracy
 
-Status: **READY_FOR_AUDIT**
+Status: **READY_FOR_AUDIT** (A12 attribution superseded by **D20-R2** at the end of this file)
 Round: **D20-R1** (implementer namespace; the plain `Round N` namespace belongs to the auditor)
 Gate: D20 · Worktree: `.worktrees/d20-repair` · Branch: `feature/d20-repair`
 Contract: `docs/engineering/TASKS.md` §D20 (read-only here)
@@ -2989,10 +2989,14 @@ definition excludes `E_TRUNCATED`/`E_EMPTY_RESPONSE`). The single B+S2 strict re
 
 The D16 rejection class named in the contract (decision-level `rationale` missing while
 `action.<TYPE>.rationale` is present) is **zero** in both fresh arms: `E_SCHEMA_MISSING_FIELD` does
-not appear at all in `B_d20` and does not appear in `B_d20_with_s2`; the normaliser hoisted 2 + 15
-values in B and 3 + 16 in B+S2 (rationale + dialogue) instead of rejecting them. This is the direct
-behavioural reason for `schema_repairs = 0` in B; the 17 hoists are also why B accepts those turns on
-attempt 1 (`multi_attempt_turns = 0`).
+not appear at all in `B_d20` and does not appear in `B_d20_with_s2`. The normaliser hoisted 2
+`rationale` + 15 `dialogue` values in B and 3 + 16 in B+S2. Only the `rationale` hoists can change
+validation: decision-level `dialogue` is optional (`domain/decision.py:230`), so the 15/16 dialogue
+hoists are telemetry, and those turns would have been accepted on attempt 1 anyway. The **upper
+bound** of the hoist's effect on repairs is therefore 2 of 23 turns in B (≈8.7 %), not the six D16
+rejections. The 6→0 difference is also a different sample (23 vs 25 turns) with no prompt/model
+change; it is **not** attributed to the 17 hoists. `multi_attempt_turns = 0` is a fact about the
+fresh sample, not a consequence of the dialogue hoists. (Corrected in D20-R2 after round 45.)
 
 #### 3.4 Degeneracy block (diagnostic, not a quality claim)
 
@@ -3112,3 +3116,89 @@ after the stamped commit, which the audit reports as the expected INFO, not a FA
 - Hand-offs (not implementation blockers): (1) rebuild the DOCX on `main` after merge; (2) the README
   status row is auditor-owned — the implementer did not edit it; (3) `repetitions_blocked = 0` in the
   sample is reported as a non-result, not as evidence of no effect.
+
+---
+
+## D20-R2 — remediation of the round-45 PARTIAL (A12 attribution, docs only)
+
+Status: **READY_FOR_AUDIT**
+Round: **D20-R2** — remediates §5 of round 45 (`AUDIT_REPORT.md`, `Verdict: PARTIAL`, commit
+`6dd1bdb736ab785afd71ac710078d1cfe74eb0c9`). D20-R1 is kept above as the historical round; this
+section supersedes only its A12 attribution. No code, test, bench, artefact or stamp changed:
+
+```text
+$ git diff --stat 6dd1bdb..HEAD -- src tests bench benchmarks
+(empty)
+$ git diff --stat
+ docs/engineering/AUDIT_ANSWERS.md | 14 +++++++++-----
+ docs/thesis/ch5.md                |  2 +-
+ 2 files changed, 10 insertions(+), 6 deletions(-)
+```
+
+### 1. Finding accepted
+
+The auditor is right that the D20-R1 attribution was false. Decision-level `dialogue` is optional
+(`src/socius_engine/domain/decision.py:230`, `dialogue: str | None = Field(None, …)`), while
+`rationale` is required (`:233`, `min_length=1`). A payload whose dialogue exists only inside
+`action.SPEAK_TO` was therefore already valid before D20; the D16 baseline confirms it
+(`missing_fields = {"rationale": 6}`, `missing_dialogue_rejections = 0`). The 15 dialogue hoists in
+`B_d20` (16 in `B_d20_s2`) cannot prevent a rejection or a repair attempt. Only the **2** rationale
+hoists in B (3 in B+S2) can affect validation, so the upper bound of the hoist's effect is 2/23
+(≈8.7 %), not the six D16 rejections; the 6→0 observation is a different sample (23 vs 25 turns)
+with no prompt/model change. The old sentences “instead of rejecting them” and “the 17 hoists are
+also why B accepts those turns on attempt 1” were wrong for the 15 dialogue hoists.
+
+### 2. Correction made
+
+- `docs/thesis/ch5.md:209` — the causal clause is replaced. It now states that no
+  `E_SCHEMA_MISSING_FIELD` occurred in the fresh sample (D16: six), that the normaliser hoisted
+  2 `rationale` (3 in B+S2) and 15 `dialogue` (16 in B+S2) values, that **only `rationale` can
+  change validation** because decision-level `dialogue` is optional, that the dialogue hoists are
+  telemetry, that the 6→0 difference is a different sample and is not attributed to the hoists, and
+  that the upper bound is 2 of 23 turns.
+- `docs/engineering/AUDIT_ANSWERS.md` §3.3 — the same correction: optional/required field references
+  (`domain/decision.py:230` vs `:233`), removal of “instead of rejecting them”, removal of “the 17
+  hoists are also why B accepts those turns on attempt 1”, the 2/23 upper bound and the different-
+  sample caveat.
+- No other file changed; `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, README, DOCX, `world/**`,
+  `src/**`, `tests/**`, `bench/**` and all artefacts are untouched by this round.
+
+### 3. Verification at the corrected tree
+
+Run from `.worktrees/d20-repair`; caches redirected to `/tmp` (worktree `.runtime` cache is not
+writable — environment workaround only).
+
+```text
+$ UV_CACHE_DIR=/tmp/d20r2-uv uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+308 passed in 2.35s
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    UV_CACHE_DIR=/tmp/d20r2-uv uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider
+45 passed in 15.90s
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost \
+    UV_CACHE_DIR=/tmp/d20r2-uv uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 31.17s
+$ RUFF_CACHE_DIR=/tmp/d20r2-ruff make UV_CACHE_DIR=/tmp/d20r2-uv lint
+All checks passed!
+147 files already formatted
+$ MYPY_CACHE_DIR=/tmp/d20r2-mypy make UV_CACHE_DIR=/tmp/d20r2-uv typecheck
+Success: no issues found in 47 source files
+$ make UV_CACHE_DIR=/tmp/d20r2-uv audit
+audit: 2 fail, 1 warn, 8 info
+FAIL link   … praca%20inzynierska%20Marcin%20Nisio.pages  docs/thesis/README.md
+FAIL link   … Architektura%20agent%C3%B3w…Gemini.pdf  docs/thesis/README.md
+WARN thesis  DOCX is older than its sources; rebuild it  docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench  stamped 0062d2dc4c7890be04dafe2ea7de4941a2efd5aa; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench  stamped 0062d2dc4c7890be04dafe2ea7de4941a2efd5aa; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+```
+
+`main` still reports `audit: 0 fail, 0 warn, 8 info`, confirming the two link FAILs are the
+documented fresh-worktree artefacts. The DOCX WARN remains the post-merge rebuild hand-off (§7 of
+the audit report); this round changed `ch5.md`, so the WARN is expected until that rebuild.
+
+### 4. Acceptance impact
+
+The measured numbers are unchanged and independently reproduced by round 45; only the causal story
+was corrected. A1–A11 and A13 remain as verified in round 45; A12 is now accurate (zero
+`E_SCHEMA_MISSING_FIELD` in both fresh arms, only 2 rationale hoists in B / 3 in B+S2, dialogue
+hoists explicitly classified as telemetry, upper bound 2/23, different-sample caveat). No
+re-measurement was performed or needed. Requesting re-audit of this docs-only remediation.
