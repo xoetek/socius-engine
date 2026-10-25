@@ -63,6 +63,21 @@ In `orchestrator/turn.py::_structured_hint`:
 4. the wording rules stay: identifiers from the context only, no fields outside the contract, tick-only
    time, `BEGIN_TASK` only for `open` tasks, and the existing "no transfers" clause.
 
+**Amendment, 2026-10-25 (architect).** Point 3 and point 2 were in tension for one field, and the
+implementer resolved it the way point 2 demands: `rationale` is **required on every action**
+(`domain/actions.py:37`, `ActionBase.rationale = Field(min_length=1)`, `extra="forbid"`), and the hint
+no longer advertises it there. That is deliberate, and it is safe only because the D16 decision → action
+hoist (`turn.py:206-211`) copies the decision-level value into the action **before validation**. Two
+consequences, both binding on this gate:
+
+- the treatment must show `hoisted_key_histogram.action.rationale` at or near **100 % of turns** (measured:
+  22/22, up from 1/21 in the base), because the request would otherwise be schema-invalid. A10 must
+  state that inversion explicitly: the prompt ambiguity was moved, not eliminated, and total hoists rise
+  (15 → 36). No "hoists eliminated" claim is admissible — only "action → decision `rationale` = 0".
+- **coupling to record:** `action.rationale` is now supplied by the normaliser on every turn, so the hint
+  and the D16 down-hoist cannot be changed independently. Any future gate that removes or narrows that
+  hoist must re-advertise `action.rationale` in the hint first, or every request fails validation.
+
 `SYSTEM_PROMPT`, `_structured_hint`'s trigger condition and `context_builder.py` stay **byte-identical**
 except for the removals in (2). This is a hint edit, not a prompt redesign.
 
