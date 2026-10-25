@@ -403,6 +403,17 @@ cd .worktrees/x2-s2-contract
 - The launcher sources `scripts/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
   `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
   share the main `.venv` or install into system Python.
+- **Never pass `--python <version>` in a worktree.** It forces uv to *resolve and install* an
+  interpreter: a fresh worktree with no `.venv` and no bundled env sees only `/usr/bin/python3` (3.9),
+  rejects it for `requires-python >=3.11`, and then **downloads a managed CPython** — the one remaining
+  thing that reaches out to the network. Plain `uv run …` reuses the worktree's `.venv`, which already
+  pins the bundled 3.11.17.
+- **Telling a cache install from a download:** `+ pydantic==2.x` / `Creating virtual environment` /
+  `Using CPython 3.11.17` are *local* hardlinks from `.runtime/cache` (a full 46-package install takes
+  ~0.25 s). A download shows as `Downloading cpython-3.11…` or a registry pull for the Neo4j image used
+  by `tests/integration` and `tests/concurrency` (that one is Docker, not Python).
+- **If a worktree has no `.venv`,** warm it once under the bundled env instead of letting `uv run` guess:
+  `. scripts/use-runtime.sh && uv sync --frozen` (offline-capable, ~0.25 s).
 - **`uv.toml` (repo root) keeps the cache inside the repo:** `cache-dir = ".runtime/cache"`, so a bare
   `uv run` in a fresh worktree resolves all 46 packages from the shared cache, fully offline
   (~0.25 s), instead of falling back to the unwritable `~/.cache/uv`. It deliberately does **not** set
