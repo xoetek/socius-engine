@@ -396,12 +396,12 @@ cd .worktrees/x2-s2-contract
   `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
   share the main `.venv` or install into system Python.
 - **`uv.toml` (repo root) keeps the cache inside the repo:** `cache-dir = ".runtime/cache"`, so a bare
-  `uv run` in a fresh worktree resolves 46 packages from the shared cache offline (~0.25 s) instead of
-  falling back to `~/.cache/uv`. `python-downloads = "never"` means a missing interpreter fails with a
-  clear hint instead of downloading a managed CPython that cannot be persisted here, and
-  `python-preference = "system"` keeps CI from trying the managed path first. Consequence for roles:
-  **warm a new worktree once** with `uv sync --frozen` under the bundled env (or just run `make`), then
-  `uv run …` works without the env being exported.
+  `uv run` in a fresh worktree resolves all 46 packages from the shared cache, fully offline
+  (~0.25 s), instead of falling back to the unwritable `~/.cache/uv`. It deliberately does **not** set
+  `python-downloads`/`python-preference`: doing so would move CI from the 3.11 it downloads today to
+  the runner's system Python, which is a test-matrix decision of its own. Consequence for roles: warm a
+  new worktree once with `uv sync --frozen` under the bundled env (or just run a `make` target); after
+  that `uv run …` works without the env being exported.
 
 ## Subagents under the implementer
 

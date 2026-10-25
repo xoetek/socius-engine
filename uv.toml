@@ -1,18 +1,20 @@
 # Repo-local uv configuration (architect-authorized tooling fix, 2026-10-25).
 #
-# The bundled runtime lives in .runtime/ and is normally activated by `make` or by sourcing
-# scripts/use-runtime.sh. Without it, uv falls back to ~/.cache/uv and ~/.local/share/uv, which are
-# not writable in this environment, so every bare `uv run` re-fetched wheels and tried to download a
-# managed CPython. Keeping the cache inside the repo makes a worktree's first `uv run` resolve from
-# the shared cache with no network access.
+# `make`, `scripts/role.sh` and `scripts/use-runtime.sh` point uv at the bundled runtime via
+# UV_CACHE_DIR / UV_PYTHON_INSTALL_DIR. A bare `uv run` (a subagent shell, a direct pi session, an
+# editor task) does not inherit those, so it fell back to ~/.cache/uv — which is not writable in this
+# environment — and re-fetched every wheel on each cold run. Keeping the cache inside the repo makes
+# a fresh worktree resolve all 46 packages from the shared cache offline (~0.25 s).
+#
+# Deliberately *not* set here:
+#   python-downloads = "never"   — it would also change what CI resolves: a fresh runner has no
+#                                   managed CPython, so uv would move from the 3.11 it downloads
+#                                   today to the runner's system 3.12. That is a Python-version
+#                                   change for the whole test matrix and belongs in its own decision.
+#   python-preference = "system" — same reason.
+#
+# So the interpreter is still resolved the same way as before; the downloads that made a new feature
+# slow were the wheels, and those now come from .runtime/cache. A worktree with no `.venv` should be
+# warmed once with the bundled env (`uv sync --frozen` under `scripts/use-runtime.sh`, or any `make`
+# target) — see WORKFLOW.md, "Worktrees".
 cache-dir = ".runtime/cache"
-
-# A managed CPython cannot be installed here (the install dir is not writable), so fail loudly
-# instead of downloading an interpreter that will not survive the process. The bundled interpreter
-# in .runtime/python is still used whenever UV_PYTHON_INSTALL_DIR is set (make / role.sh), and an
-# existing .venv is reused as-is.
-python-downloads = "never"
-
-# Deterministic interpreter choice: prefer a discovered/system interpreter over a managed one, so
-# `uv sync` on CI or a fresh clone never tries the managed path first.
-python-preference = "system"
