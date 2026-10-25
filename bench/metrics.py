@@ -35,6 +35,15 @@ action did not), `decision_<field>_missing_rejections` is the residual with noth
 and `unclassified_<field>_rejections` is an attempt whose excerpt is absent/unparseable — the class
 is then not decided, never guessed. `missing_<field>_rejections` stays the umbrella total (every
 rejection whose pointer names the field), so the three classes can be checked against it.
+
+D20-T5 adds the repair telemetry (hoisted keys, blocked repetitions, `E_EMPTY_RESPONSE`,
+`truncated`, `repair_outcomes`) and a read-only **degeneracy** block computed from the committed
+`SPEAK_TO` dialogue. A turn that recovered from a provider token cut (`E_TRUNCATED`) or an empty
+response (`E_EMPTY_RESPONSE`) is *not* a schema repair: those codes are non-schema.
+
+Everything in the degeneracy block is a **diagnostic**, not a quality claim: it counts verbatim
+repeats, opener diversity, 6-gram reuse, engine-vocabulary leakage and MATTR-50. No wall clock is
+read anywhere in this module, so two runs over the same reports produce byte-identical output.
 """
 
 from __future__ import annotations
@@ -42,17 +51,62 @@ from __future__ import annotations
 import json
 import re
 import statistics
+import unicodedata
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover - typing only, keeps the module import-light
     from socius_engine.domain import TickReport
 
-__all__ = ["TRANSPORT_FAILURES", "metrics_from_reports"]
+__all__ = [
+    "ENGINE_VOCABULARY",
+    "NON_SCHEMA_REJECTION_CODES",
+    "TRANSPORT_FAILURES",
+    "degeneracy_from_reports",
+    "metrics_from_reports",
+]
 
 # D16-T3: the two codes the turn path records in ``fallback_reason`` when the provider never
 # produced a usable response. They are not schema repairs: no payload was there to repair.
 TRANSPORT_FAILURES = frozenset({"InferenceClientError", "CapabilityError"})
+
+# D20-T2/D20-T5: a provider cut (``E_TRUNCATED``) or an empty completion (``E_EMPTY_RESPONSE``) is
+# a *retry*, not a schema repair: no payload was wrong. The strict schema-repair predicate therefore
+# tests every rejected attempt against this wider set, while ``transport_failures``/
+# ``transport_failure_rate`` stay keyed on ``TRANSPORT_FAILURES`` alone (a named contract code the
+# turn path degraded on, versus another failed provider call).
+NON_SCHEMA_REJECTION_CODES = TRANSPORT_FAILURES | frozenset({"E_TRUNCATED", "E_EMPTY_RESPONSE"})
+
+# D20-T5 degeneracy diagnostics: engine/prompt vocabulary that must not leak into spoken dialogue.
+ENGINE_VOCABULARY = frozenset(
+    {
+        "action",
+        "agent_id",
+        "begin_task",
+        "complete_task",
+        "context_id",
+        "decision_id",
+        "dialogue",
+        "duration_ticks",
+        "interact_with",
+        "json",
+        "move_to",
+        "rationale",
+        "schema_version",
+        "session_id",
+        "speak_to",
+        "target_agent_id",
+        "task_ref",
+        "tick",
+        "ticks",
+        "tone",
+        "wait",
+    }
+)
+
+# The pinned window sizes for the degeneracy block (constant, so the number is reproducible).
+NGRAM_SIZE = 6
+MATTR_WINDOW = 50
 
 # The turn path appends the JSON pointer in brackets (``Field required [action.SPEAK_TO.dialogue]``);
 # only a *trailing* bracket is the pointer, an excerpt may contain anything.
@@ -145,6 +199,156 @@ def _pointer(detail: str) -> str | None:
     return match.group("name") if match else None
 
 
+def _turn_error_codes(turn: Any) -> set[str]:
+    """Every error code a turn carries, from ``errors`` and from its rejection records."""
+    codes = {_code(error) for error in turn.errors}
+    codes |= {_code(attempt.error_code) for attempt in turn.rejected_attempts}
+    return codes
+
+
+def _normalise_utterance(text: str) -> str:
+    """Casefold, strip punctuation, collapse whitespace — exactly as ``turn.normalise_dialogue``.
+
+    Kept as a local copy so the metric module stays import-light and cannot drift the replay path.
+    """
+    without_punctuation = "".join(
+        " " if unicodedata.category(char).startswith("P") else char for char in text.casefold()
+    )
+    return " ".join(without_punctuation.split())
+
+
+def _mattr(tokens: list[list[str]]) -> float:
+    """MATTR-50: mean moving-average type-token ratio, a lexical-variety diagnostic (D20-T5).
+
+    A full 50-token window contributes ``unique/50``; an utterance shorter than the window
+    contributes its own type-token ratio so it is not silently dropped. This is a diagnostic, not a
+    quality claim: a high value does not make the prose good, and a low one does not make it wrong.
+    """
+    ratios: list[float] = []
+    for utterance in tokens:
+        if not utterance:
+            continue
+        if len(utterance) < MATTR_WINDOW:
+            ratios.append(len(set(utterance)) / len(utterance))
+            continue
+        for start in range(len(utterance) - MATTR_WINDOW + 1):
+            window = utterance[start : start + MATTR_WINDOW]
+            ratios.append(len(set(window)) / MATTR_WINDOW)
+    return round(statistics.fmean(ratios), 4) if ratios else 0.0
+
+
+def degeneracy_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
+    """Read-only degeneracy block from the committed ``SPEAK_TO`` dialogue (D20-T5).
+
+    Computed only from ``reports[].commands[]`` whose ``action.type`` is ``SPEAK_TO`` and whose
+    ``dialogue`` is a non-empty string. Every command is read defensively (``getattr``) so an older
+    trace without dispatch commands yields an empty, zero-valued block instead of failing.
+
+    ``verbatim_duplicates`` compares the exact stripped strings; everything else compares the same
+    normalisation the repeat gate uses (casefold, punctuation to space, whitespace collapsed), so
+    ``"Barris, dość"`` and ``"barris dość!"`` are one phrase. Diagnostics only: none of these
+    numbers is a quality claim.
+    """
+    verbatim: list[str] = []
+    for report in reports:
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            if getattr(action, "type", None) != "SPEAK_TO":
+                continue
+            dialogue = getattr(action, "dialogue", None)
+            if isinstance(dialogue, str) and dialogue.strip():
+                verbatim.append(dialogue.strip())
+    tokens = [_normalise_utterance(line).split() for line in verbatim]
+    utterances = len(verbatim)
+
+    opener_counts: dict[str, int] = {}
+    for utterance in tokens:
+        opener = utterance[0] if utterance else ""
+        opener_counts[opener] = opener_counts.get(opener, 0) + 1
+
+    # 6-gram document frequency: one document per utterance, positions counted per utterance.
+    document_frequency: dict[str, int] = {}
+    positions = 0
+    for utterance in tokens:
+        positions += max(0, len(utterance) - NGRAM_SIZE + 1)
+        seen = {
+            " ".join(utterance[start : start + NGRAM_SIZE])
+            for start in range(max(0, len(utterance) - NGRAM_SIZE + 1))
+        }
+        for gram in seen:
+            document_frequency[gram] = document_frequency.get(gram, 0) + 1
+    reused_positions = 0
+    for utterance in tokens:
+        for start in range(max(0, len(utterance) - NGRAM_SIZE + 1)):
+            gram = " ".join(utterance[start : start + NGRAM_SIZE])
+            if document_frequency[gram] > 1:
+                reused_positions += 1
+    top_gram: str | None = None
+    if document_frequency:
+        top_gram = min(document_frequency, key=lambda gram: (-document_frequency[gram], gram))
+
+    matched: dict[str, int] = {}
+    with_vocabulary = 0
+    for utterance in tokens:
+        hits = [token for token in utterance if token in ENGINE_VOCABULARY]
+        if hits:
+            with_vocabulary += 1
+        for token in hits:
+            matched[token] = matched.get(token, 0) + 1
+
+    return {
+        "utterances": utterances,
+        "distinct_utterances": len(set(verbatim)),
+        "verbatim_duplicates": utterances - len(set(verbatim)),
+        "distinct_opener_ratio": round(len(opener_counts) / utterances, 4) if utterances else 0.0,
+        "six_gram_reuse": {
+            "positions": positions,
+            "reused_positions": reused_positions,
+            "reused_ratio": round(reused_positions / positions, 4) if positions else 0.0,
+            "max_document_frequency": max(document_frequency.values(), default=0),
+            "top": top_gram,
+        },
+        "engine_vocabulary": {
+            "utterances_with_engine_vocabulary": with_vocabulary,
+            "leakage_ratio": round(with_vocabulary / utterances, 4) if utterances else 0.0,
+            "matched": dict(sorted(matched.items())),
+        },
+        "mattr_50": _mattr(tokens),
+    }
+
+
+def _repair_outcomes(turns: Sequence[Any]) -> dict[str, dict[str, int]]:
+    """Recovery vs degradation per non-transport rejection class (D20-T5).
+
+    One rejection code is counted **once per turn** (a turn that was rejected twice for the same
+    reason is one turn of evidence, not two). Transport codes are excluded: they are reported by
+    ``transport_failures``/``transport_causes``, and they are not repair classes. Every other code
+    that actually occurs is included so each class is visible — including ``E_TRUNCATED`` and
+    ``E_EMPTY_RESPONSE``, which are retries rather than schema repairs elsewhere in this block.
+    """
+    outcomes: dict[str, dict[str, int]] = {}
+    for turn in turns:
+        codes = sorted(
+            {
+                _code(attempt.error_code)
+                for attempt in turn.rejected_attempts
+                if _code(attempt.error_code) not in TRANSPORT_FAILURES
+            }
+        )
+        recovered = not turn.degraded
+        for code in codes:
+            entry = outcomes.setdefault(
+                code, {"recovered": 0, "recovered_on_attempt_2": 0, "degraded": 0}
+            )
+            if recovered:
+                entry["recovered"] += 1
+                if turn.attempts == 2:
+                    entry["recovered_on_attempt_2"] += 1
+            else:
+                entry["degraded"] += 1
+    return dict(sorted(outcomes.items()))
+
+
 def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
     """Compute the per-arm metric block from the tick reports, including degraded-turn reasons."""
     turns = [a for r in reports for a in r.agents if a.action_type != "ROUTINE"]
@@ -166,7 +370,7 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         a
         for a in multi_attempt_turns
         if _code(a.fallback_reason) not in TRANSPORT_FAILURES
-        and any(_code(r.error_code) not in TRANSPORT_FAILURES for r in a.rejected_attempts)
+        and any(_code(r.error_code) not in NON_SCHEMA_REJECTION_CODES for r in a.rejected_attempts)
     ]
     # Multi-attempt turns the trace cannot classify at all: no rejection diagnostics were recorded.
     unclassified_multi_attempt_turns = [a for a in multi_attempt_turns if not a.rejected_attempts]
@@ -175,8 +379,10 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
     transport_failures = len(transport_turns)
     turns_without_transport = len(turns) - transport_failures
     dropped_histogram: dict[str, int] = {}
+    hoisted_histogram: dict[str, int] = {}
     for turn in turns:
         _merge_histogram(dropped_histogram, turn.dropped_key_histogram)
+        _merge_histogram(hoisted_histogram, turn.hoisted_key_histogram)
     pointers = [pointer for pointer in (_pointer(a.error_detail) for a in rejected) if pointer]
     rationale_classes = _field_rejection_classes(rejected, "rationale")
     dialogue_classes = _field_rejection_classes(rejected, "dialogue")
@@ -207,6 +413,19 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         # D16-T1/T3: envelope normalisation telemetry, aggregated per arm.
         "dropped_keys": sum(a.dropped_keys for a in turns),
         "dropped_key_histogram": dict(sorted(dropped_histogram.items())),
+        # D20-T1: values the normaliser relocated (either direction), counted apart from drops.
+        "hoisted_keys": sum(a.hoisted_keys for a in turns),
+        "hoisted_key_histogram": dict(sorted(hoisted_histogram.items())),
+        # D20-T4: proposals the repeat-dialogue gate blocked (a rejection, not a drop).
+        "repetitions_blocked": sum(a.repetitions_blocked for a in turns),
+        # D20-T5: TURNS carrying the code (not rejection attempts) -- a turn is the unit of repair.
+        # `E_EMPTY_RESPONSE` is the D20-T2 code the turn path records when the provider returns
+        # empty content twice and the turn degrades once.
+        "E_EMPTY_RESPONSE": sum(1 for a in turns if "E_EMPTY_RESPONSE" in _turn_error_codes(a)),
+        # Distinct from `truncated_turns` below, which is *context* truncation: `truncated` counts
+        # turns whose provider output was cut at the token budget (`E_TRUNCATED`).
+        "truncated": sum(1 for a in turns if "E_TRUNCATED" in _turn_error_codes(a)),
+        "repair_outcomes": _repair_outcomes(turns),
         "finish_reason": _histogram([a.finish_reason or "none" for a in turns]),
         "errors": _histogram([a.error_code for a in rejected]),
         "error_details": _histogram([a.error_detail for a in rejected]),
@@ -250,4 +469,6 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         "ttft_p95_ms": _percentile(ttft, 0.95),
         "tick_duration_ms_mean": round(statistics.fmean(durations), 1) if durations else 0,
         "tick_duration_ms_max": max(durations, default=0),
+        # D20-T5: read-only degeneracy diagnostics from the committed SPEAK_TO dialogue.
+        "degeneracy": degeneracy_from_reports(reports),
     }

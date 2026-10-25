@@ -9,8 +9,10 @@ deterministic ``WAIT`` with **no graph write**.
 from __future__ import annotations
 
 import json
+import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -20,6 +22,7 @@ from ..domain import (
     BeginTask,
     CognitiveState,
     CompleteTask,
+    ErrorCode,
     InteractWith,
     MoveTo,
     RejectedAttempt,
@@ -33,7 +36,7 @@ from ..graph.retriever import GraphRAGRetriever
 from ..graph.snapshot import GraphContext
 from ..inference.capabilities import CapabilityError
 from ..inference.client import InferenceClient
-from ..inference.errors import InferenceClientError
+from ..inference.errors import InferenceClientError, RetryableError
 from ..inference.mock import MockInference
 from ..simulation import derive_seed, deterministic_uuid
 from .context_builder import ContextBuilder
@@ -44,14 +47,23 @@ from .validators import GrammarValidator, SemanticValidator
 __all__ = [
     "TurnRunner",
     "MAX_ATTEMPTS",
+    "DIALOGUE_SIMILARITY_THRESHOLD",
     "SYSTEM_PROMPT",
+    "action_field_names",
     "normalise_action_envelope",
     "normalise_decision_payload",
+    "normalise_dialogue",
 ]
 
 MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
 MAX_DECISION_TOKENS = 1600  # JSON modes can return empty/truncated content without a budget
 _TRANSPORT_CAUSE_CHARS = 200  # bounded cause message (redacted before truncation)
+
+# D20-T4: repeat-dialogue policy. The window and the similarity threshold are constants in code, so
+# the policy is deterministic and test-pinned; a near-duplicate of the agent's own last utterance
+# inside the window is a loop, not a decision.
+_REPEAT_WINDOW_TICKS = 5
+DIALOGUE_SIMILARITY_THRESHOLD = 0.85
 
 # D16-T1: the closed envelope of each concrete action model. Keeping only these keys inside
 # ``action`` is what removes ``tone`` on WAIT / ``target_id`` on WAIT etc. before validation;
@@ -130,20 +142,31 @@ def _non_empty_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def normalise_action_envelope(payload: dict[str, Any]) -> tuple[dict[str, Any], dict[str, int]]:
-    """Drop unknown envelope keys and hoist an explicitly present required string (D16-T1).
+def normalise_action_envelope(
+    payload: dict[str, Any], *, hoisted: dict[str, int] | None = None
+) -> tuple[dict[str, Any], dict[str, int]]:
+    """Drop unknown envelope keys and hoist an explicitly present required string (D16-T1/D20-T1).
 
-    Pure and deterministic: the input is never mutated and a **new** dict is returned. Two rules
-    only, both value-preserving:
+    Pure and deterministic: the input is never mutated and a **new** dict is returned. Three rules,
+    all value-preserving:
 
     1. keep only the fields of ``AgentDecision`` at the decision level and only the fields of the
        concrete action model inside ``action`` (a payload whose action type is not one of the six
        known literals is left untouched, so the validators still report ``E_UNKNOWN_ACTION``);
-    2. if ``action.rationale`` is absent/empty and the decision level carries a non-empty
-       ``rationale``, move that value in (same for ``action.dialogue`` on ``SPEAK_TO``).
+    2. **action → decision** (D20-T1): if the decision-level ``rationale`` is absent/empty and
+       ``action.<TYPE>.rationale`` is a non-empty string, copy it up; the same for ``dialogue`` on
+       ``SPEAK_TO``. This is the class D16 measured as the residual: the model put its reason in
+       the action and omitted the required decision-level field;
+    3. **decision → action** (D16-T1): if ``action.rationale`` is absent/empty and the decision
+       level carries a non-empty ``rationale``, move that value in (same for ``action.dialogue``).
 
-    Dropping is not mapping: ``target`` is ambiguous (agent/location/task) so it is discarded, not
-    renamed; a missing value stays missing so the validator still rejects it.
+    One pass, idempotent, and never overwriting a present value: a field missing at **both** levels
+    stays missing so the validator still rejects it (no content is ever invented).
+
+    ``hoisted`` is an optional accumulator: when passed, each relocation increments the key of the
+    field that received the value (``"rationale"`` / ``"dialogue"`` for action → decision,
+    ``"action.rationale"`` / ``"action.dialogue"`` for decision → action). The payload itself is
+    never touched through it.
 
     Returns the cleaned payload and a histogram of dropped keys: the bare field name at the
     decision level (``"target"``) and ``"action.<name>"`` inside the action (``"action.tone"``).
@@ -170,18 +193,62 @@ def normalise_action_envelope(payload: dict[str, Any]) -> tuple[dict[str, Any], 
                 else:
                     name = f"action.{key}"
                     histogram[name] = histogram.get(name, 0) + 1
+            # D20-T1: action -> decision, before the reverse hoist so a single pass is enough.
+            for field in ("rationale", "dialogue"):
+                if field == "dialogue" and kept.get("type") != "SPEAK_TO":
+                    continue
+                if not _non_empty_text(cleaned.get(field)) and _non_empty_text(kept.get(field)):
+                    cleaned[field] = kept[field]
+                    if hoisted is not None:
+                        hoisted[field] = hoisted.get(field, 0) + 1
+            # D16-T1: decision -> action, never overwriting a value the action already carries.
             if not _non_empty_text(kept.get("rationale")) and _non_empty_text(
                 cleaned.get("rationale")
             ):
                 kept["rationale"] = cleaned["rationale"]
+                if hoisted is not None:
+                    hoisted["action.rationale"] = hoisted.get("action.rationale", 0) + 1
             if (
                 kept.get("type") == "SPEAK_TO"
                 and not _non_empty_text(kept.get("dialogue"))
                 and _non_empty_text(cleaned.get("dialogue"))
             ):
                 kept["dialogue"] = cleaned["dialogue"]
+                if hoisted is not None:
+                    hoisted["action.dialogue"] = hoisted.get("action.dialogue", 0) + 1
             cleaned["action"] = kept
     return cleaned, dict(sorted(histogram.items()))
+
+
+def action_field_names(action_type: str | None) -> tuple[str, ...]:
+    """The requested action type's field list, read from the models that generate the schema.
+
+    Used by the repair message (D20-T3) so the second attempt has a target. Deriving it from
+    ``model_fields`` keeps it correct when a model changes; nothing here is hand-written.
+    """
+    fields = _ACTION_FIELDS.get(action_type or "")
+    return tuple(sorted(fields)) if fields is not None else ()
+
+
+def normalise_dialogue(text: str) -> str:
+    """Casefold, strip punctuation and collapse whitespace (D20-T4).
+
+    ``"Barris, dość"`` and ``"barris dość!"`` are one phrase: the repeat policy compares the
+    normalised form, so spelling a line differently does not make it new.
+    """
+    without_punctuation = "".join(
+        " " if unicodedata.category(char).startswith("P") else char for char in text.casefold()
+    )
+    return " ".join(without_punctuation.split())
+
+
+def _is_repeat(previous: str, current: str) -> bool:
+    """A normalised exact repeat or a near-duplicate above the pinned similarity threshold."""
+    if not previous or not current:
+        return False
+    if previous == current:
+        return True
+    return SequenceMatcher(None, previous, current).ratio() >= DIALOGUE_SIMILARITY_THRESHOLD
 
 
 def transport_cause_text(exc: BaseException) -> str:
@@ -197,6 +264,52 @@ def transport_cause_text(exc: BaseException) -> str:
     name = type(cause).__name__
     message = redact(str(cause)).strip()[:_TRANSPORT_CAUSE_CHARS]
     return f"{name}: {message}" if message else name
+
+
+def _is_empty_response(exc: BaseException) -> bool:
+    """True when the provider produced no content at all (D20-T2).
+
+    The client retries an empty stream internally and then raises ``InferenceClientError`` with
+    ``cause=RetryableError("empty response")``; that cause is a budget/latency symptom, not a
+    network failure, so the turn gives it one larger-budget retry before naming it.
+    """
+    cause = getattr(exc, "cause", None)
+    return isinstance(cause, RetryableError) and "empty response" in str(cause).lower()
+
+
+def _parse_failure_detail(exc: json.JSONDecodeError, outcome: object) -> str:
+    """``<json error> (finish_reason=…, completion_tokens=…)`` for an ``E_JSON_PARSE`` record.
+
+    D20-T2: a cut payload must be attributable from the trace alone. ``length`` means the provider
+    stopped at the token budget; ``stop``/absent with broken JSON is a model formatting failure.
+    Neither value is invented when the provider did not report it.
+    """
+    reason = getattr(outcome, "finish_reason", None) or "none"
+    tokens = getattr(outcome, "completion_tokens", None)
+    tokens_text = str(tokens) if tokens is not None else "unknown"
+    return f"{exc} (finish_reason={reason}, completion_tokens={tokens_text})"
+
+
+def _repair_instruction(attempt: int, report: object, action_type: str | None) -> str:
+    """The repair message: error code, offending JSON pointer and the action's field list (D20-T3).
+
+    The pointer and the field names are what the second attempt needs to aim at; the field list
+    comes from the action model itself (``action_field_names``), never from a hand-written copy.
+    """
+    code = getattr(getattr(report, "code", None), "value", "unknown")
+    pointer = getattr(report, "json_pointer", "") or "/"
+    hint = getattr(report, "repair_hint", "")
+    parts = [
+        f"REPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — ",
+        f"code: {code} pointer: {pointer} hint: {hint}",
+    ]
+    fields = action_field_names(action_type)
+    if fields:
+        parts.append(f"fields of {action_type}: {', '.join(fields)}")
+    return " ".join(parts)
+
+
+_REPEAT_REPAIR_HINT = "you already said this — say something new or act"
 
 
 @dataclass
@@ -315,15 +428,26 @@ class TurnRunner:
         return tuple(self._rejections)
 
     def _repeated_dialogue(self, payload: dict[str, Any], agent_id: str, tick: int) -> str | None:
-        """An exact repeat of the agent's own utterance within 5 ticks is a loop, not a decision."""
+        """A repeat of the agent's own utterance within 5 ticks is a loop, not a decision (D20-T4).
+
+        Comparison is on the normalised form (casefold, punctuation stripped, whitespace collapsed)
+        so ``"Barris, dość"`` and ``"barris dość!"`` are the same phrase, and a near-duplicate above
+        ``DIALOGUE_SIMILARITY_THRESHOLD`` counts too. The accepted (non-repeated) utterance becomes
+        the reference for the next window; a blocked one leaves the reference untouched.
+        """
         action = payload.get("action")
         if not isinstance(action, dict) or action.get("type") != "SPEAK_TO":
             return None
         dialogue = str(action.get("dialogue") or "").strip()
+        normalised = normalise_dialogue(dialogue)
         previous = self._last_said.get(agent_id)
         if previous is not None:
             last_tick, last_dialogue = previous
-            if dialogue and dialogue == last_dialogue and tick - last_tick <= 5:
+            if (
+                normalised
+                and tick - last_tick <= _REPEAT_WINDOW_TICKS
+                and _is_repeat(normalise_dialogue(last_dialogue), normalised)
+            ):
                 return dialogue[:80]
         self._last_said[agent_id] = (tick, dialogue)
         return None
@@ -477,6 +601,13 @@ class TurnRunner:
         # D16-T1/T3: envelope-normalisation telemetry, accumulated across attempts for the turn.
         dropped_keys = 0
         dropped_histogram: dict[str, int] = {}
+        # D20-T1: values the normaliser relocated (action -> decision and decision -> action).
+        hoisted_keys = 0
+        hoisted_histogram: dict[str, int] = {}
+        # D20-T4: repeat-dialogue blocks counted for this turn.
+        repetitions_blocked = 0
+        # D20-T2: the double-budget empty-response retry is allowed once per turn.
+        empty_retry_used = False
 
         for attempt in range(1, MAX_ATTEMPTS + 1):
             attempts = attempt
@@ -494,10 +625,50 @@ class TurnRunner:
                     )
             except (InferenceClientError, CapabilityError) as exc:
                 last_error = f"{type(exc).__name__}: {exc}"
+                reason = transport_cause_text(exc)
+                # D20-T2: an empty provider response is retried once at twice the decision budget in
+                # the same turn. Reasoning models can spend the whole budget before emitting a
+                # token; the first failure is a budget symptom, not a transport verdict.
+                if _is_empty_response(exc) and not empty_retry_used and attempt < MAX_ATTEMPTS:
+                    empty_retry_used = True
+                    decision_budget = min(decision_budget * 2, MAX_DECISION_TOKENS * 3)
+                    last_errors.append(
+                        f"{ErrorCode.E_EMPTY_RESPONSE}: empty response, retrying at "
+                        f"{decision_budget} tokens"
+                    )
+                    continue
+                if _is_empty_response(exc):
+                    # Still empty after the larger-budget retry: name it instead of reporting a
+                    # generic InferenceClientError, and degrade once (D20-T2).
+                    code = ErrorCode.E_EMPTY_RESPONSE.value
+                    detail = f"empty response (retried at {decision_budget} tokens)"
+                    self._record_rejection(attempt, code, detail, None)
+                    return TurnResult(
+                        report=AgentTurnReport(
+                            agent_id=agent_id,
+                            cognitive_state=CognitiveState.ACTIVE,
+                            attempts=attempt,
+                            ttft_ms=last_ttft_ms,
+                            structured_mode=last_mode,
+                            inference_attempts=last_inference_attempts,
+                            last_error=last_error,
+                            degraded=True,
+                            fallback_reason=code,
+                            errors=(*last_errors, f"{code}: empty provider response"),
+                            context_tokens=built_tokens,
+                            action_type="WAIT",
+                            rejected_attempts=self.rejected_attempts(),
+                            dropped_keys=dropped_keys,
+                            dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                            hoisted_keys=hoisted_keys,
+                            hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
+                            repetitions_blocked=repetitions_blocked,
+                            transport_cause=reason,
+                        )
+                    )
                 # The cause class (timeout vs 429 vs 5xx) is diagnostics, not the metric key: the
                 # metric split still keys on ``type(exc).__name__`` (D16-T2.1).
-                cause_text = transport_cause_text(exc)
-                self._record_rejection(attempt, type(exc).__name__, cause_text, None)
+                self._record_rejection(attempt, type(exc).__name__, reason, None)
                 # A provider outage degrades this turn; it must never abort the tick.
                 return TurnResult(
                     report=AgentTurnReport(
@@ -516,7 +687,10 @@ class TurnRunner:
                         rejected_attempts=self.rejected_attempts(),
                         dropped_keys=dropped_keys,
                         dropped_key_histogram=dict(sorted(dropped_histogram.items())),
-                        transport_cause=cause_text,
+                        hoisted_keys=hoisted_keys,
+                        hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
+                        repetitions_blocked=repetitions_blocked,
+                        transport_cause=reason,
                     )
                 )
             already_recorded = False
@@ -547,8 +721,12 @@ class TurnRunner:
                 raw = json.loads(outcome.content)
             except json.JSONDecodeError as exc:
                 raw = {}
+                # D20-T2: finish_reason/completion_tokens make a cut payload attributable.
                 self._record_rejection(
-                    attempt, "E_JSON_PARSE", str(exc), getattr(outcome, "content", None)
+                    attempt,
+                    "E_JSON_PARSE",
+                    _parse_failure_detail(exc, outcome),
+                    getattr(outcome, "content", None),
                 )
                 already_recorded = True  # one rejection per provider attempt (X2-T2d)
             raw = self._coerce_action_shape(raw if isinstance(raw, dict) else {})
@@ -560,13 +738,20 @@ class TurnRunner:
                 context_id=context_id,
             )
             payload = self._fill_task_ref(payload, ctx)
-            # D16-T1: envelope drift is normalised *before* validation, so a valid decision with
-            # extra siblings is accepted on attempt 1 instead of costing a repair attempt.
-            payload, dropped = normalise_action_envelope(payload)
+            # D16-T1/D20-T1: envelope drift is normalised *before* validation, so a valid decision
+            # with extra siblings, or with its rationale only inside the action, is accepted on
+            # attempt 1 instead of costing a repair attempt. Both hoist directions are recorded.
+            hoisted_now: dict[str, int] = {}
+            payload, dropped = normalise_action_envelope(payload, hoisted=hoisted_now)
             dropped_keys += sum(dropped.values())
             for name, count in dropped.items():
                 dropped_histogram[name] = dropped_histogram.get(name, 0) + count
+            hoisted_keys += sum(hoisted_now.values())
+            for name, count in hoisted_now.items():
+                hoisted_histogram[name] = hoisted_histogram.get(name, 0) + count
             text = json.dumps(payload, ensure_ascii=False)
+            action = payload.get("action")
+            action_type = action.get("type") if isinstance(action, dict) else None
 
             result = self.grammar.validate(
                 text, context_id=context_id, agent_id=agent_id, attempt=attempt
@@ -576,8 +761,37 @@ class TurnRunner:
                     result.decision, ctx, agent_id=agent_id, attempt=attempt
                 )
                 if semantic.ok:
-                    decision = result.decision
-                    break
+                    # D20-T4: the repeat-dialogue policy is a pre-commit gate. A degenerate line
+                    # must not reach the event log or memory, but it is a repairable refusal, not
+                    # a degradation: the model gets the normal repair budget to say something new.
+                    repeated = self._repeated_dialogue(payload, agent_id, tick_id)
+                    if repeated is None:
+                        decision = result.decision
+                        break
+                    repetitions_blocked += 1
+                    self._record_rejection(
+                        attempt,
+                        ErrorCode.E_REPEATED_DIALOGUE.value,
+                        f"repeated dialogue within {_REPEAT_WINDOW_TICKS} ticks: {repeated}",
+                        text,
+                        payload_source="normalised",
+                    )
+                    last_errors.append(
+                        f"{ErrorCode.E_REPEATED_DIALOGUE.value}: {_REPEAT_REPAIR_HINT}"
+                    )
+                    if attempt < MAX_ATTEMPTS:
+                        messages = [
+                            *messages[:1],
+                            {
+                                "role": "user",
+                                "content": (
+                                    f"{built_text}\n\nREPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — "
+                                    f"code: {ErrorCode.E_REPEATED_DIALOGUE.value} "
+                                    f"pointer: /action/dialogue hint: {_REPEAT_REPAIR_HINT}"
+                                ),
+                            },
+                        ]
+                    continue
                 result = semantic
 
             report = result.report
@@ -600,10 +814,7 @@ class TurnRunner:
                     *messages[:1],
                     {
                         "role": "user",
-                        "content": (
-                            f"{built_text}\n\nREPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — "
-                            f"code: {report.code.value} hint: {report.repair_hint}"
-                        ),
+                        "content": f"{built_text}\n\n{_repair_instruction(attempt, report, action_type)}",
                     },
                 ]
 
@@ -631,6 +842,9 @@ class TurnRunner:
                     action_type="WAIT",
                     dropped_keys=dropped_keys,
                     dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                    hoisted_keys=hoisted_keys,
+                    hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
+                    repetitions_blocked=repetitions_blocked,
                     finish_reason=last_finish_reason,
                     **prompt_facts,
                 )
@@ -657,6 +871,9 @@ class TurnRunner:
                     action_type=decision.action.type,
                     dropped_keys=dropped_keys,
                     dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                    hoisted_keys=hoisted_keys,
+                    hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
+                    repetitions_blocked=repetitions_blocked,
                     finish_reason=last_finish_reason,
                 )
             )
@@ -685,6 +902,9 @@ class TurnRunner:
                 action_type=decision.action.type,
                 dropped_keys=dropped_keys,
                 dropped_key_histogram=dict(sorted(dropped_histogram.items())),
+                hoisted_keys=hoisted_keys,
+                hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
+                repetitions_blocked=repetitions_blocked,
                 finish_reason=last_finish_reason,
                 **prompt_facts,
             ),

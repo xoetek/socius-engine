@@ -152,6 +152,12 @@ class AgentTurnReport(BaseModel):
     # ``TickReport.deterministic_digest()`` like the other rejection diagnostics.
     dropped_keys: int = Field(0, ge=0)
     dropped_key_histogram: dict[str, int] = Field(default_factory=dict)
+    # D20-T1: values relocated by the normaliser (action -> decision and decision -> action),
+    # counted separately from dropped keys. Diagnostics, excluded from the digest as well.
+    hoisted_keys: int = Field(0, ge=0)
+    hoisted_key_histogram: dict[str, int] = Field(default_factory=dict)
+    # D20-T4: how many times the repeat-dialogue policy blocked this turn's proposal.
+    repetitions_blocked: int = Field(0, ge=0)
     # D16-T2.1: transport cause class + bounded, redacted message (timeout vs 429 vs 5xx).
     transport_cause: str | None = Field(None, max_length=400)
     # D16-T4: provider stop reason of the last accepted/failed attempt (``stop`` / ``length``).
@@ -330,6 +336,9 @@ class TickReport(BaseModel):
                         "rejected_attempts",
                         "dropped_keys",
                         "dropped_key_histogram",
+                        "hoisted_keys",
+                        "hoisted_key_histogram",
+                        "repetitions_blocked",
                         "transport_cause",
                         "finish_reason",
                     }

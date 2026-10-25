@@ -120,6 +120,23 @@
   "transport_causes": {},
   "dropped_keys": 0,
   "dropped_key_histogram": {},
+  "hoisted_keys": 0,
+  "hoisted_key_histogram": {},
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 0,
+  "repair_outcomes": {
+   "E_JSON_PARSE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 0,
+    "degraded": 0
+   },
+   "E_SCHEMA_MISSING_FIELD": {
+    "recovered": 3,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
+   }
+  },
   "finish_reason": {
    "none": 23
   },
@@ -167,7 +184,28 @@
   "ttft_p50_ms": 2533,
   "ttft_p95_ms": 4495,
   "tick_duration_ms_mean": 1753.8,
-  "tick_duration_ms_max": 21339
+  "tick_duration_ms_max": 21339,
+  "degeneracy": {
+   "utterances": 13,
+   "distinct_utterances": 13,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.3846,
+   "six_gram_reuse": {
+    "positions": 360,
+    "reused_positions": 14,
+    "reused_ratio": 0.0389,
+    "max_document_frequency": 2,
+    "top": "a gdy skończę siądziemy na uboczu"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 3,
+    "leakage_ratio": 0.2308,
+    "matched": {
+     "tick": 3
+    }
+   },
+   "mattr_50": 0.873
+  }
  },
  "dialogue": [
   {

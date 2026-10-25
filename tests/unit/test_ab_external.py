@@ -7,6 +7,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 
@@ -14,7 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from bench import ab_external
 from bench.ab_external import (
+    ARM_B_D20_DIR,
     ARM_B_DIR,
+    ARM_B_S2_D20_DIR,
     ARM_B_S2_DIR,
     X2_ARM_B_DIR,
     X2_ARM_B_S2_DIR,
@@ -23,7 +26,13 @@ from bench.ab_external import (
     _restamp_trace,
 )
 
-from socius_engine.domain import AgentTurnReport, RejectedAttempt, TickReport
+from socius_engine.domain import (
+    AgentTurnReport,
+    DispatchCommand,
+    RejectedAttempt,
+    SpeakTo,
+    TickReport,
+)
 
 
 def _record() -> dict[str, Any]:
@@ -154,6 +163,8 @@ def _patch_traces(monkeypatch: pytest.MonkeyPatch, *, arm_a: Path, missing: Path
     for name in (
         "ARM_B_TRACE",
         "ARM_B_S2_TRACE",
+        "ARM_B_D20_TRACE",
+        "ARM_B_S2_D20_TRACE",
         "X2_ARM_B_TRACE",
         "X2_ARM_B_S2_TRACE",
         "POSTFIX_TRACE",
@@ -326,3 +337,253 @@ def test_arm_summary_records_run_config(tmp_path: Path, monkeypatch: pytest.Monk
     before = (base / "ab-summary.json").read_bytes()
     _assemble(base)
     assert (base / "ab-summary.json").read_bytes() == before
+
+
+# --- D20-T6: the D20 arm block ---------------------------------------------------------------
+
+_D20_COMMAND_ID = UUID("00000000-0000-4000-8000-0000000000d1")
+_D20_DECISION_ID = UUID("00000000-0000-4000-8000-0000000000d2")
+
+
+def _d20_trace_record(session_id: str) -> dict[str, Any]:
+    """One report with a recorded SPEAK_TO command, so the degeneracy block has an utterance."""
+    report = TickReport(
+        session_id=session_id,
+        tick_id=0,
+        status="COMMIT",
+        rng_seed=42,
+        graph_version_before=0,
+        graph_version_after=1,
+        agents=(
+            AgentTurnReport(
+                agent_id="kael",
+                action_type="SPEAK_TO",
+                attempts=2,
+                ttft_ms=10,
+                context_tokens=100,
+                hoisted_keys=1,
+                hoisted_key_histogram={"action.rationale": 1},
+                repetitions_blocked=1,
+                rejected_attempts=(
+                    RejectedAttempt(
+                        attempt=1,
+                        error_code="E_REPEATED_DIALOGUE",
+                        error_detail="normalised repeat of an earlier utterance",
+                    ),
+                ),
+            ),
+        ),
+        commands=(
+            DispatchCommand(
+                command_id=_D20_COMMAND_ID,
+                tick_id=0,
+                session_id=session_id,
+                agent_id="kael",
+                decision_id=_D20_DECISION_ID,
+                action=SpeakTo(
+                    type="SPEAK_TO",
+                    rationale="asking about the ledger",
+                    target_agent_id="barris",
+                    dialogue="Barris, the tick turns; read the ledger with me.",
+                ),
+                commit_tx_id="tx-d20",
+                graph_version=1,
+                issued_at=datetime.now(UTC),
+                idempotency_key="d" * 64,
+            ),
+        ),
+        tick_duration_ms=5,
+        trace_id=f"trace-{session_id}",
+        started_at=datetime.now(UTC),
+        finished_at=datetime.now(UTC),
+    )
+    record = report.model_dump(mode="json")
+    record["recorded_digest"] = TickReport.model_validate(record).deterministic_digest()
+    return record
+
+
+def _write_x2_arm(base: Path, name: str, arm: str) -> None:
+    """A recorded historical X2 summary: read-only for ``--assemble``, and stable across runs."""
+    x2_dir = base / name
+    x2_dir.mkdir(parents=True, exist_ok=True)
+    (x2_dir / "summary.json").write_text(
+        json.dumps(
+            {
+                "arm": arm,
+                "commit": "1" * 40,
+                "dirty": False,
+                "command": f"x2 {name}",
+                "ticks_requested": 1,
+                "ticks_completed": 1,
+                "reset_verified": True,
+                "trace": f"benchmarks/results/external/{name}/trace.jsonl",
+                "metrics": {"turns": 1, "repairs": 0, "repair_rate": 0.0},
+            },
+            indent=1,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+
+def _write_d20_arm(base: Path, name: str, arm: str, trace_path: Path, commit: str) -> None:
+    arm_dir = base / name
+    arm_dir.mkdir(parents=True, exist_ok=True)
+    (arm_dir / "summary.json").write_text(
+        json.dumps(
+            {
+                "arm": arm,
+                "commit": commit,
+                "dirty": False,
+                "command": f"run {name}",
+                "ticks_requested": 1,
+                "ticks_completed": 1,
+                "reset_verified": True,
+                "trace": str(trace_path),
+                # Deliberately stale: ``_assemble`` must refresh it from the d20 trace.
+                "metrics": {"stale": True},
+                "model": "deepseek-flash",
+                "model_resolved": {"id": "deepseek-v4.1-flash", "name": "DeepSeek-V4.1-Flash"},
+                "timeout_ms": 60_000,
+                "retries": 2,
+                "max_context_tokens": 1200,
+                "max_decision_tokens": 1600,
+                "ttft_deadline_ms": 30_000,
+                "capture_rejections": True,
+                "s2": {"enabled": name == ARM_B_S2_D20_DIR},
+                "dialogue": [],
+            },
+            indent=1,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_d20_arms_assemble_as_placeholders_when_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A11/D20-T6: a bare run must not target the d16 directory, and an unmeasured arm is a placeholder."""
+    shared_trace = tmp_path / "trace.jsonl"
+    shared_trace.write_text(json.dumps(_trace_record("d20-absent")) + "\n", encoding="utf-8")
+    _patch_traces(monkeypatch, arm_a=shared_trace, missing=tmp_path / "missing.jsonl")
+    base = tmp_path / "base"
+    _write_arm_base(base, shared_trace)
+
+    summary = _assemble(base)
+
+    for key in ("B_d20", "B_d20_with_s2"):
+        assert summary[key]["available"] is False
+        assert summary[key]["arm"] is None
+        assert summary[key]["metrics"] == {}
+    assert summary["config"]["arm_B_d20_commit"] is None
+    assert summary["config"]["arm_B_d20_dirty"] is None
+    # The d20 table is still assembled from the recorded D16 baseline, with zeroed D20 telemetry.
+    d20 = summary["d20_repair"]
+    assert d20["gate"] == "D20"
+    assert d20["baseline"]["arm"] == "B_d16"
+    assert d20["baseline"]["source"].endswith(f"{ARM_B_DIR}/summary.json")
+    assert set(d20["arms"]) == {"B_d16", "B_d16_with_s2", "B_d20", "B_d20_with_s2"}
+    assert d20["arms"]["B_d20"]["schema_repairs"] == 0
+    assert d20["arms"]["B_d20"]["hoisted_keys"] == 0
+    assert d20["arms"]["B_d20"]["degeneracy"] == {}
+    assert d20["arms"]["B_d20"]["repair_outcomes"] == {}
+    # The note is conditional and claims nothing beyond the measurement.
+    assert "< 10 %" in d20["note"]
+    assert "not a quality claim" in d20["metric_definitions"]["degeneracy"]
+    assert "Single seed" in d20["note"]
+
+
+def test_recorded_d20_arm_appears_with_telemetry_and_degeneracy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A10/A11/D20-T6: a measured d20 arm is refreshed from its trace and reported in `d20_repair`."""
+    shared_trace = tmp_path / "trace.jsonl"
+    shared_trace.write_text(json.dumps(_trace_record("d20")) + "\n", encoding="utf-8")
+    d20_trace = tmp_path / "d20-trace.jsonl"
+    d20_trace.write_text(json.dumps(_d20_trace_record("d20-arm")) + "\n", encoding="utf-8")
+    _patch_traces(monkeypatch, arm_a=shared_trace, missing=tmp_path / "missing.jsonl")
+    base = tmp_path / "base"
+    _write_arm_base(base, shared_trace)
+    _write_x2_arm(base, X2_ARM_B_DIR, "B")
+    _write_x2_arm(base, X2_ARM_B_S2_DIR, "B+S2")
+    _write_d20_arm(base, ARM_B_D20_DIR, "B_d20", d20_trace, "2" * 40)
+
+    summary = _assemble(base)
+
+    # A11: the measured arm appears with its provenance, refreshed from the trace (not `stale`).
+    block = summary["B_d20"]
+    assert block["arm"] == "B_d20"
+    assert block["commit"] == "2" * 40
+    assert block["dirty"] is False
+    assert block["trace"] == str(d20_trace)
+    assert block["metrics"] != {"stale": True}
+    assert block["metrics"]["hoisted_keys"] == 1
+    assert summary["B_d20_with_s2"]["available"] is False
+
+    # The gate's own comparison is keyed by the recorded commit and carries the D20 telemetry.
+    d20 = summary["d20_repair"]
+    assert summary["config"]["arm_B_d20_commit"] == "2" * 40
+    assert summary["config"]["arm_B_d20_dirty"] is False
+    assert d20["arms"]["B_d20"]["commit"] == "2" * 40
+    assert d20["baseline"]["commit"] == "0" * 40
+    measured = d20["arms"]["B_d20"]
+    assert measured["hoisted_keys"] == 1
+    assert measured["hoisted_key_histogram"] == {"action.rationale": 1}
+    assert measured["repetitions_blocked"] == 1
+    assert measured["E_EMPTY_RESPONSE"] == 0
+    assert measured["truncated"] == 0
+    assert measured["repair_outcomes"] == {
+        "E_REPEATED_DIALOGUE": {"recovered": 1, "recovered_on_attempt_2": 1, "degraded": 0}
+    }
+    # A repeated dialogue is a repair class, so the strict count sees it (D20-T4: this can raise
+    # the repair count, and the gate reports it rather than hiding it).
+    assert measured["schema_repairs"] == 1
+    degeneracy = measured["degeneracy"]
+    assert degeneracy["utterances"] == 1
+    assert degeneracy["distinct_utterances"] == 1
+    assert degeneracy["verbatim_duplicates"] == 0
+    assert degeneracy["engine_vocabulary"]["leakage_ratio"] > 0  # "tick" leaked into dialogue
+    assert degeneracy["engine_vocabulary"]["matched"] == {"tick": 1}
+    assert 0.0 <= degeneracy["mattr_50"] <= 1.0
+    assert 0.0 <= degeneracy["distinct_opener_ratio"] <= 1.0
+    assert set(degeneracy["six_gram_reuse"]) == {
+        "positions",
+        "reused_positions",
+        "reused_ratio",
+        "max_document_frequency",
+        "top",
+    }
+    # The D16 arm is reported on the same terms and its D16 keys are untouched.
+    assert d20["arms"]["B_d16"]["hoisted_keys"] == 0
+    assert d20["arms"]["B_d16"]["degeneracy"]["utterances"] == 0
+    assert {
+        "schema_repairs",
+        "multi_attempt_turns",
+        "unclassified_multi_attempt_turns",
+    } <= set(d20["arms"]["B_d16"])
+    # The per-arm D16 evidence block also carries the D20 telemetry, next to its D16 keys.
+    per_arm = summary["d16_normalisation"]["per_arm"]["B"]
+    assert {
+        "hoisted_keys",
+        "hoisted_key_histogram",
+        "repetitions_blocked",
+        "E_EMPTY_RESPONSE",
+        "truncated",
+        "repair_outcomes",
+        "degeneracy",
+        "schema_repairs",
+        "dropped_keys",
+    } <= set(per_arm)
+
+    # Deterministic: a second assemble is byte-identical (no timestamp, no set iteration order).
+    before = (base / "ab-summary.json").read_bytes()
+    _assemble(base)
+    assert (base / "ab-summary.json").read_bytes() == before
+    # The D20 arm summary is refreshed from its own trace, exactly like the D16 arms.
+    assert (
+        json.loads((base / ARM_B_D20_DIR / "summary.json").read_text("utf-8"))["metrics"][
+            "hoisted_keys"
+        ]
+        == 1
+    )

@@ -493,9 +493,26 @@ class InferenceClient:
                     break
                 try:
                     chunk = json.loads(token)
-                    delta = chunk["choices"][0]["delta"].get("content", "")
-                except (json.JSONDecodeError, KeyError, IndexError):
+                except json.JSONDecodeError:
                     continue
+                # Usage may arrive on a chunk without choices (streaming providers vary); read it
+                # independently so a tail-only usage frame is not dropped (D20-T2).
+                usage = chunk.get("usage")
+                if isinstance(usage, dict):
+                    reported = usage.get("completion_tokens")
+                    if isinstance(reported, int):
+                        completion_tokens = reported
+                choices = chunk.get("choices") or []
+                if not choices:
+                    continue
+                choice = choices[0]
+                reason = choice.get("finish_reason")
+                if isinstance(reason, str) and reason:
+                    # D20-T2: the provider's stop reason is what distinguishes a token-budget cut
+                    # (``length``) from a model formatting failure (``stop``); it must reach the
+                    # trace, not be discarded while only the content is read.
+                    finish_reason = reason
+                delta = (choice.get("delta") or {}).get("content", "")
                 if delta:
                     if ttft_ms is None:
                         ttft_ms = self._clock() - started

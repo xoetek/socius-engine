@@ -23,6 +23,7 @@ from socius_engine.inference import (
     is_loopback,
     load_grammar,
 )
+from socius_engine.inference.errors import RetryableError
 
 _JS = InferenceCapabilities(provider="openai_compatible", supports_json_schema=True)
 _GRAMMAR = InferenceCapabilities(provider="llama_cpp", supports_grammar=True)
@@ -634,3 +635,69 @@ async def test_resolve_model_id_falls_back_to_the_first_entry():
 
     assert resolved == {"id": "some-other-model"}
     assert json.loads(json.dumps(resolved)) == resolved
+
+
+# --- D20-T2: the stop reason and usage reach the caller ----------------------
+
+
+def _stream(*frames: dict) -> str:
+    """An SSE body from raw chunk objects (finish_reason / usage included, D20-T2)."""
+    return "".join("data: " + json.dumps(frame) + "\n\n" for frame in frames) + "data: [DONE]\n\n"
+
+
+async def test_stream_records_finish_reason_and_completion_tokens():
+    """A token-budget cut must be distinguishable from a formatting failure (D20-T2)."""
+    body = _stream(
+        {"choices": [{"delta": {"content": '{"action":'}, "index": 0}]},
+        {"choices": [{"delta": {}, "finish_reason": "length", "index": 0}]},
+        {"choices": [], "usage": {"completion_tokens": 17}},
+    )
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=body)
+
+    c = client(handler, capabilities=_JS)
+    try:
+        outcome = await c.generate([{"role": "user", "content": "hi"}])
+    finally:
+        await c.close()
+
+    assert outcome.content == '{"action":'
+    assert outcome.finish_reason == "length"
+    assert outcome.completion_tokens == 17
+
+
+async def test_missing_usage_is_not_invented():
+    body = _stream(
+        {"choices": [{"delta": {"content": "{}"}, "index": 0}]},
+        {"choices": [{"delta": {}, "finish_reason": "stop", "index": 0}]},
+    )
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=body)
+
+    c = client(handler, capabilities=_JS)
+    try:
+        outcome = await c.generate([{"role": "user", "content": "hi"}])
+    finally:
+        await c.close()
+
+    assert outcome.finish_reason == "stop"
+    assert outcome.completion_tokens is None
+
+
+async def test_empty_stream_surfaces_the_named_cause():
+    """The turn path retries on this exact cause, so the message is a contract (D20-T2)."""
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="data: [DONE]\n\n")
+
+    c = client(handler, capabilities=_JS, max_retries=0)
+    try:
+        with pytest.raises(InferenceClientError) as excinfo:
+            await c.generate([{"role": "user", "content": "hi"}])
+    finally:
+        await c.close()
+
+    assert isinstance(excinfo.value.cause, RetryableError)
+    assert "empty response" in str(excinfo.value.cause)
