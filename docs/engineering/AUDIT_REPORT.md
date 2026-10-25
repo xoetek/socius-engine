@@ -1,224 +1,285 @@
 # AUDIT_REPORT
 
-Gate: D21
-Commit: 9d5df64cc6cba04f424c16f5dd72f6ac290f4e36
+Gate: D25
+Commit: 27ba0acce85ef32223293289a5cc6f7d50a7cb8b
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: fresh D21 arms measured at `39ea820a5e060eab3612c5f573399605a0ca23fe` (base, `dirty=false`) and `329ef3bd67554d27a5756a72a4a482d4effe0795` (treatment, `dirty=false`); mock bench stamped `920a48a93d074dc211adde3cf33ded8aa93de5a5` (`dirty=False`), no `src`/`tests`/`bench` change since
+Benchmark: neutral — no re-stamp (measurement-only gate: `src/**` and `world/**` unchanged, no new provider arm, no tracked benchmark artefact rewritten)
 
-> Round 48 — re-audit of `feature/d21-prompt-contract` for gate **D21** after the D21-R2 remediation of
-> the round-47 FAIL. Evidence read from the active worktree (never from `main`’s older copies):
-> `AUDIT_ANSWERS.md` → `D21-R2` (line 3550 onward) and `D21-R1`, `TASKS.md` §D21 **including the
-> architect’s amendment**, the branch diff, the tracked arm summaries and the untracked traces.
-> Read-only audit: no `src/**`, `tests/**`, `bench/**`, `benchmarks/**`, `world/**`, `scripts/**`,
-> `Makefile`, DOCX, `TASKS.md` or `BACKLOG.md` was edited. Only this file was written; nothing was
-> merged or pushed.
+> Round 49 — first audit of `feature/d25-measurement` for gate **D25** (measurement honesty: outcome,
+> answerhood, degeneracy v2). Evidence read from the active worktree, never from `main`’s older
+> copies: `TASKS.md` §D25, `AUDIT_ANSWERS.md` → `D25-R1` (line 3665 onward), the branch diff, the
+> tracked `benchmarks/results/measurement-v2.json`, and the five stored traces in the retained
+> `d21-prompt-contract` worktree. Read-only audit: no `src/**`, `tests/**`, `bench/**`,
+> `benchmarks/**`, `world/**`, `scripts/**`, `Makefile`, DOCX, `TASKS.md`, `BACKLOG.md` or
+> `TECH_DEBT.md` was edited. Only `AUDIT_REPORT.md` and the README status row were written; nothing
+> was merged or pushed, and no worktree was created or repaired.
 
-**Phase (actual).** Feature audit, second round of D21. `TASKS.md` carries `Gate: D21`,
-`Worktree: .worktrees/d21-prompt-contract`, `Branch: feature/d21-prompt-contract`,
-`Lifecycle: planned` (advisory per `WORKFLOW.md` “State model”). The implementer’s state is
-`AUDIT_ANSWERS.md` → `Status: READY_FOR_AUDIT`, `Round: D21-R2`.
+**Phase (actual).** Feature audit, first round of D25. `TASKS.md` carries `Gate: D25`,
+`Worktree: .worktrees/d25-measurement`, `Branch: feature/d25-measurement`,
+`Lifecycle: implementing` (advisory per `WORKFLOW.md`). The implementer’s state is
+`AUDIT_ANSWERS.md` → `Status: READY_FOR_AUDIT`, `Round: D25-R1`. This is **not** a cleanup gate:
+`CLEANUP_ANSWERS.md`/`TECH_DEBT.md` are irrelevant here and were not used as evidence.
 
 ---
 
-## 1. Tree audited — the round-47 blocker is resolved
+## 1. Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/d21-prompt-contract` (resolved by `scripts/gate-root.sh --status`) |
-| Branch | `feature/d21-prompt-contract` (matches `TASKS.md`) |
-| Audited commit (branch HEAD) | `9d5df64cc6cba04f424c16f5dd72f6ac290f4e36` |
-| `main` | `d3e3c39c9618b0be39a40002edbb2274cdc48b17` — **contained** |
-| Merge commit | `73c4e81` — brings the binding amendment `d3e3c39` (`docs/engineering/TASKS.md` only) |
-| Remediation commit | `9d5df64` — `docs/engineering/AUDIT_ANSWERS.md` only |
-| `scripts/gate-root.sh --require-clean --require-main` | exit **0**; `Contains main: yes`; `Clean: yes` |
+| Worktree | `.worktrees/d25-measurement` (resolved by `scripts/gate-root.sh --status`) |
+| Branch | `feature/d25-measurement` (matches `TASKS.md`) |
+| Audited commit (branch HEAD) | `27ba0acce85ef32223293289a5cc6f7d50a7cb8b` |
+| `main` | `c1e04d08be5bf1634dbedca1e52509c0d3893c84` — **contained** (`Contains main: yes`) |
+| Branch commits ahead of `main` | 1 (`27ba0ac`, the whole gate) |
+| Worktree state | `Clean: yes` before and after the audit |
+| `git diff main..HEAD -- src` | **empty** (`rc=0`) — no behaviour change |
+| `git diff main..HEAD -- world scripts Makefile docs/thesis` | **empty** |
+| `git diff main..HEAD -- docs/engineering/TASKS.md docs/engineering/BACKLOG.md` | **empty** — the implementer did not edit the contract |
 
 ```text
 $ scripts/gate-root.sh --status
-Gate: D21
-Lifecycle: planned
-Branch: feature/d21-prompt-contract
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d21-prompt-contract
-HEAD: 9d5df64
+Gate: D25
+Lifecycle: implementing
+Branch: feature/d25-measurement
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d25-measurement
+HEAD: 27ba0ac
 Contains main: yes
 Clean: yes
+Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d25-measurement (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
 
-$ scripts/gate-root.sh --require-clean --require-main; echo rc=$?
-/Users/marcinnisio/Repos/socius-engine/.worktrees/d21-prompt-contract
-rc=0
+$ git log --oneline main..HEAD
+27ba0ac D25: measurement honesty — outcome, answerhood, degeneracy v2
+
+$ git diff --stat main...HEAD
+ bench/ab_external.py                         |   78 +-
+ bench/measurement_v2.py                      |  227 ++
+ bench/metrics.py                             |  708 ++++-
+ bench/prompt_capture.py                      |  147 ++
+ bench/review_sample.py                       |  333 +++
+ bench/trace_lookup.py                        |  107 +
+ benchmarks/results/measurement-v2.json       | 3599 +++++++++++++++++++++++++++++++++++++++++
+ docs/engineering/AUDIT_ANSWERS.md            |  394 +++
+ tests/integration/test_d25_prompt_capture.py |  187 ++
+ tests/unit/test_ab_metrics.py                |   65 +-
+ tests/unit/test_d25_measurement.py           |  805 ++++++
+ tests/unit/test_d25_review_sample.py         |  403 +++++++++
+ 12 files changed, 7010 insertions(+), 43 deletions(-)
 ```
 
-The amendment is now inside the audited tree, so the contract tension round 47 reported is closed by
-the contract itself rather than by the implementer’s note:
-
-```text
-$ grep -n "Amendment, 2026-10-25" docs/engineering/TASKS.md
-66:**Amendment, 2026-10-25 (architect).** … `rationale` is **required on every action** …
-$ git diff --quiet main..HEAD -- docs/engineering/TASKS.md docs/engineering/BACKLOG.md; echo rc=$?
-rc=0          # the branch does not modify either contract file
-```
-
-**The remediation is docs-only and the measured tree is unchanged.** Independent check:
-
-```text
-$ git diff --stat 329ef3b..HEAD -- src tests bench
-(empty)
-$ git diff --name-only 914bb8f..HEAD
-docs/engineering/AUDIT_ANSWERS.md
-docs/engineering/AUDIT_REPORT.md   # round-47 auditor report (metadata)
-docs/engineering/TASKS.md          # the amendment, via the merge of main
-$ git diff --stat 914bb8f..HEAD -- benchmarks
-(empty)
-```
-
-So both arms, all tracked summaries and both traces still describe HEAD’s `src`/`tests`/`bench` bytes;
-no re-measurement was required and none was claimed.
+No existing tracked benchmark artefact was re-stamped (`git diff --name-status main...HEAD --
+benchmarks` shows only `A benchmarks/results/measurement-v2.json`).
 
 ---
 
-## 2. Commands run (exact, in `.worktrees/d21-prompt-contract` at `9d5df64`)
+## 2. Commands run (exact, in `.worktrees/d25-measurement` at `27ba0ac`)
 
-Cache dirs redirected to `/tmp` because the worktree’s linked `.runtime` cache is read-only here
-(environment workaround only; `make lint` without it fails with
-`error: Could not acquire lock … Operation not permitted`, as the implementer documents).
+`UV_CACHE_DIR`/`RUFF_CACHE_DIR`/`MYPY_CACHE_DIR` were redirected to `/tmp` because the worktree’s
+linked `.runtime` cache is shared/read-only in this environment (the same documented environment
+workaround the implementer used; no repository file changed).
 
 | Command | Output |
 |---|---|
-| `uv run --python 3.11 pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `314 passed in 2.37s` |
-| `uv run --python 3.11 pytest tests/unit/test_d21_prompt_contract.py tests/unit/test_ab_external.py tests/unit/test_d20_repair.py …` | `31 passed in 0.16s` |
-| `DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost … pytest tests/integration …` | `45 passed in 13.70s` |
-| `DOCKER_HOST=… … pytest tests/concurrency …` | `6 passed in 28.67s` |
-| `make UV_CACHE_DIR=/tmp/audit-d21r2-uv RUFF_CACHE_DIR=… lint` | `All checks passed!` / `148 files already formatted` |
-| `make UV_CACHE_DIR=/tmp/audit-d21r2-uv MYPY_CACHE_DIR=… typecheck` | `Success: no issues found in 47 source files` |
-| `make UV_CACHE_DIR=/tmp/audit-d21r2-uv audit` | `audit: 0 fail, 1 warn, 8 info` — the DOCX `WARN` only |
-| `uv run --python 3.11 socius replay …/ab-armB-d21-base/trace.jsonl --verify-checksums` | `replay ok 80 ticks (80 COMMIT, 1 degraded), digests verified` |
-| `uv run --python 3.11 socius replay …/ab-armB-d21/trace.jsonl --verify-checksums` | `replay ok 80 ticks (80 COMMIT, 0 degraded), digests verified` |
+| `uv run --python 3.11 pytest tests/unit tests/contract tests/e2e -o addopts="" -q` | `345 passed in 2.65s` |
+| `uv run --python 3.11 pytest tests/unit/test_d25_measurement.py tests/unit/test_d25_review_sample.py tests/unit/test_ab_metrics.py tests/unit/test_ab_external.py -o addopts="" -q` | `51 passed in 0.42s` |
+| `DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost … pytest tests/integration -o addopts="" -q` | `46 passed in 13.72s` |
+| `DOCKER_HOST=… … pytest tests/concurrency -o addopts="" -q` | `6 passed in 24.15s` |
+| `uv run --python 3.11 ruff check .` | `All checks passed!` |
+| `uv run --python 3.11 ruff format --check .` | `155 files already formatted` |
+| `uv run --python 3.11 mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` | `Success: no issues found in 47 source files` |
+| `make audit` (worktree) | `audit: 0 fail, 1 warn, 8 info` |
+| `make audit` (`main`, same environment) | `audit: 0 fail, 0 warn, 8 info` |
 
-The only `WARN` is `DOCX is older than its sources` — the documented mtime artefact
-(`tools/audit_repo.py:134-145`, TD-010b), expected here because `docs/thesis/ch5.md` changed in this
-gate; the DOCX is rebuilt on `main` after merge (`docs/thesis/DOCX_NOTES.md`) and is outside the
-branch write surface. Neither `FAIL link` row from the auditor instruction reproduced (fixed in
-`f688a3d`), and the same command reports `0 fail, 0 warn, 8 info` on `main`, so there is no code
-finding here.
+The single `WARN` is `DOCX is older than its sources` — the documented mtime artefact
+(`tools/audit_repo.py:134-145`, TD-010b). It is **not** a finding for this gate: no thesis source,
+DOCX or `docs/thesis/**` file changed in the branch (`git diff main...HEAD -- docs/thesis` empty),
+and the same command on `main` is `0 fail, 0 warn`. The two `docs/thesis` link `FAIL`s named in the
+role prompt do not reproduce in either tree (fixed in `f688a3d`).
+
+The worktree’s two bench `INFO` rows read `benchmark-neutral cleanup since (tests/imports/deletions)`
+instead of `main`’s `only docs/artefacts changed`, because `bench/**` and `tests/**` are part of this
+measurement gate. That is honest for this gate: the changed `bench/` code only adds diagnostics and an
+opt-in recorder; no `src` decision path changed, no tracked `summary.csv`/`ablations` row was
+regenerated, and T5 explicitly forbids re-stamping. The auditor verified the `bench` diff rather than
+trusting the label.
 
 ---
 
-## 3. Acceptance — D21
+## 3. Acceptance — D25 (independently verified)
 
-| # | Requirement | Verdict | Evidence (independently verified) |
+| # | Requirement | Verdict | Evidence (verified in this tree, not copied from the answers) |
 |---|---|---|---|
-| A1 | Hint advertises `rationale` once, at the decision level | **pass** | `orchestrator/turn.py:550-551` (envelope line carries `"rationale":"<powod>"`), `:553-561` (six action shapes with no `rationale`); `tests/unit/test_d21_prompt_contract.py:155` `test_hint_advertises_rationale_once` asserts `assembled.count('"rationale":') == 1`, the single occurrence being the envelope line |
-| A2 | Every action shape still lists its required fields | **pass** | `turn.py:553-561`; `test_d21_prompt_contract.py:173` `test_hint_lists_every_action_field`; cross-checked against the live models — required sets are `WAIT {type}`+`duration_ticks`, `MOVE_TO {type,target_location_id}`, `SPEAK_TO {type,target_agent_id,dialogue}`, `INTERACT_WITH {type,target_object_id,verb}`, `BEGIN_TASK {type,task_id}`, `COMPLETE_TASK {type,task_id,outcome}`, all listed. The only model-required field **not** advertised is `rationale`, which is exactly what the amendment (`TASKS.md:66-78`) authorises and explains |
-| A3 | Hoist still works; nothing is relaxed | **pass** | `turn.py:196-203` (action→decision) and `:204-211` (decision→action) unchanged in this gate; `test_d21_prompt_contract.py:186` `test_action_only_rationale_still_validates`, `:202` `test_missing_rationale_everywhere_is_still_rejected`; mutation 2 below |
-| A4 | Treatment `hoisted_key_histogram.rationale == 0` **and** the amendment’s inversion stated | **pass** | tracked `ab-summary.json` → `d21_prompt_contract.arms.B_d21.hoisted_key_histogram = {"action.rationale": 22, "dialogue": 14}` (no `rationale` key) vs base `{"action.rationale": 1, "dialogue": 12, "rationale": 2}`; `action.rationale` = **22/22** turns (base 1/21), total `hoisted_keys` **15 → 36**. A4 and A10 rows now state the inversion in the acceptance table itself, and §6.2 records the coupling |
-| A5 | No repair-class regression, read against the noise floor | **pass** | treatment `schema_repairs` 0 (base 0), `truncated` 0 (base 1), `transport_failures` 0/0, `multi_attempt_turns` 0 (base 1); the ±1-turn difference is the noise band the contract recorded, and no repair-rate claim is made |
-| A6 | Degeneracy block reported, not claimed | **pass** | both arm summaries carry `degeneracy`; the evidence reports the treatment as **worse** on opener ratio (0.4167 → 0.1429), 6-gram reuse (2.73 % → 17.03 %), engine vocabulary (0.0 → 0.3571, `tick`×5) and MATTR-50 (0.9354 → 0.8506) |
-| A7 | Prompt scope | **pass** | `git diff main..HEAD -- …/context_builder.py` empty; `SYSTEM_PROMPT` AST-literal-equal and byte-equal (529 bytes both sides); entire `turn.py` diff is 6 lines in / 6 out, all inside the six action literals — envelope line, `Zasady:` line and the `supports_json_schema` trigger untouched |
-| A8 | Fresh, attributable arms | **pass** | both summaries `dirty=false`, `ticks_completed=80/80`, `reset_verified=true`, identical `model_resolved` (`deepseek-flash` / `DeepSeek-V4.1-Flash`), commands recorded; both traces replayed by the auditor at the merged tree with verified digests; no `src`/`tests`/`bench` change after the treatment commit `329ef3b` |
-| A9 | Mechanical gate | **pass** | §2: 314 + 45 + 6 tests green, ruff check + format clean, mypy strict clean (47 files), `make audit` 0 fail / 1 warn / 8 info |
-| A10 | Honest reporting | **pass** | direction stated as `rationale` hoists 2–3 → 0 **and** `action.rationale` 1/21 → 22/22 with total hoists 15 → 36, i.e. “the ambiguity moved, not eliminated”; zero action→decision hoists is framed as a mechanism claim; no repair-rate, quality or `< 10 %` claim; `repetitions_blocked=0` and `E_EMPTY_RESPONSE=0` disclosed as test-only evidence |
+| A1 | Pooled degeneracy keys unchanged | **pass** | Independent oracle: `git show main:bench/metrics.py` (the real D20 implementation) was imported from `/tmp` and run against the D25 code on **all five** stored traces. Only the five declared siblings are added (`by_speaker`, `by_pair`, `adjacency`, `bootstrap`, `intervals`); every D20 pooled key — including nested `six_gram_reuse`/`engine_vocabulary` — is byte-identical. `B_d21` recomputes `reused_ratio 0.1703`, `max_document_frequency 2`, `mattr_50 0.8506`. In-tree test: `tests/unit/test_d25_measurement.py:292` `test_pooled_d21_block_matches_the_recorded_numbers` (recomputes from the trace when present) and `:244` `test_pooled_degeneracy_keys_are_unchanged_from_d20` (D20 algorithm copied in-code). Source: `bench/metrics.py:418` `_group_stats`, `:653` `degeneracy_from_reports` |
+| A2 | Per-speaker and per-pair sub-blocks differ from pooled | **pass** | `bench/metrics.py:672-692`; `test_by_speaker_and_by_pair_separate_self_repetition_from_echo` (pooled > 0, one speaker exactly 1.0, the other 0.0). On the real D21 treatment trace: `by_speaker = {kael: 0.0366, barris: 0.2876}`, `by_pair = {kael->barris: 0.0366, barris->kael: 0.2876}` — the pooled 0.1703 is one speaker, which is the point of the split |
+| A3 | Adjacency-aware repetition at 5 and 15 ticks | **pass** | `bench/metrics.py:520` `_adjacency` (difflib ≥ 0.85, same speaker, windows 5/15, per speaker too); `test_adjacency_repetition_is_measured_at_both_windows` asserts `{count 1, n 1}` at 5 and `{count 2, n 3}` at 15 with a cross-speaker echo excluded. Independent mutation (disable the comparison) → that test fails (§6) |
+| A4 | Vocabulary split separates prompt-mandated time from engine keys | **pass** | `bench/metrics.py:155-157` (`PROMPT_MANDATED_TIME = {tick, ticks}`, `ENGINE_KEYS = ENGINE_VOCABULARY − PROMPT_MANDATED_TIME`), `:497-509`; `test_vocabulary_split_separates_prompt_time_from_engine_keys`. On `B_d21`: `prompt_mandated_time.matches = 5`, `engine_keys.matches = 0` (≥ 5 and = 0 as required) |
+| A5 | Intervals everywhere a ratio is reported | **pass** | `wilson_interval` `bench/metrics.py:305`, `ratio_block` `:320`; `test_wilson_interval_matches_the_closed_form` pins `(0,10)`, `(5,10)`, `(10,10)`, `(1,20)` and the `n=0` case. `intervals` is present in the pooled block and in every `by_speaker`/`by_pair` block; adjacency, vocabulary split and answerhood all return `ratio_block` shapes. Mutation of the formula → A5/A3/A8 tests fail (§6) |
+| A6 | Outcome separates claim from effect | **pass** | `bench/metrics.py:826` (`_committed_task_transition`, the gatekeeper’s mapping), `:851` (`outcome_from_reports`); `test_outcome_separates_the_claim_from_the_verified_effect`, `test_committed_transition_mapping_agrees_with_the_gatekeeper` (calls the real `to_validated_actions`, so the local mapping cannot drift), `test_outcome_without_a_descriptor_never_invents_a_zero`, `test_scenario_descriptor_matches_the_tracked_fixture`. On **both** D21 arms (regenerated table): `claims_completed_tasks = 1`, `verified_task_closures = 0` with `verified_task_closures_n = 3`, and `verified_task_failures = 1` — the acceptance-critical fact is exposed. Mutation → 2 tests fail (§6) |
+| A7 | No behaviour change | **pass** | `git diff main..HEAD -- src` empty; `git diff main...HEAD -- world scripts Makefile` empty; `test_prompt_capture_does_not_change_the_tick_digest` (integration) runs the same 4 ticks with capture off and on and asserts identical `deterministic_digest()` per tick, one record per S1 call, and that the prompt text never appears in `trace.jsonl`. All five stored traces replay in this tree: `replay ok 80 ticks (80 COMMIT, …), digests verified` for `ab-armB-d16`, `ab-armB-d20`, `ab-armB-s2-d20`, `ab-armB-d21-base`, `ab-armB-d21` |
+| A8 | Answerhood computed from the trace | **pass** | `bench/metrics.py:715`; `test_answerhood_counts_replies_inside_5_and_15_ticks` (reply at +4 counts in both windows, +13 only in 15, a reply to a third party does not count, unanswered examples carry ticks 20 and 40), `test_answerhood_is_empty_without_questions`. On `B_d21`: `questions 8, answered_5 3 (0.375, Wilson [0.1368, 0.6943]), answered_15 7`; `B_d21_base`: `2 / 1 / 2`. Unanswered examples quote real ticks (15, 24, 48, 61, …). The lexical predicate is disclosed in-block (`question_predicate`) and per marker |
+| A9 | Derived table committed and reproducible | **pass** | `benchmarks/results/measurement-v2.json` (tracked, 5 arms). Two independent CLI runs to `/tmp` (`uv run python bench/measurement_v2.py --ticks 80 --out …`) were byte-identical to each other **and to the tracked file** (`cmp` → `BYTE-IDENTICAL-2RUNS`, `TRACKED-MATCHES`). Each arm records the trace SHA-256; I recomputed all five from the retained traces and every hash matches (`B_d16 c9bf1d8…`, `B_d20 9142543…`, `B_d20_s2 682fa03…`, `B_d21_base b0977cc…`, `B_d21 62960b3…`). Missing trace → exit 2 + `BLOCKED`, nothing written (`test_trace_lookup_reports_missing_arms_instead_of_guessing`) |
+| A10 | Mechanical gate | **pass** | §2: 345 + 46 + 6 green, ruff check + format clean, mypy strict clean (47 files), `make audit` `0 fail, 1 warn (DOCX mtime), 8 info`; `main` reports `0 fail, 0 warn` in the same environment |
+| A11 | Honest reporting | **pass** | `AUDIT_ANSWERS.md` §0 states “no behaviour changed, no quality claim” and names three concrete miscalibrations the old pooled block collapsed; I re-verified each on the traces: D21 df = 2 with per-speaker `barris 0.2876` / `kael 0.0366` and 0 self near-duplicates (cross-speaker echo, not a stock phrase); `tick` ×5 is prompt-mandated (`engine_keys = 0`); `completed_tasks = 1` is a claim while `verified_task_closures = 0`. The table carries a “no arm is better” reading discipline |
+| A12 | Variance honesty | **pass** | `bench/metrics.py:581` `_bootstrap` (1 000 resamples, seed `20251025`, 5–95 % band) for the three headline ratios; `bench/measurement_v2.py:50` `NOTES` verbatim and `:59` `NOISE_FLOOR`; `:101` `_comparisons`. The tracked table carries the exact limitation sentence, the D21 run-to-run floor (`attempts 21→22`, `truncated 0→1`, `degraded 0→1`, `hoisted_rationale 3→2` — verified against `archive/TASKS-HISTORY.md` §D21-T3 at lines 1742-1744), and `B_d16 vs B_d20` labels `distinct_opener_ratio` and `prompt_mandated_time` `indistinguishable`. Tests: `test_derived_table_records_the_variance_limitations`, `test_tracked_table_is_reproducible_and_labels_indistinguishable` |
+| A13 | Blind review sheet | **gap (recorded, not blocking)** | `bench/review_sample.py:200` `build_sheet`, `:185` `_render_key`; I regenerated the sheet to `/tmp`: 20 rows, 10 per arm (`key` confirms `B_d21_base` ×10 / `B_d21` ×10), seed `25` recorded, no arm label in the sheet (`grep` count 0), key in a separate file, both gitignored (`.gitignore:30,42`). The pasted rows in `AUDIT_ANSWERS.md` §7 are content-identical to the regenerated sheet (only the empty-cell padding differs). The sheet is **unrated**; per the contract that is a recorded gap, not a pass, and it does not block the other items |
 
-### 3.1 Acceptance tests have teeth (independent mutation, repository untouched)
-
-`src/` was copied to `/tmp` and put on `PYTHONPATH`; no worktree file was modified
-(`git status --porcelain` empty before and after):
+### 3.1 Independent A1 recomputation (old D20 code vs new code, five traces)
 
 ```text
-# mutation 1 — put ,"rationale":"..." back on all six action lines (undoes D21-T1)
-$ PYTHONPATH=/tmp/mut-r2 uv run --python 3.11 pytest tests/unit/test_d21_prompt_contract.py -q …
-2 failed, 2 passed in 0.13s
-FAILED test_hint_advertises_rationale_once
-FAILED test_hint_lists_every_action_field
-
-# mutation 2 (round 47, identical src bytes) — disable the D16 action→decision hoist
-$ PYTHONPATH=/tmp/mut-src2 uv run --python 3.11 pytest tests/unit/test_d21_prompt_contract.py -q …
-1 failed, 3 passed in 0.10s
-FAILED test_action_only_rationale_still_validates   (KeyError: 'rationale')
+$ uv run --python 3.11 python /tmp/audit-d25/compare_pooled.py
+B_d16: extra=['adjacency', 'bootstrap', 'by_pair', 'by_speaker', 'intervals'] missing=[]
+  pooled: reuse=0.0288 df=3 mattr=0.8368 openers=0.1875 prompt_time=16 engine_keys=0 adj5=0/6 adj15=0/14
+B_d20: extra=[…same five…] missing=[]
+  pooled: reuse=0.1597 df=6 mattr=0.8278 openers=0.1333 prompt_time=13 engine_keys=0 adj5=0/5 adj15=0/13
+B_d20_s2: extra=[…] missing=[]
+  pooled: reuse=0.0627 df=2 mattr=0.8483 openers=0.1538 prompt_time=6 engine_keys=0 adj5=0/4 adj15=0/10
+B_d21_base: extra=[…] missing=[]
+  pooled: reuse=0.0273 df=2 mattr=0.9354 openers=0.4167 prompt_time=0 engine_keys=0 adj5=0/1 adj15=0/10
+B_d21: extra=[…] missing=[]
+  pooled: reuse=0.1703 df=2 mattr=0.8506 openers=0.1429 prompt_time=5 engine_keys=0 adj5=0/4 adj15=0/12
+RESULT: OK
 ```
 
-The Definition of done (“removing the edit makes at least one named test fail”) is satisfied, and the
-safety net in A3 also has teeth.
+The oracle is `main`’s real `degeneracy_from_reports`; the comparison covers every D20 top-level key,
+the nested `six_gram_reuse`/`engine_vocabulary` contents (with the two new split keys projected out),
+and the per-arm values. Nothing D20 produced moved.
 
-### 3.2 The measured pair (recomputed from the tracked summaries, not from prose)
+### 3.2 The derived table’s outcome block (A6), all five arms
 
-| metric | `B_d21_base` (`39ea820`) | `B_d21` (`329ef3b`) |
-|---|---|---|
-| ticks / `dirty` / `reset_verified` | 80/80, `false`, `true` | 80/80, `false`, `true` |
-| `model_resolved.id` | `deepseek-flash` | `deepseek-flash` (identical) |
-| turns / attempts / multi-attempt | 21 / 22 / 1 | 22 / 22 / 0 |
-| strict `schema_repairs` | 0 | 0 |
-| `truncated` / `transport_failures` / `E_EMPTY_RESPONSE` | 1 / 0 / 0 | 0 / 0 / 0 |
-| `errors` | `E_CYPHER_LEAK` 1, `E_TRUNCATED` 1 | `{}` |
-| `missing_fields` | `{"/rationale": 1}` | `{}` |
-| `hoisted_keys` | **15** | **36** |
-| `hoisted_key_histogram` | `{action.rationale: 1, dialogue: 12, rationale: 2}` | `{action.rationale: 22, dialogue: 14}` — **`rationale` absent = 0** |
-| `decision_rationale_missing_rejections` | 0 | 0 |
-| `repetitions_blocked` / `dropped_keys` | 0 / 0 | 0 / 0 |
-| `completed_tasks` | 1 | 1 |
-| degeneracy `mattr_50` | 0.9354 | 0.8506 |
+| arm | claims | closures / n | failures | effect changes / n | transitions |
+|---|---|---|---|---|---|
+| `B_d16` | 0 | 0 / 3 | 0 | 0 / 4 | two `task_claim`s only |
+| `B_d20` | 1 | 0 / 3 | 1 | 0 / 4 | `t_seed_debt`: in_progress → failed (`FAILED`) |
+| `B_d20_s2` | 1 | 0 / 3 | 1 | 0 / 4 | `t_seed_herbs`: in_progress → failed (`PARTIAL`) |
+| `B_d21_base` | 1 | 0 / 3 | 1 | 0 / 4 | `t_seed_debt`: in_progress → failed (`PARTIAL`) |
+| `B_d21` | 1 | 0 / 3 | 1 | 0 / 4 | `t_seed_debt`: in_progress → failed (`FAILED`) |
 
-`ab-summary.json` matches these key-for-key and records `arm_B_d21_base_commit` / `arm_B_d21_commit` /
-`*_dirty` provenance. The two arm summaries are tracked (`git ls-files benchmarks/results/external` →
-12 files, working tree clean); the traces are gitignored by policy and were replayed in this worktree
-(§2). **A4 holds on both readings**: action→decision `rationale` = 0 of 22 turns, and the amendment’s
-stricter requirement `action.rationale` = 22/22 with total hoists rising 15 → 36 (because
-`ActionBase.rationale` is `Field(min_length=1)` on an `extra="forbid"` base and the D16 down-hoist at
-`turn.py:204-211` supplies it before validation).
+The contract’s acceptance-critical reading (`claims_completed_tasks = 1` but no closure) is exactly
+what the table exposes. The implementer’s one explicit contract reading (`AUDIT_ANSWERS.md` §1.1:
+`verified_task_closures` means “reached `done`”, terminal failures are reported separately) is
+consistent with A6’s binding number `verified_task_closures = 0`; it is recorded there for the
+architect, not silently changed. The underlying `PARTIAL → failed` collapse is pre-existing `src`
+behaviour, out of D25 scope, and is only made visible.
+
+### 3.3 Answerhood caveat (disclosed, not a failure)
+
+The question predicate is a lexical proxy (`?` or a token in `QUESTION_TOKENS`,
+`bench/metrics.py:173`). On the D21 trace it counts `gdzie` and `jaka` inside relative clauses
+(“wiem, gdzie cię szukać”, “każdą dodatkową zmianę, jaka się trafi”), so `questions = 8` includes
+false positives and the answered ratios are noisy. This does not violate A8 (which requires
+questions / answered-5 / ratio + interval / real ticks, all present); it is disclosed in the block
+(`question_predicate`, `question_markers`) and is exactly why T7’s blind human sheet exists. The
+numbers must be read as “cannot separate”, not as rates — which the table’s notes say.
 
 ---
 
 ## 4. Scope check
 
-`git diff --name-only main..HEAD` (14 files): `src/socius_engine/orchestrator/turn.py` (±6 hint
-lines), `tests/unit/test_d21_prompt_contract.py` (new), `tests/unit/test_ab_external.py` (two
-assembler tests), `bench/ab_external.py` (D21 arm constants, trace checks, `d21_prompt_contract`
-table), the three tracked `benchmarks/results/external/ab-*d21*` summaries plus the re-stamped
-`benchmarks/results/{summary,ablations/summary}.{csv,json}`, `docs/thesis/ch5.md` (D21 paragraph),
-`docs/engineering/AUDIT_ANSWERS.md` and this auditor report.
-
-Verified absent: `TASKS.md` (identical to `main`), `BACKLOG.md` (identical to `main`), `README.md`,
-`context_builder.py`, `world/**`, `scripts/**`, `.github/**`, `Makefile`, the DOCX. No parked item was
-implemented early — D22 (brevity rule), D23 (settleability), D21-a (threshold recalibration) and D24
-(PDF rendering) remain untouched; `git diff main..HEAD -- docs/engineering/TASKS.md
-docs/engineering/BACKLOG.md` is empty, so the branch does not rewrite the contract or the backlog.
-
----
-
-## 5. Blockers
-
-None.
-
-Non-blocking observations (not merge prerequisites):
-
-1. `README.md:49` still reads “**D20 (active)**”; the status table has no D21 row. The row is
-   auditor-owned, but this round’s instruction was to commit only `AUDIT_REPORT.md`, so it was left
-   untouched — `merge-gate` accepts `README.md` as post-audit metadata if the architect wants it
-   added before merging.
-2. `truncated` 1 → 0 and `multi_attempt_turns` 1 → 0 are inside the contract’s recorded ±1-turn noise
-   band; the report states this and makes no repair-rate claim, which is correct.
-3. `repetitions_blocked = 0` and `E_EMPTY_RESPONSE = 0` in both arms remain test-only evidence; both
-   the implementer and this report say so.
-4. The base arm’s single `missing_fields {"/rationale": 1}` belongs to the truncated turn, not to a
-   schema-shape mistake (`decision_rationale_missing_rejections = 0` in both arms); the artefact and
-   the prose agree.
+* **No behaviour change:** `src/**` diff empty; `world/**`, `scripts/**`, `Makefile` diff empty;
+  `SYSTEM_PROMPT`, `engine/`, thresholds, decoding untouched. No new provider call: the new scripts
+  only read JSONL (`bench/measurement_v2.py`, `bench/review_sample.py`, `bench/trace_lookup.py`),
+  and the integration test uses `MockInference`. No new arm/seed/model id was created.
+* **No contract edit:** `TASKS.md` and `BACKLOG.md` are identical to `main`.
+* **No thesis/DOCX edit:** `docs/thesis/**` diff empty; the DOCX is untouched.
+* **No re-stamp:** the only benchmark change is the new `benchmarks/results/measurement-v2.json`;
+  `summary.csv`, `ablations/summary.csv` and every `benchmarks/results/external/ab-*` summary are
+  untouched. `bench/ab_external.py --assemble` was deliberately not run, as disclosed.
+* **Parked work not implemented early:** nothing from D26 (no resampling/sampling dimension), no LLM
+  judge, no D21-a/D22/D23/D24/D18, no repair-rate work. The prompt capture (T4) is only the
+  prerequisite, default-off.
+* Subagent use (`impl-bench` for `bench/review_sample.py` + its tests) is disclosed and the two files
+  are new; the reviewer checked the rest of the diff is the implementer’s own.
 
 ---
 
-## 6. Verdict
+## 5. Findings (non-blocking)
 
-**PASS — ready for merge.** The round-47 blocker is resolved exactly as required: `main`
-(`d3e3c39`, the binding D21 amendment) is contained, `--require-clean --require-main` exits 0, and the
-remediation is docs-only with `git diff 329ef3b..HEAD -- src tests bench` empty, so the recorded arms
-and their replay-verified traces describe the audited bytes. The evidence was brought in line with the
-amendment — A4/A10/§3.3/§6.2 now state the inversion explicitly (`action.rationale` 22/22 vs 1/21,
-total hoists 15 → 36, “the ambiguity moved, not eliminated”, coupling to the D16 down-hoist recorded)
-and no “hoists eliminated” claim is made.
+These do not affect A1–A12 and do not block the merge; they are recorded so the next docs touch does
+not inherit a false statement.
 
-Verified independently at `9d5df64`: A1–A10 hold; 314 unit/contract/e2e, 45 integration and 6
-concurrency tests pass; ruff check + format and mypy strict are clean; `make audit` reports 0 fail
-(one documented DOCX-mtime WARN, 8 INFO); both traces replay 80/80 with verified digests; the
-acceptance tests fail under two independent mutations of the current `src`; the diff stays inside
-§D21 and implements no parked item.
+1. **F1 — stale test reference in a docstring.** `bench/metrics.py:61` says
+   `tests/integration/test_d25_outcome_graph.py` proves the outcome equivalence against a real graph
+   “for every mapped action kind”. **That file does not exist** (only
+   `tests/integration/test_d25_prompt_capture.py` was added). The substance is nonetheless proven by
+   `tests/unit/test_d25_measurement.py:541`
+   `test_committed_transition_mapping_agrees_with_the_gatekeeper`, which compares the local mapping to
+   the real `to_validated_actions` for `BEGIN_TASK`/`COMPLETE_TASK`/`INTERACT_WITH`/`WAIT`, plus
+   `test_scenario_descriptor_matches_the_tracked_fixture`. Likewise `AUDIT_ANSWERS.md` §1.1’s
+   “I verified that against a real Neo4j graph” has no reproducible artefact in the tree. The
+   docstring/reference should be corrected to name the unit test that actually exists.
+2. **F2 — CI fallback is weak for A1.** `test_pooled_d21_block_matches_the_recorded_numbers` falls
+   back to reading the tracked table when the traces are absent, so in a bare CI checkout that
+   assertion is vacuous about the code. In this worktree the traces are reachable and the test
+   recomputes; the auditor additionally reproduced the comparison with `main`’s D20 implementation
+   (§3.1), which is the stronger check.
+3. **F3 — lexical answerhood predicate over-counts** relative clauses (`gdzie`, `jaka`), as disclosed
+   in §3.3. Correct design choice for a deterministic, trace-only instrument, but the numbers should
+   not be quoted as question/answer rates.
 
-The auditor’s PASS is the only thing that closes D21. There is no post-merge audit.
+---
+
+## 6. Acceptance tests have teeth (independent mutation, repository untouched)
+
+`bench/` and `tests/` were copied to `/tmp/audit-d25/mutant` (with `src/`, `world/` and the derived
+table symlinked) and mutated there; no worktree file was modified (`git status --porcelain` empty
+before and after).
+
+```text
+# mutation 1 — stop emitting by_speaker
+3 failed, 14 passed, 1 skipped
+FAILED test_pooled_degeneracy_keys_are_unchanged_from_d20
+FAILED test_by_speaker_and_by_pair_separate_self_repetition_from_echo
+FAILED test_metrics_block_carries_the_new_instruments
+
+# mutation 2 — make _committed_task_transition return None (outcome loses verified transitions)
+2 failed, 15 passed, 1 skipped
+FAILED test_outcome_separates_the_claim_from_the_verified_effect
+FAILED test_committed_transition_mapping_agrees_with_the_gatekeeper
+
+# mutation 3 — break the Wilson interval ([0,1] for every k,n)
+3 failed, 14 passed, 1 skipped
+FAILED test_wilson_interval_matches_the_closed_form
+FAILED test_adjacency_repetition_is_measured_at_both_windows
+FAILED test_answerhood_counts_replies_inside_5_and_15_ticks
+
+# mutation 4 — disable the adjacency comparison
+1 failed, 16 passed, 1 skipped
+FAILED test_adjacency_repetition_is_measured_at_both_windows
+```
+
+Removing a block (A2), the verified-transition replay (A6), the interval formula (A5) or the
+adjacency comparison (A3) each breaks named tests. `test_prompt_capture_does_not_change_the_tick_digest`
+and `test_tracked_table_is_reproducible_and_labels_indistinguishable` provide the same teeth for A7
+and A9/A12 when the traces are present.
+
+---
+
+## 7. Blockers
+
+None. A1–A12 hold; A13 is a recorded gap while the sheet is unrated, which the contract explicitly
+says does not block the other items.
+
+---
+
+## 8. Required remediation for this gate
+
+None that blocks D25. Before the next touch of `bench/metrics.py`, correct F1 (the docstring must name
+`tests/unit/test_d25_measurement.py::test_committed_transition_mapping_agrees_with_the_gatekeeper`,
+not the non-existent integration file); F2/F3 are recorded caveats, not gate conditions. A13 stays
+open until the human owner and the architect fill the 20-row sheet and paste it into
+`AUDIT_ANSWERS.md` with attribution — the instrument and the blind sheet are ready.
+
+---
+
+## 9. Verdict
+
+**PASS.** The gate does what D25 asked: it adds measurement instruments and commits one reproducible
+derived table over the stored traces, changes no behaviour, changes no prompt/world/policy, makes no
+quality claim, and leaves every D20 pooled number byte-identical (independently re-derived against
+`main`’s implementation on all five traces). The D21 pair now reads honestly — the 17.03 % “reuse” is
+cross-speaker echo (`df = 2`, one speaker 0.2876), the “engine leakage” is the prompt-mandated word
+`tick`, and the single `COMPLETE_TASK` is a claim with `verified_task_closures = 0` — with Wilson
+intervals, bootstrap bands, the measured D21 noise floor and explicit `indistinguishable` labels.
+Ready for merge: **yes**; no waiver is needed or recorded.
