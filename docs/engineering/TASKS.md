@@ -11,7 +11,7 @@ Worktree: .worktrees/d23-settleable-debt
 Branch: feature/d23-settleable-debt
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d23-settleable-debt (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: planned
+Lifecycle: implementing
 Baseline: **`B_d23_base`, a fresh arm at the D23 gate commit, before any world/prompt edit** — the D16/D20/D21 arms are history, not prompt baselines
 
 ---
