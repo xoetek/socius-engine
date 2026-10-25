@@ -1,22 +1,22 @@
 # AUDIT_REPORT
 
-Gate: D16
-Commit: e1b2b1b4870b43597449ec69c2df991d82201346
-Verdict: PASS
-Ready for merge: yes
+Gate: D20
+Commit: 6dd1bdb736ab785afd71ac710078d1cfe74eb0c9
+Verdict: PARTIAL
+Ready for merge: no
 Waiver: none
-Benchmark: D16 measured; mock bench stamped `dc70a2aab87220e1dbde7691e0f2dd3d2bc35f9f` (`dirty=False`)
+Benchmark: fresh D20 arms measured at `0062d2dc4c7890be04dafe2ea7de4941a2efd5aa` (`dirty=false`); mock bench stamped `0062d2dc4c7890be04dafe2ea7de4941a2efd5aa` (`dirty=False`)
 
-> Round 44 — re-audit of `feature/d16-normalise` after the D16-R2 remediation of the round-43
-> PARTIAL. Evidence: `docs/engineering/AUDIT_ANSWERS.md` `D16-R2` (§7), the D16-R2 diff
-> `20a7fb6..e1b2b1b`, the tracked artefacts and the untracked traces. Read-only: no `src/**`,
-> `tests/**`, `bench/**`, `benchmarks/**`, `world/**`, `scripts/**`, `Makefile`, DOCX, `TASKS.md` or
-> `BACKLOG.md` was edited. Only this file was written; nothing was merged or pushed.
+> Round 45 — feature audit of `feature/d20-repair` against `docs/engineering/TASKS.md` §D20.
+> Evidence read from this worktree: `AUDIT_ANSWERS.md` `D20-R1` (line 2758 onward), the branch diff
+> `git diff main...HEAD`, the tracked summaries/`ab-summary.json` and the untracked traces. Read-only:
+> no `src/**`, `tests/**`, `bench/**`, `benchmarks/**`, `world/**`, `scripts/**`, `Makefile`, DOCX,
+> `TASKS.md` or `BACKLOG.md` was edited. Only this file was written; nothing was merged or pushed.
 
-**Phase (actual).** Feature audit, D16 round 2 (`D16-R2` evidence). `TASKS.md` still carries
-`Gate: D16`, `Worktree: .worktrees/d16-normalise`, `Branch: feature/d16-normalise`,
-`Lifecycle: implementing` (advisory per `WORKFLOW.md` “State model”). The implementer’s execution
-state is `AUDIT_ANSWERS.md` → `Status: READY_FOR_AUDIT`, `Round: D16-R2`.
+**Phase (actual).** Feature audit, D20-R1. `TASKS.md` carries `Gate: D20`,
+`Worktree: .worktrees/d20-repair`, `Branch: feature/d20-repair`, `Lifecycle: implementing`
+(advisory per `WORKFLOW.md` “State model”); the implementer’s state is
+`AUDIT_ANSWERS.md` → `Status: READY_FOR_AUDIT`, `Round: D20-R1`.
 
 ---
 
@@ -24,203 +24,232 @@ state is `AUDIT_ANSWERS.md` → `Status: READY_FOR_AUDIT`, `Round: D16-R2`.
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/d16-normalise` |
-| Branch | `feature/d16-normalise` |
-| Audited commit (branch HEAD) | `e1b2b1b4870b43597449ec69c2df991d82201346` |
-| Remediation commits | `7bc2de3` (strict T3 split, attribution, counts), `dc70a2a` (stamp reasoning), `e1b2b1b` (re-stamped CSVs + integration record) |
-| Previous audit | `20a7fb6` (round 43, PARTIAL; in git history) |
-| `main` | `fa56693805d13aef74fc327ab531d886f21ebc6c` — **contained** (`git merge-base --is-ancestor main HEAD` rc=0) |
+| Worktree | `.worktrees/d20-repair` (resolved by `scripts/gate-root.sh --status`) |
+| Branch | `feature/d20-repair` |
+| Audited commit (branch HEAD) | `6dd1bdb736ab785afd71ac710078d1cfe74eb0c9` |
+| Measured commit (both fresh arms) | `0062d2dc4c7890be04dafe2ea7de4941a2efd5aa` (`dirty=false`) |
+| Gate commits | `dd95c2e` (T1–T5 code/tests), `0062d2d` (scripted fixture + transport keys, measured), `6dd1bdb` (fresh arms, artefacts, thesis, answers) |
+| `main` | `648de2ce3ff7dc6fd776c70f4648d13ec2fe3b07` — **contained** (`git merge-base --is-ancestor main HEAD` rc=0) |
 | `git status --porcelain` | empty at start and before this report was written |
-| `scripts/gate-root.sh --status` | Gate D16; worktree resolved; `Contains main: yes`; `Clean: yes` |
+| `scripts/gate-root.sh --status` | `Gate: D20`; `Contains main: yes`; `Clean: yes`; `Lifecycle: implementing` |
 
-D16-R2 changed no product code: `git diff 87e4a32..HEAD -- src` is empty. The round-43 normaliser,
-telemetry, digest and transport tests therefore still cover the same `src` bytes; the R2 changes are
-`bench/metrics.py`, `bench/ab_external.py`, their unit tests, `docs/thesis/ch5.md`,
-`AUDIT_ANSWERS.md` and three regenerated artefacts.
+The measured tree and the audited tree differ only in docs/artefacts:
+`git diff --stat 0062d2d..HEAD -- src tests bench` is **empty**, so the traces describe the same
+`src`/`tests`/`bench` bytes as HEAD.
 
 ---
 
 ## 2. Commands run (exact)
 
-Run from `.worktrees/d16-normalise`; the read-only `.runtime` link means `make` received
-command-line cache overrides (environment workaround only).
+Run from `.worktrees/d20-repair`; caches redirected to `/tmp` because the checkout’s `.runtime` cache
+is not writable from a worktree (environment workaround only).
 
 | Command | Output |
 |---|---|
-| `make UV_CACHE_DIR=/tmp/audit-uv UV_PYTHON_INSTALL_DIR=/tmp/audit-py audit` | `audit: 2 fail, 1 warn, 8 info` — both FAILs are the documented fresh-worktree link artefacts, the WARN is the stale DOCX (§7) |
-| `make … audit` (from `main`) | `audit: 0 fail, 0 warn, 8 info` |
-| `RUFF_CACHE_DIR=/tmp/a2-ruff make … lint` | `All checks passed!` / `145 files already formatted` |
-| `MYPY_CACHE_DIR=/tmp/a2-mypy make … typecheck` | `Success: no issues found in 47 source files` |
-| `uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `277 passed in 2.22s` |
-| `DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost uv run pytest tests/integration …` | `45 passed in 13.40s` |
-| `DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost uv run pytest tests/concurrency …` | `6 passed in 29.86s` |
-| `uv run socius replay …/ab-armA/demo-42/trace.jsonl --verify-checksums` | `replay ok 80 ticks (80 COMMIT, 13 degraded), digests verified` |
-| `uv run socius replay …/ab-armB-d16/trace.jsonl --verify-checksums` | `replay ok 80 ticks (80 COMMIT, 1 degraded), digests verified` |
-| `uv run socius replay …/ab-armB-s2-d16/trace.jsonl --verify-checksums` | `replay ok 80 ticks (80 COMMIT, 2 degraded), digests verified` |
-| `git diff --stat 87e4a32..HEAD -- src` | empty |
-| `git diff --stat main..HEAD -- …/context_builder.py` | empty |
-| `git diff --stat dc70a2a..HEAD -- src tests bench` | empty (benchmark stamp valid; audit INFO: `only docs/artefacts changed since`) |
+| `UV_CACHE_DIR=/tmp/d20a-uv uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `308 passed in 2.33s` |
+| `DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost … pytest tests/integration …` | `45 passed in 13.64s` |
+| `DOCKER_HOST=… … pytest tests/concurrency …` | `6 passed in 23.65s` |
+| `RUFF_CACHE_DIR=/tmp/d20a-ruff make UV_CACHE_DIR=/tmp/d20a-uv lint` | `All checks passed!` / `147 files already formatted` |
+| `MYPY_CACHE_DIR=/tmp/d20a-mypy make UV_CACHE_DIR=/tmp/d20a-uv typecheck` | `Success: no issues found in 47 source files` |
+| `make UV_CACHE_DIR=/tmp/d20a-uv audit` | `audit: 2 fail, 1 warn, 8 info` — the two documented fresh-worktree link FAILs + the DOCX WARN (§7); exit 1 |
+| `uv run python tools/audit_repo.py` (from `main`) | `audit: 0 fail, 0 warn, 8 info` |
+| `uv run socius replay benchmarks/results/external/ab-armB-d20/trace.jsonl --verify-checksums` | `replay ok 80 ticks (80 COMMIT, 0 degraded), digests verified` |
+| `uv run socius replay benchmarks/results/external/ab-armB-s2-d20/trace.jsonl --verify-checksums` | `replay ok 80 ticks (80 COMMIT, 4 degraded), digests verified` |
+| `git diff --stat 0062d2d..HEAD -- src tests bench` | empty |
+| `git diff main..HEAD -- …/orchestrator/context_builder.py` | empty |
+| AST compare of `SYSTEM_PROMPT` (`main` vs `HEAD`) | `True` |
+| `git diff main..HEAD -- src/socius_engine/orchestrator/turn.py \| grep MAX_DECISION_TOKENS` | no changed line; base stays `1600` |
 
-Mutations (scratch copy `/tmp/d16-mut2`, no repository file edited):
+Mutations in a scratch copy (`/tmp/d20mut`, no repository file edited; copy verified to import
+`socius_engine` from `/tmp/d20mut/src`):
 
 | Mutation | Result |
 |---|---|
-| remove the `any(… rejected_attempts)` clause from `bench/metrics.py:165-171` | `2 failed, 8 passed` — both new D16-R2 tests fail, including `test_multi_attempt_turn_without_a_rejection_is_not_a_schema_repair` (`assert 1 == 0`) |
-| round-43 normaliser/digest/transport/`_arm_block` mutations | unchanged `src`; the round-43 evidence still applies (normaliser no-op → 6 failed; digest exclusion removed → 1 failed; transport filter removed → 1 failed; run-config key removed → `KeyError`) |
+| `repeated = self._repeated_dialogue(payload, agent_id, tick_id)` → `repeated = None` (`turn.py:767`) | `5 failed, 15 passed` — `test_exact_repeat_within_window_is_rejected`, `test_normalised_repeat_is_rejected`, `test_near_duplicate_of_the_agents_own_utterance_is_rejected`, `test_repeat_counts_as_one_rejection_and_can_recover`, `test_persistent_repeat_degrades_without_committing` all fail; restored file: `20 passed` |
+| `for field in ("rationale", "dialogue"):` → `for field in ():` (`turn.py:197`, disables A1/A2) | `11 failed, 9 passed` (includes both hoist tests); restored file: `20 passed` |
 
-The strict-predicate mutation is stronger than the one reported in `AUDIT_ANSWERS.md` §7.1 (the
-implementer reported one failing test; removing the clause makes both new tests fail, because the
-historical-A test also exercises the predicate).
-
----
-
-## 3. Round-43 blockers — resolved
-
-### B1 (attribution) — resolved
-
-- `bench/ab_external.py:710-711` now records `prompt_changed_by_d16: false` and
-  `prompt_changed_relative_to_arm_A: true`; the corrected `prompt_note` (`:713-721`) states that
-  D16 touched no prompt/context/budget, that arm A (`4386cac`) predates the X2
-  `SYSTEM_PROMPT`/`_structured_hint` rewrite, the context-builder change and the 1600-token budget
-  (it ran `MAX_DECISION_TOKENS=700`), and that the D16-only comparison is `B_x2` → `B_d16`.
-- `_repair_numbers` (`:516`) and `_incremental_comparison` (`:553`, emitted at `:758`) compute the
-  incremental block from the tracked arm summaries (no hardcoded numbers). The tracked
-  `ab-summary.json` now contains:
-  `B_x2: multi_attempt_rate 0.2273 (5/22)`; `B_d16: multi_attempt_rate 0.2917 (7/24), 0.28 (7/25)`;
-  `B_d16_with_s2: multi_attempt_rate 0.1739 (4/23)`.
-- The thesis now says the A→B difference is the **combined X2+D16 effect** (`docs/thesis/ch5.md:97`,
-  `:149`) and reports the D16-only comparison `22.7 % → 29.2 %` on comparable turns / `28.0 %` over
-  all turns (`:151-152`), with “no improvement in this sample” and the single-seed caveat. The
-  provenance paragraph (`:174`) repeats that arm A differs in prompt/context/decision budget.
-- The literal TASKS out-of-scope check `git diff 4386cac..HEAD -- context_builder.py` still fails
-  (59+/9−, pre-D16 X2 work) and `MAX_DECISION_TOKENS` was 700 at `4386cac` vs 1600 now. This is a
-  **baseline-definition problem in the contract**, not a D16 change: `git diff main..HEAD` is empty
-  for `context_builder.py` and the prompt constants. The implementer cannot edit `TASKS.md`; the
-  architect must reconcile the clause (§6.1). The report no longer claims the A→B drop is D16-only.
-
-### B2 (strict T3 schema repairs) — resolved
-
-- `bench/metrics.py:159` defines `multi_attempt_turns` (every turn with `attempts>1`).
-  `:165-171` defines the T3 strict set: not a transport fallback **and** at least one
-  non-transport `RejectedAttempt`. `:172` defines `unclassified_multi_attempt_turns` (multi-attempt
-  turns with no rejection record at all). The exported keys (`:190-204`) separate
-  `schema_repairs`/`schema_repair_rate`(+`_all_turns`) from
-  `multi_attempt_turns`/`multi_attempt_rate`(+`_all_turns`); the X2 aliases `repairs`/`repair_rate`
-  explicitly mean the historical multi-attempt quantity.
-- New tests: `test_multi_attempt_turn_without_a_rejection_is_not_a_schema_repair`
-  (`tests/unit/test_ab_metrics.py:191`) covers the exact B+S2 tick-61 shape; the updated split test
-  (`:94`) and `test_historical_multi_attempt_turns_are_not_called_schema_repairs` (`:225`) cover the
-  arm-A shape. The mutation above fails the two new tests.
-- Independent recomputation from the tracked traces with the current `metrics_from_reports`:
-
-| arm | turns | multi-attempt | multi-attempt rate | unclassified | strict `schema_repairs` | strict rate |
-|---|---|---|---|---|---|---|
-| A `4386cac` | 38 | 17 | 0.6071 (17/28) | 17 | 0 (nothing decidable) | 0.0 |
-| B_d16 | 25 | 7 | 0.2917 (7/24) | 0 | 7 | 0.2917 (7/24; 0.28 all turns) |
-| B_d16_with_s2 | 23 | 4 | 0.1739 (4/23) | 1 | **3** | **0.1304** (3/23) |
-
-  This matches the tracked `ab-summary.json` and both arm summaries. B+S2’s tick 61
-  (`attempts=3`, `E_STALE_SNAPSHOT`, no rejection) is now `unclassified`, not a repair.
-- The thesis has the three-way rows (`ch5.md:108-110`) and the B+S2 paragraph
-  (`:203`) now says **three** schema repairs (13.0 %) and names tick 61 as parked D15 contention.
-
-### B3 (repair counting) — resolved
-
-- The thesis now says “Siedem tur naprawy to osiem odrzuceń: dwa `E_JSON_PARSE` i sześć
-  `E_SCHEMA_MISSING_FIELD`; tick 72 niesie oba (`attempts=3`)” (`ch5.md:157`).
-- `AUDIT_ANSWERS.md` §3.4 corrects the old “3 remaining” sentence in place to the measured 7 turns /
-  8 rejections and names the tick-72 overlap (the correction is visible at the D16-R1 section).
-- Source trace: B has 7 turns with `attempts>1` and 8 `RejectedAttempt` records
-  (`E_SCHEMA_MISSING_FIELD` 6, `E_JSON_PARSE` 2); tick 72 carries both. Independently confirmed.
+The A9 mutation is **stronger** than the implementer’s report (5 tests fail, not 3 + 1 passing by
+`-k` filter), and the A1/A2 mutation is also stronger. The tests are not vacuous.
 
 ---
 
-## 4. Acceptance — D16
+## 3. Independent verification of the measurement
+
+### 3.1 Provenance (tracked summaries)
+
+`benchmarks/results/external/ab-armB-d20/summary.json` and `…-s2-d20/summary.json` both record
+`arm`, `commit = 0062d2dc…`, `dirty = false`, `ticks_completed = 80`, `ticks_requested = 80`,
+`reset_verified = true`, `scenario = demo-42`, `seed = 42`, 3 agents, `max_context_tokens = 1200`,
+`max_decision_tokens = 1600`, `retries = 2`, `timeout_ms = 60000`, `ttft_deadline_ms = 30000`, the
+exact command, the trace path and `model_resolved = {"id": "deepseek-flash", "name":
+"DeepSeek-V4.1-Flash"}`, i.e. the same resolved model as `B_d16` (`d95d966`, `dirty=false`), so the
+baseline was correctly **not** re-sampled. `ab-summary.json` carries the same provenance for both
+arms at top level (`B_d20`, `B_d20_with_s2`) plus the full metric block, and the `d20_repair.arms`
+table. Identical `model_resolved` values confirm the delta is not a cross-model artefact.
+
+### 3.2 Recompute from the raw traces (independent of `bench/metrics.py`)
+
+I recomputed turns, attempts, rejection codes, hoists, repeat blocks, actions, utterances and
+degradation directly from the trace `agents[]` / `commands[]`:
+
+| metric | B_d16 (claimed) | B_d20 (recomputed) | B_d20_s2 (recomputed) |
+|---|---|---|---|
+| turns | 25 | **23** | **25** |
+| provider `attempts` | 33 | **23** | **29** |
+| `multi_attempt_turns` | 7 | **0** | **4** |
+| rejection codes | 2 `E_JSON_PARSE`, 6 `E_SCHEMA_MISSING_FIELD`, 1 `InferenceClientError` | **{}** | **3 `E_TRUNCATED`, 1 `E_REF_UNKNOWN_NODE`** |
+| `hoisted_keys` (histogram) | 0 | **17** (`rationale` 2, `dialogue` 15) | **19** (`rationale` 3, `dialogue` 16) |
+| `repetitions_blocked` | 0 | **0** | **0** |
+| `E_EMPTY_RESPONSE` | 0 | **0** | **0** |
+| actions | 2 BEGIN, 16 SPEAK, 7 WAIT | **2 BEGIN, 1 COMPLETE, 15 SPEAK, 5 WAIT** | **2 BEGIN, 1 COMPLETE, 13 SPEAK, 5 WAIT** |
+| utterances / distinct | 16 / 16 | **15 / 15** | **13 / 13** |
+| degraded turns | 1 transport | **0** | **4 `E_STALE_SNAPSHOT`** |
+
+This matches the tracked `d20_repair` table and `AUDIT_ANSWERS.md` §3.2 exactly (the
+`actions` count differs from the dialogue list because S2 proposals are separate). The claim
+`E_SCHEMA_MISSING_FIELD [rationale] = 0` in both fresh arms is true; the D16 class was
+`missing_fields = {"rationale": 6}` with `missing_dialogue_rejections = 0`
+
+### 3.3 The repeat gate genuinely did not need to fire
+
+Recomputing normalised (`casefold`, punctuation → space, whitespace collapsed) same-agent utterance
+similarity inside the 5-tick window directly from the traces: the maximum `SequenceMatcher` ratio is
+**0.615** (B_d20_s2, tick 68→71); no exact repeat and nothing ≥ `0.85`. So
+`repetitions_blocked = 0` is consistent with the sample, not a silently dead gate. The gate is
+pinned by 7 tests and two mutations (§2), and `_last_said` persists on the single `TurnRunner`
+instance created before the tick loop (`bench/ab_external.py:168`), so the production wiring exists.
+
+---
+
+## 4. Acceptance — D20
 
 | # | Requirement | Verdict | Evidence |
 |---|---|---|---|
-| A1 | Extra keys are dropped, not rejected | **pass** | `turn.py:133`, call `:565`; tests `test_envelope_normalisation.py:128/168/182`; `src` unchanged since `87e4a32`, round-43 mutation 6 failed; 277-test suite green |
-| A2 | Hoisting is present-value-only | **pass** | `turn.py:171-182`; tests `:201`/`:216`; same `src`, tests green |
-| A3 | Dropping cannot mask a missing value | **pass** | test `:239`; same `src` |
-| A4 | One rejection per provider attempt survives | **pass** | test `:264`; X2 de-dup tests green; transport branch records one rejection (`turn.py:516`) |
-| A5 | Dropped keys visible, not in the digest; metric split | **pass** | test `:303`; strict split `metrics.py:159-204`; new tests `test_ab_metrics.py:191/225`; recomputation table §3 |
-| A6 | Failures attributable | **pass** | `transport_cause_text` `turn.py:187`; test `:348`; run config `test_ab_external.py:199`; `resolve_model_id` `client.py:197` + 4 tests; live `DeepSeek-V4.1-Flash` |
-| A7 | Fresh measurement, both arms, replay-verified | **pass (note)** | B/B+S2 80/80, `dirty=false`, `reset_verified=true`, recorded command; all three traces replay; arms at `d95d966`, no `src` change through HEAD; measured tree = audited tree |
-| A8 | The number is reported honestly | **pass** | strict split in `ab-summary.json`/arm summaries; A `0` decidable + 17 unclassified, B 7/24, B+S2 3/23; thesis `—`/7/3 with the combined-X2+D16 caveat and the `B_x2 → B_d16` incremental comparison; 7 turns/8 rejections stated |
-| A9 | Mechanical gate | **pass (documented artefacts)** | 277 + 45 + 6 tests; ruff/mypy clean; audit 2 fresh-worktree link FAILs + DOCX WARN (main `0/0`); benchmark stamp `dc70a2a`, `dirty=False`, audit INFO |
+| A1 | Action→decision `rationale` hoist | **pass** | `turn.py:197-205`, call `:745`; `test_action_rationale_is_hoisted_to_the_decision_level` (`test_d20_repair.py:168`) asserts `attempts == 1`, no rejection, value on both levels; mutation kills it |
+| A2 | …and `dialogue` | **pass** | `turn.py:197-205` (guarded to `SPEAK_TO`); `test_dialogue_is_hoisted_when_only_the_action_carries_it` (`:188`); mutation kills it |
+| A3 | Never invents or overwrites | **pass** | `turn.py:196-205`; `test_missing_rationale_everywhere_is_still_rejected` (`:209`), `test_hoist_does_not_overwrite_a_present_value` (`:228`) |
+| A4 | One pass, idempotent; X2 de-dup green | **pass** | `test_hoist_is_idempotent` (`:250`); `test_x2_closeout.py` adjusted only so the missing-field fixture is now absent at **both** levels (`:421-436`) — assertion unchanged; full 308-test suite green |
+| A5 | Hoists visible and digest-neutral | **pass** | `decision.py:155-160,339-341`; `test_hoisted_keys_are_counted_and_do_not_change_the_digest` (`:270`); `bench/metrics.py:417-418` |
+| A6 | Parse failures attributable | **pass** | `client.py:493-521` keeps `finish_reason`/`completion_tokens`; `turn.py:728` (`_parse_failure_detail` `:280`); the pre-existing `finish_reason == "length"` branch (`turn.py:702-720`, was dead on `main` because the client discarded it) now records `E_TRUNCATED`; `test_truncated_json_is_retried_with_the_larger_budget` (`:291`), `test_broken_json_at_stop_is_one_rejection` (`:310`); live B+S2 trace has 3 `E_TRUNCATED`, all recovered on attempt 2 |
+| A7 | Empty responses retried, then named | **pass** | `errors.py:73`; `turn.py:269-277,632-666`; `test_empty_response_is_retried_at_a_double_budget` (`:340`, budgets `[1600, 3200]`), `test_persistent_empty_response_is_E_EMPTY_RESPONSE_and_degrades_once` (`:353`); `E_EMPTY_RESPONSE = 0` in both fresh arms (test-only evidence, disclosed) |
+| A8 | Repair message actionable | **pass** | `_repair_instruction` `turn.py:293-310`; `action_field_names` `:223`/`_ACTION_FIELDS` `:71-77` derives from `model_fields`; `test_repair_prompt_names_the_pointer_and_the_action_fields` (`:371`) uses `WAIT` **and** `SPEAK_TO`; `SYSTEM_PROMPT`/`_structured_hint` byte-identical to `main` |
+| A9 | Repeat-dialogue gate wired and counted | **pass** | `_repeated_dialogue` `turn.py:430-455` (normalised exact + `DIALOGUE_SIMILARITY_THRESHOLD = 0.85`, window 5) called pre-commit at `:767`; 7 tests `:403-526`; **independent mutation**: wiring removed → 5 named tests fail (§2); traces show max in-window similarity 0.615, so `repetitions_blocked = 0` is honest |
+| A10 | Telemetry and degeneracy block | **pass** | `bench/metrics.py:240-317` (degeneracy), `:417-428` (hoists/repeats/`E_EMPTY_RESPONSE`/`truncated`/`repair_outcomes`), `:473`; `test_ab_metrics_reports_repair_outcomes_and_degeneracy` (`test_ab_metrics.py:536`); keys present in both arm summaries and `ab-summary.json` |
+| A11 | Fresh measurement | **pass** | §3.1–3.2: both arms 80/80, `dirty=false`, `reset_verified=true`, command + resolved model recorded, baseline not re-sampled, traces replay 80/80 with digests verified; measured tree == audited tree for `src/tests/bench` |
+| A12 | Honest reporting | **partial** | Numbers are accurate and independently reproduced; zero rationale-class rejections, every occurrent parse/empty failure classified, transport separate, degeneracy and `repetitions_blocked` reported, no `< 10 %` claim. **But the causal attribution is false** (§5): the thesis and `AUDIT_ANSWERS.md` §3.3 say the 17 hoists (2 `rationale`, 15 `dialogue`) explain the 6→0 rejection drop and the attempt-1 acceptance, whereas 15 of those hoists cannot affect validation and only 2 rationale hoists occurred |
+| A13 | Mechanical gate | **pass (documented artefacts)** | 308 + 45 + 6 tests green; ruff/mypy clean; `make audit` 2 fail / 1 warn / 8 info in the fresh worktree, `main` 0/0; both FAILs are the gitignored/untracked link targets, the WARN is the mandated `ch5.md` edit (§7) |
 
-Measurement summary (tracked `ab-summary.json`): A 38 turns / 16 degraded / 10 transport failures;
-B 25 / 1 / 1; B+S2 23 / 2 (both `E_STALE_SNAPSHOT`, ticks 61 and 71) / 0. Normalisation telemetry:
-`dropped_keys=0`, `extra_key_rejections=0`, `hoistable_rationale_rejections=0` in both fresh arms;
-the residual decision-level `rationale` class is 6 (B) / 3 (B+S2); `missing_dialogue_rejections=0`.
-The 2 `E_JSON_PARSE` B rejections are named, with tick 72 carrying both classes.
-
----
-
-## 5. Scope check
-
-`git diff main...HEAD` contains `src/**` (normaliser, telemetry, digest stamp, `resolve_model_id`),
-`tests/**`, `bench/**` (metrics/assembly), `benchmarks/results/**` (generated), `docs/thesis/ch5.md`,
-`AUDIT_ANSWERS.md`, `AUDIT_REPORT.md` and the previous gate commits. It does **not** contain
-`TASKS.md`, `BACKLOG.md`, `README.md` or the DOCX. No parked idea was implemented early. The
-`tick_engine.py` digest-stamp fix remains the one disclosed addition outside T1–T3; it is a
-trace-integrity/diagnostic fix required for A7, changes no decision/validation/prompt, and is
-covered by `tests/unit/test_tick_engine.py:40` (mutation confirmed in round 43).
+Measurement summary (tracked): `B_d20` 23 turns / 23 attempts / 0 multi-attempt / 0 strict schema
+repairs / 0 transport failures / 17 hoists / 0 repeats blocked / 0 `E_EMPTY_RESPONSE` / 0 truncated,
+`completed_tasks=1`, 123 events kept / 24 dropped, TTFT p50/p95 2806/6788 ms, tick mean 1590.5 ms;
+`B_d20_with_s2` 25 / 29 / 4 / **1** (`E_REF_UNKNOWN_NODE`) / 0 / 19 / 0 / 0 / 3 `E_TRUNCATED` (all
+recovered on attempt 2), 4 `E_STALE_SNAPSHOT` degraded turns, 120/27 events, TTFT 3366/8535 ms, tick
+mean 2596.2 ms. Degeneracy block: no verbatim duplicates, but 6-gram reuse **rises** (B 2.88 % →
+15.97 %, B+S2 3.89 % → 6.27 %) and opener diversity falls — reported, not claimed as improvement.
 
 ---
 
-## 6. Required architect/human actions (not implementation blockers)
+## 5. Blocker for this gate — A12 attribution (docs-only fix)
 
-1. **Reconcile the TASKS out-of-scope baseline clause.** D16 “Out of scope” literally requires
-   `git diff 4386cac..HEAD -- …/context_builder.py` to be empty and the prompt constants unchanged.
-   That cannot hold while arm A stays `4386cac`: the X2 prompt/context/1600-token changes are already
-   on `main`, and D16 changed none of them (`main..HEAD` empty). Replace the check with the D16
-   baseline (`main..HEAD`) and state that A→B is the combined X2+D16 effect, while the D16-only
-   comparison is `B_x2 → B_d16` (or authorise a prompt-controlled arm as a new gate). The
-   implementer cannot edit `TASKS.md`; the architect owns it. A `TASKS.md`-only change after this
-   audited commit is tolerated by `merge-gate`.
-2. **Rebuild the DOCX after merge** in the main checkout (`docs/thesis/DOCX_NOTES.md`). The `ch5.md`
-   correction makes the tracked DOCX stale (the `thesis` WARN); the `.pages` source is absent from
-   the worktree and the DOCX is outside the implementer/auditor write surface. Do this on `main`
-   after merge, not on the branch (a DOCX change after the audited commit is not in the merge-gate’s
-   allowed post-audit delta).
-3. **Optional documentation cleanup (do not change after this audit unless re-auditing).** The
-   historical `D16-R1` §3.5 “Honest reading” still says “B moves the schema-repair rate from 60.7 %
-   (17/28) to 29.2 % (7/24)”, which is the superseded mixed metric; the D16-R2 header and §7.2
-   supersede it and the current evidence is correct. If it is edited, the `AUDIT_ANSWERS.md` change
-   is outside the merge-gate’s allowed post-audit delta (README/AUDIT_REPORT/TASKS only), so either
-   accept the R2 supersede or re-audit. The `A_baseline` strict `schema_repairs: 0` /
-   `schema_repair_rate: 0.0` is accompanied by `unclassified_multi_attempt_turns: 17` and
-   `metric_definitions`; the thesis uses `—`. Optionally use `null`/`—` for A’s strict rate; not a
-   gate blocker.
-4. **README status row** was not changed here: the task instruction is to commit only
-   `AUDIT_REPORT.md`. A README-only change after this audited commit is tolerated by `merge-gate`;
-   the auditor can add the D16 row with the numbers/caveat from §4 in a follow-up.
+The measured numbers are right; the explanation attached to them is not.
+
+**Where**
+
+- `docs/thesis/ch5.md:209`: “…odrzucenia `E_SCHEMA_MISSING_FIELD` spadły z sześciu do zera,
+  **ponieważ** normalizator przenosi teraz `action.<TYPE>.rationale` i `action.<TYPE>.dialogue` na
+  poziom decyzji (17 przeniesień: 2 `rationale`, 15 `dialogue`).”
+- `docs/engineering/AUDIT_ANSWERS.md:2992-2995`: “…the normaliser hoisted 2 + 15 values in B … **instead
+  of rejecting them**. This is the direct behavioural reason for `schema_repairs = 0` in B; the 17
+  hoists are also why B accepts those turns on attempt 1.”
+
+**Why it is false**
+
+- Decision-level `dialogue` is **optional** (`domain/decision.py:230`), while `rationale` is required
+  (`:233`). A payload whose dialogue exists only inside `action.SPEAK_TO` was already valid in D16 —
+  confirmed by the D16 baseline metrics: `missing_fields = {"rationale": 6}`,
+  `missing_dialogue_rejections = 0`. Therefore the 15 dialogue hoists cannot have prevented any
+  rejection or repair attempt, in either arm.
+- Only **2** rationale hoists occurred in `B_d20` (3 in B+S2). That cannot account for six D16
+  `E_SCHEMA_MISSING_FIELD` rejections. If the hoist had been absent, at most 2 of the 23 fresh turns
+  would have become repairs (`schema_repairs` ≈ 2/23 ≈ 8.7 %), not 6. The remaining D16 rejections
+  have no counterpart in the fresh sample, which is also a different sample (23 turns vs 25) with
+  no prompt/model change.
+- The statement “the 17 hoists are also why B accepts those turns on attempt 1” is therefore
+  inaccurate for 15 of the 17 hoists; those turns would have been accepted on attempt 1 anyway.
+
+This is the same class of finding the D16 round-43 audit recorded as a PARTIAL (attribution), and
+the evidence contract A12 explicitly requires honest reporting. The remedy is a documentation
+correction, not a code or measurement change: the 6→0 observation may be stated as a fact about the
+sample (“no `E_SCHEMA_MISSING_FIELD` occurred in either fresh arm; 2 rationale values were hoisted”),
+but not as a causal consequence of the 17 hoists.
+
+---
+
+## 6. Scope check
+
+`git diff --name-only main...HEAD` contains: `src/**` (normaliser/repeat gate/`E_EMPTY_RESPONSE`/
+stream reason+usage, plus the bench-only scripted fixture), `tests/**`, `bench/metrics.py`,
+`bench/ab_external.py`, generated `benchmarks/results/**` + `benchmarks/evidence/**`,
+`docs/thesis/ch5.md` and `AUDIT_ANSWERS.md`. It does **not** contain `TASKS.md`, `BACKLOG.md`,
+`README.md`, the DOCX, `world/**`, `scripts/**`, `Makefile` or CI. No parked D15/D17/D18/D19 item was
+implemented. Two adjacent changes are disclosed and justified in the answers:
+
+- `src/socius_engine/simulation/scripted_inference.py` — deterministic per-agent dialogue cycle, no
+  randomness, first line per agent preserved; used only by the mock bench/evidence harnesses
+  (`cli/commands/bench.py`, `bench/evidence.py`), never by the A/B or the product turn path. It exists
+  because the new gate would otherwise degrade mock runs for a harness-authored repeat; the mock
+  artefacts were re-stamped accordingly (audit INFO `only docs/artefacts changed since`).
+- `test_x2_closeout.py:421-436` — payload fixture only; the missing-field diagnostic assertion is
+  unchanged and still exercised (value now absent at both levels).
+
+The D16 baseline summaries changed **additively** only (new D20 metric keys + degeneracy; the
+original values and `commit = d95d966`, `dirty=false` are untouched), so the baseline was not
+re-sampled or rewritten. The contract’s per-arm block is split across the same tracked
+`ab-summary.json` (provenance + full metrics under `B_d20`/`B_d20_with_s2`, the repair subset under
+`d20_repair.arms`); that is acceptable but worth noting for readers.
 
 ---
 
 ## 7. Environment/known artefacts — not findings
 
-- **`FAIL link` ×2** (`docs/thesis/README.md` → `praca … .pages`, `Architektura … .pdf`): both
-  targets are gitignored and exist only in the main checkout; the worktree has neither, so the
-  filesystem link check fails. `main` (`fa56693`) reports `0 fail, 0 warn` and resolves both. This
-  is the documented fresh-worktree artefact (TD-010), not a repository finding.
-- **`WARN thesis` (DOCX older than its sources):** real and expected — `docs/thesis/ch5.md` changed
-  in this gate. The rebuild is the architect/human hand-off in §6.2.
-- **Benchmark stamp:** rows are stamped `dc70a2aab87220e1dbde7691e0f2dd3d2bc35f9f`,
-  `dirty=False`; `git diff dc70a2a..HEAD -- src tests bench` is empty, so the stamp is valid. The
-  audit reports `only docs/artefacts changed since` for both CSVs (INFO).
+- **`FAIL link` ×2** (`docs/thesis/README.md` → `praca … .pages`, `Architektura … .pdf`): the
+  targets are gitignored/untracked and exist only in the main checkout, so a fresh worktree’s
+  filesystem link check fails. `main` reports `0 fail, 0 warn` because those ignored files are
+  present there. This is the documented fresh-worktree artefact (TD-010 / WORKFLOW), unchanged by
+  D20.
+- **`WARN thesis` (DOCX older than sources):** expected — `docs/thesis/ch5.md` changed. The DOCX is
+  outside the implementer/auditor write surface; rebuild it on `main` after merge
+  (`docs/thesis/DOCX_NOTES.md`).
+- **Benchmark stamp:** both CSVs stamped `0062d2dc…`, `dirty=False`; `git diff 0062d2d..HEAD -- src
+  tests bench` is empty, so the stamp is valid (the audit reports it as INFO).
+- The CI `audit` job runs `tools/audit_repo.py` on a fresh checkout, where the same two link FAILs
+  occur for the same pre-existing reason (TD-010), not because of this branch.
 
 ---
 
-## 8. Verdict
+## 8. Verdict and required remediation
 
-**PASS — ready for merge.** The round-43 blockers are remediated and independently verified:
-(B2) `schema_repairs` now requires a non-transport rejection and B+S2 is correctly
-`3/23 = 13.0 %` with tick 61 classified as parked D15 contention; (B3) the thesis and answers
-state 7 repair turns / 8 rejections with the tick-72 overlap; (B1) the summary and thesis now
-report the A→B delta as the combined X2+D16 effect and the D16-only comparison as
-`B_x2 22.7 % → B_d16 29.2 %` (28.0 % all turns), with “no improvement in this sample” and the
-single-seed caveat. A1–A9 hold on a clean tree; the only remaining actions are the architect’s
-`TASKS.md` baseline reconciliation and the post-merge DOCX rebuild, neither of which requires a
-code change. The auditor’s PASS is the only thing that closes D16.
+**PARTIAL — not ready for merge.** The technical gate is sound: T1–T5 are implemented, each with a
+test that fails when the behaviour is removed (independently mutated), the fresh arms are real,
+trace-replay-verified, provenance-complete and independently recomputed, and A1–A11 + A13 hold. The
+reason for PARTIAL is A12: the thesis (`ch5.md:209`) and `AUDIT_ANSWERS.md` §3.3 attribute the
+6→0 `E_SCHEMA_MISSING_FIELD` drop and the attempt-1 acceptance of the fresh B arm to 17 hoists, but
+15 of those hoists are validation-inert (decision-level `dialogue` is optional) and only 2 rationale
+hoists occurred. This is a reporting correction, not a code or measurement defect.
+
+Required remediation for this gate (docs only, no new scope, no re-measurement):
+
+1. `docs/thesis/ch5.md:209` — replace the causal “ponieważ … 17 przeniesień” clause with the measured
+   statement: no `E_SCHEMA_MISSING_FIELD` occurred in either fresh arm; the normaliser hoisted 2
+   `rationale` values in `B_d20` (3 in B+S2) and 15/16 `dialogue` values, and the dialogue hoists are
+   telemetry because decision-level `dialogue` is optional; the 6→0 difference is also a different
+   sample (23 vs 25 turns) and is not attributable to the hoist alone.
+2. `docs/engineering/AUDIT_ANSWERS.md:2988-2997` — same correction: remove “instead of rejecting
+   them” for dialogue and “the 17 hoists are also why B accepts those turns on attempt 1”; state the
+   upper bound that only the 2 rationale hoists can affect validation (at most 2/23).
+3. Re-run the unit/contract/e2e suite and `make audit` on the corrected tree, record the change in a
+   `D20-R2` answer, and request a re-audit. No `src`, `tests`, `bench`, artefact or stamp change is
+   needed; `AUDIT_ANSWERS.md` is allowed to change only because a re-audit follows.
+
+After that correction the gate can be PASS. The README status row was deliberately **not** updated
+(the gate has not passed; the auditor adds it only after a passing gate).
