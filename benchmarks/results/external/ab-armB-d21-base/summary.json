@@ -1,0 +1,230 @@
+{
+ "arm": "B_d21_base",
+ "commit": "39ea820a5e060eab3612c5f573399605a0ca23fe",
+ "dirty": false,
+ "command": "uv run python bench/ab_external.py --arm B_d21_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d21-base",
+ "timestamp": "2026-10-25T16:07:17.371627+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 240.2,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 21,
+  "turn_count": 21,
+  "degraded": 1,
+  "attempts": 22,
+  "repairs": 1,
+  "repair_rate": 0.0476,
+  "repair_rate_all_turns": 0.0476,
+  "multi_attempt_turns": 1,
+  "multi_attempt_rate": 0.0476,
+  "multi_attempt_rate_all_turns": 0.0476,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 0,
+  "schema_repair_rate": 0.0,
+  "schema_repair_rate_all_turns": 0.0,
+  "turns_without_transport": 21,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 15,
+  "hoisted_key_histogram": {
+   "action.rationale": 1,
+   "dialogue": 12,
+   "rationale": 2
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 1,
+  "repair_outcomes": {
+   "E_CYPHER_LEAK": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_TRUNCATED": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "stop": 21
+  },
+  "errors": {
+   "E_CYPHER_LEAK": 1,
+   "E_TRUNCATED": 1
+  },
+  "error_details": {
+   "E_CYPHER_LEAK [/rationale]": 1,
+   "provider stopped at max_tokens": 1
+  },
+  "missing_fields": {
+   "/rationale": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 1
+  },
+  "turn_errors": {
+   "E_CYPHER_LEAK": 1
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 1,
+   "SPEAK_TO": 12,
+   "WAIT": 6
+  },
+  "completed_tasks": 1,
+  "events_kept": 103,
+  "events_dropped": 0,
+  "context_tokens_mean": 608.7,
+  "context_tokens_max": 1190,
+  "truncated_turns": 1,
+  "ttft_p50_ms": 2947,
+  "ttft_p95_ms": 8062,
+  "tick_duration_ms_mean": 1520.0,
+  "tick_duration_ms_max": 20183,
+  "degeneracy": {
+   "utterances": 12,
+   "distinct_utterances": 12,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.4167,
+   "six_gram_reuse": {
+    "positions": 293,
+    "reused_positions": 8,
+    "reused_ratio": 0.0273,
+    "max_document_frequency": 2,
+    "top": "dziś kończymy temat bez świadków i"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {}
+   },
+   "mattr_50": 0.9354
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 46,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "Dobrze, Kael — ostatnie kufla odstawione, szynkwas czysty. Zejdźmy teraz za zaplecze, tak jak mówiliśmy: kilka słów bez świadków i sprawa przestanie wisieć. Nie chcę, żeby ktoś z gości usłyszał, o czym mówimy.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Dobrze, Barris — kończ i chodźmy za szynkwas, tam nikt nie zagląda. Pomówmy spokojnie o tym, co wisi między nami, i ustalmy, kiedy dług wróci do mnie. Bez świadków, jak chciałeś.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 58,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, sala już pusta — teraz kilka słów za szynkwasem, bez świadków. Nie wyjdę stąd bez ustalonego terminu: do końca najbliższych dwóch zmian dług ma wrócić do mnie, choćby w części. Mów, na co możesz się zgodzić.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Dobrze, Kael — mówmy cicho, za szynkwasem. Nie zaprzeczam już: dług jest i wisi nade mną. Zgadzam się na termin — do końca dwóch najbliższych zmian sprawa wróci do ciebie, choćby w części, a reszta zaraz po tym, jak odbiorę zapłatę za pracę tu w karczmie. Nie chcę, żebyś musiał mnie szukać ani pytać przy gościach. Ustalmy to tak i trzymajmy się tego.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 61,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 61,
+   "actor": "kael",
+   "target": null,
+   "summary": "task PARTIAL",
+   "kind": "task_update"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, umowa stoi: po dwóch najbliższych zmianach wracamy do sprawy, choćby w części, a reszta później. Dziś kończymy temat — bez świadków i bez niepotrzebnych słów.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "kael",
+   "target": null,
+   "summary": "Umowa stoi, Barris. Dziś kończymy temat — bez świadków i bez zbędnych słów. Reszta zgodnie z ustaleniem.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d21-base/trace.jsonl"
+}

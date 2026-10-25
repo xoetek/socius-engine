@@ -7,16 +7,17 @@ in a **fresh** output directory. The "before" arm is not re-sampled here: it is 
 baseline commit ``4386cac`` (see ``benchmarks/results/external/ab-summary.json``).
 
 Usage:
-    uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 \
-        --out benchmarks/results/external/ab-armB-d20
+    uv run python bench/ab_external.py --arm B_d21 --ticks 80 --seed 42 \
+        --capture-rejections --out benchmarks/results/external/ab-armB-d21
     uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 \
         --capture-rejections --out benchmarks/results/external/ab-armB-s2-d20
     uv run python bench/ab_external.py --assemble benchmarks/results/external
 
-The bare-run ``--out`` default is the current gate's arm (``ab-armB-d20``), so an unqualified run
+The bare-run ``--out`` default is the current gate's arm (``ab-armB-d21``), so an unqualified run
 can never overwrite a historical arm directory. The X2 arms (``ab-armB-final`` /
-``ab-armB-s2-final``) and the D16 arms (``ab-armB-d16`` / ``ab-armB-s2-d16``) stay tracked;
-``--assemble`` reads their summaries read-only and never rewrites them (D16-T4).
+``ab-armB-s2-final``), the D16 arms (``ab-armB-d16`` / ``ab-armB-s2-d16``) and the D20 arms
+(``ab-armB-d20`` / ``ab-armB-s2-d20``) stay tracked; ``--assemble`` reads their summaries read-only
+and never rewrites them (D16-T4).
 """
 
 from __future__ import annotations
@@ -86,6 +87,12 @@ ARM_B_D20_DIR = "ab-armB-d20"
 ARM_B_S2_D20_DIR = "ab-armB-s2-d20"
 ARM_B_D20_TRACE = f"benchmarks/results/external/{ARM_B_D20_DIR}/trace.jsonl"
 ARM_B_S2_D20_TRACE = f"benchmarks/results/external/{ARM_B_S2_D20_DIR}/trace.jsonl"
+# D21-T3/T4: the prompt-contract pair. The baseline is measured at the gate's initial HEAD (old
+# hint); the treatment is measured at the commit that removes `rationale` from the action shapes.
+ARM_B_D21_BASE_DIR = "ab-armB-d21-base"
+ARM_B_D21_DIR = "ab-armB-d21"
+ARM_B_D21_BASE_TRACE = f"benchmarks/results/external/{ARM_B_D21_BASE_DIR}/trace.jsonl"
+ARM_B_D21_TRACE = f"benchmarks/results/external/{ARM_B_D21_DIR}/trace.jsonl"
 X2_ARM_B_DIR = "ab-armB-final"
 X2_ARM_B_S2_DIR = "ab-armB-s2-final"
 X2_ARM_B_TRACE = f"benchmarks/results/external/{X2_ARM_B_DIR}/trace.jsonl"
@@ -349,7 +356,12 @@ def _restamp_trace(path: Path) -> int:
 
 
 def _trace_checks() -> dict[str, dict[str, Any]]:
-    """Verify every recorded digest in the A / D16 / D20 / X2 / postfix traces with the current code."""
+    """Verify every recorded digest in the A / D16 / D20 / D21 / X2 / postfix traces.
+
+    Each trace is replayed with the current code; a trace that is not present is reported as
+    ``available: False`` rather than skipped silently (the D21 treatment arm has no trace before
+    it is measured).
+    """
     from socius_engine.cli.commands.replay import replay_trace
 
     out: dict[str, dict[str, Any]] = {}
@@ -359,6 +371,8 @@ def _trace_checks() -> dict[str, dict[str, Any]]:
         ("B_d16_with_s2", ARM_B_S2_TRACE),
         ("B_d20", ARM_B_D20_TRACE),
         ("B_d20_with_s2", ARM_B_S2_D20_TRACE),
+        ("B_d21_base", ARM_B_D21_BASE_TRACE),
+        ("B_d21", ARM_B_D21_TRACE),
         ("B_x2", X2_ARM_B_TRACE),
         ("B_x2_with_s2", X2_ARM_B_S2_TRACE),
         ("postfix", POSTFIX_TRACE),
@@ -605,6 +619,57 @@ def _d20_arm_entry(block: dict[str, Any], source: str) -> dict[str, Any]:
     }
 
 
+def _d21_arm_entry(block: dict[str, Any], source: str) -> dict[str, Any]:
+    """One D21 arm for the ``d21_prompt_contract`` table (D21-T4).
+
+    Every field is read from the arm's own recorded block with a default, so an arm that has not
+    been measured yet assembles as zeros/empty instead of inventing a value: `dirty`,
+    `reset_verified` and `model_resolved` come from the block (``None`` when absent), the metric
+    numbers from ``metrics``. The source path makes each row traceable to the tracked artefact.
+    """
+    metrics: dict[str, Any] = block.get("metrics") or {}
+    return {
+        "arm": block.get("arm"),
+        "commit": block.get("commit") or None,
+        "dirty": block.get("dirty"),
+        "command": block.get("command", ""),
+        "source": source,
+        "trace": block.get("trace", ""),
+        "ticks_requested": block.get("ticks_requested", 0),
+        "ticks_completed": block.get("ticks_completed", 0),
+        "reset_verified": block.get("reset_verified"),
+        "model": block.get("model"),
+        "model_resolved": block.get("model_resolved"),
+        "turns": metrics.get("turns", 0),
+        "attempts": metrics.get("attempts", 0),
+        "multi_attempt_turns": metrics.get("multi_attempt_turns", 0),
+        "schema_repairs": metrics.get("schema_repairs", 0),
+        "schema_repair_rate": metrics.get("schema_repair_rate", 0.0),
+        "transport_failures": metrics.get("transport_failures", 0),
+        "E_EMPTY_RESPONSE": metrics.get("E_EMPTY_RESPONSE", 0),
+        "truncated": metrics.get("truncated", 0),
+        "errors": metrics.get("errors", {}),
+        "missing_fields": metrics.get("missing_fields", {}),
+        "decision_rationale_missing_rejections": metrics.get(
+            "decision_rationale_missing_rejections", 0
+        ),
+        "hoisted_keys": metrics.get("hoisted_keys", 0),
+        "hoisted_key_histogram": metrics.get("hoisted_key_histogram", {}),
+        "dropped_keys": metrics.get("dropped_keys", 0),
+        "repetitions_blocked": metrics.get("repetitions_blocked", 0),
+        "repair_outcomes": metrics.get("repair_outcomes", {}),
+        "degeneracy": metrics.get("degeneracy", {}),
+        "actions": metrics.get("actions", {}),
+        "completed_tasks": metrics.get("completed_tasks", 0),
+        "events_kept": metrics.get("events_kept", 0),
+        "events_dropped": metrics.get("events_dropped", 0),
+        "context_tokens_mean": metrics.get("context_tokens_mean", 0.0),
+        "context_tokens_max": metrics.get("context_tokens_max", 0),
+        "ttft_p50_ms": metrics.get("ttft_p50_ms", 0),
+        "ttft_p95_ms": metrics.get("ttft_p95_ms", 0),
+    }
+
+
 def _incremental_comparison(
     x2_b: dict[str, Any], x2_s2: dict[str, Any], arm_b: dict[str, Any], arm_s2: dict[str, Any]
 ) -> dict[str, Any]:
@@ -660,10 +725,17 @@ def _assemble(base: Path) -> dict[str, Any]:
     """
     previous = json.loads((base / "ab-summary.json").read_text(encoding="utf-8"))
     # Refresh the fresh arms from their own traces so their metric blocks cannot drift from the
-    # recorded evidence. The historical X2 summaries are never rewritten (D16-T4); the D16 and D20
-    # fresh arms are refreshed from their own traces, and a D20 arm that has not been measured yet
-    # simply assembles as an ``available: False`` placeholder.
-    for name in (ARM_B_DIR, ARM_B_S2_DIR, ARM_B_D20_DIR, ARM_B_S2_D20_DIR):
+    # recorded evidence. The historical X2 summaries are never rewritten (D16-T4); the D16, D20
+    # and D21 fresh arms are refreshed from their own traces, and an arm that has not been
+    # measured yet simply assembles as an ``available: False`` placeholder.
+    for name in (
+        ARM_B_DIR,
+        ARM_B_S2_DIR,
+        ARM_B_D20_DIR,
+        ARM_B_S2_D20_DIR,
+        ARM_B_D21_BASE_DIR,
+        ARM_B_D21_DIR,
+    ):
         summary_path = base / name / "summary.json"
         if summary_path.exists():
             _recompute_arm_metrics(summary_path)
@@ -676,6 +748,13 @@ def _assemble(base: Path) -> dict[str, Any]:
     )
     arm_s2_d20 = _arm_block(
         _read_json(base / ARM_B_S2_D20_DIR / "summary.json"), fallback_trace=ARM_B_S2_D20_TRACE
+    )
+    arm_b_d21_base = _arm_block(
+        _read_json(base / ARM_B_D21_BASE_DIR / "summary.json"),
+        fallback_trace=ARM_B_D21_BASE_TRACE,
+    )
+    arm_b_d21 = _arm_block(
+        _read_json(base / ARM_B_D21_DIR / "summary.json"), fallback_trace=ARM_B_D21_TRACE
     )
     x2_b = _historical_arm(base, X2_ARM_B_DIR, previous.get("B_x2"), X2_ARM_B_TRACE)
     x2_s2 = _historical_arm(base, X2_ARM_B_S2_DIR, previous.get("B_x2_with_s2"), X2_ARM_B_S2_TRACE)
@@ -713,6 +792,12 @@ def _assemble(base: Path) -> dict[str, Any]:
             # arm has not been measured yet (a bare ``--out`` run targets this directory).
             "arm_B_d20_commit": arm_b_d20.get("commit") or None,
             "arm_B_d20_dirty": arm_b_d20.get("dirty"),
+            # D21-T3: the prompt-contract pair's provenance, picked from its own blocks; ``None``
+            # until the arm is measured (a bare ``--out`` run targets the treatment directory).
+            "arm_B_d21_base_commit": arm_b_d21_base.get("commit") or None,
+            "arm_B_d21_base_dirty": arm_b_d21_base.get("dirty"),
+            "arm_B_d21_commit": arm_b_d21.get("commit") or None,
+            "arm_B_d21_dirty": arm_b_d21.get("dirty"),
         },
         "A_baseline": {
             "arm": "A",
@@ -766,6 +851,8 @@ def _assemble(base: Path) -> dict[str, Any]:
         "B_d16_with_s2": arm_s2,
         "B_d20": arm_b_d20,
         "B_d20_with_s2": arm_s2_d20,
+        "B_d21_base": arm_b_d21_base,
+        "B_d21": arm_b_d21,
         "B_x2": x2_b,
         "B_x2_with_s2": x2_s2,
         "d16_normalisation": {
@@ -898,6 +985,57 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "seed, one provider: the numbers are reported, not generalised."
             ),
         },
+        # D21-T3/T4: the prompt-contract pair. The baseline is the gate's initial HEAD (old hint);
+        # the treatment is the commit that advertised `rationale` once. Every number is read from
+        # the arm blocks, so an unmeasured arm assembles as zeros and the report says so.
+        "d21_prompt_contract": {
+            "gate": "D21",
+            "hypothesis": (
+                "advertising the decision-level `rationale` once (removing it from the six action "
+                "shapes) removes the measured ambiguity: the treatment's "
+                "hoisted_key_histogram.rationale is expected to be 0"
+            ),
+            "arms": {
+                "B_d21_base": _d21_arm_entry(
+                    arm_b_d21_base,
+                    f"benchmarks/results/external/{ARM_B_D21_BASE_DIR}/summary.json",
+                ),
+                "B_d21": _d21_arm_entry(
+                    arm_b_d21, f"benchmarks/results/external/{ARM_B_D21_DIR}/summary.json"
+                ),
+            },
+            "metric_definitions": {
+                "hoisted_key_histogram.rationale": (
+                    "turns where the decision-level rationale was absent/empty and the value was "
+                    "copied up from action.<TYPE>.rationale (D20-T1); A4: zero in the treatment, "
+                    "else the hypothesis is refuted on this model"
+                ),
+                "schema_repairs": (
+                    "turns with attempts>1 AND a non-transport rejection "
+                    "(E_TRUNCATED/E_EMPTY_RESPONSE excluded); A5: treatment <= base"
+                ),
+                "truncated": (
+                    "turns carrying E_TRUNCATED (provider output cut), not context truncation"
+                ),
+                "transport_failures": (
+                    "provider/transport failures, reported separately from repairs"
+                ),
+                "degeneracy": (
+                    "read-only diagnostics from the committed SPEAK_TO dialogue (verbatim "
+                    "duplicates, opener diversity, 6-gram reuse, engine-vocabulary leakage, "
+                    "MATTR-50); A6: reported next to the base arm, never claimed as an improvement"
+                ),
+            },
+            "note": (
+                "One variable: the six action-shape lines in `_structured_hint`; `SYSTEM_PROMPT` "
+                "and the context builder are byte-identical. The gate reports the measured "
+                "base->treatment delta and its direction only: zero rationale hoists is a "
+                "mechanism claim, not a quality claim, and no `< 10 %` improvement is claimed. An "
+                "unmeasured arm assembles as `available: false` (top-level block) and zeros here, "
+                "never fabricated. Single seed, one provider: the numbers are reported, not "
+                "generalised."
+            ),
+        },
         "s2_contention": {
             "stale_snapshot": (x2_s2["metrics"] or {}).get("stale_snapshot", 0),
             "degraded_reasons": (x2_s2["metrics"] or {}).get("degraded_reasons", {}),
@@ -1012,7 +1150,7 @@ def main() -> None:
         "--context-tokens", type=int, default=1200, help="S1 context budget (A/B uses 1 200)."
     )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out", default=f"benchmarks/results/external/{ARM_B_D20_DIR}")
+    parser.add_argument("--out", default=f"benchmarks/results/external/{ARM_B_D21_DIR}")
     parser.add_argument("--pause", type=float, default=1.5, help="Seconds between ticks.")
     parser.add_argument(
         "--ttft-deadline-ms",

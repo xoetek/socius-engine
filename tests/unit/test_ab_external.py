@@ -16,6 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from bench import ab_external
 from bench.ab_external import (
     ARM_B_D20_DIR,
+    ARM_B_D21_BASE_DIR,
+    ARM_B_D21_DIR,
     ARM_B_DIR,
     ARM_B_S2_D20_DIR,
     ARM_B_S2_DIR,
@@ -165,6 +167,8 @@ def _patch_traces(monkeypatch: pytest.MonkeyPatch, *, arm_a: Path, missing: Path
         "ARM_B_S2_TRACE",
         "ARM_B_D20_TRACE",
         "ARM_B_S2_D20_TRACE",
+        "ARM_B_D21_BASE_TRACE",
+        "ARM_B_D21_TRACE",
         "X2_ARM_B_TRACE",
         "X2_ARM_B_S2_TRACE",
         "POSTFIX_TRACE",
@@ -587,3 +591,124 @@ def test_recorded_d20_arm_appears_with_telemetry_and_degeneracy(
         ]
         == 1
     )
+
+
+# --- D21-T3/T4: the prompt-contract pair -----------------------------------------------------
+
+
+def _d21_trace_record(session_id: str) -> dict[str, Any]:
+    """A D21 record whose hoist is the action-only `rationale` (the D20-T1 mechanism, A4).
+
+    ``_d20_trace_record`` records ``action.rationale``; the D21 treatment question is the bare
+    decision-level `rationale` key, so the histogram is written as ``{"rationale": 1}`` and the
+    digest is re-stamped against the edited report.
+    """
+    record = _d20_trace_record(session_id)
+    record["agents"][0]["hoisted_key_histogram"] = {"rationale": 1}
+    record["recorded_digest"] = TickReport.model_validate(record).deterministic_digest()
+    return record
+
+
+def test_d21_arms_assemble_as_placeholders_when_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D21-T3/T4: a bare run targets the treatment directory, and an unmeasured arm is a placeholder."""
+    shared_trace = tmp_path / "trace.jsonl"
+    shared_trace.write_text(json.dumps(_trace_record("d21-absent")) + "\n", encoding="utf-8")
+    _patch_traces(monkeypatch, arm_a=shared_trace, missing=tmp_path / "missing.jsonl")
+    base = tmp_path / "base"
+    _write_arm_base(base, shared_trace)
+
+    summary = _assemble(base)
+
+    for key in ("B_d21_base", "B_d21"):
+        assert summary[key]["available"] is False
+        assert summary[key]["arm"] is None
+        assert summary[key]["metrics"] == {}
+    assert summary["config"]["arm_B_d21_commit"] is None
+    assert summary["config"]["arm_B_d21_base_commit"] is None
+
+    # The pair is still assembled, with zeros and empty blocks instead of an invented number.
+    d21 = summary["d21_prompt_contract"]
+    assert d21["gate"] == "D21"
+    assert set(d21["arms"]) == {"B_d21_base", "B_d21"}
+    treatment = d21["arms"]["B_d21"]
+    assert treatment["hoisted_key_histogram"] == {}
+    assert treatment["schema_repairs"] == 0
+    assert treatment["errors"] == {}
+    assert treatment["degeneracy"] == {}
+    assert treatment["arm"] is None
+    assert treatment["commit"] is None
+    assert treatment["source"].endswith(f"{ARM_B_D21_DIR}/summary.json")
+    baseline = d21["arms"]["B_d21_base"]
+    assert baseline["source"].endswith(f"{ARM_B_D21_BASE_DIR}/summary.json")
+    assert baseline["hoisted_key_histogram"] == {}
+    # The report states the mechanism claim, never a quality claim.
+    assert "mechanism claim" in d21["note"]
+    assert "Single seed" in d21["note"]
+    assert "hypothesis" in d21
+    assert "A4" in d21["metric_definitions"]["hoisted_key_histogram.rationale"]
+
+
+def test_recorded_d21_arm_is_reported_with_rationale_hoists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D21-T4: a measured treatment arm surfaces its own numbers, refreshed from its own trace."""
+    shared_trace = tmp_path / "trace.jsonl"
+    shared_trace.write_text(json.dumps(_trace_record("d21")) + "\n", encoding="utf-8")
+    d21_trace = tmp_path / "d21-trace.jsonl"
+    d21_trace.write_text(json.dumps(_d21_trace_record("d21-arm")) + "\n", encoding="utf-8")
+    _patch_traces(monkeypatch, arm_a=shared_trace, missing=tmp_path / "missing.jsonl")
+    base = tmp_path / "base"
+    _write_arm_base(base, shared_trace)
+    # The historical X2 arms are present (read-only) so the second assemble reads the same inputs
+    # as the first: an absent arm assembles as a placeholder on run one only.
+    _write_x2_arm(base, X2_ARM_B_DIR, "B")
+    _write_x2_arm(base, X2_ARM_B_S2_DIR, "B+S2")
+    _write_d20_arm(base, ARM_B_D21_DIR, "B_d21", d21_trace, "3" * 40)
+
+    summary = _assemble(base)
+
+    # The measured arm appears as a real block (refreshed from the trace, not the stale metrics).
+    block = summary["B_d21"]
+    assert block["arm"] == "B_d21"
+    assert block["commit"] == "3" * 40
+    assert block["dirty"] is False
+    assert block["metrics"] != {"stale": True}
+    assert summary["B_d21_base"]["available"] is False
+    assert summary["config"]["arm_B_d21_commit"] == "3" * 40
+    assert summary["config"]["arm_B_d21_dirty"] is False
+
+    measured = summary["d21_prompt_contract"]["arms"]["B_d21"]
+    assert measured["arm"] == "B_d21"
+    assert measured["commit"] == "3" * 40
+    assert measured["dirty"] is False
+    assert measured["command"] == f"run {ARM_B_D21_DIR}"
+    assert measured["trace"] == str(d21_trace)
+    assert measured["source"].endswith(f"{ARM_B_D21_DIR}/summary.json")
+    assert measured["model"] == "deepseek-flash"
+    assert measured["model_resolved"] == {
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek-V4.1-Flash",
+    }
+    assert measured["reset_verified"] is True
+    assert measured["ticks_completed"] == 1
+    # The numbers come from the arm's own trace, never from a hardcoded default.
+    assert measured["hoisted_keys"] == 1
+    assert measured["hoisted_key_histogram"] == {"rationale": 1}
+    assert measured["schema_repairs"] == 1
+    assert measured["multi_attempt_turns"] == 1
+    assert measured["attempts"] == 2
+    assert measured["errors"] == {"E_REPEATED_DIALOGUE": 1}
+    assert measured["actions"] == {"SPEAK_TO": 1}
+    assert measured["degeneracy"]["utterances"] == 1
+    assert measured["repair_outcomes"] == {
+        "E_REPEATED_DIALOGUE": {"recovered": 1, "recovered_on_attempt_2": 1, "degraded": 0}
+    }
+    # The unmeasured baseline stays a placeholder row inside the same table.
+    assert summary["d21_prompt_contract"]["arms"]["B_d21_base"]["commit"] is None
+
+    # Deterministic: a second assemble is byte-identical (no timestamp added).
+    before = (base / "ab-summary.json").read_bytes()
+    _assemble(base)
+    assert (base / "ab-summary.json").read_bytes() == before
