@@ -2,11 +2,12 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D16 — decision-envelope
-normalisation and a fresh A/B**. **D16 was promoted out of this file on 2026-10-23** (see its section
-below, kept for provenance); nothing else here is part of D16. Do not write code, migrations, prompts,
-tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one into
-`docs/engineering/TASKS.md` with explicit acceptance tests.
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D21 — prompt-contract
+clarity (`rationale` advertised once)**. **D16** (promoted 2026-10-23, accepted Round 44, merged
+`99ef2b2`) and **D20** (promoted 2026-10-23, accepted Round 46, merged `a4c1d2a`) are closed; their
+sections below are kept for provenance only. Nothing else here is part of D21. Do not write code,
+migrations, prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect
+promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
@@ -63,7 +64,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 1 | ~~**D16** residual repairs~~ | — | narrows | **PROMOTED 2026-10-23 — see `TASKS.md` D16 (active).** Released when the final-tree rerun failed on exactly the deferred shapes. |
 | 2 | **D18** off-stage agents | T1 | neutral | Biggest visible product defect: 2 of 3 agents idle, Marta speaks 0 lines in every trace. Blocked only on a policy decision (option 3 is a fixture change). |
 | 3 | **D15** S2/agent contention | T1 | narrows (ordering) | S2-on quality loss (3 stale + 2 cypher-leak degraded turns, Kael nearly silent). Needs an ordering/visibility rule first, and the counter fixed. |
-| 4 | **D19** dialogue degeneracy | T1 | neutral → narrows | Cheap and read-only at first; prevents a quality ceiling (34/48 stock-phrase reuse in the older run). Any control must be re-measured on the A/B design. |
+| 4 | **D19** dialogue degeneracy | T1 | neutral → narrows | Measure+bound halves **delivered by D20** (metric block in `bench/metrics.py`, repeat gate wired in `turn.py`). What remains is **D21-a** recalibration and **D22** prompt-level variety: the gate as specified never fires (see the D21-a section). |
 | 5 | **D3** typed world effects | T2 | extends (validated) | Without effects a “delivery” task cannot complete and ownership cannot change; foundation for D4/D12/D13. |
 | 6 | **D4** economy / debt settlement | T2 | extends | Makes the flagship Kael–Barris thread resolvable (the debt can only be talked about today). Depends on D3. |
 | 7 | **D11** log-based reproducibility | T2 | rewrites (wording) | Cheap doc/decision item that must precede any deliberate widening of nondeterminism (D2/D8), or the claims drift. |
@@ -79,7 +80,12 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 17 | **D9** multiple frontends | T4 | extends | Requires D7/D8 settled; new transport and authority surface. |
 | 18 | **D10** fine-tuning | T4 | neutral | Independent of the core; gated on budget/hardware and on a decision to change inference claims. |
 | 19 | **D6** coordinates / 3D | T4 | neutral | Explicitly not a thesis deliverable; needs D5 and a real adapter contract. |
-| 4 | ~~**D20** required-field omission~~ | T1 | narrows | **PROMOTED 2026-10-23 — see `TASKS.md` D20 (active).** Evidence corrected the idea: hoist action→decision, do not relax the contract. T4/T5 also take the measure+bound halves of D19. |
+| — | ~~**D20** required-field omission~~ | — | narrows | **CLOSED** — accepted Round 46, merged `a4c1d2a`. Evidence corrected the idea (hoist action→decision, do not relax the contract). Its own residual finding is now **D21**. |
+| — | ~~**D16** residual repairs~~ | — | narrows | **CLOSED** — accepted Round 44, merged `99ef2b2`; no measured repair-rate improvement. |
+| 1 | **D21-a** repeat-gate recalibration | T1 | narrows | The wired gate is measured **inert**: window 5 ticks vs a 12–14-tick loop period, threshold 0.85 vs observed 0.615–0.746. Cheap, but it needs a policy decision (what may be blocked). |
+| 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
+| 3 | **D23** settleable debt (world affordance) | T2 | extends | The 12-tick negotiation loop is an artefact of a debt no action can settle (no coin `Item`, `gold` immutable). Absorbs the old **D4** question and is the only fix that changes what can happen, not what is said. |
+| — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
 
 ---
 
@@ -539,6 +545,91 @@ deterministic engine rule rather than a model request.
   adapter bullet, §3.1 principle 2), `docs/engineering/architecture/part2-orchestrator.md` (§1.3, §4.7
   step 5, test matrix), `docs/guides/RUN_GUIDE.md` (replay comment), `docs/thesis/ch3.md` §3.4,
   `docs/thesis/ch5.md` §5.1.
+
+---
+
+## D21-a — Repeat-gate recalibration (policy, not code)
+
+**Parked 2026-10-25, from D20's own measurement.** D20-T4 wired the existing `_repeated_dialogue`
+policy and counted `repetitions_blocked`. It is wired, tested and mutated, and it **never fires**:
+
+- `_REPEAT_WINDOW_TICKS = 5` (`orchestrator/turn.py:65`) but consecutive utterances by the same agent
+  are **12–14 ticks** apart in every measured arm (the activation cadence, not the model).
+- `DIALOGUE_SIMILARITY_THRESHOLD = 0.85` (`turn.py:66`) but the real loops score **0.615–0.746**
+  (`B_d20`: barris restates „rozliczenie nie jest w moich rękach” at t47/t59/t71 at 0.746; the worst
+  historical pair in the older run is 0.937).
+
+So the gate as specified cannot bound the degeneracy that is actually present, and `repetitions_blocked
+= 0` in every arm is a calibration fact, not an absence of loops.
+
+**Idea:** widen the window to ≥ 15 ticks and set the threshold in the 0.60–0.70 band, with tests
+pinning three cases — the older run's 0.937 pair blocked, `B_d20`'s 0.746 pair blocked, and kael's
+t64/t67/t70 escalation (7 ticks apart, same demand, new tick number) **not** blocked.
+
+**Why parked:** it *raises* the repair count by design, it changes what the engine may refuse, and it
+must be measured on an arm whose baseline is fresh — the same reason D20 forbade it mid-gate.
+
+**Prerequisites:** D21 closed (so the prompt variable is settled first); a decision on whether a
+blocked line may cost a repair attempt at all.
+
+**Boundary:** a bounded control, not a quality claim. It must not become an LLM-judged prose score.
+
+---
+
+## D22 — Dialogue brevity and variety (prompt-side)
+
+**Parked 2026-10-25.** Measured in the D20 arms: nothing in `SYSTEM_PROMPT` (`turn.py:101-110`) or
+`_structured_hint` bounds an utterance, `dialogue` allows 1 200 chars and `rationale` 600
+(`domain/decision.py:230,233`), and the measured lines run 300–500 chars. Consequences already in the
+traces: 3 `E_TRUNCATED` in `B_d20_with_s2`; `context_tokens_max` 1 195 of a 1 200 budget with only
+**7 events** visible per turn, so long lines crowd out dialogue history.
+
+**Idea:** one clause capping `dialogue` to a single sentence plus an explicit "do not restate what you
+already said" rule, measured on its own fresh baseline arm.
+
+**Prediction (falsifiable):** `six_gram_reuse` and `truncated` fall, events kept per turn rises, TTFT
+falls. If reuse stays above 10 %, the hypothesis is wrong and the cause is scenario-side (D23).
+
+**Why parked:** it is a second prompt variable; it must not share an arm with D21, or neither effect is
+attributable. It also interacts with the `E_TRUNCATED` retry budget.
+
+**Prerequisites:** D21 closed. **Boundary:** a mechanism claim (fewer repeats, less truncation), never a
+prose-quality claim.
+
+---
+
+## D23 — A settleable debt (world affordance)
+
+**Parked 2026-10-25, from reading the traces.** The flagship Kael–Barris thread cannot be resolved by any
+action: `world/demo_v1.json` declares `f_seed_debt` (20 grzywien) and `t_seed_debt` (`due_tick: 60`),
+but the world's items are `i_noz` and `i_list` — there is **no coin item**, `gold` is an agent property
+with no mutating action, `INTERACT_WITH/GIVE` needs a `target_object_id`, and `SYSTEM_PROMPT` explicitly
+forbids promising a transfer (`turn.py:108-110`). The agent is therefore asked to pursue an obligation,
+told never to settle it, and renegotiates forever — the 12–14-tick loop and the reused payment excuses in
+the D20 traces are that contradiction, not a memory defect (the prior utterance is visible: 7 events
+kept).
+
+**Idea (smallest version first):** add a coin `Item` the debt can be handed over with, or make `gold`
+transferable through `INTERACT_WITH`; alternatively drop `due_tick` from `t_seed_debt` so failure is not
+forced.
+
+**Why parked:** it is a world/feature change, not a prompt or policy tweak; it invalidates every
+dialogue baseline and needs its own acceptance (task completion, debt fact mutated, loop broken).
+
+**Prerequisites:** a decision that typed world effects / an economy are in scope for the thesis (this
+absorbs the old **D4** item). **Boundary:** it changes what agents *can do*; it must not be smuggled in
+as a "prompt fix".
+
+---
+
+## cleanup-D20 — not opened (housekeeping)
+
+**Recorded 2026-10-25 at merge time.** The D20 gate was merged (`a4c1d2a`) without a `cleanup-d20`
+worktree, by explicit human decision. The `.worktrees/d20-repair` worktree is retained so the raw
+gitignored traces stay replayable, and copies were preserved in `traces/d20/` (main checkout,
+untracked). Two consequences stay open and are cheap to do later: the D20 `README.md` status row is
+still missing (auditor-owned), and `TECH_DEBT.md` / `CLEANUP_ANSWERS.md` citations that pointed at the
+D20 heading now resolve into `archive/TASKS-HISTORY.md`.
 
 ---
 

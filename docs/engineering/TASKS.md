@@ -4,143 +4,123 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). **X2 is accepted (Round 41), merged at `5b49a3e` (post-merge re-check Round 42, now retired as a rule).** **cleanup-X2 is accepted and merged at `79374c5`.** **Active gate: D16 — decision-envelope normalisation and a fresh, attributable A/B.** Optional post-submission extension: **X1 — external provider experiment**. M9/M8… are archived. **D16 round labels:** number answers `D16-R1`, `D16-R2`, … in `AUDIT_ANSWERS.md`; the plain `Round N` namespace is shared by the auditor and already reached 42, so it must not be reused.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection is accepted (Round 31, `4386cac`). X2 accepted (Round 41, merged `5b49a3e`); cleanup-X2 accepted (merged `79374c5`); **D16 accepted (Round 44, merged `99ef2b2`) — no measured repair-rate improvement**; **D20 accepted (Round 46, merged `a4c1d2a`) — repair classes classified, repeat gate wired, degeneracy measured as non-improving** (full record in `archive/TASKS-HISTORY.md`). Optional post-submission extension: **X1 — external provider experiment**. **Active gate: D21 — prompt-contract clarity (`rationale` advertised once).** **D21 round labels:** number answers `D21-R1`, `D21-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
-Gate: D20
-Worktree: .worktrees/d20-repair
-Branch: feature/d20-repair
+Gate: D21
+Worktree: .worktrees/d21-prompt-contract
+Branch: feature/d21-prompt-contract
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d20-repair (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
-Baseline: `main` at the D20 gate commit; the read-only baseline arm is `B_d16` (D16, Round 44)
+Evidence root: .worktrees/d21-prompt-contract (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
+Lifecycle: planned
+Baseline: **`B_d21_base`, a fresh run in the same window at the worktree's initial HEAD** (D20/D16 arms are code-history baselines, not prompt baselines)
 
 ---
 
-# D20 (active) — technical soundness: repair rate and dialogue degeneracy
+# D21 (active) — prompt-contract clarity: advertise `rationale` once
 
-D16 shipped a normaliser and a metric split, and measured **no repair-rate improvement** (22.7 % →
-29.2 % of comparable turns). It did leave a diagnosis: 6 of 8 rejections are a missing **decision-level**
-`rationale` while `action.<TYPE>.rationale` is present, 2 are `E_JSON_PARSE` on a value cut mid-string,
-and one turn degraded on an empty provider response. Separately, the older traces show a degeneracy
-problem (34/48 utterances reusing a stock phrase) that the engine has a gate for but never wired.
+D20 fixed the *symptom* of an ambiguous prompt. This gate tests the *cause* with one variable and one
+counter that already exists. No new features, no world changes, no prompt rewrite — one hint block.
 
-This gate fixes the technical surface **before any new feature**: no world effects, no new agency, no
-narration powers. Four code changes, each with its own counter, and one re-measurement.
+## Why this gate exists (measured)
 
-## Where this gate starts (measured)
+`_structured_hint` (`orchestrator/turn.py:529-560`) is concatenated to `SYSTEM_PROMPT` whenever the
+provider cannot enforce a schema (`deepseek-flash`: `json_schema=False`, `json_object=True`). It shows
+`rationale` **twice**:
 
-From `benchmarks/results/external/ab-armB-d16/trace.jsonl` (25 turns, 7 repair turns, 8 rejections):
+```text
+{"…","action":<AKCJA>,"rationale":"<powod>"}            ← decision level (required)
+WAIT:     {"type":"WAIT","duration_ticks":1,"rationale":"..."}   ← action level (also a real field)
+SPEAK_TO: {"type":"SPEAK_TO",…,"rationale":"..."}        ← action level
+```
 
-| Turn | Agent | Action | Rejections |
-|---|---|---|---|
-| t12 | barris | `SPEAK_TO` | `E_SCHEMA_MISSING_FIELD: Field required [rationale]` |
-| t15 | kael | `SPEAK_TO` | `E_SCHEMA_MISSING_FIELD: Field required [rationale]` |
-| t15 | marta | `WAIT` | `E_SCHEMA_MISSING_FIELD: Field required [rationale]` |
-| t45 | marta | `WAIT` | `E_SCHEMA_MISSING_FIELD: Field required [rationale]` |
-| t61 | kael | `SPEAK_TO` | `E_JSON_PARSE: Unterminated string at line 1 column 39` |
-| t64 | kael | `SPEAK_TO` | `E_SCHEMA_MISSING_FIELD: Field required [rationale]` |
-| t72 | barris | `SPEAK_TO` | both classes in one turn (`attempts=3`) |
-| t59 | barris | `WAIT` | `InferenceClientError: RetryableError: empty response` (transport, degraded) |
+Only the decision level is required (`domain/decision.py:233`, `min_length=1`); `action.<TYPE>.rationale`
+is a separate field of each action model. A model reading the hint has two legitimate places for one
+required string, and D16 measured it choosing the action level in **6 of 6** `E_SCHEMA_MISSING_FIELD
+[rationale]` rejections. D20 then hoisted the value in code (`turn.py:197-205`) and its telemetry
+records the residual ambiguity rate: `hoisted_key_histogram.rationale` = **2 / 23** turns in `B_d20`
+and **3 / 25** in `B_d20_with_s2`.
 
-`/rationale` is the **decision-level** pointer; the thesis records that `action.rationale` was filled in
-all 6 cases (`docs/thesis/ch5.md:161-162`, 6/6 in B, 3/3 in B+S2). D16 hoists only decision → action and
-reported `hoistable_rationale_rejections = 0`: it looked the wrong way. The two `E_JSON_PARSE` payloads
-are cut mid-string (truncation-shaped), but the rejection record does not say why. Degeneracy evidence:
-`traces/demo-42/trace.jsonl` repeats a stock 6-gram in 34/48 utterances (21 × “jeszcze dziś idę ze
-księgami do starszyzny”); `orchestrator/turn.py:317 _repeated_dialogue` and
-`ErrorCode.E_REPEATED_DIALOGUE` exist but are never called (TD-011).
+`SYSTEM_PROMPT` (`turn.py:101-110`) never names `rationale`, and `context_builder.py` does not either —
+so the hint block is the **only** prompt text that can be responsible, and the single variable of this
+gate.
 
-**Promoted from BACKLOG D20/D19 with corrections.** The parked D20 idea proposed making `rationale`
-optional; the evidence says the value exists one level down, so relaxing the contract would remove a
-justification from the audit trail for nothing. The parked D19 idea proposed measuring degeneracy;
-this gate also *acts* on it with the gate that already exists.
+The programme-level motivation, stated honestly: the only large move in repair rate came with a prompt
+rewrite (**A → B: 60.7 % → 29.2 %**), while three gates with a frozen prompt produced none
+(D16: 22.7 % → 29.2 %; D20: 29.2 % → 0 % on a different sample; B+S2: 17.4 % → 16.0 %). A → B is
+confounded (`MAX_DECISION_TOKENS` 700 → 1600, X2 context rewrite, normaliser). This gate does not
+inherit that claim; it isolates **one** prompt variable and measures it.
 
-## D20-T1. Hoist in both directions (pure, value-preserving)
+## D21-T1. The hint advertises `rationale` exactly once
 
-In `orchestrator/turn.py` (the D16 normaliser, `normalise_decision_payload` and helpers):
+In `orchestrator/turn.py::_structured_hint`:
 
-1. keep the existing **decision → action** hoist for `rationale`/`dialogue`;
-2. add **action → decision**: when decision-level `rationale` is absent/empty and
-   `action.<TYPE>.rationale` is a non-empty string, copy it up; likewise `dialogue` for `SPEAK_TO`;
-3. one pass, idempotent, never overwrite a present value, never invent (both absent → same rejection);
-4. record it in the D16 telemetry channel (`hoisted_keys` count + histogram, digest-excluded).
+1. keep the decision-level `"rationale":"<powod>"` in the envelope line;
+2. remove `rationale` from every action shape in the hint;
+3. every action shape must still list the fields its model requires (WAIT `duration_ticks`; SPEAK_TO
+   `target_agent_id`, `dialogue`, `tone`; MOVE_TO `target_location_id`; INTERACT_WITH
+   `target_object_id`, `verb`; BEGIN_TASK/COMPLETE_TASK `task_id`, plus `outcome`), so no other field
+   loses its only instruction;
+4. the wording rules stay: identifiers from the context only, no fields outside the contract, tick-only
+   time, `BEGIN_TASK` only for `open` tasks, and the existing "no transfers" clause.
 
-## D20-T2. Classify the parse/empty failures instead of guessing
+`SYSTEM_PROMPT`, `_structured_hint`'s trigger condition and `context_builder.py` stay **byte-identical**
+except for the removals in (2). This is a hint edit, not a prompt redesign.
 
-- Put `finish_reason` and `completion_tokens` (when known) into the `E_JSON_PARSE` rejection detail.
-- `finish_reason == "length"` → the existing truncation path retries at the larger decision budget and
-  records `E_TRUNCATED`, not `E_JSON_PARSE`.
-- **Empty content** (`RetryableError: empty response`, t59) → retry once at **2× the decision budget**
-  in the same turn; if it is still empty, record a new `ErrorCode.E_EMPTY_RESPONSE` instead of a generic
-  `InferenceClientError`, and degrade once (adding the code is not a contract relaxation: no action or
-  field changes). Reasoning models can spend the whole budget before emitting a
-  token; today that looks like a network failure.
-- `finish_reason` `stop`/absent with broken JSON → one `E_JSON_PARSE`, no extra retry.
+## D21-T2. A test pins the invariant and the safety net
 
-## D20-T3. Make the repair message actionable
+`tests/unit/test_d21_prompt_contract.py`:
 
-On a validation failure the repair prompt currently repeats the error code and a generic hint. Add the
-offending **JSON pointer** and the **field list of the requested action type** (from the same models
-that generate the JSON schema — not hand-written), so the second attempt has a target. This is the
-repair message, **not** `SYSTEM_PROMPT`/`_structured_hint`, which stay byte-identical.
+- exactly one occurrence of the string `rationale` as a JSON key in the assembled hint (decision level);
+- each of the six action shapes carries its required fields and no `rationale`;
+- a payload with `rationale` **only** inside the action still validates (the D20 hoist is not removed
+  and must keep working);
+- a payload with `rationale` nowhere is still rejected with `E_SCHEMA_MISSING_FIELD` (no relaxation);
+- removing the edit makes at least one named test fail (report the mutation).
 
-## D20-T4. Wire the repeat-dialogue gate (degeneracy)
+## D21-T3. Two arms, one window, one variable
 
-- Call the existing `_repeated_dialogue` policy before commit for `SPEAK_TO`.
-- Exact repeat within 5 ticks stays blocked; add normalisation (casefold, collapse whitespace, strip
-  punctuation) so “Barris, dość” and “barris dość!” are one phrase, and a deterministic similarity
-  threshold for near-duplicates of the agent's own last utterance (constant in code, test-pinned).
-- On a hit: reject with `E_REPEATED_DIALOGUE` + a repair hint (“you already said this — say something
-  new or act”), allow the normal repair budget, and count `repetitions_blocked`.
-- This can *raise* the repair count; that is expected and must be reported, not hidden. The purpose is
-  to keep degenerate lines out of events and memory.
+Same design as D20-T6: 80 ticks, 3 agents, `demo-42`, seed 42, `json_object`, 1 200-token context,
+`MAX_DECISION_TOKENS=1600`, S2 **off**, fresh graph per arm, fresh output directory, recorded command.
 
-## D20-T5. Telemetry and degeneracy metrics
+- **`B_d21_base`** — run first, at the worktree's **initial HEAD** (equal to `main` at this gate commit,
+  before any edit), `dirty=false`. Do not re-use the D16/D20 arms: they answered different questions
+  on different code.
+- **`B_d21`** — run after `D21-T1`/`T2` are committed, `dirty=false`, at the commit that carries the
+  hint change.
+- If the resolved model id differs between the two runs, treat the pair as invalid and re-run the
+  baseline in the same window. Never attribute a cross-model delta to the prompt.
+- If fewer than 15 admissible turns complete in either arm, the gate is **BLOCKED, not FAIL**: record
+  the abort and hand back.
 
-Add to `bench/metrics.py` (and the arm block): `hoisted_keys`, `repetitions_blocked`,
-`E_EMPTY_RESPONSE`, `truncated`, and `repair_outcomes` (recovered on attempt 2 vs degraded) per class.
-Add a read-only degeneracy block computed from `commands[].action.dialogue`: verbatim duplicates,
-distinct-opener ratio, 6-gram document-frequency reuse, engine-vocabulary leakage, MATTR-50. All of it
-is diagnostic; none of it is a quality claim.
+## D21-T4. Report both arms with the existing instruments
 
-## D20-T6. Re-measure against `B_d16`
-
-Same design as D16: 80 ticks, 3 agents, `demo-42`, seed 42, `json_object`, 1 200-token context,
-`MAX_DECISION_TOKENS=1600`, S2 off in the A/B, fresh graph per arm, fresh output directory.
-
-- **`B_d16` is the baseline and is not re-sampled** (`ab-armB-d16`, 25 turns, resolved
-  `DeepSeek-V4.1-Flash`). If the resolved id differs at run time, **re-run the baseline in the same
-  window** (one extra 80-tick run) and compare like with like; never attribute a cross-model delta to
-  the code. `deepseek-flash` stays the configured name — it is the vendor's documented alias.
-- **`B_d20`** is a fresh 80-tick run at the gate commit (`dirty=false`, recorded command).
-- **`B_d20_s2`** is the B+S2 confirmation with the D16 S2 settings.
-- Report per arm: turns, attempts, strict `schema_repairs`, `multi_attempt_turns`,
-  `transport_failures`, `E_EMPTY_RESPONSE`, every error code, `hoisted_keys`, `dropped_keys`,
-  `repetitions_blocked`, repair outcomes, the degeneracy block, actions, task completion, events
-  kept/dropped, context tokens, TTFT p50/p95, tick duration.
+Per arm: `commit`, `dirty`, `command`, resolved `model` id, `ticks_completed`, `reset_verified`, and
+the metric block: turns, attempts, `multi_attempt_turns`, strict `schema_repairs`, `transport_failures`,
+`E_EMPTY_RESPONSE`, `truncated`, every error code, **`hoisted_keys` + `hoisted_key_histogram`**,
+`decision_rationale_missing_rejections`, `dropped_keys`, `repetitions_blocked`, `repair_outcomes`,
+the degeneracy block, actions, `completed_tasks`, events kept/dropped, context tokens, TTFT p50/p95.
+Add the pair to the tracked `benchmarks/results/external/ab-summary.json` and the same table to
+`AUDIT_ANSWERS.md`.
 
 ## Acceptance (binding)
 
 | # | Requirement | Evidence |
 |---|---|---|
-| A1 | Action→decision hoist for `rationale` | `test_action_rationale_is_hoisted_to_the_decision_level`; accepted on attempt 1 with no rejection |
-| A2 | …and for `dialogue` | `test_dialogue_is_hoisted_when_only_the_action_carries_it` |
-| A3 | Never invents or overwrites | `test_missing_rationale_everywhere_is_still_rejected`; `test_hoist_does_not_overwrite_a_present_value` |
-| A4 | One pass, idempotent | `test_hoist_is_idempotent`; X2 de-dup tests stay green |
-| A5 | Hoists visible and digest-neutral | `test_hoisted_keys_are_counted_and_do_not_change_the_digest` |
-| A6 | Parse failures attributable | `test_truncated_json_is_retried_with_the_larger_budget`; `test_broken_json_at_stop_is_one_rejection`; the detail carries `finish_reason` |
-| A7 | Empty responses are retried, then named | `test_empty_response_is_retried_at_a_double_budget`; `test_persistent_empty_response_is_E_EMPTY_RESPONSE_and_degrades_once` |
-| A8 | Repair message is actionable | `test_repair_prompt_names_the_pointer_and_the_action_fields` (two actions, not a hardcoded list) |
-| A9 | Repeat-dialogue gate is wired | `test_exact_repeat_within_window_is_rejected`; `test_normalised_repeat_is_rejected`; `test_different_dialogue_passes`; `test_repeat_counts_as_one_rejection_and_can_recover`; mutation → the named test fails |
-| A10 | Telemetry and degeneracy block | `test_ab_metrics_reports_repair_outcomes_and_degeneracy`; keys present in the arm summary |
-| A11 | Fresh measurement | 80/80 in `B_d20` and `B_d20_s2` at the gate commit, `dirty=false`, `reset_verified=true`, command + resolved model id recorded; traces replay-verify |
-| A12 | Honest reporting | zero `E_SCHEMA_MISSING_FIELD [rationale]`; every parse/empty failure classified; `repetitions_blocked` and the degeneracy block reported; transport separate; no `< 10 %` claim unless measured |
-| A13 | Mechanical gate | `make audit` 0 fail, ruff check+format, mypy strict, unit/contract/e2e + integration + concurrency green |
+| A1 | The hint advertises `rationale` once, at the decision level | `test_hint_advertises_rationale_once`; `file:line` |
+| A2 | Every action shape still lists its required fields | `test_hint_lists_every_action_field` |
+| A3 | The hoist still works and nothing is relaxed | `test_action_only_rationale_still_validates`; `test_missing_rationale_everywhere_is_still_rejected` |
+| A4 | **The measured effect**: treatment `hoisted_key_histogram.rationale == 0` | both arm summaries. If it is not 0, the hypothesis is **refuted on this model** and must be reported as refuted — no tuning, no second prompt edit in this gate |
+| A5 | No repair-class regression | treatment `schema_repairs` ≤ base and `truncated` ≤ base; transport reported separately |
+| A6 | Degeneracy block reported, not claimed | treatment 6-gram reuse / opener ratio / leakage / MATTR-50 next to base; a worse number is reported, not hidden |
+| A7 | Prompt scope | only the action shapes inside `_structured_hint` changed; `SYSTEM_PROMPT` and `context_builder.py` byte-identical (`git diff main..HEAD` evidence) |
+| A8 | Fresh, attributable arms | both 80/80, `dirty=false`, same resolved model, recorded command, traces replay-verify |
+| A9 | Mechanical gate | `make audit` 0 fail, ruff check+format, mypy strict, unit/contract/e2e + integration + concurrency green |
+| A10 | Honest reporting | the base→treatment delta is stated with its direction; zero hoists is a mechanism claim, not a quality claim; no `< 10 %` claim unless measured |
 
-**BLOCKED, not FAIL, when:** fewer than 15 admissible turns in `B_d20`, or the provider cannot finish
-the run. Record the abort and hand back; the architect decides waiver/defer/revert.
+**BLOCKED, not FAIL, when:** fewer than 15 admissible turns in either arm, or the provider cannot finish
+a run.
 
-## Evidence format (binding for D20)
+## Evidence format (binding for D21)
 
 ```text
 claim
@@ -149,36 +129,32 @@ test name
 command + output
 ```
 
-Plus the per-arm block in `benchmarks/results/external/ab-summary.json` (tracked): `arm`, 40-char
-`commit`, `dirty`, `command`, resolved `model` id, timeout/retries/context/decision budget,
-`ticks_completed`, `reset_verified`, trace path and the metric block above — and the same table in
+Plus the per-arm block in `benchmarks/results/external/ab-summary.json` (tracked) and the same table in
 `AUDIT_ANSWERS.md`. A number without a tracked artefact and a command is not evidence.
 
-## Out of scope (explicit — changing any of these invalidates the comparison)
+## Out of scope (explicit — changing any of these moves the variable)
 
-- **New features.** No world effects, economy, movement, plans, narrator powers, frontends, human input.
-- **Prompt changes.** `SYSTEM_PROMPT`, `_structured_hint`, `context_builder.py` and the contract hint
-  stay byte-identical (`git diff main..HEAD` empty for them). Only the **repair message** changes.
-- **`json_schema`/strict mode** — probe and record the capability only; switching mode is its own gate.
-- **Domain contract relaxation**: `rationale`/`dialogue` stay required; no field becomes optional; no
-  action type is added or removed.
-- **Raising `MAX_DECISION_TOKENS` or the context budget**; tuning timeouts/retries. The 2× retry for
-  empty/truncated content is the only budget change allowed, and it is per-attempt, not the base.
-- D15 (S2 contention), D17 (seeds/second provider), D18 (off-stage agents), D19 as a *quality claim*
-  (this gate measures degeneracy, it does not claim prose quality).
-- Re-sampling `B_d16`, extra seeds, extra providers.
-- Claiming `< 10 %`, WN_01/WN_02, or any agency/quality improvement.
+- **Any other prompt change.** One hint block, one variable. `SYSTEM_PROMPT`, the "no transfers" clause,
+  tone vocabulary, dialogue length and the context builder are untouched. Adding a brevity or
+  "do not repeat yourself" rule is **D22** (parked), not this gate.
+- **Removing the hoist.** It stays; D21 measures whether it becomes redundant, it does not delete it.
+- **The repeat-gate policy.** Window (`_REPEAT_WINDOW_TICKS`) and threshold
+  (`DIALOGUE_SIMILARITY_THRESHOLD`) are unchanged; recalibration is parked (D21-a).
+- **World/scenario affordances.** No coin item, no transferable `gold`, no change to `t_seed_debt` or
+  `f_seed_debt`; the settleability question is D23 (parked).
+- **Model, budget, structured mode, retries, timeouts, seeds, providers.** No `json_schema` switch.
+- **New features, new telemetry, new error codes.** The counters already exist.
+- Any quality claim about prose, agency or task success.
 
 ## Definition of done
 
-A1–A13 hold on a clean tree; the fresh arms complete; the rationale class is **zero**; every parse/empty
-failure is classified; the repeat gate blocks and counts what it blocks; the degeneracy block and repair
-outcomes are reported; thesis/README carry only measured numbers with the single-seed and cross-model
-caveats; `make audit` 0 fail. The auditor's PASS is the only thing that closes D20.
+A1–A10 hold on a clean tree; both arms completed in one window with `dirty=false`; the treatment's
+`rationale` hoist count is zero **or** the hypothesis is reported as refuted; no repair-class regression;
+`make audit` 0 fail. The auditor's PASS is the only thing that closes D21.
 
 ## Gate history index
 
-Full text (acceptance and merge records, the X2/X1 gates and M9–M4) is in
+Full text (acceptance and merge records, the X2/X1 gates, M9–M4, D16 and D20) is in
 [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
 
 | Gate | Verdict round | Outcome | Where |
@@ -193,8 +169,8 @@ Full text (acceptance and merge records, the X2/X1 gates and M9–M4) is in
 | X2 narrator + repair A/B | Rounds 30–41 | accepted; merged `5b49a3e` (Round 42 re-audit, later retired) | archive |
 | cleanup-X2 | cleanup audits 1–2 | accepted; merged `79374c5` | archive |
 | D16 decision-envelope normalisation | Round 44 | accepted; merged `99ef2b2` — **no measured improvement** | archive |
-| **D20 technical soundness: repair rate + degeneracy** | — | **active, this file** | — |
+| D20 technical soundness: repair rate + degeneracy | Round 46 | accepted; merged `a4c1d2a` — classes classified, gate wired, degeneracy **not** improved | archive |
+| **D21 prompt-contract clarity: `rationale` once** | — | **active, this file** | — |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
-
