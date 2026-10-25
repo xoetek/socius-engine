@@ -91,11 +91,19 @@ Same design as D20-T6: 80 ticks, 3 agents, `demo-42`, seed 42, `json_object`, 1 
   baseline in the same window. Never attribute a cross-model delta to the prompt.
 - If fewer than 15 admissible turns complete in either arm, the gate is **BLOCKED, not FAIL**: record
   the abort and hand back.
-- **Recorded 2026-10-25 — one arm is discarded.** `benchmarks/results/external/ab-armB-d21-base/` was
-  produced at 17:02 at commit `39ea820` with `dirty=true`: the architect's runtime probe left an
-  untracked `uv.toml` in the worktree while the run was in flight. It is **not** `B_d21_base` — delete
-  it and re-run at that same commit on a clean tree. A summary stamped `dirty=true` is never admissible,
-  whoever caused it, and the architect records the cause when it is theirs.
+- **Recorded 2026-10-25 — the invalid base arm was re-measured; nothing is pending.** The first
+  `ab-armB-d21-base` (17:02, commit `39ea820`) was stamped `dirty=true` because the architect's runtime
+  probe left an untracked `uv.toml` in the worktree. It was replaced by a clean re-run at the **same
+  commit** (17:07, `dirty=false`, 80/80). Both files are in `benchmarks/results/external/ab-armB-d21-base/`,
+  and the discarded one is gone — the implementer's “a re-run is not needed” is true only in the sense
+  that it is **already done**.
+- **Why the dirty arm was not interchangeable** (same config, same seed, ~5 minutes apart): attempts
+  21 → 22, `truncated` 0 → 1, `degraded` 0 → 1, `hoisted_keys.rationale` 3 → 2. So the honest noise band
+  for the base is `rationale` hoists ∈ {2, 3}, and **any acceptance comparison of ±1 turn is noise**.
+  A4 (a binary 0) is the real test; A5 must not be read as a repair-rate improvement.
+- **`dirty` means “any uncommitted or untracked path outside `benchmarks/`, `traces/`, `.runtime/`”**
+  (`bench/ab_external.py:258-267`). A stray file at the worktree root is enough to invalidate an arm, so
+  keep the tree clean for the whole run, not just while committing.
 
 ## D21-T4. Report both arms with the existing instruments
 
@@ -114,8 +122,8 @@ Add the pair to the tracked `benchmarks/results/external/ab-summary.json` and th
 | A1 | The hint advertises `rationale` once, at the decision level | `test_hint_advertises_rationale_once`; `file:line` |
 | A2 | Every action shape still lists its required fields | `test_hint_lists_every_action_field` |
 | A3 | The hoist still works and nothing is relaxed | `test_action_only_rationale_still_validates`; `test_missing_rationale_everywhere_is_still_rejected` |
-| A4 | **The measured effect**: treatment `hoisted_key_histogram.rationale == 0` | both arm summaries. If it is not 0, the hypothesis is **refuted on this model** and must be reported as refuted — no tuning, no second prompt edit in this gate |
-| A5 | No repair-class regression | treatment `schema_repairs` ≤ base and `truncated` ≤ base; transport reported separately |
+| A4 | **The measured effect**: treatment `hoisted_key_histogram.rationale == 0` (this key is the **action → decision** hoist, `turn.py:199-203`; the reverse `action.rationale` key is D16 and irrelevant here) | both arm summaries. Base is 2–3, so the effect is "2–3 → 0". If it is not 0, the hypothesis is **refuted on this model** and must be reported as refuted — no tuning, no second prompt edit in this gate |
+| A5 | No repair-class regression, read against the noise floor | treatment `schema_repairs` ≤ base and `truncated` ≤ base, but a ±1-turn difference in `attempts`/`truncated`/`degraded` is **noise** (measured: two runs of the identical base config differed by exactly that), so no repair-rate claim may be made from it; transport is reported separately |
 | A6 | Degeneracy block reported, not claimed | treatment 6-gram reuse / opener ratio / leakage / MATTR-50 next to base; a worse number is reported, not hidden |
 | A7 | Prompt scope | only the action shapes inside `_structured_hint` changed; `SYSTEM_PROMPT` and `context_builder.py` byte-identical (`git diff main..HEAD` evidence) |
 | A8 | Fresh, attributable arms | both 80/80, `dirty=false`, same resolved model, recorded command, traces replay-verify |
