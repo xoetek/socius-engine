@@ -44,26 +44,69 @@ response (`E_EMPTY_RESPONSE`) is *not* a schema repair: those codes are non-sche
 Everything in the degeneracy block is a **diagnostic**, not a quality claim: it counts verbatim
 repeats, opener diversity, 6-gram reuse, engine-vocabulary leakage and MATTR-50. No wall clock is
 read anywhere in this module, so two runs over the same reports produce byte-identical output.
+
+D25-T1/T2/T3/T6 make the instruments able to separate the hypotheses they are used to argue about.
+None of these additions is a behaviour change: they read the committed trace and nothing else.
+
+* **Degeneracy v2** keeps every pooled key of D20 byte-identical (an old summary keeps rendering)
+  and adds `by_speaker`, `by_pair`, adjacency-aware near-duplicate counts (5 and 15 ticks), the
+  vocabulary split (`prompt_mandated_time` vs `engine_keys`) and a Wilson 95 % interval next to
+  every ratio. The split exists because `SYSTEM_PROMPT` *requires* tick-based time ("Czas wyrażaj
+  wyłącznie w tickach"): counting `tick` as engine leakage charges the agent for obeying its prompt.
+* **Outcome** separates what the model *claimed* (`claims_completed_tasks`, the old
+  `completed_tasks` count) from what the engine *committed* on the graph
+  (`verified_task_closures`, `verified_effect_changes`), each with the `n` examined. A committed
+  `DispatchCommand` only exists after the gatekeeper's write committed (`orchestrator/turn.py`), so
+  replaying the commands through the gatekeeper's own action mapping reproduces the committed state
+  without a database; `tests/integration/test_d25_outcome_graph.py` proves that equivalence against
+  a real graph for every mapped action kind.
+* **Answerhood** asks, per question-shaped committed utterance, whether the addressed agent spoke
+  back to the asker within 5 (and 15) ticks. The question predicate is a deliberately narrow lexical
+  proxy ("?" or an interrogative/request marker), **not** comprehension — D25-T7's blind human
+  review is the only instrument here that can see relevance.
+* **Variance honesty** (D25-T6): every ratio carries a Wilson interval, the three headline ratios
+  carry a bootstrap over utterances (fixed seed, 1 000 resamples, 5-95 % band), and the derived
+  table records that a single `temperature=0` rollout is one sample, not a distribution.
 """
 
 from __future__ import annotations
 
+import difflib
 import json
+import math
+import random
 import re
 import statistics
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover - typing only, keeps the module import-light
     from socius_engine.domain import TickReport
 
 __all__ = [
+    "ADJACENCY_THRESHOLD",
+    "ADJACENCY_WINDOWS",
+    "BOOTSTRAP_RESAMPLES",
+    "BOOTSTRAP_SEED",
+    "ENGINE_KEYS",
     "ENGINE_VOCABULARY",
+    "DEMO_INTENDED_FACT",
+    "DEMO_INTENDED_TASK",
     "NON_SCHEMA_REJECTION_CODES",
+    "PROMPT_MANDATED_TIME",
+    "REPLY_WINDOWS",
     "TRANSPORT_FAILURES",
+    "Utterance",
+    "answerhood_from_reports",
     "degeneracy_from_reports",
     "metrics_from_reports",
+    "outcome_from_reports",
+    "ratio_block",
+    "scenario_effects",
+    "utterances_from_reports",
+    "wilson_interval",
 ]
 
 # D16-T3: the two codes the turn path records in ``fallback_reason`` when the provider never
@@ -107,6 +150,59 @@ ENGINE_VOCABULARY = frozenset(
 # The pinned window sizes for the degeneracy block (constant, so the number is reproducible).
 NGRAM_SIZE = 6
 MATTR_WINDOW = 50
+
+# D25-T1.4: `SYSTEM_PROMPT` mandates tick-based time, so these words measure obedience, not leakage.
+PROMPT_MANDATED_TIME = frozenset({"tick", "ticks"})
+# The JSON/field words: what the split calls real engine-key leakage.
+ENGINE_KEYS = ENGINE_VOCABULARY - PROMPT_MANDATED_TIME
+
+# D25-T1.3: adjacency-aware repetition — `difflib` ratio on the same normalisation as the repeat
+# gate, measured against the speaker's own previous utterance inside a pinned tick window.
+ADJACENCY_THRESHOLD = 0.85
+ADJACENCY_WINDOWS = (5, 15)
+
+# D25-T3: the reply window for answerhood. 5 is the primary figure, 15 the secondary one.
+REPLY_WINDOWS = (5, 15)
+
+# D25-T3: a deliberately narrow lexical proxy for "question-shaped", not comprehension. `?` always
+# counts; the rest are interrogative pronouns that are rarely relative-clause markers plus explicit
+# request verbs ("powiedz mi, ile...", "pokaż konkret"). Polish `jak` is deliberately excluded:
+# it is mostly "as/like" here ("jak mówiłem"), while `jaki/jaka/jakie` are unambiguous. Over- and
+# under-counting is disclosed as `question_markers` instead of hidden behind a fuzzy classifier;
+# D25-T7 is the instrument that can actually see relevance.
+QUESTION_TOKENS = frozenset(
+    {
+        "czy",
+        "dlaczego",
+        "gdzie",
+        "ile",
+        "jaka",
+        "jakie",
+        "jaki",
+        "kiedy",
+        "kto",
+        "odpowiedz",
+        "podaj",
+        "pokaż",
+        "powiedz",
+        "wyjaśnij",
+    }
+)
+
+# D25-T6: the bootstrap is pinned (1 000 resamples, fixed seed, 5-95 % band) so it is reproducible.
+BOOTSTRAP_RESAMPLES = 1000
+BOOTSTRAP_SEED = 20251025
+BOOTSTRAP_BAND = (0.05, 0.95)
+
+# Wilson 95 % score interval (z = 1.96). A ratio over 12-22 utterances is thin; every ratio below
+# is reported with this interval so a reader cannot mistake it for a distribution estimate.
+WILSON_Z = 1.96
+
+# D25-T2: a *verified closure* is a committed transition to `done`. `failed`/`cancelled` are
+# terminal too, but they are the objective NOT being met, so they are counted separately as
+# `verified_task_failures` instead of being reported as a closure (D25-R1 records the reading).
+CLOSED_TASK_STATUSES = frozenset({"done"})
+FAILED_TASK_STATUSES = frozenset({"failed", "cancelled"})
 
 # The turn path appends the JSON pointer in brackets (``Field required [action.SPEAK_TO.dialogue]``);
 # only a *trailing* bracket is the pointer, an excerpt may contain anything.
@@ -206,6 +302,88 @@ def _turn_error_codes(turn: Any) -> set[str]:
     return codes
 
 
+def wilson_interval(successes: int, n: int, *, z: float = WILSON_Z) -> list[float]:
+    """Wilson score interval for a binomial proportion, rounded to 4 dp (D25-T1.5).
+
+    ``[0.0, 0.0]`` for ``n == 0``: there is no ratio to bound, and inventing ``[0, 1]`` would read
+    as "measured, very uncertain" instead of "nothing measured".
+    """
+    if n <= 0:
+        return [0.0, 0.0]
+    proportion = successes / n
+    denominator = 1 + z * z / n
+    centre = (proportion + z * z / (2 * n)) / denominator
+    margin = z * math.sqrt(proportion * (1 - proportion) / n + z * z / (4 * n * n)) / denominator
+    return [round(max(0.0, centre - margin), 4), round(min(1.0, centre + margin), 4)]
+
+
+def ratio_block(successes: int, n: int) -> dict[str, Any]:
+    """A ratio with its count, denominator and Wilson interval — the shape used everywhere."""
+    return {
+        "count": successes,
+        "n": n,
+        "ratio": round(successes / n, 4) if n else 0.0,
+        "wilson_95": wilson_interval(successes, n),
+    }
+
+
+@dataclass(frozen=True)
+class Utterance:
+    """One committed ``SPEAK_TO`` line, with the speaker/addressee the pooled block discarded.
+
+    ``normalised`` is the repeat gate's normalisation (casefold, punctuation to space, whitespace
+    collapsed) and is what adjacency and near-duplicate work compares.
+    """
+
+    tick: int
+    speaker: str
+    addressee: str | None
+    text: str
+    normalised: str
+
+    @property
+    def tokens(self) -> tuple[str, ...]:
+        return tuple(self.normalised.split())
+
+
+def _strip_handle(handle: Any) -> str | None:
+    """``a:kael`` → ``kael``; a handle-less or non-string value passes through as ``None``."""
+    if not isinstance(handle, str) or not handle:
+        return None
+    return handle[2:] if handle[:2] in ("a:", "l:") else handle
+
+
+def utterances_from_reports(reports: Sequence[TickReport]) -> list[Utterance]:
+    """Every committed ``SPEAK_TO`` line in trace order, with speaker/addressee/tick (D25-T1.2).
+
+    Read-only and defensive (``getattr``) so an older trace without dispatch commands yields an
+    empty list instead of failing. Only a non-empty dialogue string is an utterance: a degraded or
+    rejected turn dispatches no command, so it never appears here.
+    """
+    utterances: list[Utterance] = []
+    for report in reports:
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            if getattr(action, "type", None) != "SPEAK_TO":
+                continue
+            dialogue = getattr(action, "dialogue", None)
+            if not isinstance(dialogue, str) or not dialogue.strip():
+                continue
+            speaker = _strip_handle(getattr(command, "agent_id", None)) or str(
+                getattr(command, "agent_id", "")
+            )
+            utterances.append(
+                Utterance(
+                    tick=int(getattr(command, "tick_id", getattr(report, "tick_id", 0))),
+                    speaker=speaker,
+                    addressee=_strip_handle(getattr(action, "target_agent_id", None)),
+                    text=dialogue.strip(),
+                    normalised=_normalise_utterance(dialogue),
+                )
+            )
+    return utterances
+
+
 def _normalise_utterance(text: str) -> str:
     """Casefold, strip punctuation, collapse whitespace — exactly as ``turn.normalise_dialogue``.
 
@@ -237,29 +415,15 @@ def _mattr(tokens: list[list[str]]) -> float:
     return round(statistics.fmean(ratios), 4) if ratios else 0.0
 
 
-def degeneracy_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
-    """Read-only degeneracy block from the committed ``SPEAK_TO`` dialogue (D20-T5).
+def _group_stats(utterances: Sequence[Utterance]) -> dict[str, Any]:
+    """The D20 pooled statistics for one group of utterances (pooled, per speaker, per pair).
 
-    Computed only from ``reports[].commands[]`` whose ``action.type`` is ``SPEAK_TO`` and whose
-    ``dialogue`` is a non-empty string. Every command is read defensively (``getattr``) so an older
-    trace without dispatch commands yields an empty, zero-valued block instead of failing.
-
-    ``verbatim_duplicates`` compares the exact stripped strings; everything else compares the same
-    normalisation the repeat gate uses (casefold, punctuation to space, whitespace collapsed), so
-    ``"Barris, dość"`` and ``"barris dość!"`` are one phrase. Diagnostics only: none of these
-    numbers is a quality claim.
+    The pooled call must reproduce the D20 block byte for byte (D25-A1): same key names, same
+    denominators, same rounding. Everything D25 adds is a *new* key beside them.
     """
-    verbatim: list[str] = []
-    for report in reports:
-        for command in getattr(report, "commands", ()) or ():
-            action = getattr(command, "action", None)
-            if getattr(action, "type", None) != "SPEAK_TO":
-                continue
-            dialogue = getattr(action, "dialogue", None)
-            if isinstance(dialogue, str) and dialogue.strip():
-                verbatim.append(dialogue.strip())
-    tokens = [_normalise_utterance(line).split() for line in verbatim]
-    utterances = len(verbatim)
+    verbatim = [utterance.text for utterance in utterances]
+    tokens = [list(utterance.tokens) for utterance in utterances]
+    total = len(verbatim)
 
     opener_counts: dict[str, int] = {}
     for utterance in tokens:
@@ -296,11 +460,28 @@ def degeneracy_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         for token in hits:
             matched[token] = matched.get(token, 0) + 1
 
+    # D25-T1.4: split the same matches into prompt-mandated time words and engine keys.
+    time_matches: dict[str, int] = {}
+    with_time = 0
+    key_matches: dict[str, int] = {}
+    with_key = 0
+    for utterance in tokens:
+        time_hits = [token for token in utterance if token in PROMPT_MANDATED_TIME]
+        key_hits = [token for token in utterance if token in ENGINE_KEYS]
+        if time_hits:
+            with_time += 1
+        if key_hits:
+            with_key += 1
+        for token in time_hits:
+            time_matches[token] = time_matches.get(token, 0) + 1
+        for token in key_hits:
+            key_matches[token] = key_matches.get(token, 0) + 1
+
     return {
-        "utterances": utterances,
+        "utterances": total,
         "distinct_utterances": len(set(verbatim)),
-        "verbatim_duplicates": utterances - len(set(verbatim)),
-        "distinct_opener_ratio": round(len(opener_counts) / utterances, 4) if utterances else 0.0,
+        "verbatim_duplicates": total - len(set(verbatim)),
+        "distinct_opener_ratio": round(len(opener_counts) / total, 4) if total else 0.0,
         "six_gram_reuse": {
             "positions": positions,
             "reused_positions": reused_positions,
@@ -310,10 +491,466 @@ def degeneracy_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         },
         "engine_vocabulary": {
             "utterances_with_engine_vocabulary": with_vocabulary,
-            "leakage_ratio": round(with_vocabulary / utterances, 4) if utterances else 0.0,
+            "leakage_ratio": round(with_vocabulary / total, 4) if total else 0.0,
             "matched": dict(sorted(matched.items())),
+            # D25-T1.4: the split. `matched` above stays the union so old summaries render.
+            "prompt_mandated_time": {
+                **ratio_block(with_time, total),
+                "matches": sum(time_matches.values()),
+                "matched": dict(sorted(time_matches.items())),
+            },
+            "engine_keys": {
+                **ratio_block(with_key, total),
+                "matches": sum(key_matches.values()),
+                "matched": dict(sorted(key_matches.items())),
+            },
         },
         "mattr_50": _mattr(tokens),
+        # D25-T1.5: every ratio above also carries count + n + a Wilson 95 % interval.
+        "intervals": {
+            "distinct_opener_ratio": ratio_block(len(opener_counts), total),
+            "six_gram_reuse.reused_ratio": ratio_block(reused_positions, positions),
+            "engine_vocabulary.leakage_ratio": ratio_block(with_vocabulary, total),
+            "engine_vocabulary.prompt_mandated_time": ratio_block(with_time, total),
+            "engine_vocabulary.engine_keys": ratio_block(with_key, total),
+        },
+    }
+
+
+def _adjacency(utterances: Sequence[Utterance]) -> dict[str, Any]:
+    """D25-T1.3: is an utterance a near-duplicate of the same speaker's previous line?
+
+    For each utterance the *nearest* previous utterance of the same speaker inside the window is
+    compared with ``difflib`` on the repeat gate's normalisation; a score ≥ 0.85 is a near-duplicate.
+    Reported for 5 and 15 ticks, per speaker as well as pooled, because cross-speaker echo and
+    self-repetition are different phenomena that the pooled 6-gram document frequency collapses.
+    """
+    result: dict[str, Any] = {
+        "near_duplicate_ratio_threshold": ADJACENCY_THRESHOLD,
+        "windows": {},
+        "by_speaker": {},
+    }
+    per_speaker: dict[str, dict[int, dict[str, int]]] = {}
+    for window in ADJACENCY_WINDOWS:
+        repeats = 0
+        examined = 0
+        examples: list[dict[str, Any]] = []
+        for index, current in enumerate(utterances):
+            previous = [
+                candidate
+                for candidate in utterances[:index]
+                if candidate.speaker == current.speaker
+                and 0 <= current.tick - candidate.tick <= window
+            ]
+            if not previous:
+                continue
+            nearest = previous[-1]
+            examined += 1
+            counts = per_speaker.setdefault(current.speaker, {}).setdefault(
+                window, {"repeats": 0, "examined": 0}
+            )
+            counts["examined"] += 1
+            score = difflib.SequenceMatcher(None, nearest.normalised, current.normalised).ratio()
+            if score >= ADJACENCY_THRESHOLD:
+                repeats += 1
+                counts["repeats"] += 1
+                if len(examples) < 5:
+                    examples.append(
+                        {
+                            "tick": current.tick,
+                            "speaker": current.speaker,
+                            "previous_tick": nearest.tick,
+                            "difflib_ratio": round(score, 4),
+                        }
+                    )
+        result["windows"][str(window)] = {
+            **ratio_block(repeats, examined),
+            "examples": examples,
+        }
+    for speaker in sorted(per_speaker):
+        result["by_speaker"][speaker] = {
+            str(window): ratio_block(
+                per_speaker[speaker].get(window, {}).get("repeats", 0),
+                per_speaker[speaker].get(window, {}).get("examined", 0),
+            )
+            for window in ADJACENCY_WINDOWS
+        }
+    return result
+
+
+def _bootstrap(utterances: Sequence[Utterance]) -> dict[str, Any]:
+    """D25-T6.1: bootstrap over utterances for the three headline ratios (fixed seed).
+
+    The 6-gram document frequency is a property of the fixed corpus, so it is held fixed while the
+    utterances are resampled; the opener and vocabulary ratios are recomputed on each resample. The
+    band is the 5-95 % percentile of the resampled ratios — a description of how thin 12-22
+    utterances are, not a confidence claim about the system's behaviour distribution.
+    """
+    total = len(utterances)
+    bands: dict[str, list[float]] = {
+        "six_gram_reuse": [0.0, 0.0],
+        "distinct_opener_ratio": [0.0, 0.0],
+        "prompt_mandated_time": [0.0, 0.0],
+    }
+    if total == 0:
+        return {
+            "resamples": BOOTSTRAP_RESAMPLES,
+            "seed": BOOTSTRAP_SEED,
+            "band": list(BOOTSTRAP_BAND),
+            **bands,
+        }
+
+    tokens = [list(utterance.tokens) for utterance in utterances]
+    document_frequency: dict[str, int] = {}
+    for utterance in tokens:
+        seen = {
+            " ".join(utterance[start : start + NGRAM_SIZE])
+            for start in range(max(0, len(utterance) - NGRAM_SIZE + 1))
+        }
+        for gram in seen:
+            document_frequency[gram] = document_frequency.get(gram, 0) + 1
+    per_utterance_positions = [max(0, len(u) - NGRAM_SIZE + 1) for u in tokens]
+    per_utterance_reused = [
+        sum(
+            1
+            for start in range(max(0, len(utterance) - NGRAM_SIZE + 1))
+            if document_frequency[" ".join(utterance[start : start + NGRAM_SIZE])] > 1
+        )
+        for utterance in tokens
+    ]
+    per_utterance_opener = [utterance[0] if utterance else "" for utterance in tokens]
+    per_utterance_time = [
+        1 if any(token in PROMPT_MANDATED_TIME for token in utterance) else 0
+        for utterance in tokens
+    ]
+
+    rng = random.Random(BOOTSTRAP_SEED)
+    samples: dict[str, list[float]] = {key: [] for key in bands}
+    for _ in range(BOOTSTRAP_RESAMPLES):
+        draw = [rng.randrange(total) for _ in range(total)]
+        positions = sum(per_utterance_positions[index] for index in draw)
+        reused = sum(per_utterance_reused[index] for index in draw)
+        samples["six_gram_reuse"].append(reused / positions if positions else 0.0)
+        samples["distinct_opener_ratio"].append(
+            len({per_utterance_opener[index] for index in draw}) / total
+        )
+        samples["prompt_mandated_time"].append(
+            sum(per_utterance_time[index] for index in draw) / total
+        )
+    for key, values in samples.items():
+        ordered = sorted(values)
+        low = ordered[int(BOOTSTRAP_BAND[0] * (len(ordered) - 1))]
+        high = ordered[int(BOOTSTRAP_BAND[1] * (len(ordered) - 1))]
+        bands[key] = [round(low, 4), round(high, 4)]
+    return {
+        "resamples": BOOTSTRAP_RESAMPLES,
+        "seed": BOOTSTRAP_SEED,
+        "band": list(BOOTSTRAP_BAND),
+        **bands,
+    }
+
+
+def degeneracy_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
+    """Read-only degeneracy block from the committed ``SPEAK_TO`` dialogue (D20-T5, D25-T1).
+
+    Computed only from ``reports[].commands[]`` whose ``action.type`` is ``SPEAK_TO`` and whose
+    ``dialogue`` is a non-empty string. Every command is read defensively (``getattr``) so an older
+    trace without dispatch commands yields an empty, zero-valued block instead of failing.
+
+    ``verbatim_duplicates`` compares the exact stripped strings; everything else compares the same
+    normalisation the repeat gate uses (casefold, punctuation to space, whitespace collapsed), so
+    ``"Barris, dość"`` and ``"barris dość!"`` are one phrase. Diagnostics only: none of these
+    numbers is a quality claim.
+
+    D25-T1 keeps every pooled key of D20 unchanged and adds ``by_speaker``, ``by_pair``,
+    ``adjacency``, the vocabulary split and a bootstrap beside them. The pooled block is the same
+    computation it was; the sub-blocks are the same function over a subset of utterances.
+    """
+    utterances = utterances_from_reports(reports)
+    pooled = _group_stats(utterances)
+
+    by_speaker: dict[str, Any] = {}
+    for speaker in sorted({utterance.speaker for utterance in utterances}):
+        group = [utterance for utterance in utterances if utterance.speaker == speaker]
+        by_speaker[speaker] = _group_stats(group)
+
+    by_pair: dict[str, Any] = {}
+    pairs = sorted(
+        {
+            (utterance.speaker, utterance.addressee)
+            for utterance in utterances
+            if utterance.addressee is not None
+        }
+    )
+    for speaker, addressee in pairs:
+        group = [
+            utterance
+            for utterance in utterances
+            if utterance.speaker == speaker and utterance.addressee == addressee
+        ]
+        by_pair[f"{speaker}->{addressee}"] = _group_stats(group)
+
+    pooled["by_speaker"] = by_speaker
+    pooled["by_pair"] = by_pair
+    pooled["adjacency"] = _adjacency(utterances)
+    pooled["bootstrap"] = _bootstrap(utterances)
+    return pooled
+
+
+# --------------------------------------------------------------------------------------------
+# D25-T3: answerhood — did the question get an answer?
+# --------------------------------------------------------------------------------------------
+
+
+def _question_marker(utterance: Utterance) -> str | None:
+    """The marker that makes this line question-shaped, or ``None`` (never a semantic judgement)."""
+    if "?" in utterance.text:
+        return "?"
+    for token in utterance.tokens:
+        if token in QUESTION_TOKENS:
+            return token
+    return None
+
+
+def answerhood_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
+    """D25-T3: per question-shaped committed utterance, did the addressed agent speak back?
+
+    A reply is a committed ``SPEAK_TO`` from the addressee to the asker at a tick inside the window
+    (``ask < reply <= ask + k``). Nothing here is a quality claim: a reply can be evasive. The
+    instrument answers only the narrower question the D21 arms could not answer at all — whether
+    the six tick questions Kael asked received *any* reply. The question predicate is the narrow
+    lexical proxy documented at ``QUESTION_TOKENS``.
+    """
+    utterances = utterances_from_reports(reports)
+    questions: list[tuple[Utterance, str]] = []
+    for utterance in utterances:
+        if utterance.addressee is None:
+            continue
+        marker = _question_marker(utterance)
+        if marker is not None:
+            questions.append((utterance, marker))
+
+    blocks: dict[int, dict[str, Any]] = {}
+    unanswered: dict[int, list[dict[str, Any]]] = {}
+    for window in REPLY_WINDOWS:
+        answered = 0
+        examples: list[dict[str, Any]] = []
+        for question, marker in questions:
+            reply = next(
+                (
+                    candidate
+                    for candidate in utterances
+                    if candidate.speaker == question.addressee
+                    and candidate.addressee == question.speaker
+                    and question.tick < candidate.tick <= question.tick + window
+                ),
+                None,
+            )
+            if reply is not None:
+                answered += 1
+            elif len(examples) < 5:
+                examples.append(
+                    {
+                        "tick": question.tick,
+                        "asker": question.speaker,
+                        "addressee": question.addressee,
+                        "marker": marker,
+                        "dialogue": question.text[:160],
+                    }
+                )
+        blocks[window] = ratio_block(answered, len(questions))
+        unanswered[window] = examples
+
+    primary, secondary = REPLY_WINDOWS
+    return {
+        "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+        "question_markers": dict(
+            sorted(
+                {
+                    marker: sum(1 for _, other in questions if other == marker)
+                    for _, marker in questions
+                }.items()
+            )
+        ),
+        "questions": len(questions),
+        # Contract names (D25-T3): answered_5 / answered_15 and the ratio + interval.
+        f"answered_{primary}": blocks[primary]["count"],
+        f"answered_{secondary}": blocks[secondary]["count"],
+        f"answered_{primary}_ratio": blocks[primary]["ratio"],
+        f"answered_{primary}_wilson_95": blocks[primary]["wilson_95"],
+        f"answered_{secondary}_ratio": blocks[secondary]["ratio"],
+        f"answered_{secondary}_wilson_95": blocks[secondary]["wilson_95"],
+        "unanswered_examples": unanswered[primary],
+        f"unanswered_{secondary}_examples": unanswered[secondary],
+        "windows": {str(window): blocks[window] for window in REPLY_WINDOWS},
+    }
+
+
+# --------------------------------------------------------------------------------------------
+# D25-T2: outcome — what the engine committed, not what the model claimed
+# --------------------------------------------------------------------------------------------
+
+
+# D25-T2: the demo scenario's intended effect, named once here so no script can silently pick a
+# different pair. The *descriptor* (statuses, owners) is always read from the tracked world fixture;
+# only these two keys are constants. `tests/unit/test_d25_measurement.py` checks both exist in
+# `world/demo_v1.json`.
+DEMO_INTENDED_TASK = "t_seed_debt"
+DEMO_INTENDED_FACT = "f_seed_debt"
+
+
+def scenario_effects(
+    world: Mapping[str, Any], *, intended_task: str, intended_fact: str
+) -> dict[str, Any]:
+    """The scenario's initial effects as a plain dict, read from the tracked world fixture.
+
+    ``tasks`` maps every task key to its fixture status, ``facts`` every fact key to ``active``
+    (facts are append-only and start active), ``items`` every item key to its fixture owner. The
+    intended-effect keys are arguments rather than constants here; ``DEMO_INTENDED_TASK``/
+    ``DEMO_INTENDED_FACT`` name the demo pair once, and ``tests/unit/test_d25_measurement.py`` checks
+    the descriptor and the pair against ``world/demo_v1.json``.
+    """
+    return {
+        "intended_task": intended_task,
+        "intended_fact": intended_fact,
+        "tasks": {
+            str(task["key"]): str(task.get("status") or "open") for task in world.get("tasks", [])
+        },
+        "facts": {str(fact["key"]): "active" for fact in world.get("facts", [])},
+        "items": {
+            str(item["key"]): _strip_handle(item.get("owner")) for item in world.get("items", [])
+        },
+    }
+
+
+def _committed_task_transition(action: Any) -> tuple[str, str] | None:
+    """(claim|close, new status) for a committed task action — the gatekeeper's own mapping.
+
+    ``orchestrator/gatekeeper.py::to_validated_actions`` maps ``BEGIN_TASK`` to ``task_claim``
+    (status ``in_progress``) and ``COMPLETE_TASK`` to ``update_task`` whose status is ``done`` only
+    for outcome ``SUCCESS`` and ``failed`` otherwise. ``tests/unit/test_d25_measurement.py`` asserts
+    this local copy agrees with the gatekeeper for every action type, so the two cannot drift.
+    """
+    kind = getattr(action, "type", None)
+    if kind == "BEGIN_TASK":
+        return ("claim", "in_progress")
+    if kind == "COMPLETE_TASK":
+        return ("close", "done" if getattr(action, "outcome", None) == "SUCCESS" else "failed")
+    return None
+
+
+def _committed_item_owner(action: Any, agent: str | None) -> tuple[str, str] | None:
+    """(item key, new owner) for a committed ``TAKE``; the T7 template only commits on an unowned
+    item, so a committed command is evidence the ownership actually moved."""
+    if getattr(action, "type", None) != "INTERACT_WITH" or getattr(action, "verb", None) != "TAKE":
+        return None
+    item = _strip_handle(getattr(action, "target_object_id", None))
+    return (item, agent) if item and agent else None
+
+
+def outcome_from_reports(
+    reports: Sequence[TickReport], *, effects: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """D25-T2: separate the agent's completion *claim* from the engine's *verified* effect.
+
+    ``claims_completed_tasks`` is the old ``completed_tasks`` count: turns whose action was
+    ``COMPLETE_TASK``. It says nothing about the graph — a completed turn can fail to close the
+    task. ``verified_task_closures`` replays the committed commands through the gatekeeper's action
+    mapping, starting from the scenario's fixture statuses, and counts tasks that actually reached
+    ``done``. ``verified_task_failures`` counts the same replay reaching ``failed``/``cancelled``,
+    so a terminal-but-unsuccessful transition is reported instead of being silently called a
+    closure. ``verified_effect_changes`` counts the scenario's intended effects that changed.
+
+    Every verified count carries ``n`` (tasks / facts / items examined), so a zero is interpretable
+    as "examined and unchanged" rather than "not measured". Without a scenario descriptor the block
+    still reports the claims and says ``effects_available: false``; it never invents a zero.
+    """
+    turns = [agent for report in reports for agent in getattr(report, "agents", ()) or ()]
+    claims = sum(1 for turn in turns if getattr(turn, "action_type", None) == "COMPLETE_TASK")
+    claim_log = [
+        {
+            "tick": int(getattr(report, "tick_id", 0)),
+            "agent": _strip_handle(getattr(turn, "agent_id", None)),
+            "degraded": bool(getattr(turn, "degraded", False)),
+        }
+        for report in reports
+        for turn in getattr(report, "agents", ()) or ()
+        if getattr(turn, "action_type", None) == "COMPLETE_TASK"
+    ]
+
+    scenario = effects or {}
+    status: dict[str, str] = dict(scenario.get("tasks") or {})
+    item_owners: dict[str, str | None] = dict(scenario.get("items") or {})
+    transitions: list[dict[str, Any]] = []
+    owner_changes: list[dict[str, Any]] = []
+    for report in reports:
+        tick = int(getattr(report, "tick_id", 0))
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            agent = _strip_handle(getattr(command, "agent_id", None))
+            transition = _committed_task_transition(action)
+            if transition is not None:
+                task_key = _strip_handle(getattr(action, "task_id", None))
+                if task_key:
+                    kind, new_status = transition
+                    previous = status.get(task_key, "unknown")
+                    status[task_key] = new_status
+                    transitions.append(
+                        {
+                            "tick": tick,
+                            "agent": agent,
+                            "task": task_key,
+                            "kind": kind,
+                            "from": previous,
+                            "to": new_status,
+                            "outcome": getattr(action, "outcome", None),
+                        }
+                    )
+            owner = _committed_item_owner(action, agent)
+            if owner is not None and owner[0] in item_owners:
+                item_key, new_owner = owner
+                previous_owner = item_owners.get(item_key)
+                if previous_owner != new_owner:
+                    owner_changes.append(
+                        {"tick": tick, "item": item_key, "from": previous_owner, "to": new_owner}
+                    )
+                item_owners[item_key] = new_owner
+
+    effects_available = effects is not None
+    closures = [t for t in transitions if t["to"] in CLOSED_TASK_STATUSES]
+    failures = [t for t in transitions if t["to"] in FAILED_TASK_STATUSES]
+    intended_task = scenario.get("intended_task")
+    intended_fact = scenario.get("intended_fact")
+    # No committed action kind targets facts: the gatekeeper maps no action to a fact write (T3 is
+    # only reachable from the memory path, which the turn path does not commit). So the intended
+    # fact changes only through a write path that does not exist here; a fact the descriptor does
+    # not know is *not measured*, never a zero.
+    fact_known = bool(intended_fact) and intended_fact in dict(scenario.get("facts") or {})
+    task_closed = bool(intended_task) and status.get(str(intended_task)) in CLOSED_TASK_STATUSES
+    examined_n = (1 if fact_known else 0) + (1 if intended_task else 0) + len(item_owners)
+
+    return {
+        "effects_available": effects_available,
+        "claims_completed_tasks": claims,
+        "claims_n": len(turns),
+        "verified_task_closures": len(closures) if effects_available else None,
+        "verified_task_closures_n": len(status) if effects_available else 0,
+        "verified_task_failures": len(failures) if effects_available else None,
+        "verified_effect_changes": (int(task_closed) + len(owner_changes))
+        if effects_available
+        else None,
+        "verified_effect_changes_n": examined_n if effects_available else 0,
+        "effects": {
+            "intended_fact": intended_fact,
+            "intended_fact_mutated": False if fact_known else None,
+            "intended_task": intended_task,
+            "intended_task_closed": task_closed if intended_task else None,
+            "item_owner_changes": owner_changes,
+        },
+        "task_transitions": transitions,
+        "final_task_status": dict(sorted(status.items())),
+        "final_item_owners": dict(sorted(item_owners.items())),
+        "claims": claim_log,
     }
 
 
@@ -349,8 +986,15 @@ def _repair_outcomes(turns: Sequence[Any]) -> dict[str, dict[str, int]]:
     return dict(sorted(outcomes.items()))
 
 
-def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
-    """Compute the per-arm metric block from the tick reports, including degraded-turn reasons."""
+def metrics_from_reports(
+    reports: Sequence[TickReport], *, effects: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """Compute the per-arm metric block from the tick reports, including degraded-turn reasons.
+
+    ``effects`` is the scenario descriptor for D25-T2 (``scenario_effects``); without it the outcome
+    block reports the claims only and marks the verified quantities as unavailable. Nothing else in
+    the block depends on it.
+    """
     turns = [a for r in reports for a in r.agents if a.action_type != "ROUTINE"]
     attempts = [a.attempts for a in turns]
     rejected = [attempt for a in turns for attempt in a.rejected_attempts]
@@ -458,6 +1102,14 @@ def metrics_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         ),
         "actions": _histogram([a.action_type or "UNKNOWN" for a in turns]),
         "completed_tasks": sum(1 for a in turns if a.action_type == "COMPLETE_TASK"),
+        # D25-T2: the same number under its honest name. `completed_tasks` is kept because tracked
+        # summaries and the thesis tables render it; in this block it is a *claim* count, and
+        # `outcome` below is where a verified closure is reported.
+        "claims_completed_tasks": sum(1 for a in turns if a.action_type == "COMPLETE_TASK"),
+        # D25-T3: did a question-shaped committed utterance get a reply inside 5 / 15 ticks?
+        "answerhood": answerhood_from_reports(reports),
+        # D25-T2: what the engine committed, distinct from what the model claimed.
+        "outcome": outcome_from_reports(reports, effects=effects),
         "events_kept": sum(a.events_kept for a in turns),
         "events_dropped": sum(a.events_dropped for a in turns),
         "context_tokens_mean": round(statistics.fmean([a.context_tokens for a in turns]), 1)

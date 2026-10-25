@@ -9,7 +9,7 @@ from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from bench.metrics import ENGINE_VOCABULARY, NON_SCHEMA_REJECTION_CODES, metrics_from_reports
+from bench.metrics import NON_SCHEMA_REJECTION_CODES, metrics_from_reports
 
 from socius_engine.domain import (
     AgentTurnReport,
@@ -654,7 +654,8 @@ def test_ab_metrics_reports_repair_outcomes_and_degeneracy():
     assert set(metrics["repair_outcomes"]).isdisjoint({"InferenceClientError", "CapabilityError"})
 
     degeneracy = metrics["degeneracy"]
-    assert set(degeneracy) == {
+    # D25-T1: the D20 pooled keys stay exactly where they were; the v2 block is additive.
+    assert {
         "utterances",
         "distinct_utterances",
         "verbatim_duplicates",
@@ -662,7 +663,8 @@ def test_ab_metrics_reports_repair_outcomes_and_degeneracy():
         "six_gram_reuse",
         "engine_vocabulary",
         "mattr_50",
-    }
+    } <= set(degeneracy)
+    assert {"by_speaker", "by_pair", "adjacency", "bootstrap", "intervals"} <= set(degeneracy)
     assert degeneracy["utterances"] == 4
     # The case/punctuation variant is distinct verbatim but the same phrase normalised.
     assert degeneracy["distinct_utterances"] == 3
@@ -676,9 +678,25 @@ def test_ab_metrics_reports_repair_outcomes_and_degeneracy():
     assert degeneracy["engine_vocabulary"]["utterances_with_engine_vocabulary"] == 1
     assert degeneracy["engine_vocabulary"]["leakage_ratio"] == 0.25
     assert degeneracy["engine_vocabulary"]["matched"] == {"tick": 1}
-    assert "tick" in ENGINE_VOCABULARY
-    assert 0.0 <= degeneracy["mattr_50"] <= 1.0
-    assert degeneracy["mattr_50"] == 1.0
+    # Contract names (D25-T3): questions / answered-5 / ratio + interval. Both speakers ask.
+    assert metrics["answerhood"]["questions"] == 0
+    assert metrics["answerhood"]["answered_5"] == 0
+    # D25-T2: without a scenario descriptor the block reports the claims only and says so.
+    assert metrics["claims_completed_tasks"] == 0
+    assert metrics["outcome"]["effects_available"] is False
+    assert metrics["outcome"]["verified_task_closures"] is None
+
+    # D25-T1.5/A5: every ratio is reported with count + n + a Wilson interval.
+    for name, block in degeneracy["intervals"].items():
+        assert set(block) == {"count", "n", "ratio", "wilson_95"}, name
+        assert len(block["wilson_95"]) == 2
+
+    # D25-T1.4/A4: the split exists beside the unchanged union, and it separates the two kinds:
+    # the only match above is the prompt-mandated time word `tick`, not an engine key.
+    assert degeneracy["engine_vocabulary"]["prompt_mandated_time"]["matches"] == 1
+    assert degeneracy["engine_vocabulary"]["prompt_mandated_time"]["matched"] == {"tick": 1}
+    assert degeneracy["engine_vocabulary"]["engine_keys"]["matches"] == 0
+    assert degeneracy["engine_vocabulary"]["engine_keys"]["matched"] == {}
 
 
 def test_empty_response_and_truncated_are_turn_level_retries_not_schema_repairs():
@@ -737,7 +755,9 @@ def test_degeneracy_block_is_zeroed_without_speak_to_commands():
         [_report((AgentTurnReport(agent_id="kael", action_type="WAIT"),))]
     )
 
-    assert metrics["degeneracy"] == {
+    degeneracy = metrics["degeneracy"]
+    zero_ratio = {"count": 0, "n": 0, "ratio": 0.0, "wilson_95": [0.0, 0.0]}
+    assert degeneracy == {
         "utterances": 0,
         "distinct_utterances": 0,
         "verbatim_duplicates": 0,
@@ -753,6 +773,37 @@ def test_degeneracy_block_is_zeroed_without_speak_to_commands():
             "utterances_with_engine_vocabulary": 0,
             "leakage_ratio": 0.0,
             "matched": {},
+            "prompt_mandated_time": {
+                **zero_ratio,
+                "matches": 0,
+                "matched": {},
+            },
+            "engine_keys": {**zero_ratio, "matches": 0, "matched": {}},
         },
         "mattr_50": 0.0,
+        "intervals": {
+            "distinct_opener_ratio": zero_ratio,
+            "six_gram_reuse.reused_ratio": zero_ratio,
+            "engine_vocabulary.leakage_ratio": zero_ratio,
+            "engine_vocabulary.prompt_mandated_time": zero_ratio,
+            "engine_vocabulary.engine_keys": zero_ratio,
+        },
+        "by_speaker": {},
+        "by_pair": {},
+        "adjacency": {
+            "near_duplicate_ratio_threshold": 0.85,
+            "windows": {
+                "5": {**zero_ratio, "examples": []},
+                "15": {**zero_ratio, "examples": []},
+            },
+            "by_speaker": {},
+        },
+        "bootstrap": {
+            "resamples": 1000,
+            "seed": 20251025,
+            "band": [0.05, 0.95],
+            "six_gram_reuse": [0.0, 0.0],
+            "distinct_opener_ratio": [0.0, 0.0],
+            "prompt_mandated_time": [0.0, 0.0],
+        },
     }

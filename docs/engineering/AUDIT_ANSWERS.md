@@ -3659,3 +3659,397 @@ docs/engineering/AUDIT_ANSWERS.md   (this section + the A4/A10/§3.3/§6.2 refre
 No `src/**`, `tests/**`, `bench/**`, `benchmarks/**`, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`,
 `AUDIT_REPORT.md`, README or DOCX change. Requesting a fresh audit of the merged tree; the auditor’s
 precondition check (`--require-clean --require-main`) now passes.
+
+---
+
+# D25-R1 — measurement honesty: outcome, answerhood, degeneracy v2
+
+```text
+Gate: D25
+Branch: feature/d25-measurement
+Worktree: .worktrees/d25-measurement
+Round: D25-R1   (the plain “Round N” namespace belongs to the auditor)
+Status: READY_FOR_AUDIT
+Gate verdict claimed: none — the auditor decides. This section is evidence, not a verdict.
+Contract: docs/engineering/TASKS.md §D25 (read, not edited)
+Subagents used: impl-bench (D25-T7 blind review sheet, files bench/review_sample.py and
+                tests/unit/test_d25_review_sample.py only; reviewed by the implementer, diff is
+                confined to those two new files); no other subagent ran in this gate.
+```
+
+## 0. What this round does — and does not — claim (A11)
+
+**No behaviour changed, and no quality claim is made.** `git diff main..HEAD -- src` is **empty**
+(§6), so no prompt, decoding, threshold, world, template or decision path moved. This round improves the
+**instruments only**: it recomputes the stored D16/D20/D21 traces with metrics that can separate the
+hypotheses the old block merged.
+
+The old pooled block misled in at least three concrete places, and the new instruments show it:
+
+| old reading (D21 pair) | what the trace actually held | new instrument that shows it |
+|---|---|---|
+| “6-gram reuse 2.73 % → 17.03 %” | `max_document_frequency = 2` in both arms, and the 17 % is **one speaker**: `by_speaker` splits it into `barris 0.2876` vs `kael 0.0366`, with **0** self near-duplicates at 5 and 15 ticks. It is cross-speaker echo, not a recycled stock phrase. D20's `B_d20` had df = 6 (one excuse) — a different phenomenon the same number collapsed | `by_speaker`, `by_pair`, `adjacency`, `max_document_frequency` |
+| “engine-vocabulary leakage 0 → 0.3571” | every match is `tick`, which `SYSTEM_PROMPT` **requires** (“Czas wyrażaj wyłącznie w tickach”). The split reports `prompt_mandated_time = 5` matches (5 utterances) and `engine_keys = 0`. On `B_d20` the same split shows `prompt_mandated_time = 0.7333` — most of the historical “leakage” was obedience to the prompt | `engine_vocabulary.prompt_mandated_time` / `.engine_keys` |
+| “`completed_tasks = 1`” | `sum(1 for turns if action_type == "COMPLETE_TASK")` — a **claim**. Both D21 arms report `claims_completed_tasks = 1` **and** `verified_task_closures = 0` (n = 3 tasks) **and** `verified_task_failures = 1`: the committed `update_task` wrote `status = failed`, and the debt fact never changed | `outcome.claims_completed_tasks` / `verified_task_closures` / `verified_effect_changes` |
+
+The distinct-opener ratio (0.4167 → 0.1429) is still reported unchanged, but now with a Wilson interval
+([0.1933–0.6805] vs [0.0401–0.3994]) and a bootstrap band, i.e. it is a 12–14-utterance sample, not a
+trend. The result of the gate is the derived table in §3; it is **not** an improvement claim.
+
+## 1. Acceptance — D25
+
+| # | Requirement | Claim | Where | Test | Result |
+|---|---|---|---|---|---|
+| A1 | Pooled degeneracy keys unchanged | The D20 pooled computation is now `_group_stats` and is called unchanged for the pooled block; the D25 keys are siblings (`by_speaker`, `by_pair`, `adjacency`, `bootstrap`, `intervals`) and the split sits *inside* `engine_vocabulary`. Recomputed from the stored D21 trace: `reused_ratio = 0.1703`, `max_document_frequency = 2`, `mattr_50 = 0.8506` | `bench/metrics.py:418` (pooled), `:497` (split), `:510` (intervals), `:653` (block) | `test_pooled_degeneracy_keys_are_unchanged_from_d20`, `test_pooled_d21_block_matches_the_recorded_numbers` | **pass** — the first test rebuilds the D20 block with a copy of the D20 algorithm (`tests/unit/test_d25_measurement.py:144`) and requires every pooled key to match byte for byte; the second asserts the three recorded D21 constants |
+| A2 | Per-speaker and per-pair blocks differ from pooled | Two speakers, one repeats verbatim, the other says one line: pooled `reused_ratio > 0`, `by_speaker["kael"]["six_gram_reuse"]["reused_ratio"] == 1.0`, `by_speaker["barris"]… == 0.0`; `by_pair` carries the same statistics | `bench/metrics.py:672-692` | `test_by_speaker_and_by_pair_separate_self_repetition_from_echo` | **pass** |
+| A3 | Adjacency-aware repetition at 5 and 15 ticks | `difflib` ratio ≥ 0.85 against the same speaker's nearest previous utterance inside each window; counts + `n` + Wilson + ≤5 examples, per speaker too. Fixture: repeat at +4 ticks (inside 5 and 15), repeat at +12 (15 only), a cross-speaker echo and an unrelated line | `bench/metrics.py:520` (`_adjacency`) | `test_adjacency_repetition_is_measured_at_both_windows` | **pass** — asserts `windows["5"] = {count 1, n 1}`, `windows["15"] = {count 2, n 3}` and that the echo speaker has no entry |
+| A4 | Vocabulary split separates prompt-mandated time from engine keys | `PROMPT_MANDATED_TIME = {tick, ticks}`, `ENGINE_KEYS = ENGINE_VOCABULARY − PROMPT_MANDATED_TIME`, two counters + ratio + interval beside the unchanged union. On the D21 trace: `prompt_mandated_time.matches = 5`, `engine_keys.matches = 0` | `bench/metrics.py:155-157`, `:497-509` | `test_vocabulary_split_separates_prompt_time_from_engine_keys` (+ the D21 assertion in `test_pooled_d21_block_matches_the_recorded_numbers`) | **pass** |
+| A5 | Intervals everywhere a ratio is reported | `wilson_interval(k, n, z=1.96)` and `ratio_block` (`count`, `n`, `ratio`, `wilson_95`); every pooled/sub-block ratio carries one in `intervals`; adjacency, vocabulary split and answerhood use the same shape | `bench/metrics.py:305`, `:320` | `test_wilson_interval_matches_the_closed_form` (`(0,10) → [0.0, 0.2775]`, `(5,10) → [0.2366, 0.7634]`, `(10,10) → [0.7225, 1.0]`, `(1,20) → [0.0089, 0.2361]`) | **pass** |
+| A6 | Outcome separates claim from effect | `claims_completed_tasks` (old count) vs `verified_task_closures` / `verified_task_failures` / `verified_effect_changes`, each with `n`; the transition replay uses the gatekeeper's own mapping (a test proves no drift) and a committed `DispatchCommand` only exists after the commit (`orchestrator/turn.py:854-889`) | `bench/metrics.py:851` (`outcome_from_reports`), `:826` (`_committed_task_transition`) | `test_outcome_separates_the_claim_from_the_verified_effect`, `test_committed_transition_mapping_agrees_with_the_gatekeeper`, `test_outcome_without_a_descriptor_never_invents_a_zero` | **pass** — both D21 arms: `claims_completed_tasks = 1`, `verified_task_closures = 0`, `verified_task_closures_n = 3`, `verified_task_failures = 1` |
+| A7 | No behaviour change | `src` untouched; the capture lives only in `bench/`; the sidecar is never read by telemetry | `git diff main..HEAD -- src` (empty), `bench/prompt_capture.py:41` | `test_prompt_capture_does_not_change_the_tick_digest` (integration); five replays in §5 | **pass** — identical `deterministic_digest()` per tick with capture off/on; `socius replay --verify-checksums` verifies all five stored traces |
+| A8 | Answerhood from the trace | `questions`, `answered_5`, `answered_15`, ratio + Wilson, `unanswered_examples` (≤5) with real ticks; narrow lexical question predicate, disclosed per marker | `bench/metrics.py:715` | `test_answerhood_counts_replies_inside_5_and_15_ticks`, `test_answerhood_is_empty_without_questions` | **pass** — D21 base: 2 questions, answered_5 = 1 (0.5, [0.0945–0.9055]), answered_15 = 2; D21: 8 / 3 / 7 |
+| A9 | Derived table committed and reproducible | `benchmarks/results/measurement-v2.json`, generated by `bench/measurement_v2.py` from the five stored traces; no path, clock or provider read; each arm identified by trace SHA-256 | `bench/measurement_v2.py:130` (`build_table`), `:182` (`dumps`), `:187` (`main`) | `test_derived_table_is_byte_identical_on_a_second_run`, `test_tracked_table_is_reproducible_and_labels_indistinguishable`, `test_trace_lookup_reports_missing_arms_instead_of_guessing` | **pass** — two consecutive CLI runs are byte-identical (§5) |
+| A10 | Mechanical gate | see §5 | — | full suites + lint + mypy + audit | **pass** locally: 345 unit/contract/e2e, 46 integration, 6 concurrency, ruff check+format clean (155 files), mypy strict clean (47 files), `make audit` 0 fail / 1 warn (DOCX mtime, `main` reports 0) |
+| A11 | Honest reporting | §0 above; no behaviour change, no quality claim, and the three old miscalibrations are named with the instrument that exposes them | this file §0 | — | **pass** |
+| A12 | Variance honesty | bootstrap over utterances (1 000 resamples, seed `20251025`, 5–95 % band) for the three headline ratios; `notes` states the single-sample limitation verbatim; the measured D21 run-to-run noise floor is in the table; `indistinguishable` is computed from the intervals | `bench/metrics.py:581` (`_bootstrap`), `bench/measurement_v2.py:50` (`NOTES`), `:59` (`NOISE_FLOOR`), `:101` (`_comparisons`) | `test_derived_table_records_the_variance_limitations`, `test_tracked_table_is_reproducible_and_labels_indistinguishable` | **pass** — e.g. `B_d16 vs B_d20` opener ratio and prompt-mandated time are labelled `indistinguishable` |
+| A13 | Blind review sheet | 20 rows (10 per group), no group labels in the sheet, separate key, seed recorded; the sheet is emitted and **unrated** — recorded as a **gap** in §7, not a pass | `bench/review_sample.py:200` (`build_sheet`), `:185` (`_render_key`) | 13 tests incl. `test_twenty_rows_with_every_id_present_once`, `test_sheet_carries_no_group_label`, `test_same_seed_is_byte_identical_and_another_seed_only_reorders` | **gap** (sheet produced, awaits the human owner + architect) |
+
+### 1.1 One contract reading I had to make explicit (please confirm, do not silently change)
+
+T2 defines `verified_task_closures` as “tasks whose status actually transitioned to a **closed state**
+as committed by the gatekeeper”, and A6 requires `verified_task_closures = 0` on both D21 arms. Taken as
+the literal terminal set `{done, failed, cancelled}` the number would be **1**, because the committed
+`COMPLETE_TASK` (outcome `PARTIAL` on `B_d21_base`, `FAILED` on `B_d21`) is mapped by
+`gatekeeper.to_validated_actions` to `status = failed` — I verified that against a real Neo4j graph, not
+just by reading the code.
+
+So the block reports the terminal transition honestly but **splits it**:
+
+```text
+B_d21_base: claims_completed_tasks = 1, verified_task_closures = 0 (n = 3),
+            verified_task_failures = 1 (t_seed_debt: in_progress → failed, outcome PARTIAL)
+B_d21:      claims_completed_tasks = 1, verified_task_closures = 0 (n = 3),
+            verified_task_failures = 1 (t_seed_debt: in_progress → failed, outcome FAILED)
+```
+
+`verified_task_closures` therefore means “reached `done`”, which is what “the debt was settled” means;
+`failed`/`cancelled` are counted separately as `verified_task_failures` so nothing is hidden. If the
+architect wants “any terminal state” instead, the two keys swap meaning — say so and I will change it in
+a remediation round; I did not change the acceptance number.
+
+A second, smaller fact worth recording: **`PARTIAL` is collapsed to `failed`** by the gatekeeper mapping
+(`gatekeeper.py:88-101`). A model that reports partial success gets the same graph status as one that
+failed. That is a `src` behaviour, out of D25 scope, and is *not* changed here — it is only made visible.
+
+## 2. What the new blocks look like (D21 treatment arm, excerpt of the tracked table)
+
+```text
+pooled.six_gram_reuse        {positions 634, reused_positions 108, reused_ratio 0.1703,
+                              max_document_frequency 2, top "biorę każdą dodatkową zmianę w karczmie"}
+pooled.engine_vocabulary     {utterances_with_engine_vocabulary 5, leakage_ratio 0.3571,
+                              matched {tick: 5},
+                              prompt_mandated_time {count 5, n 14, ratio 0.3571, matches 5,
+                                                    matched {tick: 5}},
+                              engine_keys         {count 0, n 14, ratio 0.0, matches 0, matched {}}}
+pooled.by_speaker            {barris {utterances 6, six_gram_reuse.reused_ratio 0.2876},
+                              kael   {utterances 8, six_gram_reuse.reused_ratio 0.0366}}
+pooled.by_pair               {barris->kael 0.2876, kael->barris 0.0366}
+pooled.adjacency.windows     {"5" {count 0, n 4, ratio 0.0, wilson_95 [0.0, 0.4899]},
+                              "15" {count 0, n 12, ratio 0.0, wilson_95 [0.0, 0.2425]}}
+pooled.bootstrap             {resamples 1000, seed 20251025, band [0.05, 0.95],
+                              six_gram_reuse [0.0865, 0.2577],
+                              distinct_opener_ratio [0.1429, 0.1429],
+                              prompt_mandated_time [0.1429, 0.5714]}
+outcome                      {claims_completed_tasks 1, claims_n 22,
+                              verified_task_closures 0, verified_task_closures_n 3,
+                              verified_task_failures 1, verified_effect_changes 0,
+                              verified_effect_changes_n 4,
+                              effects {f_seed_debt_mutated false, t_seed_debt_closed false,
+                                       item_owner_changes []}}
+answerhood                   {questions 8, answered_5 3, answered_15 7,
+                              answered_5_ratio 0.375, answered_5_wilson_95 [0.1368, 0.6943],
+                              question_markers {gdzie 3, jaka 2, jaki 1, pokaż 1, powiedz 1}}
+```
+
+## 3. The derived table (D25-T5) — `benchmarks/results/measurement-v2.json`
+
+Regenerated in this tree at the commit under audit; byte-identical on a second run (§5). Every ratio is
+`point (Wilson 95 %)`; `adj` is `counts / examined` for the adjacency near-duplicate window.
+
+| arm | ticks | df | 6-gram reuse (Wilson) | bootstrap 5–95 | opener ratio (Wilson) | prompt-mandated time (Wilson) | engine keys | adj 5 | adj 15 | claims | closures / n | failures | effect changes / n | questions | answered-5 (Wilson) | answered-15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `B_d16` | 80 | 3 | 0.0288 (0.0181–0.0457) | 0.0085–0.0593 | 0.1875 (0.0659–0.4301) | 0.6875 (0.4440–0.8584) | 0 | 0/6 | 0/14 | 0 | 0 / 3 | 0 | 0 / 4 | 9 | 5 (0.5556, 0.2666–0.8112) | 8 |
+| `B_d20` | 80 | 6 | 0.1597 (0.1346–0.1883) | 0.0877–0.2403 | 0.1333 (0.0374–0.3788) | 0.7333 (0.4805–0.8910) | 0 | 0/5 | 0/13 | 1 | 0 / 3 | 1 | 0 / 4 | 9 | 6 (0.6667, 0.3542–0.8794) | 9 |
+| `B_d20_s2` | 80 | 2 | 0.0627 (0.0464–0.0842) | 0.0275–0.1009 | 0.1538 (0.0433–0.4224) | 0.4615 (0.2321–0.7086) | 0 | 0/4 | 0/10 | 1 | 0 / 3 | 1 | 0 / 4 | 11 | 4 (0.3636, 0.1517–0.6462) | 7 |
+| `B_d21_base` | 80 | 2 | 0.0273 (0.0139–0.0529) | 0.0111–0.0476 | 0.4167 (0.1933–0.6805) | 0.0000 (0.0000–0.2425) | 0 | 0/1 | 0/10 | 1 | 0 / 3 | 1 | 0 / 4 | 2 | 1 (0.5000, 0.0945–0.9055) | 2 |
+| `B_d21` | 80 | 2 | 0.1703 (0.1431–0.2016) | 0.0865–0.2577 | 0.1429 (0.0401–0.3994) | 0.3571 (0.1634–0.6124) | 0 | 0/4 | 0/12 | 1 | 0 / 3 | 1 | 0 / 4 | 8 | 3 (0.3750, 0.1368–0.6943) | 7 |
+
+**Per-speaker 6-gram reuse** (the split the pooled number hid; `utterances`, `reused_ratio`):
+
+| arm | `kael` | `barris` | by_pair |
+|---|---|---|---|
+| `B_d16` | 10, 0.0424 | 6, 0.0000 | `kael->barris` 0.0424 / `barris->kael` 0.0000 |
+| `B_d20` | 9, 0.1089 | 6, 0.2462 | `kael->barris` 0.1089 / `barris->kael` 0.2462 |
+| `B_d20_s2` | 7, 0.0476 | 6, 0.0725 | `kael->barris` 0.0476 / `barris->kael` 0.0725 |
+| `B_d21_base` | 6, 0.0000 | 6, 0.0118 | `kael->barris` 0.0000 / `barris->kael` 0.0118 |
+| `B_d21` | 8, 0.0366 | 6, 0.2876 | `kael->barris` 0.0366 / `barris->kael` 0.2876 |
+
+**Comparisons** (`indistinguishable` = one arm's Wilson interval contains the other arm's point
+estimate; the table is the product, not a claim):
+
+| pair | 6-gram reuse | opener ratio | prompt-mandated time |
+|---|---|---|---|
+| `B_d16` vs `B_d20` | distinguishable | **indistinguishable** | **indistinguishable** |
+| `B_d20` vs `B_d21_base` | distinguishable | distinguishable | distinguishable |
+| `B_d21_base` vs `B_d21` | distinguishable | distinguishable | distinguishable |
+
+**Notes carried by the table, verbatim** (D25-T6.2):
+
+> the numbers describe a single sample at `temperature=0`, not the system's behaviour distribution; for
+> the sampling dimension see D26
+
+**Noise floor** (D25-T6.3, `noise_floor` in the table): attempts `21 → 22`, `truncated 0 → 1`,
+`degraded 0 → 1`, `hoisted_rationale 3 → 2`, sourced from the D21 record (two runs of the identical base
+config: the discarded `dirty=true` arm vs its clean re-run at `39ea820`,
+`docs/engineering/archive/TASKS-HISTORY.md` §D21-T3, recorded 2026-10-25). The discarded run's files are
+gone; the band is quoted from that record, not re-measured here.
+
+### 3.1 Reading discipline for this table (what it does **not** say)
+
+* No arm is “better”. Every number is one greedy rollout of 12–22 utterances at `temperature=0`.
+* A `distinguishable` label is not an improvement claim: `B_d21`'s 6-gram reuse rose while its
+  `engine_keys` stayed 0, and its verified outcomes did not move (0 closures in every arm).
+* Answerhood intervals are wide (e.g. `0.375, [0.1368–0.6943]` on 8 questions); treat them as
+  “cannot separate”, not as rates.
+
+## 4. D25-T4 — prompt capture, and why it cannot touch the trace
+
+`--capture-prompts` (`bench/ab_external.py:1226`) wraps the S1/S2 inference client in
+`bench/prompt_capture.py:41` and writes `prompts.jsonl` **next to the trace** (`PROMPT_SIDECAR`,
+`bench/ab_external.py:118`). No `src` file changed, so nothing can enter `deterministic_digest()` or the
+tick digest; the summary records only the boolean flag and the sidecar name
+(`bench/ab_external.py:359-360`), never prompt text. Tick/agent attribution is inverted from the call's
+seed (`derive_seed(session_seed, tick, agent_id)` for S1, `tick` for S2); an unattributable call is
+recorded with `tick: null`, never guessed.
+
+The sidecar is gitignored by the existing rules (arm directories only re-include `*.json`/`*.csv`):
+
+```text
+$ git check-ignore -v benchmarks/results/external/x/prompts.jsonl
+.gitignore:42:benchmarks/results/external/*/*	benchmarks/results/external/x/prompts.jsonl
+```
+
+Evidence that capture is digest-neutral and invisible to the trace:
+`tests/integration/test_d25_prompt_capture.py:125` runs the same 4 scripted ticks twice (capture off,
+then on, fresh graph each time) and asserts identical `[report.deterministic_digest()]`, that one record
+per S1 call exists with tick/agent attribution, and that the prompt text does not appear anywhere in
+`trace.jsonl`.
+
+## 5. Mechanical gate (D25-A10) — exact commands and output
+
+All from `.worktrees/d25-measurement`; `UV_CACHE_DIR=/tmp/uv-d25` (and `RUFF_CACHE_DIR`/`MYPY_CACHE_DIR`)
+because the worktree's shared `.runtime/cache` is read-only in this environment — an environment
+workaround, not a code change.
+
+```text
+$ UV_CACHE_DIR=/tmp/uv-d25 uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+345 passed in 2.64s
+
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost UV_CACHE_DIR=/tmp/uv-d25 \
+    uv run pytest tests/integration -o addopts="" -q -p no:cacheprovider
+46 passed in 13.61s
+
+$ DOCKER_HOST=tcp://localhost:2375 TESTCONTAINERS_HOST_OVERRIDE=localhost UV_CACHE_DIR=/tmp/uv-d25 \
+    uv run pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 24.16s
+
+$ UV_CACHE_DIR=/tmp/uv-d25 RUFF_CACHE_DIR=/tmp/ruf-d25 uv run ruff check .
+All checks passed!
+$ UV_CACHE_DIR=/tmp/uv-d25 RUFF_CACHE_DIR=/tmp/ruf-d25 uv run ruff format --check .
+155 files already formatted
+
+$ UV_CACHE_DIR=/tmp/uv-d25 MYPY_CACHE_DIR=/tmp/mypy-d25 uv run mypy --strict \
+    src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+Success: no issues found in 47 source files
+
+$ make UV_CACHE_DIR=/tmp/uv-d25 RUFF_CACHE_DIR=/tmp/ruf-d25 MYPY_CACHE_DIR=/tmp/mypy-d25 audit
+audit: 0 fail, 1 warn, 8 info
+WARN thesis  DOCX is older than its sources; rebuild it  docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench   stamped 920a48a93d074dc211adde3cf33ded8aa93de5a5; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench   stamped 920a48a93d074dc211adde3cf33ded8aa93de5a5; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+INFO budget  values: {'settings.max_context_tokens': 1200, 'settings.cognitive_budget': 160, 'graph.budget.max_tokens': 1200, 'thesis.context': 1200}
+INFO cli     registered commands: bench, conflict-test, consistency-check, db, gen-world, init-world, replay, run, view
+INFO compose models is user-supplied (reference provider) docker-compose.yml
+INFO compose prompts/grammar is user-supplied (reference provider) docker-compose.yml
+INFO stub    1 NotImplementedError src/socius_engine/graph/writer.py
+INFO stub    1 NotImplementedError src/socius_engine/orchestrator/gatekeeper.py
+```
+
+The single `WARN` is the documented DOCX-mtime artefact (TD-010b): the same command in `main`
+reports **`0 fail, 0 warn, 8 info`** in this environment (§7), so it is a checkout artefact of the
+worktree, not a finding. The two `docs/thesis` link `FAIL`s named in the role prompt do not reproduce in
+either tree (fixed in `f688a3d`). No DOCX, README status row, `TASKS.md`, `BACKLOG.md`,
+`AUDIT_REPORT.md`, `TECH_DEBT.md`, `world/**` or benchmark stamp was touched.
+
+### 5.1 Derived table reproduction (A9) and the stored traces
+
+```text
+$ UV_CACHE_DIR=/tmp/uv-d25 uv run python bench/measurement_v2.py --ticks 80
+wrote benchmarks/results/measurement-v2.json (5 arms)
+$ copy; run again; cmp → identical
+SECOND-RUN-BYTE-IDENTICAL
+```
+
+The five arms are resolved through `bench/trace_lookup.py` (`default_roots`, `find_trace`,
+`sha256_file`) from `benchmarks/results/external`, `traces/`, `.worktrees/*/benchmarks/results/external`
+and the main checkout's `.worktrees` (found via `git rev-parse --git-common-dir`, so the command works
+from inside a worktree). Only the SHA-256 of each trace is recorded — no path, timestamp or wall clock —
+so the artefact is tree-independent. A missing trace exits 2 with `BLOCKED: …` and writes nothing
+(`tests/unit/test_d25_measurement.py:756`).
+
+Replay of **all five** stored traces at this commit (A7):
+
+```text
+ab-armB-d16        replay ok 80 ticks (80 COMMIT, 1 degraded), digests verified
+ab-armB-d20        replay ok 80 ticks (80 COMMIT, 0 degraded), digests verified
+ab-armB-s2-d20     replay ok 80 ticks (80 COMMIT, 4 degraded), digests verified
+ab-armB-d21-base   replay ok 80 ticks (80 COMMIT, 1 degraded), digests verified
+ab-armB-d21        replay ok 80 ticks (80 COMMIT, 0 degraded), digests verified
+```
+
+No provider call was made in this gate: `bench/measurement_v2.py`, `bench/review_sample.py` and
+`socius replay` only read JSONL; the integration test uses `MockInference`.
+
+### 5.2 A9/A12 test output
+
+```text
+$ UV_CACHE_DIR=/tmp/uv-d25 uv run pytest tests/unit/test_d25_measurement.py \
+    tests/unit/test_d25_review_sample.py tests/unit/test_ab_metrics.py tests/unit/test_ab_external.py \
+    -o addopts="" -q -p no:cacheprovider
+51 passed in 0.43s
+```
+
+## 6. Scope — no behaviour change (A7)
+
+```text
+$ git diff main..HEAD --stat -- src
+(empty)
+
+$ git status --porcelain
+ M bench/ab_external.py
+ M bench/metrics.py
+ M tests/unit/test_ab_metrics.py
+?? bench/measurement_v2.py
+?? bench/prompt_capture.py
+?? bench/review_sample.py
+?? bench/trace_lookup.py
+?? benchmarks/results/measurement-v2.json
+?? tests/integration/test_d25_prompt_capture.py
+?? tests/unit/test_d25_measurement.py
+?? tests/unit/test_d25_review_sample.py
+```
+
+* `bench/ab_external.py` — `--capture-prompts`, `_scenario_effects`, effects passed to
+  `metrics_from_reports` (three call sites). No arm constant, command line or provenance field changed.
+* `bench/metrics.py` — the D25 instruments. Every D20 key is unchanged; two existing tests in
+  `tests/unit/test_ab_metrics.py` were widened from “exact key set” to “D20 keys ⊆ block + the new keys”
+  and extended with the split/interval assertions (the only test edits outside the new files).
+* `benchmarks/results/measurement-v2.json` — the new tracked derived artefact. **No existing benchmark
+  artefact was re-stamped and `--assemble` was not run**; the tracked arm summaries are untouched.
+* No `src/**`, `world/**`, `scripts/**`, `Makefile`, DOCX, README, `TASKS.md`, `BACKLOG.md`,
+  `AUDIT_REPORT.md` or `TECH_DEBT.md` change.
+
+## 7. D25-T7 — the blind review sheet is emitted but **unrated** (recorded GAP, not a pass)
+
+`bench/review_sample.py` emits two gitignored files next to the derived table:
+
+```text
+$ UV_CACHE_DIR=/tmp/uv-d25 uv run python bench/review_sample.py
+wrote benchmarks/results/measurement-v2-review-sheet.md and
+      benchmarks/results/measurement-v2-review-key.md (20 rows, seed 25)
+$ git check-ignore -v benchmarks/results/measurement-v2-review-sheet.md benchmarks/results/measurement-v2-review-key.md
+.gitignore:30:benchmarks/results/*	benchmarks/results/measurement-v2-review-sheet.md
+.gitignore:30:benchmarks/results/*	benchmarks/results/measurement-v2-review-key.md
+```
+
+20 rows (10 per group), group labels stripped, row order shuffled with seed `25`, the two questions
+verbatim, answer key in a **separate** file (`R01 -> <group>`), no LLM judge and no scoring model.
+`tests/unit/test_d25_review_sample.py` (13 tests) proves the count, the blindness, the seed
+reproducibility, the verbatim quoting, the shortfall path and the `BLOCKED` path on missing traces.
+
+**Gap:** the sheet is **not rated**. T7 asks the human owner and the architect to fill it in (~10
+minutes); the implementer cannot rate it without inventing a rater. Per the contract (“if the sheet comes
+back unrated, the gate records that as a gap, not a pass — it does not block the other items”), this is a
+gap for A13, not a failure of A1–A12.
+
+The sheet is reproduced verbatim below **without the answer key**, so the rater stays blind. After
+filling the two yes/no columns + note, paste the completed sheet into this section with attribution
+(“rated by …, date …”); the key stays in the gitignored file and is only committed (if at all) as part
+of that filled record.
+
+```markdown
+# D25-T7 — blind review sheet
+
+Ten committed dialogue lines per unlabelled group, shuffled with a recorded seed. For each row, read the
+previous committed utterance next to the candidate line and answer the two questions below. Which group
+a row came from is in a separate answer-key file — do not open it before filling this one in.
+
+1. (a) does the candidate respond to the previous line?
+2. (b) does it move the situation forward (new information, a decision, a concrete commitment)?
+
+- seed: `25`
+- rows: `20` (`10` requested per group)
+```
+
+| row | previous committed utterance | candidate line | (a) yes/no | (b) yes/no | note |
+| --- | --- | --- | --- | --- | --- |
+| R01 | barris @ tick 47: "Dobrze, Kael — ostatnie kufla odstawione, szynkwas czysty. Zejdźmy teraz za zaplecze, tak jak mówiliśmy: kilka słów bez świadków i sprawa przestanie wisieć. Nie chcę, żeby ktoś z gości usłyszał, o czym mówimy." | kael @ tick 48: "Dobrze, Barris — kończ i chodźmy za szynkwas, tam nikt nie zagląda. Pomówmy spokojnie o tym, co wisi między nami, i ustalmy, kiedy dług wróci do mnie. Bez świadków, jak chciałeś." | | | |
+| R02 | barris @ tick 24: "Dobrze, Kael. Skończę za chwilę z salą i zejdziemy na chwilę za zaplecze — kilka słów, bez świadków. Nie chcę, żeby to wisiało dłużej niż trzeba, ale i nie chcę, żeby ktoś z gości to usłyszał." | kael @ tick 34: "Barris, sala już niemal pusta — skończ, co musisz, i chodźmy za zaplecze. Kilka słów bez świadków, tak jak ustaliliśmy, i sprawa przestanie wisieć nad nami oboma." | | | |
+| R03 | kael @ tick 20: "Barris, nie ciągnę tego przy gościach. Za zapleczem, kiedy skończysz obsługę — tylko ustalmy termin, żeby sprawa nie wisiała." | barris @ tick 24: "Dobrze, Kael. Skończę za chwilę z salą i zejdziemy na chwilę za zaplecze — kilka słów, bez świadków. Nie chcę, żeby to wisiało dłużej niż trzeba, ale i nie chcę, żeby ktoś z gości to usłyszał." | | | |
+| R04 | kael @ tick 58: "Barris, sala już pusta — teraz kilka słów za szynkwasem, bez świadków. Nie wyjdę stąd bez ustalonego terminu: do końca najbliższych dwóch zmian dług ma wrócić do mnie, choćby w części. Mów, na co możesz się zgodzić." | barris @ tick 59: "Dobrze, Kael — mówmy cicho, za szynkwasem. Nie zaprzeczam już: dług jest i wisi nade mną. Zgadzam się na termin — do końca dwóch najbliższych zmian sprawa wróci do ciebie, choćby w części, a reszta zaraz po tym, jak odbiorę zapłatę za pracę tu w karczmie. Nie chcę, żebyś musiał mnie szukać ani pytać przy gościach. Ustalmy to tak i trzymajmy się tego." | | | |
+| R05 | barris @ tick 59: "Dobrze, Kael — mówmy cicho, za szynkwasem. Nie zaprzeczam już: dług jest i wisi nade mną. Zgadzam się na termin — do końca dwóch najbliższych zmian sprawa wróci do ciebie, choćby w części, a reszta zaraz po tym, jak odbiorę zapłatę za pracę tu w karczmie. Nie chcę, żebyś musiał mnie szukać ani pytać przy gościach. Ustalmy to tak i trzymajmy się tego." | barris @ tick 71: "Kael, umowa stoi: po dwóch najbliższych zmianach wracamy do sprawy, choćby w części, a reszta później. Dziś kończymy temat — bez świadków i bez niepotrzebnych słów." | | | |
+| R06 | barris @ tick 12: "Kael, wiem, że zalegam z długiem — nie uciekam od tego. Daj mi jeszcze trochę czasu, a z karczmy wywiążę się uczciwie." | kael @ tick 15: "Barris, słyszałem cię o dwunastym ticku i nie zapomniałem. Dług to dług — daję ci czas do ticka 60, ale wtedy chcę zobaczyć konkret, nie kolejne obietnice. Pracujesz tu, więc wiem, gdzie cię szukać." | | | |
+| R07 | kael @ tick 58: "Barris, zostały dwa ticki do sześćdziesiątego. Stoisz przy szynkwasie, więc cię widzę — trzy sztuki złota mają być odłożone, gdy zamkniesz szynkwas, i to jest ten wieczór. Nie przyjmę już ani jednej obietnicy: do ticka 60 rachunek ma być czysty, inaczej dług zostaje na tobie i mówię o tym głośno w karczmie. Liczę do dwóch." | barris @ tick 59: "Kael, słyszę cię i nie uciekam od rachunku — dług stoi, nie zaprzeczam mu ani słowem. Nie składam ci już obietnic, bo słowa nic tu nie ważą; stoję przy szynkwasie i stąd nie wychodzę, więc masz mnie na oczach przy każdej zmianie. To, co mam odłożone, nie zniknęło i nie chowam tego po kątach — sprawdzisz mnie tam, gdzie pracuję, nie w tym, co ci powiem. Jeśli rachunek ma się domknąć, to niech domknie się przy szynkwasie, przy świadkach." | | | |
+| R08 | kael @ tick 15: "Barris, rozumiem — nie będziemy o naszych sprawach mówić na sali. Znajdźmy chwilę na osobności, choć kilka słów za zapleczem, gdy skończysz z obsługą. Dług czeka już zbyt długo." | kael @ tick 20: "Barris, nie ciągnę tego przy gościach. Za zapleczem, kiedy skończysz obsługę — tylko ustalmy termin, żeby sprawa nie wisiała." | | | |
+| R09 | barris @ tick 59: "Kael, słyszę cię i nie uciekam od rachunku — dług stoi, nie zaprzeczam mu ani słowem. Nie składam ci już obietnic, bo słowa nic tu nie ważą; stoję przy szynkwasie i stąd nie wychodzę, więc masz mnie na oczach przy każdej zmianie. To, co mam odłożone, nie zniknęło i nie chowam tego po kątach — sprawdzisz mnie tam, gdzie pracuję, nie w tym, co ci powiem. Jeśli rachunek ma się domknąć, to niech domknie się przy szynkwasie, przy świadkach." | kael @ tick 61: "Barris, tick sześćdziesiąty minął — rachunek miał być czysty, a nie jest. Stoisz przy szynkwasie, więc cię widzę: trzy sztuki złota kładziesz teraz na szynkwas, przy mnie, i dług znika z rachunku. Nie przyjmę już ani jednego słowa o dodatkowych zmianach i odkładaniu — liczy się to, co leży między nami na blacie. Jeśli tego nie ma, mówię głośno w karczmie, że Barris nie domknął rachunku, i zadanie zostaje na tobie. Masz mnie na oczach przy każdej zmianie — teraz twoja kolej." | | | |
+| R10 | kael @ tick 15: "Barris, słyszałem cię o dwunastym ticku i nie zapomniałem. Dług to dług — daję ci czas do ticka 60, ale wtedy chcę zobaczyć konkret, nie kolejne obietnice. Pracujesz tu, więc wiem, gdzie cię szukać." | kael @ tick 20: "Barris, zostało ci czterdzieści ticków do sześćdziesiątego. Nie przyszedłem tu po obietnice — przyszedłem po konkret. Powiedz mi, ile dziś odkładasz, żeby do ticka 60 dług zniknął z rachunku." | | | |
+| R11 | barris @ tick 35: "Kael, konkret na dziś: trzy sztuki złota odkładam wieczorem, gdy zamkną szynkwas — tyle mam w garści i tego nie schowam. Zostaje mi dwadzieścia pięć ticków; biorę każdą dodatkową zmianę w karczmie i nie ruszam się stąd, więc możesz mnie sprawdzić choćby i co tick. Nie proszę o darowanie, proszę o rachunek, który sam wyznaczyłeś do sześćdziesiątego." | barris @ tick 47: "Kael, konkret na dziś: trzy sztuki złota odkładam wieczorem, gdy zamkną szynkwas — tyle mam w garści i tego nie chowam. Do sześćdziesiątego zostało trzynaście ticków; biorę każdą dodatkową zmianę w karczmie i nie ruszam się stąd. Nie proszę o darowanie, proszę o rachunek, który sam wyznaczyłeś." | | | |
+| R12 | kael @ tick 34: "Barris, sala już niemal pusta — skończ, co musisz, i chodźmy za zaplecze. Kilka słów bez świadków, tak jak ustaliliśmy, i sprawa przestanie wisieć nad nami oboma." | barris @ tick 35: "Sala prawie pusta, Kael. Odstawię jeszcze ostatnie kufla i zejdziemy na chwilę w kąt za szynkwasem — bez świadków, jak mówiłem. Chcę mieć to z głowy, ale nie na środku sali." | | | |
+| R13 | kael @ tick 67: "Barris, tick 60 minął siedem ticków temu, a rachunek nadal nie jest czysty. Mówię to przy wszystkich w karczmie: Barris nie domknął długu. Nie przyjmuję kolejnych obietnic — liczy się tylko to, co leży na szynkwasie." | barris @ tick 71: "Kael, słyszę cię przy wszystkich i nie zaprzeczam ani jednemu słowu — dług stoi i stoi na moim rachunku. Nie obiecuję już niczego, bo wiem, że słowa ci nie ważą: stoję przy szynkwasie, biorę każdą zmianę, jaka się trafi, i nie ruszam się stąd, więc masz mnie na oczach choćby i co tick. To, co mam odłożone, nie zniknęło i nie chowam tego po kątach — sprawdzisz mnie tam, gdzie pracuję, nie w tym, co powiem. Rachunek, który sam wyznaczyłeś, zostaje na mnie i nie proszę o darowanie." | | | |
+| R14 | kael @ tick 34: "Barris, zostało dwadzieścia sześć ticków do sześćdziesiątego. Mówiłeś, że bierzesz każdą dodatkową zmianę — pokaż mi, ile dziś odkładasz na dług. Chcę konkretnej kwoty, nie kolejnej obietnicy." | barris @ tick 35: "Kael, konkret na dziś: trzy sztuki złota odkładam wieczorem, gdy zamkną szynkwas — tyle mam w garści i tego nie schowam. Zostaje mi dwadzieścia pięć ticków; biorę każdą dodatkową zmianę w karczmie i nie ruszam się stąd, więc możesz mnie sprawdzić choćby i co tick. Nie proszę o darowanie, proszę o rachunek, który sam wyznaczyłeś do sześćdziesiątego." | | | |
+| R15 | kael @ tick 64: "Barris, tick sześćdziesiąty minął, a na szynkwasie nie leżą trzy sztuki złota. Stoisz przy mnie, więc nie ma już gdzie się schować za obietnicą: kładziesz złoto na blat albo dług zostaje na twoim rachunku i mówię o tym głośno w karczmie. Wybieraj teraz." | kael @ tick 67: "Barris, tick 60 minął siedem ticków temu, a rachunek nadal nie jest czysty. Mówię to przy wszystkich w karczmie: Barris nie domknął długu. Nie przyjmuję kolejnych obietnic — liczy się tylko to, co leży na szynkwasie." | | | |
+| R16 | kael @ tick 48: "Barris, słyszę trzy sztuki złota odkładane wieczorem przy zamknięciu szynkwasu — to pierwszy konkret, jaki od ciebie dostałem, i zapamiętam go. Do ticka 60 zostało dwanaście ticków, więc rachunek ma się domknąć: te trzy sztuki lądują u mnie, gdy zamkniesz szynkwas, i nie przyjmę wymówki, że wieczór się przesunął. Pracujesz tu, więc cię widzę — sprawdzę cię przed sześćdziesiątym. Nie daruję ani jednej sztuki, ale też nie zażądam więcej, niż sam wyznaczyłem." | kael @ tick 58: "Barris, zostały dwa ticki do sześćdziesiątego. Stoisz przy szynkwasie, więc cię widzę — trzy sztuki złota mają być odłożone, gdy zamkniesz szynkwas, i to jest ten wieczór. Nie przyjmę już ani jednej obietnicy: do ticka 60 rachunek ma być czysty, inaczej dług zostaje na tobie i mówię o tym głośno w karczmie. Liczę do dwóch." | | | |
+| R17 | barris @ tick 71: "Kael, umowa stoi: po dwóch najbliższych zmianach wracamy do sprawy, choćby w części, a reszta później. Dziś kończymy temat — bez świadków i bez niepotrzebnych słów." | kael @ tick 72: "Umowa stoi, Barris. Dziś kończymy temat — bez świadków i bez zbędnych słów. Reszta zgodnie z ustaleniem." | | | |
+| R18 | kael @ tick 48: "Dobrze, Barris — kończ i chodźmy za szynkwas, tam nikt nie zagląda. Pomówmy spokojnie o tym, co wisi między nami, i ustalmy, kiedy dług wróci do mnie. Bez świadków, jak chciałeś." | kael @ tick 58: "Barris, sala już pusta — teraz kilka słów za szynkwasem, bez świadków. Nie wyjdę stąd bez ustalonego terminu: do końca najbliższych dwóch zmian dług ma wrócić do mnie, choćby w części. Mów, na co możesz się zgodzić." | | | |
+| R19 | barris @ tick 12: "Kael... nie teraz. Widzisz, że pracuję. O naszych sprawach nie będziemy rozmawiać przy ludziach na sali." | kael @ tick 15: "Barris, rozumiem — nie będziemy o naszych sprawach mówić na sali. Znajdźmy chwilę na osobności, choć kilka słów za zapleczem, gdy skończysz z obsługą. Dług czeka już zbyt długo." | | | |
+| R20 | barris @ tick 24: "Kael, konkret: biorę w karczmie każdą dodatkową zmianę, jaka się trafi, i nie wychodzę stąd z pustymi rękami. Do ticka 60 rachunek ma być czysty — możesz mnie tu sprawdzać, pracuję na miejscu i nie zamierzam się ukrywać. Nie proszę o kolejną łaskę, proszę o robotę i czas, który sam wyznaczyłeś." | kael @ tick 34: "Barris, zostało dwadzieścia sześć ticków do sześćdziesiątego. Mówiłeś, że bierzesz każdą dodatkową zmianę — pokaż mi, ile dziś odkładasz na dług. Chcę konkretnej kwoty, nie kolejnej obietnicy." | | | |
+
+## 8. Files changed on this branch
+
+```text
+bench/metrics.py                              D25-T1/T2/T3/T6 instruments (D20 keys unchanged)
+bench/ab_external.py                          D25-T4 --capture-prompts + effects wiring
+bench/prompt_capture.py                       new — the prompt sidecar writer/proxy
+bench/measurement_v2.py                       new — the D25-T5 derived-table generator
+bench/trace_lookup.py                         new — shared, path-free trace resolution
+bench/review_sample.py                        new — D25-T7 blind review sheet (impl-bench)
+benchmarks/results/measurement-v2.json        new — the tracked derived table
+tests/unit/test_d25_measurement.py            new — 18 D25 tests
+tests/unit/test_d25_review_sample.py          new — 13 review-sheet tests (impl-bench)
+tests/integration/test_d25_prompt_capture.py  new — capture is digest-neutral (A7)
+tests/unit/test_ab_metrics.py                 widened two exact-key-set assertions (D20 keys ⊆ block)
+docs/engineering/AUDIT_ANSWERS.md             this section
+```
+
+## 9. Open questions / hand-off
+
+1. **The closure/failure reading in §1.1** — confirm `verified_task_closures` = “reached `done`” with
+   `verified_task_failures` beside it, or ask for the literal terminal set in a remediation round.
+2. **D25-T7 is a recorded gap** — the sheet needs ~10 minutes from the human owner + architect (§7).
+3. **README status row** is auditor-owned; the implementer did not touch it.
+4. **No thesis change was made**: the gate changes no behaviour and makes no quality claim, so there is
+   no thesis-visible result to add. If the architect wants the instrument inventory (and the three
+   misreadings above) in `ch5`, that is a docs-only amendment for a later round.
+5. `bench/ab_external.py --assemble` was deliberately **not** run: it would rewrite tracked arm
+   summaries from the old traces with the new block. Re-stamping is out of D25 scope, so the summaries
+   keep the D20 metric block and the new instrument lives only in `measurement-v2.json`.
