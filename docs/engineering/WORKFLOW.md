@@ -332,12 +332,21 @@ Rules that follow:
 
 2. **If the probe fails, report `BLOCKED` immediately** with that output and stop. Do not write the
    feature first and discover the block at measurement time — that is the expensive order, and it makes
-   the gate look like a code problem when it is a session problem.
-3. **The architect’s shell is not evidence.** Each session gets its own proxy, so "it works for me"
+   the gate look like a code problem when it is a session problem.3. **The architect’s shell is not evidence.** Each session gets its own proxy, so "it works for me"
    says nothing about the role’s session. Ask for the role’s own probe output.
 4. **Batch the measurement into one command block** (baseline arm, `--assemble`, treatment arm,
    `--assemble`, pair table) and ask the human to stay reachable for that ~15-minute window, so one
    approval covers the whole run instead of one prompt per command.
+
+**Recommended sandbox exception (host-side policy).** A repo run needs **one** outbound destination:
+`api.deepseek.com:443`, `CONNECT` only. Nothing else leaves the machine — Neo4j is
+`bolt://localhost:7687`, the Docker relay is `127.0.0.1:2375`, and the `uv` cache is local and works
+`--offline` (0.25 s for all 44 packages), so `pypi.org`/`github.com` never need to be reachable during a
+run. Allowlisting that single host removes the unattended-approval failure above without widening the
+rest of the sandbox. Two things to weigh before doing it: it also removes the human gate on provider
+**spend**, so keep runs bounded (two 80-tick arms ≈ 10 minutes) and keep the allowlist to that one host;
+and if the proxy terminates TLS instead of passing `CONNECT` through, `httpx` will reject the certificate
+(`SSLCertVerificationError`) — the exception must be a tunnel, not an interception.
 
 ## Merge authority
 
