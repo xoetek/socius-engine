@@ -69,6 +69,23 @@
   },
   "dropped_keys": 0,
   "dropped_key_histogram": {},
+  "hoisted_keys": 0,
+  "hoisted_key_histogram": {},
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 0,
+  "repair_outcomes": {
+   "E_JSON_PARSE": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_SCHEMA_MISSING_FIELD": {
+    "recovered": 6,
+    "recovered_on_attempt_2": 5,
+    "degraded": 0
+   }
+  },
   "finish_reason": {
    "none": 25
   },
@@ -118,7 +135,28 @@
   "ttft_p50_ms": 3061,
   "ttft_p95_ms": 5917,
   "tick_duration_ms_mean": 2811.7,
-  "tick_duration_ms_max": 33204
+  "tick_duration_ms_max": 33204,
+  "degeneracy": {
+   "utterances": 16,
+   "distinct_utterances": 16,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1875,
+   "six_gram_reuse": {
+    "positions": 590,
+    "reused_positions": 17,
+    "reused_ratio": 0.0288,
+    "max_document_frequency": 3,
+    "top": "jeśli nie w ticku 90 sam"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 11,
+    "leakage_ratio": 0.6875,
+    "matched": {
+     "tick": 16
+    }
+   },
+   "mattr_50": 0.8368
+  }
  },
  "dialogue": [
   {

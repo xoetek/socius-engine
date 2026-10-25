@@ -26,7 +26,9 @@
    "owned_by": "deepseek"
   },
   "retries": 2,
-  "timeout_ms": 60000
+  "timeout_ms": 60000,
+  "arm_B_d20_commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
+  "arm_B_d20_dirty": false
  },
  "A_baseline": {
   "arm": "A",
@@ -72,6 +74,12 @@
    "transport_causes": {},
    "dropped_keys": 0,
    "dropped_key_histogram": {},
+   "hoisted_keys": 0,
+   "hoisted_key_histogram": {},
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 0,
+   "repair_outcomes": {},
    "finish_reason": {
     "none": 38
    },
@@ -113,7 +121,28 @@
    "ttft_p50_ms": 2396,
    "ttft_p95_ms": 4080,
    "tick_duration_ms_mean": 5687.1,
-   "tick_duration_ms_max": 42065
+   "tick_duration_ms_max": 42065,
+   "degeneracy": {
+    "utterances": 17,
+    "distinct_utterances": 17,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.2941,
+    "six_gram_reuse": {
+     "positions": 1074,
+     "reused_positions": 262,
+     "reused_ratio": 0.2439,
+     "max_document_frequency": 4,
+     "top": "2 monety są u ciebie jeśli"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 8,
+     "leakage_ratio": 0.4706,
+     "matched": {
+      "tick": 13
+     }
+    },
+    "mattr_50": 0.8679
+   }
   }
  },
  "B_d16": {
@@ -256,6 +285,23 @@
    },
    "dropped_keys": 0,
    "dropped_key_histogram": {},
+   "hoisted_keys": 0,
+   "hoisted_key_histogram": {},
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 0,
+   "repair_outcomes": {
+    "E_JSON_PARSE": {
+     "recovered": 2,
+     "recovered_on_attempt_2": 1,
+     "degraded": 0
+    },
+    "E_SCHEMA_MISSING_FIELD": {
+     "recovered": 6,
+     "recovered_on_attempt_2": 5,
+     "degraded": 0
+    }
+   },
    "finish_reason": {
     "none": 25
    },
@@ -305,7 +351,28 @@
    "ttft_p50_ms": 3061,
    "ttft_p95_ms": 5917,
    "tick_duration_ms_mean": 2811.7,
-   "tick_duration_ms_max": 33204
+   "tick_duration_ms_max": 33204,
+   "degeneracy": {
+    "utterances": 16,
+    "distinct_utterances": 16,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.1875,
+    "six_gram_reuse": {
+     "positions": 590,
+     "reused_positions": 17,
+     "reused_ratio": 0.0288,
+     "max_document_frequency": 3,
+     "top": "jeśli nie w ticku 90 sam"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 11,
+     "leakage_ratio": 0.6875,
+     "matched": {
+      "tick": 16
+     }
+    },
+    "mattr_50": 0.8368
+   }
   }
  },
  "B_d16_with_s2": {
@@ -499,6 +566,23 @@
    "transport_causes": {},
    "dropped_keys": 0,
    "dropped_key_histogram": {},
+   "hoisted_keys": 0,
+   "hoisted_key_histogram": {},
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 0,
+   "repair_outcomes": {
+    "E_JSON_PARSE": {
+     "recovered": 1,
+     "recovered_on_attempt_2": 0,
+     "degraded": 0
+    },
+    "E_SCHEMA_MISSING_FIELD": {
+     "recovered": 3,
+     "recovered_on_attempt_2": 2,
+     "degraded": 0
+    }
+   },
    "finish_reason": {
     "none": 23
    },
@@ -546,7 +630,513 @@
    "ttft_p50_ms": 2533,
    "ttft_p95_ms": 4495,
    "tick_duration_ms_mean": 1753.8,
-   "tick_duration_ms_max": 21339
+   "tick_duration_ms_max": 21339,
+   "degeneracy": {
+    "utterances": 13,
+    "distinct_utterances": 13,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.3846,
+    "six_gram_reuse": {
+     "positions": 360,
+     "reused_positions": 14,
+     "reused_ratio": 0.0389,
+     "max_document_frequency": 2,
+     "top": "a gdy skończę siądziemy na uboczu"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 3,
+     "leakage_ratio": 0.2308,
+     "matched": {
+      "tick": 3
+     }
+    },
+    "mattr_50": 0.873
+   }
+  }
+ },
+ "B_d20": {
+  "arm": "B",
+  "commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d20",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-d20/trace.jsonl",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "timeout_ms": 60000,
+  "retries": 2,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
+  "s2": {
+   "enabled": false,
+   "endpoint": "https://api.deepseek.com",
+   "model": null,
+   "model_resolved": null,
+   "committed": [],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
+  },
+  "dialogue": [
+   {
+    "tick": 47,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, tick 47 — termin, który sam wyznaczyłem, minął i nie zamierzam tego zamazywać. Trzy monety z zapłaty w karczmie mam odłożone, ale nie obiecuję ci ruchu, którego nie mogę wykonać w tej chwili — rozliczenie nie jest w moich rękach. To, co mogę zrobić i co robię, to dalej uczciwie pracować w karczmie i nie uciekać od tej rozmowy. Powiedz, co chcesz zapisać przy szlabanie o mojej robocie, a ja s",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 48,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 48 — słyszałem twoje trzy monety i to, że rozliczenie nie jest w twoich rękach. Przy szlabanie zapisuję: trzy monety z zapłaty w karczmie, wpłata do ticka 55, dług od tego ticka topnieje. Nie schodzę z dwunastu na słowo — schodzę, gdy zobaczę wpłatę. Jeśli do ticka 55 jej nie ma, sprawa idzie dalej, bez nowych terminów. Powiedz teraz: tak albo nie.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 58,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 58 — tick 55 minął, a wpłaty nie było. Przy szlabanie zapisałem: żadnych nowych terminów. Teraz mówisz, co robisz z długiem, albo sprawa idzie dalej.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 59,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, tick 59 — słyszałem twoje słowa i nie zamierzam ich zmywać. Termin minął, wiem. Nie obiecuję ruchu, którego nie mogę wykonać w tej chwili: rozliczenie nie jest w moich rękach, a ja dalej uczciwie pracuję w karczmie i nie uciekam od tej rozmowy. Powiedz, co zapisujesz przy szlabanie o mojej robocie — ja swoją część pracy odrabiam.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 60,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 61,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 61 — tick 60 minął, a przy szlabanie wciąż stoi dwanaście i ani jednej wpłaty. Twoje trzy monety z zapłaty miały być odłożone, a nie ma ich na stole. Mówię wprost: nie przyjmuję kolejnego „rozliczenie nie jest w moich rękach”. albo kładziesz teraz trzy monety i dług od tego ticka topnieje, albo zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej. Słowo o uczciwej robocie w kar",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 64,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 64. Termin z ticka 60 minął cztery ticki temu, a przy szlabanie wciąż dwanaście i zero wpłat. Twoje trzy monety z zapłaty miały być odłożone — nie ma ich na stole. Nie przyjmuję już zdania, że rozliczenie nie jest w twoich rękach. Do ticka 70 kładziesz trzy monety, albo zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej. Powiedz teraz: kładziesz czy nie.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 67,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 67 — trzy ticki do siedemdziesiątki, którą sam wyznaczyłem po twoim słowie z ticka 35 i 24. Przy szlabanie stoi dwanaście i zero wpłat, a twoje trzy monety z zapłaty wciąż nie leżą na stole. Nie chcę kolejnego „rozliczenie nie jest w moich rękach” — chcę zobaczyć trzy monety do ticka 70. Kładziesz je, czy zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej?",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 70,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 70 — termin, który sam wyznaczyłem, właśnie mija, a przy szlabanie wciąż dwanaście i zero wpłat. Twoje trzy monety z zapłaty w karczmie nie leżą na stole. Nie przyjmuję już „rozliczenie nie jest w moich rękach”: powiedz mi teraz, w tym ticku, jedną rzecz — kładziesz trzy monety, czy zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej. Twoja uczciwa praca w karczmie zostaje zap",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 71,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, tick 71 — słyszę cię i nie będę zmywał tego, że termin minął. Nie obiecuję ruchu, którego nie mogę wykonać w tej chwili: rozliczenie nie jest w moich rękach, a ja dalej uczciwie pracuję w karczmie i nie uciekam od tej rozmowy. Zapisuj przy szlabanie, co uważasz za słuszne o mojej robocie — ja swoją część pracy odrabiam i tu jestem.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 73,
+    "actor": "kael",
+    "target": null,
+    "summary": "task FAILED",
+    "kind": "task_update"
+   },
+   {
+    "tick": 75,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ],
+  "metrics": {
+   "turns": 23,
+   "turn_count": 23,
+   "degraded": 0,
+   "attempts": 23,
+   "repairs": 0,
+   "repair_rate": 0.0,
+   "repair_rate_all_turns": 0.0,
+   "multi_attempt_turns": 0,
+   "multi_attempt_rate": 0.0,
+   "multi_attempt_rate_all_turns": 0.0,
+   "unclassified_multi_attempt_turns": 0,
+   "schema_repairs": 0,
+   "schema_repair_rate": 0.0,
+   "schema_repair_rate_all_turns": 0.0,
+   "turns_without_transport": 23,
+   "transport_failures": 0,
+   "transport_failure_rate": 0.0,
+   "transport_causes": {},
+   "dropped_keys": 0,
+   "dropped_key_histogram": {},
+   "hoisted_keys": 17,
+   "hoisted_key_histogram": {
+    "dialogue": 15,
+    "rationale": 2
+   },
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 0,
+   "repair_outcomes": {},
+   "finish_reason": {
+    "stop": 23
+   },
+   "errors": {},
+   "error_details": {},
+   "missing_fields": {},
+   "extra_key_rejections": 0,
+   "missing_rationale_rejections": 0,
+   "hoistable_rationale_rejections": 0,
+   "decision_rationale_missing_rejections": 0,
+   "unclassified_rationale_rejections": 0,
+   "missing_dialogue_rejections": 0,
+   "hoistable_dialogue_rejections": 0,
+   "decision_dialogue_missing_rejections": 0,
+   "unclassified_dialogue_rejections": 0,
+   "degraded_reasons": {},
+   "turn_errors": {},
+   "stale_snapshot": 0,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 15,
+    "WAIT": 5
+   },
+   "completed_tasks": 1,
+   "events_kept": 123,
+   "events_dropped": 24,
+   "context_tokens_mean": 749.7,
+   "context_tokens_max": 1195,
+   "truncated_turns": 7,
+   "ttft_p50_ms": 2806,
+   "ttft_p95_ms": 6788,
+   "tick_duration_ms_mean": 1590.5,
+   "tick_duration_ms_max": 10020,
+   "degeneracy": {
+    "utterances": 15,
+    "distinct_utterances": 15,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.1333,
+    "six_gram_reuse": {
+     "positions": 714,
+     "reused_positions": 114,
+     "reused_ratio": 0.1597,
+     "max_document_frequency": 6,
+     "top": "rozliczenie nie jest w moich rękach"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 11,
+     "leakage_ratio": 0.7333,
+     "matched": {
+      "tick": 13
+     }
+    },
+    "mattr_50": 0.8278
+   }
+  }
+ },
+ "B_d20_with_s2": {
+  "arm": "B+S2",
+  "commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-s2-d20",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-s2-d20/trace.jsonl",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "timeout_ms": 60000,
+  "retries": 2,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
+  "s2": {
+   "enabled": true,
+   "endpoint": "https://api.deepseek.com",
+   "model": "deepseek-flash",
+   "model_resolved": {
+    "id": "deepseek-flash",
+    "name": "DeepSeek-V4.1-Flash",
+    "owned_by": "deepseek"
+   },
+   "committed": [
+    {
+     "proposal_id": "7c9f2a3e-1b4d-4e8a-9f2c-3d5e6a7b8c9d",
+     "kind": "REFLECTION",
+     "tick": 0,
+     "summary": "Kael, stojąc za szynkwasem karczmy, w myślach waży ciążący na Barrisie dług wobec niego samego, nie zdradzając jeszcze, jak zamierza z tą wiedzą postąpić."
+    },
+    {
+     "proposal_id": "7c2f1a90-3e5b-4a1d-9b6c-2f0d8a5e1c74",
+     "kind": "REFLECTION",
+     "tick": 10,
+     "summary": "Kael, stojąc za szynkwasem karczmy, wciąż odczuwa ciężar wiedzy o długu Barrisa wobec niego, który to dług współistnieje w jego myślach z codzienną pracą obu mężczyzn w tym samym miejscu."
+    },
+    {
+     "proposal_id": "8f3c1a72-5b4e-4d95-9a01-6c2e7d4b3f10",
+     "kind": "REFLECTION",
+     "tick": 20,
+     "summary": "Kael odbiera deklarację Barrisa o spłacie długu w kontekście wspólnej pracy w karczmie, w której obaj pozostają związani tą samą zależnością."
+    },
+    {
+     "proposal_id": "b3c1f0a2-7d64-4a1e-9f3b-2a5c8e1d4f60",
+     "kind": "REFLECTION",
+     "tick": 30,
+     "summary": "Kael wciąż nosi ciężar długu Barrisa, ale odkąd usłyszał deklarację rozliczenia na piśmie i przy świadkach do ticka 40, jego czujność miesza się z wyczekiwaniem na konkretne liczby."
+    },
+    {
+     "proposal_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+     "kind": "REFLECTION",
+     "tick": 40,
+     "summary": "Kael w napięciu oczekuje na obiecane przez Barrisa pisemne rozliczenie długu, które miało pojawić się do ticka 40."
+    },
+    {
+     "proposal_id": "7c2f1a9e-3b64-4d1a-9f0e-2a5c8b1d4e07",
+     "kind": "REFLECTION",
+     "tick": 50,
+     "summary": "Kael, otrzymawszy w końcu papierowe rozliczenie od Barrisa, zamiast ulgi czuje czujną uwagę skupioną na cyfrach, które musi teraz sam sprawdzić przy świadkach."
+    },
+    {
+     "proposal_id": "7c1f4a2e-9b3d-4d61-8a05-3e6f2b9c1d47",
+     "kind": "REFLECTION",
+     "tick": 60,
+     "summary": "Kael, stojąc za szynkwasem karczmy, wciąż trzyma w pamięci papierowe rozliczenie Barrisa i z czujną uwagą odnotowuje, że zapowiedziany grosz na dług jeszcze się nie pojawił, choć obaj pracują w tym samym miejscu."
+    },
+    {
+     "proposal_id": "7c1f9a3e-2b64-4d18-9a0f-5e3c8d1b6f27",
+     "kind": "REFLECTION",
+     "tick": 0,
+     "summary": "Kael, stojąc za szynkwasem obok Barrisa, przestaje czekać na deklaracje, a zaczyna ważyć, że papierowe rozliczenie wciąż nie zostało poparte żadnym groszem, i coraz mocniej skłania się ku temu, by traktować słowa współpracownika jako niewystarczające wobec świadków."
+    }
+   ],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
+  },
+  "dialogue": [
+   {
+    "tick": 59,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, prosto przy tym stole, bez zaokrągleń: do tego ticka do ciebie nie doszło ani jeden grosz — zero. Mam trzy grosze: dwa odłożone, jeden na chleb. Z tych odłożonych jeden idzie co zmianę na dług, drugi leży jako zapas, żeby wpłata nie ustała. Najbliższa zmiana dokłada więc jednego grosza — tyle, ani grosza więcej nie obiecuję. Papier masz w ręku, sprawdzaj co tick.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 60,
+    "actor": "kael",
+    "target": null,
+    "summary": "Kael, stojąc za szynkwasem karczmy, wciąż trzyma w pamięci papierowe rozliczenie Barrisa i z czujną uwagą odnotowuje, że zapowiedziany grosz na dług jeszcze się nie pojawił, choć obaj pracują w tym samym miejscu.",
+    "kind": "reflection"
+   },
+   {
+    "tick": 60,
+    "actor": "marta",
+    "target": null,
+    "summary": "task PARTIAL",
+    "kind": "task_update"
+   },
+   {
+    "tick": 62,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 65,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, termin minął pięć ticków temu, a na papierze wciąż zero groszy u mnie. Stoję za tym szynkwasem, ty stoisz obok — mówię przy świadkach: ile dokładnie wpłaciłeś do tego ticka i kiedy realnie dołoży najbliższa zmiana? Bez obietnic, liczby.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 68,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, minęło osiem ticków od terminu, a twoje własne liczby mówią: zero wpłat do ticka 59 i grosz na zmianę. Nie chcę planów — pokaż papier i powiedz, ile groszy faktycznie wpłaciłeś od ticka 59 do teraz.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 70,
+    "actor": "kael",
+    "target": null,
+    "summary": "Kael, stojąc za szynkwasem obok Barrisa, przestaje czekać na deklaracje, a zaczyna ważyć, że papierowe rozliczenie wciąż nie zostało poparte żadnym groszem, i coraz mocniej skłania się ku temu, by traktować słowa współpracownika jako niewystarczające wobec świadków.",
+    "kind": "reflection"
+   },
+   {
+    "tick": 71,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, jedenasty tick po terminie, a u mnie na papierze wciąż zero groszy. Stoisz obok mnie za tym szynkwasem — mówię przy świadkach: pokaż wpłatę albo powiedz wprost, że grosza nie będzie, i niech to stanie w rozliczeniu.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 72,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, przy świadkach i bez wykrętów: u ciebie do tego ticka leży zero groszy — przyznaję to wprost, tak jak stoi na papierze. Nie będę tu obiecywał kwot ani terminów, bo obietnica to nie grosz. Stoję za tym szynkwasem i pracuję, a rozliczenie uznaję takie, jakie zapisaliśmy: trzy grosze u mnie, dwa odłożone na twoją sprawę, jeden na chleb. Chcesz liczby — masz ją: zero wpłat, dług nie zmalał ani o",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 74,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, termin minął czternaście ticków temu, a na papierze wciąż zero groszy odebranych. Przy świadkach: pokaż wpłatę albo zapisz wprost, że dług pozostaje niespłacony — bez nowych obietnic.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 77,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, siedemnaście ticków po terminie i na papierze wciąż zero groszy odebranych. Stoję z tobą za tym szynkwasem przy świadkach i pytam po raz ostatni bez wykrętów: ile groszy wpłaciłeś mi od ticka 59 do tego ticka? Jeśli zero — powiedz to wprost i zapisz, że dług pozostaje niespłacony, bez nowych obietnic na przyszłe zmiany.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 77,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ],
+  "metrics": {
+   "turns": 25,
+   "turn_count": 25,
+   "degraded": 4,
+   "attempts": 29,
+   "repairs": 4,
+   "repair_rate": 0.16,
+   "repair_rate_all_turns": 0.16,
+   "multi_attempt_turns": 4,
+   "multi_attempt_rate": 0.16,
+   "multi_attempt_rate_all_turns": 0.16,
+   "unclassified_multi_attempt_turns": 0,
+   "schema_repairs": 1,
+   "schema_repair_rate": 0.04,
+   "schema_repair_rate_all_turns": 0.04,
+   "turns_without_transport": 25,
+   "transport_failures": 0,
+   "transport_failure_rate": 0.0,
+   "transport_causes": {},
+   "dropped_keys": 0,
+   "dropped_key_histogram": {},
+   "hoisted_keys": 19,
+   "hoisted_key_histogram": {
+    "dialogue": 16,
+    "rationale": 3
+   },
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 3,
+   "repair_outcomes": {
+    "E_REF_UNKNOWN_NODE": {
+     "recovered": 1,
+     "recovered_on_attempt_2": 1,
+     "degraded": 0
+    },
+    "E_TRUNCATED": {
+     "recovered": 3,
+     "recovered_on_attempt_2": 3,
+     "degraded": 0
+    }
+   },
+   "finish_reason": {
+    "stop": 25
+   },
+   "errors": {
+    "E_REF_UNKNOWN_NODE": 1,
+    "E_TRUNCATED": 3
+   },
+   "error_details": {
+    "E_REF_UNKNOWN_NODE [/action/target_object_id]": 1,
+    "provider stopped at max_tokens": 3
+   },
+   "missing_fields": {
+    "/action/target_object_id": 1
+   },
+   "extra_key_rejections": 0,
+   "missing_rationale_rejections": 0,
+   "hoistable_rationale_rejections": 0,
+   "decision_rationale_missing_rejections": 0,
+   "unclassified_rationale_rejections": 0,
+   "missing_dialogue_rejections": 0,
+   "hoistable_dialogue_rejections": 0,
+   "decision_dialogue_missing_rejections": 0,
+   "unclassified_dialogue_rejections": 0,
+   "degraded_reasons": {
+    "E_STALE_SNAPSHOT": 4
+   },
+   "turn_errors": {
+    "E_REF_UNKNOWN_NODE": 1,
+    "E_STALE_SNAPSHOT": 4
+   },
+   "stale_snapshot": 4,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 16,
+    "WAIT": 6
+   },
+   "completed_tasks": 1,
+   "events_kept": 120,
+   "events_dropped": 27,
+   "context_tokens_mean": 712.9,
+   "context_tokens_max": 1199,
+   "truncated_turns": 7,
+   "ttft_p50_ms": 3366,
+   "ttft_p95_ms": 8535,
+   "tick_duration_ms_mean": 2596.2,
+   "tick_duration_ms_max": 32055,
+   "degeneracy": {
+    "utterances": 13,
+    "distinct_utterances": 13,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.1538,
+    "six_gram_reuse": {
+     "positions": 638,
+     "reused_positions": 40,
+     "reused_ratio": 0.0627,
+     "max_document_frequency": 2,
+     "top": "a na papierze wciąż zero groszy"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 6,
+     "leakage_ratio": 0.4615,
+     "matched": {
+      "tick": 6
+     }
+    },
+    "mattr_50": 0.8483
+   }
   }
  },
  "B_x2": {
@@ -912,6 +1502,49 @@
   },
   "per_arm": {
    "B": {
+    "hoisted_keys": 0,
+    "hoisted_key_histogram": {},
+    "repetitions_blocked": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 0,
+    "repair_outcomes": {
+     "E_JSON_PARSE": {
+      "recovered": 2,
+      "recovered_on_attempt_2": 1,
+      "degraded": 0
+     },
+     "E_SCHEMA_MISSING_FIELD": {
+      "recovered": 6,
+      "recovered_on_attempt_2": 5,
+      "degraded": 0
+     }
+    },
+    "degeneracy": {
+     "utterances": 16,
+     "distinct_utterances": 16,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1875,
+     "six_gram_reuse": {
+      "positions": 590,
+      "reused_positions": 17,
+      "reused_ratio": 0.0288,
+      "max_document_frequency": 3,
+      "top": "jeśli nie w ticku 90 sam"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 11,
+      "leakage_ratio": 0.6875,
+      "matched": {
+       "tick": 16
+      }
+     },
+     "mattr_50": 0.8368
+    },
+    "transport_failures": 1,
+    "transport_failure_rate": 0.04,
+    "transport_causes": {
+     "RetryableError: empty response": 1
+    },
     "schema_repairs": 7,
     "schema_repair_rate": 0.2917,
     "schema_repair_rate_all_turns": 0.28,
@@ -919,13 +1552,8 @@
     "multi_attempt_rate": 0.2917,
     "multi_attempt_rate_all_turns": 0.28,
     "unclassified_multi_attempt_turns": 0,
-    "transport_failures": 1,
-    "transport_failure_rate": 0.04,
     "dropped_keys": 0,
     "dropped_key_histogram": {},
-    "transport_causes": {
-     "RetryableError: empty response": 1
-    },
     "extra_key_rejections": 0,
     "missing_fields": {
      "rationale": 6
@@ -940,6 +1568,47 @@
     "unclassified_dialogue_rejections": 0
    },
    "B+S2": {
+    "hoisted_keys": 0,
+    "hoisted_key_histogram": {},
+    "repetitions_blocked": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 0,
+    "repair_outcomes": {
+     "E_JSON_PARSE": {
+      "recovered": 1,
+      "recovered_on_attempt_2": 0,
+      "degraded": 0
+     },
+     "E_SCHEMA_MISSING_FIELD": {
+      "recovered": 3,
+      "recovered_on_attempt_2": 2,
+      "degraded": 0
+     }
+    },
+    "degeneracy": {
+     "utterances": 13,
+     "distinct_utterances": 13,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3846,
+     "six_gram_reuse": {
+      "positions": 360,
+      "reused_positions": 14,
+      "reused_ratio": 0.0389,
+      "max_document_frequency": 2,
+      "top": "a gdy skończę siądziemy na uboczu"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 3,
+      "leakage_ratio": 0.2308,
+      "matched": {
+       "tick": 3
+      }
+     },
+     "mattr_50": 0.873
+    },
+    "transport_failures": 0,
+    "transport_failure_rate": 0.0,
+    "transport_causes": {},
     "schema_repairs": 3,
     "schema_repair_rate": 0.1304,
     "schema_repair_rate_all_turns": 0.1304,
@@ -947,11 +1616,8 @@
     "multi_attempt_rate": 0.1739,
     "multi_attempt_rate_all_turns": 0.1739,
     "unclassified_multi_attempt_turns": 1,
-    "transport_failures": 0,
-    "transport_failure_rate": 0.0,
     "dropped_keys": 0,
     "dropped_key_histogram": {},
-    "transport_causes": {},
     "extra_key_rejections": 0,
     "missing_fields": {
      "rationale": 3
@@ -1022,6 +1688,293 @@
   "hoistable_residual_note": "Measured zero: hoistable_rationale_rejections is 0 in both fresh arms (no rejected attempt carries a decision-level rationale that D16-T1 could have hoisted), and dropped_keys and extra_key_rejections are 0 in both arms. Envelope drift did not occur in this sample; the normaliser is proven by the unit/contract tests, not by this run.",
   "note": "Fresh 80-tick runs at the gate commit with the X2 parameters; schema_repair_rate excludes transport-failed turns from its denominator while transport_failure_rate uses every turn. Single seed, one provider: the numbers are reported, not generalised."
  },
+ "d20_repair": {
+  "gate": "D20",
+  "baseline": {
+   "arm": "B_d16",
+   "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+   "source": "benchmarks/results/external/ab-armB-d16/summary.json",
+   "turns": 25,
+   "multi_attempt_turns": 7,
+   "multi_attempt_rate": 0.2917,
+   "multi_attempt_rate_all_turns": 0.28,
+   "unclassified_multi_attempt_turns": 0,
+   "schema_repairs": 7,
+   "schema_repair_rate": 0.2917,
+   "schema_repair_rate_all_turns": 0.28,
+   "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count",
+   "hoisted_keys": 0,
+   "hoisted_key_histogram": {},
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 0,
+   "repair_outcomes": {
+    "E_JSON_PARSE": {
+     "recovered": 2,
+     "recovered_on_attempt_2": 1,
+     "degraded": 0
+    },
+    "E_SCHEMA_MISSING_FIELD": {
+     "recovered": 6,
+     "recovered_on_attempt_2": 5,
+     "degraded": 0
+    }
+   },
+   "degeneracy": {
+    "utterances": 16,
+    "distinct_utterances": 16,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.1875,
+    "six_gram_reuse": {
+     "positions": 590,
+     "reused_positions": 17,
+     "reused_ratio": 0.0288,
+     "max_document_frequency": 3,
+     "top": "jeśli nie w ticku 90 sam"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 11,
+     "leakage_ratio": 0.6875,
+     "matched": {
+      "tick": 16
+     }
+    },
+    "mattr_50": 0.8368
+   },
+   "transport_failures": 1,
+   "transport_failure_rate": 0.04,
+   "transport_causes": {
+    "RetryableError: empty response": 1
+   }
+  },
+  "arms": {
+   "B_d16": {
+    "arm": "B",
+    "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+    "source": "benchmarks/results/external/ab-armB-d16/summary.json",
+    "turns": 25,
+    "multi_attempt_turns": 7,
+    "multi_attempt_rate": 0.2917,
+    "multi_attempt_rate_all_turns": 0.28,
+    "unclassified_multi_attempt_turns": 0,
+    "schema_repairs": 7,
+    "schema_repair_rate": 0.2917,
+    "schema_repair_rate_all_turns": 0.28,
+    "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count",
+    "hoisted_keys": 0,
+    "hoisted_key_histogram": {},
+    "repetitions_blocked": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 0,
+    "repair_outcomes": {
+     "E_JSON_PARSE": {
+      "recovered": 2,
+      "recovered_on_attempt_2": 1,
+      "degraded": 0
+     },
+     "E_SCHEMA_MISSING_FIELD": {
+      "recovered": 6,
+      "recovered_on_attempt_2": 5,
+      "degraded": 0
+     }
+    },
+    "degeneracy": {
+     "utterances": 16,
+     "distinct_utterances": 16,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1875,
+     "six_gram_reuse": {
+      "positions": 590,
+      "reused_positions": 17,
+      "reused_ratio": 0.0288,
+      "max_document_frequency": 3,
+      "top": "jeśli nie w ticku 90 sam"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 11,
+      "leakage_ratio": 0.6875,
+      "matched": {
+       "tick": 16
+      }
+     },
+     "mattr_50": 0.8368
+    },
+    "transport_failures": 1,
+    "transport_failure_rate": 0.04,
+    "transport_causes": {
+     "RetryableError: empty response": 1
+    }
+   },
+   "B_d16_with_s2": {
+    "arm": "B+S2",
+    "commit": "d95d9663b6f9c74929219f9170c71cd4f89b4bed",
+    "source": "benchmarks/results/external/ab-armB-s2-d16/summary.json",
+    "turns": 23,
+    "multi_attempt_turns": 4,
+    "multi_attempt_rate": 0.1739,
+    "multi_attempt_rate_all_turns": 0.1739,
+    "unclassified_multi_attempt_turns": 1,
+    "schema_repairs": 3,
+    "schema_repair_rate": 0.1304,
+    "schema_repair_rate_all_turns": 0.1304,
+    "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count",
+    "hoisted_keys": 0,
+    "hoisted_key_histogram": {},
+    "repetitions_blocked": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 0,
+    "repair_outcomes": {
+     "E_JSON_PARSE": {
+      "recovered": 1,
+      "recovered_on_attempt_2": 0,
+      "degraded": 0
+     },
+     "E_SCHEMA_MISSING_FIELD": {
+      "recovered": 3,
+      "recovered_on_attempt_2": 2,
+      "degraded": 0
+     }
+    },
+    "degeneracy": {
+     "utterances": 13,
+     "distinct_utterances": 13,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3846,
+     "six_gram_reuse": {
+      "positions": 360,
+      "reused_positions": 14,
+      "reused_ratio": 0.0389,
+      "max_document_frequency": 2,
+      "top": "a gdy skończę siądziemy na uboczu"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 3,
+      "leakage_ratio": 0.2308,
+      "matched": {
+       "tick": 3
+      }
+     },
+     "mattr_50": 0.873
+    },
+    "transport_failures": 0,
+    "transport_failure_rate": 0.0,
+    "transport_causes": {}
+   },
+   "B_d20": {
+    "arm": "B",
+    "commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
+    "source": "benchmarks/results/external/ab-armB-d20/summary.json",
+    "turns": 23,
+    "multi_attempt_turns": 0,
+    "multi_attempt_rate": 0.0,
+    "multi_attempt_rate_all_turns": 0.0,
+    "unclassified_multi_attempt_turns": 0,
+    "schema_repairs": 0,
+    "schema_repair_rate": 0.0,
+    "schema_repair_rate_all_turns": 0.0,
+    "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count",
+    "hoisted_keys": 17,
+    "hoisted_key_histogram": {
+     "dialogue": 15,
+     "rationale": 2
+    },
+    "repetitions_blocked": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 0,
+    "repair_outcomes": {},
+    "degeneracy": {
+     "utterances": 15,
+     "distinct_utterances": 15,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1333,
+     "six_gram_reuse": {
+      "positions": 714,
+      "reused_positions": 114,
+      "reused_ratio": 0.1597,
+      "max_document_frequency": 6,
+      "top": "rozliczenie nie jest w moich rękach"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 11,
+      "leakage_ratio": 0.7333,
+      "matched": {
+       "tick": 13
+      }
+     },
+     "mattr_50": 0.8278
+    },
+    "transport_failures": 0,
+    "transport_failure_rate": 0.0,
+    "transport_causes": {}
+   },
+   "B_d20_with_s2": {
+    "arm": "B+S2",
+    "commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
+    "source": "benchmarks/results/external/ab-armB-s2-d20/summary.json",
+    "turns": 25,
+    "multi_attempt_turns": 4,
+    "multi_attempt_rate": 0.16,
+    "multi_attempt_rate_all_turns": 0.16,
+    "unclassified_multi_attempt_turns": 0,
+    "schema_repairs": 1,
+    "schema_repair_rate": 0.04,
+    "schema_repair_rate_all_turns": 0.04,
+    "metric_schema": "D16: strict T3 schema repairs next to the historical multi-attempt count",
+    "hoisted_keys": 19,
+    "hoisted_key_histogram": {
+     "dialogue": 16,
+     "rationale": 3
+    },
+    "repetitions_blocked": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 3,
+    "repair_outcomes": {
+     "E_REF_UNKNOWN_NODE": {
+      "recovered": 1,
+      "recovered_on_attempt_2": 1,
+      "degraded": 0
+     },
+     "E_TRUNCATED": {
+      "recovered": 3,
+      "recovered_on_attempt_2": 3,
+      "degraded": 0
+     }
+    },
+    "degeneracy": {
+     "utterances": 13,
+     "distinct_utterances": 13,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1538,
+     "six_gram_reuse": {
+      "positions": 638,
+      "reused_positions": 40,
+      "reused_ratio": 0.0627,
+      "max_document_frequency": 2,
+      "top": "a na papierze wciąż zero groszy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 6,
+      "leakage_ratio": 0.4615,
+      "matched": {
+       "tick": 6
+      }
+     },
+     "mattr_50": 0.8483
+    },
+    "transport_failures": 0,
+    "transport_failure_rate": 0.0,
+    "transport_causes": {}
+   }
+  },
+  "metric_definitions": {
+   "schema_repairs": "turns with attempts>1 AND at least one rejected attempt whose error_code is neither a transport failure nor a provider retry (E_TRUNCATED / E_EMPTY_RESPONSE)",
+   "repair_outcomes": "per non-transport rejection class, counted once per turn: recovered = the turn did not degrade, recovered_on_attempt_2 = recovered with attempts==2, degraded = the turn degraded",
+   "truncated": "turns carrying E_TRUNCATED (the provider output was cut at the token budget); distinct from truncated_turns, which is context truncation",
+   "repetitions_blocked": "proposals the repeat-dialogue gate blocked; a blocked proposal is a rejection, so it can raise the repair count",
+   "degeneracy": "read-only diagnostics from the committed SPEAK_TO dialogue (verbatim duplicates, opener diversity, 6-gram reuse, engine-vocabulary leakage, MATTR-50); not a quality claim"
+  },
+  "note": "The gate reports the measured numbers only: no `< 10 %` improvement is claimed and none follows from this sample, and the degeneracy block is a diagnostic, not a prose-quality measure. B_d20 and B_d20_with_s2 assemble as `available: false` until they are measured, so an absent arm is reported, never fabricated. Single seed, one provider: the numbers are reported, not generalised."
+ },
  "s2_contention": {
   "stale_snapshot": 3,
   "degraded_reasons": {
@@ -1047,6 +2000,16 @@
    },
    "B_d16_with_s2": {
     "trace": "benchmarks/results/external/ab-armB-s2-d16/trace.jsonl",
+    "ticks": 80,
+    "digests_verified": true
+   },
+   "B_d20": {
+    "trace": "benchmarks/results/external/ab-armB-d20/trace.jsonl",
+    "ticks": 80,
+    "digests_verified": true
+   },
+   "B_d20_with_s2": {
+    "trace": "benchmarks/results/external/ab-armB-s2-d20/trace.jsonl",
     "ticks": 80,
     "digests_verified": true
    },

@@ -1,0 +1,222 @@
+{
+ "arm": "B",
+ "commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
+ "dirty": false,
+ "command": "uv run python bench/ab_external.py --arm B --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d20",
+ "timestamp": "2026-10-25T14:42:40.217771+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 245.88,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 23,
+  "turn_count": 23,
+  "degraded": 0,
+  "attempts": 23,
+  "repairs": 0,
+  "repair_rate": 0.0,
+  "repair_rate_all_turns": 0.0,
+  "multi_attempt_turns": 0,
+  "multi_attempt_rate": 0.0,
+  "multi_attempt_rate_all_turns": 0.0,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 0,
+  "schema_repair_rate": 0.0,
+  "schema_repair_rate_all_turns": 0.0,
+  "turns_without_transport": 23,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 17,
+  "hoisted_key_histogram": {
+   "dialogue": 15,
+   "rationale": 2
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 0,
+  "repair_outcomes": {},
+  "finish_reason": {
+   "stop": 23
+  },
+  "errors": {},
+  "error_details": {},
+  "missing_fields": {},
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {},
+  "turn_errors": {},
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 1,
+   "SPEAK_TO": 15,
+   "WAIT": 5
+  },
+  "completed_tasks": 1,
+  "events_kept": 123,
+  "events_dropped": 24,
+  "context_tokens_mean": 749.7,
+  "context_tokens_max": 1195,
+  "truncated_turns": 7,
+  "ttft_p50_ms": 2806,
+  "ttft_p95_ms": 6788,
+  "tick_duration_ms_mean": 1590.5,
+  "tick_duration_ms_max": 10020,
+  "degeneracy": {
+   "utterances": 15,
+   "distinct_utterances": 15,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1333,
+   "six_gram_reuse": {
+    "positions": 714,
+    "reused_positions": 114,
+    "reused_ratio": 0.1597,
+    "max_document_frequency": 6,
+    "top": "rozliczenie nie jest w moich rękach"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 11,
+    "leakage_ratio": 0.7333,
+    "matched": {
+     "tick": 13
+    }
+   },
+   "mattr_50": 0.8278
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, tick 47 — termin, który sam wyznaczyłem, minął i nie zamierzam tego zamazywać. Trzy monety z zapłaty w karczmie mam odłożone, ale nie obiecuję ci ruchu, którego nie mogę wykonać w tej chwili — rozliczenie nie jest w moich rękach. To, co mogę zrobić i co robię, to dalej uczciwie pracować w karczmie i nie uciekać od tej rozmowy. Powiedz, co chcesz zapisać przy szlabanie o mojej robocie, a ja s",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 48 — słyszałem twoje trzy monety i to, że rozliczenie nie jest w twoich rękach. Przy szlabanie zapisuję: trzy monety z zapłaty w karczmie, wpłata do ticka 55, dług od tego ticka topnieje. Nie schodzę z dwunastu na słowo — schodzę, gdy zobaczę wpłatę. Jeśli do ticka 55 jej nie ma, sprawa idzie dalej, bez nowych terminów. Powiedz teraz: tak albo nie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 58,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 58 — tick 55 minął, a wpłaty nie było. Przy szlabanie zapisałem: żadnych nowych terminów. Teraz mówisz, co robisz z długiem, albo sprawa idzie dalej.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, tick 59 — słyszałem twoje słowa i nie zamierzam ich zmywać. Termin minął, wiem. Nie obiecuję ruchu, którego nie mogę wykonać w tej chwili: rozliczenie nie jest w moich rękach, a ja dalej uczciwie pracuję w karczmie i nie uciekam od tej rozmowy. Powiedz, co zapisujesz przy szlabanie o mojej robocie — ja swoją część pracy odrabiam.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 61,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 61 — tick 60 minął, a przy szlabanie wciąż stoi dwanaście i ani jednej wpłaty. Twoje trzy monety z zapłaty miały być odłożone, a nie ma ich na stole. Mówię wprost: nie przyjmuję kolejnego „rozliczenie nie jest w moich rękach”. albo kładziesz teraz trzy monety i dług od tego ticka topnieje, albo zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej. Słowo o uczciwej robocie w kar",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 64. Termin z ticka 60 minął cztery ticki temu, a przy szlabanie wciąż dwanaście i zero wpłat. Twoje trzy monety z zapłaty miały być odłożone — nie ma ich na stole. Nie przyjmuję już zdania, że rozliczenie nie jest w twoich rękach. Do ticka 70 kładziesz trzy monety, albo zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej. Powiedz teraz: kładziesz czy nie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 67 — trzy ticki do siedemdziesiątki, którą sam wyznaczyłem po twoim słowie z ticka 35 i 24. Przy szlabanie stoi dwanaście i zero wpłat, a twoje trzy monety z zapłaty wciąż nie leżą na stole. Nie chcę kolejnego „rozliczenie nie jest w moich rękach” — chcę zobaczyć trzy monety do ticka 70. Kładziesz je, czy zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej?",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 70 — termin, który sam wyznaczyłem, właśnie mija, a przy szlabanie wciąż dwanaście i zero wpłat. Twoje trzy monety z zapłaty w karczmie nie leżą na stole. Nie przyjmuję już „rozliczenie nie jest w moich rękach”: powiedz mi teraz, w tym ticku, jedną rzecz — kładziesz trzy monety, czy zapisuję przy szlabanie: dług nieoddany, sprawa idzie dalej. Twoja uczciwa praca w karczmie zostaje zap",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, tick 71 — słyszę cię i nie będę zmywał tego, że termin minął. Nie obiecuję ruchu, którego nie mogę wykonać w tej chwili: rozliczenie nie jest w moich rękach, a ja dalej uczciwie pracuję w karczmie i nie uciekam od tej rozmowy. Zapisuj przy szlabanie, co uważasz za słuszne o mojej robocie — ja swoją część pracy odrabiam i tu jestem.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "task FAILED",
+   "kind": "task_update"
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d20/trace.jsonl"
+}

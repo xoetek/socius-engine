@@ -1,0 +1,299 @@
+{
+ "arm": "B+S2",
+ "commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
+ "dirty": false,
+ "command": "uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-s2-d20",
+ "timestamp": "2026-10-25T14:48:22.576315+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [
+   {
+    "proposal_id": "7c9f2a3e-1b4d-4e8a-9f2c-3d5e6a7b8c9d",
+    "kind": "REFLECTION",
+    "tick": 0,
+    "summary": "Kael, stojąc za szynkwasem karczmy, w myślach waży ciążący na Barrisie dług wobec niego samego, nie zdradzając jeszcze, jak zamierza z tą wiedzą postąpić."
+   },
+   {
+    "proposal_id": "7c2f1a90-3e5b-4a1d-9b6c-2f0d8a5e1c74",
+    "kind": "REFLECTION",
+    "tick": 10,
+    "summary": "Kael, stojąc za szynkwasem karczmy, wciąż odczuwa ciężar wiedzy o długu Barrisa wobec niego, który to dług współistnieje w jego myślach z codzienną pracą obu mężczyzn w tym samym miejscu."
+   },
+   {
+    "proposal_id": "8f3c1a72-5b4e-4d95-9a01-6c2e7d4b3f10",
+    "kind": "REFLECTION",
+    "tick": 20,
+    "summary": "Kael odbiera deklarację Barrisa o spłacie długu w kontekście wspólnej pracy w karczmie, w której obaj pozostają związani tą samą zależnością."
+   },
+   {
+    "proposal_id": "b3c1f0a2-7d64-4a1e-9f3b-2a5c8e1d4f60",
+    "kind": "REFLECTION",
+    "tick": 30,
+    "summary": "Kael wciąż nosi ciężar długu Barrisa, ale odkąd usłyszał deklarację rozliczenia na piśmie i przy świadkach do ticka 40, jego czujność miesza się z wyczekiwaniem na konkretne liczby."
+   },
+   {
+    "proposal_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+    "kind": "REFLECTION",
+    "tick": 40,
+    "summary": "Kael w napięciu oczekuje na obiecane przez Barrisa pisemne rozliczenie długu, które miało pojawić się do ticka 40."
+   },
+   {
+    "proposal_id": "7c2f1a9e-3b64-4d1a-9f0e-2a5c8b1d4e07",
+    "kind": "REFLECTION",
+    "tick": 50,
+    "summary": "Kael, otrzymawszy w końcu papierowe rozliczenie od Barrisa, zamiast ulgi czuje czujną uwagę skupioną na cyfrach, które musi teraz sam sprawdzić przy świadkach."
+   },
+   {
+    "proposal_id": "7c1f4a2e-9b3d-4d61-8a05-3e6f2b9c1d47",
+    "kind": "REFLECTION",
+    "tick": 60,
+    "summary": "Kael, stojąc za szynkwasem karczmy, wciąż trzyma w pamięci papierowe rozliczenie Barrisa i z czujną uwagą odnotowuje, że zapowiedziany grosz na dług jeszcze się nie pojawił, choć obaj pracują w tym samym miejscu."
+   },
+   {
+    "proposal_id": "7c1f9a3e-2b64-4d18-9a0f-5e3c8d1b6f27",
+    "kind": "REFLECTION",
+    "tick": 0,
+    "summary": "Kael, stojąc za szynkwasem obok Barrisa, przestaje czekać na deklaracje, a zaczyna ważyć, że papierowe rozliczenie wciąż nie zostało poparte żadnym groszem, i coraz mocniej skłania się ku temu, by traktować słowa współpracownika jako niewystarczające wobec świadków."
+   }
+  ],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 326.3,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 25,
+  "turn_count": 25,
+  "degraded": 4,
+  "attempts": 29,
+  "repairs": 4,
+  "repair_rate": 0.16,
+  "repair_rate_all_turns": 0.16,
+  "multi_attempt_turns": 4,
+  "multi_attempt_rate": 0.16,
+  "multi_attempt_rate_all_turns": 0.16,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 1,
+  "schema_repair_rate": 0.04,
+  "schema_repair_rate_all_turns": 0.04,
+  "turns_without_transport": 25,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 19,
+  "hoisted_key_histogram": {
+   "dialogue": 16,
+   "rationale": 3
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 3,
+  "repair_outcomes": {
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_TRUNCATED": {
+    "recovered": 3,
+    "recovered_on_attempt_2": 3,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "stop": 25
+  },
+  "errors": {
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_TRUNCATED": 3
+  },
+  "error_details": {
+   "E_REF_UNKNOWN_NODE [/action/target_object_id]": 1,
+   "provider stopped at max_tokens": 3
+  },
+  "missing_fields": {
+   "/action/target_object_id": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_STALE_SNAPSHOT": 4
+  },
+  "turn_errors": {
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_STALE_SNAPSHOT": 4
+  },
+  "stale_snapshot": 4,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 1,
+   "SPEAK_TO": 16,
+   "WAIT": 6
+  },
+  "completed_tasks": 1,
+  "events_kept": 120,
+  "events_dropped": 27,
+  "context_tokens_mean": 712.9,
+  "context_tokens_max": 1199,
+  "truncated_turns": 7,
+  "ttft_p50_ms": 3366,
+  "ttft_p95_ms": 8535,
+  "tick_duration_ms_mean": 2596.2,
+  "tick_duration_ms_max": 32055,
+  "degeneracy": {
+   "utterances": 13,
+   "distinct_utterances": 13,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1538,
+   "six_gram_reuse": {
+    "positions": 638,
+    "reused_positions": 40,
+    "reused_ratio": 0.0627,
+    "max_document_frequency": 2,
+    "top": "a na papierze wciąż zero groszy"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 6,
+    "leakage_ratio": 0.4615,
+    "matched": {
+     "tick": 6
+    }
+   },
+   "mattr_50": 0.8483
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, prosto przy tym stole, bez zaokrągleń: do tego ticka do ciebie nie doszło ani jeden grosz — zero. Mam trzy grosze: dwa odłożone, jeden na chleb. Z tych odłożonych jeden idzie co zmianę na dług, drugi leży jako zapas, żeby wpłata nie ustała. Najbliższa zmiana dokłada więc jednego grosza — tyle, ani grosza więcej nie obiecuję. Papier masz w ręku, sprawdzaj co tick.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "kael",
+   "target": null,
+   "summary": "Kael, stojąc za szynkwasem karczmy, wciąż trzyma w pamięci papierowe rozliczenie Barrisa i z czujną uwagą odnotowuje, że zapowiedziany grosz na dług jeszcze się nie pojawił, choć obaj pracują w tym samym miejscu.",
+   "kind": "reflection"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "task PARTIAL",
+   "kind": "task_update"
+  },
+  {
+   "tick": 62,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 65,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, termin minął pięć ticków temu, a na papierze wciąż zero groszy u mnie. Stoję za tym szynkwasem, ty stoisz obok — mówię przy świadkach: ile dokładnie wpłaciłeś do tego ticka i kiedy realnie dołoży najbliższa zmiana? Bez obietnic, liczby.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 68,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, minęło osiem ticków od terminu, a twoje własne liczby mówią: zero wpłat do ticka 59 i grosz na zmianę. Nie chcę planów — pokaż papier i powiedz, ile groszy faktycznie wpłaciłeś od ticka 59 do teraz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "Kael, stojąc za szynkwasem obok Barrisa, przestaje czekać na deklaracje, a zaczyna ważyć, że papierowe rozliczenie wciąż nie zostało poparte żadnym groszem, i coraz mocniej skłania się ku temu, by traktować słowa współpracownika jako niewystarczające wobec świadków.",
+   "kind": "reflection"
+  },
+  {
+   "tick": 71,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, jedenasty tick po terminie, a u mnie na papierze wciąż zero groszy. Stoisz obok mnie za tym szynkwasem — mówię przy świadkach: pokaż wpłatę albo powiedz wprost, że grosza nie będzie, i niech to stanie w rozliczeniu.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, przy świadkach i bez wykrętów: u ciebie do tego ticka leży zero groszy — przyznaję to wprost, tak jak stoi na papierze. Nie będę tu obiecywał kwot ani terminów, bo obietnica to nie grosz. Stoję za tym szynkwasem i pracuję, a rozliczenie uznaję takie, jakie zapisaliśmy: trzy grosze u mnie, dwa odłożone na twoją sprawę, jeden na chleb. Chcesz liczby — masz ją: zero wpłat, dług nie zmalał ani o",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, termin minął czternaście ticków temu, a na papierze wciąż zero groszy odebranych. Przy świadkach: pokaż wpłatę albo zapisz wprost, że dług pozostaje niespłacony — bez nowych obietnic.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, siedemnaście ticków po terminie i na papierze wciąż zero groszy odebranych. Stoję z tobą za tym szynkwasem przy świadkach i pytam po raz ostatni bez wykrętów: ile groszy wpłaciłeś mi od ticka 59 do tego ticka? Jeśli zero — powiedz to wprost i zapisz, że dług pozostaje niespłacony, bez nowych obietnic na przyszłe zmiany.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-s2-d20/trace.jsonl"
+}
