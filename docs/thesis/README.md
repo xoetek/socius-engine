@@ -5,7 +5,7 @@ Everything needed to read, edit or rebuild the master thesis lives here.
 | File | Description |
 |---|---|
 | [`praca inzynierska Marcin Nisio.docx`](praca%20inzynierska%20Marcin%20Nisio.docx) | **Master deliverable** (tracked DOCX) |
-| [`praca inzynierska Marcin Nisio.pages`](praca%20inzynierska%20Marcin%20Nisio.pages) | Archival Apple Pages source (local, gitignored) |
+| `praca inzynierska Marcin Nisio.pages` | Archival Apple Pages source (local, gitignored; **not tracked**, so not a link) |
 | [`ch2-additions.md`](ch2-additions.md) | Chapter 2 additions |
 | [`ch3.md`](ch3.md) | Chapter 3 — design |
 | [`ch4.md`](ch4.md) | Chapter 4 — implementation and verification |
@@ -13,7 +13,7 @@ Everything needed to read, edit or rebuild the master thesis lives here.
 | [`SUBMISSION.md`](SUBMISSION.md) | Hardware, provider, reproduction commands, repository map |
 | [`REVISION_PLAN.md`](REVISION_PLAN.md) | Chapter structure, content decisions, work remaining |
 | [`DOCX_NOTES.md`](DOCX_NOTES.md) | Conversion behaviour, figures/tables, known content issues |
-| [`Architektura agentów oparta na bazie grafowej - Google Gemini.pdf`](Architektura%20agent%C3%B3w%20oparta%20na%20bazie%20grafowej%20-%20Google%20Gemini.pdf) | Archival supervision session (local, gitignored) |
+| `Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` | Archival supervision session (local, gitignored; **not tracked**, so not a link) |
 
 ## Rebuild the DOCX
 
