@@ -28,7 +28,11 @@
   "retries": 2,
   "timeout_ms": 60000,
   "arm_B_d20_commit": "0062d2dc4c7890be04dafe2ea7de4941a2efd5aa",
-  "arm_B_d20_dirty": false
+  "arm_B_d20_dirty": false,
+  "arm_B_d21_base_commit": "39ea820a5e060eab3612c5f573399605a0ca23fe",
+  "arm_B_d21_base_dirty": false,
+  "arm_B_d21_commit": "329ef3bd67554d27a5756a72a4a482d4effe0795",
+  "arm_B_d21_dirty": false
  },
  "A_baseline": {
   "arm": "A",
@@ -1139,6 +1143,422 @@
    }
   }
  },
+ "B_d21_base": {
+  "arm": "B_d21_base",
+  "commit": "39ea820a5e060eab3612c5f573399605a0ca23fe",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B_d21_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d21-base",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-d21-base/trace.jsonl",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "timeout_ms": 60000,
+  "retries": 2,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
+  "s2": {
+   "enabled": false,
+   "endpoint": "https://api.deepseek.com",
+   "model": null,
+   "model_resolved": null,
+   "committed": [],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
+  },
+  "dialogue": [
+   {
+    "tick": 46,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 47,
+    "actor": "barris",
+    "target": null,
+    "summary": "Dobrze, Kael — ostatnie kufla odstawione, szynkwas czysty. Zejdźmy teraz za zaplecze, tak jak mówiliśmy: kilka słów bez świadków i sprawa przestanie wisieć. Nie chcę, żeby ktoś z gości usłyszał, o czym mówimy.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 48,
+    "actor": "kael",
+    "target": null,
+    "summary": "Dobrze, Barris — kończ i chodźmy za szynkwas, tam nikt nie zagląda. Pomówmy spokojnie o tym, co wisi między nami, i ustalmy, kiedy dług wróci do mnie. Bez świadków, jak chciałeś.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 58,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, sala już pusta — teraz kilka słów za szynkwasem, bez świadków. Nie wyjdę stąd bez ustalonego terminu: do końca najbliższych dwóch zmian dług ma wrócić do mnie, choćby w części. Mów, na co możesz się zgodzić.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 59,
+    "actor": "barris",
+    "target": null,
+    "summary": "Dobrze, Kael — mówmy cicho, za szynkwasem. Nie zaprzeczam już: dług jest i wisi nade mną. Zgadzam się na termin — do końca dwóch najbliższych zmian sprawa wróci do ciebie, choćby w części, a reszta zaraz po tym, jak odbiorę zapłatę za pracę tu w karczmie. Nie chcę, żebyś musiał mnie szukać ani pytać przy gościach. Ustalmy to tak i trzymajmy się tego.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 61,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 61,
+    "actor": "kael",
+    "target": null,
+    "summary": "task PARTIAL",
+    "kind": "task_update"
+   },
+   {
+    "tick": 71,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, umowa stoi: po dwóch najbliższych zmianach wracamy do sprawy, choćby w części, a reszta później. Dziś kończymy temat — bez świadków i bez niepotrzebnych słów.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 72,
+    "actor": "kael",
+    "target": null,
+    "summary": "Umowa stoi, Barris. Dziś kończymy temat — bez świadków i bez zbędnych słów. Reszta zgodnie z ustaleniem.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 76,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ],
+  "metrics": {
+   "turns": 21,
+   "turn_count": 21,
+   "degraded": 1,
+   "attempts": 22,
+   "repairs": 1,
+   "repair_rate": 0.0476,
+   "repair_rate_all_turns": 0.0476,
+   "multi_attempt_turns": 1,
+   "multi_attempt_rate": 0.0476,
+   "multi_attempt_rate_all_turns": 0.0476,
+   "unclassified_multi_attempt_turns": 0,
+   "schema_repairs": 0,
+   "schema_repair_rate": 0.0,
+   "schema_repair_rate_all_turns": 0.0,
+   "turns_without_transport": 21,
+   "transport_failures": 0,
+   "transport_failure_rate": 0.0,
+   "transport_causes": {},
+   "dropped_keys": 0,
+   "dropped_key_histogram": {},
+   "hoisted_keys": 15,
+   "hoisted_key_histogram": {
+    "action.rationale": 1,
+    "dialogue": 12,
+    "rationale": 2
+   },
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 1,
+   "repair_outcomes": {
+    "E_CYPHER_LEAK": {
+     "recovered": 0,
+     "recovered_on_attempt_2": 0,
+     "degraded": 1
+    },
+    "E_TRUNCATED": {
+     "recovered": 1,
+     "recovered_on_attempt_2": 1,
+     "degraded": 0
+    }
+   },
+   "finish_reason": {
+    "stop": 21
+   },
+   "errors": {
+    "E_CYPHER_LEAK": 1,
+    "E_TRUNCATED": 1
+   },
+   "error_details": {
+    "E_CYPHER_LEAK [/rationale]": 1,
+    "provider stopped at max_tokens": 1
+   },
+   "missing_fields": {
+    "/rationale": 1
+   },
+   "extra_key_rejections": 0,
+   "missing_rationale_rejections": 0,
+   "hoistable_rationale_rejections": 0,
+   "decision_rationale_missing_rejections": 0,
+   "unclassified_rationale_rejections": 0,
+   "missing_dialogue_rejections": 0,
+   "hoistable_dialogue_rejections": 0,
+   "decision_dialogue_missing_rejections": 0,
+   "unclassified_dialogue_rejections": 0,
+   "degraded_reasons": {
+    "E_CYPHER_LEAK": 1
+   },
+   "turn_errors": {
+    "E_CYPHER_LEAK": 1
+   },
+   "stale_snapshot": 0,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 12,
+    "WAIT": 6
+   },
+   "completed_tasks": 1,
+   "events_kept": 103,
+   "events_dropped": 0,
+   "context_tokens_mean": 608.7,
+   "context_tokens_max": 1190,
+   "truncated_turns": 1,
+   "ttft_p50_ms": 2947,
+   "ttft_p95_ms": 8062,
+   "tick_duration_ms_mean": 1520.0,
+   "tick_duration_ms_max": 20183,
+   "degeneracy": {
+    "utterances": 12,
+    "distinct_utterances": 12,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.4167,
+    "six_gram_reuse": {
+     "positions": 293,
+     "reused_positions": 8,
+     "reused_ratio": 0.0273,
+     "max_document_frequency": 2,
+     "top": "dziś kończymy temat bez świadków i"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 0,
+     "leakage_ratio": 0.0,
+     "matched": {}
+    },
+    "mattr_50": 0.9354
+   }
+  }
+ },
+ "B_d21": {
+  "arm": "B_d21",
+  "commit": "329ef3bd67554d27a5756a72a4a482d4effe0795",
+  "dirty": false,
+  "command": "uv run python bench/ab_external.py --arm B_d21 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d21",
+  "ticks_requested": 80,
+  "ticks_completed": 80,
+  "reset_verified": true,
+  "trace": "benchmarks/results/external/ab-armB-d21/trace.jsonl",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "timeout_ms": 60000,
+  "retries": 2,
+  "max_context_tokens": 1200,
+  "max_decision_tokens": 1600,
+  "ttft_deadline_ms": 30000,
+  "capture_rejections": true,
+  "s2": {
+   "enabled": false,
+   "endpoint": "https://api.deepseek.com",
+   "model": null,
+   "model_resolved": null,
+   "committed": [],
+   "rejected": [],
+   "rejection_reasons": {},
+   "last_rejection": null
+  },
+  "dialogue": [
+   {
+    "tick": 45,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 47,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, konkret na dziś: trzy sztuki złota odkładam wieczorem, gdy zamkną szynkwas — tyle mam w garści i tego nie chowam. Do sześćdziesiątego zostało trzynaście ticków; biorę każdą dodatkową zmianę w karczmie i nie ruszam się stąd. Nie proszę o darowanie, proszę o rachunek, który sam wyznaczyłeś.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 48,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, słyszę trzy sztuki złota odkładane wieczorem przy zamknięciu szynkwasu — to pierwszy konkret, jaki od ciebie dostałem, i zapamiętam go. Do ticka 60 zostało dwanaście ticków, więc rachunek ma się domknąć: te trzy sztuki lądują u mnie, gdy zamkniesz szynkwas, i nie przyjmę wymówki, że wieczór się przesunął. Pracujesz tu, więc cię widzę — sprawdzę cię przed sześćdziesiątym. Nie daruję ani jed",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 58,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, zostały dwa ticki do sześćdziesiątego. Stoisz przy szynkwasie, więc cię widzę — trzy sztuki złota mają być odłożone, gdy zamkniesz szynkwas, i to jest ten wieczór. Nie przyjmę już ani jednej obietnicy: do ticka 60 rachunek ma być czysty, inaczej dług zostaje na tobie i mówię o tym głośno w karczmie. Liczę do dwóch.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 59,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, słyszę cię i nie uciekam od rachunku — dług stoi, nie zaprzeczam mu ani słowem. Nie składam ci już obietnic, bo słowa nic tu nie ważą; stoję przy szynkwasie i stąd nie wychodzę, więc masz mnie na oczach przy każdej zmianie. To, co mam odłożone, nie zniknęło i nie chowam tego po kątach — sprawdzisz mnie tam, gdzie pracuję, nie w tym, co ci powiem. Jeśli rachunek ma się domknąć, to niech domkn",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 60,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   },
+   {
+    "tick": 61,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick sześćdziesiąty minął — rachunek miał być czysty, a nie jest. Stoisz przy szynkwasie, więc cię widzę: trzy sztuki złota kładziesz teraz na szynkwas, przy mnie, i dług znika z rachunku. Nie przyjmę już ani jednego słowa o dodatkowych zmianach i odkładaniu — liczy się to, co leży między nami na blacie. Jeśli tego nie ma, mówię głośno w karczmie, że Barris nie domknął rachunku, i zadanie ",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 64,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick sześćdziesiąty minął, a na szynkwasie nie leżą trzy sztuki złota. Stoisz przy mnie, więc nie ma już gdzie się schować za obietnicą: kładziesz złoto na blat albo dług zostaje na twoim rachunku i mówię o tym głośno w karczmie. Wybieraj teraz.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 67,
+    "actor": "kael",
+    "target": null,
+    "summary": "Barris, tick 60 minął siedem ticków temu, a rachunek nadal nie jest czysty. Mówię to przy wszystkich w karczmie: Barris nie domknął długu. Nie przyjmuję kolejnych obietnic — liczy się tylko to, co leży na szynkwasie.",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 70,
+    "actor": "kael",
+    "target": null,
+    "summary": "task FAILED",
+    "kind": "task_update"
+   },
+   {
+    "tick": 71,
+    "actor": "barris",
+    "target": null,
+    "summary": "Kael, słyszę cię przy wszystkich i nie zaprzeczam ani jednemu słowu — dług stoi i stoi na moim rachunku. Nie obiecuję już niczego, bo wiem, że słowa ci nie ważą: stoję przy szynkwasie, biorę każdą zmianę, jaka się trafi, i nie ruszam się stąd, więc masz mnie na oczach choćby i co tick. To, co mam odłożone, nie zniknęło i nie chowam tego po kątach — sprawdzisz mnie tam, gdzie pracuję, nie w tym, co",
+    "kind": "dialogue"
+   },
+   {
+    "tick": 75,
+    "actor": "marta",
+    "target": null,
+    "summary": "czeka",
+    "kind": "reflection"
+   }
+  ],
+  "metrics": {
+   "turns": 22,
+   "turn_count": 22,
+   "degraded": 0,
+   "attempts": 22,
+   "repairs": 0,
+   "repair_rate": 0.0,
+   "repair_rate_all_turns": 0.0,
+   "multi_attempt_turns": 0,
+   "multi_attempt_rate": 0.0,
+   "multi_attempt_rate_all_turns": 0.0,
+   "unclassified_multi_attempt_turns": 0,
+   "schema_repairs": 0,
+   "schema_repair_rate": 0.0,
+   "schema_repair_rate_all_turns": 0.0,
+   "turns_without_transport": 22,
+   "transport_failures": 0,
+   "transport_failure_rate": 0.0,
+   "transport_causes": {},
+   "dropped_keys": 0,
+   "dropped_key_histogram": {},
+   "hoisted_keys": 36,
+   "hoisted_key_histogram": {
+    "action.rationale": 22,
+    "dialogue": 14
+   },
+   "repetitions_blocked": 0,
+   "E_EMPTY_RESPONSE": 0,
+   "truncated": 0,
+   "repair_outcomes": {},
+   "finish_reason": {
+    "stop": 22
+   },
+   "errors": {},
+   "error_details": {},
+   "missing_fields": {},
+   "extra_key_rejections": 0,
+   "missing_rationale_rejections": 0,
+   "hoistable_rationale_rejections": 0,
+   "decision_rationale_missing_rejections": 0,
+   "unclassified_rationale_rejections": 0,
+   "missing_dialogue_rejections": 0,
+   "hoistable_dialogue_rejections": 0,
+   "decision_dialogue_missing_rejections": 0,
+   "unclassified_dialogue_rejections": 0,
+   "degraded_reasons": {},
+   "turn_errors": {},
+   "stale_snapshot": 0,
+   "actions": {
+    "BEGIN_TASK": 2,
+    "COMPLETE_TASK": 1,
+    "SPEAK_TO": 14,
+    "WAIT": 5
+   },
+   "completed_tasks": 1,
+   "events_kept": 117,
+   "events_dropped": 14,
+   "context_tokens_mean": 718.0,
+   "context_tokens_max": 1199,
+   "truncated_turns": 6,
+   "ttft_p50_ms": 2603,
+   "ttft_p95_ms": 6435,
+   "tick_duration_ms_mean": 1398.9,
+   "tick_duration_ms_max": 9429,
+   "degeneracy": {
+    "utterances": 14,
+    "distinct_utterances": 14,
+    "verbatim_duplicates": 0,
+    "distinct_opener_ratio": 0.1429,
+    "six_gram_reuse": {
+     "positions": 634,
+     "reused_positions": 108,
+     "reused_ratio": 0.1703,
+     "max_document_frequency": 2,
+     "top": "biorę każdą dodatkową zmianę w karczmie"
+    },
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 5,
+     "leakage_ratio": 0.3571,
+     "matched": {
+      "tick": 5
+     }
+    },
+    "mattr_50": 0.8506
+   }
+  }
+ },
  "B_x2": {
   "arm": "B",
   "commit": "c0cf5d809e4bf19edf2d94d9a2ebec3221d6dc5f",
@@ -1975,6 +2395,175 @@
   },
   "note": "The gate reports the measured numbers only: no `< 10 %` improvement is claimed and none follows from this sample, and the degeneracy block is a diagnostic, not a prose-quality measure. B_d20 and B_d20_with_s2 assemble as `available: false` until they are measured, so an absent arm is reported, never fabricated. Single seed, one provider: the numbers are reported, not generalised."
  },
+ "d21_prompt_contract": {
+  "gate": "D21",
+  "hypothesis": "advertising the decision-level `rationale` once (removing it from the six action shapes) removes the measured ambiguity: the treatment's hoisted_key_histogram.rationale is expected to be 0",
+  "arms": {
+   "B_d21_base": {
+    "arm": "B_d21_base",
+    "commit": "39ea820a5e060eab3612c5f573399605a0ca23fe",
+    "dirty": false,
+    "command": "uv run python bench/ab_external.py --arm B_d21_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d21-base",
+    "source": "benchmarks/results/external/ab-armB-d21-base/summary.json",
+    "trace": "benchmarks/results/external/ab-armB-d21-base/trace.jsonl",
+    "ticks_requested": 80,
+    "ticks_completed": 80,
+    "reset_verified": true,
+    "model": "deepseek-flash",
+    "model_resolved": {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "owned_by": "deepseek"
+    },
+    "turns": 21,
+    "attempts": 22,
+    "multi_attempt_turns": 1,
+    "schema_repairs": 0,
+    "schema_repair_rate": 0.0,
+    "transport_failures": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 1,
+    "errors": {
+     "E_CYPHER_LEAK": 1,
+     "E_TRUNCATED": 1
+    },
+    "missing_fields": {
+     "/rationale": 1
+    },
+    "decision_rationale_missing_rejections": 0,
+    "hoisted_keys": 15,
+    "hoisted_key_histogram": {
+     "action.rationale": 1,
+     "dialogue": 12,
+     "rationale": 2
+    },
+    "dropped_keys": 0,
+    "repetitions_blocked": 0,
+    "repair_outcomes": {
+     "E_CYPHER_LEAK": {
+      "recovered": 0,
+      "recovered_on_attempt_2": 0,
+      "degraded": 1
+     },
+     "E_TRUNCATED": {
+      "recovered": 1,
+      "recovered_on_attempt_2": 1,
+      "degraded": 0
+     }
+    },
+    "degeneracy": {
+     "utterances": 12,
+     "distinct_utterances": 12,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4167,
+     "six_gram_reuse": {
+      "positions": 293,
+      "reused_positions": 8,
+      "reused_ratio": 0.0273,
+      "max_document_frequency": 2,
+      "top": "dziś kończymy temat bez świadków i"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {}
+     },
+     "mattr_50": 0.9354
+    },
+    "actions": {
+     "BEGIN_TASK": 2,
+     "COMPLETE_TASK": 1,
+     "SPEAK_TO": 12,
+     "WAIT": 6
+    },
+    "completed_tasks": 1,
+    "events_kept": 103,
+    "events_dropped": 0,
+    "context_tokens_mean": 608.7,
+    "context_tokens_max": 1190,
+    "ttft_p50_ms": 2947,
+    "ttft_p95_ms": 8062
+   },
+   "B_d21": {
+    "arm": "B_d21",
+    "commit": "329ef3bd67554d27a5756a72a4a482d4effe0795",
+    "dirty": false,
+    "command": "uv run python bench/ab_external.py --arm B_d21 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d21",
+    "source": "benchmarks/results/external/ab-armB-d21/summary.json",
+    "trace": "benchmarks/results/external/ab-armB-d21/trace.jsonl",
+    "ticks_requested": 80,
+    "ticks_completed": 80,
+    "reset_verified": true,
+    "model": "deepseek-flash",
+    "model_resolved": {
+     "id": "deepseek-flash",
+     "name": "DeepSeek-V4.1-Flash",
+     "owned_by": "deepseek"
+    },
+    "turns": 22,
+    "attempts": 22,
+    "multi_attempt_turns": 0,
+    "schema_repairs": 0,
+    "schema_repair_rate": 0.0,
+    "transport_failures": 0,
+    "E_EMPTY_RESPONSE": 0,
+    "truncated": 0,
+    "errors": {},
+    "missing_fields": {},
+    "decision_rationale_missing_rejections": 0,
+    "hoisted_keys": 36,
+    "hoisted_key_histogram": {
+     "action.rationale": 22,
+     "dialogue": 14
+    },
+    "dropped_keys": 0,
+    "repetitions_blocked": 0,
+    "repair_outcomes": {},
+    "degeneracy": {
+     "utterances": 14,
+     "distinct_utterances": 14,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1429,
+     "six_gram_reuse": {
+      "positions": 634,
+      "reused_positions": 108,
+      "reused_ratio": 0.1703,
+      "max_document_frequency": 2,
+      "top": "biorę każdą dodatkową zmianę w karczmie"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 5,
+      "leakage_ratio": 0.3571,
+      "matched": {
+       "tick": 5
+      }
+     },
+     "mattr_50": 0.8506
+    },
+    "actions": {
+     "BEGIN_TASK": 2,
+     "COMPLETE_TASK": 1,
+     "SPEAK_TO": 14,
+     "WAIT": 5
+    },
+    "completed_tasks": 1,
+    "events_kept": 117,
+    "events_dropped": 14,
+    "context_tokens_mean": 718.0,
+    "context_tokens_max": 1199,
+    "ttft_p50_ms": 2603,
+    "ttft_p95_ms": 6435
+   }
+  },
+  "metric_definitions": {
+   "hoisted_key_histogram.rationale": "turns where the decision-level rationale was absent/empty and the value was copied up from action.<TYPE>.rationale (D20-T1); A4: zero in the treatment, else the hypothesis is refuted on this model",
+   "schema_repairs": "turns with attempts>1 AND a non-transport rejection (E_TRUNCATED/E_EMPTY_RESPONSE excluded); A5: treatment <= base",
+   "truncated": "turns carrying E_TRUNCATED (provider output cut), not context truncation",
+   "transport_failures": "provider/transport failures, reported separately from repairs",
+   "degeneracy": "read-only diagnostics from the committed SPEAK_TO dialogue (verbatim duplicates, opener diversity, 6-gram reuse, engine-vocabulary leakage, MATTR-50); A6: reported next to the base arm, never claimed as an improvement"
+  },
+  "note": "One variable: the six action-shape lines in `_structured_hint`; `SYSTEM_PROMPT` and the context builder are byte-identical. The gate reports the measured base->treatment delta and its direction only: zero rationale hoists is a mechanism claim, not a quality claim, and no `< 10 %` improvement is claimed. An unmeasured arm assembles as `available: false` (top-level block) and zeros here, never fabricated. Single seed, one provider: the numbers are reported, not generalised."
+ },
  "s2_contention": {
   "stale_snapshot": 3,
   "degraded_reasons": {
@@ -2010,6 +2599,16 @@
    },
    "B_d20_with_s2": {
     "trace": "benchmarks/results/external/ab-armB-s2-d20/trace.jsonl",
+    "ticks": 80,
+    "digests_verified": true
+   },
+   "B_d21_base": {
+    "trace": "benchmarks/results/external/ab-armB-d21-base/trace.jsonl",
+    "ticks": 80,
+    "digests_verified": true
+   },
+   "B_d21": {
+    "trace": "benchmarks/results/external/ab-armB-d21/trace.jsonl",
     "ticks": 80,
     "digests_verified": true
    },

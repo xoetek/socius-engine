@@ -1,41 +1,41 @@
 commit,dirty,config,ablation,scenario,seed,ticks,wall_s,active_turns,agent_ticks,activation_ratio,calls_per_tick,context_tokens_mean,context_tokens_max,degraded,batched,activation_selective,structured_mode,notes,consistency_ok,provider,model,hardware
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,1,50,3.162,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,1,200,9.351,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,2,50,1.502,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,2,200,8.451,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,3,50,1.368,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,3,200,8.624,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,4,50,1.385,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,4,200,8.617,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,5,50,1.306,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,-,demo,5,200,8.336,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,1,50,3.353,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,1,200,23.117,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,2,50,3.728,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,2,200,23.629,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,3,50,3.302,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,3,200,23.736,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,4,50,3.29,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,4,200,23.366,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,5,50,3.526,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,activation,demo,5,200,23.524,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,1,50,1.297,55,150,0.3667,1.1,731.4,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,1,200,8.306,227,600,0.3783,1.14,819.1,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,2,50,1.28,55,150,0.3667,1.1,731.4,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,2,200,8.124,227,600,0.3783,1.14,819.1,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,3,50,1.307,55,150,0.3667,1.1,731.4,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,3,200,8.134,227,600,0.3783,1.14,819.1,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,4,50,1.349,55,150,0.3667,1.1,731.8,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,4,200,8.108,227,600,0.3783,1.14,819.2,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,5,50,1.34,55,150,0.3667,1.1,731.8,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,batching,demo,5,200,8.345,227,600,0.3783,1.14,819.2,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,1,50,1.314,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,1,200,8.122,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,2,50,1.289,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,2,200,8.117,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,3,50,1.302,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,3,200,8.135,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,4,50,1.279,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,4,200,8.102,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,5,50,1.281,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
-0062d2dc4c7890be04dafe2ea7de4941a2efd5aa,False,graphrag,grammar,demo,5,200,8.123,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,1,50,3.019,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,1,200,8.912,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,2,50,1.407,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,2,200,8.347,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,3,50,1.455,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,3,200,8.683,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,4,50,1.455,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,4,200,8.641,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,5,50,1.3,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,-,demo,5,200,8.433,227,600,0.3783,1.14,819.0,897,0,True,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,1,50,3.422,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,1,200,24.39,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,2,50,3.962,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,2,200,24.321,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,3,50,3.552,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,3,200,24.238,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,4,50,3.391,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,4,200,24.591,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,5,50,3.401,150,150,1.0,3.0,720.8,911,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,activation,demo,5,200,23.985,600,600,1.0,3.0,794.8,923,0,True,False,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,1,50,1.423,55,150,0.3667,1.1,731.4,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,1,200,8.409,227,600,0.3783,1.14,819.1,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,2,50,1.433,55,150,0.3667,1.1,731.4,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,2,200,8.561,227,600,0.3783,1.14,819.1,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,3,50,1.305,55,150,0.3667,1.1,731.4,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,3,200,8.631,227,600,0.3783,1.14,819.1,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,4,50,1.447,55,150,0.3667,1.1,731.8,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,4,200,8.93,227,600,0.3783,1.14,819.2,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,5,50,1.387,55,150,0.3667,1.1,731.8,886,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,batching,demo,5,200,8.955,227,600,0.3783,1.14,819.2,897,0,False,True,json_schema,,True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,1,50,1.495,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,1,200,8.589,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,2,50,1.359,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,2,200,8.514,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,3,50,1.335,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,3,200,8.469,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,4,50,1.332,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,4,200,8.402,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,5,50,1.327,55,150,0.3667,1.1,730.8,886,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
+920a48a93d074dc211adde3cf33ded8aa93de5a5,False,graphrag,grammar,demo,5,200,8.466,227,600,0.3783,1.14,819.0,897,0,True,True,none,unmeasurable with the mock backend (no decoding constraints to disable),True,mock,scripted-inference,Darwin-arm64-3.11.17
