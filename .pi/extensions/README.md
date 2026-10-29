@@ -8,7 +8,7 @@ trust is recorded per path in `~/.pi/agent/trust.json` and **walks up**, so a se
 
 | entry | purpose |
 |---|---|
-| `local-sandbox/` | Seatbelt sandbox for `bash` + a `CONNECT` proxy with per-destination approval (see `~/.pi/agent/extensions/local-sandbox.README.md` for the full model). Vendored here so the policy code is versioned with the repo instead of living only in `~/.pi/agent/extensions`. |
+| `local-sandbox/` | Seatbelt sandbox for `bash` + a `CONNECT` proxy with per-destination approval (`local-sandbox/README.md`). Vendored here so the policy code is versioned with the repo instead of living only in `~/.pi/agent/extensions`. |
 | `subagents/` | the `subagent` tool (`single` / `parallel` / `chain`) used by the implementer for read-only domain reviews. |
 | `role-notify.ts` | desktop notification when a role finishes. |
 
