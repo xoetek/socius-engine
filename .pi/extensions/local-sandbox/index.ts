@@ -49,7 +49,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import * as net from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve as resolvePath } from "node:path";
@@ -64,6 +64,7 @@ import {
 	type SandboxPolicy,
 } from "./lib/backends/types.ts";
 import { PROXY_ENV_KEYS, startNetworkProxy, type NetworkProxy } from "./lib/local-sandbox-proxy.ts";
+import { recordHeadlessDenial } from "./lib/headless-approvals.ts";
 import {
 	expand,
 	globToRegExp,
@@ -84,7 +85,14 @@ interface Config {
 	backend: BackendPreference;
 	/** Refuse shell commands when no kernel sandbox can be armed. */
 	requireKernelSandbox: boolean;
-	network: { mode?: NetworkMode; offline: boolean; denyDomains: string[]; allowDomains: string[]; denyPorts: number[] };
+	network: {
+		mode?: NetworkMode;
+		offline: boolean;
+		denyDomains: string[];
+		allowDomains: string[];
+		denyPorts: number[];
+		allowLoopbackPorts: number[];
+	};
 	filesystem: { denyRead: string[]; allowWrite: string[]; denyWrite: string[]; allowWriteAll: boolean };
 	envDeny: string[];
 	notify: boolean;
@@ -107,7 +115,14 @@ const DEFAULTS: Config = {
 	enabled: true,
 	backend: "auto",
 	requireKernelSandbox: false,
-	network: { offline: false, denyDomains: [], allowDomains: [], denyPorts: [] },
+	network: {
+		offline: false,
+		denyDomains: [],
+		allowDomains: [],
+		denyPorts: [],
+		// Explicit loopback ports for proxy mode; the proxy port itself is added at runtime.
+		allowLoopbackPorts: [2375, 7687, 7474, 7688],
+	},
 	filesystem: {
 		denyRead: [
 			"~/.ssh",
@@ -183,7 +198,14 @@ function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | nul
 				enabled?: unknown;
 				backend?: unknown;
 				requireKernelSandbox?: unknown;
-				network?: { mode?: unknown; offline?: unknown; denyDomains?: unknown; allowDomains?: unknown; denyPorts?: unknown };
+				network?: {
+					mode?: unknown;
+					offline?: unknown;
+					denyDomains?: unknown;
+					allowDomains?: unknown;
+					denyPorts?: unknown;
+					allowLoopbackPorts?: unknown;
+				};
 				filesystem?: Record<string, unknown>;
 				envDeny?: unknown;
 				envAllow?: unknown;
@@ -198,6 +220,8 @@ function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | nul
 				cfg.network.denyDomains = stringList(o.network.denyDomains) ?? cfg.network.denyDomains;
 				cfg.network.allowDomains = stringList(o.network.allowDomains) ?? cfg.network.allowDomains;
 				cfg.network.denyPorts = portList(o.network.denyPorts) ?? cfg.network.denyPorts;
+				cfg.network.allowLoopbackPorts =
+					portList(o.network.allowLoopbackPorts) ?? cfg.network.allowLoopbackPorts;
 			}
 			if (o.filesystem && typeof o.filesystem === "object") {
 				const denyRead = stringList(o.filesystem.denyRead);
@@ -239,21 +263,16 @@ interface ApprovalRequest {
 	key?: string;
 }
 
-/** Record headless network denials so an unattended gate leaves a visible trail. */
+const headlessDeniedKeys = new Set<string>();
+
+/** Record headless network denials (audit trail + architect approval queue). */
 function logHeadlessDenial(request: ApprovalRequest): void {
 	const root = process.env.PI_CONTRACT_ROOT || process.env.PI_GATE_ROOT || process.cwd();
+	const dedupeKey = `${request.agent}|${request.cwd}|${request.key ?? request.command}`;
+	if (headlessDeniedKeys.has(dedupeKey)) return;
+	headlessDeniedKeys.add(dedupeKey);
 	try {
-		const dir = join(root, ".runtime");
-		mkdirSync(dir, { recursive: true });
-		appendFileSync(
-			join(dir, "sandbox-denials.jsonl"),
-			`${JSON.stringify({
-				ts: new Date().toISOString(),
-				reason: "headless: no UI and no approval socket",
-				...request,
-			})}\n`,
-			"utf8",
-		);
+		recordHeadlessDenial(root, request);
 	} catch {
 		// Best effort: denial logging must never affect the sandbox decision.
 	}
@@ -395,6 +414,7 @@ export default function (pi: ExtensionAPI) {
 			denyPorts: cfg.network.denyPorts,
 			denyDomains: cfg.network.denyDomains,
 			allowDomains: cfg.network.allowDomains,
+			allowLoopbackPorts: cfg.network.allowLoopbackPorts,
 			unixSocketPath,
 			ask: ({ host, port, label }) =>
 				askNetworkApproval(label, process.cwd(), { key: `proxy:${host}:${port}`, scope: "proxy" }),
@@ -443,6 +463,18 @@ export default function (pi: ExtensionAPI) {
 			denyRead: cfg.filesystem.denyRead,
 			guardPaths: guardPaths(dir, projectConfigPath),
 			denyPorts: cfg.network.denyPorts,
+			allowLoopbackPorts: (() => {
+				const ports = new Set(cfg.network.allowLoopbackPorts);
+				if (proxy) {
+					try {
+						const port = Number(new URL(proxy.url).port);
+						if (Number.isInteger(port) && port > 0) ports.add(port);
+					} catch {
+						// proxy URL is always http://127.0.0.1:<port>; ignore parse failure
+					}
+				}
+				return [...ports].sort((a, b) => a - b);
+			})(),
 		};
 	}
 
@@ -477,7 +509,7 @@ export default function (pi: ExtensionAPI) {
 				warnings.push(`allowWrite "${p}" is inside denyRead`);
 	}
 
-	function refresh(): void {
+	async function refresh(): Promise<void> {
 		const loaded = loadConfig(cwd);
 		cfg = loaded.cfg;
 		projectConfigPath = loaded.projectConfigPath;
@@ -505,6 +537,15 @@ export default function (pi: ExtensionAPI) {
 		}
 		backend = selected;
 		profileDir = join(getAgentDir(), PROFILE_DIR_NAME);
+
+		if (networkMode === "proxy" && selected.capabilities.proxy) {
+			try {
+				mkdirSync(profileDir, { recursive: true, mode: 0o700 });
+				await ensureProxy();
+			} catch (error) {
+				warnings.push(`proxy failed to start: ${error instanceof Error ? error.message : String(error)}`);
+			}
+		}
 
 		const policy = buildPolicy(profileDir);
 		const prepared = backend.prepare(policy, networksFor(networkMode));
@@ -698,12 +739,12 @@ export default function (pi: ExtensionAPI) {
 	pi.on("user_bash", () => (enabled ? { operations: sandboxedOps(false) } : undefined));
 
 	// ---------- status + commands ----------
-	pi.on("session_start", (_e, ctx) => {
+	pi.on("session_start", async (_e, ctx) => {
 		sessionCtx = ctx;
 		sessionNetworkDecision = undefined;
 		proxyDecisions.clear();
 		closeProxy();
-		refresh();
+		await refresh();
 		if (!enabled) {
 			if (cfg.enabled) ctx.ui.notify("local-sandbox: DISABLED", "warning");
 			return;
@@ -743,7 +784,7 @@ export default function (pi: ExtensionAPI) {
 		description: "Show (or self-test) the local sandbox policy",
 		handler: async (args, ctx) => {
 			sessionCtx = ctx;
-			refresh();
+			await refresh();
 			if (!enabled) return ctx.ui.notify("local-sandbox is disabled", "warning");
 			if (args.trim() === "test") {
 				const results = await selfTest();
@@ -787,6 +828,7 @@ export default function (pi: ExtensionAPI) {
 					`project config: ${projectConfigPath ?? "(none found)"}`,
 					`network: ${networkLabel}`,
 					`denyDomains: ${denyDomainsLabel}`,
+					`loopback ports: ${cfg.network.allowLoopbackPorts.join(", ") || "(none)"}${proxy && networkMode === "proxy" ? ` (+ proxy port ${new URL(proxy.url).port})` : ""}`,
 					`read denied:  ${cfg.filesystem.denyRead.join(", ") || "(none)"}`,
 					`write allowed: ${cfg.filesystem.allowWriteAll ? "(everything)" : cfg.filesystem.allowWrite.join(", ") || "(nothing)"}`,
 					`always writable: temp dir (${realPath(tmpdir())})`,

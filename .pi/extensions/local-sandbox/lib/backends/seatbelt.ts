@@ -68,10 +68,14 @@ export function buildSeatbeltProfile(policy: SandboxPolicy, network: "allow" | "
 
 	if (network === "deny") lines.push("(deny network*)");
 	else if (network === "proxy") {
-		// Only the local proxy is reachable. The proxy runs in pi's process,
-		// outside this profile, and enforces per-connection approval.
+		// Only the proxy port and the explicit loopback allowlist are reachable. The proxy runs in
+		// pi's process, outside this profile, and enforces per-connection approval.
 		lines.push("(deny network*)");
-		lines.push('(allow network-outbound (remote ip "localhost:*"))');
+		for (const port of new Set(policy.allowLoopbackPorts)) {
+			if (Number.isInteger(port) && port > 0 && port <= 65535) {
+				lines.push(`(allow network-outbound (remote tcp "localhost:${port}"))`);
+			}
+		}
 	} else {
 		lines.push("(allow network*)");
 		// Seatbelt network addresses only accept "*" or "localhost" as the host, so

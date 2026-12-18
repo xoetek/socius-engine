@@ -29,6 +29,8 @@ export interface ProxyOptions {
 	denyPorts?: number[];
 	denyDomains?: string[];
 	allowDomains?: string[];
+	/** If set, localhost destinations are allowed only on these TCP ports (in addition to deny rules). */
+	allowLoopbackPorts?: number[];
 	/**
 	 * Optional Unix socket. Linux sandboxes live in their own network namespace, so
 	 * `127.0.0.1` inside the sandbox is not this process; the socket is what the
@@ -137,12 +139,13 @@ export async function startNetworkProxy(options: ProxyOptions): Promise<NetworkP
 	const denyPorts = new Set(options.denyPorts ?? []);
 	const denyDomains = options.denyDomains ?? [];
 	const allowDomains = options.allowDomains ?? [];
+	const allowLoopbackPorts = options.allowLoopbackPorts ? new Set(options.allowLoopbackPorts) : null;
 	const sockets = new Set<net.Socket>();
 
 	const decide = async (host: string, port: number, label: string): Promise<boolean> => {
-		if (isLocalHost(host)) return true;
 		if (denyPorts.has(port)) return false;
 		if (domainMatches(host, denyDomains)) return false;
+		if (isLocalHost(host)) return allowLoopbackPorts ? allowLoopbackPorts.has(port) : true;
 		if (domainMatches(host, allowDomains)) return true; // pre-approved destination: no prompt
 
 		const key = `${host}:${port}`;

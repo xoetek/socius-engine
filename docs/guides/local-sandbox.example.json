@@ -7,7 +7,15 @@
     "offline": false,
     "denyPorts": [],
     "denyDomains": [],
-    "allowDomains": ["api.deepseek.com"]
+    "allowDomains": [
+      "api.deepseek.com"
+    ],
+    "allowLoopbackPorts": [
+      2375,
+      7687,
+      7474,
+      7688
+    ]
   },
   "filesystem": {
     "denyRead": [
@@ -24,11 +32,31 @@
       ".env.local",
       "**/.env.local"
     ],
-    "allowWrite": [".", "/tmp", "~/.pi/agent"],
-    "denyWrite": [".env", ".env.*", "*.pem", "*.key", "~/.pi/agent/auth.json"],
+    "allowWrite": [
+      ".",
+      "/tmp",
+      "~/.pi/agent"
+    ],
+    "denyWrite": [
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key",
+      "~/.pi/agent/auth.json"
+    ],
     "allowWriteAll": false
   },
-  "envDeny": ["*_API_KEY", "*_TOKEN", "*_SECRET", "AWS_*", "GH_TOKEN", "GITHUB_TOKEN"],
-  "envAllow": ["LLM_API_KEY", "LLM_SYSTEM2_API_KEY"],
+  "envDeny": [
+    "*_API_KEY",
+    "*_TOKEN",
+    "*_SECRET",
+    "AWS_*",
+    "GH_TOKEN",
+    "GITHUB_TOKEN"
+  ],
+  "envAllow": [
+    "LLM_API_KEY",
+    "LLM_SYSTEM2_API_KEY"
+  ],
   "notify": true
 }

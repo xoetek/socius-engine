@@ -42,16 +42,19 @@ This section is the go/no-go list; the detailed phase items below remain the imp
   `local-sandbox/lib/policy.ts`, proxy allow/deny/prompt caching, Linux bwrap/macOS Seatbelt filesystem
   smoke, `gate-watch` actionability and `role-notify`; CI runs esbuild TS syntax parse + shellcheck;
   strict TS typecheck and subagent trust/approval tests remain open.
-- [~] **Headless network approval policy**: pre-approved `allowDomains` works; headless denials are now
-  recorded in `.runtime/sandbox-denials.jsonl` (preflight reports them). Routing requests to the
-  architect approval queue and tests remain open.
+- [x] **Headless network approval policy**: pre-approved `allowDomains` works; headless denials are
+  recorded in `.runtime/sandbox-denials.jsonl` and as pending `.runtime/approvals/<gate>.jsonl` requests
+  (role `sandbox`, default `deny`), with tests. Answering the queue does not auto-grant; update policy or
+  rerun explicitly.
 - [x] **Tighter autonomous network/filesystem defaults**: default `envDeny` strips `*_API_KEY`,
   `*_TOKEN`, `*_SECRET`, `AWS_*`, `GH_TOKEN`, `GITHUB_TOKEN`; provider keys are explicitly exempted via
   `envAllow` by default for sandboxed provider arms; `denyRead` now covers `.env`, `*.local.env`,
   `.env.local` and `~/.pi/agent/auth.json`; `sandbox-config.mjs` derives `allowDomains` from `.env`
   plus example config.
-- [ ] **Narrow loopback access**: replace “all localhost always allowed” with an explicit loopback
-  allowlist/port policy (keeping proxy/Docker relay/Neo4j working) and test it on macOS/Linux/WSL2.
+- [x] **Narrow loopback access**: proxy mode now allows localhost only on explicit `allowLoopbackPorts`
+  (default Docker relay 2375, Neo4j 7687/7688, Browser 7474; proxy port auto-added); Seatbelt proxy profile and
+  proxy decision path enforce it, with Linux/macOS backend smoke tests. (`allow`/`ask` direct variants remain
+  intentionally governed by their selected mode.)
 - [~] **Enforce kernel sandbox for autonomy**: `run-role.sh` guard + `preflight --autonomy` enforce
   Seatbelt/bwrap/WSL2 refusal; cross-platform refusal tests still open.
 - [x] **Threat-model note**: documented in `.pi/extensions/local-sandbox/README.md`.

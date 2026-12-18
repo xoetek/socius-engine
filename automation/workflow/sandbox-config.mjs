@@ -109,6 +109,7 @@ const config = {
 		denyPorts: [],
 		denyDomains: [],
 		allowDomains: [...hosts].sort(),
+		allowLoopbackPorts: [2375, 7687, 7474, 7688],
 	},
 	filesystem: {
 		denyRead: [

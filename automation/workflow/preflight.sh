@@ -221,6 +221,7 @@ say "autonomy prerequisites$( [[ "$autonomy" == 1 ]] && printf ' (strict)' ):"
 required_files=(
   .pi/extensions/local-sandbox/index.ts
   .pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts
+  .pi/extensions/local-sandbox/lib/headless-approvals.ts
   .pi/extensions/local-sandbox/lib/policy.ts
   .pi/extensions/local-sandbox/lib/backends/select.ts
   .pi/extensions/local-sandbox/lib/backends/types.ts

@@ -13,8 +13,9 @@ import { join } from "node:path";
 import gateWatch from "../../.pi/extensions/gate-watch.ts";
 import roleNotify from "../../.pi/extensions/role-notify.ts";
 import { BubblewrapBackend } from "../../.pi/extensions/local-sandbox/lib/backends/bubblewrap.ts";
-import { SeatbeltBackend } from "../../.pi/extensions/local-sandbox/lib/backends/seatbelt.ts";
+import { SeatbeltBackend, buildSeatbeltProfile } from "../../.pi/extensions/local-sandbox/lib/backends/seatbelt.ts";
 import type { SandboxPolicy } from "../../.pi/extensions/local-sandbox/lib/backends/types.ts";
+import { recordHeadlessDenial } from "../../.pi/extensions/local-sandbox/lib/headless-approvals.ts";
 import { startNetworkProxy } from "../../.pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts";
 import {
 	expand,
@@ -172,6 +173,7 @@ function backendPolicy(root: string): SandboxPolicy {
 		denyRead: [join(root, "hidden")],
 		guardPaths: [profileDir],
 		denyPorts: [25],
+		allowLoopbackPorts: [2375],
 	};
 }
 
@@ -188,6 +190,46 @@ function runBackend(
 		env: spec.env ? { ...process.env, ...spec.env } : process.env,
 	});
 }
+
+await test("seatbelt proxy profile allows only explicit loopback ports", () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-seatbelt-profile-"));
+	try {
+		const policy = backendPolicy(root);
+		const profile = buildSeatbeltProfile(policy, "proxy");
+		assert.match(profile, /localhost:2375/);
+		assert.doesNotMatch(profile, /localhost:\*/);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("proxy: loopback requires explicit allowLoopbackPorts", async () => {
+	const server = http.createServer((_req, res) => {
+		res.writeHead(200, { "content-type": "text/plain" });
+		res.end("ok");
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+	const address = server.address();
+	const port = typeof address === "object" && address ? address.port : 0;
+	const target = `http://127.0.0.1:${port}/`;
+
+	const deniedProxy = await startNetworkProxy({
+		allowLoopbackPorts: [],
+		ask: async () => "allow",
+	});
+	const allowedProxy = await startNetworkProxy({
+		allowLoopbackPorts: [port],
+		ask: async () => "deny",
+	});
+	try {
+		assert.equal(await httpGet(deniedProxy.url, target), 403);
+		assert.equal(await httpGet(allowedProxy.url, target), 200);
+	} finally {
+		await deniedProxy.close();
+		await allowedProxy.close();
+		await new Promise<void>((resolve) => server.close(() => resolve()));
+	}
+});
 
 await test("backend: Linux bubblewrap enforces filesystem policy", () => {
 	if (process.platform !== "linux") return;
@@ -222,8 +264,9 @@ await test("backend: macOS Seatbelt enforces filesystem policy", () => {
 	const backend = new SeatbeltBackend();
 	try {
 		const policy = backendPolicy(root);
-		const prepared = backend.prepare(policy, ["allow", "deny"]);
+		const prepared = backend.prepare(policy, ["allow", "deny", "proxy"]);
 		assert.equal(prepared.ok, true, prepared.warnings.join("; "));
+		assert.equal(prepared.available.has("proxy"), true, prepared.warnings.join("; "));
 		const ok = runBackend(backend, policy, "printf ok > generated.txt");
 		assert.equal(ok.status, 0, ok.stderr);
 		const deniedWrite = runBackend(backend, policy, "printf bad > deny.txt");
@@ -232,6 +275,32 @@ await test("backend: macOS Seatbelt enforces filesystem policy", () => {
 		assert.notEqual(deniedRead.status, 0);
 	} finally {
 		backend.dispose();
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("headless denial: records audit trail and architect approval request", () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-headless-"));
+	try {
+		mkdirSync(join(root, "docs", "engineering"), { recursive: true });
+		writeFileSync(join(root, "docs", "engineering", "TASKS.md"), "Gate: G42\n");
+		const result = recordHeadlessDenial(root, {
+			command: "curl https://blocked.invalid",
+			cwd: root,
+			agent: "impl-graph",
+			key: "proxy:blocked.invalid:443",
+		});
+		assert.match(result.approvalId, /^A-sbx-/);
+		const denial = JSON.parse(readFileSync(result.denialFile, "utf8").trim());
+		assert.equal(denial.agent, "impl-graph");
+		assert.match(denial.reason, /headless/);
+		const queue = JSON.parse(readFileSync(result.approvalFile, "utf8").trim());
+		assert.equal(queue.type, "request");
+		assert.equal(queue.gate, "G42");
+		assert.equal(queue.role, "sandbox");
+		assert.equal(queue.default, "deny");
+		assert.ok(queue.question.includes("blocked.invalid"));
+	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
 });

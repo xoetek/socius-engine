@@ -31,6 +31,8 @@ export interface SandboxPolicy {
 	/** Absolute literal paths that shell commands must not rewrite (policy + extension source). */
 	guardPaths: string[];
 	denyPorts: number[];
+	/** Loopback TCP ports reachable in proxy mode (the proxy port is appended at runtime). */
+	allowLoopbackPorts: number[];
 }
 
 export interface WrapRequest {

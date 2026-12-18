@@ -78,7 +78,15 @@ jobs:
       - name: extension TypeScript syntax parse
         shell: bash
         run: |
-          npx --yes esbuild .pi/extensions/local-sandbox/index.ts             .pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts             .pi/extensions/local-sandbox/lib/policy.ts             .pi/extensions/local-sandbox/lib/backends/*.ts             .pi/extensions/subagents/index.ts             .pi/extensions/role-notify.ts             .pi/extensions/gate-watch.ts             --outdir=.tmp-extension-syntax --format=esm --log-level=warning
+          npx --yes esbuild .pi/extensions/local-sandbox/index.ts \
+            .pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts \
+            .pi/extensions/local-sandbox/lib/policy.ts \
+            .pi/extensions/local-sandbox/lib/headless-approvals.ts \
+            .pi/extensions/local-sandbox/lib/backends/*.ts \
+            .pi/extensions/subagents/index.ts \
+            .pi/extensions/role-notify.ts \
+            .pi/extensions/gate-watch.ts \
+            --outdir=.tmp-extension-syntax --format=esm --log-level=warning
           rm -rf .tmp-extension-syntax
 
   shellcheck:

@@ -92,7 +92,8 @@ startup rather than at command time — it is a next-session vector, not a curre
     "offline": false,           // legacy alias: true = deny (mode wins when set)
     "denyPorts": [],            // e.g. [25, 3306] — outbound TCP+UDP ports denied (macOS/proxy)
     "denyDomains": [],          // exact/wildcard domains; enforced only in proxy mode
-    "allowDomains": []          // proxy mode: pre-approved hosts, checked after denyDomains
+    "allowDomains": [],         // proxy mode: pre-approved hosts, checked after denyDomains
+    "allowLoopbackPorts": [2375, 7687, 7474, 7688] // proxy mode: loopback TCP allowlist (proxy port auto-added)
   },
   "filesystem": {
     "denyRead":   ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gcloud", "~/.docker/config.json", "~/.pi/agent/auth.json", ".env", "**/.env", "**/*.local.env"],
@@ -115,8 +116,10 @@ Default `denyRead` protects `.env`, `*.local.env`, `~/.pi/agent/auth.json` and t
 directories. `envDeny` strips generic secrets from sandboxed shell commands; model-provider keys
 (`LLM_API_KEY`, `LLM_SYSTEM2_API_KEY`) are exempt through `envAllow` by default so provider-backed gates can run
 inside the role sandbox. If you do not run provider arms from shell commands, remove them from `envAllow` (or set
-`envDeny` to also strip `LLM_*`). Headless `ask`/`proxy` denials are appended to
-`.runtime/sandbox-denials.jsonl` so an unattended gate leaves a visible trail.
+`envDeny` to also strip `LLM_*`). Headless `ask`/`proxy` denials are appended to `.runtime/sandbox-denials.jsonl` and recorded as a pending
+request in `.runtime/approvals/<gate>.jsonl` (role `sandbox`, default `deny`), so the architect sees them in
+`approvals.mjs pending` and the conductor pauses. Answering the queue does not auto-grant network: update
+`allowDomains`/`allowLoopbackPorts` or rerun with explicit policy.
 
 Semantics:
 
@@ -175,14 +178,17 @@ Semantics:
 - The sandboxed shell may only reach the local proxy.
 - The proxy runs in the pi process, outside the kernel sandbox, and asks before forwarding each
   new `host:port` destination (`Allow once / Allow for session / Deny / Deny for session`).
-- `denyDomains`, `allowDomains` and `denyPorts` are enforced by the proxy in this mode.
+- `denyDomains`, `allowDomains`, `allowLoopbackPorts` and `denyPorts` are enforced by the proxy in this mode.
+  Loopback destinations are allowed only on `allowLoopbackPorts` (plus the proxy port itself); Docker's TCP relay
+  (2375), Neo4j (7687) and Neo4j Browser (7474) are in the default list. Integration tests that map containers to
+  random host ports may need those ports added, or run in the parent session with `!`.
 - Only proxy-aware HTTP(S) clients work: curl, wget, git over HTTP(S), npm, pip, and similar
   tools that honor `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`. Raw TCP, SSH, and clients that
   resolve DNS locally fail closed because direct network is denied.
 - `!` commands you type yourself use the direct-network variant, as in ask mode.
 - In a subagent, the child runs its own proxy and forwards approval prompts to the parent UI
   over the existing local socket.
-- Platform plumbing: macOS profiles allow loopback only, so clients talk to `127.0.0.1:<port>`
+- Platform plumbing: macOS profiles allow only the proxy port and `allowLoopbackPorts`, so clients talk to `127.0.0.1:<port>`
   directly. Linux sandboxes live in their own network namespace, so the proxy also listens on a
   Unix socket and a small Node relay inside the namespace listens on `127.0.0.1` and forwards to
   that socket. bubblewrap brings loopback up in the new namespace, which is what makes this
