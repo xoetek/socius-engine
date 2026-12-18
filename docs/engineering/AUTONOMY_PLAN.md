@@ -1,0 +1,148 @@
+# Autonomy plan — architect-only interaction
+
+Goal: the human interacts only with the **architect**. Implementer, auditor, and cleaner are launched
+and supervised automatically; any decision they need goes to the architect for approval. The final
+merge into `main` remains either manual or explicitly approved by the human before the architect runs it.
+
+Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
+
+## Current status (working tree)
+
+- [~] **Phase 0 — baseline**: this plan is written; the pre-existing dirty vendor/script refactor still
+  needs one coherent commit before CI can be trusted.
+- [~] **Phase 1 — hardening**: subagent trust check fixed to fail closed headless; role-scope guard,
+  headless role runner and conductor scope checks added; cross-platform notifier added.
+- [~] **Phase 2 — conductor**: `scripts/gate-loop.sh` drives feature/cleanup loops and stops before merge;
+  lock/status/dry-run/once/timeout/budgets added; crash recovery/merge-approval binding still open.
+- [~] **Phase 3 — architect approval broker**: approval queue CLI, decision classes, prompts and template
+  wiring are in place; tests and stale-approval binding still open.
+- [~] **Phase 6 — notifications**: notifier, role-settle and conductor stop events are working;
+  deduplication/payload/tests still open.
+- [ ] Phases 4, 5 and 7: not started.
+
+---
+
+## Phase 0 — baseline and repository hygiene
+
+- [ ] Commit the pending extension/script work coherently, including `scripts/_common.sh`,
+  `.pi/extensions/local-sandbox/lib/policy.ts`, `lib/backends/*`, and `lib/linux-netns-relay.mjs`.
+- [ ] Add a clean-tree check to CI/preflight that fails if tracked `.pi/` or `scripts/` files are modified
+  or required extension modules are untracked.
+- [ ] Add provenance/licence headers or confirmation for vendored `.pi/extensions/local-sandbox` and
+  `.pi/extensions/subagents`.
+- [x] Confirm no duplicate extension copies exist in `~/.pi/agent/extensions` and `.pi/extensions`
+  (`preflight.sh` checks this; strict with `--autonomy`).
+
+## Phase 1 — headless role execution and safety basics
+
+- [x] Add `scripts/run-role.sh`:
+  - resolves contract/worktree like `scripts/role.sh`;
+  - builds the scoped role prompt from `.pi/prompts/` and runs `pi` headless (`--mode json -p`);
+  - writes JSONL logs under `.runtime/logs/<gate>/`;
+  - supports timeout and dry-run;
+  - reports the evidence-file status after completion.
+- [x] Add `scripts/check-role-scope.sh <role> [base]`:
+  - checks a role's diff against its forbidden paths;
+  - catches contract/audit/source boundary violations before merge;
+  - intended to be called by the conductor and/or CI.
+- [x] Fix `.pi/extensions/subagents/index.ts` so untrusted project agents are refused in non-interactive
+  runs instead of silently skipping confirmation.
+- [ ] Add non-interactive network approval policy for subagents:
+  - use `allowDomains` for pre-approved provider hosts;
+  - otherwise consult the approval queue;
+  - never silently degrade or hang in unattended mode.
+- [x] Add a role-scope hook/check to the conductor before continuing/merge.
+
+## Phase 2 — conductor / gate loop
+
+- [x] Add `scripts/gate-loop.sh` (or `tools/gate_loop.py`) implementing:
+  1. resolve active gate/worktree/branch from `TASKS.md`;
+  2. run implementer → wait for `AUDIT_ANSWERS.md: READY_FOR_AUDIT`;
+  3. run auditor → parse `AUDIT_REPORT.md`;
+  4. on `PASS` + `Ready for merge: yes`: stop for human merge approval;
+  5. on `FAIL` / `PARTIAL`: feed remediation report to implementer `/remediate`, up to a configured limit;
+  6. after merge: create chore worktree and run cleaner;
+  7. run cleanup auditor;
+  8. on cleanup `PASS`: stop for human merge approval;
+  9. on `BLOCKED`, conflict, repeated failure, timeout, or budget exhaustion: stop and notify the architect.
+- [x] Add single-run lockfile per gate/worktree.
+- [x] Add `gate-loop status` / `--once` / `--dry-run` and evidence/git-state recovery (resume = re-run).
+- [~] Add budgets: max remediation rounds, max steps, wall-clock timeout done; turn/token/cost/log-size caps open.
+- [x] Keep `scripts/merge-gate.sh` as the deterministic predicate; the conductor never merges/pushes itself.
+- [ ] Bind merge approval to gate + branch + audited commit and reject stale approval reuse.
+
+## Phase 3 — architect as approval broker
+
+- [x] Add canonical approval queue (`scripts/approvals.mjs`, `.runtime/approvals/<gate>.jsonl`) with
+  structured requests: id, role, gate, question, options, default, blocking, context.
+- [x] Define decision classes in `docs/engineering/WORKFLOW.md`:
+  - auto-approved by policy (normal runs, remediation retries, non-destructive cleanup candidates);
+  - architect-approved (waivers, scope clarifications, cleanup deletion decisions, retry extension);
+  - human-only (final merge/push, force-push, conflict resolution, outside-gate changes).
+- [x] Update role prompts so implementer/auditor/cleaner ask the architect, never the human:
+  - cleaner clarification questions go through the approval queue and default to `candidate`/no deletion;
+  - architect owns answering/escalating approval requests.
+- [~] Add architect templates: `/run-gate`, `/approvals` done; `/continue-gate`, `/merge-gate` open.
+- [x] Update `.vscode/tasks.json` so the primary human task is “start architect”; subordinate roles are
+  launched by the conductor (manual fallback tasks retained).
+
+## Phase 4 — autonomy safety and role boundaries
+
+- [ ] Generate role-specific sandbox policies in `scripts/prepare-worktree-sandbox.py` (where compatible
+  with `git merge main`) so forbidden contract files are deny-written for implementer/auditor/cleaner.
+- [ ] Add pre-commit or conductor checks for contract-file integrity (TASKS/BACKLOG/AUDIT_REPORT/TECH_DEBT).
+- [ ] Add a kill/pause switch and a clear “paused because approval needed” state.
+- [ ] Ensure auditor independence: auditor never merges, never edits source, and reports actual commit.
+
+## Phase 5 — sandbox cross-platform readiness
+
+- [ ] **Linux**: exercise and test the bubblewrap backend on a real Linux host:
+  - read/write/denyRead/denyWrite, symlinks, temp dir, `--unshare-net`, `/proc`, proxy mode relay.
+- [ ] **Windows**:
+  - keep native Windows at layer-2-only + explicitly unconfined shell;
+  - make autonomous runner require a kernel sandbox / WSL2 unless human explicitly accepts unconfined mode;
+  - verify `role.sh`/`run-role.sh` WSL2 re-exec checks `pi`, `uv`, `bwrap`, Docker, and auth.
+- [ ] **macOS**: keep Seatbelt verification and add regression coverage for the vendored policy code.
+- [ ] Automate `/sandbox test` equivalent in preflight and CI.
+- [ ] Add unit tests for `lib/policy.ts` (POSIX/Windows paths, globs, symlinks, case sensitivity,
+  project config walk-up).
+- [ ] Make provider allowlist portable instead of hardcoding only `api.deepseek.com`; document a
+  machine-local config example without committing machine policy.
+- [~] Add platform CI matrix: workflow-script matrix (macOS/Ubuntu/Windows) done; sandbox backend matrix
+  (bwrap + userns, layer-2 smoke, WSL2 if available) still open.
+- [ ] Detect duplicate extension copies and warn/fail.
+- [ ] Verify proxy mode fail-closed behavior for SSH/raw TCP and document remaining limits.
+
+## Phase 6 — cross-platform notifications
+
+- [x] Add `scripts/notify.mjs` zero-dependency cross-platform notifier:
+  - macOS: `SociusNotifier.app`/terminal-notifier or `osascript` fallback;
+  - Linux: `notify-send` fallback;
+  - Windows: PowerShell balloon notification fallback;
+  - all: terminal OSC 777 when attached to a TTY;
+  - `PI_NOTIFY=0` / `PI_NOTIFY_DESKTOP=0` disable switches.
+- [x] Update `.pi/extensions/role-notify.ts` to call the shared notifier and keep `PI_ROLE_SOUND`/suppression.
+- [~] Add conductor/loop notification events: approval needed, blocked, merge-ready, role failure done;
+  audit PASS/FAIL/PARTIAL, cleanup ready, gate merged and richer payload still open.
+- [ ] Add deduplication, useful payload (role/gate/branch/verdict/next action), optional per-platform sounds.
+- [ ] Add notifier tests with mocked platform commands.
+
+## Phase 7 — extension and conductor tests / CI / docs
+
+- [ ] Add TypeScript syntax/typecheck and extension smoke tests for `.pi/extensions/**`.
+- [ ] Add tests for `subagents` trust check, approval bridge, output caps, abort handling.
+- [ ] Add shellcheck for `scripts/*.sh` after `_common.sh` extraction.
+- [~] Add conductor integration tests with fake roles: `scripts/test-workflow.sh` covers
+  pass, fail→remediate→pass, approval pause, cleanup pass, scope violation; blocked/timeout cases open.
+- [x] Extend `scripts/preflight.sh` with clean-tree, extension completeness, sandbox capability, headless
+  readiness, duplicate-extension and provider reachability checks; `preflight --autonomy` added.
+- [~] Update `WORKFLOW.md`, role prompts, slash templates, and README platform docs to match the automated loop
+  (conductor/approval queue/templates/preflight done; platform docs and merge-gate template still open).
+- [x] Add `scripts/test-workflow.sh` + `make test-workflow` + CI matrix job (Ubuntu/macOS/Windows).
+- [ ] Reduce prompt/doc duplication or add a consistency check.
+
+## Definition of done
+
+The human opens the architect session, states a goal, and the architect drives implementer → auditor →
+remediation → cleaner → cleanup-audit automatically. The only human prompts are architect approval
+requests and the final merge approval; everything else is auto-run or auto-routed to the architect.

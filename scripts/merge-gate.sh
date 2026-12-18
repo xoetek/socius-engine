@@ -4,13 +4,18 @@
 # Usage: scripts/merge-gate.sh [branch]
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel)"
+script_path="$(printf '%s' "$0" | tr '\\' '/')"
+script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
+# shellcheck source=scripts/_common.sh
+. "$script_dir/_common.sh"
+
+root="$(git_main_root)" || { echo "merge-gate: not inside a git checkout" >&2; exit 2; }
 cd "$root"
 report_rel="docs/engineering/AUDIT_REPORT.md"
 branch="${1:-}"
 
 if [[ -z "$branch" ]]; then
-  branch="$(awk -F': *' '/^Branch:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
+  branch="$(read_field docs/engineering/TASKS.md Branch)"
 fi
 [[ -n "$branch" ]] || { echo "merge-gate: no branch given and TASKS.md has no Branch: header" >&2; exit 2; }
 
@@ -23,8 +28,7 @@ report="$worktree/$report_rel"
 [[ -f "$report" ]] || { echo "merge-gate: missing $report" >&2; exit 2; }
 
 field() {
-  awk -F': *' -v key="$1" '$0 ~ "^" key ":" {print $2; exit}' "$report" |
-    tr -d '`*' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+  read_field "$report" "$1" | tr -d '`*' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 gate="$(field Gate)"
 commit_text="$(field Commit)"
@@ -43,7 +47,7 @@ ready_lc="$(printf '%s' "$ready" | tr '[:upper:]' '[:lower:]')"
 
 # The report must describe the gate that is actually open: a stale PASS from a previous gate is
 # not a merge authorization even when its commit happens to be an ancestor.
-tasks_gate="$(awk -F': *' '/^Gate:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
+tasks_gate="$(read_field docs/engineering/TASKS.md Gate)"
 tasks_gate="${tasks_gate% (merged)}"
 if [[ -n "$tasks_gate" ]]; then
   case "$gate" in
@@ -80,7 +84,7 @@ fi
 # (the gate/preflight fixes) so the gate can be repaired before a pending merge.
 if ! git merge-base --is-ancestor main "$branch"; then
   base="$(git merge-base main "$branch")"
-  workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+  workflow_re='^(scripts/(_common|build-notifier-app|gate-root|merge-gate|preflight|role|use-runtime|worktree)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
   main_bad="$(git diff --name-only "$base"..main | grep -vE "$workflow_re" || true)"
   if [[ -n "$main_bad" ]]; then
     echo "merge-gate: $branch does not contain current main; merge/rebase main first" >&2

@@ -25,9 +25,14 @@ by Cypher strings, fixtures, tests, docs or a future interface.
 1. Read `docs/engineering/TECH_DEBT.md`, the auditor's PASS, and the merged diff.
 2. Inspect candidates with deterministic tools first (`ruff`, `mypy`, `vulture`, `deptry`,
    `pip-audit`, `git log`, `rg`).
-3. Ask the human/architect targeted questions about intent before deleting or refactoring:
-   “Is this public helper still part of the adapter contract?” / “Is this fixture only used by the
-   thesis?” / “Do we keep this compatibility shim?”
+3. Ask the **architect** targeted questions about intent before deleting or refactoring, using the
+   approval queue (never ask the human directly):
+   ```bash
+   node scripts/approvals.mjs request --role cleaner --blocking \
+     --question "<question>" --options "keep,delete,defer" --default "defer"
+   ```
+   The conductor pauses while a request is pending; the architect answers or escalates. If no answer
+   has been recorded, leave the candidate as `candidate` and do not delete or refactor it.
 4. Record the answer and decision in `docs/engineering/TECH_DEBT.md` (`approved`, `rejected`,
    `candidate`, with the reason).
 5. Do not edit source until the scope is confirmed. A question is a valid output of this session.
@@ -62,8 +67,8 @@ policy/test/benchmark-neutral issue, and do not edit generated artefacts or weak
 Forbidden:
 
 - behavioural refactors, public API/schema changes, dependency upgrades without a gate;
-- deleting “unused” Cypher keys, fixtures, public functions, or documented commands without a human
-  decision;
+- deleting “unused” Cypher keys, fixtures, public functions, or documented commands without an
+  architect/human decision recorded via the approval queue;
 - editing `benchmarks/results/**`, `traces/**`, `world/**`, `docs/*.docx`, `docs/thesis/**`, or the
   thesis PDF/Pages;
 - editing `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`, or

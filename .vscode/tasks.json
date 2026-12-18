@@ -16,22 +16,23 @@
   ],
   "tasks": [
     {
-      "label": "start 3 roles",
-      "detail": "Architect + implementer + auditor in separate terminals",
-      "dependsOrder": "parallel",
+      "label": "start architect",
+      "detail": "Human-facing session; drives headless implementer/auditor/cleaner via gate-loop",
       "dependsOn": [
-        "architect",
-        "implementer",
-        "auditor"
+        "architect"
       ],
       "problemMatcher": []
     },
     {
       "label": "architect",
-      "detail": "Planning/roadmap session; writes docs only",
+      "detail": "Human-facing planning/approval session; writes docs only; runs gate-loop and answers approvals",
       "type": "shell",
-      "command": "${workspaceFolder}/scripts/role.sh",
+      "command": "bash",
+      "windows": {
+        "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
+      },
       "args": [
+        "./scripts/role.sh",
         "architect"
       ],
       "options": {
@@ -45,11 +46,15 @@
       "problemMatcher": []
     },
     {
-      "label": "implementer",
-      "detail": "Feature worktree from the active Worktree: in TASKS.md; code/tests and AUDIT_ANSWERS.md",
+      "label": "implementer (manual fallback)",
+      "detail": "Manual fallback only; normally launched by the architect through scripts/gate-loop.sh",
       "type": "shell",
-      "command": "${workspaceFolder}/scripts/role.sh",
+      "command": "bash",
+      "windows": {
+        "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
+      },
       "args": [
+        "./scripts/role.sh",
         "implementer"
       ],
       "options": {
@@ -63,11 +68,15 @@
       "problemMatcher": []
     },
     {
-      "label": "auditor",
-      "detail": "Read-only verification; writes AUDIT_REPORT.md",
+      "label": "auditor (manual fallback)",
+      "detail": "Manual fallback only; normally launched by scripts/gate-loop.sh",
       "type": "shell",
-      "command": "${workspaceFolder}/scripts/role.sh",
+      "command": "bash",
+      "windows": {
+        "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
+      },
       "args": [
+        "./scripts/role.sh",
         "auditor"
       ],
       "options": {
@@ -81,11 +90,15 @@
       "problemMatcher": []
     },
     {
-      "label": "cleaner",
-      "detail": "Post-merge cleanup in the active Worktree from TASKS.md; asks questions before edits",
+      "label": "cleaner (manual fallback)",
+      "detail": "Manual fallback only; normally launched by scripts/gate-loop.sh after merge",
       "type": "shell",
-      "command": "${workspaceFolder}/scripts/role.sh",
+      "command": "bash",
+      "windows": {
+        "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
+      },
       "args": [
+        "./scripts/role.sh",
         "cleaner"
       ],
       "options": {

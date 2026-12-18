@@ -31,7 +31,9 @@ If `TASKS.md` records a waiver, verify it is an **external** exception (provider
 environment-only artefact), not a policy/test/benchmark-neutral issue. Verify its exact commit range and
 scope; a waiver is an architect/human decision, not an auditor permission. Record its anchor in the
 `Waiver:` header. For a benchmark-neutral cleanup record `Benchmark: neutral — no re-stamp` instead. If
-the waived/neutral range contains a behavioural change, return FAIL.
+the waived/neutral range contains a behavioural change, return FAIL. Do not ask the human directly: if a
+decision is needed, write it in `AUDIT_REPORT.md` and/or record an architect request with
+`node scripts/approvals.mjs request --role auditor ...`.
 
 Your job:
 

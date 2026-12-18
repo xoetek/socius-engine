@@ -35,6 +35,12 @@ scripts/role.sh cleaner                 # defaults to the active Worktree: in TA
 # explicit paths still work: scripts/role.sh implementer .worktrees/<gate>
 ```
 
+On **Windows**, the launcher re-execs itself inside WSL2 when a usable distro is installed, because the
+`local-sandbox` kernel layer (bubblewrap) only exists on Linux; native Git Bash would run with the tool
+path policy alone. Install `uv` and `bubblewrap` in the distro (`sudo apt install bubblewrap`) and run
+`pi` there once to authenticate and trust the repo — WSL has its own `~/.pi`. `SOCIUS_ROLE_HOST=windows`
+forces native Git Bash; `SOCIUS_WSL_DISTRO` selects the distro.
+
 The VSCode tasks mirror this:
 
 ```text
@@ -76,20 +82,54 @@ Run `/reload` once after adding or changing these templates. The argument is opt
 the command uses the active gate in `TASKS.md`.
 
 `scripts/role.sh` scopes the commands: it launches Pi with `--no-prompt-templates` and only the
-matching `--prompt-template`. So the architect session sees `/plan-next`, the implementer sees
-`/implement`, the auditor sees `/audit`, and the cleaner sees `/cleanup`. A manually started `pi`
-without the launcher still discovers all project templates.
+matching `--prompt-template`. So the architect session sees `/plan-next`, `/run-gate`, and `/approvals`;
+the implementer sees `/implement`; the auditor sees `/audit`; and the cleaner sees `/cleanup`. A
+manually started `pi` without the launcher still discovers all project templates.
+
+For the architect-driven loop, `scripts/run-role.sh <role> [worktree]` runs the same role setup
+headlessly (`pi --mode json -p`), writes JSONL logs under `.runtime/logs/<gate>/`, enforces a
+timeout, and reports the evidence-file status. `scripts/check-role-scope.sh <role> [base]` guards a
+role's diff against its forbidden paths. `scripts/gate-loop.sh` drives implementer → auditor →
+remediation (or cleaner → auditor on a `chore/` branch) from evidence files and git state, and
+**stops before merge** for human approval. The roadmap for full architect-only autonomy is in
+[`AUTONOMY_PLAN.md`](AUTONOMY_PLAN.md).
+
+### Approval queue and decision classes
+
+Non-architect roles never ask the human directly. They record requests in the gate-scoped queue
+(`.runtime/approvals/<gate>.jsonl`, shared by worktrees and gitignored):
+
+```bash
+node scripts/approvals.mjs request --role cleaner --blocking \
+  --question "Delete this helper?" --options "keep,delete,defer" --default "defer"
+node scripts/approvals.mjs pending
+node scripts/approvals.mjs answer --id <id> --decision "keep" --note "public contract"
+```
+
+Only the architect answers (`answer` rejects any `--by` other than `architect`). Decision classes:
+
+| Class | Examples | Who decides |
+|---|---|---|
+| Auto by policy | normal role runs, remediation retries, non-destructive cleanup candidates | conductor |
+| Architect-approved | external-blocker waiver, scope clarification, cleanup deletion decisions, retry budget | architect |
+| Human-approved only | final merge/push, force-push, conflict resolution, changes outside the active gate | human (via architect) |
+
+The conductor pauses with `awaiting-approval` when the queue has pending requests and reports
+`merge-ready` at PASS; it never merges or pushes itself.
 
 ### Role notifications
 
 `scripts/role.sh` exports `PI_ROLE`; `.pi/extensions/role-notify.ts` listens for `agent_settled` and
-shows a terminal OSC notification plus a macOS notification from the custom
-`~/.pi/agent/SociusNotifier.app`. Each role plays a distinct macOS sound (`Glass`, `Ping`, `Funk`,
-`Pop`); set `PI_ROLE_SOUND=0` to silence it. Build the app once with
-`scripts/build-notifier-app.sh`; it copies the installed terminal-notifier bundle, replaces the icon
-with `.pi/assets/socius-icon.png`, and gives it a unique bundle id. Allow `SociusNotifier` in System
-Settings → Notifications on first use. The extension skips subagent children (`PI_SUBAGENT_AGENT`) so
-`impl-*` workers do not spam you. The repository must be trusted for the project extension to load.
+shows a UI notification plus a cross-platform OS notification through `scripts/notify.mjs`:
+macOS uses the custom `~/.pi/agent/SociusNotifier.app` (with `osascript` fallback), Linux uses
+`notify-send`, Windows uses a PowerShell balloon notification, and terminals get OSC 777 when
+attached to a TTY. Set `PI_NOTIFY=0` to disable notifications or `PI_NOTIFY_DESKTOP=0` to keep only
+terminal OSC. Each role plays a distinct macOS sound (`Glass`, `Ping`, `Funk`, `Pop`); set
+`PI_ROLE_SOUND=0` to silence it. Build the macOS app once with `scripts/build-notifier-app.sh`; it
+copies the installed terminal-notifier bundle, replaces the icon with `.pi/assets/socius-icon.png`,
+and gives it a unique bundle id. Allow `SociusNotifier` in System Settings → Notifications on first
+use. The extension skips subagent children (`PI_SUBAGENT_AGENT`) so `impl-*` workers do not spam you.
+The repository must be trusted for the project extension to load.
 
 ```bash
 scripts/build-notifier-app.sh
@@ -297,12 +337,18 @@ Before starting a role, run:
 
 ```bash
 scripts/preflight.sh
+scripts/preflight.sh --autonomy   # strict: node, extension files, kernel sandbox/WSL2, duplicates
 scripts/gate-root.sh --status
+bash scripts/test-workflow.sh     # throwaway-repo self-test of gate-loop/approvals/scope
 ```
 
 `preflight` checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
-worktree contains `main`, whether its `.pi`/`.vscode`/`scripts` match `main`, and `make audit`.
-`gate-root` is the fast, agent-facing answer to “which tree is the gate?”.
+worktree contains `main`, whether its `.pi`/`.vscode`/`scripts` match `main`, and `make audit`. With
+`--autonomy` it also enforces the headless workflow prerequisites (node, complete extension files, no
+duplicate user-level sandbox, kernel sandbox availability/WSL2 on Windows, pending approvals).
+`gate-root` is the fast, agent-facing answer to “which tree is the gate?”. `make test-workflow` exercises
+`gate-loop.sh`, `approvals.mjs`, `notify.mjs` and `check-role-scope.sh` in a throwaway repo with a fake
+role runner; CI runs it on Ubuntu, macOS and Windows.
 
 The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree. A worktree is a
 snapshot: uncommitted gate edits will not be visible there.
@@ -433,10 +479,14 @@ cd .worktrees/x2-s2-contract
   tests use testcontainers and are isolated; live runs against the shared `neo4j` database are not.
 - Never run two live benchmark/provider runs against the same Neo4j database at once.
 - `.runtime` is symlinked by the script when present.
-- Docker is shared through the host relay. `scripts/role.sh` defaults
-  `DOCKER_HOST=tcp://localhost:2375`; start `python3 tools/docker_tcp_relay.py` on the host first.
-  Each role/subagent still gets isolated Neo4j containers or databases; it does not get its own
-  Docker daemon.
+- Docker is shared through the host daemon. `scripts/role.sh` defaults `DOCKER_HOST` to the Docker
+  Desktop named pipe on native Windows, `unix:///var/run/docker.sock` inside WSL2 when present, and
+  `tcp://localhost:2375` elsewhere (start `python3 tools/docker_tcp_relay.py` on the host first).
+  **Inside WSL2, enable Docker Desktop → Settings → Resources → WSL integration for the distro** —
+  that integration is what provides `/var/run/docker.sock`. The Windows named pipe and the Windows
+  host's loopback are not reachable from the distro, so those values are not forwarded; a remote
+  `DOCKER_HOST` is. Each role/subagent still gets isolated Neo4j containers or databases; it does not
+  get its own Docker daemon.
 - The launcher sources `scripts/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
   `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
   share the main `.venv` or install into system Python.

@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Guard a role's changed files against its write-scope contract.
+#
+# Usage:
+#   scripts/check-role-scope.sh <architect|implementer|auditor|cleaner> [base-ref]
+#
+# Default base-ref is `main`. The check covers committed changes since base plus
+# staged/unstaged/untracked files in the current worktree.
+#
+# This is a guard, not the only defence: the auditor still reviews the diff and
+# merge-gate checks the audited commit. Intended to be called by gate-loop and CI.
+set -euo pipefail
+
+script_path="$(printf '%s' "$0" | tr '\\' '/')"
+script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
+# shellcheck source=scripts/_common.sh
+. "$script_dir/_common.sh"
+
+role="${1:-}"
+base="${2:-main}"
+if [[ -z "$role" ]]; then
+  echo "usage: scripts/check-role-scope.sh <architect|implementer|auditor|cleaner> [base-ref]" >&2
+  exit 2
+fi
+case "$role" in
+  architect|implementer|auditor|cleaner) ;;
+  *) echo "check-role-scope: unknown role: $role" >&2; exit 2 ;;
+esac
+
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "check-role-scope: not inside a git worktree" >&2
+  exit 2
+}
+cd "$top"
+
+if ! git rev-parse --verify "${base}^{commit}" >/dev/null 2>&1; then
+  echo "check-role-scope: base ref not found: $base" >&2
+  exit 2
+fi
+
+# Compare against the merge-base so main-side workflow changes do not look like
+# role changes; when the caller passes the pre-run HEAD this is the role's delta.
+base_ref="$(git merge-base "$base" HEAD 2>/dev/null || printf '%s' "$base")"
+files="$(
+  {
+    git diff --name-only "$base_ref" --
+    git ls-files --others --exclude-standard
+  } | sed '/^$/d' | sort -u
+)"
+
+violations=()
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  bad=0
+  case "$role" in
+    architect)
+      # Architect writes docs/** and workflow references (.pi/.vscode) only.
+      case "$file" in
+        docs/*|.pi/*|.vscode/tasks.json) ;;
+        *) bad=1 ;;
+      esac
+      ;;
+    implementer)
+      # Never edit the contract/evidence files, benchmark artefacts, world or DOCX.
+      case "$file" in
+        docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/TECH_DEBT.md)
+          bad=1 ;;
+        docs/thesis/*.docx|docs/*.docx)
+          bad=1 ;;
+        benchmarks/results/*|benchmarks/evidence/*)
+          bad=1 ;;
+        world/*)
+          bad=1 ;;
+      esac
+      ;;
+    auditor)
+      # Auditor writes only its verdict report and the README status row.
+      case "$file" in
+        docs/engineering/AUDIT_REPORT.md|README.md) ;;
+        *) bad=1 ;;
+      esac
+      ;;
+    cleaner)
+      # Cleaner never edits the contract or the implementer/auditor evidence files,
+      # benchmark artefacts, traces, world fixtures, thesis sources or the DOCX.
+      case "$file" in
+        docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/AUDIT_ANSWERS.md)
+          bad=1 ;;
+        benchmarks/results/*|traces/*|world/*)
+          bad=1 ;;
+        docs/thesis/*|docs/*.docx)
+          bad=1 ;;
+      esac
+      ;;
+  esac
+  if [[ "$bad" == 1 ]]; then
+    violations+=("$file")
+  fi
+done <<< "$files"
+
+if [[ ${#violations[@]} -gt 0 ]]; then
+  echo "check-role-scope: $role has out-of-scope changes since $base:" >&2
+  printf '  %s\n' "${violations[@]}" >&2
+  exit 1
+fi
+
+echo "check-role-scope: OK ($role, base=$base)"

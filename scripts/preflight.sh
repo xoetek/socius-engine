@@ -1,12 +1,31 @@
 #!/usr/bin/env bash
 # Read-only workflow preflight: runtime, Docker relay, state files, worktree sync.
-# Usage: scripts/preflight.sh
+# Usage: scripts/preflight.sh [--autonomy]
+#   --autonomy  also enforce autonomy prerequisites (node, extension files, kernel sandbox/WSL2)
 set -uo pipefail
 
-root="$(git rev-parse --show-toplevel)"
+script_path="$(printf '%s' "$0" | tr '\\' '/')"
+script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
+# shellcheck source=scripts/_common.sh
+. "$script_dir/_common.sh"
+
+autonomy=0
+for arg in "$@"; do
+  case "$arg" in
+    --autonomy) autonomy=1 ;;
+    -h|--help)
+      sed -n '2,4p' "$script_path" | sed 's/^# \{0,1\}//' | tr -d '\r'
+      exit 0
+      ;;
+    *) echo "preflight: unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
+
+root="$(git_main_root)" || { echo "preflight: not inside a git checkout" >&2; exit 2; }
 cd "$root"
 fail=0
 warn=0
+detect_python || true
 
 say()  { printf '%s\n' "$*"; }
 ok()   { printf '  OK   %s\n' "$*"; }
@@ -17,30 +36,67 @@ say "preflight: $root"
 say "HEAD: $(git rev-parse --short HEAD) ($(git branch --show-current))"
 
 # 1. Runtime
-if [[ -x "$root/.runtime/bin/uv" ]]; then
-  ok "bundled runtime: .runtime/bin/uv"
+runtime_uv=
+if [[ -x "$root/.runtime/bin/uv.exe" ]] && "$root/.runtime/bin/uv.exe" --version >/dev/null 2>&1; then
+  runtime_uv="$root/.runtime/bin/uv.exe"
+elif [[ -x "$root/.runtime/bin/uv" ]] && "$root/.runtime/bin/uv" --version >/dev/null 2>&1; then
+  runtime_uv="$root/.runtime/bin/uv"
+fi
+if [[ -n "$runtime_uv" ]]; then
+  ok "bundled runtime: ${runtime_uv#"$root/"}"
+elif command -v uv >/dev/null 2>&1; then
+  ok "system uv: $(command -v uv)"
 else
-  bad "missing .runtime/bin/uv (clone the runtime or install uv)"
+  bad "no uv runtime: install uv (https://docs.astral.sh/uv/) or provide .runtime/bin/uv"
+fi
+if [[ -n "$SOCIUS_PYTHON" ]]; then
+  ok "python: $SOCIUS_PYTHON"
+else
+  note "no usable Python (python3/python/py -3); audit and relay checks will be skipped"
 fi
 
-# 2. Docker relay
-if command -v python3 >/dev/null 2>&1; then
-  if python3 - <<'PY' >/dev/null 2>&1
+# 2. Docker endpoint
+if [[ -n "${DOCKER_HOST:-}" ]]; then
+  ok "DOCKER_HOST=$DOCKER_HOST"
+else
+  note "DOCKER_HOST is unset; role.sh will set $(default_docker_host)"
+fi
+case "${DOCKER_HOST:-$(default_docker_host)}" in
+  npipe://*)
+    # Windows native Docker exposes a named pipe; the TCP relay is a macOS sandbox workaround.
+    ok "Docker uses a Windows named pipe (no relay required)"
+    ;;
+  tcp://localhost:*|tcp://127.0.0.1:*)
+    if [[ -n "$SOCIUS_PYTHON" ]]; then
+      if run_python - <<'PY' >/dev/null 2>&1
 import socket
 s = socket.socket(); s.settimeout(0.5)
 s.connect(("127.0.0.1", 2375)); s.close()
 PY
-  then
-    ok "Docker relay reachable on 127.0.0.1:2375"
-  else
-    note "Docker relay not reachable; start: python3 tools/docker_tcp_relay.py"
-  fi
-fi
-if [[ -n "${DOCKER_HOST:-}" ]]; then
-  ok "DOCKER_HOST=$DOCKER_HOST"
-else
-  note "DOCKER_HOST is unset; role.sh will set tcp://localhost:2375"
-fi
+      then
+        ok "Docker relay reachable on 127.0.0.1:2375"
+      elif is_windows; then
+        note "Docker endpoint not reachable; enable Docker Desktop's TCP endpoint or unset DOCKER_HOST (role.sh uses npipe)"
+      elif is_wsl; then
+        note "Docker endpoint not reachable; enable Docker Desktop WSL integration (provides /var/run/docker.sock) or start daemon/relay in the distro"
+      else
+        note "Docker relay not reachable; start: $SOCIUS_PYTHON tools/docker_tcp_relay.py (or set DOCKER_HOST)"
+      fi
+    fi
+    ;;
+  unix://*)
+    docker_socket="${DOCKER_HOST:-$(default_docker_host)}"
+    docker_socket="${docker_socket#unix://}"
+    if [ -S "$docker_socket" ]; then
+      ok "Docker socket reachable: $docker_socket"
+    else
+      note "Docker socket not found: $docker_socket (enable Docker Desktop WSL integration or set DOCKER_HOST)"
+    fi
+    ;;
+  *)
+    note "Docker endpoint not probed: ${DOCKER_HOST:-$(default_docker_host)}"
+    ;;
+esac
 
 # 2b. Provider reachability (opt-in: PREFLIGHT_NET=1).
 # A benchmark/provider gate is worthless if the session's network approval never arrived: every host
@@ -48,10 +104,18 @@ fi
 # makes an outbound request (and may itself raise an approval prompt), and it is a note, never a FAIL.
 if [[ "${PREFLIGHT_NET:-0}" == "1" ]]; then
   if [[ -f "$root/.env" ]]; then
-    set -a; . "$root/.env"; set +a
+    # .env files created from a Windows checkout can have CRLF; sourcing those directly
+    # leaves a trailing CR in every value and breaks the URL/header below.
+    env_tmp="$(mktemp "${TMPDIR:-/tmp}/socius-env.XXXXXX")"
+    tr -d '\r' < "$root/.env" > "$env_tmp"
+    set -a; . "$env_tmp"; set +a
+    rm -f "$env_tmp"
   fi
-  code="$(curl -sS -m 8 -o /dev/null -w '%{http_code}' "${LLM_BASE_URL:-https://api.deepseek.com}/v1/models" \
-    ${LLM_API_KEY:+-H "Authorization: Bearer $LLM_API_KEY"} 2>/dev/null || true)"
+  curl_args=(-sS -m 8 -o /dev/null -w '%{http_code}')
+  if [[ -n "${LLM_API_KEY:-}" ]]; then
+    curl_args+=(-H "Authorization: Bearer $LLM_API_KEY")
+  fi
+  code="$(curl "${curl_args[@]}" "${LLM_BASE_URL:-https://api.deepseek.com}/v1/models" 2>/dev/null || true)"
   case "$code" in
     200|401) ok "provider reachable: ${LLM_BASE_URL:-https://api.deepseek.com}/v1/models → $code" ;;
     *) note "provider NOT reachable (HTTP '$code'): a provider gate will BLOCK. Check this session's network approval — it can expire unattended; see WORKFLOW.md 'Unattended sessions'." ;;
@@ -69,41 +133,46 @@ if git status --porcelain -- docs/engineering/TASKS.md docs/engineering/BACKLOG.
 fi
 
 # 4. Active worktree metadata
-worktree="$(awk -F': *' '/^Worktree:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
-branch="$(awk -F': *' '/^Branch:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
-lifecycle="$(awk -F': *' '/^Lifecycle:/{print $2; exit}' docs/engineering/TASKS.md 2>/dev/null || true)"
+worktree="$(read_field docs/engineering/TASKS.md Worktree)"
+branch="$(read_field docs/engineering/TASKS.md Branch)"
+lifecycle="$(read_field docs/engineering/TASKS.md Lifecycle)"
 if [[ -z "$worktree" || -z "$branch" ]]; then
   note "TASKS.md has no Worktree:/Branch: header; architect should create and record it"
 else
+  worktree="$(to_slash "$worktree")"
+  worktree_path="$root/$worktree"
+  if is_abs_path "$worktree"; then
+    worktree_path="$worktree"
+  fi
   ok "active branch: $branch"
   if evidence_root="$("$root/scripts/gate-root.sh" 2>/dev/null)"; then
     ok "evidence root: ${evidence_root#"$root/"}"
   else
     note "cannot resolve evidence root; run scripts/gate-root.sh --status"
   fi
-  if [[ -d "$root/$worktree" ]]; then
+  if [[ -d "$worktree_path" ]]; then
     ok "active worktree: $worktree"
     if [[ "$lifecycle" == "merged" ]]; then
       ok "active gate is merged; the worktree is retained as historical evidence"
       ok "worktree/main sync is not required for a closed gate"
     else
-      if [[ -n "$(git -C "$root/$worktree" status --porcelain 2>/dev/null)" ]]; then
+      if [[ -n "$(git -C "$worktree_path" status --porcelain 2>/dev/null)" ]]; then
         note "feature worktree has uncommitted changes"
       fi
-      if git -C "$root/$worktree" merge-base --is-ancestor main HEAD 2>/dev/null; then
+      if git -C "$worktree_path" merge-base --is-ancestor main HEAD 2>/dev/null; then
         ok "worktree contains main"
       else
-        base="$(git -C "$root/$worktree" merge-base main HEAD 2>/dev/null || true)"
-        workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+        base="$(git -C "$worktree_path" merge-base main HEAD 2>/dev/null || true)"
+        workflow_re='^(scripts/(_common|build-notifier-app|gate-root|merge-gate|preflight|role|use-runtime|worktree)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
         main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE "$workflow_re" || true)"
         if [[ -z "$main_bad" ]]; then
           ok "main is ahead only by workflow tooling (allowed before merge)"
         else
-          bad "worktree does not contain main; run: git -C $worktree merge main"
+          bad "worktree does not contain main; run: git -C $worktree_path merge main"
         fi
       fi
-      workflow_re='^(scripts/(merge-gate|preflight|role|gate-root)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
-      wf_delta="$(git -C "$root/$worktree" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE "$workflow_re" || true)"
+      workflow_re='^(scripts/(_common|build-notifier-app|gate-root|merge-gate|preflight|role|use-runtime|worktree)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+      wf_delta="$(git -C "$worktree_path" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE "$workflow_re" || true)"
       if [[ -z "$wf_delta" ]]; then
         ok "worktree workflow files match main (workflow tooling may be ahead)"
       else
@@ -128,12 +197,114 @@ else
 fi
 
 # 6. Docs audit (deterministic, cheap)
-if python3 tools/audit_repo.py >/tmp/socius-preflight-audit.log 2>&1; then
-  ok "audit: 0 fail ($(grep -c '^INFO' /tmp/socius-preflight-audit.log 2>/dev/null || echo 0) info)"
+audit_log="${TMPDIR:-/tmp}/socius-preflight-audit.log"
+if [[ -z "$SOCIUS_PYTHON" ]]; then
+  bad "audit not run: no usable Python interpreter"
+elif run_python tools/audit_repo.py >"$audit_log" 2>&1; then
+  ok "audit: 0 fail ($(grep -c '^INFO' "$audit_log" 2>/dev/null || echo 0) info)"
 else
-  bad "audit failed; see /tmp/socius-preflight-audit.log"
+  bad "audit failed; see $audit_log"
+fi
+
+# 7. Autonomy tooling and extension completeness
+say ""
+say "autonomy prerequisites$( [[ "$autonomy" == 1 ]] && printf ' (strict)' ):"
+required_files=(
+  .pi/extensions/local-sandbox/index.ts
+  .pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts
+  .pi/extensions/local-sandbox/lib/policy.ts
+  .pi/extensions/local-sandbox/lib/backends/select.ts
+  .pi/extensions/local-sandbox/lib/backends/types.ts
+  .pi/extensions/local-sandbox/lib/backends/seatbelt.ts
+  .pi/extensions/local-sandbox/lib/backends/bubblewrap.ts
+  .pi/extensions/local-sandbox/lib/backends/none.ts
+  .pi/extensions/local-sandbox/lib/linux-netns-relay.mjs
+  .pi/extensions/subagents/index.ts
+  .pi/extensions/role-notify.ts
+  scripts/approvals.mjs
+  scripts/notify.mjs
+  scripts/gate-loop.sh
+  scripts/run-role.sh
+  scripts/check-role-scope.sh
+  scripts/test-workflow.sh
+)
+missing_files=()
+for f in "${required_files[@]}"; do
+  [[ -f "$root/$f" ]] || missing_files+=("$f")
+done
+if [[ ${#missing_files[@]} -eq 0 ]]; then
+  ok "workflow extension/script files present (${#required_files[@]})"
+else
+  bad "missing workflow files: ${missing_files[*]}"
+fi
+
+if command -v node >/dev/null 2>&1; then
+  ok "node: $(node --version 2>/dev/null || echo unknown)"
+else
+  if [[ "$autonomy" == 1 ]]; then
+    bad "node is required for headless approvals/notify tooling"
+  else
+    note "node not on PATH; approvals.mjs/notify.mjs unavailable"
+  fi
+fi
+
+user_ext="$HOME/.pi/agent/extensions"
+if [[ -e "$user_ext/local-sandbox.ts" || -e "$user_ext/local-sandbox/index.ts" ]]; then
+  msg="duplicate local-sandbox in ~/.pi/agent/extensions; disable the user copy (two copies = two proxies/wrappers)"
+  if [[ "$autonomy" == 1 ]]; then bad "$msg"; else note "$msg"; fi
+else
+  ok "no duplicate user-level local-sandbox"
+fi
+
+case "$(host_os)" in
+  Darwin)
+    if [[ -x /usr/bin/sandbox-exec ]]; then ok "macOS Seatbelt available"; else bad "macOS Seatbelt (/usr/bin/sandbox-exec) missing"; fi
+    ;;
+  Linux*)
+    if command -v bwrap >/dev/null 2>&1; then
+      ok "bubblewrap available ($(command -v bwrap))"
+      if [[ -r /proc/sys/kernel/unprivileged_userns_clone ]] && [[ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null)" == "0" ]]; then
+        bad "unprivileged user namespaces are disabled; bubblewrap layer 1 will be OFF"
+      fi
+    else
+      bad "bubblewrap (bwrap) missing; Linux kernel layer will be OFF (install bubblewrap)"
+    fi
+    ;;
+  MINGW*|MSYS*|CYGWIN*)
+    if [[ "$autonomy" == 1 ]]; then
+      if command -v wsl.exe >/dev/null 2>&1 || command -v wsl >/dev/null 2>&1; then
+        distro_list="$(wsl_candidate_distros 2>/dev/null || true)"
+        if [[ -n "$distro_list" ]]; then
+          ok "Windows host: WSL2 distro detected; role.sh re-execs there for kernel sandbox"
+        else
+          bad "Windows host: no usable WSL2 distro; autonomous roles would run with kernel layer OFF"
+        fi
+      else
+        bad "Windows host: WSL2 not available; autonomous roles would run with kernel layer OFF"
+      fi
+    else
+      note "Windows host: native shell is not kernel-sandboxed; role.sh re-execs WSL2 when available"
+    fi
+    ;;
+  *)
+    note "unknown OS: kernel sandbox support not checked ($(host_os))"
+    ;;
+esac
+
+if command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/approvals.mjs" ]]; then
+  active_gate="$(read_field_clean "$root/docs/engineering/TASKS.md" Gate)"
+  active_gate="${active_gate% (merged)}"
+  if [[ -n "$active_gate" ]]; then
+    pending_count="$(node "$root/scripts/approvals.mjs" pending --gate "$active_gate" --json 2>/dev/null | grep -c '"id"' || true)"
+    if [[ "${pending_count:-0}" -gt 0 ]]; then
+      note "$pending_count pending architect approval(s) for $active_gate; answer before resuming gate-loop"
+    else
+      ok "no pending approvals for $active_gate"
+    fi
+  fi
 fi
 
 say ""
 say "preflight: $fail fail, $warn warn"
+exit $((fail > 0))
 exit $((fail > 0))

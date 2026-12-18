@@ -1,15 +1,18 @@
 /**
  * Tiny local HTTP/HTTPS CONNECT proxy used by local-sandbox's proxy mode.
  *
- * The sandboxed shell can only reach 127.0.0.1 (the proxy). The proxy runs in
- * the pi process, outside the Seatbelt profile, and asks before forwarding each
- * new destination. HTTP(S) clients that honor *_PROXY work; clients that open
- * raw sockets fail closed because the Seatbelt profile denies direct network.
+ * The sandboxed shell can only reach the proxy: on macOS through the host's
+ * loopback interface, on Linux through a Unix socket that an in-sandbox relay
+ * (lib/linux-netns-relay.mjs) forwards to. The proxy runs in the pi process,
+ * outside the kernel sandbox, and asks before forwarding each new destination.
+ * HTTP(S) clients that honor *_PROXY work; clients that open raw sockets fail
+ * closed because the sandbox has no direct network.
  *
  * This file lives in lib/ (no index.ts) so pi's extension discovery does not
  * try to load it as an extension.
  */
 
+import { rmSync } from "node:fs";
 import * as http from "node:http";
 import * as net from "node:net";
 
@@ -26,12 +29,72 @@ export interface ProxyOptions {
 	denyPorts?: number[];
 	denyDomains?: string[];
 	allowDomains?: string[];
+	/**
+	 * Optional Unix socket. Linux sandboxes live in their own network namespace, so
+	 * `127.0.0.1` inside the sandbox is not this process; the socket is what the
+	 * in-sandbox relay forwards to.
+	 */
+	unixSocketPath?: string;
 	onError?: (message: string) => void;
 }
 
 export interface NetworkProxy {
 	url: string;
+	unixSocketPath?: string;
 	close: () => Promise<void>;
+}
+
+/** Environment variables that point proxy-aware clients at the local proxy. */
+export const PROXY_ENV_KEYS = new Set([
+	"HTTP_PROXY",
+	"HTTPS_PROXY",
+	"ALL_PROXY",
+	"http_proxy",
+	"https_proxy",
+	"all_proxy",
+	"NO_PROXY",
+	"no_proxy",
+	"NODE_USE_ENV_PROXY",
+]);
+
+export function proxyEnvironment(url: string): Record<string, string> {
+	return {
+		HTTP_PROXY: url,
+		HTTPS_PROXY: url,
+		ALL_PROXY: url,
+		http_proxy: url,
+		https_proxy: url,
+		all_proxy: url,
+		NO_PROXY: "localhost,127.0.0.1,::1",
+		no_proxy: "localhost,127.0.0.1,::1",
+		NODE_USE_ENV_PROXY: "1",
+	};
+}
+
+/**
+ * Dumb TCP forwarder: Unix socket -> the HTTP/CONNECT proxy's loopback port.
+ * Used by Linux backends, whose clients reach the sandbox-side relay only.
+ */
+function startUnixForwarder(socketPath: string, targetPort: number, sockets: Set<net.Socket>): net.Server {
+	const server = net.createServer((client) => {
+		sockets.add(client);
+		client.on("close", () => sockets.delete(client));
+		client.on("error", () => client.destroy());
+
+		const upstream = net.connect(targetPort, "127.0.0.1");
+		sockets.add(upstream);
+		upstream.on("close", () => sockets.delete(upstream));
+		upstream.on("error", () => client.destroy());
+
+		client.pipe(upstream);
+		upstream.pipe(client);
+		client.on("close", () => upstream.destroy());
+		upstream.on("close", () => client.destroy());
+	});
+	server.on("error", () => {
+		// Listener errors surface through the original HTTP proxy error path.
+	});
+	return server;
 }
 
 function normalizeHost(value: string): string {
@@ -213,11 +276,42 @@ export async function startNetworkProxy(options: ProxyOptions): Promise<NetworkP
 		throw new Error("proxy failed to bind a local TCP port");
 	}
 
+	let unixServer: net.Server | undefined;
+	const unixSocketPath = options.unixSocketPath;
+	if (unixSocketPath) {
+		try {
+			rmSync(unixSocketPath, { force: true });
+		} catch {
+			// Stale socket from a dead session; listen() reports anything real.
+		}
+		unixServer = startUnixForwarder(unixSocketPath, address.port, sockets);
+		try {
+			await new Promise<void>((resolve, reject) => {
+				unixServer!.once("error", reject);
+				unixServer!.listen(unixSocketPath, () => resolve());
+			});
+		} catch (error) {
+			await new Promise<void>((resolve) => server.close(() => resolve()));
+			throw new Error(
+				`proxy failed to bind ${unixSocketPath}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
+
 	return {
 		url: `http://127.0.0.1:${address.port}`,
+		unixSocketPath,
 		close: async () => {
 			for (const socket of sockets) socket.destroy();
+			if (unixServer) await new Promise<void>((resolve) => unixServer!.close(() => resolve()));
 			await new Promise<void>((resolve) => server.close(() => resolve()));
+			if (unixSocketPath) {
+				try {
+					rmSync(unixSocketPath, { force: true });
+				} catch {
+					// Already gone.
+				}
+			}
 		},
 	};
 }

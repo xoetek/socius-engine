@@ -3,6 +3,12 @@
 # Requires: terminal-notifier installed via Homebrew; macOS sips/iconutil/codesign.
 set -euo pipefail
 
+if [ "$(uname -s 2>/dev/null)" != "Darwin" ]; then
+  echo "build-notifier-app.sh: macOS only (requires iconutil/sips/codesign)" >&2
+  echo "On Windows/Linux the role-notify extension uses the host notifier; no app bundle is needed." >&2
+  exit 1
+fi
+
 root="$(git rev-parse --show-toplevel)"
 icon="${PI_NOTIFY_ICON:-$root/.pi/assets/socius-icon.png}"
 app="$HOME/.pi/agent/SociusNotifier.app"

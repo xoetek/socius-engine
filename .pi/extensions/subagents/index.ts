@@ -931,21 +931,37 @@ export default function (pi: ExtensionAPI) {
 			for (const item of params.chain ?? []) if (item.agent) requestedNames.add(item.agent);
 			if (requestedNames.size === 0) requestedNames.add("worker");
 
-			if (agentScope !== "user" && (params.confirmProjectAgents ?? true) && ctx.hasUI && !ctx.isProjectTrusted()) {
+			if (agentScope !== "user") {
 				const projectAgents = [...requestedNames]
 					.map((name) => agents.find((agent) => agent.name === name))
 					.filter((agent): agent is AgentConfig => agent?.source === "project");
-				if (projectAgents.length > 0) {
-					const ok = await ctx.ui.confirm(
-						"Run project-local agents?",
-						`Agents: ${projectAgents.map((agent) => agent.name).join(", ")}\nSource: ${projectDir ?? "(unknown)"}\n\nProject agents are repo-controlled. Continue only for repositories you trust.`,
-					);
-					if (!ok) {
+				if (projectAgents.length > 0 && !ctx.isProjectTrusted()) {
+					// Fail closed when there is no UI to confirm. Never silently run
+					// repo-controlled agents in an untrusted headless session.
+					if (!ctx.hasUI) {
 						return {
-							content: [{ type: "text", text: "Canceled: project-local agents were not approved." }],
+							content: [
+								{
+									type: "text",
+									text: `Refused: project-local agents (${projectAgents.map((agent) => agent.name).join(", ")}) require an interactive trust confirmation in an untrusted checkout.`,
+								},
+							],
 							details: makeDetails([]),
 							isError: true,
 						};
+					}
+					if (params.confirmProjectAgents ?? true) {
+						const ok = await ctx.ui.confirm(
+							"Run project-local agents?",
+							`Agents: ${projectAgents.map((agent) => agent.name).join(", ")}\nSource: ${projectDir ?? "(unknown)"}\n\nProject agents are repo-controlled. Continue only for repositories you trust.`,
+						);
+						if (!ok) {
+							return {
+								content: [{ type: "text", text: "Canceled: project-local agents were not approved." }],
+								details: makeDetails([]),
+								isError: true,
+							};
+						}
 					}
 				}
 			}

@@ -15,6 +15,11 @@
 # an auditor from accidentally auditing a stale branch-local TASKS.md.
 set -euo pipefail
 
+script_path="$(printf '%s' "$0" | tr '\\' '/')"
+script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
+# shellcheck source=scripts/_common.sh
+. "$script_dir/_common.sh"
+
 status=0
 require_clean=0
 require_main=0
@@ -25,7 +30,7 @@ for arg in "$@"; do
     --require-clean) require_clean=1 ;;
     --require-main) require_main=1 ;;
     -h|--help)
-      sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,18p' "$script_path" | sed 's/^# \{0,1\}//' | tr -d '\r'
       exit 0
       ;;
     *)
@@ -35,13 +40,7 @@ for arg in "$@"; do
   esac
 done
 
-current_root="$(git rev-parse --show-toplevel)"
-common="$(git rev-parse --git-common-dir)"
-case "$common" in
-  /*) ;;
-  *) common="$current_root/$common" ;;
-esac
-main_root="$(cd "$(dirname "$common")" && pwd -P)"
+main_root="$(git_main_root)" || { echo "gate-root: not inside a git checkout" >&2; exit 2; }
 tasks="$main_root/docs/engineering/TASKS.md"
 
 if [[ ! -f "$tasks" ]]; then
@@ -50,7 +49,7 @@ if [[ ! -f "$tasks" ]]; then
 fi
 
 field() {
-  awk -F': *' -v key="$1" '$1 == key { print $2; exit }' "$tasks"
+  read_field "$tasks" "$1"
 }
 
 gate="$(field Gate)"
@@ -63,10 +62,12 @@ if [[ -z "$gate" || -z "$worktree" || -z "$branch" ]]; then
   exit 2
 fi
 
-case "$worktree" in
-  /*) ;;
-  *) worktree="$main_root/$worktree" ;;
-esac
+worktree="$(to_slash "$worktree")"
+# A Windows absolute path recorded by a native-Windows session still resolves in WSL.
+worktree="$(to_host_path "$worktree")"
+if ! is_abs_path "$worktree"; then
+  worktree="$main_root/$worktree"
+fi
 
 if [[ ! -d "$worktree" ]]; then
   echo "gate-root: active worktree does not exist: $worktree" >&2

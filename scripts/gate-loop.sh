@@ -1,0 +1,366 @@
+#!/usr/bin/env bash
+# Architect-owned conductor for the active gate.
+#
+# Runs implementer -> auditor -> remediation (feature gate), or cleaner -> auditor
+# (cleanup gate), automatically. It NEVER merges or pushes: it stops at
+# "merge-ready awaiting human approval".
+#
+# Usage:
+#   scripts/gate-loop.sh [options]
+#   scripts/gate-loop.sh status
+#
+# Options:
+#   --gate <id>          override the active gate from TASKS.md
+#   --worktree <path>    override the worktree resolved by gate-root.sh
+#   --max-rounds <n>     max remediation rounds (default 3)
+#   --max-steps <n>      max role runs per invocation (default 12)
+#   --timeout <seconds>  per-role timeout passed to run-role.sh (default 1800)
+#   --dry-run            print the next action without running it
+#   --once               run at most one role, then re-evaluate and stop
+#   --no-notify          suppress desktop/OS notifications
+#   --help
+#
+# Exit codes: 0 = normal stop (merge-ready, awaiting approval, or --once step),
+#             1 = blocked/failed/max-rounds, 2 = usage/setup error.
+set -euo pipefail
+
+script_path="$(printf '%s' "$0" | tr '\\' '/')"
+script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
+# shellcheck source=scripts/_common.sh
+. "$script_dir/_common.sh"
+
+# Evidence headers use Markdown formatting; normalize all field reads in this script.
+read_field() { read_field_clean "$@"; }
+
+usage() {
+  sed -n '2,28p' "$script_path" | sed 's/^# \{0,1\}//' | tr -d '\r'
+}
+
+subcommand="run"
+if [[ "${1:-}" == "status" ]]; then
+  subcommand="status"
+  shift
+fi
+
+gate=""
+workdir=""
+max_rounds=3
+max_steps=12
+timeout=1800
+dry_run=0
+once=0
+notify_enabled=1
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --gate) gate="${2:?--gate needs a value}"; shift 2 ;;
+    --gate=*) gate="${1#*=}"; shift ;;
+    --worktree) workdir="${2:?--worktree needs a value}"; shift 2 ;;
+    --worktree=*) workdir="${1#*=}"; shift ;;
+    --max-rounds) max_rounds="${2:?--max-rounds needs a value}"; shift 2 ;;
+    --max-rounds=*) max_rounds="${1#*=}"; shift ;;
+    --max-steps) max_steps="${2:?--max-steps needs a value}"; shift 2 ;;
+    --max-steps=*) max_steps="${1#*=}"; shift ;;
+    --timeout) timeout="${2:?--timeout needs a value}"; shift 2 ;;
+    --timeout=*) timeout="${1#*=}"; shift ;;
+    --dry-run) dry_run=1; shift ;;
+    --once) once=1; shift ;;
+    --no-notify) notify_enabled=0; shift ;;
+    --*) echo "gate-loop: unknown option: $1" >&2; exit 2 ;;
+    *) echo "gate-loop: unexpected argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+for value in "$max_rounds" "$max_steps" "$timeout"; do
+  [[ "$value" =~ ^[0-9]+$ ]] || { echo "gate-loop: numeric option expected, got '$value'" >&2; exit 2; }
+done
+
+root="$(git_main_root)" || { echo "gate-loop: not inside a git checkout" >&2; exit 2; }
+
+if [[ -z "$gate" ]]; then
+  gate="$(read_field "$root/docs/engineering/TASKS.md" Gate)"
+fi
+gate="${gate% (merged)}"
+gate="${gate// /-}"
+if [[ -z "$gate" ]]; then
+  echo "gate-loop: no active gate in TASKS.md" >&2
+  exit 2
+fi
+
+if [[ -z "$workdir" ]]; then
+  workdir="$("$root/scripts/gate-root.sh")" || exit 2
+elif [[ -d "$workdir" ]]; then
+  workdir="$(cd "$workdir" && pwd -P)"
+else
+  echo "gate-loop: worktree does not exist: $workdir" >&2
+  exit 2
+fi
+
+branch="$(git -C "$workdir" symbolic-ref --short HEAD 2>/dev/null || true)"
+cleanup_mode=0
+case "$branch" in
+  chore/*|chore-*) cleanup_mode=1 ;;
+esac
+mode_label="feature"
+[[ "$cleanup_mode" == "1" ]] && mode_label="cleanup"
+
+approvals_cmd=()
+if command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/approvals.mjs" ]]; then
+  approvals_cmd=(node "$root/scripts/approvals.mjs")
+fi
+
+notify() {
+  local title="$1" body="$2"
+  if [[ "$notify_enabled" == "1" ]] && command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/notify.mjs" ]]; then
+    node "$root/scripts/notify.mjs" --title "$title" --body "$body" >/dev/null 2>&1 || true
+  fi
+}
+
+print_status() {
+  local impl="n/a" audit="n/a" cleanup="n/a" report_commit="none" report_state="none" pending="0"
+  if [[ "$cleanup_mode" == "1" ]]; then
+    local f="$workdir/docs/engineering/CLEANUP_ANSWERS.md"
+    [[ -f "$f" ]] && cleanup="$(read_field "$f" Verdict)"
+  else
+    local f="$workdir/docs/engineering/AUDIT_ANSWERS.md"
+    [[ -f "$f" ]] && impl="$(read_field "$f" Status)"
+  fi
+  local report="$workdir/docs/engineering/AUDIT_REPORT.md"
+  if [[ -f "$report" ]]; then
+    audit="$(read_field "$report" Verdict)"
+    report_commit="$(read_field "$report" Commit | grep -oE '[0-9a-f]{7,40}' | head -1 || true)"
+    report_state="stale"
+    report_is_current && report_state="current"
+  fi
+  if [[ ${#approvals_cmd[@]} -gt 0 ]]; then
+    pending="$("${approvals_cmd[@]}" pending --gate "$gate" --json 2>/dev/null | grep -c '"id"' || true)"
+  fi
+  cat <<EOF
+Gate:       $gate
+Mode:       $mode_label
+Worktree:   $workdir
+Branch:     ${branch:-detached}
+Implementer:${impl:+ $impl}
+Cleaner:    ${cleanup:-n/a}
+Auditor:    ${audit:-n/a} (report $report_state, commit ${report_commit:-none})
+Approvals:  ${pending:-0} pending
+Next:       $(next_action 2>/dev/null || echo "unknown")
+EOF
+}
+
+report_is_current() {
+  local report="$workdir/docs/engineering/AUDIT_REPORT.md"
+  [[ -f "$report" ]] || return 1
+  local report_gate commit head changed bad
+  report_gate="$(read_field "$report" Gate)"
+  if [[ "$cleanup_mode" == "1" ]]; then
+    case "$report_gate" in
+      "cleanup-$gate"*) ;;
+      *) return 1 ;;
+    esac
+  else
+    case "$report_gate" in
+      "$gate"*) ;;
+      *) return 1 ;;
+    esac
+  fi
+  commit="$(read_field "$report" Commit | grep -oE '[0-9a-f]{7,40}' | head -1 || true)"
+  [[ -n "$commit" ]] || return 1
+  head="$(git -C "$workdir" rev-parse HEAD 2>/dev/null || true)"
+  [[ -n "$head" ]] || return 1
+  [[ "$head" == "$commit"* ]] && return 0
+  git -C "$workdir" merge-base --is-ancestor "$commit" "$head" 2>/dev/null || return 1
+  changed="$(git -C "$workdir" diff --name-only "$commit".."$head" 2>/dev/null || true)"
+  [[ -n "$changed" ]] || return 0
+  bad="$(printf '%s\n' "$changed" | grep -vE '^(README\.md|docs/engineering/(AUDIT_REPORT|TASKS|BACKLOG)\.md)$' || true)"
+  [[ -z "$bad" ]]
+}
+
+pending_approvals() {
+  if [[ ${#approvals_cmd[@]} -eq 0 ]]; then
+    return 0
+  fi
+  "${approvals_cmd[@]}" pending --gate "$gate" --json 2>/dev/null || true
+}
+
+# Decide the next action from evidence files and git state. Prints one token:
+#   run-implementer | run-remediate | run-auditor | run-cleaner | run-cleanup-remediate |
+#   run-cleanup-auditor | merge-ready | awaiting-approval | blocked | max-rounds
+next_action() {
+  local impl_status="" cleanup_status="" verdict="" ready="" current=0
+  if report_is_current; then current=1; fi
+
+  local pending_json
+  pending_json="$(pending_approvals)"
+  if printf '%s' "$pending_json" | grep -q '"id"'; then
+    echo "awaiting-approval"
+    return 0
+  fi
+
+  if [[ "$cleanup_mode" == "1" ]]; then
+    local f="$workdir/docs/engineering/CLEANUP_ANSWERS.md"
+    if [[ -f "$f" ]]; then
+      cleanup_status="$(read_field "$f" Verdict)"
+    fi
+    if [[ "$current" == "1" ]]; then
+      verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
+      ready="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" 'Ready for merge')"
+      if [[ "$verdict" == "PASS" && "$(printf '%s' "$ready" | tr '[:upper:]' '[:lower:]')" == "yes" ]]; then
+        echo "merge-ready"
+      elif [[ "$verdict" == "FAIL" || "$verdict" == "PARTIAL" ]]; then
+        if (( remediation_rounds >= max_rounds )); then echo "max-rounds"; else echo "run-cleanup-remediate"; fi
+      else
+        echo "blocked"
+      fi
+    elif [[ "$cleanup_status" == "READY" ]]; then
+      echo "run-cleanup-auditor"
+    elif [[ "$cleanup_status" == "BLOCKED" ]]; then
+      echo "blocked"
+    else
+      echo "run-cleaner"
+    fi
+    return 0
+  fi
+
+  local f="$workdir/docs/engineering/AUDIT_ANSWERS.md"
+  if [[ -f "$f" ]]; then
+    impl_status="$(read_field "$f" Status)"
+  fi
+  if [[ "$current" == "1" ]]; then
+    verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
+    ready="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" 'Ready for merge')"
+    if [[ "$verdict" == "PASS" && "$(printf '%s' "$ready" | tr '[:upper:]' '[:lower:]')" == "yes" ]]; then
+      echo "merge-ready"
+    elif [[ "$verdict" == "FAIL" || "$verdict" == "PARTIAL" ]]; then
+      if (( remediation_rounds >= max_rounds )); then echo "max-rounds"; else echo "run-remediate"; fi
+    else
+      echo "blocked"
+    fi
+    return 0
+  fi
+
+  if [[ "$impl_status" == "READY_FOR_AUDIT" ]]; then
+    echo "run-auditor"
+  elif [[ "$impl_status" == "BLOCKED" ]]; then
+    echo "blocked"
+  elif [[ -f "$workdir/docs/engineering/AUDIT_REPORT.md" ]]; then
+    verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
+    if [[ "$verdict" == "FAIL" || "$verdict" == "PARTIAL" ]]; then
+      if (( remediation_rounds >= max_rounds )); then echo "max-rounds"; else echo "run-remediate"; fi
+    else
+      echo "run-implementer"
+    fi
+  else
+    echo "run-implementer"
+  fi
+}
+
+remediation_rounds=0
+steps=0
+
+if [[ "$subcommand" == "status" ]]; then
+  print_status
+  exit 0
+fi
+
+# Single-run lock per gate.
+lock_dir="$root/.runtime/gate-loop/$gate.lock"
+mkdir -p "$root/.runtime/gate-loop"
+if ! mkdir "$lock_dir" 2>/dev/null; then
+  old_pid="$(cat "$lock_dir/pid" 2>/dev/null || true)"
+  if [[ -n "$old_pid" ]] && kill -0 "$old_pid" 2>/dev/null; then
+    echo "gate-loop: another loop is already running for $gate (pid $old_pid)" >&2
+    exit 2
+  fi
+  rm -rf "$lock_dir"
+  mkdir "$lock_dir" 2>/dev/null || { echo "gate-loop: cannot take lock $lock_dir" >&2; exit 2; }
+fi
+printf '%s\n' "$$" > "$lock_dir/pid"
+cleanup_lock() { rm -rf "$lock_dir"; }
+trap cleanup_lock EXIT
+
+while true; do
+  action="$(next_action)"
+  case "$action" in
+    merge-ready)
+      msg="Gate $gate is merge-ready: auditor PASS + Ready for merge: yes."
+      echo "gate-loop: $msg"
+      echo "gate-loop: run scripts/merge-gate.sh and obtain human approval before merging/pushing."
+      notify "socius-engine: merge ready" "$msg Awaiting human approval."
+      exit 0
+      ;;
+    awaiting-approval)
+      echo "gate-loop: PAUSED — pending architect approval(s):"
+      if [[ ${#approvals_cmd[@]} -gt 0 ]]; then
+        "${approvals_cmd[@]}" pending --gate "$gate" || true
+        echo "gate-loop: answer with: scripts/approvals.mjs answer --gate $gate --id <id> --decision <decision>"
+      fi
+      notify "socius-engine: approval needed" "Gate $gate has a pending architect approval."
+      exit 0
+      ;;
+    blocked)
+      echo "gate-loop: BLOCKED — role evidence requires the architect (gate $gate)."
+      if [[ ${#approvals_cmd[@]} -gt 0 ]]; then
+        "${approvals_cmd[@]}" list --gate "$gate" --status all || true
+      fi
+      notify "socius-engine: gate blocked" "Gate $gate is BLOCKED; architect decision required."
+      exit 1
+      ;;
+    max-rounds)
+      echo "gate-loop: STOPPED — max remediation rounds ($max_rounds) reached for $gate." >&2
+      notify "socius-engine: max rounds" "Gate $gate reached $max_rounds remediation rounds."
+      exit 1
+      ;;
+  esac
+
+  if (( steps >= max_steps )); then
+    echo "gate-loop: STOPPED — max steps ($max_steps) reached for $gate." >&2
+    notify "socius-engine: max steps" "Gate $gate reached the step limit."
+    exit 1
+  fi
+
+  role=""
+  command=""
+  case "$action" in
+    run-implementer) role="implementer"; command="implement" ;;
+    run-remediate) role="implementer"; command="remediate"; remediation_rounds=$((remediation_rounds + 1)) ;;
+    run-auditor) role="auditor"; command="audit" ;;
+    run-cleaner) role="cleaner"; command="cleanup" ;;
+    run-cleanup-remediate) role="cleaner"; command="remediate"; remediation_rounds=$((remediation_rounds + 1)) ;;
+    run-cleanup-auditor) role="auditor"; command="audit-cleanup" ;;
+    *) echo "gate-loop: internal error: unknown action '$action'" >&2; exit 2 ;;
+  esac
+
+  if [[ "$dry_run" == "1" ]]; then
+    echo "gate-loop: dry-run would run role=$role command=$command worktree=$workdir (gate=$gate)"
+    exit 0
+  fi
+
+  before_head="$(git -C "$workdir" rev-parse HEAD 2>/dev/null || true)"
+  echo "gate-loop: [step $((steps + 1))] running $role/$command for $gate"
+  set +e
+  "$root/scripts/run-role.sh" "$role" "$workdir" --command "$command" --gate "$gate" --timeout "$timeout"
+  rc=$?
+  set -e
+  if (( rc != 0 )); then
+    # run-role.sh exits nonzero when pi/role failed or timed out.
+    notify "socius-engine: role failed" "Gate $gate: $role/$command failed (exit $rc)."
+    echo "gate-loop: STOPPED — $role/$command failed (exit $rc); see logs under .runtime/logs/$gate/" >&2
+    exit 1
+  fi
+  steps=$((steps + 1))
+
+  # Enforce the role's write-scope contract on this run's delta only.
+  scope_base="${before_head:-main}"
+  if ! ( cd "$workdir" && "$root/scripts/check-role-scope.sh" "$role" "$scope_base" ); then
+    notify "socius-engine: scope violation" "Gate $gate: $role changed out-of-scope files."
+    echo "gate-loop: STOPPED — $role write-scope check failed; architect review required." >&2
+    exit 1
+  fi
+
+  if [[ "$once" == "1" ]]; then
+    echo "gate-loop: --once finished one step (action was $action); re-run to continue."
+    exit 0
+  fi
+done

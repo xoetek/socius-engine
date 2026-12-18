@@ -48,8 +48,16 @@ do not edit generated artefacts, weaken checks, or ask the auditor to waive it. 
 cleanup is accepted by policy, not waived. If the blocker is genuinely external (provider unavailable,
 hardware, network, environment-only artefact), write a `BLOCKED` section in
 `docs/engineering/AUDIT_ANSWERS.md` with the exact command, diff, affected files and the missing
-evidence, commit the branch, and hand off to the **architect**. The architect records a waiver only for
-that external exception; the auditor verifies the resulting gate.
+evidence, commit the branch, and hand off to the **architect**. Also record a blocking request so the
+conductor pauses for the architect:
+
+```bash
+node scripts/approvals.mjs request --role implementer --blocking \
+  --question "<what decision is needed>" --options "waive,defer,revert" --default "defer"
+```
+
+Never ask the human directly; the architect answers or escalates. The architect records a waiver only
+for that external exception; the auditor verifies the resulting gate.
 
 ## Subagent routing
 

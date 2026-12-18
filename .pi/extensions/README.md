@@ -8,9 +8,9 @@ trust is recorded per path in `~/.pi/agent/trust.json` and **walks up**, so a se
 
 | entry | purpose |
 |---|---|
-| `local-sandbox/` | Seatbelt sandbox for `bash` + a `CONNECT` proxy with per-destination approval (`local-sandbox/README.md`). Vendored here so the policy code is versioned with the repo instead of living only in `~/.pi/agent/extensions`. |
+| `local-sandbox/` | OS-agnostic sandbox: kernel layer (Seatbelt on macOS, bubblewrap on Linux) for `bash` + a `CONNECT` proxy with per-destination approval, plus a path policy for the non-shell tools on every platform (`local-sandbox/README.md`). Vendored here so the policy code is versioned with the repo instead of living only in `~/.pi/agent/extensions`. |
 | `subagents/` | the `subagent` tool (`single` / `parallel` / `chain`) used by the implementer for read-only domain reviews. |
-| `role-notify.ts` | desktop notification when a role finishes. |
+| `role-notify.ts` | UI + cross-platform OS notification when a role finishes (uses `scripts/notify.mjs`: macOS notifier/osascript, Linux `notify-send`, Windows PowerShell balloon, plus terminal OSC). |
 
 ## The one local patch
 
@@ -31,16 +31,20 @@ The allowlist contains exactly one host:
 | extension | macOS | Windows | Linux |
 |---|---|---|---|
 | `subagents` | works | **works** (spawns `process.execPath` + script; no shell) | works |
-| `local-sandbox` | works — Seatbelt + `CONNECT` proxy | **no-op, by design** | **no-op** |
-| `role-notify.ts` | works | works (notification backend differs) | works |
+| `local-sandbox` | works — Seatbelt kernel layer + `CONNECT` proxy + tool path policy | layer 2 only — path policy for `read`/`write`/`edit`/`grep`/`find`/`ls`; **no kernel sandbox** and no network enforcement | works — bubblewrap kernel layer + `CONNECT` proxy + tool path policy (needs `bwrap`) |
+| `role-notify.ts` | works (SociusNotifier.app or osascript) | works (PowerShell balloon + terminal OSC) | works (`notify-send` when installed + terminal OSC) |
 
-`local-sandbox` refuses to arm itself anywhere but macOS:
-`enabled = … && process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec")`. It does not throw
-— it registers its flags, writes no profile, wraps nothing and starts no proxy. So on Windows a session
-runs **unsandboxed and with direct egress**: no per-destination prompts (the problem the `allowDomains`
-patch solves does not exist there) and no filesystem/network boundary either. If that boundary matters on
-Windows, it has to come from the OS (Windows Firewall rules) or from running inside WSL2 with
-`iptables`/`ufw` — not from this extension.
+`local-sandbox` picks its kernel backend from the OS (`backend: "auto"`): Seatbelt on macOS,
+bubblewrap on Linux. On Windows no zero-download kernel sandbox exists, so layer 1 stays off — but
+the extension still arms the **tool path policy** (layer 2): `write`/`edit` outside `allowWrite`,
+writes to `.env`/keys, and reads of `denyRead` paths are blocked. Shell commands use pi's normal Git
+Bash backend and are **not** confined, and `network.mode` cannot be enforced; startup and `/sandbox`
+both say so. Set `"requireKernelSandbox": true` if you would rather have shell commands refused.
+
+For a real kernel/network boundary on Windows, run pi inside WSL2 (where the Linux backend applies) or
+a container/VM. `scripts/role.sh` now re-execs into WSL2 automatically when a usable distro exists;
+`SOCIUS_ROLE_HOST=windows` opts out. On Linux, install `bubblewrap` and make sure unprivileged user
+namespaces are enabled; the startup probe reports layer 1 OFF if either is missing.
 
 The **rest of the repo is macOS-flavoured too**, and that matters more than the extensions: `.runtime/`
 holds macOS `uv`/CPython binaries, `scripts/*.sh` are bash and symlink-based, and `make` is assumed.
@@ -63,7 +67,7 @@ Project extensions load only in a **trusted** project. On a fresh Windows clone,
 ## Do not run two copies
 
 If the same extension also sits in `~/.pi/agent/extensions/`, both load and you get two proxies and two
-Seatbelt wrappers. Keep the user-level copies disabled (rename or move them) when vendoring here.
+kernel wrappers. Keep the user-level copies disabled (rename or move them) when vendoring here.
 
 ## Provenance
 

@@ -4,9 +4,16 @@
 # Usage: scripts/worktree.sh [--with-env] <name> [branch]
 # Example: scripts/worktree.sh x2-s2-contract
 #
-# .env is not copied by default. --with-env creates a symlink to the main .env; only use it when you
-# accept sharing the provider keys and database. Set NEO4J_DATABASE per worktree for live runs.
+# .env is not copied by default. --with-env links to the main .env (on Windows it may copy when
+# symlinks are unavailable); only use it when you accept sharing the provider keys and database.
+# Set NEO4J_DATABASE per worktree for live runs.
 set -euo pipefail
+
+script_path="$(printf '%s' "$0" | tr '\\' '/')"
+script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
+# shellcheck source=scripts/_common.sh
+. "$script_dir/_common.sh"
+detect_python || true
 
 with_env=0
 if [[ "${1:-}" == "--with-env" ]]; then
@@ -15,7 +22,7 @@ if [[ "${1:-}" == "--with-env" ]]; then
 fi
 name="${1:?usage: scripts/worktree.sh [--with-env] <name> [branch]}"
 branch="${2:-feature/$name}"
-root="$(git rev-parse --show-toplevel)"
+root="$(git_main_root)" || { echo "worktree: not inside a git checkout" >&2; exit 2; }
 target="$root/.worktrees/$name"
 
 if [[ -e "$target" ]]; then
@@ -27,7 +34,9 @@ mkdir -p "$root/.worktrees"
 git worktree add -b "$branch" "$target" main
 
 if [[ -d "$root/.runtime" ]]; then
-  ln -s "$root/.runtime" "$target/.runtime"
+  if ! link_dir "$root/.runtime" "$target/.runtime"; then
+    echo "warning: could not link .runtime into $target (Windows junctions need cmd/cygpath)" >&2
+  fi
 fi
 
 # Create the worktree's .venv now, from the shared cache, under the bundled runtime.
@@ -47,13 +56,20 @@ if [[ -d "$root/.runtime" ]]; then
 fi
 
 if [[ -f "$root/.vscode/tasks.json" ]]; then
-  python3 "$root/scripts/update-vscode-worktree.py" "$root/.vscode/tasks.json" "$name"
+  if [[ -n "$SOCIUS_PYTHON" ]]; then
+    run_python "$root/scripts/update-vscode-worktree.py" "$root/.vscode/tasks.json" "$name"
+  else
+    echo "warning: no usable Python; .vscode/tasks.json default was not updated" >&2
+  fi
 fi
 if [[ "$with_env" == "1" ]]; then
   if [[ ! -f "$root/.env" ]]; then
     echo "warning: --with-env requested but $root/.env does not exist" >&2
-  else
-    ln -s "$root/.env" "$target/.env"
+  elif ! ln -s "$root/.env" "$target/.env" 2>/dev/null; then
+    echo "warning: could not link .env; copy it manually if needed" >&2
+  elif [[ ! -L "$target/.env" ]]; then
+    # Git Bash falls back to a copy when native symlinks are unavailable.
+    echo "note: .env was copied (symlinks unavailable); it will not track main's .env" >&2
   fi
 fi
 

@@ -8,6 +8,7 @@ Read first:
 - `docs/engineering/BACKLOG.md` (parked ideas)
 - `docs/engineering/AUDIT_REPORT.md` and `docs/engineering/AUDIT_ANSWERS.md` (latest evidence)
 - `README.md` (status)
+- `docs/engineering/AUTONOMY_PLAN.md` (automation/approval roadmap)
 
 Communication split: `main` holds the contract (`TASKS.md`, `BACKLOG.md`); the active gate worktree
 holds the evidence (`AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`, `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`).
@@ -29,7 +30,12 @@ Your job:
    hand off before the implementer starts. `Lifecycle` is architect-owned boundary metadata, not a
    live heartbeat; do not require the implementer/auditor to update it. Git/worktree operations are
    allowed; source edits are not.
-6. After the auditor writes PASS, summarize the evidence and ask the human explicitly:
+6. Drive non-architect roles through `scripts/gate-loop.sh` (feature: implementer → auditor →
+   remediation; cleanup: cleaner → auditor). When it stops at **awaiting-approval**, show
+   `node scripts/approvals.mjs pending`, answer architect-level requests with
+   `node scripts/approvals.mjs answer --id <id> --decision ...`, and escalate human-only decisions.
+   Do not ask the human to start the implementer, auditor or cleaner terminals manually.
+   After the auditor writes PASS, summarize the evidence and ask the human explicitly:
    “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:
    run `scripts/merge-gate.sh <branch>`, then merge and push. Stop on a conflict — do not resolve
    code conflicts yourself; send them back to the implementer. There is **no post-merge audit**:
@@ -38,11 +44,12 @@ Your job:
    (`<merge>^{tree} == <branch>^{tree}`, delta vs the audited commit is audit artefacts only,
    `git ls-files benchmarks/results/external benchmarks/evidence`, `make audit` 0 fail).
 7. After the merge, remove the merged feature worktree and create
-   the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`; ask the human to start
-   the cleaner in that path. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set
-   `Lifecycle: cleanup-audit` in `TASKS.md` when convenient; this is advisory and must not be used to
-   claim the audit passed. Ask the auditor to audit `cleanup-<gate>`; the auditor records the actual
-   branch commit in `AUDIT_REPORT.md`.
+   the cleanup worktree with `scripts/worktree.sh chore-<gate> chore/<gate>`. Run the cleanup loop
+   (`scripts/gate-loop.sh` detects the `chore/` branch) instead of asking the human to start a cleaner
+   terminal. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set `Lifecycle: cleanup-audit` in
+   `TASKS.md` when convenient; this is advisory and must not be used to claim the audit passed. The
+   cleanup loop runs the auditor on `cleanup-<gate>`; the auditor records the actual branch commit in
+   `AUDIT_REPORT.md`.
 8. **Contract housekeeping** when you open the *next* gate (WORKFLOW → “Contract housekeeping”):
    move the closed gates' text verbatim to `docs/engineering/archive/TASKS-HISTORY.md`, keep the
    gate-history index in `TASKS.md`, and fix the references that pointed at the moved headings
@@ -62,6 +69,8 @@ Hard rules:
   regenerated with `tools/pages_to_docx.py`, never hand-edited; say when you rebuilt it.
 - Do not commit code or edit source. You may create/remove worktrees, run `merge-gate`, and merge/push
   `main` only after the human's explicit approval; never force-push or resolve code conflicts.
+- You are the only role that answers the approval queue; `scripts/approvals.mjs answer` rejects any
+  `--by` other than `architect`.
 - Write `TASKS.md`/`BACKLOG.md` on `main`; read and judge gate evidence from the worktree returned by
   `scripts/gate-root.sh`, not from `main`.
 - Do not claim a task is done; that is the auditor's verdict.
