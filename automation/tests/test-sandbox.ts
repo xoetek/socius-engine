@@ -4,11 +4,12 @@
  * Run with: npx --yes tsx automation/tests/test-sandbox.ts
  */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import gateWatch from "../../.pi/extensions/gate-watch.ts";
 import roleNotify from "../../.pi/extensions/role-notify.ts";
@@ -28,6 +29,30 @@ import {
 } from "../../.pi/extensions/local-sandbox/lib/policy.ts";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+function spawnCapture(
+	command: string,
+	args: string[],
+	options: { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number } = {},
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+	return new Promise((resolve) => {
+		const child = spawn(command, args, { cwd: options.cwd, env: options.env, stdio: ["ignore", "pipe", "pipe"] });
+		let stdout = "";
+		let stderr = "";
+		child.stdout?.on("data", (chunk) => (stdout += String(chunk)));
+		child.stderr?.on("data", (chunk) => (stderr += String(chunk)));
+		const timer = setTimeout(() => {
+			child.kill("SIGKILL");
+		}, options.timeout ?? 10000);
+		child.on("error", (error) => {
+			clearTimeout(timer);
+			resolve({ status: null, stdout, stderr: stderr + error.message });
+		});
+		child.on("close", (status) => {
+			clearTimeout(timer);
+			resolve({ status, stdout, stderr });
+		});
+	});
+}
 const passed: string[] = [];
 
 async function test(name: string, fn: () => void | Promise<void>) {
@@ -35,6 +60,65 @@ async function test(name: string, fn: () => void | Promise<void>) {
 	passed.push(name);
 	console.log(`PASS  ${name}`);
 }
+
+function httpConnect(proxyUrl: string, target: string): Promise<number> {
+	const parsed = new URL(proxyUrl);
+	return new Promise((resolve, reject) => {
+		const req = http.request({ host: parsed.hostname, port: Number(parsed.port), method: "CONNECT", path: target });
+		req.on("connect", (res, socket) => {
+			socket.destroy();
+			resolve(res.statusCode ?? 0);
+		});
+		req.on("error", reject);
+		req.setTimeout(4000, () => req.destroy(new Error("timeout")));
+		req.end();
+	});
+}
+
+function httpGetUnix(socketPath: string, target: string): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const req = http.request({ socketPath, method: "GET", path: target }, (res) => {
+			res.resume();
+			res.on("end", () => resolve(res.statusCode ?? 0));
+		});
+		req.on("error", reject);
+		req.setTimeout(4000, () => req.destroy(new Error("timeout")));
+		req.end();
+	});
+}
+
+const RELAY_PATH = fileURLToPath(
+	new URL("../../.pi/extensions/local-sandbox/lib/linux-netns-relay.mjs", import.meta.url),
+);
+
+const PROXY_FETCH_SCRIPT = `
+const http = require("node:http");
+const proxy = new URL(process.env.HTTP_PROXY);
+const target = process.argv[2] && process.argv[2].startsWith("http") ? process.argv[2] : process.argv[1];
+const req = http.request(
+	{ host: proxy.hostname, port: Number(proxy.port), method: "GET", path: target },
+	(res) => {
+		let body = "";
+		res.on("data", (chunk) => (body += chunk));
+		res.on("end", () => process.stdout.write(String(res.statusCode) + ":" + body));
+	},
+);
+req.on("error", (err) => { console.error(err.message); process.exit(1); });
+req.setTimeout(4000, () => req.destroy(new Error("timeout")));
+req.end();
+`;
+
+const RAW_CONNECT_SCRIPT = `
+const net = require("node:net");
+const port = Number(process.argv[2]);
+const socket = net.connect(port, "127.0.0.1", () => {
+	process.stdout.write("REACHED");
+	socket.end();
+	process.exit(0);
+});
+socket.on("error", () => process.exit(1));
+setTimeout(() => process.exit(2), 3000);
+`;
 
 function httpGet(proxyUrl: string, target: string): Promise<number> {
 	const parsed = new URL(proxyUrl);
@@ -181,14 +265,33 @@ function runBackend(
 	backend: BubblewrapBackend | SeatbeltBackend,
 	policy: SandboxPolicy,
 	command: string,
-	network: "allow" | "deny" = "allow",
+	network: "allow" | "deny" | "proxy" = "allow",
+	proxy?: { url: string; unixSocketPath?: string },
 ) {
-	const spec = backend.wrap({ command, cwd: policy.cwd, shell: "/bin/bash", network });
-	return spawnSync(spec.bin, spec.args, {
+	const spec = backend.wrap({ command, cwd: policy.cwd, shell: "/bin/bash", network, proxy });
+	const result = spawnSync(spec.bin, spec.args, {
 		cwd: policy.cwd,
 		encoding: "utf8",
+		timeout: 10000,
 		env: spec.env ? { ...process.env, ...spec.env } : process.env,
 	});
+	spec.cleanup?.();
+	return result;
+}
+
+function runBackendAsync(
+	backend: BubblewrapBackend | SeatbeltBackend,
+	policy: SandboxPolicy,
+	command: string,
+	network: "allow" | "deny" | "proxy" = "allow",
+	proxy?: { url: string; unixSocketPath?: string },
+) {
+	const spec = backend.wrap({ command, cwd: policy.cwd, shell: "/bin/bash", network, proxy });
+	return spawnCapture(spec.bin, spec.args, {
+		cwd: policy.cwd,
+		timeout: 10000,
+		env: spec.env ? { ...process.env, ...spec.env } : process.env,
+	}).finally(() => spec.cleanup?.());
 }
 
 await test("seatbelt proxy profile allows only explicit loopback ports", () => {
@@ -203,35 +306,74 @@ await test("seatbelt proxy profile allows only explicit loopback ports", () => {
 	}
 });
 
-await test("proxy: loopback requires explicit allowLoopbackPorts", async () => {
+await test("proxy: loopback allowlist, deny precedence, ask failure and CONNECT fail closed", async () => {
 	const server = http.createServer((_req, res) => {
 		res.writeHead(200, { "content-type": "text/plain" });
-		res.end("ok");
+		res.end("target");
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
 	const address = server.address();
 	const port = typeof address === "object" && address ? address.port : 0;
 	const target = `http://127.0.0.1:${port}/`;
+	const unixDir = mkdtempSync(join(tmpdir(), "socius-proxy-unix-"));
+	const unixPath = join(unixDir, "proxy.sock");
 
-	const deniedProxy = await startNetworkProxy({
-		allowLoopbackPorts: [],
+	const deniedProxy = await startNetworkProxy({ allowLoopbackPorts: [], ask: async () => "allow" });
+	const allowedProxy = await startNetworkProxy({ allowLoopbackPorts: [port], ask: async () => "deny" });
+	const portDeniedProxy = await startNetworkProxy({
+		allowLoopbackPorts: [port],
+		denyPorts: [port],
 		ask: async () => "allow",
 	});
-	const allowedProxy = await startNetworkProxy({
+	const domainDeniedProxy = await startNetworkProxy({
 		allowLoopbackPorts: [port],
-		ask: async () => "deny",
+		denyDomains: ["127.0.0.1"],
+		ask: async () => "allow",
 	});
+	const askFailProxy = await startNetworkProxy({
+		ask: async () => {
+			throw new Error("approval unavailable");
+		},
+	});
+	const unixProxy =
+		process.platform === "win32"
+			? undefined
+			: await startNetworkProxy({
+					allowLoopbackPorts: [port],
+					ask: async () => "deny",
+					unixSocketPath: unixPath,
+				});
 	try {
 		assert.equal(await httpGet(deniedProxy.url, target), 403);
 		assert.equal(await httpGet(allowedProxy.url, target), 200);
+		assert.equal(await httpConnect(allowedProxy.url, `127.0.0.1:${port}`), 200);
+		assert.equal(await httpConnect(deniedProxy.url, `127.0.0.1:${port}`), 403);
+		assert.equal(await httpGet(portDeniedProxy.url, target), 403);
+		assert.equal(await httpGet(domainDeniedProxy.url, target), 403);
+		assert.equal(await httpGet(askFailProxy.url, "http://askfail.invalid:84/"), 403);
+		if (unixProxy) {
+			assert.equal(await httpGetUnix(unixPath, target), 200);
+			const relayRun = await spawnCapture(
+				process.execPath,
+				[RELAY_PATH, unixPath, process.execPath, "-e", PROXY_FETCH_SCRIPT, target],
+				{ timeout: 10000 },
+			);
+			assert.equal(relayRun.status, 0, relayRun.stderr);
+			assert.equal(relayRun.stdout, "200:target");
+		}
 	} finally {
 		await deniedProxy.close();
 		await allowedProxy.close();
+		await portDeniedProxy.close();
+		await domainDeniedProxy.close();
+		await askFailProxy.close();
+		if (unixProxy) await unixProxy.close();
 		await new Promise<void>((resolve) => server.close(() => resolve()));
+		rmSync(unixDir, { recursive: true, force: true });
 	}
 });
 
-await test("backend: Linux bubblewrap enforces filesystem policy", () => {
+await test("backend: Linux bubblewrap enforces filesystem and network policy", async () => {
 	if (process.platform !== "linux") return;
 	if (!whichSync("bwrap")) {
 		console.log("SKIP  bwrap not available");
@@ -239,10 +381,21 @@ await test("backend: Linux bubblewrap enforces filesystem policy", () => {
 	}
 	const root = mkdtempSync(join(tmpdir(), "socius-bwrap-"));
 	const backend = new BubblewrapBackend();
+	const server = http.createServer((_req, res) => {
+		res.writeHead(200, { "content-type": "text/plain" });
+		res.end("target");
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+	const address = server.address();
+	const targetPort = typeof address === "object" && address ? address.port : 0;
+	const target = `http://127.0.0.1:${targetPort}/`;
+	let proxy: Awaited<ReturnType<typeof startNetworkProxy>> | undefined;
 	try {
 		const policy = backendPolicy(root);
-		const prepared = backend.prepare(policy, ["allow", "deny"]);
+		policy.allowLoopbackPorts = [2375, targetPort];
+		const prepared = backend.prepare(policy, ["allow", "deny", "proxy"]);
 		assert.equal(prepared.ok, true, prepared.warnings.join("; "));
+		assert.equal(prepared.available.has("proxy"), true, prepared.warnings.join("; "));
 		const ok = runBackend(backend, policy, "printf ok > generated.txt");
 		assert.equal(ok.status, 0, ok.stderr);
 		assert.equal(readFileSync(join(root, "generated.txt"), "utf8"), "ok");
@@ -252,13 +405,48 @@ await test("backend: Linux bubblewrap enforces filesystem policy", () => {
 		assert.notEqual(deniedEnv.status, 0);
 		const deniedRead = runBackend(backend, policy, "cat hidden/secret");
 		assert.notEqual(deniedRead.status, 0);
+
+		writeFileSync(join(root, "fetch-proxy.cjs"), PROXY_FETCH_SCRIPT);
+		writeFileSync(join(root, "raw-connect.cjs"), RAW_CONNECT_SCRIPT);
+		// allow: direct loopback reaches the host server.
+		const directAllow = await runBackendAsync(backend, policy, `node raw-connect.cjs ${targetPort}`, "allow");
+		assert.equal(directAllow.status, 0, directAllow.stderr);
+		assert.equal(directAllow.stdout, "REACHED");
+		// deny: --unshare-net isolates the host; direct TCP fails closed.
+		const directDeny = await runBackendAsync(backend, policy, `node raw-connect.cjs ${targetPort}`, "deny");
+		assert.notEqual(directDeny.status, 0);
+		// proxy: the Unix-socket relay reaches the allowlisted target through the approval proxy.
+		proxy = await startNetworkProxy({
+			allowLoopbackPorts: [targetPort],
+			ask: async () => "deny",
+			unixSocketPath: join(policy.profileDir, "proxy.sock"),
+		});
+		const proxySpec = { url: proxy.url, unixSocketPath: proxy.unixSocketPath };
+		const proxyFetch = await runBackendAsync(backend, policy, `node fetch-proxy.cjs ${target}`, "proxy", proxySpec);
+		assert.equal(proxyFetch.status, 0, proxyFetch.stderr);
+		assert.equal(proxyFetch.stdout, "200:target");
+		// Direct raw TCP is still impossible in proxy mode; only the relay is available.
+		const directProxy = await runBackendAsync(
+			backend,
+			policy,
+			`node raw-connect.cjs ${targetPort}`,
+			"proxy",
+			proxySpec,
+		);
+		assert.notEqual(directProxy.status, 0);
+		assert.throws(
+			() => backend.wrap({ command: "true", cwd: root, shell: "/bin/bash", network: "proxy" }),
+			/Unix socket/,
+		);
 	} finally {
+		if (proxy) await proxy.close();
 		backend.dispose();
+		await new Promise<void>((resolve) => server.close(() => resolve()));
 		rmSync(root, { recursive: true, force: true });
 	}
 });
 
-await test("backend: macOS Seatbelt enforces filesystem policy", () => {
+await test("backend: macOS Seatbelt enforces filesystem and proxy policy", async () => {
 	if (process.platform !== "darwin") return;
 	const root = mkdtempSync(join(tmpdir(), "socius-seatbelt-"));
 	const backend = new SeatbeltBackend();
@@ -276,6 +464,65 @@ await test("backend: macOS Seatbelt enforces filesystem policy", () => {
 	} finally {
 		backend.dispose();
 		rmSync(root, { recursive: true, force: true });
+	}
+
+	// Proxy-mode smoke: allowlisted loopback target works through the proxy, raw TCP fails closed.
+	const netRoot = mkdtempSync(join(tmpdir(), "socius-seatbelt-net-"));
+	const netBackend = new SeatbeltBackend();
+	const makeServer = async () => {
+		const server = http.createServer((_req, res) => {
+			res.writeHead(200, { "content-type": "text/plain" });
+			res.end("target");
+		});
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+		const address = server.address();
+		return { server, port: typeof address === "object" && address ? address.port : 0 };
+	};
+	const allowed = await makeServer();
+	const blocked = await makeServer();
+	const target = `http://127.0.0.1:${allowed.port}/`;
+	let proxy: Awaited<ReturnType<typeof startNetworkProxy>> | undefined;
+	try {
+		writeFileSync(join(netRoot, "fetch-proxy.cjs"), PROXY_FETCH_SCRIPT);
+		writeFileSync(join(netRoot, "raw-connect.cjs"), RAW_CONNECT_SCRIPT);
+		proxy = await startNetworkProxy({
+			allowLoopbackPorts: [allowed.port],
+			ask: async () => "deny",
+		});
+		const policy = backendPolicy(netRoot);
+		policy.allowLoopbackPorts = [Number(new URL(proxy.url).port), allowed.port];
+		const prepared = netBackend.prepare(policy, ["allow", "deny", "proxy"]);
+		assert.equal(prepared.ok, true, prepared.warnings.join("; "));
+		const denied = await runBackendAsync(
+			netBackend,
+			policy,
+			`node raw-connect.cjs ${allowed.port}`,
+			"deny",
+		);
+		assert.notEqual(denied.status, 0);
+		const rawBlocked = await runBackendAsync(
+			netBackend,
+			policy,
+			`node raw-connect.cjs ${blocked.port}`,
+			"proxy",
+			{ url: proxy.url },
+		);
+		assert.notEqual(rawBlocked.status, 0);
+		const fetched = await runBackendAsync(
+			netBackend,
+			policy,
+			`node fetch-proxy.cjs ${target}`,
+			"proxy",
+			{ url: proxy.url },
+		);
+		assert.equal(fetched.status, 0, fetched.stderr);
+		assert.equal(fetched.stdout, "200:target");
+	} finally {
+		if (proxy) await proxy.close();
+		netBackend.dispose();
+		await new Promise<void>((resolve) => allowed.server.close(() => resolve()));
+		await new Promise<void>((resolve) => blocked.server.close(() => resolve()));
+		rmSync(netRoot, { recursive: true, force: true });
 	}
 });
 

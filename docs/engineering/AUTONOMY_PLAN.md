@@ -35,9 +35,11 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [ ] **Real-`pi` end-to-end validation**: run the architect session, start `/run-gate` detached,
   keep conversing, verify `gate-watch.ts` status bar/wake-up on actionable events, approval pause →
   answer → resume, pause/stop, and merge-ready stop with real role sessions.
-- [~] **Cross-platform sandbox/network CI matrix**: workflow-scripts matrix now runs policy/proxy +
-  `gate-watch` tests on Ubuntu/macOS/Windows and Linux/macOS backend filesystem smoke tests; exercise
-  full `ask`/proxy relay/fail-closed/loopback/network namespace cases still open.
+- [x] **Cross-platform sandbox/network CI matrix**: workflow-scripts matrix runs policy/proxy +
+  `gate-watch` tests on Ubuntu/macOS/Windows; backend smoke tests cover Linux bwrap filesystem +
+  `--unshare-net` / proxy Unix-socket relay / raw-TCP fail-closed and macOS Seatbelt filesystem +
+  proxy-allowlist/raw-TCP fail-closed. Proxy unit tests cover loopback allowlist, deny precedence,
+  ask failure, CONNECT, session cache and Unix-socket relay.
 - [~] **Extension tests and typecheck**: `automation/tests/test-workflow.sh` covers worktree env/safe
   loader/sandbox-config/conductor; `automation/tests/test-sandbox.ts` (CI via `npx tsx`) covers
   `local-sandbox/lib/policy.ts`, proxy allow/deny/prompt caching, Linux bwrap/macOS Seatbelt filesystem
@@ -148,15 +150,16 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 > See the **Pre-work gate** above for the security/network hardening items that must be green before
 > project work starts (CI matrix, headless approvals, `envDeny`/`denyRead`, loopback narrowing, threat model).
 
-- [ ] **Linux**: exercise and test the bubblewrap backend on a real Linux host:
-  - read/write/denyRead/denyWrite, symlinks, temp dir, `--unshare-net`, `/proc`, proxy mode relay.
+- [~] **Linux**: exercise and test the bubblewrap backend on a real Linux host:
+  - read/write/denyRead/denyWrite, `--unshare-net`, `/proc`, proxy mode relay and raw-TCP fail-closed
+    covered in `test-sandbox.ts`; symlink/temp-dir edge cases still open.
 - [~] **Windows**:
   - keep native Windows at layer-2-only + explicitly unconfined shell (documented);
   - autonomous runner now refuses native Windows without usable WSL2/bwrap unless
     `--allow-unsandboxed`/`PI_ALLOW_UNSANDBOXED=1` is passed; `preflight --autonomy` matches;
   - still verify WSL2 re-exec end-to-end (pi, uv, bwrap, Docker, auth) on a real Windows+WSL host.
 - [ ] **macOS**: keep Seatbelt verification and add regression coverage for the vendored policy code.
-- [ ] Automate `/sandbox test` equivalent in preflight and CI.
+- [x] Automate `/sandbox test` equivalent in preflight and CI (`test-sandbox.ts` policy/proxy/backend tests in `make test-sandbox`).
 - [ ] Add unit tests for `lib/policy.ts` (POSIX/Windows paths, globs, symlinks, case sensitivity,
   project config walk-up).
 - [x] Make provider allowlist portable instead of hardcoding only `api.deepseek.com`;
@@ -165,7 +168,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [~] Add platform CI matrix: workflow-script matrix (macOS/Ubuntu/Windows) done; sandbox backend matrix
   (bwrap + userns, layer-2 smoke, WSL2 if available) still open.
 - [x] Detect duplicate extension copies and warn/fail (`preflight.sh`, strict under `--autonomy`).
-- [ ] Verify proxy mode fail-closed behavior for SSH/raw TCP and document remaining limits.
+- [x] Verify proxy mode fail-closed behavior for SSH/raw TCP and document remaining limits (`test-sandbox.ts` raw-TCP deny/proxy tests; README threat model/limits).
 
 ## Phase 6 — cross-platform notifications
 
