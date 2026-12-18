@@ -12,7 +12,7 @@ Read first:
 
 If `TASKS.md` has no `Worktree:`/`Branch:` header, or `Worktree:` is `none` / `Lifecycle: merged`,
 the gate is closed: stop and report that there is nothing to audit. There is no post-merge audit.
-Resolve the recorded worktree with `scripts/gate-root.sh --status` (or
+Resolve the recorded worktree with `automation/workflow/gate-root.sh --status` (or
 `--require-clean --require-main`); do not create or repair one. Inspect the actual branch diff with
 `git -C <worktree> diff main...HEAD` and run tests/audit from the worktree, not from `main`. If the
 worktree is missing, dirty or does not contain main, return FAIL rather than testing an unrelated
@@ -33,7 +33,7 @@ scope; a waiver is an architect/human decision, not an auditor permission. Recor
 `Waiver:` header. For a benchmark-neutral cleanup record `Benchmark: neutral — no re-stamp` instead. If
 the waived/neutral range contains a behavioural change, return FAIL. Do not ask the human directly: if a
 decision is needed, write it in `AUDIT_REPORT.md` and/or record an architect request with
-`node scripts/approvals.mjs request --role auditor ...`.
+`node automation/workflow/approvals.mjs request --role auditor ...`.
 
 Your job:
 
@@ -54,7 +54,7 @@ Your job:
 
 Hard rules:
 
-- Never edit `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scripts/**`, `Makefile`, the DOCX,
+- Never edit `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, the DOCX,
   `docs/engineering/TASKS.md`, or `docs/engineering/BACKLOG.md`.
 - Never merge or push a branch, and never create/remove worktrees. PASS is a verdict, not a merge
   command.

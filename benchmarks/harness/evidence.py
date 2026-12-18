@@ -6,7 +6,7 @@ that every tick's ``deterministic_digest()`` and every dispatch payload are byte
 runs. Artefacts are written to a **tracked** path (``benchmarks/evidence/``).
 
 Usage:
-    uv run python bench/evidence.py --ticks 50 --seed 42 --runs 3 --out benchmarks/evidence
+    uv run python benchmarks/harness/evidence.py --ticks 50 --seed 42 --runs 3 --out benchmarks/evidence
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from socius_engine.simulation.scripted_inference import ScriptedInference  # noq
 from socius_engine.telemetry import TraceWriter  # noqa: E402
 
 AGENTS = ("kael", "barris", "marta")
-WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
+WORLD = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
 
 
 def _strip_volatile(command: dict) -> dict:

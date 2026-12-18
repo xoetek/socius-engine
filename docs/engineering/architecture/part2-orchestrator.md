@@ -579,7 +579,7 @@ Tick trace JSONL (`traces/{session_id}/{tick_id:06d}.jsonl`): one line per stage
 
 Prometheus: `tick_duration_ms{tick_status}` (h, buckets 100…10000), `stage_duration_ms{stage}` (incl. `activate`, `batch`), `ttft_ms{model_id}` (buckets 100,250,500,750,1000,1500,3000), `completion_tokens`, `context_tokens{agent_id}` (h), `validation_failures_total{stage,code}`, `retries_total{code,reason}`, `fallback_total{code}`, `cypher_leak_total`, `tick_failures_total{reason}`, `dispatch_delivery_total{status}`, `event_queue_depth`, `graph_tx_duration_ms{op}`, `degraded_ticks_total`, `degraded_turns_total{reason}`, `activation_ratio{state}` (gauge), `activation_score` (h), `batch_size` (h), `batch_efficiency_ratio` (useful tokens / batch wall-second), `batch_partial_failures_total`, `queue_wait_ms{stage}`, `conflicts_total{type,policy}`, `deferred_turns_total`. Alerts: `ttft_p95 > 1500` for 5 min (`WN_01`), `cypher_leak_total > 0`, `degraded_ratio > 0.2`, `deferred_ratio > 0.3`, `batch_efficiency_ratio < 0.5`, `conflicts_total{policy="REGENERATE"}` rate spike.
 
-Redaction: a structlog processor masks keys matching `password|token|authorization|api_key|secret`, truncates strings > 2 KB, and in `prod` replaces raw dialogue with `sha256[:12]` unless `SOCIUS_LOG_DIALOGUE=true`. Prompts are logged as `prompt_hash`; raw completions only when `SOCIUS_LOG_RAW_OUTPUT=1` (bench/test).
+Redaction: a structlog processor masks keys matching `password|token|authorization|api_key|secret`, truncates strings > 2 KB, and in `prod` replaces raw dialogue with `sha256[:12]` unless `SOCIUS_LOG_DIALOGUE=true`. Prompts are logged as `prompt_hash`; raw completions only when `SOCIUS_LOG_RAW_OUTPUT=1` (benchmarks/harness/test).
 
 ### 11. Testing
 

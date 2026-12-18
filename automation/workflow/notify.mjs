@@ -4,7 +4,7 @@
  *
  * Used by:
  *   - .pi/extensions/role-notify.ts (role finished)
- *   - scripts/gate-loop.sh / conductor events (approval needed, verdict, merge-ready)
+ *   - automation/workflow/gate-loop.sh / conductor events (approval needed, verdict, merge-ready)
  *
  * Best-effort by design: notification failures must never affect the session or loop.
  *

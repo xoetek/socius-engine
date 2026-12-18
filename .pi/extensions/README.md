@@ -10,7 +10,7 @@ trust is recorded per path in `~/.pi/agent/trust.json` and **walks up**, so a se
 |---|---|
 | `local-sandbox/` | OS-agnostic sandbox: kernel layer (Seatbelt on macOS, bubblewrap on Linux) for `bash` + a `CONNECT` proxy with per-destination approval, plus a path policy for the non-shell tools on every platform (`local-sandbox/README.md`). Vendored here so the policy code is versioned with the repo instead of living only in `~/.pi/agent/extensions`. |
 | `subagents/` | the `subagent` tool (`single` / `parallel` / `chain`) used by the implementer for read-only domain reviews. |
-| `role-notify.ts` | UI + cross-platform OS notification when a role finishes (uses `scripts/notify.mjs`: macOS notifier/osascript, Linux `notify-send`, Windows PowerShell balloon, plus terminal OSC). |
+| `role-notify.ts` | UI + cross-platform OS notification when a role finishes (uses `automation/workflow/notify.mjs`: macOS notifier/osascript, Linux `notify-send`, Windows PowerShell balloon, plus terminal OSC). |
 
 ## The one local patch
 
@@ -42,13 +42,13 @@ Bash backend and are **not** confined, and `network.mode` cannot be enforced; st
 both say so. Set `"requireKernelSandbox": true` if you would rather have shell commands refused.
 
 For a real kernel/network boundary on Windows, run pi inside WSL2 (where the Linux backend applies) or
-a container/VM. `scripts/role.sh` now re-execs into WSL2 automatically when a usable distro exists;
+a container/VM. `automation/workflow/role.sh` now re-execs into WSL2 automatically when a usable distro exists;
 `SOCIUS_ROLE_HOST=windows` opts out. On Linux, install `bubblewrap` and make sure unprivileged user
 namespaces are enabled; the startup probe reports layer 1 OFF if either is missing.
 
 The **rest of the repo is macOS-flavoured too**, and that matters more than the extensions: `.runtime/`
-holds macOS `uv`/CPython binaries, `scripts/*.sh` are bash and symlink-based, and `make` is assumed.
-On Windows use **WSL2** (everything works as-is, including `scripts/worktree.sh` and `make`) or native
+holds macOS `uv`/CPython binaries, `automation/**/*.sh` are bash and symlink-based, and `make` is assumed.
+On Windows use **WSL2** (everything works as-is, including `automation/workflow/worktree.sh` and `make`) or native
 Windows with Git Bash + a system `uv` on `PATH` (the `Makefile` prefers it over `.runtime/bin/uv`) and
 expect to skip `.runtime`-specific steps. Neo4j and Docker are unaffected — they are containers either way.
 

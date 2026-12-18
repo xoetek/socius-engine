@@ -24,8 +24,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from bench.metrics import Utterance, utterances_from_reports
-from bench.review_sample import (
+from benchmarks.harness.metrics import Utterance, utterances_from_reports
+from benchmarks.harness.review_sample import (
     DEFAULT_ARMS,
     DEFAULT_ROWS_PER_ARM,
     DEFAULT_SEED,
@@ -35,12 +35,12 @@ from bench.review_sample import (
     sample_pairs,
     utterances_from_trace,
 )
-from bench.trace_lookup import DEFAULT_ARM_DIRS
+from benchmarks.harness.trace_lookup import DEFAULT_ARM_DIRS
 
 from socius_engine.domain import DispatchCommand, SpeakTo, TickReport
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "bench" / "review_sample.py"
+SCRIPT = ROOT / "benchmarks" / "harness" / "review_sample.py"
 
 QUESTION_A = "does the candidate respond to the previous line?"
 QUESTION_B = (

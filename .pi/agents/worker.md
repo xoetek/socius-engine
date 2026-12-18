@@ -15,8 +15,8 @@ Do not modify files. Read only enough to identify the correct project subagent:
 | orchestrator/context/validation/tick/CLI | `impl-orchestrator` |
 | inference/provider/config | `impl-inference` |
 | simulation/world fixtures | `impl-simulation` |
-| bench/evidence/scale/external pilot | `impl-bench` |
-| tools/scripts/CI/Makefile | `impl-tooling` |
+| benchmark harness/evidence/scale/external pilot | `impl-bench` |
+| tools/automation/CI/Makefile | `impl-tooling` |
 | docs/thesis/conversion | `impl-docs` |
 
 Return a short routing recommendation to the implementer. Do not edit source, tests, docs or

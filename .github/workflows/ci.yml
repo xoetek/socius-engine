@@ -48,7 +48,7 @@ jobs:
       - run: uv run pytest tests/concurrency -q
 
   workflow-scripts:
-    # Cross-platform self-test for scripts/gate-loop.sh, approvals.mjs, notify.mjs and
+    # Cross-platform self-test for automation/workflow/gate-loop.sh, approvals.mjs, notify.mjs and
     # check-role-scope.sh using a throwaway repo with a fake role runner.
     strategy:
       fail-fast: false
@@ -60,7 +60,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - run: bash scripts/test-workflow.sh
+      - run: bash automation/tests/test-workflow.sh
 
   audit:
     runs-on: ubuntu-latest

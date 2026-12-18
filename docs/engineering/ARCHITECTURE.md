@@ -136,8 +136,8 @@ Priority column is the plan's assumption where the draft table is ambiguous; con
 | WF_10 | `MemorySynthesizer` | `tests/unit/test_synthesizer.py` | M5 |
 | WN_06 | activation + batching | `tests/scale/test_throughput.py` | M6 |
 | WN_07 | seeds, trace, audit | `tests/e2e/test_replay.py` | M2, M7 |
-| WN_01 | `inference/`, `batching.py`, `telemetry/` | `bench/ttft.py`, CI bench job | M4, M6 |
-| WN_02 | quantization config, VRAM budget table (C §3.3) | `bench/vram.py` | M4 |
+| WN_01 | `inference/`, `batching.py`, `telemetry/` | `benchmarks/harness/ttft.py`, CI bench job | M4, M6 |
+| WN_02 | quantization config, VRAM budget table (C §3.3) | `benchmarks/harness/vram.py` | M4 |
 | WN_03 | visibility filter, `ConsistencyChecker` | false-match matrix | M8 |
 | WN_04 | `graph/budget.py`, `ContextBuilder` | budget assertions + truncation tests | M5 |
 | WN_05 | provider profiles, compose | offline run + per-role provider-swap test | M9 |
@@ -422,7 +422,7 @@ Schedule assumes one developer, ~20 h/week, 10 weeks. Detail, per-file deliverab
 | Concurrency | races, leases, duplicates, stale versions, crash/restart | pytest-repeat × 20, `socius conflict-test` | 0 anomalies |
 | E2E (mock LLM) | 50-tick deterministic run, replay checksum | recorded fixtures | byte-identical × 3 |
 | Scale | 50/200/1 000 agents, 10/100 passes | `socius run --profile scale` | targets in D §4.5 |
-| Performance | TTFT percentiles, batch efficiency, VRAM | `bench/ttft.py` | p95 ≤ 1 500 ms |
+| Performance | TTFT percentiles, batch efficiency, VRAM | `benchmarks/harness/ttft.py` | p95 ≤ 1 500 ms |
 | Consistency | invariants, belief/truth, visibility leakage, duplicates | `ConsistencyChecker` | 0 violations |
 
 CI jobs: `lint`, `typecheck`, `unit+contract`, `integration` (Neo4j service), `e2e-mock`, nightly `bench` and `scale-smoke` with artifacts. Coverage gates 60 % overall / 80 % core.

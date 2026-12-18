@@ -10,7 +10,7 @@ Read `docs/engineering/WORKFLOW.md` and the active `docs/engineering/TASKS.md` b
 
 - `src/socius_engine/inference/**`
 - `src/socius_engine/config/**` when the task explicitly touches settings
-- `bench/external_pilot.py` and external-provider tests only when named in the task
+- `benchmarks/harness/external_pilot.py` and external-provider tests only when named in the task
 - corresponding tests under `tests/unit`, `tests/contract`, `tests/integration`
 
 Rules:

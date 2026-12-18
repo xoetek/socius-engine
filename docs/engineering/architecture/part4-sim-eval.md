@@ -333,7 +333,7 @@ Pyramid: ~60 % unit (pure domain, validators, retriever query builders), ~20 % i
 | Fake inference / golden traces | `respx` + fixtures in `tests/fixtures/llm/`, `tests/golden/*.jsonl` | malformed/truncated/wrong-entity outputs; replay reproduces identical `checksum` and decision sequence; batch invariance |
 | Property-based | hypothesis strategies over graph mutations | *no reachable state* has an agent in two locations, a dangling `target_id`, a non-monotonic tick, or a lost `version` increment |
 | E2E | `socius run --profile ci-mock --model mock --ticks 50` | exit `0`, `consistency.json` empty, `concurrency.json` all-pass, checksum stable across 3 runs |
-| Performance | `bench/ttft.py` + `socius run --profile scale-200` | TTFT p50/p95 over 200 warm turns, context-token percentiles, agents/s |
+| Performance | `benchmarks/harness/ttft.py` + `socius run --profile scale-200` | TTFT p50/p95 over 200 warm turns, context-token percentiles, agents/s |
 
 ```python
 # tests/integration/conftest.py
@@ -386,7 +386,7 @@ jobs:
       { run: "docker compose up -d neo4j llama-cpp && ./scripts/wait_healthy.sh" },
       { run: "uv run socius run --profile scale --ticks 100 --seed 42 --out traces/scale-42 --json" },
       { run: "uv run socius bench --scenarios demo,scale-200 --configs graphrag,vector,full --seeds 1,2,3,4,5 --out benchmarks/results" },
-      { run: "uv run python bench/aggregate.py benchmarks/results --csv benchmarks/results/summary.csv --plots" },
+      { run: "uv run python benchmarks/harness/aggregate.py benchmarks/results --csv benchmarks/results/summary.csv --plots" },
       { uses: actions/upload-artifact@v4, with: { name: bench-results, path: benchmarks/ } }]
 ```
 
@@ -404,7 +404,7 @@ repos:
 ```
 
 ### 4.7 Benchmark & experiment protocol
-**Configurations (independent variable).** (1) `graphrag` — the system under test. (2) `vector` — Vector RAG baseline: same prompt skeleton, context from top-k=8 chunks in Chroma (or FAISS) using `sentence-transformers/all-MiniLM-L6-v2`, same `max_context_tokens`. (3) `full` — full-context baseline: all facts plus complete dialogue history, truncated at the model's window. That is the whole comparison: **5 seeds × 3 configs × 2 horizons `{50, 200}` = 30 runs** (~2 500 turns at 50 ticks, ~10 000 at 200), plus one discarded warm-up per config. Baseline code lives in `bench/baselines/` and reuses `ContextBuilder`'s budget accounting so token counts are comparable. **No fine-tuning in this delivery**: `graphrag-qlora` and part 3's SFT/QLoRA pipeline (§3.7–3.8, `WF_07`) are deferred; the model is the base instruct weights + GBNF grammar, which also keeps the comparison about retrieval rather than about weights.
+**Configurations (independent variable).** (1) `graphrag` — the system under test. (2) `vector` — Vector RAG baseline: same prompt skeleton, context from top-k=8 chunks in Chroma (or FAISS) using `sentence-transformers/all-MiniLM-L6-v2`, same `max_context_tokens`. (3) `full` — full-context baseline: all facts plus complete dialogue history, truncated at the model's window. That is the whole comparison: **5 seeds × 3 configs × 2 horizons `{50, 200}` = 30 runs** (~2 500 turns at 50 ticks, ~10 000 at 200), plus one discarded warm-up per config. Baseline code lives in `benchmarks/harness/baselines/` and reuses `ContextBuilder`'s budget accounting so token counts are comparable. **No fine-tuning in this delivery**: `graphrag-qlora` and part 3's SFT/QLoRA pipeline (§3.7–3.8, `WF_07`) are deferred; the model is the base instruct weights + GBNF grammar, which also keeps the comparison about retrieval rather than about weights.
 
 **Configuration ablations (one factor off, `scale-200`, 100 ticks, 5 seeds = 15 runs).**
 
@@ -440,7 +440,7 @@ repos:
 
 All API spend is **$0** by construction (WN_05); the electricity column is an estimate to be recomputed from measured wall clock and the PSU rating, not measured. Token counts come from the tokenizer, not from the provider bill.
 
-**Recording.** `benchmarks/results/<config>/<scenario>-<seed>.jsonl` (turn-level), `benchmarks/results/summary.csv` with columns `config,scenario,horizon,seed,agents,cognitive_ratio,batch_size,ttft_p50_ms,ttft_p95_ms,queue_wait_p95_ms,tokens_in_mean,tokens_out_mean,ctx_tokens_mean,false_match_rate,schema_fail_rate,semantic_violation_rate,halluc_entity_rate,task_completion,blocked_attempts,degraded_turns,agents_per_s,checksum`. `bench/aggregate.py` emits CSV + matplotlib figures into `benchmarks/figures/`.
+**Recording.** `benchmarks/results/<config>/<scenario>-<seed>.jsonl` (turn-level), `benchmarks/results/summary.csv` with columns `config,scenario,horizon,seed,agents,cognitive_ratio,batch_size,ttft_p50_ms,ttft_p95_ms,queue_wait_p95_ms,tokens_in_mean,tokens_out_mean,ctx_tokens_mean,false_match_rate,schema_fail_rate,semantic_violation_rate,halluc_entity_rate,task_completion,blocked_attempts,degraded_turns,agents_per_s,checksum`. `benchmarks/harness/aggregate.py` emits CSV + matplotlib figures into `benchmarks/figures/`.
 
 **Thesis artifacts.** Table: *Baseline comparison — mean ± CI per metric per config at 50 and 200 ticks.* Table: *Latency distribution (p50/p95/p99) per config* (WN_01). Table: *Integrity audit — schema failures, semantic violations, hallucinated entities, false matches, blocked corruption attempts* (WF_01/WF_03/WN_03). Table: *Ablations — activation / batching / grammar on vs off.* Table: *Cost and throughput model* (above). Figure: context-token growth vs tick, three configs (WN_04). Figure: TTFT over tick index with the 1500 ms line. Figure: task-completion curves. Figure: throughput vs activation ratio at N=1000. Figure: annotated `socius view` capture showing injected context next to the decision (WF_02/WF_03; optional browser screenshot as a secondary illustration). Figure: hardware/deployment diagram (WN_05).
 
@@ -505,7 +505,7 @@ socius-engine/
 ├── migrations/ V001_constraints.cypher  V002_indexes.cypher  V003_schema_guards.cypher
 ├── infra/      docker/neo4j.conf  docker/llama-entrypoint.sh  grafana/
 ├── ui/         src/{screens,components,state,api,lib}, tests/e2e/smoke.spec.ts   # optional, 4.4
-├── bench/      ttft.py  run_matrix.py  ablation.py  cost_model.py  aggregate.py  baselines/
+├── benchmarks/harness/      ttft.py  run_matrix.py  ablation.py  cost_model.py  aggregate.py  baselines/
 ├── benchmarks/ results/ (committed summary.csv, figures)  README.md
 ├── scripts/    check_banned_apis.sh  wait_healthy.sh  export_thesis_assets.py
 ├── Makefile  docker-compose.yml  pyproject.toml  .env.example  .pre-commit-config.yaml
@@ -554,7 +554,7 @@ README sections: Overview (headless core + adapters) · Research question & scop
 | 6 | P4 | **M5 Turn cycle + context budget + System 2** | `ContextBuilder` budget enforcement, task FSM, `MemorySynthesizer` reflection on a graph slice | 20-tick real-model run; context ≤ 1200 tokens every turn (**WN_04**, **WF_02**) | ch. 4.6; Fig. 5.2 context growth; Tab. 5.2 tokens/turn |
 | 7 | P4/P5 | **M6 Scale: activation + batching** | `simulation/worldgen.py`, `routines.py`, `orchestrator/activation.py`, `inference/batching.py`, `scenarios/profiles.yaml` | `scale` × 100 passes unattended ≤ 30 min; batch invariance test green; degraded ratio < 5 % | ch. 4.7; Tab. 5.3 capacity/throughput; Fig. 5.3 throughput vs activation |
 | 8 | P5 | **M7 Reference environment + CLI evidence** | `ScriptedAdapter`, `scenarios/{demo,stress,heldout}`, `socius run/replay/gen-world/view`, artifact writer | deterministic 50-tick run, identical checksum ×3 (**WN_03**); `socius view` renders the run offline | ch. 5.4 reproducibility table; Fig. 5.4 annotated viewer capture |
-| 9 | P5 | **M8 ConsistencyChecker + benchmark matrix** | 12 checker rules + judge, `bench/baselines`, 30-run comparison + 15-run ablations, `aggregate.py`, cost model | full matrix unattended; summary CSV + figures + cost model generated; 0 errors on every passing run (**WF_01**, **WN_03**) | Tab. 5.4 baseline comparison; Tab. 5.5 ablations; Tab. 5.6 cost; Figs. 5.5–5.7 |
+| 9 | P5 | **M8 ConsistencyChecker + benchmark matrix** | 12 checker rules + judge, `benchmarks/harness/baselines`, 30-run comparison + 15-run ablations, `aggregate.py`, cost model | full matrix unattended; summary CSV + figures + cost model generated; 0 errors on every passing run (**WF_01**, **WN_03**) | Tab. 5.4 baseline comparison; Tab. 5.5 ablations; Tab. 5.6 cost; Figs. 5.5–5.7 |
 | 10 | all | **M9 Hardening, delivery, optional viewer** | CI hardening, docs, `export_thesis_assets.py`, offline rehearsal; **optional** V1–V4 viewer (4.4) if slack | CI green on all jobs; coverage ≥ 60 % (≥ 80 % core); run completes with network isolated (**WN_05**); viewer (if built) replays `demo-42` identically | ch. 5.5 scale results; ch. 5.6 threats & WN_05 deployment; appendix CLI reference |
 
 Dependency notes: M0→M1→M2→M3 is a hard chain (week 4 blocks the commit path); M4 depends on M2 (client interface) and blocks M5; M6 depends on M3 (routines write through the gatekeeper) and M4 (batching over the real client); M7 depends on M2+M6; M8 depends on M7 and M5; M9 depends on everything. Fine-tuning (part 3 §3.7–3.8) is **not** on this schedule: it is a documented follow-up, and M4/M8 are built so that a later adapter can be swapped in without touching the harness.

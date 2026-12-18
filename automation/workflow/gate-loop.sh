@@ -6,8 +6,8 @@
 # "merge-ready awaiting human approval".
 #
 # Usage:
-#   scripts/gate-loop.sh [options]
-#   scripts/gate-loop.sh status
+#   automation/workflow/gate-loop.sh [options]
+#   automation/workflow/gate-loop.sh status
 #
 # Options:
 #   --gate <id>          override the active gate from TASKS.md
@@ -26,7 +26,7 @@ set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
 script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
-# shellcheck source=scripts/_common.sh
+# shellcheck source=automation/workflow/_common.sh
 . "$script_dir/_common.sh"
 
 # Evidence headers use Markdown formatting; normalize all field reads in this script.
@@ -89,7 +89,7 @@ if [[ -z "$gate" ]]; then
 fi
 
 if [[ -z "$workdir" ]]; then
-  workdir="$("$root/scripts/gate-root.sh")" || exit 2
+  workdir="$("$root/automation/workflow/gate-root.sh")" || exit 2
 elif [[ -d "$workdir" ]]; then
   workdir="$(cd "$workdir" && pwd -P)"
 else
@@ -106,14 +106,14 @@ mode_label="feature"
 [[ "$cleanup_mode" == "1" ]] && mode_label="cleanup"
 
 approvals_cmd=()
-if command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/approvals.mjs" ]]; then
-  approvals_cmd=(node "$root/scripts/approvals.mjs")
+if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/approvals.mjs" ]]; then
+  approvals_cmd=(node "$root/automation/workflow/approvals.mjs")
 fi
 
 notify() {
   local title="$1" body="$2"
-  if [[ "$notify_enabled" == "1" ]] && command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/notify.mjs" ]]; then
-    node "$root/scripts/notify.mjs" --title "$title" --body "$body" >/dev/null 2>&1 || true
+  if [[ "$notify_enabled" == "1" ]] && command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/notify.mjs" ]]; then
+    node "$root/automation/workflow/notify.mjs" --title "$title" --body "$body" >/dev/null 2>&1 || true
   fi
 }
 
@@ -286,7 +286,7 @@ while true; do
     merge-ready)
       msg="Gate $gate is merge-ready: auditor PASS + Ready for merge: yes."
       echo "gate-loop: $msg"
-      echo "gate-loop: run scripts/merge-gate.sh and obtain human approval before merging/pushing."
+      echo "gate-loop: run automation/workflow/merge-gate.sh and obtain human approval before merging/pushing."
       notify "socius-engine: merge ready" "$msg Awaiting human approval."
       exit 0
       ;;
@@ -294,7 +294,7 @@ while true; do
       echo "gate-loop: PAUSED — pending architect approval(s):"
       if [[ ${#approvals_cmd[@]} -gt 0 ]]; then
         "${approvals_cmd[@]}" pending --gate "$gate" || true
-        echo "gate-loop: answer with: scripts/approvals.mjs answer --gate $gate --id <id> --decision <decision>"
+        echo "gate-loop: answer with: automation/workflow/approvals.mjs answer --gate $gate --id <id> --decision <decision>"
       fi
       notify "socius-engine: approval needed" "Gate $gate has a pending architect approval."
       exit 0
@@ -340,7 +340,7 @@ while true; do
   before_head="$(git -C "$workdir" rev-parse HEAD 2>/dev/null || true)"
   echo "gate-loop: [step $((steps + 1))] running $role/$command for $gate"
   set +e
-  "$root/scripts/run-role.sh" "$role" "$workdir" --command "$command" --gate "$gate" --timeout "$timeout"
+  "$root/automation/workflow/run-role.sh" "$role" "$workdir" --command "$command" --gate "$gate" --timeout "$timeout"
   rc=$?
   set -e
   if (( rc != 0 )); then
@@ -353,7 +353,7 @@ while true; do
 
   # Enforce the role's write-scope contract on this run's delta only.
   scope_base="${before_head:-main}"
-  if ! ( cd "$workdir" && "$root/scripts/check-role-scope.sh" "$role" "$scope_base" ); then
+  if ! ( cd "$workdir" && "$root/automation/workflow/check-role-scope.sh" "$role" "$scope_base" ); then
     notify "socius-engine: scope violation" "Gate $gate: $role changed out-of-scope files."
     echo "gate-loop: STOPPED — $role write-scope check failed; architect review required." >&2
     exit 1

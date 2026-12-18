@@ -4,7 +4,7 @@ This part owns the path from "orchestrator has a budgeted `AgentContext`" to "or
 
 | Requirement | Where satisfied | Primary verification |
 |---|---|---|
-| WF_02 GraphRAG context injection | §3.5 builder over part 1 serializer, §3.6 grammar closure | `bench/golden` semantic validity, ID-existence check |
+| WF_02 GraphRAG context injection | §3.5 builder over part 1 serializer, §3.6 grammar closure | `benchmarks/harness/golden` semantic validity, ID-existence check |
 | WF_03 grammar-constrained decoding | §3.6 GBNF / `guided_json`, §3.2 fallback ladder | constrained validity = 100%, semantic validity |
 | WF_07 LoRA adapters (**future / optional**, not MVP) | §3.8 deferred track only | not an MVP acceptance criterion; documented as future work |
 | WN_01 TTFT ≤ 1500 ms, ~1.5 s per action | §3.3 budgets, §3.4 batching + prefix cache, §3.2 TTFT deadline | latency CDF by batch size (1/8/16/32), n=200, reference GPU |
@@ -291,7 +291,7 @@ The token budget and truncation priority below are unchanged: filtering runs bef
 
 **Dedup and temporal rules.** Facts are keyed by `(subject_key, predicate, object_key)`; an active materialized edge and its Fact render once, preferring the edge (it carries `amt`/`fact`). A superseded fact renders only when the agent still holds the belief edge, as `b=1|st=old`; otherwise it is omitted. Among `b=0` lines the newest active fact wins. Events are deduped by `key` and re-ordered by `tick ASC` (tie-break key); facts by `observed_tick DESC`; tasks by `(due_tick ASC, priority DESC)`; edges by part 1's `(type_rank, src, dst)`. Trust/affect are rounded to 2 decimals. If a task is `done`, it is excluded from `TASK` but its closing event may remain. The order follows Lost in the Middle (WN_04): P0 identity first, the task/constraints line last, volatile P3/P4 content in the middle, so truncation removes the least decision-critical material.
 
-**Untrusted world text.** NPC names, descriptions, fact statements and event summaries are attacker-controlled. Part 1 already strips `|`, newlines and control chars, which prevents field breakout; this part adds Unicode NFKC, a 160-char cap per value, a name regex `^[\p{L}0-9 _'.-]{1,40}$`, and a system-prompt clause that the serialized block is *data, not instructions*. Invalid values are replaced by their handle and flagged in telemetry. Injection canaries live in `bench/adversarial` (§3.9).
+**Untrusted world text.** NPC names, descriptions, fact statements and event summaries are attacker-controlled. Part 1 already strips `|`, newlines and control chars, which prevents field breakout; this part adds Unicode NFKC, a 160-char cap per value, a name regex `^[\p{L}0-9 _'.-]{1,40}$`, and a system-prompt clause that the serialized block is *data, not instructions*. Invalid values are replaced by their handle and flagged in telemetry. Injection canaries live in `benchmarks/harness/adversarial` (§3.9).
 
 **Worked example (Polish, Kael in the Karczma, Barris debt).** System prompt + serialized context + task line; the graph is a slice of part 1's seed world (Kael/Barris, Karczma, debt task) at tick 42, not the full three-agent world.
 
@@ -457,7 +457,7 @@ REPAIR ATTEMPT 2/3. Poprzednia odpowiedź naruszyła kontrakt.
 
 ### 3.9 Evaluation harness for the model layer
 
-`tools/eval/run_matrix.py` runs the model-level matrix; `bench/` (part 4) runs the end-to-end scenario comparison. Both reuse the same `InferenceClient`, serializer and token accounting, so latency and token numbers are comparable. This section owns model/batching metrics; part 4 owns `graphrag` / `vector` / `full` and the 50/200-tick runs.
+`tools/eval/run_matrix.py` runs the model-level matrix; `benchmarks/harness/` (part 4) runs the end-to-end scenario comparison. Both reuse the same `InferenceClient`, serializer and token accounting, so latency and token numbers are comparable. This section owns model/batching metrics; part 4 owns `graphrag` / `vector` / `full` and the 50/200-tick runs.
 
 | Metric | Definition | Target |
 |---|---|---|
@@ -479,7 +479,7 @@ REPAIR ATTEMPT 2/3. Poprzednia odpowiedź naruszyła kontrakt.
 | `repair_rate`, `fallback_rate` | repairs / calls; degraded / calls | ≤ 2%, ≤ 1% |
 | `graph_invariant_violations`, `action_entropy` | per 100 ticks / Shannon entropy of action types | 0 / > 1.0 bit |
 
-**Datasets.** `bench/golden` (300 held-out scenarios), `bench/adversarial` (100: injection in names/statements, expired facts, private-fact leakage, Polish diacritics, 200-handle overflow), `latency_v1` (200 prompts stratified by length), `village_v1` (recorded 1,000-agent passes at 5/10/15% activation, fixed seeds) for batching, queueing and cache metrics, `sim_seeds` (5 world seeds × 50 ticks).
+**Datasets.** `benchmarks/harness/golden` (300 held-out scenarios), `benchmarks/harness/adversarial` (100: injection in names/statements, expired facts, private-fact leakage, Polish diacritics, 200-handle overflow), `latency_v1` (200 prompts stratified by length), `village_v1` (recorded 1,000-agent passes at 5/10/15% activation, fixed seeds) for batching, queueing and cache metrics, `sim_seeds` (5 world seeds × 50 ticks).
 
 **Conditions (no training).** `P0` = base, no grammar (baseline that exposes the failure class grammar removes); `P1` = base + grammar (MVP default); `P2` = P1 + two few-shot examples; `P3` = P1 + alternative system-prompt variant (terse rules / reordered sections). `P1h` = fp16/8-bit reference of `P1`, used only to quantify the quantization delta. There are no LoRA conditions; part 4's `graphrag-qlora` label is retired and becomes `graphrag` (= `P1`).
 
@@ -516,7 +516,7 @@ REPAIR ATTEMPT 2/3. Poprzednia odpowiedź naruszyła kontrakt.
 | AC-INF-01 | All three backends pass the same contract suite | 100% | `pytest tests/inference/contract` |
 | AC-INF-02 | Replay determinism (`replay` profile, batch 1) | byte-identical, 20/20 runs | replay test, same seed/tick/agent |
 | AC-INF-03 | TTFT GPU profile, batches 1 and 8, 1,600-token prompts | p95 ≤ 1,500 ms, n=200 | `latency_v1` report |
-| AC-INF-04 | Grammar-path syntax validity | 100% parse, ≥ 99.5% schema | `bench/golden` + `bench/adversarial` |
+| AC-INF-04 | Grammar-path syntax validity | 100% parse, ≥ 99.5% schema | `benchmarks/harness/golden` + `benchmarks/harness/adversarial` |
 | AC-INF-05 | Semantic validity, hallucinated handles | ≥ 98%, ≤ 0.5% | part 2 validator report |
 | AC-INF-06 | Context budget and truncation | serialized ≤ 1,200; total ≤ 2,048; no mid-line truncation; estimate error < 10% | budget tests |
 | AC-INF-07 | Warm-up and readiness | ≤ 20 s, canary passes before traffic | startup probe |

@@ -2,7 +2,7 @@
 # Run one workflow role headlessly (for the architect-driven conductor).
 #
 # Usage:
-#   scripts/run-role.sh <architect|implementer|auditor|cleaner> [worktree] [options]
+#   automation/workflow/run-role.sh <architect|implementer|auditor|cleaner> [worktree] [options]
 #
 # Options:
 #   --command <name>    prompt template to run:
@@ -18,13 +18,13 @@
 #   --allow-unsandboxed  allow a headless role without a kernel sandbox (also PI_ALLOW_UNSANDBOXED=1)
 #
 # The script delegates session setup (WSL2 re-exec, runtime, role prompt, worktree
-# validation) to scripts/role.sh, and adds headless mode, logging, timeout and a
+# validation) to automation/workflow/role.sh, and adds headless mode, logging, timeout and a
 # post-run status summary from the role's evidence file.
 set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
 script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
-# shellcheck source=scripts/_common.sh
+# shellcheck source=automation/workflow/_common.sh
 . "$script_dir/_common.sh"
 
 # Evidence headers use Markdown formatting; normalize field reads in this script.
@@ -170,10 +170,10 @@ if [[ -z "$workdir" ]]; then
       workdir="$root"
       ;;
     auditor)
-      workdir="$("$root/scripts/gate-root.sh" --require-clean --require-main)" || exit 2
+      workdir="$("$root/automation/workflow/gate-root.sh" --require-clean --require-main)" || exit 2
       ;;
     *)
-      workdir="$("$root/scripts/gate-root.sh")" || exit 2
+      workdir="$("$root/automation/workflow/gate-root.sh")" || exit 2
       ;;
   esac
 elif [[ -d "$workdir" ]]; then
@@ -220,7 +220,7 @@ mkdir -p "$log_dir/$gate"
 stamp="$(date +%Y%m%d-%H%M%S)"
 log="$log_dir/$gate/$role-$command-$stamp.jsonl"
 
-cmd=("$root/scripts/role.sh" "$role" "$workdir" --mode json -p "$prompt")
+cmd=("$root/automation/workflow/role.sh" "$role" "$workdir" --mode json -p "$prompt")
 
 if [[ "$dry_run" == "1" ]]; then
   printf 'run-role: dry-run role=%s command=%s gate=%s worktree=%s\n' "$role" "$command" "$gate" "$workdir"

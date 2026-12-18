@@ -3,7 +3,7 @@ description: Auditor pass — verify the active gate
 argument-hint: "[gate]"
 ---
 Read `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_ANSWERS.md`, and the
-current branch diff. Resolve the active worktree with `scripts/gate-root.sh --status`; audit the
+current branch diff. Resolve the active worktree with `automation/workflow/gate-root.sh --status`; audit the
 worktree, not main’s older evidence.
 
 Audit ${1:-the active gate} independently. Run `make audit`, lint, typecheck and

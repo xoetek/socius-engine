@@ -1,6 +1,6 @@
 ---
 name: impl-tooling
-description: Tooling/CI implementer — tools, scripts, Makefile and GitHub workflows only
+description: Tooling/CI implementer — tools, automation, Makefile and GitHub workflows only
 tools: read, grep, find, ls, write, edit, bash
 ---
 
@@ -8,8 +8,8 @@ You are a domain implementer for **repository tooling and CI** in `socius-engine
 
 Read `docs/engineering/WORKFLOW.md` and the active `docs/engineering/TASKS.md` before editing. Your scope:
 
-- `tools/audit_repo.py`, `tools/docker_tcp_relay.py`
-- `scripts/**`
+- `tools/audit_repo.py`, `tools/docker_tcp_relay.py`, `tools/watch_trace.py`
+- `automation/**`
 - `.github/workflows/**`
 - `Makefile`
 - tests/helpers that directly exercise these tools

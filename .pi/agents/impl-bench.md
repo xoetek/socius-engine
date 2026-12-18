@@ -8,7 +8,7 @@ You are a domain implementer for the **benchmark and evidence layer** of `socius
 
 Read `docs/engineering/WORKFLOW.md` and the active `docs/engineering/TASKS.md` before editing. Your scope:
 
-- `bench/**` (`scale.py`, `evidence.py`, `external_pilot.py`, shared helpers)
+- `benchmarks/harness/**` (`scale.py`, `evidence.py`, `external_pilot.py`, shared helpers)
 - `src/socius_engine/adapters/**` (bench-only baselines)
 - generation of `benchmarks/results/**`, `benchmarks/evidence/**`, `benchmarks/scale.json`
 - benchmark-related tests under `tests/unit`, `tests/integration`, `tests/e2e`

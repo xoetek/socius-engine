@@ -7,11 +7,11 @@ in a **fresh** output directory. The "before" arm is not re-sampled here: it is 
 baseline commit ``4386cac`` (see ``benchmarks/results/external/ab-summary.json``).
 
 Usage:
-    uv run python bench/ab_external.py --arm B_d21 --ticks 80 --seed 42 \
+    uv run python benchmarks/harness/ab_external.py --arm B_d21 --ticks 80 --seed 42 \
         --capture-rejections --out benchmarks/results/external/ab-armB-d21
-    uv run python bench/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 \
+    uv run python benchmarks/harness/ab_external.py --arm B+S2 --ticks 80 --seed 42 --s2 \
         --capture-rejections --out benchmarks/results/external/ab-armB-s2-d20
-    uv run python bench/ab_external.py --assemble benchmarks/results/external
+    uv run python benchmarks/harness/ab_external.py --assemble benchmarks/results/external
 
 The bare-run ``--out`` default is the current gate's arm (``ab-armB-d21``), so an unqualified run
 can never overwrite a historical arm directory. The X2 arms (``ab-armB-final`` /
@@ -35,7 +35,7 @@ from typing import Any
 
 logging.disable(logging.WARNING)
 
-try:  # ``python bench/ab_external.py`` puts ``bench/`` on sys.path
+try:  # ``python benchmarks/harness/ab_external.py`` puts ``benchmarks/harness/`` on sys.path
     from metrics import (  # type: ignore[import-not-found]
         DEMO_INTENDED_FACT,
         DEMO_INTENDED_TASK,
@@ -44,13 +44,13 @@ try:  # ``python bench/ab_external.py`` puts ``bench/`` on sys.path
     )
     from prompt_capture import PromptCapture  # type: ignore[import-not-found]
 except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
-    from bench.metrics import (  # type: ignore[no-redef]
+    from benchmarks.harness.metrics import (  # type: ignore[no-redef]
         DEMO_INTENDED_FACT,
         DEMO_INTENDED_TASK,
         metrics_from_reports,
         scenario_effects,
     )
-    from bench.prompt_capture import PromptCapture  # type: ignore[no-redef]
+    from benchmarks.harness.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
 from socius_engine.config import get_settings  # noqa: E402
 from socius_engine.domain import WorldFixture  # noqa: E402
@@ -77,7 +77,7 @@ from socius_engine.simulation import ScriptedAdapter  # noqa: E402
 from socius_engine.telemetry import TraceWriter  # noqa: E402
 
 AGENTS = ("kael", "barris", "marta")
-WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
+WORLD = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
 
 # Arm A is a historical baseline and is never re-sampled (TASKS X2-T3/T5.5). The full object id and
 # the trace it produced are recorded here so the tracked summary carries complete provenance.
@@ -182,7 +182,7 @@ async def _run(args: argparse.Namespace) -> int:
         else bool(args.capture_rejections)
     )
     excerpt_chars = settings.rejection_excerpt_chars
-    # D25-T4: the prompt capture is opt-in and lives entirely in bench/. The models are wrapped
+    # D25-T4: the prompt capture is opt-in and lives entirely in benchmarks/harness/. The models are wrapped
     # *after* probing/resolving so the run's provenance still describes the real client.
     capture_prompts = bool(getattr(args, "capture_prompts", False))
     prompt_capture = (
@@ -320,7 +320,8 @@ async def _run(args: argparse.Namespace) -> int:
                 ":(exclude).runtime",
             )
         ),
-        "command": "uv run python " + " ".join(["bench/ab_external.py", *sys.argv[1:]]),
+        "command": "uv run python "
+        + " ".join(["benchmarks/harness/ab_external.py", *sys.argv[1:]]),
         "timestamp": datetime.now(UTC).isoformat(),
         "ticks_requested": args.ticks,
         "ticks_completed": len(reports),

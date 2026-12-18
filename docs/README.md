@@ -14,6 +14,7 @@ Start here:
 - **What is parked?** [`engineering/BACKLOG.md`](engineering/BACKLOG.md)
 - **How does the system work?** [`engineering/ARCHITECTURE.md`](engineering/ARCHITECTURE.md)
 - **How do the agents work together?** [`engineering/WORKFLOW.md`](engineering/WORKFLOW.md)
+- **Where does tooling/code/state live?** [`REPO_MAP.md`](REPO_MAP.md)
 - **What did the audit say?** [`engineering/AUDIT_REPORT.md`](engineering/AUDIT_REPORT.md)
 - **What did the implementer answer?** [`engineering/AUDIT_ANSWERS.md`](engineering/AUDIT_ANSWERS.md)
 - **How to run it?** [`guides/RUN_GUIDE.md`](guides/RUN_GUIDE.md)

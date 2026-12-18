@@ -1,6 +1,6 @@
 #!/bin/sh
 # Use the repo-bundled uv + CPython.  Must be sourced:
-#   . scripts/use-runtime.sh
+#   . automation/runtime/use-runtime.sh
 # Works from any subdirectory of the repo (walks up to the directory containing .runtime).
 # Windows terminals default to a legacy code page; force UTF-8 stdio so the CLI cannot
 # crash on arrows/ellipsis (for example `run complete … → traces/…`).

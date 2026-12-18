@@ -9,7 +9,7 @@ from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from bench.metrics import NON_SCHEMA_REJECTION_CODES, metrics_from_reports
+from benchmarks.harness.metrics import NON_SCHEMA_REJECTION_CODES, metrics_from_reports
 
 from socius_engine.domain import (
     AgentTurnReport,

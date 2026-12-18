@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared helpers for scripts/*.sh (sourced, never executed directly).
+# Shared helpers for automation/workflow/*.sh (sourced, never executed directly).
 #
 # The workflow runs on macOS and on native Windows through Git Bash. Keep this file
 # POSIX-sh compatible and free of platform-specific commands outside the helpers that

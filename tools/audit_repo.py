@@ -302,7 +302,8 @@ def _benchmark_neutral(stamped: str, head: str) -> bool:
     test fails the neutrality check. The auditor still reviews the diff.
     """
     changed = _git(
-        "diff", "--name-only", "%s..%s" % (stamped, head), "--", "src", "tests", "bench"
+        "diff", "--name-only", "%s..%s" % (stamped, head),
+        "--", "src", "tests", "bench", "benchmarks/harness",
     ).stdout.split()
     if not changed:
         return True
@@ -310,7 +311,7 @@ def _benchmark_neutral(stamped: str, head: str) -> bool:
     for path in changed:
         if path.startswith("tests/"):
             continue
-        if path.startswith("bench/"):
+        if path.startswith(("bench/", "benchmarks/harness/")):
             if not tests_changed:
                 return False
             continue
@@ -367,7 +368,8 @@ def check_bench_artifacts(report):
                 report.fail("bench", "stamped commit %s is not an ancestor of HEAD" % stamped, rel)
             else:
                 changed = _git(
-                    "diff", "--name-only", "%s..%s" % (stamped, head), "--", "src", "tests", "bench"
+                    "diff", "--name-only", "%s..%s" % (stamped, head),
+                    "--", "src", "tests", "bench", "benchmarks/harness",
                 ).stdout.split()
                 if changed and not _benchmark_neutral(stamped, head):
                     report.fail(

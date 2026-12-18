@@ -2,7 +2,7 @@
 """Live tail of a socius trace.jsonl (stdlib only).
 
 Usage:
-    uv run python scripts/watch_trace.py traces/live/demo-42/trace.jsonl --follow
+    uv run python tools/watch_trace.py traces/live/demo-42/trace.jsonl --follow
 """
 
 from __future__ import annotations

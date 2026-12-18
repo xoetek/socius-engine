@@ -14,9 +14,11 @@ import pytest
 import pytest_asyncio
 from neo4j import AsyncGraphDatabase
 
-SRC = Path(__file__).resolve().parents[1] / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+for entry in (ROOT, SRC):
+    if str(entry) not in sys.path:
+        sys.path.insert(0, str(entry))
 
 from socius_engine.domain import WorldFixture  # noqa: E402
 from socius_engine.graph import MigrationRunner, load_fixture  # noqa: E402

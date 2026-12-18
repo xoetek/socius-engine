@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Check that the audit report authorizes merging the given branch. Does not merge.
 # Reads the report from the active feature worktree, not from the CWD.
-# Usage: scripts/merge-gate.sh [branch]
+# Usage: automation/workflow/merge-gate.sh [branch]
 set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
 script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
-# shellcheck source=scripts/_common.sh
+# shellcheck source=automation/workflow/_common.sh
 . "$script_dir/_common.sh"
 
 root="$(git_main_root)" || { echo "merge-gate: not inside a git checkout" >&2; exit 2; }
@@ -57,8 +57,8 @@ if [[ -n "$tasks_gate" ]]; then
 fi
 
 # Do not authorize a merge while a role decision is still waiting on the architect.
-if command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/approvals.mjs" ]]; then
-  pending_count="$(node "$root/scripts/approvals.mjs" pending --gate "$tasks_gate" --json 2>/dev/null | grep -c '"id"' || true)"
+if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/approvals.mjs" ]]; then
+  pending_count="$(node "$root/automation/workflow/approvals.mjs" pending --gate "$tasks_gate" --json 2>/dev/null | grep -c '"id"' || true)"
   if [[ "${pending_count:-0}" -gt 0 ]]; then
     echo "merge-gate: $pending_count pending architect approval(s) for $tasks_gate; answer them before merging" >&2
     exit 1
@@ -93,7 +93,7 @@ fi
 # (the gate/preflight fixes) so the gate can be repaired before a pending merge.
 if ! git merge-base --is-ancestor main "$branch"; then
   base="$(git merge-base main "$branch")"
-  workflow_re='^(scripts/(_common|build-notifier-app|gate-root|merge-gate|preflight|role|use-runtime|worktree)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+  workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md|tools/(audit_repo|watch_trace)\.py)$'
   main_bad="$(git diff --name-only "$base"..main | grep -vE "$workflow_re" || true)"
   if [[ -n "$main_bad" ]]; then
     echo "merge-gate: $branch does not contain current main; merge/rebase main first" >&2
@@ -101,7 +101,7 @@ if ! git merge-base --is-ancestor main "$branch"; then
   fi
 fi
 
-if [[ -n "$(git status --porcelain -- src tests bench tools scripts .pi .vscode Makefile .github 2>/dev/null)" ]]; then
+if [[ -n "$(git status --porcelain -- src tests benchmarks/harness tools automation .pi .vscode Makefile .github 2>/dev/null)" ]]; then
   echo "merge-gate: main has uncommitted source/config changes; commit or stash first" >&2
   exit 1
 fi

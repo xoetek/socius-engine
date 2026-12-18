@@ -5,7 +5,7 @@ argument-hint: "[gate]"
 Read `docs/engineering/TASKS.md` (read `Worktree:` / `Branch:`), `docs/engineering/TECH_DEBT.md`,
 `docs/engineering/CLEANUP_ANSWERS.md`, and `docs/engineering/AUDIT_REPORT.md` **from the worktree**.
 
-Resolve it first with `scripts/gate-root.sh --status`; the contract is read from main, the evidence
+Resolve it first with `automation/workflow/gate-root.sh --status`; the contract is read from main, the evidence
 from the worktree. Do not audit the main copy of `AUDIT_REPORT.md`.
 
 Audit the cleanup gate ${1:-the active gate} on the recorded worktree:

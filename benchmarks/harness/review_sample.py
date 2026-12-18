@@ -15,8 +15,8 @@ metric and **not** a gate on its own — and the human owner and the architect f
 (~10 minutes); the filled replies are committed verbatim, with attribution, in ``AUDIT_ANSWERS.md``.
 
 Usage:
-    uv run python bench/review_sample.py
-    uv run python bench/review_sample.py --arm B_d21_base --arm B_d21 --seed 25 --rows-per-arm 10
+    uv run python benchmarks/harness/review_sample.py
+    uv run python benchmarks/harness/review_sample.py --arm B_d21_base --arm B_d21 --seed 25 --rows-per-arm 10
 
 Nothing here calls a provider and nothing is scored. Both outputs are gitignored by policy
 (``benchmarks/results/*`` only re-includes ``*.json``/``*.csv``), so they exist locally and are never
@@ -34,7 +34,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-try:  # ``python bench/review_sample.py`` puts ``bench/`` on sys.path
+try:  # ``python benchmarks/harness/review_sample.py`` puts ``benchmarks/harness/`` on sys.path
     from metrics import Utterance, utterances_from_reports  # type: ignore[import-not-found]
     from trace_lookup import (  # type: ignore[import-not-found]
         DEFAULT_ARM_DIRS,
@@ -42,8 +42,8 @@ try:  # ``python bench/review_sample.py`` puts ``bench/`` on sys.path
         find_trace,
     )
 except ImportError:  # imported as ``bench.review_sample`` (tests)
-    from bench.metrics import Utterance, utterances_from_reports  # type: ignore[no-redef]
-    from bench.trace_lookup import (  # type: ignore[no-redef]
+    from benchmarks.harness.metrics import Utterance, utterances_from_reports  # type: ignore[no-redef]
+    from benchmarks.harness.trace_lookup import (  # type: ignore[no-redef]
         DEFAULT_ARM_DIRS,
         default_roots,
         find_trace,

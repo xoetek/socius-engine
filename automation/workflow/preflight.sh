@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Read-only workflow preflight: runtime, Docker relay, state files, worktree sync.
-# Usage: scripts/preflight.sh [--autonomy]
+# Usage: automation/workflow/preflight.sh [--autonomy]
 #   --autonomy  also enforce autonomy prerequisites (node, extension files, kernel sandbox/WSL2)
 set -uo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
 script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
-# shellcheck source=scripts/_common.sh
+# shellcheck source=automation/workflow/_common.sh
 . "$script_dir/_common.sh"
 
 autonomy=0
@@ -123,7 +123,7 @@ if [[ "${PREFLIGHT_NET:-0}" == "1" ]]; then
 fi
 
 # 3. Main tree
-if [[ -z "$(git status --porcelain -- src tests bench tools scripts .pi .vscode Makefile .github 2>/dev/null)" ]]; then
+if [[ -z "$(git status --porcelain -- src tests benchmarks/harness tools automation .pi .vscode Makefile .github 2>/dev/null)" ]]; then
   ok "main source/config tree clean"
 else
   note "main has uncommitted source/config changes; commit before creating a worktree"
@@ -145,10 +145,10 @@ else
     worktree_path="$worktree"
   fi
   ok "active branch: $branch"
-  if evidence_root="$("$root/scripts/gate-root.sh" 2>/dev/null)"; then
+  if evidence_root="$("$root/automation/workflow/gate-root.sh" 2>/dev/null)"; then
     ok "evidence root: ${evidence_root#"$root/"}"
   else
-    note "cannot resolve evidence root; run scripts/gate-root.sh --status"
+    note "cannot resolve evidence root; run automation/workflow/gate-root.sh --status"
   fi
   if [[ -d "$worktree_path" ]]; then
     ok "active worktree: $worktree"
@@ -163,7 +163,7 @@ else
         ok "worktree contains main"
       else
         base="$(git -C "$worktree_path" merge-base main HEAD 2>/dev/null || true)"
-        workflow_re='^(scripts/(_common|build-notifier-app|gate-root|merge-gate|preflight|role|use-runtime|worktree)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
+        workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md|tools/(audit_repo|watch_trace)\.py)$'
         main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE "$workflow_re" || true)"
         if [[ -z "$main_bad" ]]; then
           ok "main is ahead only by workflow tooling (allowed before merge)"
@@ -171,12 +171,12 @@ else
           bad "worktree does not contain main; run: git -C $worktree_path merge main"
         fi
       fi
-      workflow_re='^(scripts/(_common|build-notifier-app|gate-root|merge-gate|preflight|role|use-runtime|worktree)\.sh|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md)$'
-      wf_delta="$(git -C "$worktree_path" diff --name-only main -- .pi .vscode scripts 2>/dev/null | grep -vE "$workflow_re" || true)"
+      workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md|tools/(audit_repo|watch_trace)\.py)$'
+      wf_delta="$(git -C "$worktree_path" diff --name-only main -- .pi .vscode automation tools 2>/dev/null | grep -vE "$workflow_re" || true)"
       if [[ -z "$wf_delta" ]]; then
         ok "worktree workflow files match main (workflow tooling may be ahead)"
       else
-        note "worktree .pi/.vscode/scripts differ from main; sync before starting the role"
+        note "worktree .pi/.vscode/automation differ from main; sync before starting the role"
       fi
     fi
   else
@@ -221,12 +221,23 @@ required_files=(
   .pi/extensions/local-sandbox/lib/linux-netns-relay.mjs
   .pi/extensions/subagents/index.ts
   .pi/extensions/role-notify.ts
-  scripts/approvals.mjs
-  scripts/notify.mjs
-  scripts/gate-loop.sh
-  scripts/run-role.sh
-  scripts/check-role-scope.sh
-  scripts/test-workflow.sh
+  automation/workflow/_common.sh
+  automation/workflow/approvals.mjs
+  automation/workflow/notify.mjs
+  automation/workflow/check-role-scope.sh
+  automation/workflow/gate-loop.sh
+  automation/workflow/gate-root.sh
+  automation/workflow/merge-gate.sh
+  automation/workflow/preflight.sh
+  automation/workflow/prepare-worktree-sandbox.py
+  automation/workflow/role.sh
+  automation/workflow/run-role.sh
+  automation/workflow/update-vscode-worktree.py
+  automation/workflow/worktree.sh
+  automation/runtime/use-runtime.sh
+  automation/runtime/build-notifier-app.sh
+  automation/tests/test-workflow.sh
+  tools/watch_trace.py
 )
 missing_files=()
 for f in "${required_files[@]}"; do
@@ -291,11 +302,11 @@ case "$(host_os)" in
     ;;
 esac
 
-if command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/approvals.mjs" ]]; then
+if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/approvals.mjs" ]]; then
   active_gate="$(read_field_clean "$root/docs/engineering/TASKS.md" Gate)"
   active_gate="${active_gate% (merged)}"
   if [[ -n "$active_gate" ]]; then
-    pending_count="$(node "$root/scripts/approvals.mjs" pending --gate "$active_gate" --json 2>/dev/null | grep -c '"id"' || true)"
+    pending_count="$(node "$root/automation/workflow/approvals.mjs" pending --gate "$active_gate" --json 2>/dev/null | grep -c '"id"' || true)"
     if [[ "${pending_count:-0}" -gt 0 ]]; then
       note "$pending_count pending architect approval(s) for $active_gate; answer before resuming gate-loop"
     else

@@ -17,7 +17,7 @@ from neo4j import AsyncGraphDatabase
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from bench.prompt_capture import PromptCapture
+from benchmarks.harness.prompt_capture import PromptCapture
 
 from socius_engine.domain import WorldFixture
 from socius_engine.graph import (

@@ -11,15 +11,15 @@
 #                                      (/p = translate the value as a path list)
 #
 # Usage:
-#   scripts/role.sh architect
-#   scripts/role.sh implementer .worktrees/feature-x
-#   scripts/role.sh auditor [worktree]
-#   scripts/role.sh cleaner .worktrees/chore-cleanup
+#   automation/workflow/role.sh architect
+#   automation/workflow/role.sh implementer .worktrees/feature-x
+#   automation/workflow/role.sh auditor [worktree]
+#   automation/workflow/role.sh cleaner .worktrees/chore-cleanup
 set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
 script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
-# shellcheck source=scripts/_common.sh
+# shellcheck source=automation/workflow/_common.sh
 . "$script_dir/_common.sh"
 
 # ---------------------------------------------------------------------------
@@ -179,7 +179,7 @@ if is_windows && [ "$role_host" != "windows" ]; then
   reexec_in_wsl "$role_host" "$@"
 fi
 
-role="${1:?usage: scripts/role.sh <architect|implementer|auditor|cleaner> [worktree]}"
+role="${1:?usage: automation/workflow/role.sh <architect|implementer|auditor|cleaner> [worktree]}"
 shift || true
 contract_root="$(git_main_root)" || { echo "role: not inside a git checkout" >&2; exit 2; }
 # Run the launcher from the main checkout so role prompts/scripts are shared by every worktree.
@@ -187,7 +187,7 @@ root="$contract_root"
 
 # Make the bundled uv/Python available to the role and every subagent it spawns.
 # When there is no bundled .runtime this accepts a system uv on PATH.
-if ! . "$root/scripts/use-runtime.sh"; then
+if ! . "$root/automation/runtime/use-runtime.sh"; then
   echo "role: no uv runtime found; install uv or add $root/.runtime" >&2
   echo "role: https://docs.astral.sh/uv/getting-started/installation/" >&2
   exit 2
@@ -209,21 +209,21 @@ case "$role" in
     if [[ $# -gt 0 ]]; then
       workdir="$1"
     else
-      workdir="$("$root/scripts/gate-root.sh" --require-clean --require-main)"
+      workdir="$("$root/automation/workflow/gate-root.sh" --require-clean --require-main)"
     fi
     ;;
   implementer)
     if [[ $# -gt 0 ]]; then
       workdir="$1"
     else
-      workdir="$("$root/scripts/gate-root.sh")"
+      workdir="$("$root/automation/workflow/gate-root.sh")"
     fi
     ;;
   cleaner)
     if [[ $# -gt 0 ]]; then
       workdir="$1"
     else
-      workdir="$("$root/scripts/gate-root.sh")"
+      workdir="$("$root/automation/workflow/gate-root.sh")"
     fi
     ;;
   *)
@@ -246,7 +246,7 @@ fi
 
 if [[ ! -d "$workdir" ]]; then
   echo "worktree does not exist: $workdir" >&2
-  echo "create it with: scripts/worktree.sh <name>" >&2
+  echo "create it with: automation/workflow/worktree.sh <name>" >&2
   exit 2
 fi
 
@@ -257,7 +257,7 @@ if [[ "$role" == "implementer" || "$role" == "cleaner" ]]; then
     echo "role: Python is required to prepare the worktree sandbox" >&2
     exit 2
   fi
-  run_python "$root/scripts/prepare-worktree-sandbox.py" "$workdir"
+  run_python "$root/automation/workflow/prepare-worktree-sandbox.py" "$workdir"
 fi
 
 prompt="$root/.pi/roles/$role.md"

@@ -24,7 +24,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from bench.measurement_v2 import (
+from benchmarks.harness.measurement_v2 import (
     COMPARISONS,
     HEADLINE_RATIOS,
     NOTES,
@@ -32,7 +32,7 @@ from bench.measurement_v2 import (
     dumps,
     resolve_traces,
 )
-from bench.metrics import (
+from benchmarks.harness.metrics import (
     DEMO_INTENDED_FACT,
     DEMO_INTENDED_TASK,
     ENGINE_KEYS,
@@ -45,7 +45,7 @@ from bench.metrics import (
     utterances_from_reports,
     wilson_interval,
 )
-from bench.trace_lookup import DEFAULT_ARM_DIRS, default_roots, find_trace
+from benchmarks.harness.trace_lookup import DEFAULT_ARM_DIRS, default_roots, find_trace
 
 from socius_engine.domain import (
     AgentTurnReport,
@@ -567,7 +567,7 @@ def test_committed_transition_mapping_agrees_with_the_gatekeeper():
     )
     wait = decision(WaitAction(type="WAIT", duration_ticks=1, rationale="x"))
 
-    from bench.metrics import _committed_item_owner, _committed_task_transition
+    from benchmarks.harness.metrics import _committed_item_owner, _committed_task_transition
 
     def mapped(decision_object: AgentDecision) -> list[Any]:
         return list(to_validated_actions(decision_object))
@@ -758,7 +758,7 @@ def test_trace_lookup_reports_missing_arms_instead_of_guessing(tmp_path):
     completed = subprocess.run(
         [
             sys.executable,
-            str(ROOT / "bench" / "measurement_v2.py"),
+            str(ROOT / "benchmarks" / "harness" / "measurement_v2.py"),
             "--root",
             str(tmp_path),
             "--out",

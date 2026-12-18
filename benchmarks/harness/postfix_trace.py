@@ -10,7 +10,7 @@ field and then repairs it, and writes the resulting `TickReport` to
 
 Deterministic and provider-free: no network, no Neo4j.
 
-Usage: uv run python bench/postfix_trace.py
+Usage: uv run python benchmarks/harness/postfix_trace.py
 """
 
 from __future__ import annotations

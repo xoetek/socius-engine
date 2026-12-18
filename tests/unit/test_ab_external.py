@@ -13,8 +13,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from bench import ab_external
-from bench.ab_external import (
+from benchmarks.harness import ab_external
+from benchmarks.harness.ab_external import (
     ARM_B_D20_DIR,
     ARM_B_D21_BASE_DIR,
     ARM_B_D21_DIR,

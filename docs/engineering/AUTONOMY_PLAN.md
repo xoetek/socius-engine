@@ -8,11 +8,11 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Current status (working tree)
 
-- [~] **Phase 0 — baseline**: this plan is written; the pre-existing dirty vendor/script refactor still
-  needs one coherent commit before CI can be trusted.
+- [~] **Phase 0 — baseline**: dirty vendor/script refactor and directory restructure committed; see
+  `docs/REPO_MAP.md`. Provenance headers and a strict clean-tree CI check remain open.
 - [~] **Phase 1 — hardening**: subagent trust check fixed to fail closed headless; role-scope guard,
   headless role runner and conductor scope checks added; cross-platform notifier added.
-- [~] **Phase 2 — conductor**: `scripts/gate-loop.sh` drives feature/cleanup loops and stops before merge;
+- [~] **Phase 2 — conductor**: `automation/workflow/gate-loop.sh` drives feature/cleanup loops and stops before merge;
   lock/status/dry-run/once/timeout/budgets added; crash recovery/merge-approval binding still open.
 - [~] **Phase 3 — architect approval broker**: approval queue CLI, decision classes, prompts and template
   wiring are in place; tests and stale-approval binding still open.
@@ -24,10 +24,12 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Phase 0 — baseline and repository hygiene
 
-- [ ] Commit the pending extension/script work coherently, including `scripts/_common.sh`,
+- [x] Commit the pending extension/script work coherently, including `automation/workflow/_common.sh`,
   `.pi/extensions/local-sandbox/lib/policy.ts`, `lib/backends/*`, and `lib/linux-netns-relay.mjs`.
-- [ ] Add a clean-tree check to CI/preflight that fails if tracked `.pi/` or `scripts/` files are modified
-  or required extension modules are untracked.
+- [x] Restructure workflow scripts into `automation/{workflow,runtime,tests}/`, benchmark harness into
+  `benchmarks/harness/`, trace viewer into `tools/`, and document the layout in `docs/REPO_MAP.md`.
+- [~] Add a clean-tree check to CI/preflight that fails if tracked `.pi/` or `automation/` files are modified
+  or required extension modules are untracked (preflight covers this; strict CI check still open).
 - [ ] Add provenance/licence headers or confirmation for vendored `.pi/extensions/local-sandbox` and
   `.pi/extensions/subagents`.
 - [x] Confirm no duplicate extension copies exist in `~/.pi/agent/extensions` and `.pi/extensions`
@@ -35,13 +37,13 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Phase 1 — headless role execution and safety basics
 
-- [x] Add `scripts/run-role.sh`:
-  - resolves contract/worktree like `scripts/role.sh`;
+- [x] Add `automation/workflow/run-role.sh`:
+  - resolves contract/worktree like `automation/workflow/role.sh`;
   - builds the scoped role prompt from `.pi/prompts/` and runs `pi` headless (`--mode json -p`);
   - writes JSONL logs under `.runtime/logs/<gate>/`;
   - supports timeout and dry-run;
   - reports the evidence-file status after completion.
-- [x] Add `scripts/check-role-scope.sh <role> [base]`:
+- [x] Add `automation/workflow/check-role-scope.sh <role> [base]`:
   - checks a role's diff against its forbidden paths;
   - catches contract/audit/source boundary violations before merge;
   - intended to be called by the conductor and/or CI.
@@ -55,7 +57,7 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Phase 2 — conductor / gate loop
 
-- [x] Add `scripts/gate-loop.sh` (or `tools/gate_loop.py`) implementing:
+- [x] Add `automation/workflow/gate-loop.sh` (or `tools/gate_loop.py`) implementing:
   1. resolve active gate/worktree/branch from `TASKS.md`;
   2. run implementer → wait for `AUDIT_ANSWERS.md: READY_FOR_AUDIT`;
   3. run auditor → parse `AUDIT_REPORT.md`;
@@ -68,13 +70,13 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Add single-run lockfile per gate/worktree.
 - [x] Add `gate-loop status` / `--once` / `--dry-run` and evidence/git-state recovery (resume = re-run).
 - [~] Add budgets: max remediation rounds, max steps, wall-clock timeout done; turn/token/cost/log-size caps open.
-- [x] Keep `scripts/merge-gate.sh` as the deterministic predicate; the conductor never merges/pushes itself.
+- [x] Keep `automation/workflow/merge-gate.sh` as the deterministic predicate; the conductor never merges/pushes itself.
 - [~] Bind merge approval to gate + branch + audited commit and reject stale approval reuse:
   pending approvals now block `merge-gate.sh`; explicit human-approval token/reuse check still open.
 
 ## Phase 3 — architect as approval broker
 
-- [x] Add canonical approval queue (`scripts/approvals.mjs`, `.runtime/approvals/<gate>.jsonl`) with
+- [x] Add canonical approval queue (`automation/workflow/approvals.mjs`, `.runtime/approvals/<gate>.jsonl`) with
   structured requests: id, role, gate, question, options, default, blocking, context.
 - [x] Define decision classes in `docs/engineering/WORKFLOW.md`:
   - auto-approved by policy (normal runs, remediation retries, non-destructive cleanup candidates);
@@ -89,7 +91,7 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Phase 4 — autonomy safety and role boundaries
 
-- [ ] Generate role-specific sandbox policies in `scripts/prepare-worktree-sandbox.py` (where compatible
+- [ ] Generate role-specific sandbox policies in `automation/workflow/prepare-worktree-sandbox.py` (where compatible
   with `git merge main`) so forbidden contract files are deny-written for implementer/auditor/cleaner.
 - [ ] Add pre-commit or conductor checks for contract-file integrity (TASKS/BACKLOG/AUDIT_REPORT/TECH_DEBT).
 - [ ] Add a kill/pause switch and a clear “paused because approval needed” state.
@@ -117,7 +119,7 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Phase 6 — cross-platform notifications
 
-- [x] Add `scripts/notify.mjs` zero-dependency cross-platform notifier:
+- [x] Add `automation/workflow/notify.mjs` zero-dependency cross-platform notifier:
   - macOS: `SociusNotifier.app`/terminal-notifier or `osascript` fallback;
   - Linux: `notify-send` fallback;
   - Windows: PowerShell balloon notification fallback;
@@ -133,14 +135,14 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 - [ ] Add TypeScript syntax/typecheck and extension smoke tests for `.pi/extensions/**`.
 - [ ] Add tests for `subagents` trust check, approval bridge, output caps, abort handling.
-- [ ] Add shellcheck for `scripts/*.sh` after `_common.sh` extraction.
-- [~] Add conductor integration tests with fake roles: `scripts/test-workflow.sh` covers
+- [ ] Add shellcheck for `automation/**/*.sh` after `_common.sh` extraction.
+- [~] Add conductor integration tests with fake roles: `automation/tests/test-workflow.sh` covers
   pass, fail→remediate→pass, approval pause, cleanup pass, scope violation; blocked/timeout cases open.
-- [x] Extend `scripts/preflight.sh` with clean-tree, extension completeness, sandbox capability, headless
+- [x] Extend `automation/workflow/preflight.sh` with clean-tree, extension completeness, sandbox capability, headless
   readiness, duplicate-extension and provider reachability checks; `preflight --autonomy` added.
 - [~] Update `WORKFLOW.md`, role prompts, slash templates, and README platform docs to match the automated loop
   (conductor/approval queue/templates/preflight done; platform docs and merge-gate template still open).
-- [x] Add `scripts/test-workflow.sh` + `make test-workflow` + CI matrix job (Ubuntu/macOS/Windows).
+- [x] Add `automation/tests/test-workflow.sh` + `make test-workflow` + CI matrix job (Ubuntu/macOS/Windows).
 - [ ] Reduce prompt/doc duplication or add a consistency check.
 
 ## Definition of done

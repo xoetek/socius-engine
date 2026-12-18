@@ -2,7 +2,7 @@
 # Guard a role's changed files against its write-scope contract.
 #
 # Usage:
-#   scripts/check-role-scope.sh <architect|implementer|auditor|cleaner> [base-ref]
+#   automation/workflow/check-role-scope.sh <architect|implementer|auditor|cleaner> [base-ref]
 #
 # Default base-ref is `main`. The check covers committed changes since base plus
 # staged/unstaged/untracked files in the current worktree.
@@ -13,13 +13,13 @@ set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
 script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
-# shellcheck source=scripts/_common.sh
+# shellcheck source=automation/workflow/_common.sh
 . "$script_dir/_common.sh"
 
 role="${1:-}"
 base="${2:-main}"
 if [[ -z "$role" ]]; then
-  echo "usage: scripts/check-role-scope.sh <architect|implementer|auditor|cleaner> [base-ref]" >&2
+  echo "usage: automation/workflow/check-role-scope.sh <architect|implementer|auditor|cleaner> [base-ref]" >&2
   exit 2
 fi
 case "$role" in

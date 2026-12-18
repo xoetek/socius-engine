@@ -3,12 +3,12 @@
 
 No provider call, no re-stamping, no write outside ``--out``. The stored arms (``B_d16``,
 ``B_d20``, ``B_d20_s2``, ``B_d21_base``, ``B_d21``) are re-read from their gitignored traces and
-re-run through the D25 instruments in ``bench/metrics.py``: per-speaker/per-pair degeneracy, the
+re-run through the D25 instruments in ``benchmarks/harness/metrics.py``: per-speaker/per-pair degeneracy, the
 adjacency and vocabulary splits, the verified outcome counts, answerhood, and the bootstrap band.
 
 Usage:
-    uv run python bench/measurement_v2.py --out benchmarks/results/measurement-v2.json
-    uv run python bench/measurement_v2.py --root .worktrees --root benchmarks/results/external
+    uv run python benchmarks/harness/measurement_v2.py --out benchmarks/results/measurement-v2.json
+    uv run python benchmarks/harness/measurement_v2.py --root .worktrees --root benchmarks/results/external
 
 The output is byte-identical across runs and across trees: nothing in it is a path, a timestamp or a
 wall-clock reading — each arm records its trace's SHA-256 instead of its location.
@@ -23,22 +23,22 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-try:  # ``python bench/measurement_v2.py`` puts ``bench/`` on sys.path
+try:  # ``python benchmarks/harness/measurement_v2.py`` puts ``benchmarks/harness/`` on sys.path
     from metrics import metrics_from_reports, scenario_effects  # type: ignore[import-not-found]
     from trace_lookup import DEFAULT_ARM_DIRS, default_roots, find_trace, sha256_file
 except ImportError:  # imported as ``bench.measurement_v2`` (tests)
-    from bench.metrics import (  # type: ignore[no-redef]
+    from benchmarks.harness.metrics import (  # type: ignore[no-redef]
         metrics_from_reports,
         scenario_effects,
     )
-    from bench.trace_lookup import (  # type: ignore[no-redef]
+    from benchmarks.harness.trace_lookup import (  # type: ignore[no-redef]
         DEFAULT_ARM_DIRS,
         default_roots,
         find_trace,
         sha256_file,
     )
 
-WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
+WORLD = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
 DEFAULT_OUT = Path("benchmarks/results/measurement-v2.json")
 
 # The scenario's intended effects (TASKS D25-T2 names them). The descriptor itself is built from
@@ -153,7 +153,7 @@ def build_table(
     return {
         "schema_version": "measurement-v2",
         "gate": "D25",
-        "generator": "bench/measurement_v2.py",
+        "generator": "benchmarks/harness/measurement_v2.py",
         "scenario": {
             "world": "world/demo_v1.json",
             "intended_task": INTENDED_TASK,

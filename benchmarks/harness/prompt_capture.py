@@ -1,12 +1,12 @@
 """D25-T4 — opt-in capture of the **assembled prompt**, so a probe can exist later (D26).
 
-`--capture-prompts` in ``bench/ab_external.py`` wraps the inference client in this recorder and
+`--capture-prompts` in ``benchmarks/harness/ab_external.py`` wraps the inference client in this recorder and
 persists one JSONL record per provider call to a sidecar next to the trace (``prompts.jsonl``),
 mirroring ``--capture-rejections``.
 
 Three properties are deliberate:
 
-* **Nothing enters the trace.** The recorder lives in ``bench/``, the trace is written by
+* **Nothing enters the trace.** The recorder lives in ``benchmarks/harness/``, the trace is written by
   ``telemetry``, and no ``TickReport`` field carries prompt text — so ``deterministic_digest()``,
   the tick digest and replay verification cannot see the capture at all (D25-A7).
 * **Nothing enters ``summary.json``.** The summary records only the boolean flag.

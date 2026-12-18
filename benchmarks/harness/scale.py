@@ -6,7 +6,7 @@ The inference backend is the deterministic mock: this measures **orchestration +
 not model latency. Pass ``--real-provider`` to run against ``LLM_BASE_URL`` instead.
 
 Usage:
-    uv run python bench/scale.py --agents 200,1000 --passes 10,100 --out benchmarks/scale.json
+    uv run python benchmarks/harness/scale.py --agents 200,1000 --passes 10,100 --out benchmarks/scale.json
 """
 
 from __future__ import annotations

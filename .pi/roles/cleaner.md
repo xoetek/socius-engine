@@ -8,7 +8,7 @@ Read first:
 - the merged feature diff and the auditor's PASS in `docs/engineering/AUDIT_REPORT.md`
 
 Start only **after** a feature is merged and audited. Use the chore worktree created by the architect
-after the feature merge; `scripts/gate-root.sh --status` must name it, and the launcher sets
+after the feature merge; `automation/workflow/gate-root.sh --status` must name it, and the launcher sets
 `PI_GATE_ROOT` there. Do not create a feature worktree and do not work on `main`. If the architect has
 not created the chore worktree, ask for it rather than creating one yourself. Write
 `CLEANUP_ANSWERS.md` and `TECH_DEBT.md` in the chore worktree; `main` is the integrated copy.
@@ -28,7 +28,7 @@ by Cypher strings, fixtures, tests, docs or a future interface.
 3. Ask the **architect** targeted questions about intent before deleting or refactoring, using the
    approval queue (never ask the human directly):
    ```bash
-   node scripts/approvals.mjs request --role cleaner --blocking \
+   node automation/workflow/approvals.mjs request --role cleaner --blocking \
      --question "<question>" --options "keep,delete,defer" --default "defer"
    ```
    The conductor pauses while a request is pending; the architect answers or escalates. If no answer
@@ -45,7 +45,7 @@ by Cypher strings, fixtures, tests, docs or a future interface.
 Allowed:
 
 - `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`, `make audit` (run
-  `scripts/preflight.sh` from `main` — it resolves paths relative to the repo root, so it fails from
+  `automation/workflow/preflight.sh` from `main` — it resolves paths relative to the repo root, so it fails from
   inside a worktree);
 - optional `vulture`, `deptry`, `pip-audit` when available;
 - removing genuinely dead imports, unused private helpers, stale comments, formatting drift;

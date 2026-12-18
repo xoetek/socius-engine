@@ -28,11 +28,11 @@ Each role is a **separate interactive Pi process**, loaded with its prompt via
 `deepseek/deepseek-flash` (override with `PI_ROLE_MODEL`):
 
 ```bash
-scripts/role.sh architect
-scripts/role.sh implementer             # defaults to the active Worktree: in TASKS.md
-scripts/role.sh auditor                 # defaults to the active Worktree: in TASKS.md
-scripts/role.sh cleaner                 # defaults to the active Worktree: in TASKS.md
-# explicit paths still work: scripts/role.sh implementer .worktrees/<gate>
+automation/workflow/role.sh architect
+automation/workflow/role.sh implementer             # defaults to the active Worktree: in TASKS.md
+automation/workflow/role.sh auditor                 # defaults to the active Worktree: in TASKS.md
+automation/workflow/role.sh cleaner                 # defaults to the active Worktree: in TASKS.md
+# explicit paths still work: automation/workflow/role.sh implementer .worktrees/<gate>
 ```
 
 On **Windows**, the launcher re-execs itself inside WSL2 when a usable distro is installed, because the
@@ -52,7 +52,7 @@ Terminal → Run Task → start 3 roles   # architect + implementer + auditor
 ```
 
 `architect` defaults to the repo root. `implementer`, `auditor` and `cleaner` resolve the active
-`Worktree:` through `scripts/gate-root.sh`; they refuse to start if the worktree is missing or on a
+`Worktree:` through `automation/workflow/gate-root.sh`; they refuse to start if the worktree is missing or on a
 different branch. The auditor additionally requires a clean tree that contains `main`. The
 implementer and cleaner tasks therefore do not prompt with a cached path that may belong to an old
 worktree; they resolve the active worktree from `TASKS.md` at launch.
@@ -81,15 +81,15 @@ Each role has a project prompt template in `.pi/prompts/`:
 Run `/reload` once after adding or changing these templates. The argument is optional; without it,
 the command uses the active gate in `TASKS.md`.
 
-`scripts/role.sh` scopes the commands: it launches Pi with `--no-prompt-templates` and only the
+`automation/workflow/role.sh` scopes the commands: it launches Pi with `--no-prompt-templates` and only the
 matching `--prompt-template`. So the architect session sees `/plan-next`, `/run-gate`, and `/approvals`;
 the implementer sees `/implement`; the auditor sees `/audit`; and the cleaner sees `/cleanup`. A
 manually started `pi` without the launcher still discovers all project templates.
 
-For the architect-driven loop, `scripts/run-role.sh <role> [worktree]` runs the same role setup
+For the architect-driven loop, `automation/workflow/run-role.sh <role> [worktree]` runs the same role setup
 headlessly (`pi --mode json -p`), writes JSONL logs under `.runtime/logs/<gate>/`, enforces a
-timeout, and reports the evidence-file status. `scripts/check-role-scope.sh <role> [base]` guards a
-role's diff against its forbidden paths. `scripts/gate-loop.sh` drives implementer → auditor →
+timeout, and reports the evidence-file status. `automation/workflow/check-role-scope.sh <role> [base]` guards a
+role's diff against its forbidden paths. `automation/workflow/gate-loop.sh` drives implementer → auditor →
 remediation (or cleaner → auditor on a `chore/` branch) from evidence files and git state, and
 **stops before merge** for human approval. The roadmap for full architect-only autonomy is in
 [`AUTONOMY_PLAN.md`](AUTONOMY_PLAN.md).
@@ -100,10 +100,10 @@ Non-architect roles never ask the human directly. They record requests in the ga
 (`.runtime/approvals/<gate>.jsonl`, shared by worktrees and gitignored):
 
 ```bash
-node scripts/approvals.mjs request --role cleaner --blocking \
+node automation/workflow/approvals.mjs request --role cleaner --blocking \
   --question "Delete this helper?" --options "keep,delete,defer" --default "defer"
-node scripts/approvals.mjs pending
-node scripts/approvals.mjs answer --id <id> --decision "keep" --note "public contract"
+node automation/workflow/approvals.mjs pending
+node automation/workflow/approvals.mjs answer --id <id> --decision "keep" --note "public contract"
 ```
 
 Only the architect answers (`answer` rejects any `--by` other than `architect`). Decision classes:
@@ -119,20 +119,20 @@ The conductor pauses with `awaiting-approval` when the queue has pending request
 
 ### Role notifications
 
-`scripts/role.sh` exports `PI_ROLE`; `.pi/extensions/role-notify.ts` listens for `agent_settled` and
-shows a UI notification plus a cross-platform OS notification through `scripts/notify.mjs`:
+`automation/workflow/role.sh` exports `PI_ROLE`; `.pi/extensions/role-notify.ts` listens for `agent_settled` and
+shows a UI notification plus a cross-platform OS notification through `automation/workflow/notify.mjs`:
 macOS uses the custom `~/.pi/agent/SociusNotifier.app` (with `osascript` fallback), Linux uses
 `notify-send`, Windows uses a PowerShell balloon notification, and terminals get OSC 777 when
 attached to a TTY. Set `PI_NOTIFY=0` to disable notifications or `PI_NOTIFY_DESKTOP=0` to keep only
 terminal OSC. Each role plays a distinct macOS sound (`Glass`, `Ping`, `Funk`, `Pop`); set
-`PI_ROLE_SOUND=0` to silence it. Build the macOS app once with `scripts/build-notifier-app.sh`; it
+`PI_ROLE_SOUND=0` to silence it. Build the macOS app once with `automation/runtime/build-notifier-app.sh`; it
 copies the installed terminal-notifier bundle, replaces the icon with `.pi/assets/socius-icon.png`,
 and gives it a unique bundle id. Allow `SociusNotifier` in System Settings → Notifications on first
 use. The extension skips subagent children (`PI_SUBAGENT_AGENT`) so `impl-*` workers do not spam you.
 The repository must be trusted for the project extension to load.
 
 ```bash
-scripts/build-notifier-app.sh
+automation/runtime/build-notifier-app.sh
 ```
 
 Rebuild this after changing `.pi/assets/socius-icon.png` or the notification text. Override the icon
@@ -154,11 +154,11 @@ The audited commit and evidence must live on the same branch that will be merged
 Resolve the active surface with:
 
 ```bash
-scripts/gate-root.sh --status
+automation/workflow/gate-root.sh --status
 # Gate, Branch, Worktree, HEAD, Contains main, Clean, Contract, Evidence
 
-scripts/gate-root.sh                 # absolute path, for scripts
-scripts/gate-root.sh --require-clean --require-main   # auditor preconditions
+automation/workflow/gate-root.sh                 # absolute path, for scripts
+automation/workflow/gate-root.sh --require-clean --require-main   # auditor preconditions
 ```
 
 `gate-root.sh` always reads `TASKS.md` from **main**, not from whatever worktree happens to be the
@@ -194,7 +194,7 @@ edit `main`’s copy from a role session; that would detach the evidence from th
 ```text
 [Architect]
   reads code/tests/audit, updates TASKS + BACKLOG
-  creates the feature worktree with scripts/worktree.sh
+  creates the feature worktree with automation/workflow/worktree.sh
         │
         ▼
 [Implementer]  recorded feature worktree
@@ -221,22 +221,22 @@ edit `main`’s copy from a role session; that would detach the evidence from th
 ## Worktree lifecycle and approvals
 
 1. **Architect** creates the feature worktree after writing the gate:
-   `scripts/worktree.sh <gate-slug>`. The script updates the matching `.vscode/tasks.json` default
+   `automation/workflow/worktree.sh <gate-slug>`. The script updates the matching `.vscode/tasks.json` default
    (`featureWorktree` or `choreWorktree`); the architect records `Worktree:`/`Branch:` in `TASKS.md`,
    commits `.vscode/tasks.json`, and asks the human to start the implementer there.
 2. **Implementer** works only in that worktree and commits the branch.
-3. **Auditor** resolves the recorded worktree with `scripts/gate-root.sh --status`, runs the diff
+3. **Auditor** resolves the recorded worktree with `automation/workflow/gate-root.sh --status`, runs the diff
    and tests **from that worktree**, and writes `Ready for merge: yes` with the audited commit. A
    missing, dirty or main-behind worktree is a FAIL; the auditor does not create or repair one. This is
-   not a merge command. `scripts/preflight.sh` is only meaningful while a gate is open: with a merged
+   not a merge command. `automation/workflow/preflight.sh` is only meaningful while a gate is open: with a merged
    contract (`Worktree: none`) it fails by design — that is not a defect, it means there is no gate.
 4. **Architect** reads PASS, summarizes the diff/evidence/risks, and asks the human
    “Merge `<branch>` and push? [y/N]”.
-5. **Architect** runs `scripts/merge-gate.sh <branch>`, then merges and pushes after explicit human
+5. **Architect** runs `automation/workflow/merge-gate.sh <branch>`, then merges and pushes after explicit human
    approval. **Implementer** does not merge. There is **no post-merge audit**: see “Why there is no
    post-merge audit” below.
 6. **Architect** removes the merged feature worktree and creates the cleanup worktree:
-   `scripts/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
+   `automation/workflow/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
 7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, fills
    `CLEANUP_ANSWERS.md`, merges current `main` into the chore branch, makes approved cleanup, and
    commits the chore branch. The architect may then set `Lifecycle: cleanup-audit`; execution state is
@@ -276,7 +276,7 @@ Evidence root: <worktree>  # where AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TE
 Lifecycle: planned | implementing | audit-requested | accepted | cleanup | cleanup-audit | merged | blocked
 ```
 
-`scripts/gate-root.sh` parses only `Gate:`, `Worktree:`, `Branch:` and `Lifecycle:` and resolves the
+`automation/workflow/gate-root.sh` parses only `Gate:`, `Worktree:`, `Branch:` and `Lifecycle:` and resolves the
 contract from `main`. The two `root` lines are documentation for the roles — keep them consistent with
 `Worktree:`, but do not rely on a script reading them.
 
@@ -299,7 +299,7 @@ Cleanup may remove dead `src` code; that is its purpose. A cleanup diff is **ben
 - every removed symbol is unreferenced (`rg`/vulture evidence);
 - added `src` lines are imports, comments or blank lines only;
 - test changes are additive;
-- any `bench/**` change has a test proving identity/output preservation;
+- any `benchmarks/harness/**` change has a test proving identity/output preservation;
 - no generated artefact, thesis source or DOCX changed.
 
 The benchmark stamp remains valid for a neutral cleanup. `tools/audit_repo.py` reports it as
@@ -336,17 +336,17 @@ test/commit/audit.
 Before starting a role, run:
 
 ```bash
-scripts/preflight.sh
-scripts/preflight.sh --autonomy   # strict: node, extension files, kernel sandbox/WSL2, duplicates
-scripts/gate-root.sh --status
-bash scripts/test-workflow.sh     # throwaway-repo self-test of gate-loop/approvals/scope
+automation/workflow/preflight.sh
+automation/workflow/preflight.sh --autonomy   # strict: node, extension files, kernel sandbox/WSL2, duplicates
+automation/workflow/gate-root.sh --status
+bash automation/tests/test-workflow.sh     # throwaway-repo self-test of gate-loop/approvals/scope
 ```
 
 `preflight` checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
-worktree contains `main`, whether its `.pi`/`.vscode`/`scripts` match `main`, and `make audit`. With
+worktree contains `main`, whether its `.pi`/`.vscode`/`automation` match `main`, and `make audit`. With
 `--autonomy` it also enforces the headless workflow prerequisites (node, complete extension files, no
 duplicate user-level sandbox, kernel sandbox availability/WSL2 on Windows, pending approvals).
-`scripts/run-role.sh` refuses to start an autonomous role without the kernel sandbox (macOS
+`automation/workflow/run-role.sh` refuses to start an autonomous role without the kernel sandbox (macOS
 Seatbelt, Linux bwrap + userns, Windows WSL2 + bwrap) unless `--allow-unsandboxed` /
 `PI_ALLOW_UNSANDBOXED=1` explicitly accepts the risk.
 `gate-root` is the fast, agent-facing answer to “which tree is the gate?”. `make test-workflow` exercises
@@ -357,7 +357,7 @@ The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree
 snapshot: uncommitted gate edits will not be visible there.
 
 For a real-provider run, choose one env policy explicitly: export the variables in the parent shell,
-or create the worktree with `scripts/worktree.sh --with-env <name>` (this symlinks main’s `.env`; it
+or create the worktree with `automation/workflow/worktree.sh --with-env <name>` (this symlinks main’s `.env`; it
 shares secrets and the database unless `NEO4J_DATABASE` is overridden).
 
 ### Unattended sessions lose the network, not the work
@@ -372,7 +372,7 @@ green, no arm runnable.
 Rules that follow:
 
 1. **Probe before you implement.** At the start of any gate that needs provider arms, run
-   `PREFLIGHT_NET=1 scripts/preflight.sh` (or the one-liner below). A `200`/`401` means reachable;
+   `PREFLIGHT_NET=1 automation/workflow/preflight.sh` (or the one-liner below). A `200`/`401` means reachable;
    `000` means this session will never measure anything.
 
    ```bash
@@ -401,12 +401,12 @@ and if the proxy terminates TLS instead of passing `CONNECT` through, `httpx` wi
 
 Only the **architect** merges and pushes, after the auditor has issued PASS **and** the human has
 explicitly approved. The auditor’s PASS is not a merge command. The implementer never merges `main`.
-Immediately before merging, the architect runs `scripts/merge-gate.sh <branch>`; it reads the report from
+Immediately before merging, the architect runs `automation/workflow/merge-gate.sh <branch>`; it reads the report from
 the active worktree and requires the `AUDIT_REPORT.md` header (`Gate:`, `Commit:`, `Verdict: PASS`,
 `Ready for merge: yes`), the audited commit to be the branch HEAD or its ancestor with only
 `README.md` / `AUDIT_REPORT.md` / `TASKS.md` changed after the audit, a clean `main`, and a clean
 feature worktree. A main-side change limited to the workflow tooling
-(`scripts/merge-gate.sh`, `scripts/preflight.sh`, `WORKFLOW.md`) is tolerated so the gate can be
+(`automation/workflow/merge-gate.sh`, `automation/workflow/preflight.sh`, `WORKFLOW.md`) is tolerated so the gate can be
 repaired before a pending merge. On conflict the architect stops and hands the branch back to the
 implementer; it does not resolve code. After the merge the architect records the merge commit, the
 merge-tree equality and the tracked-evidence inventory in `TASKS.md`; no auditor round follows.
@@ -414,7 +414,7 @@ merge-tree equality and the tracked-evidence inventory in `TASKS.md`; no auditor
 ### Why there is no post-merge audit
 
 Both worktree roles merge `main` before asking for an audit, and the gate enforces it
-(`scripts/preflight.sh`, then `scripts/merge-gate.sh`: the branch must contain `main`, and after the
+(`automation/workflow/preflight.sh`, then `automation/workflow/merge-gate.sh`: the branch must contain `main`, and after the
 audited commit only `README.md` / `AUDIT_REPORT.md` / `TASKS.md` may change). With a `--no-ff` merge
 of a branch that contains `main`, the merge commit's **tree is identical to the audited branch tree**
 (e.g. cleanup-X2: `79374c5^{tree} == 9f5d7be^{tree}` = `070e86d7…`). A second audit on `main` would
@@ -440,7 +440,7 @@ not an audit.
 
 If a future gate is merged with anything but a fast-forward-equivalent `--no-ff` (squash, rebase,
 conflict resolution), this equivalence breaks and the rule must be revisited: the auditor then audits
-the merged tree explicitly (`scripts/role.sh auditor <main checkout>`) with the trigger recorded in
+the merged tree explicitly (`automation/workflow/role.sh auditor <main checkout>`) with the trigger recorded in
 `AUDIT_REPORT.md`.
 
 ## Contract housekeeping (architect)
@@ -452,7 +452,7 @@ Closing a gate is not the same as archiving it. The order is:
    `docs/engineering/archive/TASKS-HISTORY.md`, leaves the gate-history index in `TASKS.md`, and fixes
    every reference that pointed at the moved headings (README milestone rows, `TECH_DEBT.md` /
    `CLEANUP_ANSWERS.md` citations, role prompts, `.vscode` defaults);
-3. `make audit` and `scripts/preflight.sh` must be green after the move, and the new gate branch must
+3. `make audit` and `automation/workflow/preflight.sh` must be green after the move, and the new gate branch must
    merge `main`.
 
 Housekeeping is reference maintenance, not new content: during this pass the architect may correct a
@@ -469,8 +469,8 @@ after the feature is merged and audited, in the architect-created chore worktree
 Use one worktree per feature/cleanup branch:
 
 ```bash
-scripts/preflight.sh
-scripts/worktree.sh x2-s2-contract
+automation/workflow/preflight.sh
+automation/workflow/worktree.sh x2-s2-contract
 cd .worktrees/x2-s2-contract
 # implement here, run tests here
 ```
@@ -482,7 +482,7 @@ cd .worktrees/x2-s2-contract
   tests use testcontainers and are isolated; live runs against the shared `neo4j` database are not.
 - Never run two live benchmark/provider runs against the same Neo4j database at once.
 - `.runtime` is symlinked by the script when present.
-- Docker is shared through the host daemon. `scripts/role.sh` defaults `DOCKER_HOST` to the Docker
+- Docker is shared through the host daemon. `automation/workflow/role.sh` defaults `DOCKER_HOST` to the Docker
   Desktop named pipe on native Windows, `unix:///var/run/docker.sock` inside WSL2 when present, and
   `tcp://localhost:2375` elsewhere (start `python3 tools/docker_tcp_relay.py` on the host first).
   **Inside WSL2, enable Docker Desktop → Settings → Resources → WSL integration for the distro** —
@@ -490,7 +490,7 @@ cd .worktrees/x2-s2-contract
   host's loopback are not reachable from the distro, so those values are not forwarded; a remote
   `DOCKER_HOST` is. Each role/subagent still gets isolated Neo4j containers or databases; it does not
   get its own Docker daemon.
-- The launcher sources `scripts/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
+- The launcher sources `automation/runtime/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
   `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
   share the main `.venv` or install into system Python.
 - **Never pass `--python <version>` in a worktree.** It forces uv to *resolve and install* an
@@ -503,7 +503,7 @@ cd .worktrees/x2-s2-contract
   ~0.25 s). A download shows as `Downloading cpython-3.11…` or a registry pull for the Neo4j image used
   by `tests/integration` and `tests/concurrency` (that one is Docker, not Python).
 - **If a worktree has no `.venv`,** warm it once under the bundled env instead of letting `uv run` guess:
-  `. scripts/use-runtime.sh && uv sync --frozen --offline` (~0.25 s, no network). `scripts/worktree.sh`
+  `. automation/runtime/use-runtime.sh && uv sync --frozen --offline` (~0.25 s, no network). `automation/workflow/worktree.sh`
   already does this at creation, so a new worktree is usable offline immediately; the `--offline` flag is
   load-bearing because without it uv first resolves interpreter metadata over the network (measured: a
   48 s timeout in a sandbox, ending in an empty `.venv`).
@@ -540,8 +540,8 @@ The implementer may dispatch the domain subagents in `.pi/agents/`:
 - `impl-orchestrator` — `orchestrator/`, context, validation, tick/commit, CLI, telemetry, API.
 - `impl-inference` — `inference/`, provider/config/factory, external-provider bench.
 - `impl-simulation` — `simulation/`, world fixtures.
-- `impl-bench` — `bench/**`, benchmark runs, evidence, scale, external pilot, bench-only baselines.
-- `impl-tooling` — `tools/**` (except `pages_to_docx.py`), `scripts/**`, CI, `Makefile`.
+- `impl-bench` — `benchmarks/harness/**`, benchmark runs, evidence, scale, external pilot, bench-only baselines.
+- `impl-tooling` — `tools/**` (except `pages_to_docx.py`), `automation/**`, CI, `Makefile`.
 - `impl-docs` — docs/thesis sources and conversion tools; not source code.
 
 Rules:

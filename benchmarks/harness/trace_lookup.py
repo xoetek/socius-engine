@@ -2,7 +2,7 @@
 
 The raw A/B traces are gitignored by policy, so they live in ``traces/`` (a live run directory) or
 in the retained worktrees that produced them. Both D25 entry points — the derived table
-(``bench/measurement_v2.py``) and the blind review sheet (``bench/review_sample.py``) — resolve
+(``benchmarks/harness/measurement_v2.py``) and the blind review sheet (``benchmarks/harness/review_sample.py``) — resolve
 traces through this one function, so "which trace did the table read" has exactly one answer.
 
 Resolution order (first hit wins):

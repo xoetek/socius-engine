@@ -8,7 +8,7 @@ Read first:
 - `docs/engineering/AUDIT_REPORT.md` — remediation from the auditor
 
 Work in the feature worktree and branch recorded by the architect in `TASKS.md`. The launcher sets
-`PI_GATE_ROOT` to that path; `scripts/gate-root.sh` resolves it from main if you need to check.
+`PI_GATE_ROOT` to that path; `automation/workflow/gate-root.sh` resolves it from main if you need to check.
 Do not create a second worktree and do not implement directly on `main`; if the recorded worktree is
 missing, stop and ask the architect.
 
@@ -17,7 +17,7 @@ handoff surface; your commit on the feature branch is.
 
 ## Environment
 
-- `scripts/role.sh` sources `scripts/use-runtime.sh`, so `uv` is the bundled runtime; use
+- `automation/workflow/role.sh` sources `automation/runtime/use-runtime.sh`, so `uv` is the bundled runtime; use
   `uv run ...` for tests, tools and `socius`.
 - `uv run` creates an isolated `.venv` inside the worktree, backed by the shared uv cache. That is
   expected. Do not copy the main repo’s `.venv`, install into system Python, or run `uv sync` in the
@@ -52,7 +52,7 @@ evidence, commit the branch, and hand off to the **architect**. Also record a bl
 conductor pauses for the architect:
 
 ```bash
-node scripts/approvals.mjs request --role implementer --blocking \
+node automation/workflow/approvals.mjs request --role implementer --blocking \
   --question "<what decision is needed>" --options "waive,defer,revert" --default "defer"
 ```
 
@@ -67,8 +67,8 @@ for that external exception; the auditor verifies the resulting gate.
 | `orchestrator/`, context, validation, tick/commit, CLI, telemetry, API | `impl-orchestrator` |
 | `inference/`, provider/config/factory | `impl-inference` |
 | `simulation/`, world fixtures | `impl-simulation` |
-| `bench/**`, benchmark runs, evidence, external pilot, bench-only baselines | `impl-bench` |
-| `tools/**` (except `pages_to_docx.py`), `scripts/**`, CI, `Makefile` | `impl-tooling` |
+| `benchmarks/harness/**`, benchmark runs, evidence, external pilot, bench-only baselines | `impl-bench` |
+| `tools/**` (except `pages_to_docx.py`), `automation/**`, CI, `Makefile` | `impl-tooling` |
 | docs/thesis/conversion tools | `impl-docs` |
 
 Never dispatch the built-in `worker` or `tester` for edits in this repo. `worker` is overridden as a

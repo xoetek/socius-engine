@@ -9,7 +9,7 @@ This does **not** verify WN_02 (VRAM) and does **not** replace the local WN_01 r
 are written to a clearly separated directory and are never merged into the local baseline rows.
 
 Usage:
-    uv run python bench/external_pilot.py --ticks 5 --out benchmarks/results/external
+    uv run python benchmarks/harness/external_pilot.py --ticks 5 --out benchmarks/results/external
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ from socius_engine.simulation import ScriptedAdapter  # noqa: E402
 from socius_engine.telemetry import TraceWriter  # noqa: E402
 
 AGENTS = ("kael", "barris", "marta")
-WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
+WORLD = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
 
 
 def _git(*args: str) -> str:

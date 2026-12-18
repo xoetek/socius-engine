@@ -20,7 +20,7 @@ This repo may contain a **local, git-ignored runtime** in `.runtime/` (uv + CPyt
 you need neither system Python nor a global uv:
 
 ```bash
-. scripts/use-runtime.sh      # puts .runtime/bin on PATH and points uv at the local Python/cache
+. automation/runtime/use-runtime.sh      # puts .runtime/bin on PATH and points uv at the local Python/cache
 uv --version
 ```
 
@@ -139,7 +139,7 @@ A remote run with correct timeouts should have `degraded` near zero. If every tu
 uv run socius run --scenario demo --ticks 50 --out traces/live
 
 # terminal 2 (follows the append-only trace)
-uv run python scripts/watch_trace.py traces/live/demo-42/trace.jsonl --follow
+uv run python tools/watch_trace.py traces/live/demo-42/trace.jsonl --follow
 ```
 
 Add `--from-start` to print the ticks already written. The output shows tick, status, ACTIVE count, degraded flag, commands, and per-agent action/attempts/context/TTFT/errors.
@@ -191,7 +191,7 @@ make down
 This starts its own throwaway Neo4j via testcontainers (Docker required), so it does **not** need `make up`:
 
 ```bash
-uv run python bench/external_pilot.py --ticks 5 --out benchmarks/results/external
+uv run python benchmarks/harness/external_pilot.py --ticks 5 --out benchmarks/results/external
 ```
 
 It prints provider/capabilities and writes `pilot.json` + `pilot-trace.jsonl` with turns, degraded, repair rate, context tokens, TTFT per turn. Results are marked `dirty=true` until the X1 changes are committed — they are valid for “does it work”, not for citation.

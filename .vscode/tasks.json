@@ -4,13 +4,13 @@
     {
       "id": "featureWorktree",
       "type": "promptString",
-      "description": "Feature worktree path (created with scripts/worktree.sh <name>)",
+      "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
       "default": ".worktrees/d23-settleable-debt"
     },
     {
       "id": "choreWorktree",
       "type": "promptString",
-      "description": "Cleanup worktree path (created after merge with scripts/worktree.sh chore-<name>)",
+      "description": "Cleanup worktree path (created after merge with automation/workflow/worktree.sh chore-<name>)",
       "default": ".worktrees/chore-<gate>"
     }
   ],
@@ -32,7 +32,7 @@
         "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
       },
       "args": [
-        "./scripts/role.sh",
+        "./automation/workflow/role.sh",
         "architect"
       ],
       "options": {
@@ -47,14 +47,14 @@
     },
     {
       "label": "implementer (manual fallback)",
-      "detail": "Manual fallback only; normally launched by the architect through scripts/gate-loop.sh",
+      "detail": "Manual fallback only; normally launched by the architect through automation/workflow/gate-loop.sh",
       "type": "shell",
       "command": "bash",
       "windows": {
         "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
       },
       "args": [
-        "./scripts/role.sh",
+        "./automation/workflow/role.sh",
         "implementer"
       ],
       "options": {
@@ -69,14 +69,14 @@
     },
     {
       "label": "auditor (manual fallback)",
-      "detail": "Manual fallback only; normally launched by scripts/gate-loop.sh",
+      "detail": "Manual fallback only; normally launched by automation/workflow/gate-loop.sh",
       "type": "shell",
       "command": "bash",
       "windows": {
         "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
       },
       "args": [
-        "./scripts/role.sh",
+        "./automation/workflow/role.sh",
         "auditor"
       ],
       "options": {
@@ -91,14 +91,14 @@
     },
     {
       "label": "cleaner (manual fallback)",
-      "detail": "Manual fallback only; normally launched by scripts/gate-loop.sh after merge",
+      "detail": "Manual fallback only; normally launched by automation/workflow/gate-loop.sh after merge",
       "type": "shell",
       "command": "bash",
       "windows": {
         "command": "${env:ProgramFiles}\\Git\\bin\\bash.exe"
       },
       "args": [
-        "./scripts/role.sh",
+        "./automation/workflow/role.sh",
         "cleaner"
       ],
       "options": {

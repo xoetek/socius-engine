@@ -1,8 +1,8 @@
 /**
  * Role notifications for the socius-engine workflow.
  *
- * scripts/role.sh exports PI_ROLE before launching a role session. On agent_settled
- * show a UI notification plus a cross-platform OS notification via scripts/notify.mjs
+ * automation/workflow/role.sh exports PI_ROLE before launching a role session. On agent_settled
+ * show a UI notification plus a cross-platform OS notification via automation/workflow/notify.mjs
  * (macOS: SociusNotifier.app/osascript, Linux: notify-send, Windows: PowerShell
  * balloon, all platforms: terminal OSC when attached to a TTY).
  */
@@ -30,9 +30,9 @@ const SOUNDS: Record<string, string> = {
 function findNotifier(): string | null {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
-    process.env.PI_CONTRACT_ROOT ? join(process.env.PI_CONTRACT_ROOT, "scripts", "notify.mjs") : null,
-    process.env.PI_GATE_ROOT ? join(process.env.PI_GATE_ROOT, "scripts", "notify.mjs") : null,
-    join(here, "..", "..", "scripts", "notify.mjs"),
+    process.env.PI_CONTRACT_ROOT ? join(process.env.PI_CONTRACT_ROOT, "automation", "workflow", "notify.mjs") : null,
+    process.env.PI_GATE_ROOT ? join(process.env.PI_GATE_ROOT, "automation", "workflow", "notify.mjs") : null,
+    join(here, "..", "..", "automation", "workflow", "notify.mjs"),
   ];
   for (const candidate of candidates) {
     if (candidate && existsSync(candidate)) return candidate;

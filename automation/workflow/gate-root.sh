@@ -2,7 +2,7 @@
 # Resolve the active gate worktree from TASKS.md in the main checkout.
 #
 # Usage:
-#   scripts/gate-root.sh [--status] [--require-clean] [--require-main]
+#   automation/workflow/gate-root.sh [--status] [--require-clean] [--require-main]
 #
 # Default: print the absolute worktree path. The identity checks (Gate/Worktree/Branch,
 # registered worktree, actual branch) always run.
@@ -17,7 +17,7 @@ set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
 script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
-# shellcheck source=scripts/_common.sh
+# shellcheck source=automation/workflow/_common.sh
 . "$script_dir/_common.sh"
 
 status=0
@@ -71,7 +71,7 @@ fi
 
 if [[ ! -d "$worktree" ]]; then
   echo "gate-root: active worktree does not exist: $worktree" >&2
-  echo "gate-root: create it with scripts/worktree.sh <name>, then record Worktree:/Branch: in TASKS.md" >&2
+  echo "gate-root: create it with automation/workflow/worktree.sh <name>, then record Worktree:/Branch: in TASKS.md" >&2
   exit 2
 fi
 

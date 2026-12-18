@@ -10,6 +10,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
 | [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules; role prompts in `.pi/roles/` |
 | [`AUTONOMY_PLAN.md`](AUTONOMY_PLAN.md) | Architect | Roadmap for architect-only interaction: headless roles, conductor, approvals, platform sandbox/notifications |
+| [`../REPO_MAP.md`](../REPO_MAP.md) | — | Source/tooling/automation/generated-state layout and entrypoints |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | Auditor | PASS/FAIL/PARTIAL verdicts and evidence by round |
 | [`AUDIT_ANSWERS.md`](AUDIT_ANSWERS.md) | Implementer | Implementer's claims and responses to audit questions |
 | [`CLEANUP_ANSWERS.md`](CLEANUP_ANSWERS.md) | Cleaner | Cleanup scope, TD mapping, tests and commit SHA |

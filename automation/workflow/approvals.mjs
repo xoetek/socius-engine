@@ -7,12 +7,12 @@
  * gitignored) so it never pollutes the audited branch.
  *
  * Usage:
- *   scripts/approvals.mjs request --role cleaner --question "Delete helper?" \
+ *   automation/workflow/approvals.mjs request --role cleaner --question "Delete helper?" \
  *       [--options "yes,no"] [--default no] [--blocking] [--context "..."] [--id A-1]
- *   scripts/approvals.mjs answer --id A-1 --decision "no" [--note "..."] [--by architect]
- *   scripts/approvals.mjs list [--gate D23] [--status pending|answered|all] [--json]
- *   scripts/approvals.mjs pending [--gate D23] [--json]
- *   scripts/approvals.mjs get --id A-1 [--json]
+ *   automation/workflow/approvals.mjs answer --id A-1 --decision "no" [--note "..."] [--by architect]
+ *   automation/workflow/approvals.mjs list [--gate D23] [--status pending|answered|all] [--json]
+ *   automation/workflow/approvals.mjs pending [--gate D23] [--json]
+ *   automation/workflow/approvals.mjs get --id A-1 [--json]
  *
  * The current gate defaults to the Gate: header in docs/engineering/TASKS.md.
  */
