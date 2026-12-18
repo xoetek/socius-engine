@@ -5,14 +5,16 @@
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import gateWatch from "../../.pi/extensions/gate-watch.ts";
 import roleNotify from "../../.pi/extensions/role-notify.ts";
+import { checkProjectAgentTrust, createApprovalServer, truncateBytes } from "../../.pi/extensions/subagents/lib/safety.ts";
 import { BubblewrapBackend } from "../../.pi/extensions/local-sandbox/lib/backends/bubblewrap.ts";
 import { SeatbeltBackend, buildSeatbeltProfile } from "../../.pi/extensions/local-sandbox/lib/backends/seatbelt.ts";
 import type { SandboxPolicy } from "../../.pi/extensions/local-sandbox/lib/backends/types.ts";
@@ -84,6 +86,28 @@ function httpGetUnix(socketPath: string, target: string): Promise<number> {
 		req.on("error", reject);
 		req.setTimeout(4000, () => req.destroy(new Error("timeout")));
 		req.end();
+	});
+}
+
+function askApproval(socketPath: string, request: Record<string, unknown>): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const socket = net.connect(socketPath);
+		let buffer = "";
+		socket.on("connect", () => socket.write(`${JSON.stringify(request)}\n`));
+		socket.on("data", (chunk) => {
+			buffer += chunk.toString();
+			const newline = buffer.indexOf("\n");
+			if (newline === -1) return;
+			const line = buffer.slice(0, newline);
+			socket.end();
+			try {
+				resolve(String(JSON.parse(line).decision));
+			} catch (error) {
+				reject(error);
+			}
+		});
+		socket.on("error", reject);
+		socket.setTimeout(5000, () => socket.destroy(new Error("timeout")));
 	});
 }
 
@@ -524,6 +548,103 @@ await test("backend: macOS Seatbelt enforces filesystem and proxy policy", async
 		await new Promise<void>((resolve) => blocked.server.close(() => resolve()));
 		rmSync(netRoot, { recursive: true, force: true });
 	}
+});
+
+await test("subagents: project-agent trust fails closed and confirms only with UI", async () => {
+	const trusted = await checkProjectAgentTrust({
+		names: ["src-surveyor"],
+		projectDir: "/repo",
+		trusted: true,
+		hasUI: false,
+		confirmProjectAgents: true,
+	});
+	assert.equal(trusted.allow, true);
+	const refused = await checkProjectAgentTrust({
+		names: ["x", "y"],
+		projectDir: null,
+		trusted: false,
+		hasUI: false,
+		confirmProjectAgents: false,
+	});
+	assert.equal(refused.allow, false);
+	assert.match(refused.text ?? "", /Refused: project-local agents \(x, y\)/);
+	let calls = 0;
+	const canceled = await checkProjectAgentTrust({
+		names: ["x"],
+		projectDir: "/repo",
+		trusted: false,
+		hasUI: true,
+		confirmProjectAgents: true,
+		confirm: async (title, message) => {
+			calls++;
+			assert.match(title, /project-local/i);
+			assert.match(message, /\/repo/);
+			return false;
+		},
+	});
+	assert.equal(canceled.allow, false);
+	assert.match(canceled.text ?? "", /Canceled/);
+	const allowed = await checkProjectAgentTrust({
+		names: ["x"],
+		projectDir: "/repo",
+		trusted: false,
+		hasUI: true,
+		confirmProjectAgents: true,
+		confirm: async () => {
+			calls++;
+			return true;
+		},
+	});
+	assert.equal(allowed.allow, true);
+	assert.equal(calls, 2);
+	const skipped = await checkProjectAgentTrust({
+		names: ["x"],
+		projectDir: "/repo",
+		trusted: false,
+		hasUI: true,
+		confirmProjectAgents: false,
+		confirm: async () => {
+			calls++;
+			return false;
+		},
+	});
+	assert.equal(skipped.allow, true);
+	assert.equal(calls, 2);
+});
+
+await test("subagents: truncateBytes caps UTF-8 output", () => {
+	const value = "é".repeat(100);
+	const out = truncateBytes(value, 20);
+	assert.ok(out.startsWith("é".repeat(10)));
+	assert.match(out, /\[truncated 180 bytes\]/);
+	assert.equal(truncateBytes("short", 20), "short");
+});
+
+await test("subagents: approval bridge caches session choices and cleans up", async () => {
+	if (process.platform === "win32") return;
+	const choices = ["Allow once", "Allow for session", "Deny for session", "Deny"];
+	const calls: Array<{ title: string; options: string[] }> = [];
+	const server = await createApprovalServer({
+		ui: {
+			select: async (title, options) => {
+				calls.push({ title, options });
+				return choices.shift() ?? "Deny";
+			},
+		},
+	});
+	try {
+		assert.equal(await askApproval(server.socketPath, { key: "k1", agent: "worker", cwd: "/repo", command: "curl a" }), "allow");
+		assert.equal(await askApproval(server.socketPath, { key: "k1", agent: "worker", cwd: "/repo", command: "curl a2" }), "allow-session");
+		assert.equal(await askApproval(server.socketPath, { key: "k2", cwd: "/repo", command: "curl b" }), "deny-session");
+		assert.equal(await askApproval(server.socketPath, { key: "k2", cwd: "/repo", command: "curl b2" }), "deny-session");
+		assert.equal(await askApproval(server.socketPath, { key: "k4", cwd: "/repo", command: "curl d" }), "deny");
+		assert.equal(calls.length, 4);
+		assert.match(calls[0].title, /Subagent: worker/);
+		assert.deepEqual(calls[0].options, ["Allow once", "Allow for session", "Deny", "Deny for session"]);
+	} finally {
+		await server.close();
+	}
+	assert.equal(existsSync(server.socketPath), false);
 });
 
 await test("headless denial: records audit trail and architect approval request", () => {

@@ -230,6 +230,7 @@ required_files=(
   .pi/extensions/local-sandbox/lib/backends/none.ts
   .pi/extensions/local-sandbox/lib/linux-netns-relay.mjs
   .pi/extensions/subagents/index.ts
+  .pi/extensions/subagents/lib/safety.ts
   .pi/extensions/role-notify.ts
   .pi/extensions/gate-watch.ts
   .pi/agents/src-surveyor.md

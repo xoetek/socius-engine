@@ -41,6 +41,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { checkProjectAgentTrust, createApprovalServer, truncateBytes, type ApprovalServer } from "./lib/safety.ts";
 
 const MAX_PARALLEL_TASKS = 8;
 const DEFAULT_CONCURRENCY = 4;
@@ -413,125 +414,6 @@ async function writePromptFile(agentName: string, prompt: string): Promise<{ dir
 	const file = path.join(dir, `prompt-${safeName}.md`);
 	await fs.promises.writeFile(file, prompt, { encoding: "utf-8", mode: 0o600 });
 	return { dir, file };
-}
-
-function truncateBytes(text: string, maxBytes: number): string {
-	if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
-	let truncated = text.slice(0, maxBytes);
-	while (Buffer.byteLength(truncated, "utf8") > maxBytes) truncated = truncated.slice(0, -1);
-	return `${truncated}\n\n[truncated ${Buffer.byteLength(text, "utf8") - Buffer.byteLength(truncated, "utf8")} bytes]`;
-}
-
-interface ApprovalServer {
-	socketPath: string;
-	close: () => Promise<void>;
-}
-
-/**
- * Bridge network approvals from a headless child back to the parent UI.
- * The child's sandbox extension connects to this Unix socket and blocks on a
- * decision before running the command. Prompts are serialized.
- */
-async function createApprovalServer(ctx: ExtensionToolContext): Promise<ApprovalServer> {
-	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "pi-net-approval-"));
-	const socketPath = path.join(dir, "approval.sock");
-	const sockets = new Set<net.Socket>();
-	let closed = false;
-	const decisions = new Map<string, "allow" | "deny">();
-	let queue: Promise<unknown> = Promise.resolve();
-
-	const ask = (request: Record<string, unknown>): Promise<string> => {
-		const run = queue.then(async () => {
-			if (closed) return "deny";
-			const key = typeof request.key === "string" && request.key ? request.key : "command";
-			const cached = decisions.get(key);
-			if (cached) return cached === "allow" ? "allow-session" : "deny-session";
-			const clean = (value: string) =>
-				value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
-			const agentName = clean(typeof request.agent === "string" ? request.agent : "");
-			const agent = agentName && agentName !== "main" ? `Subagent: ${agentName}\n` : "";
-			const command = clean(String(request.command ?? ""));
-			const cwd = clean(typeof request.cwd === "string" ? request.cwd : "");
-			const choice = await ctx.ui.select(
-				`Network access requested\n${agent}CWD: ${cwd}\n$ ${command}`,
-				["Allow once", "Allow for session", "Deny", "Deny for session"],
-			);
-			if (choice === "Allow once") return "allow";
-			if (choice === "Allow for session") {
-				decisions.set(key, "allow");
-				return "allow-session";
-			}
-			if (choice === "Deny for session") {
-				decisions.set(key, "deny");
-				return "deny-session";
-			}
-			return "deny";
-		});
-		queue = run.then(
-			() => undefined,
-			() => undefined,
-		);
-		return run;
-	};
-
-	const server = net.createServer((socket) => {
-		sockets.add(socket);
-		socket.on("close", () => sockets.delete(socket));
-		socket.on("error", () => {});
-		let buffer = "";
-		socket.on("data", (chunk) => {
-			buffer += chunk.toString();
-			let newline = buffer.indexOf("\n");
-			while (newline !== -1) {
-				const line = buffer.slice(0, newline);
-				buffer = buffer.slice(newline + 1);
-				let request: Record<string, unknown> = {};
-				try {
-					const parsed = JSON.parse(line);
-					if (parsed && typeof parsed === "object") request = parsed as Record<string, unknown>;
-				} catch {
-					request = {};
-				}
-				void ask(request).then((decision) => {
-					if (!socket.destroyed) socket.write(`${JSON.stringify({ decision })}\n`);
-				});
-				newline = buffer.indexOf("\n");
-			}
-		});
-	});
-
-	try {
-		await new Promise<void>((resolve, reject) => {
-			server.once("error", reject);
-			server.listen(socketPath, () => resolve());
-		});
-	} catch (error) {
-		try {
-			fs.rmSync(dir, { recursive: true, force: true });
-		} catch {
-			// best effort
-		}
-		throw error;
-	}
-	try {
-		fs.chmodSync(socketPath, 0o600);
-	} catch {
-		// best effort on filesystems without Unix permissions
-	}
-
-	return {
-		socketPath,
-		close: async () => {
-			closed = true;
-			for (const socket of sockets) socket.destroy();
-			await new Promise<void>((resolve) => server.close(() => resolve()));
-			try {
-				fs.rmSync(dir, { recursive: true, force: true });
-			} catch {
-				// best effort
-			}
-		},
-	};
 }
 
 async function runAgent(options: {
@@ -938,37 +820,26 @@ export default function (pi: ExtensionAPI) {
 				const projectAgents = [...requestedNames]
 					.map((name) => agents.find((agent) => agent.name === name))
 					.filter((agent): agent is AgentConfig => agent?.source === "project");
-				if (projectAgents.length > 0 && !ctx.isProjectTrusted()) {
+				if (projectAgents.length > 0) {
 					// Fail closed when there is no UI to confirm. Never silently run
 					// repo-controlled agents in an untrusted headless session.
-					if (!ctx.hasUI) {
+					const trust = await checkProjectAgentTrust({
+						names: projectAgents.map((agent) => agent.name),
+						projectDir,
+						trusted: ctx.isProjectTrusted(),
+						hasUI: Boolean(ctx.hasUI),
+						confirmProjectAgents: params.confirmProjectAgents ?? true,
+						confirm: (title, message) => ctx.ui.confirm(title, message),
+					});
+					if (!trust.allow) {
 						return {
-							content: [
-								{
-									type: "text",
-									text: `Refused: project-local agents (${projectAgents.map((agent) => agent.name).join(", ")}) require an interactive trust confirmation in an untrusted checkout.`,
-								},
-							],
+							content: [{ type: "text", text: trust.text ?? "Canceled: project-local agents were not approved." }],
 							details: makeDetails([]),
 							isError: true,
 						};
 					}
-					if (params.confirmProjectAgents ?? true) {
-						const ok = await ctx.ui.confirm(
-							"Run project-local agents?",
-							`Agents: ${projectAgents.map((agent) => agent.name).join(", ")}\nSource: ${projectDir ?? "(unknown)"}\n\nProject agents are repo-controlled. Continue only for repositories you trust.`,
-						);
-						if (!ok) {
-							return {
-								content: [{ type: "text", text: "Canceled: project-local agents were not approved." }],
-								details: makeDetails([]),
-								isError: true,
-							};
-						}
-					}
 				}
 			}
-
 			let approval: ApprovalServer | undefined;
 			if (ctx.hasUI) {
 				try {
