@@ -95,15 +95,28 @@ startup rather than at command time — it is a next-session vector, not a curre
     "allowDomains": []          // proxy mode: pre-approved hosts, checked after denyDomains
   },
   "filesystem": {
-    "denyRead":   ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gcloud", "~/.docker/config.json"],
+    "denyRead":   ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gcloud", "~/.docker/config.json", "~/.pi/agent/auth.json", ".env", "**/.env", "**/*.local.env"],
     "allowWrite": [".", "/tmp", "~/.pi/agent"],   // directory prefixes
     "denyWrite":  [".env", ".env.*", "*.pem", "*.key", "~/.pi/agent/auth.json"],
     "allowWriteAll": false      // true = no write restriction at all
   },
-  "envDeny": [],                // e.g. ["*_API_KEY", "AWS_*", "GH_TOKEN"] — unset in sandboxed commands
+  "envDeny": ["*_API_KEY", "*_TOKEN", "*_SECRET", "AWS_*", "GH_TOKEN", "GITHUB_TOKEN"],
+  "envAllow": ["LLM_API_KEY", "LLM_SYSTEM2_API_KEY"], // never stripped; remove to hide provider keys from shell
   "notify": true
 }
 ```
+
+The example machine policy lives at [`docs/guides/local-sandbox.example.json`](../../docs/guides/local-sandbox.example.json). It is
+a template for `~/.pi/agent/extensions/local-sandbox.json`, not a committed machine policy. Set
+`network.allowDomains` to your provider's hostname (or export a machine-local file generated from
+`LLM_BASE_URL`) rather than editing code.
+
+Default `denyRead` protects `.env`, `*.local.env`, `~/.pi/agent/auth.json` and the usual cloud credential
+directories. `envDeny` strips generic secrets from sandboxed shell commands; model-provider keys
+(`LLM_API_KEY`, `LLM_SYSTEM2_API_KEY`) are exempt through `envAllow` by default so provider-backed gates can run
+inside the role sandbox. If you do not run provider arms from shell commands, remove them from `envAllow` (or set
+`envDeny` to also strip `LLM_*`). Headless `ask`/`proxy` denials are appended to
+`.runtime/sandbox-denials.jsonl` so an unattended gate leaves a visible trail.
 
 Semantics:
 
@@ -210,6 +223,15 @@ Semantics:
 - For a real boundary on Windows, run pi inside WSL2 (where the Linux backend applies) or a
   container/VM.
 
+## Threat model
+
+This is **defense in depth for a semi-trusted coding agent**, not a VM/container-grade boundary against a
+hostile same-user process or prompt injection. Kernel layer + tool path policy + approvals reduce
+accidental damage and make network/file access auditable; they do not change OS-level ownership or give
+CPU/memory isolation. The kernel policy files/profiles are self-protected; role prompts and extension
+source remain files on disk and should be reviewed by the auditor/architect (role-specific write scopes
+are part of the autonomy pre-work gate).
+
 ## Known limits (not bugs)
 
 - Not a container or VM: same user, same kernel, no CPU/memory/PID limits on macOS, no process
@@ -229,8 +251,8 @@ Semantics:
 - Proxy mode does not decrypt TLS. It approves the `CONNECT host:port` destination and then
   tunnels bytes, so it cannot filter individual URLs inside an HTTPS connection.
 - Domain filtering is only possible in proxy mode for proxy-aware HTTP(S) clients.
-- Provider credentials stay in the environment unless you set `envDeny`. Even then, pi itself
-  (not the shell) still holds them.
+- Provider credentials stay in the environment unless stripped by `envDeny` (and not exempted by
+  `envAllow`). Even then, pi itself (not the shell) still holds them.
 - `allowWrite: ["."]` means "the directory pi was started in". Start pi in a throwaway clone
   if that is too broad; start it in a repo root, not a parent of many repos.
 - Nested sandboxing (pi started from inside a sandboxed command) usually cannot arm layer 1;

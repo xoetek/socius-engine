@@ -33,7 +33,7 @@ git config user.email "workflow-test@example.com"
 git config user.name "workflow test"
 mkdir -p automation/workflow automation/runtime automation/tests docs/engineering .pi/prompts .pi/roles .runtime
 
-for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh gate-state.mjs gate-supervisor.mjs merge-gate.sh; do
+for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh gate-state.mjs gate-supervisor.mjs merge-gate.sh worktree.sh sandbox-config.mjs; do
   cp "$repo_root/automation/workflow/$f" "$tmp/automation/workflow/$f"
 done
 cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
@@ -159,6 +159,23 @@ git add -A
 git commit -q -m "seed workflow test repo"
 mkdir -p "$tmp/.worktrees"
 git worktree add -q -b feature/t1 "$tmp/.worktrees/t1" main
+
+# --- worktree .env automation + safe env loader ---------------------------
+printf 'NEO4J_DATABASE=neo4j\r
+LLM_BASE_URL=https://api.deepseek.com\r
+LLM_API_KEY=sk-test\r
+malformed line without equals\r
+' > "$tmp/.env"
+env_out="$("$tmp/automation/workflow/worktree.sh" envgate 2>&1)"
+[[ -f "$tmp/.worktrees/envgate/.env" ]] || fail "worktree .env was not created: $env_out"
+grep -qx 'NEO4J_DATABASE=socius_envgate' "$tmp/.worktrees/envgate/.env" || fail "worktree DB override missing"
+if grep -q $'\r' "$tmp/.worktrees/envgate/.env"; then fail "worktree .env still contains CR"; fi
+env_loaded="$(bash -c '. "$1"; load_dotenv_file "$2"; printf "db=%s key=%s" "${NEO4J_DATABASE:-}" "${LLM_API_KEY:-}"' _ "$tmp/automation/workflow/_common.sh" "$tmp/.env")"
+[[ "$env_loaded" == "db=neo4j key=sk-test" ]] || fail "safe env loader failed: $env_loaded"
+cfg_out="$(cd "$tmp" && node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
+printf '%s' "$cfg_out" | grep -q '"api.deepseek.com"' || fail "sandbox-config did not derive provider host"
+printf '%s' "$cfg_out" | grep -q '"extra.example.com"' || fail "sandbox-config did not include --allow-host"
+pass "worktree .env + safe loader + portable sandbox config"
 
 # --- notifier smoke -------------------------------------------------------
 PI_NOTIFY=0 node "$tmp/automation/workflow/notify.mjs" --title "test" --body "hello" || fail "notify CLI failed"

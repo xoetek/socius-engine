@@ -381,6 +381,7 @@ automation/workflow/preflight.sh
 automation/workflow/preflight.sh --autonomy   # strict: node, extension files, kernel sandbox/WSL2, duplicates
 automation/workflow/gate-root.sh --status
 bash automation/tests/test-workflow.sh     # throwaway-repo self-test of gate-loop/approvals/scope
+make test-sandbox                          # npx tsx: sandbox policy/proxy + gate-watch/role-notify tests
 ```
 
 `preflight` checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
@@ -392,7 +393,9 @@ Seatbelt, Linux bwrap + userns, Windows WSL2 + bwrap) unless `--allow-unsandboxe
 `PI_ALLOW_UNSANDBOXED=1` explicitly accepts the risk.
 `gate-root` is the fast, agent-facing answer to “which tree is the gate?”. `make test-workflow` exercises
 `gate-loop.sh`, `gate-supervisor.mjs`, `gate-state.mjs`, `approvals.mjs`, `notify.mjs` and
-`check-role-scope.sh` in a throwaway repo with a fake role runner; CI runs it on Ubuntu, macOS and Windows.
+`check-role-scope.sh` in a throwaway repo with a fake role runner; `automation/tests/test-sandbox.ts`
+covers `local-sandbox` policy/proxy behavior plus `gate-watch`/`role-notify` using `tsx`. CI runs both
+on Ubuntu, macOS and Windows.
 
 The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree. A worktree is a
 snapshot: uncommitted gate edits will not be visible there.

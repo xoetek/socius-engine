@@ -3,7 +3,7 @@ UV := $(shell command -v uv 2>/dev/null || echo $(CURDIR)/.runtime/bin/uv)
 export UV_PYTHON_INSTALL_DIR := $(CURDIR)/.runtime/python
 export UV_CACHE_DIR := $(CURDIR)/.runtime/cache
 
-.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow lint typecheck consistency bench bench-ablations bench-scale evidence viewer preflight audit
+.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox lint typecheck consistency bench bench-ablations bench-scale evidence viewer preflight audit
 
 # --- Infrastructure ---
 up:            ; docker compose up -d neo4j
@@ -31,6 +31,7 @@ audit:         ; $(UV) run python tools/audit_repo.py
 test:          ; $(UV) run pytest tests/unit tests/integration tests/contract -q
 test-race:     ; $(UV) run pytest tests/concurrency -q --repeat 20
 test-workflow: ; bash automation/tests/test-workflow.sh
+test-sandbox:  ; npx --yes tsx automation/tests/test-sandbox.ts
 lint:          ; $(UV) run ruff check . && $(UV) run ruff format --check .
 typecheck:     ; $(UV) run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 

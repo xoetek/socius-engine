@@ -67,7 +67,7 @@ if [[ "$with_env" == "1" ]]; then
   if [[ -f "$root/.env" ]]; then
     # Copy (not symlink) so NEO4J_DATABASE can be overridden per worktree without touching main.
     # The file is gitignored and created with restrictive permissions; secrets still live here too.
-    tr -d '' < "$root/.env" | awk -v db="$db_name" '
+    tr -d '\r' < "$root/.env" | awk -v db="$db_name" '
       BEGIN { done = 0 }
       /^NEO4J_DATABASE=/ { print "NEO4J_DATABASE=" db; done = 1; next }
       { print }

@@ -1,0 +1,34 @@
+{
+  "enabled": true,
+  "backend": "auto",
+  "requireKernelSandbox": true,
+  "network": {
+    "mode": "proxy",
+    "offline": false,
+    "denyPorts": [],
+    "denyDomains": [],
+    "allowDomains": ["api.deepseek.com"]
+  },
+  "filesystem": {
+    "denyRead": [
+      "~/.ssh",
+      "~/.aws",
+      "~/.gnupg",
+      "~/.config/gcloud",
+      "~/.docker/config.json",
+      "~/.pi/agent/auth.json",
+      ".env",
+      "**/.env",
+      "*.local.env",
+      "**/*.local.env",
+      ".env.local",
+      "**/.env.local"
+    ],
+    "allowWrite": [".", "/tmp", "~/.pi/agent"],
+    "denyWrite": [".env", ".env.*", "*.pem", "*.key", "~/.pi/agent/auth.json"],
+    "allowWriteAll": false
+  },
+  "envDeny": ["*_API_KEY", "*_TOKEN", "*_SECRET", "AWS_*", "GH_TOKEN", "GITHUB_TOKEN"],
+  "envAllow": ["LLM_API_KEY", "LLM_SYSTEM2_API_KEY"],
+  "notify": true
+}

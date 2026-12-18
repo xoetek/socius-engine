@@ -245,11 +245,13 @@ required_files=(
   automation/workflow/prepare-worktree-sandbox.py
   automation/workflow/role.sh
   automation/workflow/run-role.sh
+  automation/workflow/sandbox-config.mjs
   automation/workflow/update-vscode-worktree.py
   automation/workflow/worktree.sh
   automation/runtime/use-runtime.sh
   automation/runtime/build-notifier-app.sh
   automation/tests/test-workflow.sh
+  automation/tests/test-sandbox.ts
   tools/watch_trace.py
 )
 missing_files=()
@@ -314,6 +316,11 @@ case "$(host_os)" in
     note "unknown OS: kernel sandbox support not checked ($(host_os))"
     ;;
 esac
+
+denial_log="$root/.runtime/sandbox-denials.jsonl"
+if [[ -s "$denial_log" ]]; then
+  note "$(wc -l < "$denial_log" | tr -d ' ') headless sandbox network denial(s) recorded in .runtime/sandbox-denials.jsonl"
+fi
 
 if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/approvals.mjs" ]]; then
   active_gate="$(read_field_clean "$root/docs/engineering/TASKS.md" Gate)"

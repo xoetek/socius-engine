@@ -29,30 +29,31 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 Security, sandbox and validation work that must be finished before autonomous/project work starts.
 This section is the go/no-go list; the detailed phase items below remain the implementation roadmap.
 
-- [ ] **Usable WSL2 host on Windows**: install a real distro (currently only `docker-desktop` exists)
-  and verify inside it that `pi`, `uv`, `node`, `bwrap`, Docker, Pi auth and repo trust all work.
+- [x] **Usable WSL2 host on Windows**: Ubuntu WSL2 verified on this host with Linux `pi`, `uv`,
+  `node`, `bwrap`, Docker socket, Pi auth and repo trust.
 - [ ] **Real-`pi` end-to-end validation**: run the architect session, start `/run-gate` detached,
   keep conversing, verify `gate-watch.ts` status bar/wake-up on actionable events, approval pause →
   answer → resume, pause/stop, and merge-ready stop with real role sessions.
 - [ ] **Cross-platform sandbox/network CI matrix**: macOS Seatbelt, Linux bubblewrap+userns and
   Windows layer-2/WSL2 smoke tests; exercise `allow`/`deny`/`ask`/`proxy`, fail-closed behavior,
   `denyPorts`/`denyDomains`/`allowDomains`, loopback rules and the Linux proxy relay.
-- [ ] **Extension tests and typecheck**: TypeScript syntax/typecheck + smoke-load checks for
-  `.pi/extensions/**`; tests for `gate-watch`, `role-notify`, `subagents` trust/approval bridge and
-  `local-sandbox/lib/policy.ts`; add shellcheck for `automation/**/*.sh`.
-- [ ] **Headless network approval policy**: subagents/roles in headless mode use `allowDomains` for
-  pre-approved providers, or route requests to the architect approval queue; never silently hang or
-  fail closed without a visible/recorded reason; add tests.
-- [ ] **Tighter autonomous network/filesystem defaults**: default/autonomous `envDeny` strips secrets
-  (`*_API_KEY`, `*_TOKEN`, `AWS_*`, `GH_TOKEN`, provider keys); tighten `denyRead`; make the provider
-  `allowDomains` configurable/portable instead of hardcoding only `api.deepseek.com`.
+- [~] **Extension tests and typecheck**: `automation/tests/test-workflow.sh` covers worktree env/safe
+  loader/sandbox-config/conductor; `automation/tests/test-sandbox.ts` (CI via `npx tsx`) covers
+  `local-sandbox/lib/policy.ts`, proxy allow/deny/prompt caching, `gate-watch` actionability and
+  `role-notify`; strict TS typecheck, subagent trust/approval tests and shellcheck remain open.
+- [~] **Headless network approval policy**: pre-approved `allowDomains` works; headless denials are now
+  recorded in `.runtime/sandbox-denials.jsonl` (preflight reports them). Routing requests to the
+  architect approval queue and tests remain open.
+- [x] **Tighter autonomous network/filesystem defaults**: default `envDeny` strips `*_API_KEY`,
+  `*_TOKEN`, `*_SECRET`, `AWS_*`, `GH_TOKEN`, `GITHUB_TOKEN`; provider keys are explicitly exempted via
+  `envAllow` by default for sandboxed provider arms; `denyRead` now covers `.env`, `*.local.env`,
+  `.env.local` and `~/.pi/agent/auth.json`; `sandbox-config.mjs` derives `allowDomains` from `.env`
+  plus example config.
 - [ ] **Narrow loopback access**: replace “all localhost always allowed” with an explicit loopback
   allowlist/port policy (keeping proxy/Docker relay/Neo4j working) and test it on macOS/Linux/WSL2.
-- [ ] **Enforce kernel sandbox for autonomy**: require `requireKernelSandbox` / WSL2+bwrap for
-  autonomous roles (`run-role.sh` guard + `preflight --autonomy`); test the refusal paths on every
-  platform.
-- [ ] **Threat-model note**: document explicitly that this is a semi-trusted-agent / defense-in-depth
-  boundary, not a VM/container-grade boundary against hostile prompt injection or same-user attacks.
+- [~] **Enforce kernel sandbox for autonomy**: `run-role.sh` guard + `preflight --autonomy` enforce
+  Seatbelt/bwrap/WSL2 refusal; cross-platform refusal tests still open.
+- [x] **Threat-model note**: documented in `.pi/extensions/local-sandbox/README.md`.
 
 ---
 
@@ -83,7 +84,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
   - intended to be called by the conductor and/or CI.
 - [x] Fix `.pi/extensions/subagents/index.ts` so untrusted project agents are refused in non-interactive
   runs instead of silently skipping confirmation.
-- [ ] Add non-interactive network approval policy for subagents/roles:
+- [~] Add non-interactive network approval policy for subagents/roles:
   - use `allowDomains` for pre-approved provider hosts;
   - otherwise consult the architect approval queue;
   - record a visible failure/reason instead of silently hanging or denying without explanation;
@@ -153,11 +154,12 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [ ] Automate `/sandbox test` equivalent in preflight and CI.
 - [ ] Add unit tests for `lib/policy.ts` (POSIX/Windows paths, globs, symlinks, case sensitivity,
   project config walk-up).
-- [ ] Make provider allowlist portable instead of hardcoding only `api.deepseek.com`; document a
-  machine-local config example without committing machine policy.
+- [x] Make provider allowlist portable instead of hardcoding only `api.deepseek.com`;
+  `automation/workflow/sandbox-config.mjs` derives hosts from `.env`/`--allow-host` and
+  `docs/guides/local-sandbox.example.json` is the machine policy template.
 - [~] Add platform CI matrix: workflow-script matrix (macOS/Ubuntu/Windows) done; sandbox backend matrix
   (bwrap + userns, layer-2 smoke, WSL2 if available) still open.
-- [ ] Detect duplicate extension copies and warn/fail.
+- [x] Detect duplicate extension copies and warn/fail (`preflight.sh`, strict under `--autonomy`).
 - [ ] Verify proxy mode fail-closed behavior for SSH/raw TCP and document remaining limits.
 
 ## Phase 6 — cross-platform notifications

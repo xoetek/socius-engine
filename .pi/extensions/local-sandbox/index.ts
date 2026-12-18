@@ -46,7 +46,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import * as net from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve as resolvePath } from "node:path";
@@ -106,12 +106,29 @@ const DEFAULTS: Config = {
 	requireKernelSandbox: false,
 	network: { offline: false, denyDomains: [], allowDomains: [], denyPorts: [] },
 	filesystem: {
-		denyRead: ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gcloud"],
+		denyRead: [
+			"~/.ssh",
+			"~/.aws",
+			"~/.gnupg",
+			"~/.config/gcloud",
+			"~/.docker/config.json",
+			"~/.pi/agent/auth.json",
+			".env",
+			"**/.env",
+			"*.local.env",
+			"**/*.local.env",
+			".env.local",
+			"**/.env.local",
+		],
 		allowWrite: [".", DEFAULT_TMP, "~/.pi/agent"],
 		denyWrite: [".env", ".env.*", "*.pem", "*.key", "~/.pi/agent/auth.json"],
 		allowWriteAll: false,
 	},
-	envDeny: [],
+	// Strip generic secrets from sandboxed shell commands. Model-provider keys stay available
+	// by default so provider-backed gates can run inside the role sandbox; override envAllow
+	// in local policy if you want them stripped too.
+	envDeny: ["*_API_KEY", "*_TOKEN", "*_SECRET", "AWS_*", "GH_TOKEN", "GITHUB_TOKEN"],
+	envAllow: ["LLM_API_KEY", "LLM_SYSTEM2_API_KEY"],
 	notify: true,
 };
 
@@ -166,6 +183,7 @@ function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | nul
 				network?: { mode?: unknown; offline?: unknown; denyDomains?: unknown; allowDomains?: unknown; denyPorts?: unknown };
 				filesystem?: Record<string, unknown>;
 				envDeny?: unknown;
+				envAllow?: unknown;
 				notify?: unknown;
 			};
 			if (typeof o.enabled === "boolean") cfg.enabled = o.enabled;
@@ -188,6 +206,7 @@ function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | nul
 				if (typeof o.filesystem.allowWriteAll === "boolean") cfg.filesystem.allowWriteAll = o.filesystem.allowWriteAll;
 			}
 			if (Array.isArray(o.envDeny)) cfg.envDeny = stringList(o.envDeny) ?? cfg.envDeny;
+			if (Array.isArray(o.envAllow)) cfg.envAllow = stringList(o.envAllow) ?? cfg.envAllow;
 			if (typeof o.notify === "boolean") cfg.notify = o.notify;
 		} catch (e) {
 			console.error(`local-sandbox: could not parse ${p}: ${e}`);
@@ -215,6 +234,26 @@ interface ApprovalRequest {
 	agent: string;
 	/** Cache key for "for session" decisions. Defaults to a single command-wide key. */
 	key?: string;
+}
+
+/** Record headless network denials so an unattended gate leaves a visible trail. */
+function logHeadlessDenial(request: ApprovalRequest): void {
+	const root = process.env.PI_CONTRACT_ROOT || process.env.PI_GATE_ROOT || process.cwd();
+	try {
+		const dir = join(root, ".runtime");
+		mkdirSync(dir, { recursive: true });
+		appendFileSync(
+			join(dir, "sandbox-denials.jsonl"),
+			`${JSON.stringify({
+				ts: new Date().toISOString(),
+				reason: "headless: no UI and no approval socket",
+				...request,
+			})}\n`,
+			"utf8",
+		);
+	} catch {
+		// Best effort: denial logging must never affect the sandbox decision.
+	}
 }
 
 type ApprovalAnswer = "allow" | "deny" | "allow-session" | "deny-session";
@@ -324,7 +363,10 @@ export default function (pi: ExtensionAPI) {
 		let answer: ApprovalAnswer;
 		if (process.env.PI_SANDBOX_APPROVAL_SOCKET) answer = await requestApprovalOverSocket(request);
 		else if (sessionCtx?.hasUI) answer = await promptForNetwork(sessionCtx, request);
-		else answer = "deny";
+		else {
+			logHeadlessDenial(request);
+			answer = "deny";
+		}
 
 		if (answer === "allow-session") {
 			if (scope === "proxy" && options.key) proxyDecisions.set(options.key, "allow");
@@ -524,10 +566,12 @@ export default function (pi: ExtensionAPI) {
 		async exec(command, runCwd, { onData, signal, timeout }) {
 			const plan = await planCommand(promptNetwork, command, runCwd);
 			const useProxyEnv = plan.kind === "sandbox" && plan.network === "proxy";
+			const envMatches = (key: string, patterns: string[]) =>
+				patterns.some((pat) => globToRegExp(pat).test(key));
 			const strip = cfg.envDeny.length
 				? Object.keys(process.env)
 						.filter((k) => !(useProxyEnv && PROXY_ENV_KEYS.has(k)))
-						.filter((k) => cfg.envDeny.some((pat) => globToRegExp(pat).test(k)))
+						.filter((k) => envMatches(k, cfg.envDeny) && !envMatches(k, cfg.envAllow))
 						.map((k) => `unset ${k};`)
 						.join(" ")
 				: "";
@@ -746,6 +790,7 @@ export default function (pi: ExtensionAPI) {
 					`write denied: ${cfg.filesystem.denyWrite.join(", ") || "(none)"}`,
 					`guardrails write-protected: ${guardPaths(dir, projectConfigPath).join(", ")} (+ ${join(getAgentDir(), "extensions")} for shell commands)`,
 					`env stripped: ${cfg.envDeny.join(", ") || "(none)"}`,
+					`env allowed (not stripped): ${cfg.envAllow.join(", ") || "(none)"}`,
 					`warnings: ${warnings.join("; ") || "(none)"}`,
 				].join("\n"),
 				"info",

@@ -60,7 +60,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: bash automation/tests/test-workflow.sh
+      - run: npx --yes tsx automation/tests/test-sandbox.ts
 
   audit:
     runs-on: ubuntu-latest
