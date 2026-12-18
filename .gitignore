@@ -1,4 +1,5 @@
 # Worktrees
+node_modules/
 .worktrees/
 .pi/local-sandbox.json
 .runtime

@@ -3,7 +3,7 @@ UV := $(shell command -v uv 2>/dev/null || echo $(CURDIR)/.runtime/bin/uv)
 export UV_PYTHON_INSTALL_DIR := $(CURDIR)/.runtime/python
 export UV_CACHE_DIR := $(CURDIR)/.runtime/cache
 
-.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox lint typecheck consistency bench bench-ablations bench-scale evidence viewer preflight audit
+.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer preflight audit
 
 # --- Infrastructure ---
 up:            ; docker compose up -d neo4j
@@ -32,6 +32,7 @@ test:          ; $(UV) run pytest tests/unit tests/integration tests/contract -q
 test-race:     ; $(UV) run pytest tests/concurrency -q --repeat 20
 test-workflow: ; bash automation/tests/test-workflow.sh
 test-sandbox:  ; npx --yes tsx automation/tests/test-sandbox.ts
+typecheck-extensions: ; npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 && npx tsc -p automation/tests/tsconfig.types.json
 lint:          ; $(UV) run ruff check . && $(UV) run ruff format --check .
 typecheck:     ; $(UV) run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 

@@ -56,8 +56,8 @@ This section is the go/no-go list; the detailed phase items below remain the imp
   (default Docker relay 2375, Neo4j 7687/7688, Browser 7474; proxy port auto-added); Seatbelt proxy profile and
   proxy decision path enforce it, with Linux/macOS backend smoke tests. (`allow`/`ask` direct variants remain
   intentionally governed by their selected mode.)
-- [~] **Enforce kernel sandbox for autonomy**: `run-role.sh` guard + `preflight --autonomy` enforce
-  Seatbelt/bwrap/WSL2 refusal; cross-platform refusal tests still open.
+- [x] **Enforce kernel sandbox for autonomy**: `run-role.sh` guard + `preflight --autonomy` enforce
+  Seatbelt/bwrap/WSL2 refusal; cross-platform refusal/override tests in `test-workflow.sh`.
 - [x] **Threat-model note**: documented in `.pi/extensions/local-sandbox/README.md`.
 
 ---
@@ -140,7 +140,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [ ] Generate role-specific sandbox policies in `automation/workflow/prepare-worktree-sandbox.py` (where compatible
   with `git merge main`) so forbidden contract files are deny-written for implementer/auditor/cleaner.
 - [ ] Add pre-commit or conductor checks for contract-file integrity (TASKS/BACKLOG/AUDIT_REPORT/TECH_DEBT).
-- [ ] Add a kill/pause switch and a clear “paused because approval needed” state.
+- [x] Add a kill/pause switch and a clear “paused because approval needed” state (`gate-supervisor.mjs pause/resume/stop`, `awaiting-approval`).
 - [ ] Ensure auditor independence: auditor never merges, never edits source, and reports actual commit.
 
 ## Phase 5 — sandbox cross-platform readiness
@@ -183,7 +183,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 
 ## Phase 7 — extension and conductor tests / CI / docs
 
-- [ ] Add TypeScript syntax/typecheck and extension smoke tests for `.pi/extensions/**`.
+- [x] Add TypeScript syntax/typecheck and extension smoke tests for `.pi/extensions/**` (esbuild parse, strict tsc with stubs, tsx smoke tests).
 - [ ] Add tests for `subagents` trust check, approval bridge, output caps, abort handling.
 - [ ] Add shellcheck for `automation/**/*.sh` after `_common.sh` extraction.
 - [~] Add conductor integration tests with fake roles: `automation/tests/test-workflow.sh` covers

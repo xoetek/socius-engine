@@ -258,6 +258,8 @@ required_files=(
   automation/runtime/build-notifier-app.sh
   automation/tests/test-workflow.sh
   automation/tests/test-sandbox.ts
+  automation/tests/tsconfig.types.json
+  automation/tests/types/pi-stubs.d.ts
   tools/watch_trace.py
 )
 missing_files=()

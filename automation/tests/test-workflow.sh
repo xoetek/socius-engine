@@ -160,6 +160,35 @@ git commit -q -m "seed workflow test repo"
 mkdir -p "$tmp/.worktrees"
 git worktree add -q -b feature/t1 "$tmp/.worktrees/t1" main
 
+# --- kernel-sandbox guard: refuses unknown OS, allows explicit override ----
+fakebin="$tmp/fakebin"
+mkdir -p "$fakebin"
+cat > "$fakebin/uname" <<'EOF'
+#!/usr/bin/env bash
+printf 'Plan9
+'
+EOF
+chmod +x "$fakebin/uname"
+printf '# implement
+' > "$tmp/.pi/prompts/implement.md"
+cat > "$tmp/automation/workflow/role.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'ROLE_STUB %s
+' "$*"
+EOF
+chmod +x "$tmp/automation/workflow/role.sh"
+set +e
+guard_out="$(cd "$tmp" && PATH="$fakebin:$PATH" "$repo_root/automation/workflow/run-role.sh"   implementer "$tmp/.worktrees/t1" --command implement --gate T1 --timeout 0 2>&1)"
+guard_rc=$?
+set -e
+[[ "$guard_rc" -eq 2 ]] || fail "run-role should refuse unknown-OS sandbox (rc=$guard_rc): $guard_out"
+printf '%s' "$guard_out" | grep -q "refusing unsandboxed" || fail "run-role refusal message missing: $guard_out"
+override_out="$(cd "$tmp" && PATH="$fakebin:$PATH" "$repo_root/automation/workflow/run-role.sh"   implementer "$tmp/.worktrees/t1" --command implement --gate T1 --timeout 0 --allow-unsandboxed 2>&1)" ||   fail "run-role --allow-unsandboxed should bypass guard: $override_out"
+printf '%s' "$override_out" | grep -q "run-role: role=implementer" || fail "override run did not complete: $override_out"
+env_out="$(cd "$tmp" && PATH="$fakebin:$PATH" PI_ALLOW_UNSANDBOXED=1 "$repo_root/automation/workflow/run-role.sh"   implementer "$tmp/.worktrees/t1" --command implement --gate T1 --timeout 0 2>&1)" ||   fail "PI_ALLOW_UNSANDBOXED should bypass guard: $env_out"
+rm -f "$tmp/automation/workflow/role.sh" "$tmp/.pi/prompts/implement.md"
+pass "kernel-sandbox guard refuses unsandboxed runs and honors explicit override"
+
 # --- worktree .env automation + safe env loader ---------------------------
 printf 'NEO4J_DATABASE=neo4j\r
 LLM_BASE_URL=https://api.deepseek.com\r

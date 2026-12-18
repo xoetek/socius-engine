@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "typeRoots": ["../../node_modules/@types", "/usr/share/nodejs/@types"],
+    "skipLibCheck": true
+  },
+  "include": [
+    "types/pi-stubs.d.ts",
+    "../../.pi/extensions/**/*.ts"
+  ]
+}

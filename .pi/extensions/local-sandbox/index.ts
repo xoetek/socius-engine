@@ -95,6 +95,7 @@ interface Config {
 	};
 	filesystem: { denyRead: string[]; allowWrite: string[]; denyWrite: string[]; allowWriteAll: boolean };
 	envDeny: string[];
+	envAllow: string[];
 	notify: boolean;
 }
 
