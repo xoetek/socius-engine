@@ -11,16 +11,21 @@
  * Environment:
  *   PI_NOTIFY=0           disable all notifications
  *   PI_NOTIFY_DESKTOP=0   disable only the desktop notification (keep OSC/TTY output)
+ *   PI_NOTIFY_DEDUP=0     disable repeated-notification suppression
+ *   PI_NOTIFY_COOLDOWN    dedup window in seconds (default 60; 0 disables)
+ *   PI_NOTIFY_STATE       dedup state file (default <root>/.runtime/notify-state.json)
  *   PI_NOTIFY_BIN         macOS terminal-notifier/notifier binary override
  */
 
 import { execFile, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const MAX_FIELD = 500;
+const DEFAULT_COOLDOWN_SECONDS = 60;
 
 function clean(value) {
 	return String(value ?? "")
@@ -30,28 +35,80 @@ function clean(value) {
 		.slice(0, MAX_FIELD);
 }
 
-function disabled() {
-	return process.env.PI_NOTIFY === "0" || process.env.PI_NOTIFY === "false";
+function envValue(env, key) {
+	return env ? env[key] : process.env[key];
 }
 
-function desktopDisabled() {
-	return process.env.PI_NOTIFY_DESKTOP === "0" || process.env.PI_NOTIFY_DESKTOP === "false";
+function disabled(env) {
+	const value = envValue(env, "PI_NOTIFY");
+	return value === "0" || value === "false";
 }
 
-function macNotifierPath() {
-	const explicit = process.env.PI_NOTIFY_BIN;
+function desktopDisabled(env) {
+	const value = envValue(env, "PI_NOTIFY_DESKTOP");
+	return value === "0" || value === "false";
+}
+
+function cooldownMs(env) {
+	const raw = envValue(env, "PI_NOTIFY_COOLDOWN");
+	if (raw === undefined || raw === "") return DEFAULT_COOLDOWN_SECONDS * 1000;
+	const seconds = Number(raw);
+	if (!Number.isFinite(seconds) || seconds < 0) return DEFAULT_COOLDOWN_SECONDS * 1000;
+	return seconds * 1000;
+}
+
+function stateFile(env) {
+	const explicit = envValue(env, "PI_NOTIFY_STATE");
+	if (explicit) return explicit;
+	const root = envValue(env, "PI_CONTRACT_ROOT") || envValue(env, "PI_GATE_ROOT") || process.cwd();
+	return join(root, ".runtime", "notify-state.json");
+}
+
+/** Returns true when this notification is new enough to deliver (and records it). */
+function allowDelivery(env, title, body, now) {
+	if (envValue(env, "PI_NOTIFY_DEDUP") === "0") return true;
+	const windowMs = cooldownMs(env);
+	if (windowMs <= 0) return true;
+	const file = stateFile(env);
+	let state = {};
+	try {
+		const parsed = JSON.parse(readFileSync(file, "utf8"));
+		if (parsed && typeof parsed === "object") state = parsed;
+	} catch {
+		// missing or corrupt state is treated as empty
+	}
+	const key = createHash("sha256").update(`${title}\u0000${body}`).digest("hex");
+	const last = Number(state[key] ?? 0);
+	if (Number.isFinite(last) && last > 0 && now - last < windowMs) return false;
+	const cutoff = now - 24 * 60 * 60 * 1000;
+	const next = {};
+	for (const [entryKey, timestamp] of Object.entries(state)) {
+		if (Number(timestamp) >= cutoff) next[entryKey] = timestamp;
+	}
+	next[key] = now;
+	try {
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, `${JSON.stringify(next)}\n`, "utf8");
+	} catch {
+		// Best effort: a read-only runtime dir must not block the notification.
+	}
+	return true;
+}
+
+function macNotifierPath(env) {
+	const explicit = envValue(env, "PI_NOTIFY_BIN");
 	if (explicit && existsSync(explicit)) return explicit;
 	const app = join(homedir(), ".pi/agent/SociusNotifier.app/Contents/MacOS/terminal-notifier");
 	if (existsSync(app)) return app;
 	return null;
 }
 
-function notifyDarwin(title, body, sound) {
-	const bin = macNotifierPath();
+function notifyDarwin(title, body, sound, env, exec) {
+	const bin = macNotifierPath(env);
 	if (bin) {
 		const args = ["-title", title, "-message", body];
 		if (sound) args.push("-sound", sound);
-		execFile(bin, args, () => {});
+		exec(bin, args, () => {});
 		return;
 	}
 	// Built-in fallback on macOS.
@@ -59,15 +116,15 @@ function notifyDarwin(title, body, sound) {
 		"on run argv\n" +
 		"  display notification (item 1 of argv) with title (item 2 of argv)\n" +
 		"end run";
-	execFile("osascript", ["-e", script, body, title], () => {});
+	exec("osascript", ["-e", script, body, title], () => {});
 }
 
-function notifyLinux(title, body, _sound) {
+function notifyLinux(title, body, _sound, exec) {
 	// notify-send ships with libnotify; if it is absent this is a quiet no-op.
-	execFile("notify-send", ["-a", "socius-engine", title, body], () => {});
+	exec("notify-send", ["-a", "socius-engine", title, body], () => {});
 }
 
-function notifyWindows(title, body, _sound) {
+function notifyWindows(title, body, _sound, env, spawnImpl) {
 	const script = [
 		"Add-Type -AssemblyName System.Windows.Forms",
 		"Add-Type -AssemblyName System.Drawing",
@@ -78,43 +135,57 @@ function notifyWindows(title, body, _sound) {
 		"Start-Sleep -Milliseconds 800",
 		"$n.Dispose()",
 	].join("; ");
-	const child = spawn(
-		"powershell.exe",
-		["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
-		{
-			env: { ...process.env, PI_NOTIFY_TITLE: title, PI_NOTIFY_BODY: body },
-			detached: true,
-			stdio: "ignore",
-		},
-	);
+	const child = spawnImpl("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
+		env: { ...env, PI_NOTIFY_TITLE: title, PI_NOTIFY_BODY: body },
+		detached: true,
+		stdio: "ignore",
+	});
 	child.on("error", () => {});
 	child.unref();
 }
 
-function terminalNotify(title, body) {
+function terminalNotify(title, body, tty, write) {
 	// OSC 777 works in Ghostty, iTerm2, WezTerm, rxvt-unicode; other terminals ignore it.
-	if (!process.stdout.isTTY) return;
+	if (!tty) return;
 	try {
-		process.stdout.write(`\x1b]777;notify;${title};${body}\x07`);
+		write(`\x1b]777;notify;${title};${body}\x07`);
 	} catch {
 		// best effort
 	}
 }
 
-export function notify({ title, body, sound = null, osc = true } = {}) {
-	if (disabled()) return;
+/**
+ * Deliver one notification. Exposed with injectable platform/exec primitives so tests
+ * can verify dispatch and deduplication without spawning real OS commands.
+ */
+export function notify({
+	title,
+	body,
+	sound = null,
+	osc = true,
+	platform = process.platform,
+	env = process.env,
+	now = Date.now(),
+	tty = Boolean(process.stdout.isTTY),
+	write = (text) => process.stdout.write(text),
+	exec = execFile,
+	spawnImpl = spawn,
+} = {}) {
+	if (disabled(env)) return false;
 	const t = clean(title) || "socius-engine";
 	const b = clean(body);
-	if (osc) terminalNotify(t, b);
-	if (desktopDisabled()) return;
+	if (!allowDelivery(env, t, b, now)) return false;
+	if (osc) terminalNotify(t, b, tty, write);
+	if (desktopDisabled(env)) return true;
 
-	if (process.platform === "darwin") notifyDarwin(t, b, sound);
-	else if (process.platform === "linux") notifyLinux(t, b, sound);
-	else if (process.platform === "win32") notifyWindows(t, b, sound);
+	if (platform === "darwin") notifyDarwin(t, b, sound, env, exec);
+	else if (platform === "linux") notifyLinux(t, b, sound, exec);
+	else if (platform === "win32") notifyWindows(t, b, sound, env, spawnImpl);
+	return true;
 }
 
 function parseArgs(argv) {
-	const out = { title: "socius-engine", body: "", sound: null, noOsc: false };
+	const out = { title: "socius-engine", body: "", sound: null, noOsc: false, noDedupe: false };
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		const next = () => argv[++i] ?? "";
@@ -125,6 +196,7 @@ function parseArgs(argv) {
 		else if (arg === "--sound" || arg === "-s") out.sound = next() || null;
 		else if (arg.startsWith("--sound=")) out.sound = arg.slice("--sound=".length) || null;
 		else if (arg === "--no-osc") out.noOsc = true;
+		else if (arg === "--no-dedupe") out.noDedupe = true;
 	}
 	return out;
 }
@@ -139,5 +211,6 @@ const invokedDirectly = (() => {
 
 if (invokedDirectly) {
 	const args = parseArgs(process.argv.slice(2));
-	notify({ title: args.title, body: args.body, sound: args.sound, osc: !args.noOsc });
+	const env = args.noDedupe ? { ...process.env, PI_NOTIFY_DEDUP: "0" } : process.env;
+	notify({ title: args.title, body: args.body, sound: args.sound, osc: !args.noOsc, env });
 }

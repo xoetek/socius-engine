@@ -18,8 +18,8 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] **Phase 3 — architect approval broker**: approval queue CLI, decision classes, prompts/template wiring,
   `/continue-gate`/`/merge-gate`, `/gate-status`, `gate-watch.ts` wake-on-event, and human-only
   merge approval bound to gate/branch/HEAD are in place with tests.
-- [~] **Phase 6 — notifications**: notifier, role-settle and conductor stop events are working;
-  deduplication/payload/tests still open.
+- [~] **Phase 6 — notifications**: notifier, role-settle and conductor events work; deduplication/cooldown,
+  richer payloads and mocked-platform tests are in place; gate-merged event still open.
 - [~] **Pre-work gate**: open — do not start project work until the checklist below is green.
 - [ ] Phases 4, 5 and 7: not started.
 
@@ -181,8 +181,8 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [x] Update `.pi/extensions/role-notify.ts` to call the shared notifier and keep `PI_ROLE_SOUND`/suppression.
 - [~] Add conductor/loop notification events: approval needed, blocked, merge-ready, role failure,
   audit verdict, cleanup ready done; gate merged and richer payload/dedup still open.
-- [ ] Add deduplication, useful payload (role/gate/branch/verdict/next action), optional per-platform sounds.
-- [ ] Add notifier tests with mocked platform commands.
+- [x] Add deduplication/cooldown (`PI_NOTIFY_STATE`, `PI_NOTIFY_COOLDOWN`), useful payload (gate/branch/verdict/next action), optional macOS sound (`--sound`).
+- [x] Add notifier tests with mocked platform commands (dedup, sanitization, OSC and darwin/linux/win32 dispatch).
 
 ## Phase 7 — extension and conductor tests / CI / docs
 

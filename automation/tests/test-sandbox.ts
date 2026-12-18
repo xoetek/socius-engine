@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import gateWatch from "../../.pi/extensions/gate-watch.ts";
 import roleNotify from "../../.pi/extensions/role-notify.ts";
+import { notify } from "../../automation/workflow/notify.mjs";
 import { checkProjectAgentTrust, createApprovalServer, truncateBytes } from "../../.pi/extensions/subagents/lib/safety.ts";
 import { BubblewrapBackend } from "../../.pi/extensions/local-sandbox/lib/backends/bubblewrap.ts";
 import { SeatbeltBackend, buildSeatbeltProfile } from "../../.pi/extensions/local-sandbox/lib/backends/seatbelt.ts";
@@ -645,6 +646,68 @@ await test("subagents: approval bridge caches session choices and cleans up", as
 		await server.close();
 	}
 	assert.equal(existsSync(server.socketPath), false);
+});
+
+await test("notifier: dedup, sanitization, OSC and platform dispatch", () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-notify-"));
+	try {
+		const calls: Array<{ cmd: string; args: string[]; opts?: any }> = [];
+		const exec = (cmd: string, args: string[], cb?: (...args: any[]) => void) => {
+			calls.push({ cmd, args });
+			cb?.(null, "", "");
+		};
+		const spawnImpl = (cmd: string, args: string[], opts?: any) => {
+			calls.push({ cmd, args, opts });
+			return { on() {}, unref() {} };
+		};
+		const baseEnv = { PI_NOTIFY_STATE: join(root, "state.json"), PI_NOTIFY_COOLDOWN: "60" };
+		const writes: string[] = [];
+		const base = {
+			title: "socius-engine: test",
+			body: "line1\nline2\x07",
+			env: baseEnv,
+			platform: "linux",
+			tty: true,
+			write: (text: string) => writes.push(text),
+			exec,
+			spawnImpl,
+		};
+		assert.equal(notify({ ...base, now: 1000 }), true);
+		assert.equal(writes[0], "\x1b]777;notify;socius-engine: test;line1 line2\x07");
+		assert.equal(calls[0].cmd, "notify-send");
+		assert.deepEqual(calls[0].args, ["-a", "socius-engine", "socius-engine: test", "line1 line2"]);
+		// Repeated identical event within the cooldown is suppressed.
+		assert.equal(notify({ ...base, now: 2000 }), false);
+		assert.equal(calls.length, 1);
+		assert.equal(notify({ ...base, body: "different", now: 2000 }), true);
+		assert.equal(calls.length, 2);
+		assert.equal(notify({ ...base, now: 70000 }), true);
+		assert.equal(calls.length, 3);
+		// Desktop off still writes OSC; disabled writes nothing.
+		writes.length = 0;
+		assert.equal(notify({ ...base, body: "only osc", env: { ...baseEnv, PI_NOTIFY_DESKTOP: "0", PI_NOTIFY_DEDUP: "0" }, now: 71000 }), true);
+		assert.equal(writes.length, 1);
+		assert.equal(calls.length, 3);
+		assert.equal(notify({ ...base, body: "off", env: { ...baseEnv, PI_NOTIFY: "0" }, now: 72000 }), false);
+		// macOS fallback + custom binary with sound.
+		calls.length = 0;
+		notify({ ...base, env: { ...baseEnv, PI_NOTIFY_DEDUP: "0" }, platform: "darwin", body: "mac", sound: "Glass", now: 80000 });
+		assert.equal(calls.at(-1)?.cmd, "osascript");
+		assert.ok(calls.at(-1)?.args.includes("mac"));
+		const bin = join(root, "fake-notifier");
+		writeFileSync(bin, "x");
+		calls.length = 0;
+		notify({ ...base, env: { ...baseEnv, PI_NOTIFY_DEDUP: "0", PI_NOTIFY_BIN: bin }, platform: "darwin", body: "mac2", sound: "Glass", now: 81000 });
+		assert.equal(calls.at(-1)?.cmd, bin);
+		assert.deepEqual(calls.at(-1)?.args, ["-title", "socius-engine: test", "-message", "mac2", "-sound", "Glass"]);
+		// Windows spawn payload + field cap.
+		calls.length = 0;
+		notify({ ...base, env: { ...baseEnv, PI_NOTIFY_DEDUP: "0" }, platform: "win32", body: "x".repeat(600), sound: "Ping", now: 82000, osc: false });
+		assert.equal(calls.at(-1)?.cmd, "powershell.exe");
+		assert.equal(calls.at(-1)?.opts.env.PI_NOTIFY_BODY.length, 500);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });
 
 await test("headless denial: records audit trail and architect approval request", () => {
