@@ -279,6 +279,18 @@ for template in "${templates[@]}"; do
   fi
 done
 
+# Pi's installer puts the binary under ~/.pi/agent/bin and often appends PATH only in
+# ~/.bashrc (skipped by non-interactive/login shells used by WSL re-exec). Prefer the
+# Linux install over a Windows pi reached through /mnt/c interop.
+for extra in "$HOME/.pi/agent/bin" "$HOME/.local/bin"; do
+  if [[ -d "$extra" ]]; then
+    case ":$PATH:" in
+      *":$extra:"*) ;;
+      *) PATH="$extra:$PATH" ;;
+    esac
+  fi
+done
+export PATH
 pi_bin="$(command -v pi 2>/dev/null || true)"
 if [[ -z "$pi_bin" ]]; then
   echo "pi is not on PATH" >&2

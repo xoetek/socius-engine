@@ -163,18 +163,23 @@ wsl_probe_distro() {
       *[Ww][Ss][Ll]2*) printf "wsl2=yes\n" ;;
       *) printf "wsl2=no\n" ;;
     esac
-    pi_path="$(command -v pi 2>/dev/null || true)"
-    printf "pi=%s\n" "$pi_path"
-    # A Windows install reached through interop (or symlinked from /mnt) would run
-    # natively and therefore unsandboxed; require a Linux binary/script.
-    if [ -z "$pi_path" ]; then
+    # Prefer the Linux install in ~/.pi/agent/bin; ~/.bashrc sets PATH too late for
+    # non-interactive login shells and Windows interop can otherwise expose pi.exe.
+    if [ -x "$HOME/.pi/agent/bin/pi" ]; then
+      printf "pi=%s\n" "$HOME/.pi/agent/bin/pi"
       printf "pi_windows=no\n"
+    elif command -v pi >/dev/null 2>&1; then
+      printf "pi=%s\n" "$(command -v pi)"
+      # A Windows install reached through interop (or symlinked from /mnt) would run
+      # natively and therefore unsandboxed; require a Linux binary/script.
+      if [ "$(head -c 2 "$(command -v pi)" 2>/dev/null)" = "MZ" ] || readlink -f "$(command -v pi)" | grep -q '^/mnt/'; then
+        printf "pi_windows=yes\n"
+      else
+        printf "pi_windows=no\n"
+      fi
     else
-      real_pi="$(readlink -f "$pi_path" 2>/dev/null || printf "%s" "$pi_path")"
-      case "$real_pi" in
-        /mnt/[A-Za-z]/*) printf "pi_windows=yes\n" ;;
-        *) if [ "$(head -c 2 "$real_pi" 2>/dev/null)" = "MZ" ]; then printf "pi_windows=yes\n"; else printf "pi_windows=no\n"; fi ;;
-      esac
+      printf "pi=\n"
+      printf "pi_windows=no\n"
     fi
     printf "bwrap=%s\n" "$(command -v bwrap 2>/dev/null || true)"
     if [ -f "$HOME/.pi/agent/auth.json" ]; then printf "auth=yes\n"; else printf "auth=no\n"; fi
