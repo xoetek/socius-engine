@@ -21,7 +21,7 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [~] **Phase 6 — notifications**: notifier, role-settle and conductor events work; deduplication/cooldown,
   richer payloads and mocked-platform tests are in place; gate-merged event still open.
 - [~] **Pre-work gate**: open — do not start project work until the checklist below is green.
-- [ ] Phases 4, 5 and 7: not started.
+- [~] Phases 4, 5 and 7: implementation and tests largely complete; real-`pi` e2e validation and prompt/doc consistency check remain.
 
 ---
 
