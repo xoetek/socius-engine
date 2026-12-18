@@ -397,9 +397,11 @@ Seatbelt, Linux bwrap + userns, Windows WSL2 + bwrap) unless `--allow-unsandboxe
 The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree. A worktree is a
 snapshot: uncommitted gate edits will not be visible there.
 
-For a real-provider run, choose one env policy explicitly: export the variables in the parent shell,
-or create the worktree with `automation/workflow/worktree.sh --with-env <name>` (this symlinks main’s `.env`; it
-shares secrets and the database unless `NEO4J_DATABASE` is overridden).
+For a real-provider run, `automation/workflow/worktree.sh <name>` now creates a gitignored
+worktree `.env` copied from main with `NEO4J_DATABASE` overridden to a unique
+`socius_<worktree>` value. Use `--no-env` to skip that copy. `automation/workflow/role.sh` also
+loads main’s `.env` and exports the same per-worktree `NEO4J_DATABASE` unless you explicitly
+exported `NEO4J_DATABASE` beforehand.
 
 ### Unattended sessions lose the network, not the work
 
@@ -517,8 +519,10 @@ cd .worktrees/x2-s2-contract
 ```
 
 - `.worktrees/` is gitignored.
-- `.env` is not copied automatically because it contains secrets. Use the same `.env` values via
-  explicit environment variables, or symlink it yourself if you accept the risk.
+- `worktree.sh` creates a gitignored worktree `.env` copied from main with a unique
+  `NEO4J_DATABASE=socius_<worktree>` (override `--no-env` to skip); it is a point-in-time copy of
+  secrets, so refresh it if main’s `.env` changes. `role.sh` additionally loads main’s `.env` and
+  enforces the per-worktree database unless you explicitly export `NEO4J_DATABASE`.
 - Use a **unique `NEO4J_DATABASE` per worktree** for live `socius run`/`socius bench` runs. Integration
   tests use testcontainers and are isolated; live runs against the shared `neo4j` database are not.
 - Never run two live benchmark/provider runs against the same Neo4j database at once.

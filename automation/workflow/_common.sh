@@ -79,6 +79,31 @@ read_field() {
 
 # Same as read_field, but strip Markdown emphasis/code markers used in evidence headers
 # (e.g. "Status: **READY_FOR_AUDIT**" -> "READY_FOR_AUDIT") and surrounding whitespace.
+# Safely load simple KEY=VALUE lines from a .env file without executing shell code.
+# Ignores comments, blank lines and malformed lines (e.g. a bare pasted secret with no KEY=).
+load_dotenv_file() {
+  local file="${1:-}" line key value
+  [[ -f "$file" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    [[ "$line" == export\ * ]] && line="${line#export }"
+    [[ "$line" == *=* ]] || continue
+    key="${line%%=*}"
+    value="${line#*=}"
+    [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    case "$value" in
+      \"*\"|\'*\')
+        if [[ ${#value} -ge 2 ]]; then
+          value="${value:1:${#value}-2}"
+        fi
+        ;;
+    esac
+    export "$key=$value"
+  done < "$file"
+}
+
 read_field_clean() {
   awk -v key="$2" 'index($0, key ":") == 1 { line=$0; sub(/^[^:]*:[[:space:]]*/, "", line); print line; exit }' "$1" 2>/dev/null \
     | tr -d '\r`*' \
@@ -251,6 +276,13 @@ link_dir() {
 # integration (or a daemon in the distro) exposes a Unix socket, which is both
 # faster and does not need the TCP relay. macOS keeps the relay because Seatbelt
 # blocks the Docker socket.
+# Per-worktree Neo4j database name: socius_<sanitized-worktree-name>.
+worktree_database_name() {
+  local name
+  name="$(basename "${1:-worktree}")"
+  printf 'socius_%s\n' "$(printf '%s' "$name" | tr -c 'A-Za-z0-9_' '_')"
+}
+
 default_docker_host() {
   if is_windows; then
     printf '%s\n' 'npipe:////./pipe/docker_engine'

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Create an isolated worktree for a feature/cleanup branch.
 #
-# Usage: automation/workflow/worktree.sh [--with-env] <name> [branch]
+# Usage: automation/workflow/worktree.sh [--no-env] <name> [branch]
 # Example: automation/workflow/worktree.sh x2-s2-contract
 #
-# .env is not copied by default. --with-env links to the main .env (on Windows it may copy when
-# symlinks are unavailable); only use it when you accept sharing the provider keys and database.
-# Set NEO4J_DATABASE per worktree for live runs.
+# By default, creates a gitignored worktree .env copied from main with NEO4J_DATABASE overridden
+# to a unique per-worktree database (socius_<name>). --no-env skips this. --with-env is accepted
+# for backwards compatibility (same as default).
 set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
@@ -15,12 +15,12 @@ script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
 . "$script_dir/_common.sh"
 detect_python || true
 
-with_env=0
-if [[ "${1:-}" == "--with-env" ]]; then
-  with_env=1
-  shift
-fi
-name="${1:?usage: automation/workflow/worktree.sh [--with-env] <name> [branch]}"
+with_env=1
+case "${1:-}" in
+  --with-env) shift ;;
+  --no-env) with_env=0; shift ;;
+esac
+name="${1:?usage: automation/workflow/worktree.sh [--no-env] <name> [branch]}"
 branch="${2:-feature/$name}"
 root="$(git_main_root)" || { echo "worktree: not inside a git checkout" >&2; exit 2; }
 target="$root/.worktrees/$name"
@@ -62,14 +62,21 @@ if [[ -f "$root/.vscode/tasks.json" ]]; then
     echo "warning: no usable Python; .vscode/tasks.json default was not updated" >&2
   fi
 fi
+db_name="$(worktree_database_name "$target")"
 if [[ "$with_env" == "1" ]]; then
-  if [[ ! -f "$root/.env" ]]; then
-    echo "warning: --with-env requested but $root/.env does not exist" >&2
-  elif ! ln -s "$root/.env" "$target/.env" 2>/dev/null; then
-    echo "warning: could not link .env; copy it manually if needed" >&2
-  elif [[ ! -L "$target/.env" ]]; then
-    # Git Bash falls back to a copy when native symlinks are unavailable.
-    echo "note: .env was copied (symlinks unavailable); it will not track main's .env" >&2
+  if [[ -f "$root/.env" ]]; then
+    # Copy (not symlink) so NEO4J_DATABASE can be overridden per worktree without touching main.
+    # The file is gitignored and created with restrictive permissions; secrets still live here too.
+    tr -d '' < "$root/.env" | awk -v db="$db_name" '
+      BEGIN { done = 0 }
+      /^NEO4J_DATABASE=/ { print "NEO4J_DATABASE=" db; done = 1; next }
+      { print }
+      END { if (!done) print "NEO4J_DATABASE=" db }
+    ' > "$target/.env"
+    chmod 600 "$target/.env" 2>/dev/null || true
+    echo "created worktree .env with NEO4J_DATABASE=$db_name (copy of main .env; gitignored)"
+  else
+    echo "note: no .env in main; worktree will use exported env/defaults (NEO4J_DATABASE=$db_name)"
   fi
 fi
 
@@ -82,9 +89,10 @@ Next:
   cd "$target"
   . automation/runtime/use-runtime.sh
 
-Live-run isolation (required if you run socius run/bench against Neo4j):
-  export NEO4J_DATABASE="socius_${name//[^A-Za-z0-9_]/_}"
+Live-run isolation:
+  NEO4J_DATABASE=$db_name
+  $(if [[ "$with_env" == "1" && -f "$target/.env" ]]; then echo "already written to worktree .env (gitignored copy of main)"; else echo "worktree .env skipped; export NEO4J_DATABASE manually for live runs"; fi)
 
-Do not symlink .env unless you accept sharing its secrets and database.
 Integration tests use testcontainers and do not need the shared database.
+Worktree .env is a point-in-time copy; re-run worktree.sh or refresh it if main's .env changes.
 EOF
