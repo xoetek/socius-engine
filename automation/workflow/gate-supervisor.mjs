@@ -307,7 +307,16 @@ async function waitForTerminal(root, gate, timeoutSeconds) {
 	const deadline = Date.now() + timeoutSeconds * 1000;
 	while (Date.now() <= deadline) {
 		const status = readStatus(root, gate);
-		if (status && TERMINAL.has(status.status)) return status;
+		if (status && TERMINAL.has(status.status)) {
+			// terminal status.json is written just before the final events.jsonl append and process exit;
+			// wait briefly for the loop PID to exit so callers never observe a half-written transition.
+			const pid = Number(status.pid);
+			if (pid && isAlive(pid)) {
+				const grace = Math.min(deadline, Date.now() + 2000);
+				while (Date.now() < grace && isAlive(pid)) await sleep(100);
+			}
+			return readStatus(root, gate) ?? status;
+		}
 		await sleep(200);
 	}
 	return readStatus(root, gate);
