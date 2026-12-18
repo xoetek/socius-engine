@@ -40,11 +40,11 @@ This section is the go/no-go list; the detailed phase items below remain the imp
   `--unshare-net` / proxy Unix-socket relay / raw-TCP fail-closed and macOS Seatbelt filesystem +
   proxy-allowlist/raw-TCP fail-closed. Proxy unit tests cover loopback allowlist, deny precedence,
   ask failure, CONNECT, session cache and Unix-socket relay.
-- [~] **Extension tests and typecheck**: `automation/tests/test-workflow.sh` covers worktree env/safe
-  loader/sandbox-config/conductor; `automation/tests/test-sandbox.ts` (CI via `npx tsx`) covers
-  `local-sandbox/lib/policy.ts`, proxy allow/deny/prompt caching, Linux bwrap/macOS Seatbelt filesystem
-  smoke, `gate-watch` actionability and `role-notify`; CI runs esbuild TS syntax parse + shellcheck;
-  strict TS typecheck and subagent trust/approval tests remain open.
+- [x] **Extension tests and typecheck**: `automation/tests/test-workflow.sh` covers worktree env/safe
+  loader/sandbox-config/conductor/guards/merge approval; `automation/tests/test-sandbox.ts` (CI via
+  `npx tsx`) covers policy, proxy allow/deny/ask-failure/CONNECT/relay, Linux bwrap/macOS Seatbelt
+  filesystem+network smoke, subagent trust/approval bridge/output cap, `gate-watch` and `role-notify`;
+  CI runs esbuild syntax parse, strict `tsc --strict` with Pi stubs (`make typecheck-extensions`) and shellcheck.
 - [x] **Headless network approval policy**: pre-approved `allowDomains` works; headless denials are
   recorded in `.runtime/sandbox-denials.jsonl` and as pending `.runtime/approvals/<gate>.jsonl` requests
   (role `sandbox`, default `deny`), with tests. Answering the queue does not auto-grant; update policy or
@@ -187,7 +187,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 ## Phase 7 — extension and conductor tests / CI / docs
 
 - [x] Add TypeScript syntax/typecheck and extension smoke tests for `.pi/extensions/**` (esbuild parse, strict tsc with stubs, tsx smoke tests).
-- [ ] Add tests for `subagents` trust check, approval bridge, output caps, abort handling.
+- [~] Add tests for `subagents` trust check, approval bridge, output caps, abort handling (trust fail-closed, approval bridge cache/cleanup and UTF-8 output caps covered; abort handling still open).
 - [ ] Add shellcheck for `automation/**/*.sh` after `_common.sh` extraction.
 - [~] Add conductor integration tests with fake roles: `automation/tests/test-workflow.sh` covers
   pass, fail→remediate→pass, approval pause, cleanup pass, detached start/wait/status/events,

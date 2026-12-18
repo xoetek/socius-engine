@@ -84,6 +84,7 @@ jobs:
             .pi/extensions/local-sandbox/lib/headless-approvals.ts \
             .pi/extensions/local-sandbox/lib/backends/*.ts \
             .pi/extensions/subagents/index.ts \
+            .pi/extensions/subagents/lib/safety.ts \
             .pi/extensions/role-notify.ts \
             .pi/extensions/gate-watch.ts \
             --outdir=.tmp-extension-syntax --format=esm --log-level=warning
