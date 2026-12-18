@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -23,6 +23,7 @@ import { recordHeadlessDenial } from "../../.pi/extensions/local-sandbox/lib/hea
 import { startNetworkProxy } from "../../.pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts";
 import {
 	expand,
+	findProjectConfig,
 	globToRegExp,
 	isUnder,
 	matches,
@@ -170,6 +171,36 @@ await test("policy: expand/isUnder/glob basics", () => {
 	assert.equal(isUnder("/a", "/a/"), true);
 	assert.equal(globToRegExp("*.key").test("x.key"), true);
 	assert.equal(globToRegExp("*.key").test("x.pem"), false);
+});
+
+await test("policy: symlink resolution and nearest project config walk-up", () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-policy-walk-"));
+	try {
+		const real = join(root, "real");
+		mkdirSync(real);
+		writeFileSync(join(real, "secret.txt"), "x\n");
+		const link = join(root, "link");
+		let linked = false;
+		try {
+			symlinkSync(real, link, process.platform === "win32" ? "junction" : "dir");
+			linked = true;
+		} catch {
+			// Windows without symlink/junction privileges: skip the symlink assertion.
+		}
+		if (linked) {
+			assert.equal(matchesReal(join(link, "secret.txt"), [real], root), true);
+		}
+		const project = join(root, "project");
+		const nested = join(project, "a", "b");
+		mkdirSync(join(project, ".pi"), { recursive: true });
+		mkdirSync(nested, { recursive: true });
+		const config = join(project, ".pi", "local-sandbox.json");
+		writeFileSync(config, "{}\n");
+		assert.equal(findProjectConfig(nested), config);
+		assert.equal(findProjectConfig(root, "missing-policy-xyz.json"), null);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });
 
 await test("policy: .env and auth.json deny patterns", () => {

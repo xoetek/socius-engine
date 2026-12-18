@@ -160,6 +160,39 @@ git commit -q -m "seed workflow test repo"
 mkdir -p "$tmp/.worktrees"
 git worktree add -q -b feature/t1 "$tmp/.worktrees/t1" main
 
+# --- role-specific worktree sandbox policies deny contract/source writes ---
+py_bin=""
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "import sys" >/dev/null 2>&1; then
+    py_bin="$candidate"
+    break
+  fi
+done
+if [[ -n "$py_bin" ]]; then
+  for role in implementer auditor cleaner; do
+    "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py"       "$tmp/.worktrees/t1" "$role" >/dev/null || fail "prepare-worktree-sandbox failed for $role"
+    node -e '
+const fs = require("fs");
+const [file, role] = process.argv.slice(1);
+const policy = JSON.parse(fs.readFileSync(file, "utf8"));
+const deny = policy.filesystem.denyWrite || [];
+const allow = policy.filesystem.allowWrite || [];
+const must = {
+  implementer: ["docs/engineering/TASKS.md", "docs/engineering/AUDIT_REPORT.md", "docs/engineering/TECH_DEBT.md", "docs/thesis"],
+  auditor: ["src", "tests", "docs/engineering/TASKS.md", "docs/engineering/AUDIT_ANSWERS.md"],
+  cleaner: ["docs/engineering/AUDIT_ANSWERS.md", "docs/engineering/AUDIT_REPORT.md", "docs/engineering/TASKS.md"],
+};
+if (!must[role].every((entry) => deny.includes(entry))) process.exit(1);
+if (role === "implementer" && deny.includes("docs/engineering/AUDIT_ANSWERS.md")) process.exit(1);
+if (role === "auditor" && deny.includes("docs/engineering/AUDIT_REPORT.md")) process.exit(1);
+if (role === "cleaner" && deny.includes("docs/engineering/TECH_DEBT.md")) process.exit(1);
+if (allow.length < 2) process.exit(1);
+' "$tmp/.worktrees/t1/.pi/local-sandbox.json" "$role" || fail "role sandbox policy invalid for $role"
+  done
+  rm -f "$tmp/.worktrees/t1/.pi/local-sandbox.json"
+  pass "role-specific worktree sandbox policies deny contract/source writes"
+fi
+
 # --- kernel-sandbox guard: refuses unknown OS, allows explicit override ----
 fakebin="$tmp/fakebin"
 mkdir -p "$fakebin"

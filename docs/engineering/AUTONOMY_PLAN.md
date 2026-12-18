@@ -139,11 +139,11 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 
 ## Phase 4 — autonomy safety and role boundaries
 
-- [ ] Generate role-specific sandbox policies in `automation/workflow/prepare-worktree-sandbox.py` (where compatible
-  with `git merge main`) so forbidden contract files are deny-written for implementer/auditor/cleaner.
-- [ ] Add pre-commit or conductor checks for contract-file integrity (TASKS/BACKLOG/AUDIT_REPORT/TECH_DEBT).
+- [x] Generate role-specific sandbox policies in `automation/workflow/prepare-worktree-sandbox.py` (where compatible
+  with `git merge main`) so forbidden contract/evidence/source files are deny-written for implementer/auditor/cleaner.
+- [x] Add pre-commit or conductor checks for contract-file integrity (TASKS/BACKLOG/AUDIT_REPORT/TECH_DEBT): `check-role-scope.sh` runs after every conductor step; role sandbox policy adds kernel-level denyWrite.
 - [x] Add a kill/pause switch and a clear “paused because approval needed” state (`gate-supervisor.mjs pause/resume/stop`, `awaiting-approval`).
-- [ ] Ensure auditor independence: auditor never merges, never edits source, and reports actual commit.
+- [x] Ensure auditor independence: auditor never merges, never edits source, and reports actual commit (`check-role-scope.sh` + role policy + `merge-gate.sh` audit-report commit/HEAD checks).
 
 ## Phase 5 — sandbox cross-platform readiness
 
@@ -158,10 +158,10 @@ This section is the go/no-go list; the detailed phase items below remain the imp
   - autonomous runner now refuses native Windows without usable WSL2/bwrap unless
     `--allow-unsandboxed`/`PI_ALLOW_UNSANDBOXED=1` is passed; `preflight --autonomy` matches;
   - still verify WSL2 re-exec end-to-end (pi, uv, bwrap, Docker, auth) on a real Windows+WSL host.
-- [ ] **macOS**: keep Seatbelt verification and add regression coverage for the vendored policy code.
+- [x] **macOS**: keep Seatbelt verification and add regression coverage for the vendored policy code (profile grammar, filesystem and proxy network smoke in `test-sandbox.ts`).
 - [x] Automate `/sandbox test` equivalent in preflight and CI (`test-sandbox.ts` policy/proxy/backend tests in `make test-sandbox`).
-- [ ] Add unit tests for `lib/policy.ts` (POSIX/Windows paths, globs, symlinks, case sensitivity,
-  project config walk-up).
+- [x] Add unit tests for `lib/policy.ts` (POSIX/Windows paths, globs, symlinks, case sensitivity,
+  project config walk-up) in `test-sandbox.ts`.
 - [x] Make provider allowlist portable instead of hardcoding only `api.deepseek.com`;
   `automation/workflow/sandbox-config.mjs` derives hosts from `.env`/`--allow-host` and
   `docs/guides/local-sandbox.example.json` is the machine policy template.
@@ -188,7 +188,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 
 - [x] Add TypeScript syntax/typecheck and extension smoke tests for `.pi/extensions/**` (esbuild parse, strict tsc with stubs, tsx smoke tests).
 - [~] Add tests for `subagents` trust check, approval bridge, output caps, abort handling (trust fail-closed, approval bridge cache/cleanup and UTF-8 output caps covered; abort handling still open).
-- [ ] Add shellcheck for `automation/**/*.sh` after `_common.sh` extraction.
+- [x] Add shellcheck for `automation/**/*.sh` after `_common.sh` extraction (CI `shellcheck` job).
 - [~] Add conductor integration tests with fake roles: `automation/tests/test-workflow.sh` covers
   pass, fail→remediate→pass, approval pause, cleanup pass, detached start/wait/status/events,
   detached approval resume, pause/stop, scope violation; blocked/timeout cases open.

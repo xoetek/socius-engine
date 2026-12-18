@@ -16,7 +16,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { accessSync, constants as fsConstants, readdirSync, realpathSync, rmSync } from "node:fs";
+import { accessSync, constants as fsConstants, existsSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve as resolvePath } from "node:path";
 
@@ -110,7 +110,7 @@ export function matches(p: string, patterns: string[], cwd: string): boolean {
 /** Same as matches(), but resolves symlinks on both sides (/tmp vs /private/tmp). */
 export function matchesReal(p: string, patterns: string[], cwd: string): boolean {
 	return matches(
-		p,
+		realPath(p),
 		patterns.map((raw) => (hasGlob(raw) ? raw : realPath(expand(raw, cwd)))),
 		cwd,
 	);
@@ -137,6 +137,18 @@ export function whichSync(name: string): string | null {
 		}
 	}
 	return null;
+}
+
+/** Nearest project policy, walking up like .gitignore / AGENTS.md discovery. */
+export function findProjectConfig(cwd: string, name = "local-sandbox.json"): string | null {
+	let current = resolvePath(cwd);
+	while (true) {
+		const candidate = join(current, ".pi", name);
+		if (existsSync(candidate)) return candidate;
+		const parent = dirname(current);
+		if (parent === current) return null;
+		current = parent;
+	}
 }
 
 /** One profile/socket per pi process + working directory (+ network variant). */

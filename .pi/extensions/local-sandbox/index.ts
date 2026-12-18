@@ -67,6 +67,7 @@ import { PROXY_ENV_KEYS, startNetworkProxy, type NetworkProxy } from "./lib/loca
 import { recordHeadlessDenial } from "./lib/headless-approvals.ts";
 import {
 	expand,
+	findProjectConfig,
 	globToRegExp,
 	hasGlob,
 	IS_WINDOWS,
@@ -175,18 +176,6 @@ function portList(value: unknown): number[] | undefined {
 	return value
 		.map((item) => Number(item))
 		.filter((port) => Number.isInteger(port) && port > 0 && port <= 65535);
-}
-
-/** Nearest project policy, walking up like .gitignore / AGENTS.md discovery. */
-function findProjectConfig(cwd: string): string | null {
-	let current = resolvePath(cwd);
-	while (true) {
-		const candidate = join(current, ".pi", CONFIG_NAME);
-		if (existsSync(candidate)) return candidate;
-		const parent = dirname(current);
-		if (parent === current) return null;
-		current = parent;
-	}
 }
 
 function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | null } {

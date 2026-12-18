@@ -262,12 +262,12 @@ elif [[ "$workdir" != "$root" ]]; then
   export NEO4J_DATABASE="$(worktree_database_name "$workdir")"
 fi
 
-if [[ "$role" == "implementer" || "$role" == "cleaner" ]]; then
+if [[ "$role" == "implementer" || "$role" == "auditor" || "$role" == "cleaner" ]]; then
   if [[ -z "$SOCIUS_PYTHON" ]]; then
     echo "role: Python is required to prepare the worktree sandbox" >&2
     exit 2
   fi
-  run_python "$root/automation/workflow/prepare-worktree-sandbox.py" "$workdir"
+  run_python "$root/automation/workflow/prepare-worktree-sandbox.py" "$workdir" "$role"
 fi
 
 prompt="$root/.pi/roles/$role.md"
