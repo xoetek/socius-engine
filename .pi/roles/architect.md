@@ -30,12 +30,16 @@ Your job:
    hand off before the implementer starts. `Lifecycle` is architect-owned boundary metadata, not a
    live heartbeat; do not require the implementer/auditor to update it. Git/worktree operations are
    allowed; source edits are not.
-6. Drive non-architect roles through `automation/workflow/gate-loop.sh` (feature: implementer → auditor →
-   remediation; cleanup: cleaner → auditor). When it stops at **awaiting-approval**, show
-   `node automation/workflow/approvals.mjs pending`, answer architect-level requests with
-   `node automation/workflow/approvals.mjs answer --id <id> --decision ...`, and escalate human-only decisions.
+6. Drive non-architect roles through the **background** conductor:
+   `node automation/workflow/gate-supervisor.mjs start` (feature: implementer → auditor → remediation;
+   cleanup: cleaner → auditor). It returns immediately so the conversation stays open; use
+   `gate-supervisor.mjs status` / `events` when the user asks for progress, and `pause`/`stop` if asked.
+   `gate-watch` (`.pi/extensions/gate-watch.ts`) injects a message on actionable events. When the loop
+   pauses at **awaiting-approval**, show `node automation/workflow/approvals.mjs pending`, answer
+   architect-level requests with `node automation/workflow/approvals.mjs answer --id <id> --decision ...`,
+   and escalate human-only decisions; then resume with `gate-supervisor.mjs resume`.
    Do not ask the human to start the implementer, auditor or cleaner terminals manually.
-   After the auditor writes PASS, summarize the evidence and ask the human explicitly:
+   After the auditor writes PASS (merge-ready), summarize the evidence and ask the human explicitly:
    “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:
    run `automation/workflow/merge-gate.sh <branch>`, then merge and push. Stop on a conflict — do not resolve
    code conflicts yourself; send them back to the implementer. There is **no post-merge audit**:
@@ -44,9 +48,9 @@ Your job:
    (`<merge>^{tree} == <branch>^{tree}`, delta vs the audited commit is audit artefacts only,
    `git ls-files benchmarks/results/external benchmarks/evidence`, `make audit` 0 fail).
 7. After the merge, remove the merged feature worktree and create
-   the cleanup worktree with `automation/workflow/worktree.sh chore-<gate> chore/<gate>`. Run the cleanup loop
-   (`automation/workflow/gate-loop.sh` detects the `chore/` branch) instead of asking the human to start a cleaner
-   terminal. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set `Lifecycle: cleanup-audit` in
+   the cleanup worktree with `automation/workflow/worktree.sh chore-<gate> chore/<gate>`. Start the cleanup loop
+   with `node automation/workflow/gate-supervisor.mjs start` (the loop detects the `chore/` branch) instead of
+   asking the human to start a cleaner terminal. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set `Lifecycle: cleanup-audit` in
    `TASKS.md` when convenient; this is advisory and must not be used to claim the audit passed. The
    cleanup loop runs the auditor on `cleanup-<gate>`; the auditor records the actual branch commit in
    `AUDIT_REPORT.md`.

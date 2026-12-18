@@ -33,7 +33,7 @@ git config user.email "workflow-test@example.com"
 git config user.name "workflow test"
 mkdir -p automation/workflow automation/runtime automation/tests docs/engineering .pi/prompts .pi/roles .runtime
 
-for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh merge-gate.sh; do
+for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh gate-state.mjs gate-supervisor.mjs merge-gate.sh; do
   cp "$repo_root/automation/workflow/$f" "$tmp/automation/workflow/$f"
 done
 cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
@@ -67,6 +67,9 @@ done
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 mkdir -p "$root/.runtime"
 printf '%s/%s\n' "$role" "$command" >> "$root/.runtime/fake-role-log"
+if [[ -n "${FAKE_SLEEP:-}" && "$role" == "implementer" && "$command" == "implement" ]]; then
+  sleep "$FAKE_SLEEP"
+fi
 cd "$workdir"
 head="$(git rev-parse HEAD)"
 case "$role:$command" in
@@ -103,7 +106,7 @@ EOF
       cat > docs/engineering/AUDIT_REPORT.md <<EOF
 # Audit report
 
-Gate: T1
+Gate: $gate
 Commit: $head
 Verdict: FAIL
 Ready for merge: no
@@ -113,7 +116,7 @@ EOF
       cat > docs/engineering/AUDIT_REPORT.md <<EOF
 # Audit report
 
-Gate: T1
+Gate: $gate
 Commit: $head
 Verdict: PASS
 Ready for merge: yes
@@ -135,7 +138,7 @@ EOF
     cat > docs/engineering/AUDIT_REPORT.md <<EOF
 # Audit report
 
-Gate: cleanup-T1
+Gate: cleanup-$gate
 Commit: $head
 Verdict: PASS
 Ready for merge: yes
@@ -211,6 +214,52 @@ printf '%s' "$out" | grep -q "merge-ready" || fail "cleanup gate did not reach m
 grep -qx "cleaner/cleanup" "$tmp/.runtime/fake-role-log" || fail "missing cleaner/cleanup"
 grep -qx "auditor/audit-cleanup" "$tmp/.runtime/fake-role-log" || fail "missing auditor/audit-cleanup"
 pass "cleanup gate loop (cleaner -> cleanup audit, stops at merge-ready)"
+
+# --- detached supervisor: start returns, wait completes, events recorded ---
+git worktree add -q -b feature/t3 "$tmp/.worktrees/t3" main
+start_out="$(node "$tmp/automation/workflow/gate-supervisor.mjs" start --gate T3   --worktree "$tmp/.worktrees/t3" --max-rounds 1 --timeout 5 --no-notify --json)"
+printf '%s' "$start_out" | grep -q '"pid"' || fail "supervisor start returned no pid: $start_out"
+wait_out="$(node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T3 --timeout 20 --json 2>&1)" || \
+  fail "detached gate loop did not reach a terminal state: $wait_out; status=$(cat "$tmp/.runtime/gate-loop/T3/status.json" 2>/dev/null); log=$(cat "$tmp/.runtime/gate-loop/T3/loop.log" 2>/dev/null)"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='merge-ready') process.exit(1)"   "$tmp/.runtime/gate-loop/T3/status.json" || fail "detached loop status is not merge-ready"
+grep -q '"type":"role_start"' "$tmp/.runtime/gate-loop/T3/events.jsonl" || fail "missing role_start event"
+grep -q '"type":"merge_ready"' "$tmp/.runtime/gate-loop/T3/events.jsonl" || fail "missing merge_ready event"
+pass "detached supervisor start/wait/status/events"
+
+# --- detached supervisor pauses for approval and resumes -------------------
+git worktree add -q -b feature/t4 "$tmp/.worktrees/t4" main
+detached_pending="$(node "$tmp/automation/workflow/approvals.mjs" request --gate T4 --role cleaner --question "Detached pause?")"
+node "$tmp/automation/workflow/gate-supervisor.mjs" start --gate T4 --worktree "$tmp/.worktrees/t4"   --max-rounds 1 --timeout 5 --no-notify --json >/dev/null
+node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T4 --timeout 20 --json >/dev/null
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='awaiting-approval') process.exit(1)"   "$tmp/.runtime/gate-loop/T4/status.json" || fail "detached loop did not pause awaiting approval"
+node "$tmp/automation/workflow/approvals.mjs" answer --gate T4 --id "$detached_pending" --decision defer --by architect >/dev/null
+node "$tmp/automation/workflow/gate-supervisor.mjs" resume --gate T4 --worktree "$tmp/.worktrees/t4"   --max-rounds 1 --timeout 5 --no-notify --json >/dev/null
+node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T4 --timeout 20 --json >/dev/null
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='merge-ready') process.exit(1)"   "$tmp/.runtime/gate-loop/T4/status.json" || fail "resumed detached loop did not reach merge-ready"
+pass "detached supervisor approval pause/resume"
+
+# --- detached supervisor pause / stop --------------------------------------
+git worktree add -q -b feature/t5 "$tmp/.worktrees/t5" main
+FAKE_SLEEP=2 node "$tmp/automation/workflow/gate-supervisor.mjs" start --gate T5 \
+  --worktree "$tmp/.worktrees/t5" --max-rounds 1 --timeout 10 --no-notify --json >/dev/null
+sleep 0.4
+node "$tmp/automation/workflow/gate-supervisor.mjs" pause --gate T5 >/dev/null
+node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T5 --timeout 15 --json >/dev/null \
+  || fail "paused loop did not stop at a safe boundary"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='paused') process.exit(1)" \
+  "$tmp/.runtime/gate-loop/T5/status.json" || fail "loop did not report paused"
+pass "detached supervisor pause at step boundary"
+
+git worktree add -q -b feature/t6 "$tmp/.worktrees/t6" main
+FAKE_SLEEP=20 node "$tmp/automation/workflow/gate-supervisor.mjs" start --gate T6 \
+  --worktree "$tmp/.worktrees/t6" --max-rounds 1 --timeout 30 --no-notify --json >/dev/null
+sleep 0.4
+node "$tmp/automation/workflow/gate-supervisor.mjs" stop --gate T6 >/dev/null || fail "supervisor stop failed"
+node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T6 --timeout 10 --json >/dev/null \
+  || fail "stopped loop did not reach a terminal state"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status==='merge-ready') process.exit(1)" \
+  "$tmp/.runtime/gate-loop/T6/status.json" || fail "stopped loop unexpectedly completed"
+pass "detached supervisor stop terminates the loop"
 
 # --- scope violation stops the loop --------------------------------------
 git worktree add -q -b feature/t2 "$tmp/.worktrees/t2" main

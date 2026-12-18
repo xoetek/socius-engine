@@ -82,9 +82,9 @@ Run `/reload` once after adding or changing these templates. The argument is opt
 the command uses the active gate in `TASKS.md`.
 
 `automation/workflow/role.sh` scopes the commands: it launches Pi with `--no-prompt-templates` and only the
-matching `--prompt-template`. So the architect session sees `/plan-next`, `/run-gate`, and `/approvals`;
-the implementer sees `/implement`; the auditor sees `/audit`; and the cleaner sees `/cleanup`. A
-manually started `pi` without the launcher still discovers all project templates.
+matching `--prompt-template`. So the architect session sees `/plan-next`, `/run-gate`, `/approvals`, and
+`/gate-status`; the implementer sees `/implement`; the auditor sees `/audit`; and the cleaner sees
+`/cleanup`. A manually started `pi` without the launcher still discovers all project templates.
 
 For the architect-driven loop, `automation/workflow/run-role.sh <role> [worktree]` runs the same role setup
 headlessly (`pi --mode json -p`), writes JSONL logs under `.runtime/logs/<gate>/`, enforces a
@@ -93,6 +93,29 @@ role's diff against its forbidden paths. `automation/workflow/gate-loop.sh` driv
 remediation (or cleaner → auditor on a `chore/` branch) from evidence files and git state, and
 **stops before merge** for human approval. The roadmap for full architect-only autonomy is in
 [`AUTONOMY_PLAN.md`](AUTONOMY_PLAN.md).
+
+### Background conductor and architect conversation
+
+The architect starts the loop detached so it can keep talking to the user:
+
+```bash
+node automation/workflow/gate-supervisor.mjs start          # returns immediately
+node automation/workflow/gate-supervisor.mjs status         # progress, PID, approvals, log path
+node automation/workflow/gate-supervisor.mjs events --limit 10
+node automation/workflow/gate-supervisor.mjs pause          # stop after the current role
+node automation/workflow/gate-supervisor.mjs resume         # continue (clears pause/stop)
+node automation/workflow/gate-supervisor.mjs stop           # terminate now
+```
+
+State lives under `.runtime/gate-loop/<gate>/` (`status.json`, `events.jsonl`, `loop.log`).
+`.pi/extensions/gate-watch.ts` is active in the architect session (`PI_ROLE=architect` or
+`PI_GATE_WATCH=1`): it shows live progress in the status bar and injects a message/wakes the architect
+only on actionable events (`approval_needed`, `audit_verdict`, `blocked`, `cleanup_result`, `failed`,
+`max_rounds`, `max_steps`, `merge_ready`, `scope_violation`). Ordinary progress is intentionally quiet.
+`gate-loop.sh` remains available for manual debugging but blocks the current turn; normal work uses
+`gate-supervisor.mjs`. When the loop pauses at `awaiting-approval`, the architect answers the queue and
+runs `gate-supervisor.mjs resume`; at `merge-ready` it asks the human for explicit merge approval and
+never merges/pushes itself.
 
 ### Approval queue and decision classes
 
@@ -350,8 +373,8 @@ duplicate user-level sandbox, kernel sandbox availability/WSL2 on Windows, pendi
 Seatbelt, Linux bwrap + userns, Windows WSL2 + bwrap) unless `--allow-unsandboxed` /
 `PI_ALLOW_UNSANDBOXED=1` explicitly accepts the risk.
 `gate-root` is the fast, agent-facing answer to “which tree is the gate?”. `make test-workflow` exercises
-`gate-loop.sh`, `approvals.mjs`, `notify.mjs` and `check-role-scope.sh` in a throwaway repo with a fake
-role runner; CI runs it on Ubuntu, macOS and Windows.
+`gate-loop.sh`, `gate-supervisor.mjs`, `gate-state.mjs`, `approvals.mjs`, `notify.mjs` and
+`check-role-scope.sh` in a throwaway repo with a fake role runner; CI runs it on Ubuntu, macOS and Windows.
 
 The architect must commit `TASKS.md` / `BACKLOG.md` before creating the worktree. A worktree is a
 snapshot: uncommitted gate edits will not be visible there.

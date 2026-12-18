@@ -221,11 +221,14 @@ required_files=(
   .pi/extensions/local-sandbox/lib/linux-netns-relay.mjs
   .pi/extensions/subagents/index.ts
   .pi/extensions/role-notify.ts
+  .pi/extensions/gate-watch.ts
   automation/workflow/_common.sh
   automation/workflow/approvals.mjs
   automation/workflow/notify.mjs
   automation/workflow/check-role-scope.sh
   automation/workflow/gate-loop.sh
+  automation/workflow/gate-state.mjs
+  automation/workflow/gate-supervisor.mjs
   automation/workflow/gate-root.sh
   automation/workflow/merge-gate.sh
   automation/workflow/preflight.sh

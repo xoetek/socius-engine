@@ -12,10 +12,11 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
   `docs/REPO_MAP.md`. Provenance headers and a strict clean-tree CI check remain open.
 - [~] **Phase 1 — hardening**: subagent trust check fixed to fail closed headless; role-scope guard,
   headless role runner and conductor scope checks added; cross-platform notifier added.
-- [~] **Phase 2 — conductor**: `automation/workflow/gate-loop.sh` drives feature/cleanup loops and stops before merge;
-  lock/status/dry-run/once/timeout/budgets added; crash recovery/merge-approval binding still open.
-- [~] **Phase 3 — architect approval broker**: approval queue CLI, decision classes, prompts and template
-  wiring are in place; tests and stale-approval binding still open.
+- [~] **Phase 2 — conductor**: detached `gate-supervisor.mjs` + `gate-state.mjs` added with status/events/
+  pause/resume/stop; `gate-loop.sh` drives feature/cleanup loops and stops before merge; lock/status/dry-run/
+  once/timeout/budgets added; crash recovery/merge-approval binding still open.
+- [~] **Phase 3 — architect approval broker**: approval queue CLI, decision classes, prompts/template wiring,
+  `/gate-status`, and `gate-watch.ts` wake-on-event are in place; tests and stale-approval binding still open.
 - [~] **Phase 6 — notifications**: notifier, role-settle and conductor stop events are working;
   deduplication/payload/tests still open.
 - [ ] Phases 4, 5 and 7: not started.
@@ -68,6 +69,10 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
   8. on cleanup `PASS`: stop for human merge approval;
   9. on `BLOCKED`, conflict, repeated failure, timeout, or budget exhaustion: stop and notify the architect.
 - [x] Add single-run lockfile per gate/worktree.
+- [x] Add background conductor (`gate-supervisor.mjs` + `gate-state.mjs`): detached start, status/events,
+  pause/resume/stop, wait; gate-loop writes atomic `status.json` + `events.jsonl`.
+- [x] Add `gate-watch.ts` Pi extension: status bar progress + wake architect only on actionable events,
+  so the human can converse with the architect while roles run.
 - [x] Add `gate-loop status` / `--once` / `--dry-run` and evidence/git-state recovery (resume = re-run).
 - [~] Add budgets: max remediation rounds, max steps, wall-clock timeout done; turn/token/cost/log-size caps open.
 - [x] Keep `automation/workflow/merge-gate.sh` as the deterministic predicate; the conductor never merges/pushes itself.
@@ -85,7 +90,7 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Update role prompts so implementer/auditor/cleaner ask the architect, never the human:
   - cleaner clarification questions go through the approval queue and default to `candidate`/no deletion;
   - architect owns answering/escalating approval requests.
-- [~] Add architect templates: `/run-gate`, `/approvals` done; `/continue-gate`, `/merge-gate` open.
+- [~] Add architect templates: `/run-gate`, `/approvals`, `/gate-status` done; `/continue-gate`, `/merge-gate` open.
 - [x] Update `.vscode/tasks.json` so the primary human task is “start architect”; subordinate roles are
   launched by the conductor (manual fallback tasks retained).
 
@@ -137,7 +142,8 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] Add tests for `subagents` trust check, approval bridge, output caps, abort handling.
 - [ ] Add shellcheck for `automation/**/*.sh` after `_common.sh` extraction.
 - [~] Add conductor integration tests with fake roles: `automation/tests/test-workflow.sh` covers
-  pass, fail→remediate→pass, approval pause, cleanup pass, scope violation; blocked/timeout cases open.
+  pass, fail→remediate→pass, approval pause, cleanup pass, detached start/wait/status/events,
+  detached approval resume, pause/stop, scope violation; blocked/timeout cases open.
 - [x] Extend `automation/workflow/preflight.sh` with clean-tree, extension completeness, sandbox capability, headless
   readiness, duplicate-extension and provider reachability checks; `preflight --autonomy` added.
 - [~] Update `WORKFLOW.md`, role prompts, slash templates, and README platform docs to match the automated loop

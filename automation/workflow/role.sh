@@ -267,7 +267,7 @@ if [[ ! -f "$prompt" ]]; then
 fi
 
 case "$role" in
-  architect)   templates=("$root/.pi/prompts/plan-next.md" "$root/.pi/prompts/run-gate.md" "$root/.pi/prompts/approvals.md") ;;
+  architect)   templates=("$root/.pi/prompts/plan-next.md" "$root/.pi/prompts/run-gate.md" "$root/.pi/prompts/approvals.md" "$root/.pi/prompts/gate-status.md") ;;
   implementer) templates=("$root/.pi/prompts/implement.md" "$root/.pi/prompts/remediate.md") ;;
   auditor)     templates=("$root/.pi/prompts/audit.md" "$root/.pi/prompts/audit-cleanup.md") ;;
   cleaner)     templates=("$root/.pi/prompts/cleanup.md" "$root/.pi/prompts/cleaner/remediate.md") ;;

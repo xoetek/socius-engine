@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+/**
+ * Atomic state/event writer for the background gate loop.
+ *
+ * Used by automation/workflow/gate-loop.sh and gate-supervisor.mjs.
+ * Files live under .runtime/gate-loop/<gate>/:
+ *   status.json   — current loop state (atomic replace)
+ *   events.jsonl  — append-only event stream for gate-watch / status
+ *
+ * Usage:
+ *   gate-state.mjs set --state-dir DIR [--reset] [--gate G] [--status S]
+ *       [--phase P] [--action A] [--role R] [--command C] [--message M]
+ *       [--pid N] [--exit-code N] [--worktree W] [--branch B] [--log L]
+ *   gate-state.mjs event --state-dir DIR --type TYPE [--gate G] [--role R]
+ *       [--command C] [--message M] [--status S]
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+function fail(message, code = 2) {
+	process.stderr.write(`gate-state: ${message}\n`);
+	process.exit(code);
+}
+
+function parseArgs(argv) {
+	const command = argv[0];
+	const opts = {};
+	for (let i = 1; i < argv.length; i++) {
+		const arg = argv[i];
+		if (!arg.startsWith("--")) continue;
+		const key = arg.slice(2);
+		const eq = key.indexOf("=");
+		if (eq !== -1) {
+			opts[key.slice(0, eq)] = key.slice(eq + 1);
+		} else if (key === "reset") {
+			opts.reset = true;
+		} else {
+			opts[key] = argv[++i] ?? "";
+		}
+	}
+	return { command, opts };
+}
+
+function stateDir(opts) {
+	const dir = opts["state-dir"];
+	if (!dir) fail("--state-dir is required");
+	mkdirSync(dir, { recursive: true });
+	return dir;
+}
+
+function numeric(value) {
+	if (value === undefined || value === "") return undefined;
+	const n = Number(value);
+	return Number.isFinite(n) ? n : undefined;
+}
+
+function setStatus(opts) {
+	const dir = stateDir(opts);
+	const file = join(dir, "status.json");
+	const now = new Date().toISOString();
+	let current = {};
+	if (!opts.reset && existsSync(file)) {
+		try {
+			current = JSON.parse(readFileSync(file, "utf8"));
+		} catch {
+			current = {};
+		}
+	}
+	if (opts.reset) current = {};
+	const next = { ...current };
+	const fields = ["gate", "status", "phase", "action", "role", "command", "message", "worktree", "branch", "log"];
+	for (const field of fields) {
+		if (opts[field] !== undefined) next[field] = opts[field];
+	}
+	for (const field of ["pid", "exitCode"]) {
+		const n = numeric(opts[field]);
+		if (n !== undefined) next[field] = n;
+	}
+	if (!next.startedAt) next.startedAt = opts["started-at"] || now;
+	if (opts["started-at"]) next.startedAt = opts["started-at"];
+	next.updatedAt = now;
+	const tmp = `${file}.${process.pid}.tmp`;
+	writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+	renameSync(tmp, file);
+}
+
+function addEvent(opts) {
+	const dir = stateDir(opts);
+	const type = opts.type;
+	if (!type) fail("event needs --type");
+	const event = {
+		ts: new Date().toISOString(),
+		type,
+	};
+	for (const field of ["gate", "role", "command", "message", "status", "action"]) {
+		if (opts[field]) event[field] = opts[field];
+	}
+	appendFileSync(join(dir, "events.jsonl"), `${JSON.stringify(event)}\n`, "utf8");
+}
+
+const { command, opts } = parseArgs(process.argv.slice(2));
+if (command === "set") setStatus(opts);
+else if (command === "event") addEvent(opts);
+else {
+	process.stderr.write("usage: gate-state.mjs <set|event> --state-dir DIR ...\n");
+	process.exit(2);
+}

@@ -11,6 +11,7 @@ trust is recorded per path in `~/.pi/agent/trust.json` and **walks up**, so a se
 | `local-sandbox/` | OS-agnostic sandbox: kernel layer (Seatbelt on macOS, bubblewrap on Linux) for `bash` + a `CONNECT` proxy with per-destination approval, plus a path policy for the non-shell tools on every platform (`local-sandbox/README.md`). Vendored here so the policy code is versioned with the repo instead of living only in `~/.pi/agent/extensions`. |
 | `subagents/` | the `subagent` tool (`single` / `parallel` / `chain`) used by the implementer for read-only domain reviews. |
 | `role-notify.ts` | UI + cross-platform OS notification when a role finishes (uses `automation/workflow/notify.mjs`: macOS notifier/osascript, Linux `notify-send`, Windows PowerShell balloon, plus terminal OSC). |
+| `gate-watch.ts` | Architect-session watcher for the detached gate loop: live status bar + message injection only on actionable events (`PI_ROLE=architect` or `PI_GATE_WATCH=1`). |
 
 ## The one local patch
 

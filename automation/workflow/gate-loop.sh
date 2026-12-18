@@ -87,6 +87,8 @@ if [[ -z "$gate" ]]; then
   echo "gate-loop: no active gate in TASKS.md" >&2
   exit 2
 fi
+gate_key="$(printf '%s' "$gate" | tr -c 'A-Za-z0-9_.-' '_')"
+state_dir="$root/.runtime/gate-loop/$gate_key"
 
 if [[ -z "$workdir" ]]; then
   workdir="$("$root/automation/workflow/gate-root.sh")" || exit 2
@@ -114,6 +116,38 @@ notify() {
   local title="$1" body="$2"
   if [[ "$notify_enabled" == "1" ]] && command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/notify.mjs" ]]; then
     node "$root/automation/workflow/notify.mjs" --title "$title" --body "$body" >/dev/null 2>&1 || true
+  fi
+}
+
+state_cmd=()
+if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/gate-state.mjs" ]]; then
+  state_cmd=(node "$root/automation/workflow/gate-state.mjs")
+fi
+
+write_state() {
+  [[ ${#state_cmd[@]} -gt 0 ]] || return 0
+  "${state_cmd[@]}" set --state-dir "$state_dir" "$@" >/dev/null 2>&1 || true
+}
+
+emit_event() {
+  [[ ${#state_cmd[@]} -gt 0 ]] || return 0
+  "${state_cmd[@]}" event --state-dir "$state_dir" "$@" >/dev/null 2>&1 || true
+}
+
+check_control() {
+  if [[ -f "$state_dir/stop" ]]; then
+    rm -f "$state_dir/stop"
+    write_state --status stopped --phase stopped --action stopped --role "" --command "" --message "stopped by user" --exit-code 0
+    emit_event --type stopped --gate "$gate" --message "stopped by user"
+    notify "socius-engine: gate loop stopped" "Gate $gate loop stopped by user."
+    exit 0
+  fi
+  if [[ -f "$state_dir/pause" ]]; then
+    rm -f "$state_dir/pause"
+    write_state --status paused --phase paused --action paused --role "" --command "" --message "paused by user"
+    emit_event --type paused --gate "$gate" --message "paused by user"
+    notify "socius-engine: gate loop paused" "Gate $gate loop paused; resume when ready."
+    exit 0
   fi
 }
 
@@ -265,8 +299,8 @@ if [[ "$subcommand" == "status" ]]; then
 fi
 
 # Single-run lock per gate.
-lock_dir="$root/.runtime/gate-loop/$gate.lock"
-mkdir -p "$root/.runtime/gate-loop"
+lock_dir="$root/.runtime/gate-loop/$gate_key.lock"
+mkdir -p "$root/.runtime/gate-loop" "$state_dir"
 if ! mkdir "$lock_dir" 2>/dev/null; then
   old_pid="$(cat "$lock_dir/pid" 2>/dev/null || true)"
   if [[ -n "$old_pid" ]] && kill -0 "$old_pid" 2>/dev/null; then
@@ -278,24 +312,46 @@ if ! mkdir "$lock_dir" 2>/dev/null; then
 fi
 printf '%s\n' "$$" > "$lock_dir/pid"
 cleanup_lock() { rm -rf "$lock_dir"; }
+finish_signal() {
+  local sig="$1"
+  write_state --status stopped --phase stopped --action stopped --role "" --command "" --message "terminated by signal $sig" --exit-code 143
+  emit_event --type stopped --gate "$gate" --message "terminated by signal $sig"
+  cleanup_lock
+  exit 143
+}
 trap cleanup_lock EXIT
+trap 'finish_signal TERM' TERM
+trap 'finish_signal INT' INT
+
+write_state --reset --gate "$gate" --status starting --phase init --action init --role "" --command "" \
+  --message "loop initializing ($mode_label)" --pid $$ --started-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --worktree "$workdir" --branch "${branch:-}" --log ".runtime/gate-loop/$gate_key/loop.log"
+emit_event --type loop_start --gate "$gate" --message "loop started ($mode_label)"
 
 while true; do
+  check_control
   action="$(next_action)"
   case "$action" in
     merge-ready)
       msg="Gate $gate is merge-ready: auditor PASS + Ready for merge: yes."
       echo "gate-loop: $msg"
       echo "gate-loop: run automation/workflow/merge-gate.sh and obtain human approval before merging/pushing."
+      write_state --status merge-ready --phase merge-ready --action merge-ready --role "" --command "" --message "$msg"
+      emit_event --type merge_ready --gate "$gate" --message "$msg"
       notify "socius-engine: merge ready" "$msg Awaiting human approval."
       exit 0
       ;;
     awaiting-approval)
       echo "gate-loop: PAUSED — pending architect approval(s):"
+      pending_text=""
       if [[ ${#approvals_cmd[@]} -gt 0 ]]; then
-        "${approvals_cmd[@]}" pending --gate "$gate" || true
+        pending_text="$("${approvals_cmd[@]}" pending --gate "$gate" 2>/dev/null || true)"
+        printf '%s\n' "$pending_text"
         echo "gate-loop: answer with: automation/workflow/approvals.mjs answer --gate $gate --id <id> --decision <decision>"
       fi
+      write_state --status awaiting-approval --phase awaiting-approval --action awaiting-approval --role "" --command "" \
+        --message "pending architect approval"
+      emit_event --type approval_needed --gate "$gate" --message "${pending_text:-pending architect approval}"
       notify "socius-engine: approval needed" "Gate $gate has a pending architect approval."
       exit 0
       ;;
@@ -304,11 +360,15 @@ while true; do
       if [[ ${#approvals_cmd[@]} -gt 0 ]]; then
         "${approvals_cmd[@]}" list --gate "$gate" --status all || true
       fi
+      write_state --status blocked --phase blocked --action blocked --role "" --command "" --message "role evidence requires the architect"
+      emit_event --type blocked --gate "$gate" --message "role evidence requires the architect"
       notify "socius-engine: gate blocked" "Gate $gate is BLOCKED; architect decision required."
       exit 1
       ;;
     max-rounds)
       echo "gate-loop: STOPPED — max remediation rounds ($max_rounds) reached for $gate." >&2
+      write_state --status max-rounds --phase max-rounds --action max-rounds --role "" --command "" --message "max remediation rounds ($max_rounds) reached"
+      emit_event --type max_rounds --gate "$gate" --message "max remediation rounds ($max_rounds) reached"
       notify "socius-engine: max rounds" "Gate $gate reached $max_rounds remediation rounds."
       exit 1
       ;;
@@ -316,6 +376,8 @@ while true; do
 
   if (( steps >= max_steps )); then
     echo "gate-loop: STOPPED — max steps ($max_steps) reached for $gate." >&2
+    write_state --status max-steps --phase max-steps --action max-steps --role "" --command "" --message "max steps ($max_steps) reached"
+    emit_event --type max_steps --gate "$gate" --message "max steps ($max_steps) reached"
     notify "socius-engine: max steps" "Gate $gate reached the step limit."
     exit 1
   fi
@@ -339,12 +401,19 @@ while true; do
 
   before_head="$(git -C "$workdir" rev-parse HEAD 2>/dev/null || true)"
   echo "gate-loop: [step $((steps + 1))] running $role/$command for $gate"
+  write_state --status running --phase role --action "$action" --role "$role" --command "$command" \
+    --message "running $role/$command"
+  emit_event --type role_start --gate "$gate" --role "$role" --command "$command" --action "$action"
   set +e
   "$root/automation/workflow/run-role.sh" "$role" "$workdir" --command "$command" --gate "$gate" --timeout "$timeout"
   rc=$?
   set -e
   if (( rc != 0 )); then
     # run-role.sh exits nonzero when pi/role failed or timed out.
+    write_state --status failed --phase failed --action "$action" --role "$role" --command "$command" \
+      --message "$role/$command failed (exit $rc)" --exit-code "$rc"
+    emit_event --type failed --gate "$gate" --role "$role" --command "$command" --status "$rc" \
+      --message "$role/$command failed (exit $rc)"
     notify "socius-engine: role failed" "Gate $gate: $role/$command failed (exit $rc)."
     echo "gate-loop: STOPPED — $role/$command failed (exit $rc); see logs under .runtime/logs/$gate/" >&2
     exit 1
@@ -354,20 +423,34 @@ while true; do
   # Enforce the role's write-scope contract on this run's delta only.
   scope_base="${before_head:-main}"
   if ! ( cd "$workdir" && "$root/automation/workflow/check-role-scope.sh" "$role" "$scope_base" ); then
+    write_state --status blocked --phase scope-violation --action "$action" --role "$role" --command "$command" \
+      --message "$role write-scope check failed"
+    emit_event --type scope_violation --gate "$gate" --role "$role" --command "$command" \
+      --message "$role write-scope check failed"
     notify "socius-engine: scope violation" "Gate $gate: $role changed out-of-scope files."
     echo "gate-loop: STOPPED — $role write-scope check failed; architect review required." >&2
     exit 1
   fi
 
+  emit_event --type role_finish --gate "$gate" --role "$role" --command "$command" --status ok
+
   case "$role:$command" in
     auditor:audit|auditor:audit-cleanup)
       verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
       ready="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" 'Ready for merge')"
+      write_state --status running --phase role-finished --action "$action" --role "$role" --command "$command" \
+        --message "audit ${verdict:-unknown} (ready for merge: ${ready:-no})"
+      emit_event --type audit_verdict --gate "$gate" --role "$role" --command "$command" \
+        --status "${verdict:-unknown}" --message "ready_for_merge=${ready:-no}"
       notify "socius-engine: audit ${verdict:-unknown}" \
         "Gate $gate: audit ${verdict:-unknown} (ready for merge: ${ready:-no})."
       ;;
     cleaner:cleanup)
       verdict="$(read_field "$workdir/docs/engineering/CLEANUP_ANSWERS.md" Verdict)"
+      write_state --status running --phase role-finished --action "$action" --role "$role" --command "$command" \
+        --message "cleanup ${verdict:-unknown}"
+      emit_event --type cleanup_result --gate "$gate" --role "$role" --command "$command" \
+        --status "${verdict:-unknown}" --message "cleanup ${verdict:-unknown}"
       if [[ "$verdict" == "READY" ]]; then
         notify "socius-engine: cleanup ready" "Gate $gate: cleaner reported CLEANUP READY."
       fi

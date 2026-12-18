@@ -17,5 +17,11 @@ For each request, decide whether it is:
 - **human-level** (final merge/push, force-push, conflict resolution, out-of-gate scope) — explain the
   request to the human and wait for their explicit decision; do not answer on their behalf.
 
-After answering, check whether the conductor should be resumed with `automation/workflow/gate-loop.sh`. Do not edit
+After answering architect-level requests, resume the detached conductor if it paused for approval:
+
+```bash
+node automation/workflow/gate-supervisor.mjs resume
+```
+
+Use `node automation/workflow/gate-supervisor.mjs status` to confirm the loop is running. Do not edit
 source code.

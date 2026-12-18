@@ -10,10 +10,10 @@ One page for "where does this live and is it source, tooling, or generated state
 | Benchmark code | `benchmarks/harness/` | benchmark/evidence/external-pilot scripts and metrics helpers | no |
 | Benchmark artifacts | `benchmarks/results/`, `benchmarks/evidence/`, `benchmarks/scale.json` | tracked results, traces and stamps cited by the thesis | mostly generated, tracked |
 | Deterministic repo tools | `tools/` | `audit_repo.py`, `docker_tcp_relay.py`, `pages_to_docx.py`, `watch_trace.py` | no |
-| Agent/workflow automation | `automation/workflow/` | `role.sh`, `run-role.sh`, `gate-loop.sh`, `approvals.mjs`, `notify.mjs`, `gate-root.sh`, `merge-gate.sh`, `preflight.sh`, `worktree.sh`, `check-role-scope.sh`, `_common.sh` | no |
+| Agent/workflow automation | `automation/workflow/` | `role.sh`, `run-role.sh`, `gate-loop.sh`, `gate-supervisor.mjs`, `gate-state.mjs`, `approvals.mjs`, `notify.mjs`, `gate-root.sh`, `merge-gate.sh`, `preflight.sh`, `worktree.sh`, `check-role-scope.sh`, `_common.sh` | no |
 | Workflow runtime setup | `automation/runtime/` | `use-runtime.sh`, `build-notifier-app.sh` | no |
 | Workflow tests | `automation/tests/` | `test-workflow.sh` (throwaway-repo conductor test) | no |
-| Pi configuration | `.pi/` | Pi-discovered `extensions/`, `agents/`, `prompts/`; role prompts in `roles/`; assets | no |
+| Pi configuration | `.pi/` | Pi-discovered `extensions/` (incl. `gate-watch.ts`), `agents/`, `prompts/`; role prompts in `roles/`; assets | no |
 | Engineering docs/state | `docs/engineering/` | canonical blackboard (`TASKS`, `BACKLOG`, `AUDIT_*`, `TECH_DEBT`, `WORKFLOW`, `AUTONOMY_PLAN`) and architecture references | mostly no |
 | Thesis | `docs/thesis/` | thesis sources, notes and generated DOCX | mixed |
 | Guides | `docs/guides/` | run/build guide | no |
@@ -35,7 +35,8 @@ One page for "where does this live and is it source, tooling, or generated state
 ## Entrypoints
 
 - Human-facing role session: `automation/workflow/role.sh architect`
-- Automated gate loop: `automation/workflow/gate-loop.sh`
+- Background gate loop: `node automation/workflow/gate-supervisor.mjs start` (status/events/pause/resume/stop)
+- Manual/debug gate loop: `automation/workflow/gate-loop.sh`
 - Approval queue: `node automation/workflow/approvals.mjs list --status pending`
 - Preflight (strict autonomy): `automation/workflow/preflight.sh --autonomy`
 - Workflow self-test: `make test-workflow` (`bash automation/tests/test-workflow.sh`)
