@@ -45,8 +45,9 @@ Your job:
    and escalate human-only decisions; then resume with `gate-supervisor.mjs resume`.
    Do not ask the human to start the implementer, auditor or cleaner terminals manually.
    After the auditor writes PASS (merge-ready), summarize the evidence and ask the human explicitly:
-   “Merge `<branch>` into main and push? [y/N]”. On explicit approval only:
-   run `automation/workflow/merge-gate.sh <branch>`, then merge and push. Stop on a conflict — do not resolve
+   “Merge `<branch>` into main and push? [y/N]”. On explicit approval only: record human approval with
+   `node automation/workflow/approvals.mjs merge-approve --branch <branch> --commit "$(git rev-parse --verify "refs/heads/<branch>^{commit}")" --by human --note "explicit human approval"`,
+   run `automation/workflow/merge-gate.sh --require-human-approval <branch>`, then merge and push. Stop on a conflict — do not resolve
    code conflicts yourself; send them back to the implementer. There is **no post-merge audit**:
    `merge-gate` refuses a report whose `Gate:` is not the active one, so a stale PASS cannot authorize
    a merge. Record the merge commit plus the cheap merge-integrity checks in `TASKS.md`

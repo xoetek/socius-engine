@@ -234,6 +234,9 @@ required_files=(
   .pi/extensions/gate-watch.ts
   .pi/agents/src-surveyor.md
   .pi/prompts/survey-src.md
+  .pi/prompts/run-gate.md
+  .pi/prompts/continue-gate.md
+  .pi/prompts/merge-gate.md
   docs/engineering/SRC_SURVEY.md
   automation/workflow/_common.sh
   automation/workflow/approvals.mjs

@@ -8,15 +8,16 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Current status (working tree)
 
-- [~] **Phase 0 — baseline**: dirty vendor/script refactor and directory restructure committed; see
-  `docs/REPO_MAP.md`. Provenance headers and a strict clean-tree CI check remain open.
+- [x] **Phase 0 — baseline**: dirty vendor/script refactor and directory restructure committed; see
+  `docs/REPO_MAP.md`; provenance headers and strict clean-tree guard are in place.
 - [~] **Phase 1 — hardening**: subagent trust check fixed to fail closed headless; role-scope guard,
   headless role runner and conductor scope checks added; cross-platform notifier added.
 - [~] **Phase 2 — conductor**: detached `gate-supervisor.mjs` + `gate-state.mjs` added with status/events/
   pause/resume/stop; `gate-loop.sh` drives feature/cleanup loops and stops before merge; lock/status/dry-run/
-  once/timeout/budgets added; crash recovery/merge-approval binding still open.
-- [~] **Phase 3 — architect approval broker**: approval queue CLI, decision classes, prompts/template wiring,
-  `/gate-status`, and `gate-watch.ts` wake-on-event are in place; tests and stale-approval binding still open.
+  once/timeout/budgets added; merge-approval binding done; crash recovery still open.
+- [x] **Phase 3 — architect approval broker**: approval queue CLI, decision classes, prompts/template wiring,
+  `/continue-gate`/`/merge-gate`, `/gate-status`, `gate-watch.ts` wake-on-event, and human-only
+  merge approval bound to gate/branch/HEAD are in place with tests.
 - [~] **Phase 6 — notifications**: notifier, role-settle and conductor stop events are working;
   deduplication/payload/tests still open.
 - [~] **Pre-work gate**: open — do not start project work until the checklist below is green.
@@ -67,9 +68,9 @@ This section is the go/no-go list; the detailed phase items below remain the imp
   `.pi/extensions/local-sandbox/lib/policy.ts`, `lib/backends/*`, and `lib/linux-netns-relay.mjs`.
 - [x] Restructure workflow scripts into `automation/{workflow,runtime,tests}/`, benchmark harness into
   `benchmarks/harness/`, trace viewer into `tools/`, and document the layout in `docs/REPO_MAP.md`.
-- [~] Add a clean-tree check to CI/preflight that fails if tracked `.pi/` or `automation/` files are modified
-  or required extension modules are untracked (preflight covers this; strict CI check still open).
-- [ ] Add provenance/licence headers or confirmation for vendored `.pi/extensions/local-sandbox` and
+- [x] Add a clean-tree check to CI/preflight that fails if tracked `.pi/` or `automation/` files are modified
+  or required extension modules are untracked (preflight covers this; CI clean-tree guard is in place).
+- [x] Add provenance/licence headers or confirmation for vendored `.pi/extensions/local-sandbox` and
   `.pi/extensions/subagents`.
 - [x] Confirm no duplicate extension copies exist in `~/.pi/agent/extensions` and `.pi/extensions`
   (`preflight.sh` checks this; strict with `--autonomy`).
@@ -130,7 +131,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [x] Update role prompts so implementer/auditor/cleaner ask the architect, never the human:
   - cleaner clarification questions go through the approval queue and default to `candidate`/no deletion;
   - architect owns answering/escalating approval requests.
-- [~] Add architect templates: `/run-gate`, `/approvals`, `/gate-status` done; `/continue-gate`, `/merge-gate` open.
+- [x] Add architect templates: `/run-gate`, `/continue-gate`, `/merge-gate`, `/approvals`, `/gate-status`.
 - [x] Update `.vscode/tasks.json` so the primary human task is “start architect”; subordinate roles are
   launched by the conductor (manual fallback tasks retained).
 

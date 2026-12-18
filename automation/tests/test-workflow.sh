@@ -223,6 +223,31 @@ mg_out="$("$tmp/automation/workflow/merge-gate.sh" feature/t1 2>&1 || true)"
 printf '%s' "$mg_out" | grep -q "OK for feature/t1" || fail "merge-gate should pass after approval queue is clear: $mg_out"
 pass "merge-gate blocks on pending approval, passes after answer"
 
+# --- merge approval is human-only and bound to gate/branch/HEAD ----------
+head="$(git -C "$tmp/.worktrees/t1" rev-parse HEAD)"
+if node "$tmp/automation/workflow/approvals.mjs" merge-approve --gate T1 --branch feature/t1   --commit "$head" --by architect >/dev/null 2>&1; then
+  fail "merge-approve must reject non-human approver"
+fi
+if "$tmp/automation/workflow/merge-gate.sh" --require-human-approval feature/t1 >/dev/null 2>&1; then
+  fail "merge-gate --require-human-approval should fail without recorded approval"
+fi
+if node "$tmp/automation/workflow/approvals.mjs" merge-approve --gate T1 --branch feature/t1   --commit "$(git rev-parse main)" --by human >/dev/null 2>&1; then
+  fail "merge-approve should reject a commit that is not the branch HEAD"
+fi
+approval_id="$(node "$tmp/automation/workflow/approvals.mjs" merge-approve --gate T1 --branch feature/t1   --commit "$head" --by human --note "human approved merge")"
+[[ -n "$approval_id" ]] || fail "merge-approve returned no id"
+node "$tmp/automation/workflow/approvals.mjs" merge-check --gate T1 --branch feature/t1 --commit "$head" --json   | grep -q "$approval_id" || fail "merge-check did not find approval"
+approved_out="$("$tmp/automation/workflow/merge-gate.sh" --require-human-approval --approval "$approval_id" feature/t1 2>&1 || true)"
+printf '%s' "$approved_out" | grep -q "OK for feature/t1" || fail "merge-gate should pass with matching human approval: $approved_out"
+if node "$tmp/automation/workflow/approvals.mjs" merge-check --gate T1 --branch feature/t1   --commit "$(git rev-parse main)" >/dev/null 2>&1; then
+  fail "merge-check should reject stale commit"
+fi
+if "$tmp/automation/workflow/merge-gate.sh" --require-human-approval --approval wrong-id feature/t1 >/dev/null 2>&1; then
+  fail "merge-gate should reject mismatched approval id"
+fi
+rm -f "$tmp/.runtime/approvals/T1.jsonl"
+pass "merge approval human-only, gate/branch/HEAD-bound and stale-rejected"
+
 # --- cleanup gate: cleaner -> cleanup auditor ----------------------------
 git worktree add -q -b chore/t1 "$tmp/.worktrees/chore-t1" main
 out="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/chore-t1" --gate T1 \

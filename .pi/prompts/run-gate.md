@@ -33,9 +33,11 @@ While the loop runs:
 When the loop stops or wakes you:
 
 - **merge-ready**: read the auditor's `AUDIT_REPORT.md` and the diff evidence, summarize them, then ask
-  the human explicitly: “Merge `<branch>` into main and push? [y/N]”. Only after explicit approval run
-  `automation/workflow/merge-gate.sh <branch>`, merge with `--no-ff`, and push. After merging the feature gate,
-  create the chore worktree and start the cleanup loop in the background.
+  the human explicitly: “Merge `<branch>` into main and push? [y/N]”. Only after explicit approval follow
+  `/merge-gate`: record the human approval with `approvals.mjs merge-approve --by human` bound to the exact
+  branch HEAD, run `automation/workflow/merge-gate.sh --require-human-approval <branch>`, merge with `--no-ff`,
+  and push. After merging the feature gate, create the chore worktree and start the cleanup loop in the
+  background.
 - **awaiting-approval**: show `node automation/workflow/approvals.mjs pending`, answer architect-level requests
   yourself with `node automation/workflow/approvals.mjs answer --id <id> --decision <...>`, and escalate anything
   human-only (final merge/push, force-push, conflict resolution, out-of-gate scope). Then resume:

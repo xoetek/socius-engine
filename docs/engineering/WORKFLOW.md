@@ -88,6 +88,12 @@ Each role has a project prompt template in `.pi/prompts/`:
 | Session | Command | What it pastes |
 |---|---|---|
 | Architect | `/plan-next [gate]` | Review state and prepare the next gate |
+| Architect | `/survey-src` | Refresh the read-only `src` survey |
+| Architect | `/run-gate [gate]` | Start the detached conductor |
+| Architect | `/continue-gate [gate]` | Inspect/resume a paused or stopped loop safely |
+| Architect | `/merge-gate [branch]` | Verify human approval and merge the audited branch |
+| Architect | `/approvals` | Review/answer the approval queue |
+| Architect | `/gate-status [gate]` | Show conductor status/events |
 | Implementer | `/implement [gate]` | Implement the active gate |
 | Implementer | `/remediate [gate]` | Fix only the audit findings |
 | Auditor | `/audit [gate]` | Verify a feature/implementer gate |
@@ -99,9 +105,9 @@ Run `/reload` once after adding or changing these templates. The argument is opt
 the command uses the active gate in `TASKS.md`.
 
 `automation/workflow/role.sh` scopes the commands: it launches Pi with `--no-prompt-templates` and only the
-matching `--prompt-template`. So the architect session sees `/plan-next`, `/run-gate`, `/approvals`, and
-`/gate-status`; the implementer sees `/implement`; the auditor sees `/audit`; and the cleaner sees
-`/cleanup`. A manually started `pi` without the launcher still discovers all project templates.
+matching `--prompt-template`. So the architect session sees `/plan-next`, `/survey-src`, `/run-gate`,
+`/continue-gate`, `/merge-gate`, `/approvals`, and `/gate-status`; the implementer sees `/implement`; the auditor
+sees `/audit`; and the cleaner sees `/cleanup`. A manually started `pi` without the launcher still discovers all project templates.
 
 For the architect-driven loop, `automation/workflow/run-role.sh <role> [worktree]` runs the same role setup
 headlessly (`pi --mode json -p`), writes JSONL logs under `.runtime/logs/<gate>/`, enforces a
@@ -447,11 +453,23 @@ and if the proxy terminates TLS instead of passing `CONNECT` through, `httpx` wi
 
 Only the **architect** merges and pushes, after the auditor has issued PASS **and** the human has
 explicitly approved. The auditor’s PASS is not a merge command. The implementer never merges `main`.
-Immediately before merging, the architect runs `automation/workflow/merge-gate.sh <branch>`; it reads the report from
-the active worktree and requires the `AUDIT_REPORT.md` header (`Gate:`, `Commit:`, `Verdict: PASS`,
-`Ready for merge: yes`), the audited commit to be the branch HEAD or its ancestor with only
-`README.md` / `AUDIT_REPORT.md` / `TASKS.md` changed after the audit, a clean `main`, and a clean
-feature worktree. A main-side change limited to the workflow tooling
+Immediately before merging, the architect asks the human explicitly and, only after a clear yes,
+records that approval bound to the active gate, branch and exact current HEAD:
+
+```bash
+head="$(git rev-parse --verify "refs/heads/<branch>^{commit}")"
+node automation/workflow/approvals.mjs merge-approve --branch <branch> --commit "$head" \
+  --by human --note "explicit human approval in chat"
+automation/workflow/merge-gate.sh --require-human-approval <branch>
+```
+
+`merge-approve` rejects any `--by` other than `human`, rejects a commit that is not the branch HEAD, and
+`merge-gate --require-human-approval` rejects missing, mismatched or stale approvals (any new commit moves
+HEAD and invalidates the approval). Without `--require-human-approval`, `merge-gate` remains a readiness
+check for the human's manual merge. It reads the report from the active worktree and requires the
+`AUDIT_REPORT.md` header (`Gate:`, `Commit:`, `Verdict: PASS`, `Ready for merge: yes`), the audited commit
+to be the branch HEAD or its ancestor with only `README.md` / `AUDIT_REPORT.md` / `TASKS.md` changed after
+the audit, a clean `main`, and a clean feature worktree. A main-side change limited to the workflow tooling
 (`automation/workflow/merge-gate.sh`, `automation/workflow/preflight.sh`, `WORKFLOW.md`) is tolerated so the gate can be
 repaired before a pending merge. On conflict the architect stops and hands the branch back to the
 implementer; it does not resolve code. After the merge the architect records the merge commit, the

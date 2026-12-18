@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Check that the audit report authorizes merging the given branch. Does not merge.
 # Reads the report from the active feature worktree, not from the CWD.
-# Usage: automation/workflow/merge-gate.sh [branch]
+# Usage: automation/workflow/merge-gate.sh [--require-human-approval] [--approval <id>] [branch]
+#
+# Without --require-human-approval this is a readiness check for a manual human merge.
+# With --require-human-approval (or --approval) it also requires a recorded, non-stale human
+# merge approval for the active gate, branch and exact current HEAD.
 set -euo pipefail
 
 script_path="$(printf '%s' "$0" | tr '\\' '/')"
@@ -12,7 +16,21 @@ script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
 root="$(git_main_root)" || { echo "merge-gate: not inside a git checkout" >&2; exit 2; }
 cd "$root"
 report_rel="docs/engineering/AUDIT_REPORT.md"
-branch="${1:-}"
+branch=""
+require_human_approval=0
+approval_id=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --require-human-approval) require_human_approval=1; shift ;;
+    --approval) approval_id="${2:?--approval needs a value}"; require_human_approval=1; shift 2 ;;
+    --approval=*) approval_id="${1#*=}"; require_human_approval=1; shift ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --*) echo "merge-gate: unknown option: $1" >&2; exit 2 ;;
+    *)
+      [[ -z "$branch" ]] || { echo "merge-gate: unexpected argument: $1" >&2; exit 2; }
+      branch="$1"; shift ;;
+  esac
+done
 
 if [[ -z "$branch" ]]; then
   branch="$(read_field docs/engineering/TASKS.md Branch)"
@@ -69,6 +87,23 @@ actual="$(git rev-parse --verify "refs/heads/$branch" 2>/dev/null || true)"
 [[ -n "$actual" ]] || { echo "merge-gate: branch not found: $branch" >&2; exit 1; }
 [[ -n "$commit" ]] || { echo "merge-gate: AUDIT_REPORT Commit is not a SHA" >&2; exit 2; }
 
+if [[ "$require_human_approval" == "1" ]]; then
+  if ! command -v node >/dev/null 2>&1 || [[ ! -f "$root/automation/workflow/approvals.mjs" ]]; then
+    echo "merge-gate: node and approvals.mjs are required to verify human merge approval" >&2
+    exit 2
+  fi
+  approval_args=(merge-check --gate "${tasks_gate:-$gate}" --branch "$branch" --commit "$actual")
+  [[ -n "$approval_id" ]] && approval_args+=(--id "$approval_id")
+  if ! approval_out="$(node "$root/automation/workflow/approvals.mjs" "${approval_args[@]}" 2>&1)"; then
+    echo "merge-gate: explicit human merge approval required for ${tasks_gate:-$gate} $branch@$actual" >&2
+    echo "  ${approval_out}" >&2
+    echo "  After the human approves, record it:" >&2
+    echo "    node automation/workflow/approvals.mjs merge-approve --gate ${tasks_gate:-$gate} --branch '$branch' --commit $actual --by human --note '...'" >&2
+    echo "  Or let the human merge manually." >&2
+    exit 1
+  fi
+fi
+
 # The auditor must commit the report/README after auditing, so HEAD normally moves.
 # Accept that only when the post-audit delta is repository metadata, never source/tests/bench.
 if [[ "$actual" != "$commit"* ]]; then
@@ -113,6 +148,11 @@ fi
 echo "merge-gate: OK for $branch at $actual"
 echo "  gate: $gate"
 echo "  audit: $report"
+if [[ "$require_human_approval" == "1" ]]; then
+  echo "  approval: $approval_out"
+else
+  echo "  approval: not checked (manual-merge readiness check; pass --require-human-approval for explicit approval)"
+fi
 echo ""
 echo "Run only after human approval:"
 echo "  git switch main"

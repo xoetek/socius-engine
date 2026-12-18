@@ -13,6 +13,9 @@
  *   automation/workflow/approvals.mjs list [--gate D23] [--status pending|answered|all] [--json]
  *   automation/workflow/approvals.mjs pending [--gate D23] [--json]
  *   automation/workflow/approvals.mjs get --id A-1 [--json]
+ *   automation/workflow/approvals.mjs merge-approve --branch feature/x --commit <sha> --by human \
+ *       [--gate D23] [--note "..."]
+ *   automation/workflow/approvals.mjs merge-check --branch feature/x --commit <sha> [--id M-1] [--json]
  *
  * The current gate defaults to the Gate: header in docs/engineering/TASKS.md.
  */
@@ -45,6 +48,30 @@ function activeGate(root) {
 		.find((entry) => entry.startsWith("Gate:"));
 	if (!line) return "";
 	return line.replace(/^Gate:\s*/, "").replace(/\s*\(merged\).*$/, "").trim();
+}
+
+function branchHead(root, branch) {
+	try {
+		return execFileSync("git", ["rev-parse", "--verify", `refs/heads/${branch}^{commit}`], {
+			cwd: root,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+	} catch {
+		return "";
+	}
+}
+
+function resolveCommit(root, input) {
+	try {
+		return execFileSync("git", ["rev-parse", "--verify", `${input}^{commit}`], {
+			cwd: root,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+	} catch {
+		return "";
+	}
 }
 
 function queueFile(root, gate) {
@@ -203,6 +230,70 @@ function main() {
 		append(file, event);
 		if (opts.json) process.stdout.write(`${JSON.stringify(event)}\n`);
 		else process.stdout.write(`${id} answered: ${decision}\n`);
+		return;
+	}
+
+	if (command === "merge-approve") {
+		if ((opts.by || "") !== "human") {
+			fail("merge-approve requires --by human (explicit human approval; architect/roles may not self-approve)");
+		}
+		const branch = opts.branch || "";
+		const input = opts.commit || "";
+		if (!branch) fail("merge-approve needs --branch");
+		if (!input) fail("merge-approve needs --commit");
+		const head = branchHead(root, branch);
+		if (!head) fail(`branch not found: ${branch}`, 1);
+		const commit = resolveCommit(root, input);
+		if (!commit) fail(`commit not found: ${input}`, 1);
+		if (commit !== head) {
+			fail(`commit ${commit} is not current HEAD ${head} of ${branch}; approval would be stale`, 1);
+		}
+		const id = opts.id || `M-${Date.now().toString(36)}-${randomBytes(2).toString("hex")}`;
+		const event = {
+			type: "merge-approval",
+			id,
+			gate,
+			branch,
+			commit,
+			by: "human",
+			note: opts.note ?? null,
+			at: new Date().toISOString(),
+		};
+		append(file, event);
+		if (opts.json) process.stdout.write(`${JSON.stringify(event)}
+`);
+		else process.stdout.write(`${id}
+`);
+		return;
+	}
+
+	if (command === "merge-check") {
+		const branch = opts.branch || "";
+		const input = opts.commit || "";
+		if (!branch) fail("merge-check needs --branch");
+		if (!input) fail("merge-check needs --commit");
+		const wanted = resolveCommit(root, input) || input;
+		const id = opts.id || "";
+		const matches = readEvents(file).filter((event) => {
+			if (event.type !== "merge-approval") return false;
+			if (event.gate !== gate) return false;
+			if (event.branch !== branch) return false;
+			if (event.commit !== wanted) return false;
+			if (event.by !== "human") return false;
+			if (id && event.id !== id) return false;
+			return true;
+		});
+		if (matches.length === 0) {
+			fail(
+				`no matching human merge approval for gate ${gate}, branch ${branch}, commit ${wanted}${id ? ` (id ${id})` : ""}`,
+				1,
+			);
+		}
+		const latest = matches[matches.length - 1];
+		if (opts.json) process.stdout.write(`${JSON.stringify(latest, null, 2)}
+`);
+		else process.stdout.write(`${latest.id} approved by ${latest.by} for ${latest.branch}@${latest.commit}
+`);
 		return;
 	}
 
