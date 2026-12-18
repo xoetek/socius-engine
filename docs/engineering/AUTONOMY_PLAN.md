@@ -34,13 +34,14 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [ ] **Real-`pi` end-to-end validation**: run the architect session, start `/run-gate` detached,
   keep conversing, verify `gate-watch.ts` status bar/wake-up on actionable events, approval pause →
   answer → resume, pause/stop, and merge-ready stop with real role sessions.
-- [ ] **Cross-platform sandbox/network CI matrix**: macOS Seatbelt, Linux bubblewrap+userns and
-  Windows layer-2/WSL2 smoke tests; exercise `allow`/`deny`/`ask`/`proxy`, fail-closed behavior,
-  `denyPorts`/`denyDomains`/`allowDomains`, loopback rules and the Linux proxy relay.
+- [~] **Cross-platform sandbox/network CI matrix**: workflow-scripts matrix now runs policy/proxy +
+  `gate-watch` tests on Ubuntu/macOS/Windows and Linux/macOS backend filesystem smoke tests; exercise
+  full `ask`/proxy relay/fail-closed/loopback/network namespace cases still open.
 - [~] **Extension tests and typecheck**: `automation/tests/test-workflow.sh` covers worktree env/safe
   loader/sandbox-config/conductor; `automation/tests/test-sandbox.ts` (CI via `npx tsx`) covers
-  `local-sandbox/lib/policy.ts`, proxy allow/deny/prompt caching, `gate-watch` actionability and
-  `role-notify`; strict TS typecheck, subagent trust/approval tests and shellcheck remain open.
+  `local-sandbox/lib/policy.ts`, proxy allow/deny/prompt caching, Linux bwrap/macOS Seatbelt filesystem
+  smoke, `gate-watch` actionability and `role-notify`; CI runs esbuild TS syntax parse + shellcheck;
+  strict TS typecheck and subagent trust/approval tests remain open.
 - [~] **Headless network approval policy**: pre-approved `allowDomains` works; headless denials are now
   recorded in `.runtime/sandbox-denials.jsonl` (preflight reports them). Routing requests to the
   architect approval queue and tests remain open.

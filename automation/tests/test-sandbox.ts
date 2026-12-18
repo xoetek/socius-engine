@@ -4,13 +4,17 @@
  * Run with: npx --yes tsx automation/tests/test-sandbox.ts
  */
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import gateWatch from "../../.pi/extensions/gate-watch.ts";
 import roleNotify from "../../.pi/extensions/role-notify.ts";
+import { BubblewrapBackend } from "../../.pi/extensions/local-sandbox/lib/backends/bubblewrap.ts";
+import { SeatbeltBackend } from "../../.pi/extensions/local-sandbox/lib/backends/seatbelt.ts";
+import type { SandboxPolicy } from "../../.pi/extensions/local-sandbox/lib/backends/types.ts";
 import { startNetworkProxy } from "../../.pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts";
 import {
 	expand,
@@ -19,6 +23,7 @@ import {
 	matches,
 	matchesReal,
 	normalizeForMatch,
+	whichSync,
 } from "../../.pi/extensions/local-sandbox/lib/policy.ts";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -145,6 +150,89 @@ await test("proxy: allowDomains skips prompt, denyDomains blocks, session cache 
 		assert.equal(portAsks.length, 0);
 	} finally {
 		await portProxy.close();
+	}
+});
+
+function backendPolicy(root: string): SandboxPolicy {
+	const agentDir = join(root, "agent");
+	const profileDir = join(agentDir, "sandbox");
+	mkdirSync(profileDir, { recursive: true });
+	mkdirSync(join(root, "hidden"), { recursive: true });
+	writeFileSync(join(root, "hidden", "secret"), "secret-value\n");
+	writeFileSync(join(root, "deny.txt"), "initial\n");
+	writeFileSync(join(root, ".env"), "SECRET=1\n");
+	return {
+		cwd: root,
+		agentDir,
+		profileDir,
+		tmpdir: tmpdir(),
+		allowWriteAll: false,
+		allowWrite: [root],
+		denyWrite: [join(root, "deny.txt"), join(root, ".env")],
+		denyRead: [join(root, "hidden")],
+		guardPaths: [profileDir],
+		denyPorts: [25],
+	};
+}
+
+function runBackend(
+	backend: BubblewrapBackend | SeatbeltBackend,
+	policy: SandboxPolicy,
+	command: string,
+	network: "allow" | "deny" = "allow",
+) {
+	const spec = backend.wrap({ command, cwd: policy.cwd, shell: "/bin/bash", network });
+	return spawnSync(spec.bin, spec.args, {
+		cwd: policy.cwd,
+		encoding: "utf8",
+		env: spec.env ? { ...process.env, ...spec.env } : process.env,
+	});
+}
+
+await test("backend: Linux bubblewrap enforces filesystem policy", () => {
+	if (process.platform !== "linux") return;
+	if (!whichSync("bwrap")) {
+		console.log("SKIP  bwrap not available");
+		return;
+	}
+	const root = mkdtempSync(join(tmpdir(), "socius-bwrap-"));
+	const backend = new BubblewrapBackend();
+	try {
+		const policy = backendPolicy(root);
+		const prepared = backend.prepare(policy, ["allow", "deny"]);
+		assert.equal(prepared.ok, true, prepared.warnings.join("; "));
+		const ok = runBackend(backend, policy, "printf ok > generated.txt");
+		assert.equal(ok.status, 0, ok.stderr);
+		assert.equal(readFileSync(join(root, "generated.txt"), "utf8"), "ok");
+		const deniedWrite = runBackend(backend, policy, "printf bad > deny.txt");
+		assert.notEqual(deniedWrite.status, 0);
+		const deniedEnv = runBackend(backend, policy, "printf bad > .env");
+		assert.notEqual(deniedEnv.status, 0);
+		const deniedRead = runBackend(backend, policy, "cat hidden/secret");
+		assert.notEqual(deniedRead.status, 0);
+	} finally {
+		backend.dispose();
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("backend: macOS Seatbelt enforces filesystem policy", () => {
+	if (process.platform !== "darwin") return;
+	const root = mkdtempSync(join(tmpdir(), "socius-seatbelt-"));
+	const backend = new SeatbeltBackend();
+	try {
+		const policy = backendPolicy(root);
+		const prepared = backend.prepare(policy, ["allow", "deny"]);
+		assert.equal(prepared.ok, true, prepared.warnings.join("; "));
+		const ok = runBackend(backend, policy, "printf ok > generated.txt");
+		assert.equal(ok.status, 0, ok.stderr);
+		const deniedWrite = runBackend(backend, policy, "printf bad > deny.txt");
+		assert.notEqual(deniedWrite.status, 0);
+		const deniedRead = runBackend(backend, policy, "cat hidden/secret");
+		assert.notEqual(deniedRead.status, 0);
+	} finally {
+		backend.dispose();
+		rmSync(root, { recursive: true, force: true });
 	}
 });
 

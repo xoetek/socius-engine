@@ -72,6 +72,6 @@ kernel wrappers. Keep the user-level copies disabled (rename or move them) when 
 
 ## Provenance
 
-`local-sandbox` and `subagents` are vendored from the owner's agent directory. Confirm authorship and
-licence before publishing this repository, or add a source header — nothing here is a third-party
-dependency and no package manager installs it.
+`local-sandbox` and `subagents` are internal, owner-authored workflow tooling vendored from the
+owner's agent directory (no third-party package installs them); they carry a provenance header and are
+distributed under the repository's MIT license.

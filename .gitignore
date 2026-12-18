@@ -58,3 +58,4 @@ models/
 # read or edit the committed sources.
 docs/thesis/*.pages
 docs/thesis/Architektura agentów*.pdf
+.tmp-extension-syntax/

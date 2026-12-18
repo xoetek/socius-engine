@@ -1,4 +1,7 @@
 /**
+ * Provenance: internal socius-engine workflow tooling vendored from the repository owner's
+ * ~/.pi/agent/extensions; no third-party package. Distributed under the repository MIT license.
+ *
  * local-sandbox — zero-download OS-level sandboxing for pi (macOS · Linux · Windows)
  *
  * Uses only Node built-ins plus whatever kernel sandbox the OS already provides:

@@ -132,6 +132,8 @@ fi
 # 3. Main tree
 if [[ -z "$(git status --porcelain -- src tests benchmarks/harness tools automation .pi .vscode Makefile .github 2>/dev/null)" ]]; then
   ok "main source/config tree clean"
+elif [[ "$autonomy" == 1 ]]; then
+  bad "main has uncommitted source/config changes; commit before autonomous runs"
 else
   note "main has uncommitted source/config changes; commit before creating a worktree"
 fi
@@ -262,6 +264,17 @@ if [[ ${#missing_files[@]} -eq 0 ]]; then
   ok "workflow extension/script files present (${#required_files[@]})"
 else
   bad "missing workflow files: ${missing_files[*]}"
+fi
+if [[ "$autonomy" == 1 ]]; then
+  untracked_required=()
+  for f in "${required_files[@]}"; do
+    git -C "$root" ls-files --error-unmatch "$f" >/dev/null 2>&1 || untracked_required+=("$f")
+  done
+  if [[ ${#untracked_required[@]} -eq 0 ]]; then
+    ok "required workflow files are tracked"
+  else
+    bad "required workflow files are not tracked: ${untracked_required[*]}"
+  fi
 fi
 
 if command -v node >/dev/null 2>&1; then

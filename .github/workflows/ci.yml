@@ -63,8 +63,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: clean-tree guard
+        shell: bash
+        run: |
+          dirty="$(git status --porcelain -- src tests benchmarks/harness tools automation .pi .vscode Makefile .github)"
+          if [[ -n "$dirty" ]]; then echo "$dirty"; exit 1; fi
       - run: bash automation/tests/test-workflow.sh
       - run: npx --yes tsx automation/tests/test-sandbox.ts
+      - name: extension TypeScript syntax parse
+        shell: bash
+        run: |
+          npx --yes esbuild .pi/extensions/local-sandbox/index.ts             .pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts             .pi/extensions/local-sandbox/lib/policy.ts             .pi/extensions/local-sandbox/lib/backends/*.ts             .pi/extensions/subagents/index.ts             .pi/extensions/role-notify.ts             .pi/extensions/gate-watch.ts             --outdir=.tmp-extension-syntax --format=esm --log-level=warning
+          rm -rf .tmp-extension-syntax
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: shellcheck -S error automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
 
   audit:
     runs-on: ubuntu-latest
