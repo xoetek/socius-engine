@@ -19,7 +19,40 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
   `/gate-status`, and `gate-watch.ts` wake-on-event are in place; tests and stale-approval binding still open.
 - [~] **Phase 6 — notifications**: notifier, role-settle and conductor stop events are working;
   deduplication/payload/tests still open.
+- [~] **Pre-work gate**: open — do not start project work until the checklist below is green.
 - [ ] Phases 4, 5 and 7: not started.
+
+---
+
+## Pre-work gate — before starting project work
+
+Security, sandbox and validation work that must be finished before autonomous/project work starts.
+This section is the go/no-go list; the detailed phase items below remain the implementation roadmap.
+
+- [ ] **Usable WSL2 host on Windows**: install a real distro (currently only `docker-desktop` exists)
+  and verify inside it that `pi`, `uv`, `node`, `bwrap`, Docker, Pi auth and repo trust all work.
+- [ ] **Real-`pi` end-to-end validation**: run the architect session, start `/run-gate` detached,
+  keep conversing, verify `gate-watch.ts` status bar/wake-up on actionable events, approval pause →
+  answer → resume, pause/stop, and merge-ready stop with real role sessions.
+- [ ] **Cross-platform sandbox/network CI matrix**: macOS Seatbelt, Linux bubblewrap+userns and
+  Windows layer-2/WSL2 smoke tests; exercise `allow`/`deny`/`ask`/`proxy`, fail-closed behavior,
+  `denyPorts`/`denyDomains`/`allowDomains`, loopback rules and the Linux proxy relay.
+- [ ] **Extension tests and typecheck**: TypeScript syntax/typecheck + smoke-load checks for
+  `.pi/extensions/**`; tests for `gate-watch`, `role-notify`, `subagents` trust/approval bridge and
+  `local-sandbox/lib/policy.ts`; add shellcheck for `automation/**/*.sh`.
+- [ ] **Headless network approval policy**: subagents/roles in headless mode use `allowDomains` for
+  pre-approved providers, or route requests to the architect approval queue; never silently hang or
+  fail closed without a visible/recorded reason; add tests.
+- [ ] **Tighter autonomous network/filesystem defaults**: default/autonomous `envDeny` strips secrets
+  (`*_API_KEY`, `*_TOKEN`, `AWS_*`, `GH_TOKEN`, provider keys); tighten `denyRead`; make the provider
+  `allowDomains` configurable/portable instead of hardcoding only `api.deepseek.com`.
+- [ ] **Narrow loopback access**: replace “all localhost always allowed” with an explicit loopback
+  allowlist/port policy (keeping proxy/Docker relay/Neo4j working) and test it on macOS/Linux/WSL2.
+- [ ] **Enforce kernel sandbox for autonomy**: require `requireKernelSandbox` / WSL2+bwrap for
+  autonomous roles (`run-role.sh` guard + `preflight --autonomy`); test the refusal paths on every
+  platform.
+- [ ] **Threat-model note**: document explicitly that this is a semi-trusted-agent / defense-in-depth
+  boundary, not a VM/container-grade boundary against hostile prompt injection or same-user attacks.
 
 ---
 
@@ -50,10 +83,12 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
   - intended to be called by the conductor and/or CI.
 - [x] Fix `.pi/extensions/subagents/index.ts` so untrusted project agents are refused in non-interactive
   runs instead of silently skipping confirmation.
-- [ ] Add non-interactive network approval policy for subagents:
+- [ ] Add non-interactive network approval policy for subagents/roles:
   - use `allowDomains` for pre-approved provider hosts;
-  - otherwise consult the approval queue;
-  - never silently degrade or hang in unattended mode.
+  - otherwise consult the architect approval queue;
+  - record a visible failure/reason instead of silently hanging or denying without explanation;
+  - strip secrets from headless shell env via `envDeny` and keep `requireKernelSandbox`/WSL2 mandatory
+    for autonomous runs (see Pre-work gate).
 - [x] Add a role-scope hook/check to the conductor before continuing/merge.
 
 ## Phase 2 — conductor / gate loop
@@ -103,6 +138,9 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] Ensure auditor independence: auditor never merges, never edits source, and reports actual commit.
 
 ## Phase 5 — sandbox cross-platform readiness
+
+> See the **Pre-work gate** above for the security/network hardening items that must be green before
+> project work starts (CI matrix, headless approvals, `envDeny`/`denyRead`, loopback narrowing, threat model).
 
 - [ ] **Linux**: exercise and test the bubblewrap backend on a real Linux host:
   - read/write/denyRead/denyWrite, symlinks, temp dir, `--unshare-net`, `/proc`, proxy mode relay.
