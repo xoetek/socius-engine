@@ -32,6 +32,13 @@ ok()   { printf '  OK   %s\n' "$*"; }
 note() { printf '  WARN %s\n' "$*"; warn=$((warn + 1)); }
 bad()  { printf '  FAIL %s\n' "$*"; fail=$((fail + 1)); }
 
+# CRLF in shell scripts breaks bash when the checkout is shared with WSL.
+if grep -Il $'\r' automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh 2>/dev/null | grep -q .; then
+  bad "CRLF line endings in automation scripts; run: git config --local core.autocrlf false && git checkout -- ."
+else
+  ok "automation scripts have LF line endings"
+fi
+
 say "preflight: $root"
 say "HEAD: $(git rev-parse --short HEAD) ($(git branch --show-current))"
 

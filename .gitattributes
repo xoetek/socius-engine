@@ -1,0 +1,30 @@
+# Normalize text files to LF in the repository and in every checkout.
+# Windows checkouts run bash scripts through WSL/Git Bash; CRLF breaks shebangs,
+# `set -o pipefail`, and line continuations in bash.
+* text=auto
+
+*.sh text eol=lf
+*.bash text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+*.ts text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.cypher text eol=lf
+*.example text eol=lf
+Makefile text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# Binary artefacts must never be normalized.
+*.docx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.vhd binary
+*.vhdx binary

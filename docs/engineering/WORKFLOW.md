@@ -48,6 +48,16 @@ path policy alone. Install `uv` and `bubblewrap` in the distro (`sudo apt instal
 `pi` there once to authenticate and trust the repo — WSL has its own `~/.pi`. `SOCIUS_ROLE_HOST=windows`
 forces native Git Bash; `SOCIUS_WSL_DISTRO` selects the distro.
 
+`.gitattributes` forces LF for scripts/config/docs so Windows checkouts run cleanly in WSL.
+If an existing Windows clone has CRLF scripts (`set: pipefail` / `$'\r': command not found`),
+normalize once from the repo root:
+
+```bash
+git config --local core.autocrlf false
+git config --local core.eol lf
+git checkout -- .        # only with no uncommitted changes
+```
+
 The VSCode tasks mirror this:
 
 ```text
