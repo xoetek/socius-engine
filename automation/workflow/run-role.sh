@@ -6,7 +6,7 @@
 #
 # Options:
 #   --command <name>    prompt template to run:
-#                         architect:   plan-next (default) | run-gate | approvals | gate-status
+#                         architect:   plan-next (default) | survey-src | run-gate | approvals | gate-status
 #                         implementer: implement (default) | remediate
 #                         auditor:     audit (default) | audit-cleanup
 #                         cleaner:     cleanup (default) | remediate
@@ -94,7 +94,7 @@ if [[ -z "$command" ]]; then
   esac
 fi
 case "$role:$command" in
-  architect:plan-next|architect:run-gate|architect:approvals|architect:gate-status|\
+  architect:plan-next|architect:survey-src|architect:run-gate|architect:approvals|architect:gate-status|\
   implementer:implement|implementer:remediate|\
   auditor:audit|auditor:audit-cleanup|\
   cleaner:cleanup|cleaner:remediate) ;;

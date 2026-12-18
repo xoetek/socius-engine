@@ -18,6 +18,7 @@ Do not modify files. Read only enough to identify the correct project subagent:
 | benchmark harness/evidence/scale/external pilot | `impl-bench` |
 | tools/automation/CI/Makefile | `impl-tooling` |
 | docs/thesis/conversion | `impl-docs` |
+| whole-src read-only survey (no edits) | `src-surveyor` |
 
 Return a short routing recommendation to the implementer. Do not edit source, tests, docs or
 benchmarks. If no project agent fits, say so and ask the implementer to split the task.

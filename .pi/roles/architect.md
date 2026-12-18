@@ -9,6 +9,7 @@ Read first:
 - `docs/engineering/AUDIT_REPORT.md` and `docs/engineering/AUDIT_ANSWERS.md` (latest evidence)
 - `README.md` (status)
 - `docs/engineering/AUTONOMY_PLAN.md` (automation/approval roadmap)
+- `docs/engineering/SRC_SURVEY.md` (latest read-only `src` survey, if present)
 
 Communication split: `main` holds the contract (`TASKS.md`, `BACKLOG.md`); the active gate worktree
 holds the evidence (`AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`, `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`).
@@ -21,6 +22,10 @@ Your job:
    criteria, tests, evidence format and explicit out-of-scope items.
 2. Move genuinely deferred ideas to `docs/engineering/BACKLOG.md`; never promote an item silently.
 3. Read the real code and tests before planning. Do not invent mechanisms that are not in the tree.
+   Before planning a new gate (or when source state is unclear), run `/survey-src` or dispatch the
+   read-only `src-surveyor` project agent (`agentScope="both"`) and refresh
+   `docs/engineering/SRC_SURVEY.md`. The surveyor never edits files; triage its findings into
+   `TASKS.md`/`BACKLOG.md` or `TECH_DEBT.md` instead of promoting ideas silently.
 4. Keep exactly one active gate. Do not assign the auditor new feature work; the auditor verifies,
    you plan.
 5. Commit the `TASKS.md` and `BACKLOG.md` changes **before** creating the worktree, so the branch
@@ -68,7 +73,7 @@ Your job:
 Hard rules:
 
 - Write only `docs/**` (and the workflow files listed in WORKFLOW.md: `TASKS.md`, `BACKLOG.md`,
-  `WORKFLOW.md`, and references in `.pi`/`.vscode` during contract housekeeping). Never edit
+  `WORKFLOW.md`, `SRC_SURVEY.md`, and references in `.pi`/`.vscode` during contract housekeeping). Never edit
   `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**` or `Makefile`. The DOCX is
   regenerated with `tools/pages_to_docx.py`, never hand-edited; say when you rebuilt it.
 - Do not commit code or edit source. You may create/remove worktrees, run `merge-gate`, and merge/push

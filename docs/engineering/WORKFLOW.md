@@ -21,6 +21,13 @@ event-driven cleaner, without duplicating the existing state files.
 The human owner is the final authority. The architect agent is a planning assistant with read access
 to the code; it is not allowed to “just fix” source.
 
+**Read-only source surveyor.** `.pi/agents/src-surveyor.md` is a project subagent the architect may
+dispatch (`agentScope="both"`) to inventory every `src/socius_engine/**` file as wired / partial /
+dead-candidate / stub with `file:line` evidence. It never edits files or commits. The architect saves
+its report to `docs/engineering/SRC_SURVEY.md` (architect-owned) and triages actionable findings into
+`TASKS.md`/`BACKLOG.md` or `TECH_DEBT.md`; the cleaner remains the only role that executes approved
+cleanup.
+
 ## Starting the role sessions
 
 Each role is a **separate interactive Pi process**, loaded with its prompt via
@@ -197,6 +204,7 @@ These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md
 | File | Owner | Purpose |
 |---|---|---|
 | `docs/engineering/TASKS.md` | Architect | Active gate, acceptance criteria, evidence format |
+| `docs/engineering/SRC_SURVEY.md` | Architect | Latest read-only whole-`src` survey (`src-surveyor`); planning input, not authorization |
 | `docs/engineering/BACKLOG.md` | Architect | Parked ideas; not authorized for implementation |
 | `docs/engineering/AUDIT_ANSWERS.md` | Implementer | Claim → `file:line` → test → command/output |
 | `docs/engineering/CLEANUP_ANSWERS.md` | Cleaner | Cleanup scope, TD mapping, tests, commit SHA |

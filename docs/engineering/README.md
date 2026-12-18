@@ -9,6 +9,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architect | Master design, requirements, decisions and milestone history |
 | [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
 | [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules; role prompts in `.pi/roles/` |
+| [`SRC_SURVEY.md`](SRC_SURVEY.md) | Architect | Latest read-only whole-`src` survey from `src-surveyor`; planning input, not an authorization |
 | [`AUTONOMY_PLAN.md`](AUTONOMY_PLAN.md) | Architect | Roadmap for architect-only interaction: headless roles, conductor, approvals, platform sandbox/notifications |
 | [`../REPO_MAP.md`](../REPO_MAP.md) | — | Source/tooling/automation/generated-state layout and entrypoints |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | Auditor | PASS/FAIL/PARTIAL verdicts and evidence by round |

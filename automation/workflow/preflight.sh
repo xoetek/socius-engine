@@ -163,7 +163,7 @@ else
         ok "worktree contains main"
       else
         base="$(git -C "$worktree_path" merge-base main HEAD 2>/dev/null || true)"
-        workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md|tools/(audit_repo|watch_trace)\.py)$'
+        workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN|SRC_SURVEY)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(agents|roles|prompts|extensions)/.*|tools/(audit_repo|watch_trace)\.py)$'
         main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE "$workflow_re" || true)"
         if [[ -z "$main_bad" ]]; then
           ok "main is ahead only by workflow tooling (allowed before merge)"
@@ -171,7 +171,7 @@ else
           bad "worktree does not contain main; run: git -C $worktree_path merge main"
         fi
       fi
-      workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(roles|prompts)/.*\.md|tools/(audit_repo|watch_trace)\.py)$'
+      workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN|SRC_SURVEY)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(agents|roles|prompts|extensions)/.*|tools/(audit_repo|watch_trace)\.py)$'
       wf_delta="$(git -C "$worktree_path" diff --name-only main -- .pi .vscode automation tools 2>/dev/null | grep -vE "$workflow_re" || true)"
       if [[ -z "$wf_delta" ]]; then
         ok "worktree workflow files match main (workflow tooling may be ahead)"
@@ -222,6 +222,9 @@ required_files=(
   .pi/extensions/subagents/index.ts
   .pi/extensions/role-notify.ts
   .pi/extensions/gate-watch.ts
+  .pi/agents/src-surveyor.md
+  .pi/prompts/survey-src.md
+  docs/engineering/SRC_SURVEY.md
   automation/workflow/_common.sh
   automation/workflow/approvals.mjs
   automation/workflow/notify.mjs
