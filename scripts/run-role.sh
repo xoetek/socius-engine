@@ -15,6 +15,7 @@
 #   --timeout <seconds> wall-clock timeout (default 1800, 0 disables)
 #   --log-dir <dir>     JSONL log directory (default .runtime/logs)
 #   --dry-run           print the resolved command/prompt without running pi
+#   --allow-unsandboxed  allow a headless role without a kernel sandbox (also PI_ALLOW_UNSANDBOXED=1)
 #
 # The script delegates session setup (WSL2 re-exec, runtime, role prompt, worktree
 # validation) to scripts/role.sh, and adds headless mode, logging, timeout and a
@@ -41,6 +42,7 @@ timeout=1800
 log_dir=""
 dry_run=0
 prompt_override=""
+allow_unsandboxed="${PI_ALLOW_UNSANDBOXED:-0}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -55,6 +57,7 @@ while [[ $# -gt 0 ]]; do
     --log-dir) log_dir="${2:?--log-dir needs a value}"; shift 2 ;;
     --log-dir=*) log_dir="${1#*=}"; shift ;;
     --dry-run) dry_run=1; shift ;;
+    --allow-unsandboxed) allow_unsandboxed=1; shift ;;
     --*)
       echo "run-role: unknown option: $1" >&2
       exit 2
@@ -107,6 +110,58 @@ if ! [[ "$timeout" =~ ^[0-9]+$ ]]; then
 fi
 
 root="$(git_main_root)" || { echo "run-role: not inside a git checkout" >&2; exit 2; }
+
+# Headless roles must not silently run with the kernel sandbox off. macOS has Seatbelt built in;
+# Linux needs bubblewrap + user namespaces; native Windows must have a usable WSL2 distro (role.sh
+# re-execs there). Dry-runs and explicit opt-outs are exempt.
+require_kernel_sandbox() {
+  local os distro_list distro probe bwrap
+  os="$(host_os)"
+  case "$os" in
+    Darwin)
+      [[ -x /usr/bin/sandbox-exec ]] || {
+        echo "run-role: macOS Seatbelt (/usr/bin/sandbox-exec) is unavailable; refusing unsandboxed autonomous role (pass --allow-unsandboxed to override)" >&2
+        return 1
+      }
+      ;;
+    Linux*)
+      command -v bwrap >/dev/null 2>&1 || {
+        echo "run-role: bubblewrap (bwrap) is missing; refusing unsandboxed autonomous role (install bwrap or pass --allow-unsandboxed)" >&2
+        return 1
+      }
+      if [[ -r /proc/sys/kernel/unprivileged_userns_clone ]] && [[ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null)" == "0" ]]; then
+        echo "run-role: unprivileged user namespaces are disabled; refusing unsandboxed autonomous role (pass --allow-unsandboxed to override)" >&2
+        return 1
+      fi
+      ;;
+    MINGW*|MSYS*|CYGWIN*)
+      if ! command -v wsl.exe >/dev/null 2>&1 && ! command -v wsl >/dev/null 2>&1; then
+        echo "run-role: WSL2 is required for a kernel-sandboxed role on Windows; refusing unsandboxed run (pass --allow-unsandboxed to override)" >&2
+        return 1
+      fi
+      distro_list="$(wsl_candidate_distros 2>/dev/null || true)"
+      distro="$(printf '%s\n' "$distro_list" | sed -n '1p')"
+      if [[ -z "$distro" ]]; then
+        echo "run-role: no usable WSL2 distro found; refusing unsandboxed run (install WSL2 or pass --allow-unsandboxed)" >&2
+        return 1
+      fi
+      probe="$(wsl_probe_distro "$distro" 2>/dev/null || true)"
+      bwrap="$(printf '%s\n' "$probe" | sed -n 's/^bwrap=//p' | sed -n '1p')"
+      if [[ -z "$bwrap" ]]; then
+        echo "run-role: WSL2 distro '$distro' has no bubblewrap; refusing unsandboxed run (install bwrap or pass --allow-unsandboxed)" >&2
+        return 1
+      fi
+      ;;
+    *)
+      echo "run-role: unknown OS '$os'; refusing unsandboxed autonomous role (pass --allow-unsandboxed to override)" >&2
+      return 1
+      ;;
+  esac
+}
+
+if [[ "$dry_run" != "1" && "$allow_unsandboxed" != "1" ]]; then
+  require_kernel_sandbox || exit 2
+fi
 
 # Resolve the worktree explicitly: role.sh only forwards extra pi args after it.
 if [[ -z "$workdir" ]]; then

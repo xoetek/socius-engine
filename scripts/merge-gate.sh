@@ -56,6 +56,15 @@ if [[ -n "$tasks_gate" ]]; then
   esac
 fi
 
+# Do not authorize a merge while a role decision is still waiting on the architect.
+if command -v node >/dev/null 2>&1 && [[ -f "$root/scripts/approvals.mjs" ]]; then
+  pending_count="$(node "$root/scripts/approvals.mjs" pending --gate "$tasks_gate" --json 2>/dev/null | grep -c '"id"' || true)"
+  if [[ "${pending_count:-0}" -gt 0 ]]; then
+    echo "merge-gate: $pending_count pending architect approval(s) for $tasks_gate; answer them before merging" >&2
+    exit 1
+  fi
+fi
+
 actual="$(git rev-parse --verify "refs/heads/$branch" 2>/dev/null || true)"
 [[ -n "$actual" ]] || { echo "merge-gate: branch not found: $branch" >&2; exit 1; }
 [[ -n "$commit" ]] || { echo "merge-gate: AUDIT_REPORT Commit is not a SHA" >&2; exit 2; }

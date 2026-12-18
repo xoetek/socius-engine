@@ -359,6 +359,21 @@ while true; do
     exit 1
   fi
 
+  case "$role:$command" in
+    auditor:audit|auditor:audit-cleanup)
+      verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
+      ready="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" 'Ready for merge')"
+      notify "socius-engine: audit ${verdict:-unknown}" \
+        "Gate $gate: audit ${verdict:-unknown} (ready for merge: ${ready:-no})."
+      ;;
+    cleaner:cleanup)
+      verdict="$(read_field "$workdir/docs/engineering/CLEANUP_ANSWERS.md" Verdict)"
+      if [[ "$verdict" == "READY" ]]; then
+        notify "socius-engine: cleanup ready" "Gate $gate: cleaner reported CLEANUP READY."
+      fi
+      ;;
+  esac
+
   if [[ "$once" == "1" ]]; then
     echo "gate-loop: --once finished one step (action was $action); re-run to continue."
     exit 0

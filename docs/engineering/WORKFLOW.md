@@ -346,6 +346,9 @@ bash scripts/test-workflow.sh     # throwaway-repo self-test of gate-loop/approv
 worktree contains `main`, whether its `.pi`/`.vscode`/`scripts` match `main`, and `make audit`. With
 `--autonomy` it also enforces the headless workflow prerequisites (node, complete extension files, no
 duplicate user-level sandbox, kernel sandbox availability/WSL2 on Windows, pending approvals).
+`scripts/run-role.sh` refuses to start an autonomous role without the kernel sandbox (macOS
+Seatbelt, Linux bwrap + userns, Windows WSL2 + bwrap) unless `--allow-unsandboxed` /
+`PI_ALLOW_UNSANDBOXED=1` explicitly accepts the risk.
 `gate-root` is the fast, agent-facing answer to “which tree is the gate?”. `make test-workflow` exercises
 `gate-loop.sh`, `approvals.mjs`, `notify.mjs` and `check-role-scope.sh` in a throwaway repo with a fake
 role runner; CI runs it on Ubuntu, macOS and Windows.

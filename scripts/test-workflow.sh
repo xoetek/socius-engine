@@ -33,7 +33,7 @@ git config user.email "workflow-test@example.com"
 git config user.name "workflow test"
 mkdir -p scripts docs/engineering .pi/prompts .pi/roles .runtime
 
-for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh; do
+for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh merge-gate.sh; do
   cp "$repo_root/scripts/$f" "$tmp/scripts/$f"
 done
 cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
@@ -190,6 +190,18 @@ for expected in "implementer/implement" "auditor/audit" "implementer/remediate" 
 done
 [[ "$(grep -c '^auditor/audit$' "$tmp/.runtime/fake-role-log")" == "2" ]] || fail "expected two auditor runs"
 pass "feature gate loop (FAIL -> remediate -> PASS, stops at merge-ready)"
+
+# --- merge-gate blocks on pending architect approval ---------------------
+merge_pending="$(node "$tmp/scripts/approvals.mjs" request --gate T1 --role implementer --question "Approve merge?") "
+merge_pending="${merge_pending% }"
+if "$tmp/scripts/merge-gate.sh" feature/t1 >/dev/null 2>&1; then
+  fail "merge-gate should block while an approval is pending"
+fi
+node "$tmp/scripts/approvals.mjs" answer --gate T1 --id "$merge_pending" --decision defer --by architect >/dev/null
+rm -f "$tmp/.runtime/approvals/T1.jsonl"
+mg_out="$("$tmp/scripts/merge-gate.sh" feature/t1 2>&1 || true)"
+printf '%s' "$mg_out" | grep -q "OK for feature/t1" || fail "merge-gate should pass after approval queue is clear: $mg_out"
+pass "merge-gate blocks on pending approval, passes after answer"
 
 # --- cleanup gate: cleaner -> cleanup auditor ----------------------------
 git worktree add -q -b chore/t1 "$tmp/.worktrees/chore-t1" main

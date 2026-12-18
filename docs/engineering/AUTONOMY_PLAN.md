@@ -69,7 +69,8 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Add `gate-loop status` / `--once` / `--dry-run` and evidence/git-state recovery (resume = re-run).
 - [~] Add budgets: max remediation rounds, max steps, wall-clock timeout done; turn/token/cost/log-size caps open.
 - [x] Keep `scripts/merge-gate.sh` as the deterministic predicate; the conductor never merges/pushes itself.
-- [ ] Bind merge approval to gate + branch + audited commit and reject stale approval reuse.
+- [~] Bind merge approval to gate + branch + audited commit and reject stale approval reuse:
+  pending approvals now block `merge-gate.sh`; explicit human-approval token/reuse check still open.
 
 ## Phase 3 — architect as approval broker
 
@@ -98,10 +99,11 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 - [ ] **Linux**: exercise and test the bubblewrap backend on a real Linux host:
   - read/write/denyRead/denyWrite, symlinks, temp dir, `--unshare-net`, `/proc`, proxy mode relay.
-- [ ] **Windows**:
-  - keep native Windows at layer-2-only + explicitly unconfined shell;
-  - make autonomous runner require a kernel sandbox / WSL2 unless human explicitly accepts unconfined mode;
-  - verify `role.sh`/`run-role.sh` WSL2 re-exec checks `pi`, `uv`, `bwrap`, Docker, and auth.
+- [~] **Windows**:
+  - keep native Windows at layer-2-only + explicitly unconfined shell (documented);
+  - autonomous runner now refuses native Windows without usable WSL2/bwrap unless
+    `--allow-unsandboxed`/`PI_ALLOW_UNSANDBOXED=1` is passed; `preflight --autonomy` matches;
+  - still verify WSL2 re-exec end-to-end (pi, uv, bwrap, Docker, auth) on a real Windows+WSL host.
 - [ ] **macOS**: keep Seatbelt verification and add regression coverage for the vendored policy code.
 - [ ] Automate `/sandbox test` equivalent in preflight and CI.
 - [ ] Add unit tests for `lib/policy.ts` (POSIX/Windows paths, globs, symlinks, case sensitivity,
@@ -122,8 +124,8 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
   - all: terminal OSC 777 when attached to a TTY;
   - `PI_NOTIFY=0` / `PI_NOTIFY_DESKTOP=0` disable switches.
 - [x] Update `.pi/extensions/role-notify.ts` to call the shared notifier and keep `PI_ROLE_SOUND`/suppression.
-- [~] Add conductor/loop notification events: approval needed, blocked, merge-ready, role failure done;
-  audit PASS/FAIL/PARTIAL, cleanup ready, gate merged and richer payload still open.
+- [~] Add conductor/loop notification events: approval needed, blocked, merge-ready, role failure,
+  audit verdict, cleanup ready done; gate merged and richer payload/dedup still open.
 - [ ] Add deduplication, useful payload (role/gate/branch/verdict/next action), optional per-platform sounds.
 - [ ] Add notifier tests with mocked platform commands.
 
