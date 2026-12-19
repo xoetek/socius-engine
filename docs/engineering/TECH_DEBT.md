@@ -28,6 +28,8 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-020 | `.pi/extensions/gate-watch.ts:222-229,263-268,300-318` | Busy-time `pi.sendMessage(..., {deliverAs: "followUp"})` still queues a follow-up turn for each attention event; events already handled by the architect via `gate_control status/resume` can still arrive after the turn (`approval_needed` + `merge_ready` burst) | D28 merged diff; `TASKS.md` D28 merge record “Known residual (notification UX, queued for D29)” lines 177-180; `gate-watch.ts` busy branch; fixed in D29 merged `da80ce7` | low (duplicate UX work, not lost events) | **done** — fixed by merged D29 (`da80ce7`): `markCurrentEventsSeen()` on every `gate_control` action clears buffered attention, busy-time events buffer in `pendingAttention` and flush as one combined `triggerTurn` message when idle; regression tests `test-sandbox.ts:1061` (seen-marking) and `test-sandbox.ts:1148` (coalescing) pass; D29 audit Round 56 PASS |
 | TD-021 | `automation/tests/test-sandbox.ts:174-194` | `expand("sub/file", "/tmp/base")` returns `D:\tmp\base\sub\file` on Windows while the assertion expects `join("/tmp/base", ...)`; pre-existing path-assertion defect exposed once D28 installed `typebox` and the Windows `workflow-scripts` job reached this test | `TASKS.md` D28 merge record A8 lines 167-175; GitHub Actions run `50480439778` (`workflow-scripts (windows-latest)` 9/10); `test-sandbox.ts:176`; fixed in D29 merged `da80ce7` | medium (CI red on Windows; D28 A8 outstanding) | **done** — fixed by merged D29 (`da80ce7`): relative-path assertion uses a native `join(tmpdir(), "base")` plus explicit win32/posix branches; cross-platform policy test passes locally. Post-merge 10/10 CI confirmation remains the architect's A7 check (`TASKS.md` D29 merge record still says NOT YET VERIFIED) |
 | TD-022 | `.pi/extensions/gate-watch.ts:178` | `failed = Boolean(result.error) || (result.status !== null && result.status !== 0 && action !== "wait")`: `"wait"` is not in `GATE_ACTIONS` (`:128`) and `runGateSupervisor` rejects unknown actions before this line (`:141-149`), so `action !== "wait"` is always true in the tool path; `gate-supervisor.mjs:416` still supports a CLI `wait` command | D29 cleanup inspection of `gate-watch.ts`; `rg -n 'GATE_ACTIONS|action !== "wait"|command === "wait"' .pi/extensions/gate-watch.ts automation/workflow/gate-supervisor.mjs` | low | **candidate** — not removed: pre-existing outside the merged D29 diff and may relate to a future `gate_control(wait)` action; needs architect decision |
+| TD-024 | `.pi/agents/impl-tooling.md:11` | the subagent scope list still names `tools/docker_tcp_relay.py`, which D31 deleted; it is the only active non-history reference left after the architect's `4d6243e` stale-relay fixes | merged D31 diff deletes `tools/docker_tcp_relay.py`; `rg -n "docker_tcp_relay"` finds this prompt line plus historical records only (TASKS/BACKLOG/AUDIT_ANSWERS/archive and the README status row) | low | **candidate** — not edited: `.pi/agents/` is a subagent prompt surface outside the merged D31 diff; architect to confirm removal by the cleaner or fold into housekeeping |
+| TD-025 | `automation/workflow/sandbox-config.mjs:104-114` | `unixSockets()` `add()` passes `PI_SANDBOX_ALLOW_UNIX_SOCKETS` entries directly to `expandUnixSocketPath()` without stripping a leading `unix://`, while `prepare-worktree-sandbox.py:203-208` strips it (and `resolveDockerSocket` at `sandbox-config.mjs:84` does too); a `unix:///tmp/a.sock` env value would become a cwd-relative bogus path | merged D31 diff; `test-workflow.sh:343-346` exercises only a plain path for `sandbox-config.mjs`, whereas `test-workflow.sh:218` passes a `unix://` entry to `prepare-worktree-sandbox.py` | low (latent config bug, not exercised by current tests) | **candidate** — behavioural fix, not a cleanup edit; hand to architect for a feature gate or explicit acceptance |
 
 Rules:
 
@@ -114,3 +116,30 @@ by D29; no cleanup deletion or refactor was approved or applied. TD-020 and TD-0
 merged D29; TD-022 records the pre-existing always-true `action !== "wait"` condition as `candidate`;
 TD-014/TD-015/TD-017 remain `candidate` under their prior decisions. `TASKS.md`/`BACKLOG.md` were not
 edited by the cleaner.
+
+---
+
+Last review: **cleanup of merged D31** on `chore/d31` (post-merge PASS, Round 58), based on the D31
+merge `05e2ed8` and synced with current `main` (`9262d0b`) via merge commit `95820e6`
+(`git merge-base --is-ancestor main HEAD` rc=0; `contains main=yes`). The earlier `BLOCKED` handoff
+(`102e896`/`da92e67`, cleaner sandbox `denyWrite` on `docs/engineering/TASKS.md` — known TD-023 in
+`BACKLOG.md`) was triaged and resolved by the architect; `105307e` cleared the stale blocked file so
+this re-verification on the synced tree rewrites `CLEANUP_ANSWERS.md` with `Verdict: READY`. The
+merged D31 diff deletes `tools/docker_tcp_relay.py` and changes sandbox/workflow tooling only
+(`.pi/extensions/local-sandbox/**`, `automation/workflow/**`, `automation/tests/**`, docs, evidence;
+no `src/**`/`tests/**`/`benchmarks/**` change). Deterministic review on the synced tree:
+`ruff check`/`ruff format --check` clean (166 files), strict mypy clean (47 files), unit/contract/e2e
+350 passed with the one pre-existing D25 tracked-table generator-string failure reproduced
+identically on `main`/D31 audit, `test-workflow.sh` all pass, prompt-consistency pass,
+`bash -n`/`node --check` rc=0, the two D31 pure sandbox tests pass and the macOS kernel probe reports
+the expected nested-Seatbelt environment-blocked SKIP (the pre-existing proxy suite hits the
+outer-Seatbelt `listen EPERM`, same as the Round-58 audit), `make audit` `0 fail, 1 warn, 8 info`
+(DOCX mtime WARN only; both bench rows `only docs/artefacts changed since`), `git diff --check` clean.
+No dead imports, unused private helpers or stale comments were introduced by D31; **no cleanup
+deletion or refactor was approved or applied**. New in this review: TD-024 (stale `impl-tooling.md`
+reference to the deleted relay) and TD-025 (`sandbox-config.mjs` missing `unix://` strip for
+`PI_SANDBOX_ALLOW_UNIX_SOCKETS`), both recorded as `candidate` pending architect decision;
+TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022 remain unchanged.
+`TASKS.md`/`BACKLOG.md` were not edited by the cleaner. D31's A8 CI run `50521434284` is red on
+Windows `test-workflow.sh`; the queued D32 remediation is separate, and this docs-only cleanup does
+not touch it.
