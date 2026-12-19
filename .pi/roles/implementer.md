@@ -22,8 +22,9 @@ handoff surface; your commit on the feature branch is.
 - `uv run` creates an isolated `.venv` inside the worktree, backed by the shared uv cache. That is
   expected. Do not copy the main repo’s `.venv`, install into system Python, or run `uv sync` in the
   main repo from a worktree.
-- `DOCKER_HOST=tcp://localhost:2375` is exported by the launcher; the shared relay must be running.
-  Use separate Neo4j containers/databases for concurrent runs. Do not start a second relay.
+- `DOCKER_HOST` is exported by the launcher: `unix://~/.docker/run/docker.sock` on macOS (allowed by
+  path in the Seatbelt profile), the Docker Desktop named pipe on Windows, the WSL2 Unix socket under
+  WSL. There is no TCP relay any more (D31). Use separate Neo4j containers/databases for concurrent runs.
 
 Your job:
 
