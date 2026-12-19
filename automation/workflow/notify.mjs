@@ -15,6 +15,9 @@
  *   PI_NOTIFY_COOLDOWN    dedup window in seconds (default 60; 0 disables)
  *   PI_NOTIFY_STATE       dedup state file (default <root>/.runtime/notify-state.json)
  *   PI_NOTIFY_BIN         macOS terminal-notifier/notifier binary override
+ *
+ * WSL is detected automatically and uses Windows PowerShell notifications through
+ * windows interop (notify-send in WSL has no notification daemon and silently fails).
  */
 
 import { execFile, spawn } from "node:child_process";
@@ -47,6 +50,26 @@ function disabled(env) {
 function desktopDisabled(env) {
 	const value = envValue(env, "PI_NOTIFY_DESKTOP");
 	return value === "0" || value === "false";
+}
+
+function isWsl(env) {
+	if (envValue(env, "WSL_DISTRO_NAME") || envValue(env, "WSL_INTEROP")) return true;
+	try {
+		return /microsoft|wsl/i.test(readFileSync("/proc/version", "utf8"));
+	} catch {
+		return false;
+	}
+}
+
+function powershellPath() {
+	const candidates = [
+		"/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+		"/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/powershell.exe",
+	];
+	for (const candidate of candidates) {
+		if (existsSync(candidate)) return candidate;
+	}
+	return "powershell.exe";
 }
 
 function cooldownMs(env) {
@@ -124,26 +147,38 @@ function notifyLinux(title, body, _sound, exec) {
 	exec("notify-send", ["-a", "socius-engine", title, body], () => {});
 }
 
-function notifyWindows(title, body, _sound, env, spawnImpl) {
-	const script = [
+function windowsNotificationScript(title, body) {
+	const payload = Buffer.from(JSON.stringify({ title, body }), "utf8").toString("base64");
+	return [
+		`$payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')) | ConvertFrom-Json`,
 		"Add-Type -AssemblyName System.Windows.Forms",
 		"Add-Type -AssemblyName System.Drawing",
 		"$n = New-Object System.Windows.Forms.NotifyIcon",
 		"$n.Icon = [System.Drawing.SystemIcons]::Information",
 		"$n.Visible = $true",
-		"$n.ShowBalloonTip(4000, $env:PI_NOTIFY_TITLE, $env:PI_NOTIFY_BODY, [System.Windows.Forms.ToolTipIcon]::Info)",
-		"Start-Sleep -Milliseconds 800",
+		"$n.ShowBalloonTip(5000, $payload.title, $payload.body, [System.Windows.Forms.ToolTipIcon]::Info)",
+		"Start-Sleep -Milliseconds 900",
 		"$n.Dispose()",
 	].join("; ");
-	const child = spawnImpl("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
-		env: { ...env, PI_NOTIFY_TITLE: title, PI_NOTIFY_BODY: body },
-		detached: true,
-		stdio: "ignore",
-	});
+}
+
+function notifyWindows(title, body, _sound, _env, spawnImpl, command = "powershell.exe") {
+	const script = windowsNotificationScript(title, body);
+	const encoded = Buffer.from(script, "utf16le").toString("base64");
+	const child = spawnImpl(
+		command,
+		["-NoProfile", "-NonInteractive", "-Sta", "-WindowStyle", "Hidden", "-EncodedCommand", encoded],
+		{ detached: true, stdio: "ignore", windowsHide: true },
+	);
 	child.on("error", () => {});
 	child.unref();
 }
 
+function notifyWsl(title, body, sound, env, spawnImpl) {
+	// WSL has no org.freedesktop.Notifications daemon, so notify-send exits 0 without showing
+	// anything (even under WSLg). Route through Windows PowerShell interop instead.
+	notifyWindows(title, body, sound, env, spawnImpl, powershellPath());
+}
 function terminalNotify(title, body, tty, write) {
 	// OSC 777 works in Ghostty, iTerm2, WezTerm, rxvt-unicode; other terminals ignore it.
 	if (!tty) return;
@@ -163,7 +198,7 @@ export function notify({
 	body,
 	sound = null,
 	osc = true,
-	platform = process.platform,
+	platform = null,
 	env = process.env,
 	now = Date.now(),
 	tty = Boolean(process.stdout.isTTY),
@@ -178,9 +213,12 @@ export function notify({
 	if (osc) terminalNotify(t, b, tty, write);
 	if (desktopDisabled(env)) return true;
 
-	if (platform === "darwin") notifyDarwin(t, b, sound, env, exec);
-	else if (platform === "linux") notifyLinux(t, b, sound, exec);
-	else if (platform === "win32") notifyWindows(t, b, sound, env, spawnImpl);
+	const resolved =
+		platform ?? (process.platform === "linux" && isWsl(env) ? "wsl" : process.platform);
+	if (resolved === "darwin") notifyDarwin(t, b, sound, env, exec);
+	else if (resolved === "linux") notifyLinux(t, b, sound, exec);
+	else if (resolved === "win32") notifyWindows(t, b, sound, env, spawnImpl);
+	else if (resolved === "wsl") notifyWsl(t, b, sound, env, spawnImpl);
 	return true;
 }
 

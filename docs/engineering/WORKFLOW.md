@@ -185,7 +185,9 @@ The conductor pauses with `awaiting-approval` when the queue has pending request
 shows a UI notification plus a cross-platform OS notification through `automation/workflow/notify.mjs`:
 macOS uses the custom `~/.pi/agent/SociusNotifier.app` (with `osascript` fallback), Linux uses
 `notify-send`, Windows uses a PowerShell balloon notification, and terminals get OSC 777 when
-attached to a TTY. Set `PI_NOTIFY=0` to disable notifications or `PI_NOTIFY_DESKTOP=0` to keep only
+attached to a TTY. Under WSL, `notify-send` has no notification daemon (WSLg silently drops it), so
+`notify.mjs` detects WSL and routes the toast through `powershell.exe` Windows interop instead. Set
+`PI_NOTIFY=0` to disable notifications or `PI_NOTIFY_DESKTOP=0` to keep only
 terminal OSC. Each role plays a distinct macOS sound (`Glass`, `Ping`, `Funk`, `Pop`); set
 `PI_ROLE_SOUND=0` to silence it. Build the macOS app once with `automation/runtime/build-notifier-app.sh`; it
 copies the installed terminal-notifier bundle, replaces the icon with `.pi/assets/socius-icon.png`,

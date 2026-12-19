@@ -814,11 +814,26 @@ await test("notifier: dedup, sanitization, OSC and platform dispatch", () => {
 		notify({ ...base, env: { ...baseEnv, PI_NOTIFY_DEDUP: "0", PI_NOTIFY_BIN: bin }, platform: "darwin", body: "mac2", sound: "Glass", now: 81000 });
 		assert.equal(calls.at(-1)?.cmd, bin);
 		assert.deepEqual(calls.at(-1)?.args, ["-title", "socius-engine: test", "-message", "mac2", "-sound", "Glass"]);
-		// Windows spawn payload + field cap.
+		// Windows spawn payload + field cap (encoded PowerShell script carries the payload).
 		calls.length = 0;
 		notify({ ...base, env: { ...baseEnv, PI_NOTIFY_DEDUP: "0" }, platform: "win32", body: "x".repeat(600), sound: "Ping", now: 82000, osc: false });
 		assert.equal(calls.at(-1)?.cmd, "powershell.exe");
-		assert.equal(calls.at(-1)?.opts.env.PI_NOTIFY_BODY.length, 500);
+		const winArgs = calls.at(-1)?.args ?? [];
+		const encodedAt = winArgs.indexOf("-EncodedCommand");
+		assert.ok(encodedAt >= 0);
+		const winScript = Buffer.from(winArgs[encodedAt + 1], "base64").toString("utf16le");
+		const marker = "FromBase64String('";
+		const payloadStart = winScript.indexOf(marker) + marker.length;
+		const payloadEnd = winScript.indexOf("')", payloadStart);
+		const winPayload = JSON.parse(
+			Buffer.from(winScript.slice(payloadStart, payloadEnd), "base64").toString("utf8"),
+		);
+		assert.equal(winPayload.body.length, 500);
+		// WSL routes desktop notifications through Windows PowerShell interop.
+		calls.length = 0;
+		notify({ ...base, env: { ...baseEnv, WSL_DISTRO_NAME: "Ubuntu", PI_NOTIFY_DEDUP: "0" }, platform: "wsl", body: "wsl hello", now: 83000, osc: false });
+		assert.ok(String(calls.at(-1)?.cmd).endsWith("powershell.exe"));
+		assert.ok((calls.at(-1)?.args ?? []).includes("-EncodedCommand"));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
