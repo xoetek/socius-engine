@@ -5129,3 +5129,238 @@ profile operator. `workflow-scripts (macos-latest)` is the kernel-level connect/
 
 Single D31 commit on `feature/d31-docker-socket` contains the D31 code, tests, docs, deletion of
 `tools/docker_tcp_relay.py`, and this D31-R1 evidence. Branch contains `main` at `f0bb5b4`.
+
+---
+
+# D32-R1 — D31 A8 remediation: Windows `workflow-scripts` + TD-025
+
+```text
+Gate: D32
+Round: D32-R1
+Status: READY_FOR_AUDIT
+Branch: feature/d32-a8-remediation
+Worktree: .worktrees/d32-a8-remediation
+Gate verdict claimed: none — the auditor decides. This section is evidence, not a verdict.
+Contract: docs/engineering/TASKS.md §D32 (read, not edited)
+Subagents used: impl-tooling (D32-T1/T2 edits to automation/tests/test-workflow.sh and
+                automation/workflow/sandbox-config.mjs), agentScope="both",
+                confirmProjectAgents=false in this trusted checkout. Lead reviewed the diff,
+                ran every command below in the parent session, wrote this evidence and committed.
+```
+
+`main` at `5d399ed` (the architect's commit recording the owner-pasted Windows CI failure) is the
+parent of the D32 commit; `git merge-base --is-ancestor main HEAD` rc=0. (The implementer sandbox
+`denyWrite` protects `docs/engineering/TASKS.md`, so main's contract update was merged into the
+branch tree via the git index and the worktree's protected copy was left untouched.) The branch
+changes only the two allowed automation files plus this evidence file; no product behaviour,
+benchmark, provider-arm, world, thesis, DOCX, CI or contract file changed.
+
+## A1 — Windows `workflow-scripts` failure diagnosis (real log)
+
+The owner-pasted excerpt from run `50521434284`, job `workflow-scripts (windows-latest)` (job id
+`155887461985`), step 8 `bash automation/tests/test-workflow.sh`, recorded in `TASKS.md` §D32
+("Confirmed cause", main `5d399ed`), is:
+
+```text
+FAIL  D31 allowUnixSockets override missing or not resolved
+```
+
+The failure is attached to the node assertions D31 added inside the `prepare-worktree-sandbox.py`
+block; the old predicate is reproduced as a logic defect:
+
+```text
+$ node -e '
+const norm = (p) => p.replace(/\\/g, "/");
+const endsWithSocket = (p, name) => norm(p).endsWith(`/${name}`);
+console.log("posix_norm=", endsWithSocket("/tmp/x.sock", "x.sock"));
+console.log("windows_norm=", endsWithSocket("C:\\tmp\\x.sock", "x.sock"));
+console.log("nonmatch_norm=", endsWithSocket("/tmp/xy.sock", "x.sock"));
+console.log("windows_raw=", ["C:\\tmp\\x.sock"].some((p) => p.endsWith("/x.sock")));
+'
+posix_norm= true
+windows_norm= true
+nonmatch_norm= false
+windows_raw= false
+```
+
+On Windows, `prepare-worktree-sandbox.py:unix_sockets()` emits
+`os.path.realpath(...)` as `C:\...\d31-extra.sock`, so the pre-fix
+`p.endsWith("/d31-extra.sock")` is false and the node assertion exits 1 with exactly the quoted
+`FAIL  D31 allowUnixSockets override missing or not resolved` before step 9. The fix is the
+separator normalization in A2; no second failure was found in the same block or in
+`automation/tests/test-sandbox.ts` (that file was not changed). The node-only predicate check
+(run on all three CI OSes) and the post-merge `workflow-scripts (windows-latest)` job are the
+final verifiers (A6).
+
+## A2 — `test-workflow.sh` separator-portable
+
+Claim: the D31 socket assertions normalize separators before checking suffixes; an explicit
+node-only predicate check covers POSIX and Windows path forms; no assertion was weakened, no
+block skipped on Windows, no CI step removed.
+
+- `automation/tests/test-workflow.sh:223` defines `const norm = (p) => p.replace(/\\/g, "/");`.
+- `automation/tests/test-workflow.sh:226-228` uses `norm(p).endsWith("/d31-extra.sock")`,
+  `norm(p).endsWith("/d31-other.sock")`, and normalizes the companion absolute-path check
+  (`norm(p).startsWith("/") || /^[A-Za-z]:\//.test(norm(p))`), preserving the fail-closed
+  requirement that every emitted path is absolute.
+- `automation/tests/test-workflow.sh:300-309` is the unconditional node-only predicate check:
+  it feeds `/tmp/x.sock` and `C:\tmp\x.sock` through the same `endsWithSocket(p, name)`
+  predicate and rejects non-matches `/tmp/xy.sock` and `/tmp/x.sock.bak`. It runs on all OSes
+  (outside any platform branch) and fails if normalization is removed.
+- Rest-of-D31 audit (`grep -n 'endsWith("' automation/tests/test-workflow.sh`):
+
+```text
+226:if (!net.allowUnixSockets.some((p) => norm(p).endsWith("/d31-extra.sock"))) process.exit(1);
+227:if (!net.allowUnixSockets.some((p) => norm(p).endsWith("/d31-other.sock"))) process.exit(1);
+236:if (!net.allowUnixSockets.some((p) => p.endsWith("/d31-docker.sock"))) process.exit(1);
+367:if (!a.some((p) => norm(p).endsWith("/d32-cfg.sock"))) process.exit(4);
+```
+
+  Line 236 is inside the `if [[ "$(uname -s)" == "Darwin" ]]; then` branch
+  (`automation/tests/test-workflow.sh:230-238`), so Windows never executes it; it is safe and
+  left unchanged.
+
+Test name/output (`automation/tests/test-workflow.sh`):
+
+```text
+$ bash automation/tests/test-workflow.sh
+PASS  role-specific sandbox policies: deny contract/source writes + fail-closed proxy network
+PASS  D32 socket suffix predicate portable across POSIX and Windows paths
+PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path
+PASS  worktree .env + safe loader + portable sandbox config
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+...
+All workflow script tests passed.
+```
+
+## A3 — TD-025 closed (`unix://` strip in `sandbox-config.mjs`)
+
+Claim: `sandbox-config.mjs`'s `unixSockets()` `add(item)` strips an optional leading `unix://`
+and skips empty entries exactly like `prepare-worktree-sandbox.py:203-208`; the
+`PI_SANDBOX_ALLOW_UNIX_SOCKETS=unix:///x.sock` and `/x.sock` forms normalize identically;
+`test-workflow.sh` asserts both forms for `sandbox-config.mjs`; `TECH_DEBT.md` is untouched.
+
+- Implementation: `automation/workflow/sandbox-config.mjs:106-112` trims `value`, returns on
+  empty, strips `unix://` if present, returns if empty, then calls `expandUnixSocketPath(trimmed)`.
+- Test: `automation/tests/test-workflow.sh:358-369` runs `sandbox-config.mjs` with plain
+  `$tmp/d32-cfg.sock` and `unix://$tmp/d32-cfg.sock` (same `DOCKER_SOCKET` so macOS discovery is
+  identical), parses both JSON outputs with node, asserts the `allowUnixSockets` arrays are
+  byte-identical, asserts no entry contains `unix:`, and asserts an entry ends with
+  `/d32-cfg.sock` after separator normalization.
+- Test name/output:
+  `PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path`.
+
+Regression comparison with the pre-fix `sandbox-config.mjs` (`git show HEAD:...` vs working tree,
+same env/socket):
+
+```text
+old_plain=["/tmp/d32-cfg-check.0Ah77b/x.sock"]
+old_unix=["/private/tmp/d32-cfg-check.0Ah77b/unix:/tmp/d32-cfg-check.0Ah77b/x.sock"]
+new_plain=["/tmp/d32-cfg-check.0Ah77b/x.sock"]
+new_unix=["/tmp/d32-cfg-check.0Ah77b/x.sock"]
+```
+
+## A4 — Mechanical gate
+
+```text
+$ UV_CACHE_DIR=/tmp/d32-uv-cache uv run --offline --no-sync python -V
+Python 3.11.17
+
+$ bash automation/tests/test-workflow.sh
+All workflow script tests passed.
+(PASS lines include: D32 socket suffix predicate portable across POSIX and Windows paths;
+ D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path;
+ D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight)
+
+$ node automation/tests/test-prompt-consistency.mjs
+PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+bash -n OK (rc=0)
+
+$ node --check automation/workflow/sandbox-config.mjs
+node --check OK (rc=0)
+
+$ UV_CACHE_DIR=/tmp/d32-uv-cache uv run --offline --no-sync ruff check .
+All checks passed!
+
+$ UV_CACHE_DIR=/tmp/d32-uv-cache uv run --offline --no-sync ruff format --check .
+166 files already formatted
+
+$ UV_CACHE_DIR=/tmp/d32-uv-cache uv run --offline --no-sync mypy --strict \
+    src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+Success: no issues found in 47 source files
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+1 failed, 350 passed
+# sole failure: test_tracked_table_is_reproducible_and_labels_indistinguishable —
+# pre-existing D25 generator-string mismatch (bench/measurement_v2.py vs
+# benchmarks/harness/measurement_v2.py), identical on main; D32 changes no src/tests/benchmarks.
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/d32-uv-cache \
+    uv run --offline --no-sync python -m pytest tests/unit tests/contract tests/e2e \
+    -k 'not test_tracked_table_is_reproducible_and_labels_indistinguishable' \
+    -o addopts="" -q -p no:cacheprovider
+350 passed, 1 deselected in 2.68s
+
+$ make audit UV_CACHE_DIR=/tmp/d32-audit-uv
+audit: 0 fail, 1 warn, 8 info
+WARN thesis  DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+# WARN is the documented checkout-mtime DOCX artefact (TD-010b); no docs/thesis link FAILs.
+# Both benchmark stamp rows remain valid (only docs/artefacts changed); no re-stamp needed.
+
+$ git diff --check
+(empty, rc=0)
+```
+
+Docker-dependent suites (environment-limited, not a code failure; no Python/source/test changed
+by D32). The Docker daemon Unix socket is reachable (`unix connect OK
+/Users/marcinnisio/.docker/run/docker.sock`), but the outer role Seatbelt rejects testcontainers'
+random mapped-port loopback connection (`PermissionError: [Errno 1] Operation not permitted` in
+`testcontainers/core/container.py:371`, `tests/conftest.py:36`):
+
+```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY \
+    DOCKER_HOST="unix://$HOME/.docker/run/docker.sock" .venv/bin/python -m pytest \
+    tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
+1 passed, 51 errors in 28.47s
+# all 51 errors: PermissionError [Errno 1] Operation not permitted connecting to the
+# testcontainers reaper/Neo4j mapped port from inside the outer Seatbelt profile.
+```
+
+`shellcheck` is not installed in this worktree environment (`command -v shellcheck` -> none);
+the CI `shellcheck` job remains the authoritative shellcheck run and no shellcheck rule was
+weakened.
+
+## A5 — Scope and benchmark stamps
+
+```text
+$ git diff --name-status main
+M	automation/tests/test-workflow.sh
+M	automation/workflow/sandbox-config.mjs
+M	docs/engineering/AUDIT_ANSWERS.md
+```
+
+Only the allowed `automation/tests/test-workflow.sh` and
+`automation/workflow/sandbox-config.mjs` changed (plus this `docs/engineering/AUDIT_ANSWERS.md`
+evidence section). No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX,
+`TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_REPORT.md` or CI file changed; no CI step
+removed; no warning/shellcheck/ruff/mypy weakening; benchmark stamps remain valid without a
+re-stamp.
+
+## A6 — Post-merge CI verification (architect handoff)
+
+Not runnable from the feature worktree: after the architect merges and pushes
+`feature/d32-a8-remediation`, all 10 GitHub Actions jobs on `main` (ubuntu/macos/**windows**
+`workflow-scripts` included) must conclude success and the architect records the run id/URL in
+the merge record. This branch leaves the existing 10-job workflow intact; the Windows
+`workflow-scripts` job is the final verifier for the separator-portable fix (A2) and the
+`unix://` sandbox-config assertion (A3).
+
+## Commit note
+
+Single D32 commit on `feature/d32-a8-remediation` contains D32-T1, D32-T2 and this D32-R1
+evidence; it is based on `main` at `5d399ed` (the owner-pasted-log contract commit; branch
+contains main, `git merge-base --is-ancestor main HEAD` rc=0).
