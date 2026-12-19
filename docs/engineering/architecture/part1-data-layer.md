@@ -372,7 +372,7 @@ Ordering is `(hop asc, score desc, label, key)`, so truncation always drops the 
 | `update_task` | T5: versioned `SET`, `UPDATES` Event | `"e_" + turn_id + ":task:" + task_key` | task version mismatch -> `Conflict` |
 | `create_task` | T6: MERGE Task, optional `ASSIGNED_TO`, `DERIVED_FROM` | `"t_" + turn_id + ":t:" + idx` | duplicate key -> replay |
 | `transfer_item` | T7: close `OWNS`, open new, Event | `"e_" + turn_id + ":item:" + idx` | owner mismatch -> `Conflict` |
-| `change_relation` | T8: MERGE `KNOWS`, versioned `SET trust/affinity` | `"e_" + turn_id + ":rel:" + from + ":" + to` | trust version mismatch -> `Conflict` |
+| `change_relation` | T8: MERGE `KNOWS`, commutable clamped `SET trust/affinity` (+ `last_reason`), `version+1`, self-loop refused before write | `_TurnAudit.turn_key` (S2 turn key; T8 emits no Event) | no `expected_version` guard — deltas commute, so there is no lost update (B §4.5) |
 | `idle` / `reflect` | T9: Event only; narrator may also create Tasks/Facts | `"e_" + turn_id + ":idle"` | none |
 `update_task` is `MATCH (t:Task {key:$task_key}) SET t.version=t.version+1 WITH t WHERE t.version=$expected_version+1 SET t.status=$status, t.progress=$progress, t.updated_tick=$tick` plus an `UPDATES` Event and, when the assignee changes, a closed/open `ASSIGNED_TO` pair.
 ```cypher

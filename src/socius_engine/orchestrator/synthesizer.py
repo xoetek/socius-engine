@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from typing import Any
 from uuid import uuid4
 
 from ..domain import (
     AgentDecision,
+    ErrorCode,
     RejectedAttempt,
     System2Proposal,
+    TurnRejected,
     ValidatedAction,
     WriteOutcome,
     redact,
@@ -225,6 +228,14 @@ class MemorySynthesizer:
             self._reject(1, error or "E_UNKNOWN", "proposal failed schema/policy", outcome.content)
             return None
 
+        # D38-T1/T2/T3: dispatch by proposal kind with the snapshot and reflecting agent. A
+        # refusal is typed and must happen before any turn is constructed or committed.
+        try:
+            actions = validated_actions_for(proposal, ctx=ctx, agent_key=agent_key)
+        except TurnRejected as exc:
+            self._reject(1, exc.code.value, f"proposal refused: {proposal.kind}", None)
+            return None
+
         # Commit through the gatekeeper using the S2 reflection action — never a direct write.
         decision = AgentDecision(
             decision_id=uuid4(),
@@ -243,11 +254,14 @@ class MemorySynthesizer:
             result = await self.gatekeeper.commit_turn(
                 ctx,
                 decision,
-                actions=validated_actions_for(proposal),
+                actions=actions,
                 strict_graph_version=False,
                 turn_namespace=S2_TURN_NAMESPACE,
                 lease_owner=S2_LEASE_OWNER,
             )
+        except TurnRejected as exc:
+            self._reject(1, exc.code.value, f"gatekeeper: {exc.code.value}", None)
+            return None
         except Exception as exc:
             self._reject(1, "E_COMMIT_REJECTED", f"gatekeeper: {type(exc).__name__}", None)
             return None
@@ -331,6 +345,77 @@ def _reflection_action(summary: str) -> Any:
     return WaitAction(type="WAIT", duration_ticks=1, rationale=(summary or "reflection")[:600])
 
 
-def validated_actions_for(proposal: System2Proposal) -> tuple[ValidatedAction, ...]:
-    """S2 may only produce an audited reflection event; it never writes facts or tasks directly."""
-    return (ValidatedAction(kind="reflect", params={"summary": proposal.summary[:400]}),)
+def _delta_from_payload(payload: dict[str, Any], field: str) -> float:
+    """Validate one relationship delta: finite number in ``[-1, 1]``, never a bool."""
+    raw = payload.get(field)
+    if raw is None:
+        raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+    value = float(raw)
+    if not math.isfinite(value) or value < -1.0 or value > 1.0:
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+    return value
+
+
+def _target_from_payload(
+    payload: dict[str, Any], *, ctx: GraphContext | None, agent_key: str
+) -> str:
+    """Target must be a different Agent node present in the S2 snapshot (C03, R3)."""
+    raw = payload.get("target_key")
+    if raw is None:
+        raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+    if not isinstance(raw, str) or not raw:
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+    if raw == agent_key:
+        raise TurnRejected(ErrorCode.E_SELF_TARGET)
+    if ctx is None:
+        raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
+    if raw not in {node.key for node in ctx.nodes if node.label == "Agent"}:
+        raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
+    return raw
+
+
+def _reason_from_payload(payload: dict[str, Any]) -> str:
+    raw = payload.get("reason")
+    if raw is None:
+        raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+    if not isinstance(raw, str) or len(raw) > 400:
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+    return raw
+
+
+def validated_actions_for(
+    proposal: System2Proposal, *, ctx: GraphContext | None, agent_key: str
+) -> tuple[ValidatedAction, ...]:
+    """Dispatch an S2 proposal by kind with no silent collapse (D38-T1/T2/T3)."""
+    if proposal.scope != "AGENT":
+        # No world snapshot exists: a WORLD proposal is refused typed, never treated as AGENT.
+        raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
+    if proposal.agent_id is not None and proposal.agent_id != agent_key:
+        raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
+
+    if proposal.kind == "REFLECTION":
+        return (ValidatedAction(kind="reflect", params={"summary": proposal.summary[:400]}),)
+    if proposal.kind == "TRUTH_FACT":
+        raise TurnRejected(ErrorCode.E_TRUTH_FACT_FORBIDDEN)
+    if proposal.kind in {"TASK_CREATION", "GLOBAL_EVENT"}:
+        raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
+    if proposal.kind == "RELATIONSHIP_DELTA":
+        payload: dict[str, Any] = proposal.payload
+        target_key = _target_from_payload(payload, ctx=ctx, agent_key=agent_key)
+        trust_delta = _delta_from_payload(payload, "trust_delta")
+        affinity_delta = _delta_from_payload(payload, "affinity_delta")
+        reason = _reason_from_payload(payload)
+        return (
+            ValidatedAction(
+                kind="change_relation",
+                params={
+                    "target_key": target_key,
+                    "trust_delta": trust_delta,
+                    "affinity_delta": affinity_delta,
+                    "reason": reason,
+                },
+            ),
+        )
+    raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)

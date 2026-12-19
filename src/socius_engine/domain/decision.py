@@ -120,6 +120,8 @@ class RelationshipDelta(BaseModel):
     target_id: NonEmpty
     type: NonEmpty
     trust_delta: float = Field(ge=-1, le=1)
+    # D38: affinity deltas travel alongside trust deltas; default keeps existing constructors valid.
+    affinity_delta: float = Field(default=0.0, ge=-1, le=1)
     reason: str = Field(max_length=400)
 
 
