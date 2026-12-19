@@ -1,22 +1,21 @@
 # AUDIT_REPORT
 
-Gate: D41
-Commit: 1d7d59d4273bb6fe50627d7aace8072ca0c8e3cb
+Gate: cleanup-D41
+Commit: 6ce3b104cc5a483404ef0bfd41c75442cdc74784
 Verdict: PASS
 Ready for merge: yes
+Benchmark: neutral — no re-stamp
 Waiver: none
-Benchmark: provider pair recorded (B_d41_base, B_d41); mock re-stamp at 7b50ab3 with zero behavioural diff
 
-> Round 71 — independent feature audit of **D41** (decision-contract robustness: measured
-> degradation-class fixes, the D41-T7 unsupported-verb guard pulled forward from D36, and a fresh
-> recorded provider pair) on `feature/d41-decision-contract`. Contract read from `main`
-> `cb57dc9` (`docs/engineering/TASKS.md`, `Gate: D41`, `Lifecycle: feature`,
-> `Worktree: .worktrees/d41-decision-contract`, `Branch: feature/d41-decision-contract`); the
-> worktree was resolved with `automation/workflow/gate-root.sh --status` and all evidence was read
-> from that worktree, never from `main`'s older audit file. Read-only audit: only this file was
-> written and committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`,
-> `tools/**`, `Makefile`, DOCX, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md` or
-> harness file was edited; nothing was merged or pushed.
+> Round 72 — independent cleanup audit of gate **D41** on `chore/d41` (post-merge cleanup of D41:
+> decision-contract robustness, merged `e3b646e`, feature audit Round 71 PASS). Contract read from
+> `main` (`docs/engineering/TASKS.md`: `Gate: D41`, `Worktree: .worktrees/chore-d41`,
+> `Branch: chore/d41`, `Lifecycle: cleanup-audit`), resolved with
+> `automation/workflow/gate-root.sh --status`; all evidence was read from the recorded worktree,
+> never from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this file was written and
+> committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`,
+> `Makefile`, DOCX, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or
+> `CLEANUP_ANSWERS.md` was edited; nothing was merged, pushed or repaired.
 
 ---
 
@@ -24,111 +23,127 @@ Benchmark: provider pair recorded (B_d41_base, B_d41); mock re-stamp at 7b50ab3 
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/d41-decision-contract` (matches `TASKS.md`; resolved by `gate-root.sh --status`) |
-| Branch | `feature/d41-decision-contract` (matches `TASKS.md`) |
-| Audited commit (branch HEAD before this report) | `1d7d59d4273bb6fe50627d7aace8072ca0c8e3cb` |
-| Contract commit (`main`) | `cb57dc977f288d333d5cbf38f9cd0e7af41a8997` |
-| Merge base / containment | `main` is an ancestor of HEAD (`git merge-base --is-ancestor main HEAD` rc=0); merge-base = `cb57dc9` |
-| Worktree state | clean (`git status --porcelain` empty) |
-| Contract header | `Gate: D41`, `Lifecycle: feature`, `ImplementerWrite: benchmarks/results` |
+| Worktree | `.worktrees/chore-d41` (matches `TASKS.md`; resolved by `gate-root.sh --status`) |
+| Branch | `chore/d41` (matches `TASKS.md`) |
+| Audited commit (branch HEAD before this report) | `6ce3b104cc5a483404ef0bfd41c75442cdc74784` |
+| Cleanup commit recorded in `CLEANUP_ANSWERS.md` | `d91886e1e4a42c98b2e69149e7514e5f222f180f` (immediately followed by `6ce3b10`, which only records that SHA) |
+| Contract commit (`main` at audit start) | `7f0938f` (D41 merge `e3b646e` + merge record `598917d`; opens cleanup-D41) |
+| `main` at audit time | `d552afbd7fb12257fddd8847b822d7671c628a61` (main-side lifecycle marker only, see note) |
+| Merge base | `7f0938f`; `git merge-base --is-ancestor main HEAD` → rc=1 after `d552afb` |
+| Worktree state | clean (`git status --porcelain` empty) before and after |
+| Contract header | `Gate: D41`, `Lifecycle: cleanup-audit` (advisory; actual phase is cleanup audit) |
 | Waiver | none |
-| Implementation commits | `af10044` (T1–T4), `7b50ab3` (T7 + A8), `1d7d59d` (treatment summary, mock re-stamp, evidence) |
+| Benchmark | neutral — no re-stamp (`7b50ab3` stamp remains valid) |
 
 ```text
-$ automation/workflow/gate-root.sh --status
+$ automation/workflow/gate-root.sh --status     # at audit start
 Gate: D41
-Lifecycle: feature
-Branch: feature/d41-decision-contract
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d41-decision-contract
-HEAD: 1d7d59d
+Lifecycle: cleanup
+Branch: chore/d41
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d41
+HEAD: 6ce3b10
 Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d41-decision-contract
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d41
+
+$ git log --oneline main..HEAD
+6ce3b10 (HEAD -> chore/d41) cleanup-D41: record cleanup commit SHA
+d91886e cleanup-D41: record review decisions (TD-032/TD-033 candidates) and READY evidence
+7f0938f (origin/main, main) gate: default VS Code worktree -> chore-d41 (cleanup-D41)
 
 $ git diff --name-status main...HEAD
-M benchmarks/results/ablations/summary.csv
-M benchmarks/results/ablations/summary.json
-A benchmarks/results/external/ab-armB-d41-base/summary.json
-A benchmarks/results/external/ab-armB-d41/summary.json
-M benchmarks/results/summary.csv
-M benchmarks/results/summary.json
-M docs/engineering/AUDIT_ANSWERS.md
-M src/socius_engine/domain/decision.py
-M src/socius_engine/domain/errors.py
-M src/socius_engine/orchestrator/gatekeeper.py
-M src/socius_engine/orchestrator/turn.py
-M src/socius_engine/orchestrator/validators.py
-M tests/unit/test_d23_settlement.py
-A tests/unit/test_d41_decision_contract.py
+M	docs/engineering/CLEANUP_ANSWERS.md
+M	docs/engineering/TECH_DEBT.md
+
+$ git diff --check main...HEAD ; echo rc=$?
+rc=0
 ```
 
-No `benchmarks/harness/**`, `automation/**`, `world/**`, `tools/**`, `Makefile`, `.github/**`,
-`README.md`, `TASKS.md`, `BACKLOG.md`, `docs/thesis/**`, DOCX or contract file changed.
-`.gitignore` keeps `benchmarks/results/external/*/*/trace.jsonl` untracked; only the two
-`summary.json` files are tracked, and neither contains credentials.
+**Main-side lifecycle commit (not a blocker).** After the cleaner's commits, the architect committed
+`d552afb` on `main` ("gate: cleanup-D41 Lifecycle cleanup-audit (cleaner READY; auditor running)").
+`git diff main d552afb^ d552afb --stat` is `docs/engineering/TASKS.md | 2 +-` — a single-line
+`Lifecycle: cleanup` → `cleanup-audit` flip. `git diff main HEAD --stat` is therefore exactly the
+audited cleanup delta (`TECH_DEBT.md`, `CLEANUP_ANSWERS.md`) plus that one advisory `Lifecycle:`
+line; the contract body (`TASKS.md` requirements, `BACKLOG.md`) is byte-identical between `main` and
+the worktree. Same pattern as the D41 feature gate (Round 71: "contains main=no by exactly one
+main-side workflow commit"). Per WORKFLOW ("The auditor must not fail a gate solely because
+`TASKS.Lifecycle` is behind"), this is not a FAIL: the worktree is present, clean, and carries the
+full current contract text.
 
 ---
 
-## 2. Evidence
+## 2. Cleanup-diff scope check (approved TD scope)
 
-| Task | Verdict | Evidence |
+| Check | Verdict | Evidence |
 |---|---|---|
-| **A1** — Alias rename value-preserving, never guesses | **PASS** | `src/socius_engine/orchestrator/turn.py:214` `_rename_action_aliases` maps `target`/`target_id` to each type's target field via `_TARGET_FIELD_BY_TYPE` (`turn.py:82-88`: `SPEAK_TO→target_agent_id`, `INTERACT_WITH→target_object_id`, `MOVE_TO→target_location_id`, `BEGIN_TASK`/`COMPLETE_TASK→task_id`) and `message`/`text`/`utterance`/`content` to `dialogue` for `SPEAK_TO`, skips a present canonical key, leaves conflicting aliases untouched, and records `action.<alias>-><canonical>` in `aliased_key_histogram`. Applied inside `normalise_action_envelope` (`turn.py:248,300-306`) before validation. Tests `tests/unit/test_d41_decision_contract.py:158,183,204,225,245,268,289` cover every required alias, the no-overwrite rule, conflicting aliases (validator still reports `E_SCHEMA_MISSING_FIELD`, never guesses) and histogram counts. All 26 D41 tests pass. |
-| **A2** — Type inference only when unambiguous | **PASS** | `turn.py:117-165` `_infer_action_type` + `:583-618` `_coerce_action_shape` infer only when `len(shapes) == 1`: `verb` (with/without object) → `INTERACT_WITH`; dialogue/alias + target → `SPEAK_TO`; `task_id`+`outcome` → `COMPLETE_TASK`; `task_id` alone → `BEGIN_TASK`; `target_location_id` → `MOVE_TO`; empty/`duration_ticks` alone → `WAIT`; two shapes or none return `None` and keep `E_UNKNOWN_ACTION`. `inferred_type_histogram` accumulated `turn.py:909-911` and recorded on the report/trace. Tests `test_d41_decision_contract.py:320,330,349,368,377,387,398` cover every case, the two-shape and no-match rejection, and the histogram. |
-| **A3** — Single-key wrapper unwrap bounded | **PASS** | `turn.py:593-605` unwraps only when `action` is an object with one key that is in `_ACTION_FIELDS` and whose value is an object; lifts the value, sets `type` from the key and counts `unwrapped_action_wrapper`. Two-key, unknown-key and non-object shapes are left byte-identical (test `:431`). End-to-end unwrap test `:411` asserts attempt 1, committed `SPEAK_TO`, `{"SPEAK_TO": 1}` telemetry, `gate.calls == 1`. |
-| **A4** — `tone` tolerance (frozen decision) | **PASS** | `_SPEAK_TONES` (`turn.py:94`) holds exactly the five canonical values; `normalise_action_envelope` (`turn.py:313-322`) coerces any other `SPEAK_TO.tone` to `"neutral"` and increments `tone_unknown`, while non-`SPEAK_TO` stray `tone` is still dropped (test `:503`). Canonical values and the absent default pass (`:473`), unknown value coerced + counted (`:451`), `_structured_hint` text unchanged (`turn.py:714` still advertises `neutral\|warm\|cold\|hostile\|pleading`), `domain/actions.py` unchanged. Telemetry is diagnostics-only and digest-neutral (`domain/decision.py:349-361`, test `:524`). |
-| **A5** — No regression | **PASS** | From the worktree: `ruff check .` → `All checks passed!`; `ruff format --check .` → `173 files already formatted`; `mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` → `Success: no issues found in 48 source files`; unit/contract/e2e → `1 failed, 407 passed`, sole failure is the pre-existing D25 generator-string test reproduced identically on `main` @ `cb57dc9` (`1 failed in 0.13s`); integration+concurrency → `68 passed` (see §3 for sandbox note); D41 unit file → `26 passed`. `make audit` → `audit: 0 fail, 1 warn, 9 info` (WARN is the documented TD-010 DOCX checkout-mtime artefact; `main` reports `0 fail, 0 warn, 8 info`). Mock re-stamp diff vs `main`: only `commit` and `wall_s` changed across all 30 demo + 40 ablation rows; non-commit/wall diffs = `[]` (zero behavioural diff). |
-| **A6** — Recorded provider pair (both arms complete) | **PASS** | Both tracked summaries inspected in the worktree. `B_d41_base`: `commit=6a83139…` (branch base, ancestor of `af10044`), `dirty=false`, `model_resolved.id=deepseek-flash` / name `DeepSeek-V4.1-Flash`, `ticks_completed=80/80`, `reset_verified=true`, `s2.enabled=false`, 25 turns, 1 degraded (`E_TASK_ILLEGAL_TRANSITION`), 8 multi-attempt turns. `B_d41`: `commit=7b50ab3…` (implementation commit), `dirty=false`, same resolved model, `ticks_completed=80/80`, `reset_verified=true`, `s2.enabled=false`, 21 turns, 2 degraded (`E_CYPHER_LEAK`), 7 multi-attempt turns (`7 <= 8` absolute). Treatment has **zero** rejections/degraded turns of the three normalised classes: no `E_SCHEMA_MISSING_FIELD` on the named fields, no `E_UNKNOWN_ACTION: unknown action type None`, no invalid-`tone` `E_SCHEMA_ENUM`; `E_VERB_UNSUPPORTED = 2` (rejected inside the attempt loop, no abort). `AUDIT_ANSWERS.md` §A6 records the per-class table, the `E_VERB_UNSUPPORTED` count, the explicit fact that neither arm emitted the three classes, and the single-seed/single-provider caveat (D17 parked). No rate-reduction claim is made; class proof rests on A1–A4/A8, as the reconciled A6 requires. |
-| **A7** — Unsupported `INTERACT_WITH` verbs never abort, repairable | **PASS** | `domain/errors.py:60` adds `E_VERB_UNSUPPORTED`; `validators.py:73` defines the shared `SUPPORTED_INTERACT_VERBS = frozenset({"TAKE", "GIVE"})`, and `SemanticValidator.validate` (`validators.py:244-256`) rejects any other verb with pointer `/action/verb` and hint naming `TAKE`/`GIVE` inside the normal validation/attempt loop. `gatekeeper.py:34` imports the same constant; `:113-116` raises `TurnRejected(E_VERB_UNSUPPORTED)` before the TAKE/GIVE write mappings, so no model decision reaches the remaining `NotImplementedError`. Schema/verb literal unchanged (`domain/actions.py:52-55`), `writer.py` untouched. Tests `test_d41_decision_contract.py:586,607,623,640,675` and updated `tests/unit/test_d23_settlement.py:281` cover OPEN/READ/USE/DESTROY rejection, pointer/hint, TAKE/GIVE pass, direct `to_validated_actions` raising `TurnRejected`, repair→TAKE commit, and all-attempts-unsupported degradation with `fallback_reason` code `E_VERB_UNSUPPORTED`. |
-| **A8** — Three classes commit through the turn pipeline | **PASS** | `tests/unit/test_d41_decision_contract.py:703` `test_a8_three_normalised_classes_commit_on_attempt_one` runs `TurnRunner.run` (via `run_prepared`) with a stub inference returning each payload once for alias-only `SPEAK_TO`, typeless `INTERACT_WITH`, typeless `SPEAK_TO` and invalid `tone`. Asserts `attempts == 1`, `degraded is False`, empty `rejected_attempts`, `gate.calls == 1`, exactly one inference message (no repair) and the matching telemetry counter. Removing the normaliser/inference/tone coercion makes validation fail and the assertions on attempt 1/telemetry fail. |
-| **A9** — Scope boundary | **PASS** | Changed files exactly match the allow-list: `orchestrator/turn.py` (normalisers + telemetry; no prompt/hint text change), `orchestrator/validators.py` + `gatekeeper.py` (D41-T7 guard only), `domain/errors.py` (`E_VERB_UNSUPPORTED` only), `domain/decision.py` (telemetry fields + digest exclusion only), `tests/**`, the two arm summaries, optional mock summary re-stamp, and `docs/engineering/AUDIT_ANSWERS.md`. No action type/verb added/removed, no `E_REF_UNKNOWN_NODE`/object-existence change, no `MAX_ATTEMPTS`/budget/retry change (D41-T5 untouched), no provider/model change, no harness code change, no `automation/**`, no `README.md`/`TASKS.md`/`BACKLOG.md`. |
+| Diff is docs-only (no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, dependency/schema/API change) | **PASS** | `git diff --name-status main...HEAD` → only `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`; `git diff --name-only main...HEAD \| grep -v '^docs/engineering/'` → none |
+| Every changed file maps to the cleanup register/evidence the cleaner owns | **PASS** | `TECH_DEBT.md` (cleaner-owned register, WORKFLOW:256) gains TD-032/TD-033 rows and the cleanup-D41 "Last review" paragraph; `CLEANUP_ANSWERS.md` replaces the cleanup-D34 record with the cleanup-D41 answers. No "approved" TD item authorized a code edit, and no code edit was made (register/evidence-only cleanup, same as cleanup-D34) |
+| No behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change | **PASS** | No non-doc file in the diff; executed code, tests, `benchmarks/results/**`, `docs/thesis/**` and the DOCX are untouched (`git diff --name-only main...HEAD`) |
+| Benchmark-neutral policy | **PASS** | Diff is docs-only and the two bench rows report `INFO ... stamped 7b50ab349ef910933af77f2b7ea1520bc61c6ed1; only docs/artefacts changed since` (no re-stamp needed, WORKFLOW § "Benchmark-neutral cleanup"); `CLEANUP_ANSWERS.md` records `Benchmark: neutral — no re-stamp` |
+| No `TASKS.md` / `BACKLOG.md` / `README.md` / `AUDIT_ANSWERS.md` / `AUDIT_REPORT.md` edit by the cleaner | **PASS** | Diff name-status above; `main`'s `TASKS.md` differs from the worktree copy only by the architect's `d552afb` lifecycle line |
+| Worktree resolved, present, clean and contains the contract | **PASS** | `gate-root.sh --status` at start: `Gate: D41`, `Branch: chore/d41`, worktree path matches, `Contains main: yes`, `Clean: yes`; clean again after all commands (`git status --porcelain` empty); main later advanced only by the lifecycle marker (see §1 note) |
 
 ---
 
-## 3. Commands run (in `.worktrees/d41-decision-contract` at `1d7d59d`)
+## 3. Verification of the cleaner's claims (new TD entries / evidence)
+
+| Claim | Verdict | Evidence (read from `.worktrees/chore-d41` @ `6ce3b10`) |
+|---|---|---|
+| **TD-032** — `tests/unit/test_d41_decision_contract.py` module header lists only A1–A4 and omits the T7/A8 sections present in the same file; recorded as `candidate`, not edited | **PASS (finding true; line refs off by one — see note)** | `tests/unit/test_d41_decision_contract.py:1-11` docstring names only A1–A4; `rg -n '^# --' tests/unit/test_d41_decision_contract.py` → `155` A1, `317` A2, `408` A3, `448` A4, `521` telemetry, `571` `# -- T7: unsupported INTERACT_WITH verbs never abort`, `700` `# -- A8: the three normalised classes commit through the turn pipeline`. No `tests/**` change in the cleanup diff, so the finding is recorded only |
+| **TD-033** — `src/socius_engine/orchestrator/gatekeeper.py:169-171` is an unreachable final `raise NotImplementedError(...)` after D41-T7; recorded as `candidate`, not edited | **PASS** | `gatekeeper.py:169-171` is the final `raise NotImplementedError(f"write mapping for {action.type!r} lands in M5 ...")`; `:84-171` handle `MoveTo`/`SpeakTo`/`WaitAction`/`BeginTask`/`CompleteTask`, and `InteractWith` now raises `TurnRejected(E_VERB_UNSUPPORTED)` at `:113-116` for verbs outside `SUPPORTED_INTERACT_VERBS` and returns for `TAKE`/`GIVE`; closed union `AgentAction = MoveTo \| SpeakTo \| InteractWith \| BeginTask \| CompleteTask \| WaitAction` at `domain/actions.py:88-90`, verb literal at `:55`. No `src/**` change in the cleanup diff |
+| Refuted/deleted symbols were genuinely reachable/referenced (`rg` sanity for the D41 symbols the cleaner says are referenced) | **PASS** | `rg -w` counts in `src`+`tests`: `_action_field_present` 8, `_infer_action_type` 2, `_rename_action_aliases` 2, `_SPEAK_TONES` 2, `_TARGET_FIELD_BY_TYPE` 2, `_TARGET_ALIAS_KEYS` 3, `_DIALOGUE_ALIAS_KEYS` 4, `SUPPORTED_INTERACT_VERBS` 5, `E_VERB_UNSUPPORTED` 10 — all referenced |
+| Prior candidates unchanged (`TD-005/008/009/010/011/014/015/016/017/022/030/031`) | **PASS** | `git diff main...HEAD -- docs/engineering/TECH_DEBT.md` touches only the two new rows (TD-032, TD-033) and appends the cleanup-D41 review paragraph; no prior TD row status changed |
+| `CLEANUP_ANSWERS.md` Status header (`Gate: cleanup-D41`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`, base `7f0938f`, cleanup commit `d91886e`) | **PASS** | Matches `TASKS.md` (`Gate: D41`, cleanup lifecycle), `git merge-base` base `7f0938f`, `git show --stat d91886e` (docs-only commit touching `TECH_DEBT.md` + `CLEANUP_ANSWERS.md`), and the two-commit branch (`d91886e` + `6ce3b10` recording its SHA, same pattern as cleanup-D34 `26739e3` + `05c3b21`) |
+
+### Commands run (in `.worktrees/chore-d41` at `6ce3b10`, unless noted)
 
 | Command | Output |
 |---|---|
-| `automation/workflow/gate-root.sh --status` | `Gate: D41`, `Lifecycle: feature`, `Branch: feature/d41-decision-contract`, `Contains main: yes`, `Clean: yes` |
 | `.venv/bin/ruff check .` | `All checks passed!` (rc=0) |
 | `.venv/bin/ruff format --check .` | `173 files already formatted` (rc=0) |
-| `.venv/bin/mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` | `Success: no issues found in 48 source files` (rc=0) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1 failed, 407 passed`; sole failure `tests/unit/test_d25_measurement.py::test_tracked_table_is_reproducible_and_labels_indistinguishable`, reproduced identically on `main` @ `cb57dc9` (`1 failed in 0.13s`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d41_decision_contract.py -o addopts="" -q -p no:cacheprovider` | `26 passed in 0.14s` (rc=0) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider` | `1 passed, 67 errors` — testcontainers Ryuk loopback `PermissionError: [Errno 1] Operation not permitted` (`testcontainers/core/container.py:371`), environment-only |
-| `PYTHONPATH=/tmp/d41-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider` (local Neo4j 5.26 on `bolt://127.0.0.1:7688`; out-of-repo shim, no repo file changed) | `68 passed in 31.00s` (rc=0) |
-| `make audit UV_CACHE_DIR=/tmp/audit-d41-uv RUFF_CACHE_DIR=/tmp/audit-d41-ruff MYPY_CACHE_DIR=/tmp/audit-d41-mypy` | `audit: 0 fail, 1 warn, 9 info` (rc=0); both bench rows `stamped 7b50ab349ef910933af77f2b7ea1520bc61c6ed1; only docs/artefacts changed since`; WARN = documented TD-010 DOCX checkout-mtime artefact (`main`: `0 fail, 0 warn, 8 info`) |
-| Mock summary field diff (`main` vs HEAD, 30 + 40 rows) | demo: `{'commit': 30, 'wall_s': 30}`, non-commit/wall diffs `[]`; ablations: `{'commit': 40, 'wall_s': 40}`, non-commit/wall diffs `[]` |
-| Provider summaries inspected | `B_d41_base` 80/80, dirty=false, 25 turns/1 degraded/8 multi-attempt; `B_d41` 80/80, dirty=false, 21 turns/2 degraded/7 multi-attempt, 0 normalised-class rejections, 2 `E_VERB_UNSUPPORTED` |
+| `.venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 48 source files` (rc=0) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1 failed, 407 passed in 2.81s`; sole failure `tests/unit/test_d25_measurement.py::test_tracked_table_is_reproducible_and_labels_indistinguishable` — pre-existing generator-string mismatch (`bench/measurement_v2.py` vs `benchmarks/harness/measurement_v2.py`), reproduced on `main` in the D41 audit (Round 71); the branch diff touches only docs, so the failure is identical to `main` by construction |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d41_decision_contract.py tests/unit/test_d23_settlement.py -o addopts="" -q -p no:cacheprovider` | `40 passed in 0.15s` (rc=0) — D41 + D23 unit coverage green |
+| `make audit UV_CACHE_DIR=/tmp/cleanup-d41-uv RUFF_CACHE_DIR=/tmp/cleanup-d41-ruff MYPY_CACHE_DIR=/tmp/cleanup-d41-mypy` (worktree) | `audit: 0 fail, 1 warn, 9 info` (rc=0); WARN = documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 7b50ab349ef910933af77f2b7ea1520bc61c6ed1; only docs/artefacts changed since` |
+| `make audit ...` (on `main` @ `d552afb`, comparison) | `audit: 0 fail, 0 warn, 9 info` (rc=0) — confirms the single WARN is the fresh-worktree DOCX mtime artefact, not a repo finding |
+| `git diff --check main...HEAD` | clean (rc=0) |
+
+Integration/concurrency was not rerun: the cleanup changes no Python code, tests, schema or
+benchmark artefact; the Round-71 feature audit ran the same tree's 68 integration+concurrency tests
+green and CI integration/concurrency jobs remain the verifier. `vulture`, `deptry` and `pip-audit`
+are not installed in the worktree `.venv` (same limitation recorded by the cleaner; no code delta to
+scan).
 
 ### Notes / non-blocking observations
 
-- `make audit` reports one extra `INFO stub` line on the branch (`gatekeeper.py:2`, `validators.py:1`)
-  versus `main` (`gatekeeper.py:1`): the audit's substring scan counts the new `NotImplementedError`
-  mentions inside the D41-T7 explanatory comments. No new `NotImplementedError` raise was added; the
-  only remaining raise in `gatekeeper.to_validated_actions` is the unreachable fallback after all six
-  action types (and the guarded `InteractWith`) are handled.
-- The opening D41 "Definition of done" sentence still says "fewer degraded turns"; the binding A6 row
-  and the R1 architect triage reconcile this to (a) zero normalised-class rejections/degraded turns in
-  the treatment and (b) multi-attempt count not worse than the baseline. Both hold (`0`; `7 <= 8`).
-  The treatment did have 2 degraded turns vs the baseline's 1, but both are `E_CYPHER_LEAK`, and the
-  single-seed sample emitted none of the three normalised classes, so no rate-reduction claim is made
-  (explicitly recorded in `AUDIT_ANSWERS.md`).
-- The generated CSV re-stamp carries CRLF line endings (matching the existing generated-file
-  convention); `git diff --check` flags those CR characters on the re-stamped rows. This is generated
-  benchmark output (allowed re-stamp), not hand-written source; `make audit` is 0 fail.
+- **TD-032 line references are off by one.** The TD row cites section comments at `:570,699`; the
+  actual `# --` section comments are at `:571` (T7) and `:700` (A8) (`:570` and `:699` are blank
+  lines). The finding itself (the module header `:1-11` names only A1–A4 and omits T7/A8) is true,
+  the risk is `low`, the entry is `candidate` and no code was changed, so this is an evidence
+  imprecision only, not a scope or behaviour issue.
+- **Cleanup commit header.** `CLEANUP_ANSWERS.md` records `d91886e` as the cleanup commit while the
+  branch tip is `6ce3b10`, which only updates that SHA in the same file; this is the established
+  two-commit pattern from cleanup-D34 and leaves the recorded cleanup commit an ancestor of HEAD.
+- **`TASKS.Lifecycle`** on `main` (`cleanup-audit`) vs the worktree copy (`cleanup`) is the
+  architect's advisory marker and does not affect the verdict; the actual phase audited is cleanup
+  audit (Round 72).
+- **`make audit` stub INFO count** (`gatekeeper.py: 2 NotImplementedError`, `validators.py: 1`) is
+  unchanged from Round 71 and identical on `main`; no new stub was introduced by this cleanup.
 
 ---
 
 ## 4. Verdict
 
-PASS — A1–A9 hold with file:line evidence, tests that pin each normaliser/guard behaviour through the
-turn pipeline, a completed clean provider pair with zero normalised-class rejections in `B_d41`, and
-mechanical gates green (lint/format/mypy/unit/contract/e2e with only the pre-existing D25 failure
-reproduced on `main`; integration/concurrency green via the out-of-repo loopback shim, CI jobs
-`integration` and `concurrency` are the standard verifiers; `make audit` 0 fail). Ready for the
-architect to request human merge approval; this verdict is not a merge command.
+PASS — the cleanup-D41 delta is docs-only (`docs/engineering/CLEANUP_ANSWERS.md`,
+`docs/engineering/TECH_DEBT.md`), maps to the cleaner-owned cleanup register/evidence, records two
+independently verified `candidate` TD entries (TD-032, TD-033) without touching `src/**` or
+`tests/**`, introduces no behavioural, API, schema, dependency, generated-artefact, thesis or DOCX
+change, and is benchmark-neutral (`make audit` 0 fail, both bench rows "only docs/artefacts changed
+since"). Lint/format/mypy are clean; unit/contract/e2e is `407 passed, 1 failed` with only the
+pre-existing D25 generator-string failure reproduced on `main`; the worktree is clean and was
+resolved per the contract. Ready for the architect to request human merge approval; this verdict is
+not a merge command.
 
 ## Blockers
 
@@ -136,4 +151,5 @@ None.
 
 ## Required remediation for this gate
 
-None.
+None (optional future code gate: correct the TD-032 `:570,699` line refs to `:571,700` when that
+register is next touched).

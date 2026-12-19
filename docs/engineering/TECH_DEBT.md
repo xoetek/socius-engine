@@ -33,6 +33,8 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-028 | `.pi/agents/impl-docs.md:19`, `.pi/roles/auditor.md:67-68`, `automation/workflow/merge-gate.sh:114` | Stale references left or exposed by D33-T5 and the TD-010 link fix: the impl-docs agent prompt still calls the README status row auditor-owned; the auditor role prompt still claims `make audit` reports two `FAIL link` entries in `docs/thesis/README.md`; the `merge-gate` post-audit comment still says the auditor commits report/README | merged D33 diff (`f5dbe87`) makes README architect-owned in WORKFLOW/roles/prompts/`check-role-scope.sh`; `make audit` on cleanup-D33 is `0 fail, 1 warn` (DOCX checkout-mtime WARN only); `rg -n 'README.*auditor|report/README|FAIL link' .pi automation docs/engineering/WORKFLOW.md` | none | **done** — stale text corrected in cleanup-D33 (comment/doc-only, no behavioural change); `BACKLOG.md:552` still says "auditor-owned" but is architect-owned and left for housekeeping |
 | TD-030 | `src/socius_engine/orchestrator/gatekeeper.py:141` | `_current_location` docstring says "used by the speak template" but D30 also calls it from `_give_recipient` (`:157`) | merged D30 diff (`65791a0`) adds `_give_recipient`; `rg -n '_current_location' src/socius_engine/orchestrator/gatekeeper.py` finds both call sites | none | **candidate** — not changed: the parenthetical is incomplete rather than false, and any comment-only edit in `src/` adds a non-comment diff line that trips `tools/audit_repo.py::_benchmark_neutral` (bench-stamp FAIL); defer the docstring touch to the next code gate |
 | TD-031 | `src/socius_engine/orchestrator/synthesizer.py:316-317` | The second guard in private helper `_commit_outcome` (`if outcome is None and isinstance(result, WriteOutcome): outcome = result`) is unreachable: when `result` is a `WriteOutcome`, `getattr(result, "outcome", None)` is `None` (`WriteOutcome` has no `outcome` field), so `candidate = result` at `:313-314` and `outcome` is already set at `:315`. | merged D34 diff (`6c296ad`); `nl -ba src/socius_engine/orchestrator/synthesizer.py | sed -n '304,319p'`; `src/socius_engine/domain/writes.py:68-74`; D34 unit tests exercise the `TurnResult` path and `None` is handled at `:310-311` | low | **candidate** — not changed: dead conditional inside a private helper, behaviour-preserving to delete, but no source edit was approved in cleanup-D34; defer to the next code gate or an explicit cleanup approval |
+| TD-032 | `tests/unit/test_d41_decision_contract.py:1-13` | The new D41 test module header lists only the A1–A4 recovery classes (alias rename, type inference, wrapper unwrap, tone) and omits the T7 unsupported-verb guard and A8 turn-pipeline tests later in the same file; section comments at `:570,699` do name them, so the header is incomplete rather than false | merged D41 diff (`e3b646e`); `tests/unit/test_d41_decision_contract.py:1-13,570,699`; `rg -n '^# --' tests/unit/test_d41_decision_contract.py` | low (test docstring only, no runtime effect) | **candidate** — not changed: test-docstring-only edit would add a `tests/` diff to an otherwise docs-only cleanup; hand to the next code gate or an explicit cleanup approval |
+| TD-033 | `src/socius_engine/orchestrator/gatekeeper.py:169-171` | The final `raise NotImplementedError(...)` fallback in `to_validated_actions` is unreachable after D41-T7: all six `AgentDecision.action` union members are handled (`MoveTo`, `SpeakTo`, `WaitAction`, `BeginTask`, `CompleteTask`), and `InteractWith` now raises `TurnRejected(E_VERB_UNSUPPORTED)` for every verb outside `{TAKE, GIVE}` and returns for both supported verbs | merged D41 diff (`e3b646e`); `gatekeeper.py:84-171`; `domain/actions.py:55,88-90`; audit Round 71 notes `gatekeeper.py:1` extra `NotImplementedError` comment mention and calls this the unreachable fallback; `test_d41_decision_contract.py:586-695` covers all four unsupported verbs and both supported verbs | low (defensive fallback for a closed union; deleting/replacing it is a source/type change) | **candidate** — not changed: source edit outside approved cleanup scope; hand to the architect for a future code/type gate |
 
 Rules:
 
@@ -237,3 +239,29 @@ code; one unreachable guard in private `_commit_outcome` is recorded as TD-031 `
 cleanup deletion, refactor or behavioural change was approved or applied.
 TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022/TD-030 remain unchanged.
 `TASKS.md`/`BACKLOG.md`/`README.md` were not edited by the cleaner.
+
+---
+
+Last review: **cleanup of merged D41** on `chore/d41` (post-merge PASS, Round 71), branch based on
+D41 merge `e3b646e` and current `main` (`7f0938f`, which carries the D41 merge record `598917d` and
+the cleanup worktree header; `contains main=yes`). The merged D41 diff (`e3b646e^1..e3b646e`,
+feature audited at `1d7d59d`/`eb12b23`, Round 71 PASS) adds decision-contract normalisers in
+`orchestrator/turn.py` (alias rename, unambiguous type inference, bounded single-key wrapper
+unwrap, unknown-`tone` coercion with diagnostics-only telemetry), the shared
+`SUPPORTED_INTERACT_VERBS` / `E_VERB_UNSUPPORTED` guard in `validators.py` + `gatekeeper.py`,
+diagnostics-only `AgentTurnReport`/`TickReport` fields in `domain/decision.py`, `domain/errors.py`,
+`tests/unit/test_d41_decision_contract.py` (26 tests) plus the updated D23 unsupported-verb test,
+the two tracked provider-pair summaries, the mock summary re-stamp, and feature evidence.
+Deterministic review: `ruff check` / `ruff format --check` clean (173 files), strict mypy clean (48
+source files), unit/contract/e2e `407 passed, 1 failed` with the single pre-existing D25
+tracked-table generator-string failure reproduced identically on `main`/D41 audit (D41+D23 unit
+files `40 passed`), `make audit` `0 fail, 1 warn, 9 info` (DOCX mtime WARN only; both bench rows
+`only docs/artefacts changed since`), `git diff --check` clean. `vulture`/`deptry`/`pip-audit` are
+not installed in `.venv`; `rg` and source inspection found no dead imports, unused private helpers,
+or stale comments introduced by D41 (all new constants/helpers and test helpers are referenced). No
+cleanup deletion, refactor or behavioural change was approved or applied. New in this review:
+TD-032 records the incomplete D41 test-module header (`candidate`, test-only docstring) and TD-033
+records the now-unreachable final `NotImplementedError` fallback in
+`gatekeeper.to_validated_actions` (`candidate`, source/type change for a future code gate).
+TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022/TD-030/TD-031 remain
+unchanged. `TASKS.md`/`BACKLOG.md`/`README.md` were not edited by the cleaner.
