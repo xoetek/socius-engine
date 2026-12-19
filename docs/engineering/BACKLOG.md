@@ -1134,6 +1134,88 @@ it has never failed the gate. The DOCX itself is correct and committed; only the
 
 ---
 
+## Source-survey triage (2026-12-19)
+
+Queued from the read-only whole-`src` survey of `main` @ `d369e6e`
+([`SRC_SURVEY.md`](SRC_SURVEY.md)). **Parked, not promoted.** The next promotion slot stays **D30**
+(ship the D23 agency capability). Each item below is one candidate gate; none is authorized. Cleanup
+candidates from the same survey were routed to the cleaner-owned [`TECH_DEBT.md`](TECH_DEBT.md) and
+are not repeated here.
+
+### D34 — S2 reflection identity: `replayed=True` counted as `committed`
+
+**Evidence (survey 2026-12-19).** `orchestrator/gatekeeper.py:191` builds
+`turn_id = f"{session}:{tick}:{agent}"`, identical to S1 for the same agent/tick
+(`cli/commands/run.py:104,110` share `session_id`). `graph/writer.py:96-104` returns
+`WriteOutcome(replayed=True)`, and `orchestrator/synthesizer.py:226-233` ignores `replayed`, so the S2
+reflection is **not written** yet reported as committed; `V008` `_TurnAudit.turn_key` uniqueness turns
+the collision into the silent replay. `tests/unit/test_synthesizer.py:26-33` cannot catch it because
+its gatekeeper stub always raises, so the commit path is never exercised against a real `Writer`.
+Related: S1 and S2 gatekeepers share the default lease owner `worker-0` (`run.py:101,106`).
+
+**Sketch when promoted:** give S2 a distinct turn identity (e.g. `…:s2`) or an explicit
+`strict_graph_version=False` + retry policy; add an integration test that commits an S2 proposal
+through a real `Writer` and asserts `WriteOutcome.replayed is False` and the node exists; pin the
+lease-owner split. **Prerequisite:** D30 merged. **Boundary:** turn identity/lease plumbing + tests;
+no prompt or provider-arm change.
+
+### D35 — Write/action surface completion + static-query parity
+
+**Evidence (survey 2026-12-19).** Declared-but-unimplemented: `gatekeeper.py:102` raises
+`NotImplementedError` for `INTERACT_WITH` verbs other than `TAKE`; `writer.py:180-183` raises for
+`promote_fact|retract_fact|create_task|transfer_item` (`domain/writes.py:27-31`); `T3_assert_fact`
+exists but `Writer._params` (`writer.py:207-228`) never binds its required parameters →
+`ParameterMissing`. `AgentDecision.memory_proposals` (`domain/decision.py:232-250`) is validated then
+dropped by `gatekeeper.py:49-104` (INV-14 belief writes absent). `repository.py:84,143,211` and
+`writer.py:80,98,113,131,173` embed inline Cypher, contradicting `queries.py:3-7` (and
+`tests/unit/test_queries.py:22-29` only checks the registry).
+
+**Sketch when promoted:** implement or explicitly reject each kind in the contract (no silent
+`NotImplementedError` on a model decision — degrade to a validation error instead); bind the T3
+parameters; wire `memory_proposals`; move inline Cypher into `graph/cypher/**` so the static-query
+invariant is literally true. **Prerequisite:** D30 merged (it already adds `T10`/`T11` templates, so
+re-read the branch before scoping to avoid duplicating them). **Boundary:** write/action surface,
+gatekeeper mapping, Cypher registry + tests; no new verbs beyond what the contract already declares.
+
+### D36 — Tick/context correctness riders
+
+**Evidence (survey 2026-12-19).** `tick_engine.py:96` wraps external adapter events with
+`actor_id=""`, violating `NonEmpty|None` (`domain/decision.py:52`) and raising out of `run_tick`;
+`tick_engine.py:116-119` silently skips all turns in the batched branch when the runner lacks
+`prepare`; `context_builder.py:139-140` `_authorised` returns the full slice when the root agent node
+is missing (silent ACL bypass — should fail closed); `tick_engine.py:72` `deadline_ms` unused,
+`:176-179` `stage_ms`/`conflicts`/`commit_tx_id` never filled,
+`simulation/adapter.py:146,234` `on_tick_end` never invoked; `validators.py:224`
+`expected_graph_version` never passed by `TurnRunner` (so `E_CONTEXT_STALE` is unreachable on the
+product path, `turn.py:107-120`); `graph/cypher/write/T3_assert_fact.cypher:23-27` creates an Event
+without `visibility` (would trip `C12_visibility_null`); `T7_item_claim.cypher` does not set
+`Item.owner_id`.
+
+**Sketch when promoted:** fix the failing constructors and the fail-open ACL as bounded bugs, wire or
+remove the dead parameters, and add one test per fix that fails if the behaviour is reverted.
+**Prerequisite:** none. **Boundary:** orchestrator/context/validator plumbing + `graph/cypher/write`;
+no activation, prompt, world-fixture or metric change.
+
+### D37 — Product-CLI parity and test-gap closure
+
+**Evidence (survey 2026-12-19).** `Makefile:29` passes `--batch-size 16 --scenario scale`, neither
+accepted by `cli/commands/run.py:27-46`; `BatchCoordinator` (`orchestrator/batching.py`) is never
+constructed from `socius run`; `cli/commands/common.py:29-38` only loads `demo`, so
+`socius gen-world` output (`gen_world.py:22`, JSON written to a `*.yaml` default path) is not
+loadable. `cli/commands/bench.py:193-204` bypasses `inference/factory.py`, so S2 key isolation does
+not apply in bench. Zero CLI tests (no `typer.testing` anywhere); no test for
+`ImmutableMigrationError` (`graph/migrations.py:25-29`), `domain/invariants.py:112`
+(`INVARIANTS`/`CHECK_BY_INVARIANT` have no consumer), `Writer` T3 params, or `telemetry/tracing.py`.
+Also: `bench.py:269` `consistency_ok` hardcoded `True`; `replay.py:79` `--into-session` raises;
+`view.py:105-110` `--tui` is accepted and ignored.
+
+**Sketch when promoted:** make the CLI accept what `Makefile` passes and enable batching from the
+product path, add `typer.testing` smoke tests for `main`/`db`/`replay`/`view`/`run`, and close the
+named unit gaps. **Prerequisite:** none. **Boundary:** `cli/**` + tests; a bench change must re-stamp
+only if it alters measured numbers (record the decision either way).
+
+---
+
 ## Promotion checklist
 
 When an item is promoted:
