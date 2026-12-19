@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import logging
 import statistics
 import subprocess
 import time
@@ -25,15 +24,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-logging.disable(logging.WARNING)
-
-from socius_engine.config import get_settings  # noqa: E402
-from socius_engine.domain import ObservationEvent, WorldFixture  # noqa: E402
-from socius_engine.graph import GraphRAGRetriever, GraphRepository, MigrationRunner, load_fixture  # noqa: E402
-from socius_engine.graph.maintenance import reset_world  # noqa: E402
-from socius_engine.graph.writer import Writer  # noqa: E402
-from socius_engine.inference import InferenceClient  # noqa: E402
-from socius_engine.orchestrator import (  # noqa: E402
+from socius_engine.config import get_settings
+from socius_engine.domain import ObservationEvent, WorldFixture
+from socius_engine.graph import (
+    GraphRAGRetriever,
+    GraphRepository,
+    MigrationRunner,
+    create_async_driver,
+    load_fixture,
+)
+from socius_engine.graph.maintenance import reset_world
+from socius_engine.graph.writer import Writer
+from socius_engine.inference import InferenceClient
+from socius_engine.orchestrator import (
     ActionExecutor,
     ContextBuilder,
     EventQueue,
@@ -41,8 +44,8 @@ from socius_engine.orchestrator import (  # noqa: E402
     TransactionGatekeeper,
     TurnRunner,
 )
-from socius_engine.simulation import ScriptedAdapter  # noqa: E402
-from socius_engine.telemetry import TraceWriter  # noqa: E402
+from socius_engine.simulation import ScriptedAdapter
+from socius_engine.telemetry import TraceWriter
 
 AGENTS = ("kael", "barris", "marta")
 WORLD = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
@@ -58,7 +61,6 @@ def _git(*args: str) -> str:
 
 
 async def _run(ticks: int, out: Path, pause_s: float = 2.0) -> int:
-    from neo4j import AsyncGraphDatabase
     from testcontainers.neo4j import Neo4jContainer
 
     s = get_settings()
@@ -84,9 +86,7 @@ async def _run(ticks: int, out: Path, pause_s: float = 2.0) -> int:
 
     out.mkdir(parents=True, exist_ok=True)
     with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:
-        driver = AsyncGraphDatabase.driver(
-            container.get_connection_url(), auth=("neo4j", "testpass")
-        )
+        driver = create_async_driver(container.get_connection_url(), auth=("neo4j", "testpass"))
         await MigrationRunner(driver).apply()
         await reset_world(driver)
         fixture = WorldFixture.model_validate(json.loads(WORLD.read_text(encoding="utf-8")))

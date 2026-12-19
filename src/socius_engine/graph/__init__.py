@@ -8,7 +8,7 @@ path is :mod:`socius_engine.graph.writer`; retrieval is :mod:`socius_engine.grap
 from __future__ import annotations
 
 from .budget import TYPE_W, Budget, bfs_hops, score, select
-from .connection import Neo4jConnection
+from .connection import Neo4jConnection, create_async_driver
 from .dialect import Dialect, detect_dialect
 from .migrations import (
     MIGRATIONS_DIR,
@@ -57,6 +57,7 @@ __all__ = [
     "Writer",
     "bfs_hops",
     "check_query",
+    "create_async_driver",
     "detect_dialect",
     "ego_subgraph_params",
     "estimate_tokens",

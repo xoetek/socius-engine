@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from neo4j import AsyncGraphDatabase
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -24,6 +23,7 @@ from socius_engine.graph import (
     GraphRAGRetriever,
     GraphRepository,
     MigrationRunner,
+    create_async_driver,
     load_fixture,
 )
 from socius_engine.graph.writer import Writer
@@ -124,9 +124,7 @@ async def _run(driver, out: Path, capture: PromptCapture | None):
 @pytest.mark.asyncio
 async def test_prompt_capture_does_not_change_the_tick_digest(neo4j_container, tmp_path):
     """A7: capture off and capture on produce identical `deterministic_digest()` per tick."""
-    driver = AsyncGraphDatabase.driver(
-        neo4j_container.get_connection_url(), auth=("neo4j", "testpass")
-    )
+    driver = create_async_driver(neo4j_container.get_connection_url(), auth=("neo4j", "testpass"))
     try:
         await _fresh(driver)
         off = await _run(driver, tmp_path / "off", capture=None)

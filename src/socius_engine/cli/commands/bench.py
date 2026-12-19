@@ -121,7 +121,13 @@ async def _run_matrix(
     from ... import __version__  # noqa: F401  (ensures the package is importable)
     from ...config import get_settings
     from ...domain import WorldFixture
-    from ...graph import GraphRAGRetriever, GraphRepository, MigrationRunner, load_fixture
+    from ...graph import (
+        GraphRAGRetriever,
+        GraphRepository,
+        MigrationRunner,
+        create_async_driver,
+        load_fixture,
+    )
     from ...graph.maintenance import reset_world
     from ...graph.writer import Writer
     from ...orchestrator import (
@@ -144,14 +150,11 @@ async def _run_matrix(
     # capture the same bounded, redacted evidence as ``socius run``.
     settings = get_settings()
 
-    from neo4j import AsyncGraphDatabase
     from testcontainers.neo4j import Neo4jContainer
 
     world = Path("world/demo_v1.json")
     with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:
-        driver = AsyncGraphDatabase.driver(
-            container.get_connection_url(), auth=("neo4j", "testpass")
-        )
+        driver = create_async_driver(container.get_connection_url(), auth=("neo4j", "testpass"))
         await MigrationRunner(driver).apply()
 
         plan: list[tuple[str, int, int, str]] = []
