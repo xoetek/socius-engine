@@ -146,7 +146,13 @@ Run the harness twice on clean trees (`dirty=false`), 80 ticks, seed 42, `demo` 
 Credentials come from the worktree `.env` (`LLM_BASE_URL=https://api.deepseek.com`,
 `LLM_MODEL_ALIAS=deepseek-flash`, `LLM_API_KEY`, `ALLOW_REMOTE=true`, `LLM_TIMEOUT_MS=60000`,
 `TTFT_BUDGET_MS=30000`); a reachable Neo4j on `bolt://localhost:7687` is required (the harness
-resets and seeds the world). Never print or commit credentials. Commit the two tracked `summary.json`
+resets and seeds the world). **Environment note:** Neo4j 5.26 Community has only the `neo4j` and
+`system` databases (`CREATE DATABASE` is unsupported), so the worktree `.env`'s per-worktree
+`NEO4J_DATABASE` name will not exist — export `NEO4J_DATABASE=neo4j` (and `NEO4J_URI`/`NEO4J_USER`/
+`NEO4J_PASSWORD` matching the container you start, e.g.
+`docker run -d -p 127.0.0.1:7687:7687 -e NEO4J_AUTH=neo4j/<value from .env> neo4j:5.26-community`)
+for the harness runs. That is environment setup, not a scope change; never print or commit
+credentials. Commit the two tracked `summary.json`
 files; the raw `trace.jsonl` stays gitignored. Record in `AUDIT_ANSWERS.md`: both `commit`, `dirty`,
 `model_resolved`, `ticks_completed`, and a side-by-side table of degraded turns, degraded-by-reason
 counts and repair-class counts from each `summary.json`.
