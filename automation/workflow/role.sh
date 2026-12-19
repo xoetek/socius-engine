@@ -46,7 +46,7 @@ wslenv_for_role() {
       SOCIUS_PYTHON|SOCIUS_ROLE_HOST|SOCIUS_WSL_*) continue ;;
       PI_SESSION_*|PI_MODEL|PI_PROVIDER|PI_REASONING_LEVEL|PI_CODING_AGENT) continue ;;
       PI_MANAGED_INSTALL_ROOT|PI_GATE_ROOT|PI_CONTRACT_ROOT|PI_SUBAGENT_*|PI_SANDBOX_*) continue ;;
-      SOCIUS_*|PI_ROLE_MODEL|NEO4J_*|*_API_KEY|*_API_TOKEN|*_TOKEN) ;;
+      SOCIUS_*|PI_ROLE_MODEL|PI_CONDUCTOR|NEO4J_*|*_API_KEY|*_API_TOKEN|*_TOKEN) ;;
       HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|http_proxy|https_proxy|all_proxy|no_proxy) ;;
       *) continue ;;
     esac

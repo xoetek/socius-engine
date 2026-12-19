@@ -67,6 +67,7 @@ done
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 mkdir -p "$root/.runtime"
 printf '%s/%s\n' "$role" "$command" >> "$root/.runtime/fake-role-log"
+printf '%s\n' "${PI_CONDUCTOR:-}" >> "$root/.runtime/fake-conductor-log"
 if [[ -n "${FAKE_SLEEP:-}" && "$role" == "implementer" && "$command" == "implement" ]]; then
   sleep "$FAKE_SLEEP"
 fi
@@ -104,26 +105,25 @@ EOF
     git commit -q -m "fake remediate"
     ;;
   auditor:audit)
-    if [[ ! -f "$root/.runtime/fake-audited" ]]; then
-      cat > docs/engineering/AUDIT_REPORT.md <<EOF
-# Audit report
-
-Gate: $gate
-Commit: $head
-Verdict: FAIL
-Ready for merge: no
-EOF
+    if [[ -n "${FAKE_AUDIT_VERDICT:-}" ]]; then
+      verdict="$FAKE_AUDIT_VERDICT"
+      ready="${FAKE_AUDIT_READY:-no}"
+    elif [[ ! -f "$root/.runtime/fake-audited" ]]; then
+      verdict="FAIL"
+      ready="no"
       touch "$root/.runtime/fake-audited"
     else
-      cat > docs/engineering/AUDIT_REPORT.md <<EOF
+      verdict="PASS"
+      ready="yes"
+    fi
+    cat > docs/engineering/AUDIT_REPORT.md <<EOF
 # Audit report
 
 Gate: $gate
 Commit: $head
-Verdict: PASS
-Ready for merge: yes
+Verdict: $verdict
+Ready for merge: $ready
 EOF
-    fi
     git add docs/engineering/AUDIT_REPORT.md
     git commit -q -m "fake audit $head"
     ;;
@@ -322,6 +322,31 @@ pass "worktree .env + safe loader + portable sandbox config"
 PI_NOTIFY=0 node "$tmp/automation/workflow/notify.mjs" --title "test" --body "hello" || fail "notify CLI failed"
 pass "notify CLI (disabled mode)"
 
+# Capture conductor notifications without touching the tracked repo scripts.
+notify_log="$tmp/.runtime/notify-log"
+export NOTIFY_LOG="$notify_log"
+export REAL_NODE="$(command -v node)"
+fake_node_dir="$tmp/fake-node-bin"
+mkdir -p "$fake_node_dir"
+cat > "$fake_node_dir/node" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == */automation/workflow/notify.mjs ]]; then
+  title=""; body=""
+  shift
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --title) title="${2:-}"; shift 2 ;;
+      --body) body="${2:-}"; shift 2 ;;
+      *) shift ;;
+    esac
+  done
+  printf '%s\t%s\n' "$title" "$body" >> "${NOTIFY_LOG:?}"
+  exit 0
+fi
+exec "${REAL_NODE:?}" "$@"
+EOF
+chmod +x "$fake_node_dir/node"
+
 # --- approval queue -------------------------------------------------------
 id="$(node "$tmp/automation/workflow/approvals.mjs" request --gate T1 --role cleaner \
   --question "Delete helper?" --options "keep,delete" --default keep --blocking)"
@@ -370,6 +395,55 @@ for expected in "implementer/implement" "auditor/audit" "implementer/remediate" 
 done
 [[ "$(grep -c '^auditor/audit$' "$tmp/.runtime/fake-role-log")" == "2" ]] || fail "expected two auditor runs"
 pass "feature gate loop (FAIL -> remediate -> PASS, stops at merge-ready)"
+
+# --- notification hygiene: one notification per conductor transition -----
+git worktree add -q -b feature/t7 "$tmp/.worktrees/t7" main
+: > "$notify_log"
+: > "$tmp/.runtime/fake-conductor-log"
+touch "$tmp/.runtime/fake-audited"
+out="$(PATH="$fake_node_dir:$PATH" "$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t7" --gate T7 \
+  --max-rounds 1 --timeout 5 2>&1)"
+printf '%s' "$out" | grep -q "merge-ready" || fail "T7 did not reach merge-ready: $out"
+[[ "$(wc -l < "$notify_log" | tr -d ' ')" == "1" ]] || fail "PASS->merge-ready must notify once: $(cat "$notify_log")"
+[[ "$(cut -f1 "$notify_log")" == "socius-engine: merge ready" ]] || fail "unexpected merge-ready notification: $(cat "$notify_log")"
+grep -q '"type":"audit_verdict"' "$tmp/.runtime/gate-loop/T7/events.jsonl" || fail "audit_verdict event missing"
+grep -q '"type":"merge_ready"' "$tmp/.runtime/gate-loop/T7/events.jsonl" || fail "merge_ready event missing"
+[[ -s "$tmp/.runtime/fake-conductor-log" && "$(sort -u "$tmp/.runtime/fake-conductor-log")" == "1" ]] || \
+  fail "gate-loop did not mark child roles with PI_CONDUCTOR=1: $(cat "$tmp/.runtime/fake-conductor-log")"
+pass "notification: PASS->merge-ready notifies once and emits audit_verdict + merge_ready"
+
+git worktree add -q -b feature/t8 "$tmp/.worktrees/t8" main
+: > "$notify_log"
+set +e
+out="$(PATH="$fake_node_dir:$PATH" FAKE_AUDIT_VERDICT=PASS FAKE_AUDIT_READY=no "$tmp/automation/workflow/gate-loop.sh" \
+  --worktree "$tmp/.worktrees/t8" --gate T8 --max-rounds 1 --timeout 5 2>&1)"
+rc=$?
+set -e
+[[ "$rc" == "1" ]] || fail "PASS with ready=no should end blocked (exit 1, got $rc): $out"
+[[ "$(wc -l < "$notify_log" | tr -d ' ')" == "1" ]] || fail "PASS->blocked must notify once: $(cat "$notify_log")"
+[[ "$(cut -f1 "$notify_log")" == "socius-engine: gate blocked" ]] || fail "unexpected blocked notification: $(cat "$notify_log")"
+pass "notification: PASS with ready=no -> blocked notifies once"
+
+git worktree add -q -b feature/t9 "$tmp/.worktrees/t9" main
+rm -f "$tmp/.runtime/fake-audited"
+: > "$notify_log"
+out="$(PATH="$fake_node_dir:$PATH" "$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t9" --gate T9 \
+  --max-rounds 2 --timeout 5 2>&1)"
+printf '%s' "$out" | grep -q "merge-ready" || fail "T9 did not reach merge-ready: $out"
+[[ "$(wc -l < "$notify_log" | tr -d ' ')" == "2" ]] || fail "FAIL->PASS must notify once per transition: $(cat "$notify_log")"
+[[ "$(cut -f1 "$notify_log")" == "$(printf 'socius-engine: audit FAIL\nsocius-engine: merge ready')" ]] || \
+  fail "unexpected FAIL->PASS notifications: $(cat "$notify_log")"
+pass "notification: FAIL remediation notifies once and PASS->merge-ready notifies once"
+
+git worktree add -q -b chore/t10 "$tmp/.worktrees/chore-t10" main
+: > "$notify_log"
+out="$(PATH="$fake_node_dir:$PATH" "$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/chore-t10" --gate T10 \
+  --max-rounds 1 --timeout 5 2>&1)"
+printf '%s' "$out" | grep -q "merge-ready" || fail "T10 cleanup gate did not reach merge-ready: $out"
+[[ "$(wc -l < "$notify_log" | tr -d ' ')" == "2" ]] || fail "cleanup READY + merge-ready must notify once each: $(cat "$notify_log")"
+[[ "$(cut -f1 "$notify_log")" == "$(printf 'socius-engine: cleanup ready\nsocius-engine: merge ready')" ]] || \
+  fail "unexpected cleanup notifications: $(cat "$notify_log")"
+pass "notification: cleanup READY and merge-ready notify once each"
 
 # --- merge-gate blocks on pending architect approval ---------------------
 merge_pending="$(node "$tmp/automation/workflow/approvals.mjs" request --gate T1 --role implementer --question "Approve merge?") "

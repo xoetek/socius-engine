@@ -434,7 +434,7 @@ while true; do
     --message "running $role/$command"
   emit_event --type role_start --gate "$gate" --role "$role" --command "$command" --action "$action"
   set +e
-  "$root/automation/workflow/run-role.sh" "$role" "$workdir" --command "$command" --gate "$gate" --timeout "$timeout"
+  PI_CONDUCTOR=1 "$root/automation/workflow/run-role.sh" "$role" "$workdir" --command "$command" --gate "$gate" --timeout "$timeout"
   rc=$?
   set -e
   if (( rc != 0 )); then
@@ -471,8 +471,16 @@ while true; do
         --message "audit ${verdict:-unknown} (ready for merge: ${ready:-no})"
       emit_event --type audit_verdict --gate "$gate" --role "$role" --command "$command" \
         --status "${verdict:-unknown}" --message "ready_for_merge=${ready:-no}"
-      notify "socius-engine: audit ${verdict:-unknown}" \
-        "Gate $gate (${branch:-detached}): $role/$command verdict ${verdict:-unknown} (ready for merge: ${ready:-no})."
+      # PASS continues to merge-ready or blocked, which notifies once on the next iteration;
+      # remediation has no separate notification, so notify only when it will actually run.
+      case "${verdict:-unknown}" in
+        FAIL|PARTIAL)
+          if (( remediation_rounds < max_rounds )); then
+            notify "socius-engine: audit ${verdict}" \
+              "Gate $gate (${branch:-detached}): $role/$command verdict ${verdict} (ready for merge: ${ready:-no}); remediation next."
+          fi
+          ;;
+      esac
       ;;
     cleaner:cleanup)
       verdict="$(read_field "$workdir/docs/engineering/CLEANUP_ANSWERS.md" Verdict)"
