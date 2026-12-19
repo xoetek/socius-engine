@@ -7,7 +7,7 @@ Gate: cleanup-D29
 Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d29
 Branch: chore/d29
-Cleanup commit: pending — recorded in the follow-up evidence commit
+Cleanup commit: a837b45e65db0316cc40a26617f66f84d3f5d5fd
 Main merge: BLOCKED — branch based on da80ce7; git merge main failed at 1076acf (cleaner sandbox denyWrite on docs/engineering/TASKS.md and docs/engineering/BACKLOG.md)
 Verdict: BLOCKED
 Benchmark: neutral — no re-stamp
@@ -136,7 +136,8 @@ requested; this is a sandbox/architect-sync blocker, not a code or benchmark iss
 
 CLEANUP BLOCKED — architect decision required. The D29 cleanup review is complete and docs-only
 (TD-020/TD-021 marked done via merged D29; TD-022 added as candidate; no code changed), and the
-branch is committed. The required main sync (`main` `1076acf`) is blocked only by the cleaner
+branch is committed on `a837b45e65db0316cc40a26617f66f84d3f5d5fd` (this evidence commit records the
+SHA). The required main sync (`main` `1076acf`) is blocked only by the cleaner
 sandbox denyWrite on `docs/engineering/TASKS.md`/`BACKLOG.md`; after the architect syncs `main` into
 `chore/d29`, update this file's `Main merge` to the sync commit and `Verdict: READY` and proceed to
 `/audit-cleanup`. No waiver, code change or benchmark re-stamp is needed.
