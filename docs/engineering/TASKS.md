@@ -6,12 +6,12 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29; **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — Windows `expand` path test + gate-watch seen-marking/busy coalescing; A7 verified: run `50518359301` 10/10 green; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, `DOCKER_HOST=unix://…` on macOS, relay retired; **A8 CI run `50521434284` was 9/10 — `workflow-scripts (windows-latest)` red → D32 was the remediation**; **D32** (Round 60 FAIL on `--require-main` precondition, Round 61 PASS, merged `fd5535e`) — separator-portable socket assertions + TD-025 `unix://` strip; **A6 CI run `50524046958` is still 9/10 — `workflow-scripts (windows-latest)` fails again at `bash automation/tests/test-workflow.sh` step 8 (remaining assertion not yet identified; the architect cannot reach the log blob host)**. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: cleanup-D32 — docs/dead-code cleanup of D32.** **Next gate: D33 — workflow ergonomics + remaining Windows `test-workflow.sh` fix.** **D32 round labels:** `D32-R1`, `D32-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. D30 (D23 agency capability) stays queued in `BACKLOG.md` behind D33.
 
-Gate: D32
+Gate: cleanup-D32
 Worktree: .worktrees/chore-d32
 Branch: chore/d32
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/chore-d32 (CLEANUP_ANSWERS.md, AUDIT_REPORT.md, TECH_DEBT.md)
-Lifecycle: cleanup
+Lifecycle: cleanup-audit
 Baseline: none — test/workflow-tooling gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 is queued in `BACKLOG.md`.
 
 ---
