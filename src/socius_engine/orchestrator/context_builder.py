@@ -43,6 +43,16 @@ def _edge_valid_at(edge: GraphEdge, tick: int) -> bool:
     return valid_to is None or _int_or(valid_to, 0) > tick
 
 
+def _format_relation_value(value: Any) -> str:
+    """Deterministic, trimmed numeric rendering for relationship props (D38-T5)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return str(value)
+    number = float(value)
+    if number == 0:
+        number = 0.0  # map -0.0 to 0
+    return f"{number:.6f}".rstrip("0").rstrip(".")
+
+
 @dataclass(frozen=True)
 class _Admission:
     """Why a node is in the authorised set (D36-T1/T2)."""
@@ -162,7 +172,8 @@ class ContextBuilder:
         sections["ZDARZENIA"] = event_lines
 
         # --- budgeted assembly ---------------------------------------------------
-        edge_lines = [self._edge_line(e) for e in self._sorted_edges(edges)]
+        node_labels = {node.key: node.label for node in ctx.nodes}
+        edge_lines = [self._edge_line(e, agent_key, node_labels) for e in self._sorted_edges(edges)]
         header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"
 
         text, truncated = self._assemble(header, sections, ring2, edge_lines, budget)
@@ -455,5 +466,33 @@ class ContextBuilder:
     def _sorted_edges(edges: Iterable[GraphEdge]) -> list[GraphEdge]:
         return sorted(edges, key=lambda e: (e.type, e.source, e.target))
 
-    def _edge_line(self, edge: GraphEdge) -> str:
-        return f"KRAW {edge.source}|{edge.type}|{edge.target}"
+    def _edge_line(
+        self,
+        edge: GraphEdge,
+        agent_key: str | None = None,
+        node_labels: dict[str, str] | None = None,
+    ) -> str:
+        # The bare ``KRAW src|type|target`` line stays byte-identical (raw keys) when the edge
+        # carries no renderable relationship props or is not the asking agent's outgoing KNOWS.
+        bare = f"KRAW {edge.source}|{edge.type}|{edge.target}"
+        if edge.type != "KNOWS" or agent_key is None or edge.source != agent_key:
+            return bare
+        trust = edge.props.get("trust")
+        affinity = edge.props.get("affinity")
+        if trust is None and affinity is None:
+            return bare
+        # D38-T5 render contract: an outgoing KNOWS line with props names the target Agent as
+        # ``a:<key>`` (e.g. ``KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4``).
+        target = edge.target
+        if (
+            node_labels is not None
+            and node_labels.get(edge.target) == "Agent"
+            and not target.startswith("a:")
+        ):
+            target = f"a:{target}"
+        line = f"KRAW {edge.source}|{edge.type}|{target}"
+        if trust is not None:
+            line += f"|trust={_format_relation_value(trust)}"
+        if affinity is not None:
+            line += f"|aff={_format_relation_value(affinity)}"
+        return line

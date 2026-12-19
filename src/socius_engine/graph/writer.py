@@ -8,6 +8,7 @@ separately via :meth:`Writer.seal_tick` at the tick barrier.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from neo4j import AsyncDriver, AsyncSession
@@ -238,6 +239,37 @@ class Writer:
                 expected=params.get("expected_version"),
             )
 
+    @staticmethod
+    def _change_relation_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
+        """Validate and normalise a ``change_relation`` action's params (D38-T4/R7)."""
+        raw = action.params
+        target = raw.get("target_key")
+        if target is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(target, str) or not target:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        if target == turn.agent_key:
+            # C03: a self-loop is refused before any write (never MERGE-created).
+            raise TurnRejected(ErrorCode.E_SELF_TARGET)
+        out: dict[str, Any] = {"target_key": target}
+        for name in ("trust_delta", "affinity_delta"):
+            if name not in raw or raw[name] is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+            value = raw[name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            delta = float(value)
+            if not math.isfinite(delta) or delta < -1.0 or delta > 1.0:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            out[name] = delta
+        # Reason is optional at the writer level (conflict_suite calls change_relation without
+        # it); the S2 layer is responsible for requiring it.
+        reason = raw.get("reason")
+        if reason is not None and (not isinstance(reason, str) or len(reason) > 400):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        out["reason"] = reason
+        return out
+
     def _params(self, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> dict[str, Any]:
         params: dict[str, Any] = {
             "agent_key": turn.agent_key,
@@ -265,8 +297,16 @@ class Writer:
             "to_key",
             "target_key",
             "stance",
+            "trust_delta",
+            "affinity_delta",
+            "reason",
         ):
             params.setdefault(optional, None)
+        # D38-T4: change_relation is required-param validated here (before any query runs) so
+        # ParameterMissing can never escape as a commit failure. No expected_version guard is
+        # added: T8 deltas commute, so there is no lost update by design.
+        if action.kind == "change_relation":
+            params.update(self._change_relation_params(turn, action))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
         params.setdefault("requires_settled", False)
 
