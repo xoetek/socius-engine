@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any
@@ -25,6 +25,7 @@ from ..domain import (
     ErrorCode,
     InteractWith,
     MoveTo,
+    ObservationEvent,
     RejectedAttempt,
     SpeakTo,
     TurnRejected,
@@ -503,18 +504,41 @@ class TurnRunner:
         # (agent, dialogue) -> tick of the last utterance; policy gate for repeated speech (P1-5)
         self._last_said: dict[str, tuple[int, str]] = {}
 
-    async def prepare(self, agent_id: str, tick_id: int) -> PreparedTurn:
+    async def prepare(
+        self,
+        agent_id: str,
+        tick_id: int,
+        *,
+        observations: Sequence[ObservationEvent] = (),
+    ) -> PreparedTurn:
         """Retrieve + render only; no inference. Lets the engine batch the calls (M6-T2)."""
         ctx = await self.retriever.retrieve(
             agent_id, tick_id, depth=self.depth, allowed_visibility=self.allowed_visibility
         )
         tasks = await self.retriever.repository.open_tasks(agent_id)
         recent = await self.retriever.repository.recent_events(agent_id, tick_id)
+        event_rows: list[dict[str, Any]] = list(recent)
+        for event in observations:
+            # Only observations concerning this agent reach its prompt (D36-T6).
+            if event.actor_id != agent_id and agent_id not in event.target_ids:
+                continue
+            event_rows.append(
+                {
+                    "key": f"obs:{event.event_id}",
+                    "kind": event.kind,
+                    "tick": event.tick_id,
+                    "actor_key": event.actor_id,
+                    "target_key": ",".join(event.target_ids),
+                    "summary": str(event.payload.get("summary") or ""),
+                }
+            )
         hint = await self._structured_hint()
         if self.context_renderer is not None:
             built = self.context_renderer(ctx)
         else:
-            built = self.context_builder.build(ctx, agent_key=agent_id, tasks=tasks, events=recent)
+            built = self.context_builder.build(
+                ctx, agent_key=agent_id, tasks=tasks, events=event_rows
+            )
         return PreparedTurn(
             agent_id=agent_id,
             tick_id=tick_id,
@@ -723,9 +747,15 @@ class TurnRunner:
         return self._schema_hint
 
     async def run(
-        self, agent_id: str, tick_id: int, *, prefetched: str | None = None
+        self,
+        agent_id: str,
+        tick_id: int,
+        *,
+        prefetched: str | None = None,
+        observations: Sequence[ObservationEvent] = (),
     ) -> TurnResult:
-        return await self.run_prepared(await self.prepare(agent_id, tick_id), prefetched=prefetched)
+        prepared = await self.prepare(agent_id, tick_id, observations=observations)
+        return await self.run_prepared(prepared, prefetched=prefetched)
 
     async def run_prepared(
         self,

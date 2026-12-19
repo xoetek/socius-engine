@@ -26,6 +26,32 @@ SECTION_ORDER = ("AGENT", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZADANIA", "ZDARZE
 _LABEL_RANK = {"Agent": 0, "Location": 1, "Item": 2, "Fact": 3, "Task": 4, "Event": 5}
 
 
+def _int_or(value: Any, default: int) -> int:
+    if value is None:
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _edge_valid_at(edge: GraphEdge, tick: int) -> bool:
+    """Tick-valid LOCATED_IN edge: ``valid_from_tick <= tick`` and still open at ``tick``."""
+    if _int_or(edge.props.get("valid_from_tick"), 0) > tick:
+        return False
+    valid_to = edge.props.get("valid_to_tick")
+    return valid_to is None or _int_or(valid_to, 0) > tick
+
+
+@dataclass(frozen=True)
+class _Admission:
+    """Why a node is in the authorised set (D36-T1/T2)."""
+
+    kind: str  # self | public | owner | group | belief | location
+    belief_type: str | None = None
+    learned_tick: int | None = None
+
+
 @dataclass(frozen=True)
 class BuiltContext:
     text: str
@@ -72,8 +98,15 @@ class ContextBuilder:
     ) -> BuiltContext:
         budget = self.budget_for(mode)
         self._tick = ctx.tick
-        nodes = self._authorised(ctx, agent_key)
-        hop = bfs_hops(agent_key, list(ctx.edges), max_depth=3)
+        admitted = self._admission_map(ctx, agent_key)
+        nodes = [n for n in ctx.nodes if n.key in admitted]
+        authorised_keys = set(admitted)
+        # Fail closed on edges too: only edges whose two endpoints are authorised are rendered,
+        # used for hop depth, or used for the location line.
+        edges = [
+            e for e in ctx.edges if e.source in authorised_keys and e.target in authorised_keys
+        ]
+        hop = bfs_hops(agent_key, list(edges), max_depth=3)
         agent = next((n for n in nodes if n.key == agent_key), None)
         sections: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
 
@@ -83,7 +116,7 @@ class ContextBuilder:
             core.append(self._agent_line(agent))
             # Current location + co-located agents: a compact, deterministic line in AGENT so the
             # model never has to infer its position from the generic slice (X2-T5.2/T2.4).
-            core.append(self._location_line(agent_key, nodes, ctx.edges))
+            core.append(self._location_line(agent_key, nodes, edges, ctx.tick))
         task_lines = self._task_lines(tasks)
 
         ring1: list[str] = []
@@ -93,13 +126,11 @@ class ContextBuilder:
             if node.key == agent_key:
                 continue
             depth = hop.get(node.key, 3)
-            line = self._node_line(node, depth)
+            admission = admitted[node.key]
+            line = self._node_line(node, depth, admission)
             if node.label == "Fact":
-                (
-                    sections["PRAWDA"]
-                    if node.props.get("truth", "objective") == "objective"
-                    else sections["PRZEKONANIA"]
-                ).append(line)
+                section = "PRZEKONANIA" if admission.kind == "belief" else "PRAWDA"
+                sections[section].append(line)
                 facts.append(line)
             elif node.label == "Task":
                 continue  # tasks come from the typed read, not the slice
@@ -131,7 +162,7 @@ class ContextBuilder:
         sections["ZDARZENIA"] = event_lines
 
         # --- budgeted assembly ---------------------------------------------------
-        edge_lines = [self._edge_line(e) for e in self._sorted_edges(ctx.edges)]
+        edge_lines = [self._edge_line(e) for e in self._sorted_edges(edges)]
         header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"
 
         text, truncated = self._assemble(header, sections, ring2, edge_lines, budget)
@@ -150,25 +181,60 @@ class ContextBuilder:
     def _authorised(ctx: GraphContext, agent_key: str) -> list[GraphNode]:
         """Defence in depth: never render a node the agent may not see (INV-13).
 
-        Retrieval already filters on the ACL; this guards against a caller handing the builder an
-        unfiltered slice (``SECRET``/``OWNER``/``GROUP`` without a root belief edge).
+        Fail closed when the root agent is absent from the slice: the authorised set is empty.
         """
+        admitted = ContextBuilder._admission_map(ctx, agent_key)
+        return [n for n in ctx.nodes if n.key in admitted]
+
+    @staticmethod
+    def _admission_map(ctx: GraphContext, agent_key: str) -> dict[str, _Admission]:
+        """Authorised nodes plus why each was admitted (for section split + provenance)."""
         if not any(n.key == agent_key for n in ctx.nodes):
-            return list(ctx.nodes)
-        believed = {
-            e.target
-            for e in ctx.edges
-            if e.type in {"KNOWS_ABOUT", "PERCEIVED"} and e.source == agent_key
-        }
-        keep: list[GraphNode] = []
+            return {}
+
+        on_location: set[str] = set()
+        for edge in ctx.edges:
+            if (
+                edge.type == "LOCATED_IN"
+                and edge.source == agent_key
+                and _edge_valid_at(edge, ctx.tick)
+            ):
+                on_location.add(edge.target)
+
+        # One deterministic belief edge per target: lowest (learned_tick, type).
+        beliefs: dict[str, tuple[int, str]] = {}
+        for edge in ctx.edges:
+            if edge.source != agent_key or edge.type not in {"KNOWS_ABOUT", "PERCEIVED"}:
+                continue
+            learned = _int_or(edge.props.get("learned_tick"), 0)
+            if learned > ctx.tick:
+                continue
+            candidate = (learned, edge.type)
+            current = beliefs.get(edge.target)
+            if current is None or candidate < current:
+                beliefs[edge.target] = candidate
+
+        admitted: dict[str, _Admission] = {}
         for node in ctx.nodes:
             vis = node.props.get("visibility", "PUBLIC")
-            if vis == "PUBLIC" or node.key == agent_key or node.key in believed:
-                keep.append(node)
+            if node.key == agent_key:
+                admitted[node.key] = _Admission("self")
+                continue
+            if vis == "LOCATION":
+                if node.props.get("location_key") in on_location:
+                    admitted[node.key] = _Admission("location")
+                continue
+            if vis == "PUBLIC":
+                admitted[node.key] = _Admission("public")
                 continue
             if vis in {"OWNER", "GROUP"} and node.props.get("owner_id") == agent_key:
-                keep.append(node)
-        return keep
+                admitted[node.key] = _Admission(vis.lower())
+                continue
+            belief = beliefs.get(node.key)
+            if belief is not None:
+                learned, etype = belief
+                admitted[node.key] = _Admission("belief", etype, learned)
+        return admitted
 
     # -- assembly --------------------------------------------------------------
 
@@ -245,7 +311,19 @@ class ContextBuilder:
     # -- rendering -------------------------------------------------------------
 
     @staticmethod
-    def _prov(props: dict[str, Any]) -> str:
+    def _via_label(admission: _Admission) -> str:
+        if admission.kind == "location":
+            return "PUBLIC"
+        if admission.kind == "owner":
+            return "OWNER"
+        if admission.kind == "group":
+            return "GROUP"
+        if admission.kind == "self":
+            return "self"
+        return "PUBLIC"
+
+    @classmethod
+    def _prov(cls, props: dict[str, Any], admission: _Admission) -> str:
         parts = []
         if props.get("visibility"):
             parts.append(f"vis={props['visibility']}")
@@ -253,6 +331,11 @@ class ContextBuilder:
             parts.append(f"src={props['source']}")
         if props.get("observed_tick") is not None:
             parts.append(f"t={props['observed_tick']}")
+        if admission.kind == "belief" and admission.learned_tick is not None:
+            parts.append(f"learn={admission.learned_tick}")
+            parts.append(f"via={admission.belief_type or 'KNOWS_ABOUT'}")
+        else:
+            parts.append(f"via={cls._via_label(admission)}")
         return "|".join(parts)
 
     def _agent_line(self, node: GraphNode) -> str:
@@ -266,7 +349,11 @@ class ContextBuilder:
         return "|".join(b for b in bits if b)
 
     def _location_line(
-        self, agent_key: str, nodes: Sequence[GraphNode], edges: Sequence[GraphEdge]
+        self,
+        agent_key: str,
+        nodes: Sequence[GraphNode],
+        edges: Sequence[GraphEdge],
+        tick: int,
     ) -> str:
         """One deterministic line: where the agent is and who is there with it.
 
@@ -275,7 +362,7 @@ class ContextBuilder:
         """
 
         def open_edge(edge: GraphEdge) -> bool:
-            return edge.type == "LOCATED_IN" and edge.props.get("valid_to_tick") is None
+            return edge.type == "LOCATED_IN" and _edge_valid_at(edge, tick)
 
         at = sorted(e.target for e in edges if e.source == agent_key and open_edge(e))
         if not at:
@@ -295,9 +382,9 @@ class ContextBuilder:
         companions = ",".join(f"a:{key}" for key in co_located) or "-"
         return f"LOKALIZACJA l:{location}|wspolobecni={companions}"
 
-    def _node_line(self, node: GraphNode, depth: int) -> str:
+    def _node_line(self, node: GraphNode, depth: int, admission: _Admission) -> str:
         p = node.props
-        prov = self._prov(p)
+        prov = self._prov(p, admission)
         if node.label == "Fact":
             obj = p.get("object_key") or p.get("object_literal")
             bits = [

@@ -122,10 +122,9 @@ class ActivationScheduler:
             deferred.append(item.agent)
             reasons[item.agent] = item.reason
 
+        # D36-T6: state is real — deferred agents go ASLEEP so the ASLEEP gate engages next tick.
         next_state = {
-            agent: (
-                CognitiveState.ACTIVE if agent in active else current.get(agent, self.default_state)
-            )
+            agent: (CognitiveState.ACTIVE if agent in active else CognitiveState.ASLEEP)
             for agent in sorted(agents)
         }
 
@@ -141,6 +140,27 @@ class ActivationScheduler:
                 "threshold": int(self.threshold * 100),
             },
             reasons=reasons,
+        )
+
+    def fail_closed_plan(
+        self,
+        agents: Sequence[str],
+        states: Mapping[str, CognitiveState] | None = None,
+    ) -> ActivationPlan:
+        """D36-T5: a signal read error wakes nobody (zero turns, explicit reason)."""
+        del states  # state is forced to ASLEEP; no stale ACTIVE/ROUTINE survives a failed read
+        ordered = sorted(agents)
+        return ActivationPlan(
+            state={agent: CognitiveState.ASLEEP for agent in ordered},
+            active=(),
+            deferred=tuple(ordered),
+            stats={
+                "active": 0,
+                "deferred": len(ordered),
+                "total": len(ordered),
+                "ratio_ppm": 0,
+            },
+            reasons={agent: "signal_read_error" for agent in ordered},
         )
 
     def _stagger(self, agent: str) -> int:

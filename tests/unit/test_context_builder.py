@@ -88,6 +88,8 @@ def test_sections_and_provenance():
     assert "ZADANIE t_seed_debt" in text
     assert "PRAWDA" in text
     assert "vis=PUBLIC" in text and "src=" in text
+    line = next(x for x in text.splitlines() if x.startswith("FAKT f_000"))
+    assert line.endswith("|vis=PUBLIC|src=llm|t=0|via=PUBLIC")
 
 
 def test_truncation_drops_farthest_first():
@@ -202,3 +204,213 @@ def test_location_line_does_not_evict_events():
     assert built.events_kept == 12
     assert built.events_dropped == 0
     assert built.tokens <= 1200
+
+
+# -- D36-T1: renderer fails closed -------------------------------------------
+
+
+def _fact_node(key: str, **props: object) -> GraphNode:
+    base: dict[str, object] = {
+        "subject_key": "kael",
+        "predicate": "LUBI",
+        "object_literal": "x",
+        "confidence": 0.9,
+        "truth": "objective",
+        "visibility": "PUBLIC",
+        "source": "llm",
+        "observed_tick": 1,
+    }
+    base.update(props)
+    return GraphNode(key=key, label="Fact", props=base)
+
+
+def test_missing_root_fails_closed_no_node_lines():
+    """D36-T1(a): a slice lacking the root authorises nothing."""
+    nodes = (
+        GraphNode(key="other", label="Agent", props={"name": "Other", "visibility": "PUBLIC"}),
+        _fact_node("f_secret", visibility="SECRET"),
+    )
+    ctx = GraphContext(
+        root_key="kael",
+        tick=5,
+        depth=2,
+        graph_version=0,
+        nodes=nodes,
+        edges=(GraphEdge(type="KNOWS", source="other", target="f_secret", props={}),),
+    )
+    assert ContextBuilder._authorised(ctx, "kael") == []
+    built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
+    assert built.sections["PRAWDA"] == ()
+    assert built.sections["PRZEKONANIA"] == ()
+    assert built.sections["RELACJE"] == ()
+    assert not any(
+        line.startswith(("AGENT ", "FAKT ", "ITEM ", "MIEJSCE ", "ZDARZ ", "KRAW "))
+        for line in built.text.splitlines()
+    )
+    assert "f_secret" not in built.text
+    assert "SECRET" not in built.text
+
+
+def test_edge_to_withheld_node_never_appears_in_raw_text():
+    """D36-T1(b): an edge is rendered only when both endpoints are authorised."""
+    nodes = (
+        GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"}),
+        _fact_node("f_pub"),
+        _fact_node("f_secret", visibility="SECRET"),
+    )
+    edges = (
+        GraphEdge(type="KNOWS", source="kael", target="f_pub", props={}),
+        GraphEdge(type="KNOWS", source="kael", target="f_secret", props={}),
+    )
+    ctx = GraphContext(root_key="kael", tick=10, depth=2, graph_version=0, nodes=nodes, edges=edges)
+    built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
+    assert "f_pub" in built.text
+    assert "KRAW kael|KNOWS|f_pub" in built.text
+    assert "f_secret" not in built.text
+    assert "SECRET" not in built.text
+
+
+def test_location_nodes_are_exclusive_and_scoped():
+    """D36-T1(c)/T3 defence: on-location LOCATION nodes render, off-location never do."""
+    nodes = (
+        GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"}),
+        GraphNode(key="rynek", label="Location", props={"name": "Rynek", "visibility": "PUBLIC"}),
+        GraphNode(
+            key="karczma", label="Location", props={"name": "Karczma", "visibility": "PUBLIC"}
+        ),
+        GraphNode(
+            key="i_on",
+            label="Item",
+            props={
+                "name": "kubek",
+                "kind": "tool",
+                "visibility": "LOCATION",
+                "location_key": "rynek",
+            },
+        ),
+        GraphNode(
+            key="i_off",
+            label="Item",
+            props={
+                "name": "koszyk",
+                "kind": "tool",
+                "visibility": "LOCATION",
+                "location_key": "karczma",
+            },
+        ),
+        _fact_node("f_on", visibility="LOCATION", location_key="rynek", truth="objective"),
+        _fact_node("f_off", visibility="LOCATION", location_key="karczma", truth="claim"),
+    )
+    edges = (
+        GraphEdge(
+            type="LOCATED_IN",
+            source="kael",
+            target="rynek",
+            props={"valid_from_tick": 0, "valid_to_tick": None},
+        ),
+        # closed edge to the other location must be ignored
+        GraphEdge(
+            type="LOCATED_IN",
+            source="kael",
+            target="karczma",
+            props={"valid_from_tick": 0, "valid_to_tick": 3},
+        ),
+        # LOCATION is exclusive: even a belief edge cannot admit the off-location fact
+        GraphEdge(
+            type="KNOWS_ABOUT",
+            source="kael",
+            target="f_off",
+            props={"learned_tick": 0},
+        ),
+    )
+    ctx = GraphContext(root_key="kael", tick=10, depth=2, graph_version=0, nodes=nodes, edges=edges)
+    built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
+    assert "i_on" in built.text and "f_on" in built.text
+    assert "i_off" not in built.text and "f_off" not in built.text
+    assert "vis=LOCATION" in built.text
+    fact_line = next(line for line in built.text.splitlines() if line.startswith("FAKT f_on"))
+    assert fact_line.endswith("|vis=LOCATION|src=llm|t=1|via=PUBLIC")
+    assert any("f_on" in line for line in built.sections["PRAWDA"])
+    assert built.sections["PRZEKONANIA"] == ()
+
+
+# -- D36-T2: PRAWDA/PRZEKONANIA by belief admission + provenance ---------------
+
+
+def test_believed_secret_fact_is_przekonanie_with_belief_provenance():
+    nodes = (
+        GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"}),
+        _fact_node("f_belief", visibility="SECRET", truth="objective"),
+    )
+    edges = (
+        GraphEdge(
+            type="KNOWS_ABOUT",
+            source="kael",
+            target="f_belief",
+            props={"learned_tick": 4},
+        ),
+    )
+    ctx = GraphContext(root_key="kael", tick=10, depth=2, graph_version=0, nodes=nodes, edges=edges)
+    built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
+    assert any("f_belief" in line for line in built.sections["PRZEKONANIA"])
+    assert built.sections["PRAWDA"] == ()
+    assert "PRZEKONANIA" in built.text
+    line = next(x for x in built.text.splitlines() if x.startswith("FAKT f_belief"))
+    assert line.endswith("|vis=SECRET|src=llm|t=1|learn=4|via=KNOWS_ABOUT")
+
+    again = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
+    assert again.text == built.text and again.prompt_hash == built.prompt_hash
+
+
+def test_missing_learned_tick_is_zero_and_edge_choice_is_deterministic():
+    nodes = (
+        GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"}),
+        _fact_node("f_belief", visibility="SECRET"),
+    )
+    edges = (
+        GraphEdge(
+            type="PERCEIVED",
+            source="kael",
+            target="f_belief",
+            props={"learned_tick": 7},
+        ),
+        GraphEdge(type="KNOWS_ABOUT", source="kael", target="f_belief", props={}),
+    )
+    ctx = GraphContext(root_key="kael", tick=10, depth=2, graph_version=0, nodes=nodes, edges=edges)
+    built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
+    line = next(x for x in built.text.splitlines() if x.startswith("FAKT f_belief"))
+    assert "learn=0|via=KNOWS_ABOUT" in line
+
+
+def test_fact_sections_follow_admission_not_truth():
+    nodes = (
+        GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"}),
+        _fact_node("f_public_claim", truth="claim", visibility="PUBLIC"),
+        _fact_node("f_public_obj", truth="objective", visibility="PUBLIC"),
+        _fact_node("f_public_believed", truth="claim", visibility="PUBLIC"),
+        _fact_node("f_owner_claim", truth="claim", visibility="OWNER", owner_id="kael"),
+    )
+    edges = (
+        GraphEdge(
+            type="KNOWS_ABOUT",
+            source="kael",
+            target="f_public_believed",
+            props={"learned_tick": 2},
+        ),
+    )
+    ctx = GraphContext(root_key="kael", tick=10, depth=2, graph_version=0, nodes=nodes, edges=edges)
+    built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
+    prawda = "\n".join(built.sections["PRAWDA"])
+    for key in ("f_public_claim", "f_public_obj", "f_public_believed", "f_owner_claim"):
+        assert key in prawda
+    assert built.sections["PRZEKONANIA"] == ()
+    lines = {
+        line.split()[1].split("|", 1)[0]: line
+        for line in built.text.splitlines()
+        if line.startswith("FAKT ")
+    }
+    assert lines["f_public_claim"].endswith("|via=PUBLIC")
+    assert lines["f_public_obj"].endswith("|via=PUBLIC")
+    assert lines["f_public_believed"].endswith("|via=PUBLIC")
+    assert "learn=" not in lines["f_public_believed"]
+    assert lines["f_owner_claim"].endswith("|via=OWNER")

@@ -182,10 +182,15 @@ class MemorySynthesizer:
         self._last_tick = tick
         self.calls += 1
 
+        # D36-T4: S2 sees never more than the reflecting agent: same ACL as S1 TurnRunner.
+        # LOCATION nodes are admitted only through the D36-T3 location branch in the Cypher filter.
         ctx = await self.repository.ego_subgraph(
-            agent_key, tick, depth=2, allowed_visibility=["PUBLIC", "LOCATION", "GROUP"]
+            agent_key,
+            tick,
+            depth=2,
+            allowed_visibility=("PUBLIC",),
+            group_keys=(),
         )
-        evidence = tuple(n.key for n in ctx.nodes if n.label in {"Fact", "Event"})[:16]
 
         built = self.builder.build(ctx, agent_key=agent_key, mode="S2")
         try:
@@ -207,14 +212,15 @@ class MemorySynthesizer:
             return None
 
         # Evidence policy: if the model names evidence it must resolve in the snapshot; a model
-        # that names none is attributed to the snapshot evidence the reflection was built from.
+        # that names none is not backfilled from the snapshot (D36-T4) -> empty evidence, which
+        # keeps ``validate_system2_proposal``'s contract.
         claimed = tuple(str(k) for k in (raw.get("evidence_keys") or ()))
         if claimed and not self._evidence_resolves(claimed, ctx):
             self._reject(
                 1, "E_EVIDENCE_UNRESOLVED", "evidence keys are not in the snapshot", outcome.content
             )
             return None
-        proposal, error = validate_system2_proposal(raw, evidence_keys=claimed or evidence)
+        proposal, error = validate_system2_proposal(raw, evidence_keys=claimed)
         if proposal is None:
             self._reject(1, error or "E_UNKNOWN", "proposal failed schema/policy", outcome.content)
             return None
