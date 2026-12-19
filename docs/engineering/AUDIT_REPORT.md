@@ -1,20 +1,21 @@
 # AUDIT_REPORT
 
-Gate: D36
-Commit: 687fa064659578d9b3d70a6fa644882910a37dec
+Gate: cleanup-D36
+Commit: 4f56cd54730f7ef81fc683707a261abf31b61045
 Verdict: PASS
 Ready for merge: yes
+Benchmark: neutral — no re-stamp
 Waiver: none
 
-> Round 73 — independent feature audit of gate **D36** (knowledge isolation and tick correctness)
-> on `feature/d36-knowledge-isolation`. Contract read from `main`
-> (`docs/engineering/TASKS.md`: `Gate: D36`, `Worktree: .worktrees/d36-knowledge-isolation`,
-> `Branch: feature/d36-knowledge-isolation`, `Lifecycle: feature`), resolved with
+> Round 74 — independent cleanup audit of gate **D36** on `chore/d36` (post-merge cleanup of D36:
+> knowledge isolation and tick correctness, merged `6832a01`, feature audit Round 73 PASS at
+> `687fa06`). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D36`,
+> `Worktree: .worktrees/chore-d36`, `Branch: chore/d36`), resolved with
 > `automation/workflow/gate-root.sh --status`; all evidence was read from the recorded worktree,
 > never from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this file was written and
 > committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`,
-> `Makefile`, DOCX, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`, `README.md` or
-> `AUDIT_ANSWERS.md` was edited; nothing was merged, pushed or repaired.
+> `Makefile`, DOCX, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or
+> `CLEANUP_ANSWERS.md` was edited; nothing was merged, pushed or repaired.
 
 ---
 
@@ -22,130 +23,124 @@ Waiver: none
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/d36-knowledge-isolation` (matches `TASKS.md`; resolved by `gate-root.sh --status`) |
-| Branch | `feature/d36-knowledge-isolation` (matches `TASKS.md`) |
-| Audited commit (branch HEAD before this report) | `687fa064659578d9b3d70a6fa644882910a37dec` |
-| Implementation commit | `4e96f3f85b9b2008118c5e90ad4c1957de71ff8f` (`D36: knowledge isolation and tick correctness (T1-T6)`) |
-| Evidence/stamp commit | `687fa06` (adds re-stamped `benchmarks/results/**` and `AUDIT_ANSWERS.md`; no source/test change) |
-| Contract commit (`main` at audit time) | `5ce55bb` (D41 `e3b646e` + cleanup-D41 `06bdf2e` merged; opens D36) |
+| Worktree | `.worktrees/chore-d36` (matches `TASKS.md`; resolved by `gate-root.sh --status`) |
+| Branch | `chore/d36` (matches `TASKS.md`) |
+| Audited commit (branch HEAD before this report) | `4f56cd54730f7ef81fc683707a261abf31b61045` |
+| Cleanup commit recorded in `CLEANUP_ANSWERS.md` | `8069e44944d7e5faa8de5a17bcdbd9bef60d4414` (immediately followed by `4f56cd5`, which only records that SHA in `CLEANUP_ANSWERS.md`) |
+| Contract base (`main` at audit start) | `2b67374` (D36 merge `6832a01` + merge record; opens cleanup-D36) |
+| `main` at audit time | `9fb7ce249b32a9455665d6aa3584976b73f6e81a` (main-side lifecycle marker only, see note) |
+| Merge base | `2b67374`; `git merge-base --is-ancestor main HEAD` → rc=1 after `9fb7ce2` |
 | Worktree state | clean (`git status --porcelain` empty) before and after |
-| Contains `main` | yes (`git merge-base --is-ancestor main HEAD` rc=0) |
-| Contract header | `Gate: D36`, `Lifecycle: feature` (matches actual phase: feature audit) |
+| Contract header | `Gate: D36`, `Lifecycle: cleanup` at audit start / `cleanup-audit` on `main` at audit end (advisory; actual phase is cleanup audit) |
 | Waiver | none |
-| Benchmark | mock re-stamp at `4e96f3f` (`dirty=False`), verified below |
+| Benchmark | neutral — no re-stamp (`4e96f3f85b9b2008118c5e90ad4c1957de71ff8f` stamp remains valid) |
 
 ```text
-$ automation/workflow/gate-root.sh --status
+$ automation/workflow/gate-root.sh --status     # at audit start
 Gate: D36
-Lifecycle: feature
-Branch: feature/d36-knowledge-isolation
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d36-knowledge-isolation
-HEAD: 687fa06
+Lifecycle: cleanup
+Branch: chore/d36
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d36
+HEAD: 4f56cd5
 Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d36-knowledge-isolation
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d36
 
 $ git log --oneline main..HEAD
-687fa06 (HEAD -> feature/d36-knowledge-isolation) D36: re-stamp mock benchmarks at 4e96f3f and record D36-R1 evidence
-4e96f3f D36: knowledge isolation and tick correctness (T1-T6)
+4f56cd5 (HEAD -> chore/d36) cleanup-D36: record cleanup commit SHA
+8069e44 cleanup-D36: record review decisions (TD-034/TD-035/TD-036 candidates) and READY evidence
+2b67374 (origin/main, origin/HEAD, main) gate: default VS Code worktree -> chore-d36 (cleanup-D36)
 
 $ git diff --name-status main...HEAD
-M	benchmarks/results/ablations/summary.csv
-M	benchmarks/results/ablations/summary.json
-M	benchmarks/results/summary.csv
-M	benchmarks/results/summary.json
-M	docs/engineering/AUDIT_ANSWERS.md
-M	src/socius_engine/graph/cypher/read/ego_vis_d1.cypher
-M	src/socius_engine/graph/cypher/read/ego_vis_d2.cypher
-M	src/socius_engine/graph/cypher/read/ego_vis_d3.cypher
-M	src/socius_engine/orchestrator/activation.py
-M	src/socius_engine/orchestrator/context_builder.py
-M	src/socius_engine/orchestrator/synthesizer.py
-M	src/socius_engine/orchestrator/tick_engine.py
-M	src/socius_engine/orchestrator/turn.py
-A	tests/integration/test_d36_location.py
-A	tests/integration/test_d36_s2_acl.py
-M	tests/unit/test_context_builder.py
-A	tests/unit/test_d36_tick.py
-M	tests/unit/test_queries.py
-M	tests/unit/test_synthesizer.py
-M	tests/unit/test_x2_closeout.py
+M	docs/engineering/CLEANUP_ANSWERS.md
+M	docs/engineering/TECH_DEBT.md
+
+$ git diff --check main...HEAD ; echo rc=$?
+rc=0
 ```
 
+**Main-side lifecycle commit (not a blocker).** While the audit was running, the architect committed
+`9fb7ce2` on `main` ("gate: cleanup-D36 Lifecycle cleanup-audit (cleaner READY; auditor running)").
+`git diff 2b67374..main --stat` is `docs/engineering/TASKS.md | 2 +-` — a single-line
+`Lifecycle: cleanup` → `cleanup-audit` flip. The contract body (`TASKS.md` requirements,
+`BACKLOG.md`) is byte-identical between the worktree and `main`; `git diff main...HEAD` remains the
+audited two-file docs cleanup delta. Per WORKFLOW ("The auditor must not fail a gate solely because
+`TASKS.Lifecycle` is behind") and the same pattern recorded in cleanup-D41 (Round 72), the worktree
+is present, clean and carries the full contract text, so this advisory marker is not a FAIL. It was
+not repaired by the auditor.
+
 ---
 
-## 2. Task verification
+## 2. Cleanup-diff scope check
 
-| Task | Verdict | Evidence (read and re-run independently from the worktree) |
+| Check | Verdict | Evidence |
 |---|---|---|
-| **D36-T1** renderer fails closed | **PASS** | `_admission_map` returns `{}` when the root is absent (`src/socius_engine/orchestrator/context_builder.py:190-193`, replacing the old `list(ctx.nodes)` fallback); `build` uses the admitted keys and filters edges to those whose **both** endpoints are authorised (`:101-109`), and renders KRAW/location/hop-depth from that filtered edge set (`:119`, `:165`). Tests `tests/unit/test_context_builder.py:227` (`test_missing_root_fails_closed_no_node_lines`) and `:254` (`test_edge_to_withheld_node_never_appears_in_raw_text`) assert on the rendered raw text that `f_secret`/`SECRET` and its edge do not appear. Removing either fix fails these tests. |
-| **D36-T2** belief split + provenance | **PASS** | Section choice now follows admission (`context_builder.py:131-134`): `PRZEKONANIA` only for `admission.kind == "belief"`, else `PRAWDA`; `fact.truth` is no longer read. Belief admission requires a root `KNOWS_ABOUT`/`PERCEIVED` edge with `learned_tick <= tick`, deterministic lowest `(learned_tick, type)` (`:204-215`), with PUBLIC/OWNER/GROUP/LOCATION taking precedence (`:217-237`). `_prov` emits `vis=|src=|t=|learn=<n>|via=<KNOWS_ABOUT\|PERCEIVED>` for belief admission and `via=PUBLIC\|OWNER\|GROUP\|self` otherwise (`:313-339`). Tests: `tests/unit/test_context_builder.py:340` (`test_believed_secret_fact_is_przekonanie_with_belief_provenance`, also asserts byte-identical re-render), `:365`, `:385`, updated `:84` provenance, and updated `tests/unit/test_x2_closeout.py:287-329`; the legacy truth-split expectation was replaced, not silently weakened. |
-| **D36-T3** `LOCATION` scope in Cypher | **PASS** | All three ego queries add the exclusive `LOCATION` branch at every hop: `ego_vis_d1.cypher:11-25` (hop 1), `ego_vis_d2.cypher:8-45` (hops 1–2), `ego_vis_d3.cypher:8-70` (hops 1–3). A `visibility='LOCATION'` node is admitted only through `EXISTS { MATCH (root)-[locN:LOCATED_IN]->(lnodeN:Location) WHERE lnodeN.key = nN.location_key AND coalesce(locN.valid_from_tick, 0) <= $tick AND (locN.valid_to_tick IS NULL OR locN.valid_to_tick > $tick) }`, with the non-LOCATION branch gated by `visibility <> 'LOCATION'` so belief/`allowed_visibility` cannot widen it. `turn.py` keeps `allowed_visibility=("PUBLIC",)` (`turn.py:480`), no `group_keys` plumbing changed. `tests/unit/test_queries.py:61` guards every hop. Real Neo4j 5.26 integration tests `tests/integration/test_d36_location.py:143,159,176,192,203` cover on-location Fact/Item visible in slice and prompt, off-location hidden from both, movement/boundary, missing `LOCATED_IN`, and hop-2 enforcement. |
-| **D36-T4** S2 snapshot not wider than agent | **PASS** | `MemorySynthesizer.run` retrieves with `allowed_visibility=("PUBLIC",)`, `group_keys=()` (`synthesizer.py:185-193`), dropping the old `["PUBLIC","LOCATION","GROUP"]` widening. Uncited proposals pass `evidence_keys=claimed` (empty) with no snapshot backfill (`:214-223`), which keeps `validate_system2_proposal` valid. Unit tests `tests/unit/test_synthesizer.py:227` (ACL kwargs) and `:259` (empty evidence, not whole snapshot); existing cited/unresolved evidence tests `:183,:196,:208` stay green. Integration `tests/integration/test_d36_s2_acl.py:65` asserts S2 node keys ⊆ S1 slice on the same real graph, on-location `LOCATION` node present, off-location node absent from both. Note: `group_keys=()` matches the tree's S1 `TurnRunner`, which passes no group keys and has no group-membership source (`turn.py:480,515-517`; `graph/queries.py:70-88`); no plumbing was silently added. |
-| **D36-T5** signal read error fails closed | **PASS** | `_signals` returns `None` and records `signal_errors` when a present repository raises (`tick_engine.py:320-332`); `run_tick` then calls `ActivationScheduler.fail_closed_plan` (`tick_engine.py:135-138`; `activation.py:145-164`), producing `active=()`, all agents `ASLEEP`, reason `signal_read_error`, zero turns. `repository is None` still returns `{}` and takes the documented all-ACTIVE harness default (`tick_engine.py:326-327`). Tests `tests/unit/test_d36_tick.py:124` (`test_repository_none_keeps_harness_default_all_active`) and `:137` (`test_signal_read_error_fails_closed_to_zero_turns`) fail if the error path returns `{}`/default plan; existing `tests/e2e/test_determinism.py:45` and `tests/unit/test_activation.py:33-37` remain green. |
-| **D36-T6** real activation state + stimulus to prompt | **PASS** | State persists every tick (`tick_engine.py:142`), and `ActivationScheduler.activate` records deferred agents `ASLEEP` (`activation.py:125-129`), making the `ASLEEP` gate live on the next tick while the silence deadline still forces a wake. Adapter rows carry `summary` into `payload`, normalised `target_ids` and `location_id`, and each row is built/ingested inside a per-row `try` so absent/empty `agent_id` or non-mapping rows never abort `run_tick` (`tick_engine.py:32-52,106-131`). Frozen tick events are passed to `prepare`/`run` (`tick_engine.py:158,313`); `TurnRunner.prepare` merges only observations where the agent is actor or target into the prompt `ZDARZENIA` rows with their summary (`turn.py:507-541`). Tests: `tests/unit/test_d36_tick.py:155` (deferred → persisted `ASLEEP` → forced wake at deadline), `:184` (`ROUTINE` branch reached through `run_tick`), `:201` (stimulus/targets/location + malformed rows), `:243` (frozen observations passed to serial run), `:323` (involved-only observation in prompt), `:444` (adapter summary reaches woken actor prompt, not uninvolved agent). |
-| **A7** no regression | **PASS** | Ruff/format/mypy clean; unit/contract/e2e `426 passed, 1 failed` with only the pre-existing D25 generator-string failure, independently reproduced on `main`; integration+concurrency against real Neo4j 5.26 `74 passed`; `make audit` `0 fail, 1 warn, 9 info` (DOCX WARN is the fresh-worktree mtime artefact; `main` gives `0 fail, 0 warn, 9 info`). Commands/output in §3. |
-| **A8** scope + mock re-stamp | **PASS** | Source diff is exactly the permitted `ego_vis_d{1,2,3}.cypher` and `orchestrator/{context_builder,activation,tick_engine,synthesizer,turn}.py`; no `benchmarks/harness/**`, `automation/**`, `world/**`, `domain/**`, thesis/DOCX, `TASKS.md`, `BACKLOG.md`, `README.md`, `AUDIT_REPORT.md` edit. Prompt/contract text changes are limited to the T2 provenance fields (`learn=`/`via=`) and T6 `ZDARZENIA` observation rows; `turn.py` touches only observation plumbing. Mock re-stamp comparison over tracked JSON rows (30 + 40 rows matched by config/ablation/seed/ticks): `summary.json` changed only `commit` (30), `wall_s` (30), and `context_tokens_mean`/`context_tokens_max` on the 10 `graphrag` rows; `ablations/summary.json` changed only `commit` (40), `wall_s` (39) and `context_tokens_*` on the 40 `graphrag` rows — no other field changed, both stamped `4e96f3f…`, `dirty=False`. |
-| **A9** determinism | **PASS** | `tests/e2e/test_determinism.py` green (`test_noop_loop_deterministic` runs seed 42 twice and compares digests), and context-builder determinism tests `test_render_is_deterministic` and the belief-render re-build assert byte-identical text and stable `prompt_hash`. Targeted run `5 passed in 0.07s`. |
+| Diff is docs-only (no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, dependency/schema/API change) | **PASS** | `git diff --name-status main...HEAD` → only `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`; `git diff --name-only main...HEAD \| grep -v '^docs/engineering/'` → none |
+| Every changed file maps to the cleanup register/evidence the cleaner owns | **PASS** | `TECH_DEBT.md` (cleaner-owned register, WORKFLOW:256) gains only TD-034/TD-035/TD-036 rows and the cleanup-D36 "Last review" paragraph; `CLEANUP_ANSWERS.md` replaces the cleanup-D41 handoff with the cleanup-D36 review. `rg -n '\*\*approved\*\*\|\*\*in-progress\*\*' docs/engineering/TECH_DEBT.md` → none, so no approved TD item authorized a code edit and no code edit was made |
+| No behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change | **PASS** | No non-doc file in the branch diff; executed code, Cypher, tests, `benchmarks/results/**`, `docs/thesis/**` and the DOCX are untouched (`git diff --name-only main...HEAD`) |
+| Benchmark-neutral policy | **PASS** | Diff is docs-only and `make audit` reports both bench rows `INFO bench stamped 4e96f3f85b9b2008118c5e90ad4c1957de71ff8f; only docs/artefacts changed since` (no re-stamp needed, WORKFLOW § "Benchmark-neutral cleanup"); `CLEANUP_ANSWERS.md` records `Benchmark: neutral — no re-stamp` |
+| No `TASKS.md` / `BACKLOG.md` / `README.md` / `AUDIT_ANSWERS.md` / `AUDIT_REPORT.md` edit by the cleaner | **PASS** | Diff name-status above; `TASKS.md` on `main` differs from the worktree copy only by the architect's `9fb7ce2` lifecycle line |
+| Worktree resolved, present, clean and contains the contract | **PASS** | `gate-root.sh --status` at start: `Gate: D36`, `Branch: chore/d36`, worktree path matches, `Contains main: yes`, `Clean: yes`; clean again after all commands (`git status --short --branch` shows no changes); main later advanced only by the one-line lifecycle marker (see §1 note) |
 
 ---
 
-## 3. Commands run (in `.worktrees/d36-knowledge-isolation`, unless noted)
+## 3. Verification of the cleaner's claims (new TD entries / evidence)
+
+| Claim | Verdict | Evidence (read from `.worktrees/chore-d36` @ `4f56cd5`) |
+|---|---|---|
+| **TD-034** — `ContextBuilder._authorised` is now test-only after D36 (`context_builder.py:181-188`, test call `test_context_builder.py:241`); recorded as `candidate`, not edited | **PASS** | `context_builder.py:180-188` defines static `_authorised`, delegating to `_admission_map`; `build()` computes admission through `_admission_map` directly at `:101`; `rg -n '_authorised' src tests` → definition at `src/.../context_builder.py:181` and one test call at `tests/unit/test_context_builder.py:241` (plus contract/audit/register docs). No `src/**`/`tests/**` change in the cleanup diff |
+| **TD-035** — injected observation key `obs:{event.event_id}` uses random `uuid4()` while `_event_lines` tie-breaks on that key (`turn.py:527`, `tick_engine.py:115`); recorded as `candidate`, not edited | **PASS (finding true; one line ref slightly imprecise — see note)** | `turn.py:527` builds `"key": f"obs:{event.event_id}"`; `tick_engine.py:115-117` ingests `ObservationEvent(event_id=uuid4(), ...)`; `context_builder.py:439-444` `_event_lines` sorts by `(-tick, str(key))` (docstring: deterministic tie-break on key). Same-tick adapter rows can therefore order by random UUID. `tests/e2e/test_determinism.py` remains green (fixed-snapshot path). No code changed |
+| **TD-036** — renderer treats missing `learned_tick` on a belief edge as `0` while Cypher requires `b.learned_tick <= $tick` (`context_builder.py:209-210`); recorded as `candidate`, not edited | **PASS** | `context_builder.py:209-210` computes `learned = _int_or(edge.props.get("learned_tick"), 0)` and filters `learned > ctx.tick`; `ego_vis_d1.cypher:17` requires `b.learned_tick <= $tick` (NULL fails); `tests/unit/test_context_builder.py:365-382` pins `learn=0\|via=KNOWS_ABOUT` for a missing `learned_tick`. Defence-in-depth only; product retrieval path unchanged |
+| New D36 helpers are referenced (no dead code beyond the recorded candidates) | **PASS** | `rg -n -w` over `src`+`tests`: `_int_or` 4, `_edge_valid_at` 3, `_Admission` 11, `_admission_map` 3, `_via_label` 2, `_normalise_target_ids` 2, `fail_closed_plan` 2; updated `_prov` and `_node_line` are also called. All listed symbols are referenced; no cleanup deletion/refactor was applied |
+| Prior candidates unchanged (`TD-005/008/009/010/011/014/015/016/017/022/030/031/032/033`) | **PASS** | `git diff main...HEAD -- docs/engineering/TECH_DEBT.md` touches only the three new TD-034/TD-035/TD-036 rows and the appended cleanup-D36 review paragraph; no prior TD row or status changed |
+| `CLEANUP_ANSWERS.md` Status header (`Gate: cleanup-D36`, `Worktree: .worktrees/chore-d36`, `Branch: chore/d36`, base `2b67374`, cleanup commit `8069e44`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`) | **PASS** | Matches `TASKS.md` (`Gate: D36`, worktree/branch), `git merge-base` base `2b67374`, `git show --stat 8069e44` (docs-only: `CLEANUP_ANSWERS.md` + `TECH_DEBT.md`) and the two-commit branch pattern (`8069e44` + `4f56cd5` recording its SHA, same as cleanup-D41 `d91886e` + `6ce3b10`) |
+
+### Commands run (in `.worktrees/chore-d36` at `4f56cd5`, unless noted)
 
 | Command | Output |
 |---|---|
 | `.venv/bin/ruff check .` | `All checks passed!` (rc=0) |
 | `.venv/bin/ruff format --check .` | `176 files already formatted` (rc=0) |
-| `MYPY_CACHE_DIR=/tmp/aud-d36-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 48 source files` (rc=0) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1 failed, 426 passed in 2.89s`; sole failure `tests/unit/test_d25_measurement.py::test_tracked_table_is_reproducible_and_labels_indistinguishable` — pre-existing `bench/measurement_v2.py` vs `benchmarks/harness/measurement_v2.py` generator-string mismatch, reproduced on `main` at `5ce55bb` (`1 failed`) |
-| `PYTHONPATH=/tmp/d36-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider` | `74 passed in 10.17s` (rc=0) — run sequentially after starting a real `neo4j:5.26-community` container mapped to loopback `127.0.0.1:7688`; the out-of-repo `/tmp/d36-shim` sitecustomize redirects testcontainers to that container because the Reaper is blocked by the sandbox loopback rule (same limitation recorded in D41). No repository file was changed |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/e2e/test_determinism.py tests/unit/test_context_builder.py::test_believed_secret_fact_is_przekonanie_with_belief_provenance tests/unit/test_context_builder.py::test_render_is_deterministic -o addopts="" -q -p no:cacheprovider` | `5 passed in 0.07s` (rc=0) |
-| `make audit UV_CACHE_DIR=/tmp/aud-d36-uv RUFF_CACHE_DIR=/tmp/aud-d36-ruff MYPY_CACHE_DIR=/tmp/aud-d36-mypy` | `audit: 0 fail, 1 warn, 9 info`; WARN = documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 4e96f3f85b9b2008118c5e90ad4c1957de71ff8f; only docs/artefacts changed since` |
-| `make audit …` on `main` @ `5ce55bb` (comparison) | `audit: 0 fail, 0 warn, 9 info` — confirms the single WARN is the fresh-worktree DOCX mtime artefact, not a repo finding |
+| `MYPY_CACHE_DIR=/tmp/cleanup-d36-audit-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 48 source files` (rc=0) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1 failed, 426 passed in 2.87s`; sole failure `tests/unit/test_d25_measurement.py::test_tracked_table_is_reproducible_and_labels_indistinguishable` — pre-existing generator-string mismatch (`bench/measurement_v2.py` vs `benchmarks/harness/measurement_v2.py`), reproduced identically on `main`/D36 feature audit (Round 73) and unchanged by this docs-only diff |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_context_builder.py tests/unit/test_d36_tick.py tests/unit/test_synthesizer.py tests/unit/test_queries.py tests/e2e/test_determinism.py -o addopts="" -q -p no:cacheprovider` | `54 passed in 0.31s` (rc=0) — focused D36/renderer/determinism coverage green |
+| `make audit UV_CACHE_DIR=/tmp/cleanup-d36-audit-uv RUFF_CACHE_DIR=/tmp/cleanup-d36-audit-ruff MYPY_CACHE_DIR=/tmp/cleanup-d36-audit-mypy2` | `audit: 0 fail, 1 warn, 9 info` (rc=0); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO ... stamped 4e96f3f85b9b2008118c5e90ad4c1957de71ff8f; only docs/artefacts changed since` |
 | `git diff --check main...HEAD` | clean (rc=0) |
+| `git status --short --branch` after commands | `## chore/d36` — clean (no changes) |
+
+Integration/concurrency was not rerun: the cleanup changes no Python code, Cypher, tests, schema or
+benchmark artefact. The cleaner's targeted D36 integration run was environment-blocked by the
+testcontainers reaper loopback `PermissionError`, and the Round-73 feature audit ran the same tree's
+`74 passed` integration+concurrency against real Neo4j 5.26; CI remains the verifier. `vulture`,
+`deptry` and `pip-audit` are not installed in `.venv`; there is no code delta to scan, and `rg`
+reference checks above cover the D36 helper claim.
+
+### Notes / non-blocking observations
+
+- **TD-035 line reference is slightly imprecise.** The TD row names `tick_engine.py:115` for the
+  observation-key issue; `:115` is the `event_queue.ingest(...)` call and `event_id=uuid4()` is at
+  `:117`. The finding itself (random UUID key + key tie-break in `_event_lines`) is true, risk is
+  `low–medium`, status is `candidate`, and no code changed, so this is an evidence imprecision only.
+- **Two-commit cleanup pattern.** `CLEANUP_ANSWERS.md` records `8069e44` as the cleanup commit while
+  the branch tip is `4f56cd5`, which only updates that SHA in `CLEANUP_ANSWERS.md`; the recorded
+  cleanup commit is an ancestor of HEAD (established pattern from cleanup-D34/D41).
+- **DOCX WARN.** `make audit`'s single WARN is the documented checkout-mtime artefact
+  (`tools/audit_repo.py` mtime check, TD-010), not a repo finding; no DOCX changed in the diff.
 
 ---
 
-## 4. Non-blocking observations (no remediation required for D36)
+## 4. Verdict
 
-- **T4 `group_keys`:** the contract wording mentions "that agent's `group_keys`"; the tree has no
-  per-agent group-membership source and S1 `TurnRunner` also passes none, so S2's `group_keys=()`
-  is exact S1 parity (S2 ⊆ S1 verified on real Neo4j). No plumbing was added, consistent with
-  T3/A8.
-- **T6 `ROUTINE` branch:** `ActivationScheduler.activate` now emits `ACTIVE`/`ASLEEP` only (deferred
-  agents must be `ASLEEP` per T6), so the `_turn` `ROUTINE` branch is exercised by the injected
-  `_RoutineScheduler` plan in `tests/unit/test_d36_tick.py:184` rather than by the default
-  scheduler. The branch is covered by a test that reaches it as the contract requires; future
-  scheduler semantics could revisit when a real `ROUTINE` producer is desired.
-- **Observation tie-break:** `TurnRunner.prepare` keys injected observation rows as
-  `obs:<uuid4>` (`turn.py:527`), and `_event_lines` breaks same-tick ties on that key. Rendering
-  is deterministic for a fixed snapshot and the e2e determinism path is green, but two same-tick
-  adapter rows for one agent in a live run could order by random UUID. Candidate for a later
-  cleanup/technical-debt entry, not a D36 acceptance failure.
-- **Renderer default `learned_tick`:** the renderer treats a missing `learned_tick` on a belief edge
-  as `0` (`context_builder.py:209`, pinned by
-  `test_missing_learned_tick_is_zero_and_edge_choice_is_deterministic`), while the Cypher filter
-  excludes null `learned_tick`. This is defence-in-depth only for manually supplied slices; the
-  product retrieval path remains authoritative.
-
----
-
-## 5. Verdict
-
-PASS — D36-T1…T6 and A1–A9 hold with `file:line`, tests that fail if the fix is removed, and
-independently reproduced command output from the recorded worktree. The renderer fails closed on a
-missing root and on edges to withheld nodes; Fact sections follow belief admission with
-`learn=`/`via=` provenance; `LOCATION` nodes are scoped by open `LOCATED_IN` at every hop in the
-Cypher filter (verified against real Neo4j 5.26); S2's snapshot is no wider than the reflecting
-agent's and no longer backfills evidence; a signal read error yields zero turns and records
-`signal_errors` while the `repository is None` harness default is pinned; activation state
-persists (`ASLEEP` gate live, forced wake at deadline) and adapter stimulus summaries reach only
-the involved agent's prompt with malformed rows guarded. Lint/format/mypy are clean, integration +
-concurrency are `74 passed`, unit/contract/e2e carry only the pre-existing D25 failure reproduced
-on `main`, `make audit` is `0 fail` on both worktree and `main`, and the mock benchmark re-stamp
-diff is limited to commit/wall-time plus the intended context-token change. Ready for the
-architect to request human merge approval; this verdict is not a merge command.
+PASS — the cleanup-D36 delta is docs-only (`docs/engineering/CLEANUP_ANSWERS.md`,
+`docs/engineering/TECH_DEBT.md`), maps to the cleaner-owned cleanup register/evidence, records three
+independently verified `candidate` TD entries (TD-034, TD-035, TD-036) without touching `src/**` or
+`tests/**`, introduces no behavioural, API, schema, dependency, generated-artefact, thesis or DOCX
+change, and is benchmark-neutral (`make audit` 0 fail, both bench rows "only docs/artefacts changed
+since"). Lint/format/mypy are clean; unit/contract/e2e is `426 passed, 1 failed` with only the
+pre-existing D25 generator-string failure, focused D36/renderer/determinism tests are `54 passed`,
+and the worktree is clean and was resolved per the contract. Ready for the architect to request
+human merge approval; this verdict is not a merge command.
 
 ## Blockers
 
@@ -153,4 +148,5 @@ None.
 
 ## Required remediation for this gate
 
-None.
+None (optional future register touch: correct TD-035's `tick_engine.py:115` to `:117` if the row is
+next edited).

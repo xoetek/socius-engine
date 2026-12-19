@@ -35,6 +35,9 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-031 | `src/socius_engine/orchestrator/synthesizer.py:316-317` | The second guard in private helper `_commit_outcome` (`if outcome is None and isinstance(result, WriteOutcome): outcome = result`) is unreachable: when `result` is a `WriteOutcome`, `getattr(result, "outcome", None)` is `None` (`WriteOutcome` has no `outcome` field), so `candidate = result` at `:313-314` and `outcome` is already set at `:315`. | merged D34 diff (`6c296ad`); `nl -ba src/socius_engine/orchestrator/synthesizer.py | sed -n '304,319p'`; `src/socius_engine/domain/writes.py:68-74`; D34 unit tests exercise the `TurnResult` path and `None` is handled at `:310-311` | low | **candidate** — not changed: dead conditional inside a private helper, behaviour-preserving to delete, but no source edit was approved in cleanup-D34; defer to the next code gate or an explicit cleanup approval |
 | TD-032 | `tests/unit/test_d41_decision_contract.py:1-13` | The new D41 test module header lists only the A1–A4 recovery classes (alias rename, type inference, wrapper unwrap, tone) and omits the T7 unsupported-verb guard and A8 turn-pipeline tests later in the same file; section comments at `:570,699` do name them, so the header is incomplete rather than false | merged D41 diff (`e3b646e`); `tests/unit/test_d41_decision_contract.py:1-13,570,699`; `rg -n '^# --' tests/unit/test_d41_decision_contract.py` | low (test docstring only, no runtime effect) | **candidate** — not changed: test-docstring-only edit would add a `tests/` diff to an otherwise docs-only cleanup; hand to the next code gate or an explicit cleanup approval |
 | TD-033 | `src/socius_engine/orchestrator/gatekeeper.py:169-171` | The final `raise NotImplementedError(...)` fallback in `to_validated_actions` is unreachable after D41-T7: all six `AgentDecision.action` union members are handled (`MoveTo`, `SpeakTo`, `WaitAction`, `BeginTask`, `CompleteTask`), and `InteractWith` now raises `TurnRejected(E_VERB_UNSUPPORTED)` for every verb outside `{TAKE, GIVE}` and returns for both supported verbs | merged D41 diff (`e3b646e`); `gatekeeper.py:84-171`; `domain/actions.py:55,88-90`; audit Round 71 notes `gatekeeper.py:1` extra `NotImplementedError` comment mention and calls this the unreachable fallback; `test_d41_decision_contract.py:586-695` covers all four unsupported verbs and both supported verbs | low (defensive fallback for a closed union; deleting/replacing it is a source/type change) | **candidate** — not changed: source edit outside approved cleanup scope; hand to the architect for a future code/type gate |
+| TD-034 | `src/socius_engine/orchestrator/context_builder.py:181-188` | `ContextBuilder._authorised` is now only called by `tests/unit/test_context_builder.py:241` (plus docs mentions); `build()` computes admission through `_admission_map` directly, so the static helper is a test-only thin wrapper around `_admission_map` | `rg -n '_authorised' src tests` finds the definition and one test call; merged D36 diff (`4e96f3f`) replaced the `build()` call with `_admission_map` | low | **candidate** — not deleted: the D36 contract/audit cite `_authorised` fail-closed and the D36 test pins it, so removing/renaming it is a source+test change needing explicit architect approval; hand to a future code gate |
+| TD-035 | `src/socius_engine/orchestrator/turn.py:527`, `src/socius_engine/orchestrator/tick_engine.py:115` | Injected adapter observations are keyed `obs:{event.event_id}` while `event_id` is `uuid4()`, and `_event_lines` breaks same-tick ties on that key, so two same-tick adapter rows for one agent can order by random UUID between live runs (fixed-snapshot e2e determinism is green) | audit Round 73 non-blocking observation; `turn.py:524-534`; `tick_engine.py:115`; `tests/e2e/test_determinism.py` | low–medium (prompt ordering/determinism, not isolation) | **candidate** — not changed: choosing a stable key (e.g. adapter row index) changes prompt ordering, so it belongs in a code gate |
+| TD-036 | `src/socius_engine/orchestrator/context_builder.py:209-210` | The renderer treats a missing `learned_tick` on a belief edge as `0`, while the Cypher filter requires `b.learned_tick <= $tick` (NULL fails), so a manually supplied slice can admit a belief the product retrieval path excludes | audit Round 73 non-blocking observation; `context_builder.py:209-210`; `ego_vis_d1.cypher` belief branch; `tests/unit/test_context_builder.py::test_missing_learned_tick_is_zero_and_edge_choice_is_deterministic` pins `0` | low (defence-in-depth only; product retrieval path authoritative) | **candidate** — not changed: the fallback is intentional and pinned by a D36 test; aligning with the Cypher rule or documenting it needs a code gate |
 
 Rules:
 
@@ -265,3 +268,30 @@ records the now-unreachable final `NotImplementedError` fallback in
 `gatekeeper.to_validated_actions` (`candidate`, source/type change for a future code gate).
 TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022/TD-030/TD-031 remain
 unchanged. `TASKS.md`/`BACKLOG.md`/`README.md` were not edited by the cleaner.
+
+---
+
+Last review: **cleanup of merged D36** on `chore/d36` (post-merge PASS, Round 73), branch based on
+the D36 merge `6832a01` (feature commit `4e96f3f`, evidence/stamp `687fa06`, audited at `687fa06`;
+current `main` is the merge record `2b67374`; `contains main=yes`). The merged D36 diff
+(`6832a01^1..6832a01`) implements knowledge isolation and tick correctness: fail-closed context
+admission and edge filtering plus belief-`via` provenance (`context_builder.py`), exclusive
+`LOCATION` branches in all three ego Cypher queries, S2's snapshot narrowed to `allowed_visibility=("PUBLIC",)`
+and `group_keys=()` with no evidence backfill (`synthesizer.py`), fail-closed signal reads and real
+persisted activation state (`activation.py`, `tick_engine.py`), adapter stimulus/target/location
+plumbing with malformed-row guards, involved-only observation rows in `TurnRunner.prepare`
+(`turn.py`), four new/updated test modules, mock summary re-stamps and feature evidence.
+Deterministic review: `ruff check` / `ruff format --check` clean (176 files), strict mypy clean (48
+source files), unit/contract/e2e `426 passed, 1 failed` with only the pre-existing D25
+tracked-table generator-string failure reproduced identically on `main`/D36 audit; targeted D36
+integration files environment-blocked locally by the testcontainers reaper loopback
+`PermissionError` (the Round-73 feature audit ran the same tree's 74 integration+concurrency
+tests green against real Neo4j 5.26); `make audit` `0 fail, 1 warn, 9 info` (DOCX checkout-mtime
+WARN only; both bench rows `only docs/artefacts changed since`); `git diff --check` clean.
+`vulture`/`deptry`/`pip-audit` are not installed in `.venv`; `rg` and AST/source inspection found no
+dead imports, unused new helpers, or stale comments introduced by D36. No cleanup deletion, refactor
+or behavioural change was applied. New in this review: TD-034 (`_authorised` is now test-only),
+TD-035 (random-UUID observation tie-break in prompt event ordering) and TD-036 (missing-`learned_tick`
+default differs from Cypher), all `candidate` pending a code gate. TD-005/TD-008/TD-009/TD-010/
+TD-011/TD-014/TD-015/TD-016/TD-017/TD-022/TD-030/TD-031/TD-032/TD-033 remain unchanged.
+`TASKS.md`/`BACKLOG.md`/`README.md` were not edited by the cleaner.
