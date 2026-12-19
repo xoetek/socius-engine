@@ -1272,9 +1272,11 @@ or "")`, dropping `summary`/`location` and raising outside the `try` on an empty
 with nodes, `PRAWDA` vs `PRZEKONANIA` by belief provenance with `via=/learn=/conf=`, S1 location/group
 scope as the contract decides, tests that a non-visible node/edge never reaches the prompt; (b) tick
 correctness: external-event ingest (guard empty `actor_id`, keep `summary`/`location`, wake the actor
-and targets), unsupported `INTERACT_WITH` verbs degrade to a validation rejection instead of aborting
-the tick, batched-branch guard, fill `stage_ms`/`conflicts`/`commit_tx_id`, invoke `on_tick_end`,
+and targets), batched-branch guard, fill `stage_ms`/`conflicts`/`commit_tx_id`, invoke `on_tick_end`,
 wire `expected_graph_version`, set `T7` `Item.owner_id`; one test per fix that fails if reverted.
+**Pulled forward:** the unsupported-`INTERACT_WITH`-verb guard (reject `OPEN|READ|USE|DESTROY` as a
+validation rejection instead of `NotImplementedError`) was moved into **D41-T7** when the D41-R1
+treatment arm aborted on it; D36 no longer carries it.
 **Prerequisite:** D34 merged (sequential gates). **Boundary:** orchestrator/context/validator plumbing
 + `graph/cypher/write` (`T7`); no activation, prompt, world-fixture or metric change; no new belief
 writes (D35); `deadline_ms` enforcement unscheduled.

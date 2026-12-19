@@ -157,6 +157,29 @@ files; the raw `trace.jsonl` stays gitignored. Record in `AUDIT_ANSWERS.md`: bot
 `model_resolved`, `ticks_completed`, and a side-by-side table of degraded turns, degraded-by-reason
 counts and repair-class counts from each `summary.json`.
 
+## D41-T7. Unsupported `INTERACT_WITH` verbs must never abort the run (D36 rider pulled forward)
+
+**Why this is in D41.** The D41-R1 treatment arm aborted at `gatekeeper.py:164`
+(`NotImplementedError: write mapping for 'INTERACT_WITH' lands in M5`): the schema and the prompt
+allow `OPEN|READ|USE|DESTROY`, only `TAKE`/`GIVE` have a write mapping, and D41-T1/T2 make
+previously-invalid `INTERACT_WITH` payloads valid so they reach `to_validated_actions`. The abort is
+a pre-existing D36 defect; it blocks D41's own provider evidence, so the rider is pulled into this
+gate (and removed from the D36 brief).
+
+**Contract.**
+- `SemanticValidator` rejects an `InteractWith` verb outside the supported set (`TAKE`, `GIVE`) as a
+  normal validation failure **inside the attempt loop**, with a new error code `E_VERB_UNSUPPORTED`
+  (`domain/errors.py`), `json_pointer=/action/verb` and a repair hint naming the supported verbs. The
+  turn keeps its normal repair budget: a repair returning `TAKE`/`GIVE` commits; if the verb survives
+  all attempts the turn degrades with `fallback_reason=E_VERB_UNSUPPORTED`.
+- `gatekeeper.to_validated_actions` replaces the `NotImplementedError` for non-`TAKE`/`GIVE` verbs
+  with `TurnRejected(ErrorCode.E_VERB_UNSUPPORTED)` as a defence-in-depth backstop (no model decision
+  may raise `NotImplementedError` out of the turn). Share one `SUPPORTED_INTERACT_VERBS` constant
+  between validator and gatekeeper; do **not** change the action schema, the verb literal or the
+  prompt.
+- `writer.py`'s `NotImplementedError` kinds (`promote_fact|retract_fact|create_task`) are **not** in
+  scope (no product path emits them; D36/D37 remain).
+
 ## Acceptance (binding)
 
 | # | Requirement | Evidence |
@@ -165,9 +188,11 @@ counts and repair-class counts from each `summary.json`.
 | A2 | Type inference only when unambiguous | unit tests for each single-shape case accepted with the right `type`; a two-shape payload still fails `E_UNKNOWN_ACTION`; empty/`duration_ticks` ⇒ `WAIT`; `inferred_type_histogram` counted |
 | A3 | Wrapper unwrap bounded | unit test `action: {"SPEAK_TO": {...}}` unwrapped and validated; two-key / unknown-key / non-object cases untouched |
 | A4 | `tone` tolerance | unit test: unknown tone → `"neutral"` + `tone_unknown`; canonical values pass; absent tone defaults; a non-`SPEAK_TO` action with stray `tone` is still dropped as today |
-| A5 | No regression | `ruff check` + `ruff format --check`; strict `mypy`; 381 unit/contract/e2e (sole failure the pre-existing D25 generator-string test, reproduced on `main`); integration/concurrency green (or BLOCKED with the exact error, CI verifier); `make audit` 0 fail; mock re-stamp only if the mock matrix actually changes (`socius bench` never degrades — record the diff or the zero diff) |
-| A6 | Provider pair shows the effect | both `summary.json` recorded at `dirty=false` with resolved model id; **treatment `B_d41` has 0 degraded turns attributable to the three normalised classes** (missing `dialogue`/target aliases, missing action `type`, invalid `tone`) and **strictly fewer degraded turns than `B_d41_base`**; the per-class table is in `AUDIT_ANSWERS.md`; the single-seed / single-provider caveat is stated (D17 remains parked) |
-| A7 | Scope boundary | only `src/socius_engine/orchestrator/turn.py` (normalisers; hint text unchanged), `src/socius_engine/domain/actions.py` (tone handling only if needed), `src/socius_engine/domain/decision.py` + `orchestrator/tick_engine.py` (telemetry fields only if needed), `tests/**`, `benchmarks/results/external/ab-armB-d41-base/summary.json`, `benchmarks/results/external/ab-armB-d41/summary.json`, optional mock summary re-stamp (`benchmarks/results/summary.{csv,json}`, `benchmarks/results/ablations/**`), `docs/engineering/AUDIT_ANSWERS.md`; **no** prompt/hint text change, no action type/verb added or removed, no change to `E_REF_UNKNOWN_NODE`/object-existence checks, no `MAX_ATTEMPTS`/budget/retry change, no provider/model change, no harness code change (`benchmarks/harness/**`), no `automation/**`, no `README.md`/`TASKS.md`/`BACKLOG.md` |
+| A5 | No regression | `ruff check` + `ruff format --check`; strict `mypy`; unit/contract/e2e green (sole failure the pre-existing D25 generator-string test, reproduced on `main`; record the passed count); integration/concurrency green (or BLOCKED with the exact error, CI verifier); `make audit` 0 fail; mock re-stamp only if the mock matrix actually changes (`socius bench` never degrades — record the diff or the zero diff) |
+| A6 | Recorded provider pair (both arms complete) | both `summary.json` recorded at `dirty=false` with `ticks_completed=80/80`, `reset_verified=true`, resolved model id, S2 off; **treatment `B_d41` has 0 rejections or degraded turns attributable to the three normalised classes** — no `E_SCHEMA_MISSING_FIELD` on `action.SPEAK_TO.dialogue`/`target_agent_id`/`action.INTERACT_WITH.target_object_id`, no `E_UNKNOWN_ACTION: unknown action type None`, no invalid-`tone` `E_SCHEMA_ENUM`; **multi-attempt (repair) turns ≤ the baseline's 8/25**; the per-class table for both arms and the `E_VERB_UNSUPPORTED` count (`B_d41` only) are in `AUDIT_ANSWERS.md`; if the sample emits none of the three classes the pair records that explicitly and the class fixes rest on A1–A4/A8 (no rate-reduction claim); the single-seed / single-provider caveat is stated (D17 remains parked) |
+| A7 | Unsupported `INTERACT_WITH` verbs never abort, and are repairable | unit tests: `OPEN`/`READ`/`USE`/`DESTROY` rejected inside the attempt loop with `E_VERB_UNSUPPORTED`, pointer `/action/verb`, hint naming `TAKE`/`GIVE`; a repair returning `TAKE`/`GIVE` commits; all-attempts-unsupported degrades with `fallback_reason=E_VERB_UNSUPPORTED`; a direct `to_validated_actions(InteractWith(verb="OPEN"))` raises `TurnRejected` (never `NotImplementedError`); the treatment arm completes 80/80 (A6) |
+| A8 | The three classes commit through the turn pipeline, not only the helper | a `TurnRunner`/`run_prepared` unit test per class (alias-only `SPEAK_TO`, typeless `INTERACT_WITH`/`SPEAK_TO`, invalid `tone`) with a stub inference returning that payload once: the turn commits on attempt 1 (`degraded=False`, no repair) and records the telemetry counter; each fails if the normaliser is removed |
+| A9 | Scope boundary | only `src/socius_engine/orchestrator/turn.py` (normalisers; hint text unchanged), `src/socius_engine/orchestrator/validators.py` + `gatekeeper.py` (D41-T7 guard only), `src/socius_engine/domain/{actions.py,errors.py}` (tone handling / `E_VERB_UNSUPPORTED` only), `src/socius_engine/domain/decision.py` + `orchestrator/tick_engine.py` (telemetry fields only if needed), `tests/**`, `benchmarks/results/external/ab-armB-d41-base/summary.json`, `benchmarks/results/external/ab-armB-d41/summary.json`, optional mock summary re-stamp (`benchmarks/results/summary.{csv,json}`, `benchmarks/results/ablations/**`), `docs/engineering/AUDIT_ANSWERS.md`; **no** prompt/hint text change, no action type/verb added or removed, no change to `E_REF_UNKNOWN_NODE`/object-existence checks, no `MAX_ATTEMPTS`/budget/retry change, no provider/model change, no harness code change (`benchmarks/harness/**`), no `automation/**`, no `README.md`/`TASKS.md`/`BACKLOG.md` |
 
 **BLOCKED, not FAIL, when:** the provider or the graph is unreachable from the role sandbox (record
 the exact error and do not edit code around it); no repo secret is ever printed or committed. If only
@@ -187,7 +212,9 @@ the explicit note that the pair is a single-seed sample, not a distribution clai
 
 ## Out of scope (explicit)
 
-- The slide-truth roadmap remainder — **D36** (knowledge isolation + tick riders), **D35** (subjective
+- The slide-truth roadmap remainder — **D36** (knowledge isolation + tick riders; the
+  unsupported-`INTERACT_WITH`-verb guard is pulled forward into D41-T7 and is no longer part of D36),
+  **D35** (subjective
   memory), **D38** (relations + S2 dispatch), **D39** (traits/needs), **D37** (CLI/batching/test gaps)
   — promoted one at a time after D41.
 - Prompt rewrite (`SYSTEM_PROMPT`, `_structured_hint`, the D20 repair message stay byte-identical);
@@ -196,9 +223,41 @@ the explicit note that the pair is a single-seed sample, not a distribution clai
   T1/T3.
 - Cleanup/dead-code work (TD-031 etc. stay in `TECH_DEBT.md`); no thesis/DOCX change.
 
+## Architect triage (D41-R1 BLOCKED, 2026-12-19)
+
+The implementer stopped `BLOCKED` (evidence commit `6b256a6`, implementation `af10044`, baseline arm
+recorded `5fd292a`): D41-T1–T4, tests, lint/mypy, integration/concurrency (68 passed via the
+out-of-repo loopback shim) and the mock re-stamp are complete; the `B_d41` treatment arm aborted at
+tick 16 with `NotImplementedError: write mapping for 'INTERACT_WITH' lands in M5` at
+`gatekeeper.py:164` (no `summary.json`), and the approval-queue request could not be written from the
+role sandbox (`EPERM` on `.runtime/approvals/D41.jsonl` — recorded in `AUDIT_ANSWERS.md`).
+
+**Decision: expand D41 scope minimally to pull the D36 unsupported-verb rider forward (D41-T7) and
+rerun the treatment arm.** Reasons: (1) the guard is required for D41's own provider evidence — a
+rerun without it is a coin flip because the model demonstrably emits non-`TAKE`/`GIVE`
+`INTERACT_WITH` verbs; (2) an allowed model action aborting the tick/run is a real product defect and
+the D36 brief already schedules exactly this fix ("unsupported `INTERACT_WITH` verbs degrade to a
+validation rejection instead of aborting the tick"); (3) the change is one bounded guard + one error
+code + tests, not a redesign. It is removed from the D36 brief so the two gates do not double-work.
+
+**A6 reconciled against the completed baseline (`B_d41_base`, `6a83139`, `dirty=false`, 80/80,
+`DeepSeek-V4.1-Flash`):** 25 turns, 24 committed, 1 degraded (`E_TASK_ILLEGAL_TRANSITION`, the
+settlement guard), 8 multi-attempt turns (3 `E_SCHEMA_TYPE` on
+`memory_proposals.0.evidence_event_id` invalid UUID, 4 `E_TRUNCATED`, 1 empty-response retry), **zero
+occurrences of the three normalised classes**. "Strictly fewer degraded turns than the baseline" is
+therefore variance-sensitive (the baseline's one degraded turn is a non-normalisable class), so A6 now
+requires the treatment to have zero rejections/degraded turns of the three normalised classes and a
+multi-attempt count not worse than the baseline's, with the class-zero and turn-pipeline proofs
+resting on A1–A4/A8; no rate-reduction claim is made if the sample emits none of the classes.
+
+**Still to do from the R1 handoff:** add D41-T7 + its unit tests (+ the A8 turn-pipeline tests);
+rerun `B_d41` on the clean implementation commit and commit the tracked `summary.json`; verify
+A1–A9; rewrite `AUDIT_ANSWERS.md` (`READY_FOR_AUDIT`). The stale `BLOCKED` handoff stays in the
+branch history (`6b256a6`).
+
 ## Definition of done
 
-A1–A7 hold; the normaliser changes are test-pinned and the provider pair shows the measured classes
+A1–A9 hold; the normaliser changes are test-pinned and the provider pair shows the measured classes
 zeroed in the treatment with fewer degraded turns; `make audit` 0 fail; the auditor's PASS is the only
 thing that closes D41.
 
