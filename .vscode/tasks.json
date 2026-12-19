@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d34-s2-reflection-identity"
+      "default": ".worktrees/d41-decision-contract"
     },
     {
       "id": "choreWorktree",

@@ -45,7 +45,7 @@ Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d41-decision-contract (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
 Lifecycle: feature
 ImplementerWrite: benchmarks/results
-Baseline: main `8411ca3` (D34 `749f5ee` + cleanup-D34 `9d1067c` merged; D41 contract commit)
+Baseline: main `bd4ffc0` (D41 contract commit; D34 `749f5ee` + cleanup-D34 `9d1067c` merged; probe evidence 2026-12-19 @ `cb4467b`)
 
 ---
 
