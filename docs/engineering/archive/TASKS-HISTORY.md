@@ -3418,7 +3418,11 @@ cross-platform predicate case (POSIX + Windows paths, plus negative cases) added
 `test-workflow.sh` case asserting the `unix://` and plain forms normalize identically. No product,
 benchmark, thesis, CI or contract change; stamps valid.
 
-**A6 post-merge CI check (RED again — 9/10).** GitHub Actions run **`50524046958`** on `fd5535e`
+**A6 post-merge CI check — CLOSED 2026-12-19 by D33.** Run `50527371115` on **`f5dbe87`** (D33
+merge) is **10/10 green**, including `workflow-scripts (windows-latest)`; recorded in the D33 merge
+record in `TASKS.md`. The red run below was 9/10 at merge time.
+
+**A6 post-merge CI check (RED at merge time — 9/10).** GitHub Actions run **`50524046958`** on `fd5535e`
 (<https://github.com/xoetek/socius-engine/actions/runs/50524046958>): green `lint`, `unit`, `typecheck`,
 `shellcheck`, `audit`, `integration`, `concurrency`, `workflow-scripts` ubuntu + macos; **red:
 `workflow-scripts (windows-latest)`**, step 8 `bash automation/tests/test-workflow.sh`, steps 9–11

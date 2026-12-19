@@ -4,14 +4,14 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`); **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — A7 verified run `50518359301` 10/10; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, macOS `DOCKER_HOST=unix://…`, relay retired; **D32** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`) — separator-portable socket assertions + TD-025 `unix://` strip; **A6 CI run `50524046958` was still 9/10 — `workflow-scripts (windows-latest)` fails at `bash automation/tests/test-workflow.sh` step 8 on a later, unidentified assertion → D33-T0**. D32's A6 stays RED until D33 lands. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D33 — workflow ergonomics + remaining Windows `test-workflow.sh` fix.** **D33 round labels:** `D33-R1`, `D33-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. D30 (D23 agency capability) stays queued in `BACKLOG.md` behind D33.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`); **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — A7 verified run `50518359301` 10/10; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, macOS `DOCKER_HOST=unix://…`, relay retired; **D32** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`) — separator-portable socket assertions + TD-025 `unix://` strip; **A6 CI run `50524046958` was still 9/10 — `workflow-scripts (windows-latest)` fails at `bash automation/tests/test-workflow.sh` step 8 on a later, unidentified assertion → D33-T0**. D32's A6 was **closed by D33**: run `50527371115` on `f5dbe87` is **10/10 green** (Windows `workflow-scripts` included). **D33** (Rounds 63 PARTIAL → 64 FAIL precondition → 65 PASS, merged `f5dbe87`) — Windows `test-workflow.sh` fix; conductor-side `main` sync; role scope delta vs `main`; `merge-gate` accepts `cleanup-<gate>`; offline `make` caches + node-dep warm; README row → architect; headless approval wording; per-branch loop state. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: cleanup-D33 — docs/dead-code cleanup of D33.** **D33 round labels:** `D33-R1`, `D33-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. No further feature gate is open; D30 (D23 agency capability) stays queued in `BACKLOG.md`.
 
 Gate: D33
-Worktree: .worktrees/d33-workflow-ergonomics
-Branch: feature/d33-workflow-ergonomics
+Worktree: .worktrees/chore-d33
+Branch: chore/d33
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d33-workflow-ergonomics (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
+Evidence root: .worktrees/chore-d33 (CLEANUP_ANSWERS.md, AUDIT_REPORT.md, TECH_DEBT.md)
+Lifecycle: cleanup
 Baseline: none — workflow/test-tooling gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 is queued in `BACKLOG.md`.
 
 ---
@@ -215,6 +215,52 @@ PASS is the only thing that closes D33.
 
 ---
 
+## D33 acceptance and merge record (architect, Rounds 63–65)
+
+**Auditor verdict.** Round 63 on `d097b89`: **PARTIAL** — A1–A5, A7, A8 PASS; A6 blocked on the
+architect-owned `TASKS.md` preamble (README row ownership) which the implementer cannot edit. Architect
+reconciled the preamble on `main` (`24826f4`). Round 64 on `7a173b9`: **FAIL** only on the
+`--require-main` precondition (`main` had moved to `24826f4`; the conductor-side sync from D33-T1 is
+not yet in the running loop's code). Architect synced `main` into the branch (`3b3ce05`), remediation
+`0843e3d` → Round 65 at `0843e3df9d8cbec1a3f4a77b771287db2a61b78c`: **PASS**, `Ready for merge: yes`,
+`Waiver: none`; branch tip `6be4161` adds only `AUDIT_REPORT.md`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxuscq47-870d`, approved by **human**,
+bound to `feature/d33-workflow-ergonomics@6be4161d5049f269a8e147372625411b01023fc6` ("y, and are there
+any fixes for the stale replaying notifications?"); `merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `f5dbe877c39ba6c2b2f6a7fe87028066871018ac`
+(`--no-ff` of `feature/d33-workflow-ergonomics` into `main`), pushed (`origin/main` `24826f4..f5dbe87`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d33-workflow-ergonomics^{tree}
+3ac0b1e3e50907faec445cdd431daf03abe7f227  (merge tree == audited branch tree)
+3ac0b1e3e50907faec445cdd431daf03abe7f227
+$ git diff --stat 0843e3d..f5dbe87
+docs/engineering/AUDIT_REPORT.md | 162 +++++-----  (audit artefact only)
+$ .venv/bin/python tools/audit_repo.py
+audit: 0 fail, 0 warn, 8 info
+```
+
+**What shipped.** `gate-loop.sh` conductor-side `main` sync before each role (`sync_main_before_role`:
+no-op/blocked-conflict/`--dry-run`/`main_sync` event); `check-role-scope.sh` excludes paths whose blob
+equals `main`'s (TD-019); `merge-gate.sh` derives `effective_gate=cleanup-<Gate:>` for `chore/*`
+branches (no `Gate:` rename); `Makefile` writable per-worktree cache defaults + `worktree.sh`
+offline-safe node-dep warm + WORKFLOW "CI-only verifications"; README milestone/status row owned by
+the architect (preamble + `check-role-scope.sh` + prompts + WORKFLOW); headless approvals emit
+`["acknowledge","deny"]`; per-branch loop state dirs; `test-workflow.sh` TD-025 assertion made
+Windows-portable (D33-T0) so the Windows job passes. No product/benchmark/DOCX/CI change.
+
+**A9 post-merge CI check (VERIFIED — 10/10).** GitHub Actions run **`50527371115`** on `f5dbe87`
+(<https://github.com/xoetek/socius-engine/actions/runs/50527371115>) — **10/10 jobs success**: `lint`,
+`unit`, `typecheck`, `shellcheck`, `audit`, `integration`, `concurrency`, and `workflow-scripts` on
+`ubuntu-latest`, `macos-latest` and **`windows-latest`**. This also closes D32's outstanding A6.
+
+**Post-merge cleanup.** `feature/d33-workflow-ergonomics` worktree and branch removed; cleanup
+worktree `chore-d33` (branch `chore/d33`) created. D23's unmerged branch retained.
+
+---
+
 ## Gate history index
 
 Full text (acceptance and merge records, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
@@ -247,7 +293,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D31 | cleanup Round 59 | accepted; merged `a2e1f02` — docs-only, benchmark-neutral | archive |
 | D32 D31 A8 remediation | Rounds 60–61 | accepted; merged `fd5535e` — socket assertions + TD-025; A6 RED again (run `50524046958` 9/10, Windows step 8) | archive |
 | cleanup-D32 | cleanup Round 62 | accepted; merged `fae4efb` — docs-only (TD-024/TD-025 done), benchmark-neutral | archive |
-| **D33 workflow ergonomics + Windows `test-workflow.sh` fix** | — | **active, this file** | — |
+| D33 workflow ergonomics + Windows `test-workflow.sh` fix | Rounds 63/64/65 | accepted; merged `f5dbe87` — conductor sync, scope delta, cleanup naming, offline caches, README owner, riders; **A9 10/10 green** run `50527371115` (closes D32 A6) | archive |
+| cleanup-D33 | — | in progress, this file | — |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
