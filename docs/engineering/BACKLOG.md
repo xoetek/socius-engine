@@ -98,7 +98,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | **D30** ship the D23 agency capability | T1 | extends | **QUEUED behind D32** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
 | — | **D33** workflow ergonomics (conductor main sync, scope delta, cleanup naming, offline deps) | T1 | neutral | **QUEUED — NEXT GATE after cleanup-D32** (human owner decision 2026-12-19: "Queue the workflow improvements as next gate"). Removes the TD-019/TD-023 friction that blocked or false-flagged 5 loops in the D29→D32 session; also TD-026 (stale-contract hazard) and the small items. |
 | — | ~~**D31** Docker daemon access without the TCP relay~~ | — | neutral | **CLOSED — A8 RED** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`). Sandbox side verified (macOS CI green on the kernel probe); `workflow-scripts (windows-latest)` failed on `bash automation/tests/test-workflow.sh` → D32 remediation. |
-| — | ~~**D32** D31 A8 remediation (Windows `test-workflow.sh`)~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D32). Separator-portable socket-path assertions, TD-025 `unix://` strip in `sandbox-config.mjs`, A6 10/10 CI on `main`. |
+| — | ~~**D32** D31 A8 remediation (Windows `test-workflow.sh`)~~ | — | neutral | **CLOSED — A6 RED again** (Rounds 60–61, merged `fd5535e`). Socket assertions + TD-025 landed; run `50524046958` is still 9/10 — Windows `test-workflow.sh` step 8 fails on a later assertion → folded into **D33** as T0. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
@@ -945,11 +945,16 @@ merge record. **Prerequisites:** cleanup-D31 merged (met: `a2e1f02`).
 
 ---
 
-## D33 — Workflow ergonomics: conductor `main` sync, scope delta, cleanup naming, offline deps — NEXT GATE (queued)
+## D33 — Workflow ergonomics + remaining Windows `test-workflow.sh` fix — PROMOTED (active)
 
-**Queued 2026-12-19 by human-owner decision** ("Queue the workflow improvements as next gate"), after
-the D29/D31/D32 session exposed the same structural mismatches repeatedly. It opens after
-`cleanup-D32` merges, ahead of D30.
+**Promoted 2026-12-19 — see `TASKS.md` §D33 (active);** the binding acceptance table is there. Queued
+by human-owner decision ("Queue the workflow improvements as next gate") after the D29/D31/D32
+session exposed the same structural mismatches repeatedly; opened after `cleanup-D32` merges, ahead
+of D30. **T0 (added at promotion):** the remaining `workflow-scripts (windows-latest)` failure in run
+`50524046958` — the D31 `allowUnixSockets` assertion is fixed by D32, so a later assertion in
+`automation/tests/test-workflow.sh` still fails; diagnose from the real output (owner runs
+`bash automation/tests/test-workflow.sh` on Windows or pastes the `FAIL ...` line) and make the
+script pass on all three OSes. The text below is the original queue entry for provenance.
 
 **Evidence from the session (each observed, not hypothetical):**
 

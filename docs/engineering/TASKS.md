@@ -4,14 +4,14 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29; **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — Windows `expand` path test + gate-watch seen-marking/busy coalescing; A7 verified: run `50518359301` 10/10 green; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, `DOCKER_HOST=unix://…` on macOS, relay retired; **A8 CI run `50521434284` was 9/10 — `workflow-scripts (windows-latest)` red → this gate (D32) is the remediation**. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D32 — D31 A8 remediation: Windows `workflow-scripts` green.** **D32 round labels:** `D32-R1`, `D32-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. D30 (D23 agency capability) stays queued in `BACKLOG.md` behind D32.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29; **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — Windows `expand` path test + gate-watch seen-marking/busy coalescing; A7 verified: run `50518359301` 10/10 green; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, `DOCKER_HOST=unix://…` on macOS, relay retired; **A8 CI run `50521434284` was 9/10 — `workflow-scripts (windows-latest)` red → D32 was the remediation**; **D32** (Round 60 FAIL on `--require-main` precondition, Round 61 PASS, merged `fd5535e`) — separator-portable socket assertions + TD-025 `unix://` strip; **A6 CI run `50524046958` is still 9/10 — `workflow-scripts (windows-latest)` fails again at `bash automation/tests/test-workflow.sh` step 8 (remaining assertion not yet identified; the architect cannot reach the log blob host)**. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: cleanup-D32 — docs/dead-code cleanup of D32.** **Next gate: D33 — workflow ergonomics + remaining Windows `test-workflow.sh` fix.** **D32 round labels:** `D32-R1`, `D32-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. D30 (D23 agency capability) stays queued in `BACKLOG.md` behind D33.
 
 Gate: D32
-Worktree: .worktrees/d32-a8-remediation
-Branch: feature/d32-a8-remediation
+Worktree: .worktrees/chore-d32
+Branch: chore/d32
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d32-a8-remediation (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
+Evidence root: .worktrees/chore-d32 (CLEANUP_ANSWERS.md, AUDIT_REPORT.md, TECH_DEBT.md)
+Lifecycle: cleanup
 Baseline: none — test/workflow-tooling gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 is queued in `BACKLOG.md`.
 
 ---
@@ -161,6 +161,59 @@ thing that closes D32.
 
 ---
 
+## D32 acceptance and merge record (architect, Rounds 60–61)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 60 on `020ea4b`: **FAIL**, but only on the mechanical
+`--require-main` precondition (`main` had moved to `c4e3203` after the branch's sync; A1–A5 all passed
+on the audited bytes). After the implementer/remediate synced `main` (`87816ee`, `6d3e345`) and the
+architect triaged a second TD-019 scope false positive (`skip-worktree` workaround cleared, on-disk
+`TASKS.md` restored, main synced `3cf780e`), Round 61 at `3cf780eed04ed0af6cb33e5c2b4ea5592fa15d1a`:
+**PASS**, `Ready for merge: yes`, `Waiver: none`; branch tip `3779183` adds only `AUDIT_REPORT.md`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxur78qy-46c0`, approved by **human**,
+bound to `feature/d32-a8-remediation@37791830f1b4e3c9cc4f1cba2fcd0a161adeec26` ("Y");
+`merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `fd5535ea9b8ebc3f3ffc018986dd59be85d1dc22`
+(`--no-ff` of `feature/d32-a8-remediation` into `main`), pushed (`origin/main` `7e66383..fd5535e`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d32-a8-remediation^{tree}
+2dfd881abdd5636107d7ff5b5dfb63cbaedb9459  (merge tree == audited branch tree)
+2dfd881abdd5636107d7ff5b5dfb63cbaedb9459
+$ git diff --stat 3cf780e..fd5535e
+docs/engineering/AUDIT_REPORT.md | 164 +++++-----  (audit artefact only)
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+17                                          (untouched)
+$ .venv/bin/python tools/audit_repo.py
+audit: 0 fail, 0 warn, 8 info
+```
+
+**What shipped.** `automation/tests/test-workflow.sh`: the D31 socket-path assertions normalize
+`\` → `/` before the suffix check and the drive-letter test accepts `C:/...`; a node-only
+cross-platform predicate case (POSIX + Windows paths, plus negative cases) added. TD-025:
+`automation/workflow/sandbox-config.mjs` strips a leading `unix://` in `add(item)`, with a
+`test-workflow.sh` case asserting the `unix://` and plain forms normalize identically. No product,
+benchmark, thesis, CI or contract change; stamps valid.
+
+**A6 post-merge CI check (RED again — 9/10).** GitHub Actions run **`50524046958`** on `fd5535e`
+(<https://github.com/xoetek/socius-engine/actions/runs/50524046958>): green `lint`, `unit`, `typecheck`,
+`shellcheck`, `audit`, `integration`, `concurrency`, `workflow-scripts` ubuntu + macos; **red:
+`workflow-scripts (windows-latest)`**, step 8 `bash automation/tests/test-workflow.sh`, steps 9–11
+skipped. The log download is blocked for the architect (GitHub redirects to
+`productionresultssa7.blob.core.windows.net`, proxy denies; `curl` -> `000`), and the check-run
+annotation only reports exit code 1, so the exact `FAIL ...` line is not yet identified. The prior
+known failure (`FAIL  D31 allowUnixSockets override missing or not resolved`) is fixed by this gate,
+so the remaining failure is a **later** assertion in the same script (the D31 host-resolution or D32
+`unix://` block are the candidates). Recorded honestly as RED; the fix is folded into **D33** as
+its T0 task.
+
+**Post-merge cleanup.** `feature/d32-a8-remediation` worktree and branch removed after the merge;
+cleanup worktree `chore-d32` (branch `chore/d32`) created for the docs/dead-code pass. D23's unmerged
+branch retained.
+
+---
+
 ## Gate history index
 
 Full text (acceptance and merge records, D31/cleanup-D31, D29/cleanup-D29, D28/cleanup-D28,
@@ -191,6 +244,8 @@ D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 | cleanup-D29 | cleanup Round 57 | accepted; merged `71d6ef2` — docs-only (TD-020/021 done, TD-022 candidate), benchmark-neutral | archive |
 | D31 Docker socket without the TCP relay | Round 58 | accepted; merged `05e2ed8` — Seatbelt Unix-socket allowlist, macOS `DOCKER_HOST=unix://…`, relay deleted, port 2375 dropped; **A8 RED** run `50521434284` 9/10 (Windows `test-workflow.sh`) | archive |
 | cleanup-D31 | cleanup Round 59 | accepted; merged `a2e1f02` — docs-only (TD-024/TD-025 candidates), benchmark-neutral | archive |
+| D32 D31 A8 remediation (Windows `test-workflow.sh`) | Rounds 60 (FAIL precondition), 61 (PASS) | accepted; merged `fd5535e` — separator-portable socket assertions, TD-025 `unix://` strip; A6 RED again (run `50524046958` 9/10, Windows step 8) | archive |
+| cleanup-D32 | — | in progress, this file | — |
 | **D32 D31 A8 remediation (Windows `workflow-scripts`)** | — | **active, this file** | — |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
