@@ -240,6 +240,36 @@ if (!deny.includes("benchmarks/evidence") || !deny.includes("docs/engineering/TA
   rmdir "$tmp/.worktrees/t1/world" "$tmp/.worktrees/t1/benchmarks/results/external" "$tmp/.worktrees/t1/benchmarks/results" "$tmp/.worktrees/t1/benchmarks" 2>/dev/null || true
   rm -f "$tmp/.runtime/TASKS.bak"
   pass "gate D23 scoped implementer writes: world/demo_v1.json + benchmarks/results allowed, others still denied"
+  # Gate-scoped exception: D27 may re-stamp benchmarks/results; world stays read-only.
+  cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.bak"
+  awk '{ if ($0 == "Gate: T1") print "Gate: D27"; else print }' "$tmp/.runtime/TASKS.bak" > "$tmp/docs/engineering/TASKS.md"
+  "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$tmp/.worktrees/t1" implementer >/dev/null || fail "D27 policy generation failed"
+  node -e '
+const fs = require("fs");
+const policy = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const deny = policy.filesystem.denyWrite || [];
+if (deny.includes("benchmarks/results")) process.exit(1);
+if (!deny.includes("world") || !deny.includes("benchmarks/evidence")) process.exit(1);
+' "$tmp/.worktrees/t1/.pi/local-sandbox.json" || fail "D27 policy should allow benchmarks/results but keep world denied"
+  mkdir -p "$tmp/.worktrees/t1/benchmarks/results/external"
+  printf '{}
+' > "$tmp/.worktrees/t1/benchmarks/results/external/d27-test.json"
+  (cd "$tmp/.worktrees/t1" && "$tmp/automation/workflow/check-role-scope.sh" implementer main >/dev/null 2>&1) || {
+    cp "$tmp/.runtime/TASKS.bak" "$tmp/docs/engineering/TASKS.md"
+    fail "check-role-scope should allow D27 benchmarks/results"
+  }
+  mkdir -p "$tmp/.worktrees/t1/world"
+  printf '{}
+' > "$tmp/.worktrees/t1/world/demo_v1.json"
+  if (cd "$tmp/.worktrees/t1" && "$tmp/automation/workflow/check-role-scope.sh" implementer main >/dev/null 2>&1); then
+    cp "$tmp/.runtime/TASKS.bak" "$tmp/docs/engineering/TASKS.md"
+    fail "check-role-scope should keep world denied for D27"
+  fi
+  cp "$tmp/.runtime/TASKS.bak" "$tmp/docs/engineering/TASKS.md"
+  rm -f "$tmp/.worktrees/t1/world/demo_v1.json" "$tmp/.worktrees/t1/benchmarks/results/external/d27-test.json" "$tmp/.worktrees/t1/.pi/local-sandbox.json"
+  rmdir "$tmp/.worktrees/t1/world" "$tmp/.worktrees/t1/benchmarks/results/external" "$tmp/.worktrees/t1/benchmarks/results" "$tmp/.worktrees/t1/benchmarks" 2>/dev/null || true
+  rm -f "$tmp/.runtime/TASKS.bak"
+  pass "gate D27 scoped implementer writes: benchmarks/results allowed, world still denied"
   pass "role-specific sandbox policies: deny contract/source writes + fail-closed proxy network"
 fi
 # --- kernel-sandbox guard: refuses unknown OS, allows explicit override ----

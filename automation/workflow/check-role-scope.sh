@@ -67,14 +67,14 @@ while IFS= read -r file; do
     implementer)
       # Never edit the contract/evidence files, benchmark artefacts, world or DOCX.
       # The active gate contract may explicitly require named fixture/evidence paths
-      # (D23: T1 edits world/demo_v1.json; T4/A10 write benchmarks/results evidence).
+      # (D23: T1 edits world/demo_v1.json; D23/D27: benchmarks/results evidence/re-stamp).
       case "$file" in
         docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/TECH_DEBT.md)
           bad=1 ;;
         docs/thesis/*.docx|docs/*.docx)
           bad=1 ;;
         benchmarks/results/*)
-          if [[ "$active_gate" == "D23" ]]; then :; else bad=1; fi
+          if [[ "$active_gate" == "D23" || "$active_gate" == "D27" ]]; then :; else bad=1; fi
           ;;
         benchmarks/evidence/*)
           bad=1 ;;

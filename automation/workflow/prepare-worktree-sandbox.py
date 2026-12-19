@@ -115,6 +115,10 @@ def role_deny_write(role: str, gate: str) -> list[str]:
         # external benchmark evidence under benchmarks/results; keep these writable for
         # this gate only (other gates keep the stricter deny list).
         deny = [entry for entry in deny if entry not in ("world", "benchmarks/results")]
+    elif role == "implementer" and gate == "D27":
+        # D27 T3 requires re-stamping benchmarks/results/{summary,ablations}/summary.{csv,json};
+        # world stays read-only for this gate.
+        deny = [entry for entry in deny if entry != "benchmarks/results"]
     return deny
 
 

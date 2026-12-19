@@ -634,7 +634,7 @@ Rules:
    disjoint and they operate in separate worktrees. Otherwise run them sequentially.
 2. Domain subagents may edit only their directory and its tests. They must not touch `TASKS.md`,
    `AUDIT_REPORT.md`, `BACKLOG.md`, generated benchmarks, or the DOCX unless the active gate contract
-   explicitly names a required path (D23: `world/demo_v1.json` and `benchmarks/results/...`); the
+   explicitly names a required path (D23: `world/demo_v1.json` + `benchmarks/results/...`; D27: `benchmarks/results/...` only); the
    gate-scoped exception is enforced by the generated sandbox policy and `check-role-scope.sh`.
 3. A domain subagent that needs a cross-domain change reports it to the implementer; it does not
    “helpfully” edit another domain.
