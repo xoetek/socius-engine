@@ -5,7 +5,104 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-19, `main` @ `a4780e8` (D41 `e3b646e` + cleanup-D41 `06bdf2e` included)
+## Latest survey — 2026-12-19, `main` @ `1c5cb86` (D36 `6832a01` + cleanup-D36 `a02cc5c` merged)
+
+Scope: read-only pass focused on **D35** (subjective memory: belief/perception write surface +
+witnesses): `domain/{actions,decision,writes,predicates,invariants}.py`,
+`orchestrator/{gatekeeper,synthesizer,context_builder,executor,turn,tick_engine,validators,consistency}.py`,
+`graph/{writer,retriever,queries,seed}.py`, all cited `graph/cypher/**`, plus the covering tests.
+Files outside that focus carry their `a4780e8` status. No file was modified.
+
+### Top findings (D35 focus)
+
+1. **`memory_proposals` is a live schema surface with no writer.** It is in the S1 JSON schema
+   (`turn.py:815`), validated at `domain/decision.py:240,249-258`, string-scanned for Cypher tokens
+   (`validators.py:109-112,262`) — and **silently dropped**: `gatekeeper.to_validated_actions`
+   (`gatekeeper.py:80-171`) has no branch for it and never raises. The model can believe it wrote
+   memory; nothing is written, rejected or counted.
+   `MemoryProposal.kind` (`domain/actions.py:94-98`) has `BELIEF|OBSERVATION` (S1) and `TRUTH_FACT`
+   (refused for S1 at `decision.py:252-255`, for S2 at `synthesizer.py:82-83`);
+   `predicate` (`actions.py:105`) allows `KNOWS_ABOUT|FEELS_ABOUT|OWNS|WITNESSED|AT_LOCATION` — 4 of 5
+   have no edge type or template anywhere. `evidence_event_id` is typed `UUID | None`
+   (`actions.py:109`) and the D41 provider arms recorded **real rejections** there
+   (`ab-armB-d41/summary.json:122` ×2, `ab-armB-d41-base/summary.json:104` ×3 —
+   `Input should be a valid UUID … [memory_proposals.0.evidence_event_id]`, the model sent `f_…` keys).
+2. **Belief edges are write-once at seed.** `KNOWS_ABOUT` only at `graph/seed.py:414-430`
+   (`learned_tick=0`, `stance='believe'`, `origin='world_init'`); `PERCEIVED` is created nowhere in
+   `src/`; no write template emits either edge except the unwired `T3_assert_fact.cypher:17`.
+   So `C11`/`C13` (`checks/C11_knowledge_temporal.cypher:3-4`, `C13_belief_integrity.cypher:2-3`) and
+   `INV-09`/`INV-14` (`invariants.py:71-76,101-106`) are exercised only by seed data today.
+3. **After D36 the renderer is ready and fail-closed — with one asymmetry to decide.**
+   `_admission_map` (`context_builder.py:190-237`) classifies every node with a reason; edges are
+   filtered to authorised endpoints (`:105-108`); provenance emits `learn=`/`via=` (`:334-336`).
+   But `PUBLIC` is admitted at `:227-229` **before** the belief branch, so a belief edge to a
+   `PUBLIC` fact never renders as `PRZEKONANIA`/`via=KNOWS_ABOUT` — only non-PUBLIC nodes show belief
+   provenance. The belief map also picks exactly **one** edge by lowest `(learned_tick, type)`
+   (`:204-215`), so an agent cannot hold both "saw" and "heard" provenance for one node.
+4. **Witness scoping does not exist.** `T2_speak.cypher:7` writes `visibility='PUBLIC'`, participants =
+   speaker + single named target (`:10-13`; `gatekeeper.py:95-105` passes exactly one), no
+   `OCCURRED_AT` edge, no `PERCEIVED`/`PARTICIPATED_IN{role:'witness'}` for co-located listeners.
+   `recent_events.cypher:2-5` is participant-scoped, but `context_builder.build` also merges Event
+   nodes from the slice (`:137-150`) — and the Event gate `visibility IN $allowed_visibility OR
+   PARTICIPATED_IN|PERCEIVED` (`ego_vis_d1:25-26`) means **the moment a witness edge or `OCCURRED_AT`
+   is added, a PUBLIC speech Event becomes reachable by anyone who can traverse to it** unless that
+   clause is tightened in the same change.
+5. **`assert_fact` is registered-but-unreachable and broken as-is.** In `WriteActionKind`
+   (`writes.py:26`), `TEMPLATE_BY_KIND` (`writer.py:36`) and `_LEASE_GUARDED` (`:62`), but no
+   gatekeeper producer, no `_VERSION_GUARDED`/`_GUARD_BY_KIND` entry, and `_params` (`:238-272`) binds
+   **none** of `T3_assert_fact.cypher`'s ~17 required parameters → a hand-built action fails with
+   `ParameterMissing`. `T3` also violates **C12** (its Event has no `visibility`,
+   `T3_assert_fact.cypher:20-23`) and creates no `Contradiction`/`CONFLICTS_WITH` (**INV-15**;
+   `invariants.py:107-112` describes code that does not exist). `promote_fact`/`retract_fact`/
+   `create_task` are declared with no template (`writer.py:208-212` raises `NotImplementedError`).
+6. **S2 post-D36 is narrowed.** `synthesizer.py:191-192` `allowed_visibility=("PUBLIC",)`,
+   `group_keys=()`, no evidence backfill (`:216-223`), still collapses to
+   `ValidatedAction(kind="reflect")` → `T9_idle` (`:334-336`, `writer.py:35`).
+7. **D36-T6 observation plumbing is prompt-only.** Adapter rows → `ObservationEvent`
+   (`tick_engine.py:106-131`) → queue freeze → per-agent filter (`turn.py:521-534`) → `ZDARZ` lines.
+   Nothing writes graph state; committed `SPEAK` never re-enters the queue (parked as D36-a).
+8. **New-write-kind blast radius.** `domain/writes.py:23-38` Literal, `writer.TEMPLATE_BY_KIND:30-42`,
+   `_VERSION_GUARDED:45-56`, `_LEASE_GUARDED:59-66`, `_GUARD_BY_KIND:68-75`, `_params` optional tuple
+   `:252-264`, `gatekeeper.to_validated_actions`/`validated_actions_for`; an unknown kind raises
+   `NotImplementedError` (`writer.py:208-212`) — **not `TurnRejected`** — so a mapping gap aborts a
+   turn/run (the hazard class D41-T7 closed for verbs). Residual `NotImplementedError` at
+   `gatekeeper.py:169-171` is unreachable today but remains an untyped escape hatch.
+
+### Coverage map for the D35 areas
+
+- Memory proposals: `tests/unit/test_decision.py:75-90,92-102` (truth-fact refusal/evidence);
+  **nothing asserts a proposal is written**; `tests/unit/test_d23_settlement.py:265-278` pins the
+  exact `AgentDecision.model_fields` set and `:281-285` pins `MoveTo` → `["move"]`.
+- Belief/provenance: `tests/unit/test_context_builder.py:340-363,365-383,385-400,227-271`;
+  `tests/unit/test_x2_closeout.py:280-328`; `tests/unit/test_serializer.py:77,89-129`;
+  `tests/integration/test_retrieval.py:50-52`; `tests/integration/test_d36_location.py:26,67-70,114`;
+  `tests/integration/test_d36_s2_acl.py:36-37,65`.
+- S2: `tests/unit/test_synthesizer.py:227-257,259-287,183-221,62-72`;
+  `tests/unit/test_d34_s2_reflection.py:77-258`.
+- T3/`assert_fact`: only `tests/unit/test_d25_measurement.py:599-603` ("no action maps to
+  `assert_fact`"); **no test touches `T3_assert_fact.cypher`** (C12/INV-15 regressions would not be
+  caught). Witness-scoped speech: **no test** references `PARTICIPATED_IN`; `tests/integration/test_writer.py`
+  covers only `idle`/stale-version.
+- Registry guards: `tests/unit/test_queries.py:19-23` (subset assertion, 14 checks), `tests/unit/test_writes.py:25-27`.
+
+### Triage (decided in this pass)
+
+- **D35** (subjective memory: belief/perception write surface + witnesses) is the next roadmap gate
+  and absorbs findings 1–5, 7–8. Open owner decisions are flagged in `TASKS.md` at promotion: the
+  `memory_proposals` output contract (`evidence_event_id` as graph key vs UUID; which predicates map
+  to an edge vs explicit refusal), belief provenance on `PUBLIC` nodes, and `assert_fact` (implement
+  vs explicitly reject).
+- **Cleanup candidates for `TECH_DEBT.md` (cleaner-owned), not authorized here:** `gatekeeper.py:8-9`
+  and `:169-171` stale M5 docstrings; `writer.py:209-211` stale M3 docstring;
+  `domain/invariants.py:32,110` describing T3/INV-15 behaviour that no code implements;
+  `domain/decision.py:403-419,107-113,118-125,193-223` `System2Reflection`/`TaskProposal`/
+  `RelationshipDelta`/`AgentContext` never instantiated outside tests; `domain/writes.py:27,28,30`
+  declared-without-template kinds; `domain/models.py:202-213` `Contradiction` with no write path.
+- `SECRET` visibility is ACL-dead: no Cypher or `_admission_map` branch handles `"SECRET"`
+  (`ego_vis_d1:14-17`, `context_builder.py:219-236`) — such a node is visible only through a root
+  belief/perception edge. Do not assume `SECRET` means "owner-only"; recorded for D35 scoping.
+
+## Previous survey — 2026-12-19, `main` @ `a4780e8` (D41 `e3b646e` + cleanup-D41 `06bdf2e` included)
 
 Scope: all 76 `.py` files under `src/socius_engine/**` (11 003 LOC), read-only, plus `tests/**`,
 `graph/cypher/**`, CLI entrypoints, `benchmarks/harness/**`. `src/` and `tests/` are unchanged since
