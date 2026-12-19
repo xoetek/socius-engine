@@ -106,7 +106,7 @@ class MemoryProposal(BaseModel):
     target_id: NonEmpty
     statement: str = Field(max_length=400)
     confidence: float = Field(ge=0, le=1)
-    evidence_event_id: UUID | None = None
+    evidence_event_id: NonEmpty | None = None
 
     @model_validator(mode="after")
     def _truth(self) -> MemoryProposal:

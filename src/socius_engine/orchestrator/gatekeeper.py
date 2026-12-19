@@ -1,9 +1,14 @@
 """TransactionGatekeeper — sole write path (WF_01), optimistic retry + conflict policy (B §4.3, §7).
 
-M3 wires the deterministic subset: the gatekeeper reduces a validated ``AgentDecision`` into a
-``ValidatedTurn`` (resolved handles, ``expected_version`` from the snapshot's lock tokens) and
-commits it through :class:`Writer` with at most one re-read/regeneration on an optimistic
-conflict. Memory/belief proposals and System 2 truth facts land in M5.
+The gatekeeper reduces a validated ``AgentDecision`` into a ``ValidatedTurn`` (resolved handles,
+``expected_version`` from the snapshot's lock tokens) and commits it through :class:`Writer`
+with at most one re-read/regeneration on an optimistic conflict.
+
+D35: valid ``memory_proposals`` (``BELIEF``/``OBSERVATION`` + ``KNOWS_ABOUT`` with a snapshot
+Event/Fact ``evidence_event_id``) map to ``knows_about`` belief writes (``KNOWS_ABOUT`` edges,
+no Fact/Event); invalid proposals are refused with a typed ``TurnRejected``. ``TRUTH_FACT``
+stays refused, ``assert_fact`` and other template-less kinds are refused typed
+(``E_UNSUPPORTED_KIND``), and System 2 only produces a ``reflect`` Event.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ from ..domain import (
     ConflictPolicy,
     ErrorCode,
     InteractWith,
+    MemoryProposalKind,
     MoveTo,
     SpeakTo,
     TurnRejected,
@@ -31,7 +37,7 @@ from ..domain import (
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..graph.writer import Writer
-from .validators import SUPPORTED_INTERACT_VERBS
+from .validators import SUPPORTED_INTERACT_VERBS, memory_proposal_rejection
 
 __all__ = [
     "S1_LEASE_OWNER",
@@ -80,7 +86,34 @@ def strip_handle(handle: str) -> str:
 def to_validated_actions(
     decision: AgentDecision, *, ctx: GraphContext | None = None
 ) -> tuple[ValidatedAction, ...]:
-    """Map a validated ``AgentDecision`` onto whitelisted write actions (B §7)."""
+    """Map a validated ``AgentDecision`` onto whitelisted write actions (B §7).
+
+    The base action mapping comes first; every valid ``memory_proposals`` entry appends one
+    ``knows_about`` belief write in proposal order (D35-T1). An invalid proposal is refused with
+    a typed ``TurnRejected`` and never silently dropped.
+    """
+    actions = list(_base_actions(decision, ctx))
+    for index, proposal in enumerate(decision.memory_proposals):
+        rejection = memory_proposal_rejection(proposal, ctx, index=index)
+        if rejection is not None:
+            raise TurnRejected(rejection[0])
+        stance = "believe" if proposal.kind == MemoryProposalKind.BELIEF else "observation"
+        actions.append(
+            ValidatedAction(
+                kind="knows_about",
+                params={
+                    "target_key": proposal.target_id,
+                    "source": "llm",
+                    "confidence": proposal.confidence,
+                    "stance": stance,
+                },
+            )
+        )
+    return tuple(actions)
+
+
+def _base_actions(decision: AgentDecision, ctx: GraphContext | None) -> tuple[ValidatedAction, ...]:
+    """Map the decision's single action onto its whitelisted write action(s)."""
     action = decision.action
 
     if isinstance(action, MoveTo):
@@ -166,9 +199,9 @@ def to_validated_actions(
                 },
             ),
         )
-    raise NotImplementedError(
-        f"write mapping for {action.type!r} lands in M5 (memory/interact subset)"
-    )
+    # D35-T3: residual unsupported mappings are typed rejections (run continues), never an
+    # escaping NotImplementedError.
+    raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
 
 
 def _current_location(ctx: GraphContext | None, agent_key: str) -> str | None:

@@ -80,7 +80,7 @@ def test_llm_cannot_propose_truth_fact():
         target_id="i_noz",
         statement="x",
         confidence=0.5,
-        evidence_event_id=uuid4(),
+        evidence_event_id="e_1",
     )
     with pytest.raises(ValidationError):
         _decision(
