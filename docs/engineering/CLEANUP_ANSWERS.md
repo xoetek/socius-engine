@@ -7,7 +7,7 @@ Gate: cleanup-D29
 Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d29
 Branch: chore/d29
-Cleanup commit: __CLEANUP_COMMIT__
+Cleanup commit: 525e5a55e7d0acf1182b9d1bb1b6ea44cdb6b284
 Main merge: 9fd0c0d (merged main 02f5c81; contains main=yes)
 Verdict: READY
 Benchmark: neutral — no re-stamp
@@ -117,7 +117,7 @@ Docker-relay-blocked as recorded by the D29 audit; this cleanup changes no Pytho
 ## Handoff
 
 CLEANUP READY — docs-only benchmark-neutral cleanup on synced `main` (`9fd0c0d` contains `02f5c81`),
-cleanup commit `__CLEANUP_COMMIT__` (this evidence update records the SHA). No cleanup deletion or
+cleanup commit `525e5a55e7d0acf1182b9d1bb1b6ea44cdb6b284` (this evidence update records the SHA). No cleanup deletion or
 refactor was applied; TD-020/TD-021 are done via merged D29, TD-022 records the pre-existing
 always-true `action !== "wait"` condition as candidate, and TD-014/TD-015/TD-017 remain unchanged
 candidates. No waiver or re-stamp is needed. Auditor can proceed with `/audit-cleanup`.
