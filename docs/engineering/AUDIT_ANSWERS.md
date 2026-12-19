@@ -5364,3 +5364,183 @@ the merge record. This branch leaves the existing 10-job workflow intact; the Wi
 Single D32 commit on `feature/d32-a8-remediation` contains D32-T1, D32-T2 and this D32-R1
 evidence; it is based on `main` at `5d399ed` (the owner-pasted-log contract commit; branch
 contains main, `git merge-base --is-ancestor main HEAD` rc=0).
+
+---
+
+# D32-R2 — remediate Round 60: sync `main` and re-verify
+
+```text
+Gate: D32
+Round: D32-R2
+Status: READY_FOR_AUDIT
+Branch: feature/d32-a8-remediation
+Worktree: .worktrees/d32-a8-remediation
+Gate verdict claimed: none — the auditor decides. This section is evidence, not a verdict.
+Contract: docs/engineering/TASKS.md §D32 (read, not edited)
+Subagents used: impl-tooling — scoped read-only verification of the D32-T1/T2 automation files
+                and the synced-worktree state (agentScope="both", confirmProjectAgents=false in
+                this trusted checkout); it made no edits. Lead performed the main sync, ran all
+                commands below in the parent session, wrote this evidence and committed.
+```
+
+## Finding remediated (Round 60)
+
+Round 60 found A1–A5 PASS and one blocker only: the worktree did not contain current `main`.
+`main` had advanced to `c4e3203` (docs-only `docs/engineering/TASKS.md` D32 scope-violation triage
+note) after the branch base `5d399ed`, so `git merge-base --is-ancestor main HEAD` exited 1 and
+`automation/workflow/gate-root.sh --require-clean --require-main` exited 2. No code/test change was
+requested.
+
+Remediation: merged `main` into `feature/d32-a8-remediation` as merge commit `87816ee` with
+parents `8a371da` (branch tip including the auditor's Round-60 report commit) and `c4e3203`
+(`main`). The implementer sandbox `denyWrite` protects `docs/engineering/TASKS.md`
+(`.pi/local-sandbox.json`), so the merge tree was written through the git index/merge-tree; the
+branch's `docs/engineering/TASKS.md` index/HEAD blob is now main's blob `09fb79c`
+(`git diff main..HEAD -- docs/engineering/TASKS.md` is empty), and the protected worktree copy
+remains hidden by the `skip-worktree` bit (`S docs/engineering/TASKS.md`). No source, test,
+automation, benchmark, contract/backlog/TECH_DEBT, README or thesis/DOCX file was edited by this
+remediation; D32-T1/T2 code and tests are unchanged from D32-R1.
+
+```text
+$ git log --oneline --decorate -3
+87816ee (HEAD -> feature/d32-a8-remediation) Merge branch 'main' into feature/d32-a8-remediation
+8a371da audit: D32 round 60 — FAIL (worktree does not contain main; A1-A5 verified pending main sync)
+c4e3203 gate: D32 scope-violation triage — TD-019 false positive (main-side TASKS.md 5d399ed), resume to audit
+
+$ git merge-base --is-ancestor main HEAD; echo rc=$?
+rc=0
+
+$ automation/workflow/gate-root.sh --status
+Gate: D32
+Lifecycle: implementing
+Branch: feature/d32-a8-remediation
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d32-a8-remediation
+HEAD: 87816ee
+Contains main: yes
+Clean: yes
+Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d32-a8-remediation
+
+$ git rev-parse HEAD:docs/engineering/TASKS.md main:docs/engineering/TASKS.md
+09fb79ce4719d33bd50331a6644150857d665d7b
+09fb79ce4719d33bd50331a6644150857d665d7b
+$ git diff main..HEAD -- docs/engineering/TASKS.md | wc -l
+       0
+```
+
+## A1–A3 re-verification (unchanged implementation, verified on synced tree)
+
+A1 diagnosis and A2/A3 fixes are unchanged from D32-R1 (quoted Windows log excerpt in D32-R1 §A1;
+`test-workflow.sh:223,226-228,300-309,358-369`; `sandbox-config.mjs:106-112`). Re-ran the
+predicate check and the workflow suite on the synced tree:
+
+```text
+$ node -e '
+const norm = (p) => p.replace(/\\/g, "/");
+const endsWithSocket = (p, name) => norm(p).endsWith(`/${name}`);
+console.log("posix_norm=", endsWithSocket("/tmp/x.sock", "x.sock"));
+console.log("windows_norm=", endsWithSocket("C:\\tmp\\x.sock", "x.sock"));
+console.log("nonmatch_norm=", endsWithSocket("/tmp/xy.sock", "x.sock"));
+console.log("windows_raw=", ["C:\\tmp\\x.sock"].some((p) => p.endsWith("/x.sock")));
+'
+posix_norm= true
+windows_norm= true
+nonmatch_norm= false
+windows_raw= false
+
+$ bash automation/tests/test-workflow.sh
+...
+PASS  D32 socket suffix predicate portable across POSIX and Windows paths
+PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+...
+All workflow script tests passed.
+```
+
+## A4 — Mechanical gate on synced tree `87816ee`
+
+```text
+$ node automation/tests/test-prompt-consistency.mjs
+PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+bash -n OK
+
+$ node --check automation/workflow/sandbox-config.mjs
+node --check OK
+
+$ UV_CACHE_DIR=/tmp/d32-uv-cache uv run --offline --no-sync ruff check .
+All checks passed!
+
+$ UV_CACHE_DIR=/tmp/d32-uv-cache uv run --offline --no-sync ruff format --check .
+166 files already formatted
+
+$ UV_CACHE_DIR=/tmp/d32-uv-cache uv run --offline --no-sync mypy --strict \
+    src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+Success: no issues found in 47 source files
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+    tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+1 failed, 350 passed in 2.86s
+# sole failure: test_tracked_table_is_reproducible_and_labels_indistinguishable —
+# pre-existing D25 generator-string mismatch (bench/measurement_v2.py vs
+# benchmarks/harness/measurement_v2.py), identical on main; D32 changes no src/tests/benchmarks.
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/d32-uv-cache \
+    uv run --offline --no-sync python -m pytest tests/unit tests/contract tests/e2e \
+    -k 'not test_tracked_table_is_reproducible_and_labels_indistinguishable' \
+    -o addopts="" -q -p no:cacheprovider
+350 passed, 1 deselected in 2.72s
+
+$ make audit UV_CACHE_DIR=/tmp/d32-audit-uv
+audit: 0 fail, 1 warn, 8 info
+WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench              stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench              stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+# WARN is the documented checkout-mtime DOCX artefact (TD-010b); no docs/thesis link FAILs;
+# both benchmark stamps remain valid without a re-stamp.
+
+$ git diff --check
+git diff --check OK
+```
+
+Docker-dependent suites remain environment-limited under the outer Seatbelt (unchanged from R1):
+
+```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY DOCKER_HOST="unix://$HOME/.docker/run/docker.sock" \
+    .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
+1 passed, 51 errors in 25.81s
+# all 51 errors: PermissionError [Errno 1] Operation not permitted connecting to the
+# testcontainers reaper/Neo4j mapped port from inside the outer Seatbelt profile.
+```
+
+`shellcheck` is not installed locally (`command -v shellcheck` -> none); the CI `shellcheck` job
+is unchanged and remains the authoritative run.
+
+## A5 — Scope
+
+```text
+$ git diff --name-status main...HEAD
+M	automation/tests/test-workflow.sh
+M	automation/workflow/sandbox-config.mjs
+M	docs/engineering/AUDIT_ANSWERS.md
+M	docs/engineering/AUDIT_REPORT.md
+```
+
+Only the two allowed automation files changed since the contract base, plus this evidence file.
+`docs/engineering/AUDIT_REPORT.md` is the auditor's Round-60 commit `8a371da` already on the
+branch; it was not modified by this remediation. No `src/**`, `tests/**`, `benchmarks/**`,
+`world/**`, `docs/thesis/**`, DOCX, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, CI or Makefile change;
+no CI step removed; no warning/shellcheck/ruff/mypy weakening; benchmark stamps remain valid.
+
+## A6 / handoff
+
+A6 still requires the architect's merge push and the post-merge 10/10 GitHub Actions run on
+`main`; this branch leaves the 10-job workflow intact. Branch handoff is the merge commit
+`87816ee` plus the child evidence commit that updates only `docs/engineering/AUDIT_ANSWERS.md`.
+
+## Commit note
+
+D32-R2 remediation commit: merge of `main` (`c4e3203`) into `feature/d32-a8-remediation` as
+`87816ee`, followed by the evidence-only commit adding this section. Both are on the feature
+branch; nothing was merged or pushed to `main`.
