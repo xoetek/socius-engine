@@ -832,7 +832,8 @@ fail on the old behaviour.
 
 ## D30 — Ship the D23 agency capability (payment channel + settlement + handle parity) — queued
 
-**Queued 2026-12-19 by human-owner decision, immediately behind D29.** Human owner: D23 added and
+**Queued 2026-12-19 by human-owner decision, immediately behind D29; now behind D31** (owner decision
+2026-12-19, same day: the relay change is promoted as the next gate after cleanup-D29). Human owner: D23 added and
 tested the ability that should be implemented anyway — more agency of agents over the simulation —
 independent of D23's negative measured outcome on the prompt arm. D23's own contract closed with A15
 `merge nothing`; the capability therefore ships under its own gate (the auditor noted this needs a
@@ -850,6 +851,60 @@ shipped tree with tests; the single prompt clause is the only prompt change; mec
 D23's negative result remains recorded verbatim; no claim that the model now pays. **Boundary:** no new
 actions/verbs/fields/error codes, no economy expansion, no salience/`DEPENDS_ON` change, no
 temperature/sampling experiment (D26).
+
+---
+
+## D31 — Docker daemon access without the TCP relay (macOS Seatbelt) — NEXT GATE (queued)
+
+**Promoted as the next gate by human-owner decision 2026-12-19** (at the D29 merge boundary: "add the
+relay change as next gate"). It opens after `cleanup-D29` merges, ahead of D30. The contract is written
+into `TASKS.md` at promotion; the text below is the parking evidence.
+
+**Problem (read from the tree).** On macOS the TCP→Unix relay `tools/docker_tcp_relay.py` exists only
+because the Seatbelt profile cannot reach Docker's Unix socket: `tools/docker_tcp_relay.py:1-9`
+(Docker Desktop 4.x removed the `tcp://localhost:2375` checkbox; the daemon socket is
+`~/.docker/run/docker.sock`), `.pi/extensions/local-sandbox/lib/backends/seatbelt.ts:66-84` emits
+`(deny network*)` plus only `(remote tcp "localhost:<port>")` for `allowLoopbackPorts`
+(`2375, 7687, 7474, 7688` from `automation/workflow/prepare-worktree-sandbox.py:213`), and
+`automation/workflow/_common.sh:277-289` defaults `DOCKER_HOST=tcp://localhost:2375` when not Windows
+(npipe) or WSL2 (Unix socket). Measured costs of the workaround: roles blocked whenever the manual
+daemon is not running (`AUDIT_ANSWERS.md:1198-1201`, `:2738`), and a fixed unauthenticated
+root-equivalent Docker API on `127.0.0.1:2375` reachable by every local process for as long as the
+relay runs (the real socket is owner-only, `srwxr-xr-x` on this host).
+
+**Chosen approach (human decision 2026-12-19): allowlist the Docker Unix socket path in the Seatbelt
+profile.** Add a policy field (e.g. `allowUnixSockets: string[]` or an explicit `dockerSocket`) to
+`SandboxPolicy`, emit `(allow network-outbound (remote unix-socket (path-literal "<path>")))` in
+`buildSeatbeltProfile()`'s `proxy` branch (older macOS accepted `(allow network-outbound (literal
+"<path>"))`), resolve the socket path from `docker context inspect` / `DOCKER_SOCKET` instead of
+hardcoding `~/.docker/run/docker.sock`, and have `role.sh`/`_common.sh` default `DOCKER_HOST` to
+`unix://<path>` on macOS; drop `2375` from `allowLoopbackPorts` once the relay is gone and delete (or
+demote to a fallback) `tools/docker_tcp_relay.py`.
+
+**Fallback if the SBPL filter cannot be verified on the target macOS version:** per-session auto-bridge
+inside the extension — spawn an ephemeral-port TCP→socket bridge per session (mirroring
+`linux-netns-relay.mjs`) and inject `DOCKER_HOST` into the child env, killing it on exit. Do not keep
+the manual fixed-port daemon.
+
+**First task is a probe, not code.** The architect could not verify the SBPL syntax from a sandboxed
+session (`sandbox-exec` nested -> `sandbox_apply: Operation not permitted`; Unix-socket `bind` -> `EPERM`),
+so the implementer must first prove on a real host that a profile allowing only the Docker socket path
+can `connect()` to it and that a path outside the allowlist is still denied, and record that output.
+
+**Prerequisites:** cleanup-D29 merged. **Boundary:** `.pi/extensions/local-sandbox/**`,
+`automation/workflow/{_common.sh,role.sh,preflight.sh,prepare-worktree-sandbox.py}`,
+`automation/tests/test-sandbox.ts`, `tools/docker_tcp_relay.py`, and the matching workflow/policy docs;
+no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, thesis/DOCX, provider or measurement change; the
+sandbox must stay fail-closed for every path/port not explicitly allowlisted; `test-sandbox.ts` must
+keep covering proxy allow/deny/ask-failure/CONNECT/relay, Linux bwrap and Windows policy paths.
+**Done when:** a sandboxed role reaches Docker through the socket path on macOS with no relay process
+running, the non-allowlisted socket/port is denied by a test that fails if the rule is removed, the
+Windows npipe / WSL2 Unix-socket defaults are unchanged, and CI is green on all 10 jobs.
+
+**Open questions:** exact SBPL operator (`remote unix-socket` vs `literal`) on the owner's macOS
+version; multiple runtime sockets (`docker context`, colima, OrbStack) — allow one resolved path or a
+small list; whether the extension should expose a generic `allowUnixSockets` (process-level) or a
+Docker-specific field; keep `docker_tcp_relay.py` as a documented fallback or delete it.
 
 ---
 
