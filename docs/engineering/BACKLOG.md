@@ -2,13 +2,15 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D27 — runtime: fast
-benchmark and test harness** (promoted 2026-12-19). **D23** (settleable debt) closed on Round 51 as an
-honestly reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence
-remain on `feature/d23-settleable-debt` and **D28** (ship that agency capability) is queued right behind
-D27. **D16** (Round 44, `99ef2b2`), **D20** (Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`),
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D28 — CI green and
+notification hygiene** (promoted 2026-12-19: pin CI Python to 3.11, executable script modes,
+extension-test deps, and stop duplicate role/gate notifications). **D27** (Round 52, merged `8610093`;
+cleanup-D27 merged `ce06d95`) is closed. **D23** (settleable debt) closed on Round 51 as an honestly
+reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence remain on
+`feature/d23-settleable-debt` and **D29** (ship that agency capability) is queued right behind D28.
+**D16** (Round 44, `99ef2b2`), **D20** (Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`),
 **D25** (Round 49, `1bfdbb6`) and **D23** (Round 51, unmerged negative result) are closed; their
-sections below are kept for provenance only. Nothing else here is part of D27. Do not write code,
+sections below are kept for provenance only. Nothing else here is part of D28. Do not write code,
 migrations, prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect
 promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
@@ -87,9 +89,10 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | ~~**D16** residual repairs~~ | — | narrows | **CLOSED** — accepted Round 44, merged `99ef2b2`; no measured repair-rate improvement. |
 | 1 | **D21-a** repeat-gate recalibration | T1 | narrows | The wired gate is measured **inert**: window 5 ticks vs a 12–14-tick loop period, threshold 0.85 vs observed 0.615–0.746. Cheap, but it needs a policy decision (what may be blocked). |
 | 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
-| 3 | ~~**D23** settleable debt (world affordance)~~ | — | extends | **CLOSED Round 51 — negative result, not merged** (A15 `merge nothing`): payment channel + settlement tested, fresh arm settled nothing (`0/3`, `0/5`) and repairs regressed (`3` vs `1`, truncated `2` vs `1`). Code retained on `feature/d23-settleable-debt`; **D28** queued to ship the capability. |
+| 3 | ~~**D23** settleable debt (world affordance)~~ | — | extends | **CLOSED Round 51 — negative result, not merged** (A15 `merge nothing`): payment channel + settlement tested, fresh arm settled nothing (`0/3`, `0/5`) and repairs regressed (`3` vs `1`, `2` vs `1`). Code retained on `feature/d23-settleable-debt`; **D29** queued to ship the capability. |
 | — | ~~**D27** benchmark/test runtime~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D27). Driver notification flood: 49.6 s → 6.0 s one-row bench; full matrix+ablations ~10 min vs ~1.8 h. |
-| — | **D28** ship the D23 agency capability | T1 | extends | **QUEUED right behind D27** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
+| — | ~~**D28** CI green + notification hygiene~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D28). CI: pin Python 3.11 (3.14 import deprecation broke pytest), executable script modes, workflow-scripts typebox install. Notifications: no architect self-notify, one conductor source, no gate-watch replay on gate rename. |
+| — | **D29** ship the D23 agency capability | T1 | extends | **QUEUED right behind D28** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
@@ -790,9 +793,9 @@ reduction) is allowed only if T1+T2 miss the timing target.
 
 ---
 
-## D28 — Ship the D23 agency capability (payment channel + settlement + handle parity) — queued
+## D29 — Ship the D23 agency capability (payment channel + settlement + handle parity) — queued
 
-**Queued 2026-12-19 by human-owner decision, immediately behind D27.** Human owner: D23 added and
+**Queued 2026-12-19 by human-owner decision, immediately behind D28.** Human owner: D23 added and
 tested the ability that should be implemented anyway — more agency of agents over the simulation —
 independent of D23's negative measured outcome on the prompt arm. D23's own contract closed with A15
 `merge nothing`; the capability therefore ships under its own gate (the auditor noted this needs a

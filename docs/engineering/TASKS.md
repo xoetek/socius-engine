@@ -4,130 +4,111 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per the binding A15 void condition (`merge nothing`); full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`) — benchmark/test runtime: shared async driver factory with notifications off, one-row bench 5.2 s (was 49.6 s), matrix+ablations re-stamp 8.8 min with 0 deterministic-column diffs; cleanup was docs-only and benchmark-neutral. **No active gate** — **D28** (ship the D23 agency capability) is queued in `BACKLOG.md` for promotion.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`) — benchmark/test runtime: shared async driver factory, one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min with 0 deterministic-column diffs; full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D28 — CI green and notification hygiene.** **D28 round labels:** `D28-R1`, `D28-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
-Gate: cleanup-D27 (merged)
-Worktree: none — merged at `ce06d95` and removed
-Branch: chore/d27
+Gate: D28
+Worktree: .worktrees/d28-ci-notify
+Branch: feature/d28-ci-notify
 Contract root: main (this file and BACKLOG.md)
-Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
-Lifecycle: merged
-Merge commit: ce06d95
-Closed: 2026-12-19 — cleanup-D27 accepted and merged; no active gate
-Baseline: none — tooling-only gate; no provider arms and no behaviour/measurement change. The D23 agency branch `feature/d23-settleable-debt` is retained; D28 is queued in `BACKLOG.md`.
+Evidence root: .worktrees/d28-ci-notify (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
+Lifecycle: implementing
+Baseline: none — CI/tooling/notification-only gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D29 is queued in `BACKLOG.md`.
 
 ---
 
-# D27 (active) — runtime: drive the benchmark and test harnesses without the Neo4j notification flood
+# D28 (active) — CI green and notification hygiene
 
-The benchmark re-stamp and integration harness are slow in the sandboxed role environment for a
-tooling reason, not because of the simulation or the model. With the mock `ScriptedInference`,
-`graphrag seed=1 horizons=50` took **49.6 s**; with the notification flood suppressed the identical
-command took **6.0 s**, and the full 30-row matrix + 40-row ablations re-stamp (sum `wall_s` 184.6 s +
-352.5 s) completed in ~10 min instead of the projected ~1.8 h. This gate fixes that in the repo and
-proves no measured number changed.
+Two small pre-D29 fixes requested by the human owner: every push to `main` currently fails 6 of the 10
+CI jobs and emails failure notices, and the role/gate notifications duplicate after a role finishes.
 
-## Where this gate starts (measured during D23)
+## Where this gate starts (measured on `main` at `3e1eef5`, GitHub Actions run `50477901475`)
 
-- `src/socius_engine/graph/connection.py:18` already creates its driver with
-  `notifications_min_severity="OFF"`, but the benchmark/test paths build raw drivers without it:
-  `src/socius_engine/cli/commands/bench.py:152`,
-  `benchmarks/harness/scale.py:157`, `benchmarks/harness/ab_external.py:206`,
-  `benchmarks/harness/evidence.py:140`, `benchmarks/harness/external_pilot.py:87`,
-  `tests/conftest.py:39`, `tests/integration/test_d25_prompt_capture.py:127`.
-- Every Neo4j statement produces a server notification that the driver serializes and logs via the
-  `neo4j.notifications` logger (`neo4j/_async/work/result.py`); the D23 role environment printed
-  ~16 000 lines / ~38 MB for 13 runs. The temporary D23 workaround
-  (`/tmp/d23_fast_support/sitecustomize.py`, `notifications_min_severity="OFF"` + WARNING logging
-  disabled) is not committed and must not be depended on.
-- The earlier stamp on `main` (`920a48a`) was produced on a different environment; the comparison
-  target is the deterministic column values of the tracked rows, not a single absolute timing.
+| CI job | Result | Cause (from the run logs) |
+|---|---|---|
+| `unit`, `integration`, `concurrency` | fail (8–11 s) | GitHub runner selects **Python 3.14** for `uv sync --frozen` (`requires-python >=3.11`), and importing `neo4j` under 3.14 raises `DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated` inside `tests/conftest.py:23 -> graph/connection.py:12 -> neo4j`; `pyproject.toml` sets `filterwarnings = ["error"]`, so pytest aborts at conftest import |
+| `workflow-scripts` (ubuntu, macos) | fail (6–14 s) | `automation/tests/test-workflow.sh:293`: direct execution of `automation/workflow/run-role.sh` → `Permission denied`; the file has git mode **100644** (committed from Windows), so Linux/macOS checkouts lack `+x` |
+| `workflow-scripts` (windows) | fail (~1 m) | `npx --yes tsx automation/tests/test-sandbox.ts` → `Cannot find module 'typebox'` from `.pi/extensions/gate-watch.ts`; `typebox` is only installed later in the strict-TypeScript step |
+| `lint`, `typecheck`, `shellcheck`, `audit` | pass | — |
 
-## D27-T1. One shared async driver factory
+Duplicate-notification findings (read from the tree, reproduces in the D23/D27 sessions):
 
-Add one shared factory in `src/socius_engine/graph/connection.py` (exported via
-`socius_engine.graph`) that opens the async Neo4j driver with `notifications_min_severity="OFF"`
-(matching `Neo4jConnection`) and accepts the usual `auth`/config kwargs. Replace every raw
-`AsyncGraphDatabase.driver(...)` call in the repo with the factory:
+1. `.pi/extensions/role-notify.ts` fires on `agent_settled` for the interactive `PI_ROLE=architect`
+   session on **every** architect response, with the hardcoded text `architect: gate ready for review`
+   (it means "architect turn finished", not gate status), and fires again after each gate-watch
+   injection.
+2. Conductor-spawned roles notify twice for the same finish: `role-notify.ts` sends
+   `implementer/auditor/cleaner` ("implementation pass finished" / "audit verdict written" / "cleanup
+   pass finished") and `gate-loop.sh` separately sends its own `notify` for the audit verdict / cleanup
+   ready / merge ready / blocked state.
+3. `gate-loop.sh` sends two notifications for one auditor PASS: `notify "socius-engine: audit PASS"`
+   (`gate-loop.sh:474`) and then, on the next iteration, `notify "socius-engine: merge ready"`
+   (`gate-loop.sh:370`); a PASS with `ready=no` sends `audit PASS` then `gate blocked`.
+4. `.pi/extensions/gate-watch.ts` resets `lastEventCount = 0` whenever the `Gate:` string in `TASKS.md`
+   changes (`if (gate !== previousGate) lastEventCount = 0`). A gate rename/re-read (e.g.
+   `D27` → `cleanup-D27`, or a transient header text) replays the whole `events.jsonl` attention history
+   and re-injects old `scope_violation` / `audit_verdict` / `merge_ready` messages.
 
-- `src/socius_engine/cli/commands/bench.py:152`
-- `benchmarks/harness/scale.py:157`
-- `benchmarks/harness/ab_external.py:206`
-- `benchmarks/harness/evidence.py:140`
-- `benchmarks/harness/external_pilot.py:87`
-- `tests/conftest.py:39`
-- `tests/integration/test_d25_prompt_capture.py:127`
+## D28-T1. Pin CI Python to 3.11
 
-After the change, `AsyncGraphDatabase.driver(` appears only inside the factory module (the
-`Neo4jConnection` may delegate to it). Do not change any call's connection URL, auth or database
-behaviour.
+Add a repository `.python-version` with `3.11` so `uv` selects the interpreter this project is tested on
+(3.11.x; mypy already targets 3.11). In `.github/workflows/ci.yml`, make every Python job (`lint`,
+`typecheck`, `unit`, `integration`, `concurrency`) run `uv sync --frozen`/`uv run` under Python 3.11
+(e.g. `astral-sh/setup-uv` with `python-version: "3.11"` and/or `UV_PYTHON: "3.11"`). Do **not** relax
+`filterwarnings` or drop tests to hide 3.14 behaviour; the supported interpreter is 3.11.
 
-## D27-T2. Silence only the notification logger
+## D28-T2. Executable git modes for automation shell scripts
 
-Make the shared boundary keep `neo4j.notifications` at ERROR/off (for example via a small helper
-called by the factory or module setup) without a global `logging.disable(...)` that hides unrelated
-warnings/errors. Other loggers keep their normal levels.
+Fix the git index mode so scripts invoked directly are executable on Linux/macOS checkouts:
+`git update-index --chmod=+x automation/workflow/run-role.sh` and make all
+`automation/workflow/*.sh`, `automation/runtime/*.sh`, `automation/tests/*.sh` consistent (`100755`).
+`test-workflow.sh:293` must be able to execute `run-role.sh` directly. Script contents change only if
+needed for the tests; the mode fix is the requirement.
 
-## D27-T3. Re-stamp and prove the numbers are identical
+## D28-T3. Install extension test dependencies before the sandbox/extension tests
 
-Run the two benchmark commands at the final clean gate commit (record the exact commands):
+In `.github/workflows/ci.yml` `workflow-scripts`, ensure `typebox` (and the other npm deps used by the
+typecheck step: `typescript@7.1.2`, `@types/node@26.6.12`, `typebox@1.3.27`) is installed **before**
+`npx --yes tsx automation/tests/test-sandbox.ts` (and before the `esbuild`/`tsc` steps), without adding a
+tracked `package-lock.json` or leaving `node_modules` tracked. Keep the existing test steps; do not
+delete or skip them. If a root `package.json` is the cleanest way to make local `make test-sandbox` and
+CI agree, it is allowed (add `private: true` and pin the dev deps), but `node_modules/` stays ignored.
 
-```text
-uv run --no-sync socius bench --scenarios demo --configs graphrag,vector,full \
-    --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
-uv run --no-sync socius bench --scenarios demo --configs graphrag \
-    --seeds 1,2,3,4,5 --horizons 50,200 \
-    --ablations activation,batching,grammar --out benchmarks/results/ablations
-```
+## D28-T4. One notification per event; no replay; no architect self-notify
 
-Commit the regenerated `benchmarks/results/summary.{csv,json}` and
-`benchmarks/results/ablations/summary.{csv,json}` (all rows same commit, `dirty=false`; gitignored
-traces under `benchmarks/results/traces/**` are not committed). In the sandboxed role environment the
-existing env-only connectivity shim for Neo4j is permitted, but it must not patch the driver or
-logging (connectivity only).
-
-Diff the deterministic columns against the pre-D27 tracked rows for the same config/seed/horizon:
-`config`, `ablation`, `scenario`, `seed`, `ticks`, `active_turns`, `agent_ticks`, `activation_ratio`,
-`calls_per_tick`, `context_tokens_mean`, `context_tokens_max`, `degraded`, `batched`,
-`activation_selective`, `structured_mode`, `notes`, `consistency_ok`, `provider`, `model` must be
-identical. Only `commit`, `wall_s` and `hardware` may differ. Record the diff evidence in
-`AUDIT_ANSWERS.md`.
-
-## D27-T4 (conditional only). Per-tick Neo4j session/query reduction
-
-**Only if A4 or A5 fails with T1+T2 alone.** Then, and only then, reduce the per-tick round trips
-(example: collapse the N+1 `activation_signals` reads into one query, or reuse a session for
-retrieval/commit instead of session-per-query), with proof that behaviour is byte-identical
-(deterministic trace digests/replay and deterministic benchmark columns unchanged). If T1+T2 meet A4
-and A5, T4 is **not implemented** and is recorded as not needed.
+1. `role-notify.ts`: never notify for the `architect` role (remove/repair the misleading
+   `gate ready for review` architect entry); keep real notifications for standalone
+   `implementer`/`auditor`/`cleaner` sessions.
+2. Single source under the conductor: when `gate-loop.sh` launches `run-role.sh`, mark the child session
+   (e.g. export `PI_CONDUCTOR=1` on that invocation) and have `role-notify.ts` suppress its
+   OS/UI notification when `PI_CONDUCTOR=1`; conductor-driven notifications stay in `gate-loop.sh` /
+   `gate-watch.ts`, so one transition produces one notification. Standalone role sessions still notify.
+3. `gate-loop.sh`: at most one notification per transition. A PASS that becomes `merge-ready` must
+   notify once (not `audit PASS` + `merge ready`); a PASS with `ready=no` that becomes `blocked` must
+   notify once; FAIL/PARTIAL remediation still notifies once; `cleanup READY` still notifies once.
+   Events emitted (`audit_verdict`, `merge_ready`, `blocked`, ...) must remain unchanged.
+4. `gate-watch.ts`: never replay historical attention events when the `Gate:` string changes/renames or
+   when the events file target changes; baseline `lastEventCount` to the current file length on target
+   change (and on session_start, as today), reset only when the file is truncated. Genuinely new
+   attention events are still injected once; ordinary events stay silent; non-architect roles do not
+   watch.
 
 ## Acceptance (binding)
 
 | # | Requirement | Evidence |
 |---|---|---|
-| A1 | Shared factory sets `notifications_min_severity="OFF"` | unit test with monkeypatched `AsyncGraphDatabase.driver` that fails if the flag is removed |
-| A2 | Every driver site uses the factory | repo-shape test that fails if any raw `AsyncGraphDatabase.driver(` exists outside the factory module (`bench.py`, harnesses, `tests/conftest.py`, ...) |
-| A3 | Notification logger silenced safely | unit test: `neo4j.notifications` is at ERROR/off; an unrelated logger at WARNING is unaffected (no global disable) |
-| A4 | One-row speed measured | timed `socius bench --scenarios demo --configs graphrag --seeds 1 --horizons 50 --out <fresh dir>` in the gate role environment: ≤ 10 s, command + output recorded (pre-fix baseline 49.6 s; workaround 6.0 s) |
-| A5 | Full re-stamp is fast **and** the numbers are unchanged | 30-row matrix + 40-row ablations complete in ≤ 15 min total; all rows same commit, `dirty=false`; deterministic columns identical per T3 with diff evidence; `summary.{csv,json}` and `ablations/summary.{csv,json}` committed |
-| A6 | Integration suite green | integration tests pass (env-only connectivity shim allowed); wall time recorded, not thresholded |
-| A7 | Mechanical gate | `make audit` 0 fail, ruff check+format, mypy strict, unit/contract/e2e + integration + concurrency green |
-| A8 | Honest scope | no metric/definition/world/prompt/inference change; improvement is described as wall-time tooling only, with no behaviour or quality claim |
+| A1 | CI Python pinned to 3.11 | `.python-version` contains `3.11`; `.github/workflows/ci.yml` Python jobs use 3.11; `pyproject.toml` `filterwarnings` unchanged; local `tests/unit`, `tests/integration` (env-only tunnel allowed), `tests/concurrency` pass under Python 3.11 with commands + outputs recorded |
+| A2 | Executable script modes | `git ls-files -s automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` shows `100755` for every shell script invoked directly (at minimum `run-role.sh`); `bash automation/tests/test-workflow.sh` passes including the `line 293` direct-execution case |
+| A3 | workflow-scripts dependency order | `.github/workflows/ci.yml` installs `typebox` (and `typescript`/`@types/node`) before `test-sandbox.ts`; `node automation/tests/test-prompt-consistency.mjs`, `bash automation/tests/test-workflow.sh` and extension typecheck pass locally; the exact commands are recorded (if the local sandbox cannot fetch npm packages, record what was verified and mark the registry-dependent step for the CI run) |
+| A4 | Notification regressions covered by tests | automated tests prove: architect role produces no notification; `PI_CONDUCTOR=1` suppresses role-notify while a standalone role still notifies; gate-loop sends one notification per transition (PASS→merge-ready, PASS→blocked, FAIL, cleanup READY); gate-watch does not replay attention events after a gate rename/target change and still injects a new attention event once. Tests live in `.pi`/`automation` test suites and fail if the fixes are removed |
+| A5 | Mechanical gate | `ruff check .` + `ruff format --check .`, `mypy --strict` on the CI typecheck paths, `pytest tests/unit tests/contract tests/e2e`, `pytest tests/integration`, `pytest tests/concurrency` (Python 3.11), `shellcheck -S error automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh`, `npx tsc -p automation/tests/tsconfig.types.json` (with deps installed), `python3 tools/audit_repo.py` 0 fail |
+| A6 | Scope | only `.github/workflows/ci.yml`, `.python-version`, `automation/**` scripts/tests, `.pi/extensions/role-notify.ts`, `.pi/extensions/gate-watch.ts`, plus `Makefile`/`docs/engineering/WORKFLOW.md` if required; **no** `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX or contract edits; benchmark stamps remain valid without a re-stamp |
+| A7 | Honest scope | changes are CI/notification tooling only; no product/behaviour/measurement claim; no test step, check or warning filter weakened; no CI job removed |
+| A8 | Post-merge CI verification | after the merge push, all 10 jobs on `main` (including `workflow-scripts` on ubuntu/macos/windows and the three Python test jobs) conclude success; the architect records the run id/URL in the merge record (if any job is red, treat it as remediation, not a pass) |
 
-**BLOCKED, not FAIL, when:** the environment has no Docker/Neo4j and no env-only connectivity path
-can be established to run the re-stamp or integration suite.
+**BLOCKED, not FAIL, when:** the implementer environment cannot reach the npm registry to install the
+extension-test packages; record the exact missing step and continue with every static/local check.
 
-## Gate-scoped write allowance (binding)
-
-The implementer may write only these generated paths in addition to normal `src/**`, `tests/**`,
-`benchmarks/harness/**` work: `benchmarks/results/summary.csv`,
-`benchmarks/results/summary.json`, `benchmarks/results/ablations/summary.csv`,
-`benchmarks/results/ablations/summary.json`, and gitignored outputs under
-`benchmarks/results/traces/**` (for the re-stamp). Nothing else under `benchmarks/results/**`,
-`benchmarks/evidence/**` or `world/**`; no `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`,
-`TECH_DEBT.md`, README status row or DOCX edits.
-
-## Evidence format (binding for D27)
+## Evidence format (binding for D28)
 
 ```text
 claim
@@ -136,106 +117,27 @@ test name
 command + output
 ```
 
-Plus the exact timed commands with their environment, the before/after deterministic-column diff, and
-the re-stamped benchmark files.
+Plus the CI job failure excerpts that motivated T1–T3 and the notification reproduction notes for T4.
 
 ## Out of scope (explicit)
 
-- No change to metrics, metric definitions, seeds, horizons, config definitions, world fixtures,
-  prompts, inference/model/provider, or any gate verdict. No new provider calls or network.
-- No parallelisation of benchmark runs, no testcontainers/container-lifecycle redesign, no change to
-  `make audit`, CI workflows or `tools/**`.
-- No per-tick session/query redesign unless the T4 condition above triggers.
-- No change to D23's retained branch/evidence or to the queued D28 scope.
-- No thesis/DOCX change.
+- D23/D29 agency work, the retained `feature/d23-settleable-debt` branch, **TD-017** (`scripted.py:121`
+  pre-existing unpack/mypy defect), **TD-018** (worktree `.venv` provisioning / per-platform uv cache),
+  **TD-019** (`check-role-scope` false positive), D26 sampling probe.
+- No changes to workflow semantics beyond notification dedupe/replay/pinning the interpreter/modes/deps;
+  no weakening of `make audit`, shellcheck, ruff, mypy, pytest warnings, or CI checks.
+- No branch-protection changes; no force-push; no post-merge audit.
 
 ## Definition of done
 
-A1–A8 hold; the deterministic benchmark columns are unchanged; the matrix and ablations are re-stamped
-at the gate commit; `make audit` 0 fail; the auditor's PASS is the only thing that closes D27.
-
-## D27 acceptance and merge record (architect, Round 52)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 52, audited commit
-`bfa48f82424f2197570c5e441f2278420cb2ed77`, `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`.
-Branch tip at audit: `394c82f1386c72c290a2c6c268e4e626827bd8a0` (adds only `AUDIT_REPORT.md`).
-All acceptance items A1–A8 verified independently; no remediation required.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxu9y1xb-e19a`, approved by **human**,
-bound to `feature/d27-bench-runtime@394c82f1386c72c290a2c6c268e4e626827bd8a0`
-("explicit human approval in chat"); `merge-gate.sh --require-human-approval` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `8610093` (`--no-ff` of
-`feature/d27-bench-runtime` into `main`), pushed (`origin/main` `d1de5d3..8610093`).
-
-```text
-$ git rev-parse 8610093^{tree} 394c82f^{tree}
-e7f21de6a1fe3a20ab688647d096f055b8ee7309  (merge tree == audited branch tree)
-e7f21de6a1fe3a20ab688647d096f055b8ee7309
-$ git diff --name-only bfa48f8..8610093
-docs/engineering/AUDIT_REPORT.md        (audit artefacts only)
-$ git ls-files benchmarks/results/external benchmarks/evidence   # tracked inventory, unchanged
-(8 external arm summaries + ab-summary.json + pilot/aborted/pipeline JSON; 4 evidence files)
-$ python3 tools/audit_repo.py
-audit: 0 fail, 1 warn (DOCX mtime), 8 info
-  bench summary.csv / ablations/summary.csv: stamped b15a2d4; only docs/artefacts changed since
-```
-
-**What shipped.** One shared async driver factory (`graph/connection.py`, exported via `graph`)
-forcing `notifications_min_severity="OFF"`; all seven driver sites migrated (bench, 4 harnesses,
-2 test fixtures); only the `neo4j.notifications` logger kept at ERROR; four pre-existing global
-`logging.disable(WARNING)` lines removed; new `tests/unit/test_d27_driver_factory.py`. Independent
-auditor timing: one-row bench **5.20 s** (vs 49.6 s baseline), matrix 199.7 s + ablations 328.1 s
-= **8.80 min**, **0 deterministic-column diffs** across all 70 rows. T4 (session/query redesign)
-was correctly not implemented. D23's branch `feature/d23-settleable-debt` (negative result, not
-merged) is untouched; D28 is queued in `BACKLOG.md`.
-
-## cleanup-D27 acceptance and merge record (architect, cleanup Round 53)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 53 (`Gate: cleanup-D27`), audited commit
-`3fd5c13e283e83c740be8441d4d043543d8b5a67`, branch tip
-`8d2208b20272f569ff136ef3ad5b22eec0ded2b7` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Benchmark: neutral — no re-stamp`, `Waiver: none`. No remediation required.
-
-**Cleanup scope.** Documentation-only: `docs/engineering/TECH_DEBT.md` (recorded review decisions;
-new **TD-017** as a `candidate` — pre-existing `simulation/scripted.py:121` event-tick unpack defect
-and strict-mypy failure, not fixed in cleanup) and `docs/engineering/CLEANUP_ANSWERS.md` (`READY`).
-No `src/`, `tests/`, `benchmarks/`, `world/`, thesis/DOCX or contract edits. Auditor checks: ruff
-check+format clean; unit/contract/e2e 350 passed + 1 skipped; integration 46 passed; concurrency 6
-passed; `audit_repo.py` 0 fail, 1 DOCX-mtime warn, 8 info; bench rows remain valid (stamped
-`b15a2d4`, only docs/artefacts since).
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxuajj6j-4df9`, approved by **human**,
-bound to `cleanup-D27` / `chore/d27@8d2208b20272f569ff136ef3ad5b22eec0ded2b7`; `merge-gate.sh
---require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `ce06d95` (`--no-ff` of `chore/d27` into
-`main`), pushed (`origin/main` `d6ea200..ce06d95`). NOTE: the branch did not contain the two
-main-side housekeeping doc commits made after its last merge (`195019d`, `d6ea200`: TASKS/BACKLOG
-only), so the merge tree differs from the branch tree by those docs; the merge-gate workflow delta
-check accepted them as allowed workflow/doc tooling. Integrity checks:
-
-```text
-$ git diff --name-only 3fd5c13..ce06d95
-docs/engineering/AUDIT_REPORT.md   (audit artefact)
-docs/engineering/BACKLOG.md        (main-side housekeeping: TD-018/TD-019 renumber)
-docs/engineering/TASKS.md          (main-side: cleanup gate naming + cleanup-audit lifecycle)
-$ python3 tools/audit_repo.py
-audit: 0 fail, 1 warn (DOCX mtime), 8 info
-  bench summary.csv / ablations/summary.csv: stamped b15a2d4; only docs/artefacts changed since
-```
-
-**Post-merge cleanup.** `.worktrees/chore-d27` removed; branch `chore/d27` merged. D23's unmerged
-branch/worktree (`feature/d23-settleable-debt`, `f7b2a19`) retained. D27 and cleanup-D27 are closed;
-no active gate. **D28** (ship the D23 agency capability + handle parity) is queued in `BACKLOG.md`;
-**TD-017** (pre-existing `ScriptedAdapter` event-tick unpack bug) needs an owning feature gate;
-**TD-018**/**TD-019** (worktree `.venv` provisioning, `check-role-scope` false positive) are queued
-tooling follow-ups.
+A1–A8 hold; CI on `main` is fully green after the merge push; the notification fixes are covered by
+tests that fail when removed; `make audit` 0 fail; the auditor's PASS is the only thing that closes D28.
 
 ## Gate history index
 
-Full text (acceptance and merge records, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
-[`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
+Full text (acceptance and merge records, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates,
+M9–M4) is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not
+a contract.
 
 | Gate | Verdict round | Outcome | Where |
 |---|---|---|---|
@@ -252,9 +154,10 @@ Full text (acceptance and merge records, D23, D25, D21, D20, D16, the X2/X1 gate
 | D20 technical soundness | Round 46 | accepted; merged `a4c1d2a` — classes classified, degeneracy not improved | archive |
 | D21 prompt-contract clarity | Round 48 | accepted; merged `5e1d837` — mechanism confirmed, ambiguity moved | archive |
 | D25 measurement honesty | Round 49 | accepted; merged `1bfdbb6` — **no run ever changed the world**; A13 review gap | archive |
-| D23 settleable debt | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`: payment channel tested, arm settled nothing; repairs regressed) | archive |
-| D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | this file (archive on next gate) |
-| cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only cleanup (TD-017 recorded as candidate), benchmark-neutral | this file (archive on next gate) |
+| D23 settleable debt | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`) | archive |
+| D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | archive |
+| cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only cleanup (TD-017 candidate), benchmark-neutral | archive |
+| **D28 CI green + notification hygiene** | — | **active, this file** | — |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
