@@ -1384,9 +1384,11 @@ revert tests; mock re-stamp. **Prerequisite:** D34 (S2 identity), D36 (renderer 
 **Boundary:** S2 kind dispatch + `T8` reachability + prompt rendering; no new entity kinds beyond the
 domain contract; no provider-arm claim.
 
-### D39 — Character: traits in context + needs/mood/energy dynamics (roadmap position 5)
+### D39 — Character: traits in context + needs/mood/energy dynamics — PROMOTED (active, see TASKS.md)
 
-**Evidence (survey 2026-12-19 @ `80d2e85`).** `mood/energy/gold/traits` are seeded (`seed.py:61-64,180`;
+**Status 2026-12-20: promoted into `TASKS.md` as the active gate D39.** Architect decisions C1–C7 under the owner's standing delegation (traits in the AGENT line; the precise deterministic per-tick mood/energy model; `T14_character_tick.cypher` with version guard; engine-initiated per-tick update for all agents through the gatekeeper; activation arithmetic unchanged; `goal_summary` unwired; repo-backed determinism). The contract is authoritative; this entry is provenance only.
+
+**Evidence (survey 2026-12-19 @ `80d2e85`; refreshed 2026-12-20 @ `da57f04` in `SRC_SURVEY.md`).** `mood/energy/gold/traits` are seeded (`seed.py:61-64,180`;
 `world/demo_v1.json:4-6`) and `trust/affinity` on `KNOWS` (`seed.py:305,313-314`), but **no write
 template mutates any of them** (`rg` over `graph/cypher/write/*.cypher`); `traits` is rendered nowhere
 (`context_builder._agent_line` `:258-266` emits mood/energy/gold only; `serializer.py:148` too);

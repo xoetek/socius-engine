@@ -5,7 +5,70 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-20, `main` @ `243624d` (D35 `cf39936` + cleanup-D35 `df286de` merged)
+## Latest survey — 2026-12-20, `main` @ `da57f04` (D38 `ff357ee` + cleanup-D38 `7c1308e` merged)
+
+Scope: read-only pass focused on **D39** (character: traits in context + needs/mood/energy
+dynamics): `domain/{models,ontology,writes,decision}.py`, `graph/{seed,writer,repository,serializer,queries}.py`,
+`graph/cypher/{read,write}/*`, `orchestrator/{context_builder,activation,tick_engine,gatekeeper,synthesizer}.py`,
+`world/demo_v1.json`, `simulation/worldgen.py`, plus the constraining tests. No file modified.
+
+### Top findings (D39 focus)
+
+1. **Character fields exist and are seeded, and nothing writes them.** `Agent.mood/energy/gold/traits`
+   (`domain/models.py:88-91`), `AgentSeed` mirror (`domain/ontology.py:98-107`), seeded into the graph
+   (`graph/seed.py:61-64,175-183`), fixture values in `world/demo_v1.json:4-6` (kael 0.6/0.8/14
+   `[lojalny, podejrzliwy]`, barris -0.2/0.55/3 `[porywczy, dumny]`, marta 0.4/0.9/9 `[spostrzegawcza]`).
+   **No Cypher write template mutates mood/energy/gold/traits/mood_delta** — the only hit for those
+   words under `graph/cypher/` is the read `activation_signals.cypher:13`. `T10_transfer_item` /
+   `T11_settle_debt` do not touch `gold`.
+2. **`mood_delta` is permanently 0.0.** Read at `activation_signals.cypher:13`
+   (`coalesce(a.mood_delta, 0.0)`), mapped at `tick_engine.py:341`, weighted at `activation.py:25,214-216`
+   (`SIGNAL_WEIGHTS["mood_delta"] = 1.0`, gate `abs(delta) >= 0.1`, `DEFAULT_THRESHOLD = 1.0`) — and
+   nothing writes it, so the activation mood weight is dead in production.
+3. **`traits` is rendered nowhere.** `context_builder.py:352-360` `_agent_line` emits
+   `AGENT a:<key>|name|role` + `mood=`/`energy=`/`gold=` only (in the always-kept core bucket
+   `:124-129`); other-agent lines are `_node_line` (`:425`, `AGENT a:<key>|name|d=<depth>`). `goal_summary`
+   (`models.py:92`) is never seeded, rendered or written. `simulation/worldgen.py:61` always writes
+   `"traits": []`.
+4. **The write path is ready for a new engine-authored template** (post D35/D38): `WriteActionKind`
+   (`domain/writes.py:19-35`) → `TEMPLATE_BY_KIND` (`writer.py:32-44`) + guard sets
+   (`_VERSION_GUARDED:47-58`, `_LEASE_GUARDED:60-68`, `_GUARD_BY_KIND:70-79`) + `_params` (`:273-331`).
+   Engine-authored precedent: S2 commits a synthetic `AgentDecision` through
+   `gatekeeper.commit_turn(..., actions=validated_actions_for(...))` with its own namespace + lease owner
+   (`synthesizer.py:239-262`; `gatekeeper.py:56-60,255-306`). `graph/cypher/write/*.cypher` is
+   auto-loaded by `queries.py:47` — a new `T14_…cypher` needs no registry edit.
+5. **Per-tick dynamics cannot live in the turn path.** `writer._commit` L4 think clock (`writer.py:167-176`)
+   runs per *turn*; ASLEEP/deferred agents get no turn (`tick_engine.py:253-262`), so a decay model must
+   run in the tick loop (`tick_engine.run_tick`, `:87-237`, after ACTIVATE `:120-130` and the turn loop,
+   before/after `writer.seal_tick` `:187-189`) and cover every agent. `seal_tick`/`_seal`
+   (`writer.py:110-114`) bypasses gatekeeper/lease/audit — do not copy that for character writes.
+6. **Determinism surface.** `TickReport.deterministic_digest()` (`domain/decision.py:324-390`) hashes
+   everything except an explicit exclude set; `replay.py:54-56` recomputes it; any new `TickReport` field
+   is digest-affecting by default. `tests/e2e/test_determinism.py:12-45` runs **without a repository**, so
+   a repo-backed per-tick character write is not exercised there until a repo-backed determinism test is
+   added (`tests/integration`).
+7. **Mood weight arithmetic vs a bounded model.** With gate `|delta| >= 0.1` and weight 1.0, a mood
+   delta alone can only reach the wake threshold (1.0) at |delta| = 1.0; realistic per-tick deltas
+   (±0.05–0.15) contribute to the score and reason list but do not wake an agent alone — a design fact
+   to state in the contract, not a bug (`tests/unit/test_activation_signals.py:63-87` pins the weight).
+8. **Constraining tests:** `tests/unit/test_context_builder.py:79-82,87,247` (determinism, `"AGENT
+   a:kael|Kael"`, line-prefix allowlist), `:47-64` (S1 budget truncation — the core bucket is always
+   kept, so growing `_agent_line` shifts truncation counts), `tests/integration/test_d35_memory.py:300-301`
+   (regex `^AGENT a:([^|]+)\|`), `simulation/scripted_inference.py:75-79` (parses the first `AGENT a:`
+   line), `tests/unit/test_serializer.py:105`, `tests/unit/test_d36_tick.py:479-480`,
+   `tests/unit/test_activation_signals.py`, `tests/e2e/test_d36*`/`test_d38*`.
+
+### Triage (decided in this pass)
+
+- **D39** absorbs findings 1–8; the architect picks the recommended options under the owner's standing
+  delegation and states the model precisely in `TASKS.md`.
+- **Cleanup candidates for `TECH_DEBT.md` (cleaner-owned), not authorized here:** `models.py:92`
+  `goal_summary` (never seeded/rendered/written); `graph/serializer.py:146-150` second AGENT renderer
+  without `traits` (off product path); `simulation/scripted.py:38-58,98,130,144` adapter-local
+  mood/energy/gold shadow diverging from the graph; `graph/repository.py:211` inline Cypher;
+  `simulation/worldgen.py:61` `traits: []` and the `gen-world` `by_alias` bug (D37 scope, noted).
+
+## Previous survey — 2026-12-20, `main` @ `243624d` (D35 `cf39936` + cleanup-D35 `df286de` merged)
 
 Scope: read-only pass focused on **D38** (relationship dynamics + System 2 long-term memory):
 `orchestrator/{synthesizer,tick_engine,context_builder,gatekeeper,validators}.py`,

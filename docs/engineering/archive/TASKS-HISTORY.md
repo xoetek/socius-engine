@@ -5256,3 +5256,289 @@ verification** (owner to supply; previous green stacks: D41/cleanup-D41, D36/cle
 gate.** Next roadmap gate **D38** (relationship dynamics and System 2 long-term memory) promoted.
 
 ---
+
+---
+
+# D38 (active) — Relationship dynamics and System 2 long-term memory
+
+**Decisions (architect, 2026-12-20, under the owner's standing delegation — recorded explicitly, not
+silent):** D38 is slide-truth roadmap position 4 (Slajd 3.5 "System 2 updates long-term relations";
+Slajd 1.2 "relations matter"). **R1 delta transport** — a `RELATIONSHIP_DELTA` proposal carries its
+data in `System2Proposal.payload` (`decision.py:403`, already validated, ≤16 keys) as
+`{target_key, trust_delta, affinity_delta, reason}`; deltas must be finite numbers in `[-1, 1]`
+(out-of-range refused typed), the resulting edge values stay clamped by `T8` (trust `[-1,1]`,
+affinity `[0,1]`). **R2 dispatch** — `validated_actions_for` becomes context-aware
+(`(proposal, *, ctx, agent_key)`) and dispatches by kind with **no silent collapse**: `REFLECTION →
+reflect` (unchanged), `RELATIONSHIP_DELTA → change_relation{...}`, `TASK_CREATION` and `GLOBAL_EVENT` →
+**explicit typed refusal** (`E_UNSUPPORTED_KIND`, never `reflect`). **R3 target guard** —
+`target_key` must be an `Agent` **in the S2 snapshot** and must differ from the reflecting agent
+(C03); otherwise refused typed, never committed and never MERGE-created. **R4 reflecting agent** —
+S2 keeps reflecting on `agents[0]` (documented in the contract, signature unchanged:
+`tests/unit/test_tick_engine.py:36`), and a proposal whose `scope == "WORLD"` or whose `agent_id`
+names a different agent is **refused typed** (no world snapshot exists). **R5 S1 relations** —
+relations change **only** through S2 in D38 (no S1 verb writes `KNOWS`); a regression test pins that
+S1 never alters `KNOWS`. **R6 rendering** — the S1 prompt renders `trust=`/`affinity=` **only for
+outgoing `KNOWS` edges** (those authored by the asking agent, `edge.source == agent_key`) and only
+when the prop is present, appended to the existing `KRAW src|type|target` line (bare line unchanged —
+`tests/unit/test_context_builder.py:268` stays green). **R7 `T8` hardening** — self-loop refused
+before the write (C03), `trust_delta`/`affinity_delta` required-param checked with a typed
+`TurnRejected` (never `ParameterMissing`), and `reason` (≤400 chars) persisted on the edge
+(`r.last_reason`). `T8` keeps its commutable-delta semantics (no `expected_version` guard — no lost
+update by design).
+
+## Where this gate starts (read from the tree, 2026-12-20, `main` @ `243624d`, survey in [`SRC_SURVEY.md`](../SRC_SURVEY.md))
+
+- **S2 kind collapse.** `orchestrator/synthesizer.py:334-336` `validated_actions_for` returns
+  `ValidatedAction(kind="reflect", params={"summary": …})` for every kind; `scope`/`agent_id`/`payload`
+  are unread (`decision.py:389-403`). `ab-armB-s2-final/summary.json:49,55` records two
+  `RELATIONSHIP_DELTA` proposals committed with no `KNOWS` write.
+- **`T8_change_relation.cypher:1-11`** — `MERGE (a)-[r:KNOWS]->(b)` with `trust=0.0, affinity=0.5` on
+  create, clamps, `r.version+1`, `last_interaction_tick`; params `$agent_key,$target_key,$trust_delta,
+  $affinity_delta,$tick`; no self-loop guard; no reason sink; no Event; in `_LEASE_GUARDED`
+  (`writer.py:59-66`), not in `_VERSION_GUARDED`/`_GUARD_BY_KIND`.
+- **`_params` gap** (`writer.py:255-270`): `trust_delta`/`affinity_delta` are not in the optional bind
+  list — a `change_relation` action must supply them or Neo4j raises `ParameterMissing` (not
+  `TurnRejected`).
+- **`RelationshipDelta`** (`decision.py:116-122`) lacks `affinity_delta`; `T8` has no `reason` sink.
+- **S2 always reflects `agents[0]`** (`tick_engine.py:244`); commit decision uses `agent_id=agent_key`
+  (`synthesizer.py:233`); `scope="WORLD"` has no snapshot.
+- **`TASK_CREATION` has no template** (`create_task` in `writes.py:31`, absent from
+  `TEMPLATE_BY_KIND` `writer.py:31-43` → typed `E_UNSUPPORTED_KIND` at `writer.py:211-215`);
+  `GLOBAL_EVENT` has no writer.
+- **Relations invisible to S1.** `ContextBuilder._edge_line` (`context_builder.py:458-459`) renders
+  `KRAW src|type|target` only; `trust`/`affinity` are in `GraphEdge.props` (`repository.py:135-143`)
+  but unrendered; `graph/serializer.py:205-227` (dead on the product path) keys `"aff"` while the
+  graph stores `"affinity"`. `KNOWS` is bidirectional in retrieval (`predicates.py:52,70-72`).
+- **No S1 path changes `KNOWS`**; the only T8 exerciser is `conflict_suite.py:169-196`.
+
+## D38-T1. S2 dispatch by kind with context (`validated_actions_for` + `REFLECTION` unchanged)
+
+- Widen `validated_actions_for` to accept the snapshot + reflecting agent key and dispatch by
+  `proposal.kind`: `REFLECTION → reflect` (byte-identical to today; keeps
+  `tests/unit/test_d34_s2_reflection.py:215` and the integration reflection-Event tests green);
+  `RELATIONSHIP_DELTA → change_relation` (T2); `TASK_CREATION`/`GLOBAL_EVENT` → typed refusal (T3).
+- The proposal's `kind` must survive into the committed turn's audit/trace honestly: no proposal may be
+  recorded as committed when it was refused, and no kind may silently become `reflect`.
+- Tests: `RELATIONSHIP_DELTA` commits a `change_relation` action (not `reflect`); a refusal increments
+  the rejection counters (`system2_rejected`, `rejection_reasons`) and writes **nothing**; `REFLECTION`
+  behaviour unchanged.
+
+## D38-T2. `RELATIONSHIP_DELTA` → `change_relation` with guards (`R1`, `R3`)
+
+- Payload contract: `{target_key: str, trust_delta: float, affinity_delta: float, reason: str}` read
+  from `System2Proposal.payload`; missing/invalid fields, non-finite or out-of-`[-1,1]` deltas → typed
+  refusal. The `ValidatedAction(kind="change_relation", params={target_key, trust_delta,
+  affinity_delta, reason})` is committed through `T8`.
+- Target guard: `target_key` must be an `Agent` node in the S2 snapshot (`ctx`) and must not equal the
+  reflecting agent; otherwise typed refusal (`E_REF_UNKNOWN_NODE`/`E_REF_UNKNOWN_AGENT` for unknown,
+  C03 refusal for self) — **no MERGE-created pair**.
+- `T8_change_relation.cypher` persists `reason` (≤400) on the edge (`r.last_reason`) and keeps the
+  clamp semantics; the action is replay-idempotent through the S2 turn key (replay writes nothing).
+- Tests (integration, real Neo4j): a `RELATIONSHIP_DELTA` from S2 changes `KNOWS.trust`/`affinity`
+  deterministically, clamped at the bounds, `last_reason` set, replayed turn writes nothing;
+  out-of-slice target, self-target and out-of-range delta are refused typed and leave the graph
+  unchanged; a new `KNOWS` edge is never created for an unknown/absent target.
+
+## D38-T3. Explicit refusals, no silent collapse (`R2`, `R4`)
+
+- `TASK_CREATION` and `GLOBAL_EVENT` are refused with a typed error code (`E_UNSUPPORTED_KIND` or a
+  dedicated code stated in `AUDIT_ANSWERS.md`) — never `reflect`, never dropped.
+- `scope == "WORLD"` or a `proposal.agent_id` that is set and differs from the reflecting agent →
+  typed refusal (no world snapshot exists). `scope == "AGENT"` with `agent_id` unset or equal to the
+  reflecting agent is accepted; `agents[0]` stays the documented reflecting agent.
+- Tests: each refusal returns its typed code, writes nothing, is counted in the S2 rejection counters;
+  the trace/report never claims a refused proposal as committed.
+- `tests/unit/test_rejection_diagnostics.py:263-265` is updated deliberately if its expectations
+  change.
+
+## D38-T4. `T8` and `writer` hardening (`R7`)
+
+- Add `trust_delta`/`affinity_delta` (and `reason`) to `writer.py:255-270` `_params` or a
+  required-param check that raises `TurnRejected` before the query runs — `ParameterMissing` must never
+  escape as a commit failure.
+- Self-loop refusal also at the writer/gatekeeper level (`target_key == agent_key` → typed rejection,
+  C03).
+- Reconcile `docs/engineering/architecture/part1-data-layer.md:375` (it describes a T8 event key and
+  `expected_version` conflict that are not implemented) with the tree — or note it for the cleaner.
+- Tests: unit test for the required-param guard; the conflict-suite `trust_delta` scenario stays green;
+  no `expected_version` guard is added (state why in `AUDIT_ANSWERS.md`).
+
+## D38-T5. Relations rendered in the S1 prompt (`R6`)
+
+- `ContextBuilder._edge_line` appends `trust=<v>|aff=<v>` (fixed order, deterministic formatting) for
+  a `KNOWS` edge **only when `edge.source == agent_key`** (outgoing = the agent's own stance) and the
+  prop is present; the bare `KRAW src|type|target` line is byte-identical when no props/not outgoing.
+  Incoming `KNOWS` edges from other agents stay bare (their stance is not surfaced — recorded decision).
+- Tests: a seeded `kael → barris` `KNOWS` edge renders `KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4` in
+  kael's prompt; barris's prompt shows the incoming edge bare (no trust/aff); `test_context_builder.py:268`
+  (empty props) stays green; re-render is byte-identical.
+- Mock re-stamp if the prompt digest moves (`dirty=False`, diff shown: commit/wall + expected token
+  changes only).
+
+## D38-T6. S1 never changes `KNOWS` (`R5`)
+
+- Documented decision: in D38 relations change only through S2. A regression test asserts that an S1
+  turn (speak/move/interact/get/give/task actions) leaves `KNOWS.trust`/`affinity` unchanged in the
+  graph.
+- Note: `D36-a` (committed `SPEAK` stimulating co-located listeners) stays parked; if a later gate adds
+  an S1-side relation path it must re-scope against this decision.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` must answer **A1–A9** with `file:line` + test name + command and
+output: **A1** T1 dispatch by kind (`REFLECTION` unchanged; no collapse),
+**A2** T2 `RELATIONSHIP_DELTA` end-to-end (edge values, clamp, `last_reason`, replay idempotent),
+**A3** T2 guards (unknown target, self-target, out-of-range delta refused typed, graph unchanged,
+no MERGE-created pair), **A4** T3 explicit refusals (`TASK_CREATION`, `GLOBAL_EVENT`, `scope=WORLD`,
+mismatched `agent_id`) counted and never committed, **A5** T4 `T8`/`_params` hardening and C03,
+**A6** T5 prompt rendering (`trust=`/`aff=` outgoing only, bare incoming, deterministic),
+**A7** T6 regression (S1 never changes `KNOWS`) + no regression (lint/format/mypy, unit/contract/e2e,
+integration/concurrency, `make audit`), **A8** scope boundary (only
+`orchestrator/{synthesizer,tick_engine,context_builder,gatekeeper,validators}.py`,
+`graph/writer.py`, `graph/cypher/write/T8_change_relation.cypher`, `domain/{errors,decision}.py` if the
+model gains `affinity_delta`, `tests/**`, `benchmarks/results` re-stamp, `docs/engineering/AUDIT_ANSWERS.md`,
+the architecture note reconciliation; no `automation/**`, `world/**`, `benchmarks/harness/**`,
+`TASKS.md`, `BACKLOG.md`, `README.md` edit), **A9** mock re-stamp diff (or an explicit statement that
+prompt content did not move).
+
+No provider arm: D38 makes no model-behaviour claim.
+
+## Out of scope
+
+- **D39** traits/needs/mood/energy; **D37** CLI/batching parity; **D36-a**/`D36-b`/`D41-a`.
+- An S1-side relation path (`SPEAK_TO`/`FEELS_ABOUT`-driven deltas) — relations are S2-only in D38;
+  `FEELS_ABOUT` stays a refused predicate (D35-a parked).
+- `TASK_CREATION` tasks written, `GLOBAL_EVENT` writes, `System2Reflection` as an output shape,
+  `Contradiction`/INV-15, `promote_fact`/`retract_fact`.
+- `neighbours_s2`/`agent_core` dead readers, `graph/serializer.py` promotion, `api/__init__`,
+  `inference/grammar.py` — cleanup candidates for `TECH_DEBT.md`, not this gate.
+- S2 context selection beyond refusing `scope=WORLD`/mismatched `agent_id`; no activation-based
+  reflecting-agent choice in D38.
+- No provider run; no new benchmark claim; no new agent action type; no `KNOWS` version guard.
+
+## Definition of done
+
+A1–A9 hold; every task has a test that fails if the fix is removed; a `RELATIONSHIP_DELTA` proposal
+changes `KNOWS.trust`/`affinity` deterministically and clamped (or is refused typed), unsupported kinds
+are refused not collapsed, `T8` never leaks `ParameterMissing`, the S1 prompt shows the agent's own
+`trust`/`affinity` on outgoing `KNOWS` edges while incoming edges stay bare, and S1 never writes
+`KNOWS`; `make audit` 0 fail; the auditor's PASS is the only thing that closes D38.
+
+---
+
+## D38 acceptance and merge record (architect, Round 77)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 77 (`Gate: D38`), audited commit
+`2272eb5756e5ef1e018419bb138be032b591c86f`, branch tip `80c251bf56215e0219357f5974bd722723e385c2`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`.
+`Benchmark: mock re-stamp at 21382ca516d2a0ed60819c3e89fe2df32b7e0217 (dirty=False); no provider run`.
+Branch based on `3d6c3b8`; clean; `contains main=yes`.
+
+**What shipped.** Relationship dynamics and S2 long-term memory (decisions R1–R7):
+- **T1 dispatch by kind, no silent collapse** — `orchestrator/synthesizer.py:231-237` calls
+  `validated_actions_for(proposal, ctx=ctx, agent_key=agent_key)` before building/committing the turn;
+  `:388-421` maps `REFLECTION → reflect` byte-identically (keeps the D34 reflection-Event tests green),
+  `RELATIONSHIP_DELTA → change_relation`, and refuses everything else via `_reject` + `return None`.
+- **T2 `RELATIONSHIP_DELTA` end-to-end** — `synthesizer.py:348-420` validates
+  `{target_key, trust_delta, affinity_delta, reason}` from `System2Proposal.payload` and builds
+  `ValidatedAction(kind="change_relation", params={...})`; `T8_change_relation.cypher:1-14` clamps
+  trust `[-1,1]` / affinity `[0,1]` and sets `r.last_reason = $reason`.
+- **T2 guards** — `synthesizer.py:348-385` finite numeric deltas in `[-1,1]` (bool/non-number refused);
+  `:388-403` `scope`/`agent_id`/kind guards; `:404-420` `_target_from_payload` requires a **different
+  `Agent` in the snapshot** (no MERGE-invented pairs, C03 enforced).
+- **T3 explicit refusals** — `scope != "AGENT"` → `E_UNSUPPORTED_KIND`; mismatched non-None `agent_id` →
+  `E_REF_UNKNOWN_AGENT`; `TASK_CREATION`/`GLOBAL_EVENT` → `E_UNSUPPORTED_KIND`; `TRUTH_FACT` →
+  `E_TRUTH_FACT_FORBIDDEN`; refusals counted, nothing committed.
+- **T4 `T8`/`_params` hardening** — `graph/writer.py:242-271` `_change_relation_params` validates
+  `target_key`, finite deltas in `[-1,1]`, optional `reason` ≤400 and refuses a self-loop with
+  `E_SELF_TARGET`; called from `_params` at `:305-309`; no `expected_version` guard (commutable
+  deltas, recorded); architecture note `part1-data-layer.md` reconciled.
+- **T5 prompt rendering** — `orchestrator/context_builder.py:469-498` `_edge_line` returns the bare
+  `KRAW src|type|target` unchanged unless the edge is **outgoing `KNOWS`** with a present prop; then
+  renders the target as `a:<key>` and appends `trust=<v>` then `aff=<v>` (incoming edges stay bare).
+- **T6 S1 never writes `KNOWS`** — `tests/integration/test_d38_relationships.py:365`
+  (`test_s1_actions_never_change_knows`) runs SPEAK_TO/GIVE/BEGIN_TASK/COMPLETE_TASK and asserts the
+  edge is unchanged.
+
+Source files: `domain/decision.py` (`affinity_delta`), `graph/writer.py`,
+`graph/cypher/write/T8_change_relation.cypher`, `orchestrator/{synthesizer,context_builder}.py`,
+`docs/engineering/architecture/part1-data-layer.md`. Tests: `tests/unit/test_d38_s2.py`,
+`tests/unit/test_d38_graph.py`, `tests/unit/test_d38_render.py`,
+`tests/integration/test_d38_relationships.py`. Gate numbers: D38 unit `107 passed`, D38 integration
+`17 passed`, full integration/concurrency `103 passed` against real Neo4j 5.26, unit/contract/e2e
+`557 passed, 1 failed` (pre-existing D25 generator-string only), ruff/format/`mypy --strict` clean,
+`make audit` `0 fail` (fresh-worktree DOCX mtime WARN only). Mock re-stamp at `21382ca`
+(`dirty=False`): 30 + 40 rows, only `commit`, `wall_s` and `context_tokens_mean` on graphrag rows
+changed (`864.9→869.7` etc. — the intended prompt-content change). **No provider arm.**
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxv2lc7z-0fcf` (`--gate D38`), approved by
+**human** under the **standing owner delegation of 2026-12-19**, bound to
+`feature/d38-relationship-dynamics@80c251bf56215e0219357f5974bd722723e385c2`;
+`merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `ff357ee4de59a683093ece9eb431af9561b24b85`
+(`--no-ff` of `feature/d38-relationship-dynamics` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d38-relationship-dynamics^{tree}
+fd38c6e9a6e2dbd6c0748ded9451380ac26a0ac1  (merge tree == branch tree)
+fd38c6e9a6e2dbd6c0748ded9451380ac26a0ac1
+$ git diff --name-only 2272eb5 80c251b
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `8e9ac0a..ff357ee`. **Post-merge CI: pending
+verification** (owner to supply; previous green stacks: D41, D36, D35).
+
+**Post-merge.** `.worktrees/d38-relationship-dynamics` removed; branch
+`feature/d38-relationship-dynamics` merged and deleted; `.worktrees/chore-d38` (branch `chore/d38`)
+created; **cleanup-D38 opened**. D38 closed; the next roadmap gate **D39** (character: traits in
+context + needs/mood/energy dynamics) promoted.
+
+---
+
+## cleanup-D38 acceptance and merge record (architect, cleanup Round 78)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 78 (`Gate: cleanup-D38`), audited commit
+`4b9555517bda1fb4fdba3b90fa699e5e537519de`, branch tip `ee2664f72f75d2cedb21be6e4d68be54fd4d476b`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`,
+`Benchmark: neutral — no re-stamp`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+Branch based at `c4dfe08`; clean; `contains main=yes` (architect did not touch `main` during the audit).
+
+**Cleanup scope.** Docs-only: `TECH_DEBT.md` (+**TD-038** unreachable final
+`TurnRejected(E_UNSUPPORTED_KIND)` in `synthesizer.validated_actions_for:421`; +**TD-039** stale
+"never a direct write" comment at `synthesizer.py:239`; +**TD-040** duplicated relationship-delta
+validation between `synthesizer.py:348-385` and `writer.py:243-271`; **TD-031/TD-034/TD-036**
+refreshed with D38 line numbers) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`,
+`Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change; no
+cleanup deletion or refactor.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxv2oo9b-7253` (`--gate cleanup-D38`),
+approved by **human** under the **standing owner delegation of 2026-12-19**, bound to
+`chore/d38@ee2664f72f75d2cedb21be6e4d68be54fd4d476b`;
+`merge-gate.sh --require-human-approval chore/d38` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `7c1308ec1bd94011e6ed48feba4815e4e38be8a5`
+(`--no-ff` of `chore/d38` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d38^{tree}
+3ce05fece90863fd12d177bbe6e00545b2218dea  (merge tree == branch tree)
+3ce05fece90863fd12d177bbe6e00545b2218dea
+$ git diff --name-only 4b95555 ee2664f
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `c4dfe08..7c1308e`. **Post-merge CI: pending
+verification** (owner to supply; previous green stacks: D41, D36, D35).
+
+**Post-merge.** `.worktrees/chore-d38` removed; branch `chore/d38` merged and deleted. **No active
+gate.** Next roadmap gate **D39** (character: traits in context + needs/mood/energy dynamics) promoted.
+
+---

@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; no active gate.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **no active gate** (architect decisions R1–R7 under the owner's standing delegation; **D39 → D37** follow in order, then one quick provider run). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) is the active gate (architect decisions C1–C7 under the owner's standing delegation; **D37** follows, then one quick provider run). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -27,7 +27,7 @@ architect promotes it into this file. Briefs for the queued gates live in
 | 2 | **D36** (merged `6832a01`; cleanup-D36 merged `a02cc5c`) | Slajd 2.3 — agent knows only what it saw/heard; Slajd 3.1 — only stimulated agents wake (reworded per D42/B-a: stimulated agents wake first; a silence ceiling guarantees liveness) | knowledge-isolation correctness (fail-closed renderer, belief provenance, `LOCATION` scope, S2 ACL parity) + activation/stimulus correctness |
 | 3 | **D35** (merged `cf39936`; cleanup-D35 merged `df286de`) | Slajd 1.3 — subjective memory: facts vs beliefs, mistakes, lies, gossip | belief write surface (`memory_proposals` → `KNOWS_ABOUT`), `evidence_event_id` as graph key, witness-scoped `SPEAK_TO`, explicit `assert_fact` refusal |
 | 4 | **D38** (merged `ff357ee`; cleanup-D38 merged `7c1308e`) | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter | S2 kind dispatch (`RELATIONSHIP_DELTA` → `change_relation`), `T8` hardening, explicit refusals for `TASK_CREATION`/`GLOBAL_EVENT`, relations rendered in the S1 prompt |
-| 5 | D39 | Slajd 1.2 — personalities, needs, relations drive decisions | `traits` in the agent context + deterministic needs/mood/energy dynamics |
+| 5 | **D39** (active) | Slajd 1.2 — personalities, needs, relations drive decisions | `traits` in the agent context + deterministic per-tick mood/energy dynamics through a static template with a real `mood_delta` |
 | 6 | D37 | Slajd 2.4 — computational scalability | product-CLI batching parity, loadable `gen-world`, benchmark honesty, test-gap closure |
 
 
@@ -43,308 +43,168 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: cleanup-D38 (merged)
-Worktree: none — merged at `7c1308e` and removed
-Branch: chore/d38
+Gate: D39
+Worktree: .worktrees/d39-character-dynamics
+Branch: feature/d39-character-dynamics
 Contract root: main (this file and BACKLOG.md)
-Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
-Lifecycle: merged
-Merge commit: 7c1308e
-Closed: 2026-12-20 — cleanup-D38 accepted and merged; no active gate
-ImplementerWrite: —
-Baseline: main `7c1308e` (D38 `ff357ee` + cleanup-D38 `7c1308e` merged; D35 `cf39936` + cleanup-D35 `df286de` merged; survey 2026-12-20 @ `243624d`)
+Evidence root: .worktrees/d39-character-dynamics (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: benchmarks/results
+Baseline: main `da57f04` (D38 `ff357ee` + cleanup-D38 `7c1308e` merged; survey 2026-12-20 @ `da57f04`)
+
 
 
 
 ---
 
-# D38 (active) — Relationship dynamics and System 2 long-term memory
+# D39 (active) — Character: traits in the agent context and deterministic mood/energy dynamics
 
-**Decisions (architect, 2026-12-20, under the owner's standing delegation — recorded explicitly, not
-silent):** D38 is slide-truth roadmap position 4 (Slajd 3.5 "System 2 updates long-term relations";
-Slajd 1.2 "relations matter"). **R1 delta transport** — a `RELATIONSHIP_DELTA` proposal carries its
-data in `System2Proposal.payload` (`decision.py:403`, already validated, ≤16 keys) as
-`{target_key, trust_delta, affinity_delta, reason}`; deltas must be finite numbers in `[-1, 1]`
-(out-of-range refused typed), the resulting edge values stay clamped by `T8` (trust `[-1,1]`,
-affinity `[0,1]`). **R2 dispatch** — `validated_actions_for` becomes context-aware
-(`(proposal, *, ctx, agent_key)`) and dispatches by kind with **no silent collapse**: `REFLECTION →
-reflect` (unchanged), `RELATIONSHIP_DELTA → change_relation{...}`, `TASK_CREATION` and `GLOBAL_EVENT` →
-**explicit typed refusal** (`E_UNSUPPORTED_KIND`, never `reflect`). **R3 target guard** —
-`target_key` must be an `Agent` **in the S2 snapshot** and must differ from the reflecting agent
-(C03); otherwise refused typed, never committed and never MERGE-created. **R4 reflecting agent** —
-S2 keeps reflecting on `agents[0]` (documented in the contract, signature unchanged:
-`tests/unit/test_tick_engine.py:36`), and a proposal whose `scope == "WORLD"` or whose `agent_id`
-names a different agent is **refused typed** (no world snapshot exists). **R5 S1 relations** —
-relations change **only** through S2 in D38 (no S1 verb writes `KNOWS`); a regression test pins that
-S1 never alters `KNOWS`. **R6 rendering** — the S1 prompt renders `trust=`/`affinity=` **only for
-outgoing `KNOWS` edges** (those authored by the asking agent, `edge.source == agent_key`) and only
-when the prop is present, appended to the existing `KRAW src|type|target` line (bare line unchanged —
-`tests/unit/test_context_builder.py:268` stays green). **R7 `T8` hardening** — self-loop refused
-before the write (C03), `trust_delta`/`affinity_delta` required-param checked with a typed
-`TurnRejected` (never `ParameterMissing`), and `reason` (≤400 chars) persisted on the edge
-(`r.last_reason`). `T8` keeps its commutable-delta semantics (no `expected_version` guard — no lost
-update by design).
+**Decisions (architect, 2026-12-20, under the owner's standing delegation — recorded explicitly):**
+D39 is slide-truth roadmap position 5 (Slajd 1.2 "personalities, needs, relations drive decisions").
+**C1 traits in the prompt** — `ContextBuilder._agent_line` appends `traits=<t1>,<t2>` (comma-joined,
+seed order, only when the agent has traits) after `gold=`; nothing else on the AGENT line changes.
+**C2 the character model (precise)** — for every agent, every tick, a pure deterministic function of
+`(mood, energy, this tick's committed actions, this tick's activation state)`:
+- `energy`: an `ASLEEP`/deferred agent → `min(1.0, energy + 0.04)`; an `ACTIVE` (turned) agent →
+  `max(0.0, energy - 0.02)`.
+- `mood`: `base = mood - 0.05 * mood` (5 % drift toward 0); `+0.15` if the agent was the **named target
+  of a committed `SPEAK_TO`** this tick; `+0.15` if the agent **committed a `COMPLETE_TASK`** this tick;
+  then clamped to `[-1.0, 1.0]`.
+- `mood_delta = mood' - mood` — written to the graph as `a.mood_delta` so the existing activation read
+  (`activation_signals.cypher:13`) becomes live. No RNG, no wall clock, no floating-point
+  non-determinism beyond IEEE-754 doubles; rounding to 4 decimals before storing.
+**C3 storage** — one new static template `graph/cypher/write/T14_character_tick.cypher` updates
+`a.mood`, `a.energy`, `a.mood_delta`, `a.updated_tick` and bumps `a.version` under an
+`expected_version` guard (mirroring `T9_idle`/`T13_knows_about`), plus a `WriteActionKind` literal
+(e.g. `character_tick`), `TEMPLATE_BY_KIND`, `_VERSION_GUARDED`/`_GUARD_BY_KIND` entries and a `_params`
+hook; it writes **no Event**, no Fact, no trait change. **C4 engine-initiated, per tick** — the update
+runs once per tick from `TickEngine.run_tick` for **all** agents (ACTIVE and ASLEEP) through the
+gatekeeper (`commit_turn(..., actions=…)` with its own `turn_namespace`/`lease_owner`, e.g.
+`char`/`char-worker`) — never a direct `Writer._seal`-style bypass, never per-turn; replay-idempotent
+through the commit turn key (a replayed character turn writes nothing). **C5 activation arithmetic
+unchanged** — `SIGNAL_WEIGHTS["mood_delta"] = 1.0`, gate `abs(delta) >= 0.1`,
+`DEFAULT_THRESHOLD = 1.0` stay as they are; the contract states the consequence: the C2 model produces
+deltas around ±0.15 on event ticks (enough to fire the "mood" reason and contribute to the score), but
+mood alone still cannot reach the wake threshold (needs |delta| ≥ 1.0) — no threshold tuning in D39.
+**C6 `goal_summary` stays unwired** (never seeded; recorded as a cleanup candidate, not this gate);
+`worldgen` `traits: []` and the `gen-world` CLI bug are D37 scope. **C7 determinism** — two runs with
+the same seed on the same repo-backed fixture produce identical agent props and identical
+`TickReport.deterministic_digest()`; any new report/trace field is digest-reviewed (diagnostics-only
+counters must be excluded explicitly).
 
-## Where this gate starts (read from the tree, 2026-12-20, `main` @ `243624d`, survey in [`SRC_SURVEY.md`](SRC_SURVEY.md))
+## Where this gate starts (read from the tree, 2026-12-20, `main` @ `da57f04`, survey in [`SRC_SURVEY.md`](SRC_SURVEY.md))
 
-- **S2 kind collapse.** `orchestrator/synthesizer.py:334-336` `validated_actions_for` returns
-  `ValidatedAction(kind="reflect", params={"summary": …})` for every kind; `scope`/`agent_id`/`payload`
-  are unread (`decision.py:389-403`). `ab-armB-s2-final/summary.json:49,55` records two
-  `RELATIONSHIP_DELTA` proposals committed with no `KNOWS` write.
-- **`T8_change_relation.cypher:1-11`** — `MERGE (a)-[r:KNOWS]->(b)` with `trust=0.0, affinity=0.5` on
-  create, clamps, `r.version+1`, `last_interaction_tick`; params `$agent_key,$target_key,$trust_delta,
-  $affinity_delta,$tick`; no self-loop guard; no reason sink; no Event; in `_LEASE_GUARDED`
-  (`writer.py:59-66`), not in `_VERSION_GUARDED`/`_GUARD_BY_KIND`.
-- **`_params` gap** (`writer.py:255-270`): `trust_delta`/`affinity_delta` are not in the optional bind
-  list — a `change_relation` action must supply them or Neo4j raises `ParameterMissing` (not
-  `TurnRejected`).
-- **`RelationshipDelta`** (`decision.py:116-122`) lacks `affinity_delta`; `T8` has no `reason` sink.
-- **S2 always reflects `agents[0]`** (`tick_engine.py:244`); commit decision uses `agent_id=agent_key`
-  (`synthesizer.py:233`); `scope="WORLD"` has no snapshot.
-- **`TASK_CREATION` has no template** (`create_task` in `writes.py:31`, absent from
-  `TEMPLATE_BY_KIND` `writer.py:31-43` → typed `E_UNSUPPORTED_KIND` at `writer.py:211-215`);
-  `GLOBAL_EVENT` has no writer.
-- **Relations invisible to S1.** `ContextBuilder._edge_line` (`context_builder.py:458-459`) renders
-  `KRAW src|type|target` only; `trust`/`affinity` are in `GraphEdge.props` (`repository.py:135-143`)
-  but unrendered; `graph/serializer.py:205-227` (dead on the product path) keys `"aff"` while the
-  graph stores `"affinity"`. `KNOWS` is bidirectional in retrieval (`predicates.py:52,70-72`).
-- **No S1 path changes `KNOWS`**; the only T8 exerciser is `conflict_suite.py:169-196`.
+- Character fields seeded and never written: `domain/models.py:88-91` (`mood -1..1`, `energy 0..1`,
+  `gold`, `traits` ≤6), `domain/ontology.py:98-107`, `graph/seed.py:61-64,175-183`,
+  `world/demo_v1.json:4-6`; **zero** write templates touch mood/energy/gold/traits/mood_delta
+  (`grep` over `graph/cypher/` → only the read `activation_signals.cypher:13`).
+- `mood_delta` permanently 0.0: read at `activation_signals.cypher:13`, mapped at
+  `tick_engine.py:341`, weighted at `activation.py:25,214-216` (gate `|delta| >= 0.1`, weight 1.0,
+  `DEFAULT_THRESHOLD = 1.0`).
+- `traits` rendered nowhere: `context_builder.py:352-360` `_agent_line` (core bucket `:124-129`);
+  other-agent lines `_node_line` (`:425`); `graph/serializer.py:146-150` off the product path.
+- Write-path mechanics: `domain/writes.py:19-35` `WriteActionKind`; `writer.py:32-44` `TEMPLATE_BY_KIND`,
+  `:47-58` `_VERSION_GUARDED`, `:60-68` `_LEASE_GUARDED`, `:70-79` `_GUARD_BY_KIND`, `:273-331` `_params`;
+  engine-authored precedent `synthesizer.py:239-262` + `gatekeeper.py:56-60,255-306`; static templates
+  auto-load (`queries.py:47`).
+- Per-tick hook: `tick_engine.run_tick` (`:87-237`) after ACTIVATE (`:120-130`) / the turn loop and
+  before/after `writer.seal_tick` (`:187-189`); ASLEEP agents get no turn (`:253-262`);
+  `writer.py:167-176` L4 think clock is per *turn*; `_seal` (`writer.py:110-114`) bypasses
+  gatekeeper/lease/audit.
+- Determinism: `domain/decision.py:324-390` digest + `replay.py:54-56`; `tests/e2e/test_determinism.py`
+  runs without a repository, so a repo-backed determinism test is needed.
 
-## D38-T1. S2 dispatch by kind with context (`validated_actions_for` + `REFLECTION` unchanged)
+## D39-T1. `traits` reach the S1 prompt (`C1`)
 
-- Widen `validated_actions_for` to accept the snapshot + reflecting agent key and dispatch by
-  `proposal.kind`: `REFLECTION → reflect` (byte-identical to today; keeps
-  `tests/unit/test_d34_s2_reflection.py:215` and the integration reflection-Event tests green);
-  `RELATIONSHIP_DELTA → change_relation` (T2); `TASK_CREATION`/`GLOBAL_EVENT` → typed refusal (T3).
-- The proposal's `kind` must survive into the committed turn's audit/trace honestly: no proposal may be
-  recorded as committed when it was refused, and no kind may silently become `reflect`.
-- Tests: `RELATIONSHIP_DELTA` commits a `change_relation` action (not `reflect`); a refusal increments
-  the rejection counters (`system2_rejected`, `rejection_reasons`) and writes **nothing**; `REFLECTION`
-  behaviour unchanged.
+- `context_builder.py:352-360` `_agent_line`: append `traits=<t1>,<t2>` (seed order, comma-joined)
+  **only when** the agent node carries a non-empty `traits` tuple; the line stays byte-identical for an
+  agent without traits; `mood=`/`energy=`/`gold=` rendering unchanged.
+- Tests: kael's prompt line contains `traits=lojalny,podejrzliwy` (fixture `world/demo_v1.json:4-6`);
+  an agent with no traits renders the old line; re-render byte-identical; the S1 budget truncation test
+  (`tests/unit/test_context_builder.py:47-64`) is re-checked/updated deliberately (core line grew).
 
-## D38-T2. `RELATIONSHIP_DELTA` → `change_relation` with guards (`R1`, `R3`)
+## D39-T2. The character model in a pure function + a static template (`C2`, `C3`)
 
-- Payload contract: `{target_key: str, trust_delta: float, affinity_delta: float, reason: str}` read
-  from `System2Proposal.payload`; missing/invalid fields, non-finite or out-of-`[-1,1]` deltas → typed
-  refusal. The `ValidatedAction(kind="change_relation", params={target_key, trust_delta,
-  affinity_delta, reason})` is committed through `T8`.
-- Target guard: `target_key` must be an `Agent` node in the S2 snapshot (`ctx`) and must not equal the
-  reflecting agent; otherwise typed refusal (`E_REF_UNKNOWN_NODE`/`E_REF_UNKNOWN_AGENT` for unknown,
-  C03 refusal for self) — **no MERGE-created pair**.
-- `T8_change_relation.cypher` persists `reason` (≤400) on the edge (`r.last_reason`) and keeps the
-  clamp semantics; the action is replay-idempotent through the S2 turn key (replay writes nothing).
-- Tests (integration, real Neo4j): a `RELATIONSHIP_DELTA` from S2 changes `KNOWS.trust`/`affinity`
-  deterministically, clamped at the bounds, `last_reason` set, replayed turn writes nothing;
-  out-of-slice target, self-target and out-of-range delta are refused typed and leave the graph
-  unchanged; a new `KNOWS` edge is never created for an unknown/absent target.
+- Implement the C2 model as a pure, importable function (e.g. `domain/character.py` or an orchestrator
+  helper — implementer's choice, documented) returning `(mood', energy', mood_delta)` per agent from
+  `(mood, energy, was_active, spoke_target_of_agent, completed_task_by_agent)`, rounding to 4 dp and
+  clamping; add unit tests for each rule, the clamp boundaries, and the "no events" drift case.
+- Add `graph/cypher/write/T14_character_tick.cypher` (writes `a.mood`, `a.energy`, `a.mood_delta`,
+  `a.updated_tick`, `a.version + 1` under `WHERE a.version = $expected_version + 1`, `RETURN` a row;
+  no Event/Fact/traits write) + the `WriteActionKind` literal + `TEMPLATE_BY_KIND` +
+  `_VERSION_GUARDED` + `_GUARD_BY_KIND` (`("Agent","agent")`) + a `_params` hook validating the numeric
+  params (finite, in range) with a typed `TurnRejected`, never `ParameterMissing`.
+- Tests (unit + integration, real Neo4j): the template writes the expected values and bumps `version`;
+  stale `expected_version` → `Conflict(E_STALE_SNAPSHOT)` (version-guarded); a non-finite / missing
+  param is refused typed; `tests/unit/test_queries.py` registry guard includes the new template.
 
-## D38-T3. Explicit refusals, no silent collapse (`R2`, `R4`)
+## D39-T3. Engine-initiated per-tick update for every agent (`C4`)
 
-- `TASK_CREATION` and `GLOBAL_EVENT` are refused with a typed error code (`E_UNSUPPORTED_KIND` or a
-  dedicated code stated in `AUDIT_ANSWERS.md`) — never `reflect`, never dropped.
-- `scope == "WORLD"` or a `proposal.agent_id` that is set and differs from the reflecting agent →
-  typed refusal (no world snapshot exists). `scope == "AGENT"` with `agent_id` unset or equal to the
-  reflecting agent is accepted; `agents[0]` stays the documented reflecting agent.
-- Tests: each refusal returns its typed code, writes nothing, is counted in the S2 rejection counters;
-  the trace/report never claims a refused proposal as committed.
-- `tests/unit/test_rejection_diagnostics.py:263-265` is updated deliberately if its expectations
-  change.
+- `TickEngine.run_tick` runs the character update **once per tick** for **all** agents (ACTIVE and
+  ASLEEP) through `TransactionGatekeeper.commit_turn(..., actions=…)` with its own
+  `turn_namespace` (e.g. `"char"`) and `lease_owner` (e.g. `"char-worker"`), using the agent's current
+  version as `expected_version`; no `Writer._seal` bypass; no character write inside `TurnRunner`.
+- The update reads the tick's committed actions to compute the `+0.15` terms (named target of a
+  committed `SPEAK_TO`; committed `COMPLETE_TASK`) — from the tick's committed commands, not from the
+  LLM payloads.
+- Tests: after one tick, `energy` decayed by 0.02 for a turned agent and rose by 0.04 for an ASLEEP
+  agent (integration, real Neo4j); a `SPEAK_TO` target's `mood` rises by the expected amount and
+  `mood_delta` is written; a replayed character turn writes nothing (idempotent via the turn key);
+  `mood_delta` becomes non-zero in `activation_signals` and `reasons[agent]` contains `"mood"` in
+  `ActivationPlan`.
 
-## D38-T4. `T8` and `writer` hardening (`R7`)
+## D39-T4. Determinism and no regression (`C7`)
 
-- Add `trust_delta`/`affinity_delta` (and `reason`) to `writer.py:255-270` `_params` or a
-  required-param check that raises `TurnRejected` before the query runs — `ParameterMissing` must never
-  escape as a commit failure.
-- Self-loop refusal also at the writer/gatekeeper level (`target_key == agent_key` → typed rejection,
-  C03).
-- Reconcile `docs/engineering/architecture/part1-data-layer.md:375` (it describes a T8 event key and
-  `expected_version` conflict that are not implemented) with the tree — or note it for the cleaner.
-- Tests: unit test for the required-param guard; the conflict-suite `trust_delta` scenario stays green;
-  no `expected_version` guard is added (state why in `AUDIT_ANSWERS.md`).
-
-## D38-T5. Relations rendered in the S1 prompt (`R6`)
-
-- `ContextBuilder._edge_line` appends `trust=<v>|aff=<v>` (fixed order, deterministic formatting) for
-  a `KNOWS` edge **only when `edge.source == agent_key`** (outgoing = the agent's own stance) and the
-  prop is present; the bare `KRAW src|type|target` line is byte-identical when no props/not outgoing.
-  Incoming `KNOWS` edges from other agents stay bare (their stance is not surfaced — recorded decision).
-- Tests: a seeded `kael → barris` `KNOWS` edge renders `KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4` in
-  kael's prompt; barris's prompt shows the incoming edge bare (no trust/aff); `test_context_builder.py:268`
-  (empty props) stays green; re-render is byte-identical.
-- Mock re-stamp if the prompt digest moves (`dirty=False`, diff shown: commit/wall + expected token
-  changes only).
-
-## D38-T6. S1 never changes `KNOWS` (`R5`)
-
-- Documented decision: in D38 relations change only through S2. A regression test asserts that an S1
-  turn (speak/move/interact/get/give/task actions) leaves `KNOWS.trust`/`affinity` unchanged in the
-  graph.
-- Note: `D36-a` (committed `SPEAK` stimulating co-located listeners) stays parked; if a later gate adds
-  an S1-side relation path it must re-scope against this decision.
+- A repo-backed determinism test (integration): two identical runs over the seeded fixture with the
+  same seed produce identical agent `mood`/`energy`/`mood_delta`/`version` and identical
+  `TickReport.deterministic_digest()`; the existing no-repo `tests/e2e/test_determinism.py` stays green.
+- If a `TickReport` field is added (e.g. a count of character updates), it is digest-reviewed: state
+  explicitly whether it is in or out of the digest; diagnostics-only counters are excluded.
+- Lint/format/`mypy --strict` clean; unit/contract/e2e green except the pre-existing D25
+  generator-string failure; integration+concurrency green against real Neo4j 5.26; `make audit` 0 fail;
+  mock re-stamp if prompt content moved (`dirty=False`, diff shown: commit/wall + expected token
+  changes only). **No provider arm** — no model-behaviour claim.
 
 ## Evidence format for this gate
 
 `docs/engineering/AUDIT_ANSWERS.md` must answer **A1–A9** with `file:line` + test name + command and
-output: **A1** T1 dispatch by kind (`REFLECTION` unchanged; no collapse),
-**A2** T2 `RELATIONSHIP_DELTA` end-to-end (edge values, clamp, `last_reason`, replay idempotent),
-**A3** T2 guards (unknown target, self-target, out-of-range delta refused typed, graph unchanged,
-no MERGE-created pair), **A4** T3 explicit refusals (`TASK_CREATION`, `GLOBAL_EVENT`, `scope=WORLD`,
-mismatched `agent_id`) counted and never committed, **A5** T4 `T8`/`_params` hardening and C03,
-**A6** T5 prompt rendering (`trust=`/`aff=` outgoing only, bare incoming, deterministic),
-**A7** T6 regression (S1 never changes `KNOWS`) + no regression (lint/format/mypy, unit/contract/e2e,
-integration/concurrency, `make audit`), **A8** scope boundary (only
-`orchestrator/{synthesizer,tick_engine,context_builder,gatekeeper,validators}.py`,
-`graph/writer.py`, `graph/cypher/write/T8_change_relation.cypher`, `domain/{errors,decision}.py` if the
-model gains `affinity_delta`, `tests/**`, `benchmarks/results` re-stamp, `docs/engineering/AUDIT_ANSWERS.md`,
-the architecture note reconciliation; no `automation/**`, `world/**`, `benchmarks/harness/**`,
-`TASKS.md`, `BACKLOG.md`, `README.md` edit), **A9** mock re-stamp diff (or an explicit statement that
-prompt content did not move).
-
-No provider arm: D38 makes no model-behaviour claim.
+output: **A1** T1 `traits` rendering (present/absent, deterministic, budget test deliberately updated),
+**A2** T2 pure model rules (all four terms, clamps, round) + `T14` template contract (params, version
+guard, no Event/traits write), **A3** T2 `_params` hook typed refusal + registry guard, **A4** T3 per-tick
+engine path (all agents, ACTIVE and ASLEEP, gatekeeper commit with own namespace/lease, replay
+idempotent), **A5** T3 `mood_delta` live in `activation_signals` + `"mood"` reason in the activation
+plan, **A6** T4 determinism (repo-backed + existing e2e), **A7** A6-style no regression (lint/format/
+mypy, unit/contract/e2e, integration/concurrency, `make audit`), **A8** scope boundary (only
+`domain/{models?,writes,errors}.py` if needed, `orchestrator/{context_builder,activation,tick_engine,
+gatekeeper}.py`, `graph/{writer,queries}.py`, `graph/cypher/write/T14_character_tick.cypher`,
+`tests/**`, `benchmarks/results` re-stamp, `docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`,
+`world/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md` edit), **A9** mock re-stamp
+diff (or explicit statement that prompt content did not move).
 
 ## Out of scope
 
-- **D39** traits/needs/mood/energy; **D37** CLI/batching parity; **D36-a**/`D36-b`/`D41-a`.
-- An S1-side relation path (`SPEAK_TO`/`FEELS_ABOUT`-driven deltas) — relations are S2-only in D38;
-  `FEELS_ABOUT` stays a refused predicate (D35-a parked).
-- `TASK_CREATION` tasks written, `GLOBAL_EVENT` writes, `System2Reflection` as an output shape,
-  `Contradiction`/INV-15, `promote_fact`/`retract_fact`.
-- `neighbours_s2`/`agent_core` dead readers, `graph/serializer.py` promotion, `api/__init__`,
-  `inference/grammar.py` — cleanup candidates for `TECH_DEBT.md`, not this gate.
-- S2 context selection beyond refusing `scope=WORLD`/mismatched `agent_id`; no activation-based
-  reflecting-agent choice in D38.
-- No provider run; no new benchmark claim; no new agent action type; no `KNOWS` version guard.
+- **D37** CLI/batching parity (`gen-world`, `by_alias` bug, `traits: []` in `worldgen` stays);
+  **D36-a**/`D36-b`/`D41-a`/`D35-a`.
+- `goal_summary` seeding/rendering; `gold` dynamics (transfers stay in `T10`/`T11`); trait mutation;
+  needs beyond mood/energy; activation threshold/gate tuning (C5 keeps the arithmetic); S1/S2 relation
+  writes (D38 done); `neighbours_s2`/serializer dead readers (cleanup candidates).
+- No new agent action type exposed to the LLM; no provider run; no new benchmark claim; no Event
+  created by the character template.
 
 ## Definition of done
 
-A1–A9 hold; every task has a test that fails if the fix is removed; a `RELATIONSHIP_DELTA` proposal
-changes `KNOWS.trust`/`affinity` deterministically and clamped (or is refused typed), unsupported kinds
-are refused not collapsed, `T8` never leaks `ParameterMissing`, the S1 prompt shows the agent's own
-`trust`/`affinity` on outgoing `KNOWS` edges while incoming edges stay bare, and S1 never writes
-`KNOWS`; `make audit` 0 fail; the auditor's PASS is the only thing that closes D38.
-
----
-
-## D38 acceptance and merge record (architect, Round 77)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 77 (`Gate: D38`), audited commit
-`2272eb5756e5ef1e018419bb138be032b591c86f`, branch tip `80c251bf56215e0219357f5974bd722723e385c2`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
-`Blockers: none`, `Required remediation: none`.
-`Benchmark: mock re-stamp at 21382ca516d2a0ed60819c3e89fe2df32b7e0217 (dirty=False); no provider run`.
-Branch based on `3d6c3b8`; clean; `contains main=yes`.
-
-**What shipped.** Relationship dynamics and S2 long-term memory (decisions R1–R7):
-- **T1 dispatch by kind, no silent collapse** — `orchestrator/synthesizer.py:231-237` calls
-  `validated_actions_for(proposal, ctx=ctx, agent_key=agent_key)` before building/committing the turn;
-  `:388-421` maps `REFLECTION → reflect` byte-identically (keeps the D34 reflection-Event tests green),
-  `RELATIONSHIP_DELTA → change_relation`, and refuses everything else via `_reject` + `return None`.
-- **T2 `RELATIONSHIP_DELTA` end-to-end** — `synthesizer.py:348-420` validates
-  `{target_key, trust_delta, affinity_delta, reason}` from `System2Proposal.payload` and builds
-  `ValidatedAction(kind="change_relation", params={...})`; `T8_change_relation.cypher:1-14` clamps
-  trust `[-1,1]` / affinity `[0,1]` and sets `r.last_reason = $reason`.
-- **T2 guards** — `synthesizer.py:348-385` finite numeric deltas in `[-1,1]` (bool/non-number refused);
-  `:388-403` `scope`/`agent_id`/kind guards; `:404-420` `_target_from_payload` requires a **different
-  `Agent` in the snapshot** (no MERGE-invented pairs, C03 enforced).
-- **T3 explicit refusals** — `scope != "AGENT"` → `E_UNSUPPORTED_KIND`; mismatched non-None `agent_id` →
-  `E_REF_UNKNOWN_AGENT`; `TASK_CREATION`/`GLOBAL_EVENT` → `E_UNSUPPORTED_KIND`; `TRUTH_FACT` →
-  `E_TRUTH_FACT_FORBIDDEN`; refusals counted, nothing committed.
-- **T4 `T8`/`_params` hardening** — `graph/writer.py:242-271` `_change_relation_params` validates
-  `target_key`, finite deltas in `[-1,1]`, optional `reason` ≤400 and refuses a self-loop with
-  `E_SELF_TARGET`; called from `_params` at `:305-309`; no `expected_version` guard (commutable
-  deltas, recorded); architecture note `part1-data-layer.md` reconciled.
-- **T5 prompt rendering** — `orchestrator/context_builder.py:469-498` `_edge_line` returns the bare
-  `KRAW src|type|target` unchanged unless the edge is **outgoing `KNOWS`** with a present prop; then
-  renders the target as `a:<key>` and appends `trust=<v>` then `aff=<v>` (incoming edges stay bare).
-- **T6 S1 never writes `KNOWS`** — `tests/integration/test_d38_relationships.py:365`
-  (`test_s1_actions_never_change_knows`) runs SPEAK_TO/GIVE/BEGIN_TASK/COMPLETE_TASK and asserts the
-  edge is unchanged.
-
-Source files: `domain/decision.py` (`affinity_delta`), `graph/writer.py`,
-`graph/cypher/write/T8_change_relation.cypher`, `orchestrator/{synthesizer,context_builder}.py`,
-`docs/engineering/architecture/part1-data-layer.md`. Tests: `tests/unit/test_d38_s2.py`,
-`tests/unit/test_d38_graph.py`, `tests/unit/test_d38_render.py`,
-`tests/integration/test_d38_relationships.py`. Gate numbers: D38 unit `107 passed`, D38 integration
-`17 passed`, full integration/concurrency `103 passed` against real Neo4j 5.26, unit/contract/e2e
-`557 passed, 1 failed` (pre-existing D25 generator-string only), ruff/format/`mypy --strict` clean,
-`make audit` `0 fail` (fresh-worktree DOCX mtime WARN only). Mock re-stamp at `21382ca`
-(`dirty=False`): 30 + 40 rows, only `commit`, `wall_s` and `context_tokens_mean` on graphrag rows
-changed (`864.9→869.7` etc. — the intended prompt-content change). **No provider arm.**
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxv2lc7z-0fcf` (`--gate D38`), approved by
-**human** under the **standing owner delegation of 2026-12-19**, bound to
-`feature/d38-relationship-dynamics@80c251bf56215e0219357f5974bd722723e385c2`;
-`merge-gate.sh --require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `ff357ee4de59a683093ece9eb431af9561b24b85`
-(`--no-ff` of `feature/d38-relationship-dynamics` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d38-relationship-dynamics^{tree}
-fd38c6e9a6e2dbd6c0748ded9451380ac26a0ac1  (merge tree == branch tree)
-fd38c6e9a6e2dbd6c0748ded9451380ac26a0ac1
-$ git diff --name-only 2272eb5 80c251b
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `8e9ac0a..ff357ee`. **Post-merge CI: pending
-verification** (owner to supply; previous green stacks: D41, D36, D35).
-
-**Post-merge.** `.worktrees/d38-relationship-dynamics` removed; branch
-`feature/d38-relationship-dynamics` merged and deleted; `.worktrees/chore-d38` (branch `chore/d38`)
-created; **cleanup-D38 opened**. D38 closed; the next roadmap gate **D39** (character: traits in
-context + needs/mood/energy dynamics) promoted.
-
----
-
-## cleanup-D38 acceptance and merge record (architect, cleanup Round 78)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 78 (`Gate: cleanup-D38`), audited commit
-`4b9555517bda1fb4fdba3b90fa699e5e537519de`, branch tip `ee2664f72f75d2cedb21be6e4d68be54fd4d476b`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`,
-`Benchmark: neutral — no re-stamp`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
-Branch based at `c4dfe08`; clean; `contains main=yes` (architect did not touch `main` during the audit).
-
-**Cleanup scope.** Docs-only: `TECH_DEBT.md` (+**TD-038** unreachable final
-`TurnRejected(E_UNSUPPORTED_KIND)` in `synthesizer.validated_actions_for:421`; +**TD-039** stale
-"never a direct write" comment at `synthesizer.py:239`; +**TD-040** duplicated relationship-delta
-validation between `synthesizer.py:348-385` and `writer.py:243-271`; **TD-031/TD-034/TD-036**
-refreshed with D38 line numbers) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`,
-`Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
-`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change; no
-cleanup deletion or refactor.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxv2oo9b-7253` (`--gate cleanup-D38`),
-approved by **human** under the **standing owner delegation of 2026-12-19**, bound to
-`chore/d38@ee2664f72f75d2cedb21be6e4d68be54fd4d476b`;
-`merge-gate.sh --require-human-approval chore/d38` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `7c1308ec1bd94011e6ed48feba4815e4e38be8a5`
-(`--no-ff` of `chore/d38` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} chore/d38^{tree}
-3ce05fece90863fd12d177bbe6e00545b2218dea  (merge tree == branch tree)
-3ce05fece90863fd12d177bbe6e00545b2218dea
-$ git diff --name-only 4b95555 ee2664f
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `c4dfe08..7c1308e`. **Post-merge CI: pending
-verification** (owner to supply; previous green stacks: D41, D36, D35).
-
-**Post-merge.** `.worktrees/chore-d38` removed; branch `chore/d38` merged and deleted. **No active
-gate.** Next roadmap gate **D39** (character: traits in context + needs/mood/energy dynamics) promoted.
+A1–A9 hold; every task has a test that fails if the fix is removed; `traits` render in the AGENT line;
+the C2 model is a pure tested function; one static `T14_character_tick.cypher` template writes the
+clamped `mood`/`energy`/`mood_delta` under a version guard from the tick loop for all agents through
+the gatekeeper (replay-idempotent); `mood_delta` is non-zero and produces the `"mood"` activation
+reason; repo-backed determinism is pinned; `make audit` 0 fail; the auditor's PASS is the only thing
+that closes D39.
 
 ---
 
 ## Gate history index
 
-Full text (D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
+Full text (D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
 D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
 
@@ -386,8 +246,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D36 | Round 74 | accepted; merged `a02cc5c` — docs-only (TD-034/TD-035/TD-036 candidates), benchmark-neutral | archive |
 | D35 subjective memory (belief writes + witness-scoped speech) | Round 75 | accepted; merged `cf39936` — `memory_proposals` → `KNOWS_ABOUT` write, graph-key evidence ids, `PARTICIPATED_IN` witnesses + tightened Event gate, `assert_fact` typed refusal | archive |
 | cleanup-D35 | Round 76 | accepted; merged `df286de` — docs-only (TD-037 candidate, TD-030/TD-033 refreshed), benchmark-neutral | archive |
-| D38 relationship dynamics + S2 long-term memory | Round 77 | accepted; merged `ff357ee` — per-kind S2 dispatch (no collapse), `RELATIONSHIP_DELTA` → `change_relation` with target/delta guards, explicit refusals, `T8` hardening, outgoing `trust=`/`aff=` in the prompt, S1 never writes `KNOWS` | this file |
-| cleanup-D38 | Round 78 | accepted; merged `7c1308e` — docs-only (TD-038/TD-039/TD-040 candidates; TD-031/TD-034/TD-036 refreshed), benchmark-neutral | this file |
+| D38 relationship dynamics + S2 long-term memory | Round 77 | accepted; merged `ff357ee` — per-kind S2 dispatch (no collapse), `RELATIONSHIP_DELTA` → `change_relation` with target/delta guards, explicit refusals, `T8` hardening, outgoing `trust=`/`aff=` in the prompt, S1 never writes `KNOWS` | archive |
+| cleanup-D38 | Round 78 | accepted; merged `7c1308e` — docs-only (TD-038/TD-039/TD-040 candidates; TD-031/TD-034/TD-036 refreshed), benchmark-neutral | archive |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
