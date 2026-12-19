@@ -1053,6 +1053,10 @@ await test("headless denial: records audit trail and architect approval request"
 		assert.equal(queue.gate, "G42");
 		assert.equal(queue.role, "sandbox");
 		assert.equal(queue.default, "deny");
+		assert.deepEqual(queue.options, ["acknowledge", "deny"]);
+		assert.ok(queue.options.includes("acknowledge"));
+		assert.ok(queue.options.includes("deny"));
+		assert.ok(!queue.options.includes("allow"), "no-op allow option must not be offered");
 		assert.ok(queue.question.includes("blocked.invalid"));
 	} finally {
 		rmSync(root, { recursive: true, force: true });

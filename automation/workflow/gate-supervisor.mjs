@@ -3,7 +3,7 @@
  * Background supervisor for the gate loop.
  *
  * The architect starts a detached loop, then returns to conversation. State lives
- * under .runtime/gate-loop/<gate>/:
+ * under .runtime/gate-loop/<gate>-<feature|cleanup>/:
  *   status.json   — current phase/status/role/pid (written by gate-loop.sh)
  *   events.jsonl  — append-only events (role_start, approval_needed, merge_ready, ...)
  *   loop.log      — stdout/stderr of the detached loop
@@ -61,6 +61,16 @@ function readTasksGate(root) {
 	return line.replace(/^Gate:\s*/, "").replace(/\s*\(merged\).*$/, "").trim();
 }
 
+function readTasksBranch(root) {
+	const tasks = join(root, "docs", "engineering", "TASKS.md");
+	if (!existsSync(tasks)) return "";
+	const line = readFileSync(tasks, "utf8")
+		.split(/\r?\n/)
+		.find((entry) => entry.startsWith("Branch:"));
+	if (!line) return "";
+	return line.replace(/^Branch:\s*/, "").trim();
+}
+
 function sanitizeGate(gate) {
 	return String(gate || "no-gate").replace(/[^\w.-]+/g, "_");
 }
@@ -71,12 +81,50 @@ function gateFromOpts(root, opts) {
 	return gate;
 }
 
-function stateDir(root, gate) {
-	return join(root, ".runtime", "gate-loop", sanitizeGate(gate));
+function phaseForBranch(branch) {
+	return /^chore[\/-]/.test(String(branch || "").trim()) ? "cleanup" : "feature";
 }
 
-function readStatus(root, gate) {
-	const file = join(stateDir(root, gate), "status.json");
+function worktreeBranch(worktree) {
+	if (!worktree) return "";
+	try {
+		return execFileSync("git", ["-C", String(worktree), "symbolic-ref", "--short", "HEAD"], {
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+	} catch {
+		return "";
+	}
+}
+
+function phaseFromOpts(root, opts) {
+	if (opts && (opts.phase === "feature" || opts.phase === "cleanup")) return opts.phase;
+	const branch = opts && opts.worktree ? worktreeBranch(opts.worktree) : readTasksBranch(root);
+	return phaseForBranch(branch);
+}
+
+function stateDir(root, gate, phase, fallback = false) {
+	const key = sanitizeGate(gate);
+	const preferred = join(root, ".runtime", "gate-loop", `${key}-${phase}`);
+	if (!fallback) return preferred;
+	if (existsSync(preferred)) return preferred;
+	const other = join(root, ".runtime", "gate-loop", `${key}-${phase === "feature" ? "cleanup" : "feature"}`);
+	if (existsSync(other)) return other;
+	const legacy = join(root, ".runtime", "gate-loop", key);
+	if (existsSync(legacy)) return legacy;
+	return preferred;
+}
+
+// Mirror writes to the legacy <gate> path best-effort so gate-watch keeps observing the active
+// phase while the canonical <gate>-feature / <gate>-cleanup files stay separate.
+function legacyStateDir(dir) {
+	const trimmed = String(dir).replace(/[\\/]+$/, "");
+	const match = trimmed.match(/^(.*)-(feature|cleanup)$/);
+	return match ? match[1] : null;
+}
+
+function readStatusDir(dir) {
+	const file = join(dir, "status.json");
 	if (!existsSync(file)) return null;
 	try {
 		return JSON.parse(readFileSync(file, "utf8"));
@@ -85,8 +133,7 @@ function readStatus(root, gate) {
 	}
 }
 
-function writeStatus(root, gate, partial) {
-	const dir = stateDir(root, gate);
+function writeStatusDir(dir, partial) {
 	mkdirSync(dir, { recursive: true });
 	const file = join(dir, "status.json");
 	let current = {};
@@ -99,17 +146,36 @@ function writeStatus(root, gate, partial) {
 	}
 	const next = { ...current, ...partial, updatedAt: new Date().toISOString() };
 	if (!next.startedAt) next.startedAt = next.updatedAt;
-	writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+	const text = `${JSON.stringify(next, null, 2)}\n`;
+	writeFileSync(file, text, "utf8");
+	const legacy = legacyStateDir(dir);
+	if (legacy) {
+		try {
+			mkdirSync(legacy, { recursive: true });
+			writeFileSync(join(legacy, "status.json"), text, "utf8");
+		} catch {
+			// compatibility mirror is best-effort
+		}
+	}
 }
 
-function appendEvent(root, gate, event) {
-	const dir = stateDir(root, gate);
+function appendEventDir(dir, event) {
 	mkdirSync(dir, { recursive: true });
-	appendFileSync(join(dir, "events.jsonl"), `${JSON.stringify({ ts: new Date().toISOString(), ...event })}\n`, "utf8");
+	const line = `${JSON.stringify({ ts: new Date().toISOString(), ...event })}\n`;
+	appendFileSync(join(dir, "events.jsonl"), line, "utf8");
+	const legacy = legacyStateDir(dir);
+	if (legacy) {
+		try {
+			mkdirSync(legacy, { recursive: true });
+			appendFileSync(join(legacy, "events.jsonl"), line, "utf8");
+		} catch {
+			// compatibility mirror is best-effort
+		}
+	}
 }
 
-function readEvents(root, gate) {
-	const file = join(stateDir(root, gate), "events.jsonl");
+function readEventsDir(dir) {
+	const file = join(dir, "events.jsonl");
 	if (!existsSync(file)) return [];
 	const events = [];
 	for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
@@ -177,9 +243,10 @@ function usage() {
 	);
 }
 
-function formatStatus(root, gate, status, pending) {
-	if (!status) return `gate-supervisor: no status for ${gate} (state ${stateDir(root, gate)})`;
+function formatStatus(root, gate, status, pending, dir) {
+	if (!status) return `gate-supervisor: no status for ${gate} (state ${dir})`;
 	const alive = status.pid ? isAlive(status.pid) : false;
+	const dirName = String(dir || "").split(/[\\/]/).filter(Boolean).pop() || sanitizeGate(gate);
 	const lines = [
 		`Gate:      ${status.gate || gate}`,
 		`Status:    ${status.status || "unknown"}${status.status === "running" && !alive ? " (stale pid)" : ""}`,
@@ -190,7 +257,7 @@ function formatStatus(root, gate, status, pending) {
 		`PID:       ${status.pid ?? "-"} (${alive ? "alive" : "dead"})`,
 		`Started:   ${status.startedAt || "-"}`,
 		`Updated:   ${status.updatedAt || "-"}`,
-		`Log:       ${status.log || join(".runtime", "gate-loop", sanitizeGate(gate), "loop.log")}`,
+		`Log:       ${status.log || join(".runtime", "gate-loop", dirName, "loop.log")}`,
 		`Approvals: ${pending.length} pending`,
 	];
 	if (status.worktree) lines.push(`Worktree:  ${status.worktree}`);
@@ -206,10 +273,10 @@ function sleep(ms) {
 	return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 }
 
-function startLoop(root, gate, opts, isResume) {
-	const dir = stateDir(root, gate);
+function startLoop(root, gate, opts, isResume, phase) {
+	const dir = stateDir(root, gate, phase);
 	mkdirSync(dir, { recursive: true });
-	const current = readStatus(root, gate);
+	const current = readStatusDir(dir);
 	if (current && (current.status === "running" || current.status === "starting") && isAlive(current.pid)) {
 		fail(`gate loop already running for ${gate} (pid ${current.pid})`, 1);
 	}
@@ -233,14 +300,14 @@ function startLoop(root, gate, opts, isResume) {
 	const startedAt = new Date().toISOString();
 	// Write the initial state before spawning: the child overwrites it immediately with
 	// its own PID/phase, and a post-spawn write here would race with that update.
-	writeStatus(root, gate, {
+	writeStatusDir(dir, {
 		gate,
 		status: "starting",
 		phase: "spawn",
 		action: isResume ? "resume" : "start",
 		message: isResume ? "resuming gate loop" : "starting gate loop",
 		startedAt,
-		log: join(".runtime", "gate-loop", sanitizeGate(gate), "loop.log"),
+		log: join(".runtime", "gate-loop", `${sanitizeGate(gate)}-${phase}`, "loop.log"),
 		worktree: opts.worktree || undefined,
 		exitCode: undefined,
 	});
@@ -255,16 +322,16 @@ function startLoop(root, gate, opts, isResume) {
 		env: { ...process.env, PI_GATE_SUPERVISED: "1" },
 	});
 	if (!child.pid) {
-		writeStatus(root, gate, { status: "failed", phase: "spawn", message: "failed to spawn bash", exitCode: 1 });
-		appendEvent(root, gate, { type: "failed", gate, message: "failed to spawn bash" });
+		writeStatusDir(dir, { status: "failed", phase: "spawn", message: "failed to spawn bash", exitCode: 1 });
+		appendEventDir(dir, { type: "failed", gate, message: "failed to spawn bash" });
 		fail("failed to spawn background loop (is bash on PATH?)", 1);
 	}
 	child.on("error", (error) => {
-		appendEvent(root, gate, { type: "failed", gate, message: `spawn failed: ${error.message}` });
-		writeStatus(root, gate, { gate, status: "failed", phase: "spawn", message: `spawn failed: ${error.message}`, exitCode: 1 });
+		appendEventDir(dir, { type: "failed", gate, message: `spawn failed: ${error.message}` });
+		writeStatusDir(dir, { gate, status: "failed", phase: "spawn", message: `spawn failed: ${error.message}`, exitCode: 1 });
 	});
 	child.unref();
-	appendEvent(root, gate, {
+	appendEventDir(dir, {
 		type: isResume ? "loop_resume" : "loop_start",
 		gate,
 		message: isResume ? "loop resumed" : "loop started",
@@ -303,10 +370,11 @@ function killTree(pid, force) {
 	}
 }
 
-async function waitForTerminal(root, gate, timeoutSeconds) {
+async function waitForTerminal(root, gate, timeoutSeconds, phase) {
 	const deadline = Date.now() + timeoutSeconds * 1000;
 	while (Date.now() <= deadline) {
-		const status = readStatus(root, gate);
+		const dir = stateDir(root, gate, phase, true);
+		const status = readStatusDir(dir);
 		if (status && TERMINAL.has(status.status)) {
 			// terminal status.json is written just before the final events.jsonl append and process exit;
 			// wait briefly for the loop PID to exit so callers never observe a half-written transition.
@@ -315,11 +383,11 @@ async function waitForTerminal(root, gate, timeoutSeconds) {
 				const grace = Math.min(deadline, Date.now() + 2000);
 				while (Date.now() < grace && isAlive(pid)) await sleep(100);
 			}
-			return readStatus(root, gate) ?? status;
+			return readStatusDir(dir) ?? status;
 		}
 		await sleep(200);
 	}
-	return readStatus(root, gate);
+	return readStatusDir(stateDir(root, gate, phase, true));
 }
 
 async function main() {
@@ -329,18 +397,20 @@ async function main() {
 		return;
 	}
 	const root = repoRoot();
+	const phase = phaseFromOpts(root, opts);
 	if (command === "status") {
 		const gate = gateFromOpts(root, opts);
-		const status = readStatus(root, gate);
+		const dir = stateDir(root, gate, phase, true);
+		const status = readStatusDir(dir);
 		const pending = pendingApprovals(root, gate);
 		if (opts.json) {
-			const events = readEvents(root, gate);
+			const events = readEventsDir(dir);
 			const tail = Number(opts.tail ?? 5);
 			process.stdout.write(
 				`${JSON.stringify(
 					{
 						gate,
-						stateDir: stateDir(root, gate),
+						stateDir: dir,
 						status: status || null,
 						alive: status?.pid ? isAlive(status.pid) : false,
 						pendingApprovals: pending,
@@ -351,13 +421,13 @@ async function main() {
 				)}\n`,
 			);
 		} else {
-			process.stdout.write(`${formatStatus(root, gate, status, pending)}\n`);
+			process.stdout.write(`${formatStatus(root, gate, status, pending, dir)}\n`);
 		}
 		return;
 	}
 	if (command === "events") {
 		const gate = gateFromOpts(root, opts);
-		const events = readEvents(root, gate);
+		const events = readEventsDir(stateDir(root, gate, phase, true));
 		const limit = Number(opts.limit ?? 20);
 		const selected = Number.isFinite(limit) && limit > 0 ? events.slice(-limit) : events;
 		if (opts.json) {
@@ -373,25 +443,25 @@ async function main() {
 	}
 	if (command === "start" || command === "resume") {
 		const gate = gateFromOpts(root, opts);
-		startLoop(root, gate, opts, command === "resume");
+		startLoop(root, gate, opts, command === "resume", phase);
 		return;
 	}
 	if (command === "pause") {
 		const gate = gateFromOpts(root, opts);
-		const dir = stateDir(root, gate);
+		const dir = stateDir(root, gate, phase, true);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "pause"), `${new Date().toISOString()}\n`, "utf8");
-		appendEvent(root, gate, { type: "pause_requested", gate, message: "pause requested by architect" });
+		appendEventDir(dir, { type: "pause_requested", gate, message: "pause requested by architect" });
 		process.stdout.write(`gate-supervisor: pause requested for ${gate}; the loop will stop after the current step\n`);
 		return;
 	}
 	if (command === "stop") {
 		const gate = gateFromOpts(root, opts);
-		const dir = stateDir(root, gate);
+		const dir = stateDir(root, gate, phase, true);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "stop"), `${new Date().toISOString()}\n`, "utf8");
-		appendEvent(root, gate, { type: "stop_requested", gate, message: "stop requested by architect" });
-		const status = readStatus(root, gate);
+		appendEventDir(dir, { type: "stop_requested", gate, message: "stop requested by architect" });
+		const status = readStatusDir(dir);
 		const pid = status?.pid;
 		if (pid && isAlive(pid)) {
 			killTree(pid, false);
@@ -405,10 +475,10 @@ async function main() {
 			}
 			if (!stopped) killTree(pid, true);
 		}
-		const after = readStatus(root, gate);
+		const after = readStatusDir(dir);
 		if (after && !TERMINAL.has(after.status)) {
-			writeStatus(root, gate, { status: "stopped", phase: "stopped", message: "stopped by architect" });
-			appendEvent(root, gate, { type: "stopped", gate, message: "stopped by architect" });
+			writeStatusDir(dir, { status: "stopped", phase: "stopped", message: "stopped by architect" });
+			appendEventDir(dir, { type: "stopped", gate, message: "stopped by architect" });
 		}
 		process.stdout.write(`gate-supervisor: stopped gate=${gate}\n`);
 		return;
@@ -416,10 +486,10 @@ async function main() {
 	if (command === "wait") {
 		const gate = gateFromOpts(root, opts);
 		const timeout = Number(opts.timeout ?? 600);
-		const status = await waitForTerminal(root, gate, Number.isFinite(timeout) ? timeout : 600);
+		const status = await waitForTerminal(root, gate, Number.isFinite(timeout) ? timeout : 600, phase);
 		if (opts.json) process.stdout.write(`${JSON.stringify(status, null, 2)}\n`);
 		else if (!status) process.stdout.write(`gate-supervisor: no status for ${gate}\n`);
-		else process.stdout.write(`${formatStatus(root, gate, status, pendingApprovals(root, gate))}\n`);
+		else process.stdout.write(`${formatStatus(root, gate, status, pendingApprovals(root, gate), stateDir(root, gate, phase, true))}\n`);
 		process.exit(status && TERMINAL.has(status.status) ? 0 : 1);
 	}
 	fail(`unknown command: ${command}`);

@@ -5544,3 +5544,484 @@ A6 still requires the architect's merge push and the post-merge 10/10 GitHub Act
 D32-R2 remediation commit: merge of `main` (`c4e3203`) into `feature/d32-a8-remediation` as
 `87816ee`, followed by the evidence-only commit adding this section. Both are on the feature
 branch; nothing was merged or pushed to `main`.
+
+---
+
+Gate: D33
+Round: D33-R1
+Status: READY_FOR_AUDIT
+
+# D33 — workflow ergonomics + remaining Windows `test-workflow.sh` fix
+
+Implemented only D33 (T0–T6) in `.worktrees/d33-workflow-ergonomics` on `feature/d33-workflow-ergonomics`.
+Subagent used: `impl-tooling` (scoped to `.pi/extensions/local-sandbox/lib/headless-approvals.ts`,
+`automation/tests/test-sandbox.ts`, `.pi/prompts/**`, `.pi/roles/**`); reviewed by the lead implementer.
+No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, `TASKS.md`, `BACKLOG.md`,
+`AUDIT_REPORT.md`, `TECH_DEBT.md`, CI step or benchmark artefact changed; benchmark stamp remains valid.
+
+## A1 — Windows `workflow-scripts` failure diagnosed from the owner-run output and fixed (D33-T0)
+
+**Confirmed failing line (owner run of `bash automation/tests/test-workflow.sh` on Windows, 2026-12-19):**
+
+```text
+FAIL  sandbox-config unix:// form does not normalize identically to the plain path
+Error: Process completed with exit code 1.
+```
+
+**Diagnosis:** the failure was the D32/TD-025 block in `automation/tests/test-workflow.sh:364-380`
+(the earlier D31 socket block and the D32 suffix-predicate test already passed on that run). Git
+Bash/MSYS converts the POSIX-looking environment value `PI_SANDBOX_ALLOW_UNIX_SOCKETS=/tmp/.../d32-cfg.sock`
+to a Windows drive path (`C:\Users\...\d32-cfg.sock`), while `unix:///tmp/.../d32-cfg.sock` is not
+recognized as a path list and reaches node verbatim, so after `unix://` is stripped it resolves to the
+current drive (`D:\tmp\...\d32-cfg.sock`). `sandbox-config.mjs` strips `unix://` correctly (TD-025);
+the test's raw `JSON.stringify(a) !== JSON.stringify(b)` equality was not Windows-portable.
+
+**Fix choice:** I rewrote the assertion to compare what the contract promises instead of pinning MSYS
+env conversion: both arrays must have the same length, neither entry may contain `unix:`, each list
+must contain exactly one entry whose separator-normalized path ends with `/d32-cfg.sock`, and any
+other entries (e.g. the macOS pinned `DOCKER_SOCKET`) must match after separator normalization.
+No assertion was weakened or skipped, and no CI step was removed.
+
+- `automation/tests/test-workflow.sh:364-380` — assertion still named
+  `D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path`; D31 assertions
+  remain at `automation/tests/test-workflow.sh:383-449`.
+- Local evidence (posix run + MSYS-style simulated arrays):
+
+```text
+$ bash automation/tests/test-workflow.sh | grep -E '^(PASS|FAIL|All )'
+PASS  D32 socket suffix predicate portable across POSIX and Windows paths
+PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+All workflow script tests passed.
+
+$ node - <<'JS'  # same predicate with simulated Windows/MSYS roots
+...
+PASS MSYS plain vs unix
+PASS macOS docker socket pinned
+PASS raw unix: rejected
+PASS missing basename rejected
+```
+
+Local limitation: this host is macOS; the Windows runner itself cannot be reproduced locally. The
+committed `workflow-scripts` job (ubuntu/macos/windows) is the Windows verifier; post-merge A9 (10/10
+on `main` with run id/URL) remains the architect's merge record step.
+
+## A2 — Conductor-side `main` sync (D33-T1)
+
+- Implementation: `automation/workflow/gate-loop.sh:259-294` (`sync_main_before_role`), called before
+  every role step at `automation/workflow/gate-loop.sh:475`; `--dry-run` reports the pending sync
+  without touching the tree at `automation/workflow/gate-loop.sh:467-473`; emits `main_sync` at
+  `automation/workflow/gate-loop.sh:291`; dirty worktree and conflict paths write `blocked` state +
+  `blocked` event with the git output at `automation/workflow/gate-loop.sh:264-286` and abort the
+  conflicted merge without resolving it. Only the loop's recorded `$workdir` is used (never main /
+  architect tree).
+- Tests (`automation/tests/test-workflow.sh`):
+  - `D33-T1 sync before role (dry-run reports, sync commit in branch log, role runs)` (`:738-761`)
+  - `D33-T1 already-contained main is a no-op` (`:763-768`)
+  - `D33-T1 conflicting main stops the loop blocked with git output` (`:770-787`)
+  - `D33-T1 dirty worktree blocks the conductor before role` (`:789-806`)
+
+```text
+$ bash automation/tests/test-workflow.sh | grep -E '^(PASS|FAIL|All )' | tail -7
+PASS  D33-T1 sync before role (dry-run reports, sync commit in branch log, role runs)
+PASS  D33-T1 already-contained main is a no-op
+PASS  D33-T1 conflicting main stops the loop blocked with git output
+PASS  D33-T1 dirty worktree blocks the conductor before role
+PASS  D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale report fails
+All workflow script tests passed.
+```
+
+## A3 — Scope delta excludes main-side blobs (D33-T2)
+
+- `automation/workflow/check-role-scope.sh:75-81`: skips a changed path only when `main:<file>` exists
+  and `git diff --quiet main -- "$file"` (current working-tree blob equals main's blob), so a
+  main-side contract commit merged into the branch is not counted as a role edit; a role edit to the
+  same path still differs and is flagged. Untracked files are not in `main:<file>` and remain checked.
+  `ImplementerWrite:` allowance is unchanged (`:47`, `:50-65`, `:98-103`).
+- Tests: `D33-T2 scope delta: main-side contract moved OK, role edit flagged` at
+  `automation/tests/test-workflow.sh:708-723`; D23/D27 allowance tests still pass at `:250-311`.
+
+## A4 — `merge-gate.sh` accepts `cleanup-<gate>` for `chore/*` branches (D33-T3)
+
+- `automation/workflow/merge-gate.sh:68-109`: derives `effective_gate=cleanup-<Gate:>` when TASKS
+  `Branch:` starts with `chore/`, and uses it for the report-gate match (`:77-81`), pending-approval
+  query (`:86-89`), `merge-check` (`:102`) and printed `merge-approve` hint (`:108`). No TASKS `Gate:`
+  rename is required; feature branches keep the raw gate id.
+- Test: `D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale
+  report fails` at `automation/tests/test-workflow.sh:808-859` (also asserts pending `cleanup-D33`
+  blocks, missing-approval hint uses `--gate cleanup-D33`, and a `cleanup-D32` report fails).
+  Existing feature-branch merge-gate tests remain green at `:597-632`.
+
+## A5 — Mechanical gate runs first try offline; caches, node warm, CI-only list (D33-T4)
+
+- `Makefile:4-12`: `UV_CACHE_DIR` / `RUFF_CACHE_DIR` / `MYPY_CACHE_DIR` pick an explicit override only
+  if writable, otherwise fall back to per-worktree gitignored `.venv/.cache/{uv,ruff,mypy}`; this
+  handles role.sh's read-only shared `UV_CACHE_DIR` and still honors writable env/CLI overrides.
+  `Makefile:42-44` uses local `node_modules/.bin/{tsx,tsc}` when present and only falls back to npm/npx.
+- `automation/workflow/worktree.sh:58-74`: warms `node_modules` from `.runtime/node-toolchain` (or
+  `SOCIUS_NODE_TOOLCHAIN`) via link/copy, non-fatal, and prints the one-time host install command when
+  the cache is missing. Test coverage in `D33 worktree` assertions at
+  `automation/tests/test-workflow.sh:340-356` (hint printed and warm from a fake shared cache).
+- `docs/engineering/WORKFLOW.md:429-434` — `### CI-only verifications` subsection (loopback-bind
+  `test-sandbox.ts` proxy suite, nested-Seatbelt kernel probe, Windows-only runner behaviour);
+  worktree cache/warm documentation at `docs/engineering/WORKFLOW.md:595-601`.
+
+Commands (this host is inside the role sandbox; `.runtime/cache` is read-only, verified by
+`touch .runtime/cache/.write-test` -> `Operation not permitted`):
+
+```text
+$ make audit
+audit: 0 fail, 1 warn, 8 info
+# WARN is the documented TD-010 DOCX checkout-mtime artefact (same bytes on main: main audit is
+# `0 fail, 0 warn, 8 info`)
+$ make lint
+All checks passed!
+166 files already formatted
+$ make typecheck
+Success: no issues found in 47 source files
+$ UV_CACHE_DIR=/tmp/d33-uv-override RUFF_CACHE_DIR=/tmp/d33-ruff-override MYPY_CACHE_DIR=/tmp/d33-mypy-override make -n audit >/dev/null
+# override directories created and honored; make -p UV_CACHE_DIR=/tmp/d33-cli-override kept the CLI value
+```
+
+## A6 — README status-row ownership aligned (D33-T5)
+
+- `automation/workflow/check-role-scope.sh:84-118`: architect may write `README.md` (`:87`); auditor
+  writes only `AUDIT_REPORT.md` (`:106-108`); implementer and cleaner are denied `README.md`.
+- `automation/workflow/prepare-worktree-sandbox.py:34-78`: `README.md` added to implementer, auditor
+  and cleaner `denyWrite`; architect has no README deny. Role-specific sandbox test updated at
+  `automation/tests/test-workflow.sh:197-299`.
+- Prompts/docs: `.pi/roles/architect.md:67-85` (owner), `.pi/roles/auditor.md:52-59` (does not edit),
+  `.pi/roles/implementer.md:97-98`, `.pi/roles/cleaner.md:72-74`,
+  `docs/engineering/WORKFLOW.md:16-18,257,567-568`.
+- Tests: `D33-T5 README ownership: architect allowed, auditor/implementer denied` at
+  `automation/tests/test-workflow.sh:725-736`.
+- **Contract note (architect-owned file):** the D33-T5 sentence "Align: the preamble sentence above"
+  refers to `docs/engineering/TASKS.md:5` ("README status row updated in it"). The implementer hard
+  rule forbids editing `TASKS.md`, so it was left untouched; the architect should update that
+  preamble sentence to say the README milestone row is written by the architect in housekeeping with
+  the gate's merge record. Everything the implementer may write is aligned.
+
+## A7 — Riders (D33-T6)
+
+- Headless approval options: `.pi/extensions/local-sandbox/lib/headless-approvals.ts:10-14,73` now
+  emits `options: ["acknowledge", "deny"]` with `default: "deny"`; fail-closed behaviour and the JSON
+  queue schema are unchanged. Test assertion at `automation/tests/test-sandbox.ts:1056-1060`.
+- Per-branch loop state: `automation/workflow/gate-loop.sh:141,372` uses
+  `.runtime/gate-loop/<gate>-<feature|cleanup>` and per-phase lock; `automation/workflow/gate-supervisor.mjs:100-126,277,400-492`
+  resolves the phase from `--worktree` branch / TASKS `Branch:` / existing state dirs for
+  start/resume/status/events/wait/pause/stop. `gate-state.mjs:57-129` and
+  `gate-supervisor.mjs:120-170` keep a best-effort legacy `<gate>` mirror of status/events so the
+  unchanged `gate-watch.ts` (not in A8 scope) keeps observing whichever phase is active, while the
+  canonical feature and cleanup files remain separate.
+- Test coverage: `per-branch loop state separates feature and cleanup dirs` at
+  `automation/tests/test-workflow.sh:576-596` (same gate id T10: feature events contain implementer
+  only, cleanup events contain cleaner only, legacy gate-watch mirror updated, supervisor
+  status/events resolve cleanup state dir via `--worktree`); feature T7 state dir check at `:540-542`.
+- Direct headless/approvals verification (tsx/typebox are not installed and registry is denied in
+  this offline worktree; full `test-sandbox.ts` is CI-verified per WORKFLOW CI-only note):
+
+```text
+$ node --experimental-strip-types - <<'TS'   # imports real headless-approvals.ts
+...
+PASS headless denial options ["acknowledge","deny"] default deny
+$ node --experimental-strip-types ... ; approvals.mjs pending/answer/get on the produced queue
+"options": ["acknowledge", "deny"], "decision": "acknowledge", "answeredBy": "architect"
+$ node - <<'JS'   # stripTypeScriptTypes(test-sandbox.ts) + node --check
+PASS test-sandbox syntax parse
+```
+
+## Commands run at final state
+
+```text
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+rc=0
+$ node --check automation/workflow/gate-supervisor.mjs && node --check automation/workflow/gate-state.mjs \
+    && node --check automation/workflow/approvals.mjs && node --check automation/workflow/sandbox-config.mjs
+rc=0
+$ python3 - <<'PY'  # ast.parse automation/workflow/prepare-worktree-sandbox.py
+prepare-worktree-sandbox.py AST OK
+$ node automation/tests/test-prompt-consistency.mjs
+PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+$ bash automation/tests/test-workflow.sh
+All workflow script tests passed.   # all PASS lines above (D23/D27/D31/D32/D33)
+$ make audit
+audit: 0 fail, 1 warn, 8 info  # documented DOCX checkout-mtime WARN; main: 0 fail, 0 warn, 8 info
+$ make lint
+All checks passed! / 166 files already formatted
+$ make typecheck
+Success: no issues found in 47 source files
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e \
+    -o addopts="" -q -p no:cacheprovider
+1 failed, 350 passed  # sole pre-existing D25 generator-string failure, identical on main/D32 rounds
+$ git diff --check
+rc=0
+```
+
+`shellcheck` is not installed on this host; CI's `shellcheck` job remains authoritative and the
+substituted `bash -n` checks are clean. Docker/Neo4j suites were not rerun (workflow/tooling-only diff,
+no `src/**`/`tests/**` change).
+
+## Files changed
+
+`Makefile`; `automation/workflow/{check-role-scope.sh,gate-loop.sh,gate-state.mjs,gate-supervisor.mjs,merge-gate.sh,prepare-worktree-sandbox.py,worktree.sh}`;
+`automation/tests/{test-sandbox.ts,test-workflow.sh}`;
+`.pi/extensions/local-sandbox/lib/headless-approvals.ts`; `.pi/roles/{architect,auditor,cleaner,implementer}.md`;
+`.pi/prompts/{continue-gate,gate-status}.md`; `docs/engineering/WORKFLOW.md`;
+`docs/engineering/AUDIT_ANSWERS.md`. All inside A8.
+
+## Open questions / notes
+
+1. `docs/engineering/TASKS.md:5` preamble is contract-owned (see A6 contract note); recommend the
+   architect reword it in housekeeping to reflect architect-owned README status rows.
+2. A9 (10/10 GitHub Actions jobs on `main`, including Windows `workflow-scripts`) is a post-merge
+   architect verification step; this branch leaves all 10 jobs intact.
+
+---
+
+Gate: D33
+Round: D33-R2
+Status: READY_FOR_AUDIT
+
+# D33-R2 — remediation of Round 63 audit report
+
+**Subagents used:** none. The Round 63 audit report's sole finding is contract-owned and required no
+implementer code/test change; dispatching a domain subagent would have been a no-op outside the
+remediation scope.
+
+## Audit finding
+
+The Round 63 audit report (`Verdict: PARTIAL`) accepted A1–A5, A7, A8 and marked A6
+`PARTIAL (contract-owned blocker)`. The only required remediation was paragraph 1 of
+`AUDIT_REPORT.md` §5:
+
+> **Architect (contract-owned):** update `docs/engineering/TASKS.md` line 5 preamble so it states
+> that the README milestone/status row is written by the architect in housekeeping with the gate's
+> merge record, matching D33-T5, `WORKFLOW.md`, `check-role-scope.sh`, and the role prompts. No
+> implementer source/test change is required; do not ask the implementer to edit `TASKS.md`.
+
+**Resolved on `main` by the architect while this remediation ran:**
+
+```text
+$ git log --oneline -2 main
+24826f4 gate: D33 A6 — preamble: README milestone/status row is architect-owned (housekeeping with the merge record)
+5c6a7a9 gate: D33-T0 — record owner-run Windows failure (FAIL sandbox-config unix:// form ...) and mechanism
+
+$ git show main:docs/engineering/TASKS.md | sed -n '5p'
+**Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
+```
+
+The preamble now agrees with `WORKFLOW.md`, `.pi/roles/**` and `check-role-scope.sh`. No
+implementer source/test change is required. The branch surfaces for A6 were already verified in
+Round 63 and remain:
+
+- `automation/workflow/check-role-scope.sh:84-118` (architect may write `README.md`; auditor only
+  `AUDIT_REPORT.md`; implementer/cleaner denied).
+- `automation/workflow/prepare-worktree-sandbox.py:34-78` (`README.md` denied for implementer,
+  auditor and cleaner).
+- `.pi/roles/{architect,auditor,cleaner,implementer}.md` and
+  `docs/engineering/WORKFLOW.md:16-18,257,567-568` state architect ownership.
+- `automation/tests/test-workflow.sh:725-736` (`PASS  D33-T5 README ownership: architect allowed,
+  auditor/implementer denied`).
+
+## Main sync (conductor step)
+
+`24826f4` landed on `main` after the audit and while this role was running. The implementer role
+sandbox correctly denies writing `docs/engineering/TASKS.md`, so an in-role merge cannot overwrite
+it (TD-023, exactly the class D33-T1 closes):
+
+```text
+$ git merge main --no-edit
+error: unable to unlink old 'docs/engineering/TASKS.md': Operation not permitted
+Merge with strategy ort failed.
+```
+
+No conflict or tree change resulted (worktree clean apart from this evidence file; no `MERGE_HEAD`).
+Per D33-T1, `automation/workflow/gate-loop.sh:259-294,475` runs the conductor-side `main` sync
+outside the role sandbox before the next role step, so the auditor's worktree will contain `24826f4`
+(`TASKS.md` reconciled) without any implementer workaround. This is the conductor sync path, not a
+role edit to the contract.
+
+Before `24826f4` was observed, a blocking approval request was attempted; the role sandbox denied
+writing main's queue file (`Error: EPERM: operation not permitted, open
+'/Users/marcinnisio/Repos/socius-engine/.runtime/approvals/D33.jsonl'`), so no pending request was
+queued. The architect's `24826f4` resolves the blocker without a waiver; no approval/waiver is needed.
+
+## Verification at D33-R2
+
+No code changed since the audited commit (`git diff d097b89..HEAD --stat` before this evidence-only
+commit: `AUDIT_REPORT.md` from the auditor's Round 63 commit only). Re-ran the mechanical gate at
+the current HEAD to confirm the branch is still green:
+
+```text
+$ make audit
+AUDIT_RC=0
+audit: 0 fail, 1 warn, 8 info
+# WARN is the documented DOCX checkout-mtime artefact (TD-010b); both bench stamps valid.
+
+$ make lint
+LINT_RC=0
+All checks passed!
+166 files already formatted
+
+$ make typecheck
+TYPECHECK_RC=0
+Success: no issues found in 47 source files
+
+$ bash automation/tests/test-workflow.sh
+TEST_WORKFLOW_RC=0
+PASS  D32 socket suffix predicate portable across POSIX and Windows paths
+PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+PASS  D33-T2 scope delta: main-side contract moved OK, role edit flagged
+PASS  D33-T5 README ownership: architect allowed, auditor/implementer denied
+PASS  D33-T1 sync before role (dry-run reports, sync commit in branch log, role runs)
+PASS  D33-T1 already-contained main is a no-op
+PASS  D33-T1 conflicting main stops the loop blocked with git output
+PASS  D33-T1 dirty worktree blocks the conductor before role
+PASS  D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale report fails
+All workflow script tests passed.
+
+$ node automation/tests/test-prompt-consistency.mjs
+PROMPTS_RC=0
+PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+BASH_N_RC=0
+
+$ git diff --check main...HEAD
+DIFF_CHECK_RC=0
+```
+
+## Files changed
+
+Only `docs/engineering/AUDIT_ANSWERS.md` (this evidence section). No source/test/automation/Makefile
+change, no `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, benchmark or DOCX
+change.
+
+---
+
+Gate: D33
+Round: D33-R3
+Status: READY_FOR_AUDIT
+
+# D33-R3 — remediation of Round 64 audit report
+
+**Subagents used:** none. Round 64's sole finding was the missing `main` sync (auditor
+precondition and stale in-tree A6 preamble). The conductor-side sync commit `3b3ce05` already
+landed on the feature branch before this remediation step; no source/test/automation or
+documentation code change was required, so no domain subagent was dispatched.
+
+## Audit finding (Round 64)
+
+`AUDIT_REPORT.md` Round 64 verdict was **FAIL** solely because the worktree did not contain current
+`main` (`24826f4`, the D33-T5/A6 contract preamble reconciliation):
+
+```text
+$ automation/workflow/gate-root.sh --require-clean --require-main
+gate-root: /Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics does not contain current main
+gate-root: run: git -C /Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics merge main
+rc=2
+```
+
+That also left `docs/engineering/TASKS.md:5` in the worktree with the old README-status-row
+sentence, so A6 was not satisfied in-tree. All other acceptance items (A1–A5, A7, A8) were PASS in
+Round 64; A9 is the post-merge architect check.
+
+## Resolution — `main` synced into the feature branch
+
+The conductor/architect sync commit is now in the feature branch history; no implementer edit to
+`docs/engineering/TASKS.md` was made.
+
+```text
+$ git rev-parse HEAD main
+3b3ce05dc987c7fc093d0b12c041307db12b8969
+24826f412b21882372355e5de337b3ddc85b842a
+
+$ git merge-base --is-ancestor main HEAD; echo "ANCESTOR_RC=$?"
+ANCESTOR_RC=0
+
+$ git log --oneline -3
+3b3ce05 Merge branch 'main' into feature/d33-workflow-ergonomics (A6 preamble reconciliation)
+3a7a7c3 audit: D33 round 64 — FAIL (worktree does not contain main; A6 preamble stale in-tree)
+7a173b9 D33-R2: record A6 preamble reconciliation on main; ready for conductor main sync and re-audit
+
+$ git show --stat --oneline 3b3ce05
+3b3ce05 Merge branch 'main' into feature/d33-workflow-ergonomics (A6 preamble reconciliation)
+ docs/engineering/TASKS.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+$ sed -n '5p' docs/engineering/TASKS.md
+**Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
+
+$ automation/workflow/gate-root.sh --status
+Gate: D33
+Lifecycle: implementing
+Branch: feature/d33-workflow-ergonomics
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics
+HEAD: 3b3ce05
+Contains main: yes
+Clean: yes
+
+$ automation/workflow/gate-root.sh --require-clean --require-main; echo "GATE_ROOT_RC=$?"
+/Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics
+GATE_ROOT_RC=0
+```
+
+The worktree's `docs/engineering/TASKS.md:5` now matches `main` and states that the README
+milestone/status row is architect-owned in housekeeping with the merge record (A6), matching
+`automation/workflow/check-role-scope.sh:84-118`,
+`automation/workflow/prepare-worktree-sandbox.py:34-78`, `.pi/roles/**`,
+`docs/engineering/WORKFLOW.md:16-18,257,567-568` and the passing
+`PASS  D33-T5 README ownership: architect allowed, auditor/implementer denied` test. A1–A5, A7 and
+A8 are unchanged from the audited branch content.
+
+## Verification at D33-R3
+
+Re-ran the mechanical gate and workflow tests at HEAD `3b3ce05` plus this evidence-only change:
+
+```text
+$ make audit
+AUDIT_RC=0
+audit: 0 fail, 1 warn, 8 info
+# WARN is the documented DOCX checkout-mtime artefact; both bench stamps valid.
+
+$ make lint
+LINT_RC=0
+All checks passed!
+166 files already formatted
+
+$ make typecheck
+TYPECHECK_RC=0
+Success: no issues found in 47 source files
+
+$ bash automation/tests/test-workflow.sh
+TEST_WORKFLOW_RC=0
+PASS  D32 socket suffix predicate portable across POSIX and Windows paths
+PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+PASS  D33-T2 scope delta: main-side contract moved OK, role edit flagged
+PASS  D33-T5 README ownership: architect allowed, auditor/implementer denied
+PASS  D33-T1 sync before role (dry-run reports, sync commit in branch log, role runs)
+PASS  D33-T1 already-contained main is a no-op
+PASS  D33-T1 conflicting main stops the loop blocked with git output
+PASS  D33-T1 dirty worktree blocks the conductor before role
+PASS  D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale report fails
+All workflow script tests passed.
+
+$ node automation/tests/test-prompt-consistency.mjs
+PROMPTS_RC=0
+PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+BASH_N_RC=0
+
+$ git diff --check main...HEAD
+DIFF_CHECK_RC=0
+```
+
+## Files changed
+
+Only `docs/engineering/AUDIT_ANSWERS.md` (this evidence section). The `main` sync commit `3b3ce05`
+was already present on the branch before this role's evidence commit. No source, test, automation,
+`Makefile`, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, benchmark or
+DOCX change.

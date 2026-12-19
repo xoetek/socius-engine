@@ -55,6 +55,24 @@ if [[ -d "$root/.runtime" ]]; then
   fi
 fi
 
+# Warm the extension test toolchain (typescript/@types/node/typebox/tsx) from a shared host cache
+# if one exists. Offline-safe and non-fatal like the .venv warm: a missing cache only prints the
+# one-time host install command. Override the cache location with SOCIUS_NODE_TOOLCHAIN.
+node_cache="${SOCIUS_NODE_TOOLCHAIN:-$root/.runtime/node-toolchain}"
+if [[ -d "$node_cache/node_modules" ]]; then
+  if link_dir "$node_cache/node_modules" "$target/node_modules"; then
+    echo "linked node_modules in $target from $node_cache"
+  elif cp -R "$node_cache/node_modules" "$target/node_modules" 2>/dev/null; then
+    echo "copied node_modules into $target from $node_cache"
+  else
+    echo "warning: could not warm node_modules in $target from $node_cache" >&2
+  fi
+else
+  echo "note: no shared node toolchain cache at $node_cache; extension tests need it offline."
+  echo "  fill it once from a networked host:"
+  echo "    mkdir -p '$node_cache' && npm --prefix '$node_cache' install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27 tsx"
+fi
+
 if [[ -f "$root/.vscode/tasks.json" ]]; then
   if [[ -n "$SOCIUS_PYTHON" ]]; then
     run_python "$root/automation/workflow/update-vscode-worktree.py" "$root/.vscode/tasks.json" "$name"

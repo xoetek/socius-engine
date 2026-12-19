@@ -64,21 +64,28 @@ ready_lc="$(printf '%s' "$ready" | tr '[:upper:]' '[:lower:]')"
 [[ "$ready_lc" == "yes" ]] || { echo "merge-gate: Ready for merge is '$ready', not yes" >&2; exit 1; }
 
 # The report must describe the gate that is actually open: a stale PASS from a previous gate is
-# not a merge authorization even when its commit happens to be an ancestor.
+# not a merge authorization even when its commit happens to be an ancestor. On chore/* cleanup
+# branches the effective gate is cleanup-<Gate:>; no TASKS.md Gate header rename is needed.
 tasks_gate="$(read_field docs/engineering/TASKS.md Gate)"
 tasks_gate="${tasks_gate% (merged)}"
-if [[ -n "$tasks_gate" ]]; then
+tasks_branch="$(read_field docs/engineering/TASKS.md Branch)"
+effective_gate="$tasks_gate"
+if [[ "$tasks_branch" == chore/* && -n "$tasks_gate" ]]; then
+  effective_gate="cleanup-$tasks_gate"
+fi
+approval_gate="${effective_gate:-$gate}"
+if [[ -n "$effective_gate" ]]; then
   case "$gate" in
-    "$tasks_gate"*) ;;
-    *) echo "merge-gate: report gate '$gate' is not the active gate '$tasks_gate'" >&2; exit 1 ;;
+    "$effective_gate"*) ;;
+    *) echo "merge-gate: report gate '$gate' is not the active gate '$effective_gate'" >&2; exit 1 ;;
   esac
 fi
 
 # Do not authorize a merge while a role decision is still waiting on the architect.
 if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/approvals.mjs" ]]; then
-  pending_count="$(node "$root/automation/workflow/approvals.mjs" pending --gate "$tasks_gate" --json 2>/dev/null | grep -c '"id"' || true)"
+  pending_count="$(node "$root/automation/workflow/approvals.mjs" pending --gate "$approval_gate" --json 2>/dev/null | grep -c '"id"' || true)"
   if [[ "${pending_count:-0}" -gt 0 ]]; then
-    echo "merge-gate: $pending_count pending architect approval(s) for $tasks_gate; answer them before merging" >&2
+    echo "merge-gate: $pending_count pending architect approval(s) for $approval_gate; answer them before merging" >&2
     exit 1
   fi
 fi
@@ -92,13 +99,13 @@ if [[ "$require_human_approval" == "1" ]]; then
     echo "merge-gate: node and approvals.mjs are required to verify human merge approval" >&2
     exit 2
   fi
-  approval_args=(merge-check --gate "${tasks_gate:-$gate}" --branch "$branch" --commit "$actual")
+  approval_args=(merge-check --gate "$approval_gate" --branch "$branch" --commit "$actual")
   [[ -n "$approval_id" ]] && approval_args+=(--id "$approval_id")
   if ! approval_out="$(node "$root/automation/workflow/approvals.mjs" "${approval_args[@]}" 2>&1)"; then
-    echo "merge-gate: explicit human merge approval required for ${tasks_gate:-$gate} $branch@$actual" >&2
+    echo "merge-gate: explicit human merge approval required for $approval_gate $branch@$actual" >&2
     echo "  ${approval_out}" >&2
     echo "  After the human approves, record it:" >&2
-    echo "    node automation/workflow/approvals.mjs merge-approve --gate ${tasks_gate:-$gate} --branch '$branch' --commit $actual --by human --note '...'" >&2
+    echo "    node automation/workflow/approvals.mjs merge-approve --gate $approval_gate --branch '$branch' --commit $actual --by human --note '...'" >&2
     echo "  Or let the human merge manually." >&2
     exit 1
   fi

@@ -8,7 +8,9 @@
  *     as automation/workflow/approvals.mjs) so the conductor pauses and the
  *     architect can inspect/answer it.
  *
- * The queue answer does not silently grant network access; the architect must
+ * The queue answer does not silently grant network access: the queued options are
+ * `acknowledge` (the architect saw the denial; a no-op for access) and `deny`, with
+ * `deny` as the fail-closed default. To actually grant access the architect must
  * update policy (e.g. allowDomains/allowLoopbackPorts) or rerun with approval.
  */
 import { randomBytes } from "node:crypto";
@@ -68,7 +70,7 @@ export function recordHeadlessDenial(
 			gate,
 			role: "sandbox",
 			question: `Headless ${request.agent} network request denied: ${String(what).slice(0, 240)}`,
-			options: ["allow", "deny"],
+			options: ["acknowledge", "deny"],
 			default: "deny",
 			blocking: false,
 			context: JSON.stringify({

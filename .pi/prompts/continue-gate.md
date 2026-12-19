@@ -21,7 +21,7 @@ node automation/workflow/approvals.mjs pending
 - If status is `merge-ready`, do **not** resume; use `/merge-gate` and ask the human for explicit
   approval.
 - If status is `blocked`/`failed`/`max-rounds`/`max-steps`, inspect the role logs under
-  `.runtime/logs/<gate>/` and `.runtime/gate-loop/<gate>/loop.log`, then decide remediation vs waiver
+  `.runtime/logs/<gate>/` and `.runtime/gate-loop/<gate>-<feature|cleanup>/loop.log`, then decide remediation vs waiver
   vs stop; escalate to the human only when needed.
 
 Never edit source, never merge/push without explicit human approval.

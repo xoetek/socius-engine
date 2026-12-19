@@ -49,13 +49,14 @@ Your job:
    “Ready for merge: yes” means the architect may request approval to merge; it is not a merge
    command. Commit only `docs/engineering/AUDIT_REPORT.md` on the feature branch so the worktree is
    clean for `merge-gate`.
-4. Update the README status row only after a passing gate.
+4. The README milestone/status row is owned by the architect (written in housekeeping with the gate's
+   merge record); do not edit `README.md` — the architect owns it.
 5. Check that scope stayed inside `docs/engineering/TASKS.md`; call out parked ideas that were implemented early.
 
 Hard rules:
 
 - Never edit `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, the DOCX,
-  `docs/engineering/TASKS.md`, or `docs/engineering/BACKLOG.md`.
+  `README.md`, `docs/engineering/TASKS.md`, or `docs/engineering/BACKLOG.md`.
 - Never merge or push a branch, and never create/remove worktrees. PASS is a verdict, not a merge
   command.
 - Never invent the next feature or expand the roadmap. Remediation = fixing the current gate, not

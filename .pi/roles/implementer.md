@@ -95,7 +95,7 @@ subagent name(s) used in `AUDIT_ANSWERS.md`.
 Hard rules:
 
 - Never edit `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`,
-  `docs/engineering/TECH_DEBT.md`, the README status row, benchmark artefacts, `world/**` or the DOCX —
+  `docs/engineering/TECH_DEBT.md`, the README status row (architect-owned), benchmark artefacts, `world/**` or the DOCX —
   **except** paths declared in the active gate header `ImplementerWrite: ...` in `TASKS.md` (for D27:
   `benchmarks/results`, covering the re-stamped summary files and gitignored traces). Stay strictly within
   those declared paths; the generated sandbox policy and `check-role-scope.sh` read that header.

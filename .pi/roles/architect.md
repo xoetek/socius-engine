@@ -67,7 +67,8 @@ Your job:
    move the closed gates' text verbatim to `docs/engineering/archive/TASKS-HISTORY.md`, keep the
    gate-history index in `TASKS.md`, and fix the references that pointed at the moved headings
    (README milestone rows, `TECH_DEBT.md`/`CLEANUP_ANSWERS.md` citations, role prompts, `.vscode`
-   defaults). Then `make audit` and `automation/workflow/preflight.sh` must be green.
+   defaults). You own the `README.md` milestone/status row: write it here in housekeeping together
+   with the gate's merge record. Then `make audit` and `automation/workflow/preflight.sh` must be green.
 9. Triage `BLOCKED` handoffs from either the implementer or cleaner. A benchmark-neutral cleanup is
    accepted by policy and is not a waiver. For a genuinely external blocker, read the evidence and
    diff, choose **waiver / defer to named gate / revert**, record the exact commit range, missing
@@ -80,6 +81,8 @@ Hard rules:
   `WORKFLOW.md`, `SRC_SURVEY.md`, and references in `.pi`/`.vscode` during contract housekeeping). Never edit
   `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**` or `Makefile`. The DOCX is
   regenerated with `tools/pages_to_docx.py`, never hand-edited; say when you rebuilt it.
+- You own the `README.md` milestone/status row (written in housekeeping with the gate's merge record);
+  the other roles do not edit `README.md`.
 - Do not commit code or edit source. You may create/remove worktrees, run `merge-gate`, and merge/push
   `main` only after the human's explicit approval; never force-push or resolve code conflicts.
 - You are the only role that answers the approval queue; `automation/workflow/approvals.mjs answer` rejects any

@@ -1,7 +1,15 @@
 # Local runtime (uv + CPython) bundled in .runtime/ so no system Python/uv is required.
 UV := $(shell command -v uv 2>/dev/null || echo $(CURDIR)/.runtime/bin/uv)
 export UV_PYTHON_INSTALL_DIR := $(CURDIR)/.runtime/python
-export UV_CACHE_DIR := $(CURDIR)/.runtime/cache
+# Default caches to per-worktree, gitignored paths: inside a role sandbox the shared
+# .runtime/cache is read-only, so bare `make audit/lint/typecheck` would fail on cache locks.
+# Honor an explicit override only when it is writable; otherwise fall back to .venv/.cache.
+# (role.sh exports UV_CACHE_DIR=<shared .runtime/cache>, which is read-only in the sandbox).
+cache_dir = $(shell d='$(1)'; if [ -n "$$d" ] && mkdir -p "$$d" 2>/dev/null && [ -w "$$d" ]; then printf '%s' "$$d"; else printf '%s' '$(2)'; fi)
+UV_CACHE_DIR := $(call cache_dir,$(UV_CACHE_DIR),$(CURDIR)/.venv/.cache/uv)
+RUFF_CACHE_DIR := $(call cache_dir,$(RUFF_CACHE_DIR),$(CURDIR)/.venv/.cache/ruff)
+MYPY_CACHE_DIR := $(call cache_dir,$(MYPY_CACHE_DIR),$(CURDIR)/.venv/.cache/mypy)
+export UV_CACHE_DIR RUFF_CACHE_DIR MYPY_CACHE_DIR
 
 .PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox test-prompts lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer preflight audit
 
@@ -31,9 +39,9 @@ audit:         ; $(UV) run python tools/audit_repo.py
 test:          ; $(UV) run pytest tests/unit tests/integration tests/contract -q
 test-race:     ; $(UV) run pytest tests/concurrency -q --repeat 20
 test-workflow: ; bash automation/tests/test-workflow.sh
-test-sandbox:  ; npx --yes tsx automation/tests/test-sandbox.ts
+test-sandbox:  ; if [ -x node_modules/.bin/tsx ]; then node_modules/.bin/tsx automation/tests/test-sandbox.ts; else npx --yes tsx automation/tests/test-sandbox.ts; fi
 test-prompts:  ; node automation/tests/test-prompt-consistency.mjs
-typecheck-extensions: ; npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27 && npx tsc -p automation/tests/tsconfig.types.json
+typecheck-extensions: ; if [ ! -x node_modules/.bin/tsc ]; then npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27; fi && node_modules/.bin/tsc -p automation/tests/tsconfig.types.json
 lint:          ; $(UV) run ruff check . && $(UV) run ruff format --check .
 typecheck:     ; $(UV) run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 
