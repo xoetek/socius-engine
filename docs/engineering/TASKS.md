@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral); post-merge CI run `50533279616` 10/10 green on `aac3206`. Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** is the open cleanup gate. Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`. Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 ---
 
@@ -19,7 +19,7 @@ architect promotes it into this file. Briefs for the queued gates live in
 
 | Order | Gate | Slide claim it makes true | Brief |
 |---|---|---|---|
-| 1 | **D34** (active) | Slajd 3.5 — System 2 asynchronously tidies memory | S2's commit is real and honestly counted (today it is a silent no-op: turn-id collision with S1) |
+| 1 | **D34** (merged `749f5ee`; cleanup-D34 open) | Slajd 3.5 — System 2 asynchronously tidies memory | S2's commit is real and honestly counted (was a silent no-op: turn-id collision with S1) |
 | 2 | D36 | Slajd 2.3 — agent knows only what it saw/heard; Slajd 3.1 — only stimulated agents wake | knowledge-isolation correctness (fail-closed renderer, provenance, location scope) + tick riders |
 | 3 | D35 | Slajd 1.3 — subjective memory: facts vs beliefs, mistakes, lies, gossip | belief/perception write surface (`memory_proposals`, `T3`/`T7`), witness-scoped speech |
 | 4 | D38 | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter | relationship dynamics + S2 kind dispatch (`RELATIONSHIP_DELTA` → `T8`) |
@@ -34,12 +34,14 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 ---
 
 Gate: D34
-Worktree: .worktrees/d34-s2-reflection-identity
-Branch: feature/d34-s2-reflection-identity
+Worktree: .worktrees/chore-d34
+Branch: chore/d34
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d34-s2-reflection-identity (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
-Lifecycle: feature
-ImplementerWrite: benchmarks/results
+Evidence root: .worktrees/chore-d34 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
+Lifecycle: cleanup
+Merge commit: 749f5ee
+Closed: 2026-12-19 — D34 accepted and merged (Round 69 PASS); cleanup-D34 now open
+ImplementerWrite: —
 Baseline: main `80d2e85` (D30 `65791a0` + cleanup-D30 `182d207` merged; survey 2026-12-19 @ `80d2e85`)
 
 ---
@@ -197,6 +199,58 @@ the auditor's PASS is the only thing that closes D34.
 
 ---
 
+## D34 acceptance and merge record (architect, Round 69)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 69 (`Gate: D34`), audited commit
+`56d125046e8161a5bd490f36a04bf10e71e567f8`, branch tip `37e3620d874a83ac0a1a58dcf355928835dae51c`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`. Branch based on `main` `cb4467b`; clean;
+`contains main=yes`.
+
+**What shipped.** System 2's commit is real and honestly counted: `turn_id_for`
+(`gatekeeper.py:62-73`) gives S2 `session:s2:tick:agent` and leaves S1 unchanged; S2 uses its own
+`S2_LEASE_OWNER='s2-worker'` (`gatekeeper.py:50-52`, `synthesizer.py:241-243`, `run.py:86-91`);
+`MemorySynthesizer.run` inspects the `WriteOutcome` — a replayed commit increments
+`replayed`/`system2_replayed` and is never counted as `committed` (`synthesizer.py:249-263`,
+`decision.py:295`); cumulative `system2_*` counters are excluded from
+`TickReport.deterministic_digest()` while kept on the report (`decision.py:348-360`); the mock
+summaries were re-stamped at `6c296ad` with **zero behavioural diff** (30 + 40 rows, `dirty=false`,
+provider `mock`; `socius bench` builds no synthesizer). Tests: `tests/unit/test_d34_s2_reflection.py`
+(370 lines), `tests/integration/test_d34_s2_reflection.py` (249 lines); 381 unit/contract/e2e passed
+(the sole failure is the pre-existing D25 generator-string test, reproduced identically on `main`),
+integration+concurrency 68 passed against a real Neo4j 5.26.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxuwkjvf-5e04`, approved by **human**,
+bound to `feature/d34-s2-reflection-identity@37e3620d874a83ac0a1a58dcf355928835dae51c`
+("explicit human approval (chat: y)"); `merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `749f5eea09c3f12cb21fe31c032544decefc867c`
+(`--no-ff` of `feature/d34-s2-reflection-identity` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d34-s2-reflection-identity^{tree}
+c477eab5c3e525c9988b3a8729238dc7101969b4  (merge tree == branch tree)
+c477eab5c3e525c9988b3a8729238dc7101969b4
+$ git diff --stat 56d1250..HEAD
+docs/engineering/AUDIT_REPORT.md | 292 +++++-----  (audit artefact only)
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+17
+$ python3 tools/audit_repo.py
+audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `80d2e85..749f5ee`. **Post-merge CI: pending
+verification** — the architect sandbox allowlists only `api.deepseek.com`, so the GitHub Actions run
+on `749f5ee` could not be read here; the next host-capable session records the run id and job count
+(previous green baseline: run `50533279616`, 10/10 on `aac3206`).
+
+**Post-merge.** `.worktrees/d34-s2-reflection-identity` removed; branch
+`feature/d34-s2-reflection-identity` merged and deleted; `.worktrees/chore-d34` (branch `chore/d34`)
+created; **cleanup-D34 opened**. D34 closed; the next roadmap gate **D36** (knowledge isolation and
+tick correctness) stays parked in `BACKLOG.md` until promoted.
+
+---
+
 ## Gate history index
 
 Full text (D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
@@ -233,6 +287,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D33 | cleanup Round 66 | accepted; merged `3461482` — docs-only (TD-028 done), benchmark-neutral | archive |
 | D30 D23 agency capability (payment channel + settlement + handle parity) | Round 67 | accepted; merged `65791a0` — coin + `T10`/`T11`/`T12`, `i:`/`t:` handle parity, one prompt clause, mock re-stamp; **no claim the model pays**; pre-existing D25 generator-string test failure excluded | archive |
 | cleanup-D30 | Round 68 | accepted; merged `182d207` — docs-only (TD-030 candidate), benchmark-neutral | archive |
+| D34 System 2 reflection identity and honest commit | Round 69 | accepted; merged `749f5ee` — S2 identity (`:s2:`) + lease split, replay not counted as committed, digest S2-independent, mock re-stamp 0 behavioural diff | this file |
+| cleanup-D34 | — | open (cleanup gate) | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
