@@ -43,7 +43,7 @@ Worktree: .worktrees/chore-d41
 Branch: chore/d41
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/chore-d41 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
+Lifecycle: cleanup-audit
 Merge commit: e3b646e
 Closed: 2026-12-19 — D41 accepted and merged (Round 71 PASS); cleanup-D41 now open
 ImplementerWrite: —
