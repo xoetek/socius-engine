@@ -4,15 +4,16 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per the binding A15 void condition (`merge nothing`); full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D27 — runtime: fast benchmark and test harness.** **D27 round labels:** `D27-R1`, `D27-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per the binding A15 void condition (`merge nothing`); full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`) — benchmark/test runtime: shared async driver factory with notifications off, one-row bench 5.2 s (was 49.6 s), matrix+ablations re-stamp 8.8 min with 0 deterministic-column diffs; cleanup was docs-only and benchmark-neutral. **No active gate** — **D28** (ship the D23 agency capability) is queued in `BACKLOG.md` for promotion.
 
-Gate: cleanup-D27
-Worktree: .worktrees/chore-d27
+Gate: cleanup-D27 (merged)
+Worktree: none — merged at `ce06d95` and removed
 Branch: chore/d27
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d27 (CLEANUP_ANSWERS.md, TECH_DEBT.md; audited feature evidence is on main)
-Lifecycle: cleanup-audit
-ImplementerWrite: benchmarks/results
+Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
+Lifecycle: merged
+Merge commit: ce06d95
+Closed: 2026-12-19 — cleanup-D27 accepted and merged; no active gate
 Baseline: none — tooling-only gate; no provider arms and no behaviour/measurement change. The D23 agency branch `feature/d23-settleable-debt` is retained; D28 is queued in `BACKLOG.md`.
 
 ---
@@ -189,6 +190,48 @@ auditor timing: one-row bench **5.20 s** (vs 49.6 s baseline), matrix 199.7 s + 
 was correctly not implemented. D23's branch `feature/d23-settleable-debt` (negative result, not
 merged) is untouched; D28 is queued in `BACKLOG.md`.
 
+## cleanup-D27 acceptance and merge record (architect, cleanup Round 53)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 53 (`Gate: cleanup-D27`), audited commit
+`3fd5c13e283e83c740be8441d4d043543d8b5a67`, branch tip
+`8d2208b20272f569ff136ef3ad5b22eec0ded2b7` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Benchmark: neutral — no re-stamp`, `Waiver: none`. No remediation required.
+
+**Cleanup scope.** Documentation-only: `docs/engineering/TECH_DEBT.md` (recorded review decisions;
+new **TD-017** as a `candidate` — pre-existing `simulation/scripted.py:121` event-tick unpack defect
+and strict-mypy failure, not fixed in cleanup) and `docs/engineering/CLEANUP_ANSWERS.md` (`READY`).
+No `src/`, `tests/`, `benchmarks/`, `world/`, thesis/DOCX or contract edits. Auditor checks: ruff
+check+format clean; unit/contract/e2e 350 passed + 1 skipped; integration 46 passed; concurrency 6
+passed; `audit_repo.py` 0 fail, 1 DOCX-mtime warn, 8 info; bench rows remain valid (stamped
+`b15a2d4`, only docs/artefacts since).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxuajj6j-4df9`, approved by **human**,
+bound to `cleanup-D27` / `chore/d27@8d2208b20272f569ff136ef3ad5b22eec0ded2b7`; `merge-gate.sh
+--require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `ce06d95` (`--no-ff` of `chore/d27` into
+`main`), pushed (`origin/main` `d6ea200..ce06d95`). NOTE: the branch did not contain the two
+main-side housekeeping doc commits made after its last merge (`195019d`, `d6ea200`: TASKS/BACKLOG
+only), so the merge tree differs from the branch tree by those docs; the merge-gate workflow delta
+check accepted them as allowed workflow/doc tooling. Integrity checks:
+
+```text
+$ git diff --name-only 3fd5c13..ce06d95
+docs/engineering/AUDIT_REPORT.md   (audit artefact)
+docs/engineering/BACKLOG.md        (main-side housekeeping: TD-018/TD-019 renumber)
+docs/engineering/TASKS.md          (main-side: cleanup gate naming + cleanup-audit lifecycle)
+$ python3 tools/audit_repo.py
+audit: 0 fail, 1 warn (DOCX mtime), 8 info
+  bench summary.csv / ablations/summary.csv: stamped b15a2d4; only docs/artefacts changed since
+```
+
+**Post-merge cleanup.** `.worktrees/chore-d27` removed; branch `chore/d27` merged. D23's unmerged
+branch/worktree (`feature/d23-settleable-debt`, `f7b2a19`) retained. D27 and cleanup-D27 are closed;
+no active gate. **D28** (ship the D23 agency capability + handle parity) is queued in `BACKLOG.md`;
+**TD-017** (pre-existing `ScriptedAdapter` event-tick unpack bug) needs an owning feature gate;
+**TD-018**/**TD-019** (worktree `.venv` provisioning, `check-role-scope` false positive) are queued
+tooling follow-ups.
+
 ## Gate history index
 
 Full text (acceptance and merge records, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
@@ -210,7 +253,8 @@ Full text (acceptance and merge records, D23, D25, D21, D20, D16, the X2/X1 gate
 | D21 prompt-contract clarity | Round 48 | accepted; merged `5e1d837` — mechanism confirmed, ambiguity moved | archive |
 | D25 measurement honesty | Round 49 | accepted; merged `1bfdbb6` — **no run ever changed the world**; A13 review gap | archive |
 | D23 settleable debt | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`: payment channel tested, arm settled nothing; repairs regressed) | archive |
-| D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | this file (cleanup next) |
+| D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | this file (archive on next gate) |
+| cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only cleanup (TD-017 recorded as candidate), benchmark-neutral | this file (archive on next gate) |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
