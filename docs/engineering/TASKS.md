@@ -325,6 +325,14 @@ $ python3 tools/audit_repo.py
 audit: 0 fail, 0 warn, 8 info
 ```
 
+**Push and CI (VERIFIED).** `git push origin main` on the host-capable sandbox: `d369e6e..aac3206`
+(publishes the D30 merge `65791a0`, its merge record, the cleanup-D30 merge `182d207` and this
+record). GitHub Actions run **`50533279616`**
+(<https://github.com/xoetek/socius-engine/actions/runs/50533279616>) on `aac3206` — **10/10 jobs
+success**: `audit`, `typecheck`, `unit`, `shellcheck`, `lint`, `concurrency`, `integration`, and
+`workflow-scripts` on `ubuntu-latest`, `macos-latest`, **`windows-latest`**. The excluded pre-existing
+D25 generator-string test skips in CI (raw traces are gitignored), so the `unit` job is clean.
+
 **Post-merge.** `.worktrees/chore-d30` removed; branch `chore/d30` merged and deleted. D30 +
 cleanup-D30 closed; **no active gate**. Parked candidates in `BACKLOG.md`: D34–D37 (source survey
 2026-12-19), D26, D21-a, D22, D18, D24; `TECH_DEBT.md` holds TD-030 (candidate) plus the older
