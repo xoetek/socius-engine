@@ -94,7 +94,10 @@ subagent name(s) used in `AUDIT_ANSWERS.md`.
 Hard rules:
 
 - Never edit `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`,
-  `docs/engineering/TECH_DEBT.md`, the README status row, benchmark artefacts, `world/**` or the DOCX.
+  `docs/engineering/TECH_DEBT.md`, the README status row, benchmark artefacts, `world/**` or the DOCX —
+  **except** paths the active gate contract in `TASKS.md` explicitly requires (D23: `world/demo_v1.json`
+  and fresh evidence under `benchmarks/results/...`). Stay strictly within those named paths; the
+  sandbox and `check-role-scope.sh` enforce the gate-scoped exception.
 - Never touch a parked D1–D19 item unless the architect has promoted it into `docs/engineering/TASKS.md`.
 - Do not let a subagent edit outside its domain. Cross-domain changes come back to you.
 - Do not claim a gate is complete; the auditor does that.

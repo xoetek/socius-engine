@@ -203,6 +203,7 @@ if (must[role] && !must[role].every((entry) => deny.includes(entry))) process.ex
 if (role === "implementer" && deny.includes("docs/engineering/AUDIT_ANSWERS.md")) process.exit(1);
 if (role === "auditor" && deny.includes("docs/engineering/AUDIT_REPORT.md")) process.exit(1);
 if (role === "cleaner" && deny.includes("docs/engineering/TECH_DEBT.md")) process.exit(1);
+if (role === "implementer" && !(deny.includes("world") && deny.includes("benchmarks/results"))) process.exit(1);
 if (allow.length < 2) process.exit(1);
 if (policy.requireKernelSandbox !== true) process.exit(1);
 if (net.mode !== "proxy") process.exit(1);
@@ -211,6 +212,34 @@ if (!Array.isArray(net.allowLoopbackPorts) || !net.allowLoopbackPorts.includes(2
 ' "$tmp/.worktrees/t1/.pi/local-sandbox.json" "$role" || fail "role sandbox policy invalid for $role"
   done
   rm -f "$tmp/.worktrees/t1/.pi/local-sandbox.json"
+  # Gate-scoped exception: D23 needs world/demo_v1.json and benchmarks/results writes.
+  cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.bak"
+  awk '{ if ($0 == "Gate: T1") print "Gate: D23"; else print }' "$tmp/.runtime/TASKS.bak" > "$tmp/docs/engineering/TASKS.md"
+  "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$tmp/.worktrees/t1" implementer >/dev/null || fail "D23 policy generation failed"
+  node -e '
+const fs = require("fs");
+const policy = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const deny = policy.filesystem.denyWrite || [];
+if (deny.includes("world") || deny.includes("benchmarks/results")) process.exit(1);
+if (!deny.includes("benchmarks/evidence") || !deny.includes("docs/engineering/TASKS.md")) process.exit(1);
+' "$tmp/.worktrees/t1/.pi/local-sandbox.json" || fail "D23 policy should allow world/demo_v1.json and benchmarks/results only"
+  mkdir -p "$tmp/.worktrees/t1/world" "$tmp/.worktrees/t1/benchmarks/results/external"
+  printf '{}
+' > "$tmp/.worktrees/t1/world/demo_v1.json"
+  printf '{}
+' > "$tmp/.worktrees/t1/benchmarks/results/external/d23-test.json"
+  (cd "$tmp/.worktrees/t1" && "$tmp/automation/workflow/check-role-scope.sh" implementer main >/dev/null 2>&1) || {
+    cp "$tmp/.runtime/TASKS.bak" "$tmp/docs/engineering/TASKS.md"
+    fail "check-role-scope should allow D23 world/demo_v1.json and benchmarks/results"
+  }
+  cp "$tmp/.runtime/TASKS.bak" "$tmp/docs/engineering/TASKS.md"
+  if (cd "$tmp/.worktrees/t1" && "$tmp/automation/workflow/check-role-scope.sh" implementer main >/dev/null 2>&1); then
+    fail "check-role-scope should reject world/benchmarks writes outside D23"
+  fi
+  rm -f "$tmp/.worktrees/t1/world/demo_v1.json" "$tmp/.worktrees/t1/benchmarks/results/external/d23-test.json" "$tmp/.worktrees/t1/.pi/local-sandbox.json"
+  rmdir "$tmp/.worktrees/t1/world" "$tmp/.worktrees/t1/benchmarks/results/external" "$tmp/.worktrees/t1/benchmarks/results" "$tmp/.worktrees/t1/benchmarks" 2>/dev/null || true
+  rm -f "$tmp/.runtime/TASKS.bak"
+  pass "gate D23 scoped implementer writes: world/demo_v1.json + benchmarks/results allowed, others still denied"
   pass "role-specific sandbox policies: deny contract/source writes + fail-closed proxy network"
 fi
 # --- kernel-sandbox guard: refuses unknown OS, allows explicit override ----
@@ -291,7 +320,7 @@ Round: OLD-R1
 Gate: OLD
 EOF
 cat > "$tmp/.worktrees/t1/docs/engineering/AUDIT_REPORT.md" <<'EOF'
-Gate: OLD
+Gate: T1
 Commit: 0000000
 Verdict: FAIL
 Ready for merge: no

@@ -312,14 +312,9 @@ next_action() {
     echo "run-auditor"
   elif [[ "$impl_status" == "BLOCKED" ]]; then
     echo "blocked"
-  elif report_gate_matches; then
-    verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
-    if [[ "$verdict" == "FAIL" || "$verdict" == "PARTIAL" ]]; then
-      if (( remediation_rounds >= max_rounds )); then echo "max-rounds"; else echo "run-remediate"; fi
-    else
-      echo "run-implementer"
-    fi
   else
+    # A stale report (even with the right gate id) must not drive remediation before
+    # there is current implementer evidence for this gate; run implementer first.
     echo "run-implementer"
   fi
 }

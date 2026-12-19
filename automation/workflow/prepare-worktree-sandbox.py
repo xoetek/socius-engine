@@ -95,6 +95,29 @@ def parse_dotenv_hosts(env_file: Path) -> set[str]:
     return hosts
 
 
+def active_gate(main_root: Path) -> str:
+    tasks = main_root / "docs" / "engineering" / "TASKS.md"
+    if not tasks.is_file():
+        return ""
+    try:
+        for raw in tasks.read_text(encoding="utf-8", errors="replace").splitlines():
+            if raw.startswith("Gate:"):
+                return raw.split(":", 1)[1].replace("(merged)", "").strip()
+    except OSError:
+        pass
+    return ""
+
+
+def role_deny_write(role: str, gate: str) -> list[str]:
+    deny = list(ROLE_DENY_WRITE.get(role, []))
+    if role == "implementer" and gate == "D23":
+        # D23 T1 explicitly requires editing world/demo_v1.json and T4/A10 require fresh
+        # external benchmark evidence under benchmarks/results; keep these writable for
+        # this gate only (other gates keep the stricter deny list).
+        deny = [entry for entry in deny if entry not in ("world", "benchmarks/results")]
+    return deny
+
+
 def loopback_ports() -> list[int]:
     ports = set(DEFAULT_LOOPBACK_PORTS)
     raw = os.environ.get("PI_SANDBOX_LOOPBACK_PORTS", "")
@@ -137,8 +160,10 @@ filesystem: dict[str, object] = {
         "~/.pi/agent",
     ]
 }
-if role and ROLE_DENY_WRITE[role]:
-    filesystem["denyWrite"] = ROLE_DENY_WRITE[role]
+gate = active_gate(main_root)
+deny_write = role_deny_write(role, gate) if role else []
+if deny_write:
+    filesystem["denyWrite"] = deny_write
 
 policy = {
     "requireKernelSandbox": True,

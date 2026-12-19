@@ -40,6 +40,10 @@ fi
 
 # Compare against the merge-base so main-side workflow changes do not look like
 # role changes; when the caller passes the pre-run HEAD this is the role's delta.
+main_root="$(git_main_root 2>/dev/null || printf '%s' "$top")"
+active_gate="$(read_field "$main_root/docs/engineering/TASKS.md" Gate)"
+active_gate="${active_gate% (merged)}"
+active_gate="${active_gate%% *}"
 base_ref="$(git merge-base "$base" HEAD 2>/dev/null || printf '%s' "$base")"
 files="$(
   {
@@ -62,15 +66,21 @@ while IFS= read -r file; do
       ;;
     implementer)
       # Never edit the contract/evidence files, benchmark artefacts, world or DOCX.
+      # The active gate contract may explicitly require named fixture/evidence paths
+      # (D23: T1 edits world/demo_v1.json; T4/A10 write benchmarks/results evidence).
       case "$file" in
         docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/TECH_DEBT.md)
           bad=1 ;;
         docs/thesis/*.docx|docs/*.docx)
           bad=1 ;;
-        benchmarks/results/*|benchmarks/evidence/*)
+        benchmarks/results/*)
+          if [[ "$active_gate" == "D23" ]]; then :; else bad=1; fi
+          ;;
+        benchmarks/evidence/*)
           bad=1 ;;
         world/*)
-          bad=1 ;;
+          if [[ "$active_gate" == "D23" && "$file" == "world/demo_v1.json" ]]; then :; else bad=1; fi
+          ;;
       esac
       ;;
     auditor)
