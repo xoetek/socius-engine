@@ -119,16 +119,18 @@ edited by the cleaner.
 
 ---
 
-Last review: **cleanup of merged D31** on `chore/d31` (post-merge PASS, Round 58), branch head
-`05e2ed8` (the D31 merge), **BLOCKED on the required `main` sync** (`4d6243e` only; `git merge main`
-failed with `unable to unlink old 'docs/engineering/TASKS.md': Operation not permitted` because the
-cleaner sandbox `denyWrite` protects contract files — known TD-023 in `BACKLOG.md`; no content conflict,
-architect sync required). The merged D31 diff deletes `tools/docker_tcp_relay.py` and changes
-sandbox/workflow tooling only (`.pi/extensions/local-sandbox/**`, `automation/workflow/**`,
-`automation/tests/**`, docs, evidence; no `src/**`/`tests/**`/`benchmarks/**` change). Deterministic
-review: `ruff check`/`ruff format --check` clean (166 files), strict mypy clean (47 files),
-unit/contract/e2e 350 passed with the one pre-existing D25 tracked-table generator-string failure
-reproduced identically on `main`/D31 audit, `test-workflow.sh` all pass, prompt-consistency pass,
+Last review: **cleanup of merged D31** on `chore/d31` (post-merge PASS, Round 58), based on the D31
+merge `05e2ed8` and synced with current `main` (`9262d0b`) via merge commit `95820e6`
+(`git merge-base --is-ancestor main HEAD` rc=0; `contains main=yes`). The earlier `BLOCKED` handoff
+(`102e896`/`da92e67`, cleaner sandbox `denyWrite` on `docs/engineering/TASKS.md` — known TD-023 in
+`BACKLOG.md`) was triaged and resolved by the architect; `105307e` cleared the stale blocked file so
+this re-verification on the synced tree rewrites `CLEANUP_ANSWERS.md` with `Verdict: READY`. The
+merged D31 diff deletes `tools/docker_tcp_relay.py` and changes sandbox/workflow tooling only
+(`.pi/extensions/local-sandbox/**`, `automation/workflow/**`, `automation/tests/**`, docs, evidence;
+no `src/**`/`tests/**`/`benchmarks/**` change). Deterministic review on the synced tree:
+`ruff check`/`ruff format --check` clean (166 files), strict mypy clean (47 files), unit/contract/e2e
+350 passed with the one pre-existing D25 tracked-table generator-string failure reproduced
+identically on `main`/D31 audit, `test-workflow.sh` all pass, prompt-consistency pass,
 `bash -n`/`node --check` rc=0, the two D31 pure sandbox tests pass and the macOS kernel probe reports
 the expected nested-Seatbelt environment-blocked SKIP (the pre-existing proxy suite hits the
 outer-Seatbelt `listen EPERM`, same as the Round-58 audit), `make audit` `0 fail, 1 warn, 8 info`
@@ -138,4 +140,6 @@ deletion or refactor was approved or applied**. New in this review: TD-024 (stal
 reference to the deleted relay) and TD-025 (`sandbox-config.mjs` missing `unix://` strip for
 `PI_SANDBOX_ALLOW_UNIX_SOCKETS`), both recorded as `candidate` pending architect decision;
 TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022 remain unchanged.
-`TASKS.md`/`BACKLOG.md` were not edited by the cleaner.
+`TASKS.md`/`BACKLOG.md` were not edited by the cleaner. D31's A8 CI run `50521434284` is red on
+Windows `test-workflow.sh`; the queued D32 remediation is separate, and this docs-only cleanup does
+not touch it.
