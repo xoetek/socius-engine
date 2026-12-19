@@ -78,6 +78,21 @@ _ACTION_FIELDS: dict[str, frozenset[str]] = {
 }
 _DECISION_FIELDS: frozenset[str] = frozenset(AgentDecision.model_fields)
 
+# D41-T1: documented provider spellings inside a typed action. Renaming is mechanical and
+# value-preserving: a canonical key that is already present is never overwritten, and conflicting
+# aliases are left for the validator instead of being resolved by guessing.
+_TARGET_ALIAS_KEYS: tuple[str, ...] = ("target", "target_id")
+_DIALOGUE_ALIAS_KEYS: tuple[str, ...] = ("message", "text", "utterance", "content")
+_TARGET_FIELD_BY_TYPE: dict[str, str] = {
+    "SPEAK_TO": "target_agent_id",
+    "INTERACT_WITH": "target_object_id",
+    "MOVE_TO": "target_location_id",
+    "BEGIN_TASK": "task_id",
+    "COMPLETE_TASK": "task_id",
+}
+# D41-T4: the five canonical values of ``SpeakTo.tone``; anything else is presentational noise.
+_SPEAK_TONES: frozenset[str] = frozenset({"neutral", "warm", "cold", "hostile", "pleading"})
+
 # Provider/model spellings of the closed action set (mechanical rename only).
 _ALIASES: dict[str, str] = {
     "MOVE": "MOVE_TO",
@@ -97,6 +112,60 @@ _ALIASES: dict[str, str] = {
     "IDLE": "WAIT",
     "OBSERVE": "WAIT",
 }
+
+
+def _action_field_present(action: Mapping[str, Any], key: str) -> bool:
+    """A key counts as present for D41-T2 shape inference unless it is missing or JSON null."""
+    return key in action and action[key] is not None
+
+
+def _infer_action_type(action: Mapping[str, Any]) -> str | None:
+    """Infer a missing action ``type`` only when exactly one shape matches (D41-T2).
+
+    Shapes are read from the present fields alone; two matching shapes, or none, return ``None``
+    so the payload keeps its ``E_UNKNOWN_ACTION`` rejection instead of a guessed intent.
+    """
+    shapes: set[str] = set()
+    if _action_field_present(action, "verb"):
+        shapes.add("INTERACT_WITH")
+    has_target = any(
+        _action_field_present(action, key) for key in ("target_agent_id", *_TARGET_ALIAS_KEYS)
+    )
+    has_dialogue = any(
+        _action_field_present(action, key) for key in ("dialogue", *_DIALOGUE_ALIAS_KEYS)
+    )
+    if has_target and has_dialogue:
+        shapes.add("SPEAK_TO")
+    if _action_field_present(action, "task_id") and _action_field_present(action, "outcome"):
+        shapes.add("COMPLETE_TASK")
+    elif _action_field_present(action, "task_id"):
+        shapes.add("BEGIN_TASK")
+    if _action_field_present(action, "target_location_id"):
+        shapes.add("MOVE_TO")
+    discriminating = {
+        "verb",
+        "target",
+        "target_id",
+        "target_agent_id",
+        "target_object_id",
+        "target_location_id",
+        "task_id",
+        "outcome",
+        "dialogue",
+        *_DIALOGUE_ALIAS_KEYS,
+    }
+    # No action fields at all, or ``duration_ticks`` alone, is a WAIT. Unknown stray keys make
+    # the shape undetermined instead of silently becoming a WAIT.
+    if not any(_action_field_present(action, key) for key in discriminating) and set(action) <= {
+        "type",
+        "rationale",
+        "duration_ticks",
+    }:
+        shapes.add("WAIT")
+    if len(shapes) != 1:
+        return None
+    return next(iter(shapes))
+
 
 SYSTEM_PROMPT = (
     "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
@@ -142,17 +211,59 @@ def _non_empty_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def normalise_action_envelope(
-    payload: dict[str, Any], *, hoisted: dict[str, int] | None = None
-) -> tuple[dict[str, Any], dict[str, int]]:
-    """Drop unknown envelope keys and hoist an explicitly present required string (D16-T1/D20-T1).
+def _rename_action_aliases(
+    action: Mapping[str, Any], action_type: str, *, aliased: dict[str, int] | None = None
+) -> dict[str, Any]:
+    """Rename documented aliases onto canonical action keys (D41-T1); never mutates the input.
 
-    Pure and deterministic: the input is never mutated and a **new** dict is returned. Three rules,
+    A present canonical key is never overwritten, and two aliases for the same canonical key with
+    different values are left untouched for the validator (no guessing). ``aliased`` accumulates
+    ``"action.<alias>-><canonical>"`` counts when supplied.
+    """
+    renamed = dict(action)
+    pairs: list[tuple[str, tuple[str, ...]]] = []
+    target_field = _TARGET_FIELD_BY_TYPE.get(action_type)
+    if target_field is not None:
+        pairs.append((target_field, _TARGET_ALIAS_KEYS))
+    if action_type == "SPEAK_TO":
+        pairs.append(("dialogue", _DIALOGUE_ALIAS_KEYS))
+    for canonical, alias_keys in pairs:
+        if canonical in renamed:
+            continue  # never overwrite a present canonical value
+        present = [key for key in alias_keys if key in renamed]
+        if not present:
+            continue
+        first_value = renamed[present[0]]
+        if any(renamed[key] != first_value for key in present[1:]):
+            continue  # conflicting aliases: leave them for the validator
+        renamed[canonical] = first_value
+        for key in present:
+            del renamed[key]
+            if aliased is not None:
+                name = f"action.{key}->{canonical}"
+                aliased[name] = aliased.get(name, 0) + 1
+    return renamed
+
+
+def normalise_action_envelope(
+    payload: dict[str, Any],
+    *,
+    hoisted: dict[str, int] | None = None,
+    aliased: dict[str, int] | None = None,
+    counters: dict[str, int] | None = None,
+) -> tuple[dict[str, Any], dict[str, int]]:
+    """Drop unknown envelope keys, rename aliases and hoist a present required string.
+
+    Pure and deterministic: the input is never mutated and a **new** dict is returned. Four rules,
     all value-preserving:
 
     1. keep only the fields of ``AgentDecision`` at the decision level and only the fields of the
        concrete action model inside ``action`` (a payload whose action type is not one of the six
        known literals is left untouched, so the validators still report ``E_UNKNOWN_ACTION``);
+    1b. **alias rename** (D41-T1): inside a typed action, documented aliases are renamed onto the
+       canonical field (``target``/``target_id`` → the type's target field; ``message``/``text``/
+       ``utterance``/``content`` → ``dialogue`` on ``SPEAK_TO``). A present canonical value is
+       never overwritten; conflicting aliases are left to the validator;
     2. **action → decision** (D20-T1): if the decision-level ``rationale`` is absent/empty and
        ``action.<TYPE>.rationale`` is a non-empty string, copy it up; the same for ``dialogue`` on
        ``SPEAK_TO``. This is the class D16 measured as the residual: the model put its reason in
@@ -160,13 +271,18 @@ def normalise_action_envelope(
     3. **decision → action** (D16-T1): if ``action.rationale`` is absent/empty and the decision
        level carries a non-empty ``rationale``, move that value in (same for ``action.dialogue``).
 
+    ``tone`` (D41-T4) is presentational: an unknown value on ``SPEAK_TO`` is coerced to
+    ``"neutral"`` and counted in ``counters["tone_unknown"]`` when an accumulator is supplied. A
+    stray ``tone`` on a non-``SPEAK_TO`` action is still dropped as an unknown key.
+
     One pass, idempotent, and never overwriting a present value: a field missing at **both** levels
     stays missing so the validator still rejects it (no content is ever invented).
 
     ``hoisted`` is an optional accumulator: when passed, each relocation increments the key of the
     field that received the value (``"rationale"`` / ``"dialogue"`` for action → decision,
-    ``"action.rationale"`` / ``"action.dialogue"`` for decision → action). The payload itself is
-    never touched through it.
+    ``"action.rationale"`` / ``"action.dialogue"`` for decision → action). ``aliased`` accumulates
+    ``"action.<alias>-><canonical>"`` counts for D41-T1 renames. The payload itself is never
+    touched through either dict.
 
     Returns the cleaned payload and a histogram of dropped keys: the bare field name at the
     decision level (``"target"``) and ``"action.<name>"`` inside the action (``"action.tone"``).
@@ -184,8 +300,9 @@ def normalise_action_envelope(
         raw_type = action.get("type")
         fields = _ACTION_FIELDS.get(raw_type) if isinstance(raw_type, str) else None
         if fields is not None:
+            working = _rename_action_aliases(action, str(raw_type), aliased=aliased)
             kept: dict[str, Any] = {}
-            for key, value in action.items():
+            for key, value in working.items():
                 if not isinstance(key, str):  # JSON object keys are always strings
                     continue
                 if key in fields:
@@ -193,6 +310,16 @@ def normalise_action_envelope(
                 else:
                     name = f"action.{key}"
                     histogram[name] = histogram.get(name, 0) + 1
+            # D41-T4: unknown tone is presentational noise, coerced to neutral and counted rather
+            # than failing the turn. Canonical values and the absent default are untouched.
+            if (
+                kept.get("type") == "SPEAK_TO"
+                and "tone" in kept
+                and kept["tone"] not in _SPEAK_TONES
+            ):
+                kept["tone"] = "neutral"
+                if counters is not None:
+                    counters["tone_unknown"] = counters.get("tone_unknown", 0) + 1
             # D20-T1: action -> decision, before the reverse hoist so a single pass is enough.
             for field in ("rationale", "dialogue"):
                 if field == "dialogue" and kept.get("type") != "SPEAK_TO":
@@ -453,17 +580,48 @@ class TurnRunner:
         return None
 
     @staticmethod
-    def _coerce_action_shape(payload: dict[str, Any]) -> dict[str, Any]:
+    def _coerce_action_shape(
+        payload: dict[str, Any],
+        *,
+        inferred: dict[str, int] | None = None,
+        unwrapped: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Map provider-specific key names onto the decision contract (no invented intent).
 
         Measured with deepseek-flash: the model sometimes emits
         ``{"agent":"a:kael","type":"SPEAK","action":"INTERACT","target":"a:barris",…}`` instead of
         ``{"action":{"type":"SPEAK_TO",…}}``. Renaming is mechanical; missing *values* are still
         rejected by the validators.
+
+        D41-T3 unwraps a single-key action wrapper (``{"SPEAK_TO": {...}}``). D41-T2 infers a
+        missing action ``type`` only when exactly one action shape is determined by the present
+        fields; ambiguous or empty-of-known-shapes payloads are left for ``E_UNKNOWN_ACTION``.
         """
         action = payload.get("action")
+        # D41-T3: bounded wrapper unwrap — exactly one known action key holding an object.
+        if isinstance(action, dict) and not action.get("type") and len(action) == 1:
+            key, value = next(iter(action.items()))
+            if isinstance(key, str) and key in _ACTION_FIELDS and isinstance(value, dict):
+                lifted = dict(value)
+                lifted["type"] = key
+                if unwrapped is not None:
+                    unwrapped[key] = unwrapped.get(key, 0) + 1
+                payload = dict(payload)
+                payload["action"] = lifted
+                action = lifted
         if isinstance(action, dict) and action.get("type"):
             return payload
+        # D41-T2: unambiguous action-type inference when the action dict has no `type`.
+        if isinstance(action, dict):
+            inferred_type = _infer_action_type(action)
+            if inferred_type is not None:
+                coerced_action = dict(action)
+                coerced_action["type"] = inferred_type
+                if inferred is not None:
+                    inferred[inferred_type] = inferred.get(inferred_type, 0) + 1
+                payload = dict(payload)
+                payload["action"] = coerced_action
+                return payload
         raw_type = payload.get("type") if isinstance(payload.get("type"), str) else None
         # ``type`` may be a wrapper ("action"); fall back to the value carried in ``action``.
         probe = _ALIASES.get(str(raw_type).upper()) if raw_type else None
@@ -606,6 +764,11 @@ class TurnRunner:
         hoisted_histogram: dict[str, int] = {}
         # D20-T4: repeat-dialogue blocks counted for this turn.
         repetitions_blocked = 0
+        # D41: shape-repair telemetry accumulated across attempts (diagnostics, not replay state).
+        aliased_histogram: dict[str, int] = {}
+        inferred_histogram: dict[str, int] = {}
+        unwrapped_histogram: dict[str, int] = {}
+        tone_unknown = 0
         # D20-T2: the double-budget empty-response retry is allowed once per turn.
         empty_retry_used = False
 
@@ -663,6 +826,10 @@ class TurnRunner:
                             hoisted_keys=hoisted_keys,
                             hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
                             repetitions_blocked=repetitions_blocked,
+                            aliased_key_histogram=dict(sorted(aliased_histogram.items())),
+                            inferred_type_histogram=dict(sorted(inferred_histogram.items())),
+                            unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
+                            tone_unknown=tone_unknown,
                             transport_cause=reason,
                         )
                     )
@@ -690,6 +857,10 @@ class TurnRunner:
                         hoisted_keys=hoisted_keys,
                         hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
                         repetitions_blocked=repetitions_blocked,
+                        aliased_key_histogram=dict(sorted(aliased_histogram.items())),
+                        inferred_type_histogram=dict(sorted(inferred_histogram.items())),
+                        unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
+                        tone_unknown=tone_unknown,
                         transport_cause=reason,
                     )
                 )
@@ -729,7 +900,17 @@ class TurnRunner:
                     getattr(outcome, "content", None),
                 )
                 already_recorded = True  # one rejection per provider attempt (X2-T2d)
-            raw = self._coerce_action_shape(raw if isinstance(raw, dict) else {})
+            inferred_now: dict[str, int] = {}
+            unwrapped_now: dict[str, int] = {}
+            raw = self._coerce_action_shape(
+                raw if isinstance(raw, dict) else {},
+                inferred=inferred_now,
+                unwrapped=unwrapped_now,
+            )
+            for name, count in inferred_now.items():
+                inferred_histogram[name] = inferred_histogram.get(name, 0) + count
+            for name, count in unwrapped_now.items():
+                unwrapped_histogram[name] = unwrapped_histogram.get(name, 0) + count
             payload = normalise_decision_payload(
                 raw,
                 session_id=self.session_id,
@@ -737,18 +918,30 @@ class TurnRunner:
                 agent_id=agent_id,
                 context_id=context_id,
             )
-            payload = self._fill_task_ref(payload, ctx)
-            # D16-T1/D20-T1: envelope drift is normalised *before* validation, so a valid decision
-            # with extra siblings, or with its rationale only inside the action, is accepted on
-            # attempt 1 instead of costing a repair attempt. Both hoist directions are recorded.
+            # D16-T1/D20-T1/D41: envelope drift is normalised *before* validation, so a valid
+            # decision with extra siblings, aliases, or its rationale only inside the action, is
+            # accepted on attempt 1 instead of costing a repair attempt. Both hoist directions are
+            # recorded. Aliases are renamed before `task_ref` is derived, so an aliased `task_id`
+            # still fills the context metadata.
             hoisted_now: dict[str, int] = {}
-            payload, dropped = normalise_action_envelope(payload, hoisted=hoisted_now)
+            aliased_now: dict[str, int] = {}
+            counters_now: dict[str, int] = {}
+            payload, dropped = normalise_action_envelope(
+                payload,
+                hoisted=hoisted_now,
+                aliased=aliased_now,
+                counters=counters_now,
+            )
+            payload = self._fill_task_ref(payload, ctx)
             dropped_keys += sum(dropped.values())
             for name, count in dropped.items():
                 dropped_histogram[name] = dropped_histogram.get(name, 0) + count
             hoisted_keys += sum(hoisted_now.values())
             for name, count in hoisted_now.items():
                 hoisted_histogram[name] = hoisted_histogram.get(name, 0) + count
+            for name, count in aliased_now.items():
+                aliased_histogram[name] = aliased_histogram.get(name, 0) + count
+            tone_unknown += counters_now.get("tone_unknown", 0)
             text = json.dumps(payload, ensure_ascii=False)
             action = payload.get("action")
             action_type = action.get("type") if isinstance(action, dict) else None
@@ -845,6 +1038,10 @@ class TurnRunner:
                     hoisted_keys=hoisted_keys,
                     hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
                     repetitions_blocked=repetitions_blocked,
+                    aliased_key_histogram=dict(sorted(aliased_histogram.items())),
+                    inferred_type_histogram=dict(sorted(inferred_histogram.items())),
+                    unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
+                    tone_unknown=tone_unknown,
                     finish_reason=last_finish_reason,
                     **prompt_facts,
                 )
@@ -874,6 +1071,10 @@ class TurnRunner:
                     hoisted_keys=hoisted_keys,
                     hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
                     repetitions_blocked=repetitions_blocked,
+                    aliased_key_histogram=dict(sorted(aliased_histogram.items())),
+                    inferred_type_histogram=dict(sorted(inferred_histogram.items())),
+                    unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
+                    tone_unknown=tone_unknown,
                     finish_reason=last_finish_reason,
                 )
             )
@@ -905,6 +1106,10 @@ class TurnRunner:
                 hoisted_keys=hoisted_keys,
                 hoisted_key_histogram=dict(sorted(hoisted_histogram.items())),
                 repetitions_blocked=repetitions_blocked,
+                aliased_key_histogram=dict(sorted(aliased_histogram.items())),
+                inferred_type_histogram=dict(sorted(inferred_histogram.items())),
+                unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
+                tone_unknown=tone_unknown,
                 finish_reason=last_finish_reason,
                 **prompt_facts,
             ),

@@ -158,6 +158,14 @@ class AgentTurnReport(BaseModel):
     hoisted_key_histogram: dict[str, int] = Field(default_factory=dict)
     # D20-T4: how many times the repeat-dialogue policy blocked this turn's proposal.
     repetitions_blocked: int = Field(0, ge=0)
+    # D41-T1: documented action aliases renamed onto canonical keys ("action.<alias>-><field>").
+    aliased_key_histogram: dict[str, int] = Field(default_factory=dict)
+    # D41-T2: action types inferred from the present fields when the discriminator was absent.
+    inferred_type_histogram: dict[str, int] = Field(default_factory=dict)
+    # D41-T3: single-key action wrappers unwrapped (histogram keyed by the action type).
+    unwrapped_action_wrapper: dict[str, int] = Field(default_factory=dict)
+    # D41-T4: unknown SPEAK_TO tones coerced to "neutral" (presentational only).
+    tone_unknown: int = Field(0, ge=0)
     # D16-T2.1: transport cause class + bounded, redacted message (timeout vs 429 vs 5xx).
     transport_cause: str | None = Field(None, max_length=400)
     # D16-T4: provider stop reason of the last accepted/failed attempt (``stop`` / ``length``).
@@ -341,6 +349,11 @@ class TickReport(BaseModel):
                         "hoisted_keys",
                         "hoisted_key_histogram",
                         "repetitions_blocked",
+                        # D41: shape-repair telemetry is diagnostics too.
+                        "aliased_key_histogram",
+                        "inferred_type_histogram",
+                        "unwrapped_action_wrapper",
+                        "tone_unknown",
                         "transport_cause",
                         "finish_reason",
                     }
