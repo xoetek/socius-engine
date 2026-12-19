@@ -138,6 +138,19 @@ $ git merge-base --is-ancestor main HEAD   # rc=0
 (commit `020ea4b`). TD-019 stays open in `BACKLOG.md`; this note is the architect record the auditor
 will confirm (`git diff main..HEAD -- docs/engineering/TASKS.md` empty).
 
+**Second occurrence — remediation round (2026-12-19, Round 60 FAIL → `implementer/remediate`, commit
+`6d3e345` above merge `87816ee`).** The auditor correctly FAILed round 60 on the `--require-main`
+precondition only: `main` had moved to `c4e3203` (this triage note) after the branch's sync. The
+remediation merged `main` (`87816ee`) and re-verified the mechanical gate (`6d3e345`), and the loop
+again flagged `docs/engineering/TASKS.md` in the pre-remediation delta (`8a371da..HEAD`) — same TD-019
+pattern, not a role edit. Verified: `git diff main..HEAD` = `automation/tests/test-workflow.sh`,
+`automation/workflow/sandbox-config.mjs`, `docs/engineering/AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`;
+`git diff main..HEAD -- docs/engineering/TASKS.md` empty; `git merge-base --is-ancestor main HEAD`
+rc=0. The implementer's `git update-index --skip-worktree docs/engineering/TASKS.md` workaround left
+the on-disk contract stale; the architect cleared the flag and restored the file to the branch HEAD
+blob (`disk == main`), tree clean. Decision: no remediation; resume to re-audit. Recorded as **TD-026**
+(skip-worktree/stale-contract hazard) and queued with the rest in **D33**.
+
 ---
 
 ## Definition of done
