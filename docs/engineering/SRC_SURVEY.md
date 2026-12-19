@@ -5,7 +5,76 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-19, `main` @ `1c5cb86` (D36 `6832a01` + cleanup-D36 `a02cc5c` merged)
+## Latest survey — 2026-12-20, `main` @ `243624d` (D35 `cf39936` + cleanup-D35 `df286de` merged)
+
+Scope: read-only pass focused on **D38** (relationship dynamics + System 2 long-term memory):
+`orchestrator/{synthesizer,tick_engine,context_builder,gatekeeper,validators}.py`,
+`graph/{writer,queries,repository,seed}.py`, `graph/cypher/write/T8_change_relation.cypher`,
+`domain/{decision,writes,predicates,actions}.py`, `orchestrator/conflict_suite.py`, plus the
+covering tests. No file modified. Line numbers below are current (D35/D36 moved several of the
+`BACKLOG.md` D38 citations).
+
+### Top findings (D38 focus)
+
+1. **S2 kind dispatch is a hard collapse.** `synthesizer.py:334-336` `validated_actions_for` returns
+   exactly `ValidatedAction(kind="reflect", params={"summary": …})` for **every** proposal kind
+   (`REFLECTION|GLOBAL_EVENT|TASK_CREATION|RELATIONSHIP_DELTA|TRUTH_FACT`, `decision.py:395`).
+   `scope`, `agent_id`, `payload` (`decision.py:403`, bounded ≤16 keys) and `confidence` are never read
+   after validation — `rg "proposal.payload"` finds nothing in `src/`. Real-model evidence of the
+   collapse: `benchmarks/results/external/ab-armB-s2-final/summary.json:49,55` (two `RELATIONSHIP_DELTA`
+   proposals recorded as committed with no `KNOWS` write).
+2. **No S1 path changes `KNOWS`.** `T8_change_relation.cypher` is the only writer of `KNOWS`, reachable
+   only from `conflict_suite.py:182` (`socius conflict-test`). `T2_speak` (D35: Event +
+   `PARTICIPATED_IN`, witnesses) writes no `KNOWS`. So trust/affinity change only via the conflict suite
+   today.
+3. **Seeded relations are retrieved but invisible to S1.** `trust`/`affinity` live on the `KNOWS` edge
+   (`seed.py:297-318`; `repository.py:135-143` copies rel props into `GraphEdge.props`), but
+   `ContextBuilder._edge_line` (`context_builder.py:458-459`) renders only `KRAW {src}|{type}|{target}`.
+   `graph/serializer.py:205-227` renders `trust`/`aff` but is off the product path and keys `"aff"`
+   while the graph stores `"affinity"`. `KNOWS` is **bidirectional** in retrieval
+   (`predicates.py:52`, not in `DIRECTIONAL_TYPES:70-72`), so an agent's slice also carries incoming
+   `KNOWS` edges — rendering props blindly would show the other side's stance.
+4. **`T8_change_relation.cypher:1-11`** — `MERGE (a)-[r:KNOWS]->(b) ON CREATE SET r.trust=0.0,
+   r.affinity=0.5`, clamps trust `[-1,1]`, affinity `[0,1]`, bumps `r.version`, sets
+   `last_interaction_tick`; params `$agent_key,$target_key,$trust_delta,$affinity_delta,$tick`. **No
+   self-loop guard** (`target_key == agent_key` violates C03/INV-03), **no reason/summary sink**, no
+   Event; in `_LEASE_GUARDED` (`writer.py:59-66`) but not in `_VERSION_GUARDED`/`_GUARD_BY_KIND`
+   (deltas commute by design — no lost update).
+5. **T8 wiring gaps:** `writer.py:255-270` `_params` optional list lacks `trust_delta`/`affinity_delta`
+   (only present if the action supplies them → Neo4j `ParameterMissing`, not `TurnRejected`);
+   `domain/decision.py:116-122` `RelationshipDelta` has `trust_delta` + `reason` + `type` but **no
+   `affinity_delta`**; `validated_actions_for(proposal)` has **no `ctx`** so a delta target cannot be
+   checked against the slice (T8's MERGE would otherwise invent a `KNOWS` pair).
+6. **S2 always reflects `agents[0]`** (`tick_engine.py:244`), regardless of activation; the commit
+   decision uses `agent_id=agent_key` (`synthesizer.py:233`), ignoring `proposal.agent_id`/`scope`.
+   `scope="WORLD"` has no snapshot. `tests/unit/test_tick_engine.py:36` pins the
+   `maybe_spawn(tick, *, agent_key)` signature.
+7. **`TASK_CREATION` has no template** (`create_task` in `WriteActionKind`, `writes.py:31`, absent from
+   `TEMPLATE_BY_KIND` `writer.py:31-43` → typed `TurnRejected(E_UNSUPPORTED_KIND)` at `writer.py:211-215`).
+   `GLOBAL_EVENT` has no venue or writer. `System2Reflection` (`decision.py:405-419`) is never
+   constructed in `src/`; `System2Proposal.payload` is the modelled carrier for deltas.
+8. **Tests that constrain D38:** `tests/unit/test_d34_s2_reflection.py:215` asserts
+   `actions[0].kind == "reflect"` (REFLECTION must stay `reflect`);
+   `tests/unit/test_rejection_diagnostics.py:263-265` iterates `GLOBAL_EVENT`/`TASK_CREATION`/
+   `RELATIONSHIP_DELTA`; `tests/integration/test_d34_s2_reflection.py:89-92,164-167,246` pins the
+   reflection Event; `tests/unit/test_context_builder.py:268` asserts the bare
+   `KRAW kael|KNOWS|f_pub` line with empty props (prop rendering must be additive-only);
+   `tests/unit/test_synthesizer.py:227-257,259-286` pins the D36 ACL and no-backfill;
+   `tests/concurrency/test_conflict_suite.py` + `conflict_suite.py:169-196` is the only T8 exerciser.
+
+### Triage (decided in this pass)
+
+- **D38** absorbs findings 1–8; the owner's standing delegation lets the architect pick the
+  recommended options, recorded in `TASKS.md` at promotion.
+- **Cleanup candidates for `TECH_DEBT.md` (cleaner-owned), not authorized here:**
+  `domain/decision.py:107-122,405-419` `TaskProposal`/`RelationshipDelta`/`System2Reflection` never
+  instantiated outside tests; `graph/repository.py:196` + `read/neighbours_s2.cypher` dead reader;
+  `graph/serializer.py:205-227` off the product path with an `"aff"` vs `"affinity"` key mismatch;
+  `domain/writes.py:27-31` declared-without-template kinds; `docs/engineering/architecture/part1-data-layer.md:375`
+  describes a T8 event key and `expected_version` conflict that are not implemented;
+  `BACKLOG.md` D38 line citations were stale (fixed at promotion).
+
+## Previous survey — 2026-12-19, `main` @ `1c5cb86` (D36 `6832a01` + cleanup-D36 `a02cc5c` merged)
 
 Scope: read-only pass focused on **D35** (subjective memory: belief/perception write surface +
 witnesses): `domain/{actions,decision,writes,predicates,invariants}.py`,

@@ -1358,9 +1358,11 @@ decision either way).
 
 ---
 
-### D38 — Relationship dynamics and System 2 long-term memory (roadmap position 4)
+### D38 — Relationship dynamics and System 2 long-term memory — PROMOTED (active, see TASKS.md)
 
-**Evidence (survey 2026-12-19 @ `80d2e85`).** `synthesizer.py:284-286` `validated_actions_for` returns
+**Status 2026-12-20: promoted into `TASKS.md` as the active gate D38.** Architect decisions under the owner's standing delegation (R1–R7 in the contract): payload transport for `RELATIONSHIP_DELTA`, context-aware per-kind dispatch with no silent collapse, target-in-snapshot + C03 guards, `agents[0]` reflecting agent + typed refusals for `TASK_CREATION`/`GLOBAL_EVENT`/`scope=WORLD`, S1 never writes `KNOWS`, outgoing-only `trust=`/`aff=` rendering, `T8`/`_params` hardening. The contract is authoritative; this entry is provenance only.
+
+**Evidence (survey 2026-12-19 @ `80d2e85`; refreshed 2026-12-20 @ `243624d` in `SRC_SURVEY.md`).** `synthesizer.py:334-336` `validated_actions_for` returns
 `reflect` for every allowed kind, discarding `RELATIONSHIP_DELTA`/`TASK_CREATION`/`GLOBAL_EVENT`
 payload, `agent_id` and `scope`; `benchmarks/results/external/ab-armB-s2-final/summary.json` records
 two `RELATIONSHIP_DELTA` proposals as committed at ticks 30/40 with no `KNOWS` write implied;
