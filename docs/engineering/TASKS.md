@@ -6,7 +6,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`) — benchmark/test runtime: shared async driver factory, one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min with 0 deterministic-column diffs; full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **D28** (Round 54, merged `96f0d29`) — CI green + notification hygiene: `.python-version`/CI pinned to 3.11, script modes 100755, `typebox` installed before extension tests, role-notify/loop/gate-watch dedupe; **post-merge CI run `50480439778` is 9/10 green — `workflow-scripts (windows-latest)` still fails at `test-sandbox.ts:176` (pre-existing Windows path assertion exposed by the now-working extension test); D28 A8 not yet satisfied, remediation queued as D29**; cleanup-D28 in progress. **D30** (ship the D23 agency capability) queued in `BACKLOG.md`.
 
-Gate: D28 (merged)
+Gate: cleanup-D28
 Worktree: .worktrees/chore-d28
 Branch: chore/d28
 Contract root: main (this file and BACKLOG.md)
