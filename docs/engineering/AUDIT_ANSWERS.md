@@ -5897,3 +5897,131 @@ DIFF_CHECK_RC=0
 Only `docs/engineering/AUDIT_ANSWERS.md` (this evidence section). No source/test/automation/Makefile
 change, no `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, benchmark or DOCX
 change.
+
+---
+
+Gate: D33
+Round: D33-R3
+Status: READY_FOR_AUDIT
+
+# D33-R3 — remediation of Round 64 audit report
+
+**Subagents used:** none. Round 64's sole finding was the missing `main` sync (auditor
+precondition and stale in-tree A6 preamble). The conductor-side sync commit `3b3ce05` already
+landed on the feature branch before this remediation step; no source/test/automation or
+documentation code change was required, so no domain subagent was dispatched.
+
+## Audit finding (Round 64)
+
+`AUDIT_REPORT.md` Round 64 verdict was **FAIL** solely because the worktree did not contain current
+`main` (`24826f4`, the D33-T5/A6 contract preamble reconciliation):
+
+```text
+$ automation/workflow/gate-root.sh --require-clean --require-main
+gate-root: /Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics does not contain current main
+gate-root: run: git -C /Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics merge main
+rc=2
+```
+
+That also left `docs/engineering/TASKS.md:5` in the worktree with the old README-status-row
+sentence, so A6 was not satisfied in-tree. All other acceptance items (A1–A5, A7, A8) were PASS in
+Round 64; A9 is the post-merge architect check.
+
+## Resolution — `main` synced into the feature branch
+
+The conductor/architect sync commit is now in the feature branch history; no implementer edit to
+`docs/engineering/TASKS.md` was made.
+
+```text
+$ git rev-parse HEAD main
+3b3ce05dc987c7fc093d0b12c041307db12b8969
+24826f412b21882372355e5de337b3ddc85b842a
+
+$ git merge-base --is-ancestor main HEAD; echo "ANCESTOR_RC=$?"
+ANCESTOR_RC=0
+
+$ git log --oneline -3
+3b3ce05 Merge branch 'main' into feature/d33-workflow-ergonomics (A6 preamble reconciliation)
+3a7a7c3 audit: D33 round 64 — FAIL (worktree does not contain main; A6 preamble stale in-tree)
+7a173b9 D33-R2: record A6 preamble reconciliation on main; ready for conductor main sync and re-audit
+
+$ git show --stat --oneline 3b3ce05
+3b3ce05 Merge branch 'main' into feature/d33-workflow-ergonomics (A6 preamble reconciliation)
+ docs/engineering/TASKS.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+$ sed -n '5p' docs/engineering/TASKS.md
+**Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
+
+$ automation/workflow/gate-root.sh --status
+Gate: D33
+Lifecycle: implementing
+Branch: feature/d33-workflow-ergonomics
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics
+HEAD: 3b3ce05
+Contains main: yes
+Clean: yes
+
+$ automation/workflow/gate-root.sh --require-clean --require-main; echo "GATE_ROOT_RC=$?"
+/Users/marcinnisio/Repos/socius-engine/.worktrees/d33-workflow-ergonomics
+GATE_ROOT_RC=0
+```
+
+The worktree's `docs/engineering/TASKS.md:5` now matches `main` and states that the README
+milestone/status row is architect-owned in housekeeping with the merge record (A6), matching
+`automation/workflow/check-role-scope.sh:84-118`,
+`automation/workflow/prepare-worktree-sandbox.py:34-78`, `.pi/roles/**`,
+`docs/engineering/WORKFLOW.md:16-18,257,567-568` and the passing
+`PASS  D33-T5 README ownership: architect allowed, auditor/implementer denied` test. A1–A5, A7 and
+A8 are unchanged from the audited branch content.
+
+## Verification at D33-R3
+
+Re-ran the mechanical gate and workflow tests at HEAD `3b3ce05` plus this evidence-only change:
+
+```text
+$ make audit
+AUDIT_RC=0
+audit: 0 fail, 1 warn, 8 info
+# WARN is the documented DOCX checkout-mtime artefact; both bench stamps valid.
+
+$ make lint
+LINT_RC=0
+All checks passed!
+166 files already formatted
+
+$ make typecheck
+TYPECHECK_RC=0
+Success: no issues found in 47 source files
+
+$ bash automation/tests/test-workflow.sh
+TEST_WORKFLOW_RC=0
+PASS  D32 socket suffix predicate portable across POSIX and Windows paths
+PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+PASS  D33-T2 scope delta: main-side contract moved OK, role edit flagged
+PASS  D33-T5 README ownership: architect allowed, auditor/implementer denied
+PASS  D33-T1 sync before role (dry-run reports, sync commit in branch log, role runs)
+PASS  D33-T1 already-contained main is a no-op
+PASS  D33-T1 conflicting main stops the loop blocked with git output
+PASS  D33-T1 dirty worktree blocks the conductor before role
+PASS  D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale report fails
+All workflow script tests passed.
+
+$ node automation/tests/test-prompt-consistency.mjs
+PROMPTS_RC=0
+PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+BASH_N_RC=0
+
+$ git diff --check main...HEAD
+DIFF_CHECK_RC=0
+```
+
+## Files changed
+
+Only `docs/engineering/AUDIT_ANSWERS.md` (this evidence section). The `main` sync commit `3b3ce05`
+was already present on the branch before this role's evidence commit. No source, test, automation,
+`Makefile`, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, benchmark or
+DOCX change.
