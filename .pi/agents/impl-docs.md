@@ -16,7 +16,7 @@ Read `docs/engineering/WORKFLOW.md` and the active `docs/engineering/TASKS.md` b
 Rules:
 
 - Never edit `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md`,
-  `docs/engineering/AUDIT_ANSWERS.md` or `README.md` status rows owned by the auditor.
+  `docs/engineering/AUDIT_ANSWERS.md`, or `README.md` (the status row is architect-owned).
 - Never edit `src/**` or `tests/**`.
 - Do not hand-edit the DOCX; rebuild it with
   `python3 tools/pages_to_docx.py "docs/thesis/praca inzynierska Marcin Nisio.pages" "docs/thesis/praca inzynierska Marcin Nisio.docx"`

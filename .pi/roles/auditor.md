@@ -64,9 +64,9 @@ Hard rules:
 - Never accept “implemented” without a test, or a benchmark number without a tracked/stamped
   artefact.
 - If the implementer says a requirement is wrong, report it; do not rewrite the contract yourself.
-- `make audit` reports two `FAIL link` entries in `docs/thesis/README.md` and a DOCX `WARN` in any
-  fresh worktree (gitignored `.pages`, untracked PDF, checkout mtimes). Confirm the same output on
-  `main` before treating either as a finding; see WORKFLOW.
+- `make audit` reports a DOCX `WARN` in any fresh worktree (checkout mtimes; the `.pages` draft and
+  PDF are gitignored/untracked). Confirm the same output on `main` before treating it as a finding;
+  see WORKFLOW (a shallow clone can also report bench-stamp FAILs; fetch full history).
 - Do not clean code or refactor while auditing.
 
 Output:

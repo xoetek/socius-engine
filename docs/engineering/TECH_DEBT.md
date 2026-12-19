@@ -30,6 +30,7 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-022 | `.pi/extensions/gate-watch.ts:178` | `failed = Boolean(result.error) || (result.status !== null && result.status !== 0 && action !== "wait")`: `"wait"` is not in `GATE_ACTIONS` (`:128`) and `runGateSupervisor` rejects unknown actions before this line (`:141-149`), so `action !== "wait"` is always true in the tool path; `gate-supervisor.mjs:416` still supports a CLI `wait` command | D29 cleanup inspection of `gate-watch.ts`; `rg -n 'GATE_ACTIONS|action !== "wait"|command === "wait"' .pi/extensions/gate-watch.ts automation/workflow/gate-supervisor.mjs` | low | **candidate** — not removed: pre-existing outside the merged D29 diff and may relate to a future `gate_control(wait)` action; needs architect decision |
 | TD-024 | `.pi/agents/impl-tooling.md:11` | the subagent scope list still names `tools/docker_tcp_relay.py`, which D31 deleted; it is the only active non-history reference left after the architect's `4d6243e` stale-relay fixes | merged D31 diff deletes `tools/docker_tcp_relay.py`; `rg -n "docker_tcp_relay"` finds this prompt line plus historical records only (TASKS/BACKLOG/AUDIT_ANSWERS/archive and the README status row) | low | **done** — fixed by the architect's housekeeping commit `52ac7cc` when D32 opened: `.pi/agents/impl-tooling.md:11` now lists only `tools/audit_repo.py`, `tools/watch_trace.py`; cleanup-D32 `rg -n "docker_tcp_relay"` confirms remaining hits are historical/register references only |
 | TD-025 | `automation/workflow/sandbox-config.mjs:104-114` | `unixSockets()` `add()` passes `PI_SANDBOX_ALLOW_UNIX_SOCKETS` entries directly to `expandUnixSocketPath()` without stripping a leading `unix://`, while `prepare-worktree-sandbox.py:203-208` strips it (and `resolveDockerSocket` at `sandbox-config.mjs:84` does too); a `unix:///tmp/a.sock` env value would become a cwd-relative bogus path | merged D31 diff; `test-workflow.sh:343-346` exercises only a plain path for `sandbox-config.mjs`, whereas `test-workflow.sh:218` passes a `unix://` entry to `prepare-worktree-sandbox.py` | low (latent config bug, not exercised by current tests) | **done** — fixed by merged D32 (`fd5535e`): `automation/workflow/sandbox-config.mjs:106-112` trims and strips a leading `unix://` in `unixSockets()` `add()`; `automation/tests/test-workflow.sh:358-369` asserts plain and `unix://` forms normalize identically with no `unix:` residue and passes locally; cleanup-D32 marks done per D32 A3 |
+| TD-028 | `.pi/agents/impl-docs.md:19`, `.pi/roles/auditor.md:67-68`, `automation/workflow/merge-gate.sh:114` | Stale references left or exposed by D33-T5 and the TD-010 link fix: the impl-docs agent prompt still calls the README status row auditor-owned; the auditor role prompt still claims `make audit` reports two `FAIL link` entries in `docs/thesis/README.md`; the `merge-gate` post-audit comment still says the auditor commits report/README | merged D33 diff (`f5dbe87`) makes README architect-owned in WORKFLOW/roles/prompts/`check-role-scope.sh`; `make audit` on cleanup-D33 is `0 fail, 1 warn` (DOCX checkout-mtime WARN only); `rg -n 'README.*auditor|report/README|FAIL link' .pi automation docs/engineering/WORKFLOW.md` | none | **done** — stale text corrected in cleanup-D33 (comment/doc-only, no behavioural change); `BACKLOG.md:552` still says "auditor-owned" but is architect-owned and left for housekeeping |
 
 Rules:
 
@@ -164,3 +165,26 @@ merged D32 and TD-024 is **done** via the architect's D32-opening `52ac7cc`; TD-
 TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022 remain unchanged. `TASKS.md`/`BACKLOG.md` were not
 edited by the cleaner. D32's A6 CI run `50524046958` is still 9/10 (Windows `test-workflow.sh` step
 8); that remaining failure is queued as D33 T0 and this docs-only cleanup does not touch it.
+
+---
+
+Last review: **cleanup of merged D33** on `chore/d33` (post-merge PASS, Round 65), branch based on
+D33 merge `f5dbe87` and its merge record `3334bf4` (current `main`; `contains main=yes`). The merged
+D33 diff (`f5dbe87^1..f5dbe87`) is workflow/test-tooling and evidence only, with no `src/**`,
+`tests/**`, `benchmarks/**`, `world/**`, thesis/DOCX, CI or contract change: Windows-portable TD-025
+assertion in `test-workflow.sh`, conductor-side `main` sync in `gate-loop.sh`, main-side blob
+exclusion in `check-role-scope.sh`, `cleanup-<gate>` naming in `merge-gate.sh`, offline caches and
+node-toolchain warm in `Makefile`/`worktree.sh`, README ownership alignment in roles/WORKFLOW/sandbox
+policy, `acknowledge|deny` headless approval options, and per-branch loop state in
+`gate-loop.sh`/`gate-state.mjs`/`gate-supervisor.mjs`. Deterministic review: `ruff check`/`ruff format
+--check` clean (166 files), strict mypy clean (47 files), unit/contract/e2e 350 passed with the one
+pre-existing D25 tracked-table generator-string failure reproduced identically on `main`/D33 audit,
+`test-workflow.sh` all pass (incl. D33-T1–T3/T5 and per-branch state), prompt-consistency, `bash -n`,
+`node --check` and strip-types parse rc=0, `make audit` `0 fail, 1 warn, 8 info` (DOCX mtime WARN
+only; both bench rows `only docs/artefacts changed since`), `git diff --check` clean. `vulture`,
+`deptry`, `pip-audit` and `shellcheck` are not installed in `.venv`; `rg` and function-use inspection
+found no dead imports, unused private helpers or dead functions in the changed code. No deletion,
+refactor or behavioural change was applied. New in this review: TD-028 corrects three stale
+documentation references (`impl-docs.md`, `auditor.md`, `merge-gate.sh` comment);
+TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022 remain unchanged.
+`TASKS.md`/`BACKLOG.md`/`README.md` were not edited by the cleaner.
