@@ -4,112 +4,94 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`) — benchmark/test runtime: shared async driver factory, one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min with 0 deterministic-column diffs; full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **D28** (Round 54, merged `96f0d29`) — CI green + notification hygiene: `.python-version`/CI pinned to 3.11, script modes 100755, `typebox` installed before extension tests, role-notify/loop/gate-watch dedupe; **post-merge CI run `50480439778` is 9/10 green — `workflow-scripts (windows-latest)` still fails at `test-sandbox.ts:176` (pre-existing Windows path assertion exposed by the now-working extension test); D28 A8 not yet satisfied, remediation queued as D29**; cleanup-D28 in progress. **D30** (ship the D23 agency capability) queued in `BACKLOG.md`.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D29 — CI Windows green + gate-watch delivery hardening.** **D29 round labels:** `D29-R1`, `D29-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
-Gate: cleanup-D28
-Worktree: .worktrees/chore-d28
-Branch: chore/d28
+Gate: D29
+Worktree: .worktrees/d29-notify-ci
+Branch: feature/d29-notify-ci
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d28 (CLEANUP_ANSWERS.md, TECH_DEBT.md; audited feature evidence is on main)
-Lifecycle: cleanup
-Merge commit: 96f0d29
-Next: finish cleanup-D28 -> merge -> open D29 (Windows CI test fix + gate-watch delivery hardening) -> D30 (D23 agency); scope queued in BACKLOG.md
+Evidence root: .worktrees/d29-notify-ci (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
+Lifecycle: implementing
+Baseline: none — CI-test/notification-tooling-only gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 is queued in `BACKLOG.md`.
 
 ---
 
-# D28 (active) — CI green and notification hygiene
+# D29 (active) — CI Windows green + gate-watch delivery hardening
 
-Two small pre-D29 fixes requested by the human owner: every push to `main` currently fails 6 of the 10
-CI jobs and emails failure notices, and the role/gate notifications duplicate after a role finishes.
+Two follow-ups discovered during D28: one remaining red CI job on `main`, and the residual
+“duplicate-feel” gate-watch injection the human owner pointed out (D28 fixed historical replay on
+gate rename and OS-notification duplicates, not busy-time follow-up delivery).
 
-## Where this gate starts (measured on `main` at `3e1eef5`, GitHub Actions run `50477901475`)
+## Where this gate starts (measured at D28 merge `96f0d29`, run `50480439778`)
 
-| CI job | Result | Cause (from the run logs) |
-|---|---|---|
-| `unit`, `integration`, `concurrency` | fail (8–11 s) | GitHub runner selects **Python 3.14** for `uv sync --frozen` (`requires-python >=3.11`), and importing `neo4j` under 3.14 raises `DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated` inside `tests/conftest.py:23 -> graph/connection.py:12 -> neo4j`; `pyproject.toml` sets `filterwarnings = ["error"]`, so pytest aborts at conftest import |
-| `workflow-scripts` (ubuntu, macos) | fail (6–14 s) | `automation/tests/test-workflow.sh:293`: direct execution of `automation/workflow/run-role.sh` → `Permission denied`; the file has git mode **100644** (committed from Windows), so Linux/macOS checkouts lack `+x` |
-| `workflow-scripts` (windows) | fail (~1 m) | `npx --yes tsx automation/tests/test-sandbox.ts` → `Cannot find module 'typebox'` from `.pi/extensions/gate-watch.ts`; `typebox` is only installed later in the strict-TypeScript step |
-| `lint`, `typecheck`, `shellcheck`, `audit` | pass | — |
+1. **Windows `workflow-scripts` is red.** 9 of 10 jobs pass (`unit`, `integration`, `concurrency`,
+   `lint`, `typecheck`, `shellcheck`, `audit`, `workflow-scripts` ubuntu + macos). The Windows job now
+   reaches `npx --yes tsx automation/tests/test-sandbox.ts` (it previously died earlier on the missing
+   `typebox`) and fails at `automation/tests/test-sandbox.ts:176`:
 
-Duplicate-notification findings (read from the tree, reproduces in the D23/D27 sessions):
+   ```text
+   assert.equal(expand("sub/file", "/tmp/base"), join("/tmp/base", "sub/file"));
+   actual:   'D:\\tmp\\base\\sub\\file'
+   expected: '\\tmp\\base\\sub\\file'
+   ```
 
-1. `.pi/extensions/role-notify.ts` fires on `agent_settled` for the interactive `PI_ROLE=architect`
-   session on **every** architect response, with the hardcoded text `architect: gate ready for review`
-   (it means "architect turn finished", not gate status), and fires again after each gate-watch
-   injection.
-2. Conductor-spawned roles notify twice for the same finish: `role-notify.ts` sends
-   `implementer/auditor/cleaner` ("implementation pass finished" / "audit verdict written" / "cleanup
-   pass finished") and `gate-loop.sh` separately sends its own `notify` for the audit verdict / cleanup
-   ready / merge ready / blocked state.
-3. `gate-loop.sh` sends two notifications for one auditor PASS: `notify "socius-engine: audit PASS"`
-   (`gate-loop.sh:474`) and then, on the next iteration, `notify "socius-engine: merge ready"`
-   (`gate-loop.sh:370`); a PASS with `ready=no` sends `audit PASS` then `gate blocked`.
-4. `.pi/extensions/gate-watch.ts` resets `lastEventCount = 0` whenever the `Gate:` string in `TASKS.md`
-   changes (`if (gate !== previousGate) lastEventCount = 0`). A gate rename/re-read (e.g.
-   `D27` → `cleanup-D27`, or a transient header text) replays the whole `events.jsonl` attention history
-   and re-injects old `scope_violation` / `audit_verdict` / `merge_ready` messages.
+   `expand()` (`expandPosixOnWindows` applies to `p` but not a POSIX-flavoured `cwd`; then
+   `resolvePath(cwd, p)`) resolves relative to the current drive, while the test used POSIX `join` on
+   Windows. The assertion is pre-existing; it is now reachable. Fix the test and/or the `expand()`
+   semantics to match the documented rules in `.pi/extensions/local-sandbox/lib/policy.ts`
+   (POSIX-flavoured config paths map onto native Windows paths; relative paths resolve from `cwd`),
+   and cover both win32 and posix expectations in `test-sandbox.ts`.
 
-## D28-T1. Pin CI Python to 3.11
+2. **Gate-watch still delivers already-handled events after the turn (TD-020).**
+   `gate-watch.ts` sends a follow-up (or `triggerTurn` message) for every attention event fresh in the
+   event file. When the architect handles a burst through `gate_control status/resume` (observed in
+   D28: `audit_verdict` at 11:06:46, `approval_needed` at 11:06:47, answered; `merge_ready` at
+   11:06:57 after the architect resumed the loop), the queued messages still arrive after the turn —
+   looking like duplicates/replays of a state already reported. D28's target-change baseline fixed
+   historical replay on gate rename only.
 
-Add a repository `.python-version` with `3.11` so `uv` selects the interpreter this project is tested on
-(3.11.x; mypy already targets 3.11). In `.github/workflows/ci.yml`, make every Python job (`lint`,
-`typecheck`, `unit`, `integration`, `concurrency`) run `uv sync --frozen`/`uv run` under Python 3.11
-(e.g. `astral-sh/setup-uv` with `python-version: "3.11"` and/or `UV_PYTHON: "3.11"`). Do **not** relax
-`filterwarnings` or drop tests to hide 3.14 behaviour; the supported interpreter is 3.11.
+## D29-T1. Make the Windows workflow-scripts job green
 
-## D28-T2. Executable git modes for automation shell scripts
+Fix the Windows path semantics/assertion above so `automation/tests/test-sandbox.ts` passes on
+ubuntu-latest, macos-latest and windows-latest. Prefer fixing the test to exercise the documented
+platform-neutral policy behaviour (and add a Windows-specific case for `expand("/tmp/...")`-style
+mapping), or fix `expand()` to map a POSIX-flavoured `cwd` consistently with `policy.ts`'s comment if
+the implementer judges that the right product semantics — state the choice in `AUDIT_ANSWERS.md`.
+Do not skip the test or weaken the job. Keep all existing steps in `.github/workflows/ci.yml`.
 
-Fix the git index mode so scripts invoked directly are executable on Linux/macOS checkouts:
-`git update-index --chmod=+x automation/workflow/run-role.sh` and make all
-`automation/workflow/*.sh`, `automation/runtime/*.sh`, `automation/tests/*.sh` consistent (`100755`).
-`test-workflow.sh:293` must be able to execute `run-role.sh` directly. Script contents change only if
-needed for the tests; the mode fix is the requirement.
+## D29-T2. Gate-watch delivery hardening: seen-marking and busy-time coalescing
 
-## D28-T3. Install extension test dependencies before the sandbox/extension tests
+In `.pi/extensions/gate-watch.ts`:
 
-In `.github/workflows/ci.yml` `workflow-scripts`, ensure `typebox` (and the other npm deps used by the
-typecheck step: `typescript@7.1.2`, `@types/node@26.6.12`, `typebox@1.3.27`) is installed **before**
-`npx --yes tsx automation/tests/test-sandbox.ts` (and before the `esbuild`/`tsc` steps), without adding a
-tracked `package-lock.json` or leaving `node_modules` tracked. Keep the existing test steps; do not
-delete or skip them. If a root `package.json` is the cleanest way to make local `make test-sandbox` and
-CI agree, it is allowed (add `private: true` and pin the dev deps), but `node_modules/` stays ignored.
-
-## D28-T4. One notification per event; no replay; no architect self-notify
-
-1. `role-notify.ts`: never notify for the `architect` role (remove/repair the misleading
-   `gate ready for review` architect entry); keep real notifications for standalone
-   `implementer`/`auditor`/`cleaner` sessions.
-2. Single source under the conductor: when `gate-loop.sh` launches `run-role.sh`, mark the child session
-   (e.g. export `PI_CONDUCTOR=1` on that invocation) and have `role-notify.ts` suppress its
-   OS/UI notification when `PI_CONDUCTOR=1`; conductor-driven notifications stay in `gate-loop.sh` /
-   `gate-watch.ts`, so one transition produces one notification. Standalone role sessions still notify.
-3. `gate-loop.sh`: at most one notification per transition. A PASS that becomes `merge-ready` must
-   notify once (not `audit PASS` + `merge ready`); a PASS with `ready=no` that becomes `blocked` must
-   notify once; FAIL/PARTIAL remediation still notifies once; `cleanup READY` still notifies once.
-   Events emitted (`audit_verdict`, `merge_ready`, `blocked`, ...) must remain unchanged.
-4. `gate-watch.ts`: never replay historical attention events when the `Gate:` string changes/renames or
-   when the events file target changes; baseline `lastEventCount` to the current file length on target
-   change (and on session_start, as today), reset only when the file is truncated. Genuinely new
-   attention events are still injected once; ordinary events stay silent; non-architect roles do not
-   watch.
+1. **Seen-marking on `gate_control` tool execution.** Whenever the `gate_control` tool runs (any
+   action: `status`, `events`, `start`, `resume`, `pause`, `stop` — especially `status`/`resume`),
+   mark the current events file length as seen and clear any buffered/pending attention events, so an
+   event the architect has already observed or acted on through the tool is never injected later as a
+   queued follow-up.
+2. **Coalesce/buffer while busy.** While the architect session is busy, buffer fresh attention events
+   instead of queueing one `pi.sendMessage` per poll; flush **at most one combined** injection when the
+   session becomes idle, dropping anything covered by the seen marker. Keep the existing
+   target-change baseline (no historical replay on gate rename/file change; reset only on truncation),
+   ordinary events silent, and non-architect roles not watching.
+3. The `gate_loop` events and `gate_control` tool behaviour stay unchanged.
 
 ## Acceptance (binding)
 
 | # | Requirement | Evidence |
 |---|---|---|
-| A1 | CI Python pinned to 3.11 | `.python-version` contains `3.11`; `.github/workflows/ci.yml` Python jobs use 3.11; `pyproject.toml` `filterwarnings` unchanged; local `tests/unit`, `tests/integration` (env-only tunnel allowed), `tests/concurrency` pass under Python 3.11 with commands + outputs recorded |
-| A2 | Executable script modes | `git ls-files -s automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` shows `100755` for every shell script invoked directly (at minimum `run-role.sh`); `bash automation/tests/test-workflow.sh` passes including the `line 293` direct-execution case |
-| A3 | workflow-scripts dependency order | `.github/workflows/ci.yml` installs `typebox` (and `typescript`/`@types/node`) before `test-sandbox.ts`; `node automation/tests/test-prompt-consistency.mjs`, `bash automation/tests/test-workflow.sh` and extension typecheck pass locally; the exact commands are recorded (if the local sandbox cannot fetch npm packages, record what was verified and mark the registry-dependent step for the CI run) |
-| A4 | Notification regressions covered by tests | automated tests prove: architect role produces no notification; `PI_CONDUCTOR=1` suppresses role-notify while a standalone role still notifies; gate-loop sends one notification per transition (PASS→merge-ready, PASS→blocked, FAIL, cleanup READY); gate-watch does not replay attention events after a gate rename/target change and still injects a new attention event once. Tests live in `.pi`/`automation` test suites and fail if the fixes are removed |
-| A5 | Mechanical gate | `ruff check .` + `ruff format --check .`, `mypy --strict` on the CI typecheck paths, `pytest tests/unit tests/contract tests/e2e`, `pytest tests/integration`, `pytest tests/concurrency` (Python 3.11), `shellcheck -S error automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh`, `npx tsc -p automation/tests/tsconfig.types.json` (with deps installed), `python3 tools/audit_repo.py` 0 fail |
-| A6 | Scope | only `.github/workflows/ci.yml`, `.python-version`, `automation/**` scripts/tests, `.pi/extensions/role-notify.ts`, `.pi/extensions/gate-watch.ts`, plus `Makefile`/`docs/engineering/WORKFLOW.md` if required; **no** `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX or contract edits; benchmark stamps remain valid without a re-stamp |
-| A7 | Honest scope | changes are CI/notification tooling only; no product/behaviour/measurement claim; no test step, check or warning filter weakened; no CI job removed |
-| A8 | Post-merge CI verification | after the merge push, all 10 jobs on `main` (including `workflow-scripts` on ubuntu/macos/windows and the three Python test jobs) conclude success; the architect records the run id/URL in the merge record (if any job is red, treat it as remediation, not a pass) |
+| A1 | Windows path test fixed; cross-platform suite green | `automation/tests/test-sandbox.ts` updated (including a win32/posix-appropriate assertion for `expand`/POSIX mapping); local `test-sandbox.ts` passes (using the cached `tsx` at `~/.npm/_npx/.../node_modules/tsx/dist/cli.mjs` if the registry is unreachable — record the exact command); no test skipped and no CI step removed |
+| A2 | Seen-marking on `gate_control` | test in `test-sandbox.ts`: an attention event appears while the session is busy, the architect handles it via `gate_control(status)`/`resume` during the turn, then when idle **no** follow-up message is injected for that event; a genuinely new event arriving after that is still injected once |
+| A3 | Busy-time coalescing | test: two attention events arriving while busy produce at most **one** combined injected message when idle (not one per event); ordinary events still stay silent; gate-rename/file-change baseline still prevents replay; truncation still resets |
+| A4 | Existing notification tests preserved | all D28 tests remain green (role-notify architect/conductor suppression, gate-loop one-notify-per-transition, gate-watch baseline/new-event/truncation); `bash automation/tests/test-workflow.sh` all cases pass |
+| A5 | Mechanical gate | `node automation/tests/test-prompt-consistency.mjs`, `bash automation/tests/test-workflow.sh`, `test-sandbox.ts`, `tsc -p automation/tests/tsconfig.types.json` (with pinned deps), `bash -n` on automation scripts, ruff check+format, mypy strict on the CI paths, pytest unit/contract/e2e + integration + concurrency under Python 3.11, `python3 tools/audit_repo.py` 0 fail |
+| A6 | Scope | only `.pi/extensions/gate-watch.ts`, `.pi/extensions/local-sandbox/lib/policy.ts` (if T1 requires it), `automation/tests/test-sandbox.ts` (and `test-workflow.sh` if needed), `docs/engineering/AUDIT_ANSWERS.md`; **no** `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, contract edits, CI step removal or warning-filter weakening; benchmark stamps remain valid without a re-stamp |
+| A7 | Post-merge CI verification | after the merge push, **all 10** GitHub Actions jobs on `main` (ubuntu/macos/windows `workflow-scripts` included) conclude success; the architect records the run id/URL in the merge record (any red job = remediation, not a pass) |
 
-**BLOCKED, not FAIL, when:** the implementer environment cannot reach the npm registry to install the
-extension-test packages; record the exact missing step and continue with every static/local check.
+**BLOCKED, not FAIL, when:** the implementer environment cannot reach the npm registry for `tsx`/deps
+and no cached copy exists; record the exact limitation and continue with the cached/static checks — the
+CI run is the final verifier for A7.
 
-## Evidence format (binding for D28)
+## Evidence format (binding for D29)
 
 ```text
 claim
@@ -118,76 +100,28 @@ test name
 command + output
 ```
 
-Plus the CI job failure excerpts that motivated T1–T3 and the notification reproduction notes for T4.
+Plus the failing Windows CI excerpt (run `50480439778`) and the busy-time notification reproduction
+notes (D28 audit handoff: approval_needed at 11:06:47 while busy; merge_ready at 11:06:57 after resume).
 
 ## Out of scope (explicit)
 
-- D23/D29 agency work, the retained `feature/d23-settleable-debt` branch, **TD-017** (`scripted.py:121`
-  pre-existing unpack/mypy defect), **TD-018** (worktree `.venv` provisioning / per-platform uv cache),
-  **TD-019** (`check-role-scope` false positive), D26 sampling probe.
-- No changes to workflow semantics beyond notification dedupe/replay/pinning the interpreter/modes/deps;
-  no weakening of `make audit`, shellcheck, ruff, mypy, pytest warnings, or CI checks.
-- No branch-protection changes; no force-push; no post-merge audit.
+- D23/D30 agency work, `feature/d23-settleable-debt`, TD-017 (`scripted.py:121` unpack/mypy defect),
+  TD-018 (worktree `.venv` provisioning/per-platform uv cache), TD-019 (`check-role-scope` main-side
+  contract false positive), D26 sampling probe.
+- No changes to workflow notification semantics beyond gate-watch seen-marking/coalescing and the
+  Windows path test/semantics; no CI job or test step removed; no `make audit`/shellcheck/ruff/mypy/
+  pytest-warnings weakening; no product behaviour change; no branch-protection changes.
 
 ## Definition of done
 
-A1–A8 hold; CI on `main` is fully green after the merge push; the notification fixes are covered by
-tests that fail when removed; `make audit` 0 fail; the auditor's PASS is the only thing that closes D28.
-
-## D28 acceptance and merge record (architect, Round 54)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 54, audited commit
-`3cb27fd86575c05692d86345ab0add93c6228c81`, branch tip
-`603e0cb83a7cf5c3caf1c41a2c60d84d3a06de09` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`. A1–A7 verified; A8 is the post-merge CI check.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxubji4z-aeeb`, approved by **human**,
-bound to `feature/d28-ci-notify@603e0cb83a7cf5c3caf1c41a2c60d84d3a06de09` ("explicit human approval
-in chat (Do it)"); `merge-gate.sh --require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `96f0d29` (`--no-ff` of
-`feature/d28-ci-notify` into `main`), pushed (`origin/main` `595ec66..96f0d29`).
-
-```text
-$ git rev-parse 96f0d29^{tree} 603e0cb^{tree}
-0e569d4532912aadd5e63962688e2d3db301ba97  (merge tree == audited branch tree)
-0e569d4532912aadd5e63962688e2d3db301ba97
-$ git diff --name-only 3cb27fd..96f0d29
-docs/engineering/AUDIT_REPORT.md        (audit artefacts only)
-$ python3 tools/audit_repo.py
-audit: 0 fail, 1 warn (DOCX mtime), 8 info
-```
-
-**What shipped.** `.python-version` = 3.11 + `ci.yml` `UV_PYTHON`/setup-uv Python 3.11 on all
-Python jobs; all 12 automation shell scripts mode `100755`; `workflow-scripts` installs
-`typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27` before `test-sandbox.ts`/`esbuild`/`tsc`;
-`role-notify.ts` suppresses architect + `PI_CONDUCTOR=1`; `gate-loop.sh` one notification per
-transition (single `PI_CONDUCTOR=1` source); `gate-watch.ts` baselines on target/file change (no
-gate-rename replay); regression tests added in `test-sandbox.ts` and `test-workflow.sh`.
-
-**A8 post-merge CI check (honest status: NOT YET CLEAN).** GitHub Actions run `50480439778` on
-`96f0d297`: **9/10 jobs success** (`unit`, `integration`, `concurrency`, `lint`, `typecheck`,
-`shellcheck`, `audit`, `workflow-scripts` ubuntu + macos all green); `workflow-scripts
-(windows-latest)` fails at `automation/tests/test-sandbox.ts:176` — `expand("sub/file", "/tmp/base")`
-returns `D:\tmp\base\sub\file` while the test expects `join("/tmp/base", ...)` = `\tmp\base\sub\file`.
-That Windows path assertion is pre-existing and was previously hidden because the job failed earlier
-on the missing `typebox`. Per A8 this is **remediation, not a pass**: D29 fixes the Windows test/path
-semantics and verifies all 10 jobs green before the agency gate; D28's other fixes remain shippable.
-
-**Known residual (notification UX, queued for D29):** `gate-watch.ts` still queues a follow-up
-(`pi.sendMessage` while busy) for each attention event, so events already handled by the architect via
-`gate_control status/resume` can still arrive after the turn (approval_needed + merge_ready burst).
-D28 fixed historical replay on gate rename and OS-notification duplicates; D29 adds seen-marking on
-`gate_control` calls + busy-time coalescing.
-
-**Post-merge cleanup.** `feature/d28-ci-notify` worktree removed; cleanup worktree `chore-d28` created
-for the docs/dead-code pass. D23's unmerged branch/worktree retained.
+A1–A7 hold; CI on `main` is **10/10 green** after the merge push; notification regression tests fail on
+the old behaviour; `make audit` 0 fail; the auditor's PASS is the only thing that closes D29.
 
 ## Gate history index
 
-Full text (acceptance and merge records, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates,
-M9–M4) is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not
-a contract.
+Full text (acceptance and merge records, D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the
+X2/X1 gates, M9–M4) is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the
+index; it is not a contract.
 
 | Gate | Verdict round | Outcome | Where |
 |---|---|---|---|
@@ -205,9 +139,11 @@ a contract.
 | D21 prompt-contract clarity | Round 48 | accepted; merged `5e1d837` — mechanism confirmed, ambiguity moved | archive |
 | D25 measurement honesty | Round 49 | accepted; merged `1bfdbb6` — **no run ever changed the world**; A13 review gap | archive |
 | D23 settleable debt | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`) | archive |
-| D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | archive |
-| cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only cleanup (TD-017 candidate), benchmark-neutral | archive |
-| D28 CI green + notification hygiene | Round 54 | accepted; merged `96f0d29` — Python 3.11 CI pin, script modes, deps order, notification dedupe; **post-merge CI 9/10, Windows test remediation D29** | this file (cleanup-D28 active) |
+| D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s, re-stamp 8.8 min, 0 diffs | archive |
+| cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only, benchmark-neutral | archive |
+| D28 CI green + notification hygiene | Round 54 | accepted; merged `96f0d29` — Python 3.11 pin, script modes, deps order, notification dedupe; CI 9/10 | archive |
+| cleanup-D28 | cleanup Round 55 | accepted; merged `753f61a` — docs-only (TD-020/TD-021 candidates), benchmark-neutral | archive |
+| **D29 CI Windows green + gate-watch hardening** | — | **active, this file** | — |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.

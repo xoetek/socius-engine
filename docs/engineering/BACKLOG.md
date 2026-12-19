@@ -2,18 +2,18 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md): **D28 — CI green and notification
-hygiene** merged at `96f0d29` (Round 54); its post-merge cleanup `cleanup-D28` is in progress. D28 fixed
-CI Python 3.11 pinning, executable script modes, extension-test dependency order, and the first round of
-notification dedupe (`role-notify`, `gate-loop`, `gate-watch` rename replay). **D27** (Round 52, merged
-`8610093`; cleanup-D27 merged `ce06d95`) is closed. **D23** (settleable debt) closed on Round 51 as an
-honestly reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence
-remain on `feature/d23-settleable-debt` and **D30** (ship that agency capability) is queued behind
-**D29** (CI Windows green + gate-watch delivery hardening). **D16** (Round 44, `99ef2b2`), **D20**
-(Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`), **D25** (Round 49, `1bfdbb6`) and **D23** (Round
-51, unmerged negative result) are closed; their sections below are kept for provenance only. Nothing
-else here is part of D28/cleanup-D28. Do not write code, migrations, prompts, tests, thesis text or
-benchmark rows for the remaining ideas until the architect promotes one into
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D29 — CI Windows green
++ gate-watch delivery hardening** (promoted 2026-12-19). **D28** (Round 54, merged `96f0d29`;
+cleanup-D28 Round 55, merged `753f61a`) is closed: CI Python 3.11 pin, script modes, deps order, first
+notification dedupe, but post-merge CI was 9/10 (Windows `workflow-scripts` `test-sandbox.ts:176`) and
+gate-watch busy-time delivery residual remained — both are D29. **D27** (Round 52, merged `8610093`;
+cleanup-D27 merged `ce06d95`) is closed. **D23** (settleable debt) closed on Round 51 as an honestly
+reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence remain on
+`feature/d23-settleable-debt` and **D30** (ship that agency capability) is queued right behind D29.
+**D16** (Round 44, `99ef2b2`), **D20** (Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`), **D25**
+(Round 49, `1bfdbb6`) and **D23** (Round 51, unmerged negative result) are closed; their sections below
+are kept for provenance only. Nothing else here is part of D29. Do not write code, migrations, prompts,
+tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one into
 `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
@@ -93,8 +93,8 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
 | 3 | ~~**D23** settleable debt (world affordance)~~ | — | extends | **CLOSED Round 51 — negative result, not merged** (A15 `merge nothing`): payment channel + settlement tested, fresh arm settled nothing (`0/3`, `0/5`) and repairs regressed (`3` vs `1`, `2` vs `1`). Code retained on `feature/d23-settleable-debt`; **D30** queued to ship the capability. |
 | — | ~~**D27** benchmark/test runtime~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D27). Driver notification flood: 49.6 s → 6.0 s one-row bench; full matrix+ablations ~10 min vs ~1.8 h. |
-| — | ~~**D28** CI green + notification hygiene~~ | — | neutral | **MERGED `96f0d29`** (Round 54); cleanup-D28 in progress. Post-merge CI 9/10: Windows `workflow-scripts` still fails on a pre-existing `expand` path assertion (now exposed by the working typebox install) → D29. |
-| — | **D29** CI Windows green + gate-watch delivery hardening | T1 | neutral | **QUEUED immediately behind cleanup-D28.** (a) Fix `automation/tests/test-sandbox.ts:176` `expand("sub/file", "/tmp/base")` on win32 (actual `D:\tmp\base\sub\file` vs expected `\tmp\base\sub\file`), align `expand`/test with `policy.ts` semantics, verify all 10 CI jobs green on main. (b) `gate-watch.ts`: mark events seen when the `gate_control` tool runs and coalesce/buffer attention events while busy (≤1 combined injection when idle), so already-handled `approval_needed`/`merge_ready` events are not re-injected after the turn. Tests in `test-sandbox.ts`. |
+| — | ~~**D28** CI green + notification hygiene~~ | — | neutral | **CLOSED** — Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`. Post-merge CI 9/10: Windows `workflow-scripts` still fails on a pre-existing `expand` path assertion → D29. |
+| — | ~~**D29** CI Windows green + gate-watch delivery hardening~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D29). T1 Windows `expand`/test path semantics; T2 gate-watch seen-marking on `gate_control` + busy-time coalescing; A7 all 10 CI jobs green after merge. |
 | — | **D30** ship the D23 agency capability | T1 | extends | **QUEUED behind D29** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
@@ -796,7 +796,10 @@ reduction) is allowed only if T1+T2 miss the timing target.
 
 ---
 
-## D29 — CI Windows green + gate-watch delivery hardening — queued
+## D29 — CI Windows green + gate-watch delivery hardening — PROMOTED (active)
+
+**Promoted 2026-12-19 — see `TASKS.md` §D29 (active).** The text below is the original queue entry for
+provenance; the binding acceptance table is in `TASKS.md`
 
 **Queued 2026-12-19 at the D28 merge boundary.** Two follow-ups discovered during D28:
 
