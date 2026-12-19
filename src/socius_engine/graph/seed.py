@@ -338,14 +338,22 @@ async def load_fixture(
                 ],
             )
 
-        # OWNS edges from items.
+        # OWNS edges from items. A re-seed is a reset: close every open owner first, otherwise the
+        # debtor's closed edge would be reopened next to the creditor's open one (D23 transfer).
         owned = [i for i in fixture.items if i.owner]
         if owned:
             edges += len(owned)
             await tx.run(
+                "UNWIND $keys AS key "
+                "MATCH (:Entity:Agent)-[o:OWNS]->(i:Entity:Item {key: key}) "
+                "WHERE o.valid_to_tick IS NULL "
+                "SET o.valid_to_tick = 0, o.updated_tick = 0",
+                keys=[i.key for i in owned],
+            )
+            await tx.run(
                 "UNWIND $rows AS row "
                 "MATCH (a:Entity:Agent {key: row.owner}) MATCH (i:Entity:Item {key: row.key}) "
-                "MERGE (a)-[r:OWNS]->(i) "
+                "MERGE (a)-[r:OWNS {since_tick: 0}]->(i) "
                 "SET r.since_tick = 0, r.valid_from_tick = 0, r.valid_to_tick = NULL, "
                 "r.source = 'world_init', r.version = 1",
                 rows=[{"owner": i.owner, "key": i.key} for i in owned],
@@ -362,6 +370,23 @@ async def load_fixture(
                 "SET r.role = 'assignee', r.assigned_tick = 0, r.valid_from_tick = 0, "
                 "r.valid_to_tick = NULL, r.source = 'world_init', r.version = 1",
                 rows=[{"assignee": t.assignee, "key": t.key} for t in assigned],
+            )
+
+        # DEPENDS_ON from a task to the Fact it depends on (D23-T2: the settlement link). The
+        # architecture schema allows Task -> Fact|Event; only the task link is materialized here.
+        depends = [e for e in fixture.edges if e.type == "DEPENDS_ON"]
+        if depends:
+            edges += len(depends)
+            await tx.run(
+                "UNWIND $rows AS row "
+                "MATCH (t:Entity:Task {key: row.from_key}) MATCH (f:Entity:Fact {key: row.to}) "
+                "MERGE (t)-[r:DEPENDS_ON]->(f) "
+                "SET r.since_tick = row.since_tick, r.valid_from_tick = row.since_tick, "
+                "r.valid_to_tick = NULL, r.source = 'world_init', r.confidence = 1.0, r.version = 1",
+                rows=[
+                    {"from_key": e.from_key, "to": e.to, "since_tick": e.since_tick}
+                    for e in depends
+                ],
             )
 
         # OCCURRED_AT + PARTICIPATED_IN for events.

@@ -35,8 +35,10 @@ __all__ = [
 
 
 def strip_task_key(handle: str) -> str:
-    """Accept ``t_x`` or a ``Task:t_x`` handle."""
-    return handle.split(":", 1)[1] if handle.startswith("Task:") else handle
+    """Accept ``t_x``, ``t:t_x`` or a ``Task:t_x`` handle (D23-T3a)."""
+    if handle.startswith("Task:"):
+        return handle.split(":", 1)[1]
+    return handle[2:] if handle.startswith("t:") else handle
 
 
 def validate_decision_json(text: str) -> ValidationError | None:
@@ -80,14 +82,17 @@ CYPHER_TOKENS = (
 )
 
 
+# D23-T3a: the renderer emits ``a:``/``l:`` for agents/places and the prefixed key for items and
+# tasks (``ITEM i:i_mieszec``, ``TASK t:t_seed_debt``). The normalisation is value-preserving: it
+# strips exactly those four prefixes, never invents a key, and an unknown key is still rejected.
+_HANDLE_PREFIXES = ("a:", "l:", "i:", "t:")
+_HANDLE_LABELS = {"a:": "Agent", "l:": "Location"}
+
+
 def resolve_handle(handle: str, ctx: GraphContext) -> GraphNode | None:
-    """Resolve a ``label:key`` handle (``a:kael``, ``l:karczma``) or prefixed key to a node."""
-    if handle.startswith("a:"):
-        key, label = handle[2:], "Agent"
-    elif handle.startswith("l:"):
-        key, label = handle[2:], "Location"
-    else:
-        key, label = handle, None
+    """Resolve a rendered handle (``a:kael``, ``l:karczma``, ``i:i_noz``, ``t:t_seed_debt``)."""
+    label = _HANDLE_LABELS.get(handle[:2])
+    key = handle[2:] if handle[:2] in _HANDLE_PREFIXES else handle
     for node in ctx.nodes:
         if node.key == key and (label is None or node.label == label):
             return node

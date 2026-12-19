@@ -52,7 +52,7 @@ def test_demo_fixture_loads_and_validates():
     assert len(fixture.facts) == 8
     assert len(fixture.tasks) == 3
     assert len(fixture.events) == 2
-    assert len(fixture.items) == 2
+    assert len(fixture.items) == 3
 
 
 def test_demo_fixture_predicates_whitelisted():

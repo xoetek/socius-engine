@@ -133,6 +133,15 @@ from .predicates import (
     is_whitelisted,
     normalize_predicate,
 )
+from .settlement import (
+    MONEY_ITEM_KIND,
+    SETTLEABLE_TASK_STATUSES,
+    Debt,
+    Payment,
+    payment_for,
+    resolve_give_recipient,
+    settle,
+)
 from .task_fsm import (
     ALLOWED_TRANSITIONS,
     TERMINAL_STATES,
@@ -269,6 +278,14 @@ __all__ = [
     "ZNA_SIE_Z",
     "is_whitelisted",
     "normalize_predicate",
+    # settlement predicate (D23-T2)
+    "MONEY_ITEM_KIND",
+    "SETTLEABLE_TASK_STATUSES",
+    "Debt",
+    "Payment",
+    "payment_for",
+    "resolve_give_recipient",
+    "settle",
     # task fsm
     "ALLOWED_TRANSITIONS",
     "TERMINAL_STATES",

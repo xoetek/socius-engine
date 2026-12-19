@@ -15,7 +15,7 @@ async def test_migrations_apply_idempotently(seeded):
 
 
 async def test_seed_loads_demo_counts(seeded):
-    expected = {"Agent": 3, "Location": 2, "Fact": 8, "Task": 3, "Event": 2, "Item": 2}
+    expected = {"Agent": 3, "Location": 2, "Fact": 8, "Task": 3, "Event": 2, "Item": 3}
     counts: dict[str, int] = {}
     async with seeded.session() as session:
         for label in expected:

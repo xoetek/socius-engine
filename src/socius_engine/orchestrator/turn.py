@@ -105,7 +105,7 @@ SYSTEM_PROMPT = (
     "Czas wyrażaj wyłącznie w tickach i polach due_tick / due_in_ticks; "
     "nie wymyślaj dni, tygodni ani godzin. "
     "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK i WAIT; "
-    "nie obiecuj przekazania pieniędzy ani przedmiotów — transakcje są poza zakresem symulacji."
+    "trzymane przedmioty możesz przekazać współobecnemu agentowi akcją INTERACT_WITH z verb GIVE."
 )
 
 _REQUIRED_IDENTITY = (

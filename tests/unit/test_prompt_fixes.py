@@ -160,10 +160,17 @@ def test_repeated_dialogue_is_rejected_then_allowed_after_cooldown():
     assert runner._repeated_dialogue(other, "kael", 31) is None
 
 
-def test_prompt_declares_economics_out_of_scope():
-    """P1-6 Option B: the prompt lists the closed action set and forbids payment promises."""
+def test_prompt_declares_the_transfer_channel():
+    """D23-T3: the one clause that became false now names the real payment channel.
+
+    P1-6 Option B declared economics out of scope while the scenario asked the agent to settle a
+    debt; D23 makes the transfer expressible, so the clause must state it. The rest of the prompt
+    (action list, tick-only time) is unchanged.
+    """
     assert "MOVE_TO" in SYSTEM_PROMPT and "WAIT" in SYSTEM_PROMPT
-    assert "nie obiecuj przekazania pieniędzy" in SYSTEM_PROMPT
+    assert "INTERACT_WITH z verb GIVE" in SYSTEM_PROMPT
+    assert "przekazania pieniędzy" not in SYSTEM_PROMPT
+    assert "transakcje są poza zakresem" not in SYSTEM_PROMPT
 
 
 def test_coerces_provider_specific_action_shape():
