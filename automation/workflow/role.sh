@@ -283,6 +283,15 @@ if [[ ! -f "$prompt" ]]; then
   exit 2
 fi
 
+personality=""
+if [[ "$role" == "architect" ]]; then
+  personality="$root/jarvis/PERSONALITY.md"
+  if [[ ! -f "$personality" ]]; then
+    echo "missing architect personality: $personality" >&2
+    exit 2
+  fi
+fi
+
 case "$role" in
   architect)   templates=("$root/.pi/prompts/plan-next.md" "$root/.pi/prompts/survey-src.md" "$root/.pi/prompts/run-gate.md" "$root/.pi/prompts/continue-gate.md" "$root/.pi/prompts/merge-gate.md" "$root/.pi/prompts/approvals.md" "$root/.pi/prompts/gate-status.md") ;;
   implementer) templates=("$root/.pi/prompts/implement.md" "$root/.pi/prompts/remediate.md") ;;
@@ -330,8 +339,11 @@ args=(
   --name "$role"
   --model "$model"
   --append-system-prompt "$prompt"
-  --no-prompt-templates
 )
+if [[ -n "$personality" ]]; then
+  args+=(--append-system-prompt "$personality")
+fi
+args+=(--no-prompt-templates)
 for template in "${templates[@]}"; do
   args+=(--prompt-template "$template")
 done
