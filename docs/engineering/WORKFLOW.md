@@ -633,9 +633,11 @@ Rules:
 1. **One writer per file at a time.** Subagents may run in parallel only when their file sets are
    disjoint and they operate in separate worktrees. Otherwise run them sequentially.
 2. Domain subagents may edit only their directory and its tests. They must not touch `TASKS.md`,
-   `AUDIT_REPORT.md`, `BACKLOG.md`, generated benchmarks, or the DOCX unless the active gate contract
-   explicitly names a required path (D23: `world/demo_v1.json` + `benchmarks/results/...`; D27: `benchmarks/results/...` only); the
-   gate-scoped exception is enforced by the generated sandbox policy and `check-role-scope.sh`.
+   `AUDIT_REPORT.md`, `BACKLOG.md`, generated benchmarks, or the DOCX unless the active gate header in
+   `TASKS.md` declares the extra implementer write paths: `ImplementerWrite: benchmarks/results`
+   (comma-separated, repo-relative; currently D27 declares `benchmarks/results`; D23 used
+   `world/demo_v1.json, benchmarks/results`). The generated sandbox policy and `check-role-scope.sh`
+   both read this header; contract/evidence files and DOCX remain forbidden regardless.
 3. A domain subagent that needs a cross-domain change reports it to the implementer; it does not
    “helpfully” edit another domain.
 4. The implementer is responsible for the final diff, test run and commit. Subagent output is not a

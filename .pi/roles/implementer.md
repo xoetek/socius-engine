@@ -95,10 +95,9 @@ Hard rules:
 
 - Never edit `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`,
   `docs/engineering/TECH_DEBT.md`, the README status row, benchmark artefacts, `world/**` or the DOCX —
-  **except** paths the active gate contract in `TASKS.md` explicitly requires (D27: re-stamping
-  `benchmarks/results/summary.{csv,json}` and `benchmarks/results/ablations/summary.{csv,json}` plus
-  gitignored `benchmarks/results/traces/**`). Stay strictly within those named paths; the sandbox and
-  `check-role-scope.sh` enforce the gate-scoped exception.
+  **except** paths declared in the active gate header `ImplementerWrite: ...` in `TASKS.md` (for D27:
+  `benchmarks/results`, covering the re-stamped summary files and gitignored traces). Stay strictly within
+  those declared paths; the generated sandbox policy and `check-role-scope.sh` read that header.
 - Never touch a parked D1–D19 item unless the architect has promoted it into `docs/engineering/TASKS.md`.
 - Do not let a subagent edit outside its domain. Cross-domain changes come back to you.
 - Do not claim a gate is complete; the auditor does that.

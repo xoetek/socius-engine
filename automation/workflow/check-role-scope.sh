@@ -44,7 +44,25 @@ main_root="$(git_main_root 2>/dev/null || printf '%s' "$top")"
 active_gate="$(read_field "$main_root/docs/engineering/TASKS.md" Gate)"
 active_gate="${active_gate% (merged)}"
 active_gate="${active_gate%% *}"
+implementer_write_allow="$(read_field_clean "$main_root/docs/engineering/TASKS.md" ImplementerWrite)"
 base_ref="$(git merge-base "$base" HEAD 2>/dev/null || printf '%s' "$base")"
+
+# Gate-declared extra implementer write allowance from TASKS.md (`ImplementerWrite: a, b`).
+implementer_path_allowed() {
+  local file="$1" item
+  [ -n "$implementer_write_allow" ] || return 1
+  local IFS=','
+  for item in $implementer_write_allow; do
+    item="${item#"${item%%[![:space:]]*}"}"
+    item="${item%"${item##*[![:space:]]}"}"
+    item="${item%/}"
+    [ -n "$item" ] || continue
+    case "$file" in
+      "$item"|"$item"/*) return 0 ;;
+    esac
+  done
+  return 1
+}
 files="$(
   {
     git diff --name-only "$base_ref" --
@@ -65,21 +83,16 @@ while IFS= read -r file; do
       esac
       ;;
     implementer)
-      # Never edit the contract/evidence files, benchmark artefacts, world or DOCX.
-      # The active gate contract may explicitly require named fixture/evidence paths
-      # (D23: T1 edits world/demo_v1.json; D23/D27: benchmarks/results evidence/re-stamp).
+      # Never edit the contract/evidence files or DOCX. Benchmark artefacts and world fixtures
+      # are denied unless the active gate's TASKS.md header declares them in
+      # `ImplementerWrite:` (e.g. D23 world/demo_v1.json, benchmarks/results; D27 benchmarks/results).
       case "$file" in
         docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/TECH_DEBT.md)
           bad=1 ;;
         docs/thesis/*.docx|docs/*.docx)
           bad=1 ;;
-        benchmarks/results/*)
-          if [[ "$active_gate" == "D23" || "$active_gate" == "D27" ]]; then :; else bad=1; fi
-          ;;
-        benchmarks/evidence/*)
-          bad=1 ;;
-        world/*)
-          if [[ "$active_gate" == "D23" && "$file" == "world/demo_v1.json" ]]; then :; else bad=1; fi
+        benchmarks/results/*|benchmarks/evidence/*|world/*)
+          if ! implementer_path_allowed "$file"; then bad=1; fi
           ;;
       esac
       ;;

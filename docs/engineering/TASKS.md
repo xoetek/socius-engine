@@ -12,6 +12,7 @@ Branch: feature/d27-bench-runtime
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d27-bench-runtime (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
 Lifecycle: implementing
+ImplementerWrite: benchmarks/results
 Baseline: none — tooling-only gate; no provider arms and no behaviour/measurement change. The D23 agency branch `feature/d23-settleable-debt` is retained; D28 is queued in `BACKLOG.md`.
 
 ---

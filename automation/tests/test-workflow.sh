@@ -214,7 +214,7 @@ if (!Array.isArray(net.allowLoopbackPorts) || !net.allowLoopbackPorts.includes(2
   rm -f "$tmp/.worktrees/t1/.pi/local-sandbox.json"
   # Gate-scoped exception: D23 needs world/demo_v1.json and benchmarks/results writes.
   cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.bak"
-  awk '{ if ($0 == "Gate: T1") print "Gate: D23"; else print }' "$tmp/.runtime/TASKS.bak" > "$tmp/docs/engineering/TASKS.md"
+  awk '{ if ($0 == "Gate: T1") { print "Gate: D23"; print "ImplementerWrite: world/demo_v1.json, benchmarks/results" } else print }' "$tmp/.runtime/TASKS.bak" > "$tmp/docs/engineering/TASKS.md"
   "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$tmp/.worktrees/t1" implementer >/dev/null || fail "D23 policy generation failed"
   node -e '
 const fs = require("fs");
@@ -239,10 +239,10 @@ if (!deny.includes("benchmarks/evidence") || !deny.includes("docs/engineering/TA
   rm -f "$tmp/.worktrees/t1/world/demo_v1.json" "$tmp/.worktrees/t1/benchmarks/results/external/d23-test.json" "$tmp/.worktrees/t1/.pi/local-sandbox.json"
   rmdir "$tmp/.worktrees/t1/world" "$tmp/.worktrees/t1/benchmarks/results/external" "$tmp/.worktrees/t1/benchmarks/results" "$tmp/.worktrees/t1/benchmarks" 2>/dev/null || true
   rm -f "$tmp/.runtime/TASKS.bak"
-  pass "gate D23 scoped implementer writes: world/demo_v1.json + benchmarks/results allowed, others still denied"
+  pass "gate-declared implementer writes (D23): world/demo_v1.json + benchmarks/results allowed, others still denied"
   # Gate-scoped exception: D27 may re-stamp benchmarks/results; world stays read-only.
   cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.bak"
-  awk '{ if ($0 == "Gate: T1") print "Gate: D27"; else print }' "$tmp/.runtime/TASKS.bak" > "$tmp/docs/engineering/TASKS.md"
+  awk '{ if ($0 == "Gate: T1") { print "Gate: D27"; print "ImplementerWrite: benchmarks/results" } else print }' "$tmp/.runtime/TASKS.bak" > "$tmp/docs/engineering/TASKS.md"
   "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$tmp/.worktrees/t1" implementer >/dev/null || fail "D27 policy generation failed"
   node -e '
 const fs = require("fs");
@@ -269,7 +269,7 @@ if (!deny.includes("world") || !deny.includes("benchmarks/evidence")) process.ex
   rm -f "$tmp/.worktrees/t1/world/demo_v1.json" "$tmp/.worktrees/t1/benchmarks/results/external/d27-test.json" "$tmp/.worktrees/t1/.pi/local-sandbox.json"
   rmdir "$tmp/.worktrees/t1/world" "$tmp/.worktrees/t1/benchmarks/results/external" "$tmp/.worktrees/t1/benchmarks/results" "$tmp/.worktrees/t1/benchmarks" 2>/dev/null || true
   rm -f "$tmp/.runtime/TASKS.bak"
-  pass "gate D27 scoped implementer writes: benchmarks/results allowed, world still denied"
+  pass "gate-declared implementer writes (D27): benchmarks/results allowed, world still denied"
   pass "role-specific sandbox policies: deny contract/source writes + fail-closed proxy network"
 fi
 # --- kernel-sandbox guard: refuses unknown OS, allows explicit override ----
