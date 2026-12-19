@@ -10,6 +10,7 @@ Read first:
 - `README.md` (status)
 - `docs/engineering/AUTONOMY_PLAN.md` (automation/approval roadmap)
 - `docs/engineering/SRC_SURVEY.md` (latest read-only `src` survey, if present)
+- `jarvis`
 
 Communication split: `main` holds the contract (`TASKS.md`, `BACKLOG.md`); the active gate worktree
 holds the evidence (`AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`, `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`).
