@@ -4,15 +4,15 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D29 — CI Windows green + gate-watch delivery hardening.** **D29 round labels:** `D29-R1`, `D29-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29. **D29** (Round 56, merged `da80ce7`; cleanup-D29 in progress) — Windows path test + gate-watch seen-marking/busy coalescing; post-merge CI run id pending (A7). Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: cleanup-D29 — docs/dead-code cleanup of D29.** **Next gate (owner decision 2026-12-19): D31 — Docker access without the TCP relay**, queued in `BACKLOG.md` ahead of D30. **D29 round labels:** `D29-R1`, `D29-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 Gate: D29
-Worktree: .worktrees/d29-notify-ci
-Branch: feature/d29-notify-ci
+Worktree: .worktrees/chore-d29
+Branch: chore/d29
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d29-notify-ci (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
-Baseline: none — CI-test/notification-tooling-only gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 is queued in `BACKLOG.md`.
+Evidence root: .worktrees/chore-d29 (CLEANUP_ANSWERS.md, AUDIT_REPORT.md, TECH_DEBT.md)
+Lifecycle: cleanup
+Baseline: none — CI-test/notification-tooling-only gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 and D31 are queued in `BACKLOG.md`.
 
 ---
 
@@ -116,6 +116,55 @@ notes (D28 audit handoff: approval_needed at 11:06:47 while busy; merge_ready at
 
 A1–A7 hold; CI on `main` is **10/10 green** after the merge push; notification regression tests fail on
 the old behaviour; `make audit` 0 fail; the auditor's PASS is the only thing that closes D29.
+
+## D29 acceptance and merge record (architect, Round 56)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 56, audited commit
+`9bf884fec11ff2bb2d92ca8b885d17a0fca165d4`, branch tip
+`644827917326a3f0e524b1a962b4c8ac491e1cc5` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`. A1–A6 verified; A7 is the post-merge CI check. No remediation
+required. Environment-only gaps recorded per the gate's BLOCKED clause: npm registry denied (no `tsx`/
+`tsc` locally), Docker relay down for `tests/integration`/`tests/concurrency`, sandbox loopback bind
+`EPERM` for the full `test-sandbox.ts` (a temp copy excluding only environment-bound tests passed all
+15, including both new gate-watch tests).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxup8pvc-8800`, approved by **human**,
+bound to `feature/d29-notify-ci@644827917326a3f0e524b1a962b4c8ac491e1cc5` ("Ok, add the relay change as
+next gate and merge current gate"); `merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `da80ce7603c7663fbe5f7d8572c7257f70627f32`
+(`--no-ff` of `feature/d29-notify-ci` into `main`), pushed (`origin/main` `d217092..da80ce7`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d29-notify-ci^{tree}
+e5d5d78733ede86887af04ee91606b9bb1f976f0  (merge tree == audited branch tree)
+e5d5d78733ede86887af04ee91606b9bb1f976f0
+$ git diff --stat 9bf884f..da80ce7
+docs/engineering/AUDIT_REPORT.md | 214 +++++-----  (audit artefact only)
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+17                                          (untouched)
+$ .venv/bin/python tools/audit_repo.py
+audit: 0 fail, 0 warn, 8 info
+```
+
+**What shipped.** `automation/tests/test-sandbox.ts` (Windows/posix `expand` assertions without POSIX
+`join` on Windows; new gate-watch seen-marking and busy-coalescing regression tests),
+`.pi/extensions/gate-watch.ts` (`markCurrentEventsSeen()` on every `gate_control` action;
+`pendingAttention` buffer flushed as at most one combined `triggerTurn` message when idle; target-change
+baseline and truncation reset preserved); `policy.ts` unchanged; `AUDIT_ANSWERS.md` evidence. No
+`src/**`, `tests/**`, `benchmarks/**`, `world/**`, thesis/DOCX, CI or contract edit; benchmark stamps
+remain valid without a re-stamp.
+
+**A7 post-merge CI check (honest status: NOT YET VERIFIED).** The architect sandbox cannot reach
+`api.github.com`/`github.com` (`curl` -> `000`, timeout), so the 10-job run on `da80ce7` must be
+confirmed from the GitHub Actions tab; the run id/URL is recorded here when known. All 10 jobs
+(including `workflow-scripts` on ubuntu/macos/windows) must conclude success — any red job is
+remediation, not a pass.
+
+**Post-merge cleanup.** `feature/d29-notify-ci` worktree and branch removed; cleanup worktree
+`chore-d29` (branch `chore/d29`) created for the docs/dead-code pass. D23's unmerged branch retained.
+
+---
 
 ## Gate history index
 
