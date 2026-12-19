@@ -6,18 +6,18 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, unmerged branch) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`); **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — A7 verified run `50518359301` 10/10; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, macOS `DOCKER_HOST=unix://…`, relay retired; **D32** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`) — separator-portable socket assertions + TD-025 `unix://` strip; **D33** (Rounds 63 PARTIAL → 64 FAIL precondition → 65 PASS, merged `f5dbe87`) — Windows `test-workflow.sh` fix; conductor-side `main` sync; role scope delta vs `main`; `merge-gate` accepts `cleanup-<gate>`; offline `make` caches + node-dep warm; README row → architect; headless approval wording; per-branch loop state; **A9 post-merge CI run `50527371115` 10/10 green** (closes D32's A6). **cleanup-D33** (Round 66, merged `3461482`) — docs-only cleanup, benchmark-neutral (TD-028 done). Optional post-submission extension: **X1**. Full records for every closed gate are in `archive/TASKS-HISTORY.md`.
 
-**D30** (ship the D23 agency capability) is **accepted and merged** (`65791a0`, Round 67 PASS); **cleanup-D30** is the open cleanup gate. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. Parked follow-ups from the 2026-12-19 source survey (D34–D37) and D26/D21-a/D22/D18/D24 sit in `BACKLOG.md`; nothing there is authorized.
+**D30** (ship the D23 agency capability) is **accepted and merged** (`65791a0`, Round 67 PASS); **cleanup-D30** is **accepted and merged** (`182d207`, Round 68 PASS, docs-only, benchmark-neutral). **No active gate.** Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. Parked follow-ups from the 2026-12-19 source survey (D34–D37) and D26/D21-a/D22/D18/D24 sit in `BACKLOG.md`; nothing there is authorized.
 
-Gate: cleanup-D30
-Worktree: .worktrees/chore-d30
+Gate: cleanup-D30 (merged)
+Worktree: none — merged at `182d207` and removed
 Branch: chore/d30
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d30 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-Merge commit: 65791a0
-Closed: 2026-12-19 — D30 accepted and merged (audited `a4681aa`, branch tip `9527495`); cleanup-D30 now open
-ImplementerWrite: world/demo_v1.json, benchmarks/results
-Baseline: main `d369e6e` + contract commits; D30 ported the tested D23 capability from `feature/d23-settleable-debt` @ `fd8879f` (code `7a46d10` + A14 handle normalisation)
+Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
+Lifecycle: merged
+Merge commit: 182d207
+Closed: 2026-12-19 — cleanup-D30 accepted and merged; no active gate
+ImplementerWrite: —
+Baseline: main `d369e6e` + contract commits; D30 ported the tested D23 capability from `feature/d23-settleable-debt` @ `fd8879f` (code `7a46d10` + A14 handle normalisation); D30 merged at `65791a0`
 
 ---
 
@@ -285,6 +285,53 @@ is final on `main`; the **push must be run on the host** (`git push origin main`
 
 ---
 
+## cleanup-D30 acceptance and merge record (architect, cleanup Round 68)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 68 (`Gate: cleanup-cleanup-D30`), audited commit
+`ddc54af5485c63559828920d911e8c76d6ad84eb`, branch tip `79ae6c73a3ee90df658c1ae12044aea93f18e322`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`,
+`Benchmark: neutral — no re-stamp`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+Branch based at `2d489df` (current `main`); clean; `contains main=yes`.
+
+**Cleanup scope.** Docs-only: `TECH_DEBT.md` (+TD-030 candidate — `gatekeeper.py:141`
+`_current_location` docstring still says "used by the speak template" though D30's `_give_recipient`
+also calls it; comment-only, no change applied) and `CLEANUP_ANSWERS.md` (`Verdict: READY`,
+`Benchmark: neutral`, `Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`,
+`benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, `migrations/**`, thesis/DOCX,
+`README.md`, `TASKS.md` or `BACKLOG.md` change; no cleanup deletion or refactor.
+
+**Naming note (for the next gate's housekeeping).** `TASKS.md` carried `Gate: cleanup-D30` while
+cleanup was open, so `merge-gate`'s `effective_gate=cleanup-<Gate:>` produced the doubled string
+`cleanup-cleanup-D30`; cleaner, auditor and approval record all used it consistently and the merge
+passed. Keep `Gate: <id>` (e.g. `Gate: D30`) while cleanup is open (as D33 did) so the effective gate
+is `cleanup-<id>`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxuuflz9-5a62` (`--gate
+cleanup-cleanup-D30`), approved by **human**, bound to `chore/d30@79ae6c73a3ee90df658c1ae12044aea93f18e322`
+("y, now you can access github"); `merge-gate.sh --require-human-approval chore/d30` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `182d2076b932284d386cefdef95811ab6240e36e`
+(`--no-ff` of `chore/d30` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d30^{tree}
+83113605b63f23bcb5e4984d3291e8fd4bad9e4f  (merge tree == branch tree)
+83113605b63f23bcb5e4984d3291e8fd4bad9e4f
+$ git diff --stat ddc54af..182d207
+docs/engineering/AUDIT_REPORT.md | 257 +++++-----  (audit artefact only)
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+17
+$ python3 tools/audit_repo.py
+audit: 0 fail, 0 warn, 8 info
+```
+
+**Post-merge.** `.worktrees/chore-d30` removed; branch `chore/d30` merged and deleted. D30 +
+cleanup-D30 closed; **no active gate**. Parked candidates in `BACKLOG.md`: D34–D37 (source survey
+2026-12-19), D26, D21-a, D22, D18, D24; `TECH_DEBT.md` holds TD-030 (candidate) plus the older
+candidates.
+
+---
+
 ## Gate history index
 
 Full text (D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29, D28/cleanup-D28,
@@ -320,7 +367,7 @@ D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 | D33 workflow ergonomics + Windows `test-workflow.sh` fix | Rounds 63/64/65 | accepted; merged `f5dbe87` — conductor sync, scope delta, cleanup naming, offline caches, README owner, riders; **A9 10/10 green** run `50527371115` (closes D32 A6) | archive |
 | cleanup-D33 | cleanup Round 66 | accepted; merged `3461482` — docs-only (TD-028 done), benchmark-neutral | archive |
 | D30 D23 agency capability (payment channel + settlement + handle parity) | Round 67 | accepted; merged `65791a0` — coin + `T10`/`T11`/`T12`, `i:`/`t:` handle parity, one prompt clause, mock re-stamp; **no claim the model pays**; pre-existing D25 generator-string test failure excluded | this file |
-| cleanup-D30 | — | **active** | this file |
+| cleanup-D30 | Round 68 | accepted; merged `182d207` — docs-only (TD-030 candidate), benchmark-neutral | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
