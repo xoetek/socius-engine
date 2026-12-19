@@ -1,304 +1,300 @@
-Gate: D35
-Round: D35-R1
+Gate: D38
+Round: D38-R1
 Status: READY_FOR_AUDIT
 
-# D35-R1 — Subjective memory: belief/perception write surface and witness-scoped speech
+# D38-R1 — Relationship dynamics and System 2 long-term memory (T1–T6)
 
-Implementer handoff for D35 (`docs/engineering/TASKS.md`, contract `main` merged into the feature
-branch @ `f7d1d2e`, worktree `.worktrees/d35-subjective-memory`, branch
-`feature/d35-subjective-memory`).
+Implementer handoff for D38 (`docs/engineering/TASKS.md`, contract `main` @ `8e9ac0a`; worktree
+`.worktrees/d38-relationship-dynamics`, branch `feature/d38-relationship-dynamics`).
 
 Subagents used (both with `agentScope="both"`, `confirmProjectAgents=false`):
-- **impl-graph** — D35-T1/T2/T3 in `domain/{actions,errors,writes,invariants}.py`,
-  `graph/writer.py`, `graph/cypher/{write,read}/**` and their unit tests.
-- **impl-orchestrator** — D35-T1/T2/T3/T4 in `orchestrator/{gatekeeper,validators,turn}.py` and the
-  new unit/integration tests.
-Lead implementer: reviewed the combined diff, fixed the multi-action same-node optimistic-version
-accounting in `Writer._params` (found by the orchestrator integration run: `WAIT + knows_about` and
-two proposals in one turn each bump `Agent.version`), ran all test suites/lint/mypy/audit, re-stamped
-the mock benchmark summaries at the implementation commit, and wrote this evidence.
+- **impl-graph** — T2/T4 graph/domain edits: `domain/decision.py` (`RelationshipDelta.affinity_delta`),
+  `graph/writer.py` (`change_relation` required-param/self-loop guard and optional binds),
+  `graph/cypher/write/T8_change_relation.cypher` (`last_reason`, comment accuracy), and
+  `tests/unit/test_d38_graph.py`.
+- **impl-orchestrator** — T1/T2/T3/T5 orchestrator edits: `orchestrator/synthesizer.py`
+  (context-aware kind dispatch, `RELATIONSHIP_DELTA` payload validation → `change_relation`, typed
+  refusals and refusal accounting), `orchestrator/context_builder.py` (outgoing `KNOWS` prop
+  rendering), and `tests/unit/test_d38_s2.py` / `tests/unit/test_d38_render.py`.
+Lead implementer: reviewed/amended the combined diff (including the render contract's `a:<key>`
+target on outgoing prop lines while keeping every bare `KRAW` line byte-identical), wrote the real-
+Neo4j integration tests (`tests/integration/test_d38_relationships.py`), reconciled the architecture
+note, ran all suites/lint/mypy/audit, and re-stamped the mock benchmark artefacts at the clean
+implementation commit.
 
 ## Decisions recorded for the auditor
 
 | Decision | Choice in the tree |
 |---|---|
-| **D1 witness edge type** | `PARTICIPATED_IN {role: 'witness'}` (not `PERCEIVED`), alongside the speaker's `role:'actor'` and the named target's `role:'listener'`; `OCCURRED_AT` links the Event to the speaker's open Location at `$tick`. |
-| **C1 `assert_fact`** | Kept declared in `WriteActionKind` but removed from the producer surface: no `TEMPLATE_BY_KIND` entry, `T3_assert_fact.cypher` deleted. Any template-less kind (including `assert_fact`, `promote_fact`, `retract_fact`, `create_task`) is refused with `TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)` in `Writer._apply` before `_params`; the gatekeeper's residual fallback raises the same typed error. |
-| **A1 proposal mapping** | `BELIEF`/`OBSERVATION` + `predicate=="KNOWS_ABOUT"` + target in snapshot + `evidence_event_id` naming an `Event`/`Fact` in snapshot → `ValidatedAction(kind="knows_about")`; `stance="believe"` for `BELIEF`, `"observation"` for `OBSERVATION`; `source="llm"`; `confidence` from the proposal. |
-| **A1 refusal codes** | `TRUTH_FACT` → `E_TRUTH_FACT_FORBIDDEN`; kind other than `BELIEF`/`OBSERVATION` → `E_UNSUPPORTED_KIND`; predicate other than `KNOWS_ABOUT` → `E_PREDICATE_NOT_ALLOWED`; unknown target / absent-or-unknown `evidence_event_id` / evidence not `Event|Fact` → `E_REF_UNKNOWN_NODE`. Each is a repairable `SemanticValidator` failure in the TurnRunner attempt loop **and** a typed `TurnRejected` in `to_validated_actions`; never dropped. |
-| **B1 `evidence_event_id`** | `MemoryProposal.evidence_event_id: NonEmpty | None` — a graph key string (`f_…`/`e_…`), validated against the snapshot; the S1 schema no longer emits a UUID format. |
-| **D36 precedence kept** | `PUBLIC` admission still wins over a root belief edge in `ContextBuilder._admission_map`; a PUBLIC fact renders as `PRAWDA`/`via=PUBLIC` even with a `KNOWS_ABOUT` edge, while non-public belief-admitted facts render under `PRZEKONANIA` with `learn=<tick>|via=KNOWS_ABOUT`. Documented here and pinned by the T4 test. |
+| **Refusal code mapping (T3/R4)** | `TASK_CREATION`, `GLOBAL_EVENT`, any unknown kind, and `scope=="WORLD"` → `TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)`; `TRUTH_FACT` → `E_TRUTH_FACT_FORBIDDEN`; `proposal.agent_id` set and `!= agent_key` → `E_REF_UNKNOWN_AGENT`. All are raised before a decision/turn is constructed or committed. |
+| **T2 payload validation codes** | Missing/None required field (`target_key`, `trust_delta`, `affinity_delta`, `reason`) → `E_SCHEMA_MISSING_FIELD`; wrong type / bool / non-finite / out-of-`[-1,1]` delta / reason >400 chars / empty target → `E_SCHEMA_TYPE`; unknown, out-of-slice or non-`Agent` target → `E_REF_UNKNOWN_AGENT`; self target → `E_SELF_TARGET` (C03). `reason` is required at the S2 layer; the writer keeps it optional/None so the unchanged conflict-suite `trust_delta` scenario stays green. |
+| **Rendering target form** | `ContextBuilder._edge_line` leaves **every bare line byte-identical** (`KRAW src|type|target`, raw keys) when props are absent or the edge is not the asking agent's outgoing `KNOWS`. When appending props to an outgoing `KNOWS`, the target Agent is rendered as `a:<key>` and props are appended `trust=<v>|aff=<v>` in fixed order, matching the contract's seeded line `KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4`. Incoming `KNOWS` from another agent stays bare (no `trust`/`aff`). Formatting trims trailing zeros deterministically (`0.3`, `0.4`, float noise `0.30000000000000004` → `0.3`). Applies to S1/S2 builds via the same renderer. |
+| **T8 reason + no `expected_version`** | T8 persists `r.last_reason = $reason`, keeps clamps trust `[-1,1]` / affinity `[0,1]`, `version+1`, `last_interaction_tick`, `valid_to_tick=NULL`, and emits **no Event**. No `expected_version` guard is added: trust/affinity deltas commute (`trust+Δ1+Δ2`), so applying them serially cannot lose an update; the conflict-suite `trust_delta` scenario pins this (`0.3+0.1+0.1=0.5`). |
+| **Architecture note reconciliation** | `docs/engineering/architecture/part1-data-layer.md:375` now describes T8's actual contract (commutable clamped `SET`, `last_reason`, `version+1`, self-loop refused, `_TurnAudit` idempotency, no Event, no `expected_version` guard) instead of the unimplemented event key/version conflict. |
+| **Reflecting agent (R4)** | Unchanged: `TickEngine` still spawns S2 for `agents[0]` (`tick_engine.py:244`, signature pinned by `tests/unit/test_tick_engine.py:36`); the S2 dispatch refuses `scope=="WORLD"` and a mismatched `agent_id`, and accepts unset/equal `agent_id`. `tick_engine.py` needed no edit. |
+| **No provider arm** | No provider call; no model-behaviour claim. Mock benchmark summaries were re-stamped because the S1 prompt token counts moved (see A9). |
 
 ## Tree state
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/d35-subjective-memory` |
-| Branch | `feature/d35-subjective-memory` |
-| Contract | `main` merged into branch; `git merge-base --is-ancestor main HEAD` rc=0 (HEAD before evidence commit `d7b4ff2`) |
-| Implementation commit | `d7b4ff26ca29de98ad7a5fc33786ad685e0dc092` (`D35: belief writes and witness-scoped speech (T1-T4)`) |
-| Mock benchmark stamp | `d7b4ff26ca29de98ad7a5fc33786ad685e0dc092`, `dirty=False` |
-| Evidence commit | this commit (adds re-stamped `benchmarks/results/{summary,ablations/summary}.{csv,json}` and this file) |
+| Worktree | `.worktrees/d38-relationship-dynamics` |
+| Branch | `feature/d38-relationship-dynamics` |
+| Contract / base | `main` @ `8e9ac0a` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
+| Implementation commit | `21382ca516d2a0ed60819c3e89fe2df32b7e0217` (`D38: S2 relationship dynamics, T8 hardening and relation rendering (T1-T6)`) |
+| Mock benchmark stamp | `21382ca516d2a0ed60819c3e89fe2df32b7e0217`, `dirty=False`, `provider=mock`, `model=scripted-inference` |
+| Evidence commit | this commit (re-stamped `benchmarks/results/{summary,ablations/summary}.{csv,json}` + this file) |
 
-## A1 — T1 belief write (edge committed, idempotent, `learned_tick`) — PASS
+---
 
-- **Claim:** a valid `memory_proposals` entry is no longer dropped: the gatekeeper maps it to a
-  `knows_about` action and the new static template `T13_knows_about.cypher` MERGEs
-  `(Agent)-[r:KNOWS_ABOUT]->(target)` with `learned_tick=$tick`, `source`, `confidence`, `stance`,
-  `valid_from_tick` (on create), `version=1`, and creates no Fact or Event. Re-proposing keeps one
-  edge.
-- **Code:** `src/socius_engine/orchestrator/gatekeeper.py:86-112` (`to_validated_actions` appends
-  one `knows_about` action per valid proposal), `src/socius_engine/domain/writes.py:23-27`
-  (`knows_about` kind), `src/socius_engine/graph/writer.py:31-79` (template/guard registration),
-  `src/socius_engine/graph/cypher/write/T13_knows_about.cypher:1-15` (belief-only MERGE template).
-  `src/socius_engine/graph/queries.py:39-47` loads every `cypher/write/*.cypher` file, so
-  `T13_knows_about` is registered without a hand-written list.
-  `src/socius_engine/graph/writer.py:273-290` advances `expected_version` for later actions in one
-  turn that guard the same `(label, key)` so a base action + proposal(s) commit atomically.
-- **Tests:** `tests/unit/test_d35_graph.py:26` (`test_writer_template_map_reflects_d35`), `:37`
-  (`test_t13_is_belief_only`), `tests/unit/test_d35_memory.py:198`
-  (`test_belief_and_observation_map_to_knows_about`), `:221`
-  (`test_multiple_proposals_preserve_order`), `tests/integration/test_d35_memory.py:176`
-  (`test_belief_write_end_to_end_and_t13_is_belief_only`), `:226`
-  (`test_reproposing_the_same_belief_is_idempotent`). The integration test asserts the committed
-  props `learned_tick=3`, `source=llm`, `confidence=0.8`, `stance=believe`, `valid_from_tick=3`,
-  `version=1`, a direct `Writer` commit of only `knows_about` leaves Fact and Event counts
-  unchanged, C11/C13 are clean after sealing the tick, and re-proposal at tick 2 keeps one edge.
-- **Command/output:** see A6 integration run (`12 passed` for the D35 integration files; `86 passed`
-  for all integration+concurrency).
+## A1 — T1 dispatch by kind (`REFLECTION` unchanged; no collapse) — PASS
 
-## A2 — T1 refusals and `evidence_event_id` graph-key contract (B1) — PASS
-
-- **Claim:** every non-mappable proposal is refused with a typed error before any write; the refusal
-  is visible in the attempt loop/telemetry; `TRUTH_FACT` stays refused on S1 (typed
-  `E_TRUTH_FACT_FORBIDDEN`) and S2 (`synthesizer.py:80-81` unchanged); `evidence_event_id` accepts a
-  graph key string validated against the snapshot (`Event`/`Fact`) and refuses unknown/absent keys,
-  including the exact D41 payload shape `not-a-uuid`.
-- **Code:** `src/socius_engine/domain/actions.py:100-115` (`evidence_event_id: NonEmpty | None`),
-  `src/socius_engine/orchestrator/validators.py:44-102` (`memory_proposal_rejection`, all typed
-  rules + pointers), `:326-348` (`SemanticValidator` rejects inside the attempt loop),
-  `:228-249` (`GrammarValidator` maps S1 `TRUTH_FACT` schema refusal to `E_TRUTH_FACT_FORBIDDEN`),
-  `src/socius_engine/orchestrator/gatekeeper.py:95-99` (typed `TurnRejected` at commit),
-  `src/socius_engine/orchestrator/turn.py:744-747` (json_object-only hint names `memory_proposals`
-  and graph-key `evidence_event_id`, not UUID).
-- **Tests:** `tests/unit/test_d35_memory.py:129`
-  (`test_schema_accepts_graph_key_and_has_no_uuid_format` — schema has no UUID format, `f_seed_debt`
-  accepted, `not-a-uuid` refused `E_REF_UNKNOWN_NODE` at
-  `/memory_proposals/0/evidence_event_id`), `:154` (`test_known_graph_key_passes_grammar_and_semantic`),
-  `:162` (`test_unknown_evidence_graph_key_is_refused_typed`), `:177`
-  (`test_grammar_truth_fact_proposal_is_typed_forbidden`), `:241`
-  (`test_invalid_proposal_is_refused_by_validator_and_gatekeeper` — `FEELS_ABOUT`, unknown target,
-  absent evidence, non-Fact/Event evidence), `:260`
-  (`test_truth_fact_proposal_is_refused_even_when_schema_bypassed`), `:337`
-  (`test_json_object_hint_mentions_memory_proposals_and_graph_key`);
-  `tests/integration/test_d35_memory.py:269`
-  (`test_refused_proposal_does_not_write_and_degrades_cleanly` — all four cases leave graph_version
-  and edge/fact counts unchanged, report carries the typed code), `:321`
-  (`test_tick_engine_commits_both_agents_when_one_proposal_is_refused` — the tick still commits both
-  agents and the other agent's turn is not degraded).
-- **Command/output:** unit run below (`96 passed` focused; full unit+contract+e2e `450 passed`,
-  only pre-existing D25 failure); D35 integration `12 passed`.
-
-## A3 — T2 witness scoping and tightened Event gate — PASS
-
-- **Claim:** `T2_speak` snapshots the speaker (`actor`), named target (`listener`), and every
-  tick-valid co-located other agent (`PARTICIPATED_IN {role: 'witness'}`), excluding duplicates,
-  plus `OCCURRED_AT` to the speaker's open Location. `ego_vis_d{1,2,3}` admit an `Event` only when
-  `n.tick <= $tick AND EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n) }` — plain
-  visibility and `LOCATION` bypasses for Events are removed at every hop. `recent_events.cypher` is
-  unchanged and remains participant-scoped.
-- **Code:** `src/socius_engine/graph/cypher/write/T2_speak.cypher:1-38`; Event gates at
-  `src/socius_engine/graph/cypher/read/ego_vis_d1.cypher:25-26`,
-  `ego_vis_d2.cypher:21-22,42-43`, `ego_vis_d3.cypher:21-22,42-43,63-64`.
-- **Tests:** `tests/unit/test_queries.py:81`
-  (`test_ego_queries_tighten_event_gate_at_every_hop` — each hop requires
-  `PARTICIPATED_IN|PERCEIVED`, contains no `$allowed_visibility`/`LOCATION` in the Event guard, and
-  the old visibility bypass is absent), `tests/unit/test_d35_graph.py:46`
-  (`test_t2_records_witnesses_and_location`);
-  `tests/integration/test_d35_witness.py:173` (`test_witness_snapshot_and_visibility_scope` — kael
-  speaks to barris in karczma with marta present and dorian absent: roles kael=actor, barris=listener,
-  marta=witness, dorian absent, `OCCURRED_AT`=karczma; barris and marta retrieve/render the utterance
-  in `ZDARZENIA`, dorian cannot), `:213`
-  (`test_non_witness_reaching_the_location_cannot_see_the_event` — dorian moves into karczma and has
-  a real depth-2 graph path to the PUBLIC Event, yet the Event is absent from his slice and prompt and
-  no witness edge was added), `:243`
-  (`test_moving_away_and_back_does_not_change_the_witness_snapshot` — marta leaving/returning keeps
-  her witness edge; dorian moving in/out never gains one).
-- **Command/output:** full integration+concurrency `86 passed in 18.76s` against Neo4j 5.26
-  (see A6).
-
-## A4 — T3 `assert_fact` typed refusal and docstring/invariant reconciliation — PASS
-
-- **Claim:** `assert_fact` cannot write: `T3_assert_fact.cypher` is deleted, no template/lease/guard
-  mapping exists, and any template-less action kind raises typed `TurnRejected(E_UNSUPPORTED_KIND)`
-  in `Writer._apply` before `_params`; the gatekeeper's residual fallback also raises typed
-  `TurnRejected(E_UNSUPPORTED_KIND)` instead of `NotImplementedError`. No Fact with
-  `origin='llm_claim'` can be created through the product path. Stale gatekeeper/writer/invariant
-  docstrings are reconciled.
-- **Code:** `src/socius_engine/domain/errors.py:59` (`E_UNSUPPORTED_KIND`),
-  `src/socius_engine/graph/writer.py:210-216` (typed refusal before `_params`; `assert_fact` absent
-  from `TEMPLATE_BY_KIND` at `:31-43` and from `_LEASE_GUARDED` at `:59-67`),
-  `src/socius_engine/orchestrator/gatekeeper.py:1-11` (updated docstring), `:202-204` (typed
-  fallback), `src/socius_engine/domain/invariants.py:29-36` (INV-02), `:109-116` (INV-15);
-  `T3_assert_fact.cypher` deleted.
-- **Tests:** `tests/unit/test_d35_graph.py:55` (`test_invariants_reconciled_with_tree`), `:72`
-  (`test_validated_action_knows_about_and_refused_assert_fact`), `tests/unit/test_d35_memory.py:292`
-  (`test_unmapped_action_falls_back_to_typed_unsupported_kind`), `:315`
-  (`test_assert_fact_is_refused_before_params` — `_params` monkeypatched to fail if reached),
-  `tests/integration/test_d35_memory.py:374`
-  (`test_assert_fact_is_refused_typed_and_never_binds_params` — real Writer raises
-  `TurnRejected(E_UNSUPPORTED_KIND)`, not `ParameterMissing`, and `origin='llm_claim'` count is 0),
-  `tests/unit/test_queries.py:21` (`T3_assert_fact` absent from loaded write queries).
-- **Command/output:** focused unit `96 passed`; D35 integration `12 passed`.
-
-## A5 — T4 belief write visible to the asking agent (renderer end-to-end) — PASS
-
-- **Claim:** after a T1 `KNOWS_ABOUT` commit, the next turn's rendered prompt shows a non-public
-  target under `PRZEKONANIA` with `learn=<tick>|via=KNOWS_ABOUT`; a `PUBLIC` fact still renders
-  under `PRAWDA` with `vis=PUBLIC` and `via=PUBLIC` (no `learn=`), keeping D36 precedence. Rendering
-  is byte-deterministic.
-- **Code:** `src/socius_engine/orchestrator/context_builder.py` (D36 admission/provenance unchanged;
-  `_admission_map` PUBLIC branch at `:227-229` before belief at `:233-236`, `_prov` `:338-340`),
-  `src/socius_engine/graph/cypher/write/T13_knows_about.cypher:10-13` (stamps `learned_tick=$tick`).
-- **Tests:** `tests/integration/test_d35_memory.py:433`
-  (`test_belief_renders_under_przekonania_and_public_fact_stays_prawda`) — two-turn `TurnRunner`
-  run: tick 1 commits beliefs to `f_d35_secret` (`SECRET`, pre-existing belief edge `learned_tick=0`)
-  and `f_seed_debt` (`PUBLIC`); tick 2 `prepare("kael", 2)` asserts the `PRZEKONANIA` line
-  `FAKT f_d35_secret|…learn=1|via=KNOWS_ABOUT`, the `PRAWDA` line `FAKT f_seed_debt|…vis=PUBLIC…`
-  with `via=PUBLIC` and no `learn=`, and two renders produce identical text and prompt hash. Removing
-  the write leaves `learn=0` (fails); removing the renderer link removes `PRZEKONANIA`/`learn=`
-  (fails). Unit provenance coverage remains green in `tests/unit/test_context_builder.py:340-415` and
-  `tests/unit/test_x2_closeout.py`.
-- **Command/output:** integration run below (`12 passed`, includes this test); determinism unit/e2e
-  `21 passed in 0.07s` (`tests/e2e/test_determinism.py`, `tests/unit/test_context_builder.py`).
-
-## A6 — No regression — PASS
-
-- **Claim:** lint/format/mypy clean; unit/contract/e2e green except the known pre-existing D25
-  generator-string failure; integration+concurrency green against real Neo4j 5.26 (86 passed);
-  `make audit` 0 fail, 1 WARN (DOCX checkout mtime artefact; confirmed same check clean on `main`).
-- **Commands/output (in this worktree @ `d7b4ff2` before the evidence commit unless noted):**
+- **Claim:** `validated_actions_for(proposal, *, ctx, agent_key)` dispatches by kind:
+  `REFLECTION → reflect` byte-identically; `RELATIONSHIP_DELTA → change_relation`;
+  `TASK_CREATION`/`GLOBAL_EVENT` → typed refusal; nothing silently becomes `reflect`. The committed
+  S2 turn uses the validated action list (`T8` for a delta), and the trace/observability records the
+  real proposal kind.
+- **Code:** `src/socius_engine/orchestrator/synthesizer.py:231-237` (dispatch before turn construct;
+  refusal counted/returns before commit), `:254-261` (gatekeeper gets the dispatched `actions`),
+  `:279-285` (`last_committed` keeps `kind=<actual>`), `:388-421` (`validated_actions_for`).
+- **Tests:** `tests/unit/test_d38_s2.py:93` (`test_reflection_action_is_byte_identical`), `:101`
+  (`test_relationship_delta_maps_to_change_relation_not_reflect`), `:128`
+  (`test_task_creation_and_global_event_are_refused_typed`), `:398`
+  (`test_valid_relationship_delta_commits_change_relation`), `:430`
+  (`test_replayed_relationship_delta_is_not_counted_committed`),
+  `tests/integration/test_d38_relationships.py:142`
+  (`test_s2_relationship_delta_changes_knows_edge_and_replays_noop`).
+- **Command/output:**
 
 ```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+    tests/unit/test_d38_graph.py tests/unit/test_d38_render.py tests/unit/test_d38_s2.py \
+    -o addopts="" -q -p no:cacheprovider
+107 passed in 0.09s
+
+$ PYTHONPATH=/tmp/d38-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+    tests/integration/test_d38_relationships.py -o addopts="" -q -p no:cacheprovider
+17 passed in 2.17s
+```
+
+## A2 — T2 `RELATIONSHIP_DELTA` end-to-end (edge values, clamp, `last_reason`, replay idempotent) — PASS
+
+- **Claim:** a valid S2 `RELATIONSHIP_DELTA` payload `{target_key, trust_delta, affinity_delta,
+  reason}` maps to one `change_relation` action and T8 changes `KNOWS.trust`/`affinity`
+  deterministically and clamped (`trust` 0.3→0.55, `affinity` 0.4→0.6), sets `last_reason`, bumps
+  `version`, emits no Event, and the same S2 turn key replays as a no-op (no second write, replay
+  counted, not committed). `affinity_delta` is also added to the `RelationshipDelta` model.
+- **Code:** `src/socius_engine/orchestrator/synthesizer.py:348-420` (payload parsing/validation →
+  `ValidatedAction(kind="change_relation", params={...})`),
+  `src/socius_engine/graph/cypher/write/T8_change_relation.cypher:1-14` (clamped `SET` + `last_reason`
+  + `version+1`, no Event / no `expected_version`), `src/socius_engine/domain/decision.py:116-125`
+  (`RelationshipDelta.affinity_delta`).
+- **Tests:** `tests/integration/test_d38_relationships.py:142`
+  (`test_s2_relationship_delta_changes_knows_edge_and_replays_noop`), `:190`
+  (`test_s2_relationship_delta_clamps_to_bounds`), `tests/unit/test_d38_graph.py:56`
+  (`test_t8_template_persists_reason_and_keeps_commutable_semantics`), `:207`
+  (`test_relationship_delta_accepts_affinity_delta_and_existing_fields`).
+- **Command/output:** integration run above (`17 passed`); the end-to-end test asserts
+  `trust==0.55`, `affinity==0.6`, `last_reason`, `version==2`, `_TurnAudit` +1, Event count
+  unchanged, `graph_version +1`, then replay leaves all of them unchanged.
+
+## A3 — T2 guards (unknown/out-of-slice/self target, out-of-range delta; graph unchanged; no MERGE pair) — PASS
+
+- **Claim:** `target_key` must be a different `Agent` in the S2 snapshot (`ctx`); missing/invalid
+  fields and non-finite/out-of-`[-1,1]` deltas are typed refusals. Refusals happen before commit, so
+  nothing is written, `graph_version`/`_TurnAudit`/`KNOWS` are unchanged, and an unknown/absent
+  target never MERGE-creates a `KNOWS` pair.
+- **Code:** `src/socius_engine/orchestrator/synthesizer.py:348-385` (delta/reason/target guards),
+  `:404-420` (target check before action build), `:233-237` (refusal before commit).
+- **Tests:** `tests/unit/test_d38_s2.py:165,176,201,221,240,249,258,269,278,287` (all payload/target
+  guard cases), `tests/integration/test_d38_relationships.py:245`
+  (`test_relationship_delta_guard_refusals_leave_graph_unchanged`: ghost, unlinked existing Agent
+  `outsider`, self `kael`, non-Agent `f_seed_debt`, `trust_delta=1.5`, `affinity_delta=-1.5`), `:266`
+  (`test_unknown_target_never_merges_a_knows_pair`: `KNOWS` count unchanged and no kael→ghost edge).
+- **Command/output:** integration run above (`17 passed`; all six parametrized guard cases pass).
+
+## A4 — T3 explicit refusals (`TASK_CREATION`, `GLOBAL_EVENT`, `scope=WORLD`, mismatched `agent_id`) counted and never committed — PASS
+
+- **Claim:** each unsupported kind/scope/mismatched-agent proposal returns a typed code, increments
+  `rejected`/`rejection_reasons` (and `TickReport.system2_rejected`), writes nothing, and is never
+  recorded as committed. `scope=AGENT` with unset or equal `agent_id` stays accepted.
+- **Code:** `src/socius_engine/orchestrator/synthesizer.py:231-237` (typed refusal path),
+  `:262-264` (typed gatekeeper `TurnRejected` recorded with its own code), `:392-403` (scope/kinds).
+  Reconciliation: `tests/unit/test_rejection_diagnostics.py:251-269` still holds (all kind tokens
+  remain in `S2_CONTRACT_HINT`, so no expectation change was required).
+- **Tests:** `tests/unit/test_d38_s2.py:128,134,140,147,155,373,386,450`
+  (`test_task_creation_and_global_event_are_refused_typed`, `test_truth_fact_is_refused_typed`,
+  `test_world_scope_is_refused_typed`, `test_mismatched_agent_id_is_refused_typed`,
+  `test_unset_or_equal_agent_id_is_accepted`, `test_run_refusal_writes_nothing_and_counts`,
+  `test_gatekeeper_turn_rejected_records_typed_code`,
+  `test_tick_report_counts_refusal_and_never_claims_it_committed`),
+  `tests/integration/test_d38_relationships.py:302`
+  (`test_explicit_s2_refusals_write_nothing_and_are_counted`: TASK_CREATION, GLOBAL_EVENT,
+  REFLECTION/WORLD, RELATIONSHIP_DELTA/WORLD, REFLECTION/agent_id=barris,
+  RELATIONSHIP_DELTA/agent_id=barris).
+- **Command/output:** unit/integration runs above; report test asserts
+  `system2_rejected==1`, `system2_rejection_reasons=={"E_UNSUPPORTED_KIND": 1}`,
+  `system2_committed==0`, `system2_last_committed is None`.
+
+## A5 — T4 `T8`/`_params` hardening and C03 — PASS
+
+- **Claim:** `_params` binds `trust_delta`/`affinity_delta`/`reason` (and validates them before any
+  query runs), raising typed `TurnRejected` rather than Neo4j `ParameterMissing`; self-loop
+  `target_key == agent_key` is refused at both the S2 dispatch and writer level with `E_SELF_TARGET`
+  (C03); `reason` ≤400 is persisted as `last_reason`; no `expected_version` guard is added because
+  deltas commute (see decision table); the conflict-suite `trust_delta` scenario remains green.
+  `docs/engineering/architecture/part1-data-layer.md:375` is reconciled with the tree.
+- **Code:** `src/socius_engine/graph/writer.py:242-271` (`_change_relation_params`),
+  `:285-309` (optional binds + guard before query), `:59-80` (`change_relation` lease-guarded, not
+  version/CAS guarded), `src/socius_engine/graph/cypher/write/T8_change_relation.cypher:1-14`,
+  `docs/engineering/architecture/part1-data-layer.md:375`.
+- **Tests:** `tests/unit/test_d38_graph.py:56,71,81,90,112,120,136,145,158,175,182,193` (required
+  param/missing/None/invalid delta, self-loop before write, template map/no version guard, params
+  normalisation), `tests/concurrency/test_conflict_suite.py::test_race_scenario[trust_delta]`
+  (passed in the full integration+concurrency run below).
+- **Command/output:**
+
+```text
+$ PYTHONPATH=/tmp/d38-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+    tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
+103 passed in 21.14s
+```
+
+## A6 — T5 prompt rendering (`trust=`/`aff=` outgoing only, bare incoming, deterministic) — PASS
+
+- **Claim:** `ContextBuilder._edge_line` appends `trust=<v>` then `aff=<v>` only on an outgoing
+  `KNOWS` edge (`edge.source == agent_key`) whose prop is present; incoming `KNOWS` from another
+  agent and bare edges stay untouched. The seeded kael→barris edge renders
+  `KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4` in kael's prompt; barris's prompt shows the incoming
+  edge bare (`KRAW kael|KNOWS|barris`); re-render is byte-identical with the same `prompt_hash`.
+  `tests/unit/test_context_builder.py:268` stays green.
+- **Code:** `src/socius_engine/orchestrator/context_builder.py:469-498` (`_edge_line`),
+  `:175-176` (agent key + node labels passed from `build`), `:46-54` (`_format_relation_value`).
+- **Tests:** `tests/unit/test_d38_render.py:50,66,78,92,117,126,141,155,171` (exact outgoing line,
+  raw seeded key target `a:barris`, float-noise trimming, incoming bare both directions, empty-props
+  bare line, single prop, deterministic hash, non-KNOWS bare, S2 same renderer),
+  `tests/integration/test_d38_relationships.py:323`
+  (`test_s1_prompt_renders_outgoing_knows_props_and_incoming_stays_bare` over real seeded Neo4j).
+- **Command/output:** unit (`107 passed` in 0.09s) and integration (`17 passed`) runs above.
+
+## A7 — T6 regression (S1 never changes `KNOWS`) + no regression — PASS
+
+- **Claim:** no S1 action mapping writes `KNOWS`; an S1 turn sequence covering speak, give (interact),
+  TAKE/get (interact), BEGIN_TASK, COMPLETE_TASK, MOVE_TO and WAIT leaves `KNOWS.trust`/`affinity`/
+  `version` and the edge count unchanged, and no mapped S1 action is `change_relation`. Lint/format/
+  mypy are clean; unit/contract/e2e has only the pre-existing D25 generator-string failure; full
+  integration/concurrency is green against real Neo4j 5.26; `make audit` is 0 fail.
+- **Code:** S1 mapping `src/socius_engine/orchestrator/gatekeeper.py` unchanged (no `KNOWS` write
+  path); `src/socius_engine/orchestrator/synthesizer.py:404-420` is the only new `change_relation`
+  producer (S2).
+- **Tests:** `tests/integration/test_d38_relationships.py:365`
+  (`test_s1_actions_never_change_knows`), plus full suites below.
+- **Commands/output:**
+
+```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e \
+    -o addopts="" -q -p no:cacheprovider
+1 failed, 557 passed in 3.28s
+# sole failure: tests/unit/test_d25_measurement.py::test_tracked_table_is_reproducible_and_labels_indistinguishable
+#   pre-existing generator-string mismatch (bench/measurement_v2.py vs benchmarks/harness/measurement_v2.py),
+#   already recorded in the Round-75/76 audits; untouched by D38.
+
+$ PYTHONPATH=/tmp/d38-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+    tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
+103 passed in 21.14s
+
 $ .venv/bin/python -m ruff check .
 All checks passed!
 
 $ .venv/bin/python -m ruff format --check .
-180 files already formatted
+184 files already formatted
 
-$ MYPY_CACHE_DIR=/tmp/d35-mypy .venv/bin/python -m mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+$ MYPY_CACHE_DIR=/tmp/d38-mypy-final2 .venv/bin/python -m mypy --strict \
+    src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 Success: no issues found in 48 source files
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
-1 failed, 450 passed in 2.88s
-# sole failure: tests/unit/test_d25_measurement.py::test_tracked_table_is_reproducible_and_labels_indistinguishable
-#   pre-existing generator-string mismatch (bench/measurement_v2.py vs benchmarks/harness/measurement_v2.py),
-#   same as recorded in the D36/cleanup-D36 audits; unrelated to D35.
-
-$ # integration/concurrency: sandbox blocks testcontainers' random loopback port, so a temporary
-$ # (reverted, not in the diff) conftest fixture pointed the seeded fixture at the local
-$ # neo4j:5.26-community compose service on bolt://localhost:7687 (password testpass).
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
-86 passed in 18.76s
-# includes tests/integration/test_d35_memory.py (9) + tests/integration/test_d35_witness.py (3) = 12 passed
-
-$ .venv/bin/python tools/audit_repo.py
+$ make audit UV_CACHE_DIR=$PWD/.venv/.cache/uv RUFF_CACHE_DIR=$PWD/.venv/.cache/ruff MYPY_CACHE_DIR=$PWD/.venv/.cache/mypy
 audit: 0 fail, 1 warn, 6 info
-WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
-# (the worktree DOCX-mtime WARN is a checkout artefact; on `main` the same command reports 0 fail, 0 warn)
+WARN thesis  DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+# before the evidence commit (benchmark stamp == HEAD 21382ca, so no bench INFO row yet). The WARN is the
+# documented checkout-mtime artefact (TD-010); on main the same check reports 0 fail / 0 warn.
+# After this evidence commit, the stamp 21382ca is an ancestor and `make audit` reports 0 fail, 1 warn,
+# 8 info with both bench rows "stamped 21382ca...; only docs/artefacts changed since".
 ```
 
-After this evidence commit, `make audit` reports the same 0 fail / 1 DOCX checkout WARN and both
-benchmark rows as valid (`stamped d7b4ff2…; only docs/artefacts changed since`, src/tests unchanged).
+The integration/concurrency run used a temporary out-of-repo `sitecustomize` shim
+(`PYTHONPATH=/tmp/d38-shim`) mapping `testcontainers.neo4j.Neo4jContainer` to a local
+`neo4j:5.26-community` container on the sandbox-allowed loopback port 7688 (the direct
+testcontainers Reaper/random-port path is blocked by this sandbox's loopback rule with
+`PermissionError: [Errno 1] Operation not permitted`, the same environment limitation recorded in
+D35/D36/D41). No repository file was changed for the shim.
 
-## A7 — Scope boundary — PASS
+## A8 — Scope boundary — PASS
 
-- **Claim:** the diff touches only the declared D35 paths: `domain/{actions,errors,writes,invariants}.py`,
-  `orchestrator/{gatekeeper,validators,turn}.py`, `graph/writer.py`, `graph/cypher/{write,read}/**`
-  (new `T13_knows_about.cypher`, deleted `T3_assert_fact.cypher`), `tests/**`,
-  `benchmarks/results/{summary,ablations/summary}.{csv,json}`, and this
-  `docs/engineering/AUDIT_ANSWERS.md`. No `automation/**`, `world/**`, `benchmarks/harness/**`,
-  `domain/decision.py`, `orchestrator/context_builder.py`, `TASKS.md`, `BACKLOG.md`, `README.md`,
-  `AUDIT_REPORT.md`, thesis or DOCX change. `graph/queries.py` needed no edit because it auto-loads
-  all `.cypher` files (`queries.py:39-47`), pinned by `tests/unit/test_queries.py:21`.
+- **Claim:** the code/test diff touches only the declared D38 paths:
+  `domain/decision.py` (the allowed `affinity_delta` model change), `graph/writer.py`,
+  `graph/cypher/write/T8_change_relation.cypher`, `orchestrator/{synthesizer,context_builder}.py`,
+  `tests/**`, the reconciled `docs/engineering/architecture/part1-data-layer.md:375`,
+  `benchmarks/results/**` re-stamp, and this `docs/engineering/AUDIT_ANSWERS.md`. No `automation/**`,
+  `world/**`, `benchmarks/harness/**`, `domain/errors.py`, `orchestrator/{tick_engine,gatekeeper,
+  validators}.py`, `TASKS.md`, `BACKLOG.md`, `README.md`, `AUDIT_REPORT.md`, thesis or DOCX change.
+  `ImplementerWrite: benchmarks/results` is declared in the active gate header.
 - **Commands:**
 
 ```text
-$ git diff --name-status f7d1d2e..d7b4ff2
-M  src/socius_engine/domain/actions.py
-M  src/socius_engine/domain/errors.py
-M  src/socius_engine/domain/invariants.py
-M  src/socius_engine/domain/writes.py
-M  src/socius_engine/graph/cypher/read/ego_vis_d1.cypher
-M  src/socius_engine/graph/cypher/read/ego_vis_d2.cypher
-M  src/socius_engine/graph/cypher/read/ego_vis_d3.cypher
-M  src/socius_engine/graph/cypher/write/T2_speak.cypher
-D  src/socius_engine/graph/cypher/write/T3_assert_fact.cypher
+$ git diff --name-status 8e9ac0a..21382ca
+M  docs/engineering/architecture/part1-data-layer.md
+M  src/socius_engine/domain/decision.py
+M  src/socius_engine/graph/cypher/write/T8_change_relation.cypher
 M  src/socius_engine/graph/writer.py
-M  src/socius_engine/orchestrator/gatekeeper.py
-M  src/socius_engine/orchestrator/turn.py
-M  src/socius_engine/orchestrator/validators.py
-A  src/socius_engine/graph/cypher/write/T13_knows_about.cypher
-M  tests/unit/test_decision.py
-M  tests/unit/test_queries.py
-A  tests/unit/test_d35_graph.py
-A  tests/unit/test_d35_memory.py
-A  tests/integration/test_d35_memory.py
-A  tests/integration/test_d35_witness.py
-# plus the evidence commit: docs/engineering/AUDIT_ANSWERS.md and the 4 mock benchmark summary files
+M  src/socius_engine/orchestrator/context_builder.py
+M  src/socius_engine/orchestrator/synthesizer.py
+A  tests/integration/test_d38_relationships.py
+A  tests/unit/test_d38_graph.py
+A  tests/unit/test_d38_render.py
+A  tests/unit/test_d38_s2.py
+# plus the evidence commit: docs/engineering/AUDIT_ANSWERS.md and the four mock benchmark summary files
+$ git diff --check 8e9ac0a..21382ca
+# clean
 ```
 
 No waiver, no blocked section.
 
-## A8 — Determinism — PASS
-
-- **Claim:** `tests/e2e/test_determinism.py` remains green; the T4 prompt re-render produces
-  byte-identical text and the same `prompt_hash` across two `prepare()` calls at the same tick.
-- **Tests:** `tests/e2e/test_determinism.py` (`test_noop_loop_deterministic`,
-  `test_different_seed_differs`, `test_trace_is_valid_jsonl_with_ten_ticks`),
-  `tests/integration/test_d35_memory.py:463-466` (byte-identical re-render assertions),
-  `tests/unit/test_context_builder.py:79,178,340,361` (deterministic render/hash).
-- **Command/output:**
-
-```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/e2e/test_determinism.py tests/unit/test_context_builder.py -o addopts="" -q -p no:cacheprovider
-21 passed in 0.07s
-```
-
 ## A9 — Mock re-stamp diff — PASS (re-stamped, no provider arm)
 
-- **Claim:** the mock benchmark matrix and ablations were re-stamped at implementation commit
-  `d7b4ff2` with `dirty=False` (`provider=mock`, `model=scripted-inference`, 30 + 40 rows). The
-  prompt content changed only because dialogue Events now carry `OCCURRED_AT`/witness edges in the
-  graphrag slice, so `context_tokens_mean/max` moved for graphrag rows; every deterministic
-  behavioural column (`active_turns`, `agent_ticks`, `activation_ratio`, `calls_per_tick`,
-  `degraded`, `batched`, `activation_selective`, `structured_mode`, `consistency_ok`, provider/model)
-  is byte-identical to the previous stamp. No provider arm was run; no new model-behaviour claim.
-- **Command:** `socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5
-  --horizons 50,200 --out benchmarks/results` and `socius bench --scenarios demo --configs graphrag
-  --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out
-  benchmarks/results/ablations` (mock provider; local Neo4j 5.26 compose via a temporary `PYTHONPATH`
-  shim for testcontainers' blocked loopback port; no repo file modified during the run).
-- **Diff check (`old` = `4e96f3f`, `new` = `d7b4ff2`):**
+- **Claim:** the mock matrix (30 rows) and ablations (40 rows) were re-stamped at implementation
+  commit `21382ca516d2a0ed60819c3e89fe2df32b7e0217` with `dirty=False`, `provider=mock`,
+  `model=scripted-inference`. Only `context_tokens_mean` moved, on the graphrag rows that render the
+  new outgoing `KNOWS` line (e.g. `864.9→869.7`, `973.7→978.5`; ablations include the same shift and
+  batching variants). `context_tokens_max`, every behavioural/deterministic column
+  (`active_turns`, `agent_ticks`, `activation_ratio`, `calls_per_tick`, `degraded`, `batched`,
+  `activation_selective`, `structured_mode`, `notes`, `consistency_ok`, provider/model/hardware) and
+  all keys/row ordering are unchanged; only `commit`, `wall_s` and the intended graphrag context
+  token columns changed. `benchmarks/results/external/**` and `measurement-v2.json` are untouched.
+- **Commands:** `PYTHONPATH=/tmp/d38-shim .venv/bin/socius bench --scenarios demo --configs
+  graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results` and
+  `PYTHONPATH=/tmp/d38-shim .venv/bin/socius bench --scenarios demo --configs graphrag --seeds
+  1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out
+  benchmarks/results/ablations` (mock provider; local Neo4j 5.26 via the temporary shim; no repo
+  file modified during the run).
+- **Diff check (`old` = HEAD `d7b4ff2…`, `new` = `21382ca…`):**
 
 ```text
 == benchmarks/results/summary.csv rows 30 30
-commit 30 all rows: 4e96f3f... -> d7b4ff26ca29de98ad7a5fc33786ad685e0dc092
-wall_s 30 changed (timing only)
-context_tokens_mean 10 changed: 763.3->864.9, 850.9->973.7 (graphrag rows only)
-context_tokens_max  10 changed: 913->1136, 938->1178 (graphrag rows only)
-non-intended diffs: [] count 0
+keys equal True
+commit 30 all rows: d7b4ff26... -> 21382ca516d2a0ed60819c3e89fe2df32b7e0217
+context_tokens_mean 10 changed: 864.9->869.7, 973.7->978.5 (graphrag rows only)
+context_tokens_max  0 changed
+other deterministic columns changed: none (only wall_s + commit)
+commit values ['21382ca516d2a0ed60819c3e89fe2df32b7e0217'] dirty ['False']
+
 == benchmarks/results/ablations/summary.csv rows 40 40
-commit 40 all rows: 4e96f3f... -> d7b4ff2...
-wall_s 40 changed (timing only)
-context_tokens_mean 40 changed (graphrag rows only)
-context_tokens_max  40 changed (graphrag rows only)
-non-intended diffs: [] count 0
+keys equal True
+commit 40 all rows: d7b4ff26... -> 21382ca516d2a0ed60819c3e89fe2df32b7e0217
+context_tokens_mean 40 changed (graphrag rows only; e.g. 864.9->869.7, 873.6->875.4, 961.1->962.8)
+context_tokens_max  0 changed
+other deterministic columns changed: none (only wall_s + commit)
+commit values ['21382ca516d2a0ed60819c3e89fe2df32b7e0217'] dirty ['False']
 ```
 
-`benchmarks/results/external/**` and `benchmarks/results/measurement-v2.json` are untouched.
-
-## Open questions
-
-None. No gate-policy blocker; `TRUTH_FACT`/`assert_fact` refusals, graph-key evidence, witness
-scoping, and PUBLIC precedence are implemented and pinned by tests.
+No provider arm was run; no new model-behaviour claim.
