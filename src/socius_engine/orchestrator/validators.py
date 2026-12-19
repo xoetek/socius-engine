@@ -18,6 +18,8 @@ from ..domain import (
     CompleteTask,
     ErrorCode,
     InteractWith,
+    MemoryProposal,
+    MemoryProposalKind,
     ValidationResult,
     ValidationStage,
     can_transition,
@@ -30,10 +32,74 @@ __all__ = [
     "SUPPORTED_INTERACT_VERBS",
     "GrammarValidator",
     "SemanticValidator",
+    "memory_proposal_rejection",
     "resolve_handle",
     "strip_task_key",
     "validate_decision_json",
 ]
+
+_TRUTH_FACT_MARKER = "the LLM may propose BELIEF/OBSERVATION only"
+
+
+def memory_proposal_rejection(
+    proposal: MemoryProposal,
+    ctx: GraphContext | None,
+    *,
+    index: int = 0,
+) -> tuple[ErrorCode, str, str] | None:
+    """Return ``(code, json_pointer, repair_hint)`` for an invalid proposal, else ``None``.
+
+    D35-T1 (owner decisions A1/B1): only ``BELIEF``/``OBSERVATION`` proposals with the
+    ``KNOWS_ABOUT`` predicate are writable, the target must be in the agent's snapshot, and
+    ``evidence_event_id`` is a graph key naming an ``Event`` or ``Fact`` node (never a UUID and
+    never silently dropped). Shared by ``SemanticValidator`` (repairable in the attempt loop) and
+    ``to_validated_actions`` (typed ``TurnRejected`` at commit).
+    """
+    if proposal.kind == MemoryProposalKind.TRUTH_FACT:
+        return (
+            ErrorCode.E_TRUTH_FACT_FORBIDDEN,
+            f"/memory_proposals/{index}/kind",
+            "TRUTH_FACT is system-only; the LLM may propose BELIEF or OBSERVATION only",
+        )
+    if proposal.kind not in {MemoryProposalKind.BELIEF, MemoryProposalKind.OBSERVATION}:
+        return (
+            ErrorCode.E_UNSUPPORTED_KIND,
+            f"/memory_proposals/{index}/kind",
+            "memory proposals accept kind BELIEF or OBSERVATION only",
+        )
+    if proposal.predicate != "KNOWS_ABOUT":
+        return (
+            ErrorCode.E_PREDICATE_NOT_ALLOWED,
+            f"/memory_proposals/{index}/predicate",
+            "only KNOWS_ABOUT has a belief write; FEELS_ABOUT/OWNS/WITNESSED/AT_LOCATION "
+            "are refused",
+        )
+    target = None
+    if ctx is not None:
+        target = next((n for n in ctx.nodes if n.key == proposal.target_id), None)
+    if target is None:
+        return (
+            ErrorCode.E_REF_UNKNOWN_NODE,
+            f"/memory_proposals/{index}/target_id",
+            "memory proposal target_id must be a node key in the EGO-SUBGRAPH; never invent ids",
+        )
+    evidence = proposal.evidence_event_id
+    if not evidence:
+        return (
+            ErrorCode.E_REF_UNKNOWN_NODE,
+            f"/memory_proposals/{index}/evidence_event_id",
+            "evidence_event_id is required and must be an Event or Fact graph key (f_.../e_...)",
+        )
+    evidence_node = None
+    if ctx is not None:
+        evidence_node = next((n for n in ctx.nodes if n.key == evidence), None)
+    if evidence_node is None or evidence_node.label not in {"Event", "Fact"}:
+        return (
+            ErrorCode.E_REF_UNKNOWN_NODE,
+            f"/memory_proposals/{index}/evidence_event_id",
+            "evidence_event_id must be an Event or Fact graph key present in the EGO-SUBGRAPH",
+        )
+    return None
 
 
 def strip_task_key(handle: str) -> str:
@@ -162,9 +228,12 @@ class GrammarValidator:
         try:
             decision = AgentDecision.model_validate(data)
         except ValidationError as exc:
+            errors = exc.errors()
+            first: Any = errors[0] if errors else {}
             code = ErrorCode.E_SCHEMA_TYPE
-            first: Any = exc.errors()[0] if exc.errors() else {}
-            if first.get("type") == "missing":
+            if any(_TRUTH_FACT_MARKER in str(err.get("msg", "")) for err in errors):
+                code = ErrorCode.E_TRUTH_FACT_FORBIDDEN
+            elif first.get("type") == "missing":
                 code = ErrorCode.E_SCHEMA_MISSING_FIELD
             elif first.get("type") in {"enum", "literal_error"}:
                 code = ErrorCode.E_SCHEMA_ENUM
@@ -253,6 +322,30 @@ class SemanticValidator:
                 attempt=attempt,
                 agent_id=agent_id,
             )
+
+        # D35-T1: memory proposals are checked here so a refusal is a normal repairable
+        # validation failure (typed code/pointer) and the attempt loop continues.
+        for index, proposal in enumerate(decision.memory_proposals):
+            rejection = memory_proposal_rejection(proposal, ctx, index=index)
+            if rejection is not None:
+                code, pointer, hint = rejection
+                leaf = pointer.rsplit("/", 1)[-1]
+                if leaf == "kind":
+                    offending: Any = getattr(proposal.kind, "value", proposal.kind)
+                elif leaf == "predicate":
+                    offending = proposal.predicate
+                elif leaf == "target_id":
+                    offending = proposal.target_id
+                else:
+                    offending = proposal.evidence_event_id
+                return self._fail(
+                    code,
+                    pointer,
+                    offending,
+                    hint,
+                    attempt=attempt,
+                    agent_id=agent_id,
+                )
 
         # Task lifecycle: the model may only request a legal FSM transition (M5-T4).
         task_result = self._check_task_transition(decision, ctx, agent_id=agent_id, attempt=attempt)

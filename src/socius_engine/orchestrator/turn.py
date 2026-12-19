@@ -741,6 +741,10 @@ class TurnRunner:
                 'BEGIN_TASK: {"type":"BEGIN_TASK","task_id":"t_..."}\n'
                 'COMPLETE_TASK: {"type":"COMPLETE_TASK","task_id":"t_...",'
                 '"outcome":"SUCCESS|PARTIAL|FAILED"}\n'
+                '"memory_proposals" (opcjonalne, max 4; predicate tylko "KNOWS_ABOUT"): '
+                '[{"kind":"BELIEF|OBSERVATION","predicate":"KNOWS_ABOUT","target_id":"f_...",'
+                '"statement":"...","confidence":0.0,"evidence_event_id":"f_...|e_..."}] '
+                "— evidence_event_id to klucz grafu (f_.../e_...), a nie UUID.\n"
                 "Zasady: używaj wyłącznie identyfikatorów z kontekstu; nie dodawaj pól spoza kontraktu "
                 "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open."
             )

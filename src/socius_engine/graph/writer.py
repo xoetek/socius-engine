@@ -16,6 +16,7 @@ from ..domain import (
     Conflict,
     ConflictPolicy,
     ErrorCode,
+    TurnRejected,
     ValidatedAction,
     ValidatedTurn,
     WriteOutcome,
@@ -30,10 +31,10 @@ __all__ = ["TEMPLATE_BY_KIND", "Writer"]
 TEMPLATE_BY_KIND: dict[str, str] = {
     "move": "T1_move",
     "speak": "T2_speak",
+    "knows_about": "T13_knows_about",
     "update_task": "T5_update_task",
     "idle": "T9_idle",
     "reflect": "T9_idle",
-    "assert_fact": "T3_assert_fact",
     "task_claim": "T6_task_claim",
     "item_claim": "T7_item_claim",
     "transfer_item": "T10_transfer_item",
@@ -45,6 +46,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
 _VERSION_GUARDED = {
     "move",
     "speak",
+    "knows_about",
     "update_task",
     "idle",
     "reflect",
@@ -57,9 +59,9 @@ _VERSION_GUARDED = {
 _LEASE_GUARDED = {
     "move",
     "speak",
+    "knows_about",
     "idle",
     "reflect",
-    "assert_fact",
     "change_relation",
     "transfer_item",
 }
@@ -67,6 +69,7 @@ _LEASE_GUARDED = {
 _GUARD_BY_KIND = {
     "move": ("Agent", "agent"),
     "speak": ("Agent", "agent"),
+    "knows_about": ("Agent", "agent"),
     "update_task": ("Task", "task_key"),
     "idle": ("Agent", "agent"),
     "reflect": ("Agent", "agent"),
@@ -207,9 +210,9 @@ class Writer:
     async def _apply(self, tx: Any, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> None:
         template_name = TEMPLATE_BY_KIND.get(action.kind)
         if template_name is None:
-            raise NotImplementedError(
-                f"write template for action {action.kind!r} lands in M3 (claim/append subset only)"
-            )
+            # Declared but unsupported kinds (e.g. assert_fact, promote_fact) are refused
+            # with a typed error before any parameter binding, never ParameterMissing.
+            raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
         params = self._params(turn, action, idx)
         # D23-T2: a SUCCESS closure is allowed only when the debt it depends on is settled. The
         # guard is a separate read in the same transaction, so a stale task version below still
@@ -260,6 +263,8 @@ class Writer:
             "task_key",
             "item_key",
             "to_key",
+            "target_key",
+            "stance",
         ):
             params.setdefault(optional, None)
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
@@ -268,5 +273,19 @@ class Writer:
         label, key_field = _GUARD_BY_KIND.get(action.kind, (None, None))
         if label is not None and key_field is not None:
             key = turn.agent_key if key_field == "agent" else action.params.get(key_field, "")
-            params["expected_version"] = turn.expected_version(label, key)
+            # Multiple actions in one turn may guard the same node (e.g. WAIT + believes
+            # KNOWS_ABOUT both bump Agent.version). Each preceding guarded action in this
+            # turn increments that node's version exactly once, so advance the expectation
+            # for later actions on the same (label, key).
+            prior_bumps = 0
+            for prior in turn.actions[:idx]:
+                prior_label, prior_field = _GUARD_BY_KIND.get(prior.kind, (None, None))
+                if prior_label != label or prior_field is None:
+                    continue
+                prior_key = (
+                    turn.agent_key if prior_field == "agent" else prior.params.get(prior_field, "")
+                )
+                if prior_key == key:
+                    prior_bumps += 1
+            params["expected_version"] = turn.expected_version(label, key) + prior_bumps
         return params

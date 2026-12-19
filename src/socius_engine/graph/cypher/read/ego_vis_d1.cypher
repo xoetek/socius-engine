@@ -1,7 +1,8 @@
 // Q-B/d — visibility-filtered ego subgraph, depth 1 (A §1.2.9(d), §1.5(b)).
 // The orchestrator chooses $allowed_visibility; this text is static and bound, never widened by
-// input. Facts require root knowledge (KNOWS_ABOUT/PERCEIVED) unless PUBLIC; Events gate on tick
-// and participation; every non-PUBLIC node must carry a root belief/perception edge.
+// input. Facts require root knowledge (KNOWS_ABOUT/PERCEIVED) unless PUBLIC; Events gate
+// only on tick and root participation/perception (never on visibility); every non-PUBLIC
+// node must carry a root belief/perception edge.
 MATCH (root:Entity:Agent {key: $agent_key})
 MATCH (root)-[r1]-(n1:Entity)
 WHERE type(r1) IN $hop1_types
@@ -22,6 +23,5 @@ WHERE type(r1) IN $hop1_types
        AND (n1.visibility IN ['PUBLIC', 'LOCATION'] OR n1.owner_id = $agent_key
             OR EXISTS { MATCH (root)-[b2:KNOWS_ABOUT|PERCEIVED]->(n1) WHERE b2.learned_tick <= $tick })))
   AND (NOT n1:Event OR (n1.tick <= $tick
-       AND (n1.visibility IN $allowed_visibility OR n1.visibility = 'LOCATION'
-            OR EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n1) })))
+       AND EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n1) }))
 RETURN root, r1, n1 LIMIT $raw_limit;

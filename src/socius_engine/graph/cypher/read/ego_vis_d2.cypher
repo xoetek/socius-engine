@@ -19,8 +19,7 @@ WHERE type(r1) IN $hop1_types
        AND (n1.visibility IN ['PUBLIC', 'LOCATION'] OR n1.owner_id = $agent_key
             OR EXISTS { MATCH (root)-[b2:KNOWS_ABOUT|PERCEIVED]->(n1) WHERE b2.learned_tick <= $tick })))
   AND (NOT n1:Event OR (n1.tick <= $tick
-       AND (n1.visibility IN $allowed_visibility OR n1.visibility = 'LOCATION'
-            OR EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n1) })))
+       AND EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n1) }))
 OPTIONAL MATCH (n1)-[r2]-(n2:Entity)
 WHERE n1.label IN $expandable
   AND type(r2) IN $hop2_types[n1.label]
@@ -41,6 +40,5 @@ WHERE n1.label IN $expandable
        AND (n2.visibility IN ['PUBLIC', 'LOCATION'] OR n2.owner_id = $agent_key
             OR EXISTS { MATCH (root)-[b2_2:KNOWS_ABOUT|PERCEIVED]->(n2) WHERE b2_2.learned_tick <= $tick })))
   AND (NOT n2:Event OR (n2.tick <= $tick
-       AND (n2.visibility IN $allowed_visibility OR n2.visibility = 'LOCATION'
-            OR EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n2) })))
+       AND EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n2) }))
 RETURN root, r1, n1, r2, n2 LIMIT $raw_limit;

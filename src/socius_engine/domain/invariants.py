@@ -29,7 +29,9 @@ INVARIANTS: tuple[Invariant, ...] = (
     Invariant(
         "INV-02",
         "No orphan facts: every Fact is produced by an Event or is world_init",
-        "assert_fact always creates (:Event)-[:PRODUCED]->(:Fact)",
+        "objective Facts come from world_init or system templates that also write "
+        "(:Event)-[:PRODUCED]->(:Fact); S1 has no fact-write template (assert_fact "
+        "is refused with E_UNSUPPORTED_KIND)",
         "C2",
     ),
     Invariant(
@@ -107,7 +109,9 @@ INVARIANTS: tuple[Invariant, ...] = (
     Invariant(
         "INV-15",
         "Every contradicting claim has a Contradiction node in the same tx",
-        "T3/T10 create claim + CONFLICTS_WITH + DOUBTS together",
+        "checked by C14; no current write template emits claim Facts (D35 removed "
+        "assert_fact); a future claim producer must create the Contradiction in the "
+        "same transaction",
         "C14",
     ),
 )
