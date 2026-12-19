@@ -25,7 +25,7 @@
     },
     {
       "label": "architect",
-      "detail": "Human-facing planning/approval session; writes docs only; runs gate-loop and answers approvals",
+      "detail": "Human-facing planning/approval session; writes docs only; runs gate-loop and answers approvals (re-execs WSL2 on Windows)",
       "type": "shell",
       "command": "bash",
       "windows": {
@@ -47,7 +47,7 @@
     },
     {
       "label": "implementer (manual fallback)",
-      "detail": "Manual fallback only; normally launched by the architect through automation/workflow/gate-loop.sh",
+      "detail": "Manual fallback only; normally launched by the architect through automation/workflow/gate-loop.sh (re-execs WSL2 on Windows)",
       "type": "shell",
       "command": "bash",
       "windows": {

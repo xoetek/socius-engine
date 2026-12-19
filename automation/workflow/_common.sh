@@ -183,7 +183,7 @@ wsl_candidate_distros() {
 wsl_probe_distro() {
   local cli
   cli="$(wsl_cli)" || return 1
-  WSL_UTF8=1 "$cli" -d "${1:?distro name}" -- bash -lc '
+  WSL_UTF8=1 "$cli" -d "${1:?distro name}" --exec bash -lc '
     case "$(uname -r)" in
       *[Ww][Ss][Ll]2*) printf "wsl2=yes\n" ;;
       *) printf "wsl2=no\n" ;;

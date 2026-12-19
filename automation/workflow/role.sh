@@ -156,7 +156,9 @@ reexec_in_wsl() {
 
   # --cd translates the checkout path; wslpath translates the script path. The
   # role arguments are forwarded unchanged.
-  exec "$cli" -d "$selected" --cd "$win_cwd" -- bash -lc '
+  # Use --exec (not legacy --): the legacy mode routes through the distro's default shell and
+  # drops positional arguments after the -c script, which broke role/script paths on Windows.
+  exec "$cli" -d "$selected" --cd "$win_cwd" --exec bash -lc '
     script="$(wslpath -u "$1")" || exit 1
     shift
     exec bash "$script" "$@"
