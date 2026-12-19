@@ -2,9 +2,10 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D23 — settleable debt**,
-promoted out of this file on 2026-10-25 on the strength of D25's measurement (no arm in the project's
-history has ever changed the world it negotiates about). **D16** (Round 44, `99ef2b2`), **D20** (Round 46,
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md). **No gate is active**: D23
+(settleable debt) closed on Round 51 as an honestly reported negative result and was **not merged**
+(A15 `merge nothing`). **D27** (benchmark and test runtime) is queued below for promotion once the
+human owner confirms its scope. **D16** (Round 44, `99ef2b2`), **D20** (Round 46,
 `a4c1d2a`), **D21** (Round 48, `5e1d837`) and **D25** (Round 49, `1bfdbb6`) are closed; their sections
 below are kept for provenance only. Nothing else here is part of D23. Do not write code, migrations,
 prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one
@@ -746,6 +747,40 @@ parked, and its results must be read through D25's instruments (per-speaker spli
 
 **Open questions:** do 5 samples per cell give usable intervals, or is 10 required? Should the probe use
 `seed` fixed across samples (isolates temperature) or varied (isolates provider nondeterminism)?
+
+---
+
+## D27 — Benchmark and test runtime: the Neo4j notification flood
+
+**Parked 2026-12-19, human-owner request (D23 benchmark waits were unbearable).** Measured while
+re-stamping D23's mock benchmark matrix. The cost is not the model or the tick logic: it is the Neo4j
+driver's per-query notification stream. On the D23 sandbox the identical one-row command
+(`socius bench --scenarios demo --configs graphrag --seeds 1 --horizons 50`) took **49.6 s** as-is and
+**6.0 s** with the workaround (~8×; 50 ticks of `graphrag seed=1`). The 30-row matrix + 40-row ablation
+re-stamp then completed in **~10 min** (row `wall_s` sums 184.6 s and 352.5 s) instead of the projected
+**~1.8 h** (~0.88 s/tick with the mock `ScriptedInference`).
+
+**Root cause (read from the tree).** `src/socius_engine/graph/connection.py:18` already passes
+`notifications_min_severity="OFF"`, but the benchmark/test paths build raw drivers without it:
+`src/socius_engine/cli/commands/bench.py:152`,
+`benchmarks/harness/{scale.py:157,ab_external.py:213,evidence.py:140,external_pilot.py:87}`,
+`tests/conftest.py:39`. Every query emits a `Neo.ClientNotification` that the driver serializes and
+logs (~16 000 lines / ~38 MB for 13 runs before the D23 timeout). The D23 workaround lives only in the
+temporary `/tmp/d23_fast_support/sitecustomize.py` (`logging.disable(WARNING)` plus
+`notifications_min_severity="OFF"`) and is not committed; delete it when this gate lands.
+
+**Design.** T1: one shared driver factory (or `Neo4jConnection`-equivalent) used by every site above,
+with `notifications_min_severity="OFF"` and only the driver's notification logger silenced (no broad
+`logging.disable` that hides real errors). T2: prove identical numbers — same commit, all measured
+columns identical before/after (only timing columns may move) — and record a timed one-row benchmark
+(≤ 10 s) plus the full matrix+ablations (≤ 15 min) with commands and output. If T1 alone misses the
+timing target, a second task may batch the per-tick Neo4j round trips (activation signals N+1 reads,
+session reuse) — record it as T3 rather than smuggling it into T1.
+
+**Prerequisites:** none. **Boundary:** driver construction and harness plumbing only; no change to
+metrics, seeds, horizons, world, prompts, inference, provider calls, or any gate verdict; `make audit`
+0 fail. **Open questions:** confirm promotion order (ahead of parked D26) and whether the per-tick
+session/query reduction is wanted inside the same gate if T1 hits the target.
 
 ---
 

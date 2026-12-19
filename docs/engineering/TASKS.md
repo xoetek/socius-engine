@@ -4,19 +4,19 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world** (full records in `archive/TASKS-HISTORY.md`). Optional post-submission extension: **X1**. **Active gate: D23 — settleable debt.** **D23 round labels:** `D23-R1`, `D23-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world** (full records in `archive/TASKS-HISTORY.md`). Optional post-submission extension: **X1**. **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per the binding A15 void condition (`merge nothing`): the payment channel and engine closure are implemented and tested, but the fresh amended arm settled nothing (0/3 closures, 0/5 effect changes) and regressed repairs (3 vs 1; truncated 2 vs 1), so T3a normalisation was reverted (`b74e063`) and the gate closed without a merge. **No active gate** — D27 (benchmark and test runtime) is queued in `BACKLOG.md`.
 
-Gate: D23
-Worktree: .worktrees/d23-settleable-debt
+Gate: D23 (closed — negative result, not merged)
+Worktree: .worktrees/d23-settleable-debt (retained for provenance; branch unmerged)
 Branch: feature/d23-settleable-debt
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d23-settleable-debt (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
+Lifecycle: accepted
 Baseline: **`B_d23_base`, a fresh arm at the D23 gate commit, before any world/prompt edit** — the D16/D20/D21 arms are history, not prompt baselines
 
 ---
 
-# D23 (active) — settleable debt: make the payment expressible and the closure verifiable
+# D23 (closed) — settleable debt: make the payment expressible and the closure verifiable
 
 This is the first gate since X2 that is allowed to change **what can happen in the world** instead of
 how the decision envelope is shaped. D25 produced the evidence that this is where the ceiling is.
@@ -212,6 +212,30 @@ A1–A13 hold; a fresh pair exists with the D25 instruments reporting it; `verif
 the negative result is reported honestly; the contract and the loop are unchanged in scope; `make audit`
 0 fail. The auditor's PASS is the only thing that closes D23.
 
+## D23 acceptance record (architect, Round 51 — negative result, not merged)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 51, `Commit: 3ca01b5ea562bd24e0906787b6d8f500ca90a004`,
+`Verdict: PASS`, `Ready for merge: no` (deliberate), `Waiver: none`. A1–A13 verified and A15 applied.
+
+**Outcome.** D23 is accepted as an honestly reported negative result. T1/T2/T3 work and are tested, but
+the fresh amended treatment arm (`B_d23` at `6a0c2ae`, 80/80, `dirty=false`, resolved model
+`deepseek-flash`) recorded `verified_task_closures 0/3`, `verified_effect_changes 0/5`,
+`claims_completed_tasks 0`, and regressed the repair classes (`schema_repairs` 3 vs base 1,
+`truncated` 2 vs base 1, transport 0 both). That fails A6 and A8, so the binding A15 void condition
+applied: the `i:`/`t:` handle normalisation is reverted in `b74e063`, D23 is recorded as a negative
+result with the `09d995b` known numbers, and **nothing is merged**.
+
+**Pair (tracked on the branch).** `B_d23_base` at `1264bdd` (source/world identical to gate commit
+`af0eec8`; the `af0eec8` rerun cannot complete because pre-D23 non-`TAKE` `INTERACT_WITH` raises
+`NotImplementedError`) and `B_d23` at `6a0c2ae`: both 80/80, `dirty=false`, same resolved model
+(`deepseek-flash`), traces replay-verified. Derived table: `benchmarks/results/measurement-v2.json`.
+The A11 blind-review sheet is emitted but unrated — recorded gap, as in D25.
+
+**Disposition.** Branch tip `3ca01b5` (evidence commits `6af7121`, `e78886e`, `f7b2a19`) remains
+**unmerged** on `feature/d23-settleable-debt`; the worktree `.worktrees/d23-settleable-debt` is
+retained for provenance. No cleanup gate follows (nothing was merged). The gate text and this record
+move to `archive/TASKS-HISTORY.md` when the next gate opens.
+
 ## Gate history index
 
 Full text (acceptance and merge records, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
@@ -232,7 +256,7 @@ Full text (acceptance and merge records, D25, D21, D20, D16, the X2/X1 gates, M9
 | D20 technical soundness | Round 46 | accepted; merged `a4c1d2a` — classes classified, degeneracy not improved | archive |
 | D21 prompt-contract clarity | Round 48 | accepted; merged `5e1d837` — mechanism confirmed, ambiguity moved | archive |
 | D25 measurement honesty | Round 49 | accepted; merged `1bfdbb6` — **no run ever changed the world**; A13 review gap | archive |
-| **D23 settleable debt** | — | **active, this file** | — |
+| **D23 settleable debt** | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`: payment channel tested, arm settled nothing; repairs regressed) | this file (archive on next gate) |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
