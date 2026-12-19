@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d36
 Branch: chore/d36
 Branch base: 2b67374 (D36 merge 6832a01 + merge record; current main)
-Cleanup commit: PENDING
+Cleanup commit: 8069e44944d7e5faa8de5a17bcdbd9bef60d4414
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -124,7 +124,7 @@ TD-034/TD-035/TD-036. No Python code changed, so the integration re-run was info
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`2b67374`; branch `chore/d36`),
-cleanup commit `PENDING`.
+cleanup commit `8069e44944d7e5faa8de5a17bcdbd9bef60d4414`.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-034,
 TD-035 and TD-036 are recorded as `candidate`; TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/
 TD-016/TD-017/TD-022/TD-030/TD-031/TD-032/TD-033 are unchanged. No waiver or re-stamp is needed.
