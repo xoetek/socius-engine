@@ -93,9 +93,11 @@ records the pre-existing Windows `test-sandbox.ts:176` path assertion exposed by
 ---
 
 Last review: **cleanup of merged D29** on `chore/d29` (post-merge PASS, Round 56), branch based on
-merge `da80ce7`; the required sync with current `main` (`1076acf`) is BLOCKED because the cleaner
-sandbox denies writes to `docs/engineering/TASKS.md` and `docs/engineering/BACKLOG.md` (recorded in
-`CLEANUP_ANSWERS.md`). The merged D29 diff (`da80ce7`, code commit `9bf884f`, audited at `6448279`)
+merge `da80ce7` and synced with current `main` (`02f5c81`) via merge commits `388fc45`/`9fd0c0d`
+(`git merge-base --is-ancestor main HEAD` rc=0). The earlier `BLOCKED` handoff (`c03d6aa`, cleaner
+sandbox denyWrite on `TASKS.md`/`BACKLOG.md`) was triaged and resolved by the architect; this
+re-verification on the synced tree rewrites `CLEANUP_ANSWERS.md` with `Verdict: READY` and
+`contains main=yes`. The merged D29 diff (`da80ce7`, code commit `9bf884f`, audited at `6448279`)
 is tooling/test only: `.pi/extensions/gate-watch.ts` (`markCurrentEventsSeen()` on every `gate_control`
 action, `pendingAttention` busy-time buffer flushed as one combined `triggerTurn` message when idle,
 target-change/truncation resets preserved) and `automation/tests/test-sandbox.ts` (platform-neutral
