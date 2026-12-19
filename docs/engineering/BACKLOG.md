@@ -2,19 +2,18 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D30 — ship the D23
-agency capability** (promoted 2026-12-19). **D28** (Round 54, merged `96f0d29`;
-cleanup-D28 Round 55, merged `753f61a`) is closed: CI Python 3.11 pin, script modes, deps order, first
-notification dedupe, but post-merge CI was 9/10 (Windows `workflow-scripts` `test-sandbox.ts:176`) and
-gate-watch busy-time delivery residual remained — both are D29. **D27** (Round 52, merged `8610093`;
-cleanup-D27 merged `ce06d95`) is closed. **D23** (settleable debt) closed on Round 51 as an honestly
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D34 — System 2
+reflection identity and honest commit** (promoted 2026-12-19; first gate of the slide-truth roadmap
+below). **D30** (D23 agency capability) merged `65791a0` (Round 67 PASS) and **cleanup-D30** merged
+`182d207` (Round 68 PASS, docs-only, benchmark-neutral); post-merge CI run `50533279616` was 10/10
+green on `aac3206`; both are archived in `archive/TASKS-HISTORY.md`. **D27–D29, D31–D33** and their
+cleanups are closed and archived. **D23** (settleable debt) closed on Round 51 as an honestly
 reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence remain on
-`feature/d23-settleable-debt` and **D30** (ship that agency capability) is queued right behind D29.
+`feature/d23-settleable-debt`, and D30 shipped the capability without the D23 measurement claim.
 **D16** (Round 44, `99ef2b2`), **D20** (Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`), **D25**
-(Round 49, `1bfdbb6`) and **D23** (Round 51, unmerged negative result) are closed; their sections below
-are kept for provenance only. Nothing else here is part of D29. Do not write code, migrations, prompts,
-tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one into
-`docs/engineering/TASKS.md` with explicit acceptance tests.
+(Round 49, `1bfdbb6`) are closed; their sections below are kept for provenance only. Do not write code,
+migrations, prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect
+promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
@@ -26,6 +25,36 @@ gate, acceptance evidence, tests, scope boundaries and whether it changes the th
 statistical strength) come from the Round 32 measurements. D18 (off-stage agents) and D19 (dialogue
 degeneracy) were added on **2026-10-23** from a read-only measurement of the tracked traces. Nothing
 here is authorized now, and nothing here may be used to expand X2.
+
+---
+
+## Slide-truth roadmap (owner decision, 2026-12-19) — TOP PRIORITY
+
+The owner asked that the claims made on the project slides ("czym ma być / po co / jak działa") become
+**true in the tree**. The 2026-12-19 source survey ([`SRC_SURVEY.md`](SRC_SURVEY.md)) located the gaps
+and they are split into six ordered gates. **One gate is active at a time**; each feature gate is
+followed by its cleanup gate. D34 is promoted and active; the rest stay parked — **not authorized** —
+until the architect promotes each into `TASKS.md`.
+
+| Order | Gate | Slide claim it makes true |
+|---|---|---|
+| 1 | **D34** (PROMOTED, active) | Slajd 3.5 — System 2 asynchronously tidies memory (S2 commit really writes and is honestly counted) |
+| 2 | **D36** | Slajd 2.3 — agent knows only what it saw/heard; Slajd 3.1 — only stimulated agents wake (isolation correctness + tick riders) |
+| 3 | **D35** | Slajd 1.3 — subjective memory: facts vs beliefs, mistakes, lies, gossip (belief/perception writes + witness-scoped speech) |
+| 4 | **D38** | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter |
+| 5 | **D39** | Slajd 1.2 — personalities, needs, relations drive decisions |
+| 6 | **D37** | Slajd 2.4 — computational scalability (product-CLI batching parity, test gaps) |
+
+**Why this order.** D34 makes S2 writes real (nothing downstream can be observed otherwise); D36 makes
+the context an agent sees correct and fail-closed (the substrate for beliefs); D35 adds the
+belief/perception writes plus witness scoping that Slajd 1.3 claims; D38 lets S2 and the engine change
+relationships; D39 makes personality/needs visible and dynamic; D37 closes CLI/batching parity so the
+scalability claim holds on the product path.
+
+**Slide wording exception (not code).** "Event Sourcing" is not what the tree does: state is a mutable
+versioned graph plus an event log, and replay verifies recorded decisions/digests — state is not
+rebuilt from events. Recommended: reword the slide to "dziennik zdarzeń + deterministyczny replay".
+Optional **D40** (below) is the parked alternative if true event sourcing is ever wanted.
 
 ---
 
@@ -1153,27 +1182,52 @@ Queued from the read-only whole-`src` survey of `main` @ `d369e6e`
 candidates from the same survey were routed to the cleaner-owned [`TECH_DEBT.md`](TECH_DEBT.md) and
 are not repeated here.
 
-### D34 — S2 reflection identity: `replayed=True` counted as `committed`
+### D34 — S2 reflection identity: `replayed=True` counted as `committed` — PROMOTED (active, see TASKS.md)
 
-**Evidence (survey 2026-12-19).** `orchestrator/gatekeeper.py:191` builds
+**Status 2026-12-19: promoted into `TASKS.md` as the active gate D34** (first gate of the slide-truth
+roadmap). The contract there is authoritative; this entry is provenance only.
+
+**Evidence (survey 2026-12-19 @ `80d2e85`).** `orchestrator/gatekeeper.py:261` builds
 `turn_id = f"{session}:{tick}:{agent}"`, identical to S1 for the same agent/tick
-(`cli/commands/run.py:104,110` share `session_id`). `graph/writer.py:96-104` returns
-`WriteOutcome(replayed=True)`, and `orchestrator/synthesizer.py:226-233` ignores `replayed`, so the S2
-reflection is **not written** yet reported as committed; `V008` `_TurnAudit.turn_key` uniqueness turns
-the collision into the silent replay. `tests/unit/test_synthesizer.py:26-33` cannot catch it because
-its gatekeeper stub always raises, so the commit path is never exercised against a real `Writer`.
-Related: S1 and S2 gatekeepers share the default lease owner `worker-0` (`run.py:101,106`).
+(`cli/commands/run.py:87,99` share `session_id=f"run:{seed}"`; S2 reflects on `agents[0]`,
+`tick_engine.py:203`). `graph/writer.py:122-128` returns `WriteOutcome(replayed=True)` and writes
+nothing; `orchestrator/synthesizer.py:226-236` discards the `TurnResult` and counts the proposal as
+committed; `V008` `_TurnAudit.turn_key` uniqueness turns the collision into the silent replay.
+`tests/unit/test_synthesizer.py:26-37` cannot catch it because its gatekeeper stub always raises, so
+the commit path is never exercised against a real `Writer`. Related: S1 and S2 gatekeepers share the
+default lease owner `worker-0` (`gatekeeper.py:199`, `run.py:84,97`); `system2_*` counters are read
+before the async S2 task runs and are inside `deterministic_digest()` (`tick_engine.py:203-208`,
+`domain/decision.py:342-349`); S2 runs after `seal_tick` with the default `strict_graph_version=True`.
 
-**Sketch when promoted:** give S2 a distinct turn identity (e.g. `…:s2`) or an explicit
-`strict_graph_version=False` + retry policy; add an integration test that commits an S2 proposal
-through a real `Writer` and asserts `WriteOutcome.replayed is False` and the node exists; pin the
-lease-owner split. **Prerequisite:** D30 merged. **Boundary:** turn identity/lease plumbing + tests;
-no prompt or provider-arm change.
-
-### D35 — Write/action surface completion + static-query parity
+### D35 — Subjective memory: belief/perception write surface + witnesses (roadmap position 3)
 
 **Note (2026-12-19, at D30 promotion):** D30 ships the `transfer_item`/`settle_debt` templates and the
 `INTERACT_WITH/GIVE` mapping, so re-scope D35 to the *remaining* surface when it is promoted.
+
+**Re-scoped 2026-12-19 (survey @ `80d2e85`) to the slide claim Slajd 1.3 "subiektywna pamięć: fakty
+kontra przekonania; agenci mogą się mylić, kłamać i przekazywać plotki".** Confirmed gaps:
+`memory_proposals` is validated (`decision.py:232-250`) but never mapped by
+`gatekeeper.to_validated_actions`; `KNOWS_ABOUT` is written only by the seed loader
+(`seed.py:414-430`), `PERCEIVED` never; `assert_fact` has no emitter and `Writer._params`
+(`writer.py:238-271`) binds none of `T3_assert_fact.cypher`'s required parameters, and `T3` creates
+an Event with no `visibility` (C12) and no `CONFLICTS_WITH`/`Contradiction` (INV-15); there is no
+witness scoping — `T2_speak.cypher` writes `visibility='PUBLIC'` with participants = speaker + the
+single named target only, no `OCCURRED_AT` edge, no `PERCEIVED`/`KNOWS_ABOUT` for co-located listeners
+and no `_speak_recipients`; `SemanticValidator` (`validators.py:104`) only string-scans the proposal
+statement. **When promoted, the brief is:** (a) map `memory_proposals` to bounded belief writes
+(`KNOWS_ABOUT`/`PERCEIVED` edges with `learned_tick`, `source`, `confidence`) validated against the
+snapshot (unknown refs rejected, no objective-truth overwrite, `TRUTH_FACT` still refused for S1);
+(b) witness-scoped speech: a `SPEAK_TO` commit records the witnesses deterministically (speaker, named
+target, co-located agents) as participants/perceivers and the Event is only reachable by them and by
+later retrieval rules — a non-witness must not retrieve it; (c) implement or explicitly reject
+`assert_fact` (bind `T3` params, add the missing Event `visibility` and contradiction handling) with
+the contract stated in TASKS.md: a claim is recorded as a speech/claim Event, objective `Fact` nodes
+stay system/world truth; (d) tests: an agent can hold a belief that differs from objective truth; A
+tells B something and B retrieves it, C (absent) cannot; a claim never rewrites an objective `Fact`;
+revert tests. **Prerequisite:** D34 (S2 identity), D36 (fail-closed context + provenance rendering).
+**Boundary:** belief/perception write surface, witness scoping, `T3`; **static-query parity (inline
+Cypher → `graph/cypher/**`) moves to D37**, and `INTERACT_WITH` non-`TAKE`/`GIVE` verb handling moves
+to D36.
 
 **Evidence (survey 2026-12-19).** Declared-but-unimplemented: `gatekeeper.py:102` raises
 `NotImplementedError` for `INTERACT_WITH` verbs other than `TAKE`; `writer.py:180-183` raises for
@@ -1191,42 +1245,119 @@ invariant is literally true. **Prerequisite:** D30 merged (it already adds `T10`
 re-read the branch before scoping to avoid duplicating them). **Boundary:** write/action surface,
 gatekeeper mapping, Cypher registry + tests; no new verbs beyond what the contract already declares.
 
-### D36 — Tick/context correctness riders
+### D36 — Knowledge isolation and tick correctness (roadmap position 2)
 
-**Evidence (survey 2026-12-19).** `tick_engine.py:96` wraps external adapter events with
-`actor_id=""`, violating `NonEmpty|None` (`domain/decision.py:52`) and raising out of `run_tick`;
+**Evidence (survey 2026-12-19 @ `80d2e85`).** `context_builder.py:150-175` `_authorised` returns the
+full unfiltered slice when the root agent node is missing (silent ACL bypass — should fail closed) and
+filters **nodes** only while edges render from raw `ctx.edges` (`:134`); `PRAWDA`/`PRZEKONANIA` are
+split only by `fact.truth` (`:96-102`), so a believed `SECRET`/`OWNER` fact is rendered as `PRAWDA`
+with no `via=/learn=/conf=` provenance (`graph/serializer.py:81-87,192-199`, the only renderer that
+emits provenance, is not on the product path); S1 retrieves with `allowed_visibility=("PUBLIC",)`
+(`turn.py:352`) and never passes `group_keys` (`:381-383`), so `LOCATION`/`GROUP` nodes are invisible
+to S1; `expected_graph_version` is never passed to `SemanticValidator.validate`
+(`turn.py:737-739`, `validators.py:200,253`), so `E_CONTEXT_STALE` is unreachable; `INTERACT_WITH`
+verbs `OPEN|READ|USE|DESTROY` are in the schema/prompt but raise `NotImplementedError` in
+`gatekeeper.py:135` and `TurnRunner` catches only `TurnRejected` (`turn.py:857`), aborting the
+tick/run; `tick_engine.py:79-99` ingests external adapter events with `actor_id=str(raw.get("agent_id")
+or "")`, dropping `summary`/`location` and raising outside the `try` on an empty id;
 `tick_engine.py:116-119` silently skips all turns in the batched branch when the runner lacks
-`prepare`; `context_builder.py:139-140` `_authorised` returns the full slice when the root agent node
-is missing (silent ACL bypass — should fail closed); `tick_engine.py:72` `deadline_ms` unused,
-`:176-179` `stage_ms`/`conflicts`/`commit_tx_id` never filled,
-`simulation/adapter.py:146,234` `on_tick_end` never invoked; `validators.py:224`
-`expected_graph_version` never passed by `TurnRunner` (so `E_CONTEXT_STALE` is unreachable on the
-product path, `turn.py:107-120`); `graph/cypher/write/T3_assert_fact.cypher:23-27` creates an Event
-without `visibility` (would trip `C12_visibility_null`); `T7_item_claim.cypher` does not set
-`Item.owner_id`.
+`prepare`; `:176-190` hard-codes `stage_ms={}`, `conflicts={}`, `commit_tx_id=None`;
+`simulation/adapter.py:146,234` `on_tick_end` never invoked; `T7_item_claim.cypher` does not set
+`Item.owner_id`. `deadline_ms` unused (`tick_engine.py:72`) stays reserved per TD-005.
 
-**Sketch when promoted:** fix the failing constructors and the fail-open ACL as bounded bugs, wire or
-remove the dead parameters, and add one test per fix that fails if the behaviour is reverted.
-**Prerequisite:** none. **Boundary:** orchestrator/context/validator plumbing + `graph/cypher/write`;
-no activation, prompt, world-fixture or metric change.
+**Sketch when promoted:** (a) renderer/isolation correctness: `_authorised` fail-closed, edge filtering
+with nodes, `PRAWDA` vs `PRZEKONANIA` by belief provenance with `via=/learn=/conf=`, S1 location/group
+scope as the contract decides, tests that a non-visible node/edge never reaches the prompt; (b) tick
+correctness: external-event ingest (guard empty `actor_id`, keep `summary`/`location`, wake the actor
+and targets), unsupported `INTERACT_WITH` verbs degrade to a validation rejection instead of aborting
+the tick, batched-branch guard, fill `stage_ms`/`conflicts`/`commit_tx_id`, invoke `on_tick_end`,
+wire `expected_graph_version`, set `T7` `Item.owner_id`; one test per fix that fails if reverted.
+**Prerequisite:** D34 merged (sequential gates). **Boundary:** orchestrator/context/validator plumbing
++ `graph/cypher/write` (`T7`); no activation, prompt, world-fixture or metric change; no new belief
+writes (D35); `deadline_ms` enforcement unscheduled.
 
-### D37 — Product-CLI parity and test-gap closure
+### D37 — Product-CLI parity, batching, test-gap closure and query parity (roadmap position 6)
 
-**Evidence (survey 2026-12-19).** `Makefile:29` passes `--batch-size 16 --scenario scale`, neither
-accepted by `cli/commands/run.py:27-46`; `BatchCoordinator` (`orchestrator/batching.py`) is never
-constructed from `socius run`; `cli/commands/common.py:29-38` only loads `demo`, so
-`socius gen-world` output (`gen_world.py:22`, JSON written to a `*.yaml` default path) is not
-loadable. `cli/commands/bench.py:193-204` bypasses `inference/factory.py`, so S2 key isolation does
-not apply in bench. Zero CLI tests (no `typer.testing` anywhere); no test for
-`ImmutableMigrationError` (`graph/migrations.py:25-29`), `domain/invariants.py:112`
-(`INVARIANTS`/`CHECK_BY_INVARIANT` have no consumer), `Writer` T3 params, or `telemetry/tracing.py`.
-Also: `bench.py:269` `consistency_ok` hardcoded `True`; `replay.py:79` `--into-session` raises;
-`view.py:105-110` `--tui` is accepted and ignored.
+**Evidence (survey 2026-12-19 @ `80d2e85`).** `Makefile:29` passes `--batch-size 16 --scenario scale`,
+neither accepted by `cli/commands/run.py:39-52`; `BatchCoordinator` (`orchestrator/batching.py`) is
+never constructed from `socius run` (`run.py:104-115`); `cli/commands/common.py:29-39` only loads
+`demo`, so `socius gen-world` output (`gen_world.py:29-33`, JSON written to a `*.yaml` default path)
+is not loadable. `cli/commands/bench.py:153-237` builds no `MemorySynthesizer` (S2 key isolation in
+`inference/factory.py` is exercised only by `socius run`/`ab_external.py`), `consistency_ok` is
+hard-coded `True` (`:274`), the agent list is hard-coded (`:243`). Zero CLI tests (no `typer.testing`
+anywhere); no test for `ImmutableMigrationError` (`graph/migrations.py:25-29`),
+`domain/invariants.py:112` (`INVARIANTS`/`CHECK_BY_INVARIANT` have no consumer), or
+`telemetry/tracing.py`. Also: `replay.py:79` `--into-session` raises; `view.py:103` `--tui` accepted
+and ignored; `repository.py:78,145-147,220` and `writer.py` embed inline Cypher, contradicting
+`queries.py:3-7` (static-query parity); the pre-existing D25 generator-string test failure
+(`tests/unit/test_d25_measurement.py`, label `bench/measurement_v2.py` vs
+`benchmarks/harness/measurement_v2.py`) is still excluded, not fixed.
 
 **Sketch when promoted:** make the CLI accept what `Makefile` passes and enable batching from the
-product path, add `typer.testing` smoke tests for `main`/`db`/`replay`/`view`/`run`, and close the
-named unit gaps. **Prerequisite:** none. **Boundary:** `cli/**` + tests; a bench change must re-stamp
-only if it alters measured numbers (record the decision either way).
+product path (`settings.batch_size`), make `gen-world` output loadable, add `typer.testing` smoke tests
+for `main`/`db`/`replay`/`view`/`run`, close the named unit gaps, fix or explicitly pin the D25
+label/artefact decision, make `bench` honest (`consistency_ok` computed, agents from the fixture, S2
+via the factory or documented out of scope), and move inline Cypher into `graph/cypher/**`.
+**Prerequisite:** D34–D39 merged (last gate of the roadmap). **Boundary:** `cli/**`, `graph/**` query
+plumbing, `tests/**`; a bench change must re-stamp when it alters measured numbers (record the
+decision either way).
+
+---
+
+### D38 — Relationship dynamics and System 2 long-term memory (roadmap position 4)
+
+**Evidence (survey 2026-12-19 @ `80d2e85`).** `synthesizer.py:284-286` `validated_actions_for` returns
+`reflect` for every allowed kind, discarding `RELATIONSHIP_DELTA`/`TASK_CREATION`/`GLOBAL_EVENT`
+payload, `agent_id` and `scope`; `benchmarks/results/external/ab-armB-s2-final/summary.json` records
+two `RELATIONSHIP_DELTA` proposals as committed at ticks 30/40 with no `KNOWS` write implied;
+`T8_change_relation.cypher` exists but is reachable only from `conflict_suite.py:182`; the S2 snapshot
+is always `agents[0]`'s ego slice (`synthesizer.py:174-179`), so a `GLOBAL_EVENT`/other-agent proposal
+has no input; `TASK_CREATION` has no writer template (`writer.py:31-42`); `context_builder._edge_line`
+(`:372`) renders no edge properties, so seeded `trust`/`affinity` never reach the S1 prompt.
+
+**Sketch when promoted:** (a) S2 kind dispatch — `RELATIONSHIP_DELTA` → `change_relation{target_key,
+trust_delta, affinity_delta}` (clamped by `T8`), `TASK_CREATION` → a bounded create-task write or an
+explicit refusal code, `GLOBAL_EVENT` → an event write or an explicit refusal; **no kind may silently
+collapse to a reflection**; (b) choose the S2 context deliberately (proposal `scope`/`agent_id`)
+instead of always `agents[0]`; (c) decide and state the S1-side path: whether an agent can shift its
+own trust/affinity only through validated interaction (and which verb/write), or only S2 changes
+relations; (d) render `trust`/`affinity` in the S1 context so the seeded relations inform decisions;
+(e) tests: an S2 `RELATIONSHIP_DELTA` changes `KNOWS.trust/affinity` in the committed graph
+(deterministic, clamped), an unsupported kind is refused not collapsed, context rendering pinned;
+revert tests; mock re-stamp. **Prerequisite:** D34 (S2 identity), D36 (renderer correctness).
+**Boundary:** S2 kind dispatch + `T8` reachability + prompt rendering; no new entity kinds beyond the
+domain contract; no provider-arm claim.
+
+### D39 — Character: traits in context + needs/mood/energy dynamics (roadmap position 5)
+
+**Evidence (survey 2026-12-19 @ `80d2e85`).** `mood/energy/gold/traits` are seeded (`seed.py:61-64,180`;
+`world/demo_v1.json:4-6`) and `trust/affinity` on `KNOWS` (`seed.py:305,313-314`), but **no write
+template mutates any of them** (`rg` over `graph/cypher/write/*.cypher`); `traits` is rendered nowhere
+(`context_builder._agent_line` `:258-266` emits mood/energy/gold only; `serializer.py:148` too);
+`activation_signals.cypher:13` `a.mood_delta` is permanently 0, so the `mood_delta` weight in
+`activation.py:40,187-189` can never fire.
+
+**Sketch when promoted:** (a) render `traits` (and any goal summary already in the contract) in the
+AGENT section, pinned by a context test; (b) decide and implement a deterministic, bounded
+needs/mood/energy model (e.g. per-tick energy decay, mood drift from validated events/settlement,
+critical-need penalty) with clamps and no randomness beyond the session seed, written through a
+static template so `mood_delta` becomes real and the activation weight is live; state the model
+precisely in `TASKS.md` at promotion and record it in the thesis claims matrix if it changes prompt
+content; (c) tests: deterministic change after N turns, traits present in the prompt, activation mood
+weight fires when mood moved, revert tests; (d) mock re-stamp. **Prerequisite:** D38 (relationship
+writes share the pattern). **Boundary:** character state + context rendering + one write template;
+no new agent action type unless the contract adopts it; no change to the decision schema unless
+strictly required.
+
+### D40 — Proper event sourcing (parked alternative to a slide wording fix; NOT in the top-priority order)
+
+**Why parked.** The slide's "Event Sourcing" wording overstates the tree: state is a mutable versioned
+graph (`nodes/edges` with versions and `valid_from/to_tick`), the `Event` nodes are a log of what
+happened, and replay verifies recorded decisions + digests (`socius replay --verify-checksums`). State
+is never rebuilt by folding events. **Recommended resolution is a slide wording fix** ("dziennik
+zdarzeń + deterministyczny replay"), which needs no code. Promoting D40 (rebuild-from-events,
+event-sourced projections) is a major architectural change and must not happen without an explicit
+owner decision preferring code over wording.
 
 ---
 
@@ -1240,3 +1371,5 @@ When an item is promoted:
 4. Record evidence in `docs/engineering/AUDIT_ANSWERS.md` with `file:line` + test + command/output.
 5. Regenerate affected benchmark artefacts; `make audit` 0 fail.
 6. Remove the item from this file or mark it **promoted — see `<gate>`**.
+7. In the slide-truth roadmap, promote strictly in the recorded order unless the owner re-orders it;
+   keep exactly one active gate.
