@@ -55,3 +55,19 @@ def test_checks_cover_c01_to_c14():
     keys = set(CHECK_QUERIES)
     for i in range(1, 15):
         assert any(k.startswith(f"C{i:02d}") for k in keys), f"missing check C{i:02d}"
+
+
+@pytest.mark.parametrize("depth", EGO_DEPTHS)
+def test_ego_queries_scope_location_at_every_hop(depth):
+    q = read_query(f"ego_vis_d{depth}")
+    for hop in range(1, depth + 1):
+        n = f"n{hop}"
+        assert q.count(f"({n}.visibility = 'LOCATION' AND EXISTS") == 1
+        assert q.count(f"({n}.visibility <> 'LOCATION' AND (") == 1
+        assert q.count(f"{n}.location_key") == 1
+        assert f"MATCH (root)-[loc{hop}:LOCATED_IN]->(lnode{hop}:Location)" in q
+        assert f"coalesce(loc{hop}.valid_from_tick, 0) <= $tick" in q
+        assert f"(loc{hop}.valid_to_tick IS NULL OR loc{hop}.valid_to_tick > $tick)" in q
+    assert q.count(":LOCATED_IN") == depth
+    assert "$allowed_visibility" in q and "$group_keys" in q
+    assert "{agent_key}" not in q and "{allowed_visibility}" not in q

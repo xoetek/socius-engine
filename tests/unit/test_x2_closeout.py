@@ -16,7 +16,7 @@ from socius_engine.domain import (
     summarise_payload,
 )
 from socius_engine.graph.serializer import estimate_tokens
-from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.inference import InferenceCapabilities, InferenceOutcome, MockInference
 from socius_engine.orchestrator import ContextBuilder, GrammarValidator
 from socius_engine.orchestrator.turn import (
@@ -287,10 +287,18 @@ def test_event_line_has_actor_and_target_and_legend():
                         "predicate": "UWAZA",
                         "object_literal": "barris jest uczciwy",
                         "truth": "claim",
-                        "visibility": "PUBLIC",
+                        "visibility": "SECRET",
                     },
                 ),
-            )
+            ),
+            "edges": (
+                GraphEdge(
+                    type="KNOWS_ABOUT",
+                    source="kael",
+                    target="f_belief",
+                    props={"learned_tick": 0},
+                ),
+            ),
         }
     )
     built = ContextBuilder(budget_tokens=1200).build(
@@ -310,6 +318,14 @@ def test_event_line_has_actor_and_target_and_legend():
     assert 'ZDARZ t=7 kael->barris: "Oddaj dług."' in built.text
     assert "LEGENDA: PRAWDA = fakty obiektywne swiata" in built.text
     assert "LEGENDA: PRZEKONANIA" in built.text
+    lines = {
+        line.split()[1].split("|", 1)[0]: line
+        for line in built.text.splitlines()
+        if line.startswith("FAKT ")
+    }
+    assert lines["f_obj"] in built.sections["PRAWDA"]
+    assert lines["f_belief"].endswith("|learn=0|via=KNOWS_ABOUT")
+    assert lines["f_belief"] in built.sections["PRZEKONANIA"]
 
 
 # -- T2d truncation, budget boundary and payload source ------------------------

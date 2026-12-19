@@ -221,6 +221,71 @@ async def test_model_evidence_keys_are_preserved(monkeypatch):
     assert captured["keys"] == ("f_1",)
 
 
+# -- D36-T4: S2 snapshot never wider than the reflecting agent ----------------
+
+
+async def test_s2_retrieves_with_agent_acl_and_no_group_or_location_widening():
+    from socius_engine.graph.snapshot import GraphContext, GraphNode
+
+    class RecordingRepo:
+        def __init__(self) -> None:
+            self.kwargs: dict[str, object] = {}
+
+        async def ego_subgraph(self, *args, **kwargs):
+            self.kwargs = dict(kwargs)
+            return GraphContext(
+                root_key="kael",
+                tick=10,
+                depth=2,
+                graph_version=1,
+                nodes=(GraphNode(key="f_1", label="Fact", props={"visibility": "PUBLIC"}),),
+                edges=(),
+                lock_tokens={},
+            )
+
+    repo = RecordingRepo()
+    synth = MemorySynthesizer(
+        repository=repo,  # type: ignore[arg-type]
+        gatekeeper=_CommittingGatekeeper(),  # type: ignore[arg-type]
+        inference=MockInference([json.dumps({"kind": "REFLECTION", "summary": "x"})]),
+        session_id="s",
+        every_n_ticks=1,
+    )
+    await synth.run(10, agent_key="kael")
+    assert tuple(repo.kwargs["allowed_visibility"]) == ("PUBLIC",)
+    assert tuple(repo.kwargs["group_keys"]) == ()
+
+
+async def test_uncited_proposal_carries_empty_evidence_not_the_whole_snapshot():
+    from socius_engine.graph.snapshot import GraphContext, GraphNode
+
+    class ManyFactsRepo:
+        async def ego_subgraph(self, *a, **k):
+            return GraphContext(
+                root_key="kael",
+                tick=10,
+                depth=2,
+                graph_version=1,
+                nodes=tuple(
+                    GraphNode(key=f"f_{i}", label="Fact", props={"visibility": "PUBLIC"})
+                    for i in range(5)
+                ),
+                edges=(),
+                lock_tokens={},
+            )
+
+    synth = MemorySynthesizer(
+        repository=ManyFactsRepo(),  # type: ignore[arg-type]
+        gatekeeper=_CommittingGatekeeper(),  # type: ignore[arg-type]
+        inference=MockInference([json.dumps({"kind": "REFLECTION", "summary": "x"})]),
+        session_id="s",
+        every_n_ticks=1,
+    )
+    proposal = await synth.run(10, agent_key="kael")
+    assert proposal is not None
+    assert proposal.evidence_keys == ()
+
+
 # -- X2-T5.1/T5.2: accepted-proposal observability and skip accounting ----------
 
 

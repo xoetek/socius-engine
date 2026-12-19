@@ -7,9 +7,10 @@ M3–M5; the loop structure, RNG and trace format are established and determinis
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from datetime import UTC
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 from ..domain import (
     ActivationPlan,
@@ -17,14 +18,36 @@ from ..domain import (
     AgentTurnReport,
     CognitiveState,
     DispatchCommand,
+    ObservationEvent,
     TickReport,
 )
 from ..simulation import BaseEnvironmentAdapter, derive_seed, monotonic_ms, rand_key, utc_now
 from ..telemetry import TraceWriter
-from .activation import ActivationScheduler
+from .activation import ActivationScheduler, AgentSignals
 from .event_queue import EventQueue
 
 __all__ = ["TickEngine"]
+
+
+def _normalise_target_ids(value: Any) -> tuple[str, ...]:
+    """Accept a string or a sequence of ids; drop empty entries (D36-T6)."""
+    if value is None:
+        return ()
+    candidates: list[Any]
+    if isinstance(value, str):
+        candidates = [value]
+    elif isinstance(value, Iterable) and not isinstance(value, (bytes, bytearray, Mapping)):
+        candidates = list(value)
+    else:
+        candidates = [value]
+    out: list[str] = []
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        text = str(candidate).strip()
+        if text:
+            out.append(text)
+    return tuple(out)
 
 
 class TickEngine:
@@ -81,27 +104,42 @@ class TickEngine:
         except Exception:
             external = ()
         for raw in external:
-            from datetime import datetime
-            from uuid import uuid4
-
-            from ..domain import ObservationEvent
-
-            self.event_queue.ingest(
-                ObservationEvent(
-                    event_id=uuid4(),
-                    session_id=self.session_id,
-                    tick_id=tick_id,
-                    occurred_at=datetime.now(UTC),
-                    kind="SYSTEM",
-                    source="adapter",
-                    actor_id=str(raw.get("agent_id") or ""),
+            try:
+                actor_raw = raw.get("agent_id")
+                actor_text = str(actor_raw).strip() if actor_raw is not None else ""
+                actor_id = actor_text or None
+                summary = str(raw.get("summary") or "")
+                target_ids = _normalise_target_ids(raw.get("target_ids"))
+                location_raw = raw.get("location_id")
+                location_text = str(location_raw).strip() if location_raw is not None else ""
+                self.event_queue.ingest(
+                    ObservationEvent(
+                        event_id=uuid4(),
+                        session_id=self.session_id,
+                        tick_id=tick_id,
+                        occurred_at=datetime.now(UTC),
+                        kind="SYSTEM",
+                        source="adapter",
+                        actor_id=actor_id,
+                        target_ids=target_ids,
+                        location_id=location_text or None,
+                        payload={"summary": summary},
+                    )
                 )
-            )
+            except Exception:
+                # A malformed adapter row must never abort the tick; keep other valid rows.
+                continue
         events = await self.event_queue.freeze(tick_id)
 
         # ACTIVATE (deterministic, no LLM)
         signals = await self._signals(tick_id)
-        plan = self.scheduler.activate(self.agents, self._states, events, tick_id, signals=signals)
+        if signals is None:
+            plan = self.scheduler.fail_closed_plan(self.agents, self._states)
+        else:
+            plan = self.scheduler.activate(
+                self.agents, self._states, events, tick_id, signals=signals
+            )
+        self._states = dict(plan.state)
         turn_order = sorted(plan.active, key=lambda agent: rand_key(rng_seed, agent))
 
         graph_version_before = await self._graph_version()
@@ -116,7 +154,9 @@ class TickEngine:
             prepared = []
             for agent_id in turn_order:
                 if hasattr(self.turn_runner, "prepare"):
-                    prepared.append(await self.turn_runner.prepare(agent_id, tick_id))
+                    prepared.append(
+                        await self.turn_runner.prepare(agent_id, tick_id, observations=events)
+                    )
             if prepared:
                 from .batching import BatchRequest
 
@@ -148,7 +188,7 @@ class TickEngine:
                         commands.append(result.command)
         else:
             for agent_id in turn_order:
-                turn_report, command = await self._turn(agent_id, tick_id, plan)
+                turn_report, command = await self._turn(agent_id, tick_id, plan, events)
                 reports.append(turn_report)
                 if command is not None:
                     commands.append(command)
@@ -237,7 +277,11 @@ class TickEngine:
         return report
 
     async def _turn(
-        self, agent_id: str, tick_id: int, plan: ActivationPlan
+        self,
+        agent_id: str,
+        tick_id: int,
+        plan: ActivationPlan,
+        observations: Sequence[ObservationEvent] = (),
     ) -> tuple[AgentTurnReport, DispatchCommand | None]:
         state = plan.state.get(agent_id, CognitiveState.ACTIVE)
         if state is not CognitiveState.ACTIVE:
@@ -266,23 +310,28 @@ class TickEngine:
                 None,
             )
 
-        result = await self.turn_runner.run(agent_id, tick_id)  # type: ignore[attr-defined]
+        result = await self.turn_runner.run(  # type: ignore[attr-defined]
+            agent_id, tick_id, observations=observations
+        )
         report: AgentTurnReport = result.report
         command: DispatchCommand | None = result.command
         return report, command
 
-    async def _signals(self, tick: int) -> dict[str, Any]:
-        """Per-agent activation inputs, read from the graph when a repository is attached."""
+    async def _signals(self, tick: int) -> dict[str, AgentSignals] | None:
+        """Per-agent activation inputs; ``None`` means a read error (T5 fail closed).
+
+        ``repository is None`` is the documented harness path and returns ``{}`` so the scheduler
+        applies its configured default plan (all ACTIVE by default).
+        """
         if self.repository is None:
             return {}
         try:
             rows = await self.repository.activation_signals(tick)  # type: ignore[attr-defined]
         except Exception as exc:
             self.signal_errors.append(repr(exc))
-            return {}
-        from .activation import AgentSignals
+            return None
 
-        out: dict[str, Any] = {}
+        out: dict[str, AgentSignals] = {}
         for row in rows:
             key = str(row.get("agent"))
             out[key] = AgentSignals(
