@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) is the active gate (owner decision: D41 runs before the rest of the roadmap; **D36 → D35 → D38 → D39 → D37** follow in order). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`. Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 open.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** is the open cleanup gate (owner decision: D41 ran before the rest of the roadmap; **D36 → D35 → D38 → D39 → D37** follow in order). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`. Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 ---
 
@@ -39,13 +39,15 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 ---
 
 Gate: D41
-Worktree: .worktrees/d41-decision-contract
-Branch: feature/d41-decision-contract
+Worktree: .worktrees/chore-d41
+Branch: chore/d41
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d41-decision-contract (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
-Lifecycle: feature
-ImplementerWrite: benchmarks/results
-Baseline: main `bd4ffc0` (D41 contract commit; D34 `749f5ee` + cleanup-D34 `9d1067c` merged; probe evidence 2026-12-19 @ `cb4467b`)
+Evidence root: .worktrees/chore-d41 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
+Lifecycle: cleanup
+Merge commit: e3b646e
+Closed: 2026-12-19 — D41 accepted and merged (Round 71 PASS); cleanup-D41 now open
+ImplementerWrite: —
+Baseline: main `e3b646e` (D41 `e3b646e` merged; D34 `749f5ee` + cleanup-D34 `9d1067c` merged; probe evidence 2026-12-19 @ `cb4467b`)
 
 ---
 
@@ -263,6 +265,71 @@ thing that closes D41.
 
 ---
 
+## D41 acceptance and merge record (architect, Round 71)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 71 (`Gate: D41`), audited commit
+`1d7d59d4273bb6fe50627d7aace8072ca0c8e3cb`, branch tip `eb12b2323f9a18995b99b6d1cc290db8fce5e5a9`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`. Branch based on contract commit `cb57dc9`; clean;
+`contains main=no` by exactly one main-side workflow commit (see merge record).
+
+**What shipped.** Decision-contract robustness: `_rename_action_aliases` (`orchestrator/turn.py:214`)
+renames alias keys value-preservingly (never guesses, skips a present canonical key, records
+`action.<alias>-><canonical>`); `_infer_action_type` (`turn.py:117-165`) infers a missing `type` only
+when exactly one shape matches and keeps `E_UNKNOWN_ACTION` otherwise; the single-key action wrapper
+is unwrapped only for one known action key whose value is an object (`turn.py:593-605`); unknown
+`SPEAK_TO.tone` coerces to `neutral` (`turn.py:313-322`) with `tone_unknown` telemetry; the D41-T7
+guard pulls the D36 unsupported-`INTERACT_WITH`-verb fix forward — shared
+`SUPPORTED_INTERACT_VERBS = {TAKE, GIVE}` (`orchestrator/validators.py:73`, `gatekeeper.py:113-116`)
+and new error `E_VERB_UNSUPPORTED` (`domain/errors.py:60`) raised inside the attempt loop. Telemetry
+fields are diagnostics-only and excluded from `deterministic_digest()` (`domain/decision.py:349-361`).
+Fresh recorded provider pair `B_d41_base` (`6a83139`) vs `B_d41` (`7b50ab3`), both 80/80 ticks,
+`dirty=false`, `DeepSeek-V4.1-Flash`: treatment has **zero** rejections of the three normalised
+classes, `E_VERB_UNSUPPORTED = 2` handled without abort, multi-attempt turns `7 <= 8` baseline. No
+rate-reduction claim is made: neither arm emitted the three classes (recorded in `AUDIT_ANSWERS.md`
+§A6), so the class proof rests on A1–A4/A8. Tests: `tests/unit/test_d41_decision_contract.py`
+(26 tests); mock summaries re-stamped at `7b50ab3` with zero behavioural diff (30 + 40 rows).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxuz5y1v-4048`, approved by **human**,
+bound to `feature/d41-decision-contract@eb12b2323f9a18995b99b6d1cc290db8fce5e5a9`
+("explicit human approval (owner: commit main-side workflow edits, then merge)");
+`merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `e3b646e` (`--no-ff` of
+`feature/d41-decision-contract` into `main`).
+
+```text
+$ git rev-parse e3b646e^{tree} feature/d41-decision-contract^{tree}
+6836753394499796b19a039e2b31854c504db130  (merge tree)
+a189e19ec27929ab74d9bf6db8fd95395bb3412c  (branch tree — NOT equal by design)
+$ git diff --name-only feature/d41-decision-contract e3b646e
+.gitignore                    # main-side owner edit 0ed6a23 (ignore jarvis/)
+automation/workflow/role.sh   # main-side owner edit 51c39d9 (architect personality injection)
+$ git diff --name-only 1d7d59d eb12b23
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+18
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+The merge tree differs from the branch tree **only** by two main-side workflow commits (`0ed6a23`
+`.gitignore`, `51c39d9` `automation/workflow/role.sh`); the `.pi/roles/architect.md` change in
+`0ed6a23` cancels out with its local revert in `51c39d9`. No `src/**`, `tests/**`, `benchmarks/**`
+delta vs the audited branch. `make audit` is 0 fail 0 warn on the merged tree.
+
+**Push (VERIFIED).** `git push origin main`: `cb57dc9..e3b646e`. **Post-merge CI: pending
+verification** — the architect sandbox allowlists only `api.deepseek.com`, so the GitHub Actions run
+on `e3b646e` could not be read here; the next host-capable session records the run id and job count
+(previous green baseline: run `50533279616`, 10/10 on `aac3206`).
+
+**Post-merge.** `.worktrees/d41-decision-contract` removed; branch
+`feature/d41-decision-contract` merged and deleted; `.worktrees/chore-d41` (branch `chore/d41`)
+created; **cleanup-D41 opened**. D41 closed; the next roadmap gate **D36** (knowledge isolation and
+tick correctness) stays parked in `BACKLOG.md` until promoted.
+
+---
+
 ## Gate history index
 
 Full text (D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
@@ -301,6 +368,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D30 | Round 68 | accepted; merged `182d207` — docs-only (TD-030 candidate), benchmark-neutral | archive |
 | D34 System 2 reflection identity and honest commit | Round 69 | accepted; merged `749f5ee` — S2 identity (`:s2:`) + lease split, replay not counted as committed, digest S2-independent, mock re-stamp 0 behavioural diff | archive |
 | cleanup-D34 | Round 70 | accepted; merged `9d1067c` — docs-only (TD-031 candidate), benchmark-neutral | archive |
+| D41 decision-contract robustness | Round 71 | accepted; merged `e3b646e` — alias rename, unambiguous type inference, wrapper unwrap, `tone` coercion, `E_VERB_UNSUPPORTED` guard, provider pair `B_d41_base`/`B_d41`; **no rate-reduction claim** (sample emitted none of the three classes) | this file |
+| cleanup-D41 | — | open (cleanup gate) | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
