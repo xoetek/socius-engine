@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d33
 Branch: chore/d33
 Branch base: 3334bf4 (D33 merge f5dbe87 + merge record; current main)
-Cleanup commit: __CLEANUP_COMMIT__
+Cleanup commit: afd6e2abe7d055e4929ad2db9c6541bc0617b47d
 Main merge: none needed — branch based at 3334bf4 (current main); contains main=yes
 Verdict: READY
 Benchmark: neutral — no re-stamp
@@ -124,7 +124,7 @@ host node toolchain cache and is CI-verified per WORKFLOW `### CI-only verificat
 ## Handoff
 
 CLEANUP READY — benchmark-neutral cleanup on `main` (`3334bf4`; branch `chore/d33`), cleanup commit
-`__CLEANUP_COMMIT__`. No deletion or behavioural refactor was applied; three stale documentation
+`afd6e2abe7d055e4929ad2db9c6541bc0617b47d`. No deletion or behavioural refactor was applied; three stale documentation
 references are corrected (TD-028, done) and TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/
 TD-016/TD-017/TD-022 are unchanged. No waiver or re-stamp is needed. Auditor can proceed with
 `/audit-cleanup`.
