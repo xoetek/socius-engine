@@ -5775,3 +5775,125 @@ no `src/**`/`tests/**` change).
    architect reword it in housekeeping to reflect architect-owned README status rows.
 2. A9 (10/10 GitHub Actions jobs on `main`, including Windows `workflow-scripts`) is a post-merge
    architect verification step; this branch leaves all 10 jobs intact.
+
+---
+
+Gate: D33
+Round: D33-R2
+Status: READY_FOR_AUDIT
+
+# D33-R2 — remediation of Round 63 audit report
+
+**Subagents used:** none. The Round 63 audit report's sole finding is contract-owned and required no
+implementer code/test change; dispatching a domain subagent would have been a no-op outside the
+remediation scope.
+
+## Audit finding
+
+The Round 63 audit report (`Verdict: PARTIAL`) accepted A1–A5, A7, A8 and marked A6
+`PARTIAL (contract-owned blocker)`. The only required remediation was paragraph 1 of
+`AUDIT_REPORT.md` §5:
+
+> **Architect (contract-owned):** update `docs/engineering/TASKS.md` line 5 preamble so it states
+> that the README milestone/status row is written by the architect in housekeeping with the gate's
+> merge record, matching D33-T5, `WORKFLOW.md`, `check-role-scope.sh`, and the role prompts. No
+> implementer source/test change is required; do not ask the implementer to edit `TASKS.md`.
+
+**Resolved on `main` by the architect while this remediation ran:**
+
+```text
+$ git log --oneline -2 main
+24826f4 gate: D33 A6 — preamble: README milestone/status row is architect-owned (housekeeping with the merge record)
+5c6a7a9 gate: D33-T0 — record owner-run Windows failure (FAIL sandbox-config unix:// form ...) and mechanism
+
+$ git show main:docs/engineering/TASKS.md | sed -n '5p'
+**Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
+```
+
+The preamble now agrees with `WORKFLOW.md`, `.pi/roles/**` and `check-role-scope.sh`. No
+implementer source/test change is required. The branch surfaces for A6 were already verified in
+Round 63 and remain:
+
+- `automation/workflow/check-role-scope.sh:84-118` (architect may write `README.md`; auditor only
+  `AUDIT_REPORT.md`; implementer/cleaner denied).
+- `automation/workflow/prepare-worktree-sandbox.py:34-78` (`README.md` denied for implementer,
+  auditor and cleaner).
+- `.pi/roles/{architect,auditor,cleaner,implementer}.md` and
+  `docs/engineering/WORKFLOW.md:16-18,257,567-568` state architect ownership.
+- `automation/tests/test-workflow.sh:725-736` (`PASS  D33-T5 README ownership: architect allowed,
+  auditor/implementer denied`).
+
+## Main sync (conductor step)
+
+`24826f4` landed on `main` after the audit and while this role was running. The implementer role
+sandbox correctly denies writing `docs/engineering/TASKS.md`, so an in-role merge cannot overwrite
+it (TD-023, exactly the class D33-T1 closes):
+
+```text
+$ git merge main --no-edit
+error: unable to unlink old 'docs/engineering/TASKS.md': Operation not permitted
+Merge with strategy ort failed.
+```
+
+No conflict or tree change resulted (worktree clean apart from this evidence file; no `MERGE_HEAD`).
+Per D33-T1, `automation/workflow/gate-loop.sh:259-294,475` runs the conductor-side `main` sync
+outside the role sandbox before the next role step, so the auditor's worktree will contain `24826f4`
+(`TASKS.md` reconciled) without any implementer workaround. This is the conductor sync path, not a
+role edit to the contract.
+
+Before `24826f4` was observed, a blocking approval request was attempted; the role sandbox denied
+writing main's queue file (`Error: EPERM: operation not permitted, open
+'/Users/marcinnisio/Repos/socius-engine/.runtime/approvals/D33.jsonl'`), so no pending request was
+queued. The architect's `24826f4` resolves the blocker without a waiver; no approval/waiver is needed.
+
+## Verification at D33-R2
+
+No code changed since the audited commit (`git diff d097b89..HEAD --stat` before this evidence-only
+commit: `AUDIT_REPORT.md` from the auditor's Round 63 commit only). Re-ran the mechanical gate at
+the current HEAD to confirm the branch is still green:
+
+```text
+$ make audit
+AUDIT_RC=0
+audit: 0 fail, 1 warn, 8 info
+# WARN is the documented DOCX checkout-mtime artefact (TD-010b); both bench stamps valid.
+
+$ make lint
+LINT_RC=0
+All checks passed!
+166 files already formatted
+
+$ make typecheck
+TYPECHECK_RC=0
+Success: no issues found in 47 source files
+
+$ bash automation/tests/test-workflow.sh
+TEST_WORKFLOW_RC=0
+PASS  D32 socket suffix predicate portable across POSIX and Windows paths
+PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+PASS  D33-T2 scope delta: main-side contract moved OK, role edit flagged
+PASS  D33-T5 README ownership: architect allowed, auditor/implementer denied
+PASS  D33-T1 sync before role (dry-run reports, sync commit in branch log, role runs)
+PASS  D33-T1 already-contained main is a no-op
+PASS  D33-T1 conflicting main stops the loop blocked with git output
+PASS  D33-T1 dirty worktree blocks the conductor before role
+PASS  D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale report fails
+All workflow script tests passed.
+
+$ node automation/tests/test-prompt-consistency.mjs
+PROMPTS_RC=0
+PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+BASH_N_RC=0
+
+$ git diff --check main...HEAD
+DIFF_CHECK_RC=0
+```
+
+## Files changed
+
+Only `docs/engineering/AUDIT_ANSWERS.md` (this evidence section). No source/test/automation/Makefile
+change, no `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, benchmark or DOCX
+change.
