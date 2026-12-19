@@ -5,13 +5,13 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d30-agency"
+      "default": ".worktrees/d34-s2-reflection-identity"
     },
     {
       "id": "choreWorktree",
       "type": "promptString",
       "description": "Cleanup worktree path (created after merge with automation/workflow/worktree.sh chore-<name>)",
-      "default": ".worktrees/chore-d30"
+      "default": ".worktrees/chore-d34"
     }
   ],
   "tasks": [
