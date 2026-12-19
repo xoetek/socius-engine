@@ -1247,7 +1247,15 @@ invariant is literally true. **Prerequisite:** D30 merged (it already adds `T10`
 re-read the branch before scoping to avoid duplicating them). **Boundary:** write/action surface,
 gatekeeper mapping, Cypher registry + tests; no new verbs beyond what the contract already declares.
 
-### D36 — Knowledge isolation and tick correctness (roadmap position 2)
+### D36 — Knowledge isolation and tick correctness — PROMOTED (active, see TASKS.md)
+
+**Status 2026-12-19: promoted into `TASKS.md` as the active gate D36.** Owner decisions at promotion:
+**(A1)** `LOCATION` scope implemented in the Cypher visibility filter (a `visibility='LOCATION'` node is
+admitted only when the agent has an open `LOCATED_IN` edge to that location); **(B-a)** the
+anti-starvation floor stays and slide 3.1 is reworded (see § D42); **(C)** the tick-plumbing riders are
+split out and parked below as **D36-b**. The contract in `TASKS.md` is authoritative; this entry is
+provenance only, and its 2026-12-19 @ `80d2e85` evidence is superseded by `SRC_SURVEY.md` (2026-12-19
+@ `a4780e8`).
 
 **Evidence (survey 2026-12-19 @ `80d2e85`).** `context_builder.py:150-175` `_authorised` returns the
 full unfiltered slice when the root agent node is missing (silent ACL bypass — should fail closed) and
@@ -1279,6 +1287,34 @@ treatment arm aborted on it; D36 no longer carries it.
 **Prerequisite:** D34 merged (sequential gates). **Boundary:** orchestrator/context/validator plumbing
 + `graph/cypher/write` (`T7`); no activation, prompt, world-fixture or metric change; no new belief
 writes (D35); `deadline_ms` enforcement unscheduled.
+
+### D36-a — Committed `SPEAK` should stimulate co-located listeners — parked (needs D35)
+
+**Evidence (survey 2026-12-19 @ `a4780e8`).** `graph/cypher/write/T2_speak.cypher:1-12` writes the
+dialogue `Event` with `visibility='PUBLIC'` and participants = speaker + the single named target
+only; no co-located listener gets `PERCEIVED`/`PARTICIPATED_IN`. `recent_events.cypher:2-7` scopes by
+`PARTICIPATED_IN`, so a bystander cannot see the utterance, while any agent whose ego slice reaches
+the PUBLIC event can. Committed dialogue never re-enters the event queue
+(`tick_engine.py:83-99`), so an agent's own speech cannot stimulate anyone. **Sketch when promoted:**
+emit a witness/perception edge for co-located agents (or an event-queue ingest on commit) so a heard
+utterance both reaches the listener's prompt and counts as a stimulus; one test that a bystander at
+the same location wakes and sees the summary, and one that a distant bystander does not.
+**Boundary:** `graph/cypher/write/T2_speak.cypher`, gatekeeper/executor dispatch, tick ingest; depends
+on the D35 witness model (`PERCEIVED` emission). Not authorized.
+
+### D36-b — Tick plumbing riders split out of the D36 brief — parked (owner decision C)
+
+**Evidence (survey 2026-12-19 @ `a4780e8`)**, carried from the earlier D36 brief: `tick_engine.py:176-190`
+hard-codes `stage_ms={}`, `conflicts={}`, `commit_tx_id=None`; `simulation/adapter.py:146,234`
+`on_tick_end` is never invoked; the batched branch (`tick_engine.py:116-119`) silently skips all turns
+when the runner lacks `prepare`; `expected_graph_version` is never passed to
+`SemanticValidator.validate` (`turn.py:953-955`, `validators.py:273-281`), so `E_CONTEXT_STALE` is
+unreachable on the product path; `T7_item_claim.cypher` does not set `Item.owner_id`.
+**Sketch when promoted:** fill the report's timing/conflict/commit fields from the real commit path,
+invoke `on_tick_end`, fail closed (or explicitly support) a batcher without `prepare`, thread the
+graph version into the semantic gate (or delete `E_CONTEXT_STALE`), set `T7` `owner_id`; one test per
+fix that fails if reverted. **Boundary:** `orchestrator/tick_engine.py`, `turn.py`, `validators.py`,
+`simulation/adapter.py`, `graph/cypher/write/T7_item_claim.cypher`. Not authorized.
 
 ### D37 — Product-CLI parity, batching, test-gap closure and query parity (roadmap position 6)
 
@@ -1382,7 +1418,7 @@ the duplicate alias path; one test per change. **Boundary:** `turn.py` (+ `domai
 if the owner wants the schema narrowed); no provider arm, no benchmark re-stamp beyond the mock
 summaries if prompt text changes.
 
-### D42 — "Only stimulated agents wake" vs the anti-starvation floor — OWNER DECISION NEEDED
+### D42 — "Only stimulated agents wake" vs the anti-starvation floor — DECIDED (B-a: keep the floor, reword the slide)
 
 **Evidence (survey 2026-12-19 @ `a4780e8`).** `orchestrator/activation.py:208-213` forces a wake-up
 after `max_silence_ticks + _stagger(agent)` (10–19 ticks) regardless of stimuli, and
@@ -1391,7 +1427,9 @@ after `max_silence_ticks + _stagger(agent)` (10–19 ticks) regardless of stimul
 path. **Options:** (a) keep the liveness floor and reword the slide to "stimulated agents wake first;
 a silence ceiling guarantees liveness" — no code; (b) drop the floor and let silence keep an agent
 asleep — changes the tick engine's liveness guarantee and every activation test. Recommended: (a).
-Not authorized until the owner decides.
+**Owner decision 2026-12-19: (B-a)** — keep the anti-starvation floor (it is the engine's liveness
+guarantee) and reword slide 3.1 to "stimulated agents wake first; a silence ceiling guarantees
+liveness". No code change; the wording edit is on the owner's slide surface, not a gate.
 
 **Evidence (probe trace, 2026-12-19, `/tmp/d23-probe/demo-42/trace.jsonl`, 80 ticks, real
 `deepseek-flash`, `json_object`, 34 turns, 16 degraded = 47 %).** Degraded-turn fallbacks:

@@ -98,12 +98,13 @@ Status legend: `wired` · `partial` · `dead-candidate` · `stub`.
 
 ### Triage (decided in this pass)
 
-- **D36** (knowledge isolation + tick correctness) absorbs findings 1, 2, 3, 4, 5, 6, 7 — bounded in
-  [`TASKS.md`](TASKS.md) when promoted; the D41-T7 unsupported-`INTERACT_WITH`-verb guard is already
-  landed (finding 8) and is not re-specified.
-- **Open owner decision (flagged, not decided here):** finding 5 makes "only stimulated agents wake"
-  false as written. Either (a) keep the anti-starvation floor and reword the slide ("stimulated
-  agents wake first; a silence ceiling guarantees liveness"), or (b) drop the floor. Recommended: (a).
+- **D36** (knowledge isolation + tick correctness) is **promoted** and absorbs findings 1, 2, 3, 4, 5,
+  6, 7 — contracted in [`TASKS.md`](TASKS.md). The D41-T7 unsupported-`INTERACT_WITH`-verb guard is
+  already landed (finding 8) and is not re-specified.
+- **Owner decisions at D36 promotion (2026-12-19):** (A1) `LOCATION` scope in the Cypher visibility
+  filter; (B-a) keep the anti-starvation floor and reword slide 3.1 ("stimulated agents wake first; a
+  silence ceiling guarantees liveness" — `BACKLOG.md` § D42); (C) the tick-plumbing riders are parked
+  as D36-b, and committed-`SPEAK` re-stimulation as D36-a (needs D35).
 - **D41 follow-ups parked in `BACKLOG.md`** (not D36, non-overlapping): `turn.py:653` coerced
   `INTERACT_WITH` default `"USE"` is now a guaranteed `E_VERB_UNSUPPORTED`; the contract hint
   `turn.py:714-715` still invites four rejected verbs; duplicated `"utterance"` handling
