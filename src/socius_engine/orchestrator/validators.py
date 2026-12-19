@@ -17,6 +17,7 @@ from ..domain import (
     BeginTask,
     CompleteTask,
     ErrorCode,
+    InteractWith,
     ValidationResult,
     ValidationStage,
     can_transition,
@@ -26,6 +27,7 @@ from ..graph.snapshot import GraphContext, GraphNode
 __all__ = [
     "CYPHER_TOKENS",
     "KNOWN_ACTION_TYPES",
+    "SUPPORTED_INTERACT_VERBS",
     "GrammarValidator",
     "SemanticValidator",
     "resolve_handle",
@@ -64,6 +66,11 @@ def validate_decision_json(text: str) -> ValidationError | None:
 KNOWN_ACTION_TYPES = frozenset(
     {"MOVE_TO", "SPEAK_TO", "INTERACT_WITH", "BEGIN_TASK", "COMPLETE_TASK", "WAIT"}
 )
+
+# D41-T7: only these INTERACT_WITH verbs have a write mapping (TAKE -> item_claim,
+# GIVE -> transfer_item + settle_debt). The schema/prompt keep the wider literal; anything else
+# is a repairable validation rejection, never a run-aborting NotImplementedError.
+SUPPORTED_INTERACT_VERBS = frozenset({"TAKE", "GIVE"})
 
 CYPHER_TOKENS = (
     "MATCH",
@@ -233,6 +240,19 @@ class SemanticValidator:
                     attempt=attempt,
                     agent_id=agent_id,
                 )
+
+        # D41-T7: the schema/prompt still allow OPEN|READ|USE|DESTROY, but only TAKE/GIVE have
+        # a write mapping. Reject the rest as a normal repairable validation failure.
+        action = decision.action
+        if isinstance(action, InteractWith) and action.verb not in SUPPORTED_INTERACT_VERBS:
+            return self._fail(
+                ErrorCode.E_VERB_UNSUPPORTED,
+                "/action/verb",
+                action.verb,
+                "INTERACT_WITH supports only the verbs TAKE and GIVE",
+                attempt=attempt,
+                agent_id=agent_id,
+            )
 
         # Task lifecycle: the model may only request a legal FSM transition (M5-T4).
         task_result = self._check_task_transition(decision, ctx, agent_id=agent_id, attempt=attempt)

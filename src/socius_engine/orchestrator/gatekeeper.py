@@ -31,6 +31,7 @@ from ..domain import (
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..graph.writer import Writer
+from .validators import SUPPORTED_INTERACT_VERBS
 
 __all__ = [
     "S1_LEASE_OWNER",
@@ -109,6 +110,10 @@ def to_validated_actions(
         return (
             ValidatedAction(kind="task_claim", params={"task_key": strip_handle(action.task_id)}),
         )
+    if isinstance(action, InteractWith) and action.verb not in SUPPORTED_INTERACT_VERBS:
+        # D41-T7 defence-in-depth: SemanticValidator rejects this inside the attempt loop, so a
+        # model decision can never raise NotImplementedError out of the turn.
+        raise TurnRejected(ErrorCode.E_VERB_UNSUPPORTED)
     if isinstance(action, InteractWith) and action.verb == "TAKE":
         return (
             ValidatedAction(

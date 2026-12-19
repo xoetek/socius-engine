@@ -56,6 +56,8 @@ class ErrorCode(StrEnum):
     E_SCHEMA_TYPE = "E_SCHEMA_TYPE"
     E_SCHEMA_ENUM = "E_SCHEMA_ENUM"
     E_UNKNOWN_ACTION = "E_UNKNOWN_ACTION"
+    # D41-T7: the action schema allows verbs with no write mapping; reject them as validation.
+    E_VERB_UNSUPPORTED = "E_VERB_UNSUPPORTED"
     E_REF_UNKNOWN_NODE = "E_REF_UNKNOWN_NODE"
     E_REF_UNKNOWN_AGENT = "E_REF_UNKNOWN_AGENT"
     E_LOCATION_UNREACHABLE = "E_LOCATION_UNREACHABLE"

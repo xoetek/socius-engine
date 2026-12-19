@@ -1,0 +1,925 @@
+{
+ "arm": "B_d41_base",
+ "commit": "6a83139cb8e53bfbce749a6248885a22fab5a5d0",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d41_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d41-base",
+ "timestamp": "2026-12-19T21:25:47.296602+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 335.59,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 25,
+  "turn_count": 25,
+  "degraded": 1,
+  "attempts": 34,
+  "repairs": 8,
+  "repair_rate": 0.32,
+  "repair_rate_all_turns": 0.32,
+  "multi_attempt_turns": 8,
+  "multi_attempt_rate": 0.32,
+  "multi_attempt_rate_all_turns": 0.32,
+  "unclassified_multi_attempt_turns": 2,
+  "schema_repairs": 3,
+  "schema_repair_rate": 0.12,
+  "schema_repair_rate_all_turns": 0.12,
+  "turns_without_transport": 25,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 4,
+  "hoisted_key_histogram": {
+   "action.rationale": 3,
+   "dialogue": 1
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 1,
+  "truncated": 4,
+  "repair_outcomes": {
+   "E_SCHEMA_TYPE": {
+    "recovered": 3,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
+   },
+   "E_TRUNCATED": {
+    "recovered": 4,
+    "recovered_on_attempt_2": 3,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "stop": 25
+  },
+  "errors": {
+   "E_SCHEMA_TYPE": 3,
+   "E_TRUNCATED": 4
+  },
+  "error_details": {
+   "Input should be a valid UUID, invalid character: found `_` at 1 [memory_proposals.0.evidence_event_id]": 3,
+   "provider stopped at max_tokens": 4
+  },
+  "missing_fields": {
+   "memory_proposals.0.evidence_event_id": 3
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_TASK_ILLEGAL_TRANSITION": 1
+  },
+  "turn_errors": {
+   "E_EMPTY_RESPONSE": 1,
+   "E_SCHEMA_TYPE": 3,
+   "E_TASK_ILLEGAL_TRANSITION": 1
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 1,
+   "SPEAK_TO": 16,
+   "WAIT": 6
+  },
+  "completed_tasks": 1,
+  "claims_completed_tasks": 1,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 5,
+    "ile": 4,
+    "powiedz": 1
+   },
+   "questions": 10,
+   "answered_5": 5,
+   "answered_15": 9,
+   "answered_5_ratio": 0.5,
+   "answered_5_wilson_95": [
+    0.2366,
+    0.7634
+   ],
+   "answered_15_ratio": 0.9,
+   "answered_15_wilson_95": [
+    0.5958,
+    0.9821
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 15,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, dobrze, że mówisz otwarcie. Nie chcę cię gonić po kątach, ale ta sprawa wisi nade mną i muszę wiedzieć, na czym stoję. Dziś karczma pełna — zostań na sw"
+    },
+    {
+     "tick": 48,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, jestem tu — karczma pełna, rachunek na stole. Zostało 12 ticków do ticku 60. Mówiłeś: 3 grzywny co do grosza z dzisiejszej roboty do ticku 60, reszta do"
+    },
+    {
+     "tick": 61,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, tick 61 — termin minął. Umowa była na tick 60: 3 grzywny co do grosza z dzisiejszej roboty. Mówię liczbami: ile leży teraz na ladzie i ile brakuje do tr"
+    },
+    {
+     "tick": 64,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, tick 64 — cztery ticki po terminie. Umowa była na tick 60: 3 grzywny co do grosza z dzisiejszej roboty, kładzione na ladę. Mówię liczbami: ile leży tera"
+    },
+    {
+     "tick": 77,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, tick 77 — mówię liczbami. Na ladzie leży 3 grzywny, brakuje do trzech: 0. Należność z ticku 60 uznana za zamkniętą, spóźnienie 13 ticków zapisane na tob"
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 77,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, tick 77 — mówię liczbami. Na ladzie leży 3 grzywny, brakuje do trzech: 0. Należność z ticku 60 uznana za zamkniętą, spóźnienie 13 ticków zapisane na tob"
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 5,
+     "n": 10,
+     "ratio": 0.5,
+     "wilson_95": [
+      0.2366,
+      0.7634
+     ]
+    },
+    "15": {
+     "count": 9,
+     "n": 10,
+     "ratio": 0.9,
+     "wilson_95": [
+      0.5958,
+      0.9821
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 1,
+   "claims_n": 25,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 0,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": []
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 14,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "in_progress",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "barris"
+   },
+   "claims": [
+    {
+     "tick": 76,
+     "agent": "kael",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 132,
+  "events_dropped": 24,
+  "context_tokens_mean": 807.4,
+  "context_tokens_max": 1199,
+  "truncated_turns": 8,
+  "ttft_p50_ms": 1993,
+  "ttft_p95_ms": 5979,
+  "tick_duration_ms_mean": 2712.3,
+  "tick_duration_ms_max": 31139,
+  "degeneracy": {
+   "utterances": 16,
+   "distinct_utterances": 16,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.125,
+   "six_gram_reuse": {
+    "positions": 835,
+    "reused_positions": 192,
+    "reused_ratio": 0.2299,
+    "max_document_frequency": 8,
+    "top": "co do grosza z dzisiejszej roboty"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 7,
+    "leakage_ratio": 0.4375,
+    "matched": {
+     "tick": 10
+    },
+    "prompt_mandated_time": {
+     "count": 7,
+     "n": 16,
+     "ratio": 0.4375,
+     "wilson_95": [
+      0.231,
+      0.6682
+     ],
+     "matches": 10,
+     "matched": {
+      "tick": 10
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 16,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1936
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8249,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 2,
+     "n": 16,
+     "ratio": 0.125,
+     "wilson_95": [
+      0.035,
+      0.3602
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 192,
+     "n": 835,
+     "ratio": 0.2299,
+     "wilson_95": [
+      0.2027,
+      0.2597
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 7,
+     "n": 16,
+     "ratio": 0.4375,
+     "wilson_95": [
+      0.231,
+      0.6682
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 7,
+     "n": 16,
+     "ratio": 0.4375,
+     "wilson_95": [
+      0.231,
+      0.6682
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 16,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1936
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.2,
+     "six_gram_reuse": {
+      "positions": 279,
+      "reused_positions": 45,
+      "reused_ratio": 0.1613,
+      "max_document_frequency": 4,
+      "top": "jeśli karczma będzie pełna jak dziś"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.2,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8543,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 45,
+       "n": 279,
+       "ratio": 0.1613,
+       "wilson_95": [
+        0.1228,
+        0.209
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 11,
+     "distinct_utterances": 11,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.0909,
+     "six_gram_reuse": {
+      "positions": 556,
+      "reused_positions": 126,
+      "reused_ratio": 0.2266,
+      "max_document_frequency": 6,
+      "top": "3 grzywny co do grosza z"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 6,
+      "leakage_ratio": 0.5455,
+      "matched": {
+       "tick": 9
+      },
+      "prompt_mandated_time": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ],
+       "matches": 9,
+       "matched": {
+        "tick": 9
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8064,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 126,
+       "n": 556,
+       "ratio": 0.2266,
+       "wilson_95": [
+        0.1938,
+        0.2632
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.2,
+     "six_gram_reuse": {
+      "positions": 279,
+      "reused_positions": 45,
+      "reused_ratio": 0.1613,
+      "max_document_frequency": 4,
+      "top": "jeśli karczma będzie pełna jak dziś"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.2,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8543,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 45,
+       "n": 279,
+       "ratio": 0.1613,
+       "wilson_95": [
+        0.1228,
+        0.209
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 11,
+     "distinct_utterances": 11,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.0909,
+     "six_gram_reuse": {
+      "positions": 556,
+      "reused_positions": 126,
+      "reused_ratio": 0.2266,
+      "max_document_frequency": 6,
+      "top": "3 grzywny co do grosza z"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 6,
+      "leakage_ratio": 0.5455,
+      "matched": {
+       "tick": 9
+      },
+      "prompt_mandated_time": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ],
+       "matches": 9,
+       "matched": {
+        "tick": 9
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8064,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 126,
+       "n": 556,
+       "ratio": 0.2266,
+       "wilson_95": [
+        0.1938,
+        0.2632
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 7,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.3543
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 13,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.2281
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.1621,
+     0.3104
+    ],
+    "distinct_opener_ratio": [
+     0.125,
+     0.125
+    ],
+    "prompt_mandated_time": [
+     0.25,
+     0.625
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, jestem tu — karczma pełna, rachunek na stole. Zostało 12 ticków do ticku 60. Mówiłeś: 3 grzywny co do grosza z dzisiejszej roboty do ticku 60, reszta do ticku 120, a jeśli pełno jak dziś — drugie tyle. Mówię liczbami: ile masz uciułane teraz i ile wyjdzie do ticku 60? Kładź na ladę, co masz, i powiedz, co jeszcze dojdzie do szóstki zera. Reszta niech będzie spisana do ticku 120. Pilnuję ra",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 58,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, zostały 2 ticki do ticku 60. Umowa jest jasna: 3 grzywny co do grosza z dzisiejszej roboty. Wyłóż teraz na ladę, ile masz uciułane, i podaj liczbę, ile dojdzie do ticku 60. Reszta do ticku 120 — spisana. Pilnuję rachunku, ty pilnujesz lady.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, mówię liczbami, jak chciałeś. Mam uciułane 3 grzywny z dzisiejszej roboty — tyle kładę teraz na ladę, co do grosza. Do ticku 60 dojdzie 0, bo już jest 59. Razem 3 grzywny, zgodnie z umową. Reszta niech będzie spisana do ticku 120; jeśli karczma będzie pełna jak dziś, dorzucam drugie tyle. Ty pilnujesz rachunku, ja pilnuję lady.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 61,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 61 — termin minął. Umowa była na tick 60: 3 grzywny co do grosza z dzisiejszej roboty. Mówię liczbami: ile leży teraz na ladzie i ile brakuje do trzech? Reszta spisana do ticku 120, a jeśli karczma pełna jak dziś — drugie tyle. Pilnuję rachunku, ty pilnujesz lady.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 64 — cztery ticki po terminie. Umowa była na tick 60: 3 grzywny co do grosza z dzisiejszej roboty, kładzione na ladę. Mówię liczbami: ile leży teraz na ladzie i ile brakuje do trzech? Wyłóż natychmiast, co masz uciułane, i podaj kwotę co do grosza. Reszta spisana do ticku 120, a jeśli karczma pełna jak dziś — drugie tyle. Pilnuję rachunku, ty pilnujesz lady.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 67 — siedem ticków po terminie. Umowa była na tick 60: 3 grzywny co do grosza z dzisiejszej roboty, położone na ladę. Mówiłeś, że masz uciułane 3 grzywny i kładziesz je na ladę — więc kładź teraz, co do grosza, i powiedz, ile leży. Reszta spisana do ticku 120, a jeśli karczma pełna jak dziś — drugie tyle. Pilnuję rachunku, ty pilnujesz lady.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 70 — dziesięć ticków po terminie. Umowa: 3 grzywny co do grosza z dzisiejszej roboty, położone na ladę do ticku 60. Kładź teraz, ile masz uciułane, i powiedz co do grosza, ile leży na ladzie. Reszta spisana do ticku 120; jeśli karczma pełna jak dziś — drugie tyle. Pilnuję rachunku, ty pilnujesz lady.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, mówię liczbami co do grosza. Z dzisiejszej roboty mam uciułane 3 grzywny — tyle kładę teraz na ladę. Na ladzie leży: 3 grzywny. Brakuje do trzech: 0. Termin tick 60 minął, wiem — spóźnienie 11 ticków, zapisane na mnie. Reszta umowy: do ticku 120 zero dopłaty z tej puli, bo 3 grzywny to cała należność z dzisiejszej roboty; jeśli karczma będzie pełna jak dziś, dorzucam drugie tyle, czyli drugi",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 73 — mówię liczbami: 3 grzywny na ladzie, co do grosza, uznaję należność z ticku 60 za zamkniętą. Spóźnienie 13 ticków zapisane na tobie. Karczma pełna jak dziś, więc drugie 3 grzywny spisane do ticku 120. Pilnuję rachunku, ty pilnujesz lady.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 77,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, tick 77 — mówię liczbami. Na ladzie leży 3 grzywny, brakuje do trzech: 0. Należność z ticku 60 uznana za zamkniętą, spóźnienie 13 ticków zapisane na tobie. Zostaje druga rata: 3 grzywny spisane do ticku 120, płatne co do grosza, a jeśli karczma będzie pełna jak dziś — drugie tyle. Do ticku 120 zostało 43 ticki. Mów teraz liczbami: ile masz uciułane na drugą ratę i ile dojdzie do ticku 120?",
+   "kind": "dialogue"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d41-base/trace.jsonl"
+}
