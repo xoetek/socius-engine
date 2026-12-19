@@ -11,7 +11,7 @@
       "id": "choreWorktree",
       "type": "promptString",
       "description": "Cleanup worktree path (created after merge with automation/workflow/worktree.sh chore-<name>)",
-      "default": ".worktrees/chore-<gate>"
+      "default": ".worktrees/chore-d27"
     }
   ],
   "tasks": [
