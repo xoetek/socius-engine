@@ -69,11 +69,37 @@ Windows CI failure D32 could not diagnose (T0) so `main` returns to 10/10.
 
 ## D33-T0. Finish the Windows `workflow-scripts` fix
 
-Get the real failing line (owner run / pasted log), fix the offending assertion or fixture so
-`bash automation/tests/test-workflow.sh` passes on ubuntu-latest, macos-latest **and** windows-latest,
-and record the diagnosis + the exact `FAIL ...` excerpt in `AUDIT_ANSWERS.md`. Do not weaken/skip an
-assertion, do not drop a CI step. If the real cause needs a file outside A9, stop and report `BLOCKED`
-with the excerpt.
+**Confirmed failure (owner ran `bash automation/tests/test-workflow.sh` on Windows, 2026-12-19).**
+After `PASS  role-specific sandbox policies`, `PASS  D32 socket suffix predicate portable across
+POSIX and Windows paths`, `PASS  kernel-sandbox guard refuses unsandboxed runs and honors explicit
+override`, it stops at:
+
+```text
+FAIL  sandbox-config unix:// form does not normalize identically to the plain path
+Error: Process completed with exit code 1.
+```
+
+That is the D32/TD-025 block in `automation/tests/test-workflow.sh` (~lines 358-369): two
+`sandbox-config.mjs` runs, `PI_SANDBOX_ALLOW_UNIX_SOCKETS="$tmp/d32-cfg.sock"` (plain) vs
+`"unix://$tmp/d32-cfg.sock"` (unix form), compared with `JSON.stringify(a) !== JSON.stringify(b)`
+(exit 2) before the suffix checks. **Mechanism (Git Bash/MSYS):** when bash launches native
+`node.exe`, MSYS converts a POSIX-looking env value to a Windows path — the plain value
+`/tmp/tmp.X/d32-cfg.sock` becomes `C:\Users\…\AppData\Local\Temp\tmp.X\d32-cfg.sock`, while
+`unix:///tmp/tmp.X/d32-cfg.sock` is not recognised as a path list and reaches node verbatim, so after
+`unix://` is stripped `expandUnixSocketPath()` resolves `/tmp/...` against the current drive
+(`D:\tmp\…\d32-cfg.sock`). `sandbox-config.mjs`'s `unix://` strip (TD-025) works; the test's **exact
+JSON equality** is what is not Windows-portable. The earlier D31 block and the D32 predicate test both
+pass on this run — they are not the problem.
+
+Fix the test, not the assertion's intent: compare what the contract actually promises — both forms
+produce a list whose single entry has the `d32-cfg.sock` basename (separator-normalized), neither
+entry contains `unix:` — instead of raw path equality across an MSYS conversion boundary (or pin the
+env conversion with `MSYS2_ENV_CONV_EXCL`/`MSYS_NO_PATHCONV` for those two invocations if the
+implementer prefers exact equality; state the choice). Then confirm
+`bash automation/tests/test-workflow.sh` is green on ubuntu-latest, macos-latest **and**
+windows-latest; record the diagnosis + the exact `FAIL ...` excerpt above in `AUDIT_ANSWERS.md`. Do not
+weaken/skip an assertion, do not drop a CI step. If the real cause needs a file outside A8, stop and
+report `BLOCKED` with the excerpt.
 
 ## D33-T1. Conductor-side `main` sync (kills the TD-023/TD-026 class)
 
@@ -144,7 +170,7 @@ auditor may not), and the role prompts that mention it.
 
 | # | Requirement | Evidence |
 |---|---|---|
-| A1 | Windows failure diagnosed from real output and fixed | the failing `FAIL ...` line quoted in `AUDIT_ANSWERS.md`; the fix in `automation/tests/test-workflow.sh` (or fixture); no assertion weakened, no block skipped on Windows, no CI step removed; the D31/D32 socket assertions and TD-025 test still present and passing locally |
+| A1 | Windows failure diagnosed from real output and fixed | the failing `FAIL ...` line quoted in `AUDIT_ANSWERS.md` (this contract's "Confirmed failure" excerpt: `FAIL  sandbox-config unix:// form does not normalize identically to the plain path`); the TD-025 test fixed to be Windows-portable while keeping its intent; no assertion weakened, no block skipped on Windows, no CI step removed; the D31/D32 socket assertions still present and passing locally |
 | A2 | Conductor-side `main` sync | T1 implemented in `gate-loop.sh`; `test-workflow.sh` cases: sync-before-role, conflict → `blocked`, already-contained → no-op, `--dry-run` reports without writing; a run in which the loop's own worktree was behind main shows the sync commit in the branch log |
 | A3 | Scope delta excludes main-side blobs | T2 implemented in `check-role-scope.sh`; tests: main-side contract commit + role merge → `OK`; role edit of `TASKS.md` → flagged; `ImplementerWrite:` still honoured |
 | A4 | Cleanup naming without a header rename | T3 implemented; tests: `chore/*` + `Gate: cleanup-D33` report + `cleanup-D33` approval → OK while TASKS says `Gate: D33`; foreign/stale report → fail; feature-branch behaviour unchanged |
