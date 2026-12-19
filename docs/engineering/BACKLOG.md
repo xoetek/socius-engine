@@ -2,9 +2,10 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md): **no active gate**. **D34**
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D41 — decision-contract robustness** (promoted 2026-12-19 by owner decision: D41 runs before the rest of the slide-truth roadmap, which follows in order D36 → D35 → D38 → D39 → D37). **D34**
 (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS) and **cleanup-D34**
-merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate). **D30** (D23 agency
+merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both are archived in
+`archive/TASKS-HISTORY.md`. **D30** (D23 agency
 capability) merged `65791a0` (Round 67 PASS) and **cleanup-D30** merged `182d207` (Round 68 PASS,
 docs-only, benchmark-neutral); post-merge CI run `50533279616` was 10/10 green on `aac3206`; both are
 archived in `archive/TASKS-HISTORY.md`. **D27–D29, D31–D33** and their cleanups are closed and
@@ -39,7 +40,8 @@ until the architect promotes each into `TASKS.md`.
 
 | Order | Gate | Slide claim it makes true |
 |---|---|---|
-| 1 | **D34** (PROMOTED, active) | Slajd 3.5 — System 2 asynchronously tidies memory (S2 commit really writes and is honestly counted) |
+| 0 | **D41** (PROMOTED, active — owner put it before the roadmap) | (not a slide claim) decision-contract robustness: fix the measured degradation classes (alias keys, missing action `type`, invalid `tone`) + a recorded provider pair |
+| 1 | **D34** (merged `749f5ee`; cleanup-D34 merged `9d1067c`) | Slajd 3.5 — System 2 asynchronously tidies memory (S2 commit really writes and is honestly counted) |
 | 2 | **D36** | Slajd 2.3 — agent knows only what it saw/heard; Slajd 3.1 — only stimulated agents wake (isolation correctness + tick riders) |
 | 3 | **D35** | Slajd 1.3 — subjective memory: facts vs beliefs, mistakes, lies, gossip (belief/perception writes + witness-scoped speech) |
 | 4 | **D38** | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter |
@@ -1360,7 +1362,9 @@ zdarzeń + deterministyczny replay"), which needs no code. Promoting D40 (rebuil
 event-sourced projections) is a major architectural change and must not happen without an explicit
 owner decision preferring code over wording.
 
-### D41 — Decision-contract robustness: fix the measured degradation classes (proposed 2026-12-19, owner request; NOT in the slide-truth roadmap order)
+### D41 — Decision-contract robustness: fix the measured degradation classes — PROMOTED (active, see TASKS.md)
+
+**Status 2026-12-19: promoted into `TASKS.md` as the active gate D41** (owner decision: D41 runs first, then the slide-truth roadmap in order D36 → D35 → D38 → D39 → D37). The contract there is authoritative; this entry is provenance only.
 
 **Evidence (probe trace, 2026-12-19, `/tmp/d23-probe/demo-42/trace.jsonl`, 80 ticks, real
 `deepseek-flash`, `json_object`, 34 turns, 16 degraded = 47 %).** Degraded-turn fallbacks:

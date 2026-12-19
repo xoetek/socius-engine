@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); **no active gate**. Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`. Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) is the active gate (owner decision: D41 runs before the rest of the roadmap; **D36 → D35 → D38 → D39 → D37** follow in order). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`. Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 ---
 
@@ -26,6 +26,11 @@ architect promotes it into this file. Briefs for the queued gates live in
 | 5 | D39 | Slajd 1.2 — personalities, needs, relations drive decisions | `traits` in the agent context + deterministic needs/mood/energy dynamics |
 | 6 | D37 | Slajd 2.4 — computational scalability | product-CLI batching parity, loadable `gen-world`, benchmark honesty, test-gap closure |
 
+
+**Owner decision (2026-12-19):** **D41** (decision-contract robustness — fix the measured degradation classes from the
+2026-12-19 probe, with a fresh recorded provider pair) runs **before** the six roadmap gates below; once D41 and its cleanup
+are closed, the roadmap continues in the recorded order (D36 → D35 → D38 → D39 → D37). D41 is briefed in
+[`BACKLOG.md`](BACKLOG.md) § D41 and contracted below.
 **Known wording exception (not code):** the slide's "Event Sourcing" is not what the tree does — it
 records an event log plus deterministic replay from the recorded trace, and state is a mutable
 versioned graph, not a fold of events. Recommended: reword the slide to "dziennik zdarzeń +
@@ -33,109 +38,136 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: cleanup-D34 (merged)
-Worktree: none — merged at `9d1067c` and removed
-Branch: chore/d34
+Gate: D41
+Worktree: .worktrees/d41-decision-contract
+Branch: feature/d41-decision-contract
 Contract root: main (this file and BACKLOG.md)
-Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
-Lifecycle: merged
-Merge commit: 9d1067c
-Closed: 2026-12-19 — cleanup-D34 accepted and merged; no active gate
-ImplementerWrite: —
-Baseline: main `80d2e85` (D30 `65791a0` + cleanup-D30 `182d207` merged; survey 2026-12-19 @ `80d2e85`)
+Evidence root: .worktrees/d41-decision-contract (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: benchmarks/results
+Baseline: main `8411ca3` (D34 `749f5ee` + cleanup-D34 `9d1067c` merged; D41 contract commit)
 
 ---
 
-# D34 (active) — System 2 reflection identity and honest commit
+# D41 (active) — Decision-contract robustness: fix the measured degradation classes
 
-**Owner decision (2026-12-19):** first gate of the slide-truth roadmap. Slajd 3.5 claims System 2
-(`MemorySynthesizer`) works asynchronously and tidies memories. Today the S2 commit collides with S1's
-turn identity and silently writes nothing while being counted as committed. **This gate makes the S2
-commit real, observable and honestly counted.** It makes **no** claim about what a reflection
-contains and adds no new behaviour beyond that.
+**Owner decision (2026-12-19):** D41 runs **before** the rest of the slide-truth roadmap
+(D36 → D35 → D38 → D39 → D37 follow in order after D41). The 2026-12-19 probe on current `main`
+(80 ticks, real `deepseek-flash`, 34 turns) degraded **16 turns (47 %)**; 14 of them are model-side
+shapes the normaliser can repair value-preservingly (alias keys, a missing action `type`, an invalid
+`tone`) and 2 are empty provider responses. This gate fixes those classes and proves the effect with
+a fresh recorded provider pair — the first provider arm since D23.
 
-## Where this gate starts (read from the tree, 2026-12-19, `main` @ `80d2e85`)
+## Where this gate starts (read from the tree, 2026-12-19, `main` @ `8411ca3`)
 
-- **Turn identity collides with S1.** `src/socius_engine/orchestrator/gatekeeper.py:261` builds
-  `turn_id = f"{decision.session_id}:{decision.tick_id}:{decision.agent_id}"`; the S1 `TurnRunner`
-  and the S2 `MemorySynthesizer` are both constructed with `session_id=f"run:{seed}"`
-  (`src/socius_engine/cli/commands/run.py:87,99`); the S2 gatekeeper also shares the default
-  `lease_owner="worker-0"`. `src/socius_engine/orchestrator/tick_engine.py:201-211` spawns S2 for
-  `self.agents[0]` after `seal_tick`.
-- **The collision is a silent no-op.** `src/socius_engine/graph/writer.py:122-128` checks
-  `_TurnAudit.turn_key` first (unique constraint `migrations/V008_turn_idempotency.cypher:3`) and
-  returns `WriteOutcome(replayed=True)` without writing. `src/socius_engine/orchestrator/synthesizer.py:226-236`
-  discards the `TurnResult`, sets the proposal `VALIDATED`, appends it to `self.committed` and sets
-  `last_committed`. The `system2_committed` counter (`run.py` → `TickReport`) therefore counts a
-  no-op.
-- **The commit path is untested.** `tests/unit/test_synthesizer.py:26-37` stubs the gatekeeper to
-  raise/return `None`; no test commits an S2 proposal through a real `TransactionGatekeeper`/`Writer`
-  and no test asserts that a `reflection` Event exists.
-- **S2 digest accounting is timing-dependent.** `tick_engine.py:203-208` reads `system2_*` counters
-  right after `create_task` (before the async body runs), and those counters are inside
-  `TickReport.deterministic_digest()` (`src/socius_engine/domain/decision.py:312-349` excludes only
-  the `system2_last_*` fields).
-- **S2 version policy.** S2 runs after the tick's `seal_tick`, so a legitimate S2 commit using the
-  default `strict_graph_version=True` (`gatekeeper.py:213` → `writer.py:131-141`) can be rejected
-  with `E_STALE_SNAPSHOT` once the graph has advanced.
-- **Benchmark stamp.** `socius bench` constructs no `MemorySynthesizer`
-  (`src/socius_engine/cli/commands/bench.py:153-237`), so the mock matrix should be behaviour-neutral,
-  but any `src/` change trips `tools/audit_repo.py::check_bench_artifacts` (stamp `a4291c9`), so a
-  deterministic mock re-stamp is required (T6).
+- **Normalisers today.** `normalise_action_envelope`
+  (`src/socius_engine/orchestrator/turn.py:150-230`) drops unknown keys and hoists
+  `rationale`/`dialogue` both ways; `_coerce_action_shape` (`turn.py:456-503`) renames wrapper-level
+  keys (`type`/`action`/`target`/`utterance`…). The residual classes are **inside** a typed action
+  and in `tone`. `_ACTION_FIELDS` (`turn.py:71-78`) is the closed per-action field set.
+- **Probe evidence (2026-12-19, `socius run` on `main` @ `cb4467b`, 80 ticks, seed 42, S2 off, real
+  `deepseek-flash`, `json_object`, 34 turns, 16 degraded):**
+  - `E_SCHEMA_MISSING_FIELD` 5 turns — rejection details
+    `Field required [action.SPEAK_TO.dialogue]` ×10, `[action.SPEAK_TO.target_agent_id]` ×6,
+    `[action.INTERACT_WITH.target_object_id]` ×3;
+  - `E_UNKNOWN_ACTION` 5 turns — `unknown action type None [/action/type]` ×10;
+  - `E_SCHEMA_ENUM` 4 turns — `tone` outside `neutral|warm|cold|hostile|pleading` ×6;
+  - `E_EMPTY_RESPONSE` 2 turns (ticks 51, 66) — empty after D20-T2's 2×-budget retry.
+  - Dropped-key histogram over the 16 degraded turns: `target` 10, `type` 9, `agent` 6, `tick` 6,
+    `content` 6, `action.target` 5, `due_tick` 3, `message` 3, `verb` 2, `action.text` 2,
+    `action.SPEAK_TO` 2, `action.utterance` 1, `action.target_id` 1, `text` 1.
+- **`tone` is not stored in the graph.** It is only carried in the executor's `WorldCommand.payload`
+  (`orchestrator/executor.py:92`) and listed in the hint (`turn.py:556`); `SpeakTo.tone` is a
+  `Literal[...]` with default `"neutral"` (`domain/actions.py:49`).
+- **The recording harness.** `benchmarks/harness/ab_external.py` runs one arm and writes
+  `summary.json` + gitignored `trace.jsonl` into `--out`; it requires a `dirty=false` tree, probes
+  and records `model_resolved`, and resets/seeds the world itself. Raw traces under
+  `benchmarks/results/external/*/*` are gitignored; only `summary.json` is tracked
+  (`.gitignore:41-43`). `measurement_v2.py` resolves a fixed arm-name set
+  (`trace_lookup.DEFAULT_ARM_DIRS`), so the D41 pair is compared from the two `summary.json` files,
+  not from the derived D25 table; do **not** edit the harness.
 
-## D34-T1. Distinct System 2 turn identity and lease owner
+## D41-T1. Alias renaming inside a typed action (value-preserving)
 
-- Give S2 commits a distinct turn-key namespace that cannot collide with an S1 turn for the same
-  `(session, tick, agent)` — e.g. `f"{session}:s2:{tick}:{agent}"`. The exact form is the
-  implementer's choice; record it in `AUDIT_ANSWERS.md`. **S1 turn ids stay byte-identical** (no
-  behaviour change on the S1 path).
-- The idempotency ledger must still deduplicate the *same* S2 turn: committing the same S2 turn key
-  twice yields one write and one `replayed=True`.
-- S2's gatekeeper must not share the S1 lease owner (distinct `lease_owner`, e.g. `s2-worker`), so
-  S1 and S2 do not serialize or conflict on the agent lease for the same agent/tick.
+Extend `normalise_action_envelope` (or an adjacent pure helper in `turn.py`): when `action.type` is a
+known action, rename **documented aliases** onto the canonical key before validation, with telemetry
+`aliased_key_histogram` (e.g. `"action.target" → "target_agent_id"`):
+- `target` / `target_id` → the type's target field: `target_agent_id` (`SPEAK_TO`),
+  `target_object_id` (`INTERACT_WITH`), `target_location_id` (`MOVE_TO`), `task_id`
+  (`BEGIN_TASK`/`COMPLETE_TASK`);
+- inside `SPEAK_TO`: `message` / `text` / `utterance` / `content` → `dialogue`.
+Never overwrite a present canonical value; when two aliases for the same canonical key are both
+present with different values, leave the payload for the validator (no guessing). Record the rename
+in the turn report/trace. Any further alias added must be measured in the fresh arms and pinned by a
+test; the list above is the contract minimum.
 
-## D34-T2. Honest System 2 commit accounting
+## D41-T2. Unambiguous action-type inference when `type` is absent
 
-- `MemorySynthesizer.run` inspects the `TurnResult`/`WriteOutcome`:
-  - `replayed is False` on a successful commit → the proposal is `VALIDATED`, appended to
-    `committed`, `last_committed` set, and `WriteOutcome`/ledger evidence recorded for the audit;
-  - `replayed is True` → **not** committed: keep it out of `committed`, do not set `last_committed`,
-    and record it explicitly (e.g. a `replayed` counter and a short rejection code `E_S2_REPLAYED`;
-    add the `ErrorCode` only if a code is needed — a plain counter is acceptable if documented);
-  - a rejected/conflict commit (`TurnRejected`/`Conflict`/exception) keeps the existing
-    `rejected`/`errors` accounting and never counts as committed.
-- `system2_committed` in `TickReport` reflects **real writes only**.
+Extend `_coerce_action_shape` so an `action` dict **without** `type` is given a type only when
+**exactly one** action shape is determined by the present fields:
+- `verb` (with or without an object) ⇒ `INTERACT_WITH`;
+- `dialogue` (or a dialogue alias) + a target ⇒ `SPEAK_TO`;
+- `task_id` + `outcome` ⇒ `COMPLETE_TASK`; `task_id` alone ⇒ `BEGIN_TASK`;
+- `target_location_id` ⇒ `MOVE_TO`;
+- no action fields, or `duration_ticks` alone ⇒ `WAIT`.
+Two or more shapes match (e.g. `verb` + `target_location_id`) or none match ⇒ **do not guess**: leave
+it to validation (`E_UNKNOWN_ACTION` stays, as today). Telemetry `inferred_type_histogram`.
 
-## D34-T3. S2 commit must not fail on the tick's graph_version; digest must not depend on S2 timing
+## D41-T3. Single-key action wrapper unwrap
 
-- Make a legitimate S2 write succeed after the tick sealed and the graph advanced: choose an explicit
-  policy (e.g. fresh snapshot + `strict_graph_version=False`, or a snapshot taken inside the S2 task
-  and CAS-guarded per node) and state it in `AUDIT_ANSWERS.md`. The policy must keep per-node
-  optimistic guards intact — no removal of `expected_version` checks.
-- `TickReport.deterministic_digest()` must be independent of S2 task completion timing. Choose one
-  and pin it with a test: (a) sample the `system2_*` counters from state that is stable for the tick
-  being reported, or (b) move them to the tick report that owns the completed task, or (c) exclude
-  them from the digest the way `system2_last_*` is excluded (`decision.py:342-349`) while keeping
-  them on the report. Do not drop the counters from `TickReport`.
+Some responses nest the action under its own type key (`action: {"SPEAK_TO": {…}}`; seen as dropped
+`action.SPEAK_TO` ×2 in the probe). When `action` is an object with exactly one key that names a known
+action type and the value is an object, lift that value and give it `type` from the key; record it
+(`unwrapped_action_wrapper` counter/histogram). Anything else (two keys, unknown key, non-object
+value) is left untouched.
 
-## D34-T4. Tests (must fail if the change is reverted)
+## D41-T4. `tone` tolerance (frozen decision: coerce to `"neutral"` + telemetry)
 
-- **Unit — identity:** an S1 turn and an S2 turn for the same `(session, tick, agent)` produce
-  different `_TurnAudit.turn_key`s (call the mapping/turn construction directly; do not hard-code the
-  string in the assertion beyond the chosen namespace).
-- **Unit — honest accounting:** synthesizer with a stub gatekeeper returning a `TurnResult` with
-  `replayed=True` → `committed == []`, replay recorded, `last_committed is None`; with
-  `replayed=False` → committed recorded (complement). `system2_committed` (or its source property)
-  counts only the real write.
-- **Unit — digest stability:** two identical mock sessions (deterministic mock inference) produce
-  the same `deterministic_digest()` with the synthesizer enabled regardless of when the S2 task
-  completes.
-- **Integration (real Neo4j; CI `integration` job is the verifier if Docker is unreachable):** a
-  short run with the synthesizer enabled commits a `reflection` Event (`kind='reflection'`,
-  `summary`, `actor_key`, `tick`) for the S2 turn with `WriteOutcome.replayed is False`; committing
-  the same S2 turn key again replays (`replayed=True`) and creates no second Event.
+`tone` is presentational only (it never reaches the graph; `executor.py:92` puts it in the command
+payload). **Decision:** an unknown `tone` value is coerced to `"neutral"` and counted (`tone_unknown`
+in the turn report/trace) rather than failing the turn. The five canonical values stay as-is and are
+still advertised in `_structured_hint` (`turn.py:556`); an absent `tone` still defaults to
+`"neutral"`. Do not widen the field to free text and do not remove the canonical enum from the hint.
 
-## D34-T5. Evidence format (binding for D34)
+## D41-T5. Empty provider responses — out of scope
+
+D20-T2's single 2×-budget retry stays as it is. Two turns (6 % of turns) were empty after it in the
+probe; **no** new retry logic, budget or `MAX_ATTEMPTS` change in this gate.
+
+## D41-T6. Recorded provider pair (first provider arm since D23)
+
+Run the harness twice on clean trees (`dirty=false`), 80 ticks, seed 42, `demo` world, S2 off,
+`--capture-rejections`:
+1. **Baseline, first, at the branch base before any edit:**
+   `uv run python benchmarks/harness/ab_external.py --arm B_d41_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d41-base`
+2. **Treatment, after the implementation commit:**
+   `uv run python benchmarks/harness/ab_external.py --arm B_d41 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d41`
+
+Credentials come from the worktree `.env` (`LLM_BASE_URL=https://api.deepseek.com`,
+`LLM_MODEL_ALIAS=deepseek-flash`, `LLM_API_KEY`, `ALLOW_REMOTE=true`, `LLM_TIMEOUT_MS=60000`,
+`TTFT_BUDGET_MS=30000`); a reachable Neo4j on `bolt://localhost:7687` is required (the harness
+resets and seeds the world). Never print or commit credentials. Commit the two tracked `summary.json`
+files; the raw `trace.jsonl` stays gitignored. Record in `AUDIT_ANSWERS.md`: both `commit`, `dirty`,
+`model_resolved`, `ticks_completed`, and a side-by-side table of degraded turns, degraded-by-reason
+counts and repair-class counts from each `summary.json`.
+
+## Acceptance (binding)
+
+| # | Requirement | Evidence |
+|---|---|---|
+| A1 | Alias renaming works and never guesses | unit tests per alias (`target`/`target_id` for `SPEAK_TO`/`INTERACT_WITH`/`MOVE_TO`/task kinds; `message`/`text`/`utterance`/`content` inside `SPEAK_TO`), no-overwrite rule, conflicting aliases left to the validator, `aliased_key_histogram` counted; each test fails if reverted |
+| A2 | Type inference only when unambiguous | unit tests for each single-shape case accepted with the right `type`; a two-shape payload still fails `E_UNKNOWN_ACTION`; empty/`duration_ticks` ⇒ `WAIT`; `inferred_type_histogram` counted |
+| A3 | Wrapper unwrap bounded | unit test `action: {"SPEAK_TO": {...}}` unwrapped and validated; two-key / unknown-key / non-object cases untouched |
+| A4 | `tone` tolerance | unit test: unknown tone → `"neutral"` + `tone_unknown`; canonical values pass; absent tone defaults; a non-`SPEAK_TO` action with stray `tone` is still dropped as today |
+| A5 | No regression | `ruff check` + `ruff format --check`; strict `mypy`; 381 unit/contract/e2e (sole failure the pre-existing D25 generator-string test, reproduced on `main`); integration/concurrency green (or BLOCKED with the exact error, CI verifier); `make audit` 0 fail; mock re-stamp only if the mock matrix actually changes (`socius bench` never degrades — record the diff or the zero diff) |
+| A6 | Provider pair shows the effect | both `summary.json` recorded at `dirty=false` with resolved model id; **treatment `B_d41` has 0 degraded turns attributable to the three normalised classes** (missing `dialogue`/target aliases, missing action `type`, invalid `tone`) and **strictly fewer degraded turns than `B_d41_base`**; the per-class table is in `AUDIT_ANSWERS.md`; the single-seed / single-provider caveat is stated (D17 remains parked) |
+| A7 | Scope boundary | only `src/socius_engine/orchestrator/turn.py` (normalisers; hint text unchanged), `src/socius_engine/domain/actions.py` (tone handling only if needed), `src/socius_engine/domain/decision.py` + `orchestrator/tick_engine.py` (telemetry fields only if needed), `tests/**`, `benchmarks/results/external/ab-armB-d41-base/summary.json`, `benchmarks/results/external/ab-armB-d41/summary.json`, optional mock summary re-stamp (`benchmarks/results/summary.{csv,json}`, `benchmarks/results/ablations/**`), `docs/engineering/AUDIT_ANSWERS.md`; **no** prompt/hint text change, no action type/verb added or removed, no change to `E_REF_UNKNOWN_NODE`/object-existence checks, no `MAX_ATTEMPTS`/budget/retry change, no provider/model change, no harness code change (`benchmarks/harness/**`), no `automation/**`, no `README.md`/`TASKS.md`/`BACKLOG.md` |
+
+**BLOCKED, not FAIL, when:** the provider or the graph is unreachable from the role sandbox (record
+the exact error and do not edit code around it); no repo secret is ever printed or committed. If only
+one arm can complete, stop BLOCKED with the recorded evidence rather than asserting a comparison.
+
+## Evidence format (binding for D41)
 
 ```text
 claim
@@ -144,164 +176,31 @@ test name
 command + output
 ```
 
-Plus: the chosen S2 turn-key form and `lease_owner`; the `AUDIT_ANSWERS.md` statement of which
-policy was chosen for T3; the mock re-stamp `git diff --stat`; proof that
-`benchmarks/results/measurement-v2.json` is unchanged; and the reproduction of the pre-existing D25
-generator-string failure on `main`.
-
-## D34-T6. Deterministic mock re-stamp
-
-Run `make bench bench-ablations` on the implementation commit with a **clean** tree (`dirty=false`)
-so `benchmarks/results/summary.{csv,json}` and `benchmarks/results/ablations/**` are stamped with the
-gate commit. Record `git diff --stat` and confirm only mock `ScriptedInference` ran: no provider
-calls, no external arms, no `benchmarks/results/external/**` change. Because `socius bench` does not
-construct a `MemorySynthesizer`, record the diff and state whether it is empty (expected) or why not.
-
-## Acceptance (binding)
-
-| # | Requirement | Evidence |
-|---|---|---|
-| A1 | The S2 reflection is really written | integration test: synthesizer-enabled run → `MATCH (e:Event {kind:'reflection'})` returns the S2 event with the proposal summary; `WriteOutcome.replayed is False`; a unit/stub test pins the accounting |
-| A2 | S2 and S1 identities never collide; same-turn idempotency preserved | unit test: S1 and S2 turn keys differ for the same `(session, tick, agent)`; second commit of the *same* S2 turn key → `replayed=True`, one Event |
-| A3 | Honest counters | unit test: `replayed=True` → not in `committed`, `last_committed is None`, `system2_committed` unchanged; `replayed=False` → counted |
-| A4 | Lease split | test or assertion: S2 gatekeeper `lease_owner` differs from S1's; no lease conflict between S1 and S2 for the same agent/tick |
-| A5 | Digest independent of S2 timing | unit test: identical mock sessions → identical `deterministic_digest()` with S2 enabled; chosen mechanism stated |
-| A6 | Mechanical gates | `make audit` 0 fail; `ruff check` + `ruff format --check`; strict `mypy`; unit/contract/e2e green **except** the pre-existing D25 tracked-table generator-string failure (`test_tracked_table_is_reproducible_and_labels_indistinguishable`, reproduced identically on `main`, recorded with its output; do **not** edit `measurement-v2.json`); integration/concurrency green where Docker is reachable, otherwise BLOCKED with the exact error and the CI `integration`/`concurrency` jobs named as verifier |
-| A7 | Mock re-stamp | mock summaries re-stamped at the implementation commit (`dirty=false`), `git diff --stat` recorded; no provider calls; no `benchmarks/results/external/**` change; `benchmarks/results/measurement-v2.json` byte-identical |
-| A8 | Scope boundary | only `src/socius_engine/orchestrator/{gatekeeper.py,synthesizer.py,tick_engine.py}`, `src/socius_engine/domain/{decision.py,errors.py}` (digest/accounting and a code only if needed), `src/socius_engine/cli/commands/run.py` (wiring only if needed), `tests/**`, `benchmarks/results/summary.{csv,json}`, `benchmarks/results/ablations/**`, `docs/engineering/AUDIT_ANSWERS.md`; **no** prompt/world/migration change, **no** S2 kind dispatch or relationship writes (D38), no `action` schema change, no thesis/DOCX, no `automation/**`, no `README.md`/`TASKS.md`/`BACKLOG.md` |
-
-**BLOCKED, not FAIL, when:** the integration suite cannot reach Neo4j (record the exact error and name
-the CI `integration` job as the verifier); no provider credentials are needed — this gate makes **no**
-provider calls.
+Plus the two arm summaries (commit, dirty, model_resolved, ticks), the per-class degraded table and
+the explicit note that the pair is a single-seed sample, not a distribution claim.
 
 ## Out of scope (explicit)
 
-- **S2 kind dispatch and long-term relations (D38):** `RELATIONSHIP_DELTA` → `change_relation`/`T8`,
-  `TASK_CREATION`, `GLOBAL_EVENT`, and choosing a real S2 context (WORLD scope or the proposal's
-  `agent_id` instead of `self.agents[0]`).
-- **Subjective memory (D35):** `memory_proposals`, beliefs/`KNOWS_ABOUT`/`PERCEIVED`, witness-scoped
-  speech, `assert_fact`/`T3`, `T7` `owner_id`.
-- **Isolation and tick riders (D36):** `_authorised` fail-closed, edge filtering, `PRAWDA`/
-  `PRZEKONANIA` provenance, `expected_graph_version`, external-event ingest, batched-branch skip,
-  `stage_ms`/`conflicts`, `on_tick_end`; `deadline_ms` timing enforcement stays reserved (TD-005).
-- **Character state (D39):** `traits` in the prompt, needs/mood/energy dynamics.
-- **CLI/batching/test gaps (D37):** `--batch-size`/`--scenario scale`, `BatchCoordinator` from
-  `socius run`, `gen-world` loading, CLI tests, `bench` honesty, the pre-existing D25
-  generator-string failure (recorded, not fixed here).
-- No change to `make audit`, the replay contract, gate verdict semantics or the merge-authority
-  rules; no cleanup deletion or refactor; no thesis/DOCX change; no provider arm.
+- The slide-truth roadmap remainder — **D36** (knowledge isolation + tick riders), **D35** (subjective
+  memory), **D38** (relations + S2 dispatch), **D39** (traits/needs), **D37** (CLI/batching/test gaps)
+  — promoted one at a time after D41.
+- Prompt rewrite (`SYSTEM_PROMPT`, `_structured_hint`, the D20 repair message stay byte-identical);
+  no `json_schema`/strict-mode switch; no second provider or seed.
+- Empty-response retry/budget changes (D41-T5); no synonym table beyond the measured aliases in
+  T1/T3.
+- Cleanup/dead-code work (TD-031 etc. stay in `TECH_DEBT.md`); no thesis/DOCX change.
 
 ## Definition of done
 
-A1–A8 hold; the S2 reflection is written through the real gatekeeper/writer with a test that fails if
-the identity/accounting change is reverted; `make audit` 0 fail with the mock summaries re-stamped;
-the auditor's PASS is the only thing that closes D34.
-
----
-
-## D34 acceptance and merge record (architect, Round 69)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 69 (`Gate: D34`), audited commit
-`56d125046e8161a5bd490f36a04bf10e71e567f8`, branch tip `37e3620d874a83ac0a1a58dcf355928835dae51c`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
-`Blockers: none`, `Required remediation: none`. Branch based on `main` `cb4467b`; clean;
-`contains main=yes`.
-
-**What shipped.** System 2's commit is real and honestly counted: `turn_id_for`
-(`gatekeeper.py:62-73`) gives S2 `session:s2:tick:agent` and leaves S1 unchanged; S2 uses its own
-`S2_LEASE_OWNER='s2-worker'` (`gatekeeper.py:50-52`, `synthesizer.py:241-243`, `run.py:86-91`);
-`MemorySynthesizer.run` inspects the `WriteOutcome` — a replayed commit increments
-`replayed`/`system2_replayed` and is never counted as `committed` (`synthesizer.py:249-263`,
-`decision.py:295`); cumulative `system2_*` counters are excluded from
-`TickReport.deterministic_digest()` while kept on the report (`decision.py:348-360`); the mock
-summaries were re-stamped at `6c296ad` with **zero behavioural diff** (30 + 40 rows, `dirty=false`,
-provider `mock`; `socius bench` builds no synthesizer). Tests: `tests/unit/test_d34_s2_reflection.py`
-(370 lines), `tests/integration/test_d34_s2_reflection.py` (249 lines); 381 unit/contract/e2e passed
-(the sole failure is the pre-existing D25 generator-string test, reproduced identically on `main`),
-integration+concurrency 68 passed against a real Neo4j 5.26.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxuwkjvf-5e04`, approved by **human**,
-bound to `feature/d34-s2-reflection-identity@37e3620d874a83ac0a1a58dcf355928835dae51c`
-("explicit human approval (chat: y)"); `merge-gate.sh --require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `749f5eea09c3f12cb21fe31c032544decefc867c`
-(`--no-ff` of `feature/d34-s2-reflection-identity` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d34-s2-reflection-identity^{tree}
-c477eab5c3e525c9988b3a8729238dc7101969b4  (merge tree == branch tree)
-c477eab5c3e525c9988b3a8729238dc7101969b4
-$ git diff --stat 56d1250..HEAD
-docs/engineering/AUDIT_REPORT.md | 292 +++++-----  (audit artefact only)
-$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
-17
-$ python3 tools/audit_repo.py
-audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `80d2e85..749f5ee`. **Post-merge CI: pending
-verification** — the architect sandbox allowlists only `api.deepseek.com`, so the GitHub Actions run
-on `749f5ee` could not be read here; the next host-capable session records the run id and job count
-(previous green baseline: run `50533279616`, 10/10 on `aac3206`).
-
-**Post-merge.** `.worktrees/d34-s2-reflection-identity` removed; branch
-`feature/d34-s2-reflection-identity` merged and deleted; `.worktrees/chore-d34` (branch `chore/d34`)
-created; **cleanup-D34 opened**. D34 closed; the next roadmap gate **D36** (knowledge isolation and
-tick correctness) stays parked in `BACKLOG.md` until promoted.
-
----
-
-## cleanup-D34 acceptance and merge record (architect, cleanup Round 70)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 70 (`Gate: cleanup-D34`), audited commit
-`05c3b216292a5ee166a8d9b649634bb788953b9e`, branch tip `7ce8f2ae7f334f7266ca1f2605aa51103f5a9d2b`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`,
-`Benchmark: neutral — no re-stamp`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
-Branch based at `b335c18` (current `main`); clean; `contains main=yes`.
-
-**Cleanup scope.** Docs-only: `TECH_DEBT.md` (+**TD-031** candidate — `synthesizer.py:316-317` inside
-private `_commit_outcome` is provably unreachable; register-only, no source edit) and
-`CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), plus
-`AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`,
-`Makefile`, `migrations/**`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change; no cleanup
-deletion or refactor.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxux0w32-1253` (`--gate cleanup-D34`),
-approved by **human**, bound to `chore/d34@7ce8f2ae7f334f7266ca1f2605aa51103f5a9d2b`
-("explicit human approval (chat: Merge)"); `merge-gate.sh --require-human-approval chore/d34` -> `OK`.
-(A first attempt recorded the approval under the wrong gate `D34` (`M-mxux0uha-4352`); the effective
-gate for a `chore/*` branch is `cleanup-D34` and that record is the one that authorized the merge.)
-
-**Merge record (no post-merge audit).** Merge commit `9d1067c5d1cfc01b79114deaf7ac606991e64371`
-(`--no-ff` of `chore/d34` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} chore/d34^{tree}
-6d268f363ca28597913f2e74fd23bdf422a4505f  (merge tree == branch tree)
-6d268f363ca28597913f2e74fd23bdf422a4505f
-$ git diff --stat 05c3b21..HEAD
-docs/engineering/AUDIT_REPORT.md | 319 +++++-----  (audit artefact only)
-$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
-17
-$ python3 tools/audit_repo.py
-audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `b335c18..9d1067c`. **Post-merge CI: pending
-verification** — the architect sandbox allowlists only `api.deepseek.com`; the next host-capable
-session records the run id and job count on `9d1067c` (D34 feature merge `749f5ee` and this cleanup
-push are both unverified on CI for the same reason).
-
-**Post-merge.** `.worktrees/chore-d34` removed; branch `chore/d34` merged and deleted. D34 +
-cleanup-D34 closed; **no active gate**. The next roadmap gate **D36** stays parked in `BACKLOG.md`
-until promoted; a degradation-fix proposal (schema/enum/transport classes from the 2026-12-19 probe
-trace) is parked as **D41** in `BACKLOG.md`.
+A1–A7 hold; the normaliser changes are test-pinned and the provider pair shows the measured classes
+zeroed in the treatment with fewer degraded turns; `make audit` 0 fail; the auditor's PASS is the only
+thing that closes D41.
 
 ---
 
 ## Gate history index
 
-Full text (D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
+Full text (D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
 D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
 
@@ -335,8 +234,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D33 | cleanup Round 66 | accepted; merged `3461482` — docs-only (TD-028 done), benchmark-neutral | archive |
 | D30 D23 agency capability (payment channel + settlement + handle parity) | Round 67 | accepted; merged `65791a0` — coin + `T10`/`T11`/`T12`, `i:`/`t:` handle parity, one prompt clause, mock re-stamp; **no claim the model pays**; pre-existing D25 generator-string test failure excluded | archive |
 | cleanup-D30 | Round 68 | accepted; merged `182d207` — docs-only (TD-030 candidate), benchmark-neutral | archive |
-| D34 System 2 reflection identity and honest commit | Round 69 | accepted; merged `749f5ee` — S2 identity (`:s2:`) + lease split, replay not counted as committed, digest S2-independent, mock re-stamp 0 behavioural diff | this file |
-| cleanup-D34 | Round 70 | accepted; merged `9d1067c` — docs-only (TD-031 candidate), benchmark-neutral | this file |
+| D34 System 2 reflection identity and honest commit | Round 69 | accepted; merged `749f5ee` — S2 identity (`:s2:`) + lease split, replay not counted as committed, digest S2-independent, mock re-stamp 0 behavioural diff | archive |
+| cleanup-D34 | Round 70 | accepted; merged `9d1067c` — docs-only (TD-031 candidate), benchmark-neutral | archive |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
