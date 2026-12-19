@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d38
 Branch: chore/d38
 Branch base: 4f48cd7 (D38 merge ff357ee + merge record; current main)
-Cleanup commit: <pending follow-up SHA record>
+Cleanup commit: 003645e7520006699df457f06a043ab96e1e5765
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -137,7 +137,7 @@ checkout-mtime WARN.
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`4f48cd7`; branch `chore/d38`),
-cleanup commit `<pending follow-up SHA record>`.
+cleanup commit `003645e7520006699df457f06a043ab96e1e5765`.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-038,
 TD-039 and TD-040 are recorded as `candidate`; TD-031, TD-034 and TD-036 were refreshed to
 D38-shifted line numbers and remain `candidate`; TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/
