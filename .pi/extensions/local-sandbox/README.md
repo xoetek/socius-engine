@@ -93,7 +93,8 @@ startup rather than at command time — it is a next-session vector, not a curre
     "denyPorts": [],            // e.g. [25, 3306] — outbound TCP+UDP ports denied (macOS/proxy)
     "denyDomains": [],          // exact/wildcard domains; enforced only in proxy mode
     "allowDomains": [],         // proxy mode: pre-approved hosts, checked after denyDomains
-    "allowLoopbackPorts": [2375, 7687, 7474, 7688] // proxy mode: loopback TCP allowlist (proxy port auto-added)
+    "allowLoopbackPorts": [7687, 7474, 7688], // proxy mode: loopback TCP allowlist (proxy port auto-added)
+    "allowUnixSockets": []      // proxy mode: exact Unix-domain socket paths (e.g. ~/.docker/run/docker.sock)
   },
   "filesystem": {
     "denyRead":   ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gcloud", "~/.docker/config.json", "~/.pi/agent/auth.json", ".env", "**/.env", "**/*.local.env"],
@@ -119,7 +120,7 @@ inside the role sandbox. If you do not run provider arms from shell commands, re
 `envDeny` to also strip `LLM_*`). Headless `ask`/`proxy` denials are appended to `.runtime/sandbox-denials.jsonl` and recorded as a pending
 request in `.runtime/approvals/<gate>.jsonl` (role `sandbox`, default `deny`), so the architect sees them in
 `approvals.mjs pending` and the conductor pauses. Answering the queue does not auto-grant network: update
-`allowDomains`/`allowLoopbackPorts` or rerun with explicit policy.
+`allowDomains`/`allowLoopbackPorts`/`allowUnixSockets` or rerun with explicit policy.
 
 Semantics:
 
@@ -179,20 +180,25 @@ Semantics:
 - The proxy runs in the pi process, outside the kernel sandbox, and asks before forwarding each
   new `host:port` destination (`Allow once / Allow for session / Deny / Deny for session`).
 - `denyDomains`, `allowDomains`, `allowLoopbackPorts` and `denyPorts` are enforced by the proxy in this mode.
-  Loopback destinations are allowed only on `allowLoopbackPorts` (plus the proxy port itself); Docker's TCP relay
-  (2375), Neo4j (7687) and Neo4j Browser (7474) are in the default list. Integration tests that map containers to
+  Loopback destinations are allowed only on `allowLoopbackPorts` (plus the proxy port itself); Neo4j (7687),
+  Neo4j Browser (7474) and Neo4j backup (7688) are in the default list. Integration tests that map containers to
   random host ports may need those ports added, or run in the parent session with `!`.
+- `allowUnixSockets` is an exact path allowlist for Unix-domain sockets (default `[]`, fail-closed). On macOS
+  the Seatbelt profile emits one `(allow network-outbound (remote unix-socket (path-literal "<resolved>")))` rule
+  per path, so a role can reach Docker Desktop's `~/.docker/run/docker.sock` directly; no TCP relay is needed.
+  Paths undergo the same `~` expansion and symlink resolution as filesystem policy entries.
 - Only proxy-aware HTTP(S) clients work: curl, wget, git over HTTP(S), npm, pip, and similar
   tools that honor `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`. Raw TCP, SSH, and clients that
   resolve DNS locally fail closed because direct network is denied.
 - `!` commands you type yourself use the direct-network variant, as in ask mode.
 - In a subagent, the child runs its own proxy and forwards approval prompts to the parent UI
   over the existing local socket.
-- Platform plumbing: macOS profiles allow only the proxy port and `allowLoopbackPorts`, so clients talk to `127.0.0.1:<port>`
-  directly. Linux sandboxes live in their own network namespace, so the proxy also listens on a
-  Unix socket and a small Node relay inside the namespace listens on `127.0.0.1` and forwards to
-  that socket. bubblewrap brings loopback up in the new namespace, which is what makes this
-  work without extra privileges.
+- Platform plumbing: macOS profiles allow only the proxy port, `allowLoopbackPorts` and the exact
+  `allowUnixSockets` paths, so clients talk to `127.0.0.1:<port>` or the allowlisted socket directly
+  (Docker uses the socket). Linux sandboxes live in their own network namespace, so the proxy also
+  listens on a Unix socket and a small Node relay inside the namespace listens on `127.0.0.1` and
+  forwards to that socket. bubblewrap brings loopback up in the new namespace, which is what makes
+  this work without extra privileges.
 
 ## Platform notes and limits
 

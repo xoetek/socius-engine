@@ -4818,3 +4818,314 @@ architect already answered the registry denials with that instruction.
 The single D29 commit on `feature/d29-notify-ci` contains D29-T1 and D29-T2, the regression tests
 and this D29-R1 evidence; it is based on `main` at `d217092` (`git merge main` was already up to
 date).
+
+---
+
+# D31-R1 — Docker daemon access without the TCP relay (macOS Seatbelt)
+
+```text
+Gate: D31
+Round: D31-R1
+Status: READY_FOR_AUDIT
+Branch: feature/d31-docker-socket
+Worktree: .worktrees/d31-docker-socket
+Gate verdict claimed: none — the auditor decides. This section is evidence, not a verdict.
+Contract: docs/engineering/TASKS.md §D31 (read, not edited)
+Subagents used: impl-tooling (automation/workflow/{_common.sh,role.sh,preflight.sh,
+                prepare-worktree-sandbox.py,sandbox-config.mjs}, deletion of
+                tools/docker_tcp_relay.py), agentScope="both", confirmProjectAgents=false in
+                this trusted checkout; lead reviewed the diff and owned .pi/extensions/**,
+                tests, docs and all parent-session runs.
+```
+
+## A1 — SBPL operator, exact rule, and probe
+
+**Claim.** The proxy-mode Seatbelt profile emits the modern per-path operator
+`(allow network-outbound (remote unix-socket (path-literal "<resolved path>")))`. It is emitted from
+`buildSeatbeltProfile()` only in `proxy` mode; `deny` emits `(deny network*)` only and `allow` is
+unchanged.
+
+- Rule emission: `.pi/extensions/local-sandbox/lib/backends/seatbelt.ts:82-87`.
+- Pure rule-text/widening test: `automation/tests/test-sandbox.ts:262` —
+  `seatbelt: unix-socket allow rules are exact and fail closed`.
+- Committed macOS kernel probe: `automation/tests/test-sandbox.ts:351` —
+  `seatbelt: unix-socket allowlist connects allowlisted and denies non-allowlisted (macOS kernel probe)`.
+  It starts two Unix-socket servers under the temp dir, applies the profile built by
+  `buildSeatbeltProfile()`, and asserts allowlisted `connected` and non-allowlisted
+  `error:EPERM`. Nested-sandbox conditions return a named string so the test harness prints
+  `SKIP ... environment-blocked: ...` and does not count a pass.
+
+**Operator evidence on the owner's macOS 26.6.2 (Darwin 25.6.0, arm64).** The role's outer
+Seatbelt prevents applying a nested profile or binding a Unix socket, exactly the BLOCKED
+condition in the contract; the committed probe lets `workflow-scripts (macos-latest)` be the
+kernel verifier in CI (A8). Locally:
+
+- Apple's shipped macOS 26.6.2 profile uses the modern operator:
+  `/usr/share/sandbox/mds.sb:119-121` contains
+  `(allow network-outbound (remote unix-socket (path-literal "/private/var/run/asl_input")) ...)`.
+- `sandbox-exec` parses the generated modern rule before failing at the nested apply boundary
+  (syntax errors return `rc=65`; the modern rule returns only the apply error `rc=71`):
+
+```text
+$ /usr/bin/sandbox-exec -f /tmp/invalid-d31.sb /usr/bin/true
+sandbox-exec: unbound variable: this-is-not-a-valid-operation at /private/tmp/invalid-d31.sb, line 1, column 2
+rc=65
+
+$ /usr/bin/sandbox-exec -f /tmp/d31-generated.sb /usr/bin/true
+sandbox-exec: sandbox_apply: Operation not permitted
+generated_rc=71
+# /tmp/d31-generated.sb network lines:
+# (deny network*)
+# (allow network-outbound (remote unix-socket (path-literal "/Users/marcinnisio/.docker/run/docker.sock")))
+
+$ node -e '... listen unix socket in tmpdir ...'
+listen_error=EPERM listen EPERM: operation not permitted /var/folders/.../probe-41517.sock
+
+$ node --experimental-strip-types (through cached jiti+typebox runner) automation/tests/test-sandbox.ts
+PASS  seatbelt: unix-socket allow rules are exact and fail closed
+PASS  policy: config -> SandboxPolicy -> Seatbelt profile resolves ~ and symlinked sockets
+SKIP  seatbelt: unix-socket allowlist connects allowlisted and denies non-allowlisted (macOS kernel probe) — environment-blocked: nested Seatbelt (listen EPERM: EPERM)
+```
+
+The old `(allow network-outbound (literal ...))` form also parsed (`rc=71` at apply), but the
+modern `remote unix-socket (path-literal ...)` form is the one used by Apple's own macOS 26
+profiles and by the committed profile; it is what the macOS CI runner executes for real.
+
+## A2 — Policy field, config parser, generated worktree policy
+
+**Claim.** `SandboxPolicy` and the config parser have `allowUnixSockets: string[]` (default `[]`).
+`loadConfig()` parses it, `buildSandboxPolicy()` carries it into `SandboxPolicy`, and
+`buildSeatbeltProfile()` expands `~` and resolves symlinks once via `realPath(expand(...))`.
+
+- Field: `.pi/extensions/local-sandbox/lib/backends/types.ts:37`.
+- Parser/default: `.pi/extensions/local-sandbox/index.ts:95,129,219,237-238`.
+- Policy builder: `.pi/extensions/local-sandbox/index.ts:268-290` (socket list at `:290`).
+- Generated worktree policy: `automation/workflow/prepare-worktree-sandbox.py:32,172-226,269-274`
+  (default loopback ports without 2375 at `:32`; resolved socket helper at `:172`; env/macOS socket
+  list at `:199`; emitted `allowUnixSockets` at `:272`; env override name
+  `PI_SANDBOX_ALLOW_UNIX_SOCKETS`).
+- User-level config generator: `automation/workflow/sandbox-config.mjs:169-170`.
+- Policy test:
+  `automation/tests/test-sandbox.ts:305` —
+  `policy: config -> SandboxPolicy -> Seatbelt profile resolves ~ and symlinked sockets`.
+  It writes a real `.pi/local-sandbox.json` with `~/socius-d31-allowed.sock` and a symlinked
+  directory path, calls `loadConfig()` → `buildSandboxPolicy()` → `buildSeatbeltProfile()`, and
+  asserts the rules contain the expanded home path and the symlink target, not the link path.
+- Workflow test: `bash automation/tests/test-workflow.sh` asserts generated
+  `allowUnixSockets` exists, has no 2375, resolves `PI_SANDBOX_ALLOW_UNIX_SOCKETS` and (on Darwin)
+  `DOCKER_SOCKET` to absolute paths (`automation/tests/test-workflow.sh:211-236,343-345`).
+
+```text
+$ bash automation/tests/test-workflow.sh
+PASS  role-specific sandbox policies: deny contract/source writes + fail-closed proxy network
+PASS  worktree .env + safe loader + portable sandbox config
+PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight
+All workflow script tests passed.
+```
+
+## A3 — Narrow emission, empty allowlist, deny/allow unchanged
+
+**Claim.** With one allowlisted socket the profile contains exactly one allow rule for that path;
+with `allowUnixSockets: []` it contains none; no unfiltered/path-less/allow-all socket rule is
+emitted; `deny` mode still emits `(deny network*)` only; `allow` mode is byte-identical to before.
+
+- Implementation: `.pi/extensions/local-sandbox/lib/backends/seatbelt.ts:66-90` (socket loop
+  `:82-87`).
+- Test: `automation/tests/test-sandbox.ts:262` — `seatbelt: unix-socket allow rules are exact and
+  fail closed` (exact array equality on `unix-socket` lines plus regex guards against
+  `(allow network-outbound ... unix-socket)` widening and against `(allow network*)` in proxy
+  mode; deny/allow equality with the empty allowlist).
+
+**Exact profile network lines before/after the change** (`allowLoopbackPorts` default
+`[7474,7687,7688]`, `allowUnixSockets: ["~/.docker/run/docker.sock"]`):
+
+```text
+BEFORE (old profile, proxy):            AFTER (empty allowlist, proxy):
+(deny network*)                         (deny network*)
+(allow network-outbound                (allow network-outbound (remote tcp "localhost:7474"))
+  (remote tcp "localhost:2375"))        (allow network-outbound (remote tcp "localhost:7687"))
+(allow network-outbound                (allow network-outbound (remote tcp "localhost:7688"))
+  (remote tcp "localhost:7474"))
+(allow network-outbound                AFTER (one allowed socket, proxy):
+  (remote tcp "localhost:7687"))        (deny network*)
+(allow network-outbound                (allow network-outbound (remote tcp "localhost:7474"))
+  (remote tcp "localhost:7688"))        (allow network-outbound (remote tcp "localhost:7687"))
+                                        (allow network-outbound (remote tcp "localhost:7688"))
+                                        (allow network-outbound (remote unix-socket (path-literal "/Users/marcinnisio/.docker/run/docker.sock")))
+
+AFTER (deny mode with socket list):     AFTER (allow mode with socket list):
+(deny network*)                         (allow network*)
+```
+
+## A4 — macOS default `DOCKER_HOST` and `preflight.sh`
+
+**Claim.** `default_docker_host()` on macOS returns `unix://<resolved socket>` in the order
+`DOCKER_SOCKET` → a `unix://` result from `docker context inspect` → `~/.docker/run/docker.sock`
+(tcp/npipe contexts are ignored and fall through); Windows npipe and WSL2 `/var/run/docker.sock`
+are unchanged. `preflight.sh` strips `unix://` and checks the socket with `[ -S ]`, with the
+Windows npipe and WSL2 paths kept; it no longer names the deleted relay.
+
+- Helpers/default: `automation/workflow/_common.sh:286-303` (`resolve_docker_socket`),
+  `:307-311` (`wsl_has_docker_socket`), `:315-327` (`default_docker_host`).
+- `role.sh` comment only: `automation/workflow/role.sh:324-327` (export semantics unchanged).
+- `preflight.sh`: `automation/workflow/preflight.sh:1,62,71-114` (`unix://*` branch `:104-111`).
+- Test: `bash automation/tests/test-workflow.sh` →
+  `PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight`
+  (assertions at `automation/tests/test-workflow.sh:349-414`).
+
+```text
+$ sh -c '. automation/workflow/_common.sh; printf "os=%s\n" "$(host_os)"; printf "default=%s\n" "$(default_docker_host)"; printf "resolved=%s\n" "$(resolve_docker_socket)"'
+os=Darwin
+default=unix:///Users/marcinnisio/.docker/run/docker.sock
+resolved=/Users/marcinnisio/.docker/run/docker.sock
+```
+
+## A5 — Relay retired
+
+**Claim.** `2375` is gone from `DEFAULT_LOOPBACK_PORTS` and from the extension/config defaults;
+`tools/docker_tcp_relay.py` is deleted; `WORKFLOW.md`, `REPO_MAP.md` and the extension README
+describe the socket path instead of the relay.
+
+- `automation/workflow/prepare-worktree-sandbox.py:32`: `DEFAULT_LOOPBACK_PORTS = [7687, 7474, 7688]`.
+- `.pi/extensions/local-sandbox/index.ts:126-129`: default loopback ports no `2375`, default
+  `allowUnixSockets: []`.
+- `automation/workflow/sandbox-config.mjs:169-170`: no `2375`, emits `allowUnixSockets`.
+- `tools/docker_tcp_relay.py`: deleted (`git status` shows `D tools/docker_tcp_relay.py`).
+- Docs: `docs/engineering/WORKFLOW.md:55-58,420,472,581-592`;
+  `docs/REPO_MAP.md:12`; `.pi/extensions/local-sandbox/README.md:94-97,180-198`.
+- Tests: `automation/tests/test-workflow.sh:211,224,344` assert no 2375 in generated policy and
+  sandbox-config output; all passed in the run above.
+
+```text
+$ grep -rn "docker_tcp_relay\|2375" automation/workflow/ automation/tests/ .pi/extensions/local-sandbox/ tools/ docs/REPO_MAP.md docs/engineering/WORKFLOW.md
+automation/tests/test-workflow.sh:... # only negative assertions and one fake tcp-context fixture
+# no docker_tcp_relay.py reference and no default allowlist entry for 2375
+```
+
+Out of A6 scope (left untouched, not generated profiles): historical docs/archive/backlog entries
+and `docs/guides/local-sandbox.example.json` still mention the old relay; changing them is a
+follow-up outside the allowed path list.
+
+## A6 — Scope
+
+**Claim.** Only the allowed paths changed; no source/tests/benchmarks/world/thesis/DOCX/contract/
+CI changes, no warning or check weakening, no re-stamp.
+
+```text
+$ git diff --name-status   # before this evidence file
+M  .pi/extensions/local-sandbox/README.md
+M  .pi/extensions/local-sandbox/index.ts
+M  .pi/extensions/local-sandbox/lib/backends/seatbelt.ts
+M  .pi/extensions/local-sandbox/lib/backends/types.ts
+M  automation/tests/test-sandbox.ts
+M  automation/tests/test-workflow.sh
+M  automation/workflow/_common.sh
+M  automation/workflow/preflight.sh
+M  automation/workflow/prepare-worktree-sandbox.py
+M  automation/workflow/role.sh
+M  automation/workflow/sandbox-config.mjs
+M  docs/REPO_MAP.md
+M  docs/engineering/WORKFLOW.md
+D  tools/docker_tcp_relay.py
+(+ docs/engineering/AUDIT_ANSWERS.md for this evidence)
+
+$ git diff --name-only main...HEAD -- src tests benchmarks world docs/thesis '*.docx' Makefile .github
+(empty)
+$ git diff --check
+(empty)
+```
+
+`main` was merged before the final test run (`git merge main` fast-forwarded `11ce23f..f0bb5b4`,
+only `.vscode/tasks.json`). Benchmark stamps remain valid:
+`INFO bench stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since` for
+both summary files; no re-stamp.
+
+## A7 — Mechanical gates (commands and output)
+
+```text
+$ node automation/tests/test-prompt-consistency.mjs
+PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash automation/tests/test-workflow.sh
+All workflow script tests passed.
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+bash -n OK (rc=0)
+
+$ node --check automation/workflow/sandbox-config.mjs
+sandbox-config syntax OK (rc=0)
+
+$ esbuild <extension file list> --outdir=/tmp/d31-extension-syntax --format=esm --log-level=warning
+ESBUILD_RC=0 (two warnings: the pre-existing require("...pi-coding-agent") pattern and the new lazy piRequire() helper)
+
+$ jiti-cached module load of .pi/extensions/local-sandbox/index.ts + seatbelt.ts
+index/seatbelt module load OK function function function
+
+$ .venv/bin/ruff check . && .venv/bin/ruff format --check .
+All checks passed!
+166 files already formatted
+
+$ .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+Success: no issues found in 47 source files
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+1 failed, 350 passed   # sole failure: test_tracked_table_is_reproducible_and_labels_indistinguishable (pre-existing D25 generator string; same tree as main, no tests/benchmarks changed)
+
+$ ... same command with -k 'not test_tracked_table_is_reproducible_and_labels_indistinguishable'
+350 passed, 1 deselected
+
+$ DOCKER_HOST=tcp://localhost:2375 .venv/bin/python -m pytest tests/integration -o addopts="" -q -p no:cacheprovider
+1 passed, 45 errors   # environment: docker.errors.DockerException / connection refused localhost:2375
+
+$ DOCKER_HOST=tcp://localhost:2375 .venv/bin/python -m pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 errors              # same Docker connection refused at localhost:2375
+
+$ node -e 'net.connect("/Users/marcinnisio/.docker/run/docker.sock")'
+unix_connect=EPERM    # outer role Seatbelt cannot reach a socket not in its already-loaded profile
+
+$ make audit UV_CACHE_DIR=/tmp/d31-uv-cache   # worktree
+audit: 0 fail, 1 warn, 8 info
+WARN thesis  DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+
+$ cd /Users/marcinnisio/Repos/socius-engine && .worktrees/d31-docker-socket/.venv/bin/python tools/audit_repo.py   # main
+audit: 0 fail, 0 warn, 8 info
+```
+
+`test-sandbox.ts` locally: npm registry is unavailable so `npx tsx`/`tsc` cannot be fetched; the
+cached jiti + typebox runner from the installed Pi release executed the file (temporary
+`node_modules/typebox` symlink removed afterward). The new pure tests passed and the kernel probe
+printed the named environment-blocked skip; the run then hits the pre-existing loopback-bind
+`listen EPERM: operation not permitted 127.0.0.1` in the proxy suite (same outer-sandbox limit as
+D29). CI's `workflow-scripts` job on macOS has no such restriction and is the kernel verifier for
+A1; `npx tsc -p automation/tests/tsconfig.types.json` also runs there (TypeScript is not installed
+in this role sandbox; syntax parse with esbuild and module load with jiti both passed here).
+
+## A8 — Post-merge CI
+
+Not runnable from the feature worktree: the architect merges and pushes after the auditor verdict
+and human approval, and records the 10/10 CI run id/URL in the merge record. This branch leaves the
+existing 10-job workflow intact (no CI step removed or weakened).
+
+## Environment-blocked note (per D31 BLOCKED clause)
+
+The owner's implementer role runs inside an outer Seatbelt profile, so the nested kernel probe
+cannot execute locally:
+
+```text
+$ /usr/bin/sandbox-exec -f <generated profile> /usr/bin/true
+sandbox-exec: sandbox_apply: Operation not permitted   (rc=71)
+$ node <listen unix socket under tmpdir>
+listen EPERM: operation not permitted <tmpdir>/probe.sock
+```
+
+The committed test (`automation/tests/test-sandbox.ts:351-420`) reports both conditions as an
+explicit named environment-blocked skip, never a silent pass; the profile syntax was parsed by
+`sandbox-exec` (no syntax error; only apply blocked) and matches Apple's macOS 26.6.2 system
+profile operator. `workflow-scripts (macos-latest)` is the kernel-level connect/deny verifier.
+
+## Commit note
+
+Single D31 commit on `feature/d31-docker-socket` contains the D31 code, tests, docs, deletion of
+`tools/docker_tcp_relay.py`, and this D31-R1 evidence. Branch contains `main` at `f0bb5b4`.

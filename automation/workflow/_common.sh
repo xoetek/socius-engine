@@ -272,10 +272,6 @@ link_dir() {
   ln -s "$src" "$dst"
 }
 
-# Docker Desktop on Windows exposes a named pipe. Inside WSL2 the Docker Desktop
-# integration (or a daemon in the distro) exposes a Unix socket, which is both
-# faster and does not need the TCP relay. macOS keeps the relay because Seatbelt
-# blocks the Docker socket.
 # Per-worktree Neo4j database name: socius_<sanitized-worktree-name>.
 worktree_database_name() {
   local name
@@ -283,12 +279,47 @@ worktree_database_name() {
   printf 'socius_%s\n' "$(printf '%s' "$name" | tr -c 'A-Za-z0-9_' '_')"
 }
 
+# Resolve Docker Desktop's Unix socket on macOS. Resolution order: DOCKER_SOCKET
+# (a leading unix:// is stripped) -> `docker context inspect` when docker is on
+# PATH and reports a unix:// endpoint (tcp/npipe contexts are ignored) -> Docker
+# Desktop's default socket. Prints the socket path without a unix:// prefix.
+resolve_docker_socket() {
+  local candidate
+  if [ -n "${DOCKER_SOCKET:-}" ]; then
+    candidate="${DOCKER_SOCKET#unix://}"
+    printf '%s\n' "$candidate"
+    return 0
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    candidate="$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)"
+    case "$candidate" in
+      unix://*)
+        printf '%s\n' "${candidate#unix://}"
+        return 0
+        ;;
+    esac
+  fi
+  printf '%s\n' "${HOME}/.docker/run/docker.sock"
+}
+
+# WSL2 exposes Docker Desktop's socket at the standard path inside the distro.
+# Separate helper so tests can override the probe.
+wsl_has_docker_socket() {
+  [ -S /var/run/docker.sock ]
+}
+
+# Docker Desktop on Windows exposes a named pipe. Inside WSL2 the Docker Desktop
+# integration (or a daemon in the distro) exposes a Unix socket. On macOS the
+# sandbox reaches Docker Desktop's real Unix socket through the Seatbelt
+# allowlist, so there is no TCP relay.
 default_docker_host() {
   if is_windows; then
     printf '%s\n' 'npipe:////./pipe/docker_engine'
-  elif is_wsl && [ -S /var/run/docker.sock ]; then
+  elif is_wsl && wsl_has_docker_socket; then
     printf '%s\n' 'unix:///var/run/docker.sock'
+  elif [ "$(host_os)" = "Darwin" ]; then
+    printf '%s\n' "unix://$(resolve_docker_socket)"
   else
-    printf '%s\n' 'tcp://localhost:2375'
+    printf '%s\n' 'unix:///var/run/docker.sock'
   fi
 }

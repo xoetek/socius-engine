@@ -54,7 +54,6 @@ import * as net from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import type { BashOperations, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { createBashToolDefinition, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { selectBackend } from "./lib/backends/select.ts";
 import {
 	PROFILE_DIR_NAME,
@@ -80,7 +79,7 @@ const CONFIG_NAME = "local-sandbox.json";
 
 type NetworkMode = "allow" | "deny" | "ask" | "proxy";
 
-interface Config {
+export interface Config {
 	enabled: boolean;
 	/** Kernel backend to use; `auto` picks the one belonging to this OS. */
 	backend: BackendPreference;
@@ -93,6 +92,7 @@ interface Config {
 		allowDomains: string[];
 		denyPorts: number[];
 		allowLoopbackPorts: number[];
+		allowUnixSockets: string[];
 	};
 	filesystem: { denyRead: string[]; allowWrite: string[]; denyWrite: string[]; allowWriteAll: boolean };
 	envDeny: string[];
@@ -123,7 +123,10 @@ const DEFAULTS: Config = {
 		allowDomains: [],
 		denyPorts: [],
 		// Explicit loopback ports for proxy mode; the proxy port itself is added at runtime.
-		allowLoopbackPorts: [2375, 7687, 7474, 7688],
+		allowLoopbackPorts: [7687, 7474, 7688],
+		// Unix-domain socket paths allowed in proxy mode (macOS Docker Desktop socket is wired
+		// into the generated project policy); empty means no socket allow rule at all.
+		allowUnixSockets: [],
 	},
 	filesystem: {
 		denyRead: [
@@ -152,7 +155,21 @@ const DEFAULTS: Config = {
 	notify: true,
 };
 
-const GLOBAL_CONFIG = join(getAgentDir(), "extensions", CONFIG_NAME);
+// The Pi runtime is loaded lazily so the pure config/policy helpers are importable in tests
+// without the host package installed.
+function piRequire(): typeof import("@earendil-works/pi-coding-agent") {
+	// eslint-disable-next-line @typescript-eslint/no-var-requires
+	return require("@earendil-works/pi-coding-agent") as typeof import("@earendil-works/pi-coding-agent");
+}
+function getAgentDir(): string {
+	return piRequire().getAgentDir();
+}
+function createBashToolDefinition(cwd: string, options?: { operations?: BashOperations }): any {
+	return piRequire().createBashToolDefinition(cwd, options);
+}
+function globalConfigPath(): string {
+	return join(getAgentDir(), "extensions", CONFIG_NAME);
+}
 
 /**
  * Paths the sandbox must never be able to rewrite. The profile is read by the
@@ -160,8 +177,8 @@ const GLOBAL_CONFIG = join(getAgentDir(), "extensions", CONFIG_NAME);
  * command; the policy files govern every later session. Not configurable — a
  * hostile project config must not be able to switch this off.
  */
-function guardPaths(profileDir: string, projectConfigPath: string | null): string[] {
-	const paths = [profileDir, GLOBAL_CONFIG];
+function guardPaths(profileDir: string, projectConfigPath: string | null, agentDir = getAgentDir()): string[] {
+	const paths = [profileDir, join(agentDir, "extensions", CONFIG_NAME)];
 	if (projectConfigPath) paths.push(projectConfigPath);
 	return paths;
 }
@@ -178,10 +195,14 @@ function portList(value: unknown): number[] | undefined {
 		.filter((port) => Number.isInteger(port) && port > 0 && port <= 65535);
 }
 
-function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | null } {
+export function loadConfig(
+	cwd: string,
+	overrides: { globalConfigPath?: string | null } = {},
+): { cfg: Config; projectConfigPath: string | null } {
 	const cfg: Config = JSON.parse(JSON.stringify(DEFAULTS));
 	const projectConfigPath = findProjectConfig(cwd);
-	for (const p of [GLOBAL_CONFIG, projectConfigPath]) {
+	const globalPath = overrides.globalConfigPath === undefined ? globalConfigPath() : overrides.globalConfigPath;
+	for (const p of [globalPath, projectConfigPath]) {
 		if (!p || !existsSync(p)) continue;
 		try {
 			const o = JSON.parse(readFileSync(p, "utf8")) as {
@@ -195,6 +216,7 @@ function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | nul
 					allowDomains?: unknown;
 					denyPorts?: unknown;
 					allowLoopbackPorts?: unknown;
+					allowUnixSockets?: unknown;
 				};
 				filesystem?: Record<string, unknown>;
 				envDeny?: unknown;
@@ -212,6 +234,8 @@ function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | nul
 				cfg.network.denyPorts = portList(o.network.denyPorts) ?? cfg.network.denyPorts;
 				cfg.network.allowLoopbackPorts =
 					portList(o.network.allowLoopbackPorts) ?? cfg.network.allowLoopbackPorts;
+				cfg.network.allowUnixSockets =
+					stringList(o.network.allowUnixSockets) ?? cfg.network.allowUnixSockets;
 			}
 			if (o.filesystem && typeof o.filesystem === "object") {
 				const denyRead = stringList(o.filesystem.denyRead);
@@ -230,6 +254,41 @@ function loadConfig(cwd: string): { cfg: Config; projectConfigPath: string | nul
 		}
 	}
 	return { cfg, projectConfigPath };
+}
+
+export interface SandboxPolicyInputs {
+	cwd: string;
+	agentDir: string;
+	profileDir: string;
+	projectConfigPath: string | null;
+	proxyUrl?: string;
+}
+
+/** Pure config -> policy mapping shared by the extension and the policy tests. */
+export function buildSandboxPolicy(cfg: Config, inputs: SandboxPolicyInputs): SandboxPolicy {
+	const ports = new Set(cfg.network.allowLoopbackPorts);
+	if (inputs.proxyUrl) {
+		try {
+			const port = Number(new URL(inputs.proxyUrl).port);
+			if (Number.isInteger(port) && port > 0) ports.add(port);
+		} catch {
+			// proxy URL is always http://127.0.0.1:<port>; ignore parse failure
+		}
+	}
+	return {
+		cwd: inputs.cwd,
+		agentDir: inputs.agentDir,
+		profileDir: inputs.profileDir,
+		tmpdir: realPath(tmpdir()),
+		allowWriteAll: cfg.filesystem.allowWriteAll,
+		allowWrite: cfg.filesystem.allowWrite,
+		denyWrite: cfg.filesystem.denyWrite,
+		denyRead: cfg.filesystem.denyRead,
+		guardPaths: guardPaths(inputs.profileDir, inputs.projectConfigPath, inputs.agentDir),
+		denyPorts: cfg.network.denyPorts,
+		allowLoopbackPorts: [...ports].sort((a, b) => a - b),
+		allowUnixSockets: [...cfg.network.allowUnixSockets],
+	};
 }
 
 /** Kernel variants a mode may need: ask/proxy fall back to a direct-network variant for `!` commands. */
@@ -442,30 +501,13 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	function buildPolicy(dir: string): SandboxPolicy {
-		return {
+		return buildSandboxPolicy(cfg, {
 			cwd,
 			agentDir: getAgentDir(),
 			profileDir: dir,
-			tmpdir: realPath(tmpdir()),
-			allowWriteAll: cfg.filesystem.allowWriteAll,
-			allowWrite: cfg.filesystem.allowWrite,
-			denyWrite: cfg.filesystem.denyWrite,
-			denyRead: cfg.filesystem.denyRead,
-			guardPaths: guardPaths(dir, projectConfigPath),
-			denyPorts: cfg.network.denyPorts,
-			allowLoopbackPorts: (() => {
-				const ports = new Set(cfg.network.allowLoopbackPorts);
-				if (proxy) {
-					try {
-						const port = Number(new URL(proxy.url).port);
-						if (Number.isInteger(port) && port > 0) ports.add(port);
-					} catch {
-						// proxy URL is always http://127.0.0.1:<port>; ignore parse failure
-					}
-				}
-				return [...ports].sort((a, b) => a - b);
-			})(),
-		};
+			projectConfigPath,
+			proxyUrl: proxy?.url,
+		});
 	}
 
 	function addPolicyWarnings(): void {

@@ -53,8 +53,10 @@ forces native Git Bash; `SOCIUS_WSL_DISTRO` selects the distro.
 Before pi starts, `role.sh` runs `prepare-worktree-sandbox.py <workdir> <role>`, generating gitignored
 `.pi/local-sandbox.json` for every role (architect on main, implementer/auditor/cleaner in their worktree):
 `requireKernelSandbox: true`, `network.mode: "proxy"`, provider hosts derived from main's `.env`
-(`*_BASE_URL`) plus `PI_SANDBOX_ALLOW_HOSTS`, and an explicit loopback allowlist (2375/7687/7474/7688 plus
-`PI_SANDBOX_LOOPBACK_PORTS`). Headless roles have no UI, so `ask`/`proxy` requests that cannot be approved
+(`*_BASE_URL`) plus `PI_SANDBOX_ALLOW_HOSTS`, an explicit loopback allowlist (7687/7474/7688 plus
+`PI_SANDBOX_LOOPBACK_PORTS`), and a Unix-domain socket allowlist (Docker Desktop's resolved socket on
+macOS plus `PI_SANDBOX_ALLOW_UNIX_SOCKETS`) so Seatbelt can reach the Docker socket directly. Headless
+roles have no UI, so `ask`/`proxy` requests that cannot be approved
 fail closed; `proxy` is used because it allows pre-approved HTTP(S) provider hosts and routes unknown
 destinations through the architect approval queue instead of asking per shell command. `ask` is only for
 interactive debugging (`pi --network-mode ask`), not autonomous role runs.
@@ -415,7 +417,8 @@ make test-prompts                          # prompt templates vs role.sh/run-rol
 make test-sandbox                          # npx tsx: sandbox policy/proxy + gate-watch/role-notify tests
 ```
 
-`preflight` checks the runtime, Docker relay, uncommitted state files, recorded worktree, whether the
+`preflight` checks the runtime, the Docker endpoint (named pipe, Unix socket or explicit TCP),
+uncommitted state files, recorded worktree, whether the
 worktree contains `main`, whether its `.pi`/`.vscode`/`automation` match `main`, and `make audit`. With
 `--autonomy` it also enforces the headless workflow prerequisites (node, complete extension files, no
 duplicate user-level sandbox, kernel sandbox availability/WSL2 on Windows, pending approvals).
@@ -466,7 +469,7 @@ Rules that follow:
 
 **Recommended sandbox exception (host-side policy).** A repo run needs **one** outbound destination:
 `api.deepseek.com:443`, `CONNECT` only. Nothing else leaves the machine — Neo4j is
-`bolt://localhost:7687`, the Docker relay is `127.0.0.1:2375`, and the `uv` cache is local and works
+`bolt://localhost:7687`, Docker is the host's local Unix socket (no TCP relay), and the `uv` cache is local and works
 `--offline` (0.25 s for all 44 packages), so `pypi.org`/`github.com` never need to be reachable during a
 run. Allowlisting that single host removes the unattended-approval failure above without widening the
 rest of the sandbox. Two things to weigh before doing it: it also removes the human gate on provider
@@ -579,13 +582,15 @@ cd .worktrees/x2-s2-contract
 - Never run two live benchmark/provider runs against the same Neo4j database at once.
 - `.runtime` is symlinked by the script when present.
 - Docker is shared through the host daemon. `automation/workflow/role.sh` defaults `DOCKER_HOST` to the Docker
-  Desktop named pipe on native Windows, `unix:///var/run/docker.sock` inside WSL2 when present, and
-  `tcp://localhost:2375` elsewhere (start `python3 tools/docker_tcp_relay.py` on the host first).
-  **Inside WSL2, enable Docker Desktop → Settings → Resources → WSL integration for the distro** —
-  that integration is what provides `/var/run/docker.sock`. The Windows named pipe and the Windows
-  host's loopback are not reachable from the distro, so those values are not forwarded; a remote
-  `DOCKER_HOST` is. Each role/subagent still gets isolated Neo4j containers or databases; it does not
-  get its own Docker daemon.
+  Desktop named pipe on native Windows, `unix:///var/run/docker.sock` inside WSL2 when present, and on
+  macOS to `unix://<resolved socket>` (`DOCKER_SOCKET`, then a `unix://` `docker context inspect`
+  endpoint, then `~/.docker/run/docker.sock`). The generated worktree policy puts that resolved socket
+  in `network.allowUnixSockets`, which the macOS Seatbelt profile allows by exact path; there is no TCP
+  relay process and no unauthenticated loopback Docker API. **Inside WSL2, enable Docker Desktop →
+  Settings → Resources → WSL integration for the distro** — that integration is what provides
+  `/var/run/docker.sock`. The Windows named pipe and the Windows host's loopback are not reachable
+  from the distro, so those values are not forwarded; a remote `DOCKER_HOST` is. Each role/subagent
+  still gets isolated Neo4j containers or databases; it does not get its own Docker daemon.
 - The launcher sources `automation/runtime/use-runtime.sh`, so roles and subagents use the bundled `uv`/Python.
   `uv run` creates a `.venv` inside each worktree from the shared uv cache; that is expected. Do not
   share the main `.venv` or install into system Python.

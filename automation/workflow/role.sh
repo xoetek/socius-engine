@@ -321,9 +321,9 @@ export PI_ROLE="$role"
 export PI_GATE_ROOT="$workdir"
 export PI_CONTRACT_ROOT="$contract_root"
 # All roles share the host Docker daemon; isolation comes from separate containers/databases.
-# macOS reaches it through the TCP relay (Seatbelt blocks the Unix socket); native Windows
-# uses Docker Desktop's named pipe; WSL2 prefers the Docker Desktop/WSL Unix socket.
-# An explicit DOCKER_HOST always wins.
+# macOS defaults to Docker Desktop's real Unix socket (allowlisted through Seatbelt); native
+# Windows uses Docker Desktop's named pipe; WSL2 defaults to the Docker Desktop/WSL Unix
+# socket. An explicit DOCKER_HOST always wins.
 export DOCKER_HOST="${DOCKER_HOST:-$(default_docker_host)}"
 model="${PI_ROLE_MODEL:-deepseek/deepseek-flash}"
 args=(

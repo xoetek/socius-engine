@@ -9,7 +9,7 @@ One page for "where does this live and is it source, tooling, or generated state
 | Product tests | `tests/` | pytest suite (`unit`, `contract`, `integration`, `concurrency`, `e2e`) | no |
 | Benchmark code | `benchmarks/harness/` | benchmark/evidence/external-pilot scripts and metrics helpers | no |
 | Benchmark artifacts | `benchmarks/results/`, `benchmarks/evidence/`, `benchmarks/scale.json` | tracked results, traces and stamps cited by the thesis | mostly generated, tracked |
-| Deterministic repo tools | `tools/` | `audit_repo.py`, `docker_tcp_relay.py`, `pages_to_docx.py`, `watch_trace.py` | no |
+| Deterministic repo tools | `tools/` | `audit_repo.py`, `pages_to_docx.py`, `watch_trace.py` | no |
 | Agent/workflow automation | `automation/workflow/` | `role.sh`, `run-role.sh`, `gate-loop.sh`, `gate-supervisor.mjs`, `gate-state.mjs`, `approvals.mjs`, `notify.mjs`, `gate-root.sh`, `merge-gate.sh`, `preflight.sh`, `worktree.sh`, `check-role-scope.sh`, `_common.sh` | no |
 | Workflow runtime setup | `automation/runtime/` | `use-runtime.sh`, `build-notifier-app.sh` | no |
 | Workflow tests | `automation/tests/` | `test-workflow.sh` (throwaway-repo conductor test) | no |
