@@ -115,6 +115,18 @@ def _demoworld() -> dict[str, Any]:
     return json.loads(WORLD.read_text(encoding="utf-8"))
 
 
+def _legacy_world() -> dict[str, Any]:
+    """The pre-D23 fixture: no settlement link and no coin.
+
+    The D25 table and the D25 claim/effect test describe the world the D16-D21 arms actually ran
+    against, so they must keep using it; D23 changes the fixture, not the meaning of those records.
+    """
+    world = _demoworld()
+    world["edges"] = [edge for edge in world["edges"] if edge.get("type") != "DEPENDS_ON"]
+    world["items"] = [item for item in world["items"] if item["key"] != "i_mieszec"]
+    return world
+
+
 def _stored_traces() -> dict[str, Path]:
     """The contract arms whose traces this tree can reach (empty in a bare CI checkout)."""
     found, _missing = resolve_traces(default_roots())
@@ -465,7 +477,7 @@ def _d21_like_trace() -> list[TickReport]:
 def test_outcome_separates_the_claim_from_the_verified_effect():
     """A6: a COMPLETE_TASK turn is a claim; the committed transition decides the outcome."""
     effects = scenario_effects(
-        _demoworld(), intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
+        _legacy_world(), intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
     )
     outcome = outcome_from_reports(_d21_like_trace(), effects=effects)
 
@@ -601,7 +613,20 @@ def test_scenario_descriptor_matches_the_tracked_fixture():
     assert DEMO_INTENDED_FACT in effects["facts"]
     assert effects["tasks"] == {task["key"]: task.get("status", "open") for task in world["tasks"]}
     assert effects["items"] == {item["key"]: item.get("owner") for item in world["items"]}
-    assert len(effects["items"]) == 2
+    assert len(effects["items"]) == 3
+    # D23: the debt is linked to the task it closes, and the world states the payment's value.
+    settlement = effects["settlement"]
+    assert settlement["debts"] == [
+        {
+            "fact_key": DEMO_INTENDED_FACT,
+            "debtor": "barris",
+            "creditor": "kael",
+            "amount": 20,
+            "task_key": DEMO_INTENDED_TASK,
+        }
+    ]
+    assert settlement["item_values"]["i_mieszec"] == 20
+    assert settlement["locations"]["barris"] == "karczma"
 
 
 def test_outcome_without_a_descriptor_never_invents_a_zero():
@@ -611,6 +636,45 @@ def test_outcome_without_a_descriptor_never_invents_a_zero():
     assert outcome["claims_completed_tasks"] == 1
     assert outcome["verified_task_closures"] is None
     assert outcome["verified_effect_changes"] is None
+
+
+def test_legacy_pre_d23_world_effects_and_outcome_are_byte_identical():
+    """A8/D30 regression: a pre-D23 world takes the legacy path, byte-for-byte.
+
+    The golden strings were captured from the pre-port main at 719bcb7 with the fixture stripped
+    back to the pre-D23 world (no ``DEPENDS_ON`` edge, no ``i_mieszec``): the settlement block must
+    not appear on that path and the D25 outcome dict must not gain or reorder a single key.
+    """
+    effects = scenario_effects(
+        _legacy_world(), intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
+    )
+    assert "settlement" not in effects
+    expected_effects = (
+        '{"facts": {"f_seed_barris_hides_knife": "active", "f_seed_barris_likes_kael": "active", '
+        '"f_seed_debt": "active", "f_seed_kael_likes_marta": "active", '
+        '"f_seed_marta_hides_letter": "active", "f_seed_work_barris": "active", '
+        '"f_seed_work_kael": "active", "f_seed_work_marta": "active"}, "intended_fact": '
+        '"f_seed_debt", "intended_task": "t_seed_debt", "items": {"i_list": "marta", "i_noz": '
+        '"barris"}, "tasks": {"t_seed_debt": "open", "t_seed_herbs": "open", "t_seed_roof": '
+        '"open"}}'
+    )
+    assert json.dumps(effects, sort_keys=True, ensure_ascii=False) == expected_effects
+
+    outcome = outcome_from_reports(_d21_like_trace(), effects=effects)
+    expected_outcome = (
+        '{"claims": [{"agent": "kael", "degraded": false, "tick": 61}], "claims_completed_tasks": '
+        '1, "claims_n": 2, "effects": {"intended_fact": "f_seed_debt", "intended_fact_mutated": '
+        'false, "intended_task": "t_seed_debt", "intended_task_closed": false, '
+        '"item_owner_changes": []}, "effects_available": true, "final_item_owners": {"i_list": '
+        '"marta", "i_noz": "barris"}, "final_task_status": {"t_seed_debt": "failed", '
+        '"t_seed_herbs": "open", "t_seed_roof": "open"}, "task_transitions": [{"agent": "kael", '
+        '"from": "open", "kind": "claim", "outcome": null, "task": "t_seed_debt", "tick": 14, '
+        '"to": "in_progress"}, {"agent": "kael", "from": "in_progress", "kind": "close", '
+        '"outcome": "PARTIAL", "task": "t_seed_debt", "tick": 61, "to": "failed"}], '
+        '"verified_effect_changes": 0, "verified_effect_changes_n": 4, "verified_task_closures": '
+        '0, "verified_task_closures_n": 3, "verified_task_failures": 1}'
+    )
+    assert json.dumps(outcome, sort_keys=True, ensure_ascii=False) == expected_outcome
 
 
 # --- A8: answerhood -------------------------------------------------------------
@@ -749,7 +813,7 @@ def test_tracked_table_is_reproducible_and_labels_indistinguishable():
     if not traces:
         pytest.skip("raw traces are gitignored; the tracked table is the artefact under test")
     assert set(traces) == set(DEFAULT_ARM_DIRS)
-    rebuilt = build_table(traces, world=_demoworld(), ticks_expected=80)
+    rebuilt = build_table(traces, world=_legacy_world(), ticks_expected=80)
     assert dumps(rebuilt) == DERIVED.read_text(encoding="utf-8")
 
 
@@ -795,7 +859,7 @@ def test_metrics_block_carries_the_new_instruments():
     metrics = metrics_from_reports(
         _d21_like_trace(),
         effects=scenario_effects(
-            _demoworld(), intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
+            _legacy_world(), intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
         ),
     )
     assert metrics["completed_tasks"] == 1

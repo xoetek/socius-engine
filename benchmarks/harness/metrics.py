@@ -347,10 +347,10 @@ class Utterance:
 
 
 def _strip_handle(handle: Any) -> str | None:
-    """``a:kael`` → ``kael``; a handle-less or non-string value passes through as ``None``."""
+    """``a:kael``/``i:i_noz``/``t:t_seed_debt`` → the key; mirrors the engine (D23-T3a)."""
     if not isinstance(handle, str) or not handle:
         return None
-    return handle[2:] if handle[:2] in ("a:", "l:") else handle
+    return handle[2:] if handle[:2] in ("a:", "l:", "i:", "t:") else handle
 
 
 def utterances_from_reports(reports: Sequence[TickReport]) -> list[Utterance]:
@@ -809,8 +809,13 @@ def scenario_effects(
     intended-effect keys are arguments rather than constants here; ``DEMO_INTENDED_TASK``/
     ``DEMO_INTENDED_FACT`` name the demo pair once, and ``tests/unit/test_d25_measurement.py`` checks
     the descriptor and the pair against ``world/demo_v1.json``.
+
+    D23 adds a ``settlement`` block **only when the fixture declares a task -> debt
+    ``DEPENDS_ON`` edge**. That is what makes a payment expressible and its closure verifiable; a
+    pre-D23 world (the D16/D20/D21/D25 arms) has no such edge, so its outcome block stays
+    byte-identical to what those gates recorded.
     """
-    return {
+    effects: dict[str, Any] = {
         "intended_task": intended_task,
         "intended_fact": intended_fact,
         "tasks": {
@@ -821,6 +826,43 @@ def scenario_effects(
             str(item["key"]): _strip_handle(item.get("owner")) for item in world.get("items", [])
         },
     }
+    depends: dict[str, list[str]] = {}
+    for edge in world.get("edges", []):
+        if str(edge.get("type")) != "DEPENDS_ON":
+            continue
+        depends.setdefault(str(edge.get("to")), []).append(str(edge.get("from")))
+    debts = [
+        {
+            "fact_key": str(fact["key"]),
+            "debtor": str(fact.get("subject")),
+            "creditor": str(fact.get("object")),
+            "amount": int(fact.get("amount") or 0),
+            # One link is the contract; a malformed world with several resolves to the lowest key,
+            # mirroring T11's ``ORDER BY t.key LIMIT 1`` instead of depending on fixture order.
+            "task_key": min(depends[str(fact["key"])]) if str(fact["key"]) in depends else None,
+        }
+        for fact in world.get("facts", [])
+        if fact.get("predicate") == "MA_DŁUG"
+    ]
+    if any(debt["task_key"] for debt in debts):
+        agent_keys = {str(agent["key"]) for agent in world.get("agents", [])}
+        effects["settlement"] = {
+            "debts": debts,
+            "item_values": {
+                str(item["key"]): int(item.get("value") or 0) for item in world.get("items", [])
+            },
+            "item_kinds": {
+                str(item["key"]): str(item.get("kind") or "") for item in world.get("items", [])
+            },
+            # Only agents have a location here; a Location -> Location containment edge must not
+            # become a GIVE recipient candidate.
+            "locations": {
+                str(edge.get("from")): str(edge.get("to"))
+                for edge in world.get("edges", [])
+                if str(edge.get("type")) == "LOCATED_IN" and str(edge.get("from")) in agent_keys
+            },
+        }
+    return effects
 
 
 def _committed_task_transition(action: Any) -> tuple[str, str] | None:
@@ -864,6 +906,13 @@ def outcome_from_reports(
     Every verified count carries ``n`` (tasks / facts / items examined), so a zero is interpretable
     as "examined and unchanged" rather than "not measured". Without a scenario descriptor the block
     still reports the claims and says ``effects_available: false``; it never invents a zero.
+
+    D23: when the descriptor declares a task -> debt ``DEPENDS_ON`` link, the replay also applies
+    the *settlement predicate* (the same ``socius_engine.domain.settlement`` functions the writer
+    evaluates in ``T11_settle_debt``). A successful ``GIVE`` of an owned item to a co-located
+    creditor therefore changes the item owner and, when the item's ``value`` covers the debt,
+    decrements the fact and closes the dependent task. A ``COMPLETE_TASK`` SUCCESS on an unsettled
+    debt is rejected rather than counted. Pre-D23 descriptors take the legacy path unchanged.
     """
     turns = [agent for report in reports for agent in getattr(report, "agents", ()) or ()]
     claims = sum(1 for turn in turns if getattr(turn, "action_type", None) == "COMPLETE_TASK")
@@ -877,8 +926,29 @@ def outcome_from_reports(
         for turn in getattr(report, "agents", ()) or ()
         if getattr(turn, "action_type", None) == "COMPLETE_TASK"
     ]
-
     scenario = effects or {}
+    if scenario.get("settlement"):
+        return _outcome_with_settlement(
+            reports,
+            scenario,
+            claims=claims,
+            claim_log=claim_log,
+            effects_available=effects is not None,
+        )
+    return _outcome_legacy(
+        reports, scenario, claims=claims, claim_log=claim_log, effects_available=effects is not None
+    )
+
+
+def _outcome_legacy(
+    reports: Sequence[TickReport],
+    scenario: Mapping[str, Any],
+    *,
+    claims: int,
+    claim_log: list[dict[str, Any]],
+    effects_available: bool,
+) -> dict[str, Any]:
+    """The D25 replay, byte-for-byte, for a world without a settlement link."""
     status: dict[str, str] = dict(scenario.get("tasks") or {})
     item_owners: dict[str, str | None] = dict(scenario.get("items") or {})
     transitions: list[dict[str, Any]] = []
@@ -916,23 +986,19 @@ def outcome_from_reports(
                     )
                 item_owners[item_key] = new_owner
 
-    effects_available = effects is not None
     closures = [t for t in transitions if t["to"] in CLOSED_TASK_STATUSES]
     failures = [t for t in transitions if t["to"] in FAILED_TASK_STATUSES]
     intended_task = scenario.get("intended_task")
     intended_fact = scenario.get("intended_fact")
-    # No committed action kind targets facts: the gatekeeper maps no action to a fact write (T3 is
-    # only reachable from the memory path, which the turn path does not commit). So the intended
-    # fact changes only through a write path that does not exist here; a fact the descriptor does
-    # not know is *not measured*, never a zero.
     fact_known = bool(intended_fact) and intended_fact in dict(scenario.get("facts") or {})
     task_closed = bool(intended_task) and status.get(str(intended_task)) in CLOSED_TASK_STATUSES
     examined_n = (1 if fact_known else 0) + (1 if intended_task else 0) + len(item_owners)
-
     return {
         "effects_available": effects_available,
         "claims_completed_tasks": claims,
-        "claims_n": len(turns),
+        "claims_n": len(
+            [turn for report in reports for turn in getattr(report, "agents", ()) or ()]
+        ),
         "verified_task_closures": len(closures) if effects_available else None,
         "verified_task_closures_n": len(status) if effects_available else 0,
         "verified_task_failures": len(failures) if effects_available else None,
@@ -952,6 +1018,271 @@ def outcome_from_reports(
         "final_item_owners": dict(sorted(item_owners.items())),
         "claims": claim_log,
     }
+
+
+def _co_located(locations: Mapping[str, str], agent: str) -> list[str]:
+    """Agents sharing ``agent``'s location in the replayed state (D23 recipient resolution)."""
+    location = locations.get(agent)
+    if location is None:
+        return []
+    return sorted(key for key, value in locations.items() if value == location and key != agent)
+
+
+def _outcome_with_settlement(
+    reports: Sequence[TickReport],
+    scenario: Mapping[str, Any],
+    *,
+    claims: int,
+    claim_log: list[dict[str, Any]],
+    effects_available: bool,
+) -> dict[str, Any]:
+    """D23 replay: commands plus the pure settlement predicate, no database.
+
+    The replay starts from the fixture's tasks, item owners, item values, agent locations and debt
+    amounts (the ``settlement`` block of the descriptor). Every committed command is applied in
+    tick order; a ``GIVE`` resolves its recipient with the *same* helper the gatekeeper uses, and a
+    debt payment uses the *same* arithmetic as ``T11_settle_debt``. Nothing is read from a model
+    claim, the wall clock or a random source.
+
+    The trace order is the **serial** turn order (``ab_external.py`` / ``socius run``), where each
+    turn's snapshot includes earlier same-tick commits. A batched scale/evidence run snapshots the
+    whole tick before any turn, so a same-tick ``MOVE_TO`` followed by a ``GIVE`` could name a
+    different recipient there; no settlement arm uses the batched path.
+    """
+    from socius_engine.domain import can_transition
+    from socius_engine.domain.settlement import (
+        MONEY_ITEM_KIND,
+        SETTLEABLE_TASK_STATUSES,
+        Debt,
+        payment_for,
+        resolve_give_recipient,
+    )
+
+    settlement = scenario["settlement"]
+    debts = [
+        Debt(
+            fact_key=str(debt["fact_key"]),
+            debtor=str(debt["debtor"]),
+            creditor=str(debt["creditor"]),
+            amount=int(debt["amount"]),
+            task_key=debt.get("task_key"),
+        )
+        for debt in settlement.get("debts") or []
+    ]
+    item_values: dict[str, int] = {
+        str(key): int(value) for key, value in (settlement.get("item_values") or {}).items()
+    }
+    item_kinds: dict[str, str] = {
+        str(key): str(value) for key, value in (settlement.get("item_kinds") or {}).items()
+    }
+    locations: dict[str, str] = {
+        str(key): str(value) for key, value in (settlement.get("locations") or {}).items()
+    }
+    status: dict[str, str] = dict(scenario.get("tasks") or {})
+    item_owners: dict[str, str | None] = dict(scenario.get("items") or {})
+    transitions: list[dict[str, Any]] = []
+    owner_changes: list[dict[str, Any]] = []
+    rejected_claims: list[dict[str, Any]] = []
+    tasks_by_fact = {debt.task_key: debt.fact_key for debt in debts if debt.task_key}
+
+    for report in reports:
+        tick = int(getattr(report, "tick_id", 0))
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            agent = _strip_handle(getattr(command, "agent_id", None))
+            action_type = getattr(action, "type", None)
+            verb = getattr(action, "verb", None)
+            if action_type == "MOVE_TO":
+                target = _strip_handle(getattr(action, "target_location_id", None))
+                if agent and target:
+                    locations[agent] = target
+                continue
+            if action_type == "INTERACT_WITH" and verb == "GIVE":
+                item = _strip_handle(getattr(action, "target_object_id", None))
+                if not item or not agent or item_owners.get(item) != agent:
+                    continue
+                recipient = resolve_give_recipient(
+                    agent,
+                    _co_located(locations, agent),
+                    [debt.creditor for debt in debts if debt.debtor == agent and debt.amount > 0],
+                )
+                if recipient is None:
+                    continue
+                previous_owner = item_owners.get(item)
+                item_owners[item] = recipient
+                if previous_owner != recipient:
+                    owner_changes.append(
+                        {"tick": tick, "item": item, "from": previous_owner, "to": recipient}
+                    )
+                # Only money pays (T11's ``WHERE i.kind = 'treasure'``); a weapon moves ownership
+                # but cannot settle a debt.
+                if item_kinds.get(item) != MONEY_ITEM_KIND:
+                    continue
+                payment = payment_for(
+                    debts,
+                    debtor=agent,
+                    creditor=recipient,
+                    value=item_values.get(item, 0),
+                )
+                if payment is None:
+                    continue
+                # The engine consumes the item's value in the same commit, so a returned coin
+                # cannot pay the same debt twice.
+                item_values[item] = max(0, item_values.get(item, 0) - payment.paid)
+                debts = [
+                    Debt(
+                        fact_key=debt.fact_key,
+                        debtor=debt.debtor,
+                        creditor=debt.creditor,
+                        amount=(
+                            payment.amount_after
+                            if debt.fact_key == payment.debt.fact_key
+                            else debt.amount
+                        ),
+                        task_key=debt.task_key,
+                    )
+                    for debt in debts
+                ]
+                task_key = payment.debt.task_key
+                if payment.closed and task_key and status.get(task_key) in SETTLEABLE_TASK_STATUSES:
+                    previous = status.get(task_key, "unknown")
+                    status[task_key] = "done"
+                    transitions.append(
+                        {
+                            "tick": tick,
+                            "agent": agent,
+                            "task": task_key,
+                            "kind": "settle",
+                            "from": previous,
+                            "to": "done",
+                            "outcome": None,
+                        }
+                    )
+                continue
+            if action_type in {"BEGIN_TASK", "COMPLETE_TASK"}:
+                task_key = _strip_handle(getattr(action, "task_id", None))
+                if not task_key:
+                    continue
+                if task_key not in status:
+                    rejected_claims.append(
+                        {"tick": tick, "agent": agent, "task": task_key, "reason": "unknown_task"}
+                    )
+                    continue
+                transition = _committed_task_transition(action)
+                if transition is None:
+                    continue
+                kind, new_status = transition
+                previous = status[task_key]
+                # The engine's SemanticValidator rejects every illegal FSM transition before the
+                # write; the trace replay must not invent one that never committed.
+                if not can_transition(previous, new_status):
+                    rejected_claims.append(
+                        {
+                            "tick": tick,
+                            "agent": agent,
+                            "task": task_key,
+                            "reason": "illegal_transition",
+                        }
+                    )
+                    continue
+                if action_type == "COMPLETE_TASK" and getattr(action, "outcome", None) == "SUCCESS":
+                    fact_key = tasks_by_fact.get(task_key)
+                    unsettled = [
+                        debt for debt in debts if debt.fact_key == fact_key and debt.amount > 0
+                    ]
+                    if unsettled:
+                        # T12/T5 reject this in the committed graph; it is a claim, not a closure.
+                        rejected_claims.append(
+                            {
+                                "tick": tick,
+                                "agent": agent,
+                                "task": task_key,
+                                "reason": "unsettled_dependency",
+                            }
+                        )
+                        continue
+                status[task_key] = new_status
+                transitions.append(
+                    {
+                        "tick": tick,
+                        "agent": agent,
+                        "task": task_key,
+                        "kind": kind,
+                        "from": previous,
+                        "to": new_status,
+                        "outcome": getattr(action, "outcome", None),
+                    }
+                )
+                continue
+            owner = _committed_item_owner(action, agent)
+            if owner is not None and owner[0] in item_owners:
+                item_key, new_owner = owner
+                previous_owner = item_owners.get(item_key)
+                if previous_owner != new_owner:
+                    owner_changes.append(
+                        {"tick": tick, "item": item_key, "from": previous_owner, "to": new_owner}
+                    )
+                item_owners[item_key] = new_owner
+
+    closures = [t for t in transitions if t["to"] in CLOSED_TASK_STATUSES]
+    failures = [t for t in transitions if t["to"] in FAILED_TASK_STATUSES]
+    intended_task = scenario.get("intended_task")
+    intended_fact = scenario.get("intended_fact")
+    fact_known = bool(intended_fact) and intended_fact in dict(scenario.get("facts") or {})
+    initial_amount = next(
+        (debt.amount for debt in _initial_debts(scenario) if debt.fact_key == intended_fact), None
+    )
+    current_amount = next((debt.amount for debt in debts if debt.fact_key == intended_fact), None)
+    fact_mutated = (
+        initial_amount is not None
+        and current_amount is not None
+        and current_amount != initial_amount
+    )
+    task_closed = bool(intended_task) and status.get(str(intended_task)) in CLOSED_TASK_STATUSES
+    examined_n = (1 if fact_known else 0) + (1 if intended_task else 0) + len(item_owners)
+    return {
+        "effects_available": effects_available,
+        "claims_completed_tasks": claims,
+        "claims_n": len(
+            [turn for report in reports for turn in getattr(report, "agents", ()) or ()]
+        ),
+        "verified_task_closures": len(closures) if effects_available else None,
+        "verified_task_closures_n": len(status) if effects_available else 0,
+        "verified_task_failures": len(failures) if effects_available else None,
+        "verified_effect_changes": (int(task_closed) + len(owner_changes) + int(fact_mutated))
+        if effects_available
+        else None,
+        "verified_effect_changes_n": examined_n if effects_available else 0,
+        "effects": {
+            "intended_fact": intended_fact,
+            "intended_fact_mutated": fact_mutated if fact_known else None,
+            "intended_task": intended_task,
+            "intended_task_closed": task_closed if intended_task else None,
+            "item_owner_changes": owner_changes,
+            "debt_amounts": dict(sorted((debt.fact_key, debt.amount) for debt in debts)),
+            "rejected_task_claims": rejected_claims,
+        },
+        "task_transitions": transitions,
+        "final_task_status": dict(sorted(status.items())),
+        "final_item_owners": dict(sorted(item_owners.items())),
+        "claims": claim_log,
+    }
+
+
+def _initial_debts(scenario: Mapping[str, Any]) -> list[Any]:
+    """Fixture-time debts (used only to decide whether the intended fact changed)."""
+    from socius_engine.domain.settlement import Debt
+
+    return [
+        Debt(
+            fact_key=str(debt["fact_key"]),
+            debtor=str(debt["debtor"]),
+            creditor=str(debt["creditor"]),
+            amount=int(debt["amount"]),
+            task_key=debt.get("task_key"),
+        )
+        for debt in (scenario.get("settlement") or {}).get("debts") or []
+    ]
 
 
 def _repair_outcomes(turns: Sequence[Any]) -> dict[str, dict[str, int]]:

@@ -1,4 +1,7 @@
 // T5 update_task — versioned SET, UPDATES Event (A §1.6).
+// D23-T2: the settlement predicate for a SUCCESS closure is a separate read-only guard
+// (`T12_task_settled_guard`) applied by the writer before this template, so a stale version here
+// is still E_STALE_SNAPSHOT (not misclassified as an illegal transition).
 MATCH (t:Entity:Task {key: $task_key})
 SET t.version = t.version + 1
 WITH t

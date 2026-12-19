@@ -12,7 +12,15 @@ from typing import Any
 
 from neo4j import AsyncDriver, AsyncSession
 
-from ..domain import Conflict, ErrorCode, ValidatedAction, ValidatedTurn, WriteOutcome, uuid7
+from ..domain import (
+    Conflict,
+    ConflictPolicy,
+    ErrorCode,
+    ValidatedAction,
+    ValidatedTurn,
+    WriteOutcome,
+    uuid7,
+)
 from ..simulation import monotonic_ms
 from .queries import write_query
 
@@ -28,14 +36,33 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "assert_fact": "T3_assert_fact",
     "task_claim": "T6_task_claim",
     "item_claim": "T7_item_claim",
+    "transfer_item": "T10_transfer_item",
+    "settle_debt": "T11_settle_debt",
     "change_relation": "T8_change_relation",
 }
 
 # Kinds whose template carries an optimistic version guard (empty result => Conflict).
-_VERSION_GUARDED = {"move", "speak", "update_task", "idle", "reflect", "task_claim", "item_claim"}
+_VERSION_GUARDED = {
+    "move",
+    "speak",
+    "update_task",
+    "idle",
+    "reflect",
+    "task_claim",
+    "item_claim",
+    "transfer_item",
+}
 
 # Kinds that take a per-agent lease (agent-scoped writes).
-_LEASE_GUARDED = {"move", "speak", "idle", "reflect", "assert_fact", "change_relation"}
+_LEASE_GUARDED = {
+    "move",
+    "speak",
+    "idle",
+    "reflect",
+    "assert_fact",
+    "change_relation",
+    "transfer_item",
+}
 
 _GUARD_BY_KIND = {
     "move": ("Agent", "agent"),
@@ -45,6 +72,7 @@ _GUARD_BY_KIND = {
     "reflect": ("Agent", "agent"),
     "task_claim": ("Task", "task_key"),
     "item_claim": ("Item", "item_key"),
+    "transfer_item": ("Item", "item_key"),
 }
 
 
@@ -183,6 +211,19 @@ class Writer:
                 f"write template for action {action.kind!r} lands in M3 (claim/append subset only)"
             )
         params = self._params(turn, action, idx)
+        # D23-T2: a SUCCESS closure is allowed only when the debt it depends on is settled. The
+        # guard is a separate read in the same transaction, so a stale task version below still
+        # surfaces as E_STALE_SNAPSHOT rather than being misclassified as an illegal transition.
+        if action.kind == "update_task" and action.params.get("requires_settled"):
+            guard = await tx.run(
+                write_query("T12_task_settled_guard"), task_key=action.params.get("task_key")
+            )
+            if await guard.single() is not None:
+                raise Conflict(
+                    "task closure requires a settled dependency",
+                    code=ErrorCode.E_TASK_ILLEGAL_TRANSITION,
+                    policy=ConflictPolicy.REJECT,
+                )
         result = await tx.run(write_query(template_name), **params)
         found = False
         async for _ in result:
@@ -221,6 +262,8 @@ class Writer:
             "to_key",
         ):
             params.setdefault(optional, None)
+        # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
+        params.setdefault("requires_settled", False)
 
         label, key_field = _GUARD_BY_KIND.get(action.kind, (None, None))
         if label is not None and key_field is not None:

@@ -29,6 +29,7 @@ WriteActionKind = Literal[
     "update_task",
     "create_task",
     "transfer_item",
+    "settle_debt",
     "task_claim",
     "item_claim",
     "change_relation",
