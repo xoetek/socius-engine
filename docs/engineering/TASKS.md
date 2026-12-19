@@ -4,94 +4,128 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29. **D29** (Round 56, merged `da80ce7`; cleanup-D29 in progress) — Windows path test + gate-watch seen-marking/busy coalescing; post-merge CI run id pending (A7). Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: cleanup-D29 — docs/dead-code cleanup of D29.** **Next gate (owner decision 2026-12-19): D31 — Docker access without the TCP relay**, queued in `BACKLOG.md` ahead of D30. **D29 round labels:** `D29-R1`, `D29-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`) — CI Python 3.11 pin, script modes, extension-test deps, first notification dedupe; post-merge CI was 9/10, Windows `workflow-scripts` failure queued as D29; **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — Windows `expand` path test + gate-watch seen-marking/busy coalescing; A7 post-merge CI run id still unrecorded. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D31 — Docker daemon access without the TCP relay (macOS Seatbelt).** **D31 round labels:** `D31-R1`, `D31-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. D30 (D23 agency capability) stays queued in `BACKLOG.md` behind D31.
 
-Gate: cleanup-D29
-Worktree: .worktrees/chore-d29
-Branch: chore/d29
+Gate: D31
+Worktree: .worktrees/d31-docker-socket
+Branch: feature/d31-docker-socket
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d29 (CLEANUP_ANSWERS.md, AUDIT_REPORT.md, TECH_DEBT.md)
-Lifecycle: cleanup-audit
-Baseline: none — CI-test/notification-tooling-only gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 and D31 are queued in `BACKLOG.md`.
+Evidence root: .worktrees/d31-docker-socket (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
+Lifecycle: implementing
+Baseline: none — sandbox-tooling gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 is queued in `BACKLOG.md`.
 
 ---
 
-# D29 (active) — CI Windows green + gate-watch delivery hardening
+# D31 (active) — Docker daemon access without the TCP relay (macOS Seatbelt)
 
-Two follow-ups discovered during D28: one remaining red CI job on `main`, and the residual
-“duplicate-feel” gate-watch injection the human owner pointed out (D28 fixed historical replay on
-gate rename and OS-notification duplicates, not busy-time follow-up delivery).
+Human-owner decision 2026-12-19 (at the D29 merge boundary): the relay workaround is the next gate.
+Goal: a sandboxed role on macOS reaches Docker Desktop's real Unix socket through the Seatbelt policy,
+with no relay process running and no unauthenticated Docker TCP API on loopback.
 
-## Where this gate starts (measured at D28 merge `96f0d29`, run `50480439778`)
+## Where this gate starts (read from the tree)
 
-1. **Windows `workflow-scripts` is red.** 9 of 10 jobs pass (`unit`, `integration`, `concurrency`,
-   `lint`, `typecheck`, `shellcheck`, `audit`, `workflow-scripts` ubuntu + macos). The Windows job now
-   reaches `npx --yes tsx automation/tests/test-sandbox.ts` (it previously died earlier on the missing
-   `typebox`) and fails at `automation/tests/test-sandbox.ts:176`:
+1. `tools/docker_tcp_relay.py:1-9` — Docker Desktop 4.x removed the “expose on
+   `tcp://localhost:2375`” checkbox; the daemon socket is `~/.docker/run/docker.sock`. The relay binds
+   `127.0.0.1:2375` and forwards to that socket; it must be started by hand on the host and kept
+   running.
+2. `.pi/extensions/local-sandbox/lib/backends/seatbelt.ts:66-84` — `buildSeatbeltProfile()` in
+   `proxy` mode emits `(deny network*)` and then only
+   `(allow network-outbound (remote tcp "localhost:<port>"))` per `policy.allowLoopbackPorts`. A
+   Unix-domain socket `connect()` is `network-outbound` too, so Seatbelt denies it — that is the whole
+   reason the relay exists.
+3. `automation/workflow/prepare-worktree-sandbox.py:29,157-166,213` —
+   `DEFAULT_LOOPBACK_PORTS = [2375, 7687, 7474, 7688]` becomes `network.allowLoopbackPorts` in the
+   generated `.pi/local-sandbox.json`; `.pi/extensions/local-sandbox/index.ts:95,126,197,213-214,456-460`
+   parses it and adds the proxy port; `.pi/extensions/local-sandbox/lib/backends/types.ts:17-35` is
+   `SandboxPolicy`. `automation/workflow/sandbox-config.mjs:111` writes the same field for the
+   user-level config.
+4. `automation/workflow/_common.sh:277-289` `default_docker_host()` — Windows native
+   `npipe:////./pipe/docker_engine`, WSL2 `unix:///var/run/docker.sock` when present, **else**
+   `tcp://localhost:2375`. `automation/workflow/role.sh:323-326` exports
+   `DOCKER_HOST=${DOCKER_HOST:-$(default_docker_host)}`; `automation/workflow/preflight.sh:65-95`
+   probes the endpoint and lines 72-75 say the relay is a macOS workaround (“no relay required” on
+   Windows).
+5. Measured cost of the workaround: roles blocked whenever the manual daemon is not running
+   (`AUDIT_ANSWERS.md:1198-1201`, `:2738`; D29 audit Round 56 again found the relay down), and a fixed
+   unauthenticated root-equivalent Docker API on `127.0.0.1:2375` reachable by every local process for
+   as long as the relay runs (the real socket is owner-only — `srwxr-xr-x` on the owner's macOS host).
+6. `docs/engineering/WORKFLOW.md:582-589` documents the relay as the macOS default;
+   `docs/REPO_MAP.md:12` lists `tools/docker_tcp_relay.py`.
 
-   ```text
-   assert.equal(expand("sub/file", "/tmp/base"), join("/tmp/base", "sub/file"));
-   actual:   'D:\\tmp\\base\\sub\\file'
-   expected: '\\tmp\\base\\sub\\file'
-   ```
+## D31-T1. Probe first: prove the Seatbelt Unix-socket allow rule (macOS)
 
-   `expand()` (`expandPosixOnWindows` applies to `p` but not a POSIX-flavoured `cwd`; then
-   `resolvePath(cwd, p)`) resolves relative to the current drive, while the test used POSIX `join` on
-   Windows. The assertion is pre-existing; it is now reachable. Fix the test and/or the `expand()`
-   semantics to match the documented rules in `.pi/extensions/local-sandbox/lib/policy.ts`
-   (POSIX-flavoured config paths map onto native Windows paths; relative paths resolve from `cwd`),
-   and cover both win32 and posix expectations in `test-sandbox.ts`.
+The architect could not verify the SBPL syntax from a pi session: a nested `sandbox-exec` fails with
+`sandbox_apply: Operation not permitted`, and a Unix-socket `bind` from the sandboxed shell fails with
+`EPERM` (measured 2026-12-19). Do not write product policy on an unverified operator.
 
-2. **Gate-watch still delivers already-handled events after the turn (TD-020).**
-   `gate-watch.ts` sends a follow-up (or `triggerTurn` message) for every attention event fresh in the
-   event file. When the architect handles a burst through `gate_control status/resume` (observed in
-   D28: `audit_verdict` at 11:06:46, `approval_needed` at 11:06:47, answered; `merge_ready` at
-   11:06:57 after the architect resumed the loop), the queued messages still arrive after the turn —
-   looking like duplicates/replays of a state already reported. D28's target-change baseline fixed
-   historical replay on gate rename only.
+Deliverable: a **committed** test in `automation/tests/test-sandbox.ts` that
+- builds the profile through `buildSeatbeltProfile()` for an allowlisted socket path and asserts the
+  emitted rule text (pure function; runs everywhere);
+- on macOS, when `sandbox-exec` and a Unix socket can actually be used (i.e. not inside an outer
+  Seatbelt), starts a throwaway Unix-domain socket server under the temp dir, applies the generated
+  profile to a probe process, and asserts **both** the successful `connect()` to the allowlisted socket
+  **and** the denial of a second, non-allowlisted socket. `workflow-scripts (macos-latest)` in CI is the
+  kernel-level verifier;
+- when the apply cannot run (nested sandbox: `sandbox_apply: Operation not permitted` or `listen EPERM`),
+  it reports that as an explicit, named environment-blocked skip — never a silent pass.
 
-## D29-T1. Make the Windows workflow-scripts job green
+Record in `AUDIT_ANSWERS.md` which SBPL operator works on the owner's macOS version — modern
+`(allow network-outbound (remote unix-socket (path-literal "<path>")))` or the older
+`(allow network-outbound (literal "<path>"))` — with the probe command and its output.
 
-Fix the Windows path semantics/assertion above so `automation/tests/test-sandbox.ts` passes on
-ubuntu-latest, macos-latest and windows-latest. Prefer fixing the test to exercise the documented
-platform-neutral policy behaviour (and add a Windows-specific case for `expand("/tmp/...")`-style
-mapping), or fix `expand()` to map a POSIX-flavoured `cwd` consistently with `policy.ts`'s comment if
-the implementer judges that the right product semantics — state the choice in `AUDIT_ANSWERS.md`.
-Do not skip the test or weaken the job. Keep all existing steps in `.github/workflows/ci.yml`.
+## D31-T2. Policy field, config wiring and Seatbelt emission
 
-## D29-T2. Gate-watch delivery hardening: seen-marking and busy-time coalescing
+Add an explicit socket allowlist to the sandbox policy (suggested name `network.allowUnixSockets:
+string[]`, default `[]`; a Docker-specific field is acceptable if the implementer argues it is
+narrower, state the choice):
 
-In `.pi/extensions/gate-watch.ts`:
+- `SandboxPolicy` (`lib/backends/types.ts`) and the config parser (`index.ts`) with the same
+  `expand`/`realPath` treatment as the filesystem paths, so `~` and symlinks resolve once;
+- `buildSeatbeltProfile()` proxy branch emits the allow rule for exactly those paths, in addition to
+  the existing allowed TCP ports; `deny` mode still emits `(deny network*)` only; `allow` mode is
+  unchanged;
+- `automation/workflow/prepare-worktree-sandbox.py` emits the macOS Docker socket path (resolved, not
+  hardcoded — see T3) into the generated `.pi/local-sandbox.json`, plus an env override following the
+  `PI_SANDBOX_*` convention;
+- the bubblewrap backend's behaviour is unchanged (`--unshare-net` + the proxy Unix-socket relay).
 
-1. **Seen-marking on `gate_control` tool execution.** Whenever the `gate_control` tool runs (any
-   action: `status`, `events`, `start`, `resume`, `pause`, `stop` — especially `status`/`resume`),
-   mark the current events file length as seen and clear any buffered/pending attention events, so an
-   event the architect has already observed or acted on through the tool is never injected later as a
-   queued follow-up.
-2. **Coalesce/buffer while busy.** While the architect session is busy, buffer fresh attention events
-   instead of queueing one `pi.sendMessage` per poll; flush **at most one combined** injection when the
-   session becomes idle, dropping anything covered by the seen marker. Keep the existing
-   target-change baseline (no historical replay on gate rename/file change; reset only on truncation),
-   ordinary events silent, and non-architect roles not watching.
-3. The `gate_loop` events and `gate_control` tool behaviour stay unchanged.
+Fail-closed is binding: an empty allowlist must emit no socket rule, and a non-allowlisted socket must
+stay denied (A3/A5 below).
+
+## D31-T3. Host default `DOCKER_HOST` on macOS and the relay retirement
+
+- `_common.sh:default_docker_host()` returns `unix://<socket>` on macOS when `DOCKER_HOST` is unset,
+  resolving the socket in this order: `DOCKER_SOCKET` env → `docker context inspect` (if `docker` is on
+  PATH) → `~/.docker/run/docker.sock`; Windows npipe and WSL2 Unix-socket defaults stay exactly as
+  they are.
+- `preflight.sh` understands the `unix://` value (checks the socket exists instead of a TCP connect)
+  and keeps the Windows/WSL2 branches.
+- Retire the relay: remove `2375` from `DEFAULT_LOOPBACK_PORTS` and delete
+  `tools/docker_tcp_relay.py` (with the `WORKFLOW.md`/`REPO_MAP.md` references). If the implementer
+  judges a fallback is still needed for non-Docker-Desktop runtimes, stop and ask the architect before
+  keeping it — do not leave a silent manual daemon in the default path.
 
 ## Acceptance (binding)
 
 | # | Requirement | Evidence |
 |---|---|---|
-| A1 | Windows path test fixed; cross-platform suite green | `automation/tests/test-sandbox.ts` updated (including a win32/posix-appropriate assertion for `expand`/POSIX mapping); local `test-sandbox.ts` passes (using the cached `tsx` at `~/.npm/_npx/.../node_modules/tsx/dist/cli.mjs` if the registry is unreachable — record the exact command); no test skipped and no CI step removed |
-| A2 | Seen-marking on `gate_control` | test in `test-sandbox.ts`: an attention event appears while the session is busy, the architect handles it via `gate_control(status)`/`resume` during the turn, then when idle **no** follow-up message is injected for that event; a genuinely new event arriving after that is still injected once |
-| A3 | Busy-time coalescing | test: two attention events arriving while busy produce at most **one** combined injected message when idle (not one per event); ordinary events still stay silent; gate-rename/file-change baseline still prevents replay; truncation still resets |
-| A4 | Existing notification tests preserved | all D28 tests remain green (role-notify architect/conductor suppression, gate-loop one-notify-per-transition, gate-watch baseline/new-event/truncation); `bash automation/tests/test-workflow.sh` all cases pass |
-| A5 | Mechanical gate | `node automation/tests/test-prompt-consistency.mjs`, `bash automation/tests/test-workflow.sh`, `test-sandbox.ts`, `tsc -p automation/tests/tsconfig.types.json` (with pinned deps), `bash -n` on automation scripts, ruff check+format, mypy strict on the CI paths, pytest unit/contract/e2e + integration + concurrency under Python 3.11, `python3 tools/audit_repo.py` 0 fail |
-| A6 | Scope | only `.pi/extensions/gate-watch.ts`, `.pi/extensions/local-sandbox/lib/policy.ts` (if T1 requires it), `automation/tests/test-sandbox.ts` (and `test-workflow.sh` if needed), `docs/engineering/AUDIT_ANSWERS.md`; **no** `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, contract edits, CI step removal or warning-filter weakening; benchmark stamps remain valid without a re-stamp |
-| A7 | Post-merge CI verification | after the merge push, **all 10** GitHub Actions jobs on `main` (ubuntu/macos/windows `workflow-scripts` included) conclude success; the architect records the run id/URL in the merge record (any red job = remediation, not a pass) |
+| A1 | SBPL rule proven, not guessed | test in `automation/tests/test-sandbox.ts` asserting the emitted rule text, plus a macOS kernel-level probe (allowlisted socket connects; non-allowlisted socket denied) that runs for real in `workflow-scripts (macos-latest)`; the exact operator recorded in `AUDIT_ANSWERS.md` with command + output; a nested-sandbox skip is explicit and named, never a silent pass |
+| A2 | Policy field + config wiring | `SandboxPolicy` + parser + generated worktree policy carry the socket allowlist; a policy test asserts config → policy → profile for `~`-relative and symlinked paths |
+| A3 | Seatbelt emission is narrow | profile text for a policy with one allowed socket contains exactly one allow rule for that path; with an empty allowlist it contains none; `deny` mode still denies all network; `allow` mode unchanged; a test fails if the rule were widened (e.g. bug `(allow network-outbound (remote unix-socket))` without a path filter, or allow-all) |
+| A4 | macOS default `DOCKER_HOST` is the socket | `_common.sh` test (in `test-workflow.sh` or a policy test) covering macOS → `unix://<resolved socket>`, `DOCKER_SOCKET` override, Windows npipe and WSL2 `/var/run/docker.sock` unchanged; `preflight.sh` handles the `unix://` value |
+| A5 | Relay retired | `2375` gone from `DEFAULT_LOOPBACK_PORTS` (no profile allows `localhost:2375`); `tools/docker_tcp_relay.py` deleted (or an explicit architect-approved fallback); `WORKFLOW.md`/`REPO_MAP.md` updated to the socket path |
+| A6 | Scope | only `.pi/extensions/local-sandbox/**`, `automation/workflow/{_common.sh,role.sh,preflight.sh,prepare-worktree-sandbox.py,sandbox-config.mjs}`, `automation/tests/{test-sandbox.ts,test-workflow.sh}`, `tools/docker_tcp_relay.py`, `docs/REPO_MAP.md`, `docs/engineering/{WORKFLOW.md,AUDIT_ANSWERS.md}`, `README.md` status row; **no** `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, `TASKS.md`/`BACKLOG.md`, CI step removal or warning/shellcheck/ruff/mypy weakening; benchmark stamps remain valid without a re-stamp |
+| A7 | Mechanical gate | `node automation/tests/test-prompt-consistency.mjs`, `bash automation/tests/test-workflow.sh`, `test-sandbox.ts`, `bash -n` on automation scripts, ruff check+format, mypy strict, pytest unit/contract/e2e (Docker-dependent integration/concurrency only if a daemon/socket is reachable), `python3 tools/audit_repo.py` 0 fail |
+| A8 | Post-merge CI verification | after the merge push, **all 10** GitHub Actions jobs on `main` (ubuntu/macos/windows `workflow-scripts` included) conclude success; the architect records the run id/URL in the merge record (any red job = remediation, not a pass) |
 
-**BLOCKED, not FAIL, when:** the implementer environment cannot reach the npm registry for `tsx`/deps
-and no cached copy exists; record the exact limitation and continue with the cached/static checks — the
-CI run is the final verifier for A7.
+**BLOCKED, not FAIL, when:** the role sandbox cannot apply a nested Seatbelt profile or bind a Unix
+socket (`sandbox_apply: Operation not permitted`, `listen EPERM`); record the exact error and the
+committed probe, and let `workflow-scripts (macos-latest)` in CI be the kernel verifier. If the probe
+shows the SBPL operator is unsupported on the owner's macOS version, stop and report the output — the
+architect then chooses the documented fallback (a per-session ephemeral bridge inside the extension,
+mirroring `linux-netns-relay.mjs`, killing the manual fixed-port daemon) before more code is written.
 
-## Evidence format (binding for D29)
+## Evidence format (binding for D31)
 
 ```text
 claim
@@ -100,105 +134,33 @@ test name
 command + output
 ```
 
-Plus the failing Windows CI excerpt (run `50480439778`) and the busy-time notification reproduction
-notes (D28 audit handoff: approval_needed at 11:06:47 while busy; merge_ready at 11:06:57 after resume).
+Plus the probe output (SBPL rule + connect/deny result) and, for A3, the exact profile lines emitted
+before and after the change.
 
 ## Out of scope (explicit)
 
-- D23/D30 agency work, `feature/d23-settleable-debt`, TD-017 (`scripted.py:121` unpack/mypy defect),
-  TD-018 (worktree `.venv` provisioning/per-platform uv cache), TD-019 (`check-role-scope` main-side
-  contract false positive), D26 sampling probe.
-- No changes to workflow notification semantics beyond gate-watch seen-marking/coalescing and the
-  Windows path test/semantics; no CI job or test step removed; no `make audit`/shellcheck/ruff/mypy/
-  pytest-warnings weakening; no product behaviour change; no branch-protection changes.
+- D30 agency work, `feature/d23-settleable-debt`, D26 sampling probe, TD-017 (scripted.py unpack
+  defect), TD-018 (worktree `.venv`/uv cache), TD-019 (`check-role-scope` main-side false positive),
+  TD-022 (`gate-watch.ts:178` always-true condition), TD-023 (cleaner main-sync sandbox denyWrite).
+- No widening of the sandbox: the allow rule is per-path, loopback TCP stays as it is for
+  Neo4j/Browser/proxy, no domain or port allowlisted beyond today, no `allow` network mode by default.
+- No Windows npipe / WSL2 behaviour change beyond keeping the existing defaults green; no provider
+  calls, benchmark re-stamp, thesis or DOCX change.
 
 ## Definition of done
 
-A1–A7 hold; CI on `main` is **10/10 green** after the merge push; notification regression tests fail on
-the old behaviour; `make audit` 0 fail; the auditor's PASS is the only thing that closes D29.
-
-## D29 acceptance and merge record (architect, Round 56)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 56, audited commit
-`9bf884fec11ff2bb2d92ca8b885d17a0fca165d4`, branch tip
-`644827917326a3f0e524b1a962b4c8ac491e1cc5` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`. A1–A6 verified; A7 is the post-merge CI check. No remediation
-required. Environment-only gaps recorded per the gate's BLOCKED clause: npm registry denied (no `tsx`/
-`tsc` locally), Docker relay down for `tests/integration`/`tests/concurrency`, sandbox loopback bind
-`EPERM` for the full `test-sandbox.ts` (a temp copy excluding only environment-bound tests passed all
-15, including both new gate-watch tests).
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxup8pvc-8800`, approved by **human**,
-bound to `feature/d29-notify-ci@644827917326a3f0e524b1a962b4c8ac491e1cc5` ("Ok, add the relay change as
-next gate and merge current gate"); `merge-gate.sh --require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `da80ce7603c7663fbe5f7d8572c7257f70627f32`
-(`--no-ff` of `feature/d29-notify-ci` into `main`), pushed (`origin/main` `d217092..da80ce7`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d29-notify-ci^{tree}
-e5d5d78733ede86887af04ee91606b9bb1f976f0  (merge tree == audited branch tree)
-e5d5d78733ede86887af04ee91606b9bb1f976f0
-$ git diff --stat 9bf884f..da80ce7
-docs/engineering/AUDIT_REPORT.md | 214 +++++-----  (audit artefact only)
-$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
-17                                          (untouched)
-$ .venv/bin/python tools/audit_repo.py
-audit: 0 fail, 0 warn, 8 info
-```
-
-**What shipped.** `automation/tests/test-sandbox.ts` (Windows/posix `expand` assertions without POSIX
-`join` on Windows; new gate-watch seen-marking and busy-coalescing regression tests),
-`.pi/extensions/gate-watch.ts` (`markCurrentEventsSeen()` on every `gate_control` action;
-`pendingAttention` buffer flushed as at most one combined `triggerTurn` message when idle; target-change
-baseline and truncation reset preserved); `policy.ts` unchanged; `AUDIT_ANSWERS.md` evidence. No
-`src/**`, `tests/**`, `benchmarks/**`, `world/**`, thesis/DOCX, CI or contract edit; benchmark stamps
-remain valid without a re-stamp.
-
-**A7 post-merge CI check (honest status: NOT YET VERIFIED).** The architect sandbox cannot reach
-`api.github.com`/`github.com` (`curl` -> `000`, timeout), so the 10-job run on `da80ce7` must be
-confirmed from the GitHub Actions tab; the run id/URL is recorded here when known. All 10 jobs
-(including `workflow-scripts` on ubuntu/macos/windows) must conclude success — any red job is
-remediation, not a pass.
-
-**Post-merge cleanup.** `feature/d29-notify-ci` worktree and branch removed; cleanup worktree
-`chore-d29` (branch `chore/d29`) created for the docs/dead-code pass. D23's unmerged branch retained.
-
-## cleanup-D29 blocked-handoff triage (architect, 2026-12-19)
-
-**Handoff.** `CLEANUP_ANSWERS.md` (cleanup commit `a837b45`, SHA record `c03d6aa`) reported
-`Verdict: BLOCKED` for one mechanical reason: the cleaner sandbox `filesystem.denyWrite` protects
-`docs/engineering/TASKS.md` and `docs/engineering/BACKLOG.md`, so the required `git merge main`
-(`main` had advanced to `1076acf`) failed with `unable to unlink old ...: Operation not permitted`.
-No content conflict. The docs-only cleanup work was complete on the branch (`TECH_DEBT.md`: TD-020 and
-TD-021 `done`, TD-022 `candidate`); no source, test, benchmark, contract or audit file touched.
-
-**Decision: resolve, not waiver.** This is not an external blocker under WORKFLOW "Waivers — external
-exceptions only"; it is a sandbox/workflow friction the architect clears with a git operation.
-Commit range under review: `da80ce7..c03d6aa` (cleaner commits `a837b45`, `c03d6aa`).
-
-**Resolution.**
-
-- Architect merged `main` into `chore/d29` (merge commit `388fc45`, then a second sync commit carrying
-  this triage record); `git merge-base --is-ancestor main HEAD` rc=0.
-- The stale `BLOCKED` handoff file was removed from the branch (content preserved in history at
-  `c03d6aa`) so the conductor re-runs the cleaner; the cleaner re-verifies on the synced tree and
-  rewrites `CLEANUP_ANSWERS.md` with `Verdict: READY`, `Main merge: <sha>`, `contains main=yes`.
-- Missing evidence to produce: the synced-tree `CLEANUP_ANSWERS.md` (`Verdict: READY` + merge SHA) and
-  the auditor's cleanup PASS.
-- Void condition: if the synced tree changes anything beyond the docs-only delta
-  (`docs/engineering/TECH_DEBT.md`, `docs/engineering/CLEANUP_ANSWERS.md`) plus the synced `main`
-  contract files, or if the re-run checks fail, this triage is void and the auditor treats the
-  handoff as FAIL.
-- Recurring friction (also seen in cleanup-D28) recorded as **TD-023** in `BACKLOG.md`.
+A1–A8 hold; a sandboxed macOS role reaches Docker through the socket path with no relay process
+running; the non-allowlisted socket stays denied by a test that fails if the rule is removed or
+widened; Windows/WSL2 defaults unchanged; CI on `main` is 10/10 green after the merge push; the
+auditor's PASS is the only thing that closes D31.
 
 ---
 
 ## Gate history index
 
-Full text (acceptance and merge records, D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the
-X2/X1 gates, M9–M4) is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the
-index; it is not a contract.
+Full text (acceptance and merge records, D29/cleanup-D29, D28/cleanup-D28, D27/cleanup-D27, D23, D25,
+D21, D20, D16, the X2/X1 gates, M9–M4) is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md).
+This table is the index; it is not a contract.
 
 | Gate | Verdict round | Outcome | Where |
 |---|---|---|---|
@@ -220,7 +182,9 @@ index; it is not a contract.
 | cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only, benchmark-neutral | archive |
 | D28 CI green + notification hygiene | Round 54 | accepted; merged `96f0d29` — Python 3.11 pin, script modes, deps order, notification dedupe; CI 9/10 | archive |
 | cleanup-D28 | cleanup Round 55 | accepted; merged `753f61a` — docs-only (TD-020/TD-021 candidates), benchmark-neutral | archive |
-| **D29 CI Windows green + gate-watch hardening** | — | **active, this file** | — |
+| D29 CI Windows green + gate-watch hardening | Round 56 | accepted; merged `da80ce7` — Windows `expand` test, seen-marking, busy coalescing; A7 CI run id pending | archive |
+| cleanup-D29 | cleanup Round 57 | accepted; merged `71d6ef2` — docs-only (TD-020/021 done, TD-022 candidate), benchmark-neutral | archive |
+| **D31 Docker socket without the TCP relay** | — | **active, this file** | — |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
