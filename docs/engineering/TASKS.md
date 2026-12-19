@@ -4,15 +4,15 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis), README status row updated in it. History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`) — benchmark/test runtime: shared async driver factory, one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min with 0 deterministic-column diffs; full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D28 — CI green and notification hygiene.** **D28 round labels:** `D28-R1`, `D28-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`) — benchmark/test runtime: shared async driver factory, one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min with 0 deterministic-column diffs; full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **D28** (Round 54, merged `96f0d29`) — CI green + notification hygiene: `.python-version`/CI pinned to 3.11, script modes 100755, `typebox` installed before extension tests, role-notify/loop/gate-watch dedupe; **post-merge CI run `50480439778` is 9/10 green — `workflow-scripts (windows-latest)` still fails at `test-sandbox.ts:176` (pre-existing Windows path assertion exposed by the now-working extension test); D28 A8 not yet satisfied, remediation queued as D29**; cleanup-D28 in progress. **D30** (ship the D23 agency capability) queued in `BACKLOG.md`.
 
-Gate: D28
-Worktree: .worktrees/d28-ci-notify
-Branch: feature/d28-ci-notify
+Gate: D28 (merged)
+Worktree: .worktrees/chore-d28
+Branch: chore/d28
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d28-ci-notify (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
-Baseline: none — CI/tooling/notification-only gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D29 is queued in `BACKLOG.md`.
+Evidence root: .worktrees/chore-d28 (CLEANUP_ANSWERS.md, TECH_DEBT.md; audited feature evidence is on main)
+Lifecycle: cleanup
+Merge commit: 96f0d29
 
 ---
 
@@ -133,6 +133,55 @@ Plus the CI job failure excerpts that motivated T1–T3 and the notification rep
 A1–A8 hold; CI on `main` is fully green after the merge push; the notification fixes are covered by
 tests that fail when removed; `make audit` 0 fail; the auditor's PASS is the only thing that closes D28.
 
+## D28 acceptance and merge record (architect, Round 54)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 54, audited commit
+`3cb27fd86575c05692d86345ab0add93c6228c81`, branch tip
+`603e0cb83a7cf5c3caf1c41a2c60d84d3a06de09` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`. A1–A7 verified; A8 is the post-merge CI check.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxubji4z-aeeb`, approved by **human**,
+bound to `feature/d28-ci-notify@603e0cb83a7cf5c3caf1c41a2c60d84d3a06de09` ("explicit human approval
+in chat (Do it)"); `merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `96f0d29` (`--no-ff` of
+`feature/d28-ci-notify` into `main`), pushed (`origin/main` `595ec66..96f0d29`).
+
+```text
+$ git rev-parse 96f0d29^{tree} 603e0cb^{tree}
+0e569d4532912aadd5e63962688e2d3db301ba97  (merge tree == audited branch tree)
+0e569d4532912aadd5e63962688e2d3db301ba97
+$ git diff --name-only 3cb27fd..96f0d29
+docs/engineering/AUDIT_REPORT.md        (audit artefacts only)
+$ python3 tools/audit_repo.py
+audit: 0 fail, 1 warn (DOCX mtime), 8 info
+```
+
+**What shipped.** `.python-version` = 3.11 + `ci.yml` `UV_PYTHON`/setup-uv Python 3.11 on all
+Python jobs; all 12 automation shell scripts mode `100755`; `workflow-scripts` installs
+`typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27` before `test-sandbox.ts`/`esbuild`/`tsc`;
+`role-notify.ts` suppresses architect + `PI_CONDUCTOR=1`; `gate-loop.sh` one notification per
+transition (single `PI_CONDUCTOR=1` source); `gate-watch.ts` baselines on target/file change (no
+gate-rename replay); regression tests added in `test-sandbox.ts` and `test-workflow.sh`.
+
+**A8 post-merge CI check (honest status: NOT YET CLEAN).** GitHub Actions run `50480439778` on
+`96f0d297`: **9/10 jobs success** (`unit`, `integration`, `concurrency`, `lint`, `typecheck`,
+`shellcheck`, `audit`, `workflow-scripts` ubuntu + macos all green); `workflow-scripts
+(windows-latest)` fails at `automation/tests/test-sandbox.ts:176` — `expand("sub/file", "/tmp/base")`
+returns `D:\tmp\base\sub\file` while the test expects `join("/tmp/base", ...)` = `\tmp\base\sub\file`.
+That Windows path assertion is pre-existing and was previously hidden because the job failed earlier
+on the missing `typebox`. Per A8 this is **remediation, not a pass**: D29 fixes the Windows test/path
+semantics and verifies all 10 jobs green before the agency gate; D28's other fixes remain shippable.
+
+**Known residual (notification UX, queued for D29):** `gate-watch.ts` still queues a follow-up
+(`pi.sendMessage` while busy) for each attention event, so events already handled by the architect via
+`gate_control status/resume` can still arrive after the turn (approval_needed + merge_ready burst).
+D28 fixed historical replay on gate rename and OS-notification duplicates; D29 adds seen-marking on
+`gate_control` calls + busy-time coalescing.
+
+**Post-merge cleanup.** `feature/d28-ci-notify` worktree removed; cleanup worktree `chore-d28` created
+for the docs/dead-code pass. D23's unmerged branch/worktree retained.
+
 ## Gate history index
 
 Full text (acceptance and merge records, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates,
@@ -157,7 +206,7 @@ a contract.
 | D23 settleable debt | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`) | archive |
 | D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | archive |
 | cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only cleanup (TD-017 candidate), benchmark-neutral | archive |
-| **D28 CI green + notification hygiene** | — | **active, this file** | — |
+| D28 CI green + notification hygiene | Round 54 | accepted; merged `96f0d29` — Python 3.11 CI pin, script modes, deps order, notification dedupe; **post-merge CI 9/10, Windows test remediation D29** | this file (cleanup next) |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
