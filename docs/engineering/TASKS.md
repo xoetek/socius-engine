@@ -6,16 +6,18 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, unmerged branch) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`); **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — A7 verified run `50518359301` 10/10; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, macOS `DOCKER_HOST=unix://…`, relay retired; **D32** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`) — separator-portable socket assertions + TD-025 `unix://` strip; **D33** (Rounds 63 PARTIAL → 64 FAIL precondition → 65 PASS, merged `f5dbe87`) — Windows `test-workflow.sh` fix; conductor-side `main` sync; role scope delta vs `main`; `merge-gate` accepts `cleanup-<gate>`; offline `make` caches + node-dep warm; README row → architect; headless approval wording; per-branch loop state; **A9 post-merge CI run `50527371115` 10/10 green** (closes D32's A6). **cleanup-D33** (Round 66, merged `3461482`) — docs-only cleanup, benchmark-neutral (TD-028 done). Optional post-submission extension: **X1**. Full records for every closed gate are in `archive/TASKS-HISTORY.md`.
 
-**Active gate: D30** (ship the D23 agency capability). Round labels: `D30-R1`, `D30-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. Parked follow-ups from the 2026-12-19 source survey (D34–D37) and D26/D21-a/D22/D18/D24 sit in `BACKLOG.md`; nothing there is authorized.
+**D30** (ship the D23 agency capability) is **accepted and merged** (`65791a0`, Round 67 PASS); **cleanup-D30** is the open cleanup gate. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. Parked follow-ups from the 2026-12-19 source survey (D34–D37) and D26/D21-a/D22/D18/D24 sit in `BACKLOG.md`; nothing there is authorized.
 
-Gate: D30
-Worktree: .worktrees/d30-agency
-Branch: feature/d30-agency
+Gate: cleanup-D30
+Worktree: .worktrees/chore-d30
+Branch: chore/d30
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d30-agency (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: open
+Evidence root: .worktrees/chore-d30 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
+Lifecycle: cleanup
+Merge commit: 65791a0
+Closed: 2026-12-19 — D30 accepted and merged (audited `a4681aa`, branch tip `9527495`); cleanup-D30 now open
 ImplementerWrite: world/demo_v1.json, benchmarks/results
-Baseline: main `d369e6e` + this contract commit; the tested D23 capability is retained unmerged on `feature/d23-settleable-debt` @ `fd8879f` (code `7a46d10` + A14 handle normalisation `fd8879f`)
+Baseline: main `d369e6e` + contract commits; D30 ported the tested D23 capability from `feature/d23-settleable-debt` @ `fd8879f` (code `7a46d10` + A14 handle normalisation)
 
 ---
 
@@ -221,6 +223,68 @@ mock summaries re-stamped; the auditor's PASS is the only thing that closes D30.
 
 ---
 
+## D30 acceptance and merge record (architect, Round 67)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 67 (`Gate: D30`), audited commit
+`a4681aaf8caacc3db0bb120446dafcddda8241b8`, branch tip `95274958e4e178b5be51730241a437c7f39e54e9`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`. A1–A11 all PASS. Branch contained `main`
+(`52034fe`); worktree clean.
+
+**What shipped.** The D23 agency capability, ported (not merged) from
+`feature/d23-settleable-debt` @ `fd8879f`: coin `i_mieszec` (`treasure`, value 20) + `DEPENDS_ON`
+`t_seed_debt→f_seed_debt` in `world/demo_v1.json` with seed materialisation and re-seed `OWNS`
+closure; pure `domain/settlement.py`; `T10_transfer_item` + `T11_settle_debt` + `T12_task_settled_guard`
+(+ `T5` comment) wired through `writer.py` (`requires_settled` guard → `E_TASK_ILLEGAL_TRANSITION` before
+T5) and `gatekeeper.py` (`GIVE → transfer_item + settle_debt`, deterministic `_give_recipient`, no
+write on ambiguity); value-preserving `i:`/`t:` handle parity in `gatekeeper.py`/`validators.py`;
+the single `SYSTEM_PROMPT` clause (`turn.py:108`); settlement-aware instrument in
+`benchmarks/harness/metrics.py` with the pre-D23 legacy path byte-identical; D25 tracked artefact
+untouched (`measurement-v2.json` diff empty); D23's negative result preserved verbatim with the
+explicit no-payment-claim statement. 27 files changed; no `automation/**`, thesis/DOCX, `migrations/**`,
+external arm or `TASKS.md`/`BACKLOG.md`/`README.md` change in the branch.
+
+**Re-stamp.** Mock summaries (`summary.{csv,json}`, `ablations/summary.{csv,json}`) re-stamped at
+`a4291c9`, `dirty=False`, `mock`/`scripted-inference`, 30 + 40 rows; no `benchmarks/results/external/**`
+change; `git ls-files benchmarks/results/external benchmarks/evidence` = 17 tracked files (unchanged).
+
+**Excluded pre-existing failure (recorded, not fixed).**
+`tests/unit/test_d25_measurement.py::test_tracked_table_is_reproducible_and_labels_indistinguishable`
+fails on untouched `main` too: the tracked artefact records `"generator": "bench/measurement_v2.py"`
+while the module moved to `benchmarks/harness/measurement_v2.py` in `d16f425`. Per A8/A9 the tracked
+artefact was **not** edited; the auditor reproduced the same failure on `main`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxuu2cl2-545c`, approved by **human**,
+bound to `feature/d30-agency@95274958e4e178b5be51730241a437c7f39e54e9` ("Y");
+`merge-gate.sh --require-human-approval feature/d30-agency` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `65791a0416133451d892d07912869af9bf3947ab`
+(`--no-ff` of `feature/d30-agency` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d30-agency^{tree}
+0bdd1c52c44d80c7222a73c0fdc707ac1662c79d  (merge tree == branch tree)
+0bdd1c52c44d80c7222a73c0fdc707ac1662c79d
+$ git diff --stat a4681aa..65791a0
+docs/engineering/AUDIT_REPORT.md | 275 +++++-----  (audit artefact only)
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+17
+$ python3 tools/audit_repo.py
+audit: 0 fail, 0 warn, 8 info
+```
+
+**Push status (architect sandbox).** `git push origin main` cannot complete from the architect
+sandbox: the local-sandbox proxy allowlist is `api.deepseek.com` only, so `github.com` / `api.github.com`
+CONNECT is dropped (`curl -m 12 https://github.com` → timeout, no proxy denial entry). The local merge
+is final on `main`; the **push must be run on the host** (`git push origin main`, fast-forward
+`52034fe..65791a0` + the post-merge records) and the post-merge CI run recorded here when available.
+
+**Post-merge.** `feature/d30-agency` worktree removed and branch deleted; cleanup worktree
+`.worktrees/chore-d30` (branch `chore/d30`) created; cleanup-D30 opened. D23's retained branch
+`feature/d23-settleable-debt` is untouched.
+
+---
+
 ## Gate history index
 
 Full text (D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29, D28/cleanup-D28,
@@ -255,7 +319,8 @@ D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 | cleanup-D32 | cleanup Round 62 | accepted; merged `fae4efb` — docs-only (TD-024/TD-025 done), benchmark-neutral | archive |
 | D33 workflow ergonomics + Windows `test-workflow.sh` fix | Rounds 63/64/65 | accepted; merged `f5dbe87` — conductor sync, scope delta, cleanup naming, offline caches, README owner, riders; **A9 10/10 green** run `50527371115` (closes D32 A6) | archive |
 | cleanup-D33 | cleanup Round 66 | accepted; merged `3461482` — docs-only (TD-028 done), benchmark-neutral | archive |
-| D30 D23 agency capability (payment channel + settlement + handle parity) | — | **active** | this file |
+| D30 D23 agency capability (payment channel + settlement + handle parity) | Round 67 | accepted; merged `65791a0` — coin + `T10`/`T11`/`T12`, `i:`/`t:` handle parity, one prompt clause, mock re-stamp; **no claim the model pays**; pre-existing D25 generator-string test failure excluded | this file |
+| cleanup-D30 | — | **active** | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
