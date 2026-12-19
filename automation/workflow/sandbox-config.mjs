@@ -104,7 +104,11 @@ function resolveDockerSocket() {
 function unixSockets() {
 	const sockets = [];
 	const add = (value) => {
-		const resolved = expandUnixSocketPath(value);
+		let trimmed = String(value ?? "").trim();
+		if (!trimmed) return;
+		if (trimmed.startsWith("unix://")) trimmed = trimmed.slice("unix://".length);
+		if (!trimmed) return;
+		const resolved = expandUnixSocketPath(trimmed);
 		if (resolved && !sockets.includes(resolved)) sockets.push(resolved);
 	};
 	const envSockets = process.env.PI_SANDBOX_ALLOW_UNIX_SOCKETS;

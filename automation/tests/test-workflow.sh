@@ -220,11 +220,12 @@ if (!Array.isArray(net.allowUnixSockets)) process.exit(1);
   node -e '
 const fs = require("fs");
 const net = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).network;
+const norm = (p) => p.replace(/\\/g, "/");
 if (!Array.isArray(net.allowUnixSockets)) process.exit(1);
 if (net.allowLoopbackPorts.includes(2375)) process.exit(1);
-if (!net.allowUnixSockets.some((p) => p.endsWith("/d31-extra.sock"))) process.exit(1);
-if (!net.allowUnixSockets.some((p) => p.endsWith("/d31-other.sock"))) process.exit(1);
-if (!net.allowUnixSockets.every((p) => p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p))) process.exit(1);
+if (!net.allowUnixSockets.some((p) => norm(p).endsWith("/d31-extra.sock"))) process.exit(1);
+if (!net.allowUnixSockets.some((p) => norm(p).endsWith("/d31-other.sock"))) process.exit(1);
+if (!net.allowUnixSockets.every((p) => norm(p).startsWith("/") || /^[A-Za-z]:\//.test(norm(p)))) process.exit(1);
 ' "$tmp/.worktrees/t1/.pi/local-sandbox.json" || fail "D31 allowUnixSockets override missing or not resolved"
   if [[ "$(uname -s)" == "Darwin" ]]; then
     env -u DOCKER_HOST DOCKER_SOCKET="$tmp/d31-docker.sock" \
@@ -296,6 +297,16 @@ if (!deny.includes("world") || !deny.includes("benchmarks/evidence")) process.ex
   pass "gate-declared implementer writes (D27): benchmarks/results allowed, world still denied"
   pass "role-specific sandbox policies: deny contract/source writes + fail-closed proxy network"
 fi
+# --- D32: socket suffix predicate is separator-portable -------------------
+node -e '
+const norm = (p) => p.replace(/\\/g, "/");
+const endsWithSocket = (p, name) => norm(p).endsWith(`/${name}`);
+if (!endsWithSocket("/tmp/x.sock", "x.sock")) process.exit(1);
+if (!endsWithSocket("C:\\tmp\\x.sock", "x.sock")) process.exit(1);
+if (endsWithSocket("/tmp/xy.sock", "x.sock")) process.exit(2);
+if (endsWithSocket("/tmp/x.sock.bak", "x.sock")) process.exit(3);
+' || fail "D32 socket suffix predicate is not separator-portable across POSIX and Windows paths"
+pass "D32 socket suffix predicate portable across POSIX and Windows paths"
 # --- kernel-sandbox guard: refuses unknown OS, allows explicit override ----
 fakebin="$tmp/fakebin"
 mkdir -p "$fakebin"
@@ -344,6 +355,18 @@ printf '%s' "$cfg_out" | grep -q '"allowUnixSockets"' || fail "sandbox-config mi
 if printf '%s' "$cfg_out" | grep -q '2375'; then fail "sandbox-config still allowlists retired port 2375"; fi
 cfg_sock="$(cd "$tmp" && env -u DOCKER_HOST PI_SANDBOX_ALLOW_UNIX_SOCKETS="$tmp/d31-cfg.sock" node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
 printf '%s' "$cfg_sock" | grep -q 'd31-cfg.sock' || fail "sandbox-config ignored PI_SANDBOX_ALLOW_UNIX_SOCKETS"
+# D32/TD-025: unix:// form normalizes identically to the plain path.
+cfg_sock_plain="$(cd "$tmp" && env -u DOCKER_HOST DOCKER_SOCKET="$tmp/d32-docker.sock" PI_SANDBOX_ALLOW_UNIX_SOCKETS="$tmp/d32-cfg.sock" node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
+cfg_sock_unix="$(cd "$tmp" && env -u DOCKER_HOST DOCKER_SOCKET="$tmp/d32-docker.sock" PI_SANDBOX_ALLOW_UNIX_SOCKETS="unix://$tmp/d32-cfg.sock" node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
+node -e '
+const [a, b] = process.argv.slice(1).map((t) => JSON.parse(t).network.allowUnixSockets);
+if (!Array.isArray(a) || !Array.isArray(b)) process.exit(1);
+if (JSON.stringify(a) !== JSON.stringify(b)) process.exit(2);
+if (a.some((p) => p.includes("unix:"))) process.exit(3);
+const norm = (p) => p.replace(/\\/g, "/");
+if (!a.some((p) => norm(p).endsWith("/d32-cfg.sock"))) process.exit(4);
+' "$cfg_sock_plain" "$cfg_sock_unix" || fail "sandbox-config unix:// form does not normalize identically to the plain path"
+pass "D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path"
 pass "worktree .env + safe loader + portable sandbox config"
 
 # --- D31: Docker host resolution (macOS unix socket, overrides, Windows/WSL unchanged) ---
