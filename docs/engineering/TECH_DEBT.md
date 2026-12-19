@@ -24,6 +24,7 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-014 | `src/socius_engine/simulation/scripted.py:188` | `ScriptedAdapter.world_fixture_payload` has no caller, and its docstring claims it feeds `graph/seed.py` for tests and the CLI (the CLI actually loads `world/demo_v1.json` via `load_world_fixture`, and `load_fixture` takes a `WorldFixture`) | `vulture` 60%; `rg` repo-wide finds only the definition; `graph/seed.py`, `cli/commands/common.py:33-44` | low | **candidate** — not deleted: public reference-adapter helper. Human decision: keep it and hand the architect a proposition to either wire it as the single demo seed source (tests + CLI) or remove it with its stale docstring in a feature/API change |
 | TD-015 | `src/socius_engine/simulation/scripted.py:82,85,91,93` | `ScriptedAdapter._seed` / `_event_cursor` are write-only; `drain_external_events` uses `_events_for(tick)`, so no cursor is consumed | `vulture` 60%; `rg` repo-wide finds only the assignments | low | **candidate** — not deleted: private state that suggests an intended incremental event drain. Human decision: keep it and hand the architect a proposition to either implement the incremental drain/seeded-state use or remove the unused attributes in the owning feature change |
 | TD-016 | `src/socius_engine/simulation/adapter.py`, `src/socius_engine/inference/{client,mock}.py`, `src/socius_engine/simulation/scripted_inference.py` | `vulture` flags protocol/interface members: `AdapterCapabilities` flags, `get_observations`/`get_world_snapshot`/`on_tick_end`, `warmup`, Pydantic `model_config`, and `ScriptedInference.generate(**kwargs)` | `vulture` 60–100%; architecture parts 3/4 specify these interfaces; `tests/unit/test_inference.py:284,292` calls `warmup`; `**kwargs` absorbs ignored inference kwargs | none | **rejected** — interface/protocol implementations and deliberate duck-typing, not dead code |
+| TD-017 | `src/socius_engine/simulation/scripted.py:121` | `_get_observations` unpacks `summary for actor, summary in upcoming` although `_events_for(tick)` returns 3-tuples `(tick, agent, summary)`; at a scripted event tick this raises `ValueError: too many values to unpack (expected 2)` and fresh `mypy --strict` flags it | `mypy --strict --no-incremental src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` → `scripted.py:121: error: Too many values to unpack (2 expected, 3 provided)`; direct `ScriptedAdapter.get_observations(10)` → `ValueError`; `tests/unit/test_scripted_adapter.py::test_scripted_events_fire_on_their_tick` only calls `drain_external_events(10)`, never `get_observations(10)` | medium (latent adapter bug; benchmark path calls only `drain_external_events`, so D27 re-stamp is unaffected) | **candidate** — not fixed here: changing the unpack is a behavioural bug fix outside cleanup scope (and the recorded typecheck failure is pre-existing on `main`, not introduced by D27); hand to the architect for a feature gate with an event-tick observation test |
 
 Rules:
 
@@ -48,3 +49,19 @@ remaining `vulture` interface noise as rejected. Full file list, commands and co
 - TD-013 resolved by policy: benchmark-neutral cleanup does not require a waiver or re-stamp.
 - Cleanup audit round 1 (`eef651a`, PARTIAL) remediation: B1 main sync, B2 `bench/**` identity test and
   B4 evidence corrected; B3 (`TASKS.md` gate status/commit record) is architect-owned and outstanding.
+
+---
+
+Last review: **cleanup of merged D27** on `chore/d27` (post-merge PASS, Round 52), re-verified after
+merging current `main` (`7eef65b`). The merged D27 diff (`8610093`, feature audited at `bfa48f8`)
+adds the shared async driver factory, migrates the seven driver sites, removes the four global
+`logging.disable(WARNING)` lines, adds `tests/unit/test_d27_driver_factory.py`, and re-stamps the
+benchmark summaries. Deterministic review: `ruff check`/`ruff format --check` clean; unit/contract/e2e
+(350 passed, 1 skipped), integration (46 passed) and concurrency (6 passed) green; `make audit`
+equivalent `0 fail, 1 warn, 8 info` (DOCX mtime WARN only, same on `main`); no dead imports, unused
+private helpers or stale comments introduced by D27. No cleanup deletion or refactor was approved or
+applied. TD-014 and TD-015 remain `candidate` under their prior human decision (no cleanup edit).
+TD-017 records one pre-existing adapter defect found by fresh strict mypy / direct call; it is not
+fixed here because it is behavioural. Note for architect housekeeping: the D27-boundary
+`BACKLOG.md` entries named TD-014/TD-015 (worktree venv provisioning, `check-role-scope.sh`) reuse
+IDs already assigned in this register; `BACKLOG.md` was not edited by the cleaner.
