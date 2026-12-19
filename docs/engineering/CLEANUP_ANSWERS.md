@@ -7,8 +7,8 @@ Gate: cleanup-D31
 Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d31
 Branch: chore/d31
-Branch head: 05e2ed8 (D31 merge; main sync not yet applied)
-Cleanup commit: (recorded in follow-up commit)
+Branch base: 05e2ed8 (D31 merge; main sync not yet applied)
+Cleanup commit: 102e89617e18ed1f8fa83caac4d38a0e871ae129
 Main sync: BLOCKED — git merge main failed on sandbox denyWrite docs/engineering/TASKS.md
 Verdict: BLOCKED
 Benchmark: neutral — no re-stamp
@@ -160,8 +160,9 @@ before any READY verdict.
 ## Handoff
 
 CLEANUP BLOCKED — architect decision required. The merged D31 diff is clean and no cleanup deletion
-or refactor was approved or applied; the docs-only cleanup commit (SHA recorded in the follow-up
-evidence commit) records TD-024/TD-025 as candidates on branch `chore/d31` at `05e2ed8`. The required
+or refactor was approved or applied; the docs-only cleanup commit `102e89617e18ed1f8fa83caac4d38a0e871ae129`
+records TD-024/TD-025 as candidates on branch `chore/d31` (base `05e2ed8`; this follow-up commit
+records the SHA). The required
 `main` sync (`4d6243e`) cannot complete in the cleaner sandbox because `denyWrite` protects
 `docs/engineering/TASKS.md` (TD-023 in `BACKLOG.md`; same failure as cleanup-D29). Architect: merge
 `main` into `chore/d31`, then re-run the cleaner to re-verify on the synced tree (`contains main=yes`)
