@@ -4,8 +4,11 @@ argument-hint: "[branch]"
 ---
 Check readiness for ${1:-the active branch} **without** merging yet:
 
+```text
+gate_control(action="status")
+```
+
 ```bash
-node automation/workflow/gate-supervisor.mjs status
 automation/workflow/merge-gate.sh ${1:-<branch>}
 ```
 

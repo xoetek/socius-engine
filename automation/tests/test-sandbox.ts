@@ -862,6 +862,11 @@ await test("gate-watch: injects only actionable events and respects role scope",
 		mkdirSync(state, { recursive: true });
 		writeFileSync(join(state, "status.json"), JSON.stringify({ gate: "TESTG", status: "running", role: "implementer" }));
 		writeFileSync(join(state, "events.jsonl"), "");
+		mkdirSync(join(root, "automation", "workflow"), { recursive: true });
+		writeFileSync(
+			join(root, "automation", "workflow", "gate-supervisor.mjs"),
+			'process.stdout.write("FAKE_SUPERVISOR " + process.argv.slice(2).join(" ") + String.fromCharCode(10));',
+		);
 		process.env.PI_ROLE = "architect";
 		process.env.PI_CONTRACT_ROOT = root;
 		process.env.PI_GATE_WATCH_INTERVAL_MS = "250";
@@ -869,11 +874,15 @@ await test("gate-watch: injects only actionable events and respects role scope",
 		const handlers: Record<string, (event: any, ctx: any) => Promise<void> | void> = {};
 		const messages: Array<{ message: any; options: any }> = [];
 		const statuses: string[] = [];
+		let registeredTool: any;
 		const pi = {
 			on: (name: string, fn: any) => {
 				handlers[name] = fn;
 			},
 			sendMessage: (message: any, options: any) => messages.push({ message, options }),
+			registerTool: (tool: any) => {
+				registeredTool = tool;
+			},
 		} as any;
 		gateWatch(pi);
 		const ctx = {
@@ -901,6 +910,17 @@ await test("gate-watch: injects only actionable events and respects role scope",
 		assert.match(String(messages[0].message.content), /approval_needed/);
 		assert.ok(statuses.some((status) => status.includes("gate TESTG: running")));
 		await handlers.session_shutdown({}, ctx);
+		assert.equal(registeredTool?.name, "gate_control");
+		assert.match(String(registeredTool?.description), /instead of running gate-supervisor/);
+		const toolResult = await registeredTool.execute(
+			"call-1",
+			{ action: "status", gate: "TESTG" },
+			undefined,
+			() => {},
+			ctx,
+		);
+		assert.equal(toolResult.isError, false);
+			'process.stdout.write("FAKE_SUPERVISOR " + process.argv.slice(2).join(" ") + String.fromCharCode(10));',
 
 		// Non-architect role sessions do not watch/inject.
 		process.env.PI_ROLE = "implementer";

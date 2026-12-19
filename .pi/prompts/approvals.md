@@ -19,9 +19,9 @@ For each request, decide whether it is:
 
 After answering architect-level requests, resume the detached conductor if it paused for approval:
 
-```bash
-node automation/workflow/gate-supervisor.mjs resume
+```text
+gate_control(action="resume")
 ```
 
-Use `node automation/workflow/gate-supervisor.mjs status` to confirm the loop is running. Do not edit
-source code.
+Use `gate_control(action="status")` to confirm the loop is running (never start/resume the conductor via
+bash: architect bash runs inside local-sandbox). Do not edit source code.

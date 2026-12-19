@@ -257,6 +257,11 @@ workdir="$(cd "$workdir" && pwd -P)"
 # Worktrees keep secrets out of git, so load main's .env into the role environment and
 # enforce a unique per-worktree Neo4j database unless the caller explicitly exported one.
 preset_neo4j_database="${NEO4J_DATABASE:-}"
+# A role spawned by the architect/conductor inherits PI_ROLE=architect and main's NEO4J_DATABASE
+# from the loaded .env; do not let that override the worktree's isolated database.
+if [[ -n "${PI_ROLE:-}" ]]; then
+  preset_neo4j_database=""
+fi
 load_dotenv_file "$root/.env"
 if [[ -n "$preset_neo4j_database" ]]; then
   export NEO4J_DATABASE="$preset_neo4j_database"
@@ -264,9 +269,9 @@ elif [[ "$workdir" != "$root" ]]; then
   export NEO4J_DATABASE="$(worktree_database_name "$workdir")"
 fi
 
-if [[ "$role" == "implementer" || "$role" == "auditor" || "$role" == "cleaner" ]]; then
+if [[ "$role" == "architect" || "$role" == "implementer" || "$role" == "auditor" || "$role" == "cleaner" ]]; then
   if [[ -z "$SOCIUS_PYTHON" ]]; then
-    echo "role: Python is required to prepare the worktree sandbox" >&2
+    echo "role: Python is required to prepare the sandbox policy" >&2
     exit 2
   fi
   run_python "$root/automation/workflow/prepare-worktree-sandbox.py" "$workdir" "$role"

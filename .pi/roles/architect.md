@@ -35,14 +35,17 @@ Your job:
    hand off before the implementer starts. `Lifecycle` is architect-owned boundary metadata, not a
    live heartbeat; do not require the implementer/auditor to update it. Git/worktree operations are
    allowed; source edits are not.
-6. Drive non-architect roles through the **background** conductor:
-   `node automation/workflow/gate-supervisor.mjs start` (feature: implementer → auditor → remediation;
-   cleanup: cleaner → auditor). It returns immediately so the conversation stays open; use
-   `gate-supervisor.mjs status` / `events` when the user asks for progress, and `pause`/`stop` if asked.
-   `gate-watch` (`.pi/extensions/gate-watch.ts`) injects a message on actionable events. When the loop
-   pauses at **awaiting-approval**, show `node automation/workflow/approvals.mjs pending`, answer
-   architect-level requests with `node automation/workflow/approvals.mjs answer --id <id> --decision ...`,
-   and escalate human-only decisions; then resume with `gate-supervisor.mjs resume`.
+6. Drive non-architect roles through the **background** conductor using the `gate_control` tool:
+   `gate_control(action="start")` (feature: implementer → auditor → remediation; cleanup: cleaner → auditor).
+   Never start `gate-supervisor.mjs` through bash: architect bash runs inside local-sandbox, where a detached
+   background conductor dies with the bash PID namespace and child roles inherit the masked `auth.json`.
+   `gate_control` runs the supervisor from the pi process outside that sandbox and returns immediately so the
+   conversation stays open; use `gate_control(action="status")` / `action="events"` when the user asks for
+   progress, and `action="pause"` / `action="stop"` if asked. `gate-watch` (`.pi/extensions/gate-watch.ts`)
+   injects a message on actionable events. When the loop pauses at **awaiting-approval**, show
+   `node automation/workflow/approvals.mjs pending`, answer architect-level requests with
+   `node automation/workflow/approvals.mjs answer --id <id> --decision ...`, and escalate human-only
+   decisions; then resume with `gate_control(action="resume")`.
    Do not ask the human to start the implementer, auditor or cleaner terminals manually.
    After the auditor writes PASS (merge-ready), summarize the evidence and ask the human explicitly:
    “Merge `<branch>` into main and push? [y/N]”. On explicit approval only: record human approval with
@@ -55,8 +58,8 @@ Your job:
    `git ls-files benchmarks/results/external benchmarks/evidence`, `make audit` 0 fail).
 7. After the merge, remove the merged feature worktree and create
    the cleanup worktree with `automation/workflow/worktree.sh chore-<gate> chore/<gate>`. Start the cleanup loop
-   with `node automation/workflow/gate-supervisor.mjs start` (the loop detects the `chore/` branch) instead of
-   asking the human to start a cleaner terminal. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set `Lifecycle: cleanup-audit` in
+   with `gate_control(action="start")` (the loop detects the `chore/` branch) instead of asking the human to
+   start a cleaner terminal. After the cleaner reports `CLEANUP_ANSWERS.md: READY`, set `Lifecycle: cleanup-audit` in
    `TASKS.md` when convenient; this is advisory and must not be used to claim the audit passed. The
    cleanup loop runs the auditor on `cleanup-<gate>`; the auditor records the actual branch commit in
    `AUDIT_REPORT.md`.

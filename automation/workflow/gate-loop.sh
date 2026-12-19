@@ -32,6 +32,38 @@ script_dir="$(cd "$(dirname "$script_path")" && pwd -P)"
 # Evidence headers use Markdown formatting; normalize all field reads in this script.
 read_field() { read_field_clean "$@"; }
 
+# Last "Key: value" line in a file (evidence files append newer rounds at the end).
+read_last_field() {
+  awk -v key="$2" 'index($0, key ":") == 1 { line=$0; sub(/^[^:]*:[[:space:]]*/, "", line); out=line } END { if (out != "") print out }' "$1" 2>/dev/null \
+    | tr -d '\r`*' \
+    | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+}
+
+impl_evidence_for_gate() {
+  local f="$workdir/docs/engineering/AUDIT_ANSWERS.md"
+  [[ -f "$f" ]] || return 1
+  grep -qE "^Gate:[[:space:]]*${gate}([^A-Za-z0-9_-]|$)" "$f" 2>/dev/null && return 0
+  grep -qE "^Round:[[:space:]]*.*${gate}-R[0-9]+" "$f" 2>/dev/null && return 0
+  return 1
+}
+
+cleanup_evidence_for_gate() {
+  local f="$workdir/docs/engineering/CLEANUP_ANSWERS.md"
+  [[ -f "$f" ]] || return 1
+  grep -qE "^Gate:[[:space:]]*[*]{0,2}(cleanup-)?${gate}([^A-Za-z0-9_-]|$)" "$f" 2>/dev/null
+}
+
+report_gate_matches() {
+  local report="$workdir/docs/engineering/AUDIT_REPORT.md"
+  [[ -f "$report" ]] || return 1
+  local report_gate
+  report_gate="$(read_field "$report" Gate)"
+  if [[ "$cleanup_mode" == "1" ]]; then
+    case "$report_gate" in "cleanup-$gate"*) return 0 ;; *) return 1 ;; esac
+  fi
+  case "$report_gate" in "$gate"*) return 0 ;; *) return 1 ;; esac
+}
+
 usage() {
   sed -n '2,28p' "$script_path" | sed 's/^# \{0,1\}//' | tr -d '\r'
 }
@@ -154,11 +186,13 @@ check_control() {
 print_status() {
   local impl="n/a" audit="n/a" cleanup="n/a" report_commit="none" report_state="none" pending="0"
   if [[ "$cleanup_mode" == "1" ]]; then
-    local f="$workdir/docs/engineering/CLEANUP_ANSWERS.md"
-    [[ -f "$f" ]] && cleanup="$(read_field "$f" Verdict)"
+    if cleanup_evidence_for_gate; then
+      cleanup="$(read_last_field "$workdir/docs/engineering/CLEANUP_ANSWERS.md" Verdict)"
+    fi
   else
-    local f="$workdir/docs/engineering/AUDIT_ANSWERS.md"
-    [[ -f "$f" ]] && impl="$(read_field "$f" Status)"
+    if impl_evidence_for_gate; then
+      impl="$(read_last_field "$workdir/docs/engineering/AUDIT_ANSWERS.md" Status)"
+    fi
   fi
   local report="$workdir/docs/engineering/AUDIT_REPORT.md"
   if [[ -f "$report" ]]; then
@@ -234,8 +268,8 @@ next_action() {
 
   if [[ "$cleanup_mode" == "1" ]]; then
     local f="$workdir/docs/engineering/CLEANUP_ANSWERS.md"
-    if [[ -f "$f" ]]; then
-      cleanup_status="$(read_field "$f" Verdict)"
+    if cleanup_evidence_for_gate; then
+      cleanup_status="$(read_last_field "$f" Verdict)"
     fi
     if [[ "$current" == "1" ]]; then
       verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
@@ -258,8 +292,8 @@ next_action() {
   fi
 
   local f="$workdir/docs/engineering/AUDIT_ANSWERS.md"
-  if [[ -f "$f" ]]; then
-    impl_status="$(read_field "$f" Status)"
+  if impl_evidence_for_gate; then
+    impl_status="$(read_last_field "$f" Status)"
   fi
   if [[ "$current" == "1" ]]; then
     verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
@@ -278,7 +312,7 @@ next_action() {
     echo "run-auditor"
   elif [[ "$impl_status" == "BLOCKED" ]]; then
     echo "blocked"
-  elif [[ -f "$workdir/docs/engineering/AUDIT_REPORT.md" ]]; then
+  elif report_gate_matches; then
     verdict="$(read_field "$workdir/docs/engineering/AUDIT_REPORT.md" Verdict)"
     if [[ "$verdict" == "FAIL" || "$verdict" == "PARTIAL" ]]; then
       if (( remediation_rounds >= max_rounds )); then echo "max-rounds"; else echo "run-remediate"; fi

@@ -2,22 +2,23 @@
 description: Architect gate status — inspect or control the background loop
 argument-hint: "[gate]"
 ---
-Inspect the background conductor state for ${1:-the active gate}:
+Inspect the background conductor state for ${1:-the active gate} with the `gate_control` tool:
 
-```bash
-node automation/workflow/gate-supervisor.mjs status
-node automation/workflow/gate-supervisor.mjs events --limit 10
+```text
+gate_control(action="status")
+gate_control(action="events", limit=10)
 ```
 
-Prefer `gate-supervisor.mjs` over the blocking `gate-loop.sh` for normal work. The supervisor state lives
-under `.runtime/gate-loop/<gate>/` (`status.json`, `events.jsonl`, `loop.log`).
+Use `gate_control` (not bash) for the detached conductor because architect bash runs inside
+local-sandbox. The supervisor state lives under `.runtime/gate-loop/<gate>/` (`status.json`,
+`events.jsonl`, `loop.log`); you may read those with the file tools.
 
 Available controls:
 
-```bash
-node automation/workflow/gate-supervisor.mjs pause    # stop after the current step
-node automation/workflow/gate-supervisor.mjs resume   # clear pause/stop and continue
-node automation/workflow/gate-supervisor.mjs stop     # terminate the loop now
+```text
+gate_control(action="pause")    # stop after the current step
+gate_control(action="resume")   # clear pause/stop and continue
+gate_control(action="stop")     # terminate the loop now
 ```
 
 If the status is `awaiting-approval`, answer the queue (see `/approvals`) and resume. If it is

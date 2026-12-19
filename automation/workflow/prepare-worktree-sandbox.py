@@ -7,16 +7,28 @@ launcher before Pi starts; it never grants write access to main's source tree.
 Role-specific denyWrite rules put the contract/evidence files and generated
 artefacts off-limits at the kernel layer as a second line of defence behind
 check-role-scope.sh.
+
+Network policy is fail-closed proxy mode: loopback is limited to the configured
+container/Neo4j ports and direct destinations are pre-approved only for provider
+hosts derived from main's .env (plus PI_SANDBOX_ALLOW_HOSTS). Unknown HTTP(S)
+destinations prompt in an interactive architect session and are denied/queued in
+headless roles.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
+
+PROVIDER_HOST_FALLBACKS = ["api.deepseek.com"]
+DEFAULT_LOOPBACK_PORTS = [2375, 7687, 7474, 7688]
 
 ROLE_DENY_WRITE: dict[str, list[str]] = {
+    "architect": [],
     "implementer": [
         "docs/engineering/TASKS.md",
         "docs/engineering/BACKLOG.md",
@@ -58,6 +70,43 @@ ROLE_DENY_WRITE: dict[str, list[str]] = {
     ],
 }
 
+
+def parse_dotenv_hosts(env_file: Path) -> set[str]:
+    hosts: set[str] = set()
+    if not env_file.is_file():
+        return hosts
+    try:
+        lines = env_file.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return hosts
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if not key.endswith("_BASE_URL") or not value:
+            continue
+        parsed = urlparse(value if "://" in value else f"https://{value}")
+        host = (parsed.hostname or "").strip().lower()
+        if host:
+            hosts.add(host)
+    return hosts
+
+
+def loopback_ports() -> list[int]:
+    ports = set(DEFAULT_LOOPBACK_PORTS)
+    raw = os.environ.get("PI_SANDBOX_LOOPBACK_PORTS", "")
+    for item in raw.split(","):
+        item = item.strip()
+        if item.isdigit():
+            port = int(item)
+            if 1 <= port <= 65535:
+                ports.add(port)
+    return sorted(ports)
+
+
 workdir = Path(sys.argv[1]).resolve()
 role = sys.argv[2] if len(sys.argv) > 2 else ""
 if role and role not in ROLE_DENY_WRITE:
@@ -72,6 +121,14 @@ if not gitdir.is_absolute():
 else:
     gitdir = gitdir.resolve()
 
+main_root = gitdir.parent
+hosts = parse_dotenv_hosts(main_root / ".env") or set(PROVIDER_HOST_FALLBACKS)
+extra_hosts = os.environ.get("PI_SANDBOX_ALLOW_HOSTS", "")
+for item in extra_hosts.split(","):
+    host = item.strip().lower()
+    if host:
+        hosts.add(host)
+
 filesystem: dict[str, object] = {
     "allowWrite": [
         str(workdir),
@@ -80,13 +137,25 @@ filesystem: dict[str, object] = {
         "~/.pi/agent",
     ]
 }
-if role:
+if role and ROLE_DENY_WRITE[role]:
     filesystem["denyWrite"] = ROLE_DENY_WRITE[role]
 
-policy = workdir / ".pi" / "local-sandbox.json"
-policy.parent.mkdir(parents=True, exist_ok=True)
-policy.write_text(
-    json.dumps({"filesystem": filesystem}, indent=2) + "\n",
+policy = {
+    "requireKernelSandbox": True,
+    "network": {
+        "mode": "proxy",
+        "offline": False,
+        "denyPorts": [],
+        "denyDomains": [],
+        "allowDomains": sorted(hosts),
+        "allowLoopbackPorts": loopback_ports(),
+    },
+    "filesystem": filesystem,
+}
+policy_file = workdir / ".pi" / "local-sandbox.json"
+policy_file.parent.mkdir(parents=True, exist_ok=True)
+policy_file.write_text(
+    json.dumps(policy, indent=2) + "\n",
     encoding="utf-8",
 )
 # Keep the generated policy out of git status without touching the worktree's .gitignore.
@@ -98,4 +167,4 @@ if ".pi/local-sandbox.json" not in existing.splitlines():
         if existing and not existing.endswith("\n"):
             fh.write("\n")
         fh.write(".pi/local-sandbox.json\n")
-print(f"worktree sandbox: {policy} ({role or 'default'})")
+print(f"worktree sandbox: {policy_file} ({role or 'default'})")

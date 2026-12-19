@@ -10,9 +10,11 @@
  *   - ignores ordinary progress so the architect can keep talking to the user.
  */
 
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
 
 const ATTENTION_EVENTS = new Set([
 	"approval_needed",
@@ -112,8 +114,109 @@ function isEnabled(): boolean {
 	return process.env.PI_ROLE === "architect";
 }
 
+interface GateControlParams {
+	action?: string;
+	gate?: string;
+	worktree?: string;
+	maxRounds?: number;
+	maxSteps?: number;
+	timeout?: number;
+	limit?: number;
+	noNotify?: boolean;
+}
+
+const GATE_ACTIONS = ["start", "resume", "status", "events", "pause", "stop"];
+
+/**
+ * Run gate-supervisor.mjs from the pi process (outside the local-sandbox bwrap used for
+ * bash tool calls). A detached conductor started inside a sandboxed bash call dies with
+ * that call's PID namespace and its child roles inherit the bash sandbox's masked
+ * auth.json/env, so background control must not go through the bash tool.
+ */
+function runGateSupervisor(params: GateControlParams): { text: string; isError: boolean; action: string; gate: string } {
+	const root = findRoot();
+	const action = String(params.action ?? "status").trim();
+	const gate = String(params.gate ?? (root ? activeGate(root) : "")).trim();
+	if (!root) return { text: "gate_control: cannot locate repo root (PI_CONTRACT_ROOT/cwd)", isError: true, action, gate };
+	if (!GATE_ACTIONS.includes(action)) {
+		return {
+			text: `gate_control: unknown action '${action}' (expected ${GATE_ACTIONS.join("|")})`,
+			isError: true,
+			action,
+			gate,
+		};
+	}
+	const script = path.join(root, "automation", "workflow", "gate-supervisor.mjs");
+	if (!fs.existsSync(script)) {
+		return { text: `gate_control: missing ${script}`, isError: true, action, gate };
+	}
+	const args = [script, action];
+	if (gate) args.push("--gate", gate);
+	if (params.worktree) args.push("--worktree", String(params.worktree));
+	if ((action === "start" || action === "resume") && params.maxRounds !== undefined) {
+		args.push("--max-rounds", String(params.maxRounds));
+	}
+	if ((action === "start" || action === "resume") && params.maxSteps !== undefined) {
+		args.push("--max-steps", String(params.maxSteps));
+	}
+	if ((action === "start" || action === "resume") && params.timeout !== undefined) {
+		args.push("--timeout", String(params.timeout));
+	}
+	if (action === "events" && params.limit !== undefined) args.push("--limit", String(params.limit));
+	if (params.noNotify) args.push("--no-notify");
+	const result = spawnSync(process.execPath, args, {
+		cwd: root,
+		encoding: "utf8",
+		timeout: action === "stop" ? 15000 : 30000,
+		env: process.env,
+	});
+	const output = [result.stdout?.trim(), result.stderr?.trim()].filter(Boolean).join("\n");
+	const error = result.error ? `spawn error: ${result.error.message}` : "";
+	const text =
+		[output, error].filter(Boolean).join("\n") ||
+		`gate_control ${action}: exit ${result.status ?? 1}${action === "start" || action === "resume" ? " (conductor started outside the bash sandbox)" : ""}`;
+	const failed = Boolean(result.error) || (result.status !== null && result.status !== 0 && action !== "wait");
+	return { text, isError: failed, action, gate };
+}
+
 export default function (pi: ExtensionAPI) {
 	if (!isEnabled()) return;
+
+	pi.registerTool({
+		name: "gate_control",
+		label: "Gate conductor",
+		description: [
+			"Start or control the detached autonomous gate conductor (gate-supervisor.mjs).",
+			"Actions: start, resume, status, events, pause, stop.",
+			"Use this tool instead of running gate-supervisor.mjs through bash: the architect bash tool runs",
+			"inside local-sandbox, where a detached background conductor dies with the bash PID namespace and",
+			"its child roles inherit the masked auth.json/network namespace.",
+		].join(" "),
+		promptSnippet: "gate_control: start/resume/status/events/pause/stop the detached gate conductor outside the bash sandbox",
+		promptGuidelines: [
+			"Use gate_control to start/resume the autonomous gauntlet; never start gate-supervisor.mjs via the bash tool.",
+			"After start/resume, keep talking to the user; gate-watch injects a message when actionable events arrive.",
+			"Use gate_control status/events for progress checks and pause/stop when the user asks.",
+		],
+		parameters: Type.Object({
+			action: Type.String({ description: "start | resume | status | events | pause | stop" }),
+			gate: Type.Optional(Type.String({ description: "Gate id (default: active gate in docs/engineering/TASKS.md)" })),
+			worktree: Type.Optional(Type.String({ description: "Override worktree path (default: from TASKS.md/gate-root)" })),
+			maxRounds: Type.Optional(Type.Number({ description: "start/resume: max remediation rounds (default 3)" })),
+			maxSteps: Type.Optional(Type.Number({ description: "start/resume: max role runs per invocation (default 12)" })),
+			timeout: Type.Optional(Type.Number({ description: "start/resume: per-role timeout in seconds (default 1800)" })),
+			limit: Type.Optional(Type.Number({ description: "events: max recent events" })),
+			noNotify: Type.Optional(Type.Boolean({ description: "start/resume: suppress desktop notifications" })),
+		}),
+		async execute(_toolCallId, params: GateControlParams) {
+			const result = runGateSupervisor(params ?? {});
+			return {
+				content: [{ type: "text", text: result.text }],
+				details: { action: result.action, gate: result.gate },
+				isError: result.isError,
+			};
+		},
+	});
 
 	let timer: NodeJS.Timeout | undefined;
 	let ctxRef: ExtensionContext | undefined;

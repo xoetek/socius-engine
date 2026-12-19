@@ -33,7 +33,7 @@ test-race:     ; $(UV) run pytest tests/concurrency -q --repeat 20
 test-workflow: ; bash automation/tests/test-workflow.sh
 test-sandbox:  ; npx --yes tsx automation/tests/test-sandbox.ts
 test-prompts:  ; node automation/tests/test-prompt-consistency.mjs
-typecheck-extensions: ; npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 && npx tsc -p automation/tests/tsconfig.types.json
+typecheck-extensions: ; npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27 && npx tsc -p automation/tests/tsconfig.types.json
 lint:          ; $(UV) run ruff check . && $(UV) run ruff format --check .
 typecheck:     ; $(UV) run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 

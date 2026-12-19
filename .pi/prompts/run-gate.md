@@ -3,31 +3,33 @@ description: Architect pass — start the automated gate loop in the background
 argument-hint: "[gate]"
 ---
 Start the automated conductor for ${1:-the active gate} in the **background** so you can keep
-talking to the user while implementer/auditor/cleaner work:
+talking to the user while implementer/auditor/cleaner work. Use the `gate_control` extension tool:
 
-```bash
-node automation/workflow/gate-supervisor.mjs start
+```text
+gate_control(action="start", gate="<id or omit for active gate>")
 ```
 
-If an explicit gate id was supplied, pass `--gate <id>`; otherwise the active gate comes from
-`docs/engineering/TASKS.md`. The command returns immediately with the supervisor/loop PID, state
-directory, and log path. Do **not** run `automation/workflow/gate-loop.sh` directly for normal work
-(that blocks the conversation); use it only for manual debugging.
+Do **not** start `gate-supervisor.mjs` through the bash tool: architect bash runs inside
+local-sandbox (`bubblewrap`), where the PID namespace kills detached background children when the
+bash call exits and child roles inherit the masked `auth.json`. `gate_control` runs the supervisor
+from the pi process outside that sandbox. It returns immediately with status/PID/log info.
+Do **not** run `automation/workflow/gate-loop.sh` directly for normal work (that blocks the
+conversation); use it only for manual debugging from a host shell.
 
 While the loop runs:
 
 - keep the conversation normal; do not busy-wait;
 - `gate-watch` will inject a message when something needs attention (approval, audit verdict,
   blocked, merge-ready, failure, limits, scope violation, cleanup ready);
-- if the user asks for progress, run:
-  ```bash
-  node automation/workflow/gate-supervisor.mjs status
-  node automation/workflow/gate-supervisor.mjs events --limit 10
+- if the user asks for progress, call:
+  ```text
+  gate_control(action="status")
+  gate_control(action="events", limit=10)
   ```
 - pause/stop if asked:
-  ```bash
-  node automation/workflow/gate-supervisor.mjs pause
-  node automation/workflow/gate-supervisor.mjs stop
+  ```text
+  gate_control(action="pause")
+  gate_control(action="stop")
   ```
 
 When the loop stops or wakes you:
@@ -41,8 +43,8 @@ When the loop stops or wakes you:
 - **awaiting-approval**: show `node automation/workflow/approvals.mjs pending`, answer architect-level requests
   yourself with `node automation/workflow/approvals.mjs answer --id <id> --decision <...>`, and escalate anything
   human-only (final merge/push, force-push, conflict resolution, out-of-gate scope). Then resume:
-  ```bash
-  node automation/workflow/gate-supervisor.mjs resume
+  ```text
+  gate_control(action="resume")
   ```
 - **blocked / failed / max-rounds / max-steps**: inspect the evidence and logs under
   `.runtime/logs/<gate>/` and `loop.log`, decide remediation vs waiver vs stop, and escalate to the human

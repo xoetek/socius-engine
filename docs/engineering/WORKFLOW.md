@@ -48,7 +48,16 @@ path policy alone. Install `uv` and `bubblewrap` in the distro (`sudo apt instal
 `pi` there once to authenticate and trust the repo — WSL has its own `~/.pi`. `SOCIUS_ROLE_HOST=windows`
 forces native Git Bash; `SOCIUS_WSL_DISTRO` selects the distro.
 
-`.gitattributes` forces LF for scripts/config/docs so Windows checkouts run cleanly in WSL.
+``.gitattributes` forces LF for scripts/config/docs so Windows checkouts run cleanly in WSL.
+
+Before pi starts, `role.sh` runs `prepare-worktree-sandbox.py <workdir> <role>`, generating gitignored
+`.pi/local-sandbox.json` for every role (architect on main, implementer/auditor/cleaner in their worktree):
+`requireKernelSandbox: true`, `network.mode: "proxy"`, provider hosts derived from main's `.env`
+(`*_BASE_URL`) plus `PI_SANDBOX_ALLOW_HOSTS`, and an explicit loopback allowlist (2375/7687/7474/7688 plus
+`PI_SANDBOX_LOOPBACK_PORTS`). Headless roles have no UI, so `ask`/`proxy` requests that cannot be approved
+fail closed; `proxy` is used because it allows pre-approved HTTP(S) provider hosts and routes unknown
+destinations through the architect approval queue instead of asking per shell command. `ask` is only for
+interactive debugging (`pi --network-mode ask`), not autonomous role runs.
 If an existing Windows clone has CRLF scripts (`set: pipefail` / `$'\r': command not found`),
 normalize once from the repo root:
 
@@ -119,16 +128,23 @@ remediation (or cleaner → auditor on a `chore/` branch) from evidence files an
 
 ### Background conductor and architect conversation
 
-The architect starts the loop detached so it can keep talking to the user:
+The architect starts and controls the loop through the `gate_control` extension tool (registered by
+`.pi/extensions/gate-watch.ts`; it runs `gate-supervisor.mjs` from the pi process, outside the architect
+bash sandbox):
 
-```bash
-node automation/workflow/gate-supervisor.mjs start          # returns immediately
-node automation/workflow/gate-supervisor.mjs status         # progress, PID, approvals, log path
-node automation/workflow/gate-supervisor.mjs events --limit 10
-node automation/workflow/gate-supervisor.mjs pause          # stop after the current role
-node automation/workflow/gate-supervisor.mjs resume         # continue (clears pause/stop)
-node automation/workflow/gate-supervisor.mjs stop           # terminate now
+```text
+gate_control(action="start")           # returns immediately
+gate_control(action="status")          # progress, PID, approvals, log path
+gate_control(action="events", limit=10)
+gate_control(action="pause")           # stop after the current role
+gate_control(action="resume")          # continue (clears pause/stop)
+gate_control(action="stop")            # terminate now
 ```
+
+Do not start `gate-supervisor.mjs` through the architect bash tool: that bash command runs inside
+local-sandbox (`bubblewrap`), so detached children are killed with its PID namespace when the call
+exits and child roles would inherit the sandbox's masked `auth.json`. The same supervisor CLI remains
+available directly from a host shell for debugging.
 
 State lives under `.runtime/gate-loop/<gate>/` (`status.json`, `events.jsonl`, `loop.log`).
 `.pi/extensions/gate-watch.ts` is active in the architect session (`PI_ROLE=architect` or
@@ -136,9 +152,9 @@ State lives under `.runtime/gate-loop/<gate>/` (`status.json`, `events.jsonl`, `
 only on actionable events (`approval_needed`, `audit_verdict`, `blocked`, `cleanup_result`, `failed`,
 `max_rounds`, `max_steps`, `merge_ready`, `scope_violation`). Ordinary progress is intentionally quiet.
 `gate-loop.sh` remains available for manual debugging but blocks the current turn; normal work uses
-`gate-supervisor.mjs`. When the loop pauses at `awaiting-approval`, the architect answers the queue and
-runs `gate-supervisor.mjs resume`; at `merge-ready` it asks the human for explicit merge approval and
-never merges/pushes itself.
+`gate_control`. When the loop pauses at `awaiting-approval`, the architect answers the queue and calls
+`gate_control(action="resume")`; at `merge-ready` it asks the human for explicit merge approval and never
+merges/pushes itself.
 
 ### Approval queue and decision classes
 
