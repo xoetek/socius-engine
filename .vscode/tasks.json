@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d31-docker-socket"
+      "default": ".worktrees/d32-a8-remediation"
     },
     {
       "id": "choreWorktree",
