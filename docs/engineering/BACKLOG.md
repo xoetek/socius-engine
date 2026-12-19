@@ -96,9 +96,9 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | ~~**D28** CI green + notification hygiene~~ | — | neutral | **CLOSED** — Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`. Post-merge CI 9/10: Windows `workflow-scripts` still fails on a pre-existing `expand` path assertion → D29. |
 | — | ~~**D29** CI Windows green + gate-watch delivery hardening~~ | — | neutral | **CLOSED** — Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`. Windows `expand` path test, gate-watch seen-marking + busy coalescing; A7 post-merge CI run id still pending. |
 | — | **D30** ship the D23 agency capability | T1 | extends | **QUEUED behind D32** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
-| — | **D33** workflow ergonomics (conductor main sync, scope delta, cleanup naming, offline deps) | T1 | neutral | **QUEUED — NEXT GATE after cleanup-D32** (human owner decision 2026-12-19: "Queue the workflow improvements as next gate"). Removes the TD-019/TD-023 friction that blocked or false-flagged 5 loops in the D29→D32 session; also TD-026 (stale-contract hazard) and the small items. |
+| — | ~~**D33** workflow ergonomics (conductor main sync, scope delta, cleanup naming, offline deps)~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D33). T0 remaining Windows `test-workflow.sh` fix; T1 conductor main sync; T2 scope delta; T3 cleanup naming; T4 offline deps/caches; T5 README owner; T6 riders. Removes the TD-019/TD-023/TD-026 friction that blocked or false-flagged 6 loops in the D29→D32 session. |
 | — | ~~**D31** Docker daemon access without the TCP relay~~ | — | neutral | **CLOSED — A8 RED** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`). Sandbox side verified (macOS CI green on the kernel probe); `workflow-scripts (windows-latest)` failed on `bash automation/tests/test-workflow.sh` → D32 remediation. |
-| — | ~~**D32** D31 A8 remediation (Windows `test-workflow.sh`)~~ | — | neutral | **CLOSED — A6 RED again** (Rounds 60–61, merged `fd5535e`). Socket assertions + TD-025 landed; run `50524046958` is still 9/10 — Windows `test-workflow.sh` step 8 fails on a later assertion → folded into **D33** as T0. |
+| — | ~~**D32** D31 A8 remediation (Windows `test-workflow.sh`)~~ | — | neutral | **CLOSED — A6 RED again** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`). Socket assertions + TD-025 landed; run `50524046958` still 9/10 — Windows `test-workflow.sh` step 8 fails on a later assertion → **D33-T0** (active). |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
@@ -947,7 +947,8 @@ merge record. **Prerequisites:** cleanup-D31 merged (met: `a2e1f02`).
 
 ## D33 — Workflow ergonomics + remaining Windows `test-workflow.sh` fix — PROMOTED (active)
 
-**Promoted 2026-12-19 — see `TASKS.md` §D33 (active);** the binding acceptance table is there. Queued
+**Promoted 2026-12-19 — see `TASKS.md` §D33 (active);** the binding acceptance table (A1–A9) and tasks
+T0–T6 are there. Queued
 by human-owner decision ("Queue the workflow improvements as next gate") after the D29/D31/D32
 session exposed the same structural mismatches repeatedly; opened after `cleanup-D32` merges, ahead
 of D30. **T0 (added at promotion):** the remaining `workflow-scripts (windows-latest)` failure in run
@@ -1049,6 +1050,18 @@ provisioning:
 once-per-platform `automation/runtime/warm-cache.sh`; make `preflight.sh` probe `uv sync --frozen
 --offline --dry-run` with an actionable message; document in `WORKFLOW.md` that a `.venv` is never
 copied across worktrees. No standing PyPI allow in the role network policy.
+
+### TD-027 — `audit_repo.py` dead-reference check (candidate)
+
+**Recorded 2026-12-19 (D33 out-of-scope note).** D31 deleted `tools/docker_tcp_relay.py` and changed
+the macOS `DOCKER_HOST` default, but four files outside its A6 scope kept stale references
+(`.pi/roles/implementer.md:25`, `docs/guides/local-sandbox.example.json:14`,
+`docs/engineering/AUTONOMY_PLAN.md:60`, `.pi/agents/impl-tooling.md:11` → TD-024); the architect fixed
+them in housekeeping and cleanup. A small check in `tools/audit_repo.py` that flags path-like tokens
+referencing files that do not exist (`tools/<name>.py`, `automation/...`, `docs/...`) would have failed
+CI at D31 merge time. Candidate; needs a careful allowlist for historical/archive files.
+
+---
 
 ### TD-023 — cleaner sandbox cannot perform the required `git merge main` when `main` moved contract files
 
