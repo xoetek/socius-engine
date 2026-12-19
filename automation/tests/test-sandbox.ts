@@ -9,7 +9,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import http from "node:http";
 import net from "node:net";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import gateWatch from "../../.pi/extensions/gate-watch.ts";
@@ -173,7 +173,19 @@ function httpGet(proxyUrl: string, target: string): Promise<number> {
 async function main() {
 await test("policy: expand/isUnder/glob basics", () => {
 	assert.equal(expand("~", "/tmp"), homedir());
-	assert.equal(expand("sub/file", "/tmp/base"), join("/tmp/base", "sub/file"));
+	// Relative paths resolve from a native cwd (platform-neutral base).
+	const base = join(tmpdir(), "base");
+	assert.equal(expand("sub/file", base), join(base, "sub/file"));
+	// POSIX-flavoured config paths map onto native paths per policy.ts.
+	if (process.platform === "win32") {
+		assert.equal(expand("/tmp/base/sub", base), join(tmpdir(), "base", "sub"));
+		assert.equal(expand("/c/Users/me", base), "C:\\Users\\me");
+		assert.equal(expand("/dev/null", base), "NUL");
+	} else {
+		assert.equal(expand("/tmp/base/sub", base), resolve("/tmp/base/sub"));
+		assert.equal(expand("/c/Users/me", base), resolve("/c/Users/me"));
+		assert.equal(expand("/dev/null", base), resolve("/dev/null"));
+	}
 	assert.equal(isUnder("/a/b", "/a"), true);
 	assert.equal(isUnder("/ab", "/a"), false);
 	assert.equal(isUnder("/a", "/a/"), true);
@@ -1034,6 +1046,166 @@ await test("gate-watch: gate rename/target change baselines without replaying hi
 		appendFileSync(join(state2, "events.jsonl"), `${JSON.stringify({ type: "merge_ready", message: "after truncate" })}\n`);
 		await waitFor(() => messages.length === 3);
 		assert.match(String(messages[2].message.content), /merge_ready/);
+		await handlers.session_shutdown({}, ctx);
+	} finally {
+		if (oldRole === undefined) delete process.env.PI_ROLE;
+		else process.env.PI_ROLE = oldRole;
+		if (oldRoot === undefined) delete process.env.PI_CONTRACT_ROOT;
+		else process.env.PI_CONTRACT_ROOT = oldRoot;
+		if (oldInterval === undefined) delete process.env.PI_GATE_WATCH_INTERVAL_MS;
+		else process.env.PI_GATE_WATCH_INTERVAL_MS = oldInterval;
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("gate-watch: busy events handled via gate_control are marked seen and not injected", async () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-gate-watch-seen-"));
+	const oldRole = process.env.PI_ROLE;
+	const oldRoot = process.env.PI_CONTRACT_ROOT;
+	const oldInterval = process.env.PI_GATE_WATCH_INTERVAL_MS;
+	try {
+		mkdirSync(join(root, "docs", "engineering"), { recursive: true });
+		writeFileSync(join(root, "docs", "engineering", "TASKS.md"), "Gate: TESTG\n");
+		const state = join(root, ".runtime", "gate-loop", "TESTG");
+		mkdirSync(state, { recursive: true });
+		const eventsFile = join(state, "events.jsonl");
+		writeFileSync(join(state, "status.json"), JSON.stringify({ gate: "TESTG", status: "running", role: "implementer" }));
+		writeFileSync(eventsFile, "");
+		mkdirSync(join(root, "automation", "workflow"), { recursive: true });
+		writeFileSync(
+			join(root, "automation", "workflow", "gate-supervisor.mjs"),
+			'process.stdout.write("FAKE_SUPERVISOR " + process.argv.slice(2).join(" ") + String.fromCharCode(10));',
+		);
+		process.env.PI_ROLE = "architect";
+		process.env.PI_CONTRACT_ROOT = root;
+		process.env.PI_GATE_WATCH_INTERVAL_MS = "250";
+
+		const handlers: Record<string, (event: any, ctx: any) => Promise<void> | void> = {};
+		const messages: Array<{ message: any; options: any }> = [];
+		let registeredTool: any;
+		const pi = {
+			on: (name: string, fn: any) => {
+				handlers[name] = fn;
+			},
+			sendMessage: (message: any, options: any) => messages.push({ message, options }),
+			registerTool: (tool: any) => {
+				registeredTool = tool;
+			},
+		} as any;
+		gateWatch(pi);
+		let idle = true;
+		const ctx = {
+			hasUI: false,
+			isIdle: () => idle,
+			ui: { notify: () => {}, setStatus: () => {} },
+		};
+		await handlers.session_start({}, ctx);
+		await sleep(320);
+
+		// Busy: an attention event is buffered, not sent.
+		idle = false;
+		appendFileSync(eventsFile, `${JSON.stringify({ type: "approval_needed", message: "handled via status" })}\n`);
+		await sleep(450);
+		assert.equal(messages.length, 0, "busy attention event must be buffered, not sent");
+		// Architect observes it through gate_control status during the turn.
+		const statusResult = await registeredTool.execute("call-status", { action: "status", gate: "TESTG" }, undefined, () => {}, ctx);
+		assert.equal(statusResult.isError, false);
+		idle = true;
+		await sleep(450);
+		assert.equal(messages.length, 0, "event handled via gate_control status must not be injected later");
+
+		// Same with resume and another event type.
+		idle = false;
+		appendFileSync(eventsFile, `${JSON.stringify({ type: "audit_verdict", message: "handled via resume" })}\n`);
+		await sleep(450);
+		assert.equal(messages.length, 0, "busy attention event must stay buffered before resume");
+		const resumeResult = await registeredTool.execute("call-resume", { action: "resume", gate: "TESTG" }, undefined, () => {}, ctx);
+		assert.equal(resumeResult.isError, false);
+		idle = true;
+		await sleep(450);
+		assert.equal(messages.length, 0, "event handled via gate_control resume must not be injected later");
+
+		// A genuinely new attention event while idle is still injected exactly once.
+		appendFileSync(eventsFile, `${JSON.stringify({ type: "merge_ready", message: "fresh after handling" })}\n`);
+		await waitFor(() => messages.length === 1);
+		assert.match(String(messages[0].message.content), /merge_ready/);
+		assert.doesNotMatch(String(messages[0].message.content), /approval_needed|audit_verdict/);
+		assert.equal(messages[0].options.triggerTurn, true);
+		await sleep(400);
+		assert.equal(messages.length, 1, "new attention event must be injected exactly once");
+		await handlers.session_shutdown({}, ctx);
+	} finally {
+		if (oldRole === undefined) delete process.env.PI_ROLE;
+		else process.env.PI_ROLE = oldRole;
+		if (oldRoot === undefined) delete process.env.PI_CONTRACT_ROOT;
+		else process.env.PI_CONTRACT_ROOT = oldRoot;
+		if (oldInterval === undefined) delete process.env.PI_GATE_WATCH_INTERVAL_MS;
+		else process.env.PI_GATE_WATCH_INTERVAL_MS = oldInterval;
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("gate-watch: busy attention events coalesce into one combined idle message", async () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-gate-watch-coalesce-"));
+	const oldRole = process.env.PI_ROLE;
+	const oldRoot = process.env.PI_CONTRACT_ROOT;
+	const oldInterval = process.env.PI_GATE_WATCH_INTERVAL_MS;
+	try {
+		mkdirSync(join(root, "docs", "engineering"), { recursive: true });
+		writeFileSync(join(root, "docs", "engineering", "TASKS.md"), "Gate: TESTG\n");
+		const state = join(root, ".runtime", "gate-loop", "TESTG");
+		mkdirSync(state, { recursive: true });
+		const eventsFile = join(state, "events.jsonl");
+		writeFileSync(join(state, "status.json"), JSON.stringify({ gate: "TESTG", status: "running", role: "implementer" }));
+		writeFileSync(eventsFile, "");
+		mkdirSync(join(root, "automation", "workflow"), { recursive: true });
+		writeFileSync(
+			join(root, "automation", "workflow", "gate-supervisor.mjs"),
+			'process.stdout.write("FAKE_SUPERVISOR " + process.argv.slice(2).join(" ") + String.fromCharCode(10));',
+		);
+		process.env.PI_ROLE = "architect";
+		process.env.PI_CONTRACT_ROOT = root;
+		process.env.PI_GATE_WATCH_INTERVAL_MS = "250";
+
+		const handlers: Record<string, (event: any, ctx: any) => Promise<void> | void> = {};
+		const messages: Array<{ message: any; options: any }> = [];
+		const pi = {
+			on: (name: string, fn: any) => {
+				handlers[name] = fn;
+			},
+			sendMessage: (message: any, options: any) => messages.push({ message, options }),
+			registerTool: () => {},
+		} as any;
+		gateWatch(pi);
+		let idle = false;
+		const ctx = {
+			hasUI: false,
+			isIdle: () => idle,
+			ui: { notify: () => {}, setStatus: () => {} },
+		};
+		await handlers.session_start({}, ctx);
+		await sleep(320);
+
+		// Two attention events plus an ordinary event arrive while busy.
+		appendFileSync(
+			eventsFile,
+			`${JSON.stringify({ type: "role_start", role: "implementer" })}\n` +
+				`${JSON.stringify({ type: "approval_needed", message: "busy one" })}\n` +
+				`${JSON.stringify({ type: "blocked", message: "busy two" })}\n`,
+		);
+		await sleep(500);
+		assert.equal(messages.length, 0, "no followUp message per event while busy");
+
+		idle = true;
+		await waitFor(() => messages.length === 1);
+		const content = String(messages[0].message.content);
+		assert.match(content, /approval_needed/);
+		assert.match(content, /blocked/);
+		assert.doesNotMatch(content, /role_start/, "ordinary events stay silent");
+		assert.equal(messages[0].options.triggerTurn, true);
+		assert.equal(messages[0].options.deliverAs, undefined, "idle combined flush has no followUp delivery");
+		await sleep(450);
+		assert.equal(messages.length, 1, "combined pending flush must happen exactly once");
 		await handlers.session_shutdown({}, ctx);
 	} finally {
 		if (oldRole === undefined) delete process.env.PI_ROLE;

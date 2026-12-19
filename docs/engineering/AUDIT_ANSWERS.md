@@ -4542,3 +4542,279 @@ environment-limited steps documented above (registry-dependent `npm install` and
 The single D28 commit on `feature/d28-ci-notify` contains D28-T1..T4, the regression tests, the
 WORKFLOW note and this evidence; it is based on `main` at `595ec66` (merged fast-forward before the
 final test run).
+
+---
+
+# D29-R1 — CI Windows green + gate-watch delivery hardening
+
+```text
+Gate: D29
+Branch: feature/d29-notify-ci
+Worktree: .worktrees/d29-notify-ci
+Round: D29-R1   (the plain "Round N" namespace belongs to the auditor)
+Status: READY_FOR_AUDIT
+Gate verdict claimed: none — the auditor decides. This section is evidence, not a verdict.
+Contract: docs/engineering/TASKS.md §D29 (read, not edited)
+Subagents used: impl-tooling (D29-T1/T2 implementation and regression tests in
+                .pi/extensions/gate-watch.ts, .pi/extensions/local-sandbox/lib/policy.ts
+                [reviewed; no change needed], automation/tests/test-sandbox.ts).
+                Lead reviewed the diff, reviewed policy semantics, and ran every check below.
+```
+
+Branch contains current `main` (`d217092`; `git merge main` reported `Already up to date.` before the
+final test run). Scope is the two implementation/test files plus this evidence file; `policy.ts`
+was reviewed and left unchanged. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+`docs/thesis/**`, DOCX, contract or CI file changed, and no benchmark re-stamp is needed.
+
+## 0. Motivating failures and reproduction notes (from TASKS §D29)
+
+Windows `workflow-scripts` failure on `main` at D28 merge `96f0d29`, run `50480439778` (9/10 jobs
+passed; only `workflow-scripts (windows-latest)` failed at `automation/tests/test-sandbox.ts:176`):
+
+```text
+assert.equal(expand("sub/file", "/tmp/base"), join("/tmp/base", "sub/file"));
+actual:   'D:\\tmp\\base\\sub\\file'
+expected: '\\tmp\\base\\sub\\file'
+```
+
+Busy-time gate-watch reproduction from the D28 audit handoff: `audit_verdict` at 11:06:46 and
+`approval_needed` at 11:06:47 arrived while the architect was busy and were answered through
+`gate_control`; `merge_ready` arrived at 11:06:57 after the architect resumed the loop. The old
+watcher sent a `pi.sendMessage(..., { triggerTurn: true, deliverAs: "followUp" })` for every fresh
+attention event while busy, so events already observed/handled through `gate_control` still arrived
+as queued follow-ups after the turn (TD-020).
+
+## 1. A1 — Windows path test fixed; cross-platform semantics covered
+
+Claim: the pre-existing Windows assertion no longer assumes a POSIX `cwd`/`join` pair on Windows.
+The test now resolves a relative path from a native platform-neutral `base` and asserts both the
+win32 and posix arms of the documented POSIX-config mapping. `expand()` in `policy.ts` was not
+changed: its documented contract is that relative paths resolve from the supplied `cwd`, while
+POSIX-flavoured *config pattern* paths (`/tmp/...`, `/c/Users/...`, `/dev/null`) map on Windows; the
+old failure was the test passing POSIX `/tmp/base` as a native Windows `cwd` and comparing against
+POSIX `join`.
+
+- `automation/tests/test-sandbox.ts:174-194` (`policy: expand/isUnder/glob basics`): relative
+  `expand("sub/file", join(tmpdir(), "base")) === join(base, "sub/file")`; win32 arm checks
+  `expand("/tmp/base/sub", base) === join(tmpdir(), "base", "sub")`, `/c/Users/me ->
+  C:\\Users\\me`, `/dev/null -> NUL`; posix arm checks the same inputs resolve as absolute POSIX
+  paths. No test is skipped and no CI step removed.
+- `.pi/extensions/local-sandbox/lib/policy.ts:31-57` (unchanged; reviewed against the documented
+  mapping rules in the module header).
+
+Commands and output (registry `tsx`/`tsc` unavailable, so the extension suite was run under Node
+22 native TypeScript stripping with the cached `typebox@1.3.27` from the installed Pi release
+symlinked temporarily into ignored `node_modules/`, removed immediately afterwards):
+
+```text
+$ node --experimental-strip-types automation/tests/test-sandbox.ts
+PASS  policy: expand/isUnder/glob basics
+PASS  policy: symlink resolution and nearest project config walk-up
+PASS  policy: .env and auth.json deny patterns
+PASS  policy: Windows separators normalize when applicable
+Error: listen EPERM: operation not permitted 127.0.0.1   # pre-existing network test; sandbox denies bind on random loopback ports
+
+$ node --experimental-strip-types /tmp/test-sandbox-filtered.ts   # temp copy of current file; network/loopback-only tests deselected, not edited in repo
+PASS  policy: expand/isUnder/glob basics
+PASS  policy: symlink resolution and nearest project config walk-up
+PASS  policy: .env and auth.json deny patterns
+PASS  policy: Windows separators normalize when applicable
+PASS  subagents: truncateBytes caps UTF-8 output
+PASS  subagents: abort wiring sends SIGTERM then SIGKILL and cleans up
+PASS  headless denial: records audit trail and architect approval request
+PASS  gate-watch: injects only actionable events and respects role scope
+PASS  gate-watch: gate rename/target change baselines without replaying history
+PASS  gate-watch: busy events handled via gate_control are marked seen and not injected
+PASS  gate-watch: busy attention events coalesce into one combined idle message
+PASS  role-notify: architect silent, conductor suppressed, standalone roles notify
+PASS  role-notify: suppresses subagents and registers agent_settled
+All 13 sandbox/extension tests passed.
+```
+
+The full run cannot reach the later network tests in this sandbox (bind `EPERM`), and
+`npx --yes tsx --version` / `npx --no-install tsc` fail because `registry.npmjs.org` is denied
+(`E403`, no cached `tsx`/`tsc`; see §7). The Windows arm is executed by the `workflow-scripts
+(windows-latest)` CI job (A7).
+
+## 2. A2 — Seen-marking on every `gate_control` execution
+
+Claim: after any `gate_control` action (including error results), the watched events file's current
+line count becomes the seen marker and any buffered pending attention events are discarded, so an
+event observed or acted on through the tool is never injected later as a queued follow-up.
+
+- `.pi/extensions/gate-watch.ts:220-229`: `execute()` runs the supervisor then calls
+  `markCurrentEventsSeen()` for every action/result.
+- `.pi/extensions/gate-watch.ts:263-268`: `markCurrentEventsSeen()` re-resolves the target, sets
+  `lastEventCount` to the current `readEventLines(file).length`, and clears `pendingAttention`.
+- Test `automation/tests/test-sandbox.ts:1061-1146`
+  `gate-watch: busy events handled via gate_control are marked seen and not injected`: busy
+  `approval_needed` -> buffered (0 messages) -> `gate_control(status)` -> idle yields 0 messages;
+  busy `audit_verdict` -> buffered -> `gate_control(resume)` -> idle yields 0 messages; a fresh
+  idle `merge_ready` is injected exactly once with `triggerTurn: true` and no handled event content.
+
+```text
+PASS  gate-watch: busy events handled via gate_control are marked seen and not injected
+```
+
+Regression proof against the old watcher (`git show HEAD:.pi/extensions/gate-watch.ts` in a temp
+copy, same new test):
+
+```text
+AssertionError [ERR_ASSERTION]: busy attention event must be buffered, not sent
+1 !== 0
+```
+
+## 3. A3 — Busy-time coalescing, silence and baseline preservation
+
+Claim: fresh attention events are buffered while `ctxRef.isIdle()` is false and flushed as at most
+one combined `pi.sendMessage` when idle; ordinary events stay silent; target-change baselines and
+truncation resets are preserved; non-architect roles still do not watch.
+
+- `.pi/extensions/gate-watch.ts:191-192,290-318`: `pendingAttention` buffers attention only; busy
+  returns without sending; idle flushes one combined message with `{ triggerTurn: true }` and clears
+  the buffer. `:297` keeps the existing `ATTENTION_EVENTS` filter, so `role_start` etc. stay silent.
+- `.pi/extensions/gate-watch.ts:247-260`: target change (gate rename / events-file switch) still
+  baselines `lastEventCount` to current length and clears pending (no historical replay).
+- `.pi/extensions/gate-watch.ts:291-294`: truncation resets `lastEventCount = 0` and clears stale
+  pending; `:183` `isEnabled()` still gates architect/`PI_GATE_WATCH=1` only.
+- Test `automation/tests/test-sandbox.ts:1148-1219`
+  `gate-watch: busy attention events coalesce into one combined idle message`: busy
+  `role_start` + `approval_needed` + `blocked` -> 0 messages while busy; idle -> exactly one message
+  containing both attention types, not `role_start`, no `deliverAs`, still 1 after another poll.
+- Preserved existing tests: `gate-watch: injects only actionable events and respects role scope`
+  (`test-sandbox.ts:892`) and `gate-watch: gate rename/target change baselines without replaying
+  history` (`:982`, including truncation reset) both pass. Role-notify tests (`:1221`, `:1282`) pass.
+
+```text
+PASS  gate-watch: busy attention events coalesce into one combined idle message
+PASS  gate-watch: injects only actionable events and respects role scope
+PASS  gate-watch: gate rename/target change baselines without replaying history
+PASS  role-notify: architect silent, conductor suppressed, standalone roles notify
+PASS  role-notify: suppresses subagents and registers agent_settled
+```
+
+## 4. A4/A5 — Mechanical and regression checks
+
+```text
+$ bash automation/tests/test-workflow.sh
+All workflow script tests passed.
+
+$ node automation/tests/test-prompt-consistency.mjs
+PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+bash -n OK
+
+$ UV_CACHE_DIR=/tmp/d29-uv-cache RUFF_CACHE_DIR=/tmp/d29-ruff uv run --no-sync ruff check .
+All checks passed!
+$ UV_CACHE_DIR=/tmp/d29-uv-cache RUFF_CACHE_DIR=/tmp/d29-ruff uv run --no-sync ruff format --check .
+166 files already formatted
+
+$ UV_CACHE_DIR=/tmp/d29-uv-cache MYPY_CACHE_DIR=/tmp/d29-mypy uv run --no-sync mypy --strict \
+    src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+Success: no issues found in 47 source files
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/d29-uv-cache \
+    uv run --no-sync pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+1 failed, 350 passed   # only D25 tracked-table test; pre-existing environment artefact, see below
+$ ... same command with -k "not test_tracked_table_is_reproducible_and_labels_indistinguishable"
+350 passed, 1 deselected
+
+$ UV_CACHE_DIR=/tmp/d29-uv-cache uv run --no-sync python tools/audit_repo.py   # worktree
+audit: 0 fail, 1 warn, 8 info
+WARN thesis  DOCX is older than its sources; ...   # checkout artefact (TD-010b)
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+
+$ cd /Users/marcinnisio/Repos/socius-engine && UV_CACHE_DIR=/tmp/d29-uv-cache \
+    uv run --no-sync python tools/audit_repo.py   # main
+audit: 0 fail, 0 warn, 8 info
+```
+
+The two `docs/thesis` link FAILs named in the role prompt did not reproduce on this checkout; the
+only worktree `audit` WARN is the DOCX mtime artefact, and `main` reports 0 warn. The D25 unit test
+failure (`benchmarks/results/measurement-v2.json` records
+`"generator": "bench/measurement_v2.py"` while `benchmarks/harness/measurement_v2.py:156` emits
+`"benchmarks/harness/measurement_v2.py"`) only runs when raw traces are found in retained sibling
+worktrees; the identical targeted test fails on `main` too (same diff, `1 failed in 0.17s`), so it is
+pre-existing and outside D29 scope (`tests/**` and `benchmarks/**` are untouched).
+
+## 5. A6 — Scope and stamps
+
+```text
+$ git diff --stat   # includes this evidence section
+ .pi/extensions/gate-watch.ts      |  54 +++++---
+ automation/tests/test-sandbox.ts  | 176 +++++++++++++++++++++++++++++++
+ docs/engineering/AUDIT_ANSWERS.md | 276 ++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 488 insertions(+), 18 deletions(-)
+
+$ git diff --name-only   # before adding this evidence
+.pi/extensions/gate-watch.ts
+automation/tests/test-sandbox.ts
+```
+
+No `policy.ts`, `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, `TASKS.md`,
+`BACKLOG.md`, `TECH_DEBT.md`, README or CI file changed. No test step or warning filter was weakened;
+`git ls-files -s automation/.../*.sh` still shows `100755` for all 12 scripts. Both benchmark stamp
+rows remain `INFO ... only docs/artefacts changed since`; no re-stamp needed.
+
+## 6. A7 — Post-merge CI verification (architect handoff)
+
+A7 is a post-merge check and cannot be run from this worktree: after the architect merges/pushes
+`feature/d29-notify-ci`, all 10 GitHub Actions jobs on `main` — including ubuntu/macos/
+windows `workflow-scripts` — must conclude success; the architect records the run id/URL in the
+merge record. The Windows `workflow-scripts` job is also the final verifier for the win32 branch of
+the updated path test (A1).
+
+## 7. Environment-blocked local checks (BLOCKED, not FAIL — per TASKS §D29 clause)
+
+These are external to the gate diff and are recorded with exact commands; the code-side checks
+above and CI on merge remain the final verifiers.
+
+```text
+$ npm install --no-save --no-package-lock --no-audit --no-fund --fetch-timeout=20000 --fetch-retries=1 \
+    typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27
+npm error code E403
+npm error 403 403 Forbidden - GET https://registry.npmjs.org/@types%2fnode
+$ npx --no-install tsc -p automation/tests/tsconfig.types.json
+npm error code E403
+npm error 403 403 Forbidden - GET https://registry.npmjs.org/tsc
+$ npx --yes --fetch-timeout=15000 --fetch-retries=0 tsx --version
+npm error code E403
+npm error 403 403 Forbidden - GET https://registry.npmjs.org/tsx
+```
+
+No cached `tsx` exists under `~/.npm/_npx/.../node_modules/tsx/dist/cli.mjs`; `tsc`/`@types/node@26`
+are likewise uncached (the only available cached `typebox` is `1.3.27`, taken read-only from the
+installed Pi release for the Node native-TS test run). The architect already answered the sandbox
+network denials (`A-sbx-mxuorf5f-ade7`, `A-sbx-mxuosiye-de28`) with the direction to continue with
+cached/static checks and let A7 CI verify `test-sandbox.ts`; no repo file was weakened to work around
+the denial.
+
+Full `test-sandbox.ts` cannot pass in this sandbox for a separate environment reason: the pre-existing
+proxy/backend/approval tests bind `127.0.0.1` on a random port and the kernel sandbox refuses it
+(`listen EPERM: operation not permitted 127.0.0.1`, exact attempt above). The filtered temp copy ran
+all non-loopback tests (including the new policy/gate-watch/role-notify tests); CI's provisioned
+runners have no such restriction.
+
+Docker integration/concurrency are blocked by the absent shared relay (nothing listening on
+`localhost:2375`; `curl ... http://127.0.0.1:2375/_ping` -> connection refused):
+
+```text
+$ UV_CACHE_DIR=/tmp/d29-uv-cache uv run --no-sync pytest tests/integration -o addopts="" -q -p no:cacheprovider
+1 passed, 45 errors in 3.35s   # all errors: docker.errors.DockerException / Connection refused localhost:2375
+$ UV_CACHE_DIR=/tmp/d29-uv-cache uv run --no-sync pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 errors in 1.49s              # same Docker connection refused at tests/conftest.py:36
+```
+
+No product, graph, orchestrator, inference, simulation, benchmark or test source changed in D29,
+so integration/concurrency are unaffected by this diff; the CI `integration`/`concurrency` jobs on
+the merge verify them. No new blocking approval was requested because the contract explicitly
+classifies unavailable `tsx`/deps as continue-with-static-checks with CI as final verifier, and the
+architect already answered the registry denials with that instruction.
+
+## 8. Commit note
+
+The single D29 commit on `feature/d29-notify-ci` contains D29-T1 and D29-T2, the regression tests
+and this D29-R1 evidence; it is based on `main` at `d217092` (`git merge main` was already up to
+date).
