@@ -3,76 +3,93 @@
 ## Status
 
 ```text
-Gate: cleanup-D27
+Gate: cleanup-D28
 Lifecycle: cleanup (TASKS.md)
-Worktree: .worktrees/chore-d27
-Branch: chore/d27
-Cleanup commit: 645c19dbb076d3cd6a94dae7b4e44ed77b3e454f
-Main merge: 7eef65b (contains main=yes)
+Worktree: .worktrees/chore-d28
+Branch: chore/d28
+Cleanup commit: 7cf50d387d3ccf54a7873dceea2e85f516534e3f
+Main merge: befa731 (merged main f2890c7; contains main=yes)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
 ```
 
-Gate: **post-merge cleanup of D27** (after the Round-52 feature PASS at `bfa48f8`, merge `8610093`).
-Worktree: `.worktrees/chore-d27`, branch `chore/d27`.
+Gate: **post-merge cleanup of D28** (after the Round-54 feature PASS at `3cb27fd`/`603e0cb`, merge
+`96f0d29`). Worktree: `.worktrees/chore-d28`, branch `chore/d28`. Current `main` (`f2890c7`,
+docs-only `BACKLOG.md`/`TASKS.md`/`WORKFLOW.md` changes queued after D28) is contained in the branch
+via merge commit `befa731`; `git merge-base --is-ancestor main HEAD` returns `rc=0`. The earlier
+`BLOCKED` status recorded in `a9259ad` was only the read-only contract mount preventing that merge;
+it is resolved and the review was re-verified on the synced tree.
+
 Scope: `docs/engineering/TECH_DEBT.md` and `docs/engineering/CLEANUP_ANSWERS.md` only. No source,
 test, benchmark, generated artefact, thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), or audit file
 was edited.
 
 ## Human / architect decisions
 
-No deletion or refactor was requested or applied: the merged D27 diff is clean under deterministic
-review (no dead imports, unused private helpers, or stale comments introduced). Existing decisions
-stand, and one new pre-existing candidate is recorded for the architect.
+No ambiguous deletion or refactor was proposed, so no blocking approval-queue question was raised.
+The merged D28 diff is clean under deterministic review and no cleanup edit was applied. New
+findings are recorded as `candidate` and left untouched; existing decisions stand.
 
 | Candidate | Decision | Rationale |
 |---|---|---|
-| Merged D27 diff (`8610093`, feature `bfa48f8`) | **no cleanup edit** | Shared `create_async_driver` factory, seven migrated driver sites, scoped `neo4j.notifications` silencing, four removed global `logging.disable(WARNING)` lines, new D27 unit tests, and benchmark re-stamp. `ruff`/`rg`/tests show no dead imports/helpers/stale comments; factory and helper are called on import and at factory use. |
+| Merged D28 diff (`96f0d29`, feature `3cb27fd`) | **no cleanup edit** | CI Python 3.11 pin (`.python-version` + `ci.yml`), executable `100755` modes for all 12 automation shell scripts, extension-test dependency order, `role-notify.ts` architect/conductor suppression, `gate-loop.sh` one-notification-per-transition logic, `gate-watch.ts` target-change baselining, new regression tests in `test-sandbox.ts` and `test-workflow.sh`, and the `WORKFLOW.md` notification note. No dead imports, unused private helpers or stale comments introduced; every added helper (`waitFor`, `eventFileFor`, fake-node capture) is called. |
 | TD-014 `ScriptedAdapter.world_fixture_payload` | **candidate — unchanged** | Prior human decision: keep and hand the architect the proposition to wire it or remove it in an owning feature/API change. |
 | TD-015 `ScriptedAdapter._seed` / `_event_cursor` | **candidate — unchanged** | Prior human decision: write-only private state; keep and hand the architect the proposition to implement the incremental drain/seeded-state use or remove it in the owning feature change. |
-| TD-017 `src/socius_engine/simulation/scripted.py:121` | **candidate — do not change here** | Pre-existing behavioural defect discovered by fresh strict mypy / direct call: `_get_observations` unpacks 3-tuple script events as 2 values, raising `ValueError` at scripted event ticks (`get_observations(10)`). Fixing it is a behaviour change outside cleanup scope; D27's benchmark path only calls `drain_external_events`, so the re-stamp is unaffected. Hand to the architect for a feature gate with an event-tick observation test. |
-| D27-boundary BACKLOG IDs TD-014/TD-015 | **record only — architect housekeeping** | `BACKLOG.md` entries added at D27 boundary (worktree venv provisioning, `check-role-scope.sh`) reuse TD-014/TD-015 IDs already assigned in `TECH_DEBT.md`. `BACKLOG.md` is architect-owned and was not edited by the cleaner. |
+| TD-017 `src/socius_engine/simulation/scripted.py:121` | **candidate — unchanged** | Pre-existing behavioural adapter defect (`_get_observations` unpacks 3-tuple script events as 2); explicitly out of scope for D28/D29 per `TASKS.md`; needs a feature gate with an event-tick observation test. |
+| TD-020 D28 known residual busy-time gate-watch follow-up | **candidate — do not change here** | `gate-watch.ts:292-296` still queues `deliverAs: "followUp"` while busy, so already-handled events can arrive after a turn. Behavioural notification UX work already queued as D29 in `TASKS.md`; not a cleanup edit. |
+| TD-021 Windows path assertion in `test-sandbox.ts:176` | **candidate — do not change here** | Pre-existing Windows path-semantics test failure exposed by CI run `50480439778` once D28 installed `typebox`; D28 A8 remains outstanding and the fix is queued as D29. Not a cleanup edit. |
 
 ## Removed / changed
 
-- `docs/engineering/TECH_DEBT.md`: added TD-017 (pre-existing `ScriptedAdapter` event-tick unpack
-  defect), recorded the D27 cleanup review decisions, and noted the BACKLOG/TECH_DEBT ID collision.
-  No TD status was changed to `approved` for deletion/refactor; no source was removed or refactored.
-- `docs/engineering/CLEANUP_ANSWERS.md`: replaced the prior cleanup-X2 evidence with this D27 review.
+- `docs/engineering/TECH_DEBT.md`: added TD-020 (busy-time gate-watch follow-up residual, queued
+  D29) and TD-021 (pre-existing Windows `test-sandbox.ts:176` path assertion, queued D29), and
+  recorded the cleanup-D28 review decisions/evidence in `6ec13c4`; `7cf50d3` records the synced-main
+  (`befa731`) re-verification. No existing TD status was changed to `approved` for deletion/refactor.
+- `docs/engineering/CLEANUP_ANSWERS.md`: replaced the prior cleanup-D27 evidence with this D28 review
+  and final READY evidence after the main sync.
+- This evidence commit records the final answers; the cleanup decision commit is `7cf50d3`.
 
 ## Why safe
 
 The cleanup diff is documentation-only: it changes no executable code, tests, schema, public API,
 dependency, benchmark artefact, thesis source or DOCX. It therefore cannot change runtime behaviour
-or benchmark numbers; the D27 stamp at `b15a2d4` remains valid and no re-stamp or waiver is needed.
-All recorded candidates remain explicit `candidate`/`rejected` decisions for the architect; nothing
-ambiguous was deleted or refactored.
+or benchmark numbers; the D28 stamp (`b15a2d4`) remains valid and no re-stamp or waiver is needed.
+All recorded candidates remain explicit `candidate` decisions for the architect; nothing ambiguous
+was deleted or refactored.
 
 ## Tests / audit
 
-Run from `.worktrees/chore-d27` at branch HEAD after merging current `main` (`7eef65b`). The bundled
-D27/D23 venv was used (`/mnt/e/.../.worktrees/d23-settleable-debt/.venv/bin`, with
-`PYTHONPATH="$PWD/src"` so imports resolve to this worktree).
+Run from `.worktrees/chore-d28` on the synced tree (`befa731` contains `main` `f2890c7`) plus the
+docs-only cleanup commits. GNU `make`, `shellcheck`, `vulture`, `deptry` and `pip-audit` are not
+installed in this WSL environment, so the exact Makefile target commands were run with the bundled
+D23 venv binaries and `PYTHONPATH="$PWD/src"` (the worktree `.venv` has no packages and the shared
+`.runtime` cache is read-only).
 
 | Command | Output |
 |---|---|
 | `ruff check .` | `All checks passed!` |
 | `ruff format --check .` | `166 files already formatted` |
-| `mypy --strict --no-incremental --cache-dir /tmp/cleanup-d27-mypy src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | **1 error**, pre-existing TD-017: `src/socius_engine/simulation/scripted.py:121: error: Too many values to unpack (2 expected, 3 provided) [misc]` (`47 source files` checked; same failure on `main`, not introduced by D27 or this cleanup) |
-| `pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `350 passed, 1 skipped in 8.15s` |
-| `pytest tests/unit/test_d27_driver_factory.py -o addopts="" -q -p no:cacheprovider` | `6 passed in 1.08s` |
-| `pytest tests/integration -o addopts="" -q -p no:cacheprovider` (D27 env connectivity shim, port 7688) | `46 passed in 10.75s` |
-| `pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` (D27 env connectivity shim, port 7688) | `6 passed in 12.27s` |
-| `uv run --no-sync python tools/audit_repo.py` (`make audit` target command; GNU `make` is not installed in this WSL distro) | **`audit: 0 fail, 1 warn, 8 info`** — the single WARN is the TD-010 DOCX checkout-mtime artefact, identical on `main`; both bench rows are `INFO ... stamped b15a2d4...; only docs/artefacts changed since` |
-| `git merge-base --is-ancestor main HEAD` | `rc=0` (`main` `7eef65b` contained) |
+| `mypy --strict --no-incremental --cache-dir /tmp/cleanup-d28-mypy src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 47 source files` |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `350 passed, 1 skipped in 6.82s` |
+| `PYTHONPATH="$PWD/src:/tmp/d27_support" D27_NEO4J_TUNNEL_PORT=7688 pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `46 passed in 10.06s` |
+| same env `pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed in 11.35s` |
+| `bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` | `bash -n` OK (`rc=0`) |
+| `node automation/tests/test-prompt-consistency.mjs` | `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` |
+| `bash automation/tests/test-workflow.sh` | `All workflow script tests passed.` (all 23 cases, including the 4 notification-hygiene cases) |
+| `npx --no-install tsc -p automation/tests/tsconfig.types.json` | `TSC OK` (`rc=0`) |
+| `node <cached-tsx>/dist/cli.mjs automation/tests/test-sandbox.ts` (with inherited pi proxy env unset) | `All 19 sandbox/extension tests passed.` |
+| `python tools/audit_repo.py` (`make audit` target command; GNU `make` absent) | **`audit: 0 fail, 1 warn, 8 info`** — the single WARN is the TD-010 DOCX checkout-mtime artefact, identical on `main`; both bench rows are `INFO ... stamped b15a2d4...; only docs/artefacts changed since` |
+| same `tools/audit_repo.py` on `main` (`f2890c7`) | `audit: 0 fail, 1 warn, 8 info` (identical) |
+| `git merge-base --is-ancestor main HEAD` | `rc=0` (`main` `f2890c7` contained via `befa731`) |
+| `git diff --check` | clean |
 
-Optional tools: `vulture`, `deptry` and `pip-audit` are not installed in the offline venv/cache;
-their prior findings remain recorded in TD-006/TD-007/TD-008/TD-011/TD-016 and were not re-run.
-Environment note: the local-sandbox bind-mounts `/dev/null` over the worktree `traces` path
-(denyWrite), leaving an untracked placeholder visible to `git status`; the local, untracked
-`.git/info/exclude` carries `/traces` so the worktree status is clean. No tracked file or trace
-artefact was changed.
+Environment notes: the sandbox test's `allowed.invalid` proxy assertion can return 403 when the pi
+session's `NODE_USE_ENV_PROXY`/`HTTP_PROXY` variables are inherited; unsetting those environment
+variables (no repository change) gives the expected fail-closed behaviour and all 19 tests pass. The
+worktree `node_modules` symlink to `main/node_modules` used for local TS execution was untracked and
+removed before committing. No tracked file or trace/benchmark artefact was changed. `shellcheck`
+remains an environment limitation recorded by the D28 audit (CI runs it).
 
 ## Remaining candidates
 
@@ -88,9 +105,15 @@ artefact was changed.
   `generate(**kwargs)`); rejected, no change.
 - TD-017 — `ScriptedAdapter._get_observations` event-tick unpack bug and strict-mypy failure; needs a
   feature gate (behavioural fix + event-tick observation test).
+- TD-020 — `gate-watch.ts` busy-time `followUp` still queues follow-ups for already-handled attention
+  events; queued as D29 (behavioural notification UX change).
+- TD-021 — `test-sandbox.ts:176` Windows path assertion fails CI `workflow-scripts (windows-latest)`;
+  queued as D29 (test/path-semantics remediation, D28 A8 still outstanding).
 
 ## Handoff
 
-CLEANUP READY — docs-only benchmark-neutral cleanup; cleanup commit `645c19d` (followed by this
-evidence commit). The only open code finding is TD-017, recorded as a candidate for the architect;
-no waiver or re-stamp is needed. Auditor can proceed with `/audit-cleanup`.
+CLEANUP READY — docs-only benchmark-neutral cleanup; cleanup decision commit `7cf50d3` (followed by
+this evidence commit), `main` `f2890c7` contained via `befa731`. No cleanup deletion or refactor was
+applied; TD-020/TD-021 record the D28 post-merge residuals already queued as D29, and
+TD-014/TD-015/TD-017 remain unchanged candidates. No waiver or re-stamp is needed. Auditor can
+proceed with `/audit-cleanup`.

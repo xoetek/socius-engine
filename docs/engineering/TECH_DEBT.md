@@ -25,6 +25,8 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-015 | `src/socius_engine/simulation/scripted.py:82,85,91,93` | `ScriptedAdapter._seed` / `_event_cursor` are write-only; `drain_external_events` uses `_events_for(tick)`, so no cursor is consumed | `vulture` 60%; `rg` repo-wide finds only the assignments | low | **candidate** — not deleted: private state that suggests an intended incremental event drain. Human decision: keep it and hand the architect a proposition to either implement the incremental drain/seeded-state use or remove the unused attributes in the owning feature change |
 | TD-016 | `src/socius_engine/simulation/adapter.py`, `src/socius_engine/inference/{client,mock}.py`, `src/socius_engine/simulation/scripted_inference.py` | `vulture` flags protocol/interface members: `AdapterCapabilities` flags, `get_observations`/`get_world_snapshot`/`on_tick_end`, `warmup`, Pydantic `model_config`, and `ScriptedInference.generate(**kwargs)` | `vulture` 60–100%; architecture parts 3/4 specify these interfaces; `tests/unit/test_inference.py:284,292` calls `warmup`; `**kwargs` absorbs ignored inference kwargs | none | **rejected** — interface/protocol implementations and deliberate duck-typing, not dead code |
 | TD-017 | `src/socius_engine/simulation/scripted.py:121` | `_get_observations` unpacks `summary for actor, summary in upcoming` although `_events_for(tick)` returns 3-tuples `(tick, agent, summary)`; at a scripted event tick this raises `ValueError: too many values to unpack (expected 2)` and fresh `mypy --strict` flags it | `mypy --strict --no-incremental src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` → `scripted.py:121: error: Too many values to unpack (2 expected, 3 provided)`; direct `ScriptedAdapter.get_observations(10)` → `ValueError`; `tests/unit/test_scripted_adapter.py::test_scripted_events_fire_on_their_tick` only calls `drain_external_events(10)`, never `get_observations(10)` | medium (latent adapter bug; benchmark path calls only `drain_external_events`, so D27 re-stamp is unaffected) | **candidate** — not fixed here: changing the unpack is a behavioural bug fix outside cleanup scope (and the recorded typecheck failure is pre-existing on `main`, not introduced by D27); hand to the architect for a feature gate with an event-tick observation test |
+| TD-020 | `.pi/extensions/gate-watch.ts:292-296` | Busy-time `pi.sendMessage(..., {deliverAs: "followUp"})` still queues a follow-up turn for each attention event; events already handled by the architect via `gate_control status/resume` can still arrive after the turn (`approval_needed` + `merge_ready` burst) | D28 merged diff; `TASKS.md` D28 merge record “Known residual (notification UX, queued for D29)” lines 177-180; `gate-watch.ts` busy branch | low (duplicate UX work, not lost events) | **candidate** — not changed here: seen-marking/coalescing is behavioural notification work queued as D29, outside cleanup scope |
+| TD-021 | `automation/tests/test-sandbox.ts:176` | `expand("sub/file", "/tmp/base")` returns `D:\tmp\base\sub\file` on Windows while the assertion expects `join("/tmp/base", ...)`; pre-existing path-assertion defect exposed once D28 installed `typebox` and the Windows `workflow-scripts` job reached this test | `TASKS.md` D28 merge record A8 lines 167-175; GitHub Actions run `50480439778` (`workflow-scripts (windows-latest)` 9/10); `test-sandbox.ts:176` | medium (CI red on Windows; D28 A8 outstanding) | **candidate** — not changed here: test/path-semantics remediation is queued as D29, outside cleanup scope |
 
 Rules:
 
@@ -65,3 +67,24 @@ TD-017 records one pre-existing adapter defect found by fresh strict mypy / dire
 fixed here because it is behavioural. Note for architect housekeeping: the D27-boundary
 `BACKLOG.md` entries named TD-014/TD-015 (worktree venv provisioning, `check-role-scope.sh`) reuse
 IDs already assigned in this register; `BACKLOG.md` was not edited by the cleaner.
+
+---
+
+Last review: **cleanup of merged D28** on `chore/d28` (post-merge PASS, Round 54), after syncing
+current `main` (`f2890c7`) into the branch (`befa731`, docs-only incoming changes). The merged D28
+diff (`96f0d29`, feature audited at `3cb27fd`/`603e0cb`)
+is CI/notification tooling only: `.python-version` and CI Python 3.11 pin, executable `100755` modes
+for 12 automation shell scripts, extension-test dependency order in `workflow-scripts`,
+`role-notify.ts` architect/conductor suppression, `gate-loop.sh` one-notification-per-transition
+logic, `gate-watch.ts` target-change baselining, regression tests in `test-sandbox.ts` and
+`test-workflow.sh`, and the `WORKFLOW.md` notification note. Deterministic review: `ruff check` /
+`ruff format --check` clean (166 files), strict mypy clean (47 files), unit/contract/e2e 350 passed
++ 1 skipped, integration 46 passed, concurrency 6 passed, workflow-script suite (23 cases),
+prompt-consistency, extension `tsc` and sandbox tests (19/19) green; `tools/audit_repo.py`
+`0 fail, 1 warn, 8 info` (DOCX mtime WARN identical on `main`); `git diff --check` clean. No dead
+imports, unused private helpers or stale comments were introduced
+by D28; no cleanup deletion or refactor was approved or applied. TD-014/TD-015 remain `candidate`
+under their prior human decisions; TD-017 remains `candidate` for the architect. New in this review:
+TD-020 records the D28 known residual busy-time notification follow-up (queued D29) and TD-021
+records the pre-existing Windows `test-sandbox.ts:176` path assertion exposed by CI run
+`50480439778` (queued D29). `TASKS.md`/`BACKLOG.md` were not edited by the cleaner.
