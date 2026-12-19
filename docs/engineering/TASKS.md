@@ -115,6 +115,31 @@ forms (A2).
   this gate only fixes the test assertions and the `unix://` normalization in `sandbox-config.mjs`.
 - No product behaviour change, no benchmark re-stamp, no thesis/DOCX change, no CI job/step removed.
 
+## D32 scope-violation triage (architect, 2026-12-19)
+
+**Trigger.** The loop stopped after `implementer/implement` with
+`check-role-scope: implementer has out-of-scope changes since 52ac7cc: docs/engineering/TASKS.md`.
+
+**Verified (in `.worktrees/d32-a8-remediation`, HEAD `020ea4b`).** That is the known **TD-019** false
+positive: the implementer merged current `main` as WORKFLOW requires, and `main` had advanced to
+`5d399ed` (the architect's owner-pasted Windows CI excerpt, `docs/engineering/TASKS.md` only). The
+contract file is main's own blob — `git diff main..HEAD -- docs/engineering/TASKS.md` is **empty**.
+The real implementer delta is exactly the in-scope set:
+
+```text
+$ git diff --name-status main..HEAD
+M	automation/tests/test-workflow.sh
+M	automation/workflow/sandbox-config.mjs
+M	docs/engineering/AUDIT_ANSWERS.md
+$ git merge-base --is-ancestor main HEAD   # rc=0
+```
+
+**Decision: no remediation; resume to audit.** Implementer evidence status is `READY_FOR_AUDIT`
+(commit `020ea4b`). TD-019 stays open in `BACKLOG.md`; this note is the architect record the auditor
+will confirm (`git diff main..HEAD -- docs/engineering/TASKS.md` empty).
+
+---
+
 ## Definition of done
 
 A1–A6 hold; `bash automation/tests/test-workflow.sh` passes on all three OSes; TD-025 is closed; CI on
