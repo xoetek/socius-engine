@@ -25,15 +25,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import logging
 import subprocess
 import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-
-logging.disable(logging.WARNING)
 
 try:  # ``python benchmarks/harness/ab_external.py`` puts ``benchmarks/harness/`` on sys.path
     from metrics import (  # type: ignore[import-not-found]
@@ -52,18 +49,19 @@ except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
     )
     from benchmarks.harness.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
-from socius_engine.config import get_settings  # noqa: E402
-from socius_engine.domain import WorldFixture  # noqa: E402
-from socius_engine.graph import (  # noqa: E402
+from socius_engine.config import get_settings
+from socius_engine.domain import WorldFixture
+from socius_engine.graph import (
     GraphRAGRetriever,
     GraphRepository,
     MigrationRunner,
+    create_async_driver,
     load_fixture,
 )
-from socius_engine.graph.maintenance import reset_world  # noqa: E402
-from socius_engine.graph.writer import Writer  # noqa: E402
-from socius_engine.inference import build_inference  # noqa: E402
-from socius_engine.orchestrator import (  # noqa: E402
+from socius_engine.graph.maintenance import reset_world
+from socius_engine.graph.writer import Writer
+from socius_engine.inference import build_inference
+from socius_engine.orchestrator import (
     ActionExecutor,
     ContextBuilder,
     EventQueue,
@@ -72,9 +70,9 @@ from socius_engine.orchestrator import (  # noqa: E402
     TransactionGatekeeper,
     TurnRunner,
 )
-from socius_engine.orchestrator.turn import MAX_DECISION_TOKENS  # noqa: E402
-from socius_engine.simulation import ScriptedAdapter  # noqa: E402
-from socius_engine.telemetry import TraceWriter  # noqa: E402
+from socius_engine.orchestrator.turn import MAX_DECISION_TOKENS
+from socius_engine.simulation import ScriptedAdapter
+from socius_engine.telemetry import TraceWriter
 
 AGENTS = ("kael", "barris", "marta")
 WORLD = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
@@ -152,8 +150,6 @@ async def _resolve_model_id(model: Any | None) -> dict[str, str] | None:
 
 
 async def _run(args: argparse.Namespace) -> int:
-    from neo4j import AsyncGraphDatabase
-
     settings = get_settings()
     # A remote provider needs a realistic first-token budget; the local reference default (1 500 ms)
     # would abort every call at 2-8 s TTFT. Recorded in the summary.
@@ -203,7 +199,7 @@ async def _run(args: argparse.Namespace) -> int:
         else None
     )
 
-    driver = AsyncGraphDatabase.driver(
+    driver = create_async_driver(
         settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password)
     )
     try:

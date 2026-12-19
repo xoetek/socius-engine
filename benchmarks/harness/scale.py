@@ -14,19 +14,22 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import logging
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-logging.disable(logging.WARNING)
-
-from socius_engine.domain import ObservationEvent  # noqa: E402
-from socius_engine.graph import GraphRAGRetriever, GraphRepository, MigrationRunner, load_fixture  # noqa: E402
-from socius_engine.graph.writer import Writer  # noqa: E402
-from socius_engine.inference import MockInference  # noqa: E402
-from socius_engine.orchestrator import (  # noqa: E402
+from socius_engine.domain import ObservationEvent
+from socius_engine.graph import (
+    GraphRAGRetriever,
+    GraphRepository,
+    MigrationRunner,
+    create_async_driver,
+    load_fixture,
+)
+from socius_engine.graph.writer import Writer
+from socius_engine.inference import MockInference
+from socius_engine.orchestrator import (
     ActionExecutor,
     BatchCoordinator,
     ContextBuilder,
@@ -35,9 +38,9 @@ from socius_engine.orchestrator import (  # noqa: E402
     TransactionGatekeeper,
     TurnRunner,
 )
-from socius_engine.simulation import NullAdapter  # noqa: E402
-from socius_engine.simulation.worldgen import generate_fixture  # noqa: E402
-from socius_engine.telemetry import TraceWriter  # noqa: E402
+from socius_engine.simulation import NullAdapter
+from socius_engine.simulation.worldgen import generate_fixture
+from socius_engine.telemetry import TraceWriter
 
 DECISION = json.dumps(
     {
@@ -149,14 +152,11 @@ async def _measure(
 
 
 async def _run(args: argparse.Namespace) -> list[dict]:
-    from neo4j import AsyncGraphDatabase
     from testcontainers.neo4j import Neo4jContainer
 
     rows: list[dict] = []
     with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:
-        driver = AsyncGraphDatabase.driver(
-            container.get_connection_url(), auth=("neo4j", "testpass")
-        )
+        driver = create_async_driver(container.get_connection_url(), auth=("neo4j", "testpass"))
         await MigrationRunner(driver).apply()
         for agents in args.agents:
             for passes in args.passes:

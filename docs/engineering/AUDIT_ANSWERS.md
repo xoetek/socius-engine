@@ -4053,3 +4053,213 @@ docs/engineering/AUDIT_ANSWERS.md             this section
 5. `bench/ab_external.py --assemble` was deliberately **not** run: it would rewrite tracked arm
    summaries from the old traces with the new block. Re-stamping is out of D25 scope, so the summaries
    keep the D20 metric block and the new instrument lives only in `measurement-v2.json`.
+
+---
+
+# D27-R1 — runtime: shared driver factory and benchmark/test re-stamp
+
+```text
+Gate: D27
+Branch: feature/d27-bench-runtime
+Worktree: .worktrees/d27-bench-runtime
+Round: D27-R1   (the plain “Round N” namespace belongs to the auditor)
+Status: READY_FOR_AUDIT
+Gate verdict claimed: none — the auditor decides. This section is evidence, not a verdict.
+Contract: docs/engineering/TASKS.md §D27 (read, not edited)
+Subagents used: impl-graph (src/socius_engine/graph/connection.py, src/socius_engine/graph/__init__.py,
+                tests/conftest.py, tests/integration/test_d25_prompt_capture.py,
+                tests/unit/test_d27_driver_factory.py); impl-orchestrator
+                (src/socius_engine/cli/commands/bench.py); impl-bench
+                (benchmarks/harness/{scale,ab_external,evidence,external_pilot}.py).
+                Chained sequentially with agentScope="both"; lead reviewed every diff and ran the
+                integration/concurrency suites and both re-stamp commands in the parent session.
+```
+
+## 0. Scope and honest claim (A8)
+
+**Wall-time tooling only; no behaviour, metric, world, prompt or inference change, and no quality
+claim.** `src/socius_engine/graph/connection.py` gains one factory that always passes
+`notifications_min_severity="OFF"` and keeps only the `neo4j.notifications` logger at ERROR. Every
+other executable change is replacing a raw driver construction with that factory; the harness changes
+also delete the pre-existing module-level `logging.disable(logging.WARNING)` so other loggers keep
+normal levels. No `domain/`, `orchestrator/`, `inference/`, `simulation/`, `world/`, metrics,
+definitions, seeds, horizons, configs, prompts or provider code changed. D27-T4 was **not implemented**
+because T1+T2 met A4 and A5; no per-tick session/query change was made.
+
+Branch contains current `main`: it was fast-forwarded to `c7e7b75` at start of work, and after
+`main` advanced with two notification-tooling commits it was merged again (`d1de5d3` via merge commit
+`7dacbe0`). Note: the implementer sandbox bind-mounts `docs/engineering/TASKS.md` read-only, so the
+initial `git merge main` could not rewrite that working file; the branch was fast-forwarded via the
+index/HEAD (the committed/index tree matches `main` exactly — `git diff main..HEAD -- docs/engineering/TASKS.md`
+is empty) and the local skip-worktree bit keeps `git status` clean. The implementer did not edit the
+contract.
+
+## 1. T1/T2 — factory, logger hygiene, and every driver site
+
+| # | Claim | Evidence (`file:line`) | Test / command |
+|---|---|---|---|
+| A1 | Shared `create_async_driver(uri, *, auth=..., **config)` always passes `notifications_min_severity="OFF"`, preserves auth/config, and `Neo4jConnection` delegates to it | `src/socius_engine/graph/connection.py:27-43`; exported `src/socius_engine/graph/__init__.py:11,60` | `tests/unit/test_d27_driver_factory.py::test_create_async_driver_forces_off_preserves_auth_and_config`, `::test_neo4j_connection_uses_factory_with_off`, `::test_factory_overrides_caller_notification_severity` |
+| A2 | Every raw driver call site uses the factory; only the factory module constructs `AsyncGraphDatabase.driver` | `src/socius_engine/cli/commands/bench.py:128,157`; `benchmarks/harness/scale.py:27,159`; `benchmarks/harness/ab_external.py:58,202`; `benchmarks/harness/evidence.py:26,142`; `benchmarks/harness/external_pilot.py:33,89`; `tests/conftest.py:25,42`; `tests/integration/test_d25_prompt_capture.py:26,127` | `tests/unit/test_d27_driver_factory.py::test_raw_driver_calls_only_in_factory_module` (AST scan of all repo `.py`) |
+| A3 | Only `neo4j.notifications` is set to ERROR; an unrelated WARNING logger is unaffected; no global `logging.disable` remains | `src/socius_engine/graph/connection.py:16-24,34`; global disables removed from all four harness modules | `tests/unit/test_d27_driver_factory.py::test_notification_logger_is_error_after_import_and_factory_call` |
+
+```text
+$ grep -rn "AsyncGraphDatabase.driver(" --include='*.py' . | grep -v '/.venv/'
+./src/socius_engine/graph/connection.py:36:    return AsyncGraphDatabase.driver(uri, auth=auth, notifications_min_severity="OFF", **config)
+
+$ grep -rn "logging.disable" src tests benchmarks tools automation --include='*.py'
+(no output)
+
+$ UV_CACHE_DIR=/tmp/d27-uv-cache uv run --no-sync pytest tests/unit/test_d27_driver_factory.py -o addopts="" -q
+6 passed
+```
+
+## 2. A4 — one-row timed command (≤ 10 s)
+
+Environment: `d27-neo4j` container (`neo4j:5.26-community`, auth `neo4j/testpass`, mapped to host
+loopback `7688`); env-only connectivity shim `/tmp/d27_support/sitecustomize.py` (connectivity only —
+it patches no driver, logging or repository code), `PYTHONPATH=/tmp/d27_support`,
+`D27_NEO4J_TUNNEL_PORT=7688`, `UV_CACHE_DIR=/tmp/d27-uv-cache`. Ran at the clean stamped code commit
+`b15a2d4` (working tree differed only in re-stamped `benchmarks/results/**`, excluded by `_dirty`).
+
+```text
+$ /usr/bin/time -p env UV_CACHE_DIR=/tmp/d27-uv-cache PYTHONPATH=/tmp/d27_support \
+    D27_NEO4J_TUNNEL_PORT=7688 \
+    uv run --no-sync socius bench --scenarios demo --configs graphrag --seeds 1 --horizons 50 \
+    --out /tmp/d27_a4_timed
+  graphrag seed=1 ticks= 50               active= 55 ctx=730.8
+bench complete 1 runs → /tmp/d27_a4_timed/summary.csv
+real 5.66
+user 1.57
+sys 0.36
+
+$ cat /tmp/d27_a4_timed/summary.csv
+commit,dirty,config,ablation,scenario,seed,ticks,wall_s,active_turns,agent_ticks,activation_ratio,calls_per_tick,context_tokens_mean,context_tokens_max,degraded,batched,activation_selective,structured_mode,notes,consistency_ok,provider,model,hardware
+b15a2d476ced05d99b2fe1a448e2851919b3c224,False,graphrag,-,demo,1,50,2.069,55,150,0.3667,1.1,730.8,886,0,True,True,json_schema,,True,mock,scripted-inference,Linux-x86_64-3.11.18
+```
+
+**A4 pass:** 5.66 s wall ≤ 10 s (pre-fix baseline 49.6 s; old workaround 6.0 s).
+
+## 3. A5 — re-stamp at the clean code commit and deterministic-column diff
+
+Both commands ran at clean code commit `b15a2d4` (the only later tracked changes are the committed
+re-stamped summaries and this evidence). Exact commands (same env as §2):
+
+```text
+$ /usr/bin/time -p env UV_CACHE_DIR=/tmp/d27-uv-cache PYTHONPATH=/tmp/d27_support \
+    D27_NEO4J_TUNNEL_PORT=7688 uv run --no-sync socius bench --scenarios demo \
+    --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
+...
+  full     seed=5 ticks=200               active=227 ctx=819.0
+bench complete 30 runs → benchmarks/results/summary.csv
+real 188.39
+user 113.02
+sys 17.32
+
+$ /usr/bin/time -p env UV_CACHE_DIR=/tmp/d27-uv-cache PYTHONPATH=/tmp/d27_support \
+    D27_NEO4J_TUNNEL_PORT=7688 uv run --no-sync socius bench --scenarios demo \
+    --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 \
+    --ablations activation,batching,grammar --out benchmarks/results/ablations
+...
+  graphrag seed=5 ticks=200 abl=grammar   active=227 ctx=819.0
+bench complete 40 runs → benchmarks/results/ablations/summary.csv
+real 352.03
+user 227.29
+sys 32.89
+```
+
+**A5 timing pass:** real wall 188.39 + 352.03 = **540.42 s = 9.01 min ≤ 15 min** (sum row `wall_s`
+179.077 + 339.894 = 518.971 s).
+
+Deterministic-column diff against the pre-D27 tracked rows (`/tmp/d27_pre/` copied from `main` before
+implementation). The script compared every row keyed by `(config, ablation, scenario, seed, ticks)` and
+all required columns: `config`, `ablation`, `scenario`, `seed`, `ticks`, `active_turns`, `agent_ticks`,
+`activation_ratio`, `calls_per_tick`, `context_tokens_mean`, `context_tokens_max`, `degraded`,
+`batched`, `activation_selective`, `structured_mode`, `notes`, `consistency_ok`, `provider`, `model`;
+
+```text
+$ python3 /tmp/d27_compare.py   # compares pre-D27 tracked CSV/JSON with the regenerated files
+matrix: rows=30 keys_match=True deterministic_diffs=0 commits=['b15a2d476ced05d99b2fe1a448e2851919b3c224'] dirty=['False'] hardware=['Linux-x86_64-3.11.18']
+ablations: rows=40 keys_match=True deterministic_diffs=0 commits=['b15a2d476ced05d99b2fe1a448e2851919b3c224'] dirty=['False'] hardware=['Linux-x86_64-3.11.18']
+--- json check ---
+matrix rows 30 30 det_diffs 0 commits ['b15a2d476ced05d99b2fe1a448e2851919b3c224'] dirty [False]
+ablations rows 40 40 det_diffs 0 commits ['b15a2d476ced05d99b2fe1a448e2851919b3c224'] dirty [False]
+```
+
+Only `commit`, `wall_s` and `hardware` differ from the pre-D27 tracked rows. All 30 matrix and 40
+ablation rows carry the same commit `b15a2d476ced05d99b2fe1a448e2851919b3c224`, `dirty=False`. The
+committed files are `benchmarks/results/summary.{csv,json}` and
+`benchmarks/results/ablations/summary.{csv,json}`; traces under `benchmarks/results/traces/**` are
+gitignored and not committed. T4 was therefore not needed and not implemented.
+
+## 4. A6/A7 — integration, concurrency and mechanical gate
+
+Integration/concurrency ran in the parent session against the same separate `d27-neo4j` container,
+using the same connectivity-only shim (no driver/logging patch). Wall times recorded:
+
+```text
+$ /usr/bin/time -p env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/d27-uv-cache \
+    PYTHONPATH=/tmp/d27_support D27_NEO4J_TUNNEL_PORT=7688 \
+    uv run --no-sync pytest tests/integration -o addopts="" -q
+46 passed in 11.26s
+real 14.76
+
+$ /usr/bin/time -p env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/d27-uv-cache \
+    PYTHONPATH=/tmp/d27_support D27_NEO4J_TUNNEL_PORT=7688 \
+    uv run --no-sync pytest tests/concurrency -o addopts="" -q
+6 passed in 23.24s
+real 26.74
+```
+
+(`-u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` isolates the pre-existing unit test that asserts default
+settings contain no key; the launcher environment exports keys.)
+
+```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/d27-uv-cache \
+    uv run --no-sync pytest tests/unit tests/contract tests/e2e -o addopts="" -q
+350 passed, 1 skipped in 7.02s
+
+$ UV_CACHE_DIR=/tmp/d27-uv-cache RUFF_CACHE_DIR=/tmp/d27-ruff uv run --no-sync ruff check .
+All checks passed!
+$ UV_CACHE_DIR=/tmp/d27-uv-cache RUFF_CACHE_DIR=/tmp/d27-ruff uv run --no-sync ruff format --check .
+166 files already formatted
+
+$ UV_CACHE_DIR=/tmp/d27-uv-cache MYPY_CACHE_DIR=/tmp/d27-mypy uv run --no-sync mypy --strict \
+    src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+Success: no issues found in 47 source files
+
+$ UV_CACHE_DIR=/tmp/d27-uv-cache uv run --no-sync python tools/audit_repo.py
+audit: 0 fail, 1 warn, 8 info
+WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench              stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench              stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+```
+
+Environment note: GNU `make` is not installed in this WSL distro (`command -v make` → not found), so
+the Makefile's `audit` target command was run verbatim through `uv run --no-sync`; `make lint` and
+`make typecheck` likewise equal the ruff/mypy commands above. The single `WARN` is the documented DOCX
+mtime checkout artefact (`tools/audit_repo.py`); no thesis source, DOCX or `docs/thesis/**` file changed
+in the branch (`git diff main..HEAD -- docs/thesis` empty). Running the same stdlib audit on `main`
+gives `audit: 0 fail, 1 warn, 8 info` with the same DOCX mtime WARN; the two `docs/thesis` link FAILs
+named in the role prompt do **not** reproduce on either tree.
+
+## 5. Files changed / commits on this branch
+
+```text
+b15a2d4 D27: shared async Neo4j driver factory and scoped notification-logger silencing
+  src/socius_engine/graph/connection.py          factory + neo4j.notifications ERROR helper
+  src/socius_engine/graph/__init__.py            export create_async_driver
+  src/socius_engine/cli/commands/bench.py        factory call (URL/auth unchanged)
+  benchmarks/harness/{scale,ab_external,evidence,external_pilot}.py
+                                                 factory call; removed global logging.disable
+  tests/conftest.py                              factory call
+  tests/integration/test_d25_prompt_capture.py   factory call
+  tests/unit/test_d27_driver_factory.py          new — A1/A2/A3 tests
+c2c356c D27: re-stamp benchmark summaries at b15a2d4 and record D27-R1 evidence
+  benchmarks/results/summary.{csv,json}          re-stamped at b15a2d4, dirty=False
+  benchmarks/results/ablations/summary.{csv,json} re-stamped at b15a2d4, dirty=False
+  docs/engineering/AUDIT_ANSWERS.md              this D27-R1 section
+7dacbe0 Merge branch 'main' into feature/d27-bench-runtime (contains main d1de5d3)
+```
+
+No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, README status row, DOCX, `world/**`,
+`benchmarks/evidence/**`, metrics/definitions/prompts other than the driver/logging tooling changed.
