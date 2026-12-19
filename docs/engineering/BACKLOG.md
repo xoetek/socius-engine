@@ -96,7 +96,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | ~~**D28** CI green + notification hygiene~~ | — | neutral | **CLOSED** — Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`. Post-merge CI 9/10: Windows `workflow-scripts` still fails on a pre-existing `expand` path assertion → D29. |
 | — | ~~**D29** CI Windows green + gate-watch delivery hardening~~ | — | neutral | **CLOSED** — Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`. Windows `expand` path test, gate-watch seen-marking + busy coalescing; A7 post-merge CI run id still pending. |
 | — | **D30** ship the D23 agency capability | T1 | extends | **QUEUED behind D32** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
-| — | ~~**D33** workflow ergonomics (conductor main sync, scope delta, cleanup naming, offline deps)~~ | — | neutral | **CLOSED** — Rounds 63–65, merged `f5dbe87`; cleanup-D33 in progress. Windows `test-workflow.sh` green; conductor main sync; scope delta vs main; `merge-gate` accepts `cleanup-<gate>`; offline caches; README owner; riders. **A9 10/10 CI** run `50527371115`. |
+| — | ~~**D33** workflow ergonomics (conductor main sync, scope delta, cleanup naming, offline deps)~~ | — | neutral | **CLOSED** — Rounds 63–65, merged `f5dbe87`; cleanup-D33 Round 66, merged `3461482`. Windows `test-workflow.sh` green; conductor main sync; scope delta vs main; `merge-gate` accepts `cleanup-<gate>`; offline caches; README owner; riders. **A9 10/10 CI** run `50527371115`. |
 | — | ~~**D31** Docker daemon access without the TCP relay~~ | — | neutral | **CLOSED — A8 RED** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`). Sandbox side verified (macOS CI green on the kernel probe); `workflow-scripts (windows-latest)` failed on `bash automation/tests/test-workflow.sh` → D32 remediation. |
 | — | ~~**D32** D31 A8 remediation (Windows `test-workflow.sh`)~~ | — | neutral | **CLOSED — A6 RED again** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`). Socket assertions + TD-025 landed; run `50524046958` still 9/10 — Windows `test-workflow.sh` step 8 fails on a later assertion → **D33-T0** (active). |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
@@ -549,7 +549,7 @@ deterministic engine rule rather than a model request.
 
 ## Documentation follow-ups (not product ideas, not ranked)
 
-- **README wording (auditor-owned).** `README.md:3` and `README.md:16` still describe the core as
+- **README wording (architect-owned).** `README.md:3` and `README.md:16` still describe the core as
   “deterministic multi-agent orchestration core” without scoping; align them with the contract above.
 - **DOCX rebuild.** `docs/thesis/ch3.md` (§3.4) and `docs/thesis/ch5.md` (§5.1) were scoped on
   2026-10-23; the DOCX is now older than the Markdown and must be rebuilt at the X2 close-out (X2-T5.6)
