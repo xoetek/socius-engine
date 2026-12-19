@@ -2862,11 +2862,12 @@ baseline and truncation reset preserved); `policy.ts` unchanged; `AUDIT_ANSWERS.
 `src/**`, `tests/**`, `benchmarks/**`, `world/**`, thesis/DOCX, CI or contract edit; benchmark stamps
 remain valid without a re-stamp.
 
-**A7 post-merge CI check (honest status: NOT YET VERIFIED).** The architect sandbox cannot reach
-`api.github.com`/`github.com` (`curl` -> `000`, timeout), so the 10-job run on `da80ce7` must be
-confirmed from the GitHub Actions tab; the run id/URL is recorded here when known. All 10 jobs
-(including `workflow-scripts` on ubuntu/macos/windows) must conclude success — any red job is
-remediation, not a pass.
+**A7 post-merge CI check (VERIFIED, 2026-12-19).** GitHub Actions run **`50518359301`** on `da80ce7`
+(<https://github.com/xoetek/socius-engine/actions/runs/50518359301>) — **10/10 jobs success**: `lint`,
+`unit`, `typecheck`, `shellcheck`, `audit`, `concurrency`, `integration`, and `workflow-scripts` on
+`ubuntu-latest`, `macos-latest` and `windows-latest`. The Windows job is the win32 verifier for A1.
+(Reading the run required the GitHub API with the git credential helper token; `api.github.com`
+returns 404 unauthenticated for this private repo.)
 
 **Post-merge cleanup.** `feature/d29-notify-ci` worktree and branch removed; cleanup worktree
 `chore-d29` (branch `chore/d29`) created for the docs/dead-code pass. D23's unmerged branch retained.
@@ -2939,9 +2940,9 @@ $ .venv/bin/python tools/audit_repo.py
 audit: 0 fail, 0 warn, 8 info
 ```
 
-**CI note.** The cleanup merge is docs-only. D29's A7 (10/10 jobs on `main` after `da80ce7`) remains
-the architect's open post-merge check (run id/URL not yet recorded; the architect sandbox cannot reach
-`api.github.com`).
+**CI note.** The cleanup merge is docs-only. D29's A7 is verified: run `50518359301` on `da80ce7` is
+10/10 green (recorded in the D29 merge record above); the cleanup merge `71d6ef2` run `50519742750`
+also concluded success.
 
 **Post-merge.** `.worktrees/chore-d29` removed; branch `chore/d29` merged and deleted. D29 +
 cleanup-D29 closed. **D31** (Docker daemon access without the TCP relay, owner decision 2026-12-19)

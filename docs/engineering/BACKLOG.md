@@ -96,7 +96,8 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | ~~**D28** CI green + notification hygiene~~ | — | neutral | **CLOSED** — Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`. Post-merge CI 9/10: Windows `workflow-scripts` still fails on a pre-existing `expand` path assertion → D29. |
 | — | ~~**D29** CI Windows green + gate-watch delivery hardening~~ | — | neutral | **CLOSED** — Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`. Windows `expand` path test, gate-watch seen-marking + busy coalescing; A7 post-merge CI run id still pending. |
 | — | **D30** ship the D23 agency capability | T1 | extends | **QUEUED behind D31** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
-| — | ~~**D31** Docker daemon access without the TCP relay~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D31; human-owner decision: the relay workaround is the next gate). Allowlist the Docker Unix socket path in the Seatbelt profile, macOS `DOCKER_HOST=unix://…`, retire `tools/docker_tcp_relay.py` and port `2375`. |
+| — | ~~**D31** Docker daemon access without the TCP relay~~ | — | neutral | **CLOSED — A8 RED** (Round 58, merged `05e2ed8`; cleanup-D31 in progress). Sandbox side verified (macOS CI green on the kernel probe); `workflow-scripts (windows-latest)` failed on `bash automation/tests/test-workflow.sh` → **D32** remediation next. |
+| — | **D32** D31 A8 remediation (Windows `test-workflow.sh`) | T1 | neutral | **QUEUED — NEXT GATE.** Make the D31 socket-path assertions separator-portable, then 10/10 CI on `main`. Small, bounded hotfix gate. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
@@ -907,6 +908,34 @@ Windows npipe / WSL2 Unix-socket defaults are unchanged, and CI is green on all 
 version; multiple runtime sockets (`docker context`, colima, OrbStack) — allow one resolved path or a
 small list; whether the extension should expose a generic `allowUnixSockets` (process-level) or a
 Docker-specific field; keep `docker_tcp_relay.py` as a documented fallback or delete it.
+
+---
+
+## D32 — D31 A8 remediation: Windows `test-workflow.sh` socket-path assertions — NEXT GATE (queued)
+
+**Queued 2026-12-19 at the D31 A8 check.** GitHub Actions run `50521434284` on D31's merge `05e2ed8`
+is 9/10: `workflow-scripts (windows-latest)` fails at step 8 `bash automation/tests/test-workflow.sh`;
+steps 9-11 (`tsx test-sandbox.ts`, `esbuild`, `tsc`) are skipped. The macOS job (kernel verifier for
+the new Unix-socket probe) and the ubuntu job pass.
+
+**Most likely cause** (job log unreachable from the architect sandbox: it redirects to
+`productionresultssa7.blob.core.windows.net`; owner to paste the `FAIL ...` line): D31 added
+assertions in `automation/tests/test-workflow.sh` of the form
+`net.allowUnixSockets.some((p) => p.endsWith("/d31-extra.sock"))`, while
+`prepare-worktree-sandbox.py:unix_sockets()` emits `os.path.realpath(...)`, which on Windows returns
+`C:\...\d31-extra.sock`. The separator-sensitive `endsWith` is false there; the companion `every()`
+check already accepts drive paths. Verified as a logic bug with node:
+`["C:\\tmp\\t\\d31-extra.sock"].some(p => p.endsWith("/d31-extra.sock")) === false`,
+`.endsWith("d31-extra.sock") === true`.
+
+**Scope when promoted (small):** `automation/tests/test-workflow.sh` (separator-portable path suffix
+checks; optionally also accept both separators), any other D31 assertions with the same bug, and
+`docs/engineering/AUDIT_ANSWERS.md`; no product change, no CI weakening. Verify locally (macOS/Linux)
+and confirm **10/10** CI on `main` after the merge push.
+
+**Done when:** all 10 jobs green on `main` after the fix merge, with the run id/URL recorded in the
+merge record. **Prerequisites:** cleanup-D31 merged (or the architect may open this first if the owner
+prefers — keep exactly one active gate).
 
 ---
 

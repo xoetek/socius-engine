@@ -57,7 +57,8 @@ This section is the go/no-go list; the detailed phase items below remain the imp
   `.env.local` and `~/.pi/agent/auth.json`; `sandbox-config.mjs` derives `allowDomains` from `.env`
   plus example config.
 - [x] **Narrow loopback access**: proxy mode now allows localhost only on explicit `allowLoopbackPorts`
-  (default Docker relay 2375, Neo4j 7687/7688, Browser 7474; proxy port auto-added); Seatbelt proxy profile and
+  (default Neo4j 7687/7688, Browser 7474; proxy port auto-added; the Docker TCP relay/port 2375 was retired
+  in D31 in favour of the exact-path `allowUnixSockets` allowlist); Seatbelt proxy profile and
   proxy decision path enforce it, with Linux/macOS backend smoke tests. (`allow`/`ask` direct variants remain
   intentionally governed by their selected mode.)
 - [x] **Enforce kernel sandbox for autonomy**: `run-role.sh` guard + `preflight --autonomy` enforce

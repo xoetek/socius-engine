@@ -11,10 +11,12 @@
       "api.deepseek.com"
     ],
     "allowLoopbackPorts": [
-      2375,
       7687,
       7474,
       7688
+    ],
+    "allowUnixSockets": [
+      "~/.docker/run/docker.sock"
     ]
   },
   "filesystem": {
