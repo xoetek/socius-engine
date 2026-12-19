@@ -10,23 +10,26 @@ check-role-scope.sh. The active gate may declare extra implementer write paths
 with a machine-readable `ImplementerWrite: path1, path2` header in TASKS.md.
 
 Network policy is fail-closed proxy mode: loopback is limited to the configured
-container/Neo4j ports and direct destinations are pre-approved only for provider
-hosts derived from main's .env (plus PI_SANDBOX_ALLOW_HOSTS). Unknown HTTP(S)
-destinations prompt in an interactive architect session and are denied/queued in
-headless roles.
+container/Neo4j ports, Unix-domain sockets are limited to an explicit allowlist
+(Docker Desktop's resolved socket on macOS plus PI_SANDBOX_ALLOW_UNIX_SOCKETS and
+a unix:// DOCKER_HOST) so the sandbox needs no TCP relay, and direct destinations
+are pre-approved only for provider hosts derived from main's .env (plus
+PI_SANDBOX_ALLOW_HOSTS). Unknown HTTP(S) destinations prompt in an interactive
+architect session and are denied/queued in headless roles.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
 PROVIDER_HOST_FALLBACKS = ["api.deepseek.com"]
-DEFAULT_LOOPBACK_PORTS = [2375, 7687, 7474, 7688]
+DEFAULT_LOOPBACK_PORTS = [7687, 7474, 7688]
 
 ROLE_DENY_WRITE: dict[str, list[str]] = {
     "architect": [],
@@ -166,6 +169,61 @@ def loopback_ports() -> list[int]:
     return sorted(ports)
 
 
+def resolve_docker_socket() -> str:
+    """Resolve Docker Desktop's Unix socket the same way _common.sh does.
+
+    Order: DOCKER_SOCKET (unix:// stripped) -> `docker context inspect` when docker is on
+    PATH and reports a unix:// endpoint -> ~/.docker/run/docker.sock. Expanded and
+    symlink-resolved so the emitted policy carries a real path, not a hardcoded guess.
+    """
+    env_socket = os.environ.get("DOCKER_SOCKET", "").strip()
+    if env_socket:
+        raw = env_socket[len("unix://") :] if env_socket.startswith("unix://") else env_socket
+        return os.path.realpath(os.path.expanduser(raw))
+    docker = shutil.which("docker")
+    if docker:
+        try:
+            inspected = subprocess.check_output(
+                [docker, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            inspected = ""
+        if inspected.startswith("unix://"):
+            raw = inspected[len("unix://") :]
+            return os.path.realpath(os.path.expanduser(raw))
+    return os.path.realpath(os.path.expanduser("~/.docker/run/docker.sock"))
+
+
+def unix_sockets() -> list[str]:
+    """Resolved Unix-domain socket paths the sandbox may connect to."""
+    sockets: list[str] = []
+
+    def add(raw: str) -> None:
+        raw = raw.strip()
+        if not raw:
+            return
+        if raw.startswith("unix://"):
+            raw = raw[len("unix://") :]
+        if not raw:
+            return
+        resolved = os.path.realpath(os.path.expanduser(raw))
+        if resolved not in sockets:
+            sockets.append(resolved)
+
+    env_sockets = os.environ.get("PI_SANDBOX_ALLOW_UNIX_SOCKETS")
+    if env_sockets:
+        for item in env_sockets.split(","):
+            add(item)
+    if sys.platform == "darwin":
+        add(resolve_docker_socket())
+    docker_host = os.environ.get("DOCKER_HOST", "").strip()
+    if docker_host.startswith("unix://"):
+        add(docker_host[len("unix://") :])
+    return sockets
+
+
 workdir = Path(sys.argv[1]).resolve()
 role = sys.argv[2] if len(sys.argv) > 2 else ""
 if role and role not in ROLE_DENY_WRITE:
@@ -211,6 +269,7 @@ policy = {
         "denyDomains": [],
         "allowDomains": sorted(hosts),
         "allowLoopbackPorts": loopback_ports(),
+        "allowUnixSockets": unix_sockets(),
     },
     "filesystem": filesystem,
 }

@@ -2,9 +2,11 @@
 /**
  * Render a machine-local local-sandbox policy from the repo's .env.
  *
- * The allowlist is derived from LLM_BASE_URL / LLM_SYSTEM2_BASE_URL instead of
- * hardcoding a single provider host. Output is a template for
- * ~/.pi/agent/extensions/local-sandbox.json (never commit the live policy).
+ * The provider allowlist is derived from LLM_BASE_URL / LLM_SYSTEM2_BASE_URL instead
+ * of hardcoding a single provider host; loopback ports are the container/Neo4j set and
+ * on macOS Docker Desktop's resolved Unix socket is allowlisted so no TCP relay is needed.
+ * Output is a template for ~/.pi/agent/extensions/local-sandbox.json (never commit the
+ * live policy).
  *
  * Usage:
  *   node automation/workflow/sandbox-config.mjs [--mode proxy|ask|deny|allow]
@@ -12,7 +14,7 @@
  *        [--write [path]] [--force]
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
@@ -62,6 +64,61 @@ function hostOf(url) {
 	}
 }
 
+function expandUnixSocketPath(value) {
+	const trimmed = value.trim();
+	if (!trimmed) return null;
+	let p = trimmed;
+	if (p === "~") p = homedir();
+	else if (p.startsWith("~/") || p.startsWith("~\\")) p = join(homedir(), p.slice(2));
+	if (!isAbsolute(p)) p = resolve(p);
+	try {
+		return realpathSync(p);
+	} catch {
+		return resolve(p);
+	}
+}
+
+function resolveDockerSocket() {
+	const envSocket = (process.env.DOCKER_SOCKET || "").trim();
+	if (envSocket) {
+		const stripped = envSocket.startsWith("unix://") ? envSocket.slice("unix://".length) : envSocket;
+		const resolved = expandUnixSocketPath(stripped);
+		if (resolved) return resolved;
+	}
+	try {
+		const host = execFileSync(
+			"docker",
+			["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+			{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+		).trim();
+		if (host.startsWith("unix://")) {
+			const resolved = expandUnixSocketPath(host.slice("unix://".length));
+			if (resolved) return resolved;
+		}
+	} catch {
+		// docker missing or context inspect failed: fall through to Docker Desktop's default.
+	}
+	return expandUnixSocketPath(join(homedir(), ".docker", "run", "docker.sock"));
+}
+
+function unixSockets() {
+	const sockets = [];
+	const add = (value) => {
+		const resolved = expandUnixSocketPath(value);
+		if (resolved && !sockets.includes(resolved)) sockets.push(resolved);
+	};
+	const envSockets = process.env.PI_SANDBOX_ALLOW_UNIX_SOCKETS;
+	if (envSockets) {
+		for (const item of envSockets.split(",")) {
+			if (item.trim()) add(item);
+		}
+	}
+	if (process.platform === "darwin") add(resolveDockerSocket());
+	const dockerHost = (process.env.DOCKER_HOST || "").trim();
+	if (dockerHost.startsWith("unix://")) add(dockerHost.slice("unix://".length));
+	return sockets;
+}
+
 function parseArgs(argv) {
 	const opts = { mode: "proxy", requireKernel: true, write: false, force: false, hosts: [] };
 	for (let i = 0; i < argv.length; i++) {
@@ -109,7 +166,8 @@ const config = {
 		denyPorts: [],
 		denyDomains: [],
 		allowDomains: [...hosts].sort(),
-		allowLoopbackPorts: [2375, 7687, 7474, 7688],
+		allowLoopbackPorts: [7687, 7474, 7688],
+		allowUnixSockets: unixSockets(),
 	},
 	filesystem: {
 		denyRead: [

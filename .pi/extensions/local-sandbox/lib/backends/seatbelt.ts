@@ -76,6 +76,16 @@ export function buildSeatbeltProfile(policy: SandboxPolicy, network: "allow" | "
 				lines.push(`(allow network-outbound (remote tcp "localhost:${port}"))`);
 			}
 		}
+		// Unix-domain sockets are matched by exact path (no wildcard, no allow-all):
+		// Seatbelt treats a Unix-socket connect() as network-outbound too.
+		const seenSockets = new Set<string>();
+		for (const p of policy.allowUnixSockets) {
+			if (!p.trim()) continue;
+			const socket = realPath(expand(p, policy.cwd));
+			if (seenSockets.has(socket)) continue;
+			seenSockets.add(socket);
+			lines.push(`(allow network-outbound (remote unix-socket (path-literal ${JSON.stringify(socket)})))`);
+		}
 	} else {
 		lines.push("(allow network*)");
 		// Seatbelt network addresses only accept "*" or "localhost" as the host, so

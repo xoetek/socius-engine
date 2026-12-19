@@ -208,9 +208,33 @@ if (allow.length < 2) process.exit(1);
 if (policy.requireKernelSandbox !== true) process.exit(1);
 if (net.mode !== "proxy") process.exit(1);
 if (!Array.isArray(net.allowDomains) || !net.allowDomains.includes("api.deepseek.com")) process.exit(1);
-if (!Array.isArray(net.allowLoopbackPorts) || !net.allowLoopbackPorts.includes(2375) || !net.allowLoopbackPorts.includes(7687)) process.exit(1);
+if (!Array.isArray(net.allowLoopbackPorts) || !net.allowLoopbackPorts.includes(7687) || net.allowLoopbackPorts.includes(2375)) process.exit(1);
+if (!Array.isArray(net.allowUnixSockets)) process.exit(1);
 ' "$tmp/.worktrees/t1/.pi/local-sandbox.json" "$role" || fail "role sandbox policy invalid for $role"
   done
+  rm -f "$tmp/.worktrees/t1/.pi/local-sandbox.json"
+  # D31: PI_SANDBOX_ALLOW_UNIX_SOCKETS override (and DOCKER_SOCKET on macOS) reaches allowUnixSockets.
+  env -u DOCKER_HOST -u DOCKER_SOCKET \
+    PI_SANDBOX_ALLOW_UNIX_SOCKETS="$tmp/d31-extra.sock,unix://$tmp/d31-other.sock" \
+    "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$tmp/.worktrees/t1" implementer >/dev/null || fail "D31 policy generation failed"
+  node -e '
+const fs = require("fs");
+const net = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).network;
+if (!Array.isArray(net.allowUnixSockets)) process.exit(1);
+if (net.allowLoopbackPorts.includes(2375)) process.exit(1);
+if (!net.allowUnixSockets.some((p) => p.endsWith("/d31-extra.sock"))) process.exit(1);
+if (!net.allowUnixSockets.some((p) => p.endsWith("/d31-other.sock"))) process.exit(1);
+if (!net.allowUnixSockets.every((p) => p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p))) process.exit(1);
+' "$tmp/.worktrees/t1/.pi/local-sandbox.json" || fail "D31 allowUnixSockets override missing or not resolved"
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    env -u DOCKER_HOST DOCKER_SOCKET="$tmp/d31-docker.sock" \
+      "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$tmp/.worktrees/t1" implementer >/dev/null || fail "D31 macOS docker socket policy generation failed"
+    node -e '
+const fs = require("fs");
+const net = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).network;
+if (!net.allowUnixSockets.some((p) => p.endsWith("/d31-docker.sock"))) process.exit(1);
+' "$tmp/.worktrees/t1/.pi/local-sandbox.json" || fail "D31 macOS DOCKER_SOCKET not resolved into allowUnixSockets"
+  fi
   rm -f "$tmp/.worktrees/t1/.pi/local-sandbox.json"
   # Gate-scoped exception: D23 needs world/demo_v1.json and benchmarks/results writes.
   cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.bak"
@@ -316,7 +340,78 @@ env_loaded="$(bash -c '. "$1"; load_dotenv_file "$2"; printf "db=%s key=%s" "${N
 cfg_out="$(cd "$tmp" && node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
 printf '%s' "$cfg_out" | grep -q '"api.deepseek.com"' || fail "sandbox-config did not derive provider host"
 printf '%s' "$cfg_out" | grep -q '"extra.example.com"' || fail "sandbox-config did not include --allow-host"
+printf '%s' "$cfg_out" | grep -q '"allowUnixSockets"' || fail "sandbox-config missing allowUnixSockets field"
+if printf '%s' "$cfg_out" | grep -q '2375'; then fail "sandbox-config still allowlists retired port 2375"; fi
+cfg_sock="$(cd "$tmp" && env -u DOCKER_HOST PI_SANDBOX_ALLOW_UNIX_SOCKETS="$tmp/d31-cfg.sock" node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
+printf '%s' "$cfg_sock" | grep -q 'd31-cfg.sock' || fail "sandbox-config ignored PI_SANDBOX_ALLOW_UNIX_SOCKETS"
 pass "worktree .env + safe loader + portable sandbox config"
+
+# --- D31: Docker host resolution (macOS unix socket, overrides, Windows/WSL unchanged) ---
+d31_home="$tmp/d31-home"
+d31_bash="$(command -v bash)"
+mkdir -p "$d31_home/.docker/run"
+d31_emptybin="$tmp/d31-emptybin"
+mkdir -p "$d31_emptybin"
+d31_fakebin="$tmp/d31-fakebin"
+mkdir -p "$d31_fakebin"
+cat > "$d31_fakebin/docker" <<'EOF'
+#!/bin/bash
+printf '%s\n' "${FAKE_DOCKER_CONTEXT_HOST:-unix:///tmp/d31-context.sock}"
+EOF
+chmod +x "$d31_fakebin/docker"
+
+d31_mac_default="$(env -u DOCKER_HOST -u DOCKER_SOCKET HOME="$d31_home" PATH="$d31_emptybin" "$d31_bash" -c '
+  . "$1"
+  host_os() { printf "Darwin\n"; }
+  is_wsl() { return 1; }
+  default_docker_host
+' _ "$repo_root/automation/workflow/_common.sh")"
+[[ "$d31_mac_default" == "unix://$d31_home/.docker/run/docker.sock" ]] || fail "macOS default DOCKER_HOST mismatch: $d31_mac_default"
+
+d31_mac_override="$(env -u DOCKER_HOST HOME="$d31_home" PATH="$d31_emptybin" DOCKER_SOCKET="unix:///tmp/d31-override.sock" "$d31_bash" -c '
+  . "$1"
+  host_os() { printf "Darwin\n"; }
+  is_wsl() { return 1; }
+  default_docker_host
+' _ "$repo_root/automation/workflow/_common.sh")"
+[[ "$d31_mac_override" == "unix:///tmp/d31-override.sock" ]] || fail "DOCKER_SOCKET override mismatch: $d31_mac_override"
+
+d31_mac_context="$(env -u DOCKER_HOST -u DOCKER_SOCKET HOME="$d31_home" PATH="$d31_fakebin:$d31_emptybin" "$d31_bash" -c '
+  . "$1"
+  host_os() { printf "Darwin\n"; }
+  is_wsl() { return 1; }
+  default_docker_host
+' _ "$repo_root/automation/workflow/_common.sh")"
+[[ "$d31_mac_context" == "unix:///tmp/d31-context.sock" ]] || fail "macOS docker context socket mismatch: $d31_mac_context"
+
+d31_mac_tcp_context="$(env -u DOCKER_HOST -u DOCKER_SOCKET HOME="$d31_home" PATH="$d31_fakebin:$d31_emptybin" FAKE_DOCKER_CONTEXT_HOST=tcp://localhost:2375 "$d31_bash" -c '
+  . "$1"
+  host_os() { printf "Darwin\n"; }
+  is_wsl() { return 1; }
+  default_docker_host
+' _ "$repo_root/automation/workflow/_common.sh")"
+[[ "$d31_mac_tcp_context" == "unix://$d31_home/.docker/run/docker.sock" ]] || fail "macOS tcp context must fall back to the socket: $d31_mac_tcp_context"
+
+d31_win="$(env -u DOCKER_HOST -u DOCKER_SOCKET HOME="$d31_home" PATH="$d31_emptybin" "$d31_bash" -c '
+  . "$1"
+  host_os() { printf "MINGW64_NT\n"; }
+  is_wsl() { return 1; }
+  default_docker_host
+' _ "$repo_root/automation/workflow/_common.sh")"
+[[ "$d31_win" == "npipe:////./pipe/docker_engine" ]] || fail "Windows npipe default changed: $d31_win"
+
+d31_wsl="$(env -u DOCKER_HOST -u DOCKER_SOCKET HOME="$d31_home" PATH="$d31_emptybin" "$d31_bash" -c '
+  . "$1"
+  host_os() { printf "Linux\n"; }
+  is_wsl() { return 0; }
+  wsl_has_docker_socket() { return 0; }
+  default_docker_host
+' _ "$repo_root/automation/workflow/_common.sh")"
+[[ "$d31_wsl" == "unix:///var/run/docker.sock" ]] || fail "WSL2 socket default changed: $d31_wsl"
+
+preflight_unix="$(cd "$tmp" && env -u DOCKER_HOST DOCKER_HOST="unix://$tmp/d31-missing.sock" bash "$repo_root/automation/workflow/preflight.sh" 2>&1 || true)"
+printf '%s' "$preflight_unix" | grep -q "Docker socket not found: $tmp/d31-missing.sock" || fail "preflight did not handle unix:// DOCKER_HOST: $preflight_unix"
+pass "D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight"
 
 # --- notifier smoke -------------------------------------------------------
 PI_NOTIFY=0 node "$tmp/automation/workflow/notify.mjs" --title "test" --body "hello" || fail "notify CLI failed"

@@ -19,9 +19,11 @@ import { checkProjectAgentTrust, createApprovalServer, truncateBytes, wireAbortS
 import { BubblewrapBackend } from "../../.pi/extensions/local-sandbox/lib/backends/bubblewrap.ts";
 import { SeatbeltBackend, buildSeatbeltProfile } from "../../.pi/extensions/local-sandbox/lib/backends/seatbelt.ts";
 import type { SandboxPolicy } from "../../.pi/extensions/local-sandbox/lib/backends/types.ts";
+import { buildSandboxPolicy, loadConfig } from "../../.pi/extensions/local-sandbox/index.ts";
 import { recordHeadlessDenial } from "../../.pi/extensions/local-sandbox/lib/headless-approvals.ts";
 import { startNetworkProxy } from "../../.pi/extensions/local-sandbox/lib/local-sandbox-proxy.ts";
 import {
+	errorCode,
 	expand,
 	findProjectConfig,
 	globToRegExp,
@@ -29,6 +31,7 @@ import {
 	matches,
 	matchesReal,
 	normalizeForMatch,
+	realPath,
 	whichSync,
 } from "../../.pi/extensions/local-sandbox/lib/policy.ts";
 
@@ -66,9 +69,15 @@ function spawnCapture(
 	});
 }
 const passed: string[] = [];
+const skipped: string[] = [];
 
-async function test(name: string, fn: () => void | Promise<void>) {
-	await fn();
+async function test(name: string, fn: () => void | string | Promise<void | string>) {
+	const result = await fn();
+	if (typeof result === "string") {
+		skipped.push(`${name} (${result})`);
+		console.log(`SKIP  ${name} — ${result}`);
+		return;
+	}
 	passed.push(name);
 	console.log(`PASS  ${name}`);
 }
@@ -250,6 +259,168 @@ await test("policy: Windows separators normalize when applicable", () => {
 	}
 });
 
+await test("seatbelt: unix-socket allow rules are exact and fail closed", () => {
+	const root = realPath(mkdtempSync(join(tmpdir(), "socius-seatbelt-sockets-")));
+	try {
+		const allowed = join(root, "allowed.sock");
+		const other = join(root, "other.sock");
+		const policy = backendPolicy(root);
+		policy.allowLoopbackPorts = [7687];
+		policy.allowUnixSockets = [];
+		const empty = buildSeatbeltProfile(policy, "proxy");
+		assert.doesNotMatch(empty, /unix-socket/);
+		assert.doesNotMatch(empty, /\(allow network-outbound\)/);
+		assert.match(empty, /localhost:7687/);
+
+		policy.allowUnixSockets = [allowed];
+		const proxy = buildSeatbeltProfile(policy, "proxy");
+		const socketRules = proxy.split("\n").filter((line) => line.includes("unix-socket"));
+		assert.deepEqual(socketRules, [
+			`(allow network-outbound (remote unix-socket (path-literal ${JSON.stringify(realPath(allowed))})))`,
+		]);
+		assert.ok(proxy.includes(JSON.stringify(realPath(allowed))));
+		assert.ok(!proxy.includes(JSON.stringify(realPath(other))));
+		// Widening guards: no unfiltered unix-socket rule, no path-less allow, no allow-all in proxy mode.
+		assert.doesNotMatch(proxy, /\(allow network-outbound \(remote unix-socket\)\)/);
+		assert.doesNotMatch(proxy, /\(allow network-outbound\)/);
+		assert.doesNotMatch(proxy, /\(allow network\*\)/);
+		assert.doesNotMatch(proxy, /unix-socket \((subpath|prefix|regex)/);
+
+		const denyWithSockets = buildSeatbeltProfile(policy, "deny");
+		assert.match(denyWithSockets, /^\(deny network\*\)$/m);
+		assert.doesNotMatch(denyWithSockets, /unix-socket|network-outbound/);
+		assert.ok(!denyWithSockets.includes(JSON.stringify(realPath(allowed))));
+		assert.equal(denyWithSockets, buildSeatbeltProfile({ ...policy, allowUnixSockets: [] }, "deny"));
+
+		const allowWithSockets = buildSeatbeltProfile(policy, "allow");
+		const allowEmpty = buildSeatbeltProfile({ ...policy, allowUnixSockets: [] }, "allow");
+		assert.equal(allowWithSockets, allowEmpty);
+		assert.match(allowWithSockets, /^\(allow network\*\)$/m);
+		assert.doesNotMatch(allowWithSockets, /unix-socket/);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("policy: config -> SandboxPolicy -> Seatbelt profile resolves ~ and symlinked sockets", () => {
+	const root = realPath(mkdtempSync(join(tmpdir(), "socius-seatbelt-config-")));
+	try {
+		const realDir = join(root, "real-sockets");
+		mkdirSync(realDir, { recursive: true });
+		const linkDir = join(root, "link-sockets");
+		let linked = false;
+		try {
+			symlinkSync(realDir, linkDir, process.platform === "win32" ? "junction" : "dir");
+			linked = true;
+		} catch {
+			// Windows without symlink/junction privileges: assert the resolved real path only.
+		}
+		const linkSocket = join(linkDir, "docker.sock");
+		const tildeSocket = "~/socius-d31-allowed.sock";
+		const configured = [tildeSocket, linked ? linkSocket : join(realDir, "docker.sock")];
+		mkdirSync(join(root, ".pi"), { recursive: true });
+		const configPath = join(root, ".pi", "local-sandbox.json");
+		writeFileSync(
+			configPath,
+			JSON.stringify({ network: { mode: "proxy", allowLoopbackPorts: [7687], allowUnixSockets: configured } }, null, 2),
+		);
+		const { cfg, projectConfigPath } = loadConfig(root, { globalConfigPath: null });
+		assert.equal(projectConfigPath, configPath);
+		assert.deepEqual(cfg.network.allowUnixSockets, configured);
+		const agentDir = join(root, "agent");
+		const profileDir = join(agentDir, "sandbox");
+		mkdirSync(profileDir, { recursive: true });
+		const policy = buildSandboxPolicy(cfg, { cwd: root, agentDir, profileDir, projectConfigPath });
+		assert.deepEqual(policy.allowUnixSockets, configured);
+		const profile = buildSeatbeltProfile(policy, "proxy");
+		const rules = profile.split("\n").filter((line) => line.includes("unix-socket"));
+		const expected = [realPath(expand(tildeSocket, root)), realPath(expand(configured[1], root))];
+		assert.deepEqual(
+			rules,
+			expected.map((p) => `(allow network-outbound (remote unix-socket (path-literal ${JSON.stringify(p)})))`),
+		);
+		if (linked) {
+			assert.notEqual(realPath(linkSocket), linkSocket);
+			assert.ok(!rules.some((rule) => rule.includes(JSON.stringify(linkSocket))), "symlink path must be resolved");
+		}
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("seatbelt: unix-socket allowlist connects allowlisted and denies non-allowlisted (macOS kernel probe)", async () => {
+	if (process.platform !== "darwin") return "requires macOS";
+	if (!existsSync("/usr/bin/sandbox-exec")) return "sandbox-exec missing";
+	const root = realPath(mkdtempSync(join(tmpdir(), "socius-seatbelt-unix-")));
+	const allowedPath = join(root, "allowed.sock");
+	const deniedPath = join(root, "denied.sock");
+	let allowedServer: net.Server | undefined;
+	let deniedServer: net.Server | undefined;
+	try {
+		const listen = (p: string) =>
+			new Promise<net.Server>((resolveListen, rejectListen) => {
+				const server = net.createServer((socket) => socket.end());
+				server.once("error", rejectListen);
+				server.listen(p, () => resolveListen(server));
+			});
+		try {
+			allowedServer = await listen(allowedPath);
+			deniedServer = await listen(deniedPath);
+		} catch (error) {
+			if (errorCode(error) === "EPERM") {
+				return `environment-blocked: nested Seatbelt (listen EPERM: ${errorCode(error)})`;
+			}
+			throw error;
+		}
+		const policy = backendPolicy(root);
+		policy.allowLoopbackPorts = [];
+		policy.allowUnixSockets = [allowedPath];
+		const profileFile = join(root, "probe.sb");
+		writeFileSync(profileFile, buildSeatbeltProfile(policy, "proxy"));
+		const probeScript = join(root, "probe.cjs");
+		writeFileSync(
+			probeScript,
+			`const net = require("node:net");
+function attempt(p) {
+	return new Promise((resolve) => {
+		const socket = net.connect(p);
+		let done = false;
+		const finish = (value) => { if (done) return; done = true; socket.destroy(); resolve(value); };
+		socket.on("connect", () => finish("connected"));
+		socket.on("error", (error) => finish("error:" + (error && error.code ? error.code : String(error))));
+		setTimeout(() => finish("timeout"), 2000);
+	});
+}
+Promise.all([attempt(process.argv[2]), attempt(process.argv[3])]).then(([allowed, denied]) => {
+	console.log(JSON.stringify({ allowed, denied }));
+	process.exit(0);
+});
+`,
+		);
+		const run = await spawnCapture(
+			"/usr/bin/sandbox-exec",
+			["-f", profileFile, process.execPath, probeScript, allowedPath, deniedPath],
+			{ cwd: root, timeout: 10000, env: process.env },
+		);
+		const probeOutput = `${run.stderr}\n${run.stdout}`;
+		if (/sandbox_apply: Operation not permitted/.test(probeOutput)) {
+			return "environment-blocked: nested Seatbelt (sandbox_apply: Operation not permitted)";
+		}
+		assert.equal(run.status, 0, `probe failed: ${probeOutput}`);
+		const jsonLine = run.stdout
+			.trim()
+			.split(/\r?\n/)
+			.find((line) => line.startsWith("{")) ?? "";
+		const result = JSON.parse(jsonLine) as { allowed: string; denied: string };
+		assert.equal(result.allowed, "connected", `allowlisted socket must connect: ${probeOutput}`);
+		assert.equal(result.denied, "error:EPERM", `non-allowlisted socket must be denied: ${probeOutput}`);
+	} finally {
+		if (allowedServer) await new Promise<void>((resolveClose) => allowedServer!.close(() => resolveClose()));
+		if (deniedServer) await new Promise<void>((resolveClose) => deniedServer!.close(() => resolveClose()));
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 await test("proxy: allowDomains skips prompt, denyDomains blocks, session cache works", async () => {
 	const asks: string[] = [];
 	let answer: "allow" | "deny" | "allow-session" | "deny-session" = "allow-session";
@@ -333,7 +504,8 @@ function backendPolicy(root: string): SandboxPolicy {
 		denyRead: [join(root, "hidden")],
 		guardPaths: [profileDir],
 		denyPorts: [25],
-		allowLoopbackPorts: [2375],
+		allowLoopbackPorts: [7687],
+		allowUnixSockets: [],
 	};
 }
 
@@ -375,7 +547,7 @@ await test("seatbelt proxy profile allows only explicit loopback ports", () => {
 	try {
 		const policy = backendPolicy(root);
 		const profile = buildSeatbeltProfile(policy, "proxy");
-		assert.match(profile, /localhost:2375/);
+		assert.match(profile, /localhost:7687/);
 		assert.doesNotMatch(profile, /localhost:\*/);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
@@ -468,7 +640,7 @@ await test("backend: Linux bubblewrap enforces filesystem and network policy", a
 	let proxy: Awaited<ReturnType<typeof startNetworkProxy>> | undefined;
 	try {
 		const policy = backendPolicy(root);
-		policy.allowLoopbackPorts = [2375, targetPort];
+		policy.allowLoopbackPorts = [7687, targetPort];
 		const prepared = backend.prepare(policy, ["allow", "deny", "proxy"]);
 		assert.equal(prepared.ok, true, prepared.warnings.join("; "));
 		assert.equal(prepared.available.has("proxy"), true, prepared.warnings.join("; "));
@@ -1283,7 +1455,9 @@ await test("role-notify: suppresses subagents and registers agent_settled", () =
 	assert.equal(typeof handlers.agent_settled, "function");
 });
 
-console.log(`\nAll ${passed.length} sandbox/extension tests passed.`);
+console.log(
+	`\nAll ${passed.length} sandbox/extension tests passed.${skipped.length ? ` ${skipped.length} skipped: ${skipped.join("; ")}` : ""}`,
+);
 }
 
 main().catch((error) => {

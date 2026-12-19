@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only workflow preflight: runtime, Docker relay, state files, worktree sync.
+# Read-only workflow preflight: runtime, Docker endpoint, state files, worktree sync.
 # Usage: automation/workflow/preflight.sh [--autonomy]
 #   --autonomy  also enforce autonomy prerequisites (node, extension files, kernel sandbox/WSL2)
 set -uo pipefail
@@ -59,7 +59,7 @@ fi
 if [[ -n "$SOCIUS_PYTHON" ]]; then
   ok "python: $SOCIUS_PYTHON"
 else
-  note "no usable Python (python3/python/py -3); audit and relay checks will be skipped"
+  note "no usable Python (python3/python/py -3); audit and Docker checks will be skipped"
 fi
 
 # 2. Docker endpoint
@@ -70,24 +70,34 @@ else
 fi
 case "${DOCKER_HOST:-$(default_docker_host)}" in
   npipe://*)
-    # Windows native Docker exposes a named pipe; the TCP relay is a macOS sandbox workaround.
+    # Windows native Docker exposes a named pipe; no relay is involved.
     ok "Docker uses a Windows named pipe (no relay required)"
     ;;
-  tcp://localhost:*|tcp://127.0.0.1:*)
+  tcp://*)
     if [[ -n "$SOCIUS_PYTHON" ]]; then
-      if run_python - <<'PY' >/dev/null 2>&1
+      tcp_endpoint="${DOCKER_HOST:-$(default_docker_host)}"
+      tcp_endpoint="${tcp_endpoint#tcp://}"
+      tcp_host="${tcp_endpoint%:*}"
+      tcp_port="${tcp_endpoint##*:}"
+      tcp_host="${tcp_host#[}"
+      tcp_host="${tcp_host%]}"
+      case "$tcp_host" in
+        ''|localhost|0.0.0.0) tcp_host=127.0.0.1 ;;
+      esac
+      if run_python - "$tcp_host" "$tcp_port" <<'PY' >/dev/null 2>&1
 import socket
+import sys
 s = socket.socket(); s.settimeout(0.5)
-s.connect(("127.0.0.1", 2375)); s.close()
+s.connect((sys.argv[1], int(sys.argv[2]))); s.close()
 PY
       then
-        ok "Docker relay reachable on 127.0.0.1:2375"
+        ok "Docker TCP endpoint reachable: $tcp_host:$tcp_port"
       elif is_windows; then
         note "Docker endpoint not reachable; enable Docker Desktop's TCP endpoint or unset DOCKER_HOST (role.sh uses npipe)"
       elif is_wsl; then
-        note "Docker endpoint not reachable; enable Docker Desktop WSL integration (provides /var/run/docker.sock) or start daemon/relay in the distro"
+        note "Docker endpoint not reachable; enable Docker Desktop WSL integration (provides /var/run/docker.sock) or start the daemon in the distro"
       else
-        note "Docker relay not reachable; start: $SOCIUS_PYTHON tools/docker_tcp_relay.py (or set DOCKER_HOST)"
+        note "Docker TCP endpoint not reachable: $tcp_host:$tcp_port (check the daemon or unset DOCKER_HOST)"
       fi
     fi
     ;;
@@ -97,7 +107,7 @@ PY
     if [ -S "$docker_socket" ]; then
       ok "Docker socket reachable: $docker_socket"
     else
-      note "Docker socket not found: $docker_socket (enable Docker Desktop WSL integration or set DOCKER_HOST)"
+      note "Docker socket not found: $docker_socket (start Docker Desktop or set DOCKER_HOST)"
     fi
     ;;
   *)

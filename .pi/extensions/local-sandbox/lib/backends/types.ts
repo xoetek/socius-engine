@@ -33,6 +33,8 @@ export interface SandboxPolicy {
 	denyPorts: number[];
 	/** Loopback TCP ports reachable in proxy mode (the proxy port is appended at runtime). */
 	allowLoopbackPorts: number[];
+	/** Unix-domain socket paths reachable in proxy mode (expanded and symlink-resolved by backends). */
+	allowUnixSockets: string[];
 }
 
 export interface WrapRequest {
