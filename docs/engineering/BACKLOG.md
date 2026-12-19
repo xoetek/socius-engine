@@ -463,6 +463,8 @@ separate gate with its own before/after.
 
 ## D17 — A/B statistical strength (seeds, repetitions, second provider)
 
+**Owner decision 2026-12-19:** after the prompt-affecting roadmap gates land (D35 → D38 → D39 → D37), run **one quick provider run** as a post-implementation check with a real provider (a fresh recorded pair on a clean tree, `deepseek-flash`, 80 ticks, seed 42, resolved model id captured) — the last recorded pair (`B_d41_base`/`B_d41`) predates the D36/D35/D38/D39 prompt changes and is not comparable to the new tree. Single-seed, single-provider: not a distribution claim; multi-seed/second provider stays parked in this entry.
+
 **Idea:** X2 compares one 80-tick run per arm on a single seed with a non-deterministic remote model.
 A stronger design is 3–5 seeds per arm (or repeated runs per seed) with the median and the spread
 reported, plus one second provider/model to show the effect is not `deepseek-flash`-specific.
@@ -1247,9 +1249,9 @@ invariant is literally true. **Prerequisite:** D30 merged (it already adds `T10`
 re-read the branch before scoping to avoid duplicating them). **Boundary:** write/action surface,
 gatekeeper mapping, Cypher registry + tests; no new verbs beyond what the contract already declares.
 
-### D36 — Knowledge isolation and tick correctness — PROMOTED (active, see TASKS.md)
+### D36 — Knowledge isolation and tick correctness — DONE (merged `6832a01`)
 
-**Status 2026-12-19: promoted into `TASKS.md` as the active gate D36.** Owner decisions at promotion:
+**Status 2026-12-19: D36 accepted and merged** (Round 73 PASS, merged `6832a01`; branch tip `9af936d`, audited `687fa06`); contract and merge record archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) when the next gate opens. Owner decisions at promotion:
 **(A1)** `LOCATION` scope implemented in the Cypher visibility filter (a `visibility='LOCATION'` node is
 admitted only when the agent has an open `LOCATED_IN` edge to that location); **(B-a)** the
 anti-starvation floor stays and slide 3.1 is reworded (see § D42); **(C)** the tick-plumbing riders are
