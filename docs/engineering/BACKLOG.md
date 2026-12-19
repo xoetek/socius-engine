@@ -2,8 +2,8 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D29 — CI Windows green
-+ gate-watch delivery hardening** (promoted 2026-12-19). **D28** (Round 54, merged `96f0d29`;
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D30 — ship the D23
+agency capability** (promoted 2026-12-19). **D28** (Round 54, merged `96f0d29`;
 cleanup-D28 Round 55, merged `753f61a`) is closed: CI Python 3.11 pin, script modes, deps order, first
 notification dedupe, but post-merge CI was 9/10 (Windows `workflow-scripts` `test-sandbox.ts:176`) and
 gate-watch busy-time delivery residual remained — both are D29. **D27** (Round 52, merged `8610093`;
@@ -835,7 +835,18 @@ fail on the old behaviour.
 
 ---
 
-## D30 — Ship the D23 agency capability (payment channel + settlement + handle parity) — queued
+## D30 — Ship the D23 agency capability (payment channel + settlement + handle parity) — PROMOTED (active)
+
+**Promoted 2026-12-19 — see [`TASKS.md`](TASKS.md) §D30 (active).** The binding contract (T1–T6,
+A1–A11, scope boundary, out-of-scope) lives there; the text below is the original queue entry, kept
+for provenance.
+
+**Corrected provenance at promotion.** The retired branch SHAs quoted below
+(`6a0c2ae`/`b74e063`/`f7b2a19`/`3ca01b5`) are **not resolvable in this clone** (the D23 branch
+history was rewritten before retention). The retained branch is `feature/d23-settleable-debt` @
+`fd8879f`: `7a46d10` = T1+T2+T3, `fd8879f` = T3a `i:`/`t:` handle normalisation. The branch is 140
+commits behind `main` — the capability is **ported**, not merged; D23's external-arm artefacts stay
+on the branch.
 
 **Queued 2026-12-19 by human-owner decision, immediately behind D29; now behind D31** (owner decision
 2026-12-19, same day: the relay change is promoted as the next gate after cleanup-D29). Human owner: D23 added and
@@ -844,9 +855,9 @@ independent of D23's negative measured outcome on the prompt arm. D23's own cont
 `merge nothing`; the capability therefore ships under its own gate (the auditor noted this needs a
 contract decision, not an auditor override).
 
-**Base / reuse.** `feature/d23-settleable-debt` at `f7b2a19` (code `6a0c2ae` = T1 coin `i_mieszec`,
+**Base / reuse.** `feature/d23-settleable-debt` (code `7a46d10` = T1 coin `i_mieszec`,
 T2 settlement predicate + `T10_transfer_item` + `T11_settle_debt` + validator guard, T3 single prompt
-clause; `b74e063` = T3a revert). Reuse the tested code and the existing D23 pair as evidence; no new
+clause; `fd8879f` = T3a `i:`/`t:` handle normalisation). Reuse the tested code and the existing D23 pair as evidence; no new
 provider arms are required. **Explicit addition:** restore the `i:`/`t:` handle normalisation (T3a) as
 an independent engine-correctness task, because the renderer teaches those prefixes and the payment
 channel rejects its own `i:i_mieszec` without it.
@@ -1103,7 +1114,7 @@ untracked additions), and add a workflow test for the merge-main-then-scope-chec
 worktree, by explicit human decision. The `.worktrees/d20-repair` worktree is retained so the raw
 gitignored traces stay replayable, and copies were preserved in `traces/d20/` (main checkout,
 untracked). Two consequences stay open and are cheap to do later: the D20 `README.md` status row is
-still missing (auditor-owned), and `TECH_DEBT.md` / `CLEANUP_ANSWERS.md` citations that pointed at the
+still missing (architect-owned since D33-T5), and `TECH_DEBT.md` / `CLEANUP_ANSWERS.md` citations that pointed at the
 D20 heading now resolve into `archive/TASKS-HISTORY.md`.
 
 ---
@@ -1160,6 +1171,9 @@ lease-owner split. **Prerequisite:** D30 merged. **Boundary:** turn identity/lea
 no prompt or provider-arm change.
 
 ### D35 — Write/action surface completion + static-query parity
+
+**Note (2026-12-19, at D30 promotion):** D30 ships the `transfer_item`/`settle_debt` templates and the
+`INTERACT_WITH/GIVE` mapping, so re-scope D35 to the *remaining* surface when it is promoted.
 
 **Evidence (survey 2026-12-19).** Declared-but-unimplemented: `gatekeeper.py:102` raises
 `NotImplementedError` for `INTERACT_WITH` verbs other than `TAKE`; `writer.py:180-183` raises for

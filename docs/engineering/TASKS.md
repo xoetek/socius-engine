@@ -4,190 +4,162 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence, thesis); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`); **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — A7 verified run `50518359301` 10/10; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, macOS `DOCKER_HOST=unix://…`, relay retired; **D32** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`) — separator-portable socket assertions + TD-025 `unix://` strip; **A6 CI run `50524046958` was still 9/10 — `workflow-scripts (windows-latest)` fails at `bash automation/tests/test-workflow.sh` step 8 on a later, unidentified assertion → D33-T0**. D32's A6 was **closed by D33**: run `50527371115` on `f5dbe87` is **10/10 green** (Windows `workflow-scripts` included). **D33** (Rounds 63 PARTIAL → 64 FAIL precondition → 65 PASS, merged `f5dbe87`) — Windows `test-workflow.sh` fix; conductor-side `main` sync; role scope delta vs `main`; `merge-gate` accepts `cleanup-<gate>`; offline `make` caches + node-dep warm; README row → architect; headless approval wording; per-branch loop state. Full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **cleanup-D33** (Round 66, merged `3461482`) — docs-only cleanup, benchmark-neutral (TD-028 done). **No active gate** — **D30** (ship the D23 agency capability) is queued in `BACKLOG.md` for promotion. **D33 round labels:** `D33-R1`, `D33-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. No further feature gate is open; D30 (D23 agency capability) stays queued in `BACKLOG.md`.
+Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, unmerged branch) — accepted as an honestly reported **negative result**, **not merged** per A15 (`merge nothing`); **D27** (Round 52, merged `8610093`; cleanup-D27 Round 53, merged `ce06d95`); **D28** (Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`); **D29** (Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`) — A7 verified run `50518359301` 10/10; **D31** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`) — Seatbelt Unix-socket allowlist, macOS `DOCKER_HOST=unix://…`, relay retired; **D32** (Rounds 60–61, merged `fd5535e`; cleanup-D32 Round 62, merged `fae4efb`) — separator-portable socket assertions + TD-025 `unix://` strip; **D33** (Rounds 63 PARTIAL → 64 FAIL precondition → 65 PASS, merged `f5dbe87`) — Windows `test-workflow.sh` fix; conductor-side `main` sync; role scope delta vs `main`; `merge-gate` accepts `cleanup-<gate>`; offline `make` caches + node-dep warm; README row → architect; headless approval wording; per-branch loop state; **A9 post-merge CI run `50527371115` 10/10 green** (closes D32's A6). **cleanup-D33** (Round 66, merged `3461482`) — docs-only cleanup, benchmark-neutral (TD-028 done). Optional post-submission extension: **X1**. Full records for every closed gate are in `archive/TASKS-HISTORY.md`.
 
-Gate: cleanup-D33 (merged)
-Worktree: none — merged at `3461482` and removed
-Branch: chore/d33
+**Active gate: D30** (ship the D23 agency capability). Round labels: `D30-R1`, `D30-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace. Parked follow-ups from the 2026-12-19 source survey (D34–D37) and D26/D21-a/D22/D18/D24 sit in `BACKLOG.md`; nothing there is authorized.
+
+Gate: D30
+Worktree: .worktrees/d30-agency
+Branch: feature/d30-agency
 Contract root: main (this file and BACKLOG.md)
-Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
-Lifecycle: merged
-Merge commit: 3461482
-Closed: 2026-12-19 — cleanup-D33 accepted and merged; no active gate
-Baseline: none — workflow/test-tooling gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 is queued in `BACKLOG.md`.
+Evidence root: .worktrees/d30-agency (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
+Lifecycle: open
+Baseline: main `d369e6e` + this contract commit; the tested D23 capability is retained unmerged on `feature/d23-settleable-debt` @ `fd8879f` (code `7a46d10` + A14 handle normalisation `fd8879f`)
 
 ---
 
-# D33 (active) — workflow ergonomics + remaining Windows `test-workflow.sh` fix
+# D30 (active) — ship the D23 agency capability (payment channel + settlement + handle parity)
 
-Owner decision 2026-12-19 ("Queue the workflow improvements as next gate"). The D29–D32 session hit
-the same structural workflow mismatches repeatedly; this gate removes them, and finishes the one
-Windows CI failure D32 could not diagnose (T0) so `main` returns to 10/10.
+**Owner decision (2026-12-19, restated at promotion):** D23 added and tested the ability that should be
+implemented anyway — more agency of agents over the simulation — independent of D23's negative measured
+outcome on the prompt arm. D23's own contract closed with A15 `merge nothing`; the capability therefore
+ships under its own gate. **D30 makes no claim that the model chooses to pay**, and D23's negative
+result stays recorded verbatim.
 
-## Where this gate starts (measured in the D29–D32 session)
+## Where this gate starts (read from the tree, 2026-12-19)
 
-1. **D32 A6 still red (T0).** Run `50524046958` on `fd5535e`: 9/10; `workflow-scripts (windows-latest)`
-   step 8 `bash automation/tests/test-workflow.sh` fails; steps 9–11 skipped. The earlier known
-   failure (`FAIL  D31 allowUnixSockets override missing or not resolved`, line ~226 in the D31 block)
-   is fixed by D32, so this is a **later** assertion in the same script. The architect cannot read the
-   log bytes (GitHub redirects to `productionresultssa7.blob.core.windows.net`, proxy denies; check-run
-   annotation only says exit code 1). Candidates: the D31 host-resolution tests
-   (`test-workflow.sh` ~355-420: `d31_mac_default`/`d31_mac_override`/`d31_mac_context`/`d31_win`/
-   `d31_wsl`, `preflight_unix` grep) and the D32 TD-025 block (`cfg_sock_plain`/`cfg_sock_unix` JSON
-   strings passed as argv to `node -e`, which MSYS may path-convert). **Diagnose from real output
-   first** (owner runs `bash automation/tests/test-workflow.sh` on Windows or pastes the `FAIL ...`
-   line); do not guess-fix.
-2. **TD-023 — "merge current `main`" vs `denyWrite` on contract files.** WORKFLOW requires implementer
-   and cleaner to merge `main` before their final commit/audit; `prepare-worktree-sandbox.py:31-65`
-   (`ROLE_DENY_WRITE`) denies writing `docs/engineering/TASKS.md`/`BACKLOG.md` for both. When `main`
-   moved those files mid-gate the merge failed (`unable to unlink old ...: Operation not permitted`) →
-   role `BLOCKED` → architect synced by hand. Occurrences: cleanup-D28, cleanup-D29, cleanup-D31; the
-   D32 implementer worked around it with `git update-index --skip-worktree docs/engineering/TASKS.md`
-   and left the on-disk contract stale (**TD-026**, cleared by the architect).
-3. **TD-019 — `check-role-scope.sh` counts `main`'s own commits as role edits.** The loop calls
-   `check-role-scope.sh <role> <pre-run-head>`; `check-role-scope.sh:58` takes
-   `git merge-base "<base>" HEAD`, so a main-side contract commit merged into the branch appears in the
-   delta. Hit in D27 and **twice** in D32 (`scope_violation` after `020ea4b` and after remediation
-   `6d3e345`), both times `git diff main..HEAD -- docs/engineering/TASKS.md` empty.
-4. **Cleanup gate-name dance.** The cleanup auditor writes `Gate: cleanup-<gate>`;
-   `merge-gate.sh:69-75` requires the report gate to match TASKS.md's `Gate:`, so the architect renames
-   `Gate: D28|D29|D31|D32` → `cleanup-…` before every cleanup merge (and then `gate_control`'s default
-   gate id no longer finds the loop state dir). `gate-loop.sh:50-64` already accepts the `cleanup-`
-   prefix for `CLEANUP_ANSWERS.md`; `merge-gate.sh` should mirror it.
-5. **Roles cannot run the mechanical gate first try.** Bare `make audit/lint/typecheck` fail on the
-   read-only `.runtime/cache` (`Could not acquire lock ... Operation not permitted`) so every role
-   rediscovers `UV_CACHE_DIR=/tmp/...`; no `tsx`/`typebox`/`typescript` exists locally and the registry
-   is denied (auditors fell back to temp copies with stubs); loopback-bind tests and the D31 kernel
-   probe cannot run in the role Seatbelt (correctly CI-only, but WORKFLOW never says so).
-6. **README status row has no owner with scope.** The preamble above puts "README status row updated in
-   it" in the gate commit; `check-role-scope.sh:95-99` names only the auditor as a README writer;
-   per-gate A5/A6 lists (D29, D32) exclude `README.md`; in practice the architect wrote every row in
-   housekeeping.
-7. **Headless approval queue offers `allow | deny` where `allow` is a no-op**
-   (`local-sandbox/lib/headless-approvals.ts:8-11`: "The queue answer does not silently grant network
-   access"). Five entries in the session, all answered `deny`.
-8. **Loop state mixes feature and cleanup runs** (`.runtime/gate-loop/<gate>/` is one dir for both
-   phases), which let `gate-watch` deliver an already-triaged `cleanup_result BLOCKED` after a resume.
+- **The retained branch is 140 commits behind `main` and must be ported, not merged.**
+  `feature/d23-settleable-debt` @ `fd8879f` holds the tested code: `7a46d10` = T1 coin `i_mieszec`,
+  T2 settlement predicate + `T10`/`T11`/`T12` + validator guard, T3 single prompt clause; `fd8879f` =
+  T3a handle normalisation (A14). The branch also carries D23 **experiment** artefacts
+  (`bench/ab_external.py`, `bench/trace_lookup.py` `D23_ARM_DIRS`, `bench/measurement_v2.py` arm
+  assembly, `benchmarks/results/external/ab-armB-d23*/**`, `measurement-v2-d23.json`, the blind-review
+  sheet) that are **not** part of this gate. The SHAs quoted in the archived D23 record
+  (`6a0c2ae`, `b74e063`, `f7b2a19`, `3ca01b5`) are **not resolvable in this clone's history** (the D23
+  branch history was rewritten before retention); `7a46d10` + `fd8879f` are the real code commits.
+- **Current `main` state (surveyed 2026-12-19, `SRC_SURVEY.md`):** `gatekeeper.strip_handle` strips
+  only `a:`/`l:` (`src/socius_engine/orchestrator/gatekeeper.py:44-45`); `to_validated_actions` maps
+  `INTERACT_WITH/TAKE` and raises `NotImplementedError` for every other verb (`gatekeeper.py:82-102`);
+  `writer.TEMPLATE_BY_KIND` has no `transfer_item`/`settle_debt`
+  (`src/socius_engine/graph/writer.py:22-33`); `world/demo_v1.json` has two items (`i_noz`, `i_list`)
+  and no `DEPENDS_ON` edge (`world/demo_v1.json:12-40`); `graph/seed.py` materialises only
+  `LOCATED_IN`/`KNOWS`; `SYSTEM_PROMPT` (`src/socius_engine/orchestrator/turn.py:105`) declares
+  transfers out of scope.
+- **Benchmark stamp.** `benchmarks/results/summary.csv` and `ablations/summary.csv` are stamped
+  `b15a2d4` with current `src/`; any `src/` change re-triggers `check_bench_artifacts`
+  (`tools/audit_repo.py:352-389`), so this gate re-stamps the **deterministic mock** matrix (no
+  provider calls).
+- **D25 record depends on the fixture.** `tests/unit/test_d25_measurement.py` rebuilds the tracked D25
+  table from `world/demo_v1.json` and asserts byte equality with
+  `benchmarks/results/measurement-v2.json`; adding a coin changes the D25 effect denominators. The D25
+  tests must keep using the **pre-D23 fixture** (D23's `_legacy_world()` pattern), so the recorded
+  table is untouched.
 
-## D33-T0. Finish the Windows `workflow-scripts` fix
+## D30-T1. Coin in the world (D23-T1)
 
-**Confirmed failure (owner ran `bash automation/tests/test-workflow.sh` on Windows, 2026-12-19).**
-After `PASS  role-specific sandbox policies`, `PASS  D32 socket suffix predicate portable across
-POSIX and Windows paths`, `PASS  kernel-sandbox guard refuses unsandboxed runs and honors explicit
-override`, it stops at:
+- `world/demo_v1.json`: add `i_mieszec` (`name` "mieszek z 20 grzywnami", `kind` `"treasure"`,
+  `value` 20, `portable: true`, `owner` `"barris"`) and the edge
+  `{ "type": "DEPENDS_ON", "from": "t_seed_debt", "to": "f_seed_debt", "since_tick": 0 }`.
+- `src/socius_engine/graph/seed.py`: materialise `DEPENDS_ON` (Task → Fact) from the fixture, and
+  close every open `OWNS` edge before re-seeding owned items (`MERGE (a)-[r:OWNS {since_tick: 0}]->(i)`)
+  so a re-seed after a payment never leaves two open owners.
+- **No new item type, no new field, no new verb.** `INTERACT_WITH/GIVE` is the only payment channel.
 
-```text
-FAIL  sandbox-config unix:// form does not normalize identically to the plain path
-Error: Process completed with exit code 1.
-```
+## D30-T2. Settlement predicate as an engine fact (D23-T2)
 
-That is the D32/TD-025 block in `automation/tests/test-workflow.sh` (~lines 358-369): two
-`sandbox-config.mjs` runs, `PI_SANDBOX_ALLOW_UNIX_SOCKETS="$tmp/d32-cfg.sock"` (plain) vs
-`"unix://$tmp/d32-cfg.sock"` (unix form), compared with `JSON.stringify(a) !== JSON.stringify(b)`
-(exit 2) before the suffix checks. **Mechanism (Git Bash/MSYS):** when bash launches native
-`node.exe`, MSYS converts a POSIX-looking env value to a Windows path — the plain value
-`/tmp/tmp.X/d32-cfg.sock` becomes `C:\Users\…\AppData\Local\Temp\tmp.X\d32-cfg.sock`, while
-`unix:///tmp/tmp.X/d32-cfg.sock` is not recognised as a path list and reaches node verbatim, so after
-`unix://` is stripped `expandUnixSocketPath()` resolves `/tmp/...` against the current drive
-(`D:\tmp\…\d32-cfg.sock`). `sandbox-config.mjs`'s `unix://` strip (TD-025) works; the test's **exact
-JSON equality** is what is not Windows-portable. The earlier D31 block and the D32 predicate test both
-pass on this run — they are not the problem.
+Port the D23 code onto current `main`:
 
-Fix the test, not the assertion's intent: compare what the contract actually promises — both forms
-produce a list whose single entry has the `d32-cfg.sock` basename (separator-normalized), neither
-entry contains `unix:` — instead of raw path equality across an MSYS conversion boundary (or pin the
-env conversion with `MSYS2_ENV_CONV_EXCL`/`MSYS_NO_PATHCONV` for those two invocations if the
-implementer prefers exact equality; state the choice). Then confirm
-`bash automation/tests/test-workflow.sh` is green on ubuntu-latest, macos-latest **and**
-windows-latest; record the diagnosis + the exact `FAIL ...` excerpt above in `AUDIT_ANSWERS.md`. Do not
-weaken/skip an assertion, do not drop a CI step. If the real cause needs a file outside A8, stop and
-report `BLOCKED` with the excerpt.
+1. `src/socius_engine/domain/settlement.py` (`Debt`, `Payment`, `MONEY_ITEM_KIND = "treasure"`,
+   `SETTLEABLE_TASK_STATUSES = {"open","in_progress","blocked"}`, `settle`,
+   `resolve_give_recipient`, `payment_for`) + `domain/__init__.py` exports.
+2. `src/socius_engine/domain/writes.py`: `WriteActionKind` gains `"settle_debt"` — an internal write
+   kind, **not** a new action, verb or decision field.
+3. Cypher templates `src/socius_engine/graph/cypher/write/T10_transfer_item.cypher`,
+   `T11_settle_debt.cypher`, `T12_task_settled_guard.cypher`, plus the `T5_update_task.cypher`
+   comment. `T10` is the only channel that moves an owned item and checks co-location against the
+   committed graph; `T11` runs in the same transaction, pays `min(item.value, fact.amount)`, decrements
+   `fact.amount` **and** `i.value` (so a returned coin cannot pay twice), maintains the materialised
+   `` `MA_DŁUG` `` edge, and closes the `DEPENDS_ON` task when the amount reaches zero, recording the
+   actual `UPDATES.from_status`; `T12` is the read-only guard for a model `COMPLETE_TASK`.
+4. `src/socius_engine/graph/writer.py`: `transfer_item` → `T10`, `settle_debt` → `T11`;
+   `transfer_item` in `_VERSION_GUARDED`, `_LEASE_GUARDED` and `_GUARD_BY_KIND` (`("Item",
+   "item_key")`); `requires_settled` defaults to `False` in `_params`; in `_apply`, an `update_task`
+   with `requires_settled` runs `T12_task_settled_guard` in the same transaction first and raises
+   `Conflict(ErrorCode.E_TASK_ILLEGAL_TRANSITION, ConflictPolicy.REJECT)` when it returns a row — so a
+   stale task version still surfaces as `E_STALE_SNAPSHOT`.
+5. `src/socius_engine/orchestrator/gatekeeper.py`: `InteractWith(GIVE)` maps to the pair
+   `transfer_item` + `settle_debt`; the recipient is resolved deterministically from the committed
+   slice (`_give_recipient`: co-located **Agent** nodes sharing the actor's open `LOCATED_IN` target;
+   an active unpaid `MA_DŁUG` creditor wins, otherwise the single other co-located agent; ambiguous or
+   alone → `TurnRejected(E_REF_UNKNOWN_AGENT)` **before any write**); `CompleteTask` sets
+   `requires_settled = (outcome == "SUCCESS")`.
+6. A model `COMPLETE_TASK` alone **never** closes a debt-linked task while `f.amount > 0`; no negative
+   amount is ever written; the predicate is pure (no clock, randomness, IO or model).
 
-## D33-T1. Conductor-side `main` sync (kills the TD-023/TD-026 class)
+## D30-T3. The one prompt clause (D23-T3)
 
-`automation/workflow/gate-loop.sh` runs as the conductor (outside the role sandbox): before starting
-any role step (`run-implementer`, `run-remediate`, `run-auditor`, `run-cleaner`,
-`run-cleanup-remediate`, `run-cleanup-auditor`), if `main` is not an ancestor of the worktree HEAD,
-run `git -C <workdir> merge main --no-edit -m "Merge branch 'main' into <branch> (conductor sync)"`.
-- dirty worktree or a real merge conflict → write `blocked` state + `blocked` event with the git
-  output, stop the loop (never resolve conflicts);
-- emit one event per sync (e.g. `main_sync`);
-- never run for the architect worktree (only the loop's recorded `workdir`);
-- `--dry-run` must report the sync it would do without touching the tree.
+Replace exactly the `SYSTEM_PROMPT` sentence that declares transfers out of scope with the D23 clause
+(`src/socius_engine/orchestrator/turn.py:105`: "trzymane przedmioty możesz przekazać współobecnemu
+agentowi akcją INTERACT_WITH z verb GIVE."). `git diff main -- src/socius_engine/orchestrator/turn.py`
+shows **exactly one changed line**; `_structured_hint`, its trigger and `context_builder.py` are
+byte-identical to `main`.
 
-Tests (`automation/tests/test-workflow.sh`, throwaway repo + fake role runner): main moves a contract
-file → loop syncs before the role → the role's tree contains main and the role is not blocked; a
-conflicting main commit → loop stops `blocked` with the conflict message; already-contained main → no
-extra commit.
+## D30-T4. Handle-normalisation parity (D23-T3a / A14)
 
-## D33-T2. Role delta against `main` (closes TD-019)
+- `gatekeeper.strip_handle` strips `i:` and `t:` as well as `a:`/`l:`.
+- `validators.strip_task_key` accepts `t:`; `validators.resolve_handle` accepts `i:`/`t:` (no label
+  restriction for items/tasks, matching the renderer's `ITEM i:…` / `TASK t:…`).
+- Value-preserving only: no invented value, no optional field, an unknown key is still
+  `E_REF_UNKNOWN_NODE` **after** normalisation, unprefixed keys still accepted.
+- `src/socius_engine/domain/actions.py` and the `AgentDecision` field set are byte-identical to
+  `main`.
 
-`automation/workflow/check-role-scope.sh`: exclude paths whose current blob equals `main`'s blob (the
-same rule `merge-gate.sh` uses for post-audit deltas) so a main-side contract commit merged into the
-branch is never counted as a role change — while a role edit to the same path is still flagged.
-Keep the `ImplementerWrite:` allowance and untracked-file handling. Test: main moves `TASKS.md`, role
-merges main → `OK`; role edits `TASKS.md` → flagged.
+## D30-T5. Shipped instrument + test alignment on current `main`
 
-## D33-T3. `merge-gate.sh` accepts `cleanup-<gate>` for `chore/*` branches
+- Port `bench/metrics.py`: `scenario_effects` adds the `settlement` block **only** when the fixture
+  declares a Task→debt `DEPENDS_ON`, and `outcome_from_reports` replays settlement through the same
+  `socius_engine.domain.settlement` helpers; the legacy path for a pre-D23 world stays **byte-identical**
+  to `main`'s output (pin it with a test).
+- Port the D23 tests that belong to the capability:
+  `tests/unit/test_d23_settlement.py`, `tests/integration/test_d23_settlement.py`, and the
+  instrument cases of `tests/unit/test_d23_measurement.py` (the D23-arm assembly / blind-review cases
+  may be dropped if `bench/measurement_v2.py` and `bench/trace_lookup.py` stay untouched).
+- `tests/unit/test_d25_measurement.py`: pin the pre-D23 fixture (`_legacy_world()` pattern) for the
+  recorded arms and the tracked table; **`benchmarks/results/measurement-v2.json` stays
+  byte-identical**.
+- Align the existing assertions the fixture/prompt change touches: `tests/unit/test_ontology.py`
+  (3 items), `tests/integration/test_migrations.py` (Item count 3),
+  `tests/unit/test_prompt_fixes.py` (the channel clause replaces the "economics out of scope" test).
 
-When `TASKS.md Branch:` starts with `chore/`, the effective gate is `cleanup-<Gate:>`: use it for the
-report-gate match (`AUDIT_REPORT.md` `Gate: cleanup-<gate>`), the pending-approval query
-(`approvals.mjs pending --gate …`), the human-approval check (`merge-check --gate …`) and the printed
-`merge-approve` hint. No `Gate:` header rename before cleanup merges. Test in `test-workflow.sh`:
-`chore/*` branch + report `Gate: cleanup-D33` + approval bound to `cleanup-D33` → OK while TASKS.md
-still says `Gate: D33`; a stale report from another gate still fails.
+## D30-T6. Deterministic mock re-stamp
 
-## D33-T4. Offline deps, writable caches, and the CI-only list
-
-- `Makefile`: `audit`/`lint`/`typecheck` must work first try in a role sandbox — default
-  `UV_CACHE_DIR`/`RUFF_CACHE_DIR`/`MYPY_CACHE_DIR` to a writable per-worktree path (e.g.
-  `$(CURDIR)/.cache/...`) or fall back when `.runtime/cache` is read-only; keep honouring explicit
-  overrides.
-- `automation/workflow/worktree.sh`: warm the extension test deps from a shared cache if one exists
-  (the set CI installs: `typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27 tsx`) into the worktree's
-  `node_modules`, non-fatal and offline-safe like the `.venv` warm (link/copy from
-  `.runtime/node-toolchain` or an explicit env cache dir; print the one-time host command that fills
-  it). Do not add a standing network allowlist.
-- `docs/engineering/WORKFLOW.md`: one short "CI-only verifications" subsection — loopback-bind tests
-  (`test-sandbox.ts` proxy suite), the nested-Seatbelt kernel probe, and Windows-only runner behaviour
-  are verified by `workflow-scripts` in CI; a role that cannot run them on its host records the named
-  skip and the exact error.
-
-## D33-T5. One owner for the README status row
-
-The **architect** owns the README milestone row (written in housekeeping with the gate's merge
-record). Align: the preamble sentence above, `check-role-scope.sh` (architect may write `README.md`,
-auditor may not), and the role prompts that mention it.
-
-## D33-T6. Riders
-
-- `local-sandbox/lib/headless-approvals.ts`: the queued option that cannot grant anything is renamed
-  (e.g. `acknowledge` alongside `deny`) so the architect is not offered a no-op `allow`; keep the
-  fail-closed behaviour and the queue schema/`approvals.mjs` compatibility.
-- Per-branch loop state: `.runtime/gate-loop/<gate>-<feature|cleanup>` (or an equivalent suffix) so
-  feature and cleanup runs do not share `events.jsonl`/`status.json`; keep `gate-supervisor.mjs status`
-  / `events` and `gate-watch` working for both phases.
+Run `make bench bench-ablations` on the implementation commit with a **clean** tree
+(`dirty=false`) so `benchmarks/results/summary.{csv,json}` and `benchmarks/results/ablations/**` are
+stamped with the gate commit. Record `git diff --stat` and confirm only mock `ScriptedInference` ran:
+no provider calls, no external arms, no `benchmarks/results/external/**` change, no
+`measurement-v2-d23.json`.
 
 ## Acceptance (binding)
 
 | # | Requirement | Evidence |
 |---|---|---|
-| A1 | Windows failure diagnosed from real output and fixed | the failing `FAIL ...` line quoted in `AUDIT_ANSWERS.md` (this contract's "Confirmed failure" excerpt: `FAIL  sandbox-config unix:// form does not normalize identically to the plain path`); the TD-025 test fixed to be Windows-portable while keeping its intent; no assertion weakened, no block skipped on Windows, no CI step removed; the D31/D32 socket assertions still present and passing locally |
-| A2 | Conductor-side `main` sync | T1 implemented in `gate-loop.sh`; `test-workflow.sh` cases: sync-before-role, conflict → `blocked`, already-contained → no-op, `--dry-run` reports without writing; a run in which the loop's own worktree was behind main shows the sync commit in the branch log |
-| A3 | Scope delta excludes main-side blobs | T2 implemented in `check-role-scope.sh`; tests: main-side contract commit + role merge → `OK`; role edit of `TASKS.md` → flagged; `ImplementerWrite:` still honoured |
-| A4 | Cleanup naming without a header rename | T3 implemented; tests: `chore/*` + `Gate: cleanup-D33` report + `cleanup-D33` approval → OK while TASKS says `Gate: D33`; foreign/stale report → fail; feature-branch behaviour unchanged |
-| A5 | Mechanical gate runs first try offline | `make audit/lint/typecheck` succeed in a fresh worktree without env overrides (or with the documented default), `worktree.sh` offline warm is non-fatal and documented, WORKFLOW "CI-only verifications" present |
-| A6 | README ownership aligned | preamble + `check-role-scope.sh` + prompts agree (architect owns the row); a scope test covers architect/auditor README handling |
-| A7 | Riders | headless approval options updated with a test (`test-sandbox.ts` or `test-workflow.sh`); per-branch loop state implemented with `test-workflow.sh` coverage of feature vs cleanup state dirs |
-| A8 | Scope | only `automation/workflow/**`, `automation/tests/{test-workflow.sh,test-sandbox.ts}`, `automation/runtime/**`, `Makefile`, `.pi/extensions/local-sandbox/lib/headless-approvals.ts`, `.pi/prompts/**`, `.pi/roles/**`, `docs/engineering/WORKFLOW.md`, `docs/engineering/AUDIT_ANSWERS.md`; **no** `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, `TASKS.md`/`BACKLOG.md`, CI step removal or warning/shellcheck/ruff/mypy weakening; benchmark stamps remain valid without a re-stamp |
-| A9 | Post-merge CI verification | after the merge push, **all 10** GitHub Actions jobs on `main` (ubuntu/macos/**windows** `workflow-scripts` included) conclude success; the architect records the run id/URL in the merge record — this also closes D32's outstanding A6 (any red job = remediation, not a pass) |
+| A1 | A payment is expressible and transfers ownership (D23 A1) | integration test: `INTERACT_WITH/GIVE` of `i_mieszec` to a co-located creditor changes the open `OWNS` edge to the creditor in the committed graph |
+| A2 | Closure is an engine fact (D23 A2) | integration tests: satisfied predicate → `t_seed_debt` closed by the commit with the actual `UPDATES.from_status`; `COMPLETE_TASK` SUCCESS while `f_seed_debt.amount > 0` → `E_TASK_ILLEGAL_TRANSITION`, state unchanged (existing error path, no new code) |
+| A3 | Fact and ownership stay consistent (D23 A3) | integration tests: partial payment decrements `f_seed_debt.amount`; a weapon does not pay; a returned coin cannot pay twice; re-seed leaves exactly one open `OWNS`; no negative amount |
+| A4 | Determinism and replayability (D23 A4) | `socius replay --verify-checksums` verifies the settlement trace (integration test); the predicate is pure; the instrument's settlement replay agrees with the committed graph |
+| A5 | Contract scope (D23 A5) | no new action type, no new verb, no new decision field: `git diff main -- src/socius_engine/domain/actions.py src/socius_engine/domain/decision.py` empty; the only `src/` surfaces touched are the settlement predicate + its writer/seed/gatekeeper/validators wiring and the T3a handle normalisation; `test_other_verbs_do_not_gain_a_write_path` passes |
+| A6 | Handle-normalisation parity (D23 A14) | tests: `i:i_mieszec` and `t:t_seed_debt` resolve through the same path as `a:kael`; an unknown key stays `E_REF_UNKNOWN_NODE` **after** normalisation; unprefixed keys still accepted; decision contract byte-identical to `main` |
+| A7 | Prompt scope (D23 A9) | `git diff main -- src/socius_engine/orchestrator/turn.py` shows exactly one changed line (the clause); `_structured_hint`, its trigger and `context_builder.py` byte-identical |
+| A8 | D25 record intact | `git diff main -- benchmarks/results/measurement-v2.json` empty; a test pins the legacy `scenario_effects`/`outcome_from_reports` output for the pre-D23 fixture; the D25 tracked-table test passes |
+| A9 | Mechanical gate and stamps | `make audit` 0 fail; ruff check+format; strict mypy; unit/contract/e2e + integration + concurrency green; mock summaries re-stamped at the implementation commit (`dirty=false`) with `git diff --stat` recorded; no external-arm, thesis or DOCX change |
+| A10 | Negative result preserved | `git diff main -- docs/engineering/archive/TASKS-HISTORY.md` empty (D23 record untouched); `AUDIT_ANSWERS.md` states explicitly that D30 makes no claim that the model pays, and cites the retained D23 pair (`feature/d23-settleable-debt` @ `fd8879f`) as provenance |
+| A11 | Scope boundary | only `src/socius_engine/domain/{settlement.py,__init__.py,writes.py}`, `src/socius_engine/graph/{writer.py,seed.py,cypher/write/T10_transfer_item.cypher,T11_settle_debt.cypher,T12_task_settled_guard.cypher,T5_update_task.cypher}`, `src/socius_engine/orchestrator/{gatekeeper.py,turn.py,validators.py}`, `world/demo_v1.json`, `bench/metrics.py`, `tests/**`, `benchmarks/results/summary.{csv,json}`, `benchmarks/results/ablations/**`, `docs/engineering/AUDIT_ANSWERS.md`; **no** `automation/**`, `TASKS.md`/`BACKLOG.md`/`README.md`, `docs/thesis/**`, DOCX, `migrations/**`, `benchmarks/results/external/**`, or cleanup deletions |
 
-**BLOCKED, not FAIL, when:** the Windows runner cannot be reproduced locally (it cannot — the
-implementer runs macOS/Linux) and the owner cannot paste the failing line; record the exact limitation
-and leave the committed test/CI run as the verifier. Loopback-bind and kernel-probe checks stay
-CI-only per T4.
+**BLOCKED, not FAIL, when:** the integration suite cannot reach Neo4j (record the exact error and name
+the CI `integration` job as the verifier); no provider credentials are needed — this gate makes **no**
+provider calls.
 
-## Evidence format (binding for D33)
+## Evidence format (binding for D30)
 
 ```text
 claim
@@ -196,119 +168,38 @@ test name
 command + output
 ```
 
-Plus the Windows `FAIL ...` excerpt (A1), and for A2/A3/A4 the `test-workflow.sh` case names and their
-output.
+Plus the mock re-stamp `git diff --stat`, the `measurement-v2.json` unchanged proof, and the explicit
+sentence that the D23 negative result stands and no claim is made that the model pays.
 
 ## Out of scope (explicit)
 
-- D30 agency work, `feature/d23-settleable-debt`, D26 sampling probe, TD-017, TD-018, TD-019/TD-023
-  (closed by T2/T1), TD-022 (`gate-watch.ts:178`), TD-024/TD-025 (done), TD-026 (closed by T1).
-- No change to gate verdict semantics, to what counts as PASS/FAIL, or to the merge-authority rules;
-  no widening of the sandbox allowlist; no product behaviour, benchmark, thesis or DOCX change.
-- Optional follow-up parked as **TD-027** in `BACKLOG.md`: a generic dead-reference check in
-  `tools/audit_repo.py` (do not implement it here).
+- **D23's experiment record** stays on the retained branch: `bench/ab_external.py`, the
+  `bench/measurement_v2.py` / `bench/trace_lookup.py` D23-arm plumbing,
+  `benchmarks/results/external/ab-armB-d23*/**`, `measurement-v2-d23.json`, the blind-review sheet —
+  and **no new provider arm** (owner decision).
+- **The rest of the write/action surface (D35):** `INTERACT_WITH` verbs other than `TAKE`/`GIVE`,
+  `promote_fact`/`retract_fact`/`create_task` templates, `T3_assert_fact` parameter binding,
+  `memory_proposals`/INV-14, moving inline Cypher out of `repository.py`/`writer.py`.
+- **Other backlog items:** D34 (S2 turn identity/`replayed`), D36 (tick/context riders), D37 (CLI
+  parity + CLI tests), D26 sampling probe, D21-a repeat-gate recalibration, D22 brevity, D18
+  off-stage agents, D24 PDF, TD-029.
+- **An economy:** no prices, wages, taxes, second debt or trade negotiation; no `DEPENDS_ON`
+  salience/hop-map change (D23 decision 3); no new error codes; no relaxation of `rationale`/hoists.
+- No change to `make audit`, the replay contract, gate verdict semantics or the merge-authority rules;
+  no cleanup deletion or refactor; no thesis/DOCX change.
 
 ## Definition of done
 
-A1–A9 hold; a role that merges a moved `main` never blocks or false-flags; cleanup merges need no
-`Gate:` header rename; `make` works first try offline in a worktree; `test-workflow.sh` passes on all
-three OSes; CI on `main` is **10/10 green** after the merge push (run id/URL recorded); the auditor's
-PASS is the only thing that closes D33.
-
----
-
-## D33 acceptance and merge record (architect, Rounds 63–65)
-
-**Auditor verdict.** Round 63 on `d097b89`: **PARTIAL** — A1–A5, A7, A8 PASS; A6 blocked on the
-architect-owned `TASKS.md` preamble (README row ownership) which the implementer cannot edit. Architect
-reconciled the preamble on `main` (`24826f4`). Round 64 on `7a173b9`: **FAIL** only on the
-`--require-main` precondition (`main` had moved to `24826f4`; the conductor-side sync from D33-T1 is
-not yet in the running loop's code). Architect synced `main` into the branch (`3b3ce05`), remediation
-`0843e3d` → Round 65 at `0843e3df9d8cbec1a3f4a77b771287db2a61b78c`: **PASS**, `Ready for merge: yes`,
-`Waiver: none`; branch tip `6be4161` adds only `AUDIT_REPORT.md`.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxuscq47-870d`, approved by **human**,
-bound to `feature/d33-workflow-ergonomics@6be4161d5049f269a8e147372625411b01023fc6` ("y, and are there
-any fixes for the stale replaying notifications?"); `merge-gate.sh --require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `f5dbe877c39ba6c2b2f6a7fe87028066871018ac`
-(`--no-ff` of `feature/d33-workflow-ergonomics` into `main`), pushed (`origin/main` `24826f4..f5dbe87`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d33-workflow-ergonomics^{tree}
-3ac0b1e3e50907faec445cdd431daf03abe7f227  (merge tree == audited branch tree)
-3ac0b1e3e50907faec445cdd431daf03abe7f227
-$ git diff --stat 0843e3d..f5dbe87
-docs/engineering/AUDIT_REPORT.md | 162 +++++-----  (audit artefact only)
-$ .venv/bin/python tools/audit_repo.py
-audit: 0 fail, 0 warn, 8 info
-```
-
-**What shipped.** `gate-loop.sh` conductor-side `main` sync before each role (`sync_main_before_role`:
-no-op/blocked-conflict/`--dry-run`/`main_sync` event); `check-role-scope.sh` excludes paths whose blob
-equals `main`'s (TD-019); `merge-gate.sh` derives `effective_gate=cleanup-<Gate:>` for `chore/*`
-branches (no `Gate:` rename); `Makefile` writable per-worktree cache defaults + `worktree.sh`
-offline-safe node-dep warm + WORKFLOW "CI-only verifications"; README milestone/status row owned by
-the architect (preamble + `check-role-scope.sh` + prompts + WORKFLOW); headless approvals emit
-`["acknowledge","deny"]`; per-branch loop state dirs; `test-workflow.sh` TD-025 assertion made
-Windows-portable (D33-T0) so the Windows job passes. No product/benchmark/DOCX/CI change.
-
-**A9 post-merge CI check (VERIFIED — 10/10).** GitHub Actions run **`50527371115`** on `f5dbe87`
-(<https://github.com/xoetek/socius-engine/actions/runs/50527371115>) — **10/10 jobs success**: `lint`,
-`unit`, `typecheck`, `shellcheck`, `audit`, `integration`, `concurrency`, and `workflow-scripts` on
-`ubuntu-latest`, `macos-latest` and **`windows-latest`**. This also closes D32's outstanding A6.
-
-**Post-merge cleanup.** `feature/d33-workflow-ergonomics` worktree and branch removed; cleanup
-worktree `chore-d33` (branch `chore/d33`) created. D23's unmerged branch retained.
-
----
-
-## cleanup-D33 acceptance and merge record (architect, cleanup Round 66)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 66 (`Gate: cleanup-D33`), audited commit
-`866456e48eacc60db6f330e64ea7cdf51db0eb46` (cleanup commit `afd6e2a`), branch tip
-`e6b374cfc8f86c5241c5f7fcbed3fccef4be1512` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Benchmark: neutral — no re-stamp`, `Waiver: none`. No remediation required.
-Branch based at `3334bf4` = current `main`; clean; `contains main=yes`.
-
-**Cleanup scope.** Text/docs only: **TD-028 (done)** — `.pi/agents/impl-docs.md:19` (README row is
-architect-owned), `.pi/roles/auditor.md:67-69` (removes the stale "two `FAIL link` entries" claim;
-describes the real DOCX checkout-mtime WARN + shallow-clone bench-stamp caveat),
-`automation/workflow/merge-gate.sh:114-115` (**comment-only**, executable bytes identical), plus
-`docs/engineering/TECH_DEBT.md` (TD-028 done + cleanup-D33 review) and `CLEANUP_ANSWERS.md`
-(`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`). No `src/**`, `tests/**`, extensions, CI,
-benchmark, thesis or DOCX change; stamps valid, no re-stamp. Architect fixed the one stale phrase
-outside cleaner scope (`docs/engineering/BACKLOG.md` "README wording (auditor-owned)" → architect).
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxusn478-80d1`, approved by **human**,
-bound to `cleanup-D33` / `chore/d33@e6b374cfc8f86c5241c5f7fcbed3fccef4be1512` ("y");
-`merge-gate.sh --require-human-approval` -> `OK`. **No `Gate:` header rename was needed** — D33-T3's
-`effective_gate=cleanup-<Gate:>` for `chore/*` branches worked on the first cleanup merge.
-
-**Merge record (no post-merge audit).** Merge commit `34614824d2aebc16177058b1ebab808ad4eaf22d`
-(`--no-ff` of `chore/d33` into `main`), pushed (`origin/main` `3334bf4..3461482`).
-
-```text
-$ git rev-parse HEAD^{tree} chore/d33^{tree}
-2e52be2ea01da8241f98f390402a99cc981dd498  (merge tree == branch tree)
-2e52be2ea01da8241f98f390402a99cc981dd498
-$ git diff --stat chore/d33..3461482
-(empty — no main-side delta during the cleanup)
-$ .venv/bin/python tools/audit_repo.py
-audit: 0 fail, 0 warn, 8 info
-```
-
-**Post-merge.** `.worktrees/chore-d33` removed; branch `chore/d33` merged and deleted. D33 +
-cleanup-D33 closed; **no active gate**. D30 (D23 agency capability) is queued in `BACKLOG.md` for
-promotion; TD-029 (gate-watch residuals: re-validate before `sendMessage`, debounce idle, mark seen on
-approvals-file change) is a candidate awaiting owner decision.
+A1–A11 hold; the capability is on the feature branch with tests that fail if it is removed; D23's
+negative result is untouched and no claim is made that the model pays; `make audit` 0 fail with the
+mock summaries re-stamped; the auditor's PASS is the only thing that closes D30.
 
 ---
 
 ## Gate history index
 
-Full text (acceptance and merge records, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
-D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
+Full text (D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29, D28/cleanup-D28,
+D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
 
 | Gate | Verdict round | Outcome | Where |
@@ -339,6 +230,7 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D32 | cleanup Round 62 | accepted; merged `fae4efb` — docs-only (TD-024/TD-025 done), benchmark-neutral | archive |
 | D33 workflow ergonomics + Windows `test-workflow.sh` fix | Rounds 63/64/65 | accepted; merged `f5dbe87` — conductor sync, scope delta, cleanup naming, offline caches, README owner, riders; **A9 10/10 green** run `50527371115` (closes D32 A6) | archive |
 | cleanup-D33 | cleanup Round 66 | accepted; merged `3461482` — docs-only (TD-028 done), benchmark-neutral | archive |
+| D30 D23 agency capability (payment channel + settlement + handle parity) | — | **active** | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
