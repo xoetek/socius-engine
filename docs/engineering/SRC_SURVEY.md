@@ -5,7 +5,121 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-19, `main` @ `80d2e85` (D30 `65791a0` + cleanup-D30 `182d207` included)
+## Latest survey — 2026-12-19, `main` @ `a4780e8` (D41 `e3b646e` + cleanup-D41 `06bdf2e` included)
+
+Scope: all 76 `.py` files under `src/socius_engine/**` (11 003 LOC), read-only, plus `tests/**`,
+`graph/cypher/**`, CLI entrypoints, `benchmarks/harness/**`. `src/` and `tests/` are unchanged since
+the D41 merge `e3b646e`. The previous survey (`80d2e85`) is kept below for provenance; where the two
+disagree, this one wins. No file was modified.
+
+Status legend: `wired` · `partial` · `dead-candidate` · `stub`.
+
+### Top findings
+
+1. **Knowledge isolation (slide 2.3 "agent knows only what it saw/heard") is a static
+   PUBLIC-or-belief filter, with two fail-open paths in the renderer.**
+   - ACL is chosen by the orchestrator, never the model: `turn.py:479` `allowed_visibility=("PUBLIC",)`,
+     passed at `:509`; `socius run` does not override it (`run.py:99-111`). The filter lives in Cypher
+     (`graph/cypher/read/ego_vis_d{1,2,3}.cypher`) via `queries.py:70-95`; `graph/retriever.py:31-53`
+     only trims by budget, never re-widens.
+   - **Fail-open #1** — `context_builder.py:156-157` `_authorised` returns `list(ctx.nodes)`
+     **unfiltered** when `agent_key` is absent from the slice. Only the positive path is tested
+     (`test_context_builder.py:110-118`).
+   - **Fail-open #2** — `context_builder.py:108,121` builds `KRAW` edge lines from the **raw**
+     `ctx.edges`; `_authorised` filters nodes only, so an edge line can name a withheld node.
+   - `context_builder.py:150-171` is otherwise sound (PUBLIC, self, `believed` via
+     `KNOWS_ABOUT|PERCEIVED`, OWNER/GROUP with `owner_id == agent_key`).
+2. **No location scoping exists in retrieval.** No `LOCATION` branch in `ego_vis_d*.cypher`; `turn.py`
+   never passes a location key. Location appears only presentationally: `context_builder.py:268-296`
+   `_location_line` → `LOKALIZACJA l:<key>|wspolobecni=…` from open `LOCATED_IN` edges. An agent can
+   see any PUBLIC Fact/Agent/Item within hop 2–3 of its ego graph regardless of where it stands.
+   `E_LOCATION_UNREACHABLE` (`errors.py:63`) is defined but raised nowhere; `validators.py:295-297`
+   checks only slice membership.
+3. **Provenance is `vis=/src=/t=` only, and `PRAWDA`/`PRZEKONANIA` is a `truth`-flag split, not a
+   knowledge split.** `context_builder.py:97-102` picks the section from `fact.truth`;
+   `:248-256` `_prov` emits `vis=`, `src=`, `t=<observed_tick>` with no belief provenance
+   (`learn=`, `via=`). The richer renderer in `graph/serializer.py:79-121,192-199` exists but is **off
+   the product path** (`retriever.render*` has no callers). `KNOWS_ABOUT` is created only by
+   `graph/seed.py:414-430`; `PERCEIVED` appears nowhere outside read predicates, so an agent never
+   gains knowledge during a run.
+4. **S2's snapshot is strictly wider than any agent's.** `synthesizer.py:186-187` retrieves with
+   `allowed_visibility=["PUBLIC","LOCATION","GROUP"]` and **no** `group_keys`; `LOCATION` is a
+   visibility (`domain/enums.py:47`) S1 never allows. Evidence attribution backfills to **all** Fact/
+   Event keys in the snapshot when the model names none (`synthesizer.py:210-212`, up to 16, `:187`).
+   Every allowed proposal kind collapses to `ValidatedAction(kind="reflect")` (`synthesizer.py:24,244-246`),
+   and `scope`/`agent_id` default to `AGENT`/`None` (`:91-95,99-100`).
+5. **Tick correctness (slide 3.1 "only stimulated agents wake") is false as stated.**
+   - Control flow: `tick_engine.py:81-104` OBSERVE → `freeze(tick)` (`:100`) → `scheduler.activate(...)`
+     (`:102-104`) → `turn_order = sorted(plan.active, key=rand_key(...))` (`:105`); signals from
+     `_signals` (`:274-297`) → `repository.activation_signals(tick)` (`repository.py:209-222`,
+     `read/activation_signals.cypher:1-15`). Classification in `activation.py:69-137`;
+     `stimulated` = `{e.actor_id} ∪ {t for e in events for t in e.target_ids}` (`activation.py:81-83`) —
+     the actor counts as stimulated by its own event.
+   - **Anti-starvation floor is by design**: `activation.py:208-213` `deadline = max_silence_ticks +
+     _stagger(agent)` (10–19 ticks), forced agents bypass the threshold (`:112,117`).
+   - **Fail-open on missing/failing signals**: `tick_engine.py:276-281` returns `{}` on
+     `repository is None` or a raised read; `activation.py:78-80` then falls into `_default_plan`,
+     where `default_state = CognitiveState.ACTIVE` (`:55`) → **every agent wakes every tick**. Codified
+     by `tests/e2e/test_determinism.py:45` (`cognitive_active == 3`, no repository) and
+     `tests/unit/test_activation.py:33-37`.
+6. **`_states` is never updated and `ASLEEP` is never assigned.** `tick_engine.py:67,104` passes
+   `self._states` (always `{}`); `plan.state` reports ACTIVE for everyone, so the `ASLEEP` gate
+   (`activation.py:93-99`) is unreachable and the `ROUTINE` branch `tick_engine.py:242-252` never
+   executes. **`mood_delta` is never written** (`activation_signals.cypher:13` reads `a.mood_delta`,
+   no write template sets it) → the mood path is permanently dead.
+7. **Adapter stimulus text is dropped.** `tick_engine.py:84-98` ingests
+   `ObservationEvent(kind="SYSTEM", source="adapter", actor_id=…)` with no `summary`, no `target_ids`,
+   so a woken agent never sees *why* it woke. `NullAdapter.drain_external_events` returns `()`
+   (`adapter.py:237-238`); committed `SPEAK` events never re-enter the queue.
+8. **What D41 changed (do not re-specify in D36).** `domain/errors.py:59-60` `E_VERB_UNSUPPORTED`;
+   `orchestrator/validators.py:70-73` `SUPPORTED_INTERACT_VERBS = {"TAKE","GIVE"}` and `:244-255` the
+   repairable semantic guard; `gatekeeper.py:34,113-116` defence-in-depth `TurnRejected`;
+   `turn.py:81-94` alias/tone constants, `:117-168` `_action_field_present`/`_infer_action_type`,
+   `:214-245` `_rename_action_aliases`, `:248-347` `normalise_action_envelope` (+`:313-320` tone
+   coercion), `:582-664` `_coerce_action_shape` (+`:601-612` wrapper unwrap, `:614-623` inference),
+   `:766-769,902-912,920-941` telemetry; `domain/decision.py:161-168` four new report fields, all in
+   the digest-exclusion set at `:352-356`. The schema literal (`domain/actions.py:52-55`) and the hint
+   (`turn.py:714-715`) still advertise `TAKE|GIVE|OPEN|READ|USE|DESTROY` by design.
+
+### Coverage map for the D36 areas
+
+- **Context/renderer**: `tests/unit/test_context_builder.py:66,72,79,84,93,100` (budget, determinism,
+  provenance, truncation), `:110,120` (the *only* `_authorised` coverage — no test for the
+  `:156-157` fail-open, none for the `:108` edge leak), `:169,176,182,187` (location line).
+- **Retrieval/ACL**: `tests/integration/test_retrieval.py:20,30,38,45,59,66` — 5 of 6 call
+  `repo.ego_subgraph` directly; only `:66` goes through `GraphRAGRetriever.retrieve`.
+- **Activation**: `tests/unit/test_activation_signals.py:30,43,59,90,99,108,117,127,137,148`;
+  `tests/unit/test_activation.py:25,33,40` (all three exercise the `signals=None` fail-open);
+  `tests/integration/test_scale_world.py:89-90`, `tests/integration/test_turn_pipeline.py:408`;
+  `tests/e2e/test_determinism.py:45` (asserts all-ACTIVE without a repository).
+- **Tick engine**: `tests/unit/test_tick_engine.py:40` (digest/trace ordering only — 65-line file).
+- **No test exists** that a fact is hidden because of the agent's location; `E_LOCATION_UNREACHABLE`
+  has no test; no `TickEngine(repository=None)` test asserts *nobody* wakes.
+
+### Triage (decided in this pass)
+
+- **D36** (knowledge isolation + tick correctness) absorbs findings 1, 2, 3, 4, 5, 6, 7 — bounded in
+  [`TASKS.md`](TASKS.md) when promoted; the D41-T7 unsupported-`INTERACT_WITH`-verb guard is already
+  landed (finding 8) and is not re-specified.
+- **Open owner decision (flagged, not decided here):** finding 5 makes "only stimulated agents wake"
+  false as written. Either (a) keep the anti-starvation floor and reword the slide ("stimulated
+  agents wake first; a silence ceiling guarantees liveness"), or (b) drop the floor. Recommended: (a).
+- **D41 follow-ups parked in `BACKLOG.md`** (not D36, non-overlapping): `turn.py:653` coerced
+  `INTERACT_WITH` default `"USE"` is now a guaranteed `E_VERB_UNSUPPORTED`; the contract hint
+  `turn.py:714-715` still invites four rejected verbs; duplicated `"utterance"` handling
+  (`turn.py:641` vs `:85`).
+- **Cleanup candidates — noted for [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned), not authorized
+  here:** `context_builder.py:89,91,103,110` write-only `ring1`/`facts`; `:108-110` vs `:221-223`
+  hop-2 items rendered twice (`RELACJE` and `DALSZE`); `context_builder.py:359` no-op statement;
+  `repository.agent_core:92-109`, `repository.neighbours_s2:196-207` (+ their `.cypher`);
+  `retriever.render:55-60` and therefore `graph/serializer.py` off the product path;
+  `writer.py:36` `assert_fact`/`T3_assert_fact` producer-less; `E_LOCATION_UNREACHABLE`;
+  `tick_engine.py:242-252` unreachable `ROUTINE` branch and `:76` unused `deadline_ms`;
+  `synthesizer.py:323-325` `_reflection_action` value-only; `turn.py:953-955` `SemanticValidator`
+  called without `expected_graph_version` (making `E_CONTEXT_STALE` unreachable on the product path);
+  `api/__init__.py` stub. `ruff check --select F401,F841 src/socius_engine/` is clean.
+
+## Previous survey — 2026-12-19, `main` @ `80d2e85` (D30 `65791a0` + cleanup-D30 `182d207` included)
 
 Scope: all 76 `.py` files under `src/socius_engine/**` (~10.6k LOC), read-only. The surveyor read
 every file plus `tests/**`, `migrations/**`, `world/demo_v1.json`, `graph/cypher/**`, `Makefile`,

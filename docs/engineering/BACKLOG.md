@@ -1185,10 +1185,9 @@ Queued from the read-only whole-`src` survey of `main` @ `d369e6e`
 candidates from the same survey were routed to the cleaner-owned [`TECH_DEBT.md`](TECH_DEBT.md) and
 are not repeated here.
 
-### D34 — S2 reflection identity: `replayed=True` counted as `committed` — PROMOTED (active, see TASKS.md)
+### D34 — S2 reflection identity: `replayed=True` counted as `committed` — DONE (merged `749f5ee`; cleanup-D34 `9d1067c`)
 
-**Status 2026-12-19: promoted into `TASKS.md` as the active gate D34** (first gate of the slide-truth
-roadmap). The contract there is authoritative; this entry is provenance only.
+**Status 2026-12-19: D34 accepted and merged** (Round 69 PASS, merged `749f5ee`; cleanup-D34 Round 70 PASS, merged `9d1067c`). It was the first gate of the slide-truth roadmap; contract and merge record are archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This entry is provenance only.
 
 **Evidence (survey 2026-12-19 @ `80d2e85`).** `orchestrator/gatekeeper.py:261` builds
 `turn_id = f"{session}:{tick}:{agent}"`, identical to S1 for the same agent/tick
@@ -1364,9 +1363,35 @@ zdarzeń + deterministyczny replay"), which needs no code. Promoting D40 (rebuil
 event-sourced projections) is a major architectural change and must not happen without an explicit
 owner decision preferring code over wording.
 
-### D41 — Decision-contract robustness: fix the measured degradation classes — PROMOTED (active, see TASKS.md)
+### D41 — Decision-contract robustness: fix the measured degradation classes — DONE (merged `e3b646e`; cleanup-D41 `06bdf2e`)
 
-**Status 2026-12-19: promoted into `TASKS.md` as the active gate D41** (owner decision: D41 runs first, then the slide-truth roadmap in order D36 → D35 → D38 → D39 → D37). The contract there is authoritative; this entry is provenance only.
+**Status 2026-12-19: D41 accepted and merged** (Round 71 PASS, merged `e3b646e`; cleanup-D41 Round 72 PASS, merged `06bdf2e`, docs-only, benchmark-neutral, TD-032/TD-033 candidates). It ran before the slide-truth roadmap (owner decision); the roadmap now continues in order D36 → D35 → D38 → D39 → D37. Contract and merge record are archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); this entry is provenance only.
+
+### D41-a — decision-contract follow-ups found by the 2026-12-19 survey — parked (not authorized)
+
+**Evidence (survey 2026-12-19 @ `a4780e8`).** Three small leftovers in `orchestrator/turn.py`:
+(1) `turn.py:653` coerces a missing `INTERACT_WITH` verb to `"USE"`, which after D41-T7 is *always*
+rejected as `E_VERB_UNSUPPORTED` — a coerced payload with no verb is a guaranteed failure rather than
+a repairable `E_SCHEMA_MISSING_FIELD`; (2) the small-model contract hint `turn.py:714-715` still
+advertises `TAKE|GIVE|OPEN|READ|USE|DESTROY`, i.e. the prompt invites four verbs the validator now
+rejects (`domain/actions.py:52-55` and the hint were left unchanged by D41 on purpose); (3)
+`"utterance"` is handled twice (`_DIALOGUE_ALIAS_KEYS` at `:85` and the legacy `payload.get(
+"utterance")` at `:641`). **Sketch when promoted:** either align the hint and schema literal with
+`SUPPORTED_INTERACT_VERBS` or make the missing-verb default a repairable missing-field error; collapse
+the duplicate alias path; one test per change. **Boundary:** `turn.py` (+ `domain/actions.py` literal
+if the owner wants the schema narrowed); no provider arm, no benchmark re-stamp beyond the mock
+summaries if prompt text changes.
+
+### D42 — "Only stimulated agents wake" vs the anti-starvation floor — OWNER DECISION NEEDED
+
+**Evidence (survey 2026-12-19 @ `a4780e8`).** `orchestrator/activation.py:208-213` forces a wake-up
+after `max_silence_ticks + _stagger(agent)` (10–19 ticks) regardless of stimuli, and
+`activation.py:81-83` counts an event's *actor* as stimulated by its own event. So slide claim 3.1
+("only stimulated agents wake") is false as written even after D36 fixes the fail-open all-ACTIVE
+path. **Options:** (a) keep the liveness floor and reword the slide to "stimulated agents wake first;
+a silence ceiling guarantees liveness" — no code; (b) drop the floor and let silence keep an agent
+asleep — changes the tick engine's liveness guarantee and every activation test. Recommended: (a).
+Not authorized until the owner decides.
 
 **Evidence (probe trace, 2026-12-19, `/tmp/d23-probe/demo-42/trace.jsonl`, 80 ticks, real
 `deepseek-flash`, `json_object`, 34 turns, 16 degraded = 47 %).** Degraded-turn fallbacks:
