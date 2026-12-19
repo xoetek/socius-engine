@@ -4263,3 +4263,282 @@ c2c356c D27: re-stamp benchmark summaries at b15a2d4 and record D27-R1 evidence
 
 No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, README status row, DOCX, `world/**`,
 `benchmarks/evidence/**`, metrics/definitions/prompts other than the driver/logging tooling changed.
+
+---
+
+# D28-R1 — CI green and notification hygiene
+
+```text
+Gate: D28
+Branch: feature/d28-ci-notify
+Worktree: .worktrees/d28-ci-notify
+Round: D28-R1   (the plain "Round N" namespace belongs to the auditor)
+Status: READY_FOR_AUDIT
+Gate verdict claimed: none — the auditor decides. This section is evidence, not a verdict.
+Contract: docs/engineering/TASKS.md §D28 (read, not edited)
+Subagents used: impl-tooling (D28-T1/T2/T3: .python-version, .github/workflows/ci.yml,
+                executable git modes for automation shell scripts). Lead implemented D28-T4
+                (role-notify.ts, gate-watch.ts, gate-loop.sh, role.sh, tests, WORKFLOW note) and
+                ran every local check in the parent session.
+```
+
+Branch contains current `main` (`595ec66`, fast-forwarded before the final test run; the worktree
+contains `.vscode/tasks.json` from main). This gate changes CI/notification tooling only: no product
+behaviour, benchmark, provider-arm, world, thesis or contract file changed; the benchmark stamps stay
+valid (`audit: 0 fail, 1 warn, 8 info`, both bench rows `INFO ... only docs/artefacts changed since`).
+
+## 0. Motivating failures and notification reproduction (from the tree / TASKS)
+
+The CI failure excerpts measured on `main` at `3e1eef5` (GitHub Actions run `50477901475`, recorded in
+`TASKS.md` §D28) are:
+
+| Job | Result | Cause addressed |
+|---|---|---|
+| `unit`, `integration`, `concurrency` | fail (8–11 s) | runner selected Python 3.14 for `uv sync --frozen`; `neo4j` import triggers `DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated` under `filterwarnings = ["error"]` (`pyproject.toml:75`, unchanged) |
+| `workflow-scripts` (ubuntu, macos) | fail | direct execution of `automation/workflow/run-role.sh` from `automation/tests/test-workflow.sh:293` hit `Permission denied` (git mode `100644`) |
+| `workflow-scripts` (windows) | fail | `npx --yes tsx automation/tests/test-sandbox.ts` could not resolve `typebox` from `.pi/extensions/gate-watch.ts`; deps were only installed later in the tsc step |
+
+Notification reproduction notes (old code at `595ec66`, read with `git show`):
+
+```text
+$ git show 595ec66:.pi/extensions/role-notify.ts | nl -ba | sed -n '16,21p;64,78p'
+    17  architect: "gate ready for review",          # hardcoded on every architect turn
+    70    const role = process.env.PI_ROLE;
+    73    const body = MESSAGES[role] ?? "ready for input";
+    75    ctx.ui.notify(`${role}: ${body}`, "info");
+    77    osNotify(title, body, sound);               # no architect / PI_CONDUCTOR guard
+
+$ git show 595ec66:automation/workflow/gate-watch.ts | nl -ba | sed -n '242,262p'
+   245      if (gate !== previousGate) lastEventCount = 0;   # gate rename replays full history
+
+$ git show 595ec66:automation/workflow/gate-loop.sh | nl -ba | sed -n '435,439p;468,485p'
+   437    "$root/automation/workflow/run-role.sh" ...        # no PI_CONDUCTOR marker
+   474    notify "socius-engine: audit ${verdict:-unknown}"   # fires for PASS as well
+   484    notify "socius-engine: cleanup ready" ...
+```
+
+Together those produced the four duplicate-notification cases in TASKS §D28: architect self-notify,
+role-notify + gate-loop double-send for conductor children, `audit PASS` + `merge ready`/`blocked`,
+and gate-watch replay after a gate rename.
+
+## 1. A1 — Python pinned to 3.11
+
+Claim: repository `.python-version` selects 3.11 and every Python CI job forces 3.11 without changing
+`filterwarnings` or any job.
+
+- `.python-version:1` → `3.11` (new tracked file).
+- `.github/workflows/ci.yml:8-9` → workflow env `UV_PYTHON: "3.11"`.
+- `.github/workflows/ci.yml:16-18,26-28,36-38,47-49,57-59` → `astral-sh/setup-uv@v3` with
+  `python-version: "3.11"` in `lint`, `typecheck`, `unit`, `integration`, `concurrency`.
+- `pyproject.toml:75` `filterwarnings` unchanged (`git diff main -- pyproject.toml` is empty).
+
+Local Python 3.11 evidence (the worktree `.venv` is CPython 3.11.18; `.runtime` points at read-only
+main in this sandbox, so commands used a writable offline cache `UV_CACHE_DIR=/tmp/socius-uv-cache`):
+
+```text
+$ UV_CACHE_DIR=/tmp/socius-uv-cache uv run --no-sync python -V
+Python 3.11.18
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/socius-uv-cache \
+    uv run --no-sync pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+350 passed, 1 skipped in 10.16s
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH="$PWD/src:/tmp/d27_support" \
+    D27_NEO4J_TUNNEL_PORT=7688 UV_CACHE_DIR=/tmp/socius-uv-cache \
+    /usr/bin/time -p uv run --no-sync pytest tests/integration -o addopts="" -q -p no:cacheprovider
+46 passed in 9.91s
+real 13.22
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH="$PWD/src:/tmp/d27_support" \
+    D27_NEO4J_TUNNEL_PORT=7688 UV_CACHE_DIR=/tmp/socius-uv-cache \
+    /usr/bin/time -p uv run --no-sync pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 14.33s
+real 17.80
+```
+
+Integration/concurrency used the existing `d27-neo4j` container (`neo4j:5.26-community`, loopback
+port 7688) through the env-only connectivity shim `/tmp/d27_support/sitecustomize.py` (no repository
+code patched); the two suites were run sequentially, not concurrently against the same database.
+
+## 2. A2 — executable git modes
+
+Claim: every `automation/{workflow,runtime,tests}/*.sh` is `100755` in the index; `run-role.sh` is
+directly executable, so the `test-workflow.sh:293` direct-execution path works.
+
+```text
+$ git ls-files -s automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+100755 de1a0548d3f166a90a517706945966b88d457674 0  automation/runtime/build-notifier-app.sh
+100755 c5e0fa87b2d1e7ddc966c65da0e2de7229e555db 0  automation/runtime/use-runtime.sh
+100755 c224b50d8d550b782589458ecc7171c926a96d8a 0  automation/tests/test-workflow.sh
+100755 27d446b577810873488f0c6288e83c988402ed69 0  automation/workflow/_common.sh
+100755 be4ba85722e814d4cf7a305099db01b0c9fe6fb4 0  automation/workflow/check-role-scope.sh
+100755 06e39651c83b5a1b380b7e25ed98cdf7f15818cc 0  automation/workflow/gate-loop.sh
+100755 78ac751918ea13e4bd0cd482daf5925e40c2fa5e 0  automation/workflow/gate-root.sh
+100755 ac7690172169e46ccd50af8f31b8b0c8c7d348b5 0  automation/workflow/merge-gate.sh
+100755 1e31939b0fee9b33e022710868fe4e2cf6e97ee4 0  automation/workflow/preflight.sh
+100755 8b965656432de4bb287426a371a7452491d9ac37 0  automation/workflow/role.sh
+100755 43a828625c76791f3b917a9810503d598038a336 0  automation/workflow/run-role.sh
+100755 a0c0523c2d48f73d5eea7a12948cba5a05025597 0  automation/workflow/worktree.sh
+
+$ bash automation/tests/test-workflow.sh
+PASS  kernel-sandbox guard refuses unsandboxed runs and honors explicit override
+...
+All workflow script tests passed.
+```
+
+(`test-workflow.sh:293,298,300` directly execute `$repo_root/automation/workflow/run-role.sh`; all
+three cases passed.) Script contents are unchanged for `_common.sh`, `check-role-scope.sh`,
+`run-role.sh`; only the git mode changed (`git diff --stat main` shows 0 lines for them).
+
+## 3. A3 — extension test dependency order
+
+Claim: `.github/workflows/ci.yml` installs the pinned extension test deps before the sandbox and
+extension syntax/typecheck steps; all existing test steps remain.
+
+- `.github/workflows/ci.yml:89-94` → `install extension test dependencies` step runs
+  `npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27`
+  before `test-prompt-consistency.mjs`, `test-workflow.sh`, `test-sandbox.ts`, `esbuild`.
+- `.github/workflows/ci.yml:109-112` → strict tsc step still runs
+  `npx tsc -p automation/tests/tsconfig.types.json` (the duplicate install was moved earlier, not
+  removed as a test step). No `package.json`/`package-lock.json` was added; `node_modules/` stays
+  ignored.
+
+Local commands (node 22.22.1):
+
+```text
+$ node automation/tests/test-prompt-consistency.mjs
+PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ bash automation/tests/test-workflow.sh
+All workflow script tests passed.
+
+$ npx --no-install tsc -p automation/tests/tsconfig.types.json
+TSC OK
+
+$ env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+    -u NODE_USE_ENV_PROXY npx --no-install tsx automation/tests/test-sandbox.ts
+PASS  gate-watch: gate rename/target change baselines without replaying history
+PASS  role-notify: architect silent, conductor suppressed, standalone roles notify
+...
+All 19 sandbox/extension tests passed.
+
+$ esbuild ... (same file list as ci.yml:98-107) --outdir=.tmp-extension-syntax --format=esm --log-level=warning
+▲ [WARNING] Converting "require" to "esm" is currently not supported [unsupported-require-call]
+esbuild OK
+```
+
+**Registry-dependent step (environment limitation, not a code failure).** The sandbox proxy denies
+the npm registry in this session:
+
+```text
+$ npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27
+npm ERR! code E403
+npm ERR! 403 403 Forbidden - GET https://registry.npmjs.org/@types%2fnode
+npm rc=1
+```
+
+The local `tsx`/`tsc`/`esbuild` runs above used the exact pinned versions already present in the
+read-only cache (`typebox 1.3.27`, `typescript 7.1.2`, `@types/node 26.6.12`, `tsx 4.23.16`,
+`esbuild 0.28.2`) via untracked `node_modules/` links. The CI `npm install` step itself is the only
+registry-dependent step to verify in the post-merge GitHub Actions run (A8).
+
+## 4. A4 — notification regression tests
+
+Claim: architect never self-notifies; `PI_CONDUCTOR=1` suppresses role-notify while standalone roles
+notify; gate-loop emits one notification per transition while preserving events; gate-watch baselines
+on target change and never replays history while still injecting new attention events once.
+
+| # | Requirement | Implementation (`file:line`) | Test (fails if fix removed) |
+|---|---|---|---|
+| A4.1 | architect is silent; standalone implementer/auditor/cleaner notify | `.pi/extensions/role-notify.ts:16-26` (architect entries removed), `:71-74` (`role === "architect"` guard) | `automation/tests/test-sandbox.ts:1049` `role-notify: architect silent, conductor suppressed, standalone roles notify` |
+| A4.2 | `PI_CONDUCTOR=1` suppresses role-notify | `.pi/extensions/role-notify.ts:67-69`; marker set at `automation/workflow/gate-loop.sh:437`; forwarded through WSL at `automation/workflow/role.sh:49` | same `test-sandbox.ts:1049` test plus `automation/tests/test-workflow.sh:411-413` asserts child roles saw `PI_CONDUCTOR=1` |
+| A4.3 | gate-loop one notification per transition; events unchanged | `automation/workflow/gate-loop.sh:474-483` (only notify FAIL/PARTIAL when remediation runs), `:491-493` (cleanup READY), `:370,394` (merge-ready/blocked single notify) | `automation/tests/test-workflow.sh:399-446`: `notification: PASS->merge-ready notifies once and emits audit_verdict + merge_ready`; `notification: PASS with ready=no -> blocked notifies once`; `notification: FAIL remediation notifies once and PASS->merge-ready notifies once`; `notification: cleanup READY and merge-ready notify once each` |
+| A4.4 | gate-watch baselines on gate rename/target change, resets only on truncation, new attention injected once | `.pi/extensions/gate-watch.ts:225-249` (`lastTargetFile`, baseline to file length on target change), `:272-275` | `automation/tests/test-sandbox.ts:968` `gate-watch: gate rename/target change baselines without replaying history` |
+| A4.5 | ordinary events quiet; non-architect roles do not watch | unchanged attention filter `.pi/extensions/gate-watch.ts:276`; `isEnabled` unchanged | existing `automation/tests/test-sandbox.ts:870` `gate-watch: injects only actionable events and respects role scope` |
+
+Events emitted are unchanged: the diff only wraps the notification after `emit_event --type
+audit_verdict`; `audit_verdict`, `merge_ready`, `blocked`, `cleanup_result`, etc. are still written
+(asserted at `test-workflow.sh:409-410`).
+
+## 5. A5 — mechanical gate
+
+```text
+$ UV_CACHE_DIR=/tmp/socius-uv-cache RUFF_CACHE_DIR=/tmp/d28-ruff uv run --no-sync ruff check .
+All checks passed!
+
+$ UV_CACHE_DIR=/tmp/socius-uv-cache RUFF_CACHE_DIR=/tmp/d28-ruff uv run --no-sync ruff format --check .
+166 files already formatted
+
+$ UV_CACHE_DIR=/tmp/socius-uv-cache MYPY_CACHE_DIR=/tmp/d28-mypy uv run --no-sync mypy --strict \
+    src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+Success: no issues found in 47 source files
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/socius-uv-cache \
+    uv run --no-sync pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+350 passed, 1 skipped in 10.16s
+
+$ ... uv run --no-sync pytest tests/integration -o addopts="" -q -p no:cacheprovider   # Python 3.11.18
+46 passed in 9.91s
+
+$ ... uv run --no-sync pytest tests/concurrency -o addopts="" -q -p no:cacheprovider   # Python 3.11.18
+6 passed in 14.33s
+
+$ npx --no-install tsc -p automation/tests/tsconfig.types.json
+TSC OK
+
+$ bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh
+bash -n OK
+
+$ UV_CACHE_DIR=/tmp/socius-uv-cache uv run --no-sync python tools/audit_repo.py
+audit: 0 fail, 1 warn, 8 info
+WARN thesis  DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+
+$ cd /mnt/e/Goodies/Repos/socius-engine && python3 tools/audit_repo.py
+audit: 0 fail, 1 warn, 8 info
+WARN thesis  DOCX is older than its sources; ...   # identical checkout WARN on main; no link FAILs on either tree
+```
+
+Environment notes: GNU `make` and `shellcheck` are not installed in this WSL distro
+(`command -v make`/`command -v shellcheck` → not found; apt install is unavailable with read-only/no
+network/no sudo), so the Makefile targets' commands were run verbatim through `uv run --no-sync`, and
+`bash -n` covers shell syntax locally; the CI `shellcheck` job (`ci.yml:114-119`) remains the
+authoritative shellcheck run. The only `audit` warning is the documented DOCX mtime checkout artefact
+(TD-010b), identical on main; the two `docs/thesis` link FAILs named in the role prompt do not
+reproduce on either tree.
+
+## 6. A6/A7 — scope and honest claim
+
+Changed paths on the branch (excluding `AUDIT_ANSWERS.md` evidence):
+
+```text
+.github/workflows/ci.yml
+.python-version
+.pi/extensions/gate-watch.ts
+.pi/extensions/role-notify.ts
+automation/tests/test-sandbox.ts
+automation/tests/test-workflow.sh
+automation/workflow/gate-loop.sh
+automation/workflow/role.sh
+automation/workflow/{_common,check-role-scope,run-role}.sh   (mode 100644 -> 100755 only)
+docs/engineering/WORKFLOW.md                                 (role-notification note)
+```
+
+No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, `TASKS.md`,
+`BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md` or README status row changed. No CI job or test step
+was removed, no warning filter/check weakened, and no benchmark re-stamp was needed.
+
+## 7. A8 — post-merge CI verification (architect handoff)
+
+A8 is a post-merge check and cannot be run from this sandbox: after the architect merges and pushes
+`feature/d28-ci-notify`, all 10 GitHub Actions jobs on `main` must conclude success and the architect
+records the run id/URL in the merge record. Locally every job's command is green except the two
+environment-limited steps documented above (registry-dependent `npm install` and the missing
+`shellcheck` binary), both of which run in CI's provisioned runners.
+
+## 8. Commit note
+
+The single D28 commit on `feature/d28-ci-notify` contains D28-T1..T4, the regression tests, the
+WORKFLOW note and this evidence; it is based on `main` at `595ec66` (merged fast-forward before the
+final test run).

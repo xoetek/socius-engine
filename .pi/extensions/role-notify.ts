@@ -14,14 +14,12 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const MESSAGES: Record<string, string> = {
-  architect: "gate ready for review",
   implementer: "implementation pass finished",
   auditor: "audit verdict written",
   cleaner: "cleanup pass finished",
 };
 
 const SOUNDS: Record<string, string> = {
-  architect: "Glass",
   implementer: "Ping",
   auditor: "Funk",
   cleaner: "Pop",
@@ -66,9 +64,14 @@ export default function (pi: ExtensionAPI) {
     if (event.aborted) return;
     if (process.env.PI_SUBAGENT_AGENT) return;
     if (process.env.PI_NOTIFY === "0") return;
+    // Conductor-driven roles are notified by gate-loop.sh / gate-watch.ts so one transition
+    // produces one notification; standalone role sessions still notify.
+    if (process.env.PI_CONDUCTOR === "1") return;
 
     const role = process.env.PI_ROLE;
     if (!role) return;
+    // The interactive architect session settles after every response; never self-notify.
+    if (role === "architect") return;
 
     const body = MESSAGES[role] ?? "ready for input";
     const title = `socius-engine: ${role}`;

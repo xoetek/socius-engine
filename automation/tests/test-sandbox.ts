@@ -33,6 +33,14 @@ import {
 } from "../../.pi/extensions/local-sandbox/lib/policy.ts";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<void> {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (predicate()) return;
+		await sleep(50);
+	}
+	assert.ok(predicate(), "timed out waiting for condition");
+}
 function spawnCapture(
 	command: string,
 	args: string[],
@@ -953,6 +961,146 @@ await test("gate-watch: injects only actionable events and respects role scope",
 		else process.env.PI_CONTRACT_ROOT = oldRoot;
 		if (oldInterval === undefined) delete process.env.PI_GATE_WATCH_INTERVAL_MS;
 		else process.env.PI_GATE_WATCH_INTERVAL_MS = oldInterval;
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("gate-watch: gate rename/target change baselines without replaying history", async () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-gate-watch-replay-"));
+	const oldRole = process.env.PI_ROLE;
+	const oldRoot = process.env.PI_CONTRACT_ROOT;
+	const oldInterval = process.env.PI_GATE_WATCH_INTERVAL_MS;
+	try {
+		mkdirSync(join(root, "docs", "engineering"), { recursive: true });
+		writeFileSync(join(root, "docs", "engineering", "TASKS.md"), "Gate: G1\n");
+		const state1 = join(root, ".runtime", "gate-loop", "G1");
+		const state2 = join(root, ".runtime", "gate-loop", "G2");
+		mkdirSync(state1, { recursive: true });
+		mkdirSync(state2, { recursive: true });
+		writeFileSync(join(state1, "status.json"), JSON.stringify({ gate: "G1", status: "running" }));
+		writeFileSync(
+			join(state1, "events.jsonl"),
+			`${JSON.stringify({ type: "role_start", role: "implementer" })}\n${JSON.stringify({
+				type: "approval_needed",
+				message: "old history G1",
+			})}\n`,
+		);
+		writeFileSync(join(state2, "status.json"), JSON.stringify({ gate: "G2", status: "running" }));
+		writeFileSync(
+			join(state2, "events.jsonl"),
+			`${JSON.stringify({ type: "scope_violation", message: "old history G2" })}\n`,
+		);
+		process.env.PI_ROLE = "architect";
+		process.env.PI_CONTRACT_ROOT = root;
+		process.env.PI_GATE_WATCH_INTERVAL_MS = "250";
+
+		const handlers: Record<string, (event: any, ctx: any) => Promise<void> | void> = {};
+		const messages: Array<{ message: any; options: any }> = [];
+		const pi = {
+			on: (name: string, fn: any) => {
+				handlers[name] = fn;
+			},
+			sendMessage: (message: any, options: any) => messages.push({ message, options }),
+			registerTool: () => {},
+		} as any;
+		gateWatch(pi);
+		const ctx = {
+			hasUI: false,
+			isIdle: () => true,
+			ui: { notify: () => {}, setStatus: () => {} },
+		};
+		await handlers.session_start({}, ctx);
+		await sleep(350);
+		assert.equal(messages.length, 0, "historical events must not replay on session_start");
+
+		appendFileSync(join(state1, "events.jsonl"), `${JSON.stringify({ type: "approval_needed", message: "new G1" })}\n`);
+		await waitFor(() => messages.length === 1);
+		assert.match(String(messages[0].message.content), /approval_needed/);
+		await sleep(350);
+		assert.equal(messages.length, 1, "new attention event must be injected once");
+
+		writeFileSync(join(root, "docs", "engineering", "TASKS.md"), "Gate: G2\n");
+		await sleep(500);
+		assert.equal(messages.length, 1, "gate rename/target change must not replay G2 history");
+
+		appendFileSync(join(state2, "events.jsonl"), `${JSON.stringify({ type: "audit_verdict", message: "new G2" })}\n`);
+		await waitFor(() => messages.length === 2);
+		assert.match(String(messages[1].message.content), /audit_verdict/);
+		await sleep(350);
+		assert.equal(messages.length, 2, "new attention event after rename must be injected once");
+
+		writeFileSync(join(state2, "events.jsonl"), "");
+		await sleep(400);
+		appendFileSync(join(state2, "events.jsonl"), `${JSON.stringify({ type: "merge_ready", message: "after truncate" })}\n`);
+		await waitFor(() => messages.length === 3);
+		assert.match(String(messages[2].message.content), /merge_ready/);
+		await handlers.session_shutdown({}, ctx);
+	} finally {
+		if (oldRole === undefined) delete process.env.PI_ROLE;
+		else process.env.PI_ROLE = oldRole;
+		if (oldRoot === undefined) delete process.env.PI_CONTRACT_ROOT;
+		else process.env.PI_CONTRACT_ROOT = oldRoot;
+		if (oldInterval === undefined) delete process.env.PI_GATE_WATCH_INTERVAL_MS;
+		else process.env.PI_GATE_WATCH_INTERVAL_MS = oldInterval;
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+await test("role-notify: architect silent, conductor suppressed, standalone roles notify", async () => {
+	const root = mkdtempSync(join(tmpdir(), "socius-role-notify-"));
+	const envKeys = [
+		"PI_ROLE",
+		"PI_CONDUCTOR",
+		"PI_NOTIFY",
+		"PI_NOTIFY_DESKTOP",
+		"PI_NOTIFY_DEDUP",
+		"PI_NOTIFY_STATE",
+		"PI_SUBAGENT_AGENT",
+		"PI_ROLE_SOUND",
+	] as const;
+	const saved = new Map<string, string | undefined>();
+	for (const key of envKeys) saved.set(key, process.env[key]);
+	try {
+		process.env.PI_NOTIFY = "1";
+		process.env.PI_NOTIFY_DESKTOP = "0";
+		process.env.PI_NOTIFY_DEDUP = "0";
+		process.env.PI_NOTIFY_STATE = join(root, "notify-state.json");
+		delete process.env.PI_SUBAGENT_AGENT;
+		delete process.env.PI_ROLE_SOUND;
+		const handlers: Record<string, any> = {};
+		roleNotify({ on: (name: string, fn: any) => (handlers[name] = fn) } as any);
+		const calls: Array<{ message: string; type: string }> = [];
+		const ctx = {
+			ui: { notify: (message: string, type: string) => calls.push({ message, type }) },
+		} as any;
+
+		process.env.PI_ROLE = "architect";
+		delete process.env.PI_CONDUCTOR;
+		await handlers.agent_settled({ aborted: false }, ctx);
+		assert.equal(calls.length, 0, "architect must never self-notify");
+
+		process.env.PI_ROLE = "implementer";
+		process.env.PI_CONDUCTOR = "1";
+		await handlers.agent_settled({ aborted: false }, ctx);
+		assert.equal(calls.length, 0, "PI_CONDUCTOR=1 must suppress role-notify");
+
+		delete process.env.PI_CONDUCTOR;
+		await handlers.agent_settled({ aborted: false }, ctx);
+		assert.equal(calls.length, 1, "standalone implementer still notifies");
+		assert.match(calls[0].message, /implementer: implementation pass finished/);
+
+		process.env.PI_ROLE = "auditor";
+		await handlers.agent_settled({ aborted: false }, ctx);
+		process.env.PI_ROLE = "cleaner";
+		await handlers.agent_settled({ aborted: false }, ctx);
+		assert.equal(calls.length, 3, "standalone auditor and cleaner still notify");
+		await sleep(80);
+	} finally {
+		for (const key of envKeys) {
+			const old = saved.get(key);
+			if (old === undefined) delete process.env[key];
+			else process.env[key] = old;
+		}
 		rmSync(root, { recursive: true, force: true });
 	}
 });

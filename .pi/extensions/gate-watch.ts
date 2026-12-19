@@ -222,16 +222,31 @@ export default function (pi: ExtensionAPI) {
 	let ctxRef: ExtensionContext | undefined;
 	let root: string | null = null;
 	let gate = "";
+	let lastTargetFile: string | null = null;
 	let lastEventCount = 0;
 
-	function refreshTarget(): void {
-		root = findRoot();
-		gate = root ? activeGate(root) : "";
+	function eventFileFor(targetRoot: string | null, targetGate: string): string | null {
+		if (!targetRoot || !targetGate) return null;
+		return path.join(targetRoot, ".runtime", "gate-loop", sanitizeGate(targetGate), "events.jsonl");
 	}
 
 	function eventFile(): string | null {
-		if (!root || !gate) return null;
-		return path.join(root, ".runtime", "gate-loop", sanitizeGate(gate), "events.jsonl");
+		return eventFileFor(root, gate);
+	}
+
+	function refreshTarget(): void {
+		const nextRoot = findRoot();
+		const nextGate = nextRoot ? activeGate(nextRoot) : "";
+		const nextFile = eventFileFor(nextRoot, nextGate);
+		const targetChanged = nextRoot !== root || nextGate !== gate || nextFile !== lastTargetFile;
+		root = nextRoot;
+		gate = nextGate;
+		if (targetChanged) {
+			// Baseline to the new target's current length so a gate rename or event-file
+			// switch never replays historical attention events.
+			lastTargetFile = nextFile;
+			lastEventCount = nextFile ? readEventLines(nextFile).length : 0;
+		}
 	}
 
 	function statusFile(): string | null {
@@ -240,9 +255,7 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	function poll(): void {
-		const previousGate = gate;
 		refreshTarget();
-		if (gate !== previousGate) lastEventCount = 0;
 		if (!root || !gate) return;
 		const sFile = statusFile();
 		const eFile = eventFile();
@@ -286,12 +299,9 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_start", async (_event, ctx) => {
 		ctxRef = ctx;
 		refreshTarget();
-		const eFile = eventFile();
-		lastEventCount = eFile ? readEventLines(eFile).length : 0;
 		poll();
 		const interval = Number(process.env.PI_GATE_WATCH_INTERVAL_MS ?? 1000);
 		timer = setInterval(() => {
-			if (!root || !gate) refreshTarget();
 			poll();
 		}, Number.isFinite(interval) && interval >= 250 ? interval : 1000);
 	});

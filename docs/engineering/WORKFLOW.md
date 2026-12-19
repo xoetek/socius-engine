@@ -185,7 +185,10 @@ The conductor pauses with `awaiting-approval` when the queue has pending request
 shows a UI notification plus a cross-platform OS notification through `automation/workflow/notify.mjs`:
 macOS uses the custom `~/.pi/agent/SociusNotifier.app` (with `osascript` fallback), Linux uses
 `notify-send`, Windows uses a PowerShell balloon notification, and terminals get OSC 777 when
-attached to a TTY. Under WSL, `notify-send` has no notification daemon (WSLg silently drops it), so
+attached to a TTY. Standalone `implementer`/`auditor`/`cleaner` sessions notify; the interactive
+`architect` session never self-notifies, and roles launched by the conductor carry `PI_CONDUCTOR=1`
+so `role-notify.ts` stays silent while `gate-loop.sh` / `gate-watch.ts` own the single notification
+per transition. Under WSL, `notify-send` has no notification daemon (WSLg silently drops it), so
 `notify.mjs` detects WSL and sends a native Windows 11 toast through `powershell.exe` interop
 (`ToastNotificationManager`, persistent in Action Center, with `.pi/assets/socius-icon.png` as the
 app-logo override and a PowerShell balloon fallback if WinRT is unavailable). Set
