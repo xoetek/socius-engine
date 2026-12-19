@@ -931,6 +931,24 @@ once-per-platform `automation/runtime/warm-cache.sh`; make `preflight.sh` probe 
 --offline --dry-run` with an actionable message; document in `WORKFLOW.md` that a `.venv` is never
 copied across worktrees. No standing PyPI allow in the role network policy.
 
+### TD-023 — cleaner sandbox cannot perform the required `git merge main` when `main` moved contract files
+
+**Recorded 2026-12-19 at the cleanup-D29 blocked handoff (second occurrence; first was cleanup-D28
+`a9259ad` -> `befa731`).** WORKFLOW requires both implementer and cleaner to merge current `main` into
+their branch before the final test/commit/audit. The cleaner's `.pi/local-sandbox.json` `denyWrite`
+protects `docs/engineering/TASKS.md` and `docs/engineering/BACKLOG.md` (architect-owned), so when `main`
+advanced those files the merge failed with `unable to unlink old 'docs/engineering/TASKS.md': Operation
+not permitted` (no content conflict). The architect had to perform the merge (`388fc45`) and clear the
+stale blocked handoff before the cleaner could re-verify. Cost: one blocked loop, one architect
+triage, one extra cleaner run.
+
+**Suggested fix (pick one, do not widen the cleaner's write scope):** (a) document in WORKFLOW that the
+architect performs the `main` sync for the cleanup worktree before the cleaner's final pass; or (b)
+allow the merge to land contract files identical to `main`'s blob without counting as a cleaner write
+(same idea as TD-019's blob-equality check) so the merge commit itself is not a scope violation.
+
+---
+
 ### TD-019 — `check-role-scope.sh` flags main-side contract commits merged into a branch
 
 **Recorded at the D27 boundary (observed at the end of the D27 implementer run).** The scope check

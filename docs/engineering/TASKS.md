@@ -164,6 +164,34 @@ remediation, not a pass.
 **Post-merge cleanup.** `feature/d29-notify-ci` worktree and branch removed; cleanup worktree
 `chore-d29` (branch `chore/d29`) created for the docs/dead-code pass. D23's unmerged branch retained.
 
+## cleanup-D29 blocked-handoff triage (architect, 2026-12-19)
+
+**Handoff.** `CLEANUP_ANSWERS.md` (cleanup commit `a837b45`, SHA record `c03d6aa`) reported
+`Verdict: BLOCKED` for one mechanical reason: the cleaner sandbox `filesystem.denyWrite` protects
+`docs/engineering/TASKS.md` and `docs/engineering/BACKLOG.md`, so the required `git merge main`
+(`main` had advanced to `1076acf`) failed with `unable to unlink old ...: Operation not permitted`.
+No content conflict. The docs-only cleanup work was complete on the branch (`TECH_DEBT.md`: TD-020 and
+TD-021 `done`, TD-022 `candidate`); no source, test, benchmark, contract or audit file touched.
+
+**Decision: resolve, not waiver.** This is not an external blocker under WORKFLOW "Waivers — external
+exceptions only"; it is a sandbox/workflow friction the architect clears with a git operation.
+Commit range under review: `da80ce7..c03d6aa` (cleaner commits `a837b45`, `c03d6aa`).
+
+**Resolution.**
+
+- Architect merged `main` into `chore/d29` (merge commit `388fc45`, then a second sync commit carrying
+  this triage record); `git merge-base --is-ancestor main HEAD` rc=0.
+- The stale `BLOCKED` handoff file was removed from the branch (content preserved in history at
+  `c03d6aa`) so the conductor re-runs the cleaner; the cleaner re-verifies on the synced tree and
+  rewrites `CLEANUP_ANSWERS.md` with `Verdict: READY`, `Main merge: <sha>`, `contains main=yes`.
+- Missing evidence to produce: the synced-tree `CLEANUP_ANSWERS.md` (`Verdict: READY` + merge SHA) and
+  the auditor's cleanup PASS.
+- Void condition: if the synced tree changes anything beyond the docs-only delta
+  (`docs/engineering/TECH_DEBT.md`, `docs/engineering/CLEANUP_ANSWERS.md`) plus the synced `main`
+  contract files, or if the re-run checks fail, this triage is void and the auditor treats the
+  handoff as FAIL.
+- Recurring friction (also seen in cleanup-D28) recorded as **TD-023** in `BACKLOG.md`.
+
 ---
 
 ## Gate history index
