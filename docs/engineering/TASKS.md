@@ -30,10 +30,16 @@ the D31 cleanup, and verifies **10/10** on `main` after the merge push.
    `integration`, `concurrency`, `lint`, `typecheck`, `shellcheck`, `audit`, and `workflow-scripts` on
    `ubuntu-latest` and `macos-latest` (the macOS job is the kernel verifier for D31's new Unix-socket
    probe — it passed).
-2. **Leading cause (the CI log bytes are unreachable from the architect sandbox — GitHub redirects the
-   log to `productionresultssa7.blob.core.windows.net`, which the proxy denies; the check-run
-   annotation only says “Process completed with exit code 1”).** D31 added node assertions in
-   `automation/tests/test-workflow.sh` inside the `prepare-worktree-sandbox.py` block, e.g.
+2. **Confirmed cause (owner-pasted Windows CI log, 2026-12-19; the CI log bytes are unreachable from
+the architect sandbox — GitHub redirects the log to `productionresultssa7.blob.core.windows.net`,
+which the proxy denies).** `workflow-scripts (windows-latest)` step 8 prints:
+
+   ```text
+   FAIL  D31 allowUnixSockets override missing or not resolved
+   ```
+
+   That is the message attached to the node assertions D31 added in
+   `automation/tests/test-workflow.sh` inside the `prepare-worktree-sandbox.py` block:
 
    ```js
    if (!net.allowUnixSockets.some((p) => p.endsWith("/d31-extra.sock"))) process.exit(1);
@@ -45,9 +51,9 @@ the D31 cleanup, and verifies **10/10** on `main` after the merge push.
    so `endsWith("/d31-extra.sock")` is false. Verified as a logic bug on macOS with node:
    `["C:\\tmp\\t\\d31-extra.sock"].some(p => p.endsWith("/d31-extra.sock")) === false`, while the
    companion `every()` check in the same block (`p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p)`) is
-   already drive-letter/separator aware. **Confirm from the real log first** (the human owner can paste
-   the `FAIL ...` line from the job page); if the failure is something else, fix that instead and say
-   so in `AUDIT_ANSWERS.md`.
+   already drive-letter/separator aware. The A1 evidence may quote this owner-pasted excerpt; if the
+   implementer finds a second failure in the same block or in `test-sandbox.ts`, fix that too and say so
+   in `AUDIT_ANSWERS.md`.
 3. **Riders from cleanup-D31 (`docs/engineering/TECH_DEBT.md`):**
    - **TD-025** — `automation/workflow/sandbox-config.mjs:104-114` `add(item)` calls
      `expandUnixSocketPath(value)` without stripping a leading `unix://`, whereas
@@ -76,7 +82,7 @@ Make `sandbox-config.mjs`'s `add(item)` strip an optional `unix://` prefix exact
 
 | # | Requirement | Evidence |
 |---|---|---|
-| A1 | Windows `workflow-scripts` failure diagnosed from the real log | the failing step's output quoted in `AUDIT_ANSWERS.md` (from the owner or the job log); if the cause differs from the leading hypothesis, the actual cause is stated and fixed |
+| A1 | Windows `workflow-scripts` failure diagnosed from the real log | the failing step's output quoted in `AUDIT_ANSWERS.md` — the owner-pasted excerpt `FAIL  D31 allowUnixSockets override missing or not resolved` from run `50521434284` job `155887461985` step 8 is in this contract ("Confirmed cause"); if the implementer finds an additional failure in the same block or in `test-sandbox.ts`, the actual cause is stated and fixed |
 | A2 | `test-workflow.sh` separator-portable | the offending assertion(s) fixed; a node-only predicate check covering both `/tmp/x.sock` and `C:\tmp\x.sock` forms; no assertion weakened, no block skipped on Windows, no CI step removed |
 | A3 | TD-025 closed | `sandbox-config.mjs` strips `unix://`; `test-workflow.sh` asserts the `unix://` form for `sandbox-config.mjs`; `TECH_DEBT.md` untouched by this gate (the next cleanup marks it `done`) |
 | A4 | Mechanical gate | `bash automation/tests/test-workflow.sh` all green locally, `node automation/tests/test-prompt-consistency.mjs`, `bash -n` on automation scripts, `node --check automation/workflow/sandbox-config.mjs`, ruff check+format, mypy strict, pytest unit/contract/e2e (Docker-dependent integration/concurrency only if the daemon socket is reachable), `python3 tools/audit_repo.py` 0 fail |
