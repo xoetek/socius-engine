@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d35
 Branch: chore/d35
 Branch base: 1620a7f (D35 merge cf39936 + merge record; current main)
-Cleanup commit: <pending follow-up SHA record>
+Cleanup commit: 22709986aafe38a05bcd6c55067b8fae37556879
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -127,7 +127,7 @@ with only the documented DOCX checkout-mtime WARN.
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`1620a7f`; branch `chore/d35`),
-cleanup commit `<pending follow-up SHA record>`.
+cleanup commit `22709986aafe38a05bcd6c55067b8fae37556879`.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-037 is
 recorded as `candidate`; TD-030 and TD-033 were refreshed and remain `candidate`; TD-005/TD-008/
 TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022/TD-031/TD-032/TD-034/TD-035/TD-036 are
