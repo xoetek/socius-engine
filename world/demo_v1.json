@@ -13,7 +13,8 @@
     { "type": "LOCATED_IN", "from": "kael", "to": "karczma", "since_tick": 0 },
     { "type": "LOCATED_IN", "from": "barris", "to": "karczma", "since_tick": 0 },
     { "type": "LOCATED_IN", "from": "marta", "to": "rynek", "since_tick": 0 },
-    { "type": "KNOWS", "from": "kael", "to": "barris", "trust": 0.3, "affinity": 0.4, "since_tick": 0 }
+    { "type": "KNOWS", "from": "kael", "to": "barris", "trust": 0.3, "affinity": 0.4, "since_tick": 0 },
+    { "type": "DEPENDS_ON", "from": "t_seed_debt", "to": "f_seed_debt", "since_tick": 0 }
   ],
   "facts": [
     { "key": "f_seed_debt", "subject": "barris", "predicate": "MA_DŁUG", "object": "kael", "amount": 20, "known_by": ["kael", "barris"], "statement": "Barris winien Kaelowi 20 grzywien", "confidence": 0.95 },
@@ -36,6 +37,7 @@
   ],
   "items": [
     { "key": "i_noz", "name": "nóż", "kind": "weapon", "value": 2, "portable": true, "owner": "barris" },
-    { "key": "i_list", "name": "list gończy", "kind": "tool", "value": 1, "portable": true, "owner": "marta" }
+    { "key": "i_list", "name": "list gończy", "kind": "tool", "value": 1, "portable": true, "owner": "marta" },
+    { "key": "i_mieszec", "name": "mieszek z 20 grzywnami", "kind": "treasure", "value": 20, "portable": true, "owner": "barris" }
   ]
 }
