@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) is the active gate (architect choices under the owner's standing delegation; **D39 → D37** follow in order, then one quick provider run). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 open.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** is the open cleanup gate (architect decisions R1–R7 under the owner's standing delegation; **D39 → D37** follow in order, then one quick provider run). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -26,7 +26,7 @@ architect promotes it into this file. Briefs for the queued gates live in
 | 1 | **D34** (merged `749f5ee`; cleanup-D34 merged `9d1067c`) | Slajd 3.5 — System 2 asynchronously tidies memory | S2's commit is real and honestly counted (was a silent no-op: turn-id collision with S1) |
 | 2 | **D36** (merged `6832a01`; cleanup-D36 merged `a02cc5c`) | Slajd 2.3 — agent knows only what it saw/heard; Slajd 3.1 — only stimulated agents wake (reworded per D42/B-a: stimulated agents wake first; a silence ceiling guarantees liveness) | knowledge-isolation correctness (fail-closed renderer, belief provenance, `LOCATION` scope, S2 ACL parity) + activation/stimulus correctness |
 | 3 | **D35** (merged `cf39936`; cleanup-D35 merged `df286de`) | Slajd 1.3 — subjective memory: facts vs beliefs, mistakes, lies, gossip | belief write surface (`memory_proposals` → `KNOWS_ABOUT`), `evidence_event_id` as graph key, witness-scoped `SPEAK_TO`, explicit `assert_fact` refusal |
-| 4 | **D38** (active) | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter | S2 kind dispatch (`RELATIONSHIP_DELTA` → `change_relation`), `T8` hardening, explicit refusals for `TASK_CREATION`/`GLOBAL_EVENT`, relations rendered in the S1 prompt |
+| 4 | **D38** (merged `ff357ee`; cleanup-D38 open) | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter | S2 kind dispatch (`RELATIONSHIP_DELTA` → `change_relation`), `T8` hardening, explicit refusals for `TASK_CREATION`/`GLOBAL_EVENT`, relations rendered in the S1 prompt |
 | 5 | D39 | Slajd 1.2 — personalities, needs, relations drive decisions | `traits` in the agent context + deterministic needs/mood/energy dynamics |
 | 6 | D37 | Slajd 2.4 — computational scalability | product-CLI batching parity, loadable `gen-world`, benchmark honesty, test-gap closure |
 
@@ -44,13 +44,15 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 ---
 
 Gate: D38
-Worktree: .worktrees/d38-relationship-dynamics
-Branch: feature/d38-relationship-dynamics
+Worktree: .worktrees/chore-d38
+Branch: chore/d38
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d38-relationship-dynamics (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
-Lifecycle: feature
-ImplementerWrite: benchmarks/results
-Baseline: main `243624d` (D35 `cf39936` + cleanup-D35 `df286de` merged; survey 2026-12-20 @ `243624d`)
+Evidence root: .worktrees/chore-d38 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
+Lifecycle: cleanup
+Merge commit: ff357ee
+Closed: 2026-12-20 — D38 accepted and merged (Round 77 PASS); cleanup-D38 now open
+ImplementerWrite: —
+Baseline: main `ff357ee` (D38 merged; D35 `cf39936` + cleanup-D35 `df286de` merged; survey 2026-12-20 @ `243624d`)
 
 
 
@@ -223,6 +225,80 @@ are refused not collapsed, `T8` never leaks `ParameterMissing`, the S1 prompt sh
 
 ---
 
+## D38 acceptance and merge record (architect, Round 77)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 77 (`Gate: D38`), audited commit
+`2272eb5756e5ef1e018419bb138be032b591c86f`, branch tip `80c251bf56215e0219357f5974bd722723e385c2`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`.
+`Benchmark: mock re-stamp at 21382ca516d2a0ed60819c3e89fe2df32b7e0217 (dirty=False); no provider run`.
+Branch based on `3d6c3b8`; clean; `contains main=yes`.
+
+**What shipped.** Relationship dynamics and S2 long-term memory (decisions R1–R7):
+- **T1 dispatch by kind, no silent collapse** — `orchestrator/synthesizer.py:231-237` calls
+  `validated_actions_for(proposal, ctx=ctx, agent_key=agent_key)` before building/committing the turn;
+  `:388-421` maps `REFLECTION → reflect` byte-identically (keeps the D34 reflection-Event tests green),
+  `RELATIONSHIP_DELTA → change_relation`, and refuses everything else via `_reject` + `return None`.
+- **T2 `RELATIONSHIP_DELTA` end-to-end** — `synthesizer.py:348-420` validates
+  `{target_key, trust_delta, affinity_delta, reason}` from `System2Proposal.payload` and builds
+  `ValidatedAction(kind="change_relation", params={...})`; `T8_change_relation.cypher:1-14` clamps
+  trust `[-1,1]` / affinity `[0,1]` and sets `r.last_reason = $reason`.
+- **T2 guards** — `synthesizer.py:348-385` finite numeric deltas in `[-1,1]` (bool/non-number refused);
+  `:388-403` `scope`/`agent_id`/kind guards; `:404-420` `_target_from_payload` requires a **different
+  `Agent` in the snapshot** (no MERGE-invented pairs, C03 enforced).
+- **T3 explicit refusals** — `scope != "AGENT"` → `E_UNSUPPORTED_KIND`; mismatched non-None `agent_id` →
+  `E_REF_UNKNOWN_AGENT`; `TASK_CREATION`/`GLOBAL_EVENT` → `E_UNSUPPORTED_KIND`; `TRUTH_FACT` →
+  `E_TRUTH_FACT_FORBIDDEN`; refusals counted, nothing committed.
+- **T4 `T8`/`_params` hardening** — `graph/writer.py:242-271` `_change_relation_params` validates
+  `target_key`, finite deltas in `[-1,1]`, optional `reason` ≤400 and refuses a self-loop with
+  `E_SELF_TARGET`; called from `_params` at `:305-309`; no `expected_version` guard (commutable
+  deltas, recorded); architecture note `part1-data-layer.md` reconciled.
+- **T5 prompt rendering** — `orchestrator/context_builder.py:469-498` `_edge_line` returns the bare
+  `KRAW src|type|target` unchanged unless the edge is **outgoing `KNOWS`** with a present prop; then
+  renders the target as `a:<key>` and appends `trust=<v>` then `aff=<v>` (incoming edges stay bare).
+- **T6 S1 never writes `KNOWS`** — `tests/integration/test_d38_relationships.py:365`
+  (`test_s1_actions_never_change_knows`) runs SPEAK_TO/GIVE/BEGIN_TASK/COMPLETE_TASK and asserts the
+  edge is unchanged.
+
+Source files: `domain/decision.py` (`affinity_delta`), `graph/writer.py`,
+`graph/cypher/write/T8_change_relation.cypher`, `orchestrator/{synthesizer,context_builder}.py`,
+`docs/engineering/architecture/part1-data-layer.md`. Tests: `tests/unit/test_d38_s2.py`,
+`tests/unit/test_d38_graph.py`, `tests/unit/test_d38_render.py`,
+`tests/integration/test_d38_relationships.py`. Gate numbers: D38 unit `107 passed`, D38 integration
+`17 passed`, full integration/concurrency `103 passed` against real Neo4j 5.26, unit/contract/e2e
+`557 passed, 1 failed` (pre-existing D25 generator-string only), ruff/format/`mypy --strict` clean,
+`make audit` `0 fail` (fresh-worktree DOCX mtime WARN only). Mock re-stamp at `21382ca`
+(`dirty=False`): 30 + 40 rows, only `commit`, `wall_s` and `context_tokens_mean` on graphrag rows
+changed (`864.9→869.7` etc. — the intended prompt-content change). **No provider arm.**
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxv2lc7z-0fcf` (`--gate D38`), approved by
+**human** under the **standing owner delegation of 2026-12-19**, bound to
+`feature/d38-relationship-dynamics@80c251bf56215e0219357f5974bd722723e385c2`;
+`merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `ff357ee4de59a683093ece9eb431af9561b24b85`
+(`--no-ff` of `feature/d38-relationship-dynamics` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d38-relationship-dynamics^{tree}
+fd38c6e9a6e2dbd6c0748ded9451380ac26a0ac1  (merge tree == branch tree)
+fd38c6e9a6e2dbd6c0748ded9451380ac26a0ac1
+$ git diff --name-only 2272eb5 80c251b
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `8e9ac0a..ff357ee`. **Post-merge CI: pending
+verification** (owner to supply; previous green stacks: D41, D36, D35).
+
+**Post-merge.** `.worktrees/d38-relationship-dynamics` removed; branch
+`feature/d38-relationship-dynamics` merged and deleted; `.worktrees/chore-d38` (branch `chore/d38`)
+created; **cleanup-D38 opened**. D38 closed; the next roadmap gate **D39** (character: traits in
+context + needs/mood/energy dynamics) promoted.
+
+---
+
 ## Gate history index
 
 Full text (D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
@@ -267,6 +343,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D36 | Round 74 | accepted; merged `a02cc5c` — docs-only (TD-034/TD-035/TD-036 candidates), benchmark-neutral | archive |
 | D35 subjective memory (belief writes + witness-scoped speech) | Round 75 | accepted; merged `cf39936` — `memory_proposals` → `KNOWS_ABOUT` write, graph-key evidence ids, `PARTICIPATED_IN` witnesses + tightened Event gate, `assert_fact` typed refusal | archive |
 | cleanup-D35 | Round 76 | accepted; merged `df286de` — docs-only (TD-037 candidate, TD-030/TD-033 refreshed), benchmark-neutral | archive |
+| D38 relationship dynamics + S2 long-term memory | Round 77 | accepted; merged `ff357ee` — per-kind S2 dispatch (no collapse), `RELATIONSHIP_DELTA` → `change_relation` with target/delta guards, explicit refusals, `T8` hardening, outgoing `trust=`/`aff=` in the prompt, S1 never writes `KNOWS` | this file |
+| cleanup-D38 | — | open (cleanup gate) | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
