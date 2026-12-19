@@ -96,6 +96,7 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | ~~**D28** CI green + notification hygiene~~ | — | neutral | **CLOSED** — Round 54, merged `96f0d29`; cleanup-D28 Round 55, merged `753f61a`. Post-merge CI 9/10: Windows `workflow-scripts` still fails on a pre-existing `expand` path assertion → D29. |
 | — | ~~**D29** CI Windows green + gate-watch delivery hardening~~ | — | neutral | **CLOSED** — Round 56, merged `da80ce7`; cleanup-D29 Round 57, merged `71d6ef2`. Windows `expand` path test, gate-watch seen-marking + busy coalescing; A7 post-merge CI run id still pending. |
 | — | **D30** ship the D23 agency capability | T1 | extends | **QUEUED behind D32** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
+| — | **D33** workflow ergonomics (conductor main sync, scope delta, cleanup naming, offline deps) | T1 | neutral | **QUEUED — NEXT GATE after cleanup-D32** (human owner decision 2026-12-19: "Queue the workflow improvements as next gate"). Removes the TD-019/TD-023 friction that blocked or false-flagged 5 loops in the D29→D32 session; also TD-026 (stale-contract hazard) and the small items. |
 | — | ~~**D31** Docker daemon access without the TCP relay~~ | — | neutral | **CLOSED — A8 RED** (Round 58, merged `05e2ed8`; cleanup-D31 Round 59, merged `a2e1f02`). Sandbox side verified (macOS CI green on the kernel probe); `workflow-scripts (windows-latest)` failed on `bash automation/tests/test-workflow.sh` → D32 remediation. |
 | — | ~~**D32** D31 A8 remediation (Windows `test-workflow.sh`)~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D32). Separator-portable socket-path assertions, TD-025 `unix://` strip in `sandbox-config.mjs`, A6 10/10 CI on `main`. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
@@ -941,6 +942,83 @@ and confirm **10/10** CI on `main` after the merge push.
 
 **Done when:** all 10 jobs green on `main` after the fix merge, with the run id/URL recorded in the
 merge record. **Prerequisites:** cleanup-D31 merged (met: `a2e1f02`).
+
+---
+
+## D33 — Workflow ergonomics: conductor `main` sync, scope delta, cleanup naming, offline deps — NEXT GATE (queued)
+
+**Queued 2026-12-19 by human-owner decision** ("Queue the workflow improvements as next gate"), after
+the D29/D31/D32 session exposed the same structural mismatches repeatedly. It opens after
+`cleanup-D32` merges, ahead of D30.
+
+**Evidence from the session (each observed, not hypothetical):**
+
+1. **TD-023 — "merge current `main` before the final commit/audit" vs `denyWrite` on contract files.**
+   WORKFLOW requires implementer and cleaner to merge `main`; `prepare-worktree-sandbox.py:31-65`
+   (`ROLE_DENY_WRITE`) denies writing `docs/engineering/TASKS.md`/`BACKLOG.md` for both. Whenever `main`
+   moved those files mid-gate the merge failed (`unable to unlink old ...: Operation not permitted`) →
+   role `BLOCKED` → architect sync by hand. Occurrences: cleanup-D28 (`a9259ad`→`befa731`),
+   cleanup-D29 (`a837b45`/`c03d6aa`), cleanup-D31 (`102e896`/`da92e67`), and the D32 implementer worked around it
+   with `git update-index --skip-worktree docs/engineering/TASKS.md` which left the on-disk contract
+   **stale** (new **TD-026**).
+2. **TD-019 — `check-role-scope.sh` counts `main`'s own commits as role edits.** The loop calls it with
+   the pre-run head (`base_ref = git merge-base <pre-run-head> HEAD`, `check-role-scope.sh:58`); after
+   the role merges `main`, the main-side contract edit appears in the delta. Hit in D27 and twice in D32
+   (`scope_violation` after `020ea4b` and after remediation `6d3e345`), both times
+   `git diff main..HEAD -- docs/engineering/TASKS.md` was empty.
+3. **Cleanup gate-name dance.** The cleanup auditor writes `Gate: cleanup-<gate>`; `merge-gate.sh`
+   requires the report gate to match TASKS.md's `Gate:`, so the architect renamed `Gate: D29` →
+   `cleanup-D29` (and D28, D31) before every cleanup merge. `gate-loop.sh:50-64`
+   (`cleanup_evidence_for_gate`) already accepts the `cleanup-` prefix; `merge-gate.sh` should mirror it
+   when `Branch: chore/*`.
+4. **Roles cannot run the mechanical gate first try.** No `tsx`/`typebox`/`typescript` locally and the
+   registry is denied (auditors fell back to temp copies with stubs); bare `make audit/lint/typecheck`
+   fail on the read-only `.runtime/cache` (`Could not acquire lock ... Operation not permitted`) so every
+   role rediscovers `UV_CACHE_DIR=/tmp/...`; loopback-bind tests and the D31 kernel probe fail inside
+   the role Seatbelt (correctly — CI is the verifier, but WORKFLOW never says so).
+5. **README status row has no owner with scope.** The `TASKS.md` preamble puts "README status row
+   updated in it" in the gate commit; `check-role-scope.sh:95-99` names only the auditor as a README
+   writer; per-gate A5/A6 lists (D29, D32) exclude it. The architect wrote every row in housekeeping.
+6. **Headless approval queue offers `allow | deny` where `allow` is a no-op**
+   (`local-sandbox/lib/headless-approvals.ts:8-11`: the answer does not grant network access). Five such
+   entries (4 × `registry.npmjs.org`, 1 × `api.github.com`) in the session, all answered `deny`.
+7. **Minor:** stale references created by a gate fall outside its A6 scope (D31 left
+   `.pi/roles/implementer.md:25`, `docs/guides/local-sandbox.example.json:14`,
+   `AUTONOMY_PLAN.md:60` stale; `.pi/agents/impl-tooling.md:11` became TD-024); the loop's state dir
+   mixes feature and cleanup runs for one gate (`.runtime/gate-loop/D32/events.jsonl`), which let
+   `gate-watch` deliver an already-triaged `cleanup_result BLOCKED` after resume.
+
+**Tasks when promoted (pick the bounded set; T1–T4 are the payoff):**
+
+- **T1 — conductor-side `main` sync.** `gate-supervisor`/`gate-loop` runs outside the role sandbox:
+  merge current `main` into the worktree before each role step and before the auditor, commit the merge
+  as the conductor, report a real conflict as `blocked`. Closes the TD-023/TD-019 loop: no contract
+  write inside a role, no skip-worktree workaround, no stale on-disk contract (TD-026).
+- **T2 — role delta against `main`.** `check-role-scope.sh`: compute the role delta from
+  `git diff main..HEAD` (tracked) plus untracked files, with a blob-equality exclusion against `main`
+  (the rule `merge-gate.sh` already uses for post-audit deltas). Closes TD-019 even if T1 is skipped.
+- **T3 — `merge-gate` accepts `cleanup-<gate>`.** Mirror `cleanup_evidence_for_gate`: when
+  `TASKS.md Branch:` is `chore/*`, accept a report gate of `cleanup-<active-gate>`. No manual header
+  rename before cleanup merges.
+- **T4 — offline deps + writable caches.** `worktree.sh` warms the extension test deps CI installs
+  (`typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27 tsx`) from a shared cache into the worktree;
+  `make` targets default `UV_CACHE_DIR`/`RUFF_CACHE_DIR`/`MYPY_CACHE_DIR` to a writable per-worktree
+  path; WORKFLOW states which verifications are CI-only (loopback bind, nested kernel probe).
+- **T5 — README row owner.** One owner only: either drop the preamble sentence and assign the row to
+  architect housekeeping, or add it to the auditor's step; align prompt + `check-role-scope.sh`.
+- **T6 — riders (cheap).** Headless approval option wording (`acknowledge` instead of `allow`); an
+  `audit_repo.py` dead-reference check (a tracked file naming a missing path — would have caught
+  TD-024 at CI time); per-branch loop state dir (`.runtime/gate-loop/<gate>-<feature|cleanup>`).
+
+**Boundary:** `automation/workflow/**`, `automation/tests/{test-workflow.sh,test-sandbox.ts}`,
+`Makefile`, `tools/audit_repo.py`, `.pi/extensions/local-sandbox/lib/headless-approvals.ts`,
+`docs/engineering/WORKFLOW.md` (+ prompts/README references); **no** `src/**`, `tests/**`,
+`benchmarks/**`, `world/**`, thesis/DOCX, and no change to gate verdict semantics; `test-workflow.sh`
+must stay green on ubuntu/macos/**windows** — its own Windows portability is part of the acceptance.
+
+**Done when:** a role that merges `main` with a moved contract never blocks or false-flags; the
+cleanup merge needs no `Gate:` rename; roles can run the mechanical gate first try offline; CI 10/10 on
+`main` after the merge.
 
 ---
 
