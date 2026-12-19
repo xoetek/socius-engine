@@ -186,7 +186,9 @@ shows a UI notification plus a cross-platform OS notification through `automatio
 macOS uses the custom `~/.pi/agent/SociusNotifier.app` (with `osascript` fallback), Linux uses
 `notify-send`, Windows uses a PowerShell balloon notification, and terminals get OSC 777 when
 attached to a TTY. Under WSL, `notify-send` has no notification daemon (WSLg silently drops it), so
-`notify.mjs` detects WSL and routes the toast through `powershell.exe` Windows interop instead. Set
+`notify.mjs` detects WSL and sends a native Windows 11 toast through `powershell.exe` interop
+(`ToastNotificationManager`, persistent in Action Center, with `.pi/assets/socius-icon.png` as the
+app-logo override and a PowerShell balloon fallback if WinRT is unavailable). Set
 `PI_NOTIFY=0` to disable notifications or `PI_NOTIFY_DESKTOP=0` to keep only
 terminal OSC. Each role plays a distinct macOS sound (`Glass`, `Ping`, `Funk`, `Pop`); set
 `PI_ROLE_SOUND=0` to silence it. Build the macOS app once with `automation/runtime/build-notifier-app.sh`; it

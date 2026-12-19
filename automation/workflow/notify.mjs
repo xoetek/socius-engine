@@ -147,10 +147,41 @@ function notifyLinux(title, body, _sound, exec) {
 	exec("notify-send", ["-a", "socius-engine", title, body], () => {});
 }
 
+function windowsIconUri() {
+	const icon = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".pi", "assets", "socius-icon.png");
+	if (!existsSync(icon)) return null;
+	let win = icon;
+	if (win.startsWith("/mnt/") && win.length > 7 && win[6] === "/") {
+		const drive = win.slice(5, 6).toUpperCase();
+		win = `${drive}:/${win.slice(7)}`;
+	}
+	win = win.split(String.fromCharCode(92)).join("/");
+	return `file:///${encodeURI(win)}`;
+}
+
 function windowsNotificationScript(title, body) {
-	const payload = Buffer.from(JSON.stringify({ title, body }), "utf8").toString("base64");
+	const payload = Buffer.from(
+		JSON.stringify({ title, body, icon: windowsIconUri() }),
+		"utf8",
+	).toString("base64");
 	return [
 		`$payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')) | ConvertFrom-Json`,
+		"try {",
+		"[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
+		"[Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
+		"[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null",
+		"$xml = New-Object Windows.Data.Xml.Dom.XmlDocument",
+		"$xml.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text></text><text></text></binding></visual><audio src=\"ms-winsoundevent:Notification.Default\"/></toast>')",
+		"$texts = $xml.GetElementsByTagName('text')",
+		"$texts.Item(0).AppendChild($xml.CreateTextNode([string]$payload.title)) | Out-Null",
+		"$texts.Item(1).AppendChild($xml.CreateTextNode([string]$payload.body)) | Out-Null",
+		"if ($payload.icon) { $binding = $xml.GetElementsByTagName('binding').Item(0); $img = $xml.CreateElement('image'); $img.SetAttribute('placement','appLogoOverride'); $img.SetAttribute('hint-crop','circle'); $img.SetAttribute('src',[string]$payload.icon); $binding.AppendChild($img) | Out-Null }",
+		"$toast = New-Object Windows.UI.Notifications.ToastNotification $xml",
+		"$appIds = @('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe', 'Microsoft.WindowsTerminal_8wekyb3d8bbwe!App', 'Microsoft.Windows.Explorer')",
+		"$shown = $false",
+		"foreach ($id in $appIds) { try { $notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id); $notifier.Show($toast); $shown = $true; break } catch {} }",
+		"if (-not $shown) { throw 'no registered toast AppId' }",
+		"} catch {",
 		"Add-Type -AssemblyName System.Windows.Forms",
 		"Add-Type -AssemblyName System.Drawing",
 		"$n = New-Object System.Windows.Forms.NotifyIcon",
@@ -159,9 +190,9 @@ function windowsNotificationScript(title, body) {
 		"$n.ShowBalloonTip(5000, $payload.title, $payload.body, [System.Windows.Forms.ToolTipIcon]::Info)",
 		"Start-Sleep -Milliseconds 900",
 		"$n.Dispose()",
+		"}",
 	].join("; ");
 }
-
 function notifyWindows(title, body, _sound, _env, spawnImpl, command = "powershell.exe") {
 	const script = windowsNotificationScript(title, body);
 	const encoded = Buffer.from(script, "utf16le").toString("base64");

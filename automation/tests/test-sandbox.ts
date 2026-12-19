@@ -822,6 +822,8 @@ await test("notifier: dedup, sanitization, OSC and platform dispatch", () => {
 		const encodedAt = winArgs.indexOf("-EncodedCommand");
 		assert.ok(encodedAt >= 0);
 		const winScript = Buffer.from(winArgs[encodedAt + 1], "base64").toString("utf16le");
+		assert.match(winScript, /ToastNotificationManager/);
+		assert.match(winScript, /ToastGeneric/);
 		const marker = "FromBase64String('";
 		const payloadStart = winScript.indexOf(marker) + marker.length;
 		const payloadEnd = winScript.indexOf("')", payloadStart);
