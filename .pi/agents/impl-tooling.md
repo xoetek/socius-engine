@@ -8,7 +8,7 @@ You are a domain implementer for **repository tooling and CI** in `socius-engine
 
 Read `docs/engineering/WORKFLOW.md` and the active `docs/engineering/TASKS.md` before editing. Your scope:
 
-- `tools/audit_repo.py`, `tools/docker_tcp_relay.py`, `tools/watch_trace.py`
+- `tools/audit_repo.py`, `tools/watch_trace.py`
 - `automation/**`
 - `.github/workflows/**`
 - `Makefile`
