@@ -1203,7 +1203,9 @@ default lease owner `worker-0` (`gatekeeper.py:199`, `run.py:84,97`); `system2_*
 before the async S2 task runs and are inside `deterministic_digest()` (`tick_engine.py:203-208`,
 `domain/decision.py:342-349`); S2 runs after `seal_tick` with the default `strict_graph_version=True`.
 
-### D35 — Subjective memory: belief/perception write surface + witnesses (roadmap position 3)
+### D35 — Subjective memory: belief/perception write surface + witnesses — PROMOTED (active, see TASKS.md)
+
+**Status 2026-12-19: promoted into `TASKS.md` as the active gate D35.** Owner decisions at promotion: **(A1)** only `KNOWS_ABOUT` maps to a belief write, the other four predicates are explicitly refused; **(B1)** `evidence_event_id` accepts graph keys validated against the snapshot; **(C1)** `assert_fact` is explicitly rejected (S1 writes beliefs and speech Events; objective `Fact`s stay world truth); **(D1)** `T2_speak` records co-located witnesses and the Event gate in `ego_vis_d{1,2,3}` is tightened to participants/perceivers in the same change. The contract in `TASKS.md` is authoritative; this entry is provenance only.
 
 **Note (2026-12-19, at D30 promotion):** D30 ships the `transfer_item`/`settle_debt` templates and the
 `INTERACT_WITH/GIVE` mapping, so re-scope D35 to the *remaining* surface when it is promoted.
@@ -1317,6 +1319,16 @@ invoke `on_tick_end`, fail closed (or explicitly support) a batcher without `pre
 graph version into the semantic gate (or delete `E_CONTEXT_STALE`), set `T7` `owner_id`; one test per
 fix that fails if reverted. **Boundary:** `orchestrator/tick_engine.py`, `turn.py`, `validators.py`,
 `simulation/adapter.py`, `graph/cypher/write/T7_item_claim.cypher`. Not authorized.
+
+### D35-a — Subjective edge kinds (`FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION`) — parked (refused in D35)
+
+**Evidence (survey 2026-12-19 @ `1c5cb86`).** `MemoryProposal.predicate` (`domain/actions.py:105`)
+declares five predicates; only `KNOWS_ABOUT` has an edge type (`PERCEIVED` exists as a read predicate
+only). **Owner decision A1 in D35** maps only `KNOWS_ABOUT` and refuses the other four with a typed
+error code. **Sketch if ever promoted:** define each predicate's edge type, template and read/render
+semantics, extend `_admission_map` provenance (`via=`), and add a refusal-to-write test per kind;
+`FEELS_ABOUT` likely overlaps D38's `KNOWS.trust/affinity`, so re-scope against D38 first. Not
+authorized.
 
 ### D37 — Product-CLI parity, batching, test-gap closure and query parity (roadmap position 6)
 
