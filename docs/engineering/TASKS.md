@@ -13,6 +13,7 @@ Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/chore-d28 (CLEANUP_ANSWERS.md, TECH_DEBT.md; audited feature evidence is on main)
 Lifecycle: cleanup
 Merge commit: 96f0d29
+Next: finish cleanup-D28 -> merge -> open D29 (Windows CI test fix + gate-watch delivery hardening) -> D30 (D23 agency); scope queued in BACKLOG.md
 
 ---
 
@@ -206,7 +207,7 @@ a contract.
 | D23 settleable debt | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`) | archive |
 | D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | archive |
 | cleanup-D27 | cleanup Round 53 | accepted; merged `ce06d95` — docs-only cleanup (TD-017 candidate), benchmark-neutral | archive |
-| D28 CI green + notification hygiene | Round 54 | accepted; merged `96f0d29` — Python 3.11 CI pin, script modes, deps order, notification dedupe; **post-merge CI 9/10, Windows test remediation D29** | this file (cleanup next) |
+| D28 CI green + notification hygiene | Round 54 | accepted; merged `96f0d29` — Python 3.11 CI pin, script modes, deps order, notification dedupe; **post-merge CI 9/10, Windows test remediation D29** | this file (cleanup-D28 active) |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
