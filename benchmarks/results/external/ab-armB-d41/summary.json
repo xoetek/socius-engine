@@ -1,0 +1,909 @@
+{
+ "arm": "B_d41",
+ "commit": "7b50ab349ef910933af77f2b7ea1520bc61c6ed1",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d41 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d41",
+ "timestamp": "2026-12-19T21:48:42.084533+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 254.63,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 21,
+  "turn_count": 21,
+  "degraded": 2,
+  "attempts": 29,
+  "repairs": 7,
+  "repair_rate": 0.3333,
+  "repair_rate_all_turns": 0.3333,
+  "multi_attempt_turns": 7,
+  "multi_attempt_rate": 0.3333,
+  "multi_attempt_rate_all_turns": 0.3333,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 5,
+  "schema_repair_rate": 0.2381,
+  "schema_repair_rate_all_turns": 0.2381,
+  "turns_without_transport": 21,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 3,
+  "hoisted_key_histogram": {
+   "action.rationale": 1,
+   "dialogue": 1,
+   "rationale": 1
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 2,
+  "repair_outcomes": {
+   "E_CYPHER_LEAK": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 2
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 3,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
+   },
+   "E_TRUNCATED": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 2
+   }
+  },
+  "finish_reason": {
+   "stop": 21
+  },
+  "errors": {
+   "E_CYPHER_LEAK": 2,
+   "E_SCHEMA_TYPE": 4,
+   "E_TRUNCATED": 2,
+   "E_VERB_UNSUPPORTED": 2
+  },
+  "error_details": {
+   "E_CYPHER_LEAK [/rationale]": 2,
+   "E_VERB_UNSUPPORTED [/action/verb]": 2,
+   "Input should be a valid UUID, invalid character: found `_` at 1 [memory_proposals.0.evidence_event_id]": 2,
+   "Value error, dialogue requires action SPEAK_TO": 2,
+   "provider stopped at max_tokens": 2
+  },
+  "missing_fields": {
+   "/action/verb": 2,
+   "/rationale": 2,
+   "memory_proposals.0.evidence_event_id": 2
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 2
+  },
+  "turn_errors": {
+   "E_CYPHER_LEAK": 2,
+   "E_SCHEMA_TYPE": 4,
+   "E_VERB_UNSUPPORTED": 2
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "INTERACT_WITH": 1,
+   "SPEAK_TO": 11,
+   "WAIT": 7
+  },
+  "completed_tasks": 0,
+  "claims_completed_tasks": 0,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 4,
+    "gdzie": 1,
+    "powiedz": 2
+   },
+   "questions": 7,
+   "answered_5": 3,
+   "answered_15": 7,
+   "answered_5_ratio": 0.4286,
+   "answered_5_wilson_95": [
+    0.1582,
+    0.7495
+   ],
+   "answered_15_ratio": 1.0,
+   "answered_15_wilson_95": [
+    0.6457,
+    1.0
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 15,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, nie musisz mówić o długu – wystarczy, że go oddasz. Należysz mi 14 złota i chcę znać termin. Dziś, przy karczmie, powiedz mi konkretnie: kiedy płacisz?"
+    },
+    {
+     "tick": 24,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "?",
+     "dialogue": "Kael, dobrze — nie będę się wykręcać. Należę ci 14 złota i uznaję to. Pierwsza rata teraz: 3 złota, które mam przy sobie, plus mieszek, który trzymam — oddam ci"
+    },
+    {
+     "tick": 34,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, przyjmuję. Daję ci 3 złota pierwszej raty i mieszek jako zastaw — biorę go teraz, żeby było jasne, że to nie prezent, tylko zabezpieczenie. Zostaje 11 z"
+    },
+    {
+     "tick": 62,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, termin minął w ticku 60 i to bez reszty. Przyjąłem twoje 3 złota — zostało 5 i tyle stoi, nie mniej. Mieszek zostaje u mnie jako zastaw, tak jak ustalil"
+    }
+   ],
+   "unanswered_15_examples": [],
+   "windows": {
+    "5": {
+     "count": 3,
+     "n": 7,
+     "ratio": 0.4286,
+     "wilson_95": [
+      0.1582,
+      0.7495
+     ]
+    },
+    "15": {
+     "count": 7,
+     "n": 7,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.6457,
+      1.0
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 0,
+   "claims_n": 21,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 35,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": []
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 14,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 35,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris"
+   },
+   "claims": []
+  },
+  "events_kept": 103,
+  "events_dropped": 0,
+  "context_tokens_mean": 618.9,
+  "context_tokens_max": 1199,
+  "truncated_turns": 3,
+  "ttft_p50_ms": 2112,
+  "ttft_p95_ms": 3854,
+  "tick_duration_ms_mean": 1700.5,
+  "tick_duration_ms_max": 18119,
+  "degeneracy": {
+   "utterances": 11,
+   "distinct_utterances": 11,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.2727,
+   "six_gram_reuse": {
+    "positions": 559,
+    "reused_positions": 41,
+    "reused_ratio": 0.0733,
+    "max_document_frequency": 3,
+    "top": "ciebie jako zastaw tak jak ustaliliśmy"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 1,
+    "leakage_ratio": 0.0909,
+    "matched": {
+     "tick": 1
+    },
+    "prompt_mandated_time": {
+     "count": 1,
+     "n": 11,
+     "ratio": 0.0909,
+     "wilson_95": [
+      0.0162,
+      0.3774
+     ],
+     "matches": 1,
+     "matched": {
+      "tick": 1
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8654,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 3,
+     "n": 11,
+     "ratio": 0.2727,
+     "wilson_95": [
+      0.0975,
+      0.5657
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 41,
+     "n": 559,
+     "ratio": 0.0733,
+     "wilson_95": [
+      0.0545,
+      0.098
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 1,
+     "n": 11,
+     "ratio": 0.0909,
+     "wilson_95": [
+      0.0162,
+      0.3774
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 1,
+     "n": 11,
+     "ratio": 0.0909,
+     "wilson_95": [
+      0.0162,
+      0.3774
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4,
+     "six_gram_reuse": {
+      "positions": 259,
+      "reused_positions": 39,
+      "reused_ratio": 0.1506,
+      "max_document_frequency": 3,
+      "top": "ciebie jako zastaw tak jak ustaliliśmy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.2,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8764,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 5,
+       "ratio": 0.4,
+       "wilson_95": [
+        0.1176,
+        0.7693
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 39,
+       "n": 259,
+       "ratio": 0.1506,
+       "wilson_95": [
+        0.1121,
+        0.1992
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1667,
+     "six_gram_reuse": {
+      "positions": 300,
+      "reused_positions": 2,
+      "reused_ratio": 0.0067,
+      "max_document_frequency": 2,
+      "top": "mieszek zostaje u mnie jako zastaw"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8538,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 6,
+       "ratio": 0.1667,
+       "wilson_95": [
+        0.0301,
+        0.5635
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 2,
+       "n": 300,
+       "ratio": 0.0067,
+       "wilson_95": [
+        0.0018,
+        0.024
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4,
+     "six_gram_reuse": {
+      "positions": 259,
+      "reused_positions": 39,
+      "reused_ratio": 0.1506,
+      "max_document_frequency": 3,
+      "top": "ciebie jako zastaw tak jak ustaliliśmy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.2,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8764,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 5,
+       "ratio": 0.4,
+       "wilson_95": [
+        0.1176,
+        0.7693
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 39,
+       "n": 259,
+       "ratio": 0.1506,
+       "wilson_95": [
+        0.1121,
+        0.1992
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 5,
+       "ratio": 0.2,
+       "wilson_95": [
+        0.0362,
+        0.6245
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1667,
+     "six_gram_reuse": {
+      "positions": 300,
+      "reused_positions": 2,
+      "reused_ratio": 0.0067,
+      "max_document_frequency": 2,
+      "top": "mieszek zostaje u mnie jako zastaw"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8538,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 6,
+       "ratio": 0.1667,
+       "wilson_95": [
+        0.0301,
+        0.5635
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 2,
+       "n": 300,
+       "ratio": 0.0067,
+       "wilson_95": [
+        0.0018,
+        0.024
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 1,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.7935
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 8,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.3244
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0173,
+     0.1369
+    ],
+    "distinct_opener_ratio": [
+     0.1818,
+     0.2727
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.2727
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 45,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słowa dotrzymuję. Dziś daję ci kolejne 3 złota — to druga część spłaty, więc zostaje 8. Wiem, że termin był do ticka 54, ale zarobek w karczmie idzie wolniej, niż liczyłem. Proszę: daj mi jeszcze kilka ticków na resztę, a ja się stąd nie ruszam i płacę, jak tylko zbiorę. Mieszek zostaje u ciebie jako zastaw, tak jak ustaliliśmy.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, przyjmuję te 3 złota. Zostaje 8 i to się nie zmienia. Masz jeszcze kilka ticków — do ticka 60 włącznie, tutaj, w karczmie. Mieszek zostaje u mnie jako zastaw, jak ustaliliśmy. Po ticku 60, jeśli reszty nie będzie, zastaw zostaje, a dług nadal stoi.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słowa dotrzymuję i mówię ci wprost: mam przy sobie 3 złota. Kładę je teraz na stół — to trzecia część spłaty, zostaje 5. Wiem, że termin mija za tick, ale w karczmie zarobek idzie wolniej, niż liczyłem. Daj mi jeszcze kilka ticków na te 5 złota, a ja się stąd nie ruszam i płacę, jak tylko zbiorę. Mieszek zostaje u ciebie jako zastaw, tak jak ustaliliśmy.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 61,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 62,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, termin minął w ticku 60 i to bez reszty. Przyjąłem twoje 3 złota — zostało 5 i tyle stoi, nie mniej. Mieszek zostaje u mnie jako zastaw, tak jak ustaliliśmy, i nie jest to prezent. Nie wykręcam się od twojej prośby: masz jeszcze do ticka 72 włącznie, tutaj, w karczmie, żeby wpłacić te 5 złota. Po ticku 72, jeśli 5 nie będzie na stole, zastaw zostaje u mnie na stałe, a dług 5 złota nadal st",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, termin do ticka 72 włącznie — wiem i nie będę się wykręcał. Mam przy sobie 3 złota i kładę je teraz na stół jako kolejną ratę; zostaje 2 złota. Nie ruszam się z karczmy, pracuję tu i płacę, jak tylko zbiorę resztę. Proszę: przyjmij te 3 złota i daj mi jeszcze kilka ticków na te 2 złota. Mieszek zostaje u ciebie jako zastaw, tak jak ustaliliśmy — nie proszę o jego zwrot. Powiedz wprost, czy t",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, termin minął w ticku 72 i to bez reszty. Twoje 3 złota przyjąłem — zostało 2 złota i tyle stoi. Mieszek zostaje u mnie na stałe, tak jak mówiłem: to nie prezent, tylko zastaw, który przepadł po terminie. Dług 2 złota nadal jest do zapłaty. Daję ci ostatnią szansę: do ticka 80 włącznie masz wpłacić te 2 złota tutaj, w karczmie. Po ticku 80, jeśli 2 złota nie będą na stole, dług zostaje, a j",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d41/trace.jsonl"
+}
