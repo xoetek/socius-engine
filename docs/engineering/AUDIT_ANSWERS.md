@@ -4086,11 +4086,13 @@ normal levels. No `domain/`, `orchestrator/`, `inference/`, `simulation/`, `worl
 definitions, seeds, horizons, configs, prompts or provider code changed. D27-T4 was **not implemented**
 because T1+T2 met A4 and A5; no per-tick session/query change was made.
 
-Branch contains current `main` (`c7e7b75`). Note: the implementer sandbox bind-mounts
-`docs/engineering/TASKS.md` read-only, so `git merge main` could not rewrite that working file; the
-branch was fast-forwarded to `main` via the index/HEAD (the committed/index tree matches `main`
-exactly — `git diff main..HEAD -- docs/engineering/TASKS.md` is empty) and the local skip-worktree bit
-keeps `git status` clean. The implementer did not edit the contract.
+Branch contains current `main`: it was fast-forwarded to `c7e7b75` at start of work, and after
+`main` advanced with two notification-tooling commits it was merged again (`d1de5d3` via merge commit
+`7dacbe0`). Note: the implementer sandbox bind-mounts `docs/engineering/TASKS.md` read-only, so the
+initial `git merge main` could not rewrite that working file; the branch was fast-forwarded via the
+index/HEAD (the committed/index tree matches `main` exactly — `git diff main..HEAD -- docs/engineering/TASKS.md`
+is empty) and the local skip-worktree bit keeps `git status` clean. The implementer did not edit the
+contract.
 
 ## 1. T1/T2 — factory, logger hygiene, and every driver site
 
@@ -4225,18 +4227,20 @@ $ UV_CACHE_DIR=/tmp/d27-uv-cache MYPY_CACHE_DIR=/tmp/d27-mypy uv run --no-sync m
     src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 Success: no issues found in 47 source files
 
-$ make UV_CACHE_DIR=/tmp/d27-uv-cache audit
+$ UV_CACHE_DIR=/tmp/d27-uv-cache uv run --no-sync python tools/audit_repo.py
 audit: 0 fail, 1 warn, 8 info
-WARN thesis  DOCX is older than its sources; rebuild it  docs/thesis/praca inzynierska Marcin Nisio.docx
-INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
-INFO bench   stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench              stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench              stamped b15a2d476ced05d99b2fe1a448e2851919b3c224; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
 ```
 
-The single `WARN` is the documented DOCX mtime checkout artefact (`tools/audit_repo.py`); no thesis
-source, DOCX or `docs/thesis/**` file changed in the branch (`git diff main..HEAD -- docs/thesis`
-empty). Running the same stdlib audit on `main` gives `audit: 0 fail, 1 warn, 8 info` with the same
-DOCX mtime WARN; the two `docs/thesis` link FAILs named in the role prompt do **not** reproduce on
-either tree.
+Environment note: GNU `make` is not installed in this WSL distro (`command -v make` → not found), so
+the Makefile's `audit` target command was run verbatim through `uv run --no-sync`; `make lint` and
+`make typecheck` likewise equal the ruff/mypy commands above. The single `WARN` is the documented DOCX
+mtime checkout artefact (`tools/audit_repo.py`); no thesis source, DOCX or `docs/thesis/**` file changed
+in the branch (`git diff main..HEAD -- docs/thesis` empty). Running the same stdlib audit on `main`
+gives `audit: 0 fail, 1 warn, 8 info` with the same DOCX mtime WARN; the two `docs/thesis` link FAILs
+named in the role prompt do **not** reproduce on either tree.
 
 ## 5. Files changed / commits on this branch
 
@@ -4250,10 +4254,11 @@ b15a2d4 D27: shared async Neo4j driver factory and scoped notification-logger si
   tests/conftest.py                              factory call
   tests/integration/test_d25_prompt_capture.py   factory call
   tests/unit/test_d27_driver_factory.py          new — A1/A2/A3 tests
-final evidence commit (this file + re-stamped):
+c2c356c D27: re-stamp benchmark summaries at b15a2d4 and record D27-R1 evidence
   benchmarks/results/summary.{csv,json}          re-stamped at b15a2d4, dirty=False
   benchmarks/results/ablations/summary.{csv,json} re-stamped at b15a2d4, dirty=False
   docs/engineering/AUDIT_ANSWERS.md              this D27-R1 section
+7dacbe0 Merge branch 'main' into feature/d27-bench-runtime (contains main d1de5d3)
 ```
 
 No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, README status row, DOCX, `world/**`,
