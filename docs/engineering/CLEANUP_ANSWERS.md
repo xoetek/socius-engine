@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d31
 Branch: chore/d31
 Branch base: 05e2ed8 (D31 merge)
-Cleanup commit: __CLEANUP_COMMIT__
+Cleanup commit: 8a86274c38a48bb2f05f896b1812b0b1412948cf
 Main merge: 95820e6 (merged main 9262d0b; contains main=yes)
 Verdict: READY
 Benchmark: neutral — no re-stamp
@@ -126,7 +126,7 @@ docs-only cleanup does not fix or mask it.
 ## Handoff
 
 CLEANUP READY — docs-only benchmark-neutral cleanup on synced `main` (`95820e6` contains `9262d0b`),
-cleanup commit `__CLEANUP_COMMIT__` (this evidence update records the SHA). No cleanup deletion or
+cleanup commit `8a86274c38a48bb2f05f896b1812b0b1412948cf` (this evidence update records the SHA). No cleanup deletion or
 refactor was applied; TD-024/TD-025 remain candidates, and TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/
 TD-015/TD-016/TD-017/TD-022 are unchanged. No waiver or re-stamp is needed. Auditor can proceed with
 `/audit-cleanup`.
