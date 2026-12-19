@@ -813,6 +813,45 @@ temperature/sampling experiment (D26).
 
 ---
 
+## Tooling follow-ups (queued 2026-12-19 at the D27 boundary)
+
+### TD-014 — worktree `.venv` provisioning and the per-platform `uv` cache
+
+**Recorded at the D27 boundary (observed during D27 startup).** Three failure modes in worktree venv
+provisioning:
+
+1. `automation/workflow/worktree.sh` runs `. automation/runtime/use-runtime.sh && uv sync --frozen
+   --offline --quiet`; on failure it only prints a warning and leaves a half-built `.venv`
+   (`pyvenv.cfg`, `bin/python` symlink, empty `site-packages`). The D27 implementer spent ~5 min
+   probing it before falling back to copying the retained D23 worktree's `.venv` and rewriting
+   `_editable_impl_socius_engine.pth`.
+2. `.runtime/cache` is shared across platforms but held only Windows native wheels for `mypy 1.20.2`
+   (`cp311-win_amd64`), so `uv sync --frozen --offline` fails on Linux and new worktrees then try
+   `pypi.org`/`files.pythonhosted.org` (fail-closed sandbox denials).
+3. Copying a `.venv` between worktrees is not portable because the editable `.pth` pins an absolute
+   source path.
+
+**Suggested fix:** remove the partial `.venv` on warm failure and print the recovery command; add a
+once-per-platform `automation/runtime/warm-cache.sh`; make `preflight.sh` probe `uv sync --frozen
+--offline --dry-run` with an actionable message; document in `WORKFLOW.md` that a `.venv` is never
+copied across worktrees. No standing PyPI allow in the role network policy.
+
+### TD-015 — `check-role-scope.sh` flags main-side contract commits merged into a branch
+
+**Recorded at the D27 boundary (observed at the end of the D27 implementer run).** The scope check
+computes the role delta from the pre-run branch head (`base_ref = merge-base(base, HEAD)`). When the
+implementer merges current `main` before finishing and `main` itself moved a contract file
+(D27: `docs/engineering/TASKS.md` gained `ImplementerWrite:` in `c7e7b75`), that main-side change
+appears in the delta and the run fails with `implementer has out-of-scope changes` — a false
+positive. In D27 the architect verified `git diff main..HEAD -- docs/engineering/TASKS.md` was empty
+and resumed the loop; the auditor confirmed no contract edit.
+
+**Suggested fix:** exclude paths whose branch blob is identical to `main`'s from the role delta (or
+compute the delta against `main..HEAD` for tracked paths, keeping the pre-run head only for
+untracked additions), and add a workflow test for the merge-main-then-scope-check case.
+
+---
+
 ## cleanup-D20 — not opened (housekeeping)
 
 **Recorded 2026-10-25 at merge time.** The D20 gate was merged (`a4c1d2a`) without a `cleanup-d20`

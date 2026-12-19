@@ -6,12 +6,12 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per the binding A15 void condition (`merge nothing`); full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D27 — runtime: fast benchmark and test harness.** **D27 round labels:** `D27-R1`, `D27-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
-Gate: D27
-Worktree: .worktrees/d27-bench-runtime
-Branch: feature/d27-bench-runtime
+Gate: D27 (merged)
+Worktree: .worktrees/chore-d27
+Branch: chore/d27
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d27-bench-runtime (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
-Lifecycle: implementing
+Evidence root: .worktrees/chore-d27 (CLEANUP_ANSWERS.md, TECH_DEBT.md; audited feature evidence is on main)
+Lifecycle: cleanup
 ImplementerWrite: benchmarks/results
 Baseline: none — tooling-only gate; no provider arms and no behaviour/measurement change. The D23 agency branch `feature/d23-settleable-debt` is retained; D28 is queued in `BACKLOG.md`.
 
@@ -153,6 +153,42 @@ the re-stamped benchmark files.
 A1–A8 hold; the deterministic benchmark columns are unchanged; the matrix and ablations are re-stamped
 at the gate commit; `make audit` 0 fail; the auditor's PASS is the only thing that closes D27.
 
+## D27 acceptance and merge record (architect, Round 52)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 52, audited commit
+`bfa48f82424f2197570c5e441f2278420cb2ed77`, `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`.
+Branch tip at audit: `394c82f1386c72c290a2c6c268e4e626827bd8a0` (adds only `AUDIT_REPORT.md`).
+All acceptance items A1–A8 verified independently; no remediation required.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxu9y1xb-e19a`, approved by **human**,
+bound to `feature/d27-bench-runtime@394c82f1386c72c290a2c6c268e4e626827bd8a0`
+("explicit human approval in chat"); `merge-gate.sh --require-human-approval` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `8610093` (`--no-ff` of
+`feature/d27-bench-runtime` into `main`), pushed (`origin/main` `d1de5d3..8610093`).
+
+```text
+$ git rev-parse 8610093^{tree} 394c82f^{tree}
+e7f21de6a1fe3a20ab688647d096f055b8ee7309  (merge tree == audited branch tree)
+e7f21de6a1fe3a20ab688647d096f055b8ee7309
+$ git diff --name-only bfa48f8..8610093
+docs/engineering/AUDIT_REPORT.md        (audit artefacts only)
+$ git ls-files benchmarks/results/external benchmarks/evidence   # tracked inventory, unchanged
+(8 external arm summaries + ab-summary.json + pilot/aborted/pipeline JSON; 4 evidence files)
+$ python3 tools/audit_repo.py
+audit: 0 fail, 1 warn (DOCX mtime), 8 info
+  bench summary.csv / ablations/summary.csv: stamped b15a2d4; only docs/artefacts changed since
+```
+
+**What shipped.** One shared async driver factory (`graph/connection.py`, exported via `graph`)
+forcing `notifications_min_severity="OFF"`; all seven driver sites migrated (bench, 4 harnesses,
+2 test fixtures); only the `neo4j.notifications` logger kept at ERROR; four pre-existing global
+`logging.disable(WARNING)` lines removed; new `tests/unit/test_d27_driver_factory.py`. Independent
+auditor timing: one-row bench **5.20 s** (vs 49.6 s baseline), matrix 199.7 s + ablations 328.1 s
+= **8.80 min**, **0 deterministic-column diffs** across all 70 rows. T4 (session/query redesign)
+was correctly not implemented. D23's branch `feature/d23-settleable-debt` (negative result, not
+merged) is untouched; D28 is queued in `BACKLOG.md`.
+
 ## Gate history index
 
 Full text (acceptance and merge records, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
@@ -174,7 +210,7 @@ Full text (acceptance and merge records, D23, D25, D21, D20, D16, the X2/X1 gate
 | D21 prompt-contract clarity | Round 48 | accepted; merged `5e1d837` — mechanism confirmed, ambiguity moved | archive |
 | D25 measurement honesty | Round 49 | accepted; merged `1bfdbb6` — **no run ever changed the world**; A13 review gap | archive |
 | D23 settleable debt | Round 51 | accepted as **negative result; not merged** (A15 `merge nothing`: payment channel tested, arm settled nothing; repairs regressed) | archive |
-| **D27 benchmark/test runtime** | — | **active, this file** | — |
+| D27 benchmark/test runtime | Round 52 | accepted; merged `8610093` — one-row bench 5.2 s (was 49.6 s), re-stamp 8.8 min, 0 deterministic-column diffs | this file (cleanup next) |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
