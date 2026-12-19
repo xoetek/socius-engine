@@ -7,21 +7,19 @@ Gate: cleanup-D28
 Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d28
 Branch: chore/d28
-Cleanup commit: 6ec13c453cf45dd4d341e3bf45437f23d540955e
-Main merge: BLOCKED — branch based on 3f57eda; merge main failed at f2890c7 (read-only contract mounts; see below)
-Verdict: BLOCKED
+Cleanup commit: 7cf50d387d3ccf54a7873dceea2e85f516534e3f
+Main merge: befa731 (merged main f2890c7; contains main=yes)
+Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
 ```
 
 Gate: **post-merge cleanup of D28** (after the Round-54 feature PASS at `3cb27fd`/`603e0cb`, merge
-`96f0d29`). Worktree: `.worktrees/chore-d28`, branch `chore/d28`. The branch first fast-forwarded
-over merged `main` at `3f57eda` (`git merge main`, `.vscode/tasks.json` only). While the cleanup
-review ran, `main` advanced to `f2890c7` (`docs: queue D29 ... and D30 ...; document WSL push path`,
-changing only `docs/engineering/BACKLOG.md`, `TASKS.md`, `WORKFLOW.md`). The required final
-`git merge main` then failed because `TASKS.md`/`BACKLOG.md` are read-only bind mounts in the cleaner
-role sandbox — see **Blocked** below. No content conflict occurred and no sandbox bypass was
-attempted.
+`96f0d29`). Worktree: `.worktrees/chore-d28`, branch `chore/d28`. Current `main` (`f2890c7`,
+docs-only `BACKLOG.md`/`TASKS.md`/`WORKFLOW.md` changes queued after D28) is contained in the branch
+via merge commit `befa731`; `git merge-base --is-ancestor main HEAD` returns `rc=0`. The earlier
+`BLOCKED` status recorded in `a9259ad` was only the read-only contract mount preventing that merge;
+it is resolved and the review was re-verified on the synced tree.
 
 Scope: `docs/engineering/TECH_DEBT.md` and `docs/engineering/CLEANUP_ANSWERS.md` only. No source,
 test, benchmark, generated artefact, thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), or audit file
@@ -46,79 +44,52 @@ findings are recorded as `candidate` and left untouched; existing decisions stan
 
 - `docs/engineering/TECH_DEBT.md`: added TD-020 (busy-time gate-watch follow-up residual, queued
   D29) and TD-021 (pre-existing Windows `test-sandbox.ts:176` path assertion, queued D29), and
-  recorded the cleanup-D28 review evidence/decisions. No existing TD status was changed to
-  `approved` for deletion/refactor.
-- `docs/engineering/CLEANUP_ANSWERS.md`: replaced the prior cleanup-D27 evidence with this D28 review.
-- Commit `6ec13c4` contains the `TECH_DEBT.md` decision record; this evidence commit records the
-  answers and commit SHA.
+  recorded the cleanup-D28 review decisions/evidence in `6ec13c4`; `7cf50d3` records the synced-main
+  (`befa731`) re-verification. No existing TD status was changed to `approved` for deletion/refactor.
+- `docs/engineering/CLEANUP_ANSWERS.md`: replaced the prior cleanup-D27 evidence with this D28 review
+  and final READY evidence after the main sync.
+- This evidence commit records the final answers; the cleanup decision commit is `7cf50d3`.
 
 ## Why safe
 
 The cleanup diff is documentation-only: it changes no executable code, tests, schema, public API,
 dependency, benchmark artefact, thesis source or DOCX. It therefore cannot change runtime behaviour
-or benchmark numbers; the D28 stamp remains valid and no re-stamp or waiver is needed. All recorded
-candidates remain explicit `candidate` decisions for the architect; nothing ambiguous was deleted
-or refactored.
+or benchmark numbers; the D28 stamp (`b15a2d4`) remains valid and no re-stamp or waiver is needed.
+All recorded candidates remain explicit `candidate` decisions for the architect; nothing ambiguous
+was deleted or refactored.
 
 ## Tests / audit
 
-Run from `.worktrees/chore-d28` at the merged `main` base (`3f57eda`) plus the docs-only cleanup
-commit. GNU `make`, `shellcheck`, `vulture`, `deptry` and `pip-audit` are not installed in this WSL
-environment, so the exact Makefile target commands were run with the bundled D23 venv binaries and
-`PYTHONPATH="$PWD/src"` (the worktree `.venv` has no packages and the shared `.runtime` cache is
-read-only).
+Run from `.worktrees/chore-d28` on the synced tree (`befa731` contains `main` `f2890c7`) plus the
+docs-only cleanup commits. GNU `make`, `shellcheck`, `vulture`, `deptry` and `pip-audit` are not
+installed in this WSL environment, so the exact Makefile target commands were run with the bundled
+D23 venv binaries and `PYTHONPATH="$PWD/src"` (the worktree `.venv` has no packages and the shared
+`.runtime` cache is read-only).
 
 | Command | Output |
 |---|---|
 | `ruff check .` | `All checks passed!` |
 | `ruff format --check .` | `166 files already formatted` |
 | `mypy --strict --no-incremental --cache-dir /tmp/cleanup-d28-mypy src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 47 source files` |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `350 passed, 1 skipped in 7.70s` |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `350 passed, 1 skipped in 6.82s` |
+| `PYTHONPATH="$PWD/src:/tmp/d27_support" D27_NEO4J_TUNNEL_PORT=7688 pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `46 passed in 10.06s` |
+| same env `pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed in 11.35s` |
 | `bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` | `bash -n` OK (`rc=0`) |
 | `node automation/tests/test-prompt-consistency.mjs` | `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` |
 | `bash automation/tests/test-workflow.sh` | `All workflow script tests passed.` (all 23 cases, including the 4 notification-hygiene cases) |
 | `npx --no-install tsc -p automation/tests/tsconfig.types.json` | `TSC OK` (`rc=0`) |
 | `node <cached-tsx>/dist/cli.mjs automation/tests/test-sandbox.ts` (with inherited pi proxy env unset) | `All 19 sandbox/extension tests passed.` |
 | `python tools/audit_repo.py` (`make audit` target command; GNU `make` absent) | **`audit: 0 fail, 1 warn, 8 info`** — the single WARN is the TD-010 DOCX checkout-mtime artefact, identical on `main`; both bench rows are `INFO ... stamped b15a2d4...; only docs/artefacts changed since` |
-| same `tools/audit_repo.py` on `main` | `audit: 0 fail, 1 warn, 8 info` (identical) |
-| `git merge-base --is-ancestor main HEAD` | `rc=0` after merging `3f57eda`; **`rc=1` after `main` advanced to `f2890c7`** — the final merge is blocked (see **Blocked**) |
+| same `tools/audit_repo.py` on `main` (`f2890c7`) | `audit: 0 fail, 1 warn, 8 info` (identical) |
+| `git merge-base --is-ancestor main HEAD` | `rc=0` (`main` `f2890c7` contained via `befa731`) |
+| `git diff --check` | clean |
 
-Environment notes: the sandbox test's `allowed.invalid` proxy assertion returns 403 when the pi
+Environment notes: the sandbox test's `allowed.invalid` proxy assertion can return 403 when the pi
 session's `NODE_USE_ENV_PROXY`/`HTTP_PROXY` variables are inherited; unsetting those environment
-variables (no repository change) gives the expected 502/fail-closed behaviour and all 19 tests pass.
-The worktree `node_modules` symlink to `main/node_modules` used for local TS execution is untracked
-and was removed before committing. No tracked file or trace/benchmark artefact was changed.
-`shellcheck` remains an environment limitation recorded by the D28 audit (CI runs it).
-
-## Blocked — main sync (architect action required)
-
-Command run from `.worktrees/chore-d28` after `main` advanced from `3f57eda` to `f2890c7`:
-
-```text
-$ git merge main --no-edit
-error: unable to unlink old 'docs/engineering/BACKLOG.md': Device or resource busy
-error: unable to unlink old 'docs/engineering/TASKS.md': Device or resource busy
-Merge with strategy ort failed.
-```
-
-`git diff 3f57eda..f2890c7 --stat` (incoming diff, no code/tests/benchmarks):
-
-```text
- docs/engineering/BACKLOG.md  | 66 ++++++++++++++++++++++++++++++-----------
- docs/engineering/TASKS.md    |  3 +-
- docs/engineering/WORKFLOW.md |  5 +++++
- 3 files changed, 57 insertions(+), 17 deletions(-)
-```
-
-The cleaner bash sandbox bind-mounts `docs/engineering/TASKS.md` and
-`docs/engineering/BACKLOG.md` read-only (as required by the cleaner write-scope contract), so `git
-merge` cannot replace those two mount points. This is an environment/role-sandbox blocker with no
-content conflict — not resolved here, because the cleaner must not edit contract files or bypass the
-sandbox. Missing evidence before cleanup audit: a clean `git merge main` on `chore/d28` with
-`git merge-base --is-ancestor main HEAD` rc=0 (and the resulting `Contains main: yes`), then re-run
-the audit on the synced tree. The docs-only cleanup itself and all tests/audit above are complete on
-the current branch (`6ec13c4` + this evidence commit); `main` `f2890c7` changes docs only, so the
-existing test/audit evidence is not invalidated by the pending doc sync.
+variables (no repository change) gives the expected fail-closed behaviour and all 19 tests pass. The
+worktree `node_modules` symlink to `main/node_modules` used for local TS execution was untracked and
+removed before committing. No tracked file or trace/benchmark artefact was changed. `shellcheck`
+remains an environment limitation recorded by the D28 audit (CI runs it).
 
 ## Remaining candidates
 
@@ -141,11 +112,8 @@ existing test/audit evidence is not invalidated by the pending doc sync.
 
 ## Handoff
 
-CLEANUP BLOCKED — architect decision required. Docs-only benchmark-neutral cleanup is complete and
-committed (`6ec13c4` decisions + this evidence commit), with no cleanup deletion/refactor applied;
-TD-020/TD-021 record the D28 post-merge residuals already queued as D29, and TD-014/TD-015/TD-017
-remain unchanged candidates. The only blocker is syncing current `main` (`f2890c7`) into
-`chore/d28`, which failed because the cleaner sandbox mounts `docs/engineering/TASKS.md` and
-`docs/engineering/BACKLOG.md` read-only. Architect: merge `main` into `chore/d28` from a context that
-can update those contract files (or confirm another route), verify `Contains main: yes`, then hand
-to the auditor for `/audit-cleanup`; no waiver or re-stamp is needed.
+CLEANUP READY — docs-only benchmark-neutral cleanup; cleanup decision commit `7cf50d3` (followed by
+this evidence commit), `main` `f2890c7` contained via `befa731`. No cleanup deletion or refactor was
+applied; TD-020/TD-021 record the D28 post-merge residuals already queued as D29, and
+TD-014/TD-015/TD-017 remain unchanged candidates. No waiver or re-stamp is needed. Auditor can
+proceed with `/audit-cleanup`.
