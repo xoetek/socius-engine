@@ -70,17 +70,19 @@ IDs already assigned in this register; `BACKLOG.md` was not edited by the cleane
 
 ---
 
-Last review: **cleanup of merged D28** on `chore/d28` (post-merge PASS, Round 54), after merging
-current `main` (`3f57eda`). The merged D28 diff (`96f0d29`, feature audited at `3cb27fd`/`603e0cb`)
+Last review: **cleanup of merged D28** on `chore/d28` (post-merge PASS, Round 54), after syncing
+current `main` (`f2890c7`) into the branch (`befa731`, docs-only incoming changes). The merged D28
+diff (`96f0d29`, feature audited at `3cb27fd`/`603e0cb`)
 is CI/notification tooling only: `.python-version` and CI Python 3.11 pin, executable `100755` modes
 for 12 automation shell scripts, extension-test dependency order in `workflow-scripts`,
 `role-notify.ts` architect/conductor suppression, `gate-loop.sh` one-notification-per-transition
 logic, `gate-watch.ts` target-change baselining, regression tests in `test-sandbox.ts` and
 `test-workflow.sh`, and the `WORKFLOW.md` notification note. Deterministic review: `ruff check` /
 `ruff format --check` clean (166 files), strict mypy clean (47 files), unit/contract/e2e 350 passed
-+ 1 skipped, workflow-script suite (23 cases), prompt-consistency, extension `tsc` and sandbox tests
-(19/19) green; `tools/audit_repo.py` `0 fail, 1 warn, 8 info` (DOCX mtime WARN identical on `main`);
-`git diff --check` clean. No dead imports, unused private helpers or stale comments were introduced
++ 1 skipped, integration 46 passed, concurrency 6 passed, workflow-script suite (23 cases),
+prompt-consistency, extension `tsc` and sandbox tests (19/19) green; `tools/audit_repo.py`
+`0 fail, 1 warn, 8 info` (DOCX mtime WARN identical on `main`); `git diff --check` clean. No dead
+imports, unused private helpers or stale comments were introduced
 by D28; no cleanup deletion or refactor was approved or applied. TD-014/TD-015 remain `candidate`
 under their prior human decisions; TD-017 remains `candidate` for the architect. New in this review:
 TD-020 records the D28 known residual busy-time notification follow-up (queued D29) and TD-021
