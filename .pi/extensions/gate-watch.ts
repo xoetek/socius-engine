@@ -182,6 +182,15 @@ function runGateSupervisor(params: GateControlParams): { text: string; isError: 
 export default function (pi: ExtensionAPI) {
 	if (!isEnabled()) return;
 
+	let timer: NodeJS.Timeout | undefined;
+	let ctxRef: ExtensionContext | undefined;
+	let root: string | null = null;
+	let gate = "";
+	let lastTargetFile: string | null = null;
+	let lastEventCount = 0;
+	// Attention events that arrived while the session was busy; flushed as one message when idle.
+	let pendingAttention: GateEvent[] = [];
+
 	pi.registerTool({
 		name: "gate_control",
 		label: "Gate conductor",
@@ -210,6 +219,14 @@ export default function (pi: ExtensionAPI) {
 		}),
 		async execute(_toolCallId, params: GateControlParams) {
 			const result = runGateSupervisor(params ?? {});
+			// Seen-marking: after any action (including an error result), everything currently in the
+			// watched events file counts as observed, and buffered attention events are dropped, so an
+			// event the architect acted on through the tool is never injected later as a follow-up.
+			try {
+				markCurrentEventsSeen();
+			} catch {
+				// seen-marking is best-effort and must not break the tool result
+			}
 			return {
 				content: [{ type: "text", text: result.text }],
 				details: { action: result.action, gate: result.gate },
@@ -217,13 +234,6 @@ export default function (pi: ExtensionAPI) {
 			};
 		},
 	});
-
-	let timer: NodeJS.Timeout | undefined;
-	let ctxRef: ExtensionContext | undefined;
-	let root: string | null = null;
-	let gate = "";
-	let lastTargetFile: string | null = null;
-	let lastEventCount = 0;
 
 	function eventFileFor(targetRoot: string | null, targetGate: string): string | null {
 		if (!targetRoot || !targetGate) return null;
@@ -246,7 +256,15 @@ export default function (pi: ExtensionAPI) {
 			// switch never replays historical attention events.
 			lastTargetFile = nextFile;
 			lastEventCount = nextFile ? readEventLines(nextFile).length : 0;
+			pendingAttention = [];
 		}
+	}
+
+	function markCurrentEventsSeen(): void {
+		refreshTarget();
+		const file = eventFile();
+		lastEventCount = file ? readEventLines(file).length : 0;
+		pendingAttention = [];
 	}
 
 	function statusFile(): string | null {
@@ -270,30 +288,34 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		const events = readEventLines(eFile);
-		if (events.length < lastEventCount) lastEventCount = 0;
+		if (events.length < lastEventCount) {
+			lastEventCount = 0;
+			pendingAttention = [];
+		}
 		const fresh = events.slice(lastEventCount);
 		lastEventCount = events.length;
 		const attention = fresh.filter((event) => event.type && ATTENTION_EVENTS.has(event.type));
-		if (attention.length === 0) return;
+		if (attention.length > 0) pendingAttention.push(...attention);
 
+		// While the session is busy, keep buffering instead of queueing one follow-up per poll.
+		const busy = Boolean(ctxRef && typeof ctxRef.isIdle === "function" && !ctxRef.isIdle());
+		if (busy || pendingAttention.length === 0) return;
+		const combined = pendingAttention;
+		pendingAttention = [];
 		const body = [
 			`Gate loop update for ${gate}:`,
-			...attention.map(formatEvent),
+			...combined.map(formatEvent),
 			"",
 			"Check `node automation/workflow/gate-supervisor.mjs status`, handle any pending approval with `automation/workflow/approvals.mjs`, or report to the user.",
 		].join("\n");
 		if (ctxRef?.hasUI) {
 			try {
-				ctxRef.ui.notify(`gate-loop: ${attention[attention.length - 1].type}`, "info");
+				ctxRef.ui.notify(`gate-loop: ${combined[combined.length - 1].type}`, "info");
 			} catch {
 				// best effort
 			}
 		}
-		const busy = ctxRef && typeof ctxRef.isIdle === "function" && !ctxRef.isIdle();
-		pi.sendMessage(
-			{ customType: "gate-loop", content: body, display: true },
-			busy ? { triggerTurn: true, deliverAs: "followUp" } : { triggerTurn: true },
-		);
+		pi.sendMessage({ customType: "gate-loop", content: body, display: true }, { triggerTurn: true });
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
