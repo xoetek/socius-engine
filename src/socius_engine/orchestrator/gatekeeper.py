@@ -32,7 +32,24 @@ from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..graph.writer import Writer
 
-__all__ = ["TransactionGatekeeper", "TurnResult", "strip_handle", "to_validated_actions"]
+__all__ = [
+    "S1_LEASE_OWNER",
+    "S1_TURN_NAMESPACE",
+    "S2_LEASE_OWNER",
+    "S2_TURN_NAMESPACE",
+    "TransactionGatekeeper",
+    "TurnResult",
+    "strip_handle",
+    "to_validated_actions",
+    "turn_id_for",
+]
+
+# D34-T1: S1 and S2 share a session/tick/agent space, so S2 needs its own turn-key namespace
+# (idempotency ledger) and lease owner (no S1/S2 lease conflict on the same agent/tick).
+S1_LEASE_OWNER = "worker-0"
+S2_LEASE_OWNER = "s2-worker"
+S1_TURN_NAMESPACE = "s1"
+S2_TURN_NAMESPACE = "s2"
 
 
 @dataclass(frozen=True)
@@ -40,6 +57,18 @@ class TurnResult:
     outcome: WriteOutcome
     attempts: int
     degraded: bool = False
+
+
+def turn_id_for(decision: AgentDecision, *, namespace: str = S1_TURN_NAMESPACE) -> str:
+    """Deterministic turn key (``_TurnAudit.turn_key`` / tenant of the idempotency ledger).
+
+    The S1 form is byte-identical to the pre-D34 key. Another namespace inserts itself after the
+    session, e.g. ``run:42:s2:0:kael`` for System 2, so the two paths can never collide while the
+    same S2 turn still deduplicates on replay.
+    """
+    if namespace == S1_TURN_NAMESPACE:
+        return f"{decision.session_id}:{decision.tick_id}:{decision.agent_id}"
+    return f"{decision.session_id}:{namespace}:{decision.tick_id}:{decision.agent_id}"
 
 
 def strip_handle(handle: str) -> str:
@@ -190,15 +219,17 @@ class TransactionGatekeeper:
         repository: GraphRepository,
         writer: Writer,
         *,
-        lease_owner: str = "worker-0",
+        lease_owner: str = S1_LEASE_OWNER,
         lease_ttl_ticks: int = 2,
         tx_attempts: int = 3,
+        turn_namespace: str = S1_TURN_NAMESPACE,
     ) -> None:
         self.repository = repository
         self.writer = writer
         self.lease_owner = lease_owner
         self.lease_ttl_ticks = lease_ttl_ticks
         self.tx_attempts = tx_attempts
+        self.turn_namespace = turn_namespace
 
     async def commit_turn(
         self,
@@ -208,21 +239,30 @@ class TransactionGatekeeper:
         regenerate: Callable[[], Awaitable[GraphContext]] | None = None,
         actions: tuple[ValidatedAction, ...] | None = None,
         strict_graph_version: bool = True,
+        turn_namespace: str | None = None,
+        lease_owner: str | None = None,
     ) -> TurnResult:
         """Commit one turn.
 
         ``actions`` lets System 2 submit its own validated action set (a reflection event) instead
         of the System-1 mapping; both paths go through the same lease/version/idempotency guard.
+        ``turn_namespace``/``lease_owner`` override the gatekeeper defaults per call (D34-T1).
         """
+        namespace = turn_namespace if turn_namespace is not None else self.turn_namespace
+        owner = lease_owner if lease_owner is not None else self.lease_owner
         turn = self._to_validated_turn(
-            ctx, decision, actions=actions, strict_graph_version=strict_graph_version
+            ctx,
+            decision,
+            actions=actions,
+            strict_graph_version=strict_graph_version,
+            namespace=namespace,
         )
 
         for attempt in range(1, self.tx_attempts + 1):
             try:
                 outcome = await self.writer.commit_turn(
                     turn,
-                    lease_owner=self.lease_owner,
+                    lease_owner=owner,
                     lease_ttl_ticks=self.lease_ttl_ticks,
                     decision_id=str(decision.decision_id),
                 )
@@ -235,7 +275,11 @@ class TransactionGatekeeper:
                 ):
                     ctx = await regenerate()
                     turn = self._to_validated_turn(
-                        ctx, decision, actions=actions, strict_graph_version=strict_graph_version
+                        ctx,
+                        decision,
+                        actions=actions,
+                        strict_graph_version=strict_graph_version,
+                        namespace=namespace,
                     )
                     continue
                 raise TurnRejected(exc.code, policy=exc.policy) from exc
@@ -252,13 +296,14 @@ class TransactionGatekeeper:
         *,
         actions: tuple[ValidatedAction, ...] | None = None,
         strict_graph_version: bool = True,
+        namespace: str | None = None,
     ) -> ValidatedTurn:
         actions = actions if actions is not None else to_validated_actions(decision, ctx=ctx)
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
         think_every = 3 if actions and actions[0].kind == "speak" else 5
         return ValidatedTurn(
             think_every=think_every,
-            turn_id=f"{decision.session_id}:{decision.tick_id}:{decision.agent_id}",
+            turn_id=turn_id_for(decision, namespace=namespace or self.turn_namespace),
             session_id=decision.session_id,
             tick=decision.tick_id,
             agent_key=decision.agent_id,

@@ -26,6 +26,7 @@ from ...orchestrator import (
     TransactionGatekeeper,
     TurnRunner,
 )
+from ...orchestrator.gatekeeper import S2_LEASE_OWNER, S2_TURN_NAMESPACE
 from ...simulation import NullAdapter, ScriptedAdapter
 from ...telemetry import TraceWriter
 from .common import load_world_fixture
@@ -82,7 +83,12 @@ def run(
                 system2 = build_inference(settings, role="s2")
                 synthesizer = MemorySynthesizer(
                     repository=repo,
-                    gatekeeper=TransactionGatekeeper(repo, writer),
+                    gatekeeper=TransactionGatekeeper(
+                        repo,
+                        writer,
+                        lease_owner=S2_LEASE_OWNER,
+                        turn_namespace=S2_TURN_NAMESPACE,
+                    ),
                     inference=system2,
                     session_id=f"run:{seed}",
                     every_n_ticks=max(1, system2_every),

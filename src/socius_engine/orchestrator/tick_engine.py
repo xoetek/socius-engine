@@ -60,6 +60,7 @@ class TickEngine:
         self.synthesizer = synthesizer  # MemorySynthesizer (System 2); never awaited by the tick
         self.system2_calls = 0
         self.system2_committed = 0
+        self.system2_replayed = 0
         self.system2_rejected = 0
         self.system2_errors = 0
         self.system2_skipped = 0
@@ -204,18 +205,22 @@ class TickEngine:
                 self.system2_calls = int(getattr(self.synthesizer, "calls", 0))
                 self.system2_skipped = int(getattr(self.synthesizer, "skipped", 0))
                 self.system2_committed = len(getattr(self.synthesizer, "committed", []))
+                self.system2_replayed = int(getattr(self.synthesizer, "replayed", 0))
                 self.system2_rejected = len(getattr(self.synthesizer, "rejected", []))
                 self.system2_errors = len(getattr(self.synthesizer, "errors", []))
             except Exception:
                 self.system2_errors += 1
 
-        # The System-2 counters ARE part of ``deterministic_digest()``, so they must be written
-        # into the record BEFORE the digest is stamped; a single ``model_copy`` computed the digest
-        # from the pre-System-2 record and persisted a value replay could never reproduce.
+        # D34-T3 option (c): the ``system2_*`` counters are excluded from
+        # ``TickReport.deterministic_digest()`` (domain/decision.py), so asynchronous S2 task
+        # completion timing cannot move the digest. They remain report observability and are still
+        # written into the record BEFORE the digest is stamped so the stored values are the ones
+        # the tick observed.
         report = report.model_copy(
             update={
                 "system2_calls": self.system2_calls,
                 "system2_committed": self.system2_committed,
+                "system2_replayed": self.system2_replayed,
                 "system2_rejected": self.system2_rejected,
                 "system2_errors": self.system2_errors,
                 "system2_skipped": self.system2_skipped,
