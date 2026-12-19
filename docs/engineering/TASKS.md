@@ -6,7 +6,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world**; **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per the binding A15 void condition (`merge nothing`); full records in `archive/TASKS-HISTORY.md`. Optional post-submission extension: **X1**. **Active gate: D27 — runtime: fast benchmark and test harness.** **D27 round labels:** `D27-R1`, `D27-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
-Gate: D27 (merged)
+Gate: cleanup-D27
 Worktree: .worktrees/chore-d27
 Branch: chore/d27
 Contract root: main (this file and BACKLOG.md)
