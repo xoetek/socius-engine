@@ -478,6 +478,11 @@ and if the proxy terminates TLS instead of passing `CONNECT` through, `httpx` wi
 
 Only the **architect** merges and pushes, after the auditor has issued PASS **and** the human has
 explicitly approved. The auditor’s PASS is not a merge command. The implementer never merges `main`.
+If the Linux/architect sandbox has no GitHub credential helper (`could not read Username for
+'https://github.com'`), push with the host Windows git binary from WSL
+(`"/mnt/c/Program Files/Git/cmd/git.exe" push origin main`): it uses the Windows credential manager.
+Never paste or commit tokens; do not force-push.
+
 Immediately before merging, the architect asks the human explicitly and, only after a clear yes,
 records that approval bound to the active gate, branch and exact current HEAD:
 
