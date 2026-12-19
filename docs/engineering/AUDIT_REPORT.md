@@ -1,12 +1,12 @@
 # AUDIT_REPORT
 
 Gate: D32
-Commit: 020ea4babca43330d63fd334f5c6985b723c18eb
-Verdict: FAIL
-Ready for merge: no
+Commit: 3cf780eed04ed0af6cb33e5c2b4ea5592fa15d1a
+Verdict: PASS
+Ready for merge: yes
 Waiver: none
 
-> Round 60 — independent audit of **D32** on `feature/d32-a8-remediation` (D31 A8 remediation:
+> Round 61 — independent audit of **D32** on `feature/d32-a8-remediation` (D31 A8 remediation:
 > Windows `workflow-scripts` green, plus TD-025). Contract read from `main`
 > (`docs/engineering/TASKS.md`, `Gate: D32`, `Worktree: .worktrees/d32-a8-remediation`,
 > `Branch: feature/d32-a8-remediation`), resolved with
@@ -23,12 +23,12 @@ Waiver: none
 |---|---|
 | Worktree | `.worktrees/d32-a8-remediation` (matches `TASKS.md`; resolved by `gate-root.sh --status`) |
 | Branch | `feature/d32-a8-remediation` (matches `TASKS.md`) |
-| Audited commit (branch HEAD) | `020ea4babca43330d63fd334f5c6985b723c18eb` |
-| Contract commit (`main`) | `c4e32035a10e92639924192715a0d6d0ac5a7cbe` |
-| Merge base | `5d399ed2f6a64f592281af33fb39d6b3395a6777` |
-| Branch contains `main` | **no** — `main` advanced by one contract-only commit after the implementer commit |
-| Worktree state | `Clean: yes` (git status empty; `docs/engineering/TASKS.md` is `S` skip-worktree in the index) |
+| Audited commit (branch HEAD) | `3cf780eed04ed0af6cb33e5c2b4ea5592fa15d1a` |
+| Contract commit (`main`) | `7e66383` — includes the D32 second scope-violation triage + D33 queue |
+| Merge base / containment | branch HEAD contains `main` (`git merge-base --is-ancestor main HEAD` → rc=0) |
+| Worktree state | `Clean: yes`; `docs/engineering/TASKS.md` is `H` (no skip-worktree), disk blob == `HEAD:…` == `main:…` (`a18df2c…`) |
 | Contract header | `Gate: D32`, `Lifecycle: implementing` (advisory), `Baseline: none` |
+| Prior gate blocker | Round 60 FAIL (worktree lacked `main`) is resolved by merge `3cf780e` |
 | Waiver | none |
 
 ```text
@@ -37,53 +37,31 @@ Gate: D32
 Lifecycle: implementing
 Branch: feature/d32-a8-remediation
 Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d32-a8-remediation
-HEAD: 020ea4b
-Contains main: no
+HEAD: 3cf780e
+Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
 Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d32-a8-remediation (...)
-```
 
-```text
 $ automation/workflow/gate-root.sh --require-clean --require-main; echo rc=$?
-gate-root: /Users/marcinnisio/Repos/socius-engine/.worktrees/d32-a8-remediation does not contain current main
-gate-root: run: git -C /Users/marcinnisio/Repos/socius-engine/.worktrees/d32-a8-remediation merge main
-rc=2
+/Users/marcinnisio/Repos/socius-engine/.worktrees/d32-a8-remediation
+rc=0
 
 $ git merge-base --is-ancestor main HEAD; echo rc=$?
-rc=1
+rc=0
 
-$ git log --oneline 5d399ed..main
-c4e3203 gate: D32 scope-violation triage — TD-019 false positive (main-side TASKS.md 5d399ed), resume to audit
-
-$ git show --stat --oneline c4e3203
-c4e3203 gate: D32 scope-violation triage — TD-019 false positive (main-side TASKS.md 5d399ed), resume to audit
- docs/engineering/TASKS.md | 25 +++++++++++++++++++++++++
- 1 file changed, 25 insertions(+)
+$ git ls-files -v docs/engineering/TASKS.md
+H docs/engineering/TASKS.md
+$ git rev-parse HEAD:docs/engineering/TASKS.md main:docs/engineering/TASKS.md
+a18df2c7e79424c47c59741a6ab30f3afa064523
+a18df2c7e79424c47c59741a6ab30f3afa064523
+$ git hash-object docs/engineering/TASKS.md
+a18df2c7e79424c47c59741a6ab30f3afa064523
 ```
 
-**Blocker: the audited worktree does not contain current `main`.** `WORKFLOW.md` §“Worktree lifecycle
-and approvals” requires the auditor’s worktree to be clean **and to contain `main`**, and states that a
-main-behind worktree is a FAIL the auditor must not repair; the auditor prompt repeats “If the
-worktree is missing, dirty or does not contain main, return FAIL rather than testing an unrelated
-tree.” The auditor cannot merge. The branch is based on `5d399ed` (the contract commit with the
-owner-pasted Windows CI failure); `main` then committed the architect’s `c4e3203` triage note to
-`docs/engineering/TASKS.md` without the branch being resynced, so `c4e3203` is not an ancestor of
-`020ea4b`. The triage note itself records `git merge-base --is-ancestor main HEAD # rc=0`, which was
-true against `5d399ed` before the note itself was committed to `main`.
-
-The delta is docs-only and in the workflow-tolerated set (`docs/engineering/TASKS.md`), so this is an
-audit-precondition blocker, not a code or merge-safety finding. Everything below was still executed and
-verified on the audited bytes, so the remediation is a `main` sync plus re-audit, not a redesign.
-
-Two worktree observations (not implementer edits): `git diff main...HEAD --name-status` and
-`git diff 5d399ed..HEAD --name-status` both show only the three in-scope files; the reverse appearing
-for `docs/engineering/TASKS.md` in `git diff main..HEAD` is solely the missing `c4e3203` note. The
-worktree’s on-disk `docs/engineering/TASKS.md` is the pre-`5d399ed` blob (protected by index
-skip-worktree, `git ls-files -v` → `S docs/engineering/TASKS.md`, so `git status` is clean while
-`git hash-object` differs from `HEAD:docs/engineering/TASKS.md`); the contract was therefore read from
-`main` per `gate-root.sh`, and the implementer/architect should reconcile that protected copy when
-syncing `main`.
+`git diff main..HEAD -- docs/engineering/TASKS.md` is empty; `docs/engineering/TECH_DEBT.md`,
+`docs/engineering/BACKLOG.md`, `README.md`, `.github/workflows/ci.yml`, `Makefile`, `src/**`,
+`tests/**`, `benchmarks/**`, `world/**` and `docs/thesis/**` are untouched by the branch.
 
 ---
 
@@ -91,76 +69,72 @@ syncing `main`.
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| **A1 — Windows failure diagnosed from real log** | **PASS** | Contract in `main` `docs/engineering/TASKS.md:33-39` records the owner-pasted Windows CI excerpt from run `50521434284` job `155887461985` step 8: `FAIL  D31 allowUnixSockets override missing or not resolved`. `docs/engineering/AUDIT_ANSWERS.md` D32-R1 §A1 quotes the same output and identifies the pre-fix `p.endsWith("/d31-extra.sock")` failure on `C:\...` paths; no second failure was found in the same block or in unchanged `automation/tests/test-sandbox.ts`. Independently reproduced the old-predicate failure with node: `windows_raw= false`. |
-| **A2 — `test-workflow.sh` separator-portable** | **PASS** | `automation/tests/test-workflow.sh:223` defines `norm = (p) => p.replace(/\\/g, "/")`; `:226-228` replaces the two `endsWith` socket checks with `norm(p).endsWith(...)` and normalizes the absolute-path check to `norm(p).startsWith("/") || /^[A-Za-z]:\//.test(norm(p))` (preserves fail-closed absolute requirement; no assertion weakened). `:300-309` adds an unconditional node-only predicate check covering `/tmp/x.sock`, `C:\tmp\x.sock`, and rejecting `/tmp/xy.sock` and `/tmp/x.sock.bak`. It runs on every OS, outside any platform branch. The remaining `endsWith("` hits are `:226/:227`, `:236` (inside the `uname -s == Darwin` branch at `:230-238`, so Windows never executes it — explicitly safe and unchanged), and the new normalized `:367`. No block skipped on Windows; `.github/workflows/ci.yml` unchanged, no CI step removed. `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.` including `PASS  D32 socket suffix predicate portable across POSIX and Windows paths`. Independent node output: `posix_norm= true`, `windows_norm= true`, `nonmatch_norm= false`, `windows_raw= false`. |
-| **A3 — TD-025 closed (`unix://` strip)** | **PASS** | `automation/workflow/sandbox-config.mjs:106-112` trims, returns on empty, strips an optional leading `unix://`, returns if empty, then calls `expandUnixSocketPath(trimmed)` — matching `automation/workflow/prepare-worktree-sandbox.py:203-212`. `automation/tests/test-workflow.sh:358-369` runs `sandbox-config.mjs` with plain `$tmp/d32-cfg.sock` and `unix://$tmp/d32-cfg.sock` (same `DOCKER_SOCKET`), parses both outputs with node, asserts identical `allowUnixSockets` arrays, no entry containing `unix:`, and normalized suffix `/d32-cfg.sock`. Test name: `PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path`. `docs/engineering/TECH_DEBT.md` is absent from the branch diff (next cleanup marks TD-025 done). |
-| **A4 — Mechanical gate** | **PASS** | Run from this worktree at `020ea4b`: `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.` (all PASS lines); `node automation/tests/test-prompt-consistency.mjs` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)`; `bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` → `bash -n OK`; `node --check automation/workflow/sandbox-config.mjs` → `node --check OK`; `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `166 files already formatted`; `.venv/bin/mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` → `Success: no issues found in 47 source files`. pytest `tests/unit tests/contract tests/e2e` → `1 failed, 350 passed`; sole failure `test_tracked_table_is_reproducible_and_labels_indistinguishable` is the pre-existing D25 generator-string mismatch (`bench/measurement_v2.py` vs `benchmarks/harness/measurement_v2.py`), identical on `main` because D32 changes no source/tests/benchmarks (recorded in rounds 58–59). `make audit UV_CACHE_DIR=/tmp/d32-audit-uv` and `python3 tools/audit_repo.py` → `audit: 0 fail, 1 warn, 8 info`; the DOCX WARN is the documented checkout-mtime artefact (on `main`: `0 fail, 0 warn, 8 info`); both bench rows `INFO ... only docs/artefacts changed since` (stamps valid, no re-stamp). Bare `make audit` fails in this sandbox only on the read-only `.runtime/cache` (`Could not acquire lock ... Operation not permitted`), an environment workaround identical to earlier audits. Docker-dependent `tests/integration tests/concurrency` → `1 passed, 51 errors` (`PermissionError: [Errno 1] Operation not permitted` from testcontainers mapped ports inside the outer Seatbelt), environment-limited not a code failure; `shellcheck` is not installed locally and the CI job is unchanged. |
-| **A5 — Scope** | **PASS** | `git diff main...HEAD --name-status` (and `git diff 5d399ed..HEAD --name-status`) = `M automation/tests/test-workflow.sh`, `M automation/workflow/sandbox-config.mjs`, `M docs/engineering/AUDIT_ANSWERS.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_REPORT.md`, CI or Makefile change; no CI step removed; no warning/shellcheck/ruff/mypy weakening; no out-of-scope parked work. `git diff --check main...HEAD` clean (rc=0). |
-| **A6 — Post-merge CI 10/10** | **NOT YET VERIFIABLE** | Requires the architect’s merge push and GitHub Actions run record on `main`; the branch leaves the 10-job workflow intact. It cannot close before merge and is not the basis of this FAIL. |
+| **A1 — Windows failure diagnosed from real log** | **PASS** | Contract `docs/engineering/TASKS.md` §D32 ("Confirmed cause") records the owner-pasted excerpt from run `50521434284`, job `155887461985`, step 8 `bash automation/tests/test-workflow.sh`: `FAIL  D31 allowUnixSockets override missing or not resolved`. `docs/engineering/AUDIT_ANSWERS.md` D32-R1 §A1 quotes that output and traces it to the pre-fix `p.endsWith("/d31-extra.sock")`/`p.endsWith("/d31-other.sock")` assertions against `os.path.realpath()` paths (`C:\…\d31-extra.sock`) in `automation/workflow/prepare-worktree-sandbox.py:unix_sockets()`. Independently reproduced the old predicate's Windows failure (`old_windows= false` vs `old_posix= true`); no second failure was found in the same block or in unchanged `automation/tests/test-sandbox.ts`. |
+| **A2 — `test-workflow.sh` separator-portable** | **PASS** | `automation/tests/test-workflow.sh:223` adds `norm = (p) => p.replace(/\\/g, "/")`; `:226-228` checks `norm(p).endsWith("/d31-extra.sock")`, `norm(p).endsWith("/d31-other.sock")`, and `norm(p).startsWith("/") || /^[A-Za-z]:\//.test(norm(p))` (absolute-path requirement preserved; no assertion weakened). `:300-309` is an unconditional node-only predicate check (outside every OS branch) covering `/tmp/x.sock`, `C:\tmp\x.sock`, and rejecting `/tmp/xy.sock` and `/tmp/x.sock.bak`. `grep -n 'endsWith("' automation/tests/test-workflow.sh` hits `:226`, `:227`, `:236` and `:367`; `:236` is inside the `if [[ "$(uname -s)" == "Darwin" ]]; then` branch at `:230-238`, so Windows never executes it — explicitly safe and unchanged. No block is skipped on Windows; `.github/workflows/ci.yml` is unchanged and no CI step was removed. Independent node output: `posix= true`, `windows= true`, `reject_xy= false`, `reject_bak= false`, `old_windows= false`. `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.` including `PASS  D32 socket suffix predicate portable across POSIX and Windows paths` and `PASS  D31: macOS default Docker socket, overrides, Windows/WSL2 defaults and unix:// preflight`. |
+| **A3 — TD-025 closed (`unix://` strip)** | **PASS** | `automation/workflow/sandbox-config.mjs:104-114` `add(value)` now trims, skips empty, strips a leading `unix://` at `:109`, re-checks empty, then resolves via `expandUnixSocketPath()`, matching `prepare-worktree-sandbox.py:203-212` and the existing `resolveDockerSocket` strip at `sandbox-config.mjs:84`. `automation/tests/test-workflow.sh:358-369` runs `sandbox-config.mjs` with plain `$tmp/d32-cfg.sock` and `unix://$tmp/d32-cfg.sock`, asserts identical `allowUnixSockets` arrays, no entry containing `unix:`, and normalized suffix `/d32-cfg.sock`; test name `PASS  D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path`. Independent regression comparison on the same env: new plain/unix both `["/tmp/d32-ind.…/x.sock","/tmp/d32-ind.…/docker.sock"]` (`equal= true`, `has_unix= false`); pre-fix (`main:automation/workflow/sandbox-config.mjs`) produced `old_equal= false` with a bogus cwd-relative `…/unix:/tmp/…/x.sock`. `docs/engineering/TECH_DEBT.md` is untouched by this gate (TD-025 remains for the next cleanup to mark done). |
+| **A4 — Mechanical gate** | **PASS** | From this worktree at `3cf780e`: `bash automation/tests/test-workflow.sh` → all PASS, `All workflow script tests passed.` (rc=0); `node automation/tests/test-prompt-consistency.mjs` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)`; `bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` → rc=0; `node --check automation/workflow/sandbox-config.mjs` → rc=0; `make lint UV_CACHE_DIR=/tmp/d32-lint-uv` → `All checks passed!` + `166 files already formatted`; `make typecheck UV_CACHE_DIR=/tmp/d32-type-uv` → `Success: no issues found in 47 source files`; pytest `tests/unit tests/contract tests/e2e` → `1 failed, 350 passed`; with the one known failure deselected → `350 passed, 1 deselected`. The sole failure `test_tracked_table_is_reproducible_and_labels_indistinguishable` is the pre-existing D25 generator-string mismatch (`bench/measurement_v2.py` vs `benchmarks/harness/measurement_v2.py`), independently reproduced identically on `main` `7e66383`; D32 changes no `src/tests/benchmarks`. `make audit UV_CACHE_DIR=/tmp/d32-audit-uv` and `python3 tools/audit_repo.py` → `audit: 0 fail, 1 warn, 8 info`; the DOCX WARN is the documented checkout-mtime artefact (`main` gives `0 fail, 0 warn, 8 info`), both bench rows remain valid (`only docs/artefacts changed since`). Bare `make audit`/`make lint`/`make typecheck` fail in this sandbox only on the read-only `.runtime/cache` (`Could not acquire lock … Operation not permitted`), an environment workaround identical to earlier audits. `shellcheck` is not installed locally and `tsx`/`node_modules` are absent offline; neither file touched by D32 is a shellcheck/TS target, and the unchanged CI `shellcheck` and `workflow-scripts` jobs remain authoritative. Docker daemon socket is present, but D32 changes no Python/testcontainers code and the nested-seatbelt limitation of `tests/integration tests/concurrency` is unchanged from prior rounds. `git diff --check main...HEAD` → rc=0. |
+| **A5 — Scope** | **PASS** | `git diff --name-status main...HEAD` = `M automation/tests/test-workflow.sh`, `M automation/workflow/sandbox-config.mjs`, `M docs/engineering/AUDIT_ANSWERS.md`, `M docs/engineering/AUDIT_REPORT.md` (the last is the auditor's Round-60 report commit already on the branch). Since `main`'s merge commits, the real implementer delta is exactly the first three files. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `docs/thesis/**`, DOCX, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, CI or Makefile change; no CI step removed; no warning/shellcheck/ruff/mypy weakening; no parked D30/D33 work implemented early; benchmark stamps remain valid without a re-stamp. `git diff --check main...HEAD` clean. |
+| **A6 — Post-merge CI 10/10** | **HANDOFF (architect)** | Cannot be produced before merge; requires the architect's merge push and a recorded GitHub Actions run on `main` showing all 10 jobs green, including `workflow-scripts (windows-latest)`. The branch leaves the 10-job workflow intact. |
+| **D32-R2 evidence/round labels** | **PASS** | `AUDIT_ANSWERS.md` uses `D32-R1` / `D32-R2`, status `READY_FOR_AUDIT`; latest entry records the `main` sync (`87816ee`) and re-verification on `6d3e345`; the follow-up merge `3cf780e` brings `main` `7e66383` (docs-only triage + D33 queue) without changing the in-scope files. |
 
 ---
 
-## 3. Commands run (in `.worktrees/d32-a8-remediation` at `020ea4b`)
+## 3. Commands run (in `.worktrees/d32-a8-remediation` at `3cf780e`)
 
 | Command | Output |
 |---|---|
-| `automation/workflow/gate-root.sh --status` | `Gate: D32`, `Branch: feature/d32-a8-remediation`, `HEAD: 020ea4b`, `Contains main: no`, `Clean: yes` |
-| `automation/workflow/gate-root.sh --require-clean --require-main` | `does not contain current main`, exit `2` |
-| `git merge-base --is-ancestor main HEAD` | exit `1` |
-| `git diff main...HEAD --name-status` | `M automation/tests/test-workflow.sh`, `M automation/workflow/sandbox-config.mjs`, `M docs/engineering/AUDIT_ANSWERS.md` |
-| `bash automation/tests/test-workflow.sh` | `All workflow script tests passed.` (including both D32 PASS lines) |
+| `automation/workflow/gate-root.sh --status` | `Gate: D32`, `Branch: feature/d32-a8-remediation`, `HEAD: 3cf780e`, `Contains main: yes`, `Clean: yes` |
+| `automation/workflow/gate-root.sh --require-clean --require-main` | worktree path, exit `0` |
+| `git merge-base --is-ancestor main HEAD` | exit `0` |
+| `git diff --name-status main...HEAD` | `M automation/tests/test-workflow.sh`, `M automation/workflow/sandbox-config.mjs`, `M docs/engineering/AUDIT_ANSWERS.md`, `M docs/engineering/AUDIT_REPORT.md` |
+| `git diff main..HEAD -- docs/engineering/TASKS.md` | empty |
+| `bash automation/tests/test-workflow.sh` | `All workflow script tests passed.` (all PASS; D32 predicate, D32/TD-025, D31 suite included) |
 | `node automation/tests/test-prompt-consistency.mjs` | `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` |
-| `bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` | `bash -n OK` (exit `0`) |
-| `node --check automation/workflow/sandbox-config.mjs` | `node --check OK` (exit `0`) |
-| `.venv/bin/ruff check .` / `ruff format --check .` | `All checks passed!` / `166 files already formatted` |
-| `.venv/bin/mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}` | `Success: no issues found in 47 source files` |
+| `bash -n automation/workflow/*.sh automation/runtime/*.sh automation/tests/*.sh` | exit `0` |
+| `node --check automation/workflow/sandbox-config.mjs` | exit `0` |
+| `make lint UV_CACHE_DIR=/tmp/d32-lint-uv` | `All checks passed!` / `166 files already formatted` |
+| `make typecheck UV_CACHE_DIR=/tmp/d32-type-uv` | `Success: no issues found in 47 source files` |
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1 failed, 350 passed` — sole pre-existing D25 generator-string failure |
-| `make audit UV_CACHE_DIR=/tmp/d32-audit-uv` | `audit: 0 fail, 1 warn, 8 info` (DOCX checkout-mtime WARN only; stamps valid) |
-| `python3 tools/audit_repo.py` (also on `main`) | worktree `0 fail, 1 warn, 8 info`; `main` `0 fail, 0 warn, 8 info` |
-| `DOCKER_HOST=unix://$HOME/.docker/run/docker.sock .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider` | `1 passed, 51 errors` — outer-Seatbelt `PermissionError` on testcontainers mapped ports (environment) |
+| same with `-k 'not test_tracked_table_is_reproducible_and_labels_indistinguishable'` | `350 passed, 1 deselected` |
+| `make audit UV_CACHE_DIR=/tmp/d32-audit-uv` / `python3 tools/audit_repo.py` | `audit: 0 fail, 1 warn, 8 info` (DOCX checkout-mtime WARN only; bench stamps valid) |
+| `python3 tools/audit_repo.py` on `main` `7e66383` | `audit: 0 fail, 0 warn, 8 info` |
+| `main` pytest of the sole failing unit test | same AssertionError (`bench/measurement_v2.py` vs `benchmarks/harness/measurement_v2.py`) |
+| independent node predicate | `posix= true`, `windows= true`, `reject_xy= false`, `reject_bak= false`, `old_windows= false`, `old_posix= true` |
+| independent sandbox-config plain vs `unix://` | new `equal= true has_unix= false`; pre-fix `old_equal= false` (bogus `unix:` path) |
 | `git diff --check main...HEAD` | empty, exit `0` |
 
 ---
 
 ## 4. Blockers
 
-1. **Worktree does not contain current `main`.** `main` is at `c4e3203` (one docs-only commit adding
-   `docs/engineering/TASKS.md` §“D32 scope-violation triage”); branch HEAD `020ea4b` is based on
-   `5d399ed` and `git merge-base --is-ancestor main HEAD` exits 1. `gate-root.sh --require-clean
-   --require-main` exits 2. Per `WORKFLOW.md` and the auditor contract this is a FAIL; the auditor must
-   not merge or repair the worktree.
+None for the audited code and scope. Two environment-only notes, not findings:
 
-No requirement A1–A5 failed on the audited bytes.
+- bare `make audit/lint/typecheck` fail on the read-only `.runtime/cache` inside the role sandbox;
+  rerunning with a writable `UV_CACHE_DIR` gives the results above (`make audit` 0 fail).
+- `shellcheck` and `tsx`/`node_modules` are unavailable locally; CI `shellcheck` and
+  `workflow-scripts` jobs are unchanged and remain the verifier.
+
+The Round-60 blocker (worktree did not contain `main`) is resolved: `main` `7e66383` is an ancestor
+of `3cf780e`, the on-disk `TASKS.md` matches `main`, and the tree is clean.
 
 ---
 
 ## 5. Required remediation for this gate
 
-1. Sync current `main` (`c4e3203`, docs-only `docs/engineering/TASKS.md` triage note) into
-   `feature/d32-a8-remediation` so `git merge-base --is-ancestor main HEAD` exits 0 and
-   `automation/workflow/gate-root.sh --require-clean --require-main` succeeds. Ensure the
-   implementer-protected `docs/engineering/TASKS.md` copy is reconciled cleanly (it is currently
-   skip-worktree with the pre-`5d399ed` blob on disk).
-2. Re-run the mechanical gate from the synced worktree (at minimum `bash
-   automation/tests/test-workflow.sh`, prompt consistency, `bash -n`, `node --check`, ruff, strict
-   mypy, pytest unit/contract/e2e, `make audit`) and record the synced HEAD in `AUDIT_ANSWERS.md` if a
-   new implementer commit is made.
-3. Re-audit D32. No code/test change to the D32 fix is required from this round; after merge, the
-   architect still records the post-merge 10/10 CI run for A6.
-
-Do not update the README status row until a passing gate.
+None. After merge, the architect records the post-merge GitHub Actions run on `main` for A6
+(all 10 jobs green, including `workflow-scripts` on ubuntu/macos/**windows**); any red job is a
+remediation, not a pass. Do not update the README status row until a passing gate.
 
 ---
 
 ## 6. Verdict
 
-**FAIL.** The audited worktree is the correct `feature/d32-a8-remediation` branch and is clean, and
-the substantive D32 work passed independent verification: A1 (owner-pasted Windows failure matches and
-is fixed), A2 (separator-portable socket assertions plus unconditional POSIX/Windows predicate check,
-Darwin-only `:236` confirmed safe, no assertion weakened/skip/CI step removed), A3 (TD-025 `unix://`
-normalization with parity test, `TECH_DEBT.md` untouched), A4 (workflow suite, prompt consistency,
-syntax checks, ruff, strict mypy, `make audit` 0 fail with only documented DOCX WARN; sole pytest
-failure pre-existing D25; Docker suites environment-blocked), and A5 (scope only the three allowed
-files). The single blocker is the audit precondition: `main` advanced to `c4e3203` after the branch
-base and the worktree does not contain `main` (`Contains main: no`, `--require-clean --require-main`
-exit 2). Ready for merge: **no** — sync `main` and re-audit.
+**PASS.** A1–A5 independently verified on the synced, clean worktree at `3cf780e`: the quoted
+Windows failure is diagnosed as the non-separator-portable suffix assertions; `test-workflow.sh`
+now normalizes separators, adds an unconditional POSIX/Windows predicate check, keeps the
+Darwin-only `:236` check safely scoped and does not skip or remove anything; TD-025 is fixed in
+`sandbox-config.mjs:104-114` with a parity assertion and `TECH_DEBT.md` untouched; the mechanical
+gate passes locally (documented checkout DOCX WARN and pre-existing D25 unit failure on `main`
+aside), and scope is exactly the two allowed automation files plus evidence. Ready for merge:
+**yes** — architect may request approval; A6 (post-merge CI 10/10) remains the architect's merge
+record.
