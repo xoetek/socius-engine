@@ -2,12 +2,13 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D34 — System 2
-reflection identity and honest commit** (promoted 2026-12-19; first gate of the slide-truth roadmap
-below). **D30** (D23 agency capability) merged `65791a0` (Round 67 PASS) and **cleanup-D30** merged
-`182d207` (Round 68 PASS, docs-only, benchmark-neutral); post-merge CI run `50533279616` was 10/10
-green on `aac3206`; both are archived in `archive/TASKS-HISTORY.md`. **D27–D29, D31–D33** and their
-cleanups are closed and archived. **D23** (settleable debt) closed on Round 51 as an honestly
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md): **no active gate**. **D34**
+(System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS) and **cleanup-D34**
+merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate). **D30** (D23 agency
+capability) merged `65791a0` (Round 67 PASS) and **cleanup-D30** merged `182d207` (Round 68 PASS,
+docs-only, benchmark-neutral); post-merge CI run `50533279616` was 10/10 green on `aac3206`; both are
+archived in `archive/TASKS-HISTORY.md`. **D27–D29, D31–D33** and their cleanups are closed and
+archived. **D23** (settleable debt) closed on Round 51 as an honestly
 reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence remain on
 `feature/d23-settleable-debt`, and D30 shipped the capability without the D23 measurement claim.
 **D16** (Round 44, `99ef2b2`), **D20** (Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`), **D25**
@@ -1358,6 +1359,59 @@ is never rebuilt by folding events. **Recommended resolution is a slide wording 
 zdarzeń + deterministyczny replay"), which needs no code. Promoting D40 (rebuild-from-events,
 event-sourced projections) is a major architectural change and must not happen without an explicit
 owner decision preferring code over wording.
+
+### D41 — Decision-contract robustness: fix the measured degradation classes (proposed 2026-12-19, owner request; NOT in the slide-truth roadmap order)
+
+**Evidence (probe trace, 2026-12-19, `/tmp/d23-probe/demo-42/trace.jsonl`, 80 ticks, real
+`deepseek-flash`, `json_object`, 34 turns, 16 degraded = 47 %).** Degraded-turn fallbacks:
+`E_SCHEMA_MISSING_FIELD` 5, `E_UNKNOWN_ACTION` 5, `E_SCHEMA_ENUM` (`tone`) 4, `E_EMPTY_RESPONSE` 2.
+Rejection details across those turns: `Field required [action.SPEAK_TO.dialogue]` ×10,
+`[action.SPEAK_TO.target_agent_id]` ×6, `[action.INTERACT_WITH.target_object_id]` ×3;
+`E_UNKNOWN_ACTION` = `unknown action type None [/action/type]` ×10; enum = tone outside
+`neutral|warm|cold|hostile|pleading` ×6. Dropped-key histogram over the 16 degraded turns:
+`target` 10, `type` 9, `agent` 6, `tick` 6, `content` 6, `action.target` 5, `due_tick` 3, `message` 3,
+`verb` 2, `action.text` 2, `action.SPEAK_TO` 2, `action.utterance` 1, `action.target_id` 1, `text` 1 —
+the model writes alias keys and single-key nested action wrappers, **not a different intent**.
+The older arms (`traces/d20`, `traces/d21`, `traces/demo-42`) show the same `E_UNKNOWN_ACTION` and
+`E_SCHEMA_MISSING_FIELD` classes; the 2026-10-25 D21 pair was clean (0/1 degraded of 22/21 turns).
+
+**Why this is a bounded normaliser fix, not a prompt rewrite.** `_coerce_action_shape`
+(`turn.py:456-503`) already renames wrapper-level keys; `normalise_action_envelope`
+(`turn.py:150-230`) drops unknown keys and hoists `rationale`/`dialogue` both ways. The residual
+classes are inside the typed action and in `tone`. `tone` is not stored in the graph — it only rides
+in the executor's `WorldCommand.payload` (`executor.py:92`) — so an unknown tone is a gratuitous
+degradation source.
+
+**Sketch when promoted (exact contract in `TASKS.md` at promotion):**
+- **T1 alias renaming inside a typed action** (value-preserving, telemetry `aliased_key_histogram`):
+  `target`/`target_id` → the type's target field (`target_agent_id` / `target_object_id` /
+  `target_location_id` / `task_id`); `message`/`text`/`utterance`/`content` inside a `SPEAK_TO`
+  action → `dialogue`. Never overwrite a present canonical key; an ambiguous payload is left for the
+  validator.
+- **T2 unambiguous action-type inference when `type` is absent** (extends `_coerce_action_shape`):
+  derive the type only when **exactly one** action shape matches the present fields — `verb` (+object)
+  ⇒ `INTERACT_WITH`; `dialogue`/aliases + target ⇒ `SPEAK_TO`; `task_id` + `outcome` ⇒
+  `COMPLETE_TASK`; `task_id` ⇒ `BEGIN_TASK`; `target_location_id` ⇒ `MOVE_TO`; empty/`duration_ticks`
+  ⇒ `WAIT`. Two or more matches → do not guess (`E_UNKNOWN_ACTION` stays). Telemetry
+  `inferred_type_histogram`.
+- **T3 single-key action wrapper unwrap**: `action: {"SPEAK_TO": {…}}` (or a sibling `action.SPEAK_TO`
+  blob) → lift the inner dict when exactly one key names a known action type; record it.
+- **T4 `tone` tolerance (explicit contract decision)**: accept an unknown tone by coercing to
+  `"neutral"` and counting `tone_unknown` (recommended — `tone` has no graph effect), or widen to a
+  bounded free string; keep the five canonical values in `_structured_hint`. The decision is stated
+  in the gate contract, not left to the implementer.
+- **T5 empty-response handling**: 2 turns (6 % of turns) exhausted D20-T2's single 2×-budget retry.
+  Default: out of scope unless the fresh arm shows it matters; no unbounded retries.
+- **T6 measurement (first provider run since D23)**: a fresh recorded pair on a clean tree
+  (baseline = current `main`, treatment = gate commit, 80 ticks, seed 42, `deepseek-flash`,
+  `dirty=false`, resolved model id recorded, D25 instruments) showing degraded-turn count/rate and
+  the repair-class split down; recorded as a stamped evidence artefact. Mock re-stamp only if the
+  mock benchmark is affected (it emits no degrade).
+- **Boundary:** `orchestrator/turn.py` normalisers + `SpeakTo.tone` handling + new unit tests (plus
+  one integration turn test), recorded arm artefact, `AUDIT_ANSWERS.md`. No prompt rewrite beyond the
+  unchanged hint; no action type added/removed; no domain relaxation beyond the stated `tone`
+  decision; no provider or world change.
+**Prerequisite:** none; independent of the slide-truth roadmap; promote only when no other gate is open.
 
 ---
 
