@@ -111,7 +111,8 @@ if [[ "$require_human_approval" == "1" ]]; then
   fi
 fi
 
-# The auditor must commit the report/README after auditing, so HEAD normally moves.
+# The auditor commits the report and the architect may commit README/contract metadata after
+# auditing, so HEAD normally moves.
 # Accept that only when the post-audit delta is repository metadata, never source/tests/bench.
 if [[ "$actual" != "$commit"* ]]; then
   if ! git merge-base --is-ancestor "$commit" "$actual" 2>/dev/null; then
