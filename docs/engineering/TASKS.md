@@ -11,7 +11,7 @@ Worktree: .worktrees/chore-d27
 Branch: chore/d27
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/chore-d27 (CLEANUP_ANSWERS.md, TECH_DEBT.md; audited feature evidence is on main)
-Lifecycle: cleanup
+Lifecycle: cleanup-audit
 ImplementerWrite: benchmarks/results
 Baseline: none — tooling-only gate; no provider arms and no behaviour/measurement change. The D23 agency branch `feature/d23-settleable-debt` is retained; D28 is queued in `BACKLOG.md`.
 

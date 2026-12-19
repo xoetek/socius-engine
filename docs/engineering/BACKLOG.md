@@ -815,7 +815,7 @@ temperature/sampling experiment (D26).
 
 ## Tooling follow-ups (queued 2026-12-19 at the D27 boundary)
 
-### TD-014 — worktree `.venv` provisioning and the per-platform `uv` cache
+### TD-018 — worktree `.venv` provisioning and the per-platform `uv` cache
 
 **Recorded at the D27 boundary (observed during D27 startup).** Three failure modes in worktree venv
 provisioning:
@@ -836,7 +836,7 @@ once-per-platform `automation/runtime/warm-cache.sh`; make `preflight.sh` probe 
 --offline --dry-run` with an actionable message; document in `WORKFLOW.md` that a `.venv` is never
 copied across worktrees. No standing PyPI allow in the role network policy.
 
-### TD-015 — `check-role-scope.sh` flags main-side contract commits merged into a branch
+### TD-019 — `check-role-scope.sh` flags main-side contract commits merged into a branch
 
 **Recorded at the D27 boundary (observed at the end of the D27 implementer run).** The scope check
 computes the role delta from the pre-run branch head (`base_ref = merge-base(base, HEAD)`). When the
