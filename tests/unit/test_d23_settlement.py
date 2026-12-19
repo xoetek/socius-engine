@@ -279,6 +279,8 @@ def test_a14_decision_contract_fields_are_unchanged():
 
 
 def test_other_verbs_do_not_gain_a_write_path():
+    from socius_engine.domain import ErrorCode, TurnRejected
+
     decision = _decision(MoveTo(type="MOVE_TO", target_location_id="l:rynek", rationale="idę"))
     assert [action.kind for action in to_validated_actions(decision, ctx=_ctx())] == ["move"]
     for verb in ("OPEN", "READ", "USE", "DESTROY"):
@@ -288,8 +290,9 @@ def test_other_verbs_do_not_gain_a_write_path():
             verb=verb,  # type: ignore[arg-type]
             rationale="x",
         )
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(TurnRejected) as excinfo:
             to_validated_actions(_decision(action), ctx=_ctx())
+        assert excinfo.value.code is ErrorCode.E_VERB_UNSUPPORTED
 
 
 def test_the_cypher_literals_match_the_pure_constants():

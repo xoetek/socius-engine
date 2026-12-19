@@ -15,8 +15,18 @@ import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
+from uuid import UUID
 
-from socius_engine.domain import AgentTurnReport, ErrorCode, TickReport
+import pytest
+
+from socius_engine.domain import (
+    AgentDecision,
+    AgentTurnReport,
+    ErrorCode,
+    InteractWith,
+    TickReport,
+    TurnRejected,
+)
 from socius_engine.graph.snapshot import GraphContext, GraphNode
 from socius_engine.inference import InferenceCapabilities, InferenceOutcome
 from socius_engine.orchestrator.turn import TurnRunner, normalise_action_envelope
@@ -101,11 +111,13 @@ class _ScriptedModel:
 
     def __init__(self, script: list[Any]) -> None:
         self._script = list(script)
+        self.messages: list[list[Any]] = []
 
     async def probe(self):
         return InferenceCapabilities(provider="mock", supports_json_schema=True)
 
     async def generate(self, messages, *, max_tokens=None, **_kw):
+        self.messages.append(list(messages))
         item = self._script.pop(0) if self._script else InferenceOutcome(content="{}", attempts=1)
         if isinstance(item, BaseException):
             raise item
@@ -554,3 +566,197 @@ async def test_d41_telemetry_is_recorded_and_digest_neutral():
         _tick(dirty_report).deterministic_digest()
         == _tick(clean_result.report).deterministic_digest()
     )
+
+
+# -- T7: unsupported INTERACT_WITH verbs never abort ---------------------------
+
+
+def _agent_decision(action: object) -> AgentDecision:
+    return AgentDecision(
+        decision_id=UUID("00000000-0000-4000-8000-000000000011"),
+        session_id="s",
+        tick_id=3,
+        agent_id="kael",
+        context_id=UUID(_CONTEXT_ID),
+        action=action,  # type: ignore[arg-type]
+        rationale="r",
+    )
+
+
+def test_unsupported_interact_verbs_rejected_with_pointer_and_hint():
+    from socius_engine.orchestrator import SemanticValidator
+
+    for verb in ("OPEN", "READ", "USE", "DESTROY"):
+        decision = _agent_decision(
+            InteractWith(
+                type="INTERACT_WITH",
+                target_object_id="i:noz",
+                verb=verb,  # type: ignore[arg-type]
+                rationale="r",
+            )
+        )
+        result = SemanticValidator().validate(decision, _ctx(), agent_id="kael")
+        assert result.ok is False, verb
+        assert result.report is not None, verb
+        assert result.report.code is ErrorCode.E_VERB_UNSUPPORTED, verb
+        assert result.report.json_pointer == "/action/verb", verb
+        assert "TAKE" in result.report.repair_hint, verb
+        assert "GIVE" in result.report.repair_hint, verb
+
+
+def test_supported_interact_verbs_pass_semantic_validation():
+    from socius_engine.orchestrator import SemanticValidator
+
+    for verb in ("TAKE", "GIVE"):
+        decision = _agent_decision(
+            InteractWith(
+                type="INTERACT_WITH",
+                target_object_id="i:noz",
+                verb=verb,  # type: ignore[arg-type]
+                rationale="r",
+            )
+        )
+        result = SemanticValidator().validate(decision, _ctx(), agent_id="kael")
+        assert result.ok is True, verb
+
+
+def test_to_validated_actions_unsupported_verb_raises_turn_rejected():
+    from socius_engine.orchestrator import to_validated_actions
+
+    for verb in ("OPEN", "READ", "USE", "DESTROY"):
+        decision = _agent_decision(
+            InteractWith(
+                type="INTERACT_WITH",
+                target_object_id="i:noz",
+                verb=verb,  # type: ignore[arg-type]
+                rationale="r",
+            )
+        )
+        with pytest.raises(TurnRejected) as excinfo:
+            to_validated_actions(decision, ctx=_ctx())
+        assert excinfo.value.code is ErrorCode.E_VERB_UNSUPPORTED, verb
+
+
+async def test_unsupported_verb_repair_returning_take_commits():
+    first = _decision(
+        {
+            "type": "INTERACT_WITH",
+            "target_object_id": "i:noz",
+            "verb": "OPEN",
+            "rationale": "otwieram",
+        }
+    )
+    second = _decision(
+        {
+            "type": "INTERACT_WITH",
+            "target_object_id": "i:noz",
+            "verb": "TAKE",
+            "rationale": "biorę",
+        }
+    )
+    model = _ScriptedModel([first, second])
+    gate = _Gate()
+    result = await _runner(model, gate=gate).run("kael", 3)
+
+    assert result.report.attempts == 2
+    assert result.report.degraded is False
+    assert result.decision is not None
+    assert result.decision.action.type == "INTERACT_WITH"
+    assert result.decision.action.verb == "TAKE"
+    assert gate.calls == 1
+    rejection = result.report.rejected_attempts[0]
+    assert rejection.error_code == ErrorCode.E_VERB_UNSUPPORTED.value
+    assert "/action/verb" in rejection.error_detail
+    repair = model.messages[1][-1]["content"]
+    assert ErrorCode.E_VERB_UNSUPPORTED.value in repair
+    assert "TAKE" in repair and "GIVE" in repair
+
+
+async def test_all_attempts_unsupported_degrade_with_fallback_reason():
+    payload = _decision(
+        {
+            "type": "INTERACT_WITH",
+            "target_object_id": "i:noz",
+            "verb": "DESTROY",
+            "rationale": "niszczę",
+        }
+    )
+    gate = _Gate()
+    result = await _runner(_ScriptedModel(_repeat(payload)), gate=gate).run("kael", 3)
+
+    assert result.decision is None
+    assert result.report.attempts == 3
+    assert result.report.degraded is True
+    assert str(result.report.fallback_reason).split(":", 1)[0] == (
+        ErrorCode.E_VERB_UNSUPPORTED.value
+    )
+    assert gate.calls == 0
+    assert all(
+        attempt.error_code == ErrorCode.E_VERB_UNSUPPORTED.value
+        for attempt in result.report.rejected_attempts
+    )
+
+
+# -- A8: the three normalised classes commit through the turn pipeline ---------
+
+
+async def test_a8_three_normalised_classes_commit_on_attempt_one():
+    cases: tuple[tuple[str, dict[str, Any], str, Any], ...] = (
+        (
+            "alias-only SPEAK_TO",
+            _decision(
+                {
+                    "type": "SPEAK_TO",
+                    "target": "a:barris",
+                    "message": "Oddaj dług.",
+                    "rationale": "mówię",
+                }
+            ),
+            "aliased_key_histogram",
+            {"action.message->dialogue": 1, "action.target->target_agent_id": 1},
+        ),
+        (
+            "typeless INTERACT_WITH",
+            _decision({"target_object_id": "i:noz", "verb": "TAKE", "rationale": "biorę"}),
+            "inferred_type_histogram",
+            {"INTERACT_WITH": 1},
+        ),
+        (
+            "typeless SPEAK_TO",
+            _decision(
+                {
+                    "target_agent_id": "a:barris",
+                    "dialogue": "Oddaj dług.",
+                    "rationale": "mówię",
+                }
+            ),
+            "inferred_type_histogram",
+            {"SPEAK_TO": 1},
+        ),
+        (
+            "invalid tone",
+            _decision(
+                {
+                    "type": "SPEAK_TO",
+                    "target_agent_id": "a:barris",
+                    "dialogue": "Oddaj dług.",
+                    "tone": "sarcastic",
+                    "rationale": "mówię",
+                }
+            ),
+            "tone_unknown",
+            1,
+        ),
+    )
+    for label, payload, counter, expected in cases:
+        gate = _Gate()
+        model = _ScriptedModel([payload])
+        result = await _runner(model, gate=gate).run("kael", 3)
+
+        assert result.report.attempts == 1, label
+        assert result.report.degraded is False, label
+        assert result.report.rejected_attempts == (), label
+        assert result.decision is not None, label
+        assert gate.calls == 1, label
+        assert len(model.messages) == 1, label  # no repair attempt was needed
+        assert getattr(result.report, counter) == expected, label
