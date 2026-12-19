@@ -2,14 +2,15 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md). **No gate is active**: D23
-(settleable debt) closed on Round 51 as an honestly reported negative result and was **not merged**
-(A15 `merge nothing`). **D27** (benchmark and test runtime) is queued below for promotion once the
-human owner confirms its scope. **D16** (Round 44, `99ef2b2`), **D20** (Round 46,
-`a4c1d2a`), **D21** (Round 48, `5e1d837`) and **D25** (Round 49, `1bfdbb6`) are closed; their sections
-below are kept for provenance only. Nothing else here is part of D23. Do not write code, migrations,
-prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one
-into `docs/engineering/TASKS.md` with explicit acceptance tests.
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D27 — runtime: fast
+benchmark and test harness** (promoted 2026-12-19). **D23** (settleable debt) closed on Round 51 as an
+honestly reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence
+remain on `feature/d23-settleable-debt` and **D28** (ship that agency capability) is queued right behind
+D27. **D16** (Round 44, `99ef2b2`), **D20** (Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`),
+**D25** (Round 49, `1bfdbb6`) and **D23** (Round 51, unmerged negative result) are closed; their
+sections below are kept for provenance only. Nothing else here is part of D27. Do not write code,
+migrations, prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect
+promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
@@ -86,7 +87,9 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 | — | ~~**D16** residual repairs~~ | — | narrows | **CLOSED** — accepted Round 44, merged `99ef2b2`; no measured repair-rate improvement. |
 | 1 | **D21-a** repeat-gate recalibration | T1 | narrows | The wired gate is measured **inert**: window 5 ticks vs a 12–14-tick loop period, threshold 0.85 vs observed 0.615–0.746. Cheap, but it needs a policy decision (what may be blocked). |
 | 2 | **D22** dialogue brevity and variety (prompt) | T1 | neutral | One clause could cut both truncation and 6-gram reuse; needs D21's isolation discipline so it does not ride on the same arm. |
-| 3 | ~~**D23** settleable debt (world affordance)~~ | — | extends | **PROMOTED 2026-10-25 — active gate.** D25 confirmed the premise with numbers: `verified_effect_changes = 0 / 4` and `verified_task_closures = 0 / 3` in **all five** arms, with the repetition concentrated in the agent who owes (barris 0.2876 vs kael 0.0366). Absorbs the old **D4** question. |
+| 3 | ~~**D23** settleable debt (world affordance)~~ | — | extends | **CLOSED Round 51 — negative result, not merged** (A15 `merge nothing`): payment channel + settlement tested, fresh arm settled nothing (`0/3`, `0/5`) and repairs regressed (`3` vs `1`, truncated `2` vs `1`). Code retained on `feature/d23-settleable-debt`; **D28** queued to ship the capability. |
+| — | ~~**D27** benchmark/test runtime~~ | — | neutral | **PROMOTED 2026-12-19 — active gate** (`TASKS.md` §D27). Driver notification flood: 49.6 s → 6.0 s one-row bench; full matrix+ablations ~10 min vs ~1.8 h. |
+| — | **D28** ship the D23 agency capability | T1 | extends | **QUEUED right behind D27** (human owner decision 2026-12-19): T1/T2/T3 payment channel + deterministic settlement from `feature/d23-settleable-debt`, plus restore `i:`/`t:` handle normalisation; no new arms; D23's negative result stays recorded. |
 | 4 | **D24** PDF rendering of the thesis | T3 | neutral | **Parked by owner decision 2026-10-25 — not the next gate.** Submission ergonomics, no engine behaviour. Re-open only if a PDF is actually needed (submission/review); the TOC-field and determinism questions make the "quick" shape depend on a 10-minute LibreOffice probe first. |
 | 2 | **D26** temperature × context probe | T1 | neutral | ~120 provider calls, no arm: freezes recorded decision points and resamples per temperature and context variant, to separate sampling lock from memory starvation from unsatisfiable goal. Blocked only on D25-T4 (`--capture-prompts`). |
 | — | **cleanup-D20** (housekeeping) | — | neutral | Not opened at merge time (human decision). The D20 worktree is retained as evidence; see `archive/TASKS-HISTORY.md` D20 merge record. |
@@ -752,8 +755,11 @@ parked, and its results must be read through D25's instruments (per-speaker spli
 
 ## D27 — Benchmark and test runtime: the Neo4j notification flood
 
-**Parked 2026-12-19, human-owner request (D23 benchmark waits were unbearable).** Measured while
-re-stamping D23's mock benchmark matrix. The cost is not the model or the tick logic: it is the Neo4j
+**Promoted 2026-12-19 — see `TASKS.md` §D27 (active).** Human-owner decision: D23 benchmark waits were
+unbearable. The full contract (T1 factory, T2 logger, T3 re-stamp/identical numbers, conditional T4
+session reduction, A1–A8) is in `TASKS.md`; the text below is the original parking evidence.
+
+**Original parking note (2026-12-19).** Measured while re-stamping D23's mock benchmark matrix. The cost is not the model or the tick logic: it is the Neo4j
 driver's per-query notification stream. On the D23 sandbox the identical one-row command
 (`socius bench --scenarios demo --configs graphrag --seeds 1 --horizons 50`) took **49.6 s** as-is and
 **6.0 s** with the workaround (~8×; 50 ticks of `graphrag seed=1`). The 30-row matrix + 40-row ablation
@@ -779,8 +785,31 @@ session reuse) — record it as T3 rather than smuggling it into T1.
 
 **Prerequisites:** none. **Boundary:** driver construction and harness plumbing only; no change to
 metrics, seeds, horizons, world, prompts, inference, provider calls, or any gate verdict; `make audit`
-0 fail. **Open questions:** confirm promotion order (ahead of parked D26) and whether the per-tick
-session/query reduction is wanted inside the same gate if T1 hits the target.
+0 fail. **Confirmed at promotion:** D27 runs ahead of parked D26; conditional T4 (per-tick session/query
+reduction) is allowed only if T1+T2 miss the timing target.
+
+---
+
+## D28 — Ship the D23 agency capability (payment channel + settlement + handle parity) — queued
+
+**Queued 2026-12-19 by human-owner decision, immediately behind D27.** Human owner: D23 added and
+tested the ability that should be implemented anyway — more agency of agents over the simulation —
+independent of D23's negative measured outcome on the prompt arm. D23's own contract closed with A15
+`merge nothing`; the capability therefore ships under its own gate (the auditor noted this needs a
+contract decision, not an auditor override).
+
+**Base / reuse.** `feature/d23-settleable-debt` at `f7b2a19` (code `6a0c2ae` = T1 coin `i_mieszec`,
+T2 settlement predicate + `T10_transfer_item` + `T11_settle_debt` + validator guard, T3 single prompt
+clause; `b74e063` = T3a revert). Reuse the tested code and the existing D23 pair as evidence; no new
+provider arms are required. **Explicit addition:** restore the `i:`/`t:` handle normalisation (T3a) as
+an independent engine-correctness task, because the renderer teaches those prefixes and the payment
+channel rejects its own `i:i_mieszec` without it.
+
+**Acceptance (to write into `TASKS.md` at promotion):** D23 A1–A5 + A14 (handle parity) hold on the
+shipped tree with tests; the single prompt clause is the only prompt change; mechanical gate green;
+D23's negative result remains recorded verbatim; no claim that the model now pays. **Boundary:** no new
+actions/verbs/fields/error codes, no economy expansion, no salience/`DEPENDS_ON` change, no
+temperature/sampling experiment (D26).
 
 ---
 
