@@ -13,9 +13,9 @@ event-driven cleaner, without duplicating the existing state files.
 
 | Role | Agent file | Writes | Never writes |
 |---|---|---|---|
-| **Architect** | `.pi/roles/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only), worktree metadata; merge/push after human approval | source, tests, benchmark artefacts, the DOCX; no force-push/conflict resolution |
-| **Implementer** | `.pi/roles/implementer.md` | feature branch code/tests, `docs/engineering/AUDIT_ANSWERS.md` | `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md` |
-| **Auditor** | `.pi/roles/auditor.md` | `docs/engineering/AUDIT_REPORT.md`, README status row | source, tests, worktrees, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`; **never merges or pushes** |
+| **Architect** | `.pi/roles/architect.md` | `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/WORKFLOW.md`, `docs/engineering/TECH_DEBT.md` (review only), worktree metadata, `README.md` milestone/status row (housekeeping with the gate's merge record); merge/push after human approval | source, tests, benchmark artefacts, the DOCX; no force-push/conflict resolution |
+| **Implementer** | `.pi/roles/implementer.md` | feature branch code/tests, `docs/engineering/AUDIT_ANSWERS.md` | `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/BACKLOG.md`, `README.md` |
+| **Auditor** | `.pi/roles/auditor.md` | `docs/engineering/AUDIT_REPORT.md` | source, tests, worktrees, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `README.md`; **never merges or pushes** |
 | **Cleaner** | `.pi/roles/cleaner.md` | `docs/engineering/TECH_DEBT.md`, chore worktree code/tests | generated docs/benchmarks, `docs/engineering/TASKS.md`, `docs/engineering/AUDIT_REPORT.md`; no merge/push |
 
 The human owner is the final authority. The architect agent is a planning assistant with read access
@@ -148,15 +148,18 @@ local-sandbox (`bubblewrap`), so detached children are killed with its PID names
 exits and child roles would inherit the sandbox's masked `auth.json`. The same supervisor CLI remains
 available directly from a host shell for debugging.
 
-State lives under `.runtime/gate-loop/<gate>/` (`status.json`, `events.jsonl`, `loop.log`).
-`.pi/extensions/gate-watch.ts` is active in the architect session (`PI_ROLE=architect` or
-`PI_GATE_WATCH=1`): it shows live progress in the status bar and injects a message/wakes the architect
-only on actionable events (`approval_needed`, `audit_verdict`, `blocked`, `cleanup_result`, `failed`,
-`max_rounds`, `max_steps`, `merge_ready`, `scope_violation`). Ordinary progress is intentionally quiet.
-`gate-loop.sh` remains available for manual debugging but blocks the current turn; normal work uses
-`gate_control`. When the loop pauses at `awaiting-approval`, the architect answers the queue and calls
-`gate_control(action="resume")`; at `merge-ready` it asks the human for explicit merge approval and never
-merges/pushes itself.
+State lives under `.runtime/gate-loop/<gate>-<feature|cleanup>/` (`status.json`, `events.jsonl`,
+`loop.log`) so feature and cleanup runs never share files; the legacy `<gate>` path is kept as a
+best-effort alias to the active phase for `gate-watch`. Before every role step the conductor merges
+`main` into the recorded worktree when it is behind (`main_sync` event); a dirty worktree or a
+conflict stops the loop `blocked` with the git output. `.pi/extensions/gate-watch.ts` is active in the
+architect session (`PI_ROLE=architect` or `PI_GATE_WATCH=1`): it shows live progress in the status bar
+and injects a message/wakes the architect only on actionable events (`approval_needed`, `audit_verdict`,
+`blocked`, `cleanup_result`, `failed`, `max_rounds`, `max_steps`, `merge_ready`, `scope_violation`).
+Ordinary progress is intentionally quiet. `gate-loop.sh` remains available for manual debugging but
+blocks the current turn; normal work uses `gate_control`. When the loop pauses at `awaiting-approval`,
+the architect answers the queue and calls `gate_control(action="resume")`; at `merge-ready` it asks the
+human for explicit merge approval and never merges/pushes itself.
 
 ### Approval queue and decision classes
 
@@ -251,7 +254,7 @@ These are the canonical state files. Do not create parallel `TODO.md`, `NOTES.md
 | `docs/engineering/CLEANUP_ANSWERS.md` | Cleaner | Cleanup scope, TD mapping, tests, commit SHA |
 | `docs/engineering/AUDIT_REPORT.md` | Auditor | PASS/FAIL verdicts, evidence, remediation for the current gate |
 | `docs/engineering/TECH_DEBT.md` | Cleaner | Dead code, structural smells, cleanup candidates |
-| `README.md` status rows | Auditor | Only after a gate passes |
+| `README.md` milestone/status row | Architect | Owned by the architect; written in housekeeping with the gate's merge record |
 
 The implementer reads `TASKS.md` and must not edit it. If a requirement is wrong or impossible,
 say so in `docs/engineering/AUDIT_ANSWERS.md`; the architect reconciles. The auditor never creates new feature
@@ -422,6 +425,14 @@ uncommitted state files, recorded worktree, whether the
 worktree contains `main`, whether its `.pi`/`.vscode`/`automation` match `main`, and `make audit`. With
 `--autonomy` it also enforces the headless workflow prerequisites (node, complete extension files, no
 duplicate user-level sandbox, kernel sandbox availability/WSL2 on Windows, pending approvals).
+
+### CI-only verifications
+
+The `workflow-scripts` job verifies behaviours that a role sandbox cannot reliably exercise on its own
+host: loopback-bind tests (the `test-sandbox.ts` proxy suite), the nested-Seatbelt kernel probe, and
+Windows-only runner behaviour. They are verified in CI on ubuntu-latest, macos-latest and
+windows-latest. A role that cannot run one on its host records the named skip and the exact error in its
+evidence file rather than treating it as a code failure.
 `automation/workflow/run-role.sh` refuses to start an autonomous role without the kernel sandbox (macOS
 Seatbelt, Linux bwrap + userns, Windows WSL2 + bwrap) unless `--allow-unsandboxed` /
 `PI_ALLOW_UNSANDBOXED=1` explicitly accepts the risk.
@@ -554,7 +565,8 @@ Closing a gate is not the same as archiving it. The order is:
 
 Housekeeping is reference maintenance, not new content: during this pass the architect may correct a
 stale path, round citation or line reference in any document. README **status rows** remain
-auditor-owned — only their references are maintained here. Never archive a gate whose acceptance record
+architect-owned (written with the gate's merge record) — only their references are maintained here.
+Never archive a gate whose acceptance record
 has not been written, and never delete history: the archive is the provenance, and `AUDIT_REPORT.md`
 stays authoritative for verdicts.
 
@@ -580,7 +592,13 @@ cd .worktrees/x2-s2-contract
 - Use a **unique `NEO4J_DATABASE` per worktree** for live `socius run`/`socius bench` runs. Integration
   tests use testcontainers and are isolated; live runs against the shared `neo4j` database are not.
 - Never run two live benchmark/provider runs against the same Neo4j database at once.
-- `.runtime` is symlinked by the script when present.
+- `.runtime` is symlinked by the script when present. The script also warms `.venv` offline from the
+  shared uv cache and links/copies extension test deps from `.runtime/node-toolchain` (or
+  `SOCIUS_NODE_TOOLCHAIN`) into the worktree's `node_modules`; both warms are non-fatal. If the node
+  toolchain cache is missing it prints the one-time host command that fills it (typescript, @types/node,
+  typebox, tsx). `make audit`, `make lint` and `make typecheck` default their uv/ruff/mypy caches to
+  `.venv/.cache/...` (per-worktree and gitignored) so they work first try in a role sandbox where the
+  shared `.runtime/cache` is read-only; explicit environment or command-line overrides still win.
 - Docker is shared through the host daemon. `automation/workflow/role.sh` defaults `DOCKER_HOST` to the Docker
   Desktop named pipe on native Windows, `unix:///var/run/docker.sock` inside WSL2 when present, and on
   macOS to `unix://<resolved socket>` (`DOCKER_SOCKET`, then a `unix://` `docker context inspect`

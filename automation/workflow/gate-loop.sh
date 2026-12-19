@@ -120,7 +120,6 @@ if [[ -z "$gate" ]]; then
   exit 2
 fi
 gate_key="$(printf '%s' "$gate" | tr -c 'A-Za-z0-9_.-' '_')"
-state_dir="$root/.runtime/gate-loop/$gate_key"
 
 if [[ -z "$workdir" ]]; then
   workdir="$("$root/automation/workflow/gate-root.sh")" || exit 2
@@ -138,6 +137,8 @@ case "$branch" in
 esac
 mode_label="feature"
 [[ "$cleanup_mode" == "1" ]] && mode_label="cleanup"
+# Per-branch loop state: feature and cleanup runs never share status/events files.
+state_dir="$root/.runtime/gate-loop/$gate_key-$mode_label"
 
 approvals_cmd=()
 if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/approvals.mjs" ]]; then
@@ -252,6 +253,46 @@ pending_approvals() {
   "${approvals_cmd[@]}" pending --gate "$gate" --json 2>/dev/null || true
 }
 
+# Sync main into the loop's recorded worktree before every role step. Runs as the conductor
+# (outside the role sandbox), never for the architect tree. Dirty worktrees and conflicts stop
+# the loop as blocked with the git output; conflicts are never resolved here.
+sync_main_before_role() {
+  if git -C "$workdir" merge-base --is-ancestor main HEAD 2>/dev/null; then
+    return 0
+  fi
+  local label="${branch:-HEAD}" out rc
+  if [[ -n "$(git -C "$workdir" status --porcelain 2>/dev/null)" ]]; then
+    out="$(git -C "$workdir" status --porcelain 2>&1 || true)"
+    write_state --status blocked --phase main-sync --action main-sync --role "" --command "" \
+      --message "dirty worktree blocks conductor main sync: $out"
+    emit_event --type blocked --gate "$gate" --message "dirty worktree blocks conductor main sync: $out"
+    notify "socius-engine: gate blocked" "Gate $gate ($label): dirty worktree prevents conductor main sync."
+    echo "gate-loop: STOPPED — dirty worktree prevents conductor main sync:" >&2
+    printf '%s\n' "$out" >&2
+    exit 1
+  fi
+  set +e
+  out="$(git -C "$workdir" merge main --no-edit -m "Merge branch 'main' into $label (conductor sync)" 2>&1)"
+  rc=$?
+  set -e
+  if (( rc != 0 )); then
+    git -C "$workdir" merge --abort >/dev/null 2>&1 || true
+    write_state --status blocked --phase main-sync --action main-sync --role "" --command "" \
+      --message "conductor main sync conflict: $out" --exit-code "$rc"
+    emit_event --type blocked --gate "$gate" --role "" --command "" --status "$rc" \
+      --message "conductor main sync conflict: $out"
+    notify "socius-engine: gate blocked" "Gate $gate ($label): conductor main sync conflict; architect decision required."
+    echo "gate-loop: STOPPED — cannot merge main into $label (conductor sync):" >&2
+    printf '%s\n' "$out" >&2
+    exit 1
+  fi
+  write_state --status running --phase main-sync --action main-sync --role "" --command "" \
+    --message "merged main into $label (conductor sync)"
+  emit_event --type main_sync --gate "$gate" --message "merged main into $label (conductor sync)"
+  echo "gate-loop: synced main into $label (conductor sync)"
+  return 0
+}
+
 # Decide the next action from evidence files and git state. Prints one token:
 #   run-implementer | run-remediate | run-auditor | run-cleaner | run-cleanup-remediate |
 #   run-cleanup-auditor | merge-ready | awaiting-approval | blocked | max-rounds
@@ -327,8 +368,8 @@ if [[ "$subcommand" == "status" ]]; then
   exit 0
 fi
 
-# Single-run lock per gate.
-lock_dir="$root/.runtime/gate-loop/$gate_key.lock"
+# Single-run lock per gate phase.
+lock_dir="$root/.runtime/gate-loop/$gate_key-$mode_label.lock"
 mkdir -p "$root/.runtime/gate-loop" "$state_dir"
 if ! mkdir "$lock_dir" 2>/dev/null; then
   old_pid="$(cat "$lock_dir/pid" 2>/dev/null || true)"
@@ -354,7 +395,7 @@ trap 'finish_signal INT' INT
 
 write_state --reset --gate "$gate" --status starting --phase init --action init --role "" --command "" \
   --message "loop initializing ($mode_label)" --pid $$ --started-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --worktree "$workdir" --branch "${branch:-}" --log ".runtime/gate-loop/$gate_key/loop.log"
+  --worktree "$workdir" --branch "${branch:-}" --log ".runtime/gate-loop/$gate_key-$mode_label/loop.log"
 emit_event --type loop_start --gate "$gate" --message "loop started ($mode_label)"
 
 while true; do
@@ -424,10 +465,14 @@ while true; do
   esac
 
   if [[ "$dry_run" == "1" ]]; then
+    if ! git -C "$workdir" merge-base --is-ancestor main HEAD 2>/dev/null; then
+      echo "gate-loop: dry-run would sync main into ${branch:-HEAD} (conductor sync) before role=$role command=$command"
+    fi
     echo "gate-loop: dry-run would run role=$role command=$command worktree=$workdir (gate=$gate)"
     exit 0
   fi
 
+  sync_main_before_role
   before_head="$(git -C "$workdir" rev-parse HEAD 2>/dev/null || true)"
   echo "gate-loop: [step $((steps + 1))] running $role/$command for $gate"
   write_state --status running --phase role --action "$action" --role "$role" --command "$command" \

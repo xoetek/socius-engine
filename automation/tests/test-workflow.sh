@@ -195,11 +195,12 @@ const deny = policy.filesystem.denyWrite || [];
 const allow = policy.filesystem.allowWrite || [];
 const net = policy.network || {};
 const must = {
-  implementer: ["docs/engineering/TASKS.md", "docs/engineering/AUDIT_REPORT.md", "docs/engineering/TECH_DEBT.md", "docs/thesis"],
-  auditor: ["src", "tests", "docs/engineering/TASKS.md", "docs/engineering/AUDIT_ANSWERS.md"],
-  cleaner: ["docs/engineering/AUDIT_ANSWERS.md", "docs/engineering/AUDIT_REPORT.md", "docs/engineering/TASKS.md"],
+  implementer: ["docs/engineering/TASKS.md", "docs/engineering/AUDIT_REPORT.md", "docs/engineering/TECH_DEBT.md", "docs/thesis", "README.md"],
+  auditor: ["src", "tests", "docs/engineering/TASKS.md", "docs/engineering/AUDIT_ANSWERS.md", "README.md"],
+  cleaner: ["docs/engineering/AUDIT_ANSWERS.md", "docs/engineering/AUDIT_REPORT.md", "docs/engineering/TASKS.md", "README.md"],
 };
 if (must[role] && !must[role].every((entry) => deny.includes(entry))) process.exit(1);
+if (role === "architect" && deny.includes("README.md")) process.exit(1);
 if (role === "implementer" && deny.includes("docs/engineering/AUDIT_ANSWERS.md")) process.exit(1);
 if (role === "auditor" && deny.includes("docs/engineering/AUDIT_REPORT.md")) process.exit(1);
 if (role === "cleaner" && deny.includes("docs/engineering/TECH_DEBT.md")) process.exit(1);
@@ -346,6 +347,11 @@ env_out="$("$tmp/automation/workflow/worktree.sh" envgate 2>&1)"
 [[ -f "$tmp/.worktrees/envgate/.env" ]] || fail "worktree .env was not created: $env_out"
 grep -qx 'NEO4J_DATABASE=socius_envgate' "$tmp/.worktrees/envgate/.env" || fail "worktree DB override missing"
 if grep -q $'\r' "$tmp/.worktrees/envgate/.env"; then fail "worktree .env still contains CR"; fi
+printf '%s' "$env_out" | grep -q "node toolchain cache" || fail "worktree.sh did not print the node toolchain hint: $env_out"
+mkdir -p "$tmp/.runtime/node-toolchain/node_modules/typescript"
+printf '{"name":"typescript"}\n' > "$tmp/.runtime/node-toolchain/node_modules/typescript/package.json"
+env_out2="$("$tmp/automation/workflow/worktree.sh" envgate2 2>&1)"
+[[ -e "$tmp/.worktrees/envgate2/node_modules/typescript" ]] || fail "worktree.sh did not warm node_modules from the shared toolchain cache: $env_out2"
 env_loaded="$(bash -c '. "$1"; load_dotenv_file "$2"; printf "db=%s key=%s" "${NEO4J_DATABASE:-}" "${LLM_API_KEY:-}"' _ "$tmp/automation/workflow/_common.sh" "$tmp/.env")"
 [[ "$env_loaded" == "db=neo4j key=sk-test" ]] || fail "safe env loader failed: $env_loaded"
 cfg_out="$(cd "$tmp" && node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
@@ -361,10 +367,15 @@ cfg_sock_unix="$(cd "$tmp" && env -u DOCKER_HOST DOCKER_SOCKET="$tmp/d32-docker.
 node -e '
 const [a, b] = process.argv.slice(1).map((t) => JSON.parse(t).network.allowUnixSockets);
 if (!Array.isArray(a) || !Array.isArray(b)) process.exit(1);
-if (JSON.stringify(a) !== JSON.stringify(b)) process.exit(2);
-if (a.some((p) => p.includes("unix:"))) process.exit(3);
+if (a.length !== b.length) process.exit(2);
+if (a.some((p) => p.includes("unix:")) || b.some((p) => p.includes("unix:"))) process.exit(3);
 const norm = (p) => p.replace(/\\/g, "/");
-if (!a.some((p) => norm(p).endsWith("/d32-cfg.sock"))) process.exit(4);
+const cfgA = a.filter((p) => norm(p).endsWith("/d32-cfg.sock"));
+const cfgB = b.filter((p) => norm(p).endsWith("/d32-cfg.sock"));
+if (cfgA.length !== 1 || cfgB.length !== 1) process.exit(4);
+const othersA = a.filter((p) => !norm(p).endsWith("/d32-cfg.sock")).map(norm).sort();
+const othersB = b.filter((p) => !norm(p).endsWith("/d32-cfg.sock")).map(norm).sort();
+if (JSON.stringify(othersA) !== JSON.stringify(othersB)) process.exit(5);
 ' "$cfg_sock_plain" "$cfg_sock_unix" || fail "sandbox-config unix:// form does not normalize identically to the plain path"
 pass "D32/TD-025: sandbox-config unix:// socket normalizes identically to the plain path"
 pass "worktree .env + safe loader + portable sandbox config"
@@ -524,8 +535,12 @@ out="$(PATH="$fake_node_dir:$PATH" "$tmp/automation/workflow/gate-loop.sh" --wor
 printf '%s' "$out" | grep -q "merge-ready" || fail "T7 did not reach merge-ready: $out"
 [[ "$(wc -l < "$notify_log" | tr -d ' ')" == "1" ]] || fail "PASS->merge-ready must notify once: $(cat "$notify_log")"
 [[ "$(cut -f1 "$notify_log")" == "socius-engine: merge ready" ]] || fail "unexpected merge-ready notification: $(cat "$notify_log")"
-grep -q '"type":"audit_verdict"' "$tmp/.runtime/gate-loop/T7/events.jsonl" || fail "audit_verdict event missing"
-grep -q '"type":"merge_ready"' "$tmp/.runtime/gate-loop/T7/events.jsonl" || fail "merge_ready event missing"
+grep -q '"type":"audit_verdict"' "$tmp/.runtime/gate-loop/T7-feature/events.jsonl" || fail "audit_verdict event missing"
+grep -q '"type":"merge_ready"' "$tmp/.runtime/gate-loop/T7-feature/events.jsonl" || fail "merge_ready event missing"
+[[ -f "$tmp/.runtime/gate-loop/T7-feature/status.json" ]] || fail "feature state dir missing"
+[[ ! -e "$tmp/.runtime/gate-loop/T7-cleanup" ]] || fail "feature run wrote cleanup state dir"
+[[ -f "$tmp/.runtime/gate-loop/T7/status.json" && -f "$tmp/.runtime/gate-loop/T7/events.jsonl" ]] || \
+  fail "legacy gate-watch mirror missing for feature phase"
 [[ -s "$tmp/.runtime/fake-conductor-log" && "$(sort -u "$tmp/.runtime/fake-conductor-log")" == "1" ]] || \
   fail "gate-loop did not mark child roles with PI_CONDUCTOR=1: $(cat "$tmp/.runtime/fake-conductor-log")"
 pass "notification: PASS->merge-ready notifies once and emits audit_verdict + merge_ready"
@@ -561,7 +576,24 @@ printf '%s' "$out" | grep -q "merge-ready" || fail "T10 cleanup gate did not rea
 [[ "$(wc -l < "$notify_log" | tr -d ' ')" == "2" ]] || fail "cleanup READY + merge-ready must notify once each: $(cat "$notify_log")"
 [[ "$(cut -f1 "$notify_log")" == "$(printf 'socius-engine: cleanup ready\nsocius-engine: merge ready')" ]] || \
   fail "unexpected cleanup notifications: $(cat "$notify_log")"
+[[ -f "$tmp/.runtime/gate-loop/T10-cleanup/events.jsonl" ]] || fail "cleanup state dir missing"
+[[ ! -e "$tmp/.runtime/gate-loop/T10-feature" ]] || fail "cleanup run wrote feature state dir"
+grep -q '"role":"cleaner"' "$tmp/.runtime/gate-loop/T10-cleanup/events.jsonl" || fail "cleanup events missing cleaner"
+grep -q '"role":"cleaner"' "$tmp/.runtime/gate-loop/T10/events.jsonl" || fail "legacy gate-watch mirror not updated for cleanup"
 pass "notification: cleanup READY and merge-ready notify once each"
+
+git worktree add -q -b feature/t10f "$tmp/.worktrees/t10f" main
+out="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t10f" --gate T10 \
+  --once --timeout 5 --no-notify 2>&1)"
+grep -q '"role":"implementer"' "$tmp/.runtime/gate-loop/T10-feature/events.jsonl" || fail "feature T10 events missing implementer"
+grep -q '"role":"cleaner"' "$tmp/.runtime/gate-loop/T10-cleanup/events.jsonl" || fail "cleanup T10 events missing cleaner"
+if grep -q '"role":"cleaner"' "$tmp/.runtime/gate-loop/T10-feature/events.jsonl"; then fail "feature/cleanup T10 events share implementer file"; fi
+if grep -q '"role":"implementer"' "$tmp/.runtime/gate-loop/T10-cleanup/events.jsonl"; then fail "feature/cleanup T10 events share cleaner file"; fi
+t10_status="$(node "$tmp/automation/workflow/gate-supervisor.mjs" status --gate T10 --worktree "$tmp/.worktrees/chore-t10" --json)"
+printf '%s' "$t10_status" | grep -q "T10-cleanup" || fail "supervisor status did not resolve cleanup state dir"
+t10_events="$(node "$tmp/automation/workflow/gate-supervisor.mjs" events --gate T10 --worktree "$tmp/.worktrees/chore-t10" --json)"
+printf '%s' "$t10_events" | grep -q '"role":"cleaner"' || fail "supervisor events did not read cleanup state dir"
+pass "per-branch loop state separates feature and cleanup dirs"
 
 # --- merge-gate blocks on pending architect approval ---------------------
 merge_pending="$(node "$tmp/automation/workflow/approvals.mjs" request --gate T1 --role implementer --question "Approve merge?") "
@@ -621,10 +653,10 @@ git worktree add -q -b feature/t3 "$tmp/.worktrees/t3" main
 start_out="$(node "$tmp/automation/workflow/gate-supervisor.mjs" start --gate T3   --worktree "$tmp/.worktrees/t3" --max-rounds 1 --timeout 5 --no-notify --json)"
 printf '%s' "$start_out" | grep -q '"pid"' || fail "supervisor start returned no pid: $start_out"
 wait_out="$(node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T3 --timeout 20 --json 2>&1)" || \
-  fail "detached gate loop did not reach a terminal state: $wait_out; status=$(cat "$tmp/.runtime/gate-loop/T3/status.json" 2>/dev/null); log=$(cat "$tmp/.runtime/gate-loop/T3/loop.log" 2>/dev/null)"
-node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='merge-ready') process.exit(1)"   "$tmp/.runtime/gate-loop/T3/status.json" || fail "detached loop status is not merge-ready"
-grep -q '"type":"role_start"' "$tmp/.runtime/gate-loop/T3/events.jsonl" || fail "missing role_start event"
-grep -q '"type":"merge_ready"' "$tmp/.runtime/gate-loop/T3/events.jsonl" || fail "missing merge_ready event"
+  fail "detached gate loop did not reach a terminal state: $wait_out; status=$(cat "$tmp/.runtime/gate-loop/T3-feature/status.json" 2>/dev/null); log=$(cat "$tmp/.runtime/gate-loop/T3-feature/loop.log" 2>/dev/null)"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='merge-ready') process.exit(1)"   "$tmp/.runtime/gate-loop/T3-feature/status.json" || fail "detached loop status is not merge-ready"
+grep -q '"type":"role_start"' "$tmp/.runtime/gate-loop/T3-feature/events.jsonl" || fail "missing role_start event"
+grep -q '"type":"merge_ready"' "$tmp/.runtime/gate-loop/T3-feature/events.jsonl" || fail "missing merge_ready event"
 pass "detached supervisor start/wait/status/events"
 
 # --- detached supervisor pauses for approval and resumes -------------------
@@ -632,11 +664,11 @@ git worktree add -q -b feature/t4 "$tmp/.worktrees/t4" main
 detached_pending="$(node "$tmp/automation/workflow/approvals.mjs" request --gate T4 --role cleaner --question "Detached pause?")"
 node "$tmp/automation/workflow/gate-supervisor.mjs" start --gate T4 --worktree "$tmp/.worktrees/t4"   --max-rounds 1 --timeout 5 --no-notify --json >/dev/null
 node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T4 --timeout 20 --json >/dev/null
-node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='awaiting-approval') process.exit(1)"   "$tmp/.runtime/gate-loop/T4/status.json" || fail "detached loop did not pause awaiting approval"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='awaiting-approval') process.exit(1)"   "$tmp/.runtime/gate-loop/T4-feature/status.json" || fail "detached loop did not pause awaiting approval"
 node "$tmp/automation/workflow/approvals.mjs" answer --gate T4 --id "$detached_pending" --decision defer --by architect >/dev/null
 node "$tmp/automation/workflow/gate-supervisor.mjs" resume --gate T4 --worktree "$tmp/.worktrees/t4"   --max-rounds 1 --timeout 5 --no-notify --json >/dev/null
 node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T4 --timeout 20 --json >/dev/null
-node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='merge-ready') process.exit(1)"   "$tmp/.runtime/gate-loop/T4/status.json" || fail "resumed detached loop did not reach merge-ready"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='merge-ready') process.exit(1)"   "$tmp/.runtime/gate-loop/T4-feature/status.json" || fail "resumed detached loop did not reach merge-ready"
 pass "detached supervisor approval pause/resume"
 
 # --- detached supervisor pause / stop --------------------------------------
@@ -648,7 +680,7 @@ node "$tmp/automation/workflow/gate-supervisor.mjs" pause --gate T5 >/dev/null
 node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T5 --timeout 15 --json >/dev/null \
   || fail "paused loop did not stop at a safe boundary"
 node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='paused') process.exit(1)" \
-  "$tmp/.runtime/gate-loop/T5/status.json" || fail "loop did not report paused"
+  "$tmp/.runtime/gate-loop/T5-feature/status.json" || fail "loop did not report paused"
 pass "detached supervisor pause at step boundary"
 
 git worktree add -q -b feature/t6 "$tmp/.worktrees/t6" main
@@ -659,7 +691,7 @@ node "$tmp/automation/workflow/gate-supervisor.mjs" stop --gate T6 >/dev/null ||
 node "$tmp/automation/workflow/gate-supervisor.mjs" wait --gate T6 --timeout 10 --json >/dev/null \
   || fail "stopped loop did not reach a terminal state"
 node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status==='merge-ready') process.exit(1)" \
-  "$tmp/.runtime/gate-loop/T6/status.json" || fail "stopped loop unexpectedly completed"
+  "$tmp/.runtime/gate-loop/T6-feature/status.json" || fail "stopped loop unexpectedly completed"
 pass "detached supervisor stop terminates the loop"
 
 # --- scope violation stops the loop --------------------------------------
@@ -672,5 +704,158 @@ set -e
 [[ "$rc" == "1" ]] || fail "scope violation should exit 1 (got $rc)"
 printf '%s' "$out" | grep -q "write-scope check failed" || fail "scope violation message missing: $out"
 pass "role scope violation stops the conductor"
+
+# --- D33-T2: role delta excludes main-side blobs --------------------------
+git worktree add -q -b feature/t2scope "$tmp/.worktrees/t2scope" main
+pre_scope="$(git -C "$tmp/.worktrees/t2scope" rev-parse HEAD)"
+printf '\n<!-- main moves TASKS for D33-T2 -->\n' >> "$tmp/docs/engineering/TASKS.md"
+git -C "$tmp" add docs/engineering/TASKS.md
+git -C "$tmp" commit -q -m "main moves contract file (T2)"
+git -C "$tmp/.worktrees/t2scope" merge -q --no-edit main
+(cd "$tmp/.worktrees/t2scope" && "$tmp/automation/workflow/check-role-scope.sh" implementer "$pre_scope") >/dev/null 2>&1 || \
+  fail "check-role-scope flagged a main-side contract commit after merge"
+printf '\n<!-- role edit to TASKS -->\n' >> "$tmp/.worktrees/t2scope/docs/engineering/TASKS.md"
+git -C "$tmp/.worktrees/t2scope" add docs/engineering/TASKS.md
+git -C "$tmp/.worktrees/t2scope" commit -q -m "role edits contract"
+if (cd "$tmp/.worktrees/t2scope" && "$tmp/automation/workflow/check-role-scope.sh" implementer "$pre_scope") >/dev/null 2>&1; then
+  fail "check-role-scope did not flag a role edit to TASKS.md"
+fi
+pass "D33-T2 scope delta: main-side contract moved OK, role edit flagged"
+
+# --- D33-T5: architect owns README, auditor may not ----------------------
+git worktree add -q -b feature/readme "$tmp/.worktrees/readme" main
+printf 'status row\n' > "$tmp/.worktrees/readme/README.md"
+(cd "$tmp/.worktrees/readme" && "$tmp/automation/workflow/check-role-scope.sh" architect main) >/dev/null 2>&1 || \
+  fail "architect should be allowed to write README.md"
+if (cd "$tmp/.worktrees/readme" && "$tmp/automation/workflow/check-role-scope.sh" auditor main) >/dev/null 2>&1; then
+  fail "auditor must not be allowed to write README.md"
+fi
+if (cd "$tmp/.worktrees/readme" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1; then
+  fail "implementer must not be allowed to write README.md"
+fi
+pass "D33-T5 README ownership: architect allowed, auditor/implementer denied"
+
+# --- D33-T1: conductor-side main sync ------------------------------------
+git worktree add -q -b feature/t11 "$tmp/.worktrees/t11" main
+printf 'branch work\n' > "$tmp/.worktrees/t11/branch-note.txt"
+git -C "$tmp/.worktrees/t11" add branch-note.txt
+git -C "$tmp/.worktrees/t11" commit -q -m "branch work before sync"
+t11_head="$(git -C "$tmp/.worktrees/t11" rev-parse HEAD)"
+printf '\n<!-- main moves TASKS for D33-T1 sync -->\n' >> "$tmp/docs/engineering/TASKS.md"
+git -C "$tmp" add docs/engineering/TASKS.md
+git -C "$tmp" commit -q -m "main moves contract file (T1 sync)"
+if git -C "$tmp/.worktrees/t11" merge-base --is-ancestor main HEAD; then fail "T11 setup unexpectedly contains main"; fi
+dry="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t11" --gate T11 --dry-run --no-notify 2>&1)"
+printf '%s' "$dry" | grep -q "would sync main" || fail "dry-run did not report pending main sync: $dry"
+[[ "$(git -C "$tmp/.worktrees/t11" rev-parse HEAD)" == "$t11_head" ]] || fail "dry-run touched the worktree"
+if git -C "$tmp/.worktrees/t11" merge-base --is-ancestor main HEAD; then fail "dry-run merged main into the worktree"; fi
+out="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t11" --gate T11 --once --timeout 5 --no-notify 2>&1)"
+printf '%s' "$out" | grep -q "synced main" || fail "loop did not report conductor sync: $out"
+git -C "$tmp/.worktrees/t11" merge-base --is-ancestor main HEAD || fail "loop did not sync main before the role"
+grep -q "main moves TASKS for D33-T1 sync" "$tmp/.worktrees/t11/docs/engineering/TASKS.md" || fail "role tree missing main-side contract change"
+t11_log="$(git -C "$tmp/.worktrees/t11" log --pretty=%s)"
+printf '%s\n' "$t11_log" | grep -Fq "Merge branch 'main' into feature/t11 (conductor sync)" || \
+  fail "sync commit missing from branch log"
+grep -q '"type":"main_sync"' "$tmp/.runtime/gate-loop/T11-feature/events.jsonl" || fail "main_sync event missing"
+[[ -f "$tmp/.worktrees/t11/src/impl.txt" ]] || fail "role did not run after main sync"
+pass "D33-T1 sync before role (dry-run reports, sync commit in branch log, role runs)"
+
+git worktree add -q -b feature/t12 "$tmp/.worktrees/t12" main
+out12="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t12" --gate T12 --once --timeout 5 --no-notify 2>&1)"
+if printf '%s' "$out12" | grep -q "synced main"; then fail "already-contained main should not trigger sync: $out12"; fi
+t12_log="$(git -C "$tmp/.worktrees/t12" log --pretty=%s)"
+if printf '%s\n' "$t12_log" | grep -Fq "conductor sync"; then fail "unexpected sync commit when main was already contained"; fi
+pass "D33-T1 already-contained main is a no-op"
+
+git worktree add -q -b feature/t13 "$tmp/.worktrees/t13" main
+printf 'branch\n' > "$tmp/.worktrees/t13/conflict.txt"
+git -C "$tmp/.worktrees/t13" add conflict.txt
+git -C "$tmp/.worktrees/t13" commit -q -m "branch conflict change"
+printf 'main\n' > "$tmp/conflict.txt"
+git -C "$tmp" add conflict.txt
+git -C "$tmp" commit -q -m "main conflict change"
+set +e
+conflict_out="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t13" --gate T13 --once --timeout 5 --no-notify 2>&1)"
+conflict_rc=$?
+set -e
+[[ "$conflict_rc" == "1" ]] || fail "conflict should stop the loop blocked (exit 1, got $conflict_rc): $conflict_out"
+printf '%s' "$conflict_out" | grep -qi "conflict\|BLOCKED" || fail "conflict output missing conflict/BLOCKED message: $conflict_out"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='blocked'||!/conflict/i.test(s.message||'')) process.exit(1)" \
+  "$tmp/.runtime/gate-loop/T13-feature/status.json" || fail "conflict did not write blocked status with git output"
+grep -q '"type":"blocked"' "$tmp/.runtime/gate-loop/T13-feature/events.jsonl" || fail "conflict did not emit blocked event"
+[[ -z "$(git -C "$tmp/.worktrees/t13" status --porcelain)" ]] || fail "conflict left the worktree dirty after abort"
+pass "D33-T1 conflicting main stops the loop blocked with git output"
+
+git worktree add -q -b feature/t14 "$tmp/.worktrees/t14" main
+printf 'branch work\n' > "$tmp/.worktrees/t14/branch-note.txt"
+git -C "$tmp/.worktrees/t14" add branch-note.txt
+git -C "$tmp/.worktrees/t14" commit -q -m "branch work before dirty sync"
+printf '\n<!-- main moves TASKS for D33-T1 dirty -->\n' >> "$tmp/docs/engineering/TASKS.md"
+git -C "$tmp" add docs/engineering/TASKS.md
+git -C "$tmp" commit -q -m "main moves contract file (T1 dirty)"
+printf 'uncommitted\n' > "$tmp/.worktrees/t14/dirty.txt"
+set +e
+dirty_out="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$tmp/.worktrees/t14" --gate T14 --once --timeout 5 --no-notify 2>&1)"
+dirty_rc=$?
+set -e
+[[ "$dirty_rc" == "1" ]] || fail "dirty worktree should stop the loop blocked (exit 1, got $dirty_rc): $dirty_out"
+node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if(s.status!=='blocked'||!/dirty/i.test(s.message||'')) process.exit(1)" \
+  "$tmp/.runtime/gate-loop/T14-feature/status.json" || fail "dirty worktree did not write blocked status"
+grep -q '"type":"blocked"' "$tmp/.runtime/gate-loop/T14-feature/events.jsonl" || fail "dirty worktree did not emit blocked event"
+if git -C "$tmp/.worktrees/t14" merge-base --is-ancestor main HEAD; then fail "dirty worktree was synced anyway"; fi
+pass "D33-T1 dirty worktree blocks the conductor before role"
+
+# --- D33-T3: cleanup merge-gate uses cleanup-<gate> without a TASKS rename ---
+cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.t3.bak"
+cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
+# TASKS
+
+Gate: D33
+Worktree: .worktrees/chore-d33
+Branch: chore/d33
+Lifecycle: cleanup
+EOF
+git worktree add -q -b chore/d33 "$tmp/.worktrees/chore-d33" main
+t3_head0="$(git -C "$tmp/.worktrees/chore-d33" rev-parse HEAD)"
+cat > "$tmp/.worktrees/chore-d33/docs/engineering/AUDIT_REPORT.md" <<EOF
+# Audit report
+
+Gate: cleanup-D33
+Commit: $t3_head0
+Verdict: PASS
+Ready for merge: yes
+EOF
+git -C "$tmp/.worktrees/chore-d33" add docs/engineering/AUDIT_REPORT.md
+git -C "$tmp/.worktrees/chore-d33" commit -q -m "cleanup D33 audit"
+t3_head="$(git -C "$tmp/.worktrees/chore-d33" rev-parse HEAD)"
+missing_out="$("$tmp/automation/workflow/merge-gate.sh" --require-human-approval chore/d33 2>&1 || true)"
+printf '%s' "$missing_out" | grep -q -- "--gate cleanup-D33" || \
+  fail "merge-gate hint did not use cleanup-D33: $missing_out"
+pending_cleanup="$(node "$tmp/automation/workflow/approvals.mjs" request --gate cleanup-D33 --role cleaner --question "Pending cleanup?") "
+pending_cleanup="${pending_cleanup% }"
+if "$tmp/automation/workflow/merge-gate.sh" --require-human-approval chore/d33 >/dev/null 2>&1; then
+  fail "merge-gate did not block on a pending cleanup-D33 approval"
+fi
+node "$tmp/automation/workflow/approvals.mjs" answer --gate cleanup-D33 --id "$pending_cleanup" --decision defer --by architect >/dev/null
+node "$tmp/automation/workflow/approvals.mjs" merge-approve --gate cleanup-D33 --branch chore/d33 --commit "$t3_head" --by human --note "cleanup test" >/dev/null
+cleanup_mg="$("$tmp/automation/workflow/merge-gate.sh" --require-human-approval chore/d33 2>&1)" || \
+  fail "merge-gate should accept cleanup-D33 while TASKS still says Gate: D33: $cleanup_mg"
+printf '%s' "$cleanup_mg" | grep -q "OK for chore/d33" || fail "cleanup merge-gate did not report OK: $cleanup_mg"
+printf '%s' "$cleanup_mg" | grep -q "gate: cleanup-D33" || fail "cleanup merge-gate gate line wrong: $cleanup_mg"
+cat > "$tmp/.worktrees/chore-d33/docs/engineering/AUDIT_REPORT.md" <<EOF
+# Audit report
+
+Gate: cleanup-D32
+Commit: $t3_head
+Verdict: PASS
+Ready for merge: yes
+EOF
+if stale_out="$("$tmp/automation/workflow/merge-gate.sh" chore/d33 2>&1)"; then
+  fail "merge-gate accepted a foreign/stale cleanup report: $stale_out"
+fi
+printf '%s' "$stale_out" | grep -q "not the active gate" || fail "stale cleanup report failure message missing: $stale_out"
+cp "$tmp/.runtime/TASKS.t3.bak" "$tmp/docs/engineering/TASKS.md"
+rm -f "$tmp/.runtime/TASKS.t3.bak" "$tmp/.runtime/approvals/cleanup-D33.jsonl"
+pass "D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale report fails"
 
 printf '\nAll workflow script tests passed.\n'

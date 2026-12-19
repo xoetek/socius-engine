@@ -10,7 +10,7 @@ gate_control(action="events", limit=10)
 ```
 
 Use `gate_control` (not bash) for the detached conductor because architect bash runs inside
-local-sandbox. The supervisor state lives under `.runtime/gate-loop/<gate>/` (`status.json`,
+local-sandbox. The supervisor state lives under `.runtime/gate-loop/<gate>-<feature|cleanup>/` (`status.json`,
 `events.jsonl`, `loop.log`); you may read those with the file tools.
 
 Available controls:

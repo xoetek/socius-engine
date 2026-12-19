@@ -73,21 +73,27 @@ files="$(
 violations=()
 while IFS= read -r file; do
   [ -n "$file" ] || continue
+  # A main-side commit merged into the branch is not a role change: exclude paths whose current
+  # working-tree content equals main's current blob (same post-audit delta rule merge-gate uses).
+  # A role edit to the same path still differs from main and is checked normally.
+  if git cat-file -e "main:$file" 2>/dev/null && git diff --quiet main -- "$file" 2>/dev/null; then
+    continue
+  fi
   bad=0
   case "$role" in
     architect)
-      # Architect writes docs/** and workflow references (.pi/.vscode) only.
+      # Architect writes docs/**, README status row and workflow references (.pi/.vscode) only.
       case "$file" in
-        docs/*|.pi/*|.vscode/tasks.json) ;;
+        docs/*|README.md|.pi/*|.vscode/tasks.json) ;;
         *) bad=1 ;;
       esac
       ;;
     implementer)
-      # Never edit the contract/evidence files or DOCX. Benchmark artefacts and world fixtures
-      # are denied unless the active gate's TASKS.md header declares them in
+      # Never edit the contract/evidence files, README or DOCX. Benchmark artefacts and world
+      # fixtures are denied unless the active gate's TASKS.md header declares them in
       # `ImplementerWrite:` (e.g. D23 world/demo_v1.json, benchmarks/results; D27 benchmarks/results).
       case "$file" in
-        docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/TECH_DEBT.md)
+        docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/TECH_DEBT.md|README.md)
           bad=1 ;;
         docs/thesis/*.docx|docs/*.docx)
           bad=1 ;;
@@ -97,17 +103,17 @@ while IFS= read -r file; do
       esac
       ;;
     auditor)
-      # Auditor writes only its verdict report and the README status row.
+      # Auditor writes only its verdict report; the README status row is architect-owned.
       case "$file" in
-        docs/engineering/AUDIT_REPORT.md|README.md) ;;
+        docs/engineering/AUDIT_REPORT.md) ;;
         *) bad=1 ;;
       esac
       ;;
     cleaner)
       # Cleaner never edits the contract or the implementer/auditor evidence files,
-      # benchmark artefacts, traces, world fixtures, thesis sources or the DOCX.
+      # README, benchmark artefacts, traces, world fixtures, thesis sources or the DOCX.
       case "$file" in
-        docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/AUDIT_ANSWERS.md)
+        docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/AUDIT_ANSWERS.md|README.md)
           bad=1 ;;
         benchmarks/results/*|traces/*|world/*)
           bad=1 ;;

@@ -70,7 +70,8 @@ Forbidden:
 - deleting “unused” Cypher keys, fixtures, public functions, or documented commands without an
   architect/human decision recorded via the approval queue;
 - editing `benchmarks/results/**`, `traces/**`, `world/**`, `docs/*.docx`, `docs/thesis/**`, or the
-  thesis PDF/Pages;
+  thesis PDF/Pages; the `README.md` milestone/status row is architect-owned and the cleaner does not
+  edit it;
 - editing `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`, or
   `docs/engineering/AUDIT_ANSWERS.md`, and archiving/renaming contract history (that is the
   architect's housekeeping pass);

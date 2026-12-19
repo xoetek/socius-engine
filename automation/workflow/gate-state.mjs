@@ -3,7 +3,7 @@
  * Atomic state/event writer for the background gate loop.
  *
  * Used by automation/workflow/gate-loop.sh and gate-supervisor.mjs.
- * Files live under .runtime/gate-loop/<gate>/:
+ * Files live under .runtime/gate-loop/<gate>-<feature|cleanup>/:
  *   status.json   — current loop state (atomic replace)
  *   events.jsonl  — append-only event stream for gate-watch / status
  *
@@ -54,6 +54,15 @@ function numeric(value) {
 	return Number.isFinite(n) ? n : undefined;
 }
 
+// Phase state dirs are <gate>-feature / <gate>-cleanup. Mirror writes to the legacy
+// <gate> path best-effort so gate-watch keeps observing whichever phase is active,
+// while the canonical feature/cleanup files stay separate.
+function legacyStateDir(dir) {
+	const trimmed = String(dir).replace(/[\\/]+$/, "");
+	const match = trimmed.match(/^(.*)-(feature|cleanup)$/);
+	return match ? match[1] : null;
+}
+
 function setStatus(opts) {
 	const dir = stateDir(opts);
 	const file = join(dir, "status.json");
@@ -79,9 +88,22 @@ function setStatus(opts) {
 	if (!next.startedAt) next.startedAt = opts["started-at"] || now;
 	if (opts["started-at"]) next.startedAt = opts["started-at"];
 	next.updatedAt = now;
+	const text = `${JSON.stringify(next, null, 2)}\n`;
 	const tmp = `${file}.${process.pid}.tmp`;
-	writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+	writeFileSync(tmp, text, "utf8");
 	renameSync(tmp, file);
+	const legacy = legacyStateDir(dir);
+	if (legacy) {
+		try {
+			mkdirSync(legacy, { recursive: true });
+			const compat = join(legacy, "status.json");
+			const compatTmp = `${compat}.${process.pid}.tmp`;
+			writeFileSync(compatTmp, text, "utf8");
+			renameSync(compatTmp, compat);
+		} catch {
+			// compatibility mirror is best-effort
+		}
+	}
 }
 
 function addEvent(opts) {
@@ -95,7 +117,17 @@ function addEvent(opts) {
 	for (const field of ["gate", "role", "command", "message", "status", "action"]) {
 		if (opts[field]) event[field] = opts[field];
 	}
-	appendFileSync(join(dir, "events.jsonl"), `${JSON.stringify(event)}\n`, "utf8");
+	const line = `${JSON.stringify(event)}\n`;
+	appendFileSync(join(dir, "events.jsonl"), line, "utf8");
+	const legacy = legacyStateDir(dir);
+	if (legacy) {
+		try {
+			mkdirSync(legacy, { recursive: true });
+			appendFileSync(join(legacy, "events.jsonl"), line, "utf8");
+		} catch {
+			// compatibility mirror is best-effort
+		}
+	}
 }
 
 const { command, opts } = parseArgs(process.argv.slice(2));
