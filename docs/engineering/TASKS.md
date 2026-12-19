@@ -7,11 +7,12 @@ This file is the active work contract. The **architect** owns it and the **audit
 Status: **all required gates accepted (M0–M9)**; submission artefact `v1.0-thesis`. P0-2 event injection (Round 31, `4386cac`). X2 (Round 41, merged `5b49a3e`); cleanup-X2 (`79374c5`); **D16** (Round 44, `99ef2b2`) — no measured repair-rate improvement; **D20** (Round 46, `a4c1d2a`) — classes classified, repeat gate wired, degeneracy not improved; **D21** (Round 48, `5e1d837`) — `rationale` advertised once, ambiguity moved not eliminated; **D25** (Round 49, `1bfdbb6`) — the instruments are now honest and they say **no run has ever changed the world** (full records in `archive/TASKS-HISTORY.md`). Optional post-submission extension: **X1**. **D23** (Round 51, `3ca01b5`) — accepted as an honestly reported **negative result**, **not merged** per the binding A15 void condition (`merge nothing`): the payment channel and engine closure are implemented and tested, but the fresh amended arm settled nothing (0/3 closures, 0/5 effect changes) and regressed repairs (3 vs 1; truncated 2 vs 1), so T3a normalisation was reverted (`b74e063`) and the gate closed without a merge. **No active gate** — D27 (benchmark and test runtime) is queued in `BACKLOG.md`.
 
 Gate: D23 (closed — negative result, not merged)
-Worktree: .worktrees/d23-settleable-debt (retained for provenance; branch unmerged)
+Worktree: .worktrees/d23-settleable-debt
 Branch: feature/d23-settleable-debt
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d23-settleable-debt (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
 Lifecycle: accepted
+Disposition: closed as negative result, not merged (A15 `merge nothing`); branch and worktree retained for provenance, no cleanup gate
 Baseline: **`B_d23_base`, a fresh arm at the D23 gate commit, before any world/prompt edit** — the D16/D20/D21 arms are history, not prompt baselines
 
 ---
