@@ -18,6 +18,7 @@ from ..domain import (
     RejectedAttempt,
     System2Proposal,
     ValidatedAction,
+    WriteOutcome,
     redact,
     summarise_payload,
 )
@@ -25,7 +26,7 @@ from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..inference import InferenceClient, MockInference
 from .context_builder import ContextBuilder
-from .gatekeeper import TransactionGatekeeper
+from .gatekeeper import S2_LEASE_OWNER, S2_TURN_NAMESPACE, TransactionGatekeeper
 
 __all__ = ["MemorySynthesizer", "S2_SYSTEM_PROMPT", "validate_system2_proposal"]
 
@@ -132,6 +133,12 @@ class MemorySynthesizer:
         self.last_rejection: RejectedAttempt | None = None
         self.last_committed: str | None = None  # id/kind/redacted summary of the accepted proposal
         self.last_error: str | None = None
+        # D34-T2: honest commit accounting. ``replayed`` counts S2 proposals whose commit hit the
+        # idempotency ledger (no write); ``commit_outcomes``/``last_outcome`` keep the real
+        # WriteOutcomes as audit evidence.
+        self.replayed = 0
+        self.last_outcome: WriteOutcome | None = None
+        self.commit_outcomes: list[WriteOutcome] = []
         self._hint_cache: str | None = None
         self.capture_rejections = capture_rejections
         self.rejection_excerpt_chars = rejection_excerpt_chars if capture_rejections else 0
@@ -223,12 +230,31 @@ class MemorySynthesizer:
             rationale=proposal.summary[:200] or "reflection",
         )
         try:
-            await self.gatekeeper.commit_turn(
-                ctx, decision, actions=validated_actions_for(proposal)
+            # D34-T3 policy: the S2 task takes its own fresh snapshot above and commits with
+            # ``strict_graph_version=False`` so a legitimate S2 write still lands after the tick
+            # sealed and the graph advanced; per-node optimistic ``expected_versions`` guards are
+            # untouched. System 2 uses its own turn namespace and lease owner (D34-T1).
+            result = await self.gatekeeper.commit_turn(
+                ctx,
+                decision,
+                actions=validated_actions_for(proposal),
+                strict_graph_version=False,
+                turn_namespace=S2_TURN_NAMESPACE,
+                lease_owner=S2_LEASE_OWNER,
             )
         except Exception as exc:
             self._reject(1, "E_COMMIT_REJECTED", f"gatekeeper: {type(exc).__name__}", None)
             return None
+
+        write_outcome, replayed = _commit_outcome(result)
+        if replayed:
+            self.replayed += 1
+            if write_outcome is not None:
+                self.last_outcome = write_outcome
+            return None
+        if write_outcome is not None:
+            self.commit_outcomes.append(write_outcome)
+            self.last_outcome = write_outcome
 
         proposal = proposal.model_copy(update={"status": "VALIDATED"})
         self.committed.append(proposal)
@@ -273,6 +299,24 @@ class MemorySynthesizer:
         """An S2 proposal is only admissible if every key it cites exists in the snapshot."""
         known = {n.key for n in ctx.nodes}
         return bool(keys) and all(k in known for k in keys)
+
+
+def _commit_outcome(result: Any) -> tuple[WriteOutcome | None, bool]:
+    """Extract ``(WriteOutcome | None, replayed)`` from a gatekeeper result.
+
+    The real gatekeeper returns a ``TurnResult`` wrapping a ``WriteOutcome``; older test stubs may
+    return ``None`` (a successful non-replay commit) or a bare outcome-like object.
+    """
+    if result is None:
+        return None, False
+    candidate = getattr(result, "outcome", None)
+    if candidate is None:
+        candidate = result
+    outcome: WriteOutcome | None = candidate if isinstance(candidate, WriteOutcome) else None
+    if outcome is None and isinstance(result, WriteOutcome):
+        outcome = result
+    replayed = bool(getattr(candidate, "replayed", False))
+    return outcome, replayed
 
 
 def _reflection_action(summary: str) -> Any:

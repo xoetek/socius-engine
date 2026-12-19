@@ -291,6 +291,8 @@ class TickReport(BaseModel):
     system2_rejected: int = 0
     system2_errors: int = 0
     system2_skipped: int = 0
+    # Count of S2 proposals whose commit replayed from the idempotency ledger (D34).
+    system2_replayed: int = 0
     system2_last_error: str | None = None
     system2_rejection_reasons: dict[str, int] = Field(default_factory=dict)
     system2_last_rejection: RejectedAttempt | None = None
@@ -343,6 +345,15 @@ class TickReport(BaseModel):
                         "finish_reason",
                     }
                 },
+                # D34-T3 (option c): S2 runs asynchronously, so its cumulative counters are
+                # report observability, not replay state; excluding them keeps the digest
+                # independent of S2 task completion timing.
+                "system2_calls": True,
+                "system2_committed": True,
+                "system2_rejected": True,
+                "system2_errors": True,
+                "system2_skipped": True,
+                "system2_replayed": True,
                 "system2_last_error": True,
                 "system2_rejection_reasons": True,
                 "system2_last_rejection": True,
