@@ -32,6 +32,7 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-025 | `automation/workflow/sandbox-config.mjs:104-114` | `unixSockets()` `add()` passes `PI_SANDBOX_ALLOW_UNIX_SOCKETS` entries directly to `expandUnixSocketPath()` without stripping a leading `unix://`, while `prepare-worktree-sandbox.py:203-208` strips it (and `resolveDockerSocket` at `sandbox-config.mjs:84` does too); a `unix:///tmp/a.sock` env value would become a cwd-relative bogus path | merged D31 diff; `test-workflow.sh:343-346` exercises only a plain path for `sandbox-config.mjs`, whereas `test-workflow.sh:218` passes a `unix://` entry to `prepare-worktree-sandbox.py` | low (latent config bug, not exercised by current tests) | **done** — fixed by merged D32 (`fd5535e`): `automation/workflow/sandbox-config.mjs:106-112` trims and strips a leading `unix://` in `unixSockets()` `add()`; `automation/tests/test-workflow.sh:358-369` asserts plain and `unix://` forms normalize identically with no `unix:` residue and passes locally; cleanup-D32 marks done per D32 A3 |
 | TD-028 | `.pi/agents/impl-docs.md:19`, `.pi/roles/auditor.md:67-68`, `automation/workflow/merge-gate.sh:114` | Stale references left or exposed by D33-T5 and the TD-010 link fix: the impl-docs agent prompt still calls the README status row auditor-owned; the auditor role prompt still claims `make audit` reports two `FAIL link` entries in `docs/thesis/README.md`; the `merge-gate` post-audit comment still says the auditor commits report/README | merged D33 diff (`f5dbe87`) makes README architect-owned in WORKFLOW/roles/prompts/`check-role-scope.sh`; `make audit` on cleanup-D33 is `0 fail, 1 warn` (DOCX checkout-mtime WARN only); `rg -n 'README.*auditor|report/README|FAIL link' .pi automation docs/engineering/WORKFLOW.md` | none | **done** — stale text corrected in cleanup-D33 (comment/doc-only, no behavioural change); `BACKLOG.md:552` still says "auditor-owned" but is architect-owned and left for housekeeping |
 | TD-030 | `src/socius_engine/orchestrator/gatekeeper.py:141` | `_current_location` docstring says "used by the speak template" but D30 also calls it from `_give_recipient` (`:157`) | merged D30 diff (`65791a0`) adds `_give_recipient`; `rg -n '_current_location' src/socius_engine/orchestrator/gatekeeper.py` finds both call sites | none | **candidate** — not changed: the parenthetical is incomplete rather than false, and any comment-only edit in `src/` adds a non-comment diff line that trips `tools/audit_repo.py::_benchmark_neutral` (bench-stamp FAIL); defer the docstring touch to the next code gate |
+| TD-031 | `src/socius_engine/orchestrator/synthesizer.py:316-317` | The second guard in private helper `_commit_outcome` (`if outcome is None and isinstance(result, WriteOutcome): outcome = result`) is unreachable: when `result` is a `WriteOutcome`, `getattr(result, "outcome", None)` is `None` (`WriteOutcome` has no `outcome` field), so `candidate = result` at `:313-314` and `outcome` is already set at `:315`. | merged D34 diff (`6c296ad`); `nl -ba src/socius_engine/orchestrator/synthesizer.py | sed -n '304,319p'`; `src/socius_engine/domain/writes.py:68-74`; D34 unit tests exercise the `TurnResult` path and `None` is handled at `:310-311` | low | **candidate** — not changed: dead conditional inside a private helper, behaviour-preserving to delete, but no source edit was approved in cleanup-D34; defer to the next code gate or an explicit cleanup approval |
 
 Rules:
 
@@ -213,3 +214,26 @@ refactor or behavioural change was approved or applied. New in this review: TD-0
 incomplete `_current_location` docstring parenthetical; TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/
 TD-015/TD-016/TD-017/TD-022 remain unchanged. `TASKS.md`/`BACKLOG.md`/`README.md` were not edited by
 the cleaner.
+
+---
+
+Last review: **cleanup of merged D34** on `chore/d34` (post-merge PASS, Round 69), branch based on
+D34 merge `749f5ee` and its merge record `b335c18` (current `main`; `contains main=yes`). The merged
+D34 diff (`749f5ee^1..749f5ee`, feature audited at `56d1250`) makes S2 commits real and honestly
+counted: distinct S2 turn namespace and lease owner (`gatekeeper.py`), `system2_replayed` plus
+`system2_*` counter exclusion from `deterministic_digest()` (`decision.py`, `tick_engine.py`),
+replay-aware S2 commit accounting (`synthesizer.py`), CLI wiring (`run.py`), two new D34 test files,
+four re-stamped mock summary artefacts and feature evidence; no prompt/world/migration/thesis/DOCX/
+automation/`README.md`/`TASKS.md`/`BACKLOG.md` change. Deterministic review: `ruff check` /
+`ruff format --check` clean (172 files), strict mypy clean (48 files), unit/contract/e2e 381 passed
+with the single pre-existing D25 tracked-table generator-string failure reproduced identically on
+`main`/D34 audit; D34 unit files green (38 passed); integration environment-blocked (testcontainers
+reaper loopback `PermissionError: [Errno 1] Operation not permitted`; the Round-69 audit ran the
+same tree's 68 integration+concurrency tests green against real Neo4j, CI verifier); `make audit`
+`0 fail, 1 warn, 8 info` (DOCX mtime WARN only; both bench rows `only docs/artefacts changed since`),
+`git diff --check` clean. `vulture`/`deptry`/`pip-audit` are not installed in `.venv`; `rg` and
+source inspection found no dead imports, unused private helpers or stale comments in the merged D34
+code; one unreachable guard in private `_commit_outcome` is recorded as TD-031 `candidate`. No
+cleanup deletion, refactor or behavioural change was approved or applied.
+TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022/TD-030 remain unchanged.
+`TASKS.md`/`BACKLOG.md`/`README.md` were not edited by the cleaner.
