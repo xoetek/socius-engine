@@ -11,7 +11,7 @@ Worktree: .worktrees/chore-d29
 Branch: chore/d29
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/chore-d29 (CLEANUP_ANSWERS.md, AUDIT_REPORT.md, TECH_DEBT.md)
-Lifecycle: cleanup
+Lifecycle: cleanup-audit
 Baseline: none — CI-test/notification-tooling-only gate; no product behaviour, benchmark or provider-arm change. D23's retained branch is untouched; D30 and D31 are queued in `BACKLOG.md`.
 
 ---
