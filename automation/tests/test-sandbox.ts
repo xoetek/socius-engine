@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import gateWatch from "../../.pi/extensions/gate-watch.ts";
 import roleNotify from "../../.pi/extensions/role-notify.ts";
 import { notify } from "../../automation/workflow/notify.mjs";
-import { checkProjectAgentTrust, createApprovalServer, truncateBytes } from "../../.pi/extensions/subagents/lib/safety.ts";
+import { checkProjectAgentTrust, createApprovalServer, truncateBytes, wireAbortSignal } from "../../.pi/extensions/subagents/lib/safety.ts";
 import { BubblewrapBackend } from "../../.pi/extensions/local-sandbox/lib/backends/bubblewrap.ts";
 import { SeatbeltBackend, buildSeatbeltProfile } from "../../.pi/extensions/local-sandbox/lib/backends/seatbelt.ts";
 import type { SandboxPolicy } from "../../.pi/extensions/local-sandbox/lib/backends/types.ts";
@@ -677,6 +677,89 @@ await test("subagents: approval bridge caches session choices and cleans up", as
 		await server.close();
 	}
 	assert.equal(existsSync(server.socketPath), false);
+});
+
+await test("subagents: abort wiring sends SIGTERM then SIGKILL and cleans up", async () => {
+	const kills: string[] = [];
+	let aborted = 0;
+	const controller = new AbortController();
+	const proc = {
+		exitCode: null as number | null,
+		signalCode: null as NodeJS.Signals | null,
+		kill(signal: NodeJS.Signals) {
+			kills.push(signal);
+			return true;
+		},
+	};
+	const cleanup = wireAbortSignal(controller.signal, proc, {
+		graceMs: 20,
+		onAbort: () => {
+			aborted++;
+		},
+	});
+	controller.abort();
+	assert.deepEqual(kills, ["SIGTERM"]);
+	assert.equal(aborted, 1);
+	await sleep(40);
+	assert.deepEqual(kills, ["SIGTERM", "SIGKILL"]);
+	cleanup();
+
+	const exited: string[] = [];
+	const exitedProc = {
+		exitCode: 0 as number | null,
+		signalCode: null as NodeJS.Signals | null,
+		kill(signal: NodeJS.Signals) {
+			exited.push(signal);
+			return true;
+		},
+	};
+	const c2 = new AbortController();
+	wireAbortSignal(c2.signal, exitedProc, { graceMs: 20 });
+	c2.abort();
+	await sleep(40);
+	assert.deepEqual(exited, ["SIGTERM"]);
+
+	const preAborted: string[] = [];
+	const c3 = new AbortController();
+	c3.abort();
+	let preCalled = 0;
+	wireAbortSignal(
+		c3.signal,
+		{
+			exitCode: null,
+			signalCode: null,
+			kill(signal: NodeJS.Signals) {
+				preAborted.push(signal);
+				return true;
+			},
+		},
+		{
+			graceMs: 20,
+			onAbort: () => {
+				preCalled++;
+			},
+		},
+	);
+	assert.deepEqual(preAborted, ["SIGTERM"]);
+	assert.equal(preCalled, 1);
+
+	const cleaned: string[] = [];
+	const c4 = new AbortController();
+	const cleanup4 = wireAbortSignal(
+		c4.signal,
+		{
+			exitCode: null,
+			signalCode: null,
+			kill(signal: NodeJS.Signals) {
+				cleaned.push(signal);
+				return true;
+			},
+		},
+		{ graceMs: 20 },
+	);
+	cleanup4();
+	c4.abort();
+	assert.deepEqual(cleaned, []);
 });
 
 await test("notifier: dedup, sanitization, OSC and platform dispatch", () => {

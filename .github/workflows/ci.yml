@@ -73,6 +73,7 @@ jobs:
         run: |
           dirty="$(git status --porcelain -- src tests benchmarks/harness tools automation .pi .vscode Makefile .github)"
           if [[ -n "$dirty" ]]; then echo "$dirty"; exit 1; fi
+      - run: node automation/tests/test-prompt-consistency.mjs
       - run: bash automation/tests/test-workflow.sh
       - run: npx --yes tsx automation/tests/test-sandbox.ts
       - name: extension TypeScript syntax parse

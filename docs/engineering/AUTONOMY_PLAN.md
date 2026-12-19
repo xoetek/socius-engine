@@ -32,9 +32,11 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 
 - [x] **Usable WSL2 host on Windows**: Ubuntu WSL2 verified on this host with Linux `pi`, `uv`,
   `node`, `bwrap`, Docker socket, Pi auth and repo trust.
-- [ ] **Real-`pi` end-to-end validation**: run the architect session, start `/run-gate` detached,
-  keep conversing, verify `gate-watch.ts` status bar/wake-up on actionable events, approval pause →
-  answer → resume, pause/stop, and merge-ready stop with real role sessions.
+- [~] **Real-`pi` end-to-end validation**: real headless architect smoke passed with the provider
+  (`run-role.sh architect ...` exit 0, model reply logged, no tools/files touched). Still to run: the
+  full interactive architect `/run-gate` detached journey (keep conversing, `gate-watch` wake-up,
+  approval pause → answer → resume, pause/stop, merge-ready) with real implementer/auditor sessions;
+  that executes a live gate, so it waits for explicit go-ahead.
 - [x] **Cross-platform sandbox/network CI matrix**: workflow-scripts matrix runs policy/proxy +
   `gate-watch` tests on Ubuntu/macOS/Windows; backend smoke tests cover Linux bwrap filesystem +
   `--unshare-net` / proxy Unix-socket relay / raw-TCP fail-closed and macOS Seatbelt filesystem +
@@ -187,7 +189,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 ## Phase 7 — extension and conductor tests / CI / docs
 
 - [x] Add TypeScript syntax/typecheck and extension smoke tests for `.pi/extensions/**` (esbuild parse, strict tsc with stubs, tsx smoke tests).
-- [~] Add tests for `subagents` trust check, approval bridge, output caps, abort handling (trust fail-closed, approval bridge cache/cleanup and UTF-8 output caps covered; abort handling still open).
+- [x] Add tests for `subagents` trust check, approval bridge, output caps, abort handling (trust fail-closed, approval bridge cache/cleanup, UTF-8 output caps and SIGTERM→SIGKILL abort wiring covered).
 - [x] Add shellcheck for `automation/**/*.sh` after `_common.sh` extraction (CI `shellcheck` job).
 - [~] Add conductor integration tests with fake roles: `automation/tests/test-workflow.sh` covers
   pass, fail→remediate→pass, approval pause, cleanup pass, detached start/wait/status/events,
@@ -197,7 +199,7 @@ This section is the go/no-go list; the detailed phase items below remain the imp
 - [~] Update `WORKFLOW.md`, role prompts, slash templates, and README platform docs to match the automated loop
   (conductor/approval queue/templates/preflight done; platform docs and merge-gate template still open).
 - [x] Add `automation/tests/test-workflow.sh` + `make test-workflow` + CI matrix job (Ubuntu/macOS/Windows).
-- [ ] Reduce prompt/doc duplication or add a consistency check.
+- [x] Reduce prompt/doc duplication or add a consistency check (`automation/tests/test-prompt-consistency.mjs`, wired into preflight/CI).
 
 ## Definition of done
 

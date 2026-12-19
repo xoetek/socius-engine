@@ -388,6 +388,7 @@ automation/workflow/preflight.sh --autonomy   # strict: node, extension files, k
 automation/workflow/gate-root.sh --status
 bash automation/tests/test-workflow.sh     # throwaway-repo self-test of gate-loop/approvals/scope
 make typecheck-extensions                  # strict tsc typecheck of .pi/extensions with Pi stubs
+make test-prompts                          # prompt templates vs role.sh/run-role.sh/WORKFLOW.md consistency
 make test-sandbox                          # npx tsx: sandbox policy/proxy + gate-watch/role-notify tests
 ```
 

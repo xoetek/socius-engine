@@ -172,7 +172,7 @@ else
         ok "worktree contains main"
       else
         base="$(git -C "$worktree_path" merge-base main HEAD 2>/dev/null || true)"
-        workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN|SRC_SURVEY)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(agents|roles|prompts|extensions)/.*|tools/(audit_repo|watch_trace)\.py)$'
+        workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN|SRC_SURVEY)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(agents|roles|prompts|extensions)/.*|\.github/workflows/.*|Makefile|\.gitignore|tools/(audit_repo|watch_trace)\.py)$'
         main_bad="$(git diff --name-only "$base"..main 2>/dev/null | grep -vE "$workflow_re" || true)"
         if [[ -z "$main_bad" ]]; then
           ok "main is ahead only by workflow tooling (allowed before merge)"
@@ -259,6 +259,7 @@ required_files=(
   automation/runtime/build-notifier-app.sh
   automation/tests/test-workflow.sh
   automation/tests/test-sandbox.ts
+  automation/tests/test-prompt-consistency.mjs
   automation/tests/tsconfig.types.json
   automation/tests/types/pi-stubs.d.ts
   tools/watch_trace.py
@@ -286,6 +287,12 @@ fi
 
 if command -v node >/dev/null 2>&1; then
   ok "node: $(node --version 2>/dev/null || echo unknown)"
+  prompt_log="${TMPDIR:-/tmp}/socius-preflight-prompts.log"
+  if node "$root/automation/tests/test-prompt-consistency.mjs" >"$prompt_log" 2>&1; then
+    ok "$(tail -1 "$prompt_log")"
+  else
+    bad "prompt/template consistency check failed; see $prompt_log"
+  fi
 else
   if [[ "$autonomy" == 1 ]]; then
     bad "node is required for headless approvals/notify tooling"

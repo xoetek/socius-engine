@@ -41,7 +41,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { checkProjectAgentTrust, createApprovalServer, truncateBytes, type ApprovalServer } from "./lib/safety.ts";
+import { checkProjectAgentTrust, createApprovalServer, truncateBytes, wireAbortSignal, type ApprovalServer } from "./lib/safety.ts";
 
 const MAX_PARALLEL_TASKS = 8;
 const DEFAULT_CONCURRENCY = 4;
@@ -550,16 +550,14 @@ async function runAgent(options: {
 			});
 
 			if (signal) {
-				const kill = () => {
-					aborted = true;
-					proc.kill("SIGTERM");
-					const timer = setTimeout(() => {
-						if (proc.exitCode === null && proc.signalCode === null) proc.kill("SIGKILL");
-					}, 3000);
-					timer.unref?.();
-				};
-				if (signal.aborted) kill();
-				else signal.addEventListener("abort", kill, { once: true });
+				const cleanupAbort = wireAbortSignal(signal, proc, {
+					graceMs: 3000,
+					onAbort: () => {
+						aborted = true;
+					},
+				});
+				proc.once("close", cleanupAbort);
+				proc.once("error", cleanupAbort);
 			}
 		});
 

@@ -128,7 +128,7 @@ fi
 # (the gate/preflight fixes) so the gate can be repaired before a pending merge.
 if ! git merge-base --is-ancestor main "$branch"; then
   base="$(git merge-base main "$branch")"
-  workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN|SRC_SURVEY)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(agents|roles|prompts|extensions)/.*|tools/(audit_repo|watch_trace)\.py)$'
+  workflow_re='^(automation/.*|docs/engineering/(WORKFLOW|TASKS|BACKLOG|README|AUTONOMY_PLAN|SRC_SURVEY)\.md|docs/engineering/archive/.*\.md|\.vscode/tasks\.json|\.pi/(agents|roles|prompts|extensions)/.*|\.github/workflows/.*|Makefile|\.gitignore|tools/(audit_repo|watch_trace)\.py)$'
   main_bad="$(git diff --name-only "$base"..main | grep -vE "$workflow_re" || true)"
   if [[ -n "$main_bad" ]]; then
     echo "merge-gate: $branch does not contain current main; merge/rebase main first" >&2

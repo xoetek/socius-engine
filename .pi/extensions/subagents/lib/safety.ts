@@ -173,3 +173,43 @@ export async function createApprovalServer(ctx: ApprovalUiContext): Promise<Appr
 		},
 	};
 }
+
+export interface AbortableProcess {
+	kill(signal: NodeJS.Signals): boolean;
+	exitCode: number | null;
+	signalCode: NodeJS.Signals | null;
+}
+
+export interface AbortWiringOptions {
+	graceMs?: number;
+	onAbort?: () => void;
+}
+
+/**
+ * Terminate a child process when an AbortSignal fires: SIGTERM first, then SIGKILL
+ * after a grace period if the child has not exited. Returns a cleanup function that
+ * removes the listener when the process closes normally (prevents listener leaks on
+ * long-lived parent signals).
+ */
+export function wireAbortSignal(
+	signal: AbortSignal | undefined,
+	proc: AbortableProcess,
+	options: AbortWiringOptions = {},
+): () => void {
+	if (!signal) return () => {};
+	const graceMs = options.graceMs ?? 3000;
+	const kill = () => {
+		options.onAbort?.();
+		proc.kill("SIGTERM");
+		const timer = setTimeout(() => {
+			if (proc.exitCode === null && proc.signalCode === null) proc.kill("SIGKILL");
+		}, graceMs);
+		timer.unref?.();
+	};
+	if (signal.aborted) {
+		kill();
+		return () => {};
+	}
+	signal.addEventListener("abort", kill, { once: true });
+	return () => signal.removeEventListener("abort", kill);
+}
