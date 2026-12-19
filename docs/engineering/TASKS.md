@@ -14,6 +14,7 @@ Branch: feature/d30-agency
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d30-agency (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
 Lifecycle: open
+ImplementerWrite: world/demo_v1.json, benchmarks/results
 Baseline: main `d369e6e` + this contract commit; the tested D23 capability is retained unmerged on `feature/d23-settleable-debt` @ `fd8879f` (code `7a46d10` + A14 handle normalisation `fd8879f`)
 
 ---
@@ -116,7 +117,8 @@ byte-identical to `main`.
 
 ## D30-T5. Shipped instrument + test alignment on current `main`
 
-- Port `bench/metrics.py`: `scenario_effects` adds the `settlement` block **only** when the fixture
+- Port `benchmarks/harness/metrics.py` (the module moved there in `d16f425`; `bench/` does not exist
+  on current `main`): `scenario_effects` adds the `settlement` block **only** when the fixture
   declares a Task→debt `DEPENDS_ON`, and `outcome_from_reports` replays settlement through the same
   `socius_engine.domain.settlement` helpers; the legacy path for a pre-D23 world stays **byte-identical**
   to `main`'s output (pin it with a test).
@@ -150,14 +152,37 @@ no provider calls, no external arms, no `benchmarks/results/external/**` change,
 | A5 | Contract scope (D23 A5) | no new action type, no new verb, no new decision field: `git diff main -- src/socius_engine/domain/actions.py src/socius_engine/domain/decision.py` empty; the only `src/` surfaces touched are the settlement predicate + its writer/seed/gatekeeper/validators wiring and the T3a handle normalisation; `test_other_verbs_do_not_gain_a_write_path` passes |
 | A6 | Handle-normalisation parity (D23 A14) | tests: `i:i_mieszec` and `t:t_seed_debt` resolve through the same path as `a:kael`; an unknown key stays `E_REF_UNKNOWN_NODE` **after** normalisation; unprefixed keys still accepted; decision contract byte-identical to `main` |
 | A7 | Prompt scope (D23 A9) | `git diff main -- src/socius_engine/orchestrator/turn.py` shows exactly one changed line (the clause); `_structured_hint`, its trigger and `context_builder.py` byte-identical |
-| A8 | D25 record intact | `git diff main -- benchmarks/results/measurement-v2.json` empty; a test pins the legacy `scenario_effects`/`outcome_from_reports` output for the pre-D23 fixture; the D25 tracked-table test passes |
-| A9 | Mechanical gate and stamps | `make audit` 0 fail; ruff check+format; strict mypy; unit/contract/e2e + integration + concurrency green; mock summaries re-stamped at the implementation commit (`dirty=false`) with `git diff --stat` recorded; no external-arm, thesis or DOCX change |
+| A8 | D25 record intact | `git diff main -- benchmarks/results/measurement-v2.json` empty; a test pins the legacy `scenario_effects`/`outcome_from_reports` output for the pre-D23 fixture; the settlement/legacy oracle cases of `tests/unit/test_d25_measurement.py` pass. **Pre-existing, excluded:** `test_tracked_table_is_reproducible_and_labels_indistinguishable` fails on untouched `main` too because the tracked artefact records `"generator": "bench/measurement_v2.py"` while the module moved to `benchmarks/harness/measurement_v2.py` in `d16f425` — do **not** edit the tracked artefact for it; record the reproduction on `main` in `AUDIT_ANSWERS.md` |
+| A9 | Mechanical gate and stamps | `make audit` 0 fail; ruff check+format; strict mypy; unit/contract/e2e + integration + concurrency green **except** the pre-existing D25 tracked-table generator-string failure (reproduced identically on `main`, named in `AUDIT_ANSWERS.md` with its output); mock summaries re-stamped at the implementation commit (`dirty=false`) with `git diff --stat` recorded; no external-arm, thesis or DOCX change |
 | A10 | Negative result preserved | `git diff main -- docs/engineering/archive/TASKS-HISTORY.md` empty (D23 record untouched); `AUDIT_ANSWERS.md` states explicitly that D30 makes no claim that the model pays, and cites the retained D23 pair (`feature/d23-settleable-debt` @ `fd8879f`) as provenance |
-| A11 | Scope boundary | only `src/socius_engine/domain/{settlement.py,__init__.py,writes.py}`, `src/socius_engine/graph/{writer.py,seed.py,cypher/write/T10_transfer_item.cypher,T11_settle_debt.cypher,T12_task_settled_guard.cypher,T5_update_task.cypher}`, `src/socius_engine/orchestrator/{gatekeeper.py,turn.py,validators.py}`, `world/demo_v1.json`, `bench/metrics.py`, `tests/**`, `benchmarks/results/summary.{csv,json}`, `benchmarks/results/ablations/**`, `docs/engineering/AUDIT_ANSWERS.md`; **no** `automation/**`, `TASKS.md`/`BACKLOG.md`/`README.md`, `docs/thesis/**`, DOCX, `migrations/**`, `benchmarks/results/external/**`, or cleanup deletions |
+| A11 | Scope boundary | only `src/socius_engine/domain/{settlement.py,__init__.py,writes.py}`, `src/socius_engine/graph/{writer.py,seed.py,cypher/write/T10_transfer_item.cypher,T11_settle_debt.cypher,T12_task_settled_guard.cypher,T5_update_task.cypher}`, `src/socius_engine/orchestrator/{gatekeeper.py,turn.py,validators.py}`, `world/demo_v1.json`, `benchmarks/harness/metrics.py`, `tests/**`, `benchmarks/results/summary.{csv,json}`, `benchmarks/results/ablations/**`, `docs/engineering/AUDIT_ANSWERS.md`; **no** `automation/**`, `TASKS.md`/`BACKLOG.md`/`README.md`, `docs/thesis/**`, DOCX, `migrations/**`, `benchmarks/results/external/**`, or cleanup deletions |
 
 **BLOCKED, not FAIL, when:** the integration suite cannot reach Neo4j (record the exact error and name
 the CI `integration` job as the verifier); no provider credentials are needed — this gate makes **no**
 provider calls.
+
+## Architect triage (D30-R1 BLOCKED, 2026-12-19)
+
+The implementer stopped `BLOCKED` (evidence commit `fa7fcb3`, code `af514b2`): the gate header lacked
+the machine-readable write allowance, so the generated sandbox denied `world/demo_v1.json` and
+`benchmarks/results` even though A11 lists them, and the approval request could not be queued
+(`.runtime/approvals` is outside the worktree `allowWrite`). **Resolved in this contract commit:**
+
+1. `ImplementerWrite: world/demo_v1.json, benchmarks/results` added to the gate header (the sandbox
+   is regenerated on the next role launch from main's header; `check-role-scope.sh` reads the same
+   line).
+2. Path correction: the settlement instrument lives at `benchmarks/harness/metrics.py` (moved in
+   `d16f425`), not `bench/metrics.py`; T5 and A11 fixed. Everything else in the port stands
+   (`measurement_v2.py`, `trace_lookup.py`, `review_sample.py` untouched).
+3. A8/A9 reconciled: the D25 tracked-table generator-string failure is **pre-existing on `main`**
+   (recorded since the repo split) and is excluded from the green requirement; `measurement-v2.json`
+   must not be edited for it. Record the `main` reproduction in `AUDIT_ANSWERS.md`.
+4. The stale `BLOCKED` handoff is preserved in the gate branch history (`fa7fcb3`) and cleared so the
+   loop can re-run the implementer on the amended contract.
+
+Still to do (unchanged from the R1 handoff): apply the D30-T1 fixture diff (`i_mieszec` +
+`DEPENDS_ON`), re-run the fixture-dependent unit/integration tests, run the D30-T6 mock re-stamp on a
+clean tree, and write the `READY_FOR_AUDIT` answers.
 
 ## Evidence format (binding for D30)
 
