@@ -31,6 +31,7 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-024 | `.pi/agents/impl-tooling.md:11` | the subagent scope list still names `tools/docker_tcp_relay.py`, which D31 deleted; it is the only active non-history reference left after the architect's `4d6243e` stale-relay fixes | merged D31 diff deletes `tools/docker_tcp_relay.py`; `rg -n "docker_tcp_relay"` finds this prompt line plus historical records only (TASKS/BACKLOG/AUDIT_ANSWERS/archive and the README status row) | low | **done** — fixed by the architect's housekeeping commit `52ac7cc` when D32 opened: `.pi/agents/impl-tooling.md:11` now lists only `tools/audit_repo.py`, `tools/watch_trace.py`; cleanup-D32 `rg -n "docker_tcp_relay"` confirms remaining hits are historical/register references only |
 | TD-025 | `automation/workflow/sandbox-config.mjs:104-114` | `unixSockets()` `add()` passes `PI_SANDBOX_ALLOW_UNIX_SOCKETS` entries directly to `expandUnixSocketPath()` without stripping a leading `unix://`, while `prepare-worktree-sandbox.py:203-208` strips it (and `resolveDockerSocket` at `sandbox-config.mjs:84` does too); a `unix:///tmp/a.sock` env value would become a cwd-relative bogus path | merged D31 diff; `test-workflow.sh:343-346` exercises only a plain path for `sandbox-config.mjs`, whereas `test-workflow.sh:218` passes a `unix://` entry to `prepare-worktree-sandbox.py` | low (latent config bug, not exercised by current tests) | **done** — fixed by merged D32 (`fd5535e`): `automation/workflow/sandbox-config.mjs:106-112` trims and strips a leading `unix://` in `unixSockets()` `add()`; `automation/tests/test-workflow.sh:358-369` asserts plain and `unix://` forms normalize identically with no `unix:` residue and passes locally; cleanup-D32 marks done per D32 A3 |
 | TD-028 | `.pi/agents/impl-docs.md:19`, `.pi/roles/auditor.md:67-68`, `automation/workflow/merge-gate.sh:114` | Stale references left or exposed by D33-T5 and the TD-010 link fix: the impl-docs agent prompt still calls the README status row auditor-owned; the auditor role prompt still claims `make audit` reports two `FAIL link` entries in `docs/thesis/README.md`; the `merge-gate` post-audit comment still says the auditor commits report/README | merged D33 diff (`f5dbe87`) makes README architect-owned in WORKFLOW/roles/prompts/`check-role-scope.sh`; `make audit` on cleanup-D33 is `0 fail, 1 warn` (DOCX checkout-mtime WARN only); `rg -n 'README.*auditor|report/README|FAIL link' .pi automation docs/engineering/WORKFLOW.md` | none | **done** — stale text corrected in cleanup-D33 (comment/doc-only, no behavioural change); `BACKLOG.md:552` still says "auditor-owned" but is architect-owned and left for housekeeping |
+| TD-030 | `src/socius_engine/orchestrator/gatekeeper.py:141` | `_current_location` docstring says "used by the speak template" but D30 also calls it from `_give_recipient` (`:157`) | merged D30 diff (`65791a0`) adds `_give_recipient`; `rg -n '_current_location' src/socius_engine/orchestrator/gatekeeper.py` finds both call sites | none | **candidate** — not changed: the parenthetical is incomplete rather than false, and any comment-only edit in `src/` adds a non-comment diff line that trips `tools/audit_repo.py::_benchmark_neutral` (bench-stamp FAIL); defer the docstring touch to the next code gate |
 
 Rules:
 
@@ -188,3 +189,27 @@ refactor or behavioural change was applied. New in this review: TD-028 corrects 
 documentation references (`impl-docs.md`, `auditor.md`, `merge-gate.sh` comment);
 TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022 remain unchanged.
 `TASKS.md`/`BACKLOG.md`/`README.md` were not edited by the cleaner.
+
+---
+
+Last review: **cleanup of merged D30** on `chore/d30` (post-merge PASS, Round 67), branch based on
+D30 merge `65791a0` and its merge record `2d489df` (current `main`; `contains main=yes`). The merged
+D30 diff (`65791a0^1..65791a0`) ships the D23 agency capability: pure settlement predicate
+(`domain/settlement.py`), `T10_transfer_item`/`T11_settle_debt`/`T12_task_settled_guard` plus the T5
+comment, seed `OWNS`/`DEPENDS_ON` handling, writer/gatekeeper wiring (`transfer_item`, `settle_debt`,
+`requires_settled`, `_give_recipient`), value-preserving `i:`/`t:` handle parity, the one-line
+`SYSTEM_PROMPT` change, settlement-aware instrument with the D25 legacy path pinned, world fixture
+and tests, plus mock summary re-stamps and feature evidence. Deterministic review: `ruff check` /
+`ruff format --check` clean (170 files), strict mypy clean (48 files), unit/contract/e2e 375 passed
+with the single pre-existing D25 tracked-table generator-string failure reproduced identically on
+`main`/D30 audit (D30 unit files: 42 passed, 1 deselected), integration environment-blocked
+(testcontainers reaper loopback `PermissionError: [Errno 1] Operation not permitted`; the Round-67
+audit ran the same tree's 60 integration tests green), `make audit` `0 fail, 1 warn, 8 info` (DOCX
+mtime WARN only; both bench rows `only docs/artefacts changed since`), `git diff --check` clean.
+`vulture`/`deptry`/`pip-audit` are not installed in `.venv`; `rg` and function-use inspection found no
+dead imports, unused private helpers or stale comments in the merged D30 code (new settlement
+symbols are all referenced or deliberately public, new test helpers are used). No cleanup deletion,
+refactor or behavioural change was approved or applied. New in this review: TD-030 records the
+incomplete `_current_location` docstring parenthetical; TD-005/TD-008/TD-009/TD-010/TD-011/TD-014/
+TD-015/TD-016/TD-017/TD-022 remain unchanged. `TASKS.md`/`BACKLOG.md`/`README.md` were not edited by
+the cleaner.
