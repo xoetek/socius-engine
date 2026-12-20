@@ -63,7 +63,7 @@ See [`docs/engineering/AUDIT_REPORT.md`](docs/engineering/AUDIT_REPORT.md) for t
 between this tree and the thesis, and [`docs/engineering/ARCHITECTURE.md`](docs/engineering/ARCHITECTURE.md)
 for the target.
 
-**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **active gate cleanup-D46** (docs/dead-code review of D46; worktree `.worktrees/chore-d46`, branch `chore/d46`). **D46** (autonomy roadmap #3: stimulus loop + ambient world) is accepted and merged (`f992262`, Round 89 PASS): speech now wakes its listener(s) and witnesses on the next tick and the world has deterministic ambient beats (provider pair: turns 33→60, `SPEAK_TO` 13→22). **Owner hold:** the roadmap pauses after cleanup-D46 until an explicit pass for D47.
+**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **no active gate** — **owner hold**: the autonomy roadmap pauses after D46/cleanup-D46; D47–D50 (and the D47 CI cost-hygiene rider) are not authorized until the owner's explicit pass. Done so far: **D44** (`15a9653`, cleanups `9231a06`) day clock + daily plans, **D45** (`742cd2f`, cleanups `4c81fdf`) needs drive behaviour, **D46** (`f992262`, cleanups `d4838f3`) stimulus loop + ambient world.
 [`docs/engineering/PROMPT_FIXES.md`](docs/engineering/PROMPT_FIXES.md). Milestones are considered done only when that file's criteria are green.
 
 **Parked ideas:** [`docs/engineering/BACKLOG.md`](docs/engineering/BACKLOG.md) records the deferred day-clock, narrator-plan, world-agency, frontend, 3D and fine-tuning ideas. Nothing there is authorized for implementation until it is promoted into the active gate.
