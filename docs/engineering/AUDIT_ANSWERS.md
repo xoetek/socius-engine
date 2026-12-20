@@ -1,340 +1,359 @@
-Gate: D45
-Round: D45-R1
-Status: READY_FOR_AUDIT
+Gate: D46
+Round: D46-R1
+Status: BLOCKED
 
-# D45-R1 — needs drive behaviour (`social`/`purpose` model, `T14` write, AGENT render, needs activation)
+# D46-R1 — stimulus loop + ambient world (S1–S5)
 
-Implementer handoff for D45 (`docs/engineering/TASKS.md`, contract `main` @ `982708b`, branch base
-`9231a06`; worktree `.worktrees/d45-needs`, branch `feature/d45-needs`).
+Implementer handoff for D46 in worktree `.worktrees/d46-stimulus-loop`, branch
+`feature/d46-stimulus-loop`, branch base `4c81fdf` (main `2fad844` contains it and was merged:
+`git merge --no-edit main` → `Already up to date`).
 
-Subagents used (with `agentScope="both"`, `confirmProjectAgents=false`, read-only verification; no
+**Contract-source note (no contract edit made):** main's `docs/engineering/TASKS.md` contains the
+D46 header but not the D46 task text; the full D46 contract (decisions S1–S5, T1–T4, A1–A9) is in
+`docs/engineering/archive/TASKS-HISTORY.md:6869-7003` (same architect housekeeping issue as the
+D45-opening commit). I implemented against that text and did not touch `TASKS.md`, `BACKLOG.md`,
+`AUDIT_REPORT.md` or `TECH_DEBT.md`.
+
+Subagents used (with `agentScope="both"`, `confirmProjectAgents=false`; read-only reviews, no
 edits):
-- **impl-graph** — reviewed `domain/character.py`, `graph/cypher/{write/T14_character_tick,read/activation_signals}.cypher`,
-  `graph/writer.py` and the related tests against N1/N2/N7; reported **no defect**.
-- **impl-orchestrator** — reviewed `orchestrator/{context_builder,activation,tick_engine}.py` and the
-  related tests against N3/N4/N5 and the committed-command derivation; reported **no defect**.
-- Lead implementer: reviewed the implementation diff against A1–A9, re-ran the provider treatment arm
-  and verified the trace/graph needs projection, ran unit/contract/e2e, integration/concurrency
-  against real Neo4j 5.26, lint/mypy/audit, merged `main`, and wrote this evidence.
+- **impl-graph** — reviewed domain/Cypher/writer/repository changes and D46 contract; confirmed the
+  Cypher/validation paths clean; flagged the blocked `world/demo_v1.json` fixture gap and the
+  demo-fallback leakage risk (the latter was fixed in lead follow-up).
+- **impl-orchestrator** — reviewed tick engine/context builder/replay/rendering; confirmed replay,
+  no-wake, ordering and rendering clean; flagged the same fixture gap and the fallback leakage
+  (fixed).
+- **impl-simulation** — reviewed `AmbientBeat`/`WorldFixture`, confirmed schema accepts an empty
+  default and future beats, and supplied exact Polish non-agent beat candidates; confirmed
+  `world/demo_v1.json` is blocked by the gate header and sandbox denyWrite.
+- Lead implementer: implemented code/tests, fixed reviewer findings, ran real-Neo4j integration
+  and concurrency, ran lint/format/mypy/audit, re-stamped mock summaries, ran the recorded provider
+  pair, and wrote this evidence.
 
 ## Tree state
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/d45-needs` (matches `TASKS.md`) |
-| Branch | `feature/d45-needs` |
-| Contract / base (`main`) | `982708bc247efc7fd1fb39a59360e2acc0f70805` (gate-opening commit; branch base `9231a06`); `git merge --no-edit main` → `Already up to date`; `git merge-base --is-ancestor main HEAD` rc=0 |
-| Implementation commit | `d9ef0c8ed78edebf1e281110b568ec34a548b886` (`D45: needs drive behaviour (social/purpose model, T14 write, AGENT render, needs activation)`) |
-| Evidence commit | this D45-R1 commit (`AUDIT_ANSWERS.md` + 2 external `summary.json` + 4 re-stamped mock summaries) |
-| Provider base arm | `benchmarks/results/external/ab-armB-d45-base/summary.json` — commit `9231a06`, `dirty=false`, `ticks_completed=80`, `reset_verified=true` |
-| Provider treatment arm | `benchmarks/results/external/ab-armB-d45/summary.json` — commit `d9ef0c8`, `dirty=false`, `ticks_completed=80`, `reset_verified=true` |
-| Mock re-stamp | `benchmarks/results/{summary,ablations/summary}.{csv,json}` — stamped `d9ef0c8`, `dirty=false` |
+| Worktree | `.worktrees/d46-stimulus-loop` (matches `TASKS.md`) |
+| Branch | `feature/d46-stimulus-loop` |
+| Implementation commit | `3bfe0726c18b60a732f976af7a764e70916e84dd` (`D46: stimulus loop and ambient world (S1-S5)`) |
+| Implementation diff | 21 files, `+1640/-23` (code + tests; no `world/`, `automation/`, `benchmarks/harness/`) |
+| Mock re-stamp | `benchmarks/results/{summary,ablations/summary}.{csv,json}` stamped `3bfe072…`, `dirty=False` |
+| Provider base arm | `benchmarks/results/external/ab-armB-d46-base/summary.json` — commit `4c81fdf`, `dirty=false`, 80/80 ticks, seed 42, `DeepSeek-V4.1-Flash` |
+| Provider treatment arm | `benchmarks/results/external/ab-armB-d46/summary.json` — commit `3bfe072`, `dirty=false`, 80/80 ticks, seed 42, `DeepSeek-V4.1-Flash` |
+| Baseline arm invocation | extracted tree `git archive 4c81fdf` under `/tmp/d46-base` with a `/tmp/d46-base-git` HEAD pin so the unmodified harness recorded commit `4c81fdf`, `NEO4J_DATABASE=neo4j`; only `summary.json` is committed |
 
 ---
 
-## A1 — T1 pure needs model, clamps, rounding, D39 mood/energy unchanged — PASS
+## A1 — T1 stimulus construction (S1) — PASS
 
-- **Choice made:** `character_tick` (D39) is left byte-identical and a new
-  `character_needs_tick(...) -> (mood', energy', mood_delta, social', purpose')` is added beside it
-  (`src/socius_engine/domain/character.py:71-118`); the D45 need terms are keyword-only flags.
-- **Claim:** constants are `social` decay `0.03`, `SPEAK_TO` participation `+0.20`, `purpose` decay
-  `0.02`, `COMPLETE_TASK` `+0.30`, `BEGIN_TASK` `+0.15`, needs clamped to `[0.0, 1.0]`, all returns
-  rounded to 4 dp with `-0.0` normalised (`domain/character.py:22-35, 102-118`). `spoke_involved` is a
-  single boolean so speaker+target (or self-speech) adds `+0.20` once per tick. `mood`/`energy`/
-  `mood_delta` delegate to the unchanged D39 `character_tick` (`domain/character.py:94-100`).
-- **Tests:** `tests/unit/test_d45_character.py:37` `test_social_decays_by_003_per_tick`, `:45`
-  `test_social_speak_involvement_adds_020_once_per_tick`, `:62` `test_purpose_decays_by_002_per_tick`,
-  `:70` `test_purpose_complete_task_adds_030`, `:76` `test_purpose_begin_task_adds_015`, `:82`
-  `test_purpose_begin_and_complete_combine_to_045`, `:88` `test_needs_clamp_at_zero`, `:102`
-  `test_needs_clamp_at_one`, `:110` `test_needs_are_rounded_to_four_decimals`, `:119`
-  `test_negative_zero_is_normalised_to_zero`, `:125` `test_mood_and_energy_match_d39_character_tick`,
-  `:174` `test_character_needs_tick_is_deterministic`, `:188` `test_flags_are_keyword_only`.
-- **Command/output (targeted):**
+- **Claim:** after the turn loop and before `seal_tick`, every committed `SpeakTo` command builds one
+  next-tick stimulus `ObservationEvent` (`tick_id = N + 1`, `actor_id = speaker`,
+  `target_ids = listeners ∪ witnesses excluding speaker`, `payload={"summary": dialogue[:200]}`)
+  and ingests it; non-`speak` commands ingest nothing; a failed participant read falls back to the
+  named target and appends a diagnostic to `stimulus_errors`, never aborting the tick; replaying the
+  same tick produces one stimulus because `event_id` is deterministic.
+- **Code:** `src/socius_engine/orchestrator/tick_engine.py:329,462-514` (`_ingest_speech_stimuli`),
+  deterministic id from `derive_seed(session_seed, tick, "stimulus:" + event_key)` at `:491-492`;
+  `src/socius_engine/graph/cypher/read/event_participants.cypher:1-6`;
+  `src/socius_engine/graph/repository.py:194-202` (`event_participants`).
+- **Tests:** `tests/unit/test_d46_stimulus.py:116`
+  `test_speak_enqueues_one_next_tick_stimulus_with_participants_and_truncated_summary`, `:141`
+  `test_non_speak_command_enqueues_no_stimulus`, `:154`
+  `test_participant_read_failure_falls_back_to_named_target_and_records_error`, `:174`
+  `test_replaying_the_same_tick_enqueues_only_one_stimulus`, `:191`
+  `test_stimulus_id_is_event_key_content_derived`;
+  `tests/unit/test_d46_ambient.py:151`
+  `test_event_participants_query_excludes_speaker_and_keeps_listeners_witnesses`.
+- **Command/output:**
 
 ```text
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit/test_d45_character.py tests/unit/test_d45_storage.py tests/unit/test_d45_tick.py \
-    tests/unit/test_d39_character.py tests/unit/test_d39_storage.py tests/unit/test_d39_tick.py \
-    tests/unit/test_activation_signals.py tests/unit/test_context_builder.py \
-    tests/e2e/test_determinism.py -o addopts="" -q -p no:cacheprovider
-158 passed in 0.13s
+    tests/unit/test_d46_stimulus.py -o addopts="" -q -p no:cacheprovider
+6 passed
 ```
 
-## A2 — T2 storage through `T14` + typed `_params` validation + integration write — PASS
+## A2 — T1 integration: target + witness wake next tick, summary in prompt, non-participant unaffected — PASS
 
-- **Claim:** `T14_character_tick.cypher:4-10` keeps the `Entity:Agent` match and optimistic version
-  guard (`SET a.version = a.version + 1 ... WHERE a.version = $expected_version + 1`) and writes
-  `a.social = coalesce($social, 0.5), a.purpose = coalesce($purpose, 0.5)` alongside mood/energy/
-  mood_delta/updated_tick; it creates no Event/Fact and does not touch traits. `Writer._params`
-  validates `social` and `purpose` as finite numbers in `[0, 1]` before touching the transaction:
-  missing/`None` → `E_SCHEMA_MISSING_FIELD`; bool/non-number/non-finite/out-of-range →
-  `E_SCHEMA_TYPE` (`graph/writer.py:275-299, 432-435`). `TEMPLATE_BY_KIND` still maps only
-  `character_tick → T14_character_tick` (no new template/action kind); the tick engine commits exactly
-  one character action per agent per tick (`orchestrator/tick_engine.py:418-494`).
-- **Tests:**
-  - Unit: `tests/unit/test_d45_storage.py:71` `test_t14_template_writes_social_and_purpose_with_coalesce_default`,
-    `:87` `test_t14_template_writes_no_event_fact_or_traits`, `:95`
-    `test_t14_stays_the_only_character_template_and_guard_route`, `:107`
-    `test_valid_params_are_normalised_and_version_wired`, `:133`
-    `test_missing_need_param_raises_typed_missing_field`, `:142`
-    `test_none_need_param_raises_typed_missing_field`, `:163`
-    `test_invalid_need_param_raises_typed_schema_type`, `:173`
-    `test_out_of_range_need_param_raises_typed_schema_type`, `:181`
-    `test_apply_rejects_missing_need_before_touching_transaction`, `:191`
-    `test_apply_rejects_bad_need_before_touching_transaction`, `:201`
-    `test_apply_rejects_out_of_range_need_before_touching_transaction`.
-  - Real Neo4j 5.26: `tests/integration/test_d45_needs_graph.py:43`
-    `test_t14_writes_needs_bumps_version_and_creates_no_event_or_fact` (writes `0.67/0.93`, bumps
-    `version`, no Event/Fact, stale `expected_version` → `E_STALE_SNAPSHOT`, missing → missing-field,
-    NaN/range → schema-type; nothing written on refusal);
-    `tests/integration/test_d45_needs_tick.py:124` `test_first_tick_defaults_missing_needs_to_050`
-    (absent props default 0.5 then decay to `0.47/0.48`); `:230`
-    `test_one_character_turn_per_agent_and_replay_writes_nothing` (one character turn per agent;
-    replay adds no graph version, audit key, Event, or prop change).
+- **Claim:** on real Neo4j a committed `SPEAK_TO` at tick 0 (kael → barris, marta moved into karczma
+  as witness, dorian created in rynek) enqueues exactly one stimulus with targets
+  `("barris", "marta")`; on tick 1 barris and marta (and speaker kael) activate with an `"event"`
+  reason, the summary reaches barris/marta prompts in `ZDARZENIA`, dorian is not stimulated/active;
+  replaying tick 0 leaves one queued stimulus.
+- **Code:** `src/socius_engine/orchestrator/tick_engine.py:329,462-514`;
+  `src/socius_engine/graph/cypher/read/event_participants.cypher:1-6`.
+- **Tests:** `tests/integration/test_d46_stimulus.py:196`
+  `test_committed_speak_stimulates_target_and_witness_next_tick`, `:237`
+  `test_replaying_the_same_tick_enqueues_one_stimulus`.
 - **Command/output:**
 
 ```text
 $ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
-    tests/integration/test_d45_needs_graph.py tests/integration/test_d45_needs_tick.py \
-    tests/integration/test_d39_character.py -o addopts="" -q -p no:cacheprovider
-13 passed in 1.75s
+    tests/integration/test_d46_stimulus.py -o addopts="" -q -p no:cacheprovider
+2 passed
 ```
 
-## A3 — T3 needs rendered in the AGENT line — PASS
+## A3 — T2 ambient fixture / enum / template / cadence — **BLOCKED for the demo fixture; code PASS**
 
-- **Claim:** `ContextBuilder._agent_line` appends `social=<v>` then `purpose=<v>`, `:.2f`, after
-  `mood/energy/gold/traits`, only when the corresponding prop is not `None`
-  (`orchestrator/context_builder.py:355-373`). An agent slice without the props renders the exact
-  pre-D45 line (including a traits-only line). The S1 budget test was re-checked with the larger core
-  line (needs remain mandatory, only non-core facts truncate).
-- **Tests:** `tests/unit/test_context_builder.py:146`
-  `test_absent_needs_render_byte_identical_to_pre_d45_line_with_traits`, `:169`
-  `test_needs_render_in_fixed_order_with_two_decimals`, `:108`
-  `test_traits_render_after_gold_in_seed_order` (updated full line ending
-  `|social=0.50|purpose=0.50`), `:72` `test_s1_budget_enforced` (core AGENT line keeps
-  `|social=0.50|purpose=0.50`, `f_079` still truncated), `:91` `test_render_is_deterministic`; real
-  graph render assertion in `tests/integration/test_d45_needs_tick.py:124`
-  (`agent_line.endswith("|social=0.47|purpose=0.48")`).
-- **Command/output:** targeted unit run above (`158 passed in 0.13s`); integration run above
-  (`13 passed in 1.75s`).
-
-## A4 — T4 activation signal + `need_pressure` scoring + `"needs"` reason + weights unchanged — PASS
-
-- **Claim:** `activation_signals.cypher:14-15` returns `coalesce(a.social, 0.5) AS social` and
-  `coalesce(a.purpose, 0.5) AS purpose`; `AgentSignals` gains `social`/`purpose` defaults `0.5`
-  (`orchestrator/activation.py:44-51`); `_signals` maps the rows, preserving real zeros and defaulting
-  `None` to `0.5` (`orchestrator/tick_engine.py:678-692`). `_score` adds
-  `need_pressure = clamp01(max((0.3 − social)/0.3, (0.3 − purpose)/0.3, 0))`,
-  `need_contribution = round(NEED_WEIGHT * need_pressure, 6)` with `NEED_WEIGHT = 1.0`, appends
-  `"needs"` when contribution ≥ `0.1` (`orchestrator/activation.py:37, 229-242`; the 6-dp round is the
-  same precision `_Scored` already uses and stabilises the exact `social=0.27` 0.1 boundary).
-  `DEFAULT_THRESHOLD = 1.0` and all `SIGNAL_WEIGHTS` values are unchanged. Tick facts come only from
-  committed commands: `spoke_involved` is the speaker ∪ named-target set per tick (self-speech once),
-  `BEGIN_TASK`/`COMPLETE_TASK` per committing agent (`orchestrator/tick_engine.py:396-413, 440-451`).
-- **Tests:** `tests/unit/test_activation_signals.py:165`
-  `test_existing_signal_weights_and_threshold_unchanged`, `:177`
-  `test_satisfied_needs_contribute_zero_and_no_needs_reason`, `:192`
-  `test_fully_deprived_social_wakes_agent_alone_with_needs_reason`, `:209`
-  `test_fully_deprived_purpose_wakes_agent_alone_with_needs_reason`, `:222`
-  `test_partial_deficit_boundaries_and_needs_reason` (0.1 boundary at `social=0.27`), `:258`
-  `test_partial_need_combines_with_recency_to_cross_threshold`; tick wiring in
-  `tests/unit/test_d45_tick.py:226` `test_speak_to_updates_social_once_and_keeps_d39_mood_flags`, `:317`
-  `test_self_speak_grants_social_bonus_only_once`, `:349`
-  `test_begin_and_complete_tasks_update_purpose`, `:392`
-  `test_begin_and_complete_same_tick_combine_to_045_purpose`, `:427`
-  `test_missing_needs_default_to_050_and_are_written`, `:467`
-  `test_zero_needs_are_preserved_not_defaulted`, `:498`
-  `test_signals_map_needs_default_and_preserve_zero`; graph read in
-  `tests/integration/test_d45_needs_graph.py:168`
-  `test_activation_signals_returns_real_needs_and_coalesce_default`; engine updates in
-  `tests/integration/test_d45_needs_tick.py:158` and `:194`.
-- **Command/output:** targeted unit run above (`158 passed in 0.13s`); integration run above
-  (`13 passed in 1.75s`).
-
-## A5 — N7 (`D35-a` untouched) and no new template/kind — PASS
-
-- **Claim:** the implementation diff (`main..d9ef0c8`) contains no `FEELS_ABOUT`, `OWNS`, `WITNESSED`,
-  or `AT_LOCATION` work; no new character action kind or template is registered; `character_tick`
-  remains the only kind routed to `T14_character_tick` (`graph/writer.py` `TEMPLATE_BY_KIND` /
-  `_GUARD_BY_KIND`, asserted by `tests/unit/test_d45_storage.py:95`
-  `test_t14_stays_the_only_character_template_and_guard_route`). D44 day-clock/planner code is
-  untouched.
+- **Implemented and verified:**
+  - `EventKind.AMBIENT = "ambient"` (`domain/enums.py:107`) and `EventSeed.kind` literal includes
+    `"ambient"` (`domain/ontology.py:209-216`); `AmbientBeat` (`text` 1–120 chars + valid location
+    key) and `WorldFixture.ambient_beats` default `[]` with fixture-location validation
+    (`domain/ontology.py:189-204,255-267`); `AmbientBeat` exported (`domain/__init__.py:104,252`).
+  - `WriteActionKind` includes `ambient_beat` (`domain/writes.py:40`); `T16_ambient_beat.cypher`
+    MERGE-creates key `ambient:<tick>`, `kind='ambient'`, `visibility='PUBLIC'`, `summary`,
+    `source='world'`, `OCCURRED_AT` → Location, no `PARTICIPATED_IN`, no agent actor
+    (`graph/cypher/write/T16_ambient_beat.cypher:1-11`); mapped in
+    `graph/writer.py:48,243-246,307-333,480` with typed `TurnRejected` validation and
+    `E_REF_UNKNOWN_NODE` for an unknown location.
+  - Engine cadence is `tick % 5 == 2` (`tick_engine.py:76-79,516-583`), deterministic pick via
+    `make_rng(derive_seed(session_seed, tick, "ambient")).choice(beats)`, committed under
+    `world`/`world-worker` with `strict_graph_version=False`; replay by turn id + key; rejects are
+    recorded on `ambient_errors` and never abort; empty list emits nothing; explicit fixture refs
+    without beats mean empty; the demo fallback applies only to the demo roster
+    (`tick_engine.py:105-140,199-205`).
+- **Tests:** `tests/unit/test_d46_ambient.py:73,90,107,119,143,162,176,185,206,222`;
+  `tests/unit/test_d46_tick.py:79,107,125,136,158`;
+  `tests/integration/test_d46_ambient.py:99,156,171`.
 - **Command/output:**
 
 ```text
-$ git diff main..HEAD | grep -E "FEELS_ABOUT|OWNS|WITNESSED|AT_LOCATION"
-(no output; rc=1)
-$ git diff --name-only main..HEAD
-src/socius_engine/domain/character.py
-src/socius_engine/graph/cypher/read/activation_signals.cypher
-src/socius_engine/graph/cypher/write/T14_character_tick.cypher
-src/socius_engine/graph/writer.py
-src/socius_engine/orchestrator/activation.py
-src/socius_engine/orchestrator/context_builder.py
-src/socius_engine/orchestrator/tick_engine.py
-tests/integration/test_d39_character.py
-tests/integration/test_d45_needs_graph.py
-tests/integration/test_d45_needs_tick.py
-tests/unit/test_activation_signals.py
-tests/unit/test_context_builder.py
-tests/unit/test_d39_storage.py
-tests/unit/test_d39_tick.py
-tests/unit/test_d45_character.py
-tests/unit/test_d45_storage.py
-tests/unit/test_d45_tick.py
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+    tests/unit/test_d46_ambient.py tests/unit/test_d46_tick.py -o addopts="" -q -p no:cacheprovider
+30 passed
+
+$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
+    tests/integration/test_d46_ambient.py -o addopts="" -q -p no:cacheprovider
+3 passed
 ```
 
-## A6 — mock re-stamp and recorded provider pair — PASS
+- **BLOCKED part:** `world/demo_v1.json` has **no `ambient_beats`** (4–6 short non-agent Polish
+  beats required by S2/T2). Main's D46 header declares only `ImplementerWrite: benchmarks/results`;
+  the generated sandbox denies `world/**` and `check-role-scope.sh` would reject it. Details in
+  **BLOCKED** below. Because the fixture has no beats, `_default_ambient_beats()` resolves to `()`
+  for the demo roster, so the recorded provider pair reports **0 ambient events** and the
+  `tests/integration/test_turn_pipeline.py:135-137` ambient-commit count is currently 0. The engine,
+  template and tests are proven with explicit fixture/`ambient_beats` inputs; once the fixture edit
+  is permitted, the production/default path picks the beats up with no code change.
 
-### Mock summaries re-stamped at implementation commit `d9ef0c8` (`dirty=false`)
+## A4 — T3 ambient visibility and world-voice rendering (S3) — PASS
+
+- **Claim:** `ego_vis_d{1,2,3}.cypher` admits a `kind='ambient'` Event only when it is reached via
+  `OCCURRED_AT` from a Location the requesting agent is currently at (plus the existing
+  participants/perceivers rule for dialogue); hop-2/3 reverse `OCCURRED_AT` traversal is relaxed
+  only for `kind='ambient'`. `_event_lines` renders it exactly as `ZDARZ t=<tick> swiat: "<summary>"`
+  in `ZDARZENIA`, newest-first deterministic order, and ambient edges are suppressed from `KRAW`;
+  it never appears in `PRAWDA`/`PRZEKONANIA`.
+- **Code:** `src/socius_engine/graph/cypher/read/ego_vis_d1.cypher:23-30`,
+  `ego_vis_d2.cypher:23-34,50-53`, `ego_vis_d3.cypher:23-34,50-53,60-61,77-80`;
+  `src/socius_engine/orchestrator/context_builder.py:179-190,473-485`.
+- **Tests:** `tests/unit/test_d46_ambient.py:233`
+  `test_context_builder_renders_ambient_event_in_world_voice_not_as_kraw`;
+  `tests/integration/test_d46_visibility.py:61`
+  `test_ambient_event_is_visible_only_at_its_location_and_renders_in_world_voice` (kael/barris in
+  karczma see it, marta in rynek does not, marta moving in at tick 3 sees it at tick 4; byte-identical
+  re-render); query guard tests updated in `tests/unit/test_queries.py:66-112`.
+- **Command/output:**
+
+```text
+$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
+    tests/integration/test_d46_visibility.py -o addopts="" -q -p no:cacheprovider
+1 passed
+```
+
+## A5 — S5 boundaries — PASS
+
+- **Claim:** no narrator-authored ambient beats (sampled D14 half), no D18 option-2 social pull, no
+  `D35-a` edge kinds (`FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION`), no activation-weight or
+  threshold change, no new LLM action schema kind (`ambient_beat` is engine-only, not in
+  `AgentDecision`), no D44/D45 rule changes.
+- **Evidence:** `git diff main..HEAD -- src tests | grep -E "FEELS_ABOUT|OWNS|WITNESSED|AT_LOCATION|narrator-authored|social_pull"`
+  → no matches; `activation.py` unchanged (`git diff --name-only` empty);
+  `tests/unit/test_d46_ambient.py:271` `test_ambient_beat_model_is_not_exposed_in_the_llm_action_schema`.
+- **Command/output:** `(no forbidden boundary terms)`.
+
+## A6 — T4 mock re-stamp and recorded provider pair (S4) — **PARTIAL / BLOCKED for ambient evidence**
+
+### Mock re-stamp at implementation commit `3bfe072` (`dirty=False`)
 
 - All 30 `benchmarks/results/summary.csv` rows and all 40
   `benchmarks/results/ablations/summary.csv` rows carry
-  `commit=d9ef0c8ed78edebf1e281110b568ec34a548b886`, `dirty=False`.
-- `git diff --stat` for the re-stamp:
+  `commit=3bfe0726c18b60a732f976af7a764e70916e84dd`, `dirty=False`. Diff: 4 files changed
+  (`summary.{csv,json}`, `ablations/summary.{csv,json}`). GraphRAG demo rows changed (e.g. seed 1/
+  50 ticks active turns `57→76`, context mean `930.8→938.2`) because the stimulus loop now wakes
+  speech targets/witnesses; rows without the graph engine are unchanged.
+- Commands:
 
 ```text
- benchmarks/results/ablations/summary.csv  |  80 +++---
- benchmarks/results/ablations/summary.json | 428 +++++++++++---------------
- benchmarks/results/summary.csv            |  60 ++---
- benchmarks/results/summary.json           | 348 ++++++++++------------
- 4 files changed, 458 insertions(+), 458 deletions(-)
-```
+$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/socius bench \
+    --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 \
+    --out benchmarks/results
+bench complete 30 runs → benchmarks/results/summary.csv
 
-- Diff summary (old `0b6ac81` → new `d9ef0c8`, intended AGENT-line/needs effects): all 30 matrix rows
-  and all 40 ablation rows changed `context_tokens_mean`/`context_tokens_max`; 18 matrix rows changed
-  `active_turns`/`activation_ratio`/`calls_per_tick` (needs drive activation); no other deterministic
-  column changed.
-  - Sample `summary.csv` row (`graphrag`, demo, seed 1, 50 ticks):
-    `-0b6ac81…,False,graphrag,-,demo,1,50,…,923.9,1238,…,57,150,0.38,…`
-    → `+d9ef0c8…,False,graphrag,-,demo,1,50,…,930.8,1245,…,57,150,0.38,…`.
-  - Sample activation change (`graphrag`, demo, seed 3, 50 ticks): `active_turns 56→57`,
-    `activation_ratio 0.3733→0.38`.
+$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/socius bench \
+    --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 \
+    --ablations activation,batching,grammar --out benchmarks/results/ablations
+bench complete 40 runs → benchmarks/results/ablations/summary.csv
+```
 
 ### Fresh recorded provider pair (80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, clean)
 
-Both arms report `provider=deepseek`, `endpoint=https://api.deepseek.com`, `model=deepseek-flash`,
+Both summaries report `provider=deepseek`, `endpoint=https://api.deepseek.com`, `model=deepseek-flash`,
 resolved `DeepSeek-V4.1-Flash`, `ticks_completed=80`, `seed=42`, `capture_rejections=true`,
-`dirty=false`, `reset_verified=true`; base
-`benchmarks/results/external/ab-armB-d45-base/summary.json` at `9231a06` (branch base), treatment
-`benchmarks/results/external/ab-armB-d45/summary.json` at `d9ef0c8` (implementation commit). The
-treatment arm was run with `NEO4J_DATABASE=neo4j` explicitly exported (the live container only has the
-default database; the harness resets it before the run), command:
-`NEO4J_DATABASE=neo4j .venv/bin/python benchmarks/harness/ab_external.py --arm B_d45 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d45`.
-Traces stay gitignored; only the two `summary.json` files are committed. The reference column is the
-D44 recorded arm (`benchmarks/results/external/ab-armB-d44/summary.json`, commit `0b6ac81`).
+`dirty=false`, `reset_verified=true`: base `ab-armB-d46-base` at `4c81fdf`, treatment `ab-armB-d46`
+at `3bfe072`. Traces stay gitignored; only the two `summary.json` files are committed.
 
-| Metric | Base `9231a06` | Treatment `d9ef0c8` | Reference `B_d44` `0b6ac81` |
-|---|---:|---:|---:|
-| turns | 26 | 28 | 32 |
-| non-`WAIT` turns (`turns - actions.WAIT`) | 21 | 21 | 25 |
-| degraded | 1 (`E_CYPHER_LEAK`) | 0 | 1 |
-| attempts | 30 | 32 | 43 |
-| multi-attempt turns | 4 (0.1538) | 4 (0.1429) | 10 (0.3125) |
-| actions | `BEGIN_TASK 6, COMPLETE_TASK 3, INTERACT_WITH 1, SPEAK_TO 11, WAIT 5` | `BEGIN_TASK 5, COMPLETE_TASK 2, INTERACT_WITH 1, SPEAK_TO 13, WAIT 7` | `BEGIN_TASK 9, COMPLETE_TASK 4, INTERACT_WITH 1, SPEAK_TO 11, WAIT 7` |
-| completions (`completed_tasks` / `claims_completed_tasks`) | 3 / 3 | 2 / 2 | 4 / 4 |
-| verified task closures / effect changes | 0/3 / 1/5 | 1/3 / 3/5 | 1/3 / 3/5 |
-| `needs` activation reason (active turns) | n/a (no needs model) | 28/28 | n/a |
+| Metric | Base `4c81fdf` | Treatment `3bfe072` |
+|---|---:|---:|
+| turns | 33 | 70 |
+| degraded | 5 | 3 |
+| attempts | 55 | 104 |
+| multi-attempt turns | 15 (0.4545) | 28 (0.4000) |
+| actions | `BEGIN_TASK 5, COMPLETE_TASK 2, SPEAK_TO 14, WAIT 12` | `BEGIN_TASK 9, COMPLETE_TASK 4, INTERACT_WITH 3, SPEAK_TO 39, WAIT 15` |
+| `SPEAK_TO` turns | 14 | 39 |
+| replies within 1 tick (speech utterance with reverse `SPEAK_TO` at t+1) | 0 / 14 | 27 / 39 |
+| replies within 2 ticks (same, t+1..t+2) | 0 / 14 | 28 / 39 |
+| ambient events per run | 0 | **0 (blocked: demo fixture has no beats)** |
 
-- **`needs` reasons:** the trace schema records committed commands but not `ActivationPlan.reasons`.
-  Replaying the treatment trace's committed commands through `character_needs_tick` gives the exact
-  final persisted needs (`kael social=0.70 purpose=0.00`, `barris social=0.70 purpose=0.00`,
-  `marta social=0.00 purpose=0.00`; live Neo4j query after the run matched all six values, minimum
-  social `0.0`, minimum purpose `0.0`). The `needs` contribution (`NEED_WEIGHT * need_pressure`) is
-  ≥ 0.1 on **28/28 active turns** and on **214/240** tick-agent evaluations overall, so every active
-  turn's reason string contained `"needs"` (the live-plan reason assertion is separately covered by
-  `tests/integration/test_d39_character.py:456`
-  `test_repo_backed_two_runs_have_identical_character_state_and_digest`, which asserts
-  `any("needs" in reason ...)`).
-- **Caveats:** single seed (`42`), single provider/model alias (`deepseek-flash` /
-  `DeepSeek-V4.1-Flash`; provider-side alias behaviour can change; base/treatment report
-  `capabilities.json_schema=false` while the historical `B_d44` reference reports `true`). This is
-  **not** a distribution claim; the mechanism is established by the deterministic unit and real-Neo4j
-  integration tests above.
+Reply metric definition: from each trace's committed `SPEAK_TO` commands, count utterances
+`(tick, speaker → target)` for which the target speaks back to the speaker in tick `t+1` (or
+`t+1..t+2`). Raw counts: base `0/14` at 1 and 2 ticks; treatment `27/39` at 1 tick, `28/39` at 2
+ticks. This is a mechanism observation from one seed / one provider (`DeepSeek-V4.1-Flash` alias
+behaviour can change; `capabilities.json_schema=false`); **not** a distribution claim. Ambient beat
+effects are unobservable in this pair until `world/demo_v1.json` gets its beats — see **BLOCKED**.
 
-## A7 — T5 no regression — PASS
+## A7 — Regression — PASS
 
-- **Commands/output (worktree; `git merge main` → `Already up to date`, `main` @ `982708b`):**
+- **Commands/output (worktree; `main` merged, `Already up to date`):**
 
 ```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+    tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+911 passed in 3.32s
+
+$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
+    tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
+133 passed in 15.32s
+
 $ make lint
 All checks passed!
-206 files already formatted
+212 files already formatted
 
 $ make typecheck
 Success: no issues found in 50 source files
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
-876 passed in 3.43s
-
-$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
-    tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
-127 passed in 14.58s
-
-$ make audit    # worktree, before evidence commit
-audit: 0 fail, 1 warn, 6 info
-WARN thesis DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
-
-$ make audit    # main root, for comparison
-audit: 0 fail, 0 warn, 8 info
-
-$ make audit    # worktree, at this evidence commit
+$ make audit    # worktree, at evidence commit
 audit: 0 fail, 1 warn, 8 info
 WARN thesis DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
-INFO bench stamped d9ef0c8ed78edebf1e281110b568ec34a548b886; only docs/artefacts changed since benchmarks/results/summary.csv
-INFO bench stamped d9ef0c8ed78edebf1e281110b568ec34a548b886; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+INFO bench stamped 3bfe0726c18b60a732f976af7a764e70916e84dd; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench stamped 3bfe0726c18b60a732f976af7a764e70916e84dd; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
 ```
 
-- Integration/concurrency ran against real `neo4j:5.26-community` using the existing sandbox test
-  container at `bolt://127.0.0.1:7688` via the out-of-repo testcontainers shim `/tmp/d41-shim` (same
-  approach as D44; loopback-port sandbox constraint), after clearing leftover planner rows from the
-  shared test container. The single worktree `WARN` is the documented checkout DOCX mtime artefact
-  (TD-010); `main` reports `0 fail, 0 warn`. Count note: unit/contract/e2e is `876 passed` (was `815`
-  after D44: +61 D45 tests/params); integration/concurrency is `127 passed` (was `121`: +6 D45
-  integration tests).
+The single worktree DOCX WARN is the documented checkout-mtime artefact (confirmed on `main` root:
+`0 fail, 0 warn, 8 info`). Note: one local re-run of the full integration suite failed on
+`test_consistency_check.py` because a prior non-`seeded` integration test left `daily:2:barris:0` on
+the shared test container; after the fixture cleanup the identical suite passed `133 passed` (a
+shared-container residue from our provider experiments, not a code defect; fresh containers are
+clean).
 
-## A8 — Scope boundary — PASS
+## A8 — Scope boundary — PASS (except the blocked fixture)
 
-- **Implementation commit `d9ef0c8` changed exactly:**
-  - `src/socius_engine/domain/character.py`
-  - `src/socius_engine/graph/cypher/read/activation_signals.cypher`
-  - `src/socius_engine/graph/cypher/write/T14_character_tick.cypher`
-  - `src/socius_engine/graph/writer.py`
-  - `src/socius_engine/orchestrator/activation.py`
-  - `src/socius_engine/orchestrator/context_builder.py`
-  - `src/socius_engine/orchestrator/tick_engine.py`
-  - `tests/integration/test_d39_character.py`, `tests/integration/test_d45_needs_graph.py` (new),
-    `tests/integration/test_d45_needs_tick.py` (new)
-  - `tests/unit/test_activation_signals.py`, `tests/unit/test_context_builder.py`,
-    `tests/unit/test_d39_storage.py`, `tests/unit/test_d39_tick.py`,
-    `tests/unit/test_d45_character.py` (new), `tests/unit/test_d45_storage.py` (new),
-    `tests/unit/test_d45_tick.py` (new)
-- **Evidence commit (this commit) adds only:**
-  - `benchmarks/results/{summary,ablations/summary}.{csv,json}` (mock re-stamp)
-  - `benchmarks/results/external/ab-armB-d45-base/summary.json` and
-    `benchmarks/results/external/ab-armB-d45/summary.json`
-  - `docs/engineering/AUDIT_ANSWERS.md`
-- **Untouched:** no `automation/**`, `world/**`, `benchmarks/harness/**`, `migrations/**`,
-  `docs/engineering/TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`,
-  thesis/DOCX, dependency/config/CI change; no second worktree; no merge/push of `main`; gitignored
-  `benchmarks/results/external/ab-armB-d45*/trace.jsonl` not committed.
+- **Implementation commit `3bfe072` changed exactly:**
+  - `src/socius_engine/domain/{__init__,enums,ontology,writes}.py`
+  - `src/socius_engine/graph/{repository,writer}.py`,
+    `graph/cypher/read/{ego_vis_d1,ego_vis_d2,ego_vis_d3,event_participants}.cypher`,
+    `graph/cypher/write/T16_ambient_beat.cypher`
+  - `src/socius_engine/orchestrator/{context_builder,tick_engine}.py`
+  - `tests/unit/{test_d46_ambient,test_d46_stimulus,test_d46_tick}.py` (new), `tests/unit/test_queries.py`,
+    `tests/integration/{test_d46_ambient,test_d46_stimulus,test_d46_visibility}.py` (new),
+    `tests/integration/test_turn_pipeline.py`
+- **Evidence commit adds:** `benchmarks/results/{summary,ablations/summary}.{csv,json}` re-stamp,
+  `benchmarks/results/external/ab-armB-d46{,-base}/summary.json`, `docs/engineering/AUDIT_ANSWERS.md`.
+- **Untouched:** no `automation/**`, `benchmarks/harness/**`, `world/**` (blocked), `migrations/**`,
+  `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, thesis/DOCX or
+  dependency/CI change; no second worktree; no merge/push of `main`; traces not committed.
 
 ## A9 — Determinism — PASS
 
-- **Claim:** no RNG or wall clock was added; the needs tick is pure and deterministic; the repo-backed
-  determinism test now seeds a below-gate need (`social=0.2`), asserts a `"needs"` activation reason
-  occurred, compares `social`/`purpose` plus mood/energy/version/updated_tick across two reseeded
-  runs, and compares the tick `deterministic_digest()` unchanged.
-- **Tests:** `tests/e2e/test_determinism.py:30` `test_noop_loop_deterministic`, `:34`
-  `test_different_seed_differs`, `:38` `test_trace_is_valid_jsonl_with_ten_ticks`;
-  `tests/integration/test_d39_character.py:456`
-  `test_repo_backed_two_runs_have_identical_character_state_and_digest`;
-  `tests/unit/test_d45_character.py:174` `test_character_needs_tick_is_deterministic`;
-  `tests/unit/test_context_builder.py:91` `test_render_is_deterministic`.
-- **Command/output:** targeted unit run above (`158 passed in 0.13s`); integration run above
-  (`13 passed in 1.75s`); full `876 passed` / `127 passed` runs in A7.
+- **Claim:** no wall clock/RNG beyond `derive_seed`/`make_rng`; stimulus `event_id` is
+  content-derived from `derive_seed(session_seed, tick, "stimulus:" + event_key)` and the ambient
+  pick from `derive_seed(session_seed, tick, "ambient")`; ambient turn ids/keys deterministic;
+  rendering byte-identical; deterministic e2e unchanged.
+- **Tests:** `tests/unit/test_d46_stimulus.py:191`, `tests/unit/test_d46_tick.py:107,158`,
+  `tests/integration/test_d46_ambient.py:99` (replay + deterministic pick),
+  `tests/integration/test_d46_visibility.py:61` (byte-identical render),
+  `tests/e2e/test_determinism.py` (`test_noop_loop_deterministic`, 3 passed in full run).
+
+---
+
+## BLOCKED — D46-T2/S2 demo fixture edit denied by gate header + sandbox
+
+**What is blocked:** `world/demo_v1.json` needs 4–6 `ambient_beats` entries (text ≤ 120 chars,
+existing location key, non-agent Polish world colour), per D46 contract S2/T2/A3 and A8's allowed
+path `world/demo_v1.json (beats only)`.
+
+**Exact failing command / evidence:**
+
+```text
+$ touch world/.d46_write_probe
+touch: world/.d46_write_probe: Operation not permitted
+```
+
+- `.pi/local-sandbox.json` `filesystem.denyWrite` includes `"world"`.
+- `docs/engineering/TASKS.md:60` on main says `ImplementerWrite: benchmarks/results` (no
+  `world/demo_v1.json`); `automation/workflow/check-role-scope.sh:99-102` rejects `world/*` unless
+  the gate header allows it.
+- The required approval-queue request also failed because the sandbox does not allow writing main's
+  `.runtime/approvals/`:
+
+```text
+$ node automation/workflow/approvals.mjs request --role implementer --blocking \
+    --question "D46-T2/S2 requires editing world/demo_v1.json (4-6 ambient beats), but main's TASKS.md header declares only 'ImplementerWrite: benchmarks/results'..." \
+    --options "extend-header-to-world-demo,architect-applies-beats,defer" --default "defer"
+Error: EPERM: operation not permitted, open
+'/Users/marcinnisio/Repos/socius-engine/.runtime/approvals/D46.jsonl'
+```
+
+**Exact proposed diff (not applied):**
+
+```diff
+--- a/world/demo_v1.json
++++ b/world/demo_v1.json
+@@
+   "items": [
+     { "key": "i_noz", "name": "nóż", "kind": "weapon", "value": 2, "portable": true, "owner": "barris" },
+     { "key": "i_list", "name": "list gończy", "kind": "tool", "value": 1, "portable": true, "owner": "marta" },
+     { "key": "i_mieszec", "name": "mieszek z 20 grzywnami", "kind": "treasure", "value": 20, "portable": true, "owner": "barris" }
++  ],
++  "ambient_beats": [
++    { "text": "Deszcz bębni o dach karczmy, a w kominie cicho huczy ogień.", "location": "karczma" },
++    { "text": "Ktoś przestawia ciężkie ławy w kącie karczmy.", "location": "karczma" },
++    { "text": "Za oknami karczmy przechodzi wolno karawana kupiecka.", "location": "karczma" },
++    { "text": "Kupcy wołają na rynku, przekładając towary z wozów.", "location": "rynek" },
++    { "text": "Wiatr niesie po rynku zapach świeżego chleba.", "location": "rynek" },
++    { "text": "Strażnik miejski obchodzi rynek, nucąc pod nosem.", "location": "rynek" }
+   ]
+ }
+```
+
+(All six texts are ≤ 120 chars, contain no `"`/`|`/newline, use only existing locations
+`karczma`/`rynek`, and name no roster agent.)
+
+**Affected files:** `world/demo_v1.json` only; no code change needed (engine already reads the
+fixture's beats for the demo roster and validates each beat's location). After the fixture lands,
+add a fixture-content assertion (4–6 beats, locations in fixture, no roster names) to
+`tests/unit/test_d46_ambient.py` and re-stamp the mock summaries + treatment provider arm so ambient
+evidence is non-zero.
+
+**Missing evidence until unblocked:**
+1. `world/demo_v1.json` `ambient_beats` (4–6 beats) and A3 demo-fixture assertion.
+2. Non-zero ambient-event counts in the recorded provider pair and mock re-stamp (currently both
+   arms report 0 ambient events because the fixture list is empty).
+3. A3 full PASS (code/unit/integration with explicit beats is green).
+
+**Decision needed from architect:** extend the D46 `ImplementerWrite` header to include
+`world/demo_v1.json` (then re-run implementer to apply the diff above), or apply the fixture diff
+directly; options `extend-header-to-world-demo`, `architect-applies-beats`, `defer`.
 
 ## Open questions
 
-None.
+None beyond the BLOCKED fixture/header decision above.
