@@ -191,6 +191,16 @@ class GraphRepository:
             )
             return [dict(record["event"]) async for record in result]
 
+    async def event_participants(self, event_key: str, *, speaker_key: str) -> list[str]:
+        """Participants (listeners + witnesses) of a committed Event, speaker excluded (D46-T1)."""
+        async with self._session() as session:
+            result = await session.run(
+                read_query("event_participants"),
+                event_key=event_key,
+                speaker_key=speaker_key,
+            )
+            return [str(record["agent"]) async for record in result]
+
     async def neighbours_s2(
         self, agent_key: str, tick: int, *, fanout: int = 5, sample: int = 3
     ) -> list[dict[str, Any]]:

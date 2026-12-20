@@ -176,7 +176,17 @@ class ContextBuilder:
 
         # --- budgeted assembly ---------------------------------------------------
         node_labels = {node.key: node.label for node in ctx.nodes}
-        edge_lines = [self._edge_line(e, agent_key, node_labels) for e in self._sorted_edges(edges)]
+        # D46-T3: an ambient world beat is rendered only in ZDARZENIA, never as a raw KRAW edge.
+        ambient_keys = {
+            node.key
+            for node in nodes
+            if node.label == "Event" and str(node.props.get("kind") or "") == "ambient"
+        }
+        edge_lines = [
+            self._edge_line(e, agent_key, node_labels)
+            for e in self._sorted_edges(edges)
+            if e.source not in ambient_keys and e.target not in ambient_keys
+        ]
         header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"
 
         text, truncated = self._assemble(header, sections, ring2, edge_lines, budget)
@@ -468,10 +478,14 @@ class ContextBuilder:
         )
         lines: list[str] = []
         for event in ordered:
+            summary = str(event.get("summary") or "").replace("|", " ")
+            # D46-T3: an ambient world beat has no agent actor and renders in the world voice.
+            if str(event.get("kind") or "") == "ambient":
+                lines.append(f'ZDARZ t={event.get("tick")} swiat: "{summary}"')
+                continue
             actor = event.get("actor_key") or event.get("actor") or "?"
             target = event.get("target_key") or event.get("target") or ""
             arrow = f"{actor}->{target}" if target else str(actor)
-            summary = str(event.get("summary") or "").replace("|", " ")
             lines.append(f'ZDARZ t={event.get("tick")} {arrow}: "{summary}"')
         return lines
 

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 import pytest
 
 from socius_engine.graph.queries import (
@@ -20,12 +18,14 @@ from socius_engine.graph.queries import (
 
 def test_all_query_files_load():
     assert {"agent_core", "tasks", "recent_events", "neighbours_s2"} <= set(READ_QUERIES)
+    assert "event_participants" in READ_QUERIES
     assert {"ego_vis_d1", "ego_vis_d2", "ego_vis_d3"} <= set(READ_QUERIES)
     assert len(CHECK_QUERIES) == 14
     assert {"T1_move", "T2_speak", "T5_update_task", "T9_idle"} <= set(WRITE_QUERIES)
     assert "T13_knows_about" in WRITE_QUERIES
     assert "T14_character_tick" in WRITE_QUERIES
     assert "T15_create_task" in WRITE_QUERIES
+    assert "T16_ambient_beat" in WRITE_QUERIES
     assert "T3_assert_fact" not in WRITE_QUERIES
 
 
@@ -74,7 +74,8 @@ def test_ego_queries_scope_location_at_every_hop(depth):
         assert f"MATCH (root)-[loc{hop}:LOCATED_IN]->(lnode{hop}:Location)" in q
         assert f"coalesce(loc{hop}.valid_from_tick, 0) <= $tick" in q
         assert f"(loc{hop}.valid_to_tick IS NULL OR loc{hop}.valid_to_tick > $tick)" in q
-    assert q.count(":LOCATED_IN") == depth
+    # D46-T3 adds one root LOCATED_IN check per hop for the ambient Event guard.
+    assert q.count(":LOCATED_IN") == depth * 2
     assert "$allowed_visibility" in q and "$group_keys" in q
     assert "{agent_key}" not in q and "{allowed_visibility}" not in q
 
@@ -84,10 +85,24 @@ def test_ego_queries_tighten_event_gate_at_every_hop(depth):
     q = read_query(f"ego_vis_d{depth}")
     for hop in range(1, depth + 1):
         n = f"n{hop}"
-        match = re.search(rf"AND \(NOT {n}:Event OR .*?\n.*?\)\)", q, re.S)
-        assert match is not None, f"missing Event guard for {n}"
-        guard = match.group(0)
-        assert f"AND EXISTS {{ MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->({n}) }}" in guard
+        marker = f"AND (NOT {n}:Event OR"
+        assert marker in q, f"missing Event guard for {n}"
+        start = q.index(marker)
+        ends = [
+            pos
+            for pos in (q.find("\nOPTIONAL MATCH", start), q.find("\nRETURN", start))
+            if pos != -1
+        ]
+        assert ends, f"guard for {n} is not terminated"
+        guard = q[start : min(ends)]
+        assert f"EXISTS {{ MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->({n}) }}" in guard
+        # D46-T3: ambient Events are admitted via OCCURRED_AT from the agent's current location.
+        assert f"{n}.kind = 'ambient'" in guard
+        assert (
+            f"MATCH (root)-[eloc{hop}:LOCATED_IN]->(elocnode{hop}:Location)<-[:OCCURRED_AT]-({n})"
+        ) in guard
+        assert f"coalesce(eloc{hop}.valid_from_tick, 0) <= $tick" in guard
+        assert f"(eloc{hop}.valid_to_tick IS NULL OR eloc{hop}.valid_to_tick > $tick)" in guard
         assert "$allowed_visibility" not in guard
         assert "LOCATION" not in guard
         old_bypass = f"{n}.visibility IN $allowed_visibility OR {n}.visibility = 'LOCATION'"

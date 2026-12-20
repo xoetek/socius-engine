@@ -11,12 +11,13 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "KEY_RE",
     "RESERVED_PREFIXES",
     "AgentSeed",
+    "AmbientBeat",
     "EdgeSeed",
     "EventSeed",
     "FactSeed",
@@ -185,11 +186,31 @@ class TaskSeed(BaseModel):
         return validate_key(v)
 
 
+class AmbientBeat(BaseModel):
+    """A deterministic, non-agent world beat (D46-T2, S2)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    text: str = Field(min_length=1, max_length=120)
+    location: str
+
+    @field_validator("location")
+    @classmethod
+    def _location(cls, v: str) -> str:
+        return validate_key(v)
+
+
 class EventSeed(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     key: str
     kind: Literal[
-        "dialogue", "movement", "trade", "combat", "observation", "task_update", "reflection"
+        "dialogue",
+        "movement",
+        "trade",
+        "combat",
+        "observation",
+        "task_update",
+        "reflection",
+        "ambient",
     ]
     tick: int = Field(0, ge=0)
     summary: str = Field(min_length=1, max_length=400)
@@ -231,3 +252,14 @@ class WorldFixture(BaseModel):
     tasks: list[TaskSeed] = Field(default_factory=list)
     events: list[EventSeed] = Field(default_factory=list)
     items: list[ItemSeed] = Field(default_factory=list)
+    ambient_beats: list[AmbientBeat] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _ambient_locations(self) -> WorldFixture:
+        location_keys = {location.key for location in self.locations}
+        for beat in self.ambient_beats:
+            if beat.location not in location_keys:
+                raise ValueError(
+                    f"ambient beat location {beat.location!r} is not a fixture location"
+                )
+        return self

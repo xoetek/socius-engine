@@ -23,5 +23,9 @@ WHERE type(r1) IN $hop1_types
        AND (n1.visibility IN ['PUBLIC', 'LOCATION'] OR n1.owner_id = $agent_key
             OR EXISTS { MATCH (root)-[b2:KNOWS_ABOUT|PERCEIVED]->(n1) WHERE b2.learned_tick <= $tick })))
   AND (NOT n1:Event OR (n1.tick <= $tick
-       AND EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n1) }))
+       AND (EXISTS { MATCH (root)-[:PARTICIPATED_IN|PERCEIVED]->(n1) }
+            OR (n1.kind = 'ambient'
+                AND EXISTS { MATCH (root)-[eloc1:LOCATED_IN]->(elocnode1:Location)<-[:OCCURRED_AT]-(n1)
+                             WHERE coalesce(eloc1.valid_from_tick, 0) <= $tick
+                               AND (eloc1.valid_to_tick IS NULL OR eloc1.valid_to_tick > $tick) }))))
 RETURN root, r1, n1 LIMIT $raw_limit;
