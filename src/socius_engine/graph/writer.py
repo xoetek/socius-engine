@@ -45,6 +45,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "change_relation": "T8_change_relation",
     "character_tick": "T14_character_tick",
     "create_task": "T15_create_task",
+    "ambient_beat": "T16_ambient_beat",
 }
 
 # Kinds whose template carries an optimistic version guard (empty result => Conflict).
@@ -239,6 +240,10 @@ class Writer:
             # T15 MATCHes the assignee Agent before MERGE-create: no row means an unknown
             # assignee, which is refused typed instead of silently auditing a no-op write.
             raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
+        if action.kind == "ambient_beat" and not found:
+            # T16 MATCHes the beat's Location before MERGE-create: no row means the fixture
+            # location does not exist, refused typed instead of auditing an empty write.
+            raise TurnRejected(ErrorCode.E_REF_UNKNOWN_NODE)
 
     @staticmethod
     def _change_relation_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
@@ -297,6 +302,35 @@ class Writer:
                 raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
             out[name] = number
         return out
+
+    @staticmethod
+    def _ambient_beat_params(turn: ValidatedTurn, raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate and normalise an ``ambient_beat`` action's params (D46-T2, S2).
+
+        The Event key is derived from the turn tick (``ambient:<tick>``), so a caller can never
+        choose an arbitrary key; ``summary`` is the beat text (bounded at the fixture limit) and
+        ``location_key`` must satisfy the global key grammar. Missing/None params are
+        ``E_SCHEMA_MISSING_FIELD``; wrong types/bounds/key are ``E_SCHEMA_TYPE``.
+        """
+        for name in ("summary", "location_key"):
+            if name not in raw or raw[name] is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        summary = raw["summary"]
+        if not isinstance(summary, str) or not summary.strip() or len(summary) > 120:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        location_key = raw["location_key"]
+        if not isinstance(location_key, str) or not location_key:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(location_key)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+        return {
+            "ambient_key": f"ambient:{turn.tick}",
+            "tick": turn.tick,
+            "summary": summary,
+            "location_key": location_key,
+        }
 
     @staticmethod
     def _create_task_params(raw: dict[str, Any]) -> dict[str, Any]:
@@ -422,6 +456,7 @@ class Writer:
             "created_by",
             "description",
             "task_id",
+            "ambient_key",
         ):
             params.setdefault(optional, None)
         # D38-T4: change_relation is required-param validated here (before any query runs) so
@@ -439,6 +474,10 @@ class Writer:
         # no prior node version, so it is deliberately not version/lease/guard mapped.
         if action.kind == "create_task":
             params.update(self._create_task_params(action.params))
+        # D46-T2: ambient beat params are validated here (before any query runs); the key is
+        # derived from the turn tick so T16 MERGE-create is replay-idempotent per tick.
+        if action.kind == "ambient_beat":
+            params.update(self._ambient_beat_params(turn, action.params))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
         params.setdefault("requires_settled", False)
 

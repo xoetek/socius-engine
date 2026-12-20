@@ -7,15 +7,18 @@ M3–M5; the loop structure, RNG and trace format are established and determinis
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from ..domain import (
     ActivationPlan,
     AgentDecision,
     AgentTurnReport,
+    AmbientBeat,
     BeginTask,
     CognitiveState,
     CompleteTask,
@@ -26,6 +29,7 @@ from ..domain import (
     TurnRejected,
     ValidatedAction,
     WaitAction,
+    WorldFixture,
 )
 from ..domain.character import character_needs_tick
 from ..domain.day_clock import (
@@ -39,6 +43,7 @@ from ..simulation import (
     BaseEnvironmentAdapter,
     derive_seed,
     deterministic_uuid,
+    make_rng,
     monotonic_ms,
     rand_key,
     utc_now,
@@ -49,6 +54,8 @@ from .event_queue import EventQueue
 from .gatekeeper import TransactionGatekeeper, strip_handle
 
 __all__ = [
+    "AMBIENT_LEASE_OWNER",
+    "AMBIENT_TURN_NAMESPACE",
     "CHARACTER_LEASE_OWNER",
     "CHARACTER_TURN_NAMESPACE",
     "PLANNER_LEASE_OWNER",
@@ -65,7 +72,72 @@ CHARACTER_LEASE_OWNER = "char-worker"
 PLANNER_TURN_NAMESPACE = "planner"
 PLANNER_LEASE_OWNER = "planner-worker"
 
+# D46-T2: deterministic ambient world beats commit through the world namespace/lease owner.
+AMBIENT_TURN_NAMESPACE = "world"
+AMBIENT_LEASE_OWNER = "world-worker"
+AMBIENT_CADENCE = 5
+AMBIENT_OFFSET = 2
+
+_DEMO_FIXTURE_PATH = Path(__file__).resolve().parents[3] / "world" / "demo_v1.json"
 _OPEN_TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
+
+
+def _coerce_ambient_beat_list(raw: object | None) -> tuple[AmbientBeat, ...]:
+    """Normalise an explicit ambient beat sequence (models or fixture-shaped mappings)."""
+    if raw is None:
+        return ()
+    if isinstance(raw, (str, bytes, bytearray, Mapping)) or not isinstance(raw, Iterable):
+        return ()
+    beats: list[AmbientBeat] = []
+    for item in raw:
+        try:
+            if isinstance(item, AmbientBeat):
+                beats.append(item)
+            elif isinstance(item, Mapping):
+                beats.append(AmbientBeat.model_validate(dict(item)))
+            else:
+                beats.append(AmbientBeat.model_validate(item))
+        except Exception:
+            continue
+    return tuple(beats)
+
+
+def _fixture_ambient_beats(source: object | None) -> tuple[AmbientBeat, ...] | None:
+    """Read ``ambient_beats`` from an explicit fixture/refs object.
+
+    ``None`` means no explicit fixture was supplied (caller may use the tracked demo fallback);
+    an explicit fixture without the field means an empty beat list, never demo leakage.
+    """
+    if source is None:
+        return None
+    if isinstance(source, Mapping):
+        if "ambient_beats" not in source:
+            return ()
+        return _coerce_ambient_beat_list(source.get("ambient_beats"))
+    try:
+        raw = source.ambient_beats  # type: ignore[attr-defined]
+    except AttributeError:
+        return ()
+    return _coerce_ambient_beat_list(raw)
+
+
+def _default_ambient_beats(agents: Sequence[str] = ()) -> tuple[AmbientBeat, ...]:
+    """Tracked demo-world beats for production callers that do not pass a fixture object.
+
+    The CLI and the benchmark harness construct ``TickEngine`` without passing a fixture; reading
+    the tracked demo fixture keeps ambient beats fixture-driven there too. The fallback applies
+    only to the demo roster, so a generated/custom world never receives demo-location beats. A
+    missing or invalid fixture is a clean empty list (no wall clock, no RNG).
+    """
+    try:
+        fixture = WorldFixture.model_validate(
+            json.loads(_DEMO_FIXTURE_PATH.read_text(encoding="utf-8"))
+        )
+    except Exception:
+        return ()
+    if set(agents) != {agent.key for agent in fixture.agents}:
+        return ()
+    return tuple(fixture.ambient_beats)
 
 
 def _normalise_target_ids(value: Any) -> tuple[str, ...]:
@@ -107,6 +179,7 @@ class TickEngine:
         batcher: object | None = None,
         synthesizer: object | None = None,
         fixture_refs: object | None = None,
+        ambient_beats: Sequence[AmbientBeat] | None = None,
         enable_planner: bool = True,
     ) -> None:
         self.adapter = adapter
@@ -123,6 +196,13 @@ class TickEngine:
         self.batcher = batcher  # BatchCoordinator; None = serial turns
         self.synthesizer = synthesizer  # MemorySynthesizer (System 2); never awaited by the tick
         self.fixture_refs = fixture_refs
+        if ambient_beats is not None:
+            self.ambient_beats = _coerce_ambient_beat_list(ambient_beats)
+        else:
+            declared = _fixture_ambient_beats(fixture_refs)
+            self.ambient_beats = (
+                declared if declared is not None else _default_ambient_beats(self.agents)
+            )
         self.enable_planner = enable_planner
         self.system2_calls = 0
         self.system2_committed = 0
@@ -134,6 +214,8 @@ class TickEngine:
         self.signal_errors: list[str] = []
         self.character_errors: list[str] = []
         self.planner_errors: list[str] = []
+        self.stimulus_errors: list[str] = []
+        self.ambient_errors: list[str] = []
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
@@ -242,9 +324,16 @@ class TickEngine:
                 if command is not None:
                     commands.append(command)
 
+        # D46-T1: committed SPEAK_TO re-enters the event queue for the next tick (target +
+        # witnesses read from the committed Event's PARTICIPATED_IN edges).
+        await self._ingest_speech_stimuli(tick_id, commands)
+
         # D39-T3: engine-initiated character dynamics for every agent (ACTIVE and ASLEEP) once
         # per tick, through the gatekeeper — never a direct write and never per-turn.
         await self._character_updates(tick_id, plan, commands)
+
+        # D46-T2: deterministic ambient world beat on the fixed cadence (never wakes an agent).
+        await self._ambient_beat(tick_id)
 
         # COMMIT: seal the tick cursor (the tick barrier) before anything leaves the core.
         if self.writer is not None:
@@ -369,6 +458,141 @@ class TickEngine:
         report: AgentTurnReport = result.report
         command: DispatchCommand | None = result.command
         return report, command
+
+    async def _ingest_speech_stimuli(
+        self, tick_id: int, commands: Sequence[DispatchCommand]
+    ) -> None:
+        """Enqueue one next-tick stimulus per committed ``speak`` command (D46-T1, S1).
+
+        Targets are the listeners + witnesses read from the committed Event's ``PARTICIPATED_IN``
+        edges (speaker excluded). A failed read falls back to the named target and records a
+        diagnostic; it never aborts the tick. The deterministic ``event_id`` plus the queue's
+        dedupe make replay of the same tick enqueue once.
+        """
+        if self.repository is None:
+            return
+        for command in commands:
+            action = command.action
+            if not isinstance(action, SpeakTo):
+                continue
+            speaker = strip_handle(command.agent_id)
+            named_target = strip_handle(action.target_agent_id)
+            event_key = f"e_{command.commit_tx_id}:speak:0"
+            try:
+                reader = getattr(self.repository, "event_participants", None)
+                if not callable(reader):
+                    raise AttributeError("repository.event_participants is unavailable")
+                participants = list(await reader(event_key, speaker_key=speaker))
+            except Exception as exc:
+                self.stimulus_errors.append(f"{tick_id}: {speaker}: {exc!r}")
+                participants = [named_target] if named_target and named_target != speaker else []
+            targets = tuple(
+                sorted(
+                    {
+                        strip_handle(str(participant))
+                        for participant in participants
+                        if str(participant)
+                        and strip_handle(str(participant))
+                        and strip_handle(str(participant)) != speaker
+                    }
+                )
+            )
+            seed = derive_seed(self.session_seed, tick_id, f"stimulus:{event_key}")
+            event_id = UUID(int=(seed << 64) | seed, version=4)
+            self.event_queue.ingest(
+                ObservationEvent(
+                    event_id=event_id,
+                    session_id=self.session_id,
+                    tick_id=tick_id + 1,
+                    occurred_at=utc_now(),
+                    kind="AGENT_SPEECH",
+                    source="adapter",
+                    actor_id=speaker,
+                    target_ids=targets,
+                    payload={"summary": str(action.dialogue or "")[:200]},
+                )
+            )
+
+    async def _ambient_beat(self, tick_id: int) -> None:
+        """Commit one deterministic ambient world beat on cadence ``tick % 5 == 2`` (D46-T2).
+
+        Picked from the fixture beats by ``derive_seed(session_seed, tick, "ambient")`` and
+        committed through the gatekeeper under the ``world`` namespace / ``world-worker`` lease
+        owner with key ``ambient:<tick>``. An empty list emits nothing; a rejected commit is
+        recorded on ``ambient_errors`` and never aborts the tick.
+        """
+        if tick_id % AMBIENT_CADENCE != AMBIENT_OFFSET or not self.ambient_beats:
+            return
+        if self.repository is None or self.writer is None:
+            return
+        rng = make_rng(derive_seed(self.session_seed, tick_id, "ambient"))
+        beat = rng.choice(self.ambient_beats)
+        gatekeeper = self._ambient_gatekeeper()
+        if gatekeeper is None:
+            return
+        try:
+            graph_version = await self._graph_version()
+        except Exception as exc:
+            self.ambient_errors.append(f"{tick_id}: {exc!r}")
+            return
+        ctx = GraphContext(
+            root_key="world",
+            tick=tick_id,
+            depth=1,
+            graph_version=graph_version,
+            nodes=(),
+            edges=(),
+            lock_tokens={},
+        )
+        decision = AgentDecision(
+            decision_id=deterministic_uuid(
+                self.session_id,
+                AMBIENT_TURN_NAMESPACE,
+                str(tick_id),
+                "world",
+                "decision",
+            ),
+            session_id=self.session_id,
+            tick_id=tick_id,
+            agent_id="world",
+            context_id=deterministic_uuid(
+                self.session_id,
+                AMBIENT_TURN_NAMESPACE,
+                str(tick_id),
+                "world",
+                "context",
+            ),
+            action=WaitAction(type="WAIT", duration_ticks=1, rationale="ambient beat"),
+            rationale="ambient beat",
+        )
+        actions = (
+            ValidatedAction(
+                kind="ambient_beat",
+                params={"summary": beat.text, "location_key": beat.location},
+            ),
+        )
+        try:
+            await gatekeeper.commit_turn(
+                ctx,
+                decision,
+                actions=actions,
+                strict_graph_version=False,
+                turn_namespace=AMBIENT_TURN_NAMESPACE,
+                lease_owner=AMBIENT_LEASE_OWNER,
+            )
+        except TurnRejected as exc:
+            self.ambient_errors.append(f"{tick_id}: {exc.code.value}")
+        except Exception as exc:
+            self.ambient_errors.append(f"{tick_id}: {exc!r}")
+
+    def _ambient_gatekeeper(self) -> Any:
+        runner_gatekeeper = getattr(self.turn_runner, "gatekeeper", None)
+        if runner_gatekeeper is not None and hasattr(runner_gatekeeper, "commit_turn"):
+            return runner_gatekeeper
+        return TransactionGatekeeper(
+            self.repository,  # type: ignore[arg-type]
+            self.writer,  # type: ignore[arg-type]
+        )
 
     async def _character_updates(
         self,

@@ -131,8 +131,10 @@ async def test_active_turns_commit_not_wait(seeded, tmp_path):
     assert turns, "no turns ran"
     assert all(not t.degraded for t in turns), [t.fallback_reason for t in turns if t.degraded]
     assert all(t.action_type != "ROUTINE" for t in turns)
-    # Every committed turn bumps graph_version; D39 adds one character commit per agent per tick.
-    assert reports[-1].graph_version_after == len(turns) + 20 * len(AGENTS)
+    # Every committed turn bumps graph_version; D39 adds one character commit per agent per tick;
+    # D46 adds one ambient world-beat commit per cadence tick when the fixture declares beats.
+    ambient_commits = sum(1 for tick in range(20) if tick % 5 == 2) if engine.ambient_beats else 0
+    assert reports[-1].graph_version_after == len(turns) + 20 * len(AGENTS) + ambient_commits
 
     # consistency: no violations after the run
     from socius_engine.graph.queries import CHECK_QUERIES

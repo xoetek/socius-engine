@@ -1,0 +1,1073 @@
+{
+ "arm": "B_d46",
+ "commit": "2bd16844fec0094c6b9272690e20c1fe99d80cfb",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d46 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d46",
+ "timestamp": "2026-12-20T14:40:36.983496+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": false,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 1461.62,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 60,
+  "turn_count": 60,
+  "degraded": 4,
+  "attempts": 114,
+  "repairs": 36,
+  "repair_rate": 0.6,
+  "repair_rate_all_turns": 0.6,
+  "multi_attempt_turns": 36,
+  "multi_attempt_rate": 0.6,
+  "multi_attempt_rate_all_turns": 0.6,
+  "unclassified_multi_attempt_turns": 2,
+  "schema_repairs": 32,
+  "schema_repair_rate": 0.5333,
+  "schema_repair_rate_all_turns": 0.5333,
+  "turns_without_transport": 60,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {
+   "RetryableError: empty response": 2
+  },
+  "dropped_keys": 189,
+  "dropped_key_histogram": {
+   "action.SPEAK_TO": 2,
+   "action.target_agent_id": 1,
+   "actions": 1,
+   "actor": 1,
+   "agent": 24,
+   "amount": 4,
+   "content": 11,
+   "currency": 3,
+   "due_in_ticks": 18,
+   "due_tick": 5,
+   "evidence": 1,
+   "item": 2,
+   "message": 1,
+   "outcome": 1,
+   "parameters": 1,
+   "params": 9,
+   "recipient": 1,
+   "status": 2,
+   "target": 36,
+   "target_id": 8,
+   "task": 1,
+   "task_id": 8,
+   "text": 1,
+   "tick": 29,
+   "type": 3,
+   "utterance": 5,
+   "verb": 9,
+   "wait_until": 1
+  },
+  "hoisted_keys": 43,
+  "hoisted_key_histogram": {
+   "action.rationale": 5,
+   "dialogue": 22,
+   "rationale": 16
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 10,
+  "truncated": 10,
+  "repair_outcomes": {
+   "E_EMPTY_RESPONSE": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 2
+   },
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 8,
+    "recovered_on_attempt_2": 5,
+    "degraded": 1
+   },
+   "E_SCHEMA_ENUM": {
+    "recovered": 5,
+    "recovered_on_attempt_2": 1,
+    "degraded": 2
+   },
+   "E_SCHEMA_MISSING_FIELD": {
+    "recovered": 15,
+    "recovered_on_attempt_2": 6,
+    "degraded": 1
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_TRUNCATED": {
+    "recovered": 8,
+    "recovered_on_attempt_2": 1,
+    "degraded": 2
+   },
+   "E_UNKNOWN_ACTION": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "length": 1,
+   "none": 2,
+   "stop": 57
+  },
+  "errors": {
+   "E_EMPTY_RESPONSE": 2,
+   "E_REF_UNKNOWN_NODE": 9,
+   "E_SCHEMA_ENUM": 7,
+   "E_SCHEMA_MISSING_FIELD": 18,
+   "E_SCHEMA_TYPE": 1,
+   "E_TRUNCATED": 10,
+   "E_UNKNOWN_ACTION": 1
+  },
+  "error_details": {
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 7,
+   "E_REF_UNKNOWN_NODE [/action/target_object_id]": 2,
+   "Field required [action.BEGIN_TASK.task_id]": 1,
+   "Field required [action.COMPLETE_TASK.outcome]": 1,
+   "Field required [action.SPEAK_TO.dialogue]": 14,
+   "Field required [action.SPEAK_TO.rationale]": 1,
+   "Field required [action.SPEAK_TO.target_agent_id]": 1,
+   "Input should be 'STARTED', 'PROGRESSED', 'BLOCKED', 'COMPLETED', 'FAILED' or 'ABANDONED' [action.BEGIN_TASK.status]": 1,
+   "Input should be 'SUCCESS', 'PARTIAL' or 'FAILED' [action.COMPLETE_TASK.outcome]": 1,
+   "Input should be 'TAKE', 'GIVE', 'OPEN', 'READ', 'USE' or 'DESTROY' [action.INTERACT_WITH.verb]": 5,
+   "Value error, task_ref required for BEGIN_TASK/COMPLETE_TASK": 1,
+   "empty response (retried at 3200 tokens)": 2,
+   "provider stopped at max_tokens": 10,
+   "unknown action type None [/action/type]": 1
+  },
+  "missing_fields": {
+   "/action/target_location_id": 7,
+   "/action/target_object_id": 2,
+   "/action/type": 1,
+   "action.BEGIN_TASK.status": 1,
+   "action.BEGIN_TASK.task_id": 1,
+   "action.COMPLETE_TASK.outcome": 2,
+   "action.INTERACT_WITH.verb": 5,
+   "action.SPEAK_TO.dialogue": 14,
+   "action.SPEAK_TO.rationale": 1,
+   "action.SPEAK_TO.target_agent_id": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 1,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 14,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_EMPTY_RESPONSE": 2,
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_TRUNCATED": 1
+  },
+  "turn_errors": {
+   "E_EMPTY_RESPONSE": 12,
+   "E_REF_UNKNOWN_NODE": 9,
+   "E_SCHEMA_ENUM": 7,
+   "E_SCHEMA_MISSING_FIELD": 18,
+   "E_SCHEMA_TYPE": 1,
+   "E_TRUNCATED": 1,
+   "E_UNKNOWN_ACTION": 1
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 9,
+   "COMPLETE_TASK": 3,
+   "INTERACT_WITH": 3,
+   "SPEAK_TO": 22,
+   "WAIT": 23
+  },
+  "completed_tasks": 3,
+  "claims_completed_tasks": 3,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 4,
+    "podaj": 3,
+    "pokaż": 1,
+    "powiedz": 1
+   },
+   "questions": 9,
+   "answered_5": 9,
+   "answered_15": 9,
+   "answered_5_ratio": 1.0,
+   "answered_5_wilson_95": [
+    0.7008,
+    1.0
+   ],
+   "answered_15_ratio": 1.0,
+   "answered_15_wilson_95": [
+    0.7008,
+    1.0
+   ],
+   "unanswered_examples": [],
+   "unanswered_15_examples": [],
+   "windows": {
+    "5": {
+     "count": 9,
+     "n": 9,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.7008,
+      1.0
+     ]
+    },
+    "15": {
+     "count": 9,
+     "n": 9,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.7008,
+      1.0
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 3,
+   "claims_n": 60,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 5,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 18,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     },
+     {
+      "tick": 37,
+      "item": "i_noz",
+      "from": "barris",
+      "to": "kael"
+     },
+     {
+      "tick": 53,
+      "item": "i_mieszec",
+      "from": "kael",
+      "to": "barris"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 10,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 20,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 21,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 25,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 26,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 49,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 63,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 63,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 12,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 14,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 18,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "kael"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 21,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 26,
+     "agent": "marta",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 760,
+  "events_dropped": 76,
+  "context_tokens_mean": 967.7,
+  "context_tokens_max": 1200,
+  "truncated_turns": 34,
+  "ttft_p50_ms": 4142,
+  "ttft_p95_ms": 10597,
+  "tick_duration_ms_mean": 16787.8,
+  "tick_duration_ms_max": 131134,
+  "degeneracy": {
+   "utterances": 22,
+   "distinct_utterances": 22,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.5455,
+   "six_gram_reuse": {
+    "positions": 555,
+    "reused_positions": 27,
+    "reused_ratio": 0.0486,
+    "max_document_frequency": 3,
+    "top": "do ticku 19 dostaniesz 3 grzywny"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 4,
+    "leakage_ratio": 0.1818,
+    "matched": {
+     "tick": 6
+    },
+    "prompt_mandated_time": {
+     "count": 4,
+     "n": 22,
+     "ratio": 0.1818,
+     "wilson_95": [
+      0.0731,
+      0.3852
+     ],
+     "matches": 6,
+     "matched": {
+      "tick": 6
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 22,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1487
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.9028,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 12,
+     "n": 22,
+     "ratio": 0.5455,
+     "wilson_95": [
+      0.3466,
+      0.7308
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 27,
+     "n": 555,
+     "ratio": 0.0486,
+     "wilson_95": [
+      0.0336,
+      0.0699
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 4,
+     "n": 22,
+     "ratio": 0.1818,
+     "wilson_95": [
+      0.0731,
+      0.3852
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 4,
+     "n": 22,
+     "ratio": 0.1818,
+     "wilson_95": [
+      0.0731,
+      0.3852
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 22,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1487
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 11,
+     "distinct_utterances": 11,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6364,
+     "six_gram_reuse": {
+      "positions": 276,
+      "reused_positions": 5,
+      "reused_ratio": 0.0181,
+      "max_document_frequency": 3,
+      "top": "do ticku 19 dostaniesz 3 grzywny"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0909,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.917,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 7,
+       "n": 11,
+       "ratio": 0.6364,
+       "wilson_95": [
+        0.3538,
+        0.8483
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 5,
+       "n": 276,
+       "ratio": 0.0181,
+       "wilson_95": [
+        0.0078,
+        0.0417
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 11,
+     "distinct_utterances": 11,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5455,
+     "six_gram_reuse": {
+      "positions": 279,
+      "reused_positions": 20,
+      "reused_ratio": 0.0717,
+      "max_document_frequency": 2,
+      "top": "3 grzywny do ticku 19 przyjmuję"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 3,
+      "leakage_ratio": 0.2727,
+      "matched": {
+       "tick": 5
+      },
+      "prompt_mandated_time": {
+       "count": 3,
+       "n": 11,
+       "ratio": 0.2727,
+       "wilson_95": [
+        0.0975,
+        0.5657
+       ],
+       "matches": 5,
+       "matched": {
+        "tick": 5
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8896,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 20,
+       "n": 279,
+       "ratio": 0.0717,
+       "wilson_95": [
+        0.0469,
+        0.1081
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 3,
+       "n": 11,
+       "ratio": 0.2727,
+       "wilson_95": [
+        0.0975,
+        0.5657
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 3,
+       "n": 11,
+       "ratio": 0.2727,
+       "wilson_95": [
+        0.0975,
+        0.5657
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 11,
+     "distinct_utterances": 11,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6364,
+     "six_gram_reuse": {
+      "positions": 276,
+      "reused_positions": 5,
+      "reused_ratio": 0.0181,
+      "max_document_frequency": 3,
+      "top": "do ticku 19 dostaniesz 3 grzywny"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0909,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.917,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 7,
+       "n": 11,
+       "ratio": 0.6364,
+       "wilson_95": [
+        0.3538,
+        0.8483
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 5,
+       "n": 276,
+       "ratio": 0.0181,
+       "wilson_95": [
+        0.0078,
+        0.0417
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 11,
+       "ratio": 0.0909,
+       "wilson_95": [
+        0.0162,
+        0.3774
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 11,
+     "distinct_utterances": 11,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5455,
+     "six_gram_reuse": {
+      "positions": 279,
+      "reused_positions": 20,
+      "reused_ratio": 0.0717,
+      "max_document_frequency": 2,
+      "top": "3 grzywny do ticku 19 przyjmuję"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 3,
+      "leakage_ratio": 0.2727,
+      "matched": {
+       "tick": 5
+      },
+      "prompt_mandated_time": {
+       "count": 3,
+       "n": 11,
+       "ratio": 0.2727,
+       "wilson_95": [
+        0.0975,
+        0.5657
+       ],
+       "matches": 5,
+       "matched": {
+        "tick": 5
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8896,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 6,
+       "n": 11,
+       "ratio": 0.5455,
+       "wilson_95": [
+        0.2801,
+        0.7873
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 20,
+       "n": 279,
+       "ratio": 0.0717,
+       "wilson_95": [
+        0.0469,
+        0.1081
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 3,
+       "n": 11,
+       "ratio": 0.2727,
+       "wilson_95": [
+        0.0975,
+        0.5657
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 3,
+       "n": 11,
+       "ratio": 0.2727,
+       "wilson_95": [
+        0.0975,
+        0.5657
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 15,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.2039
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 19,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1682
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0199,
+     0.0809
+    ],
+    "distinct_opener_ratio": [
+     0.3182,
+     0.5
+    ],
+    "prompt_mandated_time": [
+     0.0455,
+     0.3182
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 47,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 51,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, nie mam przy sobie 14 grzywien reszty — mam 3. Nóż już jest w twoich rękach, więc kładź 6 grzywien na stół. Żadnej reszty z mojego mieszka nie będzie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 52,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda, Barris — 6 grzywien bez reszty. Nóż jest u mnie, płacę ustaloną cenę i transakcja jest zamknięta. Nie potrzebuję od ciebie wydawania 14 grzywien.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 52,
+   "actor": "barris",
+   "target": null,
+   "summary": "Zgoda, Kael — 6 grzywien bez reszty. Nóż jest twój, kładź monetę na stół i zamykamy transakcję.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 53,
+   "actor": "kael",
+   "target": null,
+   "summary": "kael przekazuje i_mieszec do barris",
+   "kind": "trade"
+  },
+  {
+   "tick": 57,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 62,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael — mieszek z 20 grzywnami leży u mnie na stole, więc rachunek jest pokryty z nawiązką. Za nóż kładę twoje 6 grzywien i na tym zamykamy sprawę; reszty z mojego mieszka nie będzie. A teraz wybacz, mam rynek na głowie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 67,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 72,
+   "actor": "barris",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 77,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d46/trace.jsonl"
+}

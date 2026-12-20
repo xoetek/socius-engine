@@ -37,6 +37,7 @@ WriteActionKind = Literal[
     "idle",
     "reflect",
     "character_tick",
+    "ambient_beat",
 ]
 
 

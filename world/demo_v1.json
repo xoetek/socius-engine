@@ -39,5 +39,13 @@
     { "key": "i_noz", "name": "nóż", "kind": "weapon", "value": 2, "portable": true, "owner": "barris" },
     { "key": "i_list", "name": "list gończy", "kind": "tool", "value": 1, "portable": true, "owner": "marta" },
     { "key": "i_mieszec", "name": "mieszek z 20 grzywnami", "kind": "treasure", "value": 20, "portable": true, "owner": "barris" }
+  ],
+  "ambient_beats": [
+    { "text": "Deszcz bębni o dach karczmy, a w kominie cicho huczy ogień.", "location": "karczma" },
+    { "text": "Ktoś przestawia ciężkie ławy w kącie karczmy.", "location": "karczma" },
+    { "text": "Za oknami karczmy przechodzi wolno karawana kupiecka.", "location": "karczma" },
+    { "text": "Kupcy wołają na rynku, przekładając towary z wozów.", "location": "rynek" },
+    { "text": "Wiatr niesie po rynku zapach świeżego chleba.", "location": "rynek" },
+    { "text": "Strażnik miejski obchodzi rynek, nucąc pod nosem.", "location": "rynek" }
   ]
 }
