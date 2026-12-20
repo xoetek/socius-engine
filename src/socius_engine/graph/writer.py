@@ -41,6 +41,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "transfer_item": "T10_transfer_item",
     "settle_debt": "T11_settle_debt",
     "change_relation": "T8_change_relation",
+    "character_tick": "T14_character_tick",
 }
 
 # Kinds whose template carries an optimistic version guard (empty result => Conflict).
@@ -54,9 +55,12 @@ _VERSION_GUARDED = {
     "task_claim",
     "item_claim",
     "transfer_item",
+    "character_tick",
 }
 
 # Kinds that take a per-agent lease (agent-scoped writes).
+# character_tick is deliberately absent: it runs every tick for every agent, so it must not
+# mutate the L4 think clock or require a per-turn agent lease.
 _LEASE_GUARDED = {
     "move",
     "speak",
@@ -77,6 +81,7 @@ _GUARD_BY_KIND = {
     "task_claim": ("Task", "task_key"),
     "item_claim": ("Item", "item_key"),
     "transfer_item": ("Item", "item_key"),
+    "character_tick": ("Agent", "agent"),
 }
 
 
@@ -270,6 +275,26 @@ class Writer:
         out["reason"] = reason
         return out
 
+    @staticmethod
+    def _character_tick_params(raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate and normalise a ``character_tick`` action's params (D39-T2, C3)."""
+        out: dict[str, Any] = {}
+        for name, low, high in (
+            ("mood", -1.0, 1.0),
+            ("energy", 0.0, 1.0),
+            ("mood_delta", -2.0, 2.0),
+        ):
+            if name not in raw or raw[name] is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+            value = raw[name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            number = float(value)
+            if not math.isfinite(number) or number < low or number > high:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            out[name] = number
+        return out
+
     def _params(self, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> dict[str, Any]:
         params: dict[str, Any] = {
             "agent_key": turn.agent_key,
@@ -307,6 +332,10 @@ class Writer:
         # added: T8 deltas commute, so there is no lost update by design.
         if action.kind == "change_relation":
             params.update(self._change_relation_params(turn, action))
+        # D39-T2: character_tick numeric params are validated here (before any query runs)
+        # so a missing/non-finite/out-of-range value is a typed refusal, never ParameterMissing.
+        if action.kind == "character_tick":
+            params.update(self._character_tick_params(action.params))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
         params.setdefault("requires_settled", False)
 

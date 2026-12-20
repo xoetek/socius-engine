@@ -357,6 +357,11 @@ class ContextBuilder:
                 bits.append(
                     f"{key}={float(p[key]):.2f}" if isinstance(p[key], float) else f"{key}={p[key]}"
                 )
+        # D39-T1: traits render in seed order only when the node carries a non-empty sequence;
+        # an agent without traits keeps its AGENT line byte-identical to the pre-D39 form.
+        traits = p.get("traits")
+        if isinstance(traits, (list, tuple)) and traits:
+            bits.append("traits=" + ",".join(str(t) for t in traits))
         return "|".join(b for b in bits if b)
 
     def _location_line(

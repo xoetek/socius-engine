@@ -17,16 +17,40 @@ from ..domain import (
     AgentDecision,
     AgentTurnReport,
     CognitiveState,
+    CompleteTask,
     DispatchCommand,
     ObservationEvent,
+    SpeakTo,
     TickReport,
+    TurnRejected,
+    ValidatedAction,
+    WaitAction,
 )
-from ..simulation import BaseEnvironmentAdapter, derive_seed, monotonic_ms, rand_key, utc_now
+from ..domain.character import character_tick
+from ..graph.snapshot import GraphContext, GraphNode, LockToken
+from ..simulation import (
+    BaseEnvironmentAdapter,
+    derive_seed,
+    deterministic_uuid,
+    monotonic_ms,
+    rand_key,
+    utc_now,
+)
 from ..telemetry import TraceWriter
 from .activation import ActivationScheduler, AgentSignals
 from .event_queue import EventQueue
+from .gatekeeper import TransactionGatekeeper, strip_handle
 
-__all__ = ["TickEngine"]
+__all__ = [
+    "CHARACTER_LEASE_OWNER",
+    "CHARACTER_TURN_NAMESPACE",
+    "TickEngine",
+]
+
+# D39-T3: the engine-initiated character update owns its turn namespace (idempotency ledger) and
+# lease owner so it can never collide with S1/S2 turns for the same agent and tick.
+CHARACTER_TURN_NAMESPACE = "char"
+CHARACTER_LEASE_OWNER = "char-worker"
 
 
 def _normalise_target_ids(value: Any) -> tuple[str, ...]:
@@ -89,6 +113,7 @@ class TickEngine:
         self.system2_skipped = 0
         self._states: dict[str, CognitiveState] = {}
         self.signal_errors: list[str] = []
+        self.character_errors: list[str] = []
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
@@ -192,6 +217,10 @@ class TickEngine:
                 reports.append(turn_report)
                 if command is not None:
                     commands.append(command)
+
+        # D39-T3: engine-initiated character dynamics for every agent (ACTIVE and ASLEEP) once
+        # per tick, through the gatekeeper — never a direct write and never per-turn.
+        await self._character_updates(tick_id, plan, commands)
 
         # COMMIT: seal the tick cursor (the tick barrier) before anything leaves the core.
         if self.writer is not None:
@@ -316,6 +345,123 @@ class TickEngine:
         report: AgentTurnReport = result.report
         command: DispatchCommand | None = result.command
         return report, command
+
+    async def _character_updates(
+        self,
+        tick_id: int,
+        plan: ActivationPlan,
+        commands: Sequence[DispatchCommand],
+    ) -> None:
+        """Apply the D39 C2 character model to every agent once per tick (D39-T3, C4).
+
+        Runs only on the repo-backed path: a harness with no repository/writer, or a fake repo
+        without ``agent_core``/``world_state``, is a clean no-op. Each agent's update is a
+        gatekeeper commit with its own turn namespace/lease owner, ``strict_graph_version=False``
+        (later commits in the same tick share the tick's graph version) and an exact per-node
+        ``expected_version`` CAS from ``ctx.lock_tokens``. A ``TurnRejected`` is recorded on
+        ``character_errors`` and never aborts the tick.
+        """
+        if self.repository is None or self.writer is None:
+            return
+        if not (hasattr(self.repository, "agent_core") and hasattr(self.repository, "world_state")):
+            return
+        gatekeeper = self._character_gatekeeper()
+        if gatekeeper is None:
+            return
+
+        # The +0.15 terms come from the tick's committed commands, not from LLM payloads.
+        spoke_targets: set[str] = set()
+        completed_task_agents: set[str] = set()
+        for command in commands:
+            action = command.action
+            if isinstance(action, SpeakTo):
+                spoke_targets.add(strip_handle(action.target_agent_id))
+            elif isinstance(action, CompleteTask):
+                completed_task_agents.add(command.agent_id)
+
+        state = await self.repository.world_state()
+        graph_version = int(state["graph_version"])
+
+        for agent_key in sorted(self.agents):
+            core = await self.repository.agent_core(agent_key)
+            props = core.get("agent") if isinstance(core, Mapping) else None
+            if not isinstance(props, Mapping):
+                continue
+            raw_mood = props.get("mood")
+            raw_energy = props.get("energy")
+            mood = float(raw_mood) if raw_mood is not None else 0.5
+            energy = float(raw_energy) if raw_energy is not None else 1.0
+            version = max(1, int(props.get("version", 1) or 1))
+            updated_tick = max(0, int(props.get("updated_tick", 0) or 0))
+
+            mood_prime, energy_prime, mood_delta = character_tick(
+                mood,
+                energy,
+                was_active=agent_key in plan.active,
+                spoke_target_of_agent=agent_key in spoke_targets,
+                completed_task_by_agent=agent_key in completed_task_agents,
+            )
+            ctx = GraphContext(
+                root_key=agent_key,
+                tick=tick_id,
+                depth=1,
+                graph_version=graph_version,
+                nodes=(GraphNode(key=agent_key, label="Agent", props=dict(props)),),
+                lock_tokens={
+                    f"Agent:{agent_key}": LockToken(version=version, updated_tick=updated_tick)
+                },
+            )
+            decision = AgentDecision(
+                decision_id=deterministic_uuid(
+                    self.session_id,
+                    CHARACTER_TURN_NAMESPACE,
+                    str(tick_id),
+                    agent_key,
+                    "decision",
+                ),
+                session_id=self.session_id,
+                tick_id=tick_id,
+                agent_id=agent_key,
+                context_id=deterministic_uuid(
+                    self.session_id,
+                    CHARACTER_TURN_NAMESPACE,
+                    str(tick_id),
+                    agent_key,
+                    "context",
+                ),
+                action=WaitAction(type="WAIT", duration_ticks=1, rationale="character tick"),
+                rationale="character tick",
+            )
+            actions = (
+                ValidatedAction(
+                    kind="character_tick",
+                    params={
+                        "mood": mood_prime,
+                        "energy": energy_prime,
+                        "mood_delta": mood_delta,
+                    },
+                ),
+            )
+            try:
+                await gatekeeper.commit_turn(
+                    ctx,
+                    decision,
+                    actions=actions,
+                    strict_graph_version=False,
+                    turn_namespace=CHARACTER_TURN_NAMESPACE,
+                    lease_owner=CHARACTER_LEASE_OWNER,
+                )
+            except TurnRejected as exc:
+                self.character_errors.append(f"{agent_key}: {exc.code.value}")
+
+    def _character_gatekeeper(self) -> Any:
+        runner_gatekeeper = getattr(self.turn_runner, "gatekeeper", None)
+        if runner_gatekeeper is not None and hasattr(runner_gatekeeper, "commit_turn"):
+            return runner_gatekeeper
+        return TransactionGatekeeper(
+            self.repository,  # type: ignore[arg-type]
+            self.writer,  # type: ignore[arg-type]
+        )
 
     async def _signals(self, tick: int) -> dict[str, AgentSignals] | None:
         """Per-agent activation inputs; ``None`` means a read error (T5 fail closed).
