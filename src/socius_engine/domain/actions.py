@@ -102,7 +102,9 @@ class MemoryProposal(BaseModel):
 
     proposal_id: UUID
     kind: MemoryProposalKind = MemoryProposalKind.BELIEF
-    predicate: Literal["KNOWS_ABOUT", "FEELS_ABOUT", "OWNS", "WITNESSED", "AT_LOCATION"]
+    predicate: NonEmpty = Field(
+        description=('Only "KNOWS_ABOUT" is writable; any other predicate is dropped and recorded.')
+    )
     target_id: NonEmpty
     statement: str = Field(max_length=400)
     confidence: float = Field(ge=0, le=1)

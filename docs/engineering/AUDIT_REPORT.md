@@ -1,23 +1,21 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D37
-Commit: f31397f4d66c077c23155ce9532ba7e2af18800a
+Gate: D43
+Commit: 97c32b5073f51885f2054e60ce240dbd4edeb2cf
 Verdict: PASS
 Ready for merge: yes
-Benchmark: neutral — no re-stamp
 Waiver: none
 
-> Round 82 — independent cleanup audit of gate **D37** on `chore/d37` (post-merge cleanup of D37:
-> product-CLI parity, batching, loadable `gen-world`, benchmark honesty, D25 label fix, test-gap
-> closure, query parity; feature merged `9ba5de9`, feature audit Round 81 PASS at `6fb0c7a`,
-> implementation `d7c4671`). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D37`,
-> `Worktree: .worktrees/chore-d37`, `Branch: chore/d37`, `Lifecycle: cleanup`), resolved with
-> `automation/workflow/gate-root.sh --status`; all evidence was read from the recorded worktree,
-> never from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this file was written and
-> committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`,
-> `Makefile`, DOCX, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
-> `CLEANUP_ANSWERS.md`, `README.md` or `AUDIT_ANSWERS.md` was edited; nothing was merged, pushed
-> or repaired.
+> Round 83 — independent feature audit of gate **D43** (`memory_proposals` refusals are turn-fatal:
+> drop+record, truthful schema, telemetry, commit-rejection report, recorded provider pair) on
+> `feature/d43-memory-proposals`. Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D43`,
+> `Worktree: .worktrees/d43-memory-proposals`, `Branch: feature/d43-memory-proposals`,
+> `Lifecycle: feature`), resolved with `automation/workflow/gate-root.sh --status`. All evidence was
+> read and all commands were run in the recorded worktree, never from `main`'s older `AUDIT_REPORT.md`.
+> Read-only audit: only this file was written and committed; no `src/**`, `tests/**`, `benchmarks/**`,
+> `world/**`, `automation/**`, `tools/**`, `Makefile`, DOCX, `docs/thesis/**`, `TASKS.md`,
+> `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_ANSWERS.md` or `README.md` was edited; nothing was merged,
+> pushed or repaired.
 
 ---
 
@@ -25,117 +23,118 @@ Waiver: none
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/chore-d37` (matches `TASKS.md`; resolved by `gate-root.sh --status`) |
-| Branch | `chore/d37` (matches `TASKS.md`) |
-| Audited commit (branch HEAD before this report) | `f31397f4d66c077c23155ce9532ba7e2af18800a` (`cleanup-D37: record cleanup commit SHA`) |
-| Cleanup commit recorded in `CLEANUP_ANSWERS.md` | `ac76eda10e8116b11509fb6e1d63ad9bfd571de5` (immediately followed by `f31397f`, which only records that SHA in `CLEANUP_ANSWERS.md`) |
-| Contract/base (`main` at audit start) | `61118dcd39b2f4d9c9a926170b0d4c0e5243b280` (`main` carries the D37 merge record and opens cleanup-D37) |
-| Merge base | `61118dc`; `git merge-base --is-ancestor main HEAD` → rc=0 |
-| Worktree state | clean (`git status --porcelain` empty) before and after all commands |
-| Contract header | `Gate: D37`, `Lifecycle: cleanup` (advisory; actual phase is cleanup audit) |
-| Waiver | none |
-| Benchmark | neutral — no re-stamp (`d7c4671223906c478c2f4f3c8216e1ae9c1bcbc6` stamp remains valid) |
+| Worktree | `.worktrees/d43-memory-proposals` (matches `TASKS.md`; `gate-root.sh --status` rc=0) |
+| Branch | `feature/d43-memory-proposals` (matches `TASKS.md`) |
+| Audited commit (branch HEAD before this report) | `97c32b5073f51885f2054e60ce240dbd4edeb2cf` (`D43-R1: record provider pair, re-stamped mock summaries and AUDIT_ANSWERS evidence`) |
+| Implementation commit | `6d4ac9058c24714d005164bcfd6d58505958753c` (`D43: drop and record invalid memory_proposals, truthful predicate schema, drop telemetry, complete commit-rejection report`) |
+| Contract/base (`main`) | `b26151f3111cbd2203e80569bd77ed66a6cb9807` (branch merge base identical; `git merge-base --is-ancestor main HEAD` rc=0) |
+| Worktree state | clean (`git status --porcelain` empty) before and after all audit commands |
+| Contract header | `Gate: D43`, `Lifecycle: feature` |
+| Waiver | none recorded (no waiver anchor in `TASKS.md` for D43) |
+| Benchmark stamp | mock summaries `commit=6d4ac905…`, `dirty=False`; external arms recorded at `b26151f` (base) and `6d4ac90` (treatment), both `dirty=False` |
 
 ```text
 $ automation/workflow/gate-root.sh --status
-Gate: D37
-Lifecycle: cleanup
-Branch: chore/d37
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d37
-HEAD: f31397f
+Gate: D43
+Lifecycle: feature
+Branch: feature/d43-memory-proposals
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d43-memory-proposals
+HEAD: 97c32b5
 Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d37
-
-$ git log --oneline main..HEAD
-f31397f cleanup-D37: record cleanup commit SHA
-ac76eda cleanup-D37: record review decisions (TD-043/044 candidates; TD-017 done; refresh TD-014/015/040) and READY evidence
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d43-memory-proposals
 
 $ git diff --name-status main...HEAD
-M	docs/engineering/CLEANUP_ANSWERS.md
-M	docs/engineering/TECH_DEBT.md
-
-$ git diff --check main...HEAD ; echo rc=$?
-rc=0
+M	benchmarks/results/ablations/summary.csv
+M	benchmarks/results/ablations/summary.json
+A	benchmarks/results/external/ab-armB-d43-base/summary.json
+A	benchmarks/results/external/ab-armB-d43/summary.json
+M	benchmarks/results/summary.csv
+M	benchmarks/results/summary.json
+M	docs/engineering/AUDIT_ANSWERS.md
+M	src/socius_engine/domain/actions.py
+M	src/socius_engine/domain/decision.py
+M	src/socius_engine/orchestrator/gatekeeper.py
+M	src/socius_engine/orchestrator/turn.py
+M	src/socius_engine/orchestrator/validators.py
+M	tests/integration/test_d35_memory.py
+M	tests/unit/test_d35_memory.py
+A	tests/unit/test_d43_memory_proposals.py
 ```
 
 ---
 
-## 2. Cleanup-diff scope check
+## 2. Verification by task / evidence item
 
-| Check | Verdict | Evidence |
+| Task | Verdict | Evidence (worktree @ `97c32b5`) |
 |---|---|---|
-| Diff is docs-only (no `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, dependency/schema/API change) | **PASS** | `git diff --name-status main...HEAD` → only `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`; `git diff --name-only main...HEAD -- . ':(exclude)docs/engineering/**'` → 0 files |
-| Every changed file maps to the cleanup register/evidence the cleaner owns; no unapproved code/symbol edit | **PASS** | `TECH_DEBT.md` (cleaner-owned register) adds TD-043 and TD-044 as `candidate`, marks TD-017 `done` (via merged D37), refreshes TD-014/TD-015/TD-040 line references (statuses unchanged), and appends the cleanup-D37 "Last review" paragraph; `CLEANUP_ANSWERS.md` replaces the cleanup-D39 handoff with the cleanup-D37 review/READY evidence. `rg -n '\*\*approved\*\*|\*\*in-progress\*\*' docs/engineering/TECH_DEBT.md` returns no matches (rc=1), so no approved TD item authorised a source edit and none was made. Register/evidence-only; no symbol changed |
-| No behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change | **PASS** | No non-doc file in the branch diff; executed code, Cypher, tests, `benchmarks/results/**`, `docs/thesis/**` and the DOCX are untouched. Both benchmark summary files remain read-only audit inputs (`commit=d7c4671…`, `dirty=false`) |
-| Benchmark-neutral policy | **PASS** | Diff is docs-only and `make audit` reports both bench rows `INFO bench stamped d7c4671223906c478c2f4f3c8216e1ae9c1bcbc6; only docs/artefacts changed since` (no re-stamp needed); `CLEANUP_ANSWERS.md` records `Benchmark: neutral — no re-stamp` |
-| No `TASKS.md` / `BACKLOG.md` / `README.md` / `AUDIT_ANSWERS.md` / `AUDIT_REPORT.md` edit by the cleaner | **PASS** | Diff name-status above; the branch contains current `main` (`61118dc`), whose `TASKS.md`/`BACKLOG.md`/`README.md`/`AUDIT_ANSWERS.md` are unchanged by the branch |
-| Worktree resolved, present, clean and contains the contract | **PASS** | `gate-root.sh --status` rc=0 at start: `Gate: D37`, `Branch: chore/d37`, worktree path matches, `Contains main: yes`, `Clean: yes`; clean again after all commands (`git status --porcelain` empty) |
+| **A1 / D43-T1 — drop, don't fail the turn** | **PASS** | `SemanticValidator.validate` only refuses `TRUTH_FACT` (`orchestrator/validators.py:327-352`); `to_validated_actions` drops every non-`TRUTH_FACT` rejection, records `(index, code)` and still maps valid proposals (`orchestrator/gatekeeper.py:90-125`); `TransactionGatekeeper.commit_turn` collects drops, resets them on conflict regenerate, and returns them on `TurnResult` (`gatekeeper.py:64-70,302-342,347-370`); `TurnRunner` reads the drops and reports them on the success builder (`orchestrator/turn.py:1130-1137,1170-1171`). Tests fail if the drop path is removed: `tests/unit/test_d43_memory_proposals.py:241` (3 params: `FEELS_ABOUT`, unknown target, unknown evidence; asserts `degraded=False`, committed `["move"]`, `dropped_proposals=1`, typed reason, no `knows_about`), `:257` (one valid + one invalid proposal → `["idle","knows_about"]`, drop `(1, E_REF_UNKNOWN_NODE)`), `tests/unit/test_d35_memory.py:164,241` and `tests/integration/test_d35_memory.py:265,334` (real Neo4j: base action/turn commits, bad proposal writes no `KNOWS_ABOUT`, counters 1 and tick commits both agents). |
+| **A2 / D43-T1 — `TRUTH_FACT` remains whole-turn fatal** | **PASS** | Schema-level consistency unchanged (`domain/decision.py:254-257`), semantic refusal still present (`validators.py:330-352`), and `to_validated_actions` still raises `TurnRejected(E_TRUTH_FACT_FORBIDDEN)` for `TRUTH_FACT` (`gatekeeper.py:105-109`). Tests: `tests/unit/test_d43_memory_proposals.py:272` (`attempts == 3`, `degraded=True`, `decision is None`, `E_TRUTH_FACT_FORBIDDEN`, no writes), `tests/unit/test_d35_memory.py:177,258` (grammar typed forbidden; schema-bypassed semantic + gatekeeper refusal), `tests/integration/test_d35_memory.py:281` (real Neo4j: degraded, graph version and edges/facts unchanged). |
+| **A3 / D43-T2 — schema tells the truth** | **PASS** | `MemoryProposal.predicate` is now `NonEmpty` with a description naming `"KNOWS_ABOUT"` as the only writable predicate and no `Literal`/enum (`domain/actions.py:105-107`). `memory_proposal_rejection` retains the typed `E_PREDICATE_NOT_ALLOWED` check for any other string (`validators.py:71-77`). The `json_object` hint still says `predicate tylko "KNOWS_ABOUT"` (`orchestrator/turn.py:744-746`). Tests: `tests/unit/test_d43_memory_proposals.py:293` asserts `FEELS_ABOUT` and `WHATEVER` both parse, neither `MemoryProposal` nor nested `AgentDecision` validation schema has enum/const, and the description names `KNOWS_ABOUT` but not `FEELS_ABOUT`; `:319` and `test_d35_memory.py:335` pin the hint. |
+| **A4 / D43-T3 — telemetry counters + digest neutrality** | **PASS** | `AgentTurnReport` gains `dropped_proposals: int = Field(0, ge=0)` and `dropped_proposal_reasons: dict[str, int]` (`domain/decision.py:171-174`), both in the nested `agents.__all__` digest exclusion set (`domain/decision.py:350-368`). All five report builders pass both fields (`orchestrator/turn.py:869-870,902-903,1085-1086,1123-1124,1170-1171`). Tests: `tests/unit/test_d43_memory_proposals.py:338` asserts the report values, trace (`model_dump(mode="json")`) serialisation, and identical `TickReport.deterministic_digest()` with counters zeroed (the D41 pattern); the digest test fails if the exclusion entries are removed. Recorded-trace/replay/AB digest tests stay green. |
+| **A5 / D43-T4 — commit-time rejection report completeness** | **PASS** | The `except TurnRejected` builder now carries `rejected_attempts`, `events_kept`, `events_dropped` and `transport_cause=last_transport_cause` (`orchestrator/turn.py:1096-1128`), with the last transport cause tracked on generation failure (`turn.py:788,826-827`). Test `tests/unit/test_d43_memory_proposals.py:372` drives attempt 1 transport failure (`RetryableError` HTTP 429) then a schema-valid `GIVE` that fails at commit with `E_REF_UNKNOWN_AGENT`; it asserts all four surfaces are populated and that `events_dropped > 0` with no turn written. |
+| **A6 / D43-T5 — recorded provider pair** | **PASS** | Own inspection of both tracked summaries and gitignored traces: base `benchmarks/results/external/ab-armB-d43-base/summary.json` — arm `B_d43_base`, commit `b26151f…` (= branch base), `dirty=False`, 80/80 ticks, seed 42, model `deepseek-flash` / `DeepSeek-V4.1-Flash`, `capture_rejections=True`; treatment `…/ab-armB-d43/summary.json` — arm `B_d43`, commit `6d4ac90…` (= implementation commit), `dirty=False`, same 80/42/model/capture. Metrics match `AUDIT_ANSWERS.md`: turns 23→19, degraded 4→0, attempts 48→23, multi-attempt 18→4, schema repairs 16→3. Trace rejection codes: base has `E_PREDICATE_NOT_ALLOWED` 11 and `E_REF_UNKNOWN_NODE` 4 (both drop-eligible) plus `E_TRUTH_FACT_FORBIDDEN` 1 (recovered), `E_SCHEMA_TYPE` 7, `E_VERB_UNSUPPORTED` 2, `E_TRUNCATED` 1, `E_CYPHER_LEAK` 1; treatment has **zero** `E_PREDICATE_NOT_ALLOWED` / `E_REF_UNKNOWN_NODE` rejections, **zero** degraded turns, and `dropped_proposals=3` (`E_REF_UNKNOWN_NODE` ×3); all 4 treatment multi-attempt turns are `E_VERB_UNSUPPORTED` ×3 + `E_TRUNCATED` ×1, not memory-code caused. Multi-attempt 4 ≤ 18. `TRUTH_FACT` refusal remains covered deterministically by A2 tests; none occurred in the treatment arm. Single seed/single provider caveat is stated in `AUDIT_ANSWERS.md`. |
+| **A7 / D43-T6 — no regression** | **PASS** | Independently reproduced: `ruff check .` clean, `ruff format --check .` 196 files clean, `mypy --strict` 49 source files clean, unit+contract+e2e `680 passed`, integration+concurrency `112 passed` against real Neo4j 5.26, `make audit` (via `tools/audit_repo.py`) `0 fail, 1 warn, 8 info`; the sole WARN is the documented fresh-worktree DOCX mtime artefact (same script on `main` reports `0 fail, 0 warn, 8 info`). Mock summaries re-stamped at `6d4ac90`, `dirty=False`: independent field-by-field comparison of `main` vs HEAD JSON rows shows **0 non-stamp diffs** across all 30 matrix + 40 ablation rows; only `commit` and `wall_s` changed (CSV likewise). Re-stamp condition is met and stated: the model-visible `MemoryProposal.predicate` JSON-schema description moved in `domain/actions.py:105-107`. |
+| **A8 — scope boundary** | **PASS** | Changed paths are exactly the five allowed source files (`domain/actions.py`, `domain/decision.py`, `orchestrator/{validators,gatekeeper,turn}.py`), `tests/**` (`test_d43_memory_proposals.py` new + rewritten D35 unit/integration tests), the two external `ab-armB-d43*/summary.json`, the conditionally allowed mock summary re-stamp under `benchmarks/results/**` (`ImplementerWrite: benchmarks/results`), and `docs/engineering/AUDIT_ANSWERS.md`. No `automation/**`, `world/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md`, `TECH_DEBT.md`, CI/config/dependency, thesis or DOCX change. No parked D43-adjacent item (`FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION` mapping, `assert_fact`, S2 memory paths, attempt policy) was implemented. |
+| **A9 — determinism** | **PASS** | `domain/decision.py:363-365` excludes both new diagnostics from the nested digest; `tests/unit/test_d43_memory_proposals.py:338` pins digest neutrality directly; focused run of `tests/e2e/test_determinism.py`, `tests/unit/test_replay_view.py`, `tests/unit/test_ab_external.py`, `tests/unit/test_d41_decision_contract.py` plus D43/D35 tests is `65 passed`; full unit/contract/e2e `680 passed`. |
 
----
-
-## 3. Verification of the cleaner's claims (new/done/refreshed TD entries and evidence)
-
-| Claim | Verdict | Evidence (read from `.worktrees/chore-d37` @ `f31397f`) |
-|---|---|---|
-| **TD-043** — `GraphRepository.neighbours_s2` (`repository.py:194-205`) + `read/neighbours_s2.cypher` dead reader; recorded as `candidate`, not deleted | **PASS** | `rg -n 'neighbours_s2' src tests` → only `src/socius_engine/graph/repository.py:194` (definition), `:199` (`read_query("neighbours_s2")`), and `tests/unit/test_queries.py:22` (registry assertion); no `src/` caller. `read/neighbours_s2.cypher` exists (746 bytes). Public method + registered query/test coupling; D37 T5/T6 handed it to `TECH_DEBT.md`; no `src/`/`tests/` change in the cleanup diff |
-| **TD-044** — inline Cypher in `migrations.py`, `maintenance.py`, `seed.py`, `orchestrator/conflict_suite.py`; recorded as `candidate`, not migrated | **PASS** | `rg -c 'MATCH \|MERGE \|CREATE ' …` → `conflict_suite.py:4`, `maintenance.py:2`, `migrations.py:2`, `seed.py:32`; D37 Q6/out-of-scope explicitly documents these four as exceptions. No migration in the cleanup diff |
-| **TD-017** — `scripted.py:121` event-tick unpack bug marked `done` via merged D37 | **PASS** | `src/socius_engine/simulation/scripted.py:198` now `percepts.extend(summary for _t, actor, summary in upcoming if actor == key)`; `tests/unit/test_scripted_adapter.py:81-88` `test_scripted_events_fire_on_their_tick` calls `get_observations(10, agent_ids=["marta"])` and asserts the event percept (`"plotkę"`); strict mypy clean; unit suite green |
-| **TD-014** — `scripted.py:265-270` refreshed; `world_fixture_payload` still has no production caller (one D37 test call only); status still `candidate` | **PASS** | `nl scripted.py` shows `world_fixture_payload` at `:266-272`; `rg -n 'world_fixture_payload' tests` → `tests/unit/test_scripted_adapter.py:176,178` (`test_world_fixture_payload_stays_compatible`, the D37 test call); no `src/` caller; row status remains `candidate` |
-| **TD-015** — `scripted.py:158,161,167,169` refreshed; `_seed`/`_event_cursor` write-only; status still `candidate` | **PASS** | `scripted.py:158` `self._seed = 0`, `:161` `self._event_cursor = 0`, `:167` `self._seed = seed`, `:169` `self._event_cursor = 0`; row status remains `candidate` |
-| **TD-040** — `writer.py:243-271` → `:236-265` refreshed; status still `candidate` | **PASS** | `writer.py:236` `def _change_relation_params(...)` through `:265` (`return out`); `synthesizer.py:348-385` unchanged; row status remains `candidate` |
-| Prior candidates unchanged (`TD-005/008/009/010/011/016/022/030/031/032/033/034/035/036/037/038/039/041/042`) | **PASS** | `git diff main...HEAD -- docs/engineering/TECH_DEBT.md` touches only TD-014, TD-015, TD-017, TD-040 rows, adds TD-043 and TD-044, and appends the cleanup-D37 review paragraph; no other TD row or status changed |
-| `CLEANUP_ANSWERS.md` Status header (`Gate: cleanup-D37`, `Worktree: .worktrees/chore-d37`, `Branch: chore/d37`, `Branch base: 61118dc`, `Cleanup commit: ac76eda…`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`) | **PASS** | Matches `TASKS.md` (`Gate: D37`, cleanup lifecycle), actual `main` `61118dc`, `git show --stat ac76eda` (docs-only: `CLEANUP_ANSWERS.md` + `TECH_DEBT.md`) and the two-commit branch pattern (`ac76eda` + `f31397f` recording its SHA) |
-| Cleaner's recorded test/audit evidence reproduced | **PASS** | See §4 commands: ruff check/format clean; mypy strict clean (49 files); unit/contract/e2e `671 passed` (D25 now green, no failures/skips); `make audit` `0 fail, 1 warn, 8 info` (DOCX checkout-mtime WARN only; same bench-stamp INFO rows) |
-
-### Commands run (in `.worktrees/chore-d37` at `f31397f`, unless noted)
+### Commands run (in `.worktrees/d43-memory-proposals` @ `97c32b5`)
 
 | Command | Output |
 |---|---|
-| `.venv/bin/ruff check .` | `All checks passed!` (rc=0) |
-| `.venv/bin/ruff format --check .` | `195 files already formatted` (rc=0) |
-| `MYPY_CACHE_DIR=/tmp/d37-clean-mypy-audit .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 49 source files` (rc=0) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `671 passed in 3.15s` (rc=0) |
-| `make audit` | `audit: 0 fail, 1 warn, 8 info` (rc=0); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped d7c4671223906c478c2f4f3c8216e1ae9c1bcbc6; only docs/artefacts changed since` |
-| `git diff --check main...HEAD` | clean (rc=0) |
-| `git merge-base --is-ancestor main HEAD ; echo rc=$?` | `rc=0` |
+| `RUFF_CACHE_DIR=/tmp/d43-audit-ruff .venv/bin/ruff check .` | `All checks passed!` (rc=0) |
+| `RUFF_CACHE_DIR=/tmp/d43-audit-ruff .venv/bin/ruff format --check .` | `196 files already formatted` (rc=0) |
+| `MYPY_CACHE_DIR=/tmp/d43-audit-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 49 source files` (rc=0) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `680 passed in 3.32s` (rc=0) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d43_memory_proposals.py tests/unit/test_d35_memory.py tests/e2e/test_determinism.py tests/unit/test_replay_view.py tests/unit/test_ab_external.py tests/unit/test_d41_decision_contract.py -o addopts="" -q -p no:cacheprovider` | `65 passed in 0.25s` (rc=0) |
+| `PYTHONPATH=/tmp/d41-shim .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider` | `112 passed in 14.57s` (rc=0) against real Neo4j 5.26 on loopback 7688 via the out-of-repo shim (no repo file depends on it) |
+| `.venv/bin/python tools/audit_repo.py` (worktree) | `audit: 0 fail, 1 warn, 8 info` (rc=0); WARN is only DOCX older-than-sources (checkout mtime); both bench rows `INFO bench stamped 6d4ac905…; only docs/artefacts changed since` |
+| `.worktrees/d43-memory-proposals/.venv/bin/python tools/audit_repo.py` run from `main` root | `audit: 0 fail, 0 warn, 8 info` (rc=0), confirming the worktree DOCX WARN is the documented checkout-mtime artefact, not a finding |
+| `git diff --name-status main...HEAD` / `git merge-base --is-ancestor main HEAD` | allowed paths only / rc=0 |
+| `git -c core.whitespace=cr-at-eol diff --check main...HEAD` | clean (rc=0) |
 
-### Notes / non-blocking observations
+---
 
-- **Two-commit cleanup pattern.** `CLEANUP_ANSWERS.md` records `ac76eda` as the cleanup commit while
-  branch tip before this report is `f31397f`, which only updates that SHA in `CLEANUP_ANSWERS.md`;
-  `ac76eda` is an ancestor of HEAD (established cleanup-D35/D36/D38/D39/D41 pattern).
-- **DOCX WARN.** The worktree `make audit` WARN is the documented fresh-checkout mtime artefact
-  (`tools/audit_repo.py` mtime check, TD-010; `WORKFLOW.md` "Audit output depends on where it runs");
-  no DOCX or thesis source changed in the diff. (`make audit` on `main` could not run in this
-  sandbox because `main`'s `.venv/.cache/uv` is read-only; the worktree audit is 0 fail and the only
-  WARN is the documented DOCX mtime artefact, so it is not a repo finding.)
-- **Integration/concurrency not re-run.** The cleanup diff is docs-only and changes no executable
-  code, query or test; the Round-81 feature audit ran the same tree's integration/concurrency suite
-  green against real Neo4j 5.26 (`112 passed`) and CI remains verifier.
-- **Approval queue.** The cleaner records that the approval-queue write for the TD-043 deletion
-  question was sandbox-blocked (`EPERM` on `.runtime/approvals/D37.jsonl`). TD-043 is a non-blocking
-  `candidate` left untouched (public method + registered query); no source edit resulted, so this is
-  not a blocker. Pending approvals for this gate: none observed in the queue.
-- **`vulture`, `deptry`, `pip-audit`** are not installed in `.venv`; `rg`/source inspection of the
-  merged D37 new symbols and the docs-only cleanup diff found no dead imports or unused helpers
-  introduced by the cleanup (and no executable code changed).
+## 3. Non-blocking observations
+
+- **Provider-summary `capabilities` metadata differs between the two arms.** Base records
+  `{"json_schema": false, "json_object": true}` and treatment records
+  `{"json_schema": true, "json_object": false}`, because `ab_external.py` calls `probe()` once for
+  provenance while `InferenceClient` probes again on first `generate` and caches that result. This is
+  not a behavioural confounding of this pair: both gitignored traces show the actual turns ran
+  `structured_mode="json_schema"` (base 22 executed turns; one `E_STALE_SNAPSHOT` turn has no provider
+  mode; treatment 19/19). The comparison remains single-seed/single-provider as stated in
+  `AUDIT_ANSWERS.md`; the harness is outside this gate's allowed paths.
+- **`E_UNSUPPORTED_KIND` remains unreachable through the pydantic enum** (`MemoryProposalKind` has only
+  `BELIEF`/`OBSERVATION`/`TRUTH_FACT`). `TASKS.md` already documented this starting condition; the
+  shared rejection helper still returns the typed code and the mapper drops any non-`TRUTH_FACT`
+  rejection it returns. Not a blocker and no scope expansion required.
+- **Mock CSV line endings.** The regenerated `benchmarks/results/{,ablations/}summary.csv` keep the
+  repository's existing CRLF CSV convention (both files are already CRLF on `main`); plain
+  `git diff --check` flags CR as trailing whitespace, while
+  `git -c core.whitespace=cr-at-eol diff --check main...HEAD` is clean. Deterministic content is
+  unchanged apart from `commit`/`wall_s`.
+- **DOCX WARN.** Worktree `make audit` shows the documented fresh-checkout DOCX mtime WARN (TD-010);
+  running the same auditor on `main` reports `0 fail, 0 warn`. No thesis/DOCX path changed.
 
 ---
 
 ## 4. Verdict
 
-**PASS.** The cleanup-D37 delta is docs-only (`docs/engineering/CLEANUP_ANSWERS.md`,
-`docs/engineering/TECH_DEBT.md`), maps to the cleaner-owned register/evidence, records two new
-`candidate` TD entries (TD-043 `neighbours_s2`; TD-044 documented inline-Cypher exceptions), marks
-TD-017 `done` via merged D37, and refreshes TD-014/TD-015/TD-040 line references without touching
-`src/**` or `tests/**`, introduces no behavioural, API, schema, dependency, generated-artefact,
-thesis or DOCX change, and is benchmark-neutral (`make audit` 0 fail, both bench rows "only
-docs/artefacts changed since"). Lint/format/mypy are clean; unit/contract/e2e is `671 passed`
-(D25 green); `make audit` is `0 fail, 1 warn, 8 info` with the documented fresh-worktree DOCX mtime
-WARN; the worktree is clean, present and contains current `main`. Ready for the architect to request
-human merge approval; this verdict is not a merge command.
+**PASS.** D43 implements M1–M6 exactly within the gate's scope: drop-eligible `memory_proposals`
+entries are skipped, recorded and counted at mapping time while the base action and all valid
+proposals commit normally (`degraded=False`); `TRUTH_FACT` remains a whole-turn
+`E_TRUTH_FACT_FORBIDDEN` refusal; `MemoryProposal.predicate` is a permissive non-empty string whose
+JSON-schema description (and the unchanged `json_object` hint) names `KNOWS_ABOUT` as the only
+writable predicate; `dropped_proposals` / `dropped_proposal_reasons` are reported on every builder,
+serialised, and digest-neutral; the commit-time `TurnRejected` report now carries
+`rejected_attempts`, `events_kept`/`events_dropped` and `transport_cause`; the tracked provider pair
+shows zero treatment degraded turns and zero drop-eligible rejections, with drop counters active and
+the honest single-seed/single-provider caveat recorded; lint/format/mypy, `680` unit/contract/e2e,
+`112` integration/concurrency and `make audit` (`0 fail`) all pass. The worktree is present, clean
+and contains current `main`. Ready for the architect to request human merge approval; this verdict is
+not a merge command.
 
 ## Blockers
 

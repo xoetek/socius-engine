@@ -259,14 +259,27 @@ async def test_reproposing_the_same_belief_is_idempotent(seeded):
             ErrorCode.E_PREDICATE_NOT_ALLOWED,
         ),
         (_proposal("f_missing", "f_seed_debt"), ErrorCode.E_REF_UNKNOWN_NODE),
-        (
-            _proposal("f_seed_debt", "e_seed_02", kind="TRUTH_FACT"),
-            ErrorCode.E_TRUTH_FACT_FORBIDDEN,
-        ),
         (_proposal("f_seed_debt", "not-a-uuid"), ErrorCode.E_REF_UNKNOWN_NODE),
     ],
 )
-async def test_refused_proposal_does_not_write_and_degrades_cleanly(seeded, proposal, code):
+async def test_drop_eligible_proposal_commits_and_records_drop(seeded, proposal, code):
+    text = _decision_json("kael", proposals=[proposal])
+    runner, _repo, _ = _build_runner(seeded, [text], session="d35:drop")
+    edges_before = await _count_edges(seeded, "kael")
+    claims_before = await _count_claim_facts(seeded)
+
+    result = await runner.run("kael", 0)
+
+    assert result.report.degraded is False, result.report.errors
+    assert result.decision is not None
+    assert result.report.dropped_proposals == 1
+    assert result.report.dropped_proposal_reasons == {code.value: 1}
+    assert await _count_edges(seeded, "kael") == edges_before
+    assert await _count_claim_facts(seeded) == claims_before == 0
+
+
+async def test_truth_fact_proposal_degrades_turn_and_writes_nothing(seeded):
+    proposal = _proposal("f_seed_debt", "e_seed_02", kind="TRUTH_FACT")
     text = _decision_json("kael", proposals=[proposal])
     runner, repo, _ = _build_runner(seeded, [text, text, text], session="d35:refuse")
     gv_before = (await repo.world_state())["graph_version"]
@@ -278,8 +291,8 @@ async def test_refused_proposal_does_not_write_and_degrades_cleanly(seeded, prop
     assert result.report.degraded is True
     assert result.decision is None
     joined = " ".join(result.report.errors)
-    assert code.value in joined
-    assert code.value in (result.report.fallback_reason or "")
+    assert ErrorCode.E_TRUTH_FACT_FORBIDDEN.value in joined
+    assert ErrorCode.E_TRUTH_FACT_FORBIDDEN.value in (result.report.fallback_reason or "")
     assert (await repo.world_state())["graph_version"] == gv_before
     assert await _count_edges(seeded, "kael") == edges_before
     assert await _count_claim_facts(seeded) == claims_before == 0
@@ -351,6 +364,7 @@ async def test_tick_engine_commits_both_agents_when_one_proposal_is_refused(seed
     )
     await engine.adapter.initialize_world({}, seed=42)
     gv_before = (await repo.world_state())["graph_version"]
+    edges_before = await _count_edges(seeded, "kael")
     reports = await engine.run(1, 1)
     trace.close()
 
@@ -359,14 +373,13 @@ async def test_tick_engine_commits_both_agents_when_one_proposal_is_refused(seed
     assert tick_report.status == "COMMIT"
     by_agent = {report.agent_id: report for report in tick_report.agents}
     assert set(by_agent) == {"kael", "barris"}
-    assert by_agent["kael"].degraded is True
-    assert any(
-        ErrorCode.E_PREDICATE_NOT_ALLOWED.value in error for error in by_agent["kael"].errors
-    )
+    assert by_agent["kael"].degraded is False
+    assert by_agent["kael"].dropped_proposals == 1
+    assert by_agent["kael"].dropped_proposal_reasons == {ErrorCode.E_PREDICATE_NOT_ALLOWED.value: 1}
     assert by_agent["barris"].degraded is False
-    # 1 committed S1 turn (barris) + 2 D39 per-tick character commits (kael, barris).
-    assert tick_report.graph_version_after == gv_before + 3
-    assert await _count_edges(seeded, "kael") == 5  # only the seed beliefs remain
+    # 2 committed S1 turns (kael + barris) + 2 D39 per-tick character commits (kael, barris).
+    assert tick_report.graph_version_after == gv_before + 4
+    assert await _count_edges(seeded, "kael") == edges_before == 5  # only the seed beliefs
 
 
 # -- D35-T3: assert_fact is refused typed ------------------------------------

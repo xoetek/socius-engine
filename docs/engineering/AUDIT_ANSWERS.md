@@ -1,290 +1,312 @@
-Gate: D37
-Round: D37-R1
+Gate: D43
+Round: D43-R1
 Status: READY_FOR_AUDIT
 
-# D37-R1 — Product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test gaps, query parity
+# D43-R1 — `memory_proposals` refusals are turn-fatal: drop+record, truthful schema, telemetry, commit-rejection report, recorded provider pair
 
-Implementer handoff for D37 (`docs/engineering/TASKS.md`, contract `main` @ `5a001cf`; worktree
-`.worktrees/d37-cli-parity`, branch `feature/d37-cli-parity`).
+Implementer handoff for D43 (`docs/engineering/TASKS.md`, contract `main` @ `b26151f`; worktree
+`.worktrees/d43-memory-proposals`, branch `feature/d43-memory-proposals`).
 
-Subagents used (all with `agentScope="both"`, `confirmProjectAgents=false`):
-- **impl-simulation** — T2 simulation slice: `simulation/scripted.py` fixture-aware
-  `_initialize`/`_build_agents`/`_build_locations`, adapter tests, and
-  `tests/integration/test_d37_gen_world.py`.
-- **impl-orchestrator** — T1/T2-CLI/T5 slice: `cli/commands/{common,run,gen_world}.py`, agent-aware
-  mock inference, CLI smoke/argument tests, `TraceWriter` tests, batching parity unit + integration
-  tests.
-- **impl-graph** — T6 query parity (`graph/repository.py`, `graph/writer.py`, new static
-  `graph/cypher/{read,write}/*.cypher`) and T5 domain/migration unit gaps
-  (`domain/invariants.py`, `tests/unit/test_d37_graph_units.py`).
-- **impl-bench** — T3 honest `bench.py` + `tests/unit/test_d37_bench.py`, and T4
-  `benchmarks/results/measurement-v2.json` regeneration.
-- **impl-tooling** — `Makefile` `gen-world` output path.
-
-Lead implementer: reviewed all diffs, added the `TraceWriter` close guard on error in `run.py`, fixed
-the integration parity fixture's event-loop cleanup, ran the real-Neo4j integration/concurrency and
-benchmark re-stamp runs, merged `main`, and wrote this evidence.
+Subagents used (with `agentScope="both"`, `confirmProjectAgents=false`):
+- **impl-orchestrator** — T1–T4 code+tests slice: `orchestrator/{validators,gatekeeper,turn}.py`,
+  `domain/{actions,decision}.py`, rewrites of `tests/unit/test_d35_memory.py` and
+  `tests/integration/test_d35_memory.py`, new `tests/unit/test_d43_memory_proposals.py`.
+- Lead implementer: reviewed the diff, ran all unit/contract/e2e and real-Neo4j
+  integration/concurrency suites, ran both external-provider arms, re-stamped the mock summaries,
+  merged `main`, and wrote this evidence.
 
 ## Decisions recorded for the auditor
 
 | Decision | Choice in the tree |
 |---|---|
-| **T6 graph-version operator** | **Two static templates**, not a bound boolean: `G3_graph_version_eq.cypher` (`WHERE w.graph_version = $gv`) for `strict_graph_version`, `G4_graph_version_ge.cypher` (`>=`) otherwise; chosen in `graph/writer.py:136-137`. No f-string/interpolated Cypher remains. |
-| **T6 query naming** | New reads `read/world_state.cypher`, `read/graph_version.cypher`, `read/agent_keys.cypher`; new writes `L5_seal_tick.cypher`, `G1_replay_check.cypher`, `G2_read_graph_version.cypher`, `G3_graph_version_eq.cypher`, `G4_graph_version_ge.cypher`, `G5_bump_graph_version.cypher`. `neighbours_s2` kept for the cleaner/TECH_DEBT. |
-| **T6 documented exceptions** | `graph/migrations.py`, `graph/maintenance.py`, `graph/seed.py`, `orchestrator/conflict_suite.py` still contain inline Cypher and were deliberately not touched (contract exception; handed to the cleaner for TECH_DEBT). |
-| **T5 stale invariant strings** | `INV-07`/`INV-08` check fields changed from non-existent `test_no_dynamic_cypher`/`test_fact_supersession` to `None` (`domain/invariants.py:65,71`); they have no C01–C14 consistency query file, and the consumer test asserts every referenced check is a real check file. |
-| **T1 `--scenario scale`** | `scenario_path("scale", seed=N)` writes the deterministic `generate_fixture(200, seed=N, cognitive_ratio=0.05)` JSON (aliased edges) under gitignored `scenarios/generated/scale-N.json`; existing paths (cwd or repo-relative) load as fixtures; `demo` remains `world/demo_v1.json`. |
-| **T1 batch parity / mock** | `run --mock` now uses `AgentMockInference`, which keys its deterministic decision on the rendered `AGENT a:<key>|` line rather than response-list pop order, so serial and batched paths receive identical per-agent decisions. The CLI trace directory uses `{scenario}-{seed}` for demo/scale and `Path(scenario).stem` for path scenarios. |
-| **T3 `system2` representation** | Each summary row carries `system2: {"enabled": false, "note": "..."}`; JSON keeps the object, CSV serialises structured cells as compact JSON (`bench.py:159,420-436`). S2/MemorySynthesizer is intentionally not wired in `bench`. |
-| **T3 token-field movement** | `full` config `context_tokens_mean/max` moved from ~1141/1199 to ~1652/1915 because `bench` now uses `settings.max_context_tokens` (local `.env` sets `MAX_CONTEXT_TOKENS=8000`) instead of the old hard-coded `1200`. GraphRAG/vector token fields are unchanged; ablations token fields are unchanged. This is the intended Q3 budget change, not a behavioural drift. |
-| **T4 regeneration vs post-D23 world** | Running the unmodified `measurement_v2.py` directly against today's `world/demo_v1.json` moves outcome fields because the D25 table/test contract describes the pre-D23 world (`test_d25_measurement.py::_legacy_world()` strips `DEPENDS_ON`/`i_mieszec`). To keep every field byte-identical as required, the unmodified generator was run in a temporary tree whose `world/demo_v1.json` is that legacy world; the tracked diff is exactly the `generator` line. No harness/test expectation was edited. |
-| **Environment for Neo4j/bench runs** | The Seatbelt sandbox allows the Docker socket and loopback ports 7687/7474/7688 but not testcontainers' dynamic mapped port/ryuk TCP probe (direct attempt failed with `PermissionError`). Integration/concurrency and both bench re-stamps ran against a fresh local `neo4j:5.26-community` container mapped to `127.0.0.1:7688` with a temporary out-of-repo `sitecustomize.py` shim pointing `Neo4jContainer` at it. No repo code depends on the shim; artifacts record `commit=d7c4671`, `dirty=false`. |
+| **M1 drop, don't fail the turn** | `SemanticValidator.validate` skips all non-`TRUTH_FACT` memory proposals (`validators.py:327-332`); `to_validated_actions` drops them and records `(index, code)` in the optional `dropped` list while valid proposals still map to `knows_about` (`gatekeeper.py:104-125`); only `E_TRUTH_FACT_FORBIDDEN` still raises `TurnRejected` (`gatekeeper.py:108-109`). `TurnResult` carries `dropped_proposals` (`gatekeeper.py:69-70,322`). |
+| **M2 schema tells the truth** | `MemoryProposal.predicate: NonEmpty = Field(description=...)` with no Literal/enum (`domain/actions.py:105-107`); `memory_proposal_rejection` keeps the typed `E_PREDICATE_NOT_ALLOWED` code for any non-`KNOWS_ABOUT` string (`validators.py:70-77`); the `json_object` hint is unchanged and now test-pinned (`turn.py:744-746`). |
+| **M3 no extra predicates** | `FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION` not mapped; `assert_fact` unchanged. |
+| **M4 telemetry, digest-neutral** | `AgentTurnReport.dropped_proposals` + `dropped_proposal_reasons` (`domain/decision.py:173-174`) added to the nested `__all__` digest exclusion (`domain/decision.py:364-365`); every report builder in `turn.py` passes them (`:869-870, :902-903, :1085-1086, :1123-1124, :1170-1171`). |
+| **M5 commit-time report** | `except TurnRejected` builder now fills `rejected_attempts`, `events_kept`, `events_dropped` (`turn.py:1111-1113`) and `transport_cause=last_transport_cause` (`:1125`, tracked at `:788,827`). |
+| **M6 provider pair** | Base arm at branch base `b26151f` (`ab-armB-d43-base`), treatment arm at implementation commit `6d4ac90` (`ab-armB-d43`), both 80 ticks/seed 42/`deepseek-flash`/`--capture-rejections`, clean (`dirty=false`). |
+| **Mock benchmark re-stamp (T6 conditional)** | **Re-stamped**: the M2 schema description moved the JSON schema content handed to the model (`domain/actions.py:105-107`) and the turn mapping behaviour changed, so the tracked mock matrix/ablations would otherwise be non-neutral under `check_bench_artifacts`. Re-stamped at implementation commit `6d4ac90`, `dirty=false`, 30 + 40 rows, **0 non-stamp diffs** in every deterministic column. |
 
 ## Tree state
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/d37-cli-parity` (matches `TASKS.md`; `gate-root.sh`: Gate D37, Branch feature/d37-cli-parity, Contains main: yes, Clean: yes after this commit) |
-| Branch | `feature/d37-cli-parity` |
-| Contract / base | `main` @ `5a001cf`; `git merge main` → `Already up to date` (`merge-base --is-ancestor main HEAD` rc=0) |
-| Implementation commit | `d7c4671223906c478c2f4f3c8216e1ae9c1bcbc6` (`D37: CLI parity, loadable gen-world, honest bench, test gaps, query parity`) |
-| Benchmark re-stamp | `benchmarks/results/{summary.csv,summary.json,ablations/summary.csv,ablations/summary.json}` stamped `d7c4671223906c478c2f4f3c8216e1ae9c1bcbc6`, `dirty=False`, `provider=mock`, `model=scripted-inference` |
-| Evidence commit | this commit (re-stamped summaries + `AUDIT_ANSWERS.md`) |
+| Worktree | `.worktrees/d43-memory-proposals` (matches `TASKS.md`) |
+| Branch | `feature/d43-memory-proposals` |
+| Contract / base | `main` @ `b26151f`; `git merge main` → `Already up to date`; `git merge-base --is-ancestor main HEAD` rc=0 |
+| Implementation commit | `6d4ac9058c24714d005164bcfd6d58505958753c` (`D43: drop and record invalid memory_proposals, truthful predicate schema, drop telemetry, complete commit-rejection report`) |
+| Evidence commit | this commit (AUDIT_ANSWERS.md + 2 external `summary.json` + 4 re-stamped mock summaries) |
+| Provider base arm | `benchmarks/results/external/ab-armB-d43-base/summary.json` — commit `b26151f`, `dirty=false` |
+| Provider treatment arm | `benchmarks/results/external/ab-armB-d43/summary.json` — commit `6d4ac90`, `dirty=false` |
+| Mock re-stamp | `benchmarks/results/{summary,ablations/summary}.{csv,json}` — stamped `6d4ac90`, `dirty=false` |
 
 ---
 
-## A1 — T1 CLI parity + batching — PASS
+## A1 — T1 drop semantics — PASS
 
-- **Claim:** `socius run` accepts `--batch-size` (default `settings.batch_size`; `1` = serial),
-  constructs `BatchCoordinator(inference, batch_size=N)` only for `N > 1`, passes it to `TickEngine`,
-  resolves `--scenario demo|scale|<fixture path>`, hands the loaded fixture to the adapter, exits
-  cleanly for `--ticks 0`, and serial vs batched `--mock` runs commit identical decisions/commands/
-  graph state.
-- **Code:** `src/socius_engine/cli/commands/run.py:134-138` (`--batch-size`), `:150-177`
-  (effective size/coordinator), `:208-221` (`batcher=`, fixture payload), `:229-243`
-  (trace close + `if reports` zero-tick guard); `src/socius_engine/cli/commands/common.py:31-70`
-  (`scenario_path`/`load_world_fixture`); `src/socius_engine/cli/commands/run.py:44-122`
-  (`AgentMockInference`).
-- **Tests:** `tests/unit/test_d37_cli.py:122` (`test_run_help_shows_scenario_and_batch_size`), `:247`
-  (`test_run_ticks_zero_exits_cleanly`), `:261`
-  (`test_run_rejects_non_positive_batch_size`), `:286` (`test_run_batch_size_wiring`, ids
-  explicit-16/serial-1/default-settings), `:336`
-  (`test_scale_scenario_is_a_deterministic_fixture`), `:356` (`test_existing_fixture_paths_load`);
-  `tests/unit/test_batching.py:163`
-  (`test_cli_mock_inference_is_order_independent_and_batch_parity`);
-  `tests/integration/test_d37_cli_parity.py:143`
-  (`test_cli_serial_and_batched_runs_are_identical`, 11 ticks so tick 10 exercises an ACTIVE turn,
-  compares decisions, commands minus `issued_at`, and deterministic final agent/world props).
+- **Claim:** a decision whose base action is valid and whose `memory_proposals` contain a
+  drop-eligible entry (`FEELS_ABOUT` predicate, unknown target, unknown/absent evidence) commits
+  the base action normally, maps **no** `KNOWS_ABOUT` edge for the bad proposal, reports
+  `degraded=False`, and records the dropped `(index, code)` in the report. With two proposals (one
+  valid, one invalid) the valid one writes and the invalid one is dropped. `SemanticValidator` no
+  longer fails the turn on those codes.
+- **Code:** `orchestrator/validators.py:327-332` (semantic only refuses `TRUTH_FACT`);
+  `orchestrator/gatekeeper.py:90-125` (`to_validated_actions` drops + records),
+  `gatekeeper.py:69-70,301-322,352-356` (`TurnResult.dropped_proposals`, commit collection);
+  `orchestrator/turn.py:1130-1137,1170-1171` (runner reads and reports drops).
+- **Tests:**
+  - `tests/unit/test_d43_memory_proposals.py:241`
+    `test_turn_runner_commits_action_and_drops_invalid_proposal` (3 params: `FEELS_ABOUT`, unknown
+    `target_id`, unknown `evidence_event_id`; asserts `degraded=False`, `decision is not None`,
+    `dropped_proposals=1`, reason `{code: 1}`, committed action list `["move"]`, no `knows_about`).
+  - `tests/unit/test_d43_memory_proposals.py:257`
+    `test_two_proposals_map_one_knows_about_and_record_one_drop` (actions `["idle","knows_about"]`
+    for the valid target, drops `[(1, "E_REF_UNKNOWN_NODE")]`).
+  - `tests/unit/test_d35_memory.py:241` `test_invalid_proposal_is_dropped_by_gatekeeper`
+    (4 params: predicate/target/evidence-None/evidence-wrong-label; semantic `.ok`, mapped
+    `["idle"]`, drops `[(0, code)]`).
+  - `tests/unit/test_d35_memory.py:164` `test_unknown_evidence_graph_key_is_dropped_typed`;
+    `tests/unit/test_d35_memory.py:129` `test_schema_accepts_graph_key_and_has_no_uuid_format`.
+  - `tests/integration/test_d35_memory.py:265`
+    `test_drop_eligible_proposal_commits_and_records_drop` (real Neo4j, 3 params: `degraded=False`,
+    `decision is not None`, `dropped_proposals=1`, reasons match, no `KNOWS_ABOUT` edge and 0
+    `llm_claim` facts written).
+  - `tests/integration/test_d35_memory.py:334`
+    `test_tick_engine_commits_both_agents_when_one_proposal_is_refused` (rewritten: kael not
+    degraded, drop counters recorded, both S1 turns + 2 D39 character commits = `gv_before + 4`,
+    seed beliefs unchanged at 5).
 - **Command/output:**
 
 ```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run pytest \
-    tests/unit/test_d37_cli.py tests/unit/test_batching.py -o addopts="" -q -p no:cacheprovider
-... passed (see A7 full run: 671 passed)
-
-$ PYTHONPATH=/tmp/d37-shim D37_NEO4J_URL=bolt://localhost:7688 uv run pytest \
-    tests/integration/test_d37_cli_parity.py -o addopts="" -q -p no:cacheprovider
-2 passed (both D37 integration files together in the focused run)
+$ PYTHONPATH=/tmp/d41-shim .venv/bin/python -m pytest tests/integration/test_d35_memory.py -o addopts="" -q
+9 passed in 4.18s
 ```
 
-## A2 — T2 loadable `gen-world` end-to-end — PASS
+## A2 — T1 `TRUTH_FACT` still turn-fatal — PASS
 
-- **Claim:** `gen-world` dumps with `by_alias=True` so edges use `"from"` (no `from_key`), the default
-  and Makefile path are `scenarios/generated/village-42.json`, the output round-trips through
-  `WorldFixture.model_validate_json` and `common.load_world_fixture(path)`, `ScriptedAdapter.
-  initialize_world(payload, seed)` honours fixture agents/locations (demo constants only for an empty
-  payload), and a generated world can be loaded, seeded and advanced through a mock tick.
-- **Code:** `src/socius_engine/cli/commands/gen_world.py:22,32`; `Makefile:25`;
-  `src/socius_engine/simulation/scripted.py:92-138` (`_build_locations`/`_build_agents`, aliased/legacy
-  `LOCATED_IN` edge handling, demo fallback), `:166-178` (`_initialize` honours payload);
-  `src/socius_engine/cli/commands/run.py:221` (passes loaded fixture payload).
-- **Tests:** `tests/unit/test_d37_cli.py:130` (`test_gen_world_to_temp_file_round_trips`), `:161`
-  (`test_gen_world_default_output_path`); `tests/unit/test_scripted_adapter.py:123`
-  (`test_empty_payload_falls_back_to_demo_world`), `:132` (`test_fixture_payload_is_honoured`), `:164`
-  (`test_fixture_determinism_with_same_seed`), `:176`
-  (`test_world_fixture_payload_stays_compatible`); `tests/integration/test_d37_gen_world.py:65`
-  (`test_generated_world_loads_seeds_and_runs_one_mock_tick`: generate via CLI → validate/load →
-  `reset_world` + `load_fixture` → adapter snapshot honours 4 generated agents/locations → one mock
-  COMMIT tick with all 4 agents non-degraded and `agent_core`/location in graph).
-- **Command/output:**
+- **Claim:** `TRUTH_FACT` proposals remain a whole-turn refusal with `E_TRUTH_FACT_FORBIDDEN`:
+  rejected at schema level by `AgentDecision._consistency` through `GrammarValidator`, and still
+  refused by `SemanticValidator` when the schema is bypassed (`model_construct`); the turn degrades
+  and writes nothing.
+- **Code:** `domain/decision.py:254-257` (schema consistency, unchanged);
+  `orchestrator/validators.py:327-350` (semantic refuses `TRUTH_FACT`);
+  `orchestrator/gatekeeper.py:108-109` (`to_validated_actions` still raises `TurnRejected` for
+  `E_TRUTH_FACT_FORBIDDEN`).
+- **Tests:** `tests/unit/test_d43_memory_proposals.py:272`
+  `test_truth_fact_degrades_through_turn_runner_validation` (`attempts == 3`, `degraded=True`,
+  `decision is None`, `E_TRUTH_FACT_FORBIDDEN` in errors/fallback, no turns committed);
+  `tests/unit/test_d35_memory.py:258` `test_truth_fact_proposal_is_refused_even_when_schema_bypassed`
+  (semantic fails typed + `to_validated_actions` raises `TurnRejected` with
+  `E_TRUTH_FACT_FORBIDDEN`); `tests/unit/test_d35_memory.py:177`
+  `test_grammar_truth_fact_proposal_is_typed_forbidden`;
+  `tests/integration/test_d35_memory.py:281`
+  `test_truth_fact_proposal_degrades_turn_and_writes_nothing` (real Neo4j: `degraded=True`,
+  `decision is None`, graph version unchanged, no edges/facts written).
+- **Command/output:** covered by the runs in A1/A7 (`9 passed`, `680 passed`, `112 passed`).
+
+## A3 — T2 schema permissive + description / hint pinned — PASS
+
+- **Claim:** `MemoryProposal.predicate` is a permissive non-empty string (both `"FEELS_ABOUT"` and
+  `"WHATEVER"` parse); the JSON schema handed to the provider has no five-value enum / const and
+  its `description` names `"KNOWS_ABOUT"` as the only writable predicate; the `json_object` hint
+  still tells the model `predicate tylko "KNOWS_ABOUT"`.
+- **Code:** `domain/actions.py:105-107`; `orchestrator/validators.py:70-77` (typed predicate check
+  reachable for any non-`KNOWS_ABOUT` string); `orchestrator/turn.py:744-746` (hint unchanged).
+- **Tests:** `tests/unit/test_d43_memory_proposals.py:293`
+  `test_memory_proposal_predicate_is_permissive_and_described` (asserts both permissive parses,
+  no `enum`/`const`, description contains `KNOWS_ABOUT` and not `FEELS_ABOUT`, for both
+  `MemoryProposal.model_json_schema()` and
+  `AgentDecision.model_json_schema(mode="validation")["$defs"]["MemoryProposal"]`);
+  `tests/unit/test_d43_memory_proposals.py:319`
+  `test_json_object_hint_pins_the_single_writable_predicate`;
+  `tests/unit/test_d35_memory.py:335`
+  `test_json_object_hint_mentions_memory_proposals_and_graph_key`.
+- **Command/output:** included in `680 passed in 3.37s` (A7).
+
+## A4 — T3 telemetry counters + digest neutrality + report builders — PASS
+
+- **Claim:** `AgentTurnReport` gains `dropped_proposals: int = Field(0, ge=0)` and
+  `dropped_proposal_reasons: dict[str, int] = Field(default_factory=dict)`; both are in the nested
+  digest-exclusion set; every report builder in `TurnRunner` passes them; a turn with one dropped
+  proposal reports `1` and `{"E_PREDICATE_NOT_ALLOWED": 1}`; the fields survive trace serialisation
+  and do not change `TickReport.deterministic_digest()`.
+- **Code:** `domain/decision.py:171-174` (fields), `domain/decision.py:362-365` (nested digest
+  exclusion); `orchestrator/turn.py:869-870,902-903,1085-1086,1123-1124,1170-1171` (all five
+  builders pass both fields); `turn.py:1130-1137` (counts from `TurnResult.dropped_proposals`).
+- **Tests:** `tests/unit/test_d43_memory_proposals.py:338`
+  `test_dropped_proposal_telemetry_is_recorded_and_digest_neutral` (report counters, trace
+  `model_dump(mode="json")` contains both fields, digest identical to a copy with counters zeroed);
+  `tests/unit/test_d43_memory_proposals.py:241` (counter values per code);
+  `tests/integration/test_d35_memory.py:265,334` (counters on real turns). Recorded-trace digest
+  tests stay green (A9).
+- **Command/output:** included in `680 passed in 3.37s` and `15 passed in 0.12s` (A9).
+
+## A5 — T4 commit-time rejection report completeness — PASS
+
+- **Claim:** the `except TurnRejected` report builder at commit time now fills `rejected_attempts`,
+  `events_kept`, `events_dropped`, and `transport_cause` (from the last transport cause observed
+  in the attempt loop), instead of dropping them.
+- **Code:** `orchestrator/turn.py:1111-1113` (`rejected_attempts`, `events_kept`, `events_dropped`),
+  `turn.py:1125` (`transport_cause=last_transport_cause`), `turn.py:788,827` (cause tracked in the
+  generation except block).
+- **Tests:** `tests/unit/test_d43_memory_proposals.py:372`
+  `test_commit_time_rejection_report_carries_attempts_events_and_cause` — attempt 1 raises an
+  empty-response `InferenceClientError` carrying `RetryableError(...HTTP 429)`, attempt 2 returns a
+  schema-valid `INTERACT_WITH GIVE` that fails at commit with `E_REF_UNKNOWN_AGENT`; asserts
+  `report.degraded=True`, `fallback_reason=E_REF_UNKNOWN_AGENT`, `rejected_attempts[-1].error_code
+  == E_REF_UNKNOWN_AGENT`, `events_kept/events_dropped` equal the prepared values and
+  `events_dropped > 0`, and `transport_cause` contains `RetryableError`/`429`; no turn written.
+- **Command/output:** included in `680 passed in 3.37s` (A7).
+
+## A6 — T5 recorded provider pair — PASS (single seed / single provider)
+
+- **Commands (both arms, run in this worktree, `NEO4J_DATABASE=neo4j` against local
+  `neo4j:5.26-community` on `bolt://localhost:7687`):**
 
 ```text
-$ uv run pytest tests/unit/test_scripted_adapter.py tests/unit/test_d37_cli.py -o addopts="" -q
-51 passed (before the later full 671-pass run)
-
-$ PYTHONPATH=/tmp/d37-shim D37_NEO4J_URL=bolt://localhost:7688 uv run pytest \
-    tests/integration/test_d37_gen_world.py tests/integration/test_d37_cli_parity.py -o addopts="" -q
-2 passed in 1.15s
+# base arm, checked out at branch base b26151f (clean):
+$ .venv/bin/python benchmarks/harness/ab_external.py --arm B_d43_base --ticks 80 --seed 42 \
+    --capture-rejections --out benchmarks/results/external/ab-armB-d43-base
+# treatment arm, at implementation commit 6d4ac90 (clean):
+$ .venv/bin/python benchmarks/harness/ab_external.py --arm B_d43 --ticks 80 --seed 42 \
+    --capture-rejections --out benchmarks/results/external/ab-armB-d43
 ```
 
-## A3 — T3 honest `bench` + re-stamp diff — PASS
+- **Provenance (both `summary.json` tracked):**
 
-- **Claim:** `bench` now computes `consistency_ok` with `ConsistencyChecker` (graph checks + trace
-  findings), loads agents/world from the fixture, honours every `--scenarios` entry via the plan,
-  reads the context budget from `settings.max_context_tokens`, labels the actual backend
-  (`scripted-inference` for mock; configured alias for external), emits `system2` with
-  `enabled=false` + note, and `_dirty()` excludes only `benchmarks/results` and `traces` (so
-  `benchmarks/harness/**` edits count). Summaries were re-stamped at the clean implementation commit.
-- **Code:** `src/socius_engine/cli/commands/bench.py:50-63` (`_dirty`), `:70-88` (`_build_plan`),
-  `:91-113` (`_agents_from_fixture`, `_model_label`, `_system2_block`), `:116-163` (`_summary_row`,
-  `consistency_ok`, `system2`), `:261` (`budget = settings.max_context_tokens`), `:270-277`
-  (plan/fixture/agents), `:304-305` (budget used by builder/renderer), `:317-320` (fixture payload to
-  adapter), `:347-390` (trace close + real `ConsistencyChecker(...).run(...)`), `:420-436`
-  (structured CSV cell JSON). `MemorySynthesizer` remains unwired and documented out of scope.
-- **Tests:** `tests/unit/test_d37_bench.py:51` / `:71` / `:87` (`_dirty` pathspec and real temp git
-  repo: harness counts, results/traces do not), `:130` / `:148` (`_build_plan` single/multi-scenario),
-  `:171` / `:176` (`_agents_from_fixture` demo/generated), `:186` (system2 block), `:194` (model
-  label), `:200` (`_summary_row` emits honesty fields; False stays False), `:250` (CSV JSON cell),
-  `:272` (source has no `"consistency_ok": True` and uses `ConsistencyChecker`).
-- **Re-stamp commands:**
+| Field | Base (`ab-armB-d43-base`) | Treatment (`ab-armB-d43`) |
+|---|---|---|
+| Arm | `B_d43_base` | `B_d43` |
+| Commit | `b26151f3111cbd2203e80569bd77ed66a6cb9807` | `6d4ac9058c24714d005164bcfd6d58505958753c` |
+| `dirty` | `false` | `false` |
+| Model / resolved | `deepseek-flash` / `DeepSeek-V4.1-Flash` | `deepseek-flash` / `DeepSeek-V4.1-Flash` |
+| Ticks / seed | 80 / 42 | 80 / 42 |
+| `capture_rejections` | `true` | `true` |
+| Wall s | 386.12 | (in summary) |
 
-```text
-$ PYTHONPATH=/tmp/d37-shim D37_NEO4J_URL=bolt://localhost:7688 make bench
-… 30 runs → benchmarks/results/summary.csv
-$ PYTHONPATH=/tmp/d37-shim D37_NEO4J_URL=bolt://localhost:7688 make bench-ablations
-… 40 runs → benchmarks/results/ablations/summary.csv
-```
+- **Metrics from `summary.json` + rejection-detail counts from each arm's gitignored `trace.jsonl`:**
 
-- **Field diff (old stamp `6c8de06` → new `d7c4671`; all rows `dirty=False`, `consistency_ok=True` from
-  the checker, `model=scripted-inference`, new `system2` column):**
-  - `benchmarks/results/summary.csv`: 30 rows, same keys. Changed: `commit` (30), `wall_s` (30),
-    `context_tokens_mean`/`context_tokens_max` (10 `full` rows: 1140.8→1651.5 / 1199→1915 at 50 ticks;
-    1150.7→1796.4 / 1199→1920 at 200 ticks, due to the settings budget change above), new `system2`
-    column. Every other field identical.
-  - `benchmarks/results/ablations/summary.csv`: 40 rows, same keys. Changed: `commit` (40), `wall_s`
-    (40), new `system2` column. Every other field identical (no token fields moved).
-  - `benchmarks/results/{summary,ablations/summary}.json`: the same rows with `system2` as a nested
-    object; no unexplained changes.
+| Metric | Base | Treatment |
+|---|---|---|
+| turns | 23 | 19 |
+| degraded | 4 | **0** |
+| attempts | 48 | **23** |
+| multi-attempt turns | 18 | **4** |
+| schema repairs | 16 | 3 |
+| transport failures | 0 | 0 |
+| `E_PREDICATE_NOT_ALLOWED` rejections (base 11 / treatment 0) | 11 | 0 |
+| `E_REF_UNKNOWN_NODE` rejections in `rejected_attempts` | 4 | 0 |
+| drop-eligible **dropped** proposals (`AgentTurnReport.dropped_proposals` in trace) | 0 | **3** (`E_REF_UNKNOWN_NODE` ×3) |
+| `E_TRUTH_FACT_FORBIDDEN` | 1 (recovered) | 0 |
+| remaining rejection classes | `E_SCHEMA_TYPE` 7, `E_VERB_UNSUPPORTED` 2, `E_TRUNCATED` 1, `E_CYPHER_LEAK` 1 | `E_VERB_UNSUPPORTED` 3 (all recovered on attempt 2), `E_TRUNCATED` 1 (recovered) |
 
-## A4 — T4 D25 generator label — PASS
+- **Target check:**
+  - Zero degraded turns in treatment (`0` vs base `4`) — met.
+  - Zero multi-attempt turns **caused by a drop-eligible memory code** in the treatment: all 4
+    multi-attempt treatment turns come from `E_VERB_UNSUPPORTED` (3, each recovered on attempt 2)
+    and `E_TRUNCATED` (1, recovered); no `E_PREDICATE_NOT_ALLOWED` / `E_REF_UNKNOWN_NODE`
+    rejection appears in treatment `rejected_attempts` — met.
+  - Multi-attempt turns not worse than base: `4 ≤ 18` — met.
+  - `TRUTH_FACT` refusals (if any) still visible: none occurred in the treatment arm; the base arm
+    shows 1 `E_TRUTH_FACT_FORBIDDEN` (recovered), and A2 proves the refusal path with unit +
+    integration tests.
+  - Drop-eligible proposals are now dropped at mapping time and counted (3 `E_REF_UNKNOWN_NODE`
+    drops in treatment) instead of spending repair attempts.
+- **Honest caveats:** single seed (`42`), single provider (`deepseek-flash` /
+  `DeepSeek-V4.1-Flash`, alias repointing possible) — **not** a distribution claim. The treatment
+  also had fewer active turns (19 vs 23) because the two runs diverged behaviourally once base
+  turns degraded; the treatment arm happened to emit no `E_PREDICATE_NOT_ALLOWED` proposals, so
+  the 11→0 predicate count is partly run-to-run variation, not only the drop path. The mechanism
+  is covered deterministically by the unit/integration tests (A1/A2/A4) and the drop counters in
+  this run. Traces stay gitignored (`benchmarks/results/external/ab-armB-d43*/trace.jsonl`); only
+  the two `summary.json` files are committed.
 
-- **Claim:** `benchmarks/results/measurement-v2.json` now records
-  `"generator": "benchmarks/harness/measurement_v2.py"` (matching `benchmarks/harness/measurement_v2.py:156`)
-  and every other byte is identical; `tests/unit/test_d25_measurement.py` is green without weakening
-  the comparison.
-- **Evidence:** `benchmarks/results/measurement-v2.json:4`;
-  `git diff HEAD~1 -- benchmarks/results/measurement-v2.json` (shown below) is exactly one line; no
-  edit to `tests/unit/test_d25_measurement.py`.
-- **Command/output:**
+## A7 — T6 no regression — PASS
 
-```text
-$ git diff -- benchmarks/results/measurement-v2.json
--  "generator": "bench/measurement_v2.py",
-+  "generator": "benchmarks/harness/measurement_v2.py",
-
-$ uv run pytest tests/unit/test_d25_measurement.py -o addopts="" -q -p no:cacheprovider
-31 passed (with test_d37_bench.py in A7 focused run)
-```
-
-- **Note:** the unmodified generator was run against the D25 legacy world (the same `_legacy_world()`
-  the acceptance test uses) in a temporary tree; running it directly against today's post-D23
-  `demo_v1.json` moves outcome fields, which the test/contract forbids. No number moved in the
-  regenerated artefact.
-
-## A5 — T5 CLI/unit test gaps — PASS
-
-- **Claim:** new `CliRunner` smoke/argument tests cover main + every command `--help`/option parsing,
-  `gen-world` to temp/default path, replay/view missing/ranged/json options, db/init-world option
-  forwarding, `--ticks 0`, and `--batch-size`; `ImmutableMigrationError`, `TraceWriter`, and the
-  invariants registry consumer test exist and pass.
-- **Code/tests:**
-  - `tests/unit/test_d37_cli.py:83` (`test_main_help_lists_all_commands`), `:116`
-    (`test_each_command_help_exits_zero`, parametrized over run/db/db init/db reset/init-world/
-    gen-world/replay/view/conflict-test/consistency-check/bench), `:171`
-    (`test_replay_cli_argument_handling`), `:188` (`test_view_cli_argument_handling`), `:225`
-    (`test_db_and_init_world_forward_options`).
-  - `tests/unit/test_d37_telemetry.py:14` (append/no truncate), `:29` (`_to_jsonable` nested
-    models/dict/list/tuple), `:40` (close + write-after-close), `:50` (context manager).
-  - `tests/unit/test_d37_graph_units.py:159`
-    (`test_immutable_migration_error_on_changed_checksum`, mismatched `V001_constraints` checksum →
-    `ImmutableMigrationError` before any session).
-  - `tests/unit/test_d37_graph_units.py:105` (`test_invariants_checks_and_referenced_files`: every
-    referenced check file exists in `graph/cypher/checks/`, no `test_*` names) and `:130`
-    (`test_invariant_check_mapping_excludes_unit_only_and_matches_checks`, INV-07/08 `None`).
-  - `graph/repository.py:196-207` `neighbours_s2` left intact for the cleaner/TECH_DEBT.
-- **Command/output:** focused `102 passed` includes all four new D37 unit files + `test_batching.py`
-  + `test_scripted_adapter.py` + `test_d25_measurement.py` + `test_queries.py`.
-
-## A6 — T6 query parity for `repository` and `writer` — PASS
-
-- **Claim:** no inline Cypher remains in `graph/repository.py` or `graph/writer.py`; all moved Cypher
-  is static files loaded through `queries.py`; the `=`/`>=` guard is two static templates (`G3`/`G4`);
-  registry guards stay green (14 checks, `T13`/`T14` present, `T3_assert_fact` absent).
-- **Code:** `src/socius_engine/graph/repository.py:84,142,209` (read_query calls);
-  `src/socius_engine/graph/writer.py:116,128,130,136-137,196` (write_query calls);
-  new files `graph/cypher/read/{world_state,graph_version,agent_keys}.cypher` and
-  `graph/cypher/write/{L5_seal_tick,G1_replay_check,G2_read_graph_version,G3_graph_version_eq,G4_graph_version_ge,G5_bump_graph_version}.cypher`.
-- **Tests:** `tests/unit/test_d37_graph_units.py:52`
-  (`test_no_inline_cypher_string_literals`, AST string scan for Cypher keywords), `:64`
-  (`test_repository_query_names_exist_in_read_registry`), `:71`
-  (`test_writer_query_names_exist_in_write_registry`), `:86`
-  (`test_writer_has_no_fstring_cypher_guard`), `:97`
-  (`test_graph_version_guard_templates_keep_eq_and_ge_semantics`); `tests/unit/test_queries.py`
-  unchanged and green.
-- **Documented exceptions (not edited):** `graph/migrations.py`, `graph/maintenance.py`,
-  `graph/seed.py`, `orchestrator/conflict_suite.py` — for `TECH_DEBT.md` in cleanup.
-- **Command/output:** focused run `102 passed` (above).
-
-## A7 — No regression — PASS
-
-- **Claim:** lint/format/mypy clean; unit/contract/e2e fully green (D25 now green); integration and
-  concurrency green against real Neo4j 5.26; `make audit` 0 fail; `make preflight` clean.
-- **Commands/output:**
+- **Commands/output (worktree at implementation commit `6d4ac90`, after `git merge main` →
+  `Already up to date`; `UV_CACHE_DIR`/`MYPY_CACHE_DIR`/`RUFF_CACHE_DIR` under `.venv/.cache`):**
 
 ```text
-$ make lint typecheck
+$ uv run ruff check .
 All checks passed!
-195 files already formatted
+
+$ uv run ruff format --check .
+196 files already formatted
+
+$ uv run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
 Success: no issues found in 49 source files
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run pytest tests/unit tests/contract tests/e2e \
-    -o addopts="" -q -p no:cacheprovider
-671 passed in 3.17s
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+680 passed in 3.37s
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run pytest \
-    tests/unit/test_d37_cli.py tests/unit/test_d37_bench.py tests/unit/test_d37_graph_units.py \
-    tests/unit/test_d37_telemetry.py tests/unit/test_batching.py tests/unit/test_scripted_adapter.py \
-    tests/unit/test_d25_measurement.py tests/unit/test_queries.py -o addopts="" -q -p no:cacheprovider
-102 passed in 0.55s
+# integration/concurrency against real Neo4j 5.26 (local container on loopback 7688 via the
+# out-of-repo /tmp/d41-shim, because testcontainers' random mapped port/Ryuk is blocked by the
+# Seatbelt sandbox — no repo file depends on the shim):
+$ PYTHONPATH=/tmp/d41-shim .venv/bin/python -m pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
+112 passed in 15.03s
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY -u NEO4J_* PYTHONPATH=/tmp/d37-shim \
-  D37_NEO4J_URL=bolt://localhost:7688 uv run pytest tests/integration tests/concurrency \
-    -o addopts="" -q -p no:cacheprovider
-112 passed in 28.28s
-
-$ uv run python tools/audit_repo.py
-audit: 0 fail, 1 warn, 6 info   # before this evidence commit (HEAD == stamp d7c4671)
-# after this evidence commit the same run reports 0 fail, 1 warn, 8 info (both bench rows INFO
-# "stamped d7c4671…; only docs/artefacts changed since")
-# WARN is the documented worktree DOCX-mtime artefact; main checkout reports 0 fail, 0 warn, 8 info.
+$ UV_CACHE_DIR=$PWD/.venv/.cache/uv make audit
+audit: 0 fail, 1 warn, 8 info
+WARN thesis DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+INFO bench stamped 6d4ac9058c24714d005164bcfd6d58505958753c; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench stamped 6d4ac9058c24714d005164bcfd6d58505958753c; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+INFO budget/cli/compose/stub (6 info)
 ```
 
-- `make preflight` was run on the clean branch after this commit (main-side check); it reports
-  `preflight: 0 fail, 1 warn` — the sole WARN is the pre-existing sandbox network-denial log note
-  (`.runtime/sandbox-denials.jsonl`, 9 entries), not a repo finding.
-- Direct testcontainers attempt inside the Seatbelt sandbox failed on its dynamic-port/ryuk TCP
-  probe (`PermissionError`); the 112-pass integration/concurrency run and bench re-stamp used the
-  allowed loopback Neo4j 5.26 container on 7688 via the out-of-repo shim described above.
+- **Notes:** the only worktree `make audit` WARN is the documented fresh-checkout DOCX mtime
+  artefact (TD-010); `make audit` on `main` with a writable `UV_CACHE_DIR` reports
+  `0 fail, 0 warn, 8 info` (both bench rows `only docs/artefacts changed since`, no thesis link
+  FAILs in either tree), so it is not a repo finding. Mock summaries re-stamped at `6d4ac90`:
+  30 matrix + 40 ablation rows, all `commit=6d4ac90`, `dirty=false`, and **0 non-stamp diffs** in
+  every deterministic column vs the previous tracked files (checked by comparing every key except
+  `commit`/`dirty`/`wall_s`); at the evidence tip `make audit` reports the two bench rows
+  `stamped 6d4ac90…; only docs/artefacts changed since` (0 fail).
+- **Line-count note:** unit/contract/e2e is `680 passed` (was `671 passed` before this gate: +9
+  new D43 tests/params in `tests/unit/test_d43_memory_proposals.py`; the rewritten D35 tests keep
+  the same count); integration/concurrency is `112 passed`.
 
 ## A8 — Scope boundary — PASS
 
-- Allowed paths only (contract A8): `cli/**`, `graph/{repository,writer}.py`,
-  `graph/cypher/{read,write}/**`, `simulation/scripted.py`, `domain/invariants.py`, `Makefile`,
-  `benchmarks/results/**` (re-stamp + measurement-v2 regeneration), `tests/**`,
-  `docs/engineering/AUDIT_ANSWERS.md`. (`graph/queries.py`, `graph/migrations.py`,
-  `simulation/worldgen.py`, `telemetry/tracing.py` were not modified; their required gaps are covered
-  by tests only.)
-- `git diff --name-status main...HEAD` (implementation commit) lists exactly those files; no
-  `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, `world/**`, DOCX,
-  thesis, tools/automation or dependency files changed.
+- **Commits on the branch:** implementation `6d4ac90` (code + tests) and the evidence commit
+  (`AUDIT_ANSWERS.md` + 2 external `summary.json` + 4 re-stamped mock summaries).
+- **Changed paths (all within the gate's declared paths / `ImplementerWrite: benchmarks/results`):**
+  - `src/socius_engine/domain/actions.py`, `src/socius_engine/domain/decision.py`
+  - `src/socius_engine/orchestrator/validators.py`,
+    `src/socius_engine/orchestrator/gatekeeper.py`, `src/socius_engine/orchestrator/turn.py`
+  - `tests/unit/test_d43_memory_proposals.py` (new), `tests/unit/test_d35_memory.py`,
+    `tests/integration/test_d35_memory.py`
+  - `benchmarks/results/external/ab-armB-d43-base/summary.json`,
+    `benchmarks/results/external/ab-armB-d43/summary.json`
+  - `benchmarks/results/{summary,ablations/summary}.{csv,json}` (conditional T6 re-stamp, see
+    Decisions table: the M2 schema description is model-visible content, so the mock stamp was not
+    neutral)
+  - `docs/engineering/AUDIT_ANSWERS.md`
+- **Untouched:** no `automation/**`, `world/**`, `benchmarks/harness/**`, `docs/engineering/TASKS.md`,
+  `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/TECH_DEBT.md`,
+  `README.md`, thesis sources or DOCX; no dependency/config/CI change; no second worktree; no
+  merge/push of `main`.
 
 ## A9 — Determinism — PASS
 
-- **Claim:** `tests/e2e/test_determinism.py` passes unchanged; harness batching parity tests stay
-  green (payload equality + new CLI mock order-independence/parity), and the new CLI serial-vs-batched
-  integration run compares deterministic decisions, commands and graph properties.
-- **Tests:** `tests/e2e/test_determinism.py` (in the 671-pass run); `tests/unit/test_batching.py:91`
-  (`test_batched_equals_serial_for_fixed_seed`), `:135`
-  (`test_batched_payload_equals_serial_payload`), `:163`
-  (`test_cli_mock_inference_is_order_independent_and_batch_parity`);
-  `tests/integration/test_d37_cli_parity.py:143`.
+- **Claim:** the new telemetry is digest-neutral, and the determinism / replay / recorded-trace
+  digest surfaces stay green.
+- **Code:** `domain/decision.py:362-365` (nested `__all__` exclusion of both new fields, like the
+  D41 diagnostics).
+- **Tests/commands:**
+
+```text
+$ PYTHONPATH=/tmp/d41-shim .venv/bin/python -m pytest \
+    tests/e2e/test_determinism.py tests/unit/test_replay_view.py tests/unit/test_ab_external.py \
+    -o addopts="" -q -p no:cacheprovider
+15 passed in 0.12s
+
+# full unit/contract/e2e includes the same files plus the recorded-trace digest tests:
+680 passed in 3.37s
+```
+
+- `tests/unit/test_d43_memory_proposals.py:338` pins digest neutrality directly (same `TickReport`
+  digest with and without `dropped_proposals` / `dropped_proposal_reasons`).
+
+## Open questions
+
+None.

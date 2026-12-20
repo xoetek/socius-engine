@@ -1,0 +1,876 @@
+{
+ "arm": "B_d43",
+ "commit": "6d4ac9058c24714d005164bcfd6d58505958753c",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d43 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d43",
+ "timestamp": "2026-12-20T09:53:58.079843+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": false,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 261.39,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 19,
+  "turn_count": 19,
+  "degraded": 0,
+  "attempts": 23,
+  "repairs": 4,
+  "repair_rate": 0.2105,
+  "repair_rate_all_turns": 0.2105,
+  "multi_attempt_turns": 4,
+  "multi_attempt_rate": 0.2105,
+  "multi_attempt_rate_all_turns": 0.2105,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 3,
+  "schema_repair_rate": 0.1579,
+  "schema_repair_rate_all_turns": 0.1579,
+  "turns_without_transport": 19,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 2,
+  "hoisted_key_histogram": {
+   "dialogue": 1,
+   "rationale": 1
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 1,
+  "repair_outcomes": {
+   "E_TRUNCATED": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 3,
+    "recovered_on_attempt_2": 3,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "stop": 19
+  },
+  "errors": {
+   "E_TRUNCATED": 1,
+   "E_VERB_UNSUPPORTED": 3
+  },
+  "error_details": {
+   "E_VERB_UNSUPPORTED [/action/verb]": 3,
+   "provider stopped at max_tokens": 1
+  },
+  "missing_fields": {
+   "/action/verb": 3
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {},
+  "turn_errors": {
+   "E_VERB_UNSUPPORTED": 3
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "INTERACT_WITH": 1,
+   "SPEAK_TO": 11,
+   "WAIT": 5
+  },
+  "completed_tasks": 0,
+  "claims_completed_tasks": 0,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 3,
+    "gdzie": 1,
+    "powiedz": 1
+   },
+   "questions": 5,
+   "answered_5": 3,
+   "answered_15": 4,
+   "answered_5_ratio": 0.6,
+   "answered_5_wilson_95": [
+    0.2307,
+    0.8824
+   ],
+   "answered_15_ratio": 0.8,
+   "answered_15_wilson_95": [
+    0.3755,
+    0.9638
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 15,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "powiedz",
+     "dialogue": "Naleję ci, Barris, i to od razu — ale nie zawracanie głowy to nie to samo, co zapomnienie. Wiesz tak samo dobrze jak ja, że masz u mnie dług. Powiedz mi, kiedy "
+    },
+    {
+     "tick": 76,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "gdzie",
+     "dialogue": "Zgoda, Barris. Nalewam po brzemi — patrz, jak się pieni — i siadam, jak prosisz. Dług leży tam, gdzie go odłożyliśmy: za nami, ani słowem do niego nie wrócę. A "
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 76,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "gdzie",
+     "dialogue": "Zgoda, Barris. Nalewam po brzemi — patrz, jak się pieni — i siadam, jak prosisz. Dług leży tam, gdzie go odłożyliśmy: za nami, ani słowem do niego nie wrócę. A "
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 3,
+     "n": 5,
+     "ratio": 0.6,
+     "wilson_95": [
+      0.2307,
+      0.8824
+     ]
+    },
+    "15": {
+     "count": 4,
+     "n": 5,
+     "ratio": 0.8,
+     "wilson_95": [
+      0.3755,
+      0.9638
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 0,
+   "claims_n": 19,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 47,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": []
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 14,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 47,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris"
+   },
+   "claims": []
+  },
+  "events_kept": 95,
+  "events_dropped": 0,
+  "context_tokens_mean": 726.7,
+  "context_tokens_max": 1197,
+  "truncated_turns": 4,
+  "ttft_p50_ms": 2642,
+  "ttft_p95_ms": 4701,
+  "tick_duration_ms_mean": 1785.0,
+  "tick_duration_ms_max": 19991,
+  "degeneracy": {
+   "utterances": 11,
+   "distinct_utterances": 11,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.5455,
+   "six_gram_reuse": {
+    "positions": 450,
+    "reused_positions": 7,
+    "reused_ratio": 0.0156,
+    "max_document_frequency": 3,
+    "top": "do ticku 40 ani grzywny później"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8614,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 6,
+     "n": 11,
+     "ratio": 0.5455,
+     "wilson_95": [
+      0.2801,
+      0.7873
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 7,
+     "n": 450,
+     "ratio": 0.0156,
+     "wilson_95": [
+      0.0076,
+      0.0318
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6,
+     "six_gram_reuse": {
+      "positions": 195,
+      "reused_positions": 2,
+      "reused_ratio": 0.0103,
+      "max_document_frequency": 2,
+      "top": "do ticku 40 ani grzywny później"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9001,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 5,
+       "ratio": 0.6,
+       "wilson_95": [
+        0.2307,
+        0.8824
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 2,
+       "n": 195,
+       "ratio": 0.0103,
+       "wilson_95": [
+        0.0028,
+        0.0366
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 255,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "40 ani grzywny później do ticku"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8118,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 6,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.1876,
+        0.8124
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 255,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0148
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6,
+     "six_gram_reuse": {
+      "positions": 195,
+      "reused_positions": 2,
+      "reused_ratio": 0.0103,
+      "max_document_frequency": 2,
+      "top": "do ticku 40 ani grzywny później"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9001,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 5,
+       "ratio": 0.6,
+       "wilson_95": [
+        0.2307,
+        0.8824
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 2,
+       "n": 195,
+       "ratio": 0.0103,
+       "wilson_95": [
+        0.0028,
+        0.0366
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 255,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "40 ani grzywny później do ticku"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8118,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 6,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.1876,
+        0.8124
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 255,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0148
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 1,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.7935
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 8,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.3244
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0064,
+     0.0256
+    ],
+    "distinct_opener_ratio": [
+     0.2727,
+     0.5455
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 45,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "Rozliczenie długu przez i_mieszec",
+   "kind": "task_update"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris przekazuje i_mieszec do kael",
+   "kind": "trade"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, mam mieszek — dwadzieścia grzywien, co do grosza. Dług spłacony w całości, sprawa zamknięta. Nie będę cię już tym nachodził.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Dobrze, Kael. Dwadzieścia grzywien — co do grosza, jak mówisz. Dług zamknięty i niech tak zostanie; nie będę ci tego wypominał ani ty mnie. A teraz, skoro sprawy mamy za sobą, nalej mi kufel i siadaj, bo stanie nad kimś przy barze jeszcze nikomu nie poprawiło humoru.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 62,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, dwadzieścia grzywien leży u mnie w mieszku — co do grosza, jak mówiłeś. Sprawa między nami zamknięta i nie wracam do niej ani słowem. A skoro mamy to za sobą, to stoi: nalewam ci kufel po brzegi i siadamy. Wypijemy za zgodę, a ty opowiesz mi, co słychać przy ladzie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Stoi, Kael. Nalej po brzegi i siadaj — zgoda między nami, a dług niech zostanie tam, gdzie go odłożyliśmy: za nami. Przy ladzie? Owszem, jest o czym mówić. Od rana ruch jak w dzień targowy: ludzie wchodzą, piją i narzekają na ceny, a ja liczę kufli i patrzę, kto płaci, a kto tylko gada. Kilku nowych się przewinęło, jeden chciał kredytu, drugi pytał o drogę — ot, zwykły dzień. Wypijmy więc, a potem",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 76,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda, Barris. Nalewam po brzemi — patrz, jak się pieni — i siadam, jak prosisz. Dług leży tam, gdzie go odłożyliśmy: za nami, ani słowem do niego nie wrócę. A teraz mów, co słychać przy ladzie: kto płaci, kto tylko gada i czemu od rana narzekają na ceny.",
+   "kind": "dialogue"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d43/trace.jsonl"
+}
