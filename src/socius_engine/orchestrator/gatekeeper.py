@@ -6,9 +6,11 @@ with at most one re-read/regeneration on an optimistic conflict.
 
 D35: valid ``memory_proposals`` (``BELIEF``/``OBSERVATION`` + ``KNOWS_ABOUT`` with a snapshot
 Event/Fact ``evidence_event_id``) map to ``knows_about`` belief writes (``KNOWS_ABOUT`` edges,
-no Fact/Event); invalid proposals are refused with a typed ``TurnRejected``. ``TRUTH_FACT``
-stays refused, ``assert_fact`` and other template-less kinds are refused typed
-(``E_UNSUPPORTED_KIND``), and System 2 only produces a ``reflect`` Event.
+no Fact/Event). D43-M1: drop-eligible proposals (wrong predicate, unknown target or evidence,
+unsupported kind) are dropped and recorded while the rest of the decision commits normally;
+only ``TRUTH_FACT`` stays a whole-turn ``TurnRejected`` (``E_TRUTH_FACT_FORBIDDEN``).
+``assert_fact`` and other template-less kinds are refused typed (``E_UNSUPPORTED_KIND``), and
+System 2 only produces a ``reflect`` Event.
 """
 
 from __future__ import annotations
@@ -64,6 +66,8 @@ class TurnResult:
     outcome: WriteOutcome
     attempts: int
     degraded: bool = False
+    # D43-M1: (proposal index, rejection code) for each dropped memory proposal.
+    dropped_proposals: tuple[tuple[int, str], ...] = ()
 
 
 def turn_id_for(decision: AgentDecision, *, namespace: str = S1_TURN_NAMESPACE) -> str:
@@ -84,19 +88,28 @@ def strip_handle(handle: str) -> str:
 
 
 def to_validated_actions(
-    decision: AgentDecision, *, ctx: GraphContext | None = None
+    decision: AgentDecision,
+    *,
+    ctx: GraphContext | None = None,
+    dropped: list[tuple[int, str]] | None = None,
 ) -> tuple[ValidatedAction, ...]:
     """Map a validated ``AgentDecision`` onto whitelisted write actions (B §7).
 
     The base action mapping comes first; every valid ``memory_proposals`` entry appends one
-    ``knows_about`` belief write in proposal order (D35-T1). An invalid proposal is refused with
-    a typed ``TurnRejected`` and never silently dropped.
+    ``knows_about`` belief write in proposal order (D35-T1). D43-M1: a ``TRUTH_FACT`` proposal
+    raises a typed ``TurnRejected`` (whole-turn policy signal); every other rejection is
+    drop-eligible — the proposal is skipped and ``(index, code)`` appended to ``dropped`` when
+    supplied.
     """
     actions = list(_base_actions(decision, ctx))
     for index, proposal in enumerate(decision.memory_proposals):
         rejection = memory_proposal_rejection(proposal, ctx, index=index)
         if rejection is not None:
-            raise TurnRejected(rejection[0])
+            if rejection[0] is ErrorCode.E_TRUTH_FACT_FORBIDDEN:
+                raise TurnRejected(rejection[0])
+            if dropped is not None:
+                dropped.append((index, rejection[0].value))
+            continue
         stance = "believe" if proposal.kind == MemoryProposalKind.BELIEF else "observation"
         actions.append(
             ValidatedAction(
@@ -288,12 +301,14 @@ class TransactionGatekeeper:
         """
         namespace = turn_namespace if turn_namespace is not None else self.turn_namespace
         owner = lease_owner if lease_owner is not None else self.lease_owner
+        drops: list[tuple[int, str]] = []
         turn = self._to_validated_turn(
             ctx,
             decision,
             actions=actions,
             strict_graph_version=strict_graph_version,
             namespace=namespace,
+            dropped=drops if actions is None else None,
         )
 
         for attempt in range(1, self.tx_attempts + 1):
@@ -304,7 +319,7 @@ class TransactionGatekeeper:
                     lease_ttl_ticks=self.lease_ttl_ticks,
                     decision_id=str(decision.decision_id),
                 )
-                return TurnResult(outcome=outcome, attempts=attempt)
+                return TurnResult(outcome=outcome, attempts=attempt, dropped_proposals=tuple(drops))
             except Conflict as exc:
                 if (
                     exc.policy is ConflictPolicy.REGENERATE
@@ -312,12 +327,14 @@ class TransactionGatekeeper:
                     and attempt == 1
                 ):
                     ctx = await regenerate()
+                    drops = []
                     turn = self._to_validated_turn(
                         ctx,
                         decision,
                         actions=actions,
                         strict_graph_version=strict_graph_version,
                         namespace=namespace,
+                        dropped=drops if actions is None else None,
                     )
                     continue
                 raise TurnRejected(exc.code, policy=exc.policy) from exc
@@ -335,8 +352,10 @@ class TransactionGatekeeper:
         actions: tuple[ValidatedAction, ...] | None = None,
         strict_graph_version: bool = True,
         namespace: str | None = None,
+        dropped: list[tuple[int, str]] | None = None,
     ) -> ValidatedTurn:
-        actions = actions if actions is not None else to_validated_actions(decision, ctx=ctx)
+        if actions is None:
+            actions = to_validated_actions(decision, ctx=ctx, dropped=dropped)
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
         think_every = 3 if actions and actions[0].kind == "speak" else 5
         return ValidatedTurn(

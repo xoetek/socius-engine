@@ -51,9 +51,10 @@ def memory_proposal_rejection(
 
     D35-T1 (owner decisions A1/B1): only ``BELIEF``/``OBSERVATION`` proposals with the
     ``KNOWS_ABOUT`` predicate are writable, the target must be in the agent's snapshot, and
-    ``evidence_event_id`` is a graph key naming an ``Event`` or ``Fact`` node (never a UUID and
-    never silently dropped). Shared by ``SemanticValidator`` (repairable in the attempt loop) and
-    ``to_validated_actions`` (typed ``TurnRejected`` at commit).
+    ``evidence_event_id`` is a graph key naming an ``Event`` or ``Fact`` node (never a UUID).
+    D43-M1: drop-eligible rejections are recorded and skipped at mapping time
+    (``to_validated_actions``), never whole-turn failures; only ``TRUTH_FACT`` stays a semantic
+    policy rejection (``E_TRUTH_FACT_FORBIDDEN``).
     """
     if proposal.kind == MemoryProposalKind.TRUTH_FACT:
         return (
@@ -323,9 +324,12 @@ class SemanticValidator:
                 agent_id=agent_id,
             )
 
-        # D35-T1: memory proposals are checked here so a refusal is a normal repairable
-        # validation failure (typed code/pointer) and the attempt loop continues.
+        # D43-M1: only TRUTH_FACT remains a semantic whole-turn refusal. Drop-eligible proposals
+        # (wrong predicate / unknown target or evidence / unsupported kind) pass validation here
+        # and are dropped and recorded at mapping time by ``to_validated_actions``.
         for index, proposal in enumerate(decision.memory_proposals):
+            if proposal.kind is not MemoryProposalKind.TRUTH_FACT:
+                continue
             rejection = memory_proposal_rejection(proposal, ctx, index=index)
             if rejection is not None:
                 code, pointer, hint = rejection

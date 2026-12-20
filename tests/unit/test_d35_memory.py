@@ -134,13 +134,15 @@ def test_schema_accepts_graph_key_and_has_no_uuid_format() -> None:
     proposal = _proposal(evidence_event_id="f_seed_debt")
     assert proposal.evidence_event_id == "f_seed_debt"
 
-    # A syntactically non-UUID key is schema-valid; the snapshot check refuses it.
+    # A syntactically non-UUID key is schema-valid; it passes semantic validation and is dropped
+    # with a typed code at mapping time (D43-M1).
     unknown = _proposal(evidence_event_id="not-a-uuid", target_id="f_known")
-    result = SemanticValidator().validate(_decision((unknown,)), _ctx(), agent_id="kael")
-    assert not result.ok
-    assert result.report is not None
-    assert result.report.code is ErrorCode.E_REF_UNKNOWN_NODE
-    assert result.report.json_pointer == "/memory_proposals/0/evidence_event_id"
+    decision = _decision((unknown,))
+    assert SemanticValidator().validate(decision, _ctx(), agent_id="kael").ok
+    drops: list[tuple[int, str]] = []
+    actions = to_validated_actions(decision, ctx=_ctx(), dropped=drops)
+    assert [a.kind for a in actions] == ["idle"]
+    assert drops == [(0, ErrorCode.E_REF_UNKNOWN_NODE.value)]
 
 
 def test_schema_rejects_empty_evidence_event_id() -> None:
@@ -159,19 +161,17 @@ def test_known_graph_key_passes_grammar_and_semantic() -> None:
     assert semantic.ok
 
 
-def test_unknown_evidence_graph_key_is_refused_typed() -> None:
+def test_unknown_evidence_graph_key_is_dropped_typed() -> None:
     text = json.dumps(_raw_decision([_raw_proposal(evidence_event_id="not-a-uuid")]))
     grammar = GrammarValidator().validate(text, context_id=UUID(_CONTEXT_ID), agent_id="kael")
     assert grammar.ok and grammar.decision is not None
     semantic = SemanticValidator().validate(grammar.decision, _ctx(), agent_id="kael")
-    assert not semantic.ok
-    assert semantic.report is not None
-    assert semantic.report.code is ErrorCode.E_REF_UNKNOWN_NODE
-    assert semantic.report.json_pointer == "/memory_proposals/0/evidence_event_id"
+    assert semantic.ok
 
-    with pytest.raises(TurnRejected) as exc:
-        to_validated_actions(grammar.decision, ctx=_ctx())
-    assert exc.value.code is ErrorCode.E_REF_UNKNOWN_NODE
+    drops: list[tuple[int, str]] = []
+    actions = to_validated_actions(grammar.decision, ctx=_ctx(), dropped=drops)
+    assert [a.kind for a in actions] == ["idle"]
+    assert drops == [(0, ErrorCode.E_REF_UNKNOWN_NODE.value)]
 
 
 def test_grammar_truth_fact_proposal_is_typed_forbidden() -> None:
@@ -230,16 +230,16 @@ def test_multiple_proposals_preserve_order() -> None:
 
 
 @pytest.mark.parametrize(
-    ("overrides", "code", "field"),
+    ("overrides", "code"),
     [
-        ({"predicate": "FEELS_ABOUT"}, ErrorCode.E_PREDICATE_NOT_ALLOWED, "predicate"),
-        ({"target_id": "f_missing"}, ErrorCode.E_REF_UNKNOWN_NODE, "target_id"),
-        ({"evidence_event_id": None}, ErrorCode.E_REF_UNKNOWN_NODE, "evidence_event_id"),
-        ({"evidence_event_id": "kael"}, ErrorCode.E_REF_UNKNOWN_NODE, "evidence_event_id"),
+        ({"predicate": "FEELS_ABOUT"}, ErrorCode.E_PREDICATE_NOT_ALLOWED),
+        ({"target_id": "f_missing"}, ErrorCode.E_REF_UNKNOWN_NODE),
+        ({"evidence_event_id": None}, ErrorCode.E_REF_UNKNOWN_NODE),
+        ({"evidence_event_id": "kael"}, ErrorCode.E_REF_UNKNOWN_NODE),
     ],
 )
-def test_invalid_proposal_is_refused_by_validator_and_gatekeeper(
-    overrides: dict[str, Any], code: ErrorCode, field: str
+def test_invalid_proposal_is_dropped_by_gatekeeper(
+    overrides: dict[str, Any], code: ErrorCode
 ) -> None:
     proposal = _proposal(
         **{"target_id": "f_target", "evidence_event_id": "f_seed_debt", **overrides}
@@ -247,14 +247,12 @@ def test_invalid_proposal_is_refused_by_validator_and_gatekeeper(
     decision = _decision((proposal,))
 
     semantic = SemanticValidator().validate(decision, _ctx(), agent_id="kael")
-    assert not semantic.ok
-    assert semantic.report is not None
-    assert semantic.report.code is code
-    assert semantic.report.json_pointer == f"/memory_proposals/0/{field}"
+    assert semantic.ok
 
-    with pytest.raises(TurnRejected) as exc:
-        to_validated_actions(decision, ctx=_ctx())
-    assert exc.value.code is code
+    drops: list[tuple[int, str]] = []
+    actions = to_validated_actions(decision, ctx=_ctx(), dropped=drops)
+    assert [a.kind for a in actions] == ["idle"]
+    assert drops == [(0, code.value)]
 
 
 def test_truth_fact_proposal_is_refused_even_when_schema_bypassed() -> None:
@@ -345,6 +343,8 @@ async def test_json_object_hint_mentions_memory_proposals_and_graph_key() -> Non
     hint = await runner._structured_hint()
     assert "memory_proposals" in hint
     assert "max 4" in hint
+    assert 'predicate tylko "KNOWS_ABOUT"' in hint
+    assert "KNOWS_ABOUT" in hint
     assert "evidence_event_id" in hint
     assert "f_.../e_..." in hint
     assert "UUID" in hint

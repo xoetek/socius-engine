@@ -785,6 +785,7 @@ class TurnRunner:
         last_mode: str | None = None
         last_inference_attempts = 0
         last_finish_reason: str | None = None
+        last_transport_cause: str | None = None
         decision_budget = MAX_DECISION_TOKENS
         self._rejections = []
         last_error: str | None = None
@@ -823,6 +824,7 @@ class TurnRunner:
             except (InferenceClientError, CapabilityError) as exc:
                 last_error = f"{type(exc).__name__}: {exc}"
                 reason = transport_cause_text(exc)
+                last_transport_cause = reason
                 # D20-T2: an empty provider response is retried once at twice the decision budget in
                 # the same turn. Reasoning models can spend the whole budget before emitting a
                 # token; the first failure is a budget symptom, not a transport verdict.
@@ -864,6 +866,8 @@ class TurnRunner:
                             inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                             unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                             tone_unknown=tone_unknown,
+                            dropped_proposals=0,
+                            dropped_proposal_reasons={},
                             transport_cause=reason,
                         )
                     )
@@ -895,6 +899,8 @@ class TurnRunner:
                         inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                         unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                         tone_unknown=tone_unknown,
+                        dropped_proposals=0,
+                        dropped_proposal_reasons={},
                         transport_cause=reason,
                     )
                 )
@@ -1076,6 +1082,8 @@ class TurnRunner:
                     inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                     unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                     tone_unknown=tone_unknown,
+                    dropped_proposals=0,
+                    dropped_proposal_reasons={},
                     finish_reason=last_finish_reason,
                     **prompt_facts,
                 )
@@ -1100,6 +1108,9 @@ class TurnRunner:
                     inference_attempts=last_inference_attempts,
                     last_error=last_error,
                     action_type=decision.action.type,
+                    rejected_attempts=self.rejected_attempts(),
+                    events_kept=events_kept,
+                    events_dropped=events_dropped,
                     dropped_keys=dropped_keys,
                     dropped_key_histogram=dict(sorted(dropped_histogram.items())),
                     hoisted_keys=hoisted_keys,
@@ -1109,9 +1120,21 @@ class TurnRunner:
                     inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                     unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                     tone_unknown=tone_unknown,
+                    dropped_proposals=0,
+                    dropped_proposal_reasons={},
+                    transport_cause=last_transport_cause,
                     finish_reason=last_finish_reason,
                 )
             )
+
+        dropped_entries: tuple[tuple[int, str], ...] = tuple(
+            getattr(committed, "dropped_proposals", ())
+        )
+        dropped_proposals_count = len(dropped_entries)
+        reason_counts: dict[str, int] = {}
+        for _index, reason_code in dropped_entries:
+            reason_counts[reason_code] = reason_counts.get(reason_code, 0) + 1
+        dropped_proposal_reasons = dict(sorted(reason_counts.items()))
 
         command = None
         if committed.outcome.replayed:
@@ -1144,6 +1167,8 @@ class TurnRunner:
                 inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                 unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                 tone_unknown=tone_unknown,
+                dropped_proposals=dropped_proposals_count,
+                dropped_proposal_reasons=dropped_proposal_reasons,
                 finish_reason=last_finish_reason,
                 **prompt_facts,
             ),

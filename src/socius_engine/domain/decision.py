@@ -168,6 +168,10 @@ class AgentTurnReport(BaseModel):
     unwrapped_action_wrapper: dict[str, int] = Field(default_factory=dict)
     # D41-T4: unknown SPEAK_TO tones coerced to "neutral" (presentational only).
     tone_unknown: int = Field(0, ge=0)
+    # D43: invalid memory_proposals dropped at mapping time. Diagnostics, excluded from the digest
+    # like the other reject telemetry.
+    dropped_proposals: int = Field(0, ge=0)
+    dropped_proposal_reasons: dict[str, int] = Field(default_factory=dict)
     # D16-T2.1: transport cause class + bounded, redacted message (timeout vs 429 vs 5xx).
     transport_cause: str | None = Field(None, max_length=400)
     # D16-T4: provider stop reason of the last accepted/failed attempt (``stop`` / ``length``).
@@ -356,6 +360,9 @@ class TickReport(BaseModel):
                         "inferred_type_histogram",
                         "unwrapped_action_wrapper",
                         "tone_unknown",
+                        # D43: dropped memory proposals are diagnostics too.
+                        "dropped_proposals",
+                        "dropped_proposal_reasons",
                         "transport_cause",
                         "finish_reason",
                     }
