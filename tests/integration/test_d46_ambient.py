@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from socius_engine.domain import ActivationPlan, AmbientBeat
+from socius_engine.domain import ActivationPlan, AmbientBeat, WorldFixture
 from socius_engine.graph import GraphRepository
 from socius_engine.graph.writer import Writer
 from socius_engine.orchestrator import EventQueue, TickEngine
@@ -166,6 +167,45 @@ async def test_empty_ambient_list_emits_nothing(seeded, tmp_path: Path):
     # Only the three character commits happened on tick 2.
     assert report.graph_version_before == 0
     assert report.graph_version_after == 3
+
+
+async def test_default_demo_fixture_emits_a_stored_ambient_beat_on_cadence(seeded, tmp_path: Path):
+    raw = json.loads(
+        (Path(__file__).resolve().parents[2] / "world" / "demo_v1.json").read_text(encoding="utf-8")
+    )
+    fixture = WorldFixture.model_validate(raw)
+    repo = GraphRepository(seeded)
+    engine = TickEngine(
+        adapter=NullAdapter(),
+        event_queue=EventQueue(),
+        trace=TraceWriter(tmp_path / "tracked.jsonl"),
+        session_seed=42,
+        agents=[agent.key for agent in fixture.agents],
+        session_id=SESSION,
+        repository=repo,
+        writer=Writer(seeded),
+        enable_planner=False,
+    )
+    try:
+        report = await engine.run_tick(2)
+    finally:
+        engine.trace.close()
+
+    assert report.status == "COMMIT"
+    assert engine.ambient_errors == []
+    expected = make_rng(derive_seed(42, 2, "ambient")).choice(tuple(fixture.ambient_beats))
+    rows = await _ambient_events(seeded)
+    assert len(rows) == 1
+    assert rows[0]["props"]["key"] == "ambient:2"
+    assert rows[0]["props"]["summary"] == expected.text
+    assert rows[0]["locations"] == [expected.location]
+    assert (
+        await _scalar(
+            seeded,
+            "MATCH (e:Event {key: 'ambient:2'})<-[r:PARTICIPATED_IN]-() RETURN count(r)",
+        )
+        == 0
+    )
 
 
 async def test_unknown_ambient_location_is_typed_rejection_not_a_write(seeded, tmp_path: Path):

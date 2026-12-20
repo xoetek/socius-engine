@@ -155,6 +155,24 @@ def test_engine_takes_ambient_beats_from_an_explicit_fixture_object(tmp_path: Pa
     assert engine.ambient_beats == tuple(fixture.ambient_beats)
 
 
+def test_production_default_loads_tracked_demo_fixture_beats(tmp_path: Path):
+    raw = json.loads(
+        (Path(__file__).resolve().parents[2] / "world" / "demo_v1.json").read_text(encoding="utf-8")
+    )
+    fixture = WorldFixture.model_validate(raw)
+    engine = TickEngine(
+        adapter=NullAdapter(),
+        event_queue=EventQueue(),
+        trace=TraceWriter(tmp_path / "tracked-demo.jsonl"),
+        session_seed=42,
+        agents=[agent.key for agent in fixture.agents],
+        session_id="d46:tracked-demo",
+    )
+    engine.trace.close()
+    assert 4 <= len(engine.ambient_beats) <= 6
+    assert engine.ambient_beats == tuple(fixture.ambient_beats)
+
+
 def test_default_demo_beats_apply_only_to_the_demo_roster(tmp_path: Path, monkeypatch: Any):
     raw = json.loads(
         (Path(__file__).resolve().parents[2] / "world" / "demo_v1.json").read_text(encoding="utf-8")

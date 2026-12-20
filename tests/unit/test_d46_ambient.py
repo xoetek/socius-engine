@@ -87,6 +87,21 @@ def test_ambient_beat_fixture_field_defaults_empty_and_accepts_valid_fixture():
     assert [beat.location for beat in fixture.ambient_beats] == ["karczma", "rynek"]
 
 
+def test_demo_fixture_declares_4_to_6_ambient_beats_with_fixture_locations_and_no_roster():
+    fixture = WorldFixture.model_validate(_raw_fixture())
+    assert 4 <= len(fixture.ambient_beats) <= 6
+    locations = {location.key for location in fixture.locations}
+    roster_tokens = {agent.key.casefold() for agent in fixture.agents} | {
+        agent.name.casefold() for agent in fixture.agents
+    }
+    for beat in fixture.ambient_beats:
+        assert 1 <= len(beat.text) <= 120
+        assert beat.location in locations
+        lowered = beat.text.casefold()
+        assert not any(token in lowered for token in roster_tokens), beat.text
+    assert {beat.location for beat in fixture.ambient_beats} == locations
+
+
 def test_ambient_beat_rejects_unknown_location_and_overlong_text():
     raw = _raw_fixture()
     raw["ambient_beats"] = [{"text": "Duch idzie.", "location": "nieistnieje"}]
