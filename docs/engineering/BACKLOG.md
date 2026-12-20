@@ -61,6 +61,67 @@ Optional **D40** (below) is the parked alternative if true event sourcing is eve
 
 ---
 
+## Autonomy roadmap (owner decision 2026-12-20) — agents that act on their own
+
+**The owner's goal:** a living simulation where each agent feels like its own character, moves through
+the world and acts on its own — **without predefined tasks**. The slide-truth roadmap closed the
+correctness/claims gap; this roadmap is about agency. It selects the parked items that serve that goal
+(D1, D2, D3, D4 slice, D5, D12, D13, D14, D15, D18, D21-a, D22, D36-a, D35-a, D11, D17) and adds
+three new gates (needs→drives, the `create_task` write path, the measurement suite). **One gate is
+active at a time**; each feature gate is followed by its cleanup; nothing after **D43** is authorized
+until the architect promotes it into `TASKS.md`.
+
+**Grounded diagnosis (2026-12-20, `main` @ `b3bc07d` + the `B_d37` run).** Direction comes only from
+fixture-authored tasks (`world/demo_v1.json` `created_by: world_init|narrator`; `worldgen.py:79`); at
+runtime nothing creates a task — S2 `TASK_CREATION` is refused (`synthesizer.py:402`, D38-T3),
+`create_task` has no template, `Agent.goal_summary` (`models.py:92`) is never seeded/rendered/written.
+A task-less agent can only `SPEAK_TO`/`MOVE_TO`/`INTERACT_WITH GIVE|TAKE`/`WAIT` (`BEGIN_TASK` needs an
+existing task). D39's `mood`/`energy` are written every tick but drive nothing (the activation mood
+weight needs `|delta| >= 0.1` and alone cannot reach the 1.0 threshold); committed `SPEAK_TO` does not
+re-enter the event queue (D36-a), so talk is one-way; the world does not move on its own.
+
+| Order | Gate (new) | Promotes (parked) | What it ships | Why it serves "living" |
+|---|---|---|---|---|
+| 0 | **D43** (active) | — | drop invalid `memory_proposals`, truthful schema | prerequisite: beliefs work without burning turns |
+| 1 | **D44 — Day clock and deterministic daily plans** | **D1** (+ D18 option 3, new `create_task` write path) | derived day/phase rendered (`DZIEN n \| faza=…`), lazy per-agent-day plan → task with `due_tick`, key `daily:<day>:<agent>:<slot>`, RNG `derive_seed(session_seed, day, agent)`, ≤2 open planned tasks/agent, only solvable archetypes, one free/social slot | agents have goals **nobody authored** |
+| 2 | **D45 — Needs drive behaviour** | new (follows D39); rider **D35-a** if `FEELS_ABOUT` is wanted | needs (energy, social, purpose) decay + satisfaction from validated actions, rendered (`needs=…`), feed activation so an agent wakes because it *wants* something | characters act on their own reasons |
+| 3 | **D46 — Stimulus loop and ambient world** | **D36-a**, **D14** (+ D18 option 2 social pull if measured needed) | committed `SPEAK_TO` re-enters the queue (target + witnesses stimulated); ambient beats by the world (never puppeteering `a:kael`/`a:barris`/`a:marta`) | conversations instead of monologues |
+| 4 | **D47 — Narrator-authored plans** | **D2**, **D12**; riders **D11**, **D15** | S2 `TASK_CREATION`/`DayPlanProposal` validated (assignee, verbs, caps) with the D44 template as fallback; commit at the tick barrier; the log-based claim stated first (D11) | sampled authorship of goals, bounded |
+| 5 | **D48 — Typed world effects** | **D3**, **D18 option 3**, **D4 slice** | bounded validated effects (e.g. deliver/produce/open/use) with pre/postconditions, co-location, consequence events; `gold` mutable through a validated transfer | tasks become **completable** ("deliver the herbs" finally possible) |
+| 6 | **D49 — Movement realism** | **D5** | adjacency, travel time, arrival tick; `MOVE_TO` takes ticks; co-location/activation follow | agents *move through* the world |
+| 7 | **D50 — Living-simulation evaluation and dialogue quality** | **D13**, **D22**, **D21-a**; rider **D17** | metric suite (task completion, non-`WAIT` turns, moves, speeches, consequence chains, social-thread survival) across four arms (no plans / deterministic plans / narrator plans / + effects); dialogue brevity+variety clause; repeat-gate recalibration; recorded provider pair(s) | the claim becomes a number |
+
+**Why this order.** D44 gives goals without authorship; D45 makes the agent *want* them; D46 closes the
+stimulus loop so the village reacts; D47 lets the narrator author plans (sampled, so after the
+deterministic template and the claim wording); D48 gives tasks real effects so they can finish; D49
+makes movement believable; D50 measures it. D13's own prerequisite ("only meaningful after D1–D3
+exist") is respected.
+
+**Cross-cutting rules for every gate in this roadmap.** (1) One feature gate + its cleanup per gate.
+(2) Prompt-affecting gates record a fresh provider pair (80 ticks, seed 42, `deepseek-flash`, clean
+tree, resolved model id, `dirty=false`) — the recorded pair is the acceptance evidence, single-seed
+caveat stated. (3) Deterministic RNG only through `simulation/rng.py`; no wall clock; all new writes go
+through a static `graph/cypher/**` template and the gatekeeper. (4) A plan/task may only reference
+verbs and entities that exist — no unsatisfiable tasks (the `t_seed_herbs` lesson, D18). (5) No gate
+may make the narrator puppet an agent (`a:kael`/`a:barris`/`a:marta` actions stay model-authored).
+
+**Explicitly NOT in this roadmap** (and why): **D36-b** and **D41-a** (hygiene riders, not agency);
+**D40** (event sourcing — architecture alternative); **D6**, **D9**, **D10**, **D24** (other
+products/deliverables); **D8** human interaction (participant mode, not agent autonomy — revisit when
+the goal widens to "playable"); **D7** conversation storage (only if D46 shows threads are needed);
+**D26** frozen-context probe (diagnostic — invoke only if repetition survives D50); **D19** standalone
+(folded into D50 via D21-a + D22); **D11** standalone (a rider on D47); **D17** standalone (a rider on
+D50); **D4** as a full ledger (only the `gold`/payment slice inside D48 — a full economy remains a
+thesis-scope decision).
+
+**Open owner decisions at promotion (recommended defaults in brackets):** `ticks_per_day` (**20** → 4
+days per 80-tick run; 4 phases of 5 ticks); day derived, not stored (**derived**, idempotency from the
+task key); plan count (**0–1 per agent-day, cap 2 open planned tasks**); whether the `gold`/payment
+slice is acceptable given the thesis excluded economics (**yes, bounded slice in D48**); whether
+narrator-authored plans (D47) are wanted at all (**yes, after the claim wording**).
+
+---
+
 ## Determinism contract (standing conclusion, 2026-10-23)
 
 The thesis never claimed that the *simulation* is deterministic. It claims that the layer which owns
@@ -139,6 +200,8 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 
 ## D1 — Day clock and daily plans (deterministic first)
 
+**Autonomy roadmap (2026-12-20): selected → gate D44 — not yet promoted.**
+
 **Idea:** derive a day/phase from the tick (`day = tick // ticks_per_day + 1`), render
 `DZIEN n | faza=...` in the prompt, and generate 0–2 planned tasks per agent at the start of a day so
 agents have goals instead of wandering. Plans should include free/social slots.
@@ -158,6 +221,8 @@ how plans interact with existing `due_tick`; scale behaviour for 1 000 agents.
 ---
 
 ## D2 — Narrator-generated daily plans
+
+**Autonomy roadmap (2026-12-20): selected → gate D47 (with D11 wording first) — not yet promoted.**
 
 **Idea:** let the System 2 narrator propose a `DayPlanProposal` (slots with kind/title/location/
 target/window) instead of using fixed templates. The engine validates feasibility and commits via
@@ -181,6 +246,8 @@ before an economy exists.
 
 ## D3 — World agency: typed effects and consequences
 
+**Autonomy roadmap (2026-12-20): selected → gate D48 (bounded set of effects) — not yet promoted.**
+
 **Idea:** make agents genuinely change the world: `GIVE`, `OPEN`/`CLOSE`, `READ`, `USE`, `DROP`,
 `DESTROY`, resource production, ownership transfer, and reactions from affected agents. Every effect
 is validated against the snapshot, applied atomically, and emits an event with cause → effect.
@@ -199,6 +266,8 @@ for every effect and for replay from the event log.
 
 ## D4 — Economy and payment (`TRANSFER` / ledger)
 
+**Autonomy roadmap (2026-12-20): only the `gold`/payment slice selected → gate D48; full ledger not selected.**
+
 **Idea:** balances, payments, debt settlement and `TRANSFER`, so the Kael–Barris debt can actually
 close.
 
@@ -210,6 +279,8 @@ new tamper-safety/replay domain, not a task-list feature.
 ---
 
 ## D5 — Movement realism: adjacency, travel time, pathfinding
+
+**Autonomy roadmap (2026-12-20): selected → gate D49 — not yet promoted.**
 
 **Idea:** `EXIT`/`CONNECTED_TO` edges, travel duration, arrival ticks, and validation that a
 destination is reachable from the current location. Today `MOVE_TO` teleports in one tick.
@@ -235,6 +306,8 @@ coordinates without a reconciliation rule creates a second source of truth.
 
 ## D7 — Conversation storage beyond `:Event`
 
+**Autonomy roadmap (2026-12-20): NOT selected (revisit only if D46 needs conversation threads).**
+
 **Idea:** choose between: (A) current `:Event {kind:"dialogue"}` only, (B) a `Conversation` node with
 `REPLY_TO`, (C) a full `:Message` model, or (D) trace-only storage. Current events are slice-injected;
 threads, failed outputs, rationale and private visibility are not stored as first-class conversation.
@@ -247,6 +320,8 @@ invalidate the event-memory evidence and the A/B.
 ---
 
 ## D8 — Human interaction mode (talk to / possess an NPC)
+
+**Autonomy roadmap (2026-12-20): NOT selected — participant mode, not agent autonomy.**
 
 **Idea:** let a human be a first-class participant, not just a spectator:
 
@@ -339,6 +414,8 @@ at the end of this file). No code change required.
 
 ## D12 — Expanded narrator powers (`GLOBAL_EVENT`, task creation)
 
+**Autonomy roadmap (2026-12-20): selected → folded into gate D47 — not yet promoted.**
+
 **Idea:** let S2 propose world events, task creation and relationship deltas, not only reflections.
 Current `validated_actions_for()` writes only `reflect`.
 
@@ -351,6 +428,8 @@ an unrestricted truth writer.
 
 ## D13 — 80-tick plan evaluation (A/B/C/D)
 
+**Autonomy roadmap (2026-12-20): selected → gate D50 — not yet promoted.**
+
 **Idea:** compare no plans vs deterministic plans vs narrator plans vs narrator plans + world
 effects, using 80-tick runs and metrics for task completion, action diversity, consequence chains and
 social-thread survival.
@@ -361,6 +440,8 @@ X2 A/B.
 ---
 
 ## D14 — Ambient narrator beats (world colour, not agent control)
+
+**Autonomy roadmap (2026-12-20): selected → gate D46 — not yet promoted.**
 
 **Idea:** let the narrator write small, non-agent beats that make the world feel inhabited: a customer
 ordering at the bar, weather, a rumour in the market, a sound outside. The captured rejected S2
@@ -390,6 +471,8 @@ How is repetition/quality controlled? Does an ambient beat count toward the 1 20
 ---
 
 ## D15 — S2 commits vs. agent turns (snapshot contention)
+
+**Autonomy roadmap (2026-12-20): selected as a rider on gate D47 — not yet promoted.**
 
 **Idea:** stop the narrator's gateway commits from costing agent turns a repair. In the tracked 80-tick
 B+S2 confirmation, **5 of 20 turns were degraded: 3 × `E_STALE_SNAPSHOT` and 2 × `E_CYPHER_LEAK`**
@@ -547,6 +630,8 @@ measurable). **Not authorized.**
 
 ## D18 — Off-stage agents: activation fairness and actionable tasks
 
+**Autonomy roadmap (2026-12-20): selected — option 3 in gate D44, option 2 in gate D46, option 1 in gate D45.**
+
 **Idea:** make an isolated agent with no due task a first-class case instead of a silent one.
 
 **Measured cause (2026-10-23, arm B / B+S2):** Marta takes 6 of 22 turns in arm B and delivers **0 of
@@ -659,6 +744,8 @@ deterministic engine rule rather than a model request.
 
 ## D21-a — Repeat-gate recalibration (policy, not code)
 
+**Autonomy roadmap (2026-12-20): selected → gate D50 — not yet promoted.**
+
 **Parked 2026-10-25, from D20's own measurement.** D20-T4 wired the existing `_repeated_dialogue`
 policy and counted `repetitions_blocked`. It is wired, tested and mutated, and it **never fires**:
 
@@ -686,6 +773,8 @@ blocked line may cost a repair attempt at all.
 ---
 
 ## D22 — Dialogue brevity and variety (prompt-side)
+
+**Autonomy roadmap (2026-12-20): selected → gate D50 — not yet promoted.**
 
 **Parked 2026-10-25.** Measured in the D20 arms: nothing in `SYSTEM_PROMPT` (`turn.py:101-110`) or
 `_structured_hint` bounds an utterance, `dialogue` allows 1 200 chars and `rationale` 600
@@ -1353,6 +1442,8 @@ writes (D35); `deadline_ms` enforcement unscheduled.
 
 ### D36-a — Committed `SPEAK` should stimulate co-located listeners — parked (needs D35)
 
+**Autonomy roadmap (2026-12-20): selected → gate D46 — not yet promoted.**
+
 **Evidence (survey 2026-12-19 @ `a4780e8`).** `graph/cypher/write/T2_speak.cypher:1-12` writes the
 dialogue `Event` with `visibility='PUBLIC'` and participants = speaker + the single named target
 only; no co-located listener gets `PERCEIVED`/`PARTICIPATED_IN`. `recent_events.cypher:2-7` scopes by
@@ -1367,6 +1458,8 @@ on the D35 witness model (`PERCEIVED` emission). Not authorized.
 
 ### D36-b — Tick plumbing riders split out of the D36 brief — parked (owner decision C)
 
+**Autonomy roadmap (2026-12-20): NOT selected (hygiene, not agency).**
+
 **Evidence (survey 2026-12-19 @ `a4780e8`)**, carried from the earlier D36 brief: `tick_engine.py:176-190`
 hard-codes `stage_ms={}`, `conflicts={}`, `commit_tx_id=None`; `simulation/adapter.py:146,234`
 `on_tick_end` is never invoked; the batched branch (`tick_engine.py:116-119`) silently skips all turns
@@ -1380,6 +1473,8 @@ fix that fails if reverted. **Boundary:** `orchestrator/tick_engine.py`, `turn.p
 `simulation/adapter.py`, `graph/cypher/write/T7_item_claim.cypher`. Not authorized.
 
 ### D35-a — Subjective edge kinds (`FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION`) — parked (refused in D35)
+
+**Autonomy roadmap (2026-12-20): optional rider on gate D45 (`FEELS_ABOUT` only) — not yet promoted.**
 
 **Evidence (survey 2026-12-19 @ `1c5cb86`).** `MemoryProposal.predicate` (`domain/actions.py:105`)
 declares five predicates; only `KNOWS_ABOUT` has an edge type (`PERCEIVED` exists as a read predicate
@@ -1470,6 +1565,8 @@ strictly required.
 
 ### D40 — Proper event sourcing (parked alternative to a slide wording fix; NOT in the top-priority order)
 
+**Autonomy roadmap (2026-12-20): NOT selected.**
+
 **Why parked.** The slide's "Event Sourcing" wording overstates the tree: state is a mutable versioned
 graph (`nodes/edges` with versions and `valid_from/to_tick`), the `Event` nodes are a log of what
 happened, and replay verifies recorded decisions + digests (`socius replay --verify-checksums`). State
@@ -1483,6 +1580,8 @@ owner decision preferring code over wording.
 **Status 2026-12-19: D41 accepted and merged** (Round 71 PASS, merged `e3b646e`; cleanup-D41 Round 72 PASS, merged `06bdf2e`, docs-only, benchmark-neutral, TD-032/TD-033 candidates). It ran before the slide-truth roadmap (owner decision); the roadmap now continues in order D36 → D35 → D38 → D39 → D37. Contract and merge record are archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); this entry is provenance only.
 
 ### D41-a — decision-contract follow-ups found by the 2026-12-19 survey — parked (not authorized)
+
+**Autonomy roadmap (2026-12-20): NOT selected (hygiene, not agency).**
 
 **Evidence (survey 2026-12-19 @ `a4780e8`).** Three small leftovers in `orchestrator/turn.py`:
 (1) `turn.py:653` coerces a missing `INTERACT_WITH` verb to `"USE"`, which after D41-T7 is *always*
