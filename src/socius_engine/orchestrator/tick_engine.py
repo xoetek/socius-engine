@@ -27,6 +27,12 @@ from ..domain import (
     WaitAction,
 )
 from ..domain.character import character_tick
+from ..domain.day_clock import (
+    TICKS_PER_DAY,
+    day_for,
+    is_open_planner_task,
+    plan_daily_task,
+)
 from ..graph.snapshot import GraphContext, GraphNode, LockToken
 from ..simulation import (
     BaseEnvironmentAdapter,
@@ -44,6 +50,8 @@ from .gatekeeper import TransactionGatekeeper, strip_handle
 __all__ = [
     "CHARACTER_LEASE_OWNER",
     "CHARACTER_TURN_NAMESPACE",
+    "PLANNER_LEASE_OWNER",
+    "PLANNER_TURN_NAMESPACE",
     "TickEngine",
 ]
 
@@ -51,6 +59,12 @@ __all__ = [
 # lease owner so it can never collide with S1/S2 turns for the same agent and tick.
 CHARACTER_TURN_NAMESPACE = "char"
 CHARACTER_LEASE_OWNER = "char-worker"
+
+# D44-T4: the day-boundary daily planner is its own engine-initiated turn namespace/lease owner.
+PLANNER_TURN_NAMESPACE = "planner"
+PLANNER_LEASE_OWNER = "planner-worker"
+
+_OPEN_TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
 
 
 def _normalise_target_ids(value: Any) -> tuple[str, ...]:
@@ -91,6 +105,8 @@ class TickEngine:
         turn_runner: object | None = None,
         batcher: object | None = None,
         synthesizer: object | None = None,
+        fixture_refs: object | None = None,
+        enable_planner: bool = True,
     ) -> None:
         self.adapter = adapter
         self.event_queue = event_queue
@@ -105,6 +121,8 @@ class TickEngine:
         self.turn_runner = turn_runner
         self.batcher = batcher  # BatchCoordinator; None = serial turns
         self.synthesizer = synthesizer  # MemorySynthesizer (System 2); never awaited by the tick
+        self.fixture_refs = fixture_refs
+        self.enable_planner = enable_planner
         self.system2_calls = 0
         self.system2_committed = 0
         self.system2_replayed = 0
@@ -114,6 +132,7 @@ class TickEngine:
         self._states: dict[str, CognitiveState] = {}
         self.signal_errors: list[str] = []
         self.character_errors: list[str] = []
+        self.planner_errors: list[str] = []
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
@@ -168,6 +187,10 @@ class TickEngine:
         turn_order = sorted(plan.active, key=lambda agent: rand_key(rng_seed, agent))
 
         graph_version_before = await self._graph_version()
+        # D44-T4/A5: on a day boundary the deterministic planner commits the day's tasks before
+        # batch preparation and the serial turn loop, so the new tasks are visible in prompts.
+        if tick_id % TICKS_PER_DAY == 0:
+            await self._daily_plans(tick_id)
 
         reports: list[AgentTurnReport] = []
         commands: list[DispatchCommand] = []
@@ -455,6 +478,154 @@ class TickEngine:
                 self.character_errors.append(f"{agent_key}: {exc.code.value}")
 
     def _character_gatekeeper(self) -> Any:
+        runner_gatekeeper = getattr(self.turn_runner, "gatekeeper", None)
+        if runner_gatekeeper is not None and hasattr(runner_gatekeeper, "commit_turn"):
+            return runner_gatekeeper
+        return TransactionGatekeeper(
+            self.repository,  # type: ignore[arg-type]
+            self.writer,  # type: ignore[arg-type]
+        )
+
+    async def _daily_plans(self, tick_id: int) -> None:
+        """Create the day's deterministic plans in one engine-initiated turn (D44-T4, A5).
+
+        Runs only on a day boundary. A harness without a repository/writer, a fake repo without
+        ``world_state``, or ``enable_planner=False`` is a clean no-op. Each agent's plans come
+        from the pure :func:`plan_daily_task`; all actions are committed through the gatekeeper
+        with the ``planner`` namespace/lease owner and ``strict_graph_version=True`` (the tick's
+        first commit). Failures are recorded and never abort the tick.
+        """
+        if not self.enable_planner or self.repository is None or self.writer is None:
+            return
+        if not hasattr(self.repository, "world_state"):
+            return
+
+        day = day_for(tick_id)
+        fixture_refs = await self._daily_fixture_refs()
+        actions: list[ValidatedAction] = []
+        for agent_key in sorted(self.agents):
+            rows = await self._planner_task_rows(tick_id, agent_key)
+            if rows is None:
+                continue
+            existing_keys: set[str] = set()
+            open_planner_tasks = 0
+            for row in rows:
+                if not isinstance(row, Mapping):
+                    continue
+                key = row.get("key")
+                if not isinstance(key, str):
+                    key = row.get("task_key")
+                if isinstance(key, str) and key:
+                    existing_keys.add(key)
+                if is_open_planner_task(row):
+                    open_planner_tasks += 1
+            try:
+                plan = plan_daily_task(
+                    self.session_seed,
+                    day,
+                    agent_key,
+                    fixture_refs,
+                    open_planner_tasks=open_planner_tasks,
+                    existing_keys=existing_keys,
+                )
+            except Exception as exc:
+                self.planner_errors.append(f"{tick_id}: {agent_key}: {exc!r}")
+                continue
+            if plan is None:
+                continue
+            actions.append(ValidatedAction(kind="create_task", params=plan.params(tick_id)))
+        if not actions:
+            return
+
+        gatekeeper = self._planner_gatekeeper()
+        if gatekeeper is None:
+            return
+        graph_version = await self._graph_version()
+        ctx = GraphContext(
+            root_key="planner",
+            tick=tick_id,
+            depth=1,
+            graph_version=graph_version,
+            nodes=(),
+            edges=(),
+            lock_tokens={},
+        )
+        decision = AgentDecision(
+            decision_id=deterministic_uuid(
+                self.session_id,
+                PLANNER_TURN_NAMESPACE,
+                str(tick_id),
+                "planner",
+                "decision",
+            ),
+            session_id=self.session_id,
+            tick_id=tick_id,
+            agent_id="planner",
+            context_id=deterministic_uuid(
+                self.session_id,
+                PLANNER_TURN_NAMESPACE,
+                str(tick_id),
+                "planner",
+                "context",
+            ),
+            action=WaitAction(type="WAIT", duration_ticks=1, rationale="daily plan"),
+            rationale="daily plan",
+        )
+        try:
+            await gatekeeper.commit_turn(
+                ctx,
+                decision,
+                actions=tuple(actions),
+                strict_graph_version=True,
+                turn_namespace=PLANNER_TURN_NAMESPACE,
+                lease_owner=PLANNER_LEASE_OWNER,
+            )
+        except TurnRejected as exc:
+            self.planner_errors.append(f"{tick_id}: {exc.code.value}")
+        except Exception as exc:
+            self.planner_errors.append(repr(exc))
+
+    async def _daily_fixture_refs(self) -> object:
+        """Fixture refs for the planner: explicit refs, else agents + adapter snapshot locations."""
+        if self.fixture_refs is not None:
+            return self.fixture_refs
+        locations: list[str] = []
+        capabilities = getattr(self.adapter, "capabilities", None)
+        if bool(getattr(capabilities, "supports_world_snapshot", False)):
+            try:
+                snapshot = await self.adapter.get_world_snapshot()
+                raw_locations = getattr(snapshot, "locations", None)
+                if isinstance(raw_locations, Mapping):
+                    locations = [str(key) for key in raw_locations]
+                elif isinstance(raw_locations, Iterable) and not isinstance(
+                    raw_locations, (str, bytes)
+                ):
+                    locations = [str(item) for item in raw_locations]
+            except Exception:
+                locations = []
+        return {"agents": list(self.agents), "locations": locations}
+
+    async def _planner_task_rows(self, tick_id: int, agent_key: str) -> list[Any] | None:
+        """Read all tasks for one agent; ``None`` means the read failed and was recorded."""
+        reader = getattr(self.repository, "open_tasks", None)
+        if not callable(reader):
+            return []
+        try:
+            rows = await reader(agent_key, statuses=_OPEN_TASK_STATUSES, limit=200)
+        except TypeError:
+            try:
+                rows = await reader(agent_key)
+            except Exception as exc:
+                self.planner_errors.append(f"{tick_id}: {agent_key}: {exc!r}")
+                return None
+        except Exception as exc:
+            self.planner_errors.append(f"{tick_id}: {agent_key}: {exc!r}")
+            return None
+        if rows is None:
+            return []
+        return list(rows)
+
+    def _planner_gatekeeper(self) -> Any:
         runner_gatekeeper = getattr(self.turn_runner, "gatekeeper", None)
         if runner_gatekeeper is not None and hasattr(runner_gatekeeper, "commit_turn"):
             return runner_gatekeeper

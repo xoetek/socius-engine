@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.orchestrator import ContextBuilder
+from socius_engine.orchestrator.context_builder import SECTION_ORDER
 
 
 def _graph(n_nodes: int = 80, *, secret: bool = False) -> GraphContext:
@@ -85,6 +88,7 @@ def test_render_is_deterministic():
 def test_sections_and_provenance():
     text = _build(3200).text
     assert text.startswith("SIM t=10")
+    assert text.splitlines()[1] == "DZIEN 1 | faza=wieczor"
     assert "AGENT a:kael|Kael" in text
     assert "ZADANIE t_seed_debt" in text
     assert "PRAWDA" in text
@@ -280,9 +284,15 @@ def test_missing_root_fails_closed_no_node_lines():
     assert built.sections["PRAWDA"] == ()
     assert built.sections["PRZEKONANIA"] == ()
     assert built.sections["RELACJE"] == ()
+    # D44-T1: the DZIEN day/phase header is still rendered (a header line, not a node leak).
+    lines = built.text.splitlines()
+    assert lines[0] == "SIM t=5 d=2 mode=S1"
+    assert lines[1] == "DZIEN 1 | faza=poludnie"
+    assert built.sections["AGENT"] == ("DZIEN 1 | faza=poludnie",)
     assert not any(
-        line.startswith(("AGENT ", "FAKT ", "ITEM ", "MIEJSCE ", "ZDARZ ", "KRAW "))
-        for line in built.text.splitlines()
+        line.startswith("AGENT ")
+        or line.startswith(("FAKT ", "ITEM ", "MIEJSCE ", "ZDARZ ", "KRAW "))
+        for line in lines
     )
     assert "f_secret" not in built.text
     assert "SECRET" not in built.text
@@ -451,3 +461,121 @@ def test_fact_sections_follow_admission_not_truth():
     assert lines["f_public_believed"].endswith("|via=PUBLIC")
     assert "learn=" not in lines["f_public_believed"]
     assert lines["f_owner_claim"].endswith("|via=OWNER")
+
+
+# -- D44-T1: deterministic DZIEN line in the mandatory core bucket ------------
+
+
+@pytest.mark.parametrize(
+    "tick,expected",
+    [
+        (0, "DZIEN 1 | faza=rano"),
+        (4, "DZIEN 1 | faza=rano"),
+        (5, "DZIEN 1 | faza=poludnie"),
+        (19, "DZIEN 1 | faza=noc"),
+        (20, "DZIEN 2 | faza=rano"),
+        (39, "DZIEN 2 | faza=noc"),
+        (40, "DZIEN 3 | faza=rano"),
+    ],
+)
+def test_dzien_line_is_second_header_at_day_phase_boundaries(tick: int, expected: str):
+    ctx = _graph(n_nodes=0).model_copy(update={"tick": tick})
+    built = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="kael")
+    lines = built.text.splitlines()
+    assert lines[0] == f"SIM t={tick} d=2 mode=S1"
+    assert lines[1] == expected
+    assert built.sections["AGENT"][0] == expected
+    again = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="kael")
+    assert again.text == built.text and again.prompt_hash == built.prompt_hash
+
+
+def test_dzien_line_is_mandatory_core_and_survives_tiny_budget():
+    built = ContextBuilder(budget_tokens=1).build(
+        _graph(),
+        agent_key="kael",
+        tasks=[{"key": "t_seed_debt", "title": "Ściągnąć dług", "status": "open"}],
+    )
+    lines = built.text.splitlines()
+    assert built.truncated is True
+    assert lines[0] == "SIM t=10 d=2 mode=S1"
+    assert lines[1] == "DZIEN 1 | faza=wieczor"
+    assert built.sections["AGENT"][0] == "DZIEN 1 | faza=wieczor"
+
+
+def _rich_context() -> tuple[GraphContext, list[dict[str, object]]]:
+    nodes = (
+        GraphNode(
+            key="kael",
+            label="Agent",
+            props={"name": "Kael", "role": "szynkarz", "visibility": "PUBLIC"},
+        ),
+        GraphNode(key="barris", label="Agent", props={"name": "Barris", "visibility": "PUBLIC"}),
+        GraphNode(key="marta", label="Agent", props={"name": "Marta", "visibility": "PUBLIC"}),
+        GraphNode(key="rynek", label="Location", props={"name": "Rynek", "kind": "square"}),
+        _fact_node("f_pub"),
+        _fact_node("f_belief", visibility="SECRET", truth="claim"),
+        GraphNode(
+            key="i_on",
+            label="Item",
+            props={
+                "name": "kubek",
+                "kind": "tool",
+                "visibility": "LOCATION",
+                "location_key": "rynek",
+            },
+        ),
+    )
+    edges = (
+        GraphEdge(
+            type="LOCATED_IN",
+            source="kael",
+            target="rynek",
+            props={"valid_from_tick": 0, "valid_to_tick": None},
+        ),
+        GraphEdge(type="KNOWS", source="kael", target="barris", props={"trust": 0.5}),
+        GraphEdge(type="KNOWS", source="barris", target="marta", props={}),
+        GraphEdge(type="KNOWS_ABOUT", source="kael", target="f_belief", props={"learned_tick": 2}),
+    )
+    ctx = GraphContext(root_key="kael", tick=10, depth=2, graph_version=1, nodes=nodes, edges=edges)
+    events: list[dict[str, object]] = [
+        {
+            "key": "e_0",
+            "kind": "dialogue",
+            "tick": 9,
+            "actor_key": "kael",
+            "target_key": "barris",
+            "summary": "hej",
+        }
+    ]
+    return ctx, events
+
+
+def test_every_rendered_line_prefix_is_allowlisted():
+    allowlist = {
+        "SIM",
+        "DZIEN",
+        *SECTION_ORDER,
+        "LOKALIZACJA",
+        "ZASADA:",
+        "ZADANIE",
+        "ZDARZ",
+        "FAKT",
+        "ITEM",
+        "MIEJSCE",
+        "LEGENDA:",
+        "KRAW",
+        "DALSZE",
+        "KRAWEDZIE",
+    }
+    ctx, events = _rich_context()
+    built = ContextBuilder(budget_tokens=3200).build(
+        ctx,
+        agent_key="kael",
+        tasks=[{"key": "t_seed_debt", "title": "Ściągnąć dług", "status": "open"}],
+        events=events,
+    )
+    prefixes = {line.split(" ", 1)[0] for line in built.text.splitlines()}
+    assert prefixes <= allowlist, f"unexpected line prefixes: {sorted(prefixes - allowlist)}"
+    for header in ("SIM", "DZIEN", "ZADANIA", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZDARZENIA"):
+        assert header in prefixes
+    assert "DALSZE" in prefixes and "KRAWEDZIE" in prefixes
