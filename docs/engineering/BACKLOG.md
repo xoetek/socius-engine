@@ -1330,9 +1330,11 @@ semantics, extend `_admission_map` provenance (`via=`), and add a refusal-to-wri
 `FEELS_ABOUT` likely overlaps D38's `KNOWS.trust/affinity`, so re-scope against D38 first. Not
 authorized.
 
-### D37 — Product-CLI parity, batching, test-gap closure and query parity (roadmap position 6)
+### D37 — Product-CLI parity, batching, test-gap closure and query parity — PROMOTED (active, see TASKS.md)
 
-**Evidence (survey 2026-12-19 @ `80d2e85`).** `Makefile:29` passes `--batch-size 16 --scenario scale`,
+**Status 2026-12-20: promoted into `TASKS.md` as the active gate D37** (last roadmap gate). Architect decisions Q1–Q6 under the owner's standing delegation: CLI `--batch-size`/`--scenario` parity and batching wired; loadable `gen-world` (alias dump + adapter honours the fixture); honest `bench` (computed consistency, fixture agents, harness in the dirty stamp, re-stamp); D25 generator label regenerated; CLI/unit test gaps; query parity for `repository` and `writer`. The contract is authoritative; this entry is provenance only.
+
+**Evidence (survey 2026-12-19 @ `80d2e85`; refreshed 2026-12-20 @ `a1a55e2` in `SRC_SURVEY.md`).** `Makefile:29` passes `--batch-size 16 --scenario scale`,
 neither accepted by `cli/commands/run.py:39-52`; `BatchCoordinator` (`orchestrator/batching.py`) is
 never constructed from `socius run` (`run.py:104-115`); `cli/commands/common.py:29-39` only loads
 `demo`, so `socius gen-world` output (`gen_world.py:29-33`, JSON written to a `*.yaml` default path)

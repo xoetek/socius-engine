@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; no active gate.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **no active gate** (architect decisions C1–C7 under the owner's standing delegation; **D37** follows, then one quick provider run). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) is the last roadmap gate and the active gate (architect decisions Q1–Q6 under the owner's standing delegation); **one quick provider run** follows cleanup-D37. Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -28,7 +28,7 @@ architect promotes it into this file. Briefs for the queued gates live in
 | 3 | **D35** (merged `cf39936`; cleanup-D35 merged `df286de`) | Slajd 1.3 — subjective memory: facts vs beliefs, mistakes, lies, gossip | belief write surface (`memory_proposals` → `KNOWS_ABOUT`), `evidence_event_id` as graph key, witness-scoped `SPEAK_TO`, explicit `assert_fact` refusal |
 | 4 | **D38** (merged `ff357ee`; cleanup-D38 merged `7c1308e`) | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter | S2 kind dispatch (`RELATIONSHIP_DELTA` → `change_relation`), `T8` hardening, explicit refusals for `TASK_CREATION`/`GLOBAL_EVENT`, relations rendered in the S1 prompt |
 | 5 | **D39** (merged `692998b`; cleanup-D39 merged `27da65e`) | Slajd 1.2 — personalities, needs, relations drive decisions | `traits` in the agent context + deterministic per-tick mood/energy dynamics through a static template with a real `mood_delta` |
-| 6 | D37 | Slajd 2.4 — computational scalability | product-CLI batching parity, loadable `gen-world`, benchmark honesty, test-gap closure |
+| 6 | **D37** (active) | Slajd 2.4 — computational scalability | product-CLI batching parity (`--batch-size`, `--scenario`), loadable `gen-world` (alias dump + adapter honours the fixture), honest `bench` (consistency computed, agents from fixture, harness in the dirty stamp), D25 label fix, CLI/unit test gaps, query parity for `repository`/`writer` |
 
 
 **Owner decision (2026-12-19):** **D41** (decision-contract robustness — fix the measured degradation classes from the
@@ -43,290 +43,184 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: cleanup-D39 (merged)
-Worktree: none — merged at `27da65e` and removed
-Branch: chore/d39
+Gate: D37
+Worktree: .worktrees/d37-cli-parity
+Branch: feature/d37-cli-parity
 Contract root: main (this file and BACKLOG.md)
-Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
-Lifecycle: merged
-Merge commit: 27da65e
-Closed: 2026-12-20 — cleanup-D39 accepted and merged; no active gate
-ImplementerWrite: —
-Baseline: main `27da65e` (D39 `692998b` + cleanup-D39 `27da65e` merged; D38 `ff357ee` + cleanup-D38 `7c1308e` merged; survey 2026-12-20 @ `da57f04`)
+Evidence root: .worktrees/d37-cli-parity (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: benchmarks/results, Makefile
+Baseline: main `a1a55e2` (D39 `692998b` + cleanup-D39 `27da65e` merged; survey 2026-12-20 @ `a1a55e2`)
+
 
 
 
 
 ---
 
-# D39 (active) — Character: traits in the agent context and deterministic mood/energy dynamics
+# D37 (active) — Product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test gaps, query parity
 
 **Decisions (architect, 2026-12-20, under the owner's standing delegation — recorded explicitly):**
-D39 is slide-truth roadmap position 5 (Slajd 1.2 "personalities, needs, relations drive decisions").
-**C1 traits in the prompt** — `ContextBuilder._agent_line` appends `traits=<t1>,<t2>` (comma-joined,
-seed order, only when the agent has traits) after `gold=`; nothing else on the AGENT line changes.
-**C2 the character model (precise)** — for every agent, every tick, a pure deterministic function of
-`(mood, energy, this tick's committed actions, this tick's activation state)`:
-- `energy`: an `ASLEEP`/deferred agent → `min(1.0, energy + 0.04)`; an `ACTIVE` (turned) agent →
-  `max(0.0, energy - 0.02)`.
-- `mood`: `base = mood - 0.05 * mood` (5 % drift toward 0); `+0.15` if the agent was the **named target
-  of a committed `SPEAK_TO`** this tick; `+0.15` if the agent **committed a `COMPLETE_TASK`** this tick;
-  then clamped to `[-1.0, 1.0]`.
-- `mood_delta = mood' - mood` — written to the graph as `a.mood_delta` so the existing activation read
-  (`activation_signals.cypher:13`) becomes live. No RNG, no wall clock, no floating-point
-  non-determinism beyond IEEE-754 doubles; rounding to 4 decimals before storing.
-**C3 storage** — one new static template `graph/cypher/write/T14_character_tick.cypher` updates
-`a.mood`, `a.energy`, `a.mood_delta`, `a.updated_tick` and bumps `a.version` under an
-`expected_version` guard (mirroring `T9_idle`/`T13_knows_about`), plus a `WriteActionKind` literal
-(e.g. `character_tick`), `TEMPLATE_BY_KIND`, `_VERSION_GUARDED`/`_GUARD_BY_KIND` entries and a `_params`
-hook; it writes **no Event**, no Fact, no trait change. **C4 engine-initiated, per tick** — the update
-runs once per tick from `TickEngine.run_tick` for **all** agents (ACTIVE and ASLEEP) through the
-gatekeeper (`commit_turn(..., actions=…)` with its own `turn_namespace`/`lease_owner`, e.g.
-`char`/`char-worker`) — never a direct `Writer._seal`-style bypass, never per-turn; replay-idempotent
-through the commit turn key (a replayed character turn writes nothing). **C5 activation arithmetic
-unchanged** — `SIGNAL_WEIGHTS["mood_delta"] = 1.0`, gate `abs(delta) >= 0.1`,
-`DEFAULT_THRESHOLD = 1.0` stay as they are; the contract states the consequence: the C2 model produces
-deltas around ±0.15 on event ticks (enough to fire the "mood" reason and contribute to the score), but
-mood alone still cannot reach the wake threshold (needs |delta| ≥ 1.0) — no threshold tuning in D39.
-**C6 `goal_summary` stays unwired** (never seeded; recorded as a cleanup candidate, not this gate);
-`worldgen` `traits: []` and the `gen-world` CLI bug are D37 scope. **C7 determinism** — two runs with
-the same seed on the same repo-backed fixture produce identical agent props and identical
-`TickReport.deterministic_digest()`; any new report/trace field is digest-reviewed (diagnostics-only
-counters must be excluded explicitly).
+D37 is slide-truth roadmap position 6 and the **last roadmap gate** (Slajd 2.4 — computational
+scalability). **Q1 CLI parity** — `socius run` gains `--batch-size N` (default `settings.batch_size`,
+`1` = serial) and wires `BatchCoordinator(inference, batch_size=N)` into `TickEngine` when `N > 1`;
+`--scenario` resolves `demo` → `world/demo_v1.json`, `scale` → a deterministic generated fixture
+(`generate_fixture(agents=200, seed=<--seed>, cognitive_ratio=0.05)`), or any existing fixture path;
+`--ticks 0` must not raise. **Q2 loadable `gen-world`** — `gen_world.py` dumps with `by_alias=True`
+(edges as `"from"`), the Makefile/`gen-world` out path is a `.json` under `scenarios/generated/`, and
+`ScriptedAdapter.initialize_world(payload, seed)` honours the fixture's agents/locations (falling back
+to the demo constants for an empty payload), with `run.py` passing the loaded fixture. **Q3 bench
+honesty** — `consistency_ok` is computed by `ConsistencyChecker` (real boolean), agents/scenario come
+from the fixture, every `--scenarios` entry is honoured (not just `[0]`), the context budget comes
+from `settings.max_context_tokens`, S2 is **documented out of scope** in the summary
+(`system2.enabled=false` with a note), the model field records the actual backend (`scripted-inference`
+for mock), and `_dirty()` excludes only result paths (`benchmarks/results`, `traces`) so
+`benchmarks/harness/**` edits mark a row dirty; tracked summaries are re-stamped. **Q4 D25 label** —
+`benchmarks/harness/measurement_v2.py` keeps the full generator path and the tracked
+`benchmarks/results/measurement-v2.json` is regenerated so the label matches; every other number must
+be identical (else stop and report), so `tests/unit/test_d25_measurement.py` goes green without
+weakening the comparison. **Q5 test gaps** — `typer.testing.CliRunner` smoke tests (main + every
+command's `--help`/option parsing, `gen-world` into a temp path, `replay`/`view`/`db` argument
+handling), unit tests for `ImmutableMigrationError`, `TraceWriter` (append/close/`_to_jsonable`), and a
+consumer test for `invariants.CHECKS`/`CHECK_BY_INVARIANT` (every check file exists; fix the two stale
+test-name strings). **Q6 query parity** — inline Cypher leaves `graph/repository.py` (`:84,143,211`)
+and `graph/writer.py` (`:117,131,134,141-143,205-206`) into `graph/cypher/{read,write}/*.cypher`
+(the `=`/`>=` guard becomes two static templates or a bound boolean — implementer states which);
+`migrations.py`, `maintenance.py`, `seed.py`, `conflict_suite.py` stay as **documented exceptions**
+(recorded as a `TECH_DEBT` candidate by the cleaner, not fixed here).
 
-## Where this gate starts (read from the tree, 2026-12-20, `main` @ `da57f04`, survey in [`SRC_SURVEY.md`](SRC_SURVEY.md))
+## Where this gate starts (read from the tree, 2026-12-20, `main` @ `a1a55e2`, survey in [`SRC_SURVEY.md`](SRC_SURVEY.md))
 
-- Character fields seeded and never written: `domain/models.py:88-91` (`mood -1..1`, `energy 0..1`,
-  `gold`, `traits` ≤6), `domain/ontology.py:98-107`, `graph/seed.py:61-64,175-183`,
-  `world/demo_v1.json:4-6`; **zero** write templates touch mood/energy/gold/traits/mood_delta
-  (`grep` over `graph/cypher/` → only the read `activation_signals.cypher:13`).
-- `mood_delta` permanently 0.0: read at `activation_signals.cypher:13`, mapped at
-  `tick_engine.py:341`, weighted at `activation.py:25,214-216` (gate `|delta| >= 0.1`, weight 1.0,
-  `DEFAULT_THRESHOLD = 1.0`).
-- `traits` rendered nowhere: `context_builder.py:352-360` `_agent_line` (core bucket `:124-129`);
-  other-agent lines `_node_line` (`:425`); `graph/serializer.py:146-150` off the product path.
-- Write-path mechanics: `domain/writes.py:19-35` `WriteActionKind`; `writer.py:32-44` `TEMPLATE_BY_KIND`,
-  `:47-58` `_VERSION_GUARDED`, `:60-68` `_LEASE_GUARDED`, `:70-79` `_GUARD_BY_KIND`, `:273-331` `_params`;
-  engine-authored precedent `synthesizer.py:239-262` + `gatekeeper.py:56-60,255-306`; static templates
-  auto-load (`queries.py:47`).
-- Per-tick hook: `tick_engine.run_tick` (`:87-237`) after ACTIVATE (`:120-130`) / the turn loop and
-  before/after `writer.seal_tick` (`:187-189`); ASLEEP agents get no turn (`:253-262`);
-  `writer.py:167-176` L4 think clock is per *turn*; `_seal` (`writer.py:110-114`) bypasses
-  gatekeeper/lease/audit.
-- Determinism: `domain/decision.py:324-390` digest + `replay.py:54-56`; `tests/e2e/test_determinism.py`
-  runs without a repository, so a repo-backed determinism test is needed.
+- `Makefile:29` `run-scale` passes `--scenario scale --batch-size 16`; `cli/commands/run.py:39-53` has
+  no `--batch-size`; `cli/commands/common.py:30-41` `scenario_path` resolves only `demo`.
+- `BatchCoordinator` is never constructed in `run.py`; `TickEngine` batching (`tick_engine.py:177-213`)
+  and `settings.batch_size` (`config/settings.py:50`) exist unused by the product path.
+- `cli/commands/gen_world.py:31-33` `model_dump(mode="json")` without `by_alias=True` → `from_key`
+  instead of `from` (`EdgeSeed` alias `ontology.py:132-135`); out path `scenarios/generated/
+  village-42.yaml` holding JSON (`gen_world.py:22`, `Makefile:25`); `simulation/scripted.py:90-101`
+  ignores the `world` mapping and always loads `DEMO_AGENTS`/`DEMO_LOCATIONS`; `run.py:122` calls
+  `env.initialize_world({}, seed=seed)`.
+- `cli/commands/bench.py:285` `"consistency_ok": True` hard-coded; `:243` agents hard-coded; `:155`
+  demo path hard-coded; `:268` only `scenarios[0]`; `:287` `"model": "external-model"`; `:200-201`
+  budget 1200; `_dirty()` (`:45-51`) excludes all of `benchmarks`; no `MemorySynthesizer` in
+  `bench.py`.
+- `tests/unit/test_d25_measurement.py:817` fails on `main`: tracked `measurement-v2.json:4`
+  `"generator": "bench/measurement_v2.py"` vs `benchmarks/harness/measurement_v2.py:156`.
+- No `CliRunner`/`typer.testing` tests; `ImmutableMigrationError` (`migrations.py:28-29,81-83`)
+  untested; `domain/invariants.py:119-122` `CHECKS`/`CHECK_BY_INVARIANT` unused + stale strings at
+  `:65,71`; `telemetry/tracing.py` untested.
+- Inline Cypher: `graph/repository.py:84,143,211`, `graph/writer.py:117,131,134,141-143,205-206`
+  (`:141-143` f-string operator), `migrations.py:62,93`, `maintenance.py:20,27`, `seed.py` (~12),
+  `conflict_suite.py:92,109,138,191`.
+- Constraining tests: `tests/unit/test_queries.py:21-28`, `tests/unit/test_d35_graph.py:26-34,55-69`,
+  `tests/unit/test_d25_measurement.py:754-757,791,806-810`, `tests/unit/test_batching.py:134-155`,
+  `tools/audit_repo.py:352-364` (stamping pin — `src/**` change forces a re-stamp decision).
 
-## D39-T1. `traits` reach the S1 prompt (`C1`)
+## D37-T1. CLI parity: `--batch-size`, scenario resolution, batching wired (`Q1`)
 
-- `context_builder.py:352-360` `_agent_line`: append `traits=<t1>,<t2>` (seed order, comma-joined)
-  **only when** the agent node carries a non-empty `traits` tuple; the line stays byte-identical for an
-  agent without traits; `mood=`/`energy=`/`gold=` rendering unchanged.
-- Tests: kael's prompt line contains `traits=lojalny,podejrzliwy` (fixture `world/demo_v1.json:4-6`);
-  an agent with no traits renders the old line; re-render byte-identical; the S1 budget truncation test
-  (`tests/unit/test_context_builder.py:47-64`) is re-checked/updated deliberately (core line grew).
+- `cli/commands/run.py`: add `--batch-size` (default `settings.batch_size`), construct
+  `BatchCoordinator(inference, batch_size=N)` and pass it into `TickEngine` when `N > 1`; serial path
+  unchanged for `N <= 1`; guard `reports[-1]` for `--ticks 0`.
+- `cli/commands/common.py` `scenario_path`: `demo` → `world/demo_v1.json`; `scale` → deterministic
+  generated fixture (`generate_fixture(agents=200, seed=<--seed>, cognitive_ratio=0.05)`); any existing
+  path → loaded as a fixture. Tests: `socius run --help` shows `--batch-size`; `--scenario scale`
+  resolves a valid fixture (unit, no provider); `--batch-size 16` on a small mock run produces the
+  same committed graph/decisions as the serial run (`tests/unit/test_batching.py` parity idea through
+  the CLI path), and `--ticks 0` exits cleanly.
 
-## D39-T2. The character model in a pure function + a static template (`C2`, `C3`)
+## D37-T2. Loadable `gen-world` (`Q2`)
 
-- Implement the C2 model as a pure, importable function (e.g. `domain/character.py` or an orchestrator
-  helper — implementer's choice, documented) returning `(mood', energy', mood_delta)` per agent from
-  `(mood, energy, was_active, spoke_target_of_agent, completed_task_by_agent)`, rounding to 4 dp and
-  clamping; add unit tests for each rule, the clamp boundaries, and the "no events" drift case.
-- Add `graph/cypher/write/T14_character_tick.cypher` (writes `a.mood`, `a.energy`, `a.mood_delta`,
-  `a.updated_tick`, `a.version + 1` under `WHERE a.version = $expected_version + 1`, `RETURN` a row;
-  no Event/Fact/traits write) + the `WriteActionKind` literal + `TEMPLATE_BY_KIND` +
-  `_VERSION_GUARDED` + `_GUARD_BY_KIND` (`("Agent","agent")`) + a `_params` hook validating the numeric
-  params (finite, in range) with a typed `TurnRejected`, never `ParameterMissing`.
-- Tests (unit + integration, real Neo4j): the template writes the expected values and bumps `version`;
-  stale `expected_version` → `Conflict(E_STALE_SNAPSHOT)` (version-guarded); a non-finite / missing
-  param is refused typed; `tests/unit/test_queries.py` registry guard includes the new template.
+- `cli/commands/gen_world.py`: `by_alias=True`, JSON extension, default/Makefile out path
+  `scenarios/generated/village-42.json`; the generated file round-trips through
+  `WorldFixture.model_validate_json` and through `common.load_world_fixture(path)`.
+- `simulation/scripted.py`: `initialize_world(payload, seed)` honours the fixture's agents/locations
+  when given (demo constants as fallback); `run.py` passes the loaded fixture.
+- Tests: generate → load → seed → run a mock tick end-to-end on a generated world; the generated file
+  contains `"from"` (not `from_key`); `load_world_fixture("demo")` unchanged.
 
-## D39-T3. Engine-initiated per-tick update for every agent (`C4`)
+## D37-T3. Honest `bench` (`Q3`)
 
-- `TickEngine.run_tick` runs the character update **once per tick** for **all** agents (ACTIVE and
-  ASLEEP) through `TransactionGatekeeper.commit_turn(..., actions=…)` with its own
-  `turn_namespace` (e.g. `"char"`) and `lease_owner` (e.g. `"char-worker"`), using the agent's current
-  version as `expected_version`; no `Writer._seal` bypass; no character write inside `TurnRunner`.
-- The update reads the tick's committed actions to compute the `+0.15` terms (named target of a
-  committed `SPEAK_TO`; committed `COMPLETE_TASK`) — from the tick's committed commands, not from the
-  LLM payloads.
-- Tests: after one tick, `energy` decayed by 0.02 for a turned agent and rose by 0.04 for an ASLEEP
-  agent (integration, real Neo4j); a `SPEAK_TO` target's `mood` rises by the expected amount and
-  `mood_delta` is written; a replayed character turn writes nothing (idempotent via the turn key);
-  `mood_delta` becomes non-zero in `activation_signals` and `reasons[agent]` contains `"mood"` in
-  `ActivationPlan`.
+- `cli/commands/bench.py`: `consistency_ok` from `ConsistencyChecker` (real result, not `True`);
+  agents and world from the loaded fixture; every `--scenarios` name honoured; budget from
+  `settings.max_context_tokens`; model label from the actual backend; `system2: {"enabled": false,
+  "note": ...}` in the summary; `_dirty()` excludes `benchmarks/results` and `traces` only (harness
+  edits count).
+- Re-stamp the tracked summaries (`benchmarks/results/summary.{csv,json}`,
+  `benchmarks/results/ablations/summary.{csv,json}`) at the implementation commit (`dirty=False`);
+  show the field diff — expected: `consistency_ok` computed, `commit`, `wall_s`, and any token fields
+  that moved; no unexplained changes.
+- Tests: unit tests for `_dirty()` (harness file counts, results file does not), agent derivation from
+  the fixture, and the honesty fields in the emitted summary.
 
-## D39-T4. Determinism and no regression (`C7`)
+## D37-T4. D25 generator label (`Q4`)
 
-- A repo-backed determinism test (integration): two identical runs over the seeded fixture with the
-  same seed produce identical agent `mood`/`energy`/`mood_delta`/`version` and identical
-  `TickReport.deterministic_digest()`; the existing no-repo `tests/e2e/test_determinism.py` stays green.
-- If a `TickReport` field is added (e.g. a count of character updates), it is digest-reviewed: state
-  explicitly whether it is in or out of the digest; diagnostics-only counters are excluded.
-- Lint/format/`mypy --strict` clean; unit/contract/e2e green except the pre-existing D25
-  generator-string failure; integration+concurrency green against real Neo4j 5.26; `make audit` 0 fail;
-  mock re-stamp if prompt content moved (`dirty=False`, diff shown: commit/wall + expected token
-  changes only). **No provider arm** — no model-behaviour claim.
+- Regenerate `benchmarks/results/measurement-v2.json` with the current generator so `generator` is
+  `benchmarks/harness/measurement_v2.py`; every other field must be byte-identical (diff shown in
+  `AUDIT_ANSWERS.md`; if a number moves, stop and report BLOCKED instead of editing the test).
+- `tests/unit/test_d25_measurement.py` passes (whole unit suite green except nothing — this is the
+  last known red unit test).
+
+## D37-T5. Test-gap closure (`Q5`)
+
+- New `tests/unit/test_d37_cli.py`: `typer.testing.CliRunner` smoke tests for `main --help`, each
+  command's `--help`/option parsing (`run`, `db`, `init-world`, `gen-world`, `replay`, `view`,
+  `conflict-test`, `consistency-check`, `bench`), `gen-world` to a temp file, `--ticks 0` clean exit.
+- Unit tests for `ImmutableMigrationError` (`graph/migrations.py:81-83`), `TraceWriter`
+  (`telemetry/tracing.py`: append, `_to_jsonable`, `close`), and a consumer test for
+  `invariants.CHECKS`/`CHECK_BY_INVARIANT` (every named check file exists in
+  `graph/cypher/checks/`; fix the stale `test_no_dynamic_cypher`/`test_fact_supersession` strings).
+- `graph/repository.py:196-207` `neighbours_s2` is left for `TECH_DEBT.md` (cleaner), not deleted here.
+
+## D37-T6. Query parity for `repository` and `writer` (`Q6`)
+
+- Move the inline Cypher in `graph/repository.py` (`:84,143,211`) into `graph/cypher/read/*.cypher` and
+  in `graph/writer.py` (`:117,131,134,141-143,205-206`) into `graph/cypher/write/*.cypher` (or `_guards`
+  namespace), loaded through `queries.py`; the `=`/`>=` graph-version operator becomes two static
+  templates or a bound boolean — state which in `AUDIT_ANSWERS.md`.
+- Add a test asserting `graph/repository.py` and `graph/writer.py` contain no inline Cypher keywords;
+  keep `tests/unit/test_queries.py` registry assertions green (14 checks, `T3_assert_fact` absent,
+  `T13`/`T14` present).
+- `migrations.py`, `maintenance.py`, `seed.py`, `conflict_suite.py` stay as documented exceptions
+  (recorded in the contract and handed to the cleaner for `TECH_DEBT.md`).
 
 ## Evidence format for this gate
 
-`docs/engineering/AUDIT_ANSWERS.md` must answer **A1–A9** with `file:line` + test name + command and
-output: **A1** T1 `traits` rendering (present/absent, deterministic, budget test deliberately updated),
-**A2** T2 pure model rules (all four terms, clamps, round) + `T14` template contract (params, version
-guard, no Event/traits write), **A3** T2 `_params` hook typed refusal + registry guard, **A4** T3 per-tick
-engine path (all agents, ACTIVE and ASLEEP, gatekeeper commit with own namespace/lease, replay
-idempotent), **A5** T3 `mood_delta` live in `activation_signals` + `"mood"` reason in the activation
-plan, **A6** T4 determinism (repo-backed + existing e2e), **A7** A6-style no regression (lint/format/
-mypy, unit/contract/e2e, integration/concurrency, `make audit`), **A8** scope boundary (only
-`domain/{models?,writes,errors}.py` if needed, `orchestrator/{context_builder,activation,tick_engine,
-gatekeeper}.py`, `graph/{writer,queries}.py`, `graph/cypher/write/T14_character_tick.cypher`,
-`tests/**`, `benchmarks/results` re-stamp, `docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`,
-`world/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md` edit), **A9** mock re-stamp
-diff (or explicit statement that prompt content did not move).
+`docs/engineering/AUDIT_ANSWERS.md` must answer **A1–A9**: **A1** T1 CLI parity + batching,
+**A2** T2 loadable `gen-world` end-to-end, **A3** T3 bench honesty + re-stamp diff, **A4** T4 D25 label
+regeneration (byte-identical except `generator`), **A5** T5 CLI/unit test gaps, **A6** T6 query parity
+(no inline Cypher in repository/writer; registry guards), **A7** no regression (lint/format/mypy,
+unit/contract/e2e — D25 now green, integration/concurrency, `make audit` 0 fail, `make preflight`),
+**A8** scope boundary (allowed: `cli/**`, `graph/{repository,writer,queries,migrations}.py`,
+`graph/cypher/{read,write}/**`, `simulation/{scripted,worldgen}.py`, `domain/invariants.py`,
+`telemetry/tracing.py`, `Makefile`, `benchmarks/harness/measurement_v2.py`, `benchmarks/results/**`
+re-stamp, `tests/**`, `docs/engineering/AUDIT_ANSWERS.md`; nothing else), **A9** determinism
+(`tests/e2e/test_determinism.py` + harness batching parity unchanged).
+
+**No provider arm**; one quick provider run follows cleanup-D37 (owner decision, `BACKLOG.md` § D17).
 
 ## Out of scope
 
-- **D37** CLI/batching parity (`gen-world`, `by_alias` bug, `traits: []` in `worldgen` stays);
-  **D36-a**/`D36-b`/`D41-a`/`D35-a`.
-- `goal_summary` seeding/rendering; `gold` dynamics (transfers stay in `T10`/`T11`); trait mutation;
-  needs beyond mood/energy; activation threshold/gate tuning (C5 keeps the arithmetic); S1/S2 relation
-  writes (D38 done); `neighbours_s2`/serializer dead readers (cleanup candidates).
-- No new agent action type exposed to the LLM; no provider run; no new benchmark claim; no Event
-  created by the character template.
+- **D36-a**/`D36-b`/`D41-a`/`D35-a`; `neighbours_s2` deletion; `migrations`/`maintenance`/`seed`/
+  `conflict_suite` inline-Cypher migration; `tests/unit/test_d25_measurement.py` expectation edits
+  (the artefact is regenerated instead); `worldgen` `traits: []` (not a D37 deliverable — leave);
+  `bench` S2 wiring (documented out of scope in the summary); activation/character/relations changes
+  beyond not breaking them.
+- No provider run; no new benchmark claim; no new agent action type.
 
 ## Definition of done
 
-A1–A9 hold; every task has a test that fails if the fix is removed; `traits` render in the AGENT line;
-the C2 model is a pure tested function; one static `T14_character_tick.cypher` template writes the
-clamped `mood`/`energy`/`mood_delta` under a version guard from the tick loop for all agents through
-the gatekeeper (replay-idempotent); `mood_delta` is non-zero and produces the `"mood"` activation
-reason; repo-backed determinism is pinned; `make audit` 0 fail; the auditor's PASS is the only thing
-that closes D39.
-
----
-
-## D39 acceptance and merge record (architect, Round 79)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 79 (`Gate: D39`), audited commit
-`cfb003c2309f959424949054707fd495f08fdfc0`, branch tip `d14c2537c976bced198a00d86b7fb98a22caf227`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
-`Blockers: none`, `Required remediation: none`. Branch based on `de43e37`; clean;
-`contains main=yes`.
-
-**What shipped.** Character: traits in the agent context + deterministic mood/energy dynamics
-(decisions C1–C7):
-- **T1 traits (C1)** — `orchestrator/context_builder.py:352-365` `_agent_line` keeps the existing
-  `AGENT`/name/role/`mood`/`energy`/`gold` construction and appends `traits=<t1>,<t2>` (comma-joined,
-  seed order) only for a non-empty traits list; the line is unchanged for trait-less agents
-  (`tests/unit/test_context_builder.py`, budget test re-checked).
-- **T2 pure model (C2)** — `domain/character.py:30-60` `character_tick(mood, energy, *, was_active,
-  spoke_target_of_agent, completed_task_by_agent)`: energy `-0.02` active / `+0.04` asleep (floors/caps),
-  mood drift `mood - 0.05*mood`, `+0.15` named `SPEAK_TO` target, `+0.15` committed `COMPLETE_TASK`,
-  clamp `[-1,1]`, 4-dp rounding, `mood_delta` returned — pure, zero I/O.
-- **T2 storage (C3)** — new `graph/cypher/write/T14_character_tick.cypher:8` writes `a.mood`,
-  `a.energy`, `a.mood_delta`, `a.updated_tick`, `a.version + 1` under `WHERE a.version =
-  $expected_version + 1`; `WriteActionKind` literal + `TEMPLATE_BY_KIND` + `_VERSION_GUARDED` +
-  `_GUARD_BY_KIND` + `_params` validation (`graph/writer.py:279-296`: finite `mood ∈ [-1,1]`,
-  `energy ∈ [0,1]`, `mood_delta ∈ [-2,2]`; missing → `E_SCHEMA_MISSING_FIELD`, bad → `E_SCHEMA_TYPE`,
-  typed `TurnRejected`, never `ParameterMissing`); no Event/Fact/traits write.
-- **T3 engine path (C4)** — `orchestrator/tick_engine.py:221-223,349-464`: once per tick after the S1
-  turn loop and before `writer.seal_tick`, sorted over all `self.agents` (ACTIVE **and** ASLEEP),
-  computed from fresh `repository.agent_core` props and the tick's **committed** commands, committed
-  through `TransactionGatekeeper.commit_turn(..., actions=…)` with its own namespace/lease owner
-  (`char`/`char-worker`), replay-idempotent.
-- **T3 mood weight live (C5)** — `activation.py` unchanged (weights/gate/threshold stay:
-  `SIGNAL_WEIGHTS["mood_delta"]=1.0`, `abs ≥ 0.1`, `DEFAULT_THRESHOLD=1.0`); the existing read
-  `activation_signals.cypher:13` now returns real deltas and `reasons[agent]` contains `"mood"` on
-  event ticks (real-Neo4j integration test).
-- **T4 determinism + no regression (C7)** — `tests/integration/test_d39_character.py:431` reseeds and
-  runs two independent seeded runs: identical `mood`/`energy`/`mood_delta`/`version`/`updated_tick` for
-  all agents and identical `deterministic_digest()` per tick; no `TickReport` field added.
-
-Source files: `domain/character.py` (new), `domain/writes.py`, `graph/writer.py`,
-`graph/cypher/write/T14_character_tick.cypher` (new), `orchestrator/{context_builder,tick_engine}.py`.
-Tests: `tests/unit/test_d39_character.py`, `tests/unit/test_d39_storage.py`, `tests/unit/test_d39_tick.py`,
-`tests/integration/test_d39_character.py`, plus `tests/unit/test_context_builder.py`, `tests/unit/test_queries.py`,
-`tests/integration/test_turn_pipeline.py`, `tests/integration/test_d35_memory.py`. Gate numbers:
-D39 focused unit selection `…`; full integration+concurrency `110 passed` against real Neo4j 5.26;
-unit/contract/e2e `614 passed, 1 failed` (pre-existing D25 generator-string only); ruff/format/`mypy
---strict` clean (49 source files); `make audit` `0 fail` (fresh-worktree DOCX mtime WARN only). Mock
-re-stamp at `6c8de06` (`dirty=False`): 30 + 40 rows, only commit/wall/token columns changed (the
-intended prompt-content change). **No provider arm.**
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxv3hcqf-cc20` (`--gate D39`), approved by
-**human** under the **standing owner delegation of 2026-12-19**, bound to
-`feature/d39-character-dynamics@d14c2537c976bced198a00d86b7fb98a22caf227`;
-`merge-gate.sh --require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `692998bdd4563ba12c38811868f784b006db133d`
-(`--no-ff` of `feature/d39-character-dynamics` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d39-character-dynamics^{tree}
-9be681ef73d4a32f0e329678c850e9be6419d5b3  (merge tree == branch tree)
-9be681ef73d4a32f0e329678c850e9be6419d5b3
-$ git diff --name-only cfb003c d14c253
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `de43e37..692998b`. **Post-merge CI: pending
-verification** (owner to supply; previous green stacks: D41, D36, D35, D38).
-
-**Post-merge.** `.worktrees/d39-character-dynamics` removed; branch
-`feature/d39-character-dynamics` merged and deleted; `.worktrees/chore-d39` (branch `chore/d39`)
-created; **cleanup-D39 opened**. D39 closed; the last roadmap gate **D37** (product-CLI parity,
-batching, test-gap closure, query parity) promoted.
-
----
-
-## cleanup-D39 acceptance and merge record (architect, cleanup Round 80)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 80 (`Gate: cleanup-D39`), audited commit
-`638a9b8c38556145c90a35d175582bf583c15594`, branch tip `06e8ba24ec2d7e977a0a4684001f3ff7f0f3ff24`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`,
-`Benchmark: neutral — no re-stamp`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
-Branch based at `7039ff7`; clean; `contains main=yes`.
-
-**Cleanup scope.** Docs-only: `TECH_DEBT.md` (+**TD-041** unused `repo` binding in
-`tests/integration/test_d39_character.py:196,286`; +**TD-042** D39 integration module header omits
-the T1 seeded-prompt test at `:178`; **TD-005** refreshed — `run_tick(..., deadline_ms=5000)` still
-never read, now at `tick_engine.py:121`; **TD-035** refreshed — `obs:{uuid4}` same-tick ordering note
-now at `tick_engine.py:142`) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`,
-`Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
-`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change; no
-cleanup deletion or refactor.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxv3lg0s-8623` (`--gate cleanup-D39`),
-approved by **human** under the **standing owner delegation of 2026-12-19**, bound to
-`chore/d39@06e8ba24ec2d7e977a0a4684001f3ff7f0f3ff24`; `merge-gate.sh --require-human-approval chore/d39`
--> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `27da65e29140d4ead9a696e844e0ef366bb926bc`
-(`--no-ff` of `chore/d39` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} chore/d39^{tree}
-d8a3bb7f9ce605949c4f9bd945f9f63a441c55d2  (merge tree == branch tree)
-d8a3bb7f9ce605949c4f9bd945f9f63a441c55d2
-$ git diff --name-only 638a9b8 06e8ba2
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `7039ff7..27da65e`. **Post-merge CI: pending
-verification** (owner to supply; previous green stacks: D41, D36, D35, D38).
-
-**Post-merge.** `.worktrees/chore-d39` removed; branch `chore/d39` merged and deleted. **No active
-gate.** Last roadmap gate **D37** (product-CLI parity, batching, test-gap closure, query parity)
-promoted.
+A1–A9 hold; `make run-scale` parses and batches; a generated world is generated, loaded, seeded and
+played; `bench` emits honest `consistency_ok`, fixture-derived agents, real budget and a harness-aware
+dirty stamp with re-stamped summaries; the D25 generator label matches and the unit suite is green;
+CLI smoke tests and the named unit gaps exist; inline Cypher is gone from `repository.py` and
+`writer.py`; `make audit` 0 fail; **the quick provider run (`BACKLOG.md` § D17) is executed after the
+cleanup and its pair recorded**; the auditor's PASS is the only thing that closes D37.
 
 ---
 
 ## Gate history index
 
-Full text (D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
+Full text (D39/cleanup-D39, D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
 D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
 
@@ -370,8 +264,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D35 | Round 76 | accepted; merged `df286de` — docs-only (TD-037 candidate, TD-030/TD-033 refreshed), benchmark-neutral | archive |
 | D38 relationship dynamics + S2 long-term memory | Round 77 | accepted; merged `ff357ee` — per-kind S2 dispatch (no collapse), `RELATIONSHIP_DELTA` → `change_relation` with target/delta guards, explicit refusals, `T8` hardening, outgoing `trust=`/`aff=` in the prompt, S1 never writes `KNOWS` | archive |
 | cleanup-D38 | Round 78 | accepted; merged `7c1308e` — docs-only (TD-038/TD-039/TD-040 candidates; TD-031/TD-034/TD-036 refreshed), benchmark-neutral | archive |
-| D39 character (traits in context + deterministic mood/energy dynamics) | Round 79 | accepted; merged `692998b` — `traits=` in the AGENT line, pure `character_tick` model, `T14_character_tick.cypher` under version guard, per-tick gatekeeper update for all agents, `mood_delta` live in activation | this file |
-| cleanup-D39 | Round 80 | accepted; merged `27da65e` — docs-only (TD-041/TD-042 candidates; TD-005/TD-035 refreshed), benchmark-neutral | this file |
+| D39 character (traits in context + deterministic mood/energy dynamics) | Round 79 | accepted; merged `692998b` — `traits=` in the AGENT line, pure `character_tick` model, `T14_character_tick.cypher` under version guard, per-tick gatekeeper update for all agents, `mood_delta` live in activation | archive |
+| cleanup-D39 | Round 80 | accepted; merged `27da65e` — docs-only (TD-041/TD-042 candidates; TD-005/TD-035 refreshed), benchmark-neutral | archive |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.

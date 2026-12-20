@@ -5542,3 +5542,270 @@ verification** (owner to supply; previous green stacks: D41, D36, D35).
 gate.** Next roadmap gate **D39** (character: traits in context + needs/mood/energy dynamics) promoted.
 
 ---
+
+---
+
+# D39 (active) — Character: traits in the agent context and deterministic mood/energy dynamics
+
+**Decisions (architect, 2026-12-20, under the owner's standing delegation — recorded explicitly):**
+D39 is slide-truth roadmap position 5 (Slajd 1.2 "personalities, needs, relations drive decisions").
+**C1 traits in the prompt** — `ContextBuilder._agent_line` appends `traits=<t1>,<t2>` (comma-joined,
+seed order, only when the agent has traits) after `gold=`; nothing else on the AGENT line changes.
+**C2 the character model (precise)** — for every agent, every tick, a pure deterministic function of
+`(mood, energy, this tick's committed actions, this tick's activation state)`:
+- `energy`: an `ASLEEP`/deferred agent → `min(1.0, energy + 0.04)`; an `ACTIVE` (turned) agent →
+  `max(0.0, energy - 0.02)`.
+- `mood`: `base = mood - 0.05 * mood` (5 % drift toward 0); `+0.15` if the agent was the **named target
+  of a committed `SPEAK_TO`** this tick; `+0.15` if the agent **committed a `COMPLETE_TASK`** this tick;
+  then clamped to `[-1.0, 1.0]`.
+- `mood_delta = mood' - mood` — written to the graph as `a.mood_delta` so the existing activation read
+  (`activation_signals.cypher:13`) becomes live. No RNG, no wall clock, no floating-point
+  non-determinism beyond IEEE-754 doubles; rounding to 4 decimals before storing.
+**C3 storage** — one new static template `graph/cypher/write/T14_character_tick.cypher` updates
+`a.mood`, `a.energy`, `a.mood_delta`, `a.updated_tick` and bumps `a.version` under an
+`expected_version` guard (mirroring `T9_idle`/`T13_knows_about`), plus a `WriteActionKind` literal
+(e.g. `character_tick`), `TEMPLATE_BY_KIND`, `_VERSION_GUARDED`/`_GUARD_BY_KIND` entries and a `_params`
+hook; it writes **no Event**, no Fact, no trait change. **C4 engine-initiated, per tick** — the update
+runs once per tick from `TickEngine.run_tick` for **all** agents (ACTIVE and ASLEEP) through the
+gatekeeper (`commit_turn(..., actions=…)` with its own `turn_namespace`/`lease_owner`, e.g.
+`char`/`char-worker`) — never a direct `Writer._seal`-style bypass, never per-turn; replay-idempotent
+through the commit turn key (a replayed character turn writes nothing). **C5 activation arithmetic
+unchanged** — `SIGNAL_WEIGHTS["mood_delta"] = 1.0`, gate `abs(delta) >= 0.1`,
+`DEFAULT_THRESHOLD = 1.0` stay as they are; the contract states the consequence: the C2 model produces
+deltas around ±0.15 on event ticks (enough to fire the "mood" reason and contribute to the score), but
+mood alone still cannot reach the wake threshold (needs |delta| ≥ 1.0) — no threshold tuning in D39.
+**C6 `goal_summary` stays unwired** (never seeded; recorded as a cleanup candidate, not this gate);
+`worldgen` `traits: []` and the `gen-world` CLI bug are D37 scope. **C7 determinism** — two runs with
+the same seed on the same repo-backed fixture produce identical agent props and identical
+`TickReport.deterministic_digest()`; any new report/trace field is digest-reviewed (diagnostics-only
+counters must be excluded explicitly).
+
+## Where this gate starts (read from the tree, 2026-12-20, `main` @ `da57f04`, survey in [`SRC_SURVEY.md`](../SRC_SURVEY.md))
+
+- Character fields seeded and never written: `domain/models.py:88-91` (`mood -1..1`, `energy 0..1`,
+  `gold`, `traits` ≤6), `domain/ontology.py:98-107`, `graph/seed.py:61-64,175-183`,
+  `world/demo_v1.json:4-6`; **zero** write templates touch mood/energy/gold/traits/mood_delta
+  (`grep` over `graph/cypher/` → only the read `activation_signals.cypher:13`).
+- `mood_delta` permanently 0.0: read at `activation_signals.cypher:13`, mapped at
+  `tick_engine.py:341`, weighted at `activation.py:25,214-216` (gate `|delta| >= 0.1`, weight 1.0,
+  `DEFAULT_THRESHOLD = 1.0`).
+- `traits` rendered nowhere: `context_builder.py:352-360` `_agent_line` (core bucket `:124-129`);
+  other-agent lines `_node_line` (`:425`); `graph/serializer.py:146-150` off the product path.
+- Write-path mechanics: `domain/writes.py:19-35` `WriteActionKind`; `writer.py:32-44` `TEMPLATE_BY_KIND`,
+  `:47-58` `_VERSION_GUARDED`, `:60-68` `_LEASE_GUARDED`, `:70-79` `_GUARD_BY_KIND`, `:273-331` `_params`;
+  engine-authored precedent `synthesizer.py:239-262` + `gatekeeper.py:56-60,255-306`; static templates
+  auto-load (`queries.py:47`).
+- Per-tick hook: `tick_engine.run_tick` (`:87-237`) after ACTIVATE (`:120-130`) / the turn loop and
+  before/after `writer.seal_tick` (`:187-189`); ASLEEP agents get no turn (`:253-262`);
+  `writer.py:167-176` L4 think clock is per *turn*; `_seal` (`writer.py:110-114`) bypasses
+  gatekeeper/lease/audit.
+- Determinism: `domain/decision.py:324-390` digest + `replay.py:54-56`; `tests/e2e/test_determinism.py`
+  runs without a repository, so a repo-backed determinism test is needed.
+
+## D39-T1. `traits` reach the S1 prompt (`C1`)
+
+- `context_builder.py:352-360` `_agent_line`: append `traits=<t1>,<t2>` (seed order, comma-joined)
+  **only when** the agent node carries a non-empty `traits` tuple; the line stays byte-identical for an
+  agent without traits; `mood=`/`energy=`/`gold=` rendering unchanged.
+- Tests: kael's prompt line contains `traits=lojalny,podejrzliwy` (fixture `world/demo_v1.json:4-6`);
+  an agent with no traits renders the old line; re-render byte-identical; the S1 budget truncation test
+  (`tests/unit/test_context_builder.py:47-64`) is re-checked/updated deliberately (core line grew).
+
+## D39-T2. The character model in a pure function + a static template (`C2`, `C3`)
+
+- Implement the C2 model as a pure, importable function (e.g. `domain/character.py` or an orchestrator
+  helper — implementer's choice, documented) returning `(mood', energy', mood_delta)` per agent from
+  `(mood, energy, was_active, spoke_target_of_agent, completed_task_by_agent)`, rounding to 4 dp and
+  clamping; add unit tests for each rule, the clamp boundaries, and the "no events" drift case.
+- Add `graph/cypher/write/T14_character_tick.cypher` (writes `a.mood`, `a.energy`, `a.mood_delta`,
+  `a.updated_tick`, `a.version + 1` under `WHERE a.version = $expected_version + 1`, `RETURN` a row;
+  no Event/Fact/traits write) + the `WriteActionKind` literal + `TEMPLATE_BY_KIND` +
+  `_VERSION_GUARDED` + `_GUARD_BY_KIND` (`("Agent","agent")`) + a `_params` hook validating the numeric
+  params (finite, in range) with a typed `TurnRejected`, never `ParameterMissing`.
+- Tests (unit + integration, real Neo4j): the template writes the expected values and bumps `version`;
+  stale `expected_version` → `Conflict(E_STALE_SNAPSHOT)` (version-guarded); a non-finite / missing
+  param is refused typed; `tests/unit/test_queries.py` registry guard includes the new template.
+
+## D39-T3. Engine-initiated per-tick update for every agent (`C4`)
+
+- `TickEngine.run_tick` runs the character update **once per tick** for **all** agents (ACTIVE and
+  ASLEEP) through `TransactionGatekeeper.commit_turn(..., actions=…)` with its own
+  `turn_namespace` (e.g. `"char"`) and `lease_owner` (e.g. `"char-worker"`), using the agent's current
+  version as `expected_version`; no `Writer._seal` bypass; no character write inside `TurnRunner`.
+- The update reads the tick's committed actions to compute the `+0.15` terms (named target of a
+  committed `SPEAK_TO`; committed `COMPLETE_TASK`) — from the tick's committed commands, not from the
+  LLM payloads.
+- Tests: after one tick, `energy` decayed by 0.02 for a turned agent and rose by 0.04 for an ASLEEP
+  agent (integration, real Neo4j); a `SPEAK_TO` target's `mood` rises by the expected amount and
+  `mood_delta` is written; a replayed character turn writes nothing (idempotent via the turn key);
+  `mood_delta` becomes non-zero in `activation_signals` and `reasons[agent]` contains `"mood"` in
+  `ActivationPlan`.
+
+## D39-T4. Determinism and no regression (`C7`)
+
+- A repo-backed determinism test (integration): two identical runs over the seeded fixture with the
+  same seed produce identical agent `mood`/`energy`/`mood_delta`/`version` and identical
+  `TickReport.deterministic_digest()`; the existing no-repo `tests/e2e/test_determinism.py` stays green.
+- If a `TickReport` field is added (e.g. a count of character updates), it is digest-reviewed: state
+  explicitly whether it is in or out of the digest; diagnostics-only counters are excluded.
+- Lint/format/`mypy --strict` clean; unit/contract/e2e green except the pre-existing D25
+  generator-string failure; integration+concurrency green against real Neo4j 5.26; `make audit` 0 fail;
+  mock re-stamp if prompt content moved (`dirty=False`, diff shown: commit/wall + expected token
+  changes only). **No provider arm** — no model-behaviour claim.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` must answer **A1–A9** with `file:line` + test name + command and
+output: **A1** T1 `traits` rendering (present/absent, deterministic, budget test deliberately updated),
+**A2** T2 pure model rules (all four terms, clamps, round) + `T14` template contract (params, version
+guard, no Event/traits write), **A3** T2 `_params` hook typed refusal + registry guard, **A4** T3 per-tick
+engine path (all agents, ACTIVE and ASLEEP, gatekeeper commit with own namespace/lease, replay
+idempotent), **A5** T3 `mood_delta` live in `activation_signals` + `"mood"` reason in the activation
+plan, **A6** T4 determinism (repo-backed + existing e2e), **A7** A6-style no regression (lint/format/
+mypy, unit/contract/e2e, integration/concurrency, `make audit`), **A8** scope boundary (only
+`domain/{models?,writes,errors}.py` if needed, `orchestrator/{context_builder,activation,tick_engine,
+gatekeeper}.py`, `graph/{writer,queries}.py`, `graph/cypher/write/T14_character_tick.cypher`,
+`tests/**`, `benchmarks/results` re-stamp, `docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`,
+`world/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md` edit), **A9** mock re-stamp
+diff (or explicit statement that prompt content did not move).
+
+## Out of scope
+
+- **D37** CLI/batching parity (`gen-world`, `by_alias` bug, `traits: []` in `worldgen` stays);
+  **D36-a**/`D36-b`/`D41-a`/`D35-a`.
+- `goal_summary` seeding/rendering; `gold` dynamics (transfers stay in `T10`/`T11`); trait mutation;
+  needs beyond mood/energy; activation threshold/gate tuning (C5 keeps the arithmetic); S1/S2 relation
+  writes (D38 done); `neighbours_s2`/serializer dead readers (cleanup candidates).
+- No new agent action type exposed to the LLM; no provider run; no new benchmark claim; no Event
+  created by the character template.
+
+## Definition of done
+
+A1–A9 hold; every task has a test that fails if the fix is removed; `traits` render in the AGENT line;
+the C2 model is a pure tested function; one static `T14_character_tick.cypher` template writes the
+clamped `mood`/`energy`/`mood_delta` under a version guard from the tick loop for all agents through
+the gatekeeper (replay-idempotent); `mood_delta` is non-zero and produces the `"mood"` activation
+reason; repo-backed determinism is pinned; `make audit` 0 fail; the auditor's PASS is the only thing
+that closes D39.
+
+---
+
+## D39 acceptance and merge record (architect, Round 79)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 79 (`Gate: D39`), audited commit
+`cfb003c2309f959424949054707fd495f08fdfc0`, branch tip `d14c2537c976bced198a00d86b7fb98a22caf227`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`. Branch based on `de43e37`; clean;
+`contains main=yes`.
+
+**What shipped.** Character: traits in the agent context + deterministic mood/energy dynamics
+(decisions C1–C7):
+- **T1 traits (C1)** — `orchestrator/context_builder.py:352-365` `_agent_line` keeps the existing
+  `AGENT`/name/role/`mood`/`energy`/`gold` construction and appends `traits=<t1>,<t2>` (comma-joined,
+  seed order) only for a non-empty traits list; the line is unchanged for trait-less agents
+  (`tests/unit/test_context_builder.py`, budget test re-checked).
+- **T2 pure model (C2)** — `domain/character.py:30-60` `character_tick(mood, energy, *, was_active,
+  spoke_target_of_agent, completed_task_by_agent)`: energy `-0.02` active / `+0.04` asleep (floors/caps),
+  mood drift `mood - 0.05*mood`, `+0.15` named `SPEAK_TO` target, `+0.15` committed `COMPLETE_TASK`,
+  clamp `[-1,1]`, 4-dp rounding, `mood_delta` returned — pure, zero I/O.
+- **T2 storage (C3)** — new `graph/cypher/write/T14_character_tick.cypher:8` writes `a.mood`,
+  `a.energy`, `a.mood_delta`, `a.updated_tick`, `a.version + 1` under `WHERE a.version =
+  $expected_version + 1`; `WriteActionKind` literal + `TEMPLATE_BY_KIND` + `_VERSION_GUARDED` +
+  `_GUARD_BY_KIND` + `_params` validation (`graph/writer.py:279-296`: finite `mood ∈ [-1,1]`,
+  `energy ∈ [0,1]`, `mood_delta ∈ [-2,2]`; missing → `E_SCHEMA_MISSING_FIELD`, bad → `E_SCHEMA_TYPE`,
+  typed `TurnRejected`, never `ParameterMissing`); no Event/Fact/traits write.
+- **T3 engine path (C4)** — `orchestrator/tick_engine.py:221-223,349-464`: once per tick after the S1
+  turn loop and before `writer.seal_tick`, sorted over all `self.agents` (ACTIVE **and** ASLEEP),
+  computed from fresh `repository.agent_core` props and the tick's **committed** commands, committed
+  through `TransactionGatekeeper.commit_turn(..., actions=…)` with its own namespace/lease owner
+  (`char`/`char-worker`), replay-idempotent.
+- **T3 mood weight live (C5)** — `activation.py` unchanged (weights/gate/threshold stay:
+  `SIGNAL_WEIGHTS["mood_delta"]=1.0`, `abs ≥ 0.1`, `DEFAULT_THRESHOLD=1.0`); the existing read
+  `activation_signals.cypher:13` now returns real deltas and `reasons[agent]` contains `"mood"` on
+  event ticks (real-Neo4j integration test).
+- **T4 determinism + no regression (C7)** — `tests/integration/test_d39_character.py:431` reseeds and
+  runs two independent seeded runs: identical `mood`/`energy`/`mood_delta`/`version`/`updated_tick` for
+  all agents and identical `deterministic_digest()` per tick; no `TickReport` field added.
+
+Source files: `domain/character.py` (new), `domain/writes.py`, `graph/writer.py`,
+`graph/cypher/write/T14_character_tick.cypher` (new), `orchestrator/{context_builder,tick_engine}.py`.
+Tests: `tests/unit/test_d39_character.py`, `tests/unit/test_d39_storage.py`, `tests/unit/test_d39_tick.py`,
+`tests/integration/test_d39_character.py`, plus `tests/unit/test_context_builder.py`, `tests/unit/test_queries.py`,
+`tests/integration/test_turn_pipeline.py`, `tests/integration/test_d35_memory.py`. Gate numbers:
+D39 focused unit selection `…`; full integration+concurrency `110 passed` against real Neo4j 5.26;
+unit/contract/e2e `614 passed, 1 failed` (pre-existing D25 generator-string only); ruff/format/`mypy
+--strict` clean (49 source files); `make audit` `0 fail` (fresh-worktree DOCX mtime WARN only). Mock
+re-stamp at `6c8de06` (`dirty=False`): 30 + 40 rows, only commit/wall/token columns changed (the
+intended prompt-content change). **No provider arm.**
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxv3hcqf-cc20` (`--gate D39`), approved by
+**human** under the **standing owner delegation of 2026-12-19**, bound to
+`feature/d39-character-dynamics@d14c2537c976bced198a00d86b7fb98a22caf227`;
+`merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `692998bdd4563ba12c38811868f784b006db133d`
+(`--no-ff` of `feature/d39-character-dynamics` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d39-character-dynamics^{tree}
+9be681ef73d4a32f0e329678c850e9be6419d5b3  (merge tree == branch tree)
+9be681ef73d4a32f0e329678c850e9be6419d5b3
+$ git diff --name-only cfb003c d14c253
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `de43e37..692998b`. **Post-merge CI: pending
+verification** (owner to supply; previous green stacks: D41, D36, D35, D38).
+
+**Post-merge.** `.worktrees/d39-character-dynamics` removed; branch
+`feature/d39-character-dynamics` merged and deleted; `.worktrees/chore-d39` (branch `chore/d39`)
+created; **cleanup-D39 opened**. D39 closed; the last roadmap gate **D37** (product-CLI parity,
+batching, test-gap closure, query parity) promoted.
+
+---
+
+## cleanup-D39 acceptance and merge record (architect, cleanup Round 80)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 80 (`Gate: cleanup-D39`), audited commit
+`638a9b8c38556145c90a35d175582bf583c15594`, branch tip `06e8ba24ec2d7e977a0a4684001f3ff7f0f3ff24`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`,
+`Benchmark: neutral — no re-stamp`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+Branch based at `7039ff7`; clean; `contains main=yes`.
+
+**Cleanup scope.** Docs-only: `TECH_DEBT.md` (+**TD-041** unused `repo` binding in
+`tests/integration/test_d39_character.py:196,286`; +**TD-042** D39 integration module header omits
+the T1 seeded-prompt test at `:178`; **TD-005** refreshed — `run_tick(..., deadline_ms=5000)` still
+never read, now at `tick_engine.py:121`; **TD-035** refreshed — `obs:{uuid4}` same-tick ordering note
+now at `tick_engine.py:142`) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`,
+`Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change; no
+cleanup deletion or refactor.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxv3lg0s-8623` (`--gate cleanup-D39`),
+approved by **human** under the **standing owner delegation of 2026-12-19**, bound to
+`chore/d39@06e8ba24ec2d7e977a0a4684001f3ff7f0f3ff24`; `merge-gate.sh --require-human-approval chore/d39`
+-> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `27da65e29140d4ead9a696e844e0ef366bb926bc`
+(`--no-ff` of `chore/d39` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d39^{tree}
+d8a3bb7f9ce605949c4f9bd945f9f63a441c55d2  (merge tree == branch tree)
+d8a3bb7f9ce605949c4f9bd945f9f63a441c55d2
+$ git diff --name-only 638a9b8 06e8ba2
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `7039ff7..27da65e`. **Post-merge CI: pending
+verification** (owner to supply; previous green stacks: D41, D36, D35, D38).
+
+**Post-merge.** `.worktrees/chore-d39` removed; branch `chore/d39` merged and deleted. **No active
+gate.** Last roadmap gate **D37** (product-CLI parity, batching, test-gap closure, query parity)
+promoted.
+
+---

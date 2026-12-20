@@ -5,7 +5,74 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-20, `main` @ `da57f04` (D38 `ff357ee` + cleanup-D38 `7c1308e` merged)
+## Latest survey — 2026-12-20, `main` @ `a1a55e2` (D39 `692998b` + cleanup-D39 `27da65e` merged)
+
+Scope: read-only pass focused on **D37** (product-CLI parity, batching, loadable `gen-world`,
+benchmark honesty, test-gap closure, query parity): every `.py` under `src/socius_engine/**` (77
+files), `Makefile`, `tools/audit_repo.py`, `benchmarks/harness/**`, `benchmarks/results/**`,
+`tests/**`, `migrations/**`, `world/**`. No file modified.
+
+### Top findings (D37 focus)
+
+1. **CLI / `Makefile` parity is broken as recorded.** `Makefile:29` `run-scale` passes `--scenario
+   scale --batch-size 16`; `cli/commands/run.py:39-53` has **no** `--batch-size` (typer rejects it) and
+   `cli/commands/common.py:30-41` `scenario_path` resolves **only `"demo"`** (`world/demo_v1.json`).
+2. **`BatchCoordinator` is never constructed from the product path.** `run.py` imports contain no
+   `BatchCoordinator`; `TickEngine` batching exists (`tick_engine.py:177-213`, `tests/integration/
+   test_turn_pipeline.py:374-401,429-492`) and `settings.batch_size` exists (`config/settings.py:50`)
+   but no `src` caller reads it (only `bench.py:237`, `benchmarks/harness/*`, tests).
+3. **`gen-world` output is not loadable.** `cli/commands/gen_world.py:31-33` dumps
+   `model_dump(mode="json")` **without `by_alias=True`** → edges written as `from_key` instead of
+   `from` (`EdgeSeed` alias `ontology.py:132-135`); the default path is `scenarios/generated/
+   village-42.yaml` containing JSON (`gen_world.py:22`, `Makefile:25`); `scenario_path` rejects any
+   non-`demo` name. **New observation:** `ScriptedAdapter._initialize` ignores the `world` mapping and
+   always loads `DEMO_AGENTS`/`DEMO_LOCATIONS` (`simulation/scripted.py:90-101,32-60`), `run.py:122`
+   calls `env.initialize_world({}, seed=seed)` — so even a loadable fixture would not drive a generated
+   environment.
+4. **Benchmark honesty gaps.** `cli/commands/bench.py:285` `"consistency_ok": True` hard-coded
+   (`ConsistencyChecker` never imported); `:243` `agents=["kael","barris","marta"]` hard-coded; `:155`
+   world path hard-coded to `world/demo_v1.json`; `:268` only `scenarios[0]` echoed; no
+   `MemorySynthesizer` anywhere in `bench.py`; S1 credentials use `InferenceClient` directly
+   (`:183-192`) bypassing `build_inference`; `:287` `"model": "external-model"` placeholder; `:200-201`
+   budget 1200 hard-coded (not `settings.max_context_tokens`); `:156` spins testcontainers Neo4j
+   instead of `settings.neo4j_uri`; `_dirty()` (`:45-51`) excludes all of `benchmarks` — **harness edits
+   do not mark a row dirty**.
+5. **The D25 generator-string test still fails on `main`.** `tests/unit/test_d25_measurement.py:817`
+   `test_tracked_table_is_reproducible_and_labels_indistinguishable`: tracked
+   `benchmarks/results/measurement-v2.json:4` records `"generator": "bench/measurement_v2.py"` while
+   `benchmarks/harness/measurement_v2.py:156` writes `"benchmarks/harness/measurement_v2.py"`; the
+   test import is already corrected (`test_d25_measurement.py:27`). `tools/audit_repo.py:330-389` does
+   not check this artefact, so `make audit` stays green while the unit suite is red.
+6. **Zero CLI smoke tests.** `grep -rln "CliRunner|typer.testing" tests` → none; nothing imports
+   `cli.main`. Named unit gaps: `ImmutableMigrationError` (`graph/migrations.py:28-29,81-83`) untested;
+   `domain/invariants.py:119-122` `CHECKS`/`CHECK_BY_INVARIANT` no consumer outside `domain/__init__.py`
+   (and stale test-name strings `test_no_dynamic_cypher`/`test_fact_supersession` at `:65,71` naming
+   tests that do not exist); `telemetry/tracing.py` no dedicated test.
+7. **Query parity violations.** `graph/queries.py:3-7` states all Cypher lives in `graph/cypher/**`;
+   inline Cypher remains in `graph/repository.py:84,143,211`, `graph/writer.py:117,131,134,141-143,
+   205-206` (`:141-143` is the only f-string-interpolated Cypher — the `=`/`>=` graph-version operator),
+   `graph/migrations.py:62,93`, `graph/maintenance.py:20,27`, `graph/seed.py` (~12 sites), and
+   `orchestrator/conflict_suite.py:92,109,138,191`. `graph/cypher/**` holds 8 read + 14 checks + 16
+   write templates; `T3_assert_fact` absent (`tests/unit/test_queries.py:28`).
+8. **Constraining assertions:** `tests/unit/test_queries.py:21-28` (14 checks, `T13`/`T14` present,
+   `T3_assert_fact` absent), `tests/unit/test_d35_graph.py:26-34,55-69` (`TEMPLATE_BY_KIND` keys,
+   `WriteActionKind` includes `assert_fact`, INV-02/15 wording), `tests/unit/test_d25_measurement.py:754-757,791,806-810`
+   (`NOTES`/`COMPARISONS` verbatim), `tests/unit/test_replay_view.py`, `tests/unit/test_batching.py:134-155`
+   (batched payload equals serial), `tools/audit_repo.py:352-364` (pins the tracked stamping commit;
+   touching `src/**` requires a re-stamp decision).
+
+### Triage (decided in this pass)
+
+- **D37** absorbs findings 1–8; the architect states the bounded decisions Q1–Q6 in `TASKS.md` under
+  the owner's standing delegation.
+- **Cleanup candidates for `TECH_DEBT.md` (cleaner-owned):** `graph/repository.py:196-207`
+  `neighbours_s2` + `read/neighbours_s2.cypher` dead reader; `graph/migrations.py` / `maintenance.py` /
+  `seed.py` / `conflict_suite.py` inline Cypher (D37 documents them as exceptions, not fixes);
+  `domain/invariants.py` stale test-name strings; `inference/grammar.py` (no GBNF loader caller);
+  `domain/models.py` classes unused in `src`; `domain/task_fsm.py:37-40` `assert_transition`;
+  `api/__init__.py` stub; `bench/` root dir holding only an untracked `__pycache__` (stale path).
+
+## Previous survey — 2026-12-20, `main` @ `da57f04` (D38 `ff357ee` + cleanup-D38 `7c1308e` merged)
 
 Scope: read-only pass focused on **D39** (character: traits in context + needs/mood/energy
 dynamics): `domain/{models,ontology,writes,decision}.py`, `graph/{seed,writer,repository,serializer,queries}.py`,
