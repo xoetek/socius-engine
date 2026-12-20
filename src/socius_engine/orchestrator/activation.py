@@ -15,7 +15,13 @@ from dataclasses import dataclass
 
 from ..domain import ActivationPlan, CognitiveState, ObservationEvent
 
-__all__ = ["AgentSignals", "ActivationScheduler", "DEFAULT_THRESHOLD", "SIGNAL_WEIGHTS"]
+__all__ = [
+    "AgentSignals",
+    "ActivationScheduler",
+    "DEFAULT_THRESHOLD",
+    "NEED_WEIGHT",
+    "SIGNAL_WEIGHTS",
+]
 
 DEFAULT_THRESHOLD = 1.0
 
@@ -26,6 +32,9 @@ SIGNAL_WEIGHTS: dict[str, float] = {
     "proximity": 0.25,  # another agent is in my location (dense worlds must not wake everyone)
     "recency": 0.5,  # I have not decided in a while
 }
+
+# D45-T4: unmet-need pressure weight (the threshold stays 1.0; a fully deprived need wakes alone).
+NEED_WEIGHT = 1.0
 
 
 @dataclass(frozen=True)
@@ -38,6 +47,8 @@ class AgentSignals:
     mood_delta: float = 0.0  # |change| since last tick
     co_located: int = 0  # other agents in the same location
     event_priority: int | None = None  # 0 CRITICAL / 1 NORMAL / 2 AMBIENT (None = no event)
+    social: float = 0.5  # D45 need satisfaction in [0, 1], missing defaults to 0.5
+    purpose: float = 0.5  # D45 need satisfaction in [0, 1], missing defaults to 0.5
 
 
 @dataclass
@@ -214,6 +225,21 @@ class ActivationScheduler:
         if abs(sig.mood_delta) >= 0.1:
             score += SIGNAL_WEIGHTS["mood_delta"] * min(1.0, abs(sig.mood_delta))
             reasons.append("mood")
+
+        # D45-T4: need pressure below the 0.3 satisfaction gate. Round to the score precision so
+        # boundary deficits (e.g. social=0.27 -> 0.1) are stable against IEEE-754 noise.
+        need_pressure = min(
+            1.0,
+            max(
+                0.0,
+                (0.3 - sig.social) / 0.3,
+                (0.3 - sig.purpose) / 0.3,
+            ),
+        )
+        need_contribution = round(NEED_WEIGHT * need_pressure, 6)
+        score += need_contribution
+        if need_contribution >= 0.1:
+            reasons.append("needs")
 
         if sig.co_located > 0:
             score += SIGNAL_WEIGHTS["proximity"] * min(1.0, sig.co_located / 4.0)

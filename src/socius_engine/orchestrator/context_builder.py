@@ -365,6 +365,11 @@ class ContextBuilder:
         traits = p.get("traits")
         if isinstance(traits, (list, tuple)) and traits:
             bits.append("traits=" + ",".join(str(t) for t in traits))
+        # D45-T3: needs render in fixed order after traits only when present; an agent without
+        # them keeps its AGENT line byte-identical to the pre-D45 form.
+        for key in ("social", "purpose"):
+            if p.get(key) is not None:
+                bits.append(f"{key}={float(p[key]):.2f}")
         return "|".join(b for b in bits if b)
 
     def _location_line(

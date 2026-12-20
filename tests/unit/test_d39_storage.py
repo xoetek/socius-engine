@@ -99,13 +99,22 @@ def test_write_action_kind_includes_character_tick():
 
 def test_valid_params_are_normalised_and_version_wired():
     action = ValidatedAction(
-        kind="character_tick", params={"mood": 0, "energy": 1, "mood_delta": 0.15}
+        kind="character_tick",
+        params={
+            "mood": 0,
+            "energy": 1,
+            "mood_delta": 0.15,
+            "social": 0.5,
+            "purpose": 0.5,
+        },
     )
     turn = _turn((action,), agent_key="kael", expected_versions={"Agent:kael": 3})
     params = _writer()._params(turn, action, 0)
     assert isinstance(params["mood"], float) and params["mood"] == 0.0
     assert isinstance(params["energy"], float) and params["energy"] == 1.0
     assert isinstance(params["mood_delta"], float) and params["mood_delta"] == 0.15
+    assert isinstance(params["social"], float) and params["social"] == 0.5
+    assert isinstance(params["purpose"], float) and params["purpose"] == 0.5
     assert params["expected_version"] == 3
     assert params["agent_key"] == "kael"
     assert params["tick"] == 1
@@ -113,7 +122,13 @@ def test_valid_params_are_normalised_and_version_wired():
 
 @pytest.mark.parametrize("missing", ["mood", "energy", "mood_delta"])
 def test_missing_param_raises_typed_missing_field(missing: str):
-    params: dict[str, Any] = {"mood": 0.0, "energy": 0.5, "mood_delta": 0.15}
+    params: dict[str, Any] = {
+        "mood": 0.0,
+        "energy": 0.5,
+        "mood_delta": 0.15,
+        "social": 0.5,
+        "purpose": 0.5,
+    }
     del params[missing]
     with pytest.raises(TurnRejected) as exc:
         Writer._character_tick_params(params)
@@ -122,7 +137,13 @@ def test_missing_param_raises_typed_missing_field(missing: str):
 
 @pytest.mark.parametrize("missing", ["mood", "energy", "mood_delta"])
 def test_none_param_raises_typed_missing_field(missing: str):
-    params: dict[str, Any] = {"mood": 0.0, "energy": 0.5, "mood_delta": 0.15}
+    params: dict[str, Any] = {
+        "mood": 0.0,
+        "energy": 0.5,
+        "mood_delta": 0.15,
+        "social": 0.5,
+        "purpose": 0.5,
+    }
     params[missing] = None
     with pytest.raises(TurnRejected) as exc:
         Writer._character_tick_params(params)
@@ -149,7 +170,13 @@ _OUT_OF_RANGE = {
 )
 @pytest.mark.parametrize("field", ["mood", "energy", "mood_delta"])
 def test_invalid_param_raises_typed_schema_type(field: str, bad: Any):
-    params: dict[str, Any] = {"mood": 0.0, "energy": 0.5, "mood_delta": 0.15}
+    params: dict[str, Any] = {
+        "mood": 0.0,
+        "energy": 0.5,
+        "mood_delta": 0.15,
+        "social": 0.5,
+        "purpose": 0.5,
+    }
     params[field] = bad
     with pytest.raises(TurnRejected) as exc:
         Writer._character_tick_params(params)
@@ -159,7 +186,13 @@ def test_invalid_param_raises_typed_schema_type(field: str, bad: Any):
 @pytest.mark.parametrize("field", ["mood", "energy", "mood_delta"])
 def test_out_of_range_param_raises_typed_schema_type(field: str):
     for bad in _OUT_OF_RANGE[field]:
-        params: dict[str, Any] = {"mood": 0.0, "energy": 0.5, "mood_delta": 0.15}
+        params: dict[str, Any] = {
+            "mood": 0.0,
+            "energy": 0.5,
+            "mood_delta": 0.15,
+            "social": 0.5,
+            "purpose": 0.5,
+        }
         params[field] = bad
         with pytest.raises(TurnRejected) as exc:
             _character_tick_params(params)
@@ -167,7 +200,9 @@ def test_out_of_range_param_raises_typed_schema_type(field: str):
 
 
 def test_valid_params_through_params_hook():
-    params = _character_tick_params({"mood": -1, "energy": 0, "mood_delta": -0.15})
+    params = _character_tick_params(
+        {"mood": -1, "energy": 0, "mood_delta": -0.15, "social": 0.5, "purpose": 0.5}
+    )
     assert params["mood"] == -1.0
     assert params["energy"] == 0.0
     assert params["mood_delta"] == -0.15
@@ -177,7 +212,13 @@ def test_valid_params_through_params_hook():
 async def test_apply_rejects_before_touching_transaction():
     action = ValidatedAction(
         kind="character_tick",
-        params={"mood": float("nan"), "energy": 0.5, "mood_delta": 0.0},
+        params={
+            "mood": float("nan"),
+            "energy": 0.5,
+            "mood_delta": 0.0,
+            "social": 0.5,
+            "purpose": 0.5,
+        },
     )
     turn = _turn((action,))
     with pytest.raises(TurnRejected) as exc:
@@ -186,7 +227,10 @@ async def test_apply_rejects_before_touching_transaction():
 
 
 async def test_apply_rejects_missing_param_before_touching_transaction():
-    action = ValidatedAction(kind="character_tick", params={"mood": 0.0, "energy": 0.5})
+    action = ValidatedAction(
+        kind="character_tick",
+        params={"mood": 0.0, "energy": 0.5, "social": 0.5, "purpose": 0.5},
+    )
     turn = _turn((action,))
     with pytest.raises(TurnRejected) as exc:
         await Writer._apply(_writer(), _ForbiddenTx(), turn, action, 0)

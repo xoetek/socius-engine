@@ -7,7 +7,12 @@ from uuid import uuid4
 
 from socius_engine.domain import CognitiveState, ObservationEvent
 from socius_engine.orchestrator import ActivationScheduler
-from socius_engine.orchestrator.activation import AgentSignals
+from socius_engine.orchestrator.activation import (
+    DEFAULT_THRESHOLD,
+    NEED_WEIGHT,
+    SIGNAL_WEIGHTS,
+    AgentSignals,
+)
 
 
 def _event(targets=(), actor=None):
@@ -152,3 +157,126 @@ def test_ratio_reported():
     plan = s.activate(agents, _all_routine(agents), [], 50, signals=sig)
     assert plan.stats["total"] == 4
     assert plan.stats["ratio_ppm"] == 1_000_000
+
+
+# -- D45-T4: needs drive activation -------------------------------------------
+
+
+def test_existing_signal_weights_and_threshold_unchanged():
+    assert DEFAULT_THRESHOLD == 1.0
+    assert NEED_WEIGHT == 1.0
+    assert SIGNAL_WEIGHTS == {
+        "event": 2.0,
+        "task_due": 1.5,
+        "mood_delta": 1.0,
+        "proximity": 0.25,
+        "recency": 0.5,
+    }
+
+
+def test_satisfied_needs_contribute_zero_and_no_needs_reason():
+    s = ActivationScheduler()
+    for social, purpose in ((0.3, 0.3), (0.5, 0.5), (0.9, 0.8)):
+        plan = s.activate(
+            ["a1"],
+            _all_routine(["a1"]),
+            [],
+            5,
+            signals={"a1": AgentSignals(last_think_tick=5, social=social, purpose=purpose)},
+        )
+        assert plan.active == ()
+        assert plan.reasons["a1"] == "idle"
+        assert "needs" not in plan.reasons["a1"]
+
+
+def test_fully_deprived_social_wakes_agent_alone_with_needs_reason():
+    s = ActivationScheduler()
+    plan = s.activate(
+        ["a1", "a2"],
+        _all_routine(["a1", "a2"]),
+        [],
+        5,
+        signals={
+            "a1": AgentSignals(last_think_tick=5, social=0.0, purpose=0.5),
+            "a2": AgentSignals(last_think_tick=5, social=0.5, purpose=0.5),
+        },
+    )
+    assert plan.active == ("a1",)
+    assert plan.reasons["a1"] == "needs"
+    assert plan.reasons["a2"] == "idle"
+
+
+def test_fully_deprived_purpose_wakes_agent_alone_with_needs_reason():
+    s = ActivationScheduler()
+    plan = s.activate(
+        ["a1"],
+        _all_routine(["a1"]),
+        [],
+        5,
+        signals={"a1": AgentSignals(last_think_tick=5, social=0.5, purpose=0.0)},
+    )
+    assert plan.active == ("a1",)
+    assert plan.reasons["a1"] == "needs"
+
+
+def test_partial_deficit_boundaries_and_needs_reason():
+    # social=0.27 -> pressure 0.1: with threshold 0.2 it stays below but records "needs".
+    s = ActivationScheduler()
+    plan = s.activate(
+        ["a1"],
+        _all_routine(["a1"]),
+        [],
+        5,
+        signals={"a1": AgentSignals(last_think_tick=5, social=0.27, purpose=0.5)},
+    )
+    assert plan.active == ()
+    assert plan.reasons["a1"] == "needs"
+
+    # social=0.24 -> pressure 0.2 crosses a 0.2 threshold but not the default one.
+    precise = ActivationScheduler(threshold=0.2)
+    active = precise.activate(
+        ["a1"],
+        _all_routine(["a1"]),
+        [],
+        5,
+        signals={"a1": AgentSignals(last_think_tick=5, social=0.24, purpose=0.5)},
+    )
+    assert active.active == ("a1",)
+    assert active.reasons["a1"] == "needs"
+
+    below = precise.activate(
+        ["a1"],
+        _all_routine(["a1"]),
+        [],
+        5,
+        signals={"a1": AgentSignals(last_think_tick=5, social=0.27, purpose=0.5)},
+    )
+    assert below.active == ()
+    assert below.reasons["a1"] == "needs"
+
+
+def test_partial_need_combines_with_recency_to_cross_threshold():
+    s = ActivationScheduler()
+    # social=0.09 -> pressure 0.7; silence=8 -> recency 0.4; each is below 1.0, sum is 1.1.
+    signals = {"a1": AgentSignals(last_think_tick=0, social=0.09, purpose=0.5)}
+    plan = s.activate(["a1"], _all_routine(["a1"]), [], 8, signals=signals)
+    assert plan.active == ("a1",)
+    assert "needs" in plan.reasons["a1"]
+    assert "silence8" in plan.reasons["a1"]
+
+    need_only = s.activate(
+        ["a1"],
+        _all_routine(["a1"]),
+        [],
+        8,
+        signals={"a1": AgentSignals(last_think_tick=8, social=0.09, purpose=0.5)},
+    )
+    recency_only = s.activate(
+        ["a1"],
+        _all_routine(["a1"]),
+        [],
+        8,
+        signals={"a1": AgentSignals(last_think_tick=0, social=0.5, purpose=0.5)},
+    )
+    assert need_only.active == () and need_only.reasons["a1"] == "needs"
+    assert recency_only.active == () and recency_only.reasons["a1"] == "silence8"

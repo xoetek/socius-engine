@@ -1,14 +1,15 @@
-"""Deterministic character dynamics: one tick of mood/energy (D39-T2, C2).
+"""Deterministic character dynamics: one tick of mood/energy (D39-T2, C2) and needs (D45-T1).
 
-A pure, zero-I/O function of ``(mood, energy, was_active, spoke_target_of_agent,
-completed_task_by_agent)``. No RNG, no wall clock, no I/O; repeated calls with the same inputs
+Pure, zero-I/O functions: ``character_tick`` handles mood/energy (D39) and
+``character_needs_tick`` (added beside it for D45) extends the same tick with the ``social``
+and ``purpose`` needs. No RNG, no wall clock, no I/O; repeated calls with the same inputs
 produce identical outputs. Every returned value is rounded to 4 decimals (IEEE-754 doubles) and
 ``-0.0`` is normalised to ``0.0``.
 """
 
 from __future__ import annotations
 
-__all__ = ["character_tick"]
+__all__ = ["character_tick", "character_needs_tick"]
 
 _ACTIVE_ENERGY_DECAY = 0.02
 _RESTING_ENERGY_GAIN = 0.04
@@ -18,6 +19,13 @@ _MOOD_MIN = -1.0
 _MOOD_MAX = 1.0
 _ENERGY_MIN = 0.0
 _ENERGY_MAX = 1.0
+_NEED_MIN = 0.0
+_NEED_MAX = 1.0
+_SOCIAL_DECAY = 0.03
+_SOCIAL_SPEAK_BONUS = 0.20
+_PURPOSE_DECAY = 0.02
+_PURPOSE_COMPLETE_BONUS = 0.30
+_PURPOSE_BEGIN_BONUS = 0.15
 _ROUND_DIGITS = 4
 
 
@@ -58,3 +66,53 @@ def character_tick(
     mood_delta = mood_prime - mood
 
     return (_round4(mood_prime), _round4(energy_prime), _round4(mood_delta))
+
+
+def character_needs_tick(
+    mood: float,
+    energy: float,
+    social: float,
+    purpose: float,
+    *,
+    was_active: bool,
+    spoke_target_of_agent: bool,
+    completed_task_by_agent: bool,
+    spoke_involved: bool,
+    began_task: bool,
+    completed_task: bool,
+) -> tuple[float, float, float, float, float]:
+    """Return ``(mood', energy', mood_delta, social', purpose')`` for one tick (D45-T1).
+
+    Added beside ``character_tick`` so the D39 signature/semantics stay unchanged. Mood,
+    energy and ``mood_delta`` delegate to ``character_tick``; needs update as:
+
+    - social: decays 0.03 per tick, +0.20 once when the agent participated in a committed
+      ``SPEAK_TO`` this tick (speaker or named target), clamped to ``[0.0, 1.0]``;
+    - purpose: decays 0.02 per tick, +0.30 for a committed ``COMPLETE_TASK`` and +0.15 for a
+      committed ``BEGIN_TASK``, clamped to ``[0.0, 1.0]``.
+    """
+    mood_prime, energy_prime, mood_delta = character_tick(
+        mood,
+        energy,
+        was_active=was_active,
+        spoke_target_of_agent=spoke_target_of_agent,
+        completed_task_by_agent=completed_task_by_agent,
+    )
+
+    raw_social = social - _SOCIAL_DECAY + (_SOCIAL_SPEAK_BONUS if spoke_involved else 0.0)
+    raw_purpose = (
+        purpose
+        - _PURPOSE_DECAY
+        + (_PURPOSE_COMPLETE_BONUS if completed_task else 0.0)
+        + (_PURPOSE_BEGIN_BONUS if began_task else 0.0)
+    )
+    social_prime = min(_NEED_MAX, max(_NEED_MIN, raw_social))
+    purpose_prime = min(_NEED_MAX, max(_NEED_MIN, raw_purpose))
+
+    return (
+        mood_prime,
+        energy_prime,
+        mood_delta,
+        _round4(social_prime),
+        _round4(purpose_prime),
+    )
