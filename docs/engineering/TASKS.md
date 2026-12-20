@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 open.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** is the open cleanup gate; the autonomy roadmap continues D45 → D46 → D47 → D48 → D49 → D50. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) is the active gate; the autonomy roadmap continues D46 → D47 → D48 → D49 → D50. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -45,221 +45,203 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D44
-Worktree: .worktrees/chore-d44
-Branch: chore/d44
-Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d44 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-Merge commit: 15a9653
-Closed: 2026-12-20 — D44 accepted and merged (Round 85 PASS); cleanup-D44 now open
-ImplementerWrite: —
-Baseline: main `15a9653` (D44 merged; cleanup-D43 `853b878` merged; autonomy roadmap `8053018`; survey 2026-12-20 @ `b3bc07d`)
+
+
 
 ---
 
-# D44 (active) — Day clock and deterministic daily plans (autonomy roadmap #1)
+Gate: D45
+Worktree: .worktrees/d45-needs
+Branch: feature/d45-needs
+Contract root: main (this file and BACKLOG.md)
+Evidence root: .worktrees/d45-needs (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: benchmarks/results
+Baseline: main `9231a06` (cleanup-D44 merged; D44 `15a9653` merged; autonomy roadmap `8053018`)
 
-**Owner decision (2026-12-20):** the autonomy roadmap (`BACKLOG.md` § "Autonomy roadmap") starts with
-**D44**, promoting **D1** (day clock and daily plans — deterministic first). **Decisions (architect,
-recorded under the owner's standing delegation):**
-- **A1 day and phases.** `ticks_per_day = 20`; `day = tick // ticks_per_day + 1` (**derived**, never
-  stored as a node); four 5-tick phases `rano` (0–4), `poludnie` (5–9), `wieczor` (10–14), `noc`
-  (15–19). The S1 prompt gains a top line `DZIEN <n> | faza=<phase>` right after the `SIM …` header.
-- **A2 plan template (deterministic, no provider).** At the start of each day, for every agent,
-  generate **0–1** planned task with `derive_seed(session_seed, day, agent)` from three archetypes:
-  `talk` ("Porozmawiaj z <agent>" — target another agent in the fixture), `visit` ("Odwiedź
-  <location>" — a fixture location), and `free` (no task — the mandatory free/social day). Only
-  archetypes solvable with existing verbs (`SPEAK_TO`, `MOVE_TO`; no "deliver the herbs" until D48).
-- **A3 task identity and cap.** task key `daily:<day>:<agent>:<slot>` (slot `0`, one per agent-day),
-  `assignee = agent`, `created_by = planner`, `priority` fixed (5), `due_tick` = last tick of that day
-  (day start + `ticks_per_day` − 1) → the existing `task_due` activation signal wakes the agent as the
-  day closes. **Cap:** an agent with **≥2 open planned tasks** gets no new plan (existing seeded tasks
-  do not count); an existing task with the day key makes generation a no-op (idempotent).
-- **A4 `create_task` write path.** New static template `graph/cypher/write/T15_create_task.cypher`
-  (MERGE a `Task` node with the A3 fields + `status='open'`, `version=1`, `created_tick=$tick` and an
-  `ASSIGNED_TO` edge to the assignee; **no** Event/Fact), registered in `TEMPLATE_BY_KIND`, with a
-  `_params` hook validating the fields with typed `TurnRejected`; committed by the engine through
-  `TransactionGatekeeper.commit_turn(..., actions=…)` with its own `turn_namespace`/`lease_owner`
-  (e.g. `planner`/`planner-worker`) — **never exposed to the LLM's action schema**, and **not**
-  reachable via S2 `TASK_CREATION` (that stays refused until D47).
-- **A5 engine hook.** `TickEngine.run_tick` runs the planner once per day boundary (before the turn
-  loop), for all agents in sorted order; re-running a tick writes nothing new (idempotent by key);
-  no provider call, no wall clock, no RNG outside `derive_seed`.
-- **A6 evidence.** Prompt content changes (`DZIEN` line + planned tasks) → mock summaries re-stamped
-  (`dirty=False`, diff shown) **and a fresh recorded provider pair** (base = branch base commit,
-  treatment = implementation commit, 80 ticks, seed 42, `deepseek-flash`, clean tree) with the honest
-  single-seed caveat; report non-`WAIT` turns, task actions, completions, degraded counts.
+---
 
-## Where this gate starts (read from the tree 2026-12-20, `main` @ `853b878`, survey in [`SRC_SURVEY.md`](SRC_SURVEY.md))
+# D45 (active) — Needs drive behaviour (autonomy roadmap #2)
 
-- Goals come only from the fixture: `world/demo_v1.json` tasks (`created_by: world_init|narrator`);
-  `simulation/worldgen.py:79` generates `task_XXXX`; `socius run` creates none.
-- `WriteActionKind` already lists `create_task` (`domain/writes.py:31`) with **no template**
-  (`graph/writer.py` `TEMPLATE_BY_KIND`), so a validated action would raise `E_UNSUPPORTED_KIND`.
-- S2 `TASK_CREATION` is refused (`orchestrator/synthesizer.py:402`) — stays refused in D44 (D47).
-- `task_due` is a live activation signal (`graph/cypher/read/activation_signals.cypher` `task_due_in`
-  → `orchestrator/activation.py` scoring); a task with `due_tick` therefore wakes its assignee.
-- Prompt header: `context_builder.py:177` `header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"`;
-  sections/`_assemble` at `:254-283`; the `AGENT` line carries `traits=`/`mood`/`energy`/`gold` (D39).
-- Engine-initiated commit precedent: D39's per-tick character update (`tick_engine.py:349-464`) and
-  S2's `commit_turn(..., actions=…)` (`synthesizer.py:239-262`, `gatekeeper.py:56-60`).
-- Existing tests to respect: `tests/unit/test_queries.py` (registry: 14 checks, `T13`/`T14` present,
-  `T3_assert_fact` absent), `tests/unit/test_context_builder.py` (line-prefix allowlist, budget
-  truncation, determinism), `tests/e2e/test_determinism.py`, `tests/unit/test_d39_*`.
+**Owner decision (2026-12-20):** autonomy roadmap #2 (`BACKLOG.md` § "Autonomy roadmap"), under the
+standing delegation. **Decisions (architect, recorded explicitly):**
+- **N1 needs model (exact).** Two new needs on the Agent node, both satisfaction ∈ `[0, 1]`, missing
+  value defaults to **0.5**: `social` and `purpose`. Per tick, per agent (pure function, same shape as
+  D39 `character_tick`):
+  - `social' = clamp01(social − 0.03 + 0.20 · [agent participated in a committed SPEAK_TO this tick, as
+    speaker or named target — at most once per tick])`;
+  - `purpose' = clamp01(purpose − 0.02 + 0.30 · [agent committed COMPLETE_TASK this tick] + 0.15 ·
+    [agent committed BEGIN_TASK this tick])`;
+  - `energy` and `mood` keep the D39 rules unchanged; everything rounded to 4 dp.
+- **N2 storage.** Extend `graph/cypher/write/T14_character_tick.cypher` to write `a.social = $social`
+  and `a.purpose = $purpose` alongside mood/energy/mood_delta (missing values `coalesce(..., 0.5)`); the
+  `_params` hook validates both as finite numbers in `[0, 1]` with a typed `TurnRejected`. One
+  character action per agent per tick — no new template, no new action kind.
+- **N3 rendering.** `ContextBuilder._agent_line` appends `social=<v>|purpose=<v>` (2 dp, fixed order,
+  only when the prop is present) after the existing `mood`/`energy`/`gold`/`traits` fields; a slice
+  without the props renders exactly as before.
+- **N4 activation.** `graph/cypher/read/activation_signals.cypher` returns
+  `coalesce(a.social, 0.5) AS social, coalesce(a.purpose, 0.5) AS purpose`; `AgentSignals` gains
+  `social`/`purpose` (default 0.5); `ActivationScheduler._score` adds
+  `need_pressure = clamp01(max((0.3 − social)/0.3, (0.3 − purpose)/0.3, 0))`, contribution
+  `NEED_WEIGHT (1.0) × need_pressure`, reason `"needs"` when that contribution ≥ **0.1** (the mood
+  gate style). All existing weights, gates and `DEFAULT_THRESHOLD = 1.0` stay unchanged — a fully
+  deprived need (0.0) reaches the threshold alone; partial deficits combine with recency/other signals.
+- **N5 determinism.** No RNG, no wall clock; repo-backed determinism test updated to include the new
+  props and activation reasons; digest unchanged.
+- **N6 evidence.** Prompt content changes (`social=`/`purpose=` in the AGENT line) → mock summaries
+  re-stamped (`dirty=False`, diff shown) **and a fresh recorded provider pair** (base = branch base
+  commit, treatment = implementation commit, 80 ticks, seed 42, `deepseek-flash`, clean tree) with the
+  single-seed caveat: report turns, degraded, multi-attempt, non-`WAIT` turns, `"needs"` reasons.
+- **N7 `D35-a` stays parked** (no `FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION` edge work here).
 
-## D44-T1. Day/phase derivation and prompt line (A1)
+## Where this gate starts (read from the tree 2026-12-20, `main` @ `9231a06`)
 
-- Add a small pure helper (e.g. `domain/day_clock.py`) with `day_for(tick)`, `phase_for(tick)`,
-  `phase_window(tick)` and unit tests at the boundaries (0, 4, 5, 19, 20, 39, 40).
-- `context_builder.build` renders `DZIEN <n> | faza=<phase>` as the second header line (after `SIM …`)
-  in the core bucket; deterministic; the line-prefix allowlist test and the budget truncation test are
-  updated deliberately; re-render byte-identical.
+- D39 character model: `domain/character.py:30-60` `character_tick(mood, energy, *, was_active,
+  spoke_target_of_agent, completed_task_by_agent) -> (mood', energy', mood_delta)`; constants above it
+  (`_ACTIVE_ENERGY_DECAY = 0.02`, `_RESTING_ENERGY_GAIN = 0.04`, `_MOOD_DRIFT = 0.05`,
+  `_EVENT_MOOD_BONUS = 0.15`, clamps, `_round4`).
+- Storage: `graph/cypher/write/T14_character_tick.cypher:1-11` (version-guarded, `a.mood`, `a.energy`,
+  `a.mood_delta`, `a.updated_tick`), `graph/writer.py` `_params` validation for `character_tick`,
+  `orchestrator/tick_engine.py` per-tick character commit (`char`/`char-worker`, all agents, replay
+  idempotent).
+- Rendering: `orchestrator/context_builder.py` `_agent_line` (mood/energy/gold/traits, D39);
+  allowlist/budget tests in `tests/unit/test_context_builder.py`.
+- Activation: `graph/cypher/read/activation_signals.cypher` (`mood_delta`, `task_due_in`,
+  `co_located`, think clock), `orchestrator/activation.py:22-28` `SIGNAL_WEIGHTS`
+  (`mood_delta: 1.0`), `:197-234` `_score`, `:38` `AgentSignals`; `tick_engine.py` `_signals` mapping.
+- D44 added `domain/day_clock.py` and the day-boundary planner — D45 does not change them.
+- Tests to respect: `tests/unit/test_d39_character.py`, `test_d39_tick.py`, `test_d39_storage.py`,
+  `tests/integration/test_d39_character.py`, `tests/unit/test_activation_signals.py`,
+  `tests/unit/test_activation.py`, `tests/e2e/test_determinism.py`.
 
-## D44-T2. Deterministic daily plan template (A2, A3)
+## D45-T1. Needs in the pure character model (N1)
 
-- Pure planner function: `(session_seed, day, agent, fixture_refs) → plan | None`, using
-  `derive_seed(session_seed, day, agent)` from `simulation/rng.py`; archetype picked from
-  `{talk, visit, free}`; `talk`/`visit` target chosen deterministically from the fixture's agents /
-  locations (excluding the agent itself); `free` creates nothing.
-- Cap: ≥2 open `created_by='planner'` tasks for the agent → `None`. Idempotency: task key
-  `daily:<day>:<agent>:0`.
-- Tests: same seed → same plan across runs; different day or agent → different deterministic pick
-  (statistically demonstrated over a table of seeds/days/agents, not a single sample); every generated
-  task has a fixture-existing target; `free` days create nothing; the cap holds; a seeded task does
-  not count against the cap.
+- Extend (or add beside) `character_tick` to take `social`/`purpose` and the tick's action facts
+  (`spoke_involved`, `began_task`, `completed_task`) and return `(mood', energy', mood_delta,
+  social', purpose')`; keep the D39 arguments/outputs intact for existing callers/tests (add a new
+  function or defaulted params — state which).
+- Unit tests: decay per tick; +0.20 on `SPEAK_TO` participation (once per tick when both speaker and
+  target); +0.30 `COMPLETE_TASK` / +0.15 `BEGIN_TASK`; clamps at 0/1; 4-dp rounding; energy/mood
+  unchanged from D39.
 
-## D44-T3. `create_task` write path (A4)
+## D45-T2. Storage through T14 (N2)
 
-- `T15_create_task.cypher` + `TEMPLATE_BY_KIND["create_task"]` + `_params` hook (typed `TurnRejected`
-  for missing/invalid `task_key`/`assignee`/`title`/`priority`/`due_tick`, never `ParameterMissing`),
-  `ASSIGNED_TO` edge to the assignee; no version guard needed for a MERGE-create (state that).
-- The LLM action schema is untouched (no `create_task` action for the model); S2 `TASK_CREATION`
-  remains refused.
-- Tests (integration, real Neo4j): a `create_task` action creates the Task with the A3 fields and the
-  `ASSIGNED_TO` edge; re-running writes no duplicate; consistency stays green; registry test includes
-  `T15`.
+- `T14_character_tick.cypher` writes `a.social`/`a.purpose` (coalesce 0.5 when absent), same
+  expected-version guard; `writer.py` `_params` validates both in `[0, 1]` (missing/None →
+  `E_SCHEMA_MISSING_FIELD`, bad/non-finite/out-of-range → `E_SCHEMA_TYPE`, typed `TurnRejected`).
+- Tests: unit validation cases; integration: one character turn writes the new props and bumps
+  `version`; a slice/agent without the props defaults to 0.5; replay writes nothing.
 
-## D44-T4. Day-boundary planner hook (A5)
+## D45-T3. Needs rendered in the AGENT line (N3)
 
-- `TickEngine.run_tick`: on `tick % ticks_per_day == 0` (before the turn loop) run the planner for all
-  agents in sorted order and commit the created tasks in one engine-initiated turn
-  (`planner`/`planner-worker`); skips agents with no plan; failure is recorded, never aborts the tick.
-- Tests: day boundary creates tasks for all agents (cap/free respected); non-boundary ticks create
-  none; replay of the same tick writes nothing new; a tick with the planner unset/disabled behaves as
-  before; `graph_version` increases by exactly the number of planner commits.
+- `_agent_line` appends `social=<v>|purpose=<v>` (2 dp) when present, after `traits=`; absent → old
+  line byte-identical; determinism/byte-identical re-render.
+- Tests: D39/D44 context-builder fixtures updated for the new fields; a slice without props renders
+  the old line; the S1 budget truncation test re-checked (core line grew).
 
-## D44-T5. Regression, re-stamp and recorded provider pair (A6)
+## D45-T4. Needs drive activation (N4)
 
-- ruff/format/`mypy --strict` clean; unit/contract/e2e green (`680 passed` before this gate);
-  integration/concurrency green against real Neo4j 5.26; `make audit` 0 fail; mock summaries
-  re-stamped at the implementation commit (`dirty=False`, diff shown — the `DZIEN` line and planned
-  tasks are the intended prompt change).
-- **Recorded provider pair**: `ab-armB-d44-base` (branch base commit) and `ab-armB-d44` (implementation
-  commit), 80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, both `dirty=false`; report
-  turns / degraded / multi-attempt / non-`WAIT` turns / task actions / completions vs the base arm,
-  with the single-seed caveat.
+- `activation_signals.cypher` returns `social`/`purpose`; `AgentSignals`/`tick_engine._signals` map
+  them; `_score` adds the `need_pressure` contribution and the `"needs"` reason; existing weights,
+  gates and threshold untouched.
+- Tests (`tests/unit/test_activation_signals.py` + new): satisfied needs contribute 0 (no `"needs"`
+  reason); a deficit ≥ threshold on one need wakes the agent alone; partial deficits combine (e.g.
+  need + recency); the `"needs"` reason appears; `activation_signals` integration read returns real
+  values from the graph; existing mood/task_due/co-location tests stay green.
+
+## D45-T5. Regression, re-stamp and recorded provider pair (N6)
+
+- ruff/format/`mypy --strict` clean; unit/contract/e2e green (`815 passed` before this gate);
+  integration/concurrency green against real Neo4j 5.26 (121+); `make audit` 0 fail; mock summaries
+  re-stamped at the implementation commit (`dirty=False`, diff shown — the AGENT line grew); repo-backed
+  determinism test green.
+- **Recorded provider pair**: `ab-armB-d45-base` (branch base `9231a06`) and `ab-armB-d45`
+  (implementation commit), 80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, both
+  `dirty=false`; report turns / degraded / multi-attempt / non-`WAIT` turns / actions / completions vs
+  the base arm and the `B_d44` reference, with the single-seed caveat.
 
 ## Evidence format for this gate
 
-`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A9**: **A1** day/phase helper + rendered `DZIEN` line
-(boundaries, determinism, allowlist/budget tests updated); **A2** planner determinism + archetype/target
-validity + cap + `free` days; **A3** `T15_create_task.cypher` + `_params` typed validation + registry;
-**A4** `create_task` integration (fields, `ASSIGNED_TO`, idempotent, consistency green, no LLM exposure);
-**A5** day-boundary hook (all agents, once per day, replay-idempotent, failure recorded); **A6** provider
-pair numbers + caveat; **A7** no regression (lint/format/mypy, unit/contract/e2e, integration/concurrency,
-`make audit`); **A8** scope boundary (only `domain/{day_clock,writes,errors}.py` if needed,
-`orchestrator/{context_builder,tick_engine,gatekeeper}.py`, `graph/{writer,queries}.py`,
-`graph/cypher/write/T15_create_task.cypher`, `tests/**`, `benchmarks/results` re-stamp,
-`benchmarks/results/external/ab-armB-d44*/summary.json`, `docs/engineering/AUDIT_ANSWERS.md`; no
-`automation/**`, `world/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md` edit);
-**A9** determinism (`tests/e2e/test_determinism.py` + repo-backed determinism + byte-identical re-render).
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A9**: **A1** T1 needs model rules/clamps/rounding +
+energy/mood unchanged; **A2** T2 `T14` extension + `_params` typed validation + integration write;
+**A3** T3 rendered `social=`/`purpose=` (present/absent, deterministic, budget test updated);
+**A4** T4 activation signal + `need_pressure` scoring + `"needs"` reason + unchanged existing weights;
+**A5** N7 (`D35-a` untouched) and no new template/kind; **A6** provider pair numbers + caveat;
+**A7** no regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit`);
+**A8** scope boundary (only `domain/character.py`, `graph/cypher/{write/T14_character_tick,read/activation_signals}.cypher`,
+`graph/writer.py`, `orchestrator/{context_builder,activation,tick_engine}.py`, `tests/**`,
+`benchmarks/results` re-stamp, `benchmarks/results/external/ab-armB-d45*/summary.json`,
+`docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`, `world/**`, `benchmarks/harness/**`,
+`TASKS.md`, `BACKLOG.md`, `README.md` edit); **A9** determinism (`tests/e2e/test_determinism.py` +
+repo-backed determinism incl. the new props and reasons).
 
 ## Out of scope
 
-- **D45** needs, **D46** stimulus/ambient, **D47** narrator-authored plans (`TASK_CREATION` stays
-  refused), **D48** typed effects, **D49** movement realism, **D50** evaluation.
-- No LLM-visible task creation; no plan for tasks needing verbs that do not exist; no new action type;
-  no `gold`/economy change; no activation-threshold change; no provider call inside the planner.
+- **D46** stimulus loop/ambient world, **D47** narrator plans, **D48** effects/economy, **D49** movement,
+  **D50** evaluation; **D35-a** edge kinds; new agent action types; changing `DEFAULT_THRESHOLD` or any
+  existing weight; `gold`; day-clock/planner behaviour from D44; `mood`/`energy` rule changes.
 
 ## Definition of done
 
-A1–A9 hold; every agent has a deterministic 0–1 planned task per day (or a documented `free` day and
-the cap), rendered with `DZIEN n | faza=…`; tasks are created by a real `T15_create_task` write through
-the gatekeeper on the day boundary (idempotent, capped, solvable); the recorded provider pair and the
-mock re-stamp show the effect; `make audit` 0 fail; the auditor's PASS is the only thing that closes D44.
+A1–A9 hold; `social`/`purpose` evolve deterministically each tick (coalesce 0.5 default), are written
+by the extended `T14` template under the version guard with typed validation, are rendered in the AGENT
+line, and feed a live `"needs"` activation contribution that can wake a deprived agent without touching
+existing signal weights; the recorded provider pair and mock re-stamp show the effect; `make audit`
+0 fail; the auditor's PASS is the only thing that closes D45.
 
 ---
 
-## D44 acceptance and merge record (architect, Round 85)
+## Gate history index"""
+python3 - <<'PY'
+t='/Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md'
+s=open(t,encoding='utf-8').read()
+section=open('/tmp/d45_section.md',encoding='utf-8').read()
+old="---\n\n## Gate history index"
+assert s.count(old)==1
+s=s.replace(old, section, 1)
+open(t,'w',encoding='utf-8').write(s)
+print("d45 section ok")
+PY
+python3 - <<'PY'
+b='/Users/marcinnisio/Repos/socius-engine/docs/engineering/BACKLOG.md'
+s=open(b,encoding='utf-8').read()
+old="| 2 | **D45 — Needs drive behaviour** | new (follows D39); rider **D35-a** if `FEELS_ABOUT` is wanted |"
+new="| 2 | **D45 — Needs drive behaviour** (PROMOTED, active — see `TASKS.md`) | new (follows D39); rider **D35-a** parked (not taken in D45) |"
+assert s.count(old)==1; s=s.replace(old,new)
+open(b,'w',encoding='utf-8').write(s)
+PY
+cd /Users/marcinnisio/Repos/socius-engine && python3 - <<'PY'
+# archive D44 + cleanup-D44 sections into TASKS-HISTORY
+import re, os
+t='docs/engineering/TASKS.md'
+s=open(t,encoding='utf-8').read()
+start=s.index("# D44 (active) — Day clock and deterministic daily plans (autonomy roadmap #1)")
+end=s.index("## Gate history index")
+block=s[start:end]
+a='docs/engineering/archive/TASKS-HISTORY.md'
+arch=open(a,encoding='utf-8').read().rstrip('\n')
+arch += "\n\n---\n\n" + block.rstrip('\n') + "\n"
+open(a,'w',encoding='utf-8').write(arch)
+s = s[:start] + s[end:]
+s = s.replace("Full text (D44/cleanup-D44, D43/cleanup-D43, D37/cleanup-D37,", "Full text (D44/cleanup-D44, D43/cleanup-D43, D37/cleanup-D37,",1)
+s = s.replace("| D44 day clock + deterministic daily plans (autonomy roadmap #1, promotes D1) | Round 85 | accepted; merged `15a9653` — `DZIEN` line, deterministic 0–1 daily plan, `T15_create_task` write, day-boundary planner; provider pair: turns 25→32, degraded 6→1, tasks begun 2→9, completed 2→4 | archive |",
+              "| D44 day clock + deterministic daily plans (autonomy roadmap #1, promotes D1) | Round 85 | accepted; merged `15a9653` — `DZIEN` line, deterministic 0–1 daily plan, `T15_create_task` write, day-boundary planner; provider pair: turns 25→32, degraded 6→1, tasks begun 2→9, completed 2→4 | archive |",1)
+s = s.replace("| cleanup-D44 | Round 86 | accepted; merged `9231a06` — docs-only (TD-047/TD-048 candidates), benchmark-neutral | archive |",
+              "| cleanup-D44 | Round 86 | accepted; merged `9231a06` — docs-only (TD-047/TD-048 candidates), benchmark-neutral | archive |",1)
+open(t,'w',encoding='utf-8').write(s)
+# fix archive relative links
+arch=open(a,encoding='utf-8').read()
+targets=set(re.findall(r'\]\(([^)]+)\)', arch)); fixed=[]
+for tg in targets:
+    if tg.startswith(('http','#','../','mailto:')): continue
+    if os.path.exists(os.path.join('docs/engineering', tg)):
+        arch=arch.replace(']('+tg+')', '](../'+tg+')'); fixed.append(tg)
+open(a,'w',encoding='utf-8').write(arch)
+print("archived; links fixed:", fixed)
+PY
+make audit UV_CACHE_DIR=/tmp/audit-d41m-uv RUFF_CACHE_DIR=/tmp/audit-d41m-ruff MYPY_CACHE_DIR=/tmp/audit-d41m-mypy 2>&1 | grep -E "^audit:|FAIL|ERROR"
 
-**Auditor verdict.** `AUDIT_REPORT.md` Round 85 (`Gate: D44`), audited commit
-`26b67c53b7003dc1d3c95bfa03806d9fef8f476a`, branch tip `2b046b7a3628e9e4417df4e056ea43d16db6d944`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
-`Blockers: none`, `Required remediation: none`. Branch based on `e6c9f58`; clean; `contains main=yes`.
-
-**What shipped.** Day clock and deterministic daily plans (autonomy roadmap #1, promoting D1;
-decisions A1–A6):
-- **T1 day/phase + prompt line (A1)** — `domain/day_clock.py:55-83` `day_for(tick)=tick//20+1`,
-  `phase_for` (`rano` 0–4, `poludnie` 5–9, `wieczor` 10–14, `noc` 15–19), absolute `phase_window`;
-  `context_builder.py` renders `DZIEN <n> | faza=<phase>` after the `SIM` header.
-- **T2 deterministic plan (A2, A3)** — `day_clock.py:86-261` `plan_daily_task(session_seed, day,
-  agent, fixture_refs)` uses `derive_seed(session_seed, day, agent)`; archetypes `talk`/`visit`/`free`;
-  key `daily:<day>:<agent>:0`; `due_tick` = day end; cap ≥2 open planned tasks; targets validated
-  against the fixture.
-- **T3 `create_task` write path (A4)** — `graph/cypher/write/T15_create_task.cypher` MERGE-creates the
-  `:Entity:Task` (`status='open'`, `priority`, `due_tick`, `created_by`, `version`) with one
-  `ASSIGNED_TO` edge and no Event/Fact; `graph/writer.py` template + typed `_params`; not exposed to
-  the LLM; S2 `TASK_CREATION` still refused.
-- **T4/T5 day-boundary hook (A5)** — `tick_engine.py:64-65` `planner`/`planner-worker`;
-  `:192-193` invokes the planner only on `tick_id % 20 == 0` before the turn loop; `:489-586` iterates
-  `sorted(self.agents)`, skips no-plan agents, commits via the gatekeeper; replay is a no-op.
-- **Recorded provider pair (A6)** — base `ab-armB-d44-base` (`e6c9f58`) vs treatment `ab-armB-d44`
-  (`0b6ac81`), both `dirty=false`, 80/80 ticks, seed 42, `DeepSeek-V4.1-Flash`:
-
-| | turns | degraded | multi-attempt | actions | completed tasks |
-|---|---|---|---|---|---|
-| base | 25 | 6 | 7 | `BEGIN_TASK` 2, `COMPLETE_TASK` 2, `SPEAK_TO` 11, `WAIT` 9 | 2 |
-| **treatment** | **32** | **1** | 10 | `BEGIN_TASK` **9**, `COMPLETE_TASK` **4**, `SPEAK_TO` 11, `WAIT` 7 | **4** |
-
-  More turns, fewer degraded, and a real jump in task activity (the daily plan gives agents goals
-  nobody authored). Single seed, single provider — no distribution claim.
-
-Source files: `domain/day_clock.py` (new), `graph/cypher/write/T15_create_task.cypher` (new),
-`graph/writer.py`, `orchestrator/{context_builder,tick_engine}.py`. Tests: `tests/unit/test_d44_day_clock.py`
-(361), `test_d44_storage.py` (302), `test_d44_tick.py` (738), `tests/integration/test_d44_planner.py`
-(486), plus context-builder/registry updates. Gate numbers: unit/contract/e2e **`815 passed`**,
-integration/concurrency **`121 passed`** on real Neo4j 5.26, ruff/format/`mypy --strict` clean,
-`make audit` 0 fail (DOCX mtime WARN only). Mock summaries re-stamped; both arm summaries tracked.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxvql2ep-c127` (`--gate D44`), approved by
-**human** under the **standing owner delegation of 2026-12-20 (autonomy roadmap)**, bound to
-`feature/d44-day-clock@2b046b7a3628e9e4417df4e056ea43d16db6d944`;
-`merge-gate.sh --require-human-approval` -> `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `15a965354a5c894cea62b5fd8b8571bd07fe9f44`
-(`--no-ff` of `feature/d44-day-clock` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d44-day-clock^{tree}
-fe2064d37e0df24c657c93b2798824b364350f27  (merge tree == branch tree)
-fe2064d37e0df24c657c93b2798824b364350f27
-$ git diff --name-only 26b67c5 2b046b7
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `e6c9f58..15a9653`. **Post-merge CI: pending
-verification** (owner to supply).
-
-**Post-merge.** `.worktrees/d44-day-clock` removed; branch `feature/d44-day-clock` merged and deleted;
-`.worktrees/chore-d44` (branch `chore/d44`) created; **cleanup-D44 opened**. Autonomy roadmap
-continues with **D45** (needs drive behaviour) after cleanup-D44.
-
----
-
-## Gate history index
 
 Full text (D43/cleanup-D43, D37/cleanup-D37, D39/cleanup-D39, D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
 D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
@@ -312,7 +294,7 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | D43 `memory_proposals` refusals turn-fatal | Round 83 | accepted; merged `6c1faee` — drop+record invalid proposals, truthful `predicate` schema, digest-neutral drop telemetry, commit-rejection report, provider pair (base 4 degraded/18 multi → treatment 0/4) | archive |
 | cleanup-D43 | Round 84 | accepted; merged `853b878` — docs-only (TD-011 done, TD-045/TD-046 candidates), benchmark-neutral | archive |
 | D44 day clock + deterministic daily plans (autonomy roadmap #1, promotes D1) | Round 85 | accepted; merged `15a9653` — `DZIEN` line, deterministic 0–1 daily plan, `T15_create_task` write, day-boundary planner; provider pair: turns 25→32, degraded 6→1, tasks begun 2→9, completed 2→4 | this file |
-| cleanup-D44 | — | open (cleanup gate) | this file |
+| cleanup-D44 | Round 86 | accepted; merged `9231a06` — docs-only (TD-047/TD-048 candidates), benchmark-neutral | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
