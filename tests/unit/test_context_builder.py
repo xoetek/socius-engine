@@ -17,6 +17,7 @@ def _graph(n_nodes: int = 80, *, secret: bool = False) -> GraphContext:
                 "mood": 0.6,
                 "energy": 0.8,
                 "gold": 14,
+                "traits": ["lojalny", "podejrzliwy"],
                 "visibility": "PUBLIC",
                 "source": "world_init",
             },
@@ -90,6 +91,42 @@ def test_sections_and_provenance():
     assert "vis=PUBLIC" in text and "src=" in text
     line = next(x for x in text.splitlines() if x.startswith("FAKT f_000"))
     assert line.endswith("|vis=PUBLIC|src=llm|t=0|via=PUBLIC")
+
+
+def test_traits_render_after_gold_in_seed_order():
+    """D39-T1: traits appear comma-joined, in seed order, after the gold bit."""
+    built = _build(3200)
+    line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:kael"))
+    assert line == (
+        "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny,podejrzliwy"
+    )
+    assert "traits=lojalny,podejrzliwy" in line
+    again = _build(3200)
+    assert again.text == built.text and again.prompt_hash == built.prompt_hash
+
+
+def test_agent_without_traits_renders_byte_identical_to_old_line():
+    """D39-T1: absent/empty/non-sequence traits leave the AGENT line unchanged."""
+    base: dict[str, object] = {
+        "name": "Anon",
+        "role": "gosc",
+        "mood": -0.2,
+        "energy": 0.55,
+        "gold": 3,
+        "visibility": "PUBLIC",
+    }
+    old_line = "AGENT a:anon|Anon|gosc|mood=-0.20|energy=0.55|gold=3"
+    for extra in ({}, {"traits": []}, {"traits": ()}, {"traits": "lojalny,podejrzliwy"}):
+        node = GraphNode(key="anon", label="Agent", props={**base, **extra})
+        ctx = GraphContext(
+            root_key="anon", tick=1, depth=1, graph_version=0, nodes=(node,), edges=()
+        )
+        built = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="anon")
+        line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:anon"))
+        assert line == old_line
+        assert "traits=" not in line
+        again = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="anon")
+        assert again.text == built.text and again.prompt_hash == built.prompt_hash
 
 
 def test_truncation_drops_farthest_first():

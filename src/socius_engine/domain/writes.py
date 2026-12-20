@@ -36,6 +36,7 @@ WriteActionKind = Literal[
     "change_relation",
     "idle",
     "reflect",
+    "character_tick",
 ]
 
 

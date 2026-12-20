@@ -364,7 +364,8 @@ async def test_tick_engine_commits_both_agents_when_one_proposal_is_refused(seed
         ErrorCode.E_PREDICATE_NOT_ALLOWED.value in error for error in by_agent["kael"].errors
     )
     assert by_agent["barris"].degraded is False
-    assert tick_report.graph_version_after == gv_before + 1
+    # 1 committed S1 turn (barris) + 2 D39 per-tick character commits (kael, barris).
+    assert tick_report.graph_version_after == gv_before + 3
     assert await _count_edges(seeded, "kael") == 5  # only the seed beliefs remain
 
 
