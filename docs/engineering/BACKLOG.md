@@ -463,6 +463,39 @@ separate gate with its own before/after.
 
 ## D17 — A/B statistical strength (seeds, repetitions, second provider)
 
+**Post-roadmap provider check — EXECUTED 2026-12-20** (owner decision: one quick provider run after the
+prompt-affecting roadmap gates; not a gate claim). Command:
+`.venv/bin/python benchmarks/harness/ab_external.py --arm B_d37 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d37`
+on clean `main` `81bc09e` (D37 + cleanup-D37 merged; `dirty=False`; `DeepSeek-V4.1-Flash` resolved;
+S2 off; 80/80 ticks). Artefact: `benchmarks/results/external/ab-armB-d37/summary.json` (untracked on
+`main` — the architect does not commit `benchmarks/**`; trace is gitignored).
+
+| Metric | `B_d41_base` (2026-12-19) | `B_d41` (2026-12-19) | **`B_d37` (2026-12-20)** |
+|---|---|---|---|
+| ticks | 80/80 | 80/80 | 80/80 |
+| turns | 25 | 21 | 24 |
+| degraded turns | 1 | 2 | **5** |
+| multi-attempt turns | 8 | 7 | **18** (51 attempts, repair rate 0.75) |
+
+Degraded classes in `B_d37`: `E_SCHEMA_TYPE` 2 (`dialogue requires action SPEAK_TO`), `E_CYPHER_LEAK`
+1, `E_REF_UNKNOWN_NODE` 2. Rejection detail (attempt level): **`E_PREDICATE_NOT_ALLOWED
+[/memory_proposals/0/predicate]` 10**, `E_REF_UNKNOWN_NODE [/memory_proposals/0/target_id]` 4,
+`E_REF_UNKNOWN_NODE [/memory_proposals/0/evidence_event_id]` 3, `E_VERB_UNSUPPORTED [/action/verb]` 2,
+`dialogue requires action SPEAK_TO` 6, `provider stopped at max_tokens` 5, `E_CYPHER_LEAK [/rationale]` 1.
+
+**Reading (honest):** the gates work mechanically — the model now actually emits `memory_proposals`
+(D35 makes them real), `E_VERB_UNSUPPORTED` is handled in-loop (D41-T7), 12 `SPEAK_TO` commits landed
+and the world settled its debt narrative in dialogue (Barris first denies the debt, then admits it,
+offers 3 grzywien and a knife in kind; Kael refuses the knife; **no payment committed and
+`completed_tasks = 0`** — the debt stays open at tick 80). But the post-roadmap tree shows **more**
+multi-attempt turns (18/24) and degraded turns (5/24) than the D41 arms, and the dominant new class is
+**D35's `memory_proposals` refusals being turn-fatal** (17 of 51 attempts): the schema/prompt still
+advertises five predicates and free-form targets/evidence, the validator allows only `KNOWS_ABOUT` with
+in-snapshot targets (owner decision A1) and a rejected proposal currently rejects the whole turn.
+Single seed, single provider, different prompt/tree — not a regression verdict on any gate, but the
+first post-roadmap measurement, and it points at **D43** (parked below).
+
+
 **Owner decision 2026-12-19:** after the prompt-affecting roadmap gates land (D35 → D38 → D39 → D37), run **one quick provider run** as a post-implementation check with a real provider (a fresh recorded pair on a clean tree, `deepseek-flash`, 80 ticks, seed 42, resolved model id captured) — the last recorded pair (`B_d41_base`/`B_d41`) predates the D36/D35/D38/D39 prompt changes and is not comparable to the new tree. Single-seed, single-provider: not a distribution claim; multi-seed/second provider stays parked in this entry.
 
 **Idea:** X2 compares one 80-tick run per arm on a single seed with a non-deterministic remote model.
@@ -485,6 +518,22 @@ a `runs[]` array rather than one object per arm (schema change, so its own gate)
 a median across seeds when the provider is non-deterministic at temperature 0.
 
 ---
+
+## D43 — `memory_proposals` refusals are turn-fatal (post-roadmap provider observation) — parked
+
+**Evidence (post-roadmap provider run `B_d37`, 2026-12-20 @ `81bc09e`, 80 ticks, `deepseek-flash`).**
+Rejection detail: `E_PREDICATE_NOT_ALLOWED [/memory_proposals/0/predicate]` 10, `E_REF_UNKNOWN_NODE
+[/memory_proposals/0/target_id]` 4, `E_REF_UNKNOWN_NODE [/memory_proposals/0/evidence_event_id]` 3 —
+17 of 51 attempts, 18/24 multi-attempt turns, 5 degraded. D35's decision A1 (only `KNOWS_ABOUT`, target
+must be in the snapshot, `FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION` refused) is honoured by
+refusing the **whole turn** (`validators.memory_proposal_rejection` → `TurnRejected`), while the S1
+schema/hint still advertises the five predicates (`domain/actions.py:105`).
+**Options when promoted:** (a) drop invalid proposals from the turn and commit the rest (record the
+refusal without failing the turn); (b) narrow the schema literal/hint to `KNOWS_ABOUT`; (c) map the
+other predicates to real edges (D35-a). **Recommended: (a) + (b) together** (turn stays productive,
+model is told the truth). **Boundary:** `orchestrator/{gatekeepers,validators,turn}.py`,
+`domain/actions.py`, prompt hint; one recorded provider pair to show the effect (the class is
+measurable). **Not authorized.**
 
 ## D18 — Off-stage agents: activation fairness and actionable tasks
 
