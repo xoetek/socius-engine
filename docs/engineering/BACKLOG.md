@@ -67,7 +67,9 @@ Optional **D40** (below) is the parked alternative if true event sourcing is eve
 the world and acts on its own — **without predefined tasks**. The slide-truth roadmap closed the
 correctness/claims gap; this roadmap is about agency. It selects the parked items that serve that goal
 (D1, D2, D3, D4 slice, D5, D12, D13, D14, D15, D18, D21-a, D22, D36-a, D35-a, D11, D17) and adds
-three new gates (needs→drives, the `create_task` write path, the measurement suite). **One gate is
+five new gates (needs→drives, the `create_task` write path, the measurement suite, and — owner
+direction 2026-12-20 — the action-channel split: improvised acts + declarative task conditions, and
+affordances + intent resolution, `D51`/`D52` below).
 active at a time**; each feature gate is followed by its cleanup; nothing after **D43** is authorized
 until the architect promotes it into `TASKS.md`.
 
@@ -90,6 +92,34 @@ re-enter the event queue (D36-a), so talk is one-way; the world does not move on
 | 5 | **D48 — Typed world effects** | **D3**, **D18 option 3**, **D4 slice** | bounded validated effects (e.g. deliver/produce/open/use) with pre/postconditions, co-location, consequence events; `gold` mutable through a validated transfer | tasks become **completable** ("deliver the herbs" finally possible) |
 | 6 | **D49 — Movement realism** | **D5** | adjacency, travel time, arrival tick; `MOVE_TO` takes ticks; co-location/activation follow | agents *move through* the world |
 | 7 | **D50 — Living-simulation evaluation and dialogue quality** | **D13**, **D22**, **D21-a**; rider **D17** | metric suite (task completion, non-`WAIT` turns, moves, speeches, consequence chains, social-thread survival) across four arms (no plans / deterministic plans / narrator plans / + effects); dialogue brevity+variety clause; repeat-gate recalibration; recorded provider pair(s) | the claim becomes a number |
+| 8 | **D51 — Improvised acts + declarative task conditions** (owner direction 2026-12-20; not authorized) | new; builds on **D35** witnesses, **D46** stimulus, **T12** settlement guard | `IMPROVISE` action (`what` ≤ 200 chars) → an `EventKind.ACTION` event via `T17_improv_event.cypher` (actor `PARTICIPATED_IN`, `OCCURRED_AT`, co-located witnesses via the D35-T2 logic; **no Fact, no Item, no relation, no task, no belief**; cypher/vocab-scanned; counted; stimulus-loop compatible); a task `condition` (tiny closed DSL: `at(agent, loc)`, `item_at(item, loc)`, `item_owned(item, agent)`, `debt_amount(fact, 0)`, …) compiled to a read-only `T12`-style completion guard so "deliver the herbs" needs no new verb; the prompt contract hint opens the "do something no action covers" door | agents can do things the schema never enumerated (**"dance in the middle of a fight"**) and tasks become data-driven goals |
+| 9 | **D52 — Affordances + intent resolution** (owner direction 2026-12-20; not authorized) | new; needs D48 effects + D51 | per-slice affordance rendering from world data (an `Item` kind offers `TAKE`/`GIVE`, a co-located agent offers `SPEAK_TO`/`GIVE`, a task with a satisfied `condition` offers `COMPLETE_TASK`); a free-verb `intent` (`{verb, object, quantity, target}`) resolved by a deterministic, per-world synonym table onto the small typed-effect set; unmapped/unavailable → typed `E_INTENT_UNSUPPORTED`, **no write**; replay records raw intent + resolved action, never re-infers | natural language in, closed writes out — "sprzedaj nóż"/"zapłać 3 grzywny" work without a verb per idea |
+
+### Action channels — the open/closed split (owner direction, 2026-12-20)
+
+The owner wants agents to be able to do things **no predefined action covers** (the example: an agent
+decides to dance in the middle of a fight). The agreed design keeps the **write** surface closed and
+opens the **observation** channel and the **goal conditions**. Every agent "idea" is routed by the
+engine to exactly one of four channels; the model only proposes:
+
+| Channel | What changes | Who can be affected | Current examples | Validation |
+|---|---|---|---|---|
+| 1. **World state** (typed effect) | entities/edges: `LOCATED_IN`, ownership/`gold`, task status, `KNOWS.trust/affinity` | everyone per ACL | `MOVE_TO`, `GIVE`/`TAKE` (`T10`/`T11`), `BEGIN_TASK`/`COMPLETE_TASK`, `change_relation` (`T8`), `create_task` (`T15`) | closed set of static templates, snapshot validation, optimistic version guards |
+| 2. **Shared observation** (speech / improv / ambient) | an `:Event` node only + `PARTICIPATED_IN` / `OCCURRED_AT` edges | participants + co-located witnesses next tick (`ZDARZENIA`, `recent_events`, D46 stimulus queue) | `SPEAK_TO` (`T2`), **`IMPROVISE` (D51)**, ambient beat (`T16`) | bounded text, no `:Fact`, cypher/vocab scan, `EventKind` |
+| 3. **Private belief** (memory) | a `KNOWS_ABOUT` edge from that agent | only the holder (its own `PRZEKONANIA`) | `memory_proposals` → `knows_about` (D35/D43) | predicate/target/evidence validated, invalid entries dropped |
+| 4. **Internal state** (engine, not model) | agent props: `mood`, `energy`, `social`, `purpose` | nobody else — rendered only in the agent's own `AGENT` line | `character_tick` (`T14`), daily planner (`T15`) | pure deterministic functions, version-guarded |
+
+**Routing rule.** A proposal that matches a declared typed effect → channel 1 (via the action schema
+or, later, the D52 intent resolver); otherwise → channel 2 as an `IMPROVISE` event; a proposal about
+what the agent now believes → channel 3; nothing else exists. **An unmatched idea is never a write —
+at worst it is a sentence in the world's memory.** The engine models visibility + stimulus, never
+"influence": whether a witness changes its decision is the model's business next turn.
+
+**Open questions at D51 promotion:** improv cap (e.g. one per N turns per agent if narration drifts
+from goals — measure in D50 first); whether improv events wake co-located witnesses through the D46
+stimulus loop (recommended yes); event kind name (`action` vs `improv`); the exact closed condition
+DSL for tasks.
+
 
 **Why this order.** D44 gives goals without authorship; D45 makes the agent *want* them; D46 closes the
 stimulus loop so the village reacts; D47 lets the narrator author plans (sampled, so after the
