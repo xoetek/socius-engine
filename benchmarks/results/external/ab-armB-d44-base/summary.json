@@ -1,0 +1,916 @@
+{
+ "arm": "B_d44_base",
+ "commit": "e6c9f586dea6de7d906d227a4ba474a00a15ec7d",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d44_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d44-base",
+ "timestamp": "2026-12-20T10:21:13.753929+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": false,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 327.16,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 25,
+  "turn_count": 25,
+  "degraded": 6,
+  "attempts": 32,
+  "repairs": 7,
+  "repair_rate": 0.28,
+  "repair_rate_all_turns": 0.28,
+  "multi_attempt_turns": 7,
+  "multi_attempt_rate": 0.28,
+  "multi_attempt_rate_all_turns": 0.28,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 6,
+  "schema_repair_rate": 0.24,
+  "schema_repair_rate_all_turns": 0.24,
+  "turns_without_transport": 25,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 5,
+  "hoisted_key_histogram": {
+   "action.rationale": 2,
+   "dialogue": 3
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 1,
+  "repair_outcomes": {
+   "E_CYPHER_LEAK": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 4
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_TASK_ILLEGAL_TRANSITION": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 2
+   },
+   "E_TRUNCATED": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 3
+   }
+  },
+  "finish_reason": {
+   "stop": 25
+  },
+  "errors": {
+   "E_CYPHER_LEAK": 4,
+   "E_SCHEMA_TYPE": 1,
+   "E_TASK_ILLEGAL_TRANSITION": 2,
+   "E_TRUNCATED": 1,
+   "E_VERB_UNSUPPORTED": 5
+  },
+  "error_details": {
+   "E_CYPHER_LEAK [/rationale]": 4,
+   "E_VERB_UNSUPPORTED [/action/verb]": 5,
+   "Value error, dialogue requires action SPEAK_TO": 1,
+   "gatekeeper rejected the turn": 2,
+   "provider stopped at max_tokens": 1
+  },
+  "missing_fields": {
+   "/action/verb": 5,
+   "/rationale": 4
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 4,
+   "E_TASK_ILLEGAL_TRANSITION": 2
+  },
+  "turn_errors": {
+   "E_CYPHER_LEAK": 4,
+   "E_SCHEMA_TYPE": 1,
+   "E_TASK_ILLEGAL_TRANSITION": 2,
+   "E_VERB_UNSUPPORTED": 5
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 2,
+   "INTERACT_WITH": 1,
+   "SPEAK_TO": 11,
+   "WAIT": 9
+  },
+  "completed_tasks": 2,
+  "claims_completed_tasks": 2,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 2,
+    "czy": 1,
+    "gdzie": 1,
+    "kiedy": 1,
+    "podaj": 1
+   },
+   "questions": 6,
+   "answered_5": 2,
+   "answered_15": 5,
+   "answered_5_ratio": 0.3333,
+   "answered_5_wilson_95": [
+    0.0968,
+    0.7
+   ],
+   "answered_15_ratio": 0.8333,
+   "answered_15_wilson_95": [
+    0.4365,
+    0.9699
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 15,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "kiedy",
+     "dialogue": "Barris, nie graj mi tu na nosie. Twoje słowa nie zmienią faktu: masz wobec mnie dług i wiem o tym nie od wczoraj. Dziś albo oddajesz należność, albo mówisz wyra"
+    },
+    {
+     "tick": 24,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "podaj",
+     "dialogue": "Dobrze, Kael. Nie będę się z tobą szarpać na oczach całej karczmy — to uwłacza i mnie, i tobie. Powiem krótko: uznaję, że coś ci się należy, i dam ci na to słow"
+    },
+    {
+     "tick": 35,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "czy",
+     "dialogue": "Kael, słowo się rzekło i słowa dotrzymam — three grzywny masz w kieszeni, a reszta będzie na stole do ticka 50. Ale żeby nie czekać z pustymi rękami, mam propoz"
+    },
+    {
+     "tick": 71,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "gdzie",
+     "dialogue": "Kael — nóż leży tam, gdzie miał leżeć: w twoich rękach. Umowa z ticka 48 brzmiała jasno: nóż za całą należność, a ty przy świadkach kwitujesz spłatę długu w cał"
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 71,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "gdzie",
+     "dialogue": "Kael — nóż leży tam, gdzie miał leżeć: w twoich rękach. Umowa z ticka 48 brzmiała jasno: nóż za całą należność, a ty przy świadkach kwitujesz spłatę długu w cał"
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 2,
+     "n": 6,
+     "ratio": 0.3333,
+     "wilson_95": [
+      0.0968,
+      0.7
+     ]
+    },
+    "15": {
+     "count": 5,
+     "n": 6,
+     "ratio": 0.8333,
+     "wilson_95": [
+      0.4365,
+      0.9699
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 2,
+   "claims_n": 25,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 1,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [
+     {
+      "tick": 59,
+      "item": "i_noz",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": []
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 14,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "in_progress",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "kael"
+   },
+   "claims": [
+    {
+     "tick": 69,
+     "agent": "kael",
+     "degraded": true
+    },
+    {
+     "tick": 70,
+     "agent": "kael",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 133,
+  "events_dropped": 2,
+  "context_tokens_mean": 762.4,
+  "context_tokens_max": 1199,
+  "truncated_turns": 7,
+  "ttft_p50_ms": 3412,
+  "ttft_p95_ms": 5682,
+  "tick_duration_ms_mean": 2606.6,
+  "tick_duration_ms_max": 32297,
+  "degeneracy": {
+   "utterances": 11,
+   "distinct_utterances": 11,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.3636,
+   "six_gram_reuse": {
+    "positions": 548,
+    "reused_positions": 4,
+    "reused_ratio": 0.0073,
+    "max_document_frequency": 2,
+    "top": "kwituję że dług jest spłacony w"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8677,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 4,
+     "n": 11,
+     "ratio": 0.3636,
+     "wilson_95": [
+      0.1517,
+      0.6462
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 4,
+     "n": 548,
+     "ratio": 0.0073,
+     "wilson_95": [
+      0.0028,
+      0.0186
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4,
+     "six_gram_reuse": {
+      "positions": 281,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "48 brzmiała jasno nóż za całą"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8834,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 5,
+       "ratio": 0.4,
+       "wilson_95": [
+        0.1176,
+        0.7693
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 281,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0135
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3333,
+     "six_gram_reuse": {
+      "positions": 267,
+      "reused_positions": 4,
+      "reused_ratio": 0.015,
+      "max_document_frequency": 2,
+      "top": "kwituję że dług jest spłacony w"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8446,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 6,
+       "ratio": 0.3333,
+       "wilson_95": [
+        0.0968,
+        0.7
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 4,
+       "n": 267,
+       "ratio": 0.015,
+       "wilson_95": [
+        0.0058,
+        0.0379
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4,
+     "six_gram_reuse": {
+      "positions": 281,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "48 brzmiała jasno nóż za całą"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8834,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 5,
+       "ratio": 0.4,
+       "wilson_95": [
+        0.1176,
+        0.7693
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 281,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0135
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3333,
+     "six_gram_reuse": {
+      "positions": 267,
+      "reused_positions": 4,
+      "reused_ratio": 0.015,
+      "max_document_frequency": 2,
+      "top": "kwituję że dług jest spłacony w"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8446,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 6,
+       "ratio": 0.3333,
+       "wilson_95": [
+        0.0968,
+        0.7
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 4,
+       "n": 267,
+       "ratio": 0.015,
+       "wilson_95": [
+        0.0058,
+        0.0379
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 1,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.7935
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 8,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.3244
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0,
+     0.018
+    ],
+    "distinct_opener_ratio": [
+     0.1818,
+     0.3636
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 45,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, stoję przy tobie ze słowem, jak obiecałem — ale rachujmy po ludzku: do ticka 50 zostały trzy ticki, a w mieszku mam trzy grzywny. Nie wyczaruję reszty z powietrza. Nóż mam przy sobie, stal dobra, robota porządna — bierz go za sumę, która zamyka całą należność, i po sprawie. Jeśli nie chcesz noża, powiedz, gdzie mam szukać kupca, bo inaczej nie zdążę. Mów krótko: bierzesz, czy nie?",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda, Barris. Biorę nóż za całą należność — dawaj go, a ja kwituję, że dług jest spłacony w całości.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, umowa z ticka 48 stoi: nóż za całą należność. Termin mija w ticku 60, więc nie ma na co czekać — kładź nóż na stół, a ja przy świadkach kwituję, że dług jest spłacony w całości. Bez noża w moich rękach zgoda nie obowiązuje i wracam do sprawy.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris przekazuje i_noz do kael",
+   "kind": "trade"
+  },
+  {
+   "tick": 61,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 71,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, słowo się rzekło i słowa dotrzymuję — jak ty dotrzymałeś. Nóż jest w moich rękach, a umowa z ticka 48 stała jasno: nóż za całą należność. Mówię więc tu, przy świadkach, głośno i wyraźnie: dług twój wobec mnie jest spłacony w całości, co do grosza. Sprawa zamknięta raz na zawsze — i niech tak zostanie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael — nóż leży tam, gdzie miał leżeć: w twoich rękach. Umowa z ticka 48 brzmiała jasno: nóż za całą należność, a ty przy świadkach kwitujesz spłatę długu w całości. Dotrzymałem słowa. Powiedz więc tu, przy świadkach, że dług jest spłacony, i skończmy tę sprawę raz na zawsze. Nie proszę o łaskę — proszę o to, na co sam dałeś słowo.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 78,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d44-base/trace.jsonl"
+}
