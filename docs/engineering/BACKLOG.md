@@ -519,7 +519,17 @@ a median across seeds when the provider is non-deterministic at temperature 0.
 
 ---
 
-## D43 — `memory_proposals` refusals are turn-fatal (post-roadmap provider observation) — parked
+## D43 — `memory_proposals` refusals are turn-fatal (post-roadmap provider observation) — PROMOTED (active, see TASKS.md)
+
+**Status 2026-12-20: promoted into `TASKS.md` as the active gate D43** (owner decision: proceed with
+the recommended shape). Architect decisions M1–M6 in the contract: **M1** drop invalid proposals and
+commit the rest (D35-A1's whole-turn enforcement replaced; `TRUTH_FACT` stays turn-fatal), **M2** the
+JSON-schema field becomes a permissive string whose description names `KNOWS_ABOUT` as the only
+writable predicate (narrowing the enum would turn a wrong predicate into a schema error — refined
+after the `b3bc07d` survey found the `json_object` hint already says `KNOWS_ABOUT`), **M3** no extra
+predicates (D35-a), **M4** digest-neutral `dropped_proposals` counters, **M5** complete the
+commit-time `TurnRejected` report builder, **M6** a recorded provider pair as evidence. The contract
+is authoritative; the text below is provenance only.
 
 **Evidence (post-roadmap provider run `B_d37`, 2026-12-20 @ `81bc09e`, 80 ticks, `deepseek-flash`).**
 Rejection detail: `E_PREDICATE_NOT_ALLOWED [/memory_proposals/0/predicate]` 10, `E_REF_UNKNOWN_NODE

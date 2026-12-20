@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; no active gate.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **no active gate** — the slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) is the active gate. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -43,20 +43,178 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: cleanup-D37 (merged)
-Worktree: none — merged at `6605b8a` and removed
-Branch: chore/d37
+Gate: D43
+Worktree: .worktrees/d43-memory-proposals
+Branch: feature/d43-memory-proposals
 Contract root: main (this file and BACKLOG.md)
-Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
-Lifecycle: merged
-Merge commit: 6605b8a
-Closed: 2026-12-20 — cleanup-D37 accepted and merged; no active gate; slide-truth roadmap complete
-ImplementerWrite: —
-Baseline: main `6605b8a` (D37 `9ba5de9` + cleanup-D37 `6605b8a` merged; D39 `692998b` + cleanup-D39 `27da65e` merged; survey 2026-12-20 @ `a1a55e2`)
+Evidence root: .worktrees/d43-memory-proposals (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: benchmarks/results
+Baseline: main `b3bc07d` (D37 `9ba5de9` + cleanup-D37 `6605b8a` merged; post-roadmap provider check `B_d37` recorded; survey 2026-12-20 @ `b3bc07d`)
 
 
 
 
+
+
+---
+
+# D43 (active) — `memory_proposals` refusals are turn-fatal (post-roadmap provider observation)
+
+**Owner decision (2026-12-20):** promote D43 (proposed by the architect from the post-roadmap
+provider run `B_d37`; `BACKLOG.md` § D43) and proceed with the recommended shape. **Decisions
+(architect, recorded explicitly):**
+- **M1 (option a — drop, don't fail the turn).** An invalid `memory_proposals` entry is **dropped and
+  recorded**, and the rest of the decision commits normally. Drop-eligible codes:
+  `E_PREDICATE_NOT_ALLOWED` (predicate ≠ `KNOWS_ABOUT`), `E_REF_UNKNOWN_NODE` on `target_id` or
+  `evidence_event_id`, `E_UNSUPPORTED_KIND` (a kind outside `BELIEF`/`OBSERVATION`). **`TRUTH_FACT`
+  stays a whole-turn refusal** (`E_TRUTH_FACT_FORBIDDEN`) — a model attempting an objective-truth write
+  is a policy signal and must not be silently swallowed. This **replaces the enforcement half of
+  D35-A1** (which refused the whole turn); the writable set is unchanged (only `KNOWS_ABOUT`).
+- **M2 (option b — the schema tells the truth, refined after the survey).** The `json_object` hint
+  *already* says `predicate tylko "KNOWS_ABOUT"` (`turn.py:744-746`); the lie is the **JSON-schema
+  enum** at `domain/actions.py:105`, which still advertises five predicates. Narrowing that enum to
+  `Literal["KNOWS_ABOUT"]` would make a wrong predicate a *schema* error (E_SCHEMA_ENUM → whole-turn
+  rejection, worse than today). So: `MemoryProposal.predicate` becomes a **permissive non-empty
+  string** whose JSON-schema **description** names `KNOWS_ABOUT` as the only writable predicate, and
+  the writable set stays single — a wrong predicate now parses, is dropped (M1) and is counted.
+- **M3 (no extra predicates).** `FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION` are **not** mapped
+  (D35-a stays parked); `assert_fact` unchanged.
+- **M4 (telemetry, digest-neutral).** New diagnostics-only counters on `AgentTurnReport`:
+  `dropped_proposals` (int) and `dropped_proposal_reasons` (dict `code → count`), added to the nested
+  digest-exclusion set (`domain/decision.py:346-361`) exactly like the D41 fields; reuse the
+  `test_d41_decision_contract.py:524-567` digest-neutrality pattern.
+- **M5 (rider, small).** The commit-time `TurnRejected` report builder (`turn.py:1090-1114`) drops
+  `rejected_attempts`, `events_*` and `transport_cause` — fill them in like the other builders so the
+  recorded rejection is visible on the report.
+- **M6 (evidence — a recorded provider pair).** Base arm on the branch base commit and treatment arm
+  on the implementation commit, same harness/params as `B_d37` (`ab_external.py --arm … --ticks 80
+  --seed 42 --capture-rejections`, `deepseek-flash`, clean tree). Target: no turn degraded or
+  multi-attempt because of a drop-eligible `memory_proposals` code; multi-attempt turns not worse than
+  the base arm; `TRUTH_FACT` refusals (if any) still visible. Single seed, single provider — no
+  distribution claim.
+
+## Where this gate starts (read from the tree 2026-12-20, `main` @ `b3bc07d`, survey in [`SRC_SURVEY.md`](SRC_SURVEY.md))
+
+- **One shared refusal function, two callers, no drop path.** `orchestrator/validators.py:44-102`
+  `memory_proposal_rejection(proposal, ctx, *, index)` returns `(code, pointer, hint)` for:
+  `TRUTH_FACT` (`:58-63`), kind not BELIEF/OBSERVATION (`:64-69`, unreachable through the pydantic
+  model), predicate ≠ `KNOWS_ABOUT` (`:70-76`), unknown/absent `target_id` (`:77-85`),
+  missing/unknown `evidence_event_id` (`:86-101`). Callers: `SemanticValidator.validate`
+  (`validators.py:326-350`, repairable failure → an attempt is spent) and
+  `to_validated_actions` (`gatekeeper.py:96-99`, `raise TurnRejected(rejection[0])` → degraded turn).
+- **Whole-turn fatality.** `MAX_ATTEMPTS = 3` (`turn.py:59`); after three rejections the decision is
+  discarded and the report is `degraded=True, action_type="WAIT"` (`turn.py:1052-1077`); a commit-time
+  `TurnRejected` is caught at `turn.py:1088-1114` and also degrades the turn.
+- **The schema advertises five predicates.** `domain/actions.py:105` `predicate:
+  Literal["KNOWS_ABOUT","FEELS_ABOUT","OWNS","WITNESSED","AT_LOCATION"]`, handed to the provider at
+  `turn.py:817-822` (and `tick_engine.py:197`); the `json_object` hint at `turn.py:744-747` already
+  says `KNOWS_ABOUT` only.
+- **`TRUTH_FACT` at schema level** is `AgentDecision._consistency` (`decision.py:254-257`) surfaced by
+  `GrammarValidator` as `E_TRUTH_FACT_FORBIDDEN` (`validators.py:42,234-236`); >4 proposals is a schema
+  failure (`decision.py:258-259`).
+- **Measured cost (`B_d37`, 2026-12-20 @ `81bc09e`, 80 ticks, `deepseek-flash`).**
+  `E_PREDICATE_NOT_ALLOWED [/memory_proposals/0/predicate]` 10, `E_REF_UNKNOWN_NODE
+  [/memory_proposals/0/target_id]` 4, `…/evidence_event_id` 3 → 17 of 51 attempts, 18/24
+  multi-attempt turns, 5 degraded; repair outcomes: `E_PREDICATE_NOT_ALLOWED` 7 recovered / 3
+  degraded, `E_REF_UNKNOWN_NODE` 4 recovered / 2 degraded.
+- **Tests that pin whole-turn fatality and must be rewritten deliberately:**
+  `tests/integration/test_d35_memory.py:253-280,340-366` (`degraded is True`, `decision is None`, no
+  writes) and `tests/unit/test_d35_memory.py:233-256` (`to_validated_actions` raises `TurnRejected`
+  for all four invalid cases). The hint test `tests/unit/test_d35_memory.py:340-353` constrains the
+  hint text.
+- **Digest surface.** `AgentTurnReport` diagnostics `decision.py:147-174`; digest exclusion nested
+  block `decision.py:346-361`; several tests recompute digests over recorded traces
+  (`tests/unit/test_ab_external.py:72`, `test_replay_view.py:32`, `test_tick_engine.py:64`).
+
+## D43-T1. Drop, don't fail the turn (M1)
+
+- `SemanticValidator.validate` no longer fails on the drop-eligible memory codes (predicate, target,
+  evidence, kind) — those checks stay in `memory_proposal_rejection` for the mapping stage (and for
+  `TRUTH_FACT`, which keeps failing the turn at schema level).
+- `gatekeeper.to_validated_actions` maps only valid proposals to `knows_about` and **drops** the
+  invalid ones, recording `(index, code)` for telemetry; it no longer raises `TurnRejected` for a
+  drop-eligible code. `TRUTH_FACT` refusal stays where it is.
+- Tests: a decision with a valid action + an invalid proposal (`FEELS_ABOUT`, unknown target, unknown
+  evidence) **commits the action**, writes no `KNOWS_ABOUT` for the bad entry, and reports
+  `degraded=False`; two proposals (one valid, one invalid) → the valid one writes and the invalid one
+  is dropped; `TRUTH_FACT` still refuses the turn (`E_TRUTH_FACT_FORBIDDEN`); the D35 integration tests
+  `:253-280,340-366` are rewritten to the new contract (not deleted).
+
+## D43-T2. The schema tells the truth (M2)
+
+- `domain/actions.py:105`: `predicate: NonEmpty` (permissive) with `Field(description=…)` naming
+  `KNOWS_ABOUT` as the only writable predicate; the JSON-schema output is asserted in a test (no
+  five-value enum, the description present). `turn.py:744-747` hint stays as it is (it already says
+  `KNOWS_ABOUT` only) — a test pins both.
+- `memory_proposal_rejection` keeps the predicate check (now reachable for any non-`KNOWS_ABOUT`
+  string) and its typed code `E_PREDICATE_NOT_ALLOWED`.
+- Tests: `MemoryProposal(predicate="FEELS_ABOUT")` and `predicate="WHATEVER"` both parse; the
+  decision is accepted with the proposal dropped (T1); the schema handed to the model has no enum of
+  five predicates and carries the `KNOWS_ABOUT`-only description.
+
+## D43-T3. Telemetry counters (M4)
+
+- `AgentTurnReport` gains `dropped_proposals: int = Field(0, ge=0)` and
+  `dropped_proposal_reasons: dict[str, int] = Field(default_factory=dict)`; both added to the nested
+  digest-exclusion set (`decision.py:346-361`); every report builder (`turn.py:846-857,877-888,
+  1052-1077,1090-1114,1126-1145`) passes them.
+- Tests: a turn with one dropped proposal reports `dropped_proposals=1` and
+  `dropped_proposal_reasons={"E_PREDICATE_NOT_ALLOWED": 1}`; the digest is unchanged by the counters
+  (D41 template `test_d41_decision_contract.py:524-567`); recorded-trace digest tests stay green.
+
+## D43-T4. Commit-time rejection report completeness (M5)
+
+- `turn.py:1090-1114`: the `TurnRejected`-at-commit report builder fills `rejected_attempts`,
+  `events_kept`/`events_dropped`, `transport_cause` (like the other builders); one test pins that a
+  commit-time refusal is visible on the report.
+
+## D43-T5. Recorded provider pair (M6)
+
+- Base arm on the branch base commit and treatment arm on the implementation commit, clean
+  (`dirty=false`), same command shape as `B_d37` (80 ticks, seed 42, `deepseek-flash`,
+  `--capture-rejections`); commit both `summary.json` files under
+  `benchmarks/results/external/ab-armB-d43-base/` and `…/ab-armB-d43/` (traces stay gitignored).
+- Report in `AUDIT_ANSWERS.md`: base vs treatment turns/degraded/multi-attempt, rejection-detail
+  counts for the drop-eligible codes (base: 17 of 51 attempts), `TRUTH_FACT` count, and the honest
+  single-seed/single-provider caveat. Target: **zero degraded turns and zero multi-attempt turns
+  caused by a drop-eligible memory code** in the treatment; multi-attempt turns not worse than base.
+
+## D43-T6. No regression and scope boundary
+
+- `ruff check .`, `ruff format --check .`, `mypy --strict src/socius_engine/{domain,graph,orchestrator,inference}`
+  clean; unit/contract/e2e green (currently `671 passed`); integration/concurrency green against real
+  Neo4j 5.26 (112+); `make audit` 0 fail; mock summaries re-stamped only if prompt/schema content
+  moved (state which).
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` must answer **A1–A9**: **A1** T1 drop semantics (valid action
+commits, invalid proposal dropped, no write for it, `degraded=False`), **A2** T1 `TRUTH_FACT` still
+turn-fatal, **A3** T2 schema permissive + description / hint pinned, **A4** T3 telemetry counters +
+digest neutrality + report builders, **A5** T4 commit-time report completeness, **A6** T5 provider
+pair (numbers + caveat), **A7** no regression (lint/format/mypy, unit/contract/e2e,
+integration/concurrency, `make audit`), **A8** scope boundary (only
+`orchestrator/{validators,gatekeeper,turn}.py`, `domain/{actions,decision}.py`,
+`benchmarks/results/external/ab-armB-d43*/summary.json`, `tests/**`, `docs/engineering/AUDIT_ANSWERS.md`;
+no `automation/**`, `world/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md` edit),
+**A9** determinism (`tests/e2e/test_determinism.py` + recorded-trace digest tests green).
+
+## Out of scope
+
+- Mapping the four non-writable predicates to real edges (D35-a); `assert_fact`; S2 proposal paths
+  (S2 passes explicit actions and never hits the memory mapping); the `MAX_ATTEMPTS`/budget policy;
+  `dialogue requires action SPEAK_TO` schema class (measured 6× in `B_d37` — separate, not this gate);
+  `max_tokens` truncations; activation/character/relations/CLI changes.
+- No prompt rewrite beyond the schema description; no new action type; no digest-affecting field.
+
+## Definition of done
+
+A1–A9 hold; an invalid `memory_proposals` entry is dropped and counted, never a turn failure, while
+`TRUTH_FACT` still fails the turn; the schema and hint both name `KNOWS_ABOUT` as the only writable
+predicate; the counters are digest-neutral and visible on the report; the commit-time rejection report
+is complete; the recorded provider pair shows the drop-eligible classes no longer degrading turns;
+`make audit` 0 fail; the auditor's PASS is the only thing that closes D43.
 
 ---
 
@@ -110,6 +268,7 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D39 | Round 80 | accepted; merged `27da65e` — docs-only (TD-041/TD-042 candidates; TD-005/TD-035 refreshed), benchmark-neutral | archive |
 | D37 product-CLI parity, batching, gen-world, bench honesty, D25 label, query parity | Round 81 | accepted; merged `9ba5de9` — `--batch-size` wired, `scale` scenario, loadable `gen-world`, computed `consistency_ok`, D25 generator label fixed (unit suite fully green), CLI smoke tests, no inline Cypher in repository/writer | archive |
 | cleanup-D37 | Round 82 | accepted; merged `6605b8a` — docs-only (TD-043/TD-044 candidates; TD-017 done), benchmark-neutral | archive |
+| D43 `memory_proposals` refusals turn-fatal | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
