@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d46
 Branch: chore/d46
 Branch base: 2c5c10f (D46 merge f992262 + merge record 78157e2 + current main)
-Cleanup commit: PENDING
+Cleanup commit: 4e3b11e038a37e5874ebdf316f6d138c245165c6
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -163,7 +163,7 @@ so integration/concurrency were not re-run; the Round-89 feature audit already r
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`2c5c10f`; branch `chore/d46`),
-cleanup commit `PENDING`.
+cleanup commit `4e3b11e038a37e5874ebdf316f6d138c245165c6`.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-050,
 TD-051 and TD-052 are recorded as `candidate`; TD-005/TD-034/TD-035/TD-036/TD-040/TD-043/TD-047/
 TD-048 line references were refreshed; all other TD statuses are unchanged. No waiver or re-stamp
