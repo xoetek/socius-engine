@@ -6621,3 +6621,383 @@ verification** (owner to supply).
 drive behaviour) promoted below.
 
 ---
+
+---
+
+# D45 (active) — Needs drive behaviour (autonomy roadmap #2)
+
+**Owner decision (2026-12-20):** autonomy roadmap #2 (`BACKLOG.md` § "Autonomy roadmap"), under the
+standing delegation. **Decisions (architect, recorded explicitly):**
+- **N1 needs model (exact).** Two new needs on the Agent node, both satisfaction ∈ `[0, 1]`, missing
+  value defaults to **0.5**: `social` and `purpose`. Per tick, per agent (pure function, same shape as
+  D39 `character_tick`):
+  - `social' = clamp01(social − 0.03 + 0.20 · [agent participated in a committed SPEAK_TO this tick, as
+    speaker or named target — at most once per tick])`;
+  - `purpose' = clamp01(purpose − 0.02 + 0.30 · [agent committed COMPLETE_TASK this tick] + 0.15 ·
+    [agent committed BEGIN_TASK this tick])`;
+  - `energy` and `mood` keep the D39 rules unchanged; everything rounded to 4 dp.
+- **N2 storage.** Extend `graph/cypher/write/T14_character_tick.cypher` to write `a.social = $social`
+  and `a.purpose = $purpose` alongside mood/energy/mood_delta (missing values `coalesce(..., 0.5)`); the
+  `_params` hook validates both as finite numbers in `[0, 1]` with a typed `TurnRejected`. One
+  character action per agent per tick — no new template, no new action kind.
+- **N3 rendering.** `ContextBuilder._agent_line` appends `social=<v>|purpose=<v>` (2 dp, fixed order,
+  only when the prop is present) after the existing `mood`/`energy`/`gold`/`traits` fields; a slice
+  without the props renders exactly as before.
+- **N4 activation.** `graph/cypher/read/activation_signals.cypher` returns
+  `coalesce(a.social, 0.5) AS social, coalesce(a.purpose, 0.5) AS purpose`; `AgentSignals` gains
+  `social`/`purpose` (default 0.5); `ActivationScheduler._score` adds
+  `need_pressure = clamp01(max((0.3 − social)/0.3, (0.3 − purpose)/0.3, 0))`, contribution
+  `NEED_WEIGHT (1.0) × need_pressure`, reason `"needs"` when that contribution ≥ **0.1** (the mood
+  gate style). All existing weights, gates and `DEFAULT_THRESHOLD = 1.0` stay unchanged — a fully
+  deprived need (0.0) reaches the threshold alone; partial deficits combine with recency/other signals.
+- **N5 determinism.** No RNG, no wall clock; repo-backed determinism test updated to include the new
+  props and activation reasons; digest unchanged.
+- **N6 evidence.** Prompt content changes (`social=`/`purpose=` in the AGENT line) → mock summaries
+  re-stamped (`dirty=False`, diff shown) **and a fresh recorded provider pair** (base = branch base
+  commit, treatment = implementation commit, 80 ticks, seed 42, `deepseek-flash`, clean tree) with the
+  single-seed caveat: report turns, degraded, multi-attempt, non-`WAIT` turns, `"needs"` reasons.
+- **N7 `D35-a` stays parked** (no `FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION` edge work here).
+
+## Where this gate starts (read from the tree 2026-12-20, `main` @ `9231a06`)
+
+- D39 character model: `domain/character.py:30-60` `character_tick(mood, energy, *, was_active,
+  spoke_target_of_agent, completed_task_by_agent) -> (mood', energy', mood_delta)`; constants above it
+  (`_ACTIVE_ENERGY_DECAY = 0.02`, `_RESTING_ENERGY_GAIN = 0.04`, `_MOOD_DRIFT = 0.05`,
+  `_EVENT_MOOD_BONUS = 0.15`, clamps, `_round4`).
+- Storage: `graph/cypher/write/T14_character_tick.cypher:1-11` (version-guarded, `a.mood`, `a.energy`,
+  `a.mood_delta`, `a.updated_tick`), `graph/writer.py` `_params` validation for `character_tick`,
+  `orchestrator/tick_engine.py` per-tick character commit (`char`/`char-worker`, all agents, replay
+  idempotent).
+- Rendering: `orchestrator/context_builder.py` `_agent_line` (mood/energy/gold/traits, D39);
+  allowlist/budget tests in `tests/unit/test_context_builder.py`.
+- Activation: `graph/cypher/read/activation_signals.cypher` (`mood_delta`, `task_due_in`,
+  `co_located`, think clock), `orchestrator/activation.py:22-28` `SIGNAL_WEIGHTS`
+  (`mood_delta: 1.0`), `:197-234` `_score`, `:38` `AgentSignals`; `tick_engine.py` `_signals` mapping.
+- D44 added `domain/day_clock.py` and the day-boundary planner — D45 does not change them.
+- Tests to respect: `tests/unit/test_d39_character.py`, `test_d39_tick.py`, `test_d39_storage.py`,
+  `tests/integration/test_d39_character.py`, `tests/unit/test_activation_signals.py`,
+  `tests/unit/test_activation.py`, `tests/e2e/test_determinism.py`.
+
+## D45-T1. Needs in the pure character model (N1)
+
+- Extend (or add beside) `character_tick` to take `social`/`purpose` and the tick's action facts
+  (`spoke_involved`, `began_task`, `completed_task`) and return `(mood', energy', mood_delta,
+  social', purpose')`; keep the D39 arguments/outputs intact for existing callers/tests (add a new
+  function or defaulted params — state which).
+- Unit tests: decay per tick; +0.20 on `SPEAK_TO` participation (once per tick when both speaker and
+  target); +0.30 `COMPLETE_TASK` / +0.15 `BEGIN_TASK`; clamps at 0/1; 4-dp rounding; energy/mood
+  unchanged from D39.
+
+## D45-T2. Storage through T14 (N2)
+
+- `T14_character_tick.cypher` writes `a.social`/`a.purpose` (coalesce 0.5 when absent), same
+  expected-version guard; `writer.py` `_params` validates both in `[0, 1]` (missing/None →
+  `E_SCHEMA_MISSING_FIELD`, bad/non-finite/out-of-range → `E_SCHEMA_TYPE`, typed `TurnRejected`).
+- Tests: unit validation cases; integration: one character turn writes the new props and bumps
+  `version`; a slice/agent without the props defaults to 0.5; replay writes nothing.
+
+## D45-T3. Needs rendered in the AGENT line (N3)
+
+- `_agent_line` appends `social=<v>|purpose=<v>` (2 dp) when present, after `traits=`; absent → old
+  line byte-identical; determinism/byte-identical re-render.
+- Tests: D39/D44 context-builder fixtures updated for the new fields; a slice without props renders
+  the old line; the S1 budget truncation test re-checked (core line grew).
+
+## D45-T4. Needs drive activation (N4)
+
+- `activation_signals.cypher` returns `social`/`purpose`; `AgentSignals`/`tick_engine._signals` map
+  them; `_score` adds the `need_pressure` contribution and the `"needs"` reason; existing weights,
+  gates and threshold untouched.
+- Tests (`tests/unit/test_activation_signals.py` + new): satisfied needs contribute 0 (no `"needs"`
+  reason); a deficit ≥ threshold on one need wakes the agent alone; partial deficits combine (e.g.
+  need + recency); the `"needs"` reason appears; `activation_signals` integration read returns real
+  values from the graph; existing mood/task_due/co-location tests stay green.
+
+## D45-T5. Regression, re-stamp and recorded provider pair (N6)
+
+- ruff/format/`mypy --strict` clean; unit/contract/e2e green (`815 passed` before this gate);
+  integration/concurrency green against real Neo4j 5.26 (121+); `make audit` 0 fail; mock summaries
+  re-stamped at the implementation commit (`dirty=False`, diff shown — the AGENT line grew); repo-backed
+  determinism test green.
+- **Recorded provider pair**: `ab-armB-d45-base` (branch base `9231a06`) and `ab-armB-d45`
+  (implementation commit), 80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, both
+  `dirty=false`; report turns / degraded / multi-attempt / non-`WAIT` turns / actions / completions vs
+  the base arm and the `B_d44` reference, with the single-seed caveat.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A9**: **A1** T1 needs model rules/clamps/rounding +
+energy/mood unchanged; **A2** T2 `T14` extension + `_params` typed validation + integration write;
+**A3** T3 rendered `social=`/`purpose=` (present/absent, deterministic, budget test updated);
+**A4** T4 activation signal + `need_pressure` scoring + `"needs"` reason + unchanged existing weights;
+**A5** N7 (`D35-a` untouched) and no new template/kind; **A6** provider pair numbers + caveat;
+**A7** no regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit`);
+**A8** scope boundary (only `domain/character.py`, `graph/cypher/{write/T14_character_tick,read/activation_signals}.cypher`,
+`graph/writer.py`, `orchestrator/{context_builder,activation,tick_engine}.py`, `tests/**`,
+`benchmarks/results` re-stamp, `benchmarks/results/external/ab-armB-d45*/summary.json`,
+`docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`, `world/**`, `benchmarks/harness/**`,
+`TASKS.md`, `BACKLOG.md`, `README.md` edit); **A9** determinism (`tests/e2e/test_determinism.py` +
+repo-backed determinism incl. the new props and reasons).
+
+## Out of scope
+
+- **D46** stimulus loop/ambient world, **D47** narrator plans, **D48** effects/economy, **D49** movement,
+  **D50** evaluation; **D35-a** edge kinds; new agent action types; changing `DEFAULT_THRESHOLD` or any
+  existing weight; `gold`; day-clock/planner behaviour from D44; `mood`/`energy` rule changes.
+
+## Definition of done
+
+A1–A9 hold; `social`/`purpose` evolve deterministically each tick (coalesce 0.5 default), are written
+by the extended `T14` template under the version guard with typed validation, are rendered in the AGENT
+line, and feed a live `"needs"` activation contribution that can wake a deprived agent without touching
+existing signal weights; the recorded provider pair and mock re-stamp show the effect; `make audit`
+0 fail; the auditor's PASS is the only thing that closes D45.
+
+---
+
+---
+
+## D45 acceptance and merge record (architect, Round 87)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 87 (`Gate: D45`), audited commit
+`08ff89287befdce6637d2a95e0a0a1970badf6a2`, branch tip `dc5aa0135ca131c30da61a05323f799b4c9bef2b`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`. Branch based on `982708b`; clean; `contains main=yes`.
+
+**What shipped.** Needs drive behaviour (autonomy roadmap #2; decisions N1–N7):
+- **T1 needs model (N1)** — `domain/character.py` extended: `social`/`purpose` ∈ `[0,1]` (default 0.5),
+  `social' = clamp01(social − 0.03 + 0.20·[SPEAK_TO participation once])`,
+  `purpose' = clamp01(purpose − 0.02 + 0.30·[COMPLETE_TASK] + 0.15·[BEGIN_TASK])`; D39 mood/energy rules
+  unchanged; 4-dp rounding; pure, no RNG.
+- **T2 storage (N2)** — `graph/cypher/write/T14_character_tick.cypher` writes `a.social`/`a.purpose`
+  (coalesce 0.5) alongside mood/energy/mood_delta; `graph/writer.py` `_params` validates both ∈ `[0,1]`
+  with typed `TurnRejected`; one character action per agent per tick, no new template/kind.
+- **T3 rendering (N3)** — `orchestrator/context_builder.py` `_agent_line` appends
+  `social=<v>|purpose=<v>` (2 dp) when present; absent → old line byte-identical.
+- **T4 activation (N4)** — `activation_signals.cypher` returns social/purpose; `orchestrator/activation.py`
+  adds `need_pressure = clamp01(max((0.3−social)/0.3, (0.3−purpose)/0.3, 0))`, weight 1.0, reason
+  `"needs"` when contribution ≥ 0.1; existing weights/gates/threshold untouched.
+- **T5 evidence (N6)** — mock summaries re-stamped and a recorded provider pair:
+  base `ab-armB-d45-base` (`9231a06`) vs treatment `ab-armB-d45` (`d9ef0c8`), both `dirty=false`,
+  80/80 ticks, seed 42, `DeepSeek-V4.1-Flash`:
+
+| | turns | degraded | multi-attempt | attempts | `SPEAK_TO` | `BEGIN_TASK` | `COMPLETE_TASK` | `WAIT` |
+|---|---|---|---|---|---|---|---|---|
+| base | 26 | 1 | 4 | 30 | 11 | 6 | 3 | 5 |
+| **D45** | 28 | **0** | 4 | 32 | **13** | 5 | 2 | 7 |
+
+  Honest read: more turns, more speech, zero degraded, multi-attempt unchanged — task completions did
+  **not** rise (3→2); single seed, single provider, no distribution claim.
+
+**N7** `D35-a` untouched. Gate numbers: unit/contract/e2e **`876 passed`**, integration/concurrency
+**`127 passed`** on real Neo4j 5.26, ruff/format/`mypy --strict` clean, `make audit` `0 fail`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxvucayf-10cf` (`--gate D45`), approved by
+**human** under the **standing owner delegation of 2026-12-20 (autonomy roadmap)**, bound to
+`feature/d45-needs@dc5aa0135ca131c30da61a05323f799b4c9bef2b`;
+`merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `742cd2f17d6f1b0e91d0e48bc848cd52b67e397e`
+(`--no-ff` of `feature/d45-needs` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d45-needs^{tree}
+bcbef31ba0b4fe77151486a7ebfa661b393cc076  (merge tree == branch tree)
+bcbef31ba0b4fe77151486a7ebfa661b393cc076
+$ git diff --name-only 08ff892 dc5aa01
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `982708b..742cd2f`. **Post-merge CI: BLOCKED on GitHub
+Actions billing** — since 2026-12-19T23:30:55Z every run fails with 0 executed steps and the
+annotation *"The job was not started because recent account payments have failed or your spending
+limit needs to be increased"*; owner action needed; local clean-clone re-run of every CI job is green.
+
+**Post-merge.** `.worktrees/d45-needs` removed; branch `feature/d45-needs` merged and deleted;
+`.worktrees/chore-d45` (branch `chore/d45`) created; **cleanup-D45 opened**. Autonomy roadmap
+continues with **D46** (stimulus loop + ambient world) after cleanup-D45. Housekeeping note: the
+D45-opening commit `6bfe748` had corrupted `TASKS.md` (a heredoc leaked Python into the gate-history
+area and dropped the index); repaired here by restoring the index from `9231a06` and cutting the junk.
+
+---
+
+## cleanup-D45 acceptance and merge record (architect, cleanup Round 88)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 88 (`Gate: cleanup-D45`), audited commit
+`bb2c5f91059a80c93843ee5161fb51fb1c59395d`, branch tip `8f60ab87d427fbb5d07f1d55a7ea8253d15ecf4e`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Benchmark: neutral — no re-stamp`, `Blockers: none`, `Required remediation: none`. Branch based at
+`7e4f8a3`; clean; `contains main=yes`.
+
+**Cleanup scope.** Docs-only: `TECH_DEBT.md` (+**TD-049** unnamed literals in the D45 need-pressure
+scoring at `activation.py:231-239`; TD-005/TD-034/TD-035/TD-041/TD-047/TD-048 refreshed for D45's
+shifted lines) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), plus
+`AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`,
+`Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change; no cleanup deletion or
+refactor. Auditor independently reproduced: ruff/format clean, `mypy --strict` 50 files,
+unit/contract/e2e `876 passed`, integration/concurrency `127 passed` on real Neo4j 5.26,
+`make audit` `0 fail`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxvuhwp3-94d2` (`--gate cleanup-D45`),
+approved by **human** under the **standing owner delegation of 2026-12-20 (autonomy roadmap)**, bound
+to `chore/d45@8f60ab87d427fbb5d07f1d55a7ea8253d15ecf4e`;
+`merge-gate.sh --require-human-approval chore/d45` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `4c81fdf7993d3467fcdc6d0f29082de06d33910d`
+(`--no-ff` of `chore/d45` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d45^{tree}
+35bda465be146b3fc0770ee9d54bf830a7162bc1  (merge tree == branch tree)
+35bda465be146b3fc0770ee9d54bf830a7162bc1
+$ git diff --name-only bb2c5f9 8f60ab8
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `7e4f8a3..4c81fdf`. **Post-merge CI: BLOCKED on GitHub
+Actions billing** (owner action needed; local clean-clone re-run of every CI job is green).
+
+**Post-merge.** `.worktrees/chore-d45` removed; branch `chore/d45` merged and deleted. **D46**
+(stimulus loop + ambient world) promoted below.
+
+---
+
+# D46 (active) — Stimulus loop and ambient world (autonomy roadmap #3)
+
+**Owner decision (2026-12-20):** autonomy roadmap #3, under the standing delegation; promotes **D36-a**
+(committed `SPEAK_TO` stimulates the target and witnesses) and the deterministic half of **D14**
+(ambient world beats). **Decisions (architect, recorded explicitly):**
+- **S1 committed speech stimulates (D36-a).** When a `speak` turn commits at tick *N*, the engine
+  enqueues **one stimulus** `ObservationEvent` for tick *N+1* with `actor_id = speaker`,
+  `target_ids = (named listener(s), witnesses)` read from the committed Event's `PARTICIPATED_IN`
+  edges (new static read `graph/cypher/read/event_participants.cypher`), `payload = {"summary":
+  dialogue[:200]}`, and a deterministic `event_id` from `derive_seed(session_seed, tick,
+  "stimulus:" + event_key)`. A failed participant read falls back to the named target and records the
+  error — it never aborts the tick. No stimulus from non-`speak` actions; re-running the tick does not
+  enqueue a duplicate.
+- **S2 ambient beats (D14, deterministic half).** `WorldFixture` gains an optional `ambient_beats:
+  list[AmbientBeat]` (text ≤ 120 chars + a `location` key present in the fixture; default `[]`);
+  `world/demo_v1.json` gains 4–6 short non-agent Polish beats. `EventKind` gains `AMBIENT =
+  "ambient"` (and the `EventSeed` literal). Cadence: one beat every `ticks_per_day // 4` = **5** ticks
+  (`tick % 5 == 2`), chosen deterministically by `derive_seed(session_seed, tick, "ambient")`.
+  Committed through the gatekeeper (`world`/`world-worker`) by a new static template
+  `graph/cypher/write/T16_ambient_beat.cypher` (key `ambient:<tick>`, `kind='ambient'`,
+  `visibility='PUBLIC'`, `summary`, `source='world'`, `OCCURRED_AT` → the beat's location, **no**
+  `PARTICIPATED_IN`, **no** actor from the agent roster, **no** Event-queue stimulus, **no** wake).
+  Replay-idempotent (key); an empty `ambient_beats` list emits nothing.
+- **S3 ambient visibility and rendering.** The Event gate in `ego_vis_d{1,2,3}.cypher` admits a
+  `kind='ambient'` Event reached via `OCCURRED_AT` from a location the agent is currently at (the
+  participant/perceiver rule for dialogue Events is unchanged). `context_builder._event_lines` renders
+  an ambient Event without an actor as `ZDARZ t=<tick> swiat: "<summary>"` (deterministic order
+  unchanged). Ambient Events do not stimulate and do not change activation.
+- **S4 tests and evidence.** S1: target + witnesses activated the next tick with an `"event"` reason,
+  the summary reaches the target's prompt `ZDARZENIA`, a non-participant is not stimulated, replay
+  enqueues once, non-`speak` actions enqueue nothing. S2: cadence, deterministic pick, location-scoped
+  visibility, no wake, no `PARTICIPATED_IN`, replay no-op, empty list → nothing. Mock re-stamp and a
+  fresh recorded provider pair (base = branch base commit, treatment = implementation commit) —
+  prompt-affecting — with the single-seed caveat.
+- **S5 not taken:** narrator-authored ambient beats (sampled; D47/D12 territory), the optional D18
+  option 2 social pull (needs already cover social drive), `D35-a`.
+
+## Where this gate starts (read from the tree 2026-12-20, `main` @ `4c81fdf`)
+
+- Committed speech today writes `T2_speak.cypher` (Event + `PARTICIPATED_IN` `actor`/`listener`/
+  `witness` from D35-T2, `OCCURRED_AT` → location) and the dispatch `SPEAK` command, but nothing
+  re-enters the event queue: `tick_engine.py` ingests only adapter rows (`drain_external_events`);
+  `_signals` event_agents comes from frozen queue events only (`activation.py` `event_agents`).
+- D36-T6 plumbing: `tick_engine` builds `ObservationEvent(kind="SYSTEM", source="adapter", …)` rows
+  (summary → `payload`, `target_ids`, `location_id`) and `TurnRunner.prepare` merges this tick's
+  observations for `actor or target` into the prompt `ZDARZENIA`; `context_builder._event_lines`
+  renders `ZDARZ t=… actor->target: "summary"`.
+- D35-T2 witness edges: `T2_speak.cypher:24-37` records co-located `witness` `PARTICIPATED_IN` edges;
+  no reader returns an Event's participants today.
+- Event vocabulary is closed: `domain/enums.py:105-112` `EventKind` (7 values), `EventSeed.kind`
+  literal in `domain/ontology.py:191-193`; `WorldFixture` is `extra="forbid"` (`ontology.py`), so the
+  fixture field must be declared in the schema.
+- Event gate in `ego_vis_d{1,2,3}.cypher` is participants/perceivers only (D35-T2 tightening);
+  `Location` hop-2 list includes `OCCURRED_AT` (`domain/predicates.py:58`).
+- `context_builder._event_lines` expects `actor_key`/`target_key`; an ambient Event has neither.
+- Existing tests to respect: `tests/unit/test_queries.py` (registry: 14 checks, `T13`/`T14`/`T15`
+  present), `tests/unit/test_context_builder.py`, `tests/unit/test_event_queue.py`,
+  `tests/unit/test_d36_tick.py`, `tests/integration/test_d35_witness.py`, `tests/e2e/test_determinism.py`.
+
+## D46-T1. Committed `SPEAK_TO` re-enters the queue (S1)
+
+- After the turn loop (before `writer.seal_tick`), for each committed `speak` command of the tick,
+  read the Event's participants (new `read/event_participants.cypher`: listener(s) + witnesses,
+  excluding the speaker) and ingest one stimulus row for the **next** tick with the deterministic
+  `event_id`, `actor_id = speaker`, `target_ids`, `payload={"summary": dialogue[:200]}`; fall back to
+  the named target on read failure and record `signal_errors`-style diagnostics (never abort).
+- Tests: unit (stimulus built with the right targets/id/summary; non-speak → none; read failure →
+  named-target fallback + recorded error; replay of the same tick → one stimulus) and integration
+  (real Neo4j: witness edges are read, the target wakes next tick with reason `"event"`, prompt shows
+  the summary, an unrelated agent is not stimulated).
+
+## D46-T2. Ambient beats: fixture, event kind, template, cadence (S2)
+
+- `domain/ontology.py` `AmbientBeat` + `WorldFixture.ambient_beats` (default `[]`) + `EventSeed` literal;
+  `domain/enums.py` `EventKind.AMBIENT`; `world/demo_v1.json` 4–6 beats (text + existing location).
+- `graph/cypher/write/T16_ambient_beat.cypher` + `TEMPLATE_BY_KIND["ambient_beat"]` + `_params`
+  validation (typed `TurnRejected`; key `ambient:<tick>`, no `PARTICIPATED_IN`, no actor);
+  `WriteActionKind` literal; engine commit on `tick % 5 == 2` through the gatekeeper
+  (`world`/`world-worker`), deterministic pick by `derive_seed`, replay-idempotent.
+- Tests: cadence ticks only; deterministic pick; empty list → nothing; replay writes no duplicate;
+  no wake (activation plan unchanged); integration: Event stored with `kind='ambient'`, `OCCURRED_AT`
+  at the beat's location, zero `PARTICIPATED_IN`.
+
+## D46-T3. Ambient visibility and rendering (S3)
+
+- `ego_vis_d{1,2,3}.cypher` Event gate admits `kind='ambient'` reached via `OCCURRED_AT` from the
+  agent's current location; dialogue Events keep the participants/perceivers rule.
+- `_event_lines` renders ambient Events as `ZDARZ t=<tick> swiat: "<summary>"`; ordering deterministic.
+- Tests: an agent at the beat's location sees it in its prompt (`ZDARZ … swiat:`), an agent elsewhere
+  does not; ambient never appears as `PRAWDA`/`PRZEKONANIA`/`KRAW`; determinism/byte-identical render.
+
+## D46-T4. Regression, re-stamp and recorded provider pair (S4)
+
+- ruff/format/`mypy --strict` clean; unit/contract/e2e green (`876 passed` before this gate);
+  integration/concurrency green against real Neo4j 5.26 (127+); `make audit` 0 fail; mock summaries
+  re-stamped (`dirty=False`, diff shown).
+- **Recorded provider pair**: `ab-armB-d46-base` (branch base `4c81fdf`) and `ab-armB-d46`
+  (implementation commit), 80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, both
+  `dirty=false`; report turns / degraded / multi-attempt / `SPEAK_TO` / replies within 1–2 ticks /
+  ambient events per run, with the single-seed caveat.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A9**: **A1** T1 stimulus construction (participants
+read, deterministic id, summary, non-speak none, replay once, fallback on read error); **A2** T1
+integration (target/witness woken next tick with `"event"`, prompt summary, non-participant
+unaffected); **A3** T2 ambient fixture/enum/template/cadence (typed validation, no `PARTICIPATED_IN`,
+no actor, replay-idempotent, empty list); **A4** T3 visibility (same-location sees, elsewhere does
+not) and rendering `ZDARZ … swiat:`; **A5** S5 boundaries (no narrator-authored beats, no social pull,
+`D35-a` untouched, activation weights unchanged); **A6** provider pair numbers + caveat; **A7** no
+regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit`); **A8** scope
+boundary (only `domain/{enums,ontology,writes,errors?}.py`, `orchestrator/{context_builder,tick_engine,
+activation?}.py`, `graph/{writer,queries,repository?}.py`, `graph/cypher/read/{event_participants,
+ego_vis_d1,ego_vis_d2,ego_vis_d3}.cypher`, `graph/cypher/write/T16_ambient_beat.cypher`,
+`world/demo_v1.json` (beats only), `tests/**`, `benchmarks/results` re-stamp,
+`benchmarks/results/external/ab-armB-d46*/summary.json`, `docs/engineering/AUDIT_ANSWERS.md`; no
+`automation/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md` edit); **A9**
+determinism (`tests/e2e/test_determinism.py` + repo-backed determinism incl. stimulus ids and ambient
+picks).
+
+## Out of scope
+
+- **D47** narrator-authored plans, **D48** typed effects, **D49** movement realism, **D50**
+  evaluation/dialogue quality; **D35-a**; narrator-authored ambient beats (S2/D14's sampled half);
+  D18 option 2 social pull; activation-weight or threshold changes; `gold`; task/plan content from
+  D44; needs from D45.
+
+## Definition of done
+
+A1–A9 hold; a committed `SPEAK_TO` wakes its target and witnesses on the next tick and their prompt
+carries the summary; ambient beats are deterministic, fixture-driven, location-visible, never wake
+anyone and never puppet an agent; replay is idempotent; the recorded provider pair and mock re-stamp
+show the effect; `make audit` 0 fail; the auditor's PASS is the only thing that closes D46.
+
+---
