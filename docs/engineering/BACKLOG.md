@@ -198,9 +198,17 @@ contract above: `narrows` (less freedom), `neutral`, `extends` (more generative 
 
 ---
 
-## D1 — Day clock and daily plans (deterministic first)
+## D1 — Day clock and daily plans (deterministic first) — PROMOTED (active, see TASKS.md)
 
-**Autonomy roadmap (2026-12-20): selected → gate D44 — not yet promoted.**
+**Status 2026-12-20: promoted into `TASKS.md` as the active gate D44** (autonomy roadmap #1, under the
+owner's standing delegation). Architect decisions A1–A6 in the contract: `ticks_per_day = 20`, day
+derived (`tick // 20 + 1`), four 5-tick phases (`rano|poludnie|wieczor|noc`), `DZIEN n | faza=…`
+rendered after the `SIM` header; lazy-free deterministic plan (0–1 task per agent-day from
+`derive_seed(session_seed, day, agent)`, archetypes `talk|visit|free`, key
+`daily:<day>:<agent>:0`, `due_tick` = day end, cap 2 open planned tasks); new `T15_create_task.cypher`
+write through the gatekeeper with `planner`/`planner-worker`; day-boundary hook in
+`TickEngine.run_tick`; mock re-stamp + recorded provider pair. The contract is authoritative; the text
+below is provenance only.
 
 **Idea:** derive a day/phase from the tick (`day = tick // ticks_per_day + 1`), render
 `DZIEN n | faza=...` in the prompt, and generate 0–2 planned tasks per agent at the start of a day so
