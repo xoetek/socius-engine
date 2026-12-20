@@ -192,58 +192,11 @@ existing signal weights; the recorded provider pair and mock re-stamp show the e
 
 ---
 
-## Gate history index"""
-python3 - <<'PY'
-t='/Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md'
-s=open(t,encoding='utf-8').read()
-section=open('/tmp/d45_section.md',encoding='utf-8').read()
-old="---\n\n## Gate history index"
-assert s.count(old)==1
-s=s.replace(old, section, 1)
-open(t,'w',encoding='utf-8').write(s)
-print("d45 section ok")
-PY
-python3 - <<'PY'
-b='/Users/marcinnisio/Repos/socius-engine/docs/engineering/BACKLOG.md'
-s=open(b,encoding='utf-8').read()
-old="| 2 | **D45 — Needs drive behaviour** | new (follows D39); rider **D35-a** if `FEELS_ABOUT` is wanted |"
-new="| 2 | **D45 — Needs drive behaviour** (PROMOTED, active — see `TASKS.md`) | new (follows D39); rider **D35-a** parked (not taken in D45) |"
-assert s.count(old)==1; s=s.replace(old,new)
-open(b,'w',encoding='utf-8').write(s)
-PY
-cd /Users/marcinnisio/Repos/socius-engine && python3 - <<'PY'
-# archive D44 + cleanup-D44 sections into TASKS-HISTORY
-import re, os
-t='docs/engineering/TASKS.md'
-s=open(t,encoding='utf-8').read()
-start=s.index("# D44 (active) — Day clock and deterministic daily plans (autonomy roadmap #1)")
-end=s.index("## Gate history index")
-block=s[start:end]
-a='docs/engineering/archive/TASKS-HISTORY.md'
-arch=open(a,encoding='utf-8').read().rstrip('\n')
-arch += "\n\n---\n\n" + block.rstrip('\n') + "\n"
-open(a,'w',encoding='utf-8').write(arch)
-s = s[:start] + s[end:]
-s = s.replace("Full text (D44/cleanup-D44, D43/cleanup-D43, D37/cleanup-D37,", "Full text (D44/cleanup-D44, D43/cleanup-D43, D37/cleanup-D37,",1)
-s = s.replace("| D44 day clock + deterministic daily plans (autonomy roadmap #1, promotes D1) | Round 85 | accepted; merged `15a9653` — `DZIEN` line, deterministic 0–1 daily plan, `T15_create_task` write, day-boundary planner; provider pair: turns 25→32, degraded 6→1, tasks begun 2→9, completed 2→4 | archive |",
-              "| D44 day clock + deterministic daily plans (autonomy roadmap #1, promotes D1) | Round 85 | accepted; merged `15a9653` — `DZIEN` line, deterministic 0–1 daily plan, `T15_create_task` write, day-boundary planner; provider pair: turns 25→32, degraded 6→1, tasks begun 2→9, completed 2→4 | archive |",1)
-s = s.replace("| cleanup-D44 | Round 86 | accepted; merged `9231a06` — docs-only (TD-047/TD-048 candidates), benchmark-neutral | archive |",
-              "| cleanup-D44 | Round 86 | accepted; merged `9231a06` — docs-only (TD-047/TD-048 candidates), benchmark-neutral | archive |",1)
-open(t,'w',encoding='utf-8').write(s)
-# fix archive relative links
-arch=open(a,encoding='utf-8').read()
-targets=set(re.findall(r'\]\(([^)]+)\)', arch)); fixed=[]
-for tg in targets:
-    if tg.startswith(('http','#','../','mailto:')): continue
-    if os.path.exists(os.path.join('docs/engineering', tg)):
-        arch=arch.replace(']('+tg+')', '](../'+tg+')'); fixed.append(tg)
-open(a,'w',encoding='utf-8').write(arch)
-print("archived; links fixed:", fixed)
-PY
-make audit UV_CACHE_DIR=/tmp/audit-d41m-uv RUFF_CACHE_DIR=/tmp/audit-d41m-ruff MYPY_CACHE_DIR=/tmp/audit-d41m-mypy 2>&1 | grep -E "^audit:|FAIL|ERROR"
+---
 
+## Gate history index
 
-Full text (D43/cleanup-D43, D37/cleanup-D37, D39/cleanup-D39, D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
+Full text (D44/cleanup-D44, D43/cleanup-D43, D37/cleanup-D37, D39/cleanup-D39, D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
 D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
 
@@ -293,8 +246,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D37 | Round 82 | accepted; merged `6605b8a` — docs-only (TD-043/TD-044 candidates; TD-017 done), benchmark-neutral | archive |
 | D43 `memory_proposals` refusals turn-fatal | Round 83 | accepted; merged `6c1faee` — drop+record invalid proposals, truthful `predicate` schema, digest-neutral drop telemetry, commit-rejection report, provider pair (base 4 degraded/18 multi → treatment 0/4) | archive |
 | cleanup-D43 | Round 84 | accepted; merged `853b878` — docs-only (TD-011 done, TD-045/TD-046 candidates), benchmark-neutral | archive |
-| D44 day clock + deterministic daily plans (autonomy roadmap #1, promotes D1) | Round 85 | accepted; merged `15a9653` — `DZIEN` line, deterministic 0–1 daily plan, `T15_create_task` write, day-boundary planner; provider pair: turns 25→32, degraded 6→1, tasks begun 2→9, completed 2→4 | this file |
-| cleanup-D44 | Round 86 | accepted; merged `9231a06` — docs-only (TD-047/TD-048 candidates), benchmark-neutral | this file |
+| D44 day clock + deterministic daily plans (autonomy roadmap #1, promotes D1) | Round 85 | accepted; merged `15a9653` — `DZIEN` line, deterministic 0–1 daily plan, `T15_create_task` write, day-boundary planner; provider pair: turns 25→32, degraded 6→1, tasks begun 2→9, completed 2→4 | archive |
+| cleanup-D44 | — | open (cleanup gate) | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
