@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d43
 Branch: chore/d43
 Branch base: 8016eaf (D43 merge 6c1faee + merge record 420bd64 + main update; current main)
-Cleanup commit: <pending follow-up SHA record>
+Cleanup commit: 8c45e2f3b7008dd36e8ba8a83eeeebd3effd00d5
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -149,7 +149,7 @@ verifier. `make audit` is `0 fail` with only the documented DOCX checkout-mtime 
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`8016eaf`; branch `chore/d43`),
-cleanup commit `<recorded in follow-up commit>`.
+cleanup commit `8c45e2f3b7008dd36e8ba8a83eeeebd3effd00d5`.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-011 is
 `done` via merged D20; TD-045 and TD-046 are recorded as `candidate`; TD-030/TD-033/TD-034/TD-037
 line references were refreshed; all other TD statuses are unchanged. No waiver or re-stamp is
