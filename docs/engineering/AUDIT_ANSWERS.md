@@ -1,6 +1,9 @@
 Gate: D46
 Round: D46-R1
-Status: BLOCKED
+Status: BLOCKED_RESOLVED_BY_ARCHITECT — the only blocker was policy (sandbox denyWrite on `world/`);
+architect triage in `TASKS.md` (D46 triage note) added `world/demo_v1.json` to `ImplementerWrite` and
+restored the contract text; re-run the implementer to add the beats, re-run the provider pair and
+rewrite this file to READY_FOR_AUDIT.
 
 # D46-R1 — stimulus loop + ambient world (S1–S5)
 
