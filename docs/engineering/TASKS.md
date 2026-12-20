@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 active.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) is the last roadmap gate and the active gate (architect decisions Q1–Q6 under the owner's standing delegation); **one quick provider run** follows cleanup-D37. Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 open.** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** is the open cleanup gate (architect decisions Q1–Q6 under the owner's standing delegation); **one quick provider run** (`BACKLOG.md` § D17) follows cleanup-D37. Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -28,7 +28,7 @@ architect promotes it into this file. Briefs for the queued gates live in
 | 3 | **D35** (merged `cf39936`; cleanup-D35 merged `df286de`) | Slajd 1.3 — subjective memory: facts vs beliefs, mistakes, lies, gossip | belief write surface (`memory_proposals` → `KNOWS_ABOUT`), `evidence_event_id` as graph key, witness-scoped `SPEAK_TO`, explicit `assert_fact` refusal |
 | 4 | **D38** (merged `ff357ee`; cleanup-D38 merged `7c1308e`) | Slajd 3.5 — System 2 updates long-term relations; Slajd 1.2 — relations matter | S2 kind dispatch (`RELATIONSHIP_DELTA` → `change_relation`), `T8` hardening, explicit refusals for `TASK_CREATION`/`GLOBAL_EVENT`, relations rendered in the S1 prompt |
 | 5 | **D39** (merged `692998b`; cleanup-D39 merged `27da65e`) | Slajd 1.2 — personalities, needs, relations drive decisions | `traits` in the agent context + deterministic per-tick mood/energy dynamics through a static template with a real `mood_delta` |
-| 6 | **D37** (active) | Slajd 2.4 — computational scalability | product-CLI batching parity (`--batch-size`, `--scenario`), loadable `gen-world` (alias dump + adapter honours the fixture), honest `bench` (consistency computed, agents from fixture, harness in the dirty stamp), D25 label fix, CLI/unit test gaps, query parity for `repository`/`writer` |
+| 6 | **D37** (merged `9ba5de9`; cleanup-D37 open) | Slajd 2.4 — computational scalability | product-CLI batching parity (`--batch-size`, `--scenario`), loadable `gen-world` (alias dump + adapter honours the fixture), honest `bench` (consistency computed, agents from fixture, harness in the dirty stamp), D25 label fix, CLI/unit test gaps, query parity for `repository`/`writer` |
 
 
 **Owner decision (2026-12-19):** **D41** (decision-contract robustness — fix the measured degradation classes from the
@@ -44,13 +44,15 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 ---
 
 Gate: D37
-Worktree: .worktrees/d37-cli-parity
-Branch: feature/d37-cli-parity
+Worktree: .worktrees/chore-d37
+Branch: chore/d37
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/d37-cli-parity (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
-Lifecycle: feature
-ImplementerWrite: benchmarks/results, Makefile
-Baseline: main `a1a55e2` (D39 `692998b` + cleanup-D39 `27da65e` merged; survey 2026-12-20 @ `a1a55e2`)
+Evidence root: .worktrees/chore-d37 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
+Lifecycle: cleanup
+Merge commit: 9ba5de9
+Closed: 2026-12-20 — D37 accepted and merged (Round 81 PASS); cleanup-D37 now open
+ImplementerWrite: —
+Baseline: main `9ba5de9` (D37 merged; D39 `692998b` + cleanup-D39 `27da65e` merged; survey 2026-12-20 @ `a1a55e2`)
 
 
 
@@ -218,6 +220,85 @@ cleanup and its pair recorded**; the auditor's PASS is the only thing that close
 
 ---
 
+## D37 acceptance and merge record (architect, Round 81)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 81 (`Gate: D37`), audited commit
+`6fb0c7a633a95b2ae96e5e02fcd272af3bbe07e8`, branch tip `2701c66e84dffea64738f65ce380319c11512da0`
+(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
+`Blockers: none`, `Required remediation: none`.
+`Benchmark: re-stamped at d7c4671223906c478c2f4f3c8216e1ae9c1bcbc6 (dirty=false; only docs/artefacts
+changed since)`. Branch based on `5a001cf`; clean; `contains main=yes`.
+
+**What shipped.** Product-CLI parity, batching, loadable `gen-world`, honest `bench`, the D25 label
+fix, test-gap closure, query parity (decisions Q1–Q6):
+- **T1 CLI parity + batching** — `cli/commands/run.py:134-138` `--batch-size` (default
+  `settings.batch_size`), `:151-153` rejects `< 1`, `:173-177` builds
+  `BatchCoordinator(inference, batch_size=…)` only when `> 1` and passes it to `TickEngine`;
+  `cli/commands/common.py` `scenario_path` resolves `demo`, `scale` (deterministic
+  `generate_fixture(agents=200, seed=<--seed>, cognitive_ratio=0.05)`) and existing fixture paths;
+  `--ticks 0` clean.
+- **T2 loadable `gen-world`** — `cli/commands/gen_world.py:22,32` defaults to
+  `scenarios/generated/village-42.json` and dumps `by_alias=True` (edges as `"from"`);
+  `Makefile:25` writes the same path; `simulation/scripted.py:63-138,166-178`
+  `initialize_world(payload, seed)` honours the fixture's agents/locations (demo fallback) and
+  `run.py` passes the loaded fixture. Integration: generated world → loaded → seeded → played.
+- **T3 honest `bench`** — `bench.py:50-63` `_dirty()` excludes only `benchmarks/results` and `traces`
+  (harness edits count); `:70-88` `_build_plan` loops every scenario; `:91-113` fixture-derived agents,
+  mock label `scripted-inference`, `system2={"enabled": false, "note": …}`, budget from
+  `settings.max_context_tokens`; `consistency_ok` computed by `ConsistencyChecker`; tracked summaries
+  re-stamped at `d7c4671` (`dirty=false`).
+- **T4 D25 generator label** — `benchmarks/results/measurement-v2.json` diff is exactly one line
+  (`"bench/measurement_v2.py"` → `"benchmarks/harness/measurement_v2.py"`), every other byte
+  identical. **The last red unit test is now green.**
+- **T5 test gaps** — `tests/unit/test_d37_cli.py` (`CliRunner`: main + every command `--help`, temp
+  `gen-world`, replay argument handling), `tests/unit/test_d37_graph_units.py` +
+  `tests/unit/test_d37_telemetry.py` (`ImmutableMigrationError`, `TraceWriter`, `invariants.CHECKS`
+  consumer, stale invariant strings fixed).
+- **T6 query parity** — `graph/repository.py:84,142,209` use `read_query("world_state"/"graph_version"/
+  "agent_keys")`; `graph/writer.py:116,128,130,136-137,196` use static templates; new
+  `graph/cypher/read/{world_state,graph_version,agent_keys}.cypher` and
+  `graph/cypher/write/{G1_replay_check,G2_read_graph_version,G3_graph_version_eq,
+  G4_graph_version_ge,G5_bump_graph_version,L5_seal_tick}.cypher`; the `=`/`>=` guard is two static
+  templates (`G3`/`G4`).
+
+Source files: `cli/commands/{bench,common,gen_world,run}.py`, `domain/invariants.py`,
+`graph/{repository,writer}.py`, new `graph/cypher/{read,write}/*`, `simulation/scripted.py`,
+`Makefile`, `benchmarks/results/**` (re-stamp + `measurement-v2.json` label regeneration). Tests:
+`tests/unit/test_d37_{cli,bench,graph_units,telemetry}.py`, `tests/integration/test_d37_{cli_parity,
+gen_world}.py`, `tests/unit/test_batching.py`, `tests/unit/test_scripted_adapter.py`. Gate numbers:
+unit/contract/e2e **`671 passed`** (no failures — D25 green), focused D37 unit `102 passed`,
+integration/concurrency `112 passed` against real Neo4j 5.26 (focused D37 integration `2 passed`),
+ruff/format/`mypy --strict` clean, `make audit` `0 fail` (fresh-worktree DOCX WARN only). **No provider
+arm.**
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxv4otx7-5fee` (`--gate D37`), approved by
+**human** under the **standing owner delegation of 2026-12-19**, bound to
+`feature/d37-cli-parity@2701c66e84dffea64738f65ce380319c11512da0`;
+`merge-gate.sh --require-human-approval` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `9ba5de96da47a7280519490d1f0c99a1fd058d41`
+(`--no-ff` of `feature/d37-cli-parity` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d37-cli-parity^{tree}
+35204d8025b5a6392ea2e42a10eda0cda35d4a82  (merge tree == branch tree)
+35204d8025b5a6392ea2e42a10eda0cda35d4a82
+$ git diff --name-only 6fb0c7a 2701c66
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `5a001cf..9ba5de9`. **Post-merge CI: pending
+verification** (owner to supply).
+
+**Post-merge.** `.worktrees/d37-cli-parity` removed; branch `feature/d37-cli-parity` merged and
+deleted; `.worktrees/chore-d37` (branch `chore/d37`) created; **cleanup-D37 opened**. D37 closed.
+**Next and final roadmap action: cleanup-D37, then the quick provider run** (`BACKLOG.md` § D17,
+owner decision 2026-12-19).
+
+---
+
 ## Gate history index
 
 Full text (D39/cleanup-D39, D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
@@ -266,6 +347,8 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D38 | Round 78 | accepted; merged `7c1308e` — docs-only (TD-038/TD-039/TD-040 candidates; TD-031/TD-034/TD-036 refreshed), benchmark-neutral | archive |
 | D39 character (traits in context + deterministic mood/energy dynamics) | Round 79 | accepted; merged `692998b` — `traits=` in the AGENT line, pure `character_tick` model, `T14_character_tick.cypher` under version guard, per-tick gatekeeper update for all agents, `mood_delta` live in activation | archive |
 | cleanup-D39 | Round 80 | accepted; merged `27da65e` — docs-only (TD-041/TD-042 candidates; TD-005/TD-035 refreshed), benchmark-neutral | archive |
+| D37 product-CLI parity, batching, gen-world, bench honesty, D25 label, query parity | Round 81 | accepted; merged `9ba5de9` — `--batch-size` wired, `scale` scenario, loadable `gen-world`, computed `consistency_ok`, D25 generator label fixed (unit suite fully green), CLI smoke tests, no inline Cypher in repository/writer | this file |
+| cleanup-D37 | — | open (cleanup gate) | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
