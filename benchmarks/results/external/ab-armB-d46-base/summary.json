@@ -3,7 +3,7 @@
  "commit": "4c81fdf7993d3467fcdc6d0f29082de06d33910d",
  "dirty": false,
  "command": "uv run python benchmarks/harness/ab_external.py --arm B_d46_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d46-base",
- "timestamp": "2026-12-20T13:23:04.525295+00:00",
+ "timestamp": "2026-12-20T14:16:06.180218+00:00",
  "ticks_requested": 80,
  "ticks_completed": 80,
  "seed": 42,
@@ -46,78 +46,98 @@
  "ttft_deadline_ms": 30000,
  "timeout_ms": 60000,
  "reset_verified": true,
- "wall_s": 466.59,
+ "wall_s": 628.7,
  "pause_s": 1.5,
  "metrics": {
   "turns": 33,
   "turn_count": 33,
   "degraded": 5,
-  "attempts": 55,
-  "repairs": 15,
-  "repair_rate": 0.4545,
-  "repair_rate_all_turns": 0.4545,
-  "multi_attempt_turns": 15,
-  "multi_attempt_rate": 0.4545,
-  "multi_attempt_rate_all_turns": 0.4545,
-  "unclassified_multi_attempt_turns": 0,
-  "schema_repairs": 14,
-  "schema_repair_rate": 0.4242,
-  "schema_repair_rate_all_turns": 0.4242,
+  "attempts": 47,
+  "repairs": 11,
+  "repair_rate": 0.3333,
+  "repair_rate_all_turns": 0.3333,
+  "multi_attempt_turns": 11,
+  "multi_attempt_rate": 0.3333,
+  "multi_attempt_rate_all_turns": 0.3333,
+  "unclassified_multi_attempt_turns": 1,
+  "schema_repairs": 6,
+  "schema_repair_rate": 0.1818,
+  "schema_repair_rate_all_turns": 0.1818,
   "turns_without_transport": 33,
   "transport_failures": 0,
   "transport_failure_rate": 0.0,
-  "transport_causes": {},
+  "transport_causes": {
+   "RetryableError: empty response": 1
+  },
   "dropped_keys": 0,
   "dropped_key_histogram": {},
-  "hoisted_keys": 9,
+  "hoisted_keys": 8,
   "hoisted_key_histogram": {
-   "action.rationale": 4,
-   "dialogue": 5
+   "action.dialogue": 2,
+   "action.rationale": 1,
+   "dialogue": 4,
+   "rationale": 1
   },
   "repetitions_blocked": 0,
-  "E_EMPTY_RESPONSE": 0,
-  "truncated": 3,
+  "E_EMPTY_RESPONSE": 2,
+  "truncated": 6,
   "repair_outcomes": {
+   "E_EMPTY_RESPONSE": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
    "E_REF_UNKNOWN_NODE": {
-    "recovered": 4,
-    "recovered_on_attempt_2": 3,
-    "degraded": 0
+    "recovered": 2,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
    },
    "E_SCHEMA_TYPE": {
-    "recovered": 1,
+    "recovered": 0,
     "recovered_on_attempt_2": 0,
-    "degraded": 5
+    "degraded": 2
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 3
    },
    "E_TRUNCATED": {
-    "recovered": 2,
-    "recovered_on_attempt_2": 1,
+    "recovered": 5,
+    "recovered_on_attempt_2": 3,
     "degraded": 1
    },
    "E_VERB_UNSUPPORTED": {
-    "recovered": 5,
-    "recovered_on_attempt_2": 4,
-    "degraded": 5
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
    }
   },
   "finish_reason": {
-   "length": 1,
+   "none": 1,
    "stop": 32
   },
   "errors": {
-   "E_REF_UNKNOWN_NODE": 4,
-   "E_SCHEMA_TYPE": 8,
-   "E_TRUNCATED": 3,
-   "E_VERB_UNSUPPORTED": 12
+   "E_EMPTY_RESPONSE": 1,
+   "E_REF_UNKNOWN_NODE": 3,
+   "E_SCHEMA_TYPE": 2,
+   "E_STALE_SNAPSHOT": 3,
+   "E_TRUNCATED": 6,
+   "E_VERB_UNSUPPORTED": 2
   },
   "error_details": {
-   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 4,
-   "E_VERB_UNSUPPORTED [/action/verb]": 12,
-   "Value error, dialogue requires action SPEAK_TO": 8,
-   "provider stopped at max_tokens": 3
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 2,
+   "E_REF_UNKNOWN_NODE [/action/target_object_id]": 1,
+   "E_VERB_UNSUPPORTED [/action/verb]": 2,
+   "Value error, dialogue requires action SPEAK_TO": 2,
+   "empty response (retried at 3200 tokens)": 1,
+   "gatekeeper rejected the turn": 3,
+   "provider stopped at max_tokens": 6
   },
   "missing_fields": {
-   "/action/target_location_id": 4,
-   "/action/verb": 12
+   "/action/target_location_id": 2,
+   "/action/target_object_id": 1,
+   "/action/verb": 2
   },
   "extra_key_rejections": 0,
   "missing_rationale_rejections": 0,
@@ -129,78 +149,117 @@
   "decision_dialogue_missing_rejections": 0,
   "unclassified_dialogue_rejections": 0,
   "degraded_reasons": {
-   "E_SCHEMA_TYPE": 1,
-   "E_TRUNCATED": 1,
-   "E_VERB_UNSUPPORTED": 3
+   "E_EMPTY_RESPONSE": 1,
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_STALE_SNAPSHOT": 3
   },
   "turn_errors": {
-   "E_REF_UNKNOWN_NODE": 4,
-   "E_SCHEMA_TYPE": 8,
-   "E_TRUNCATED": 1,
-   "E_VERB_UNSUPPORTED": 12
+   "E_EMPTY_RESPONSE": 3,
+   "E_REF_UNKNOWN_NODE": 3,
+   "E_SCHEMA_TYPE": 1,
+   "E_STALE_SNAPSHOT": 3,
+   "E_VERB_UNSUPPORTED": 2
   },
-  "stale_snapshot": 0,
+  "stale_snapshot": 3,
   "actions": {
-   "BEGIN_TASK": 5,
+   "BEGIN_TASK": 6,
    "COMPLETE_TASK": 2,
-   "SPEAK_TO": 14,
-   "WAIT": 12
+   "INTERACT_WITH": 3,
+   "SPEAK_TO": 13,
+   "WAIT": 9
   },
   "completed_tasks": 2,
   "claims_completed_tasks": 2,
   "answerhood": {
    "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
    "question_markers": {
-    "kiedy": 2,
+    "?": 1,
+    "ile": 8,
     "powiedz": 2
    },
-   "questions": 4,
-   "answered_5": 2,
-   "answered_15": 4,
-   "answered_5_ratio": 0.5,
+   "questions": 11,
+   "answered_5": 3,
+   "answered_15": 9,
+   "answered_5_ratio": 0.2727,
    "answered_5_wilson_95": [
-    0.15,
-    0.85
+    0.0975,
+    0.5657
    ],
-   "answered_15_ratio": 1.0,
+   "answered_15_ratio": 0.8182,
    "answered_15_wilson_95": [
-    0.5101,
-    1.0
+    0.523,
+    0.9486
    ],
    "unanswered_examples": [
     {
      "tick": 13,
      "asker": "kael",
      "addressee": "barris",
-     "marker": "kiedy",
-     "dialogue": "Barris, wieczór już zapadł, a rachunek wciąż otwarty. Należysz mi za stolec i nocleg — czas uregulować dług. Nie chcę sięgać po cięższą rękę, więc mów, kiedy i "
+     "marker": "?",
+     "dialogue": "Barris, mamy chwilę? Zostało jeszcze trochę czasu do zamknięcia, więc chciałem pogadać o tym, co jesteś mi winien. Nie chcę cię naciskać — powiedz, kiedy i ile "
     },
     {
-     "tick": 60,
+     "tick": 13,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "ile",
+     "dialogue": "Nie jestem ci nic winien... no dobrze, jestem. Nie lubię o tym mówić, ale skoro pytasz spokojnie, to odpowiem spokojnie. Mam teraz przy sobie tylko trzy grzywny"
+    },
+    {
+     "tick": 23,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "ile",
+     "dialogue": "Dość tego gadania, Kael. Powiedziałem ci już: mam trzy grzywny i muszę zdążyć na rynek, zanim zamkną. Idę tam teraz. Jak załatwię swoje, wrócę i ustalimy, ile i"
+    },
+    {
+     "tick": 33,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "ile",
+     "dialogue": "Dobrze, Kael. Nie będę się z tobą szarpać. Zgoda: trzy grzywny od razu, a resztę do końca tego wieczoru, najpóźniej w ciągu dziesięciu ticków. Jeśli coś mi wysk"
+    },
+    {
+     "tick": 40,
      "asker": "kael",
      "addressee": "barris",
-     "marker": "powiedz",
-     "dialogue": "Barris, słowo dałeś w ticku 55 i tu, w karczmie, przy świadkach: trzos masz przy sobie i otwierasz go teraz. Termin mija w tym ticku, więc nie ma już „potem” — "
+     "marker": "ile",
+     "dialogue": "Barris, zgoda. Trzy grzywny kładziesz na stół teraz, a resztę policzymy, gdy wrócisz z rynku — tak jak mówiłeś, do końca tego wieczoru, najdalej za dziesięć tic"
     }
    ],
-   "unanswered_15_examples": [],
+   "unanswered_15_examples": [
+    {
+     "tick": 13,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "ile",
+     "dialogue": "Nie jestem ci nic winien... no dobrze, jestem. Nie lubię o tym mówić, ale skoro pytasz spokojnie, to odpowiem spokojnie. Mam teraz przy sobie tylko trzy grzywny"
+    },
+    {
+     "tick": 70,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "ile",
+     "dialogue": "Barris, wieczór się kończy i termin minął. Rynek nie jest ci teraz potrzebny — mieszki masz przy sobie, sam mówiłeś. Kładziesz teraz trzy grzywny na stół, a co "
+    }
+   ],
    "windows": {
     "5": {
-     "count": 2,
-     "n": 4,
-     "ratio": 0.5,
+     "count": 3,
+     "n": 11,
+     "ratio": 0.2727,
      "wilson_95": [
-      0.15,
-      0.85
+      0.0975,
+      0.5657
      ]
     },
     "15": {
-     "count": 4,
-     "n": 4,
-     "ratio": 1.0,
+     "count": 9,
+     "n": 11,
+     "ratio": 0.8182,
      "wilson_95": [
-      0.5101,
-      1.0
+      0.523,
+      0.9486
      ]
     }
    }
@@ -240,6 +299,12 @@
       "tick": 12,
       "agent": "marta",
       "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 20,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
       "reason": "unknown_task"
      },
      {
@@ -299,103 +364,99 @@
     }
    ]
   },
-  "events_kept": 164,
-  "events_dropped": 58,
-  "context_tokens_mean": 804.9,
-  "context_tokens_max": 1199,
-  "truncated_turns": 12,
-  "ttft_p50_ms": 2884,
-  "ttft_p95_ms": 5606,
-  "tick_duration_ms_mean": 4349.6,
-  "tick_duration_ms_max": 30664,
+  "events_kept": 151,
+  "events_dropped": 29,
+  "context_tokens_mean": 793.1,
+  "context_tokens_max": 1198,
+  "truncated_turns": 7,
+  "ttft_p50_ms": 3401,
+  "ttft_p95_ms": 7724,
+  "tick_duration_ms_mean": 6376.1,
+  "tick_duration_ms_max": 78212,
   "degeneracy": {
-   "utterances": 14,
-   "distinct_utterances": 14,
+   "utterances": 13,
+   "distinct_utterances": 13,
    "verbatim_duplicates": 0,
-   "distinct_opener_ratio": 0.2143,
+   "distinct_opener_ratio": 0.3846,
    "six_gram_reuse": {
-    "positions": 767,
-    "reused_positions": 51,
-    "reused_ratio": 0.0665,
-    "max_document_frequency": 5,
-    "top": "i liczymy grzywny co do jednej"
+    "positions": 705,
+    "reused_positions": 59,
+    "reused_ratio": 0.0837,
+    "max_document_frequency": 3,
+    "top": "bo od tego tylko wolniej mi"
    },
    "engine_vocabulary": {
-    "utterances_with_engine_vocabulary": 4,
-    "leakage_ratio": 0.2857,
-    "matched": {
-     "tick": 4
-    },
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
     "prompt_mandated_time": {
-     "count": 4,
-     "n": 14,
-     "ratio": 0.2857,
-     "wilson_95": [
-      0.1172,
-      0.5465
-     ],
-     "matches": 4,
-     "matched": {
-      "tick": 4
-     }
-    },
-    "engine_keys": {
      "count": 0,
-     "n": 14,
+     "n": 13,
      "ratio": 0.0,
      "wilson_95": [
       0.0,
-      0.2153
+      0.2281
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 13,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2281
      ],
      "matches": 0,
      "matched": {}
     }
    },
-   "mattr_50": 0.8624,
+   "mattr_50": 0.8815,
    "intervals": {
     "distinct_opener_ratio": {
-     "count": 3,
-     "n": 14,
-     "ratio": 0.2143,
+     "count": 5,
+     "n": 13,
+     "ratio": 0.3846,
      "wilson_95": [
-      0.0757,
-      0.4759
+      0.1771,
+      0.6448
      ]
     },
     "six_gram_reuse.reused_ratio": {
-     "count": 51,
-     "n": 767,
-     "ratio": 0.0665,
+     "count": 59,
+     "n": 705,
+     "ratio": 0.0837,
      "wilson_95": [
-      0.0509,
-      0.0864
+      0.0654,
+      0.1065
      ]
     },
     "engine_vocabulary.leakage_ratio": {
-     "count": 4,
-     "n": 14,
-     "ratio": 0.2857,
+     "count": 0,
+     "n": 13,
+     "ratio": 0.0,
      "wilson_95": [
-      0.1172,
-      0.5465
+      0.0,
+      0.2281
      ]
     },
     "engine_vocabulary.prompt_mandated_time": {
-     "count": 4,
-     "n": 14,
-     "ratio": 0.2857,
+     "count": 0,
+     "n": 13,
+     "ratio": 0.0,
      "wilson_95": [
-      0.1172,
-      0.5465
+      0.0,
+      0.2281
      ]
     },
     "engine_vocabulary.engine_keys": {
      "count": 0,
-     "n": 14,
+     "n": 13,
      "ratio": 0.0,
      "wilson_95": [
       0.0,
-      0.2153
+      0.2281
      ]
     }
    },
@@ -404,32 +465,28 @@
      "utterances": 7,
      "distinct_utterances": 7,
      "verbatim_duplicates": 0,
-     "distinct_opener_ratio": 0.2857,
+     "distinct_opener_ratio": 0.5714,
      "six_gram_reuse": {
-      "positions": 355,
-      "reused_positions": 37,
-      "reused_ratio": 0.1042,
+      "positions": 364,
+      "reused_positions": 33,
+      "reused_ratio": 0.0907,
       "max_document_frequency": 3,
-      "top": "i policzymy grzywny co do jednej"
+      "top": "bo od tego tylko wolniej mi"
      },
      "engine_vocabulary": {
-      "utterances_with_engine_vocabulary": 1,
-      "leakage_ratio": 0.1429,
-      "matched": {
-       "tick": 1
-      },
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
       "prompt_mandated_time": {
-       "count": 1,
+       "count": 0,
        "n": 7,
-       "ratio": 0.1429,
+       "ratio": 0.0,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0,
+        0.3543
        ],
-       "matches": 1,
-       "matched": {
-        "tick": 1
-       }
+       "matches": 0,
+       "matched": {}
       },
       "engine_keys": {
        "count": 0,
@@ -443,42 +500,42 @@
        "matched": {}
       }
      },
-     "mattr_50": 0.8891,
+     "mattr_50": 0.8727,
      "intervals": {
       "distinct_opener_ratio": {
-       "count": 2,
+       "count": 4,
        "n": 7,
-       "ratio": 0.2857,
+       "ratio": 0.5714,
        "wilson_95": [
-        0.0822,
-        0.6411
+        0.2505,
+        0.8418
        ]
       },
       "six_gram_reuse.reused_ratio": {
-       "count": 37,
-       "n": 355,
-       "ratio": 0.1042,
+       "count": 33,
+       "n": 364,
+       "ratio": 0.0907,
        "wilson_95": [
-        0.0766,
-        0.1404
+        0.0653,
+        0.1246
        ]
       },
       "engine_vocabulary.leakage_ratio": {
-       "count": 1,
+       "count": 0,
        "n": 7,
-       "ratio": 0.1429,
+       "ratio": 0.0,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0,
+        0.3543
        ]
       },
       "engine_vocabulary.prompt_mandated_time": {
-       "count": 1,
+       "count": 0,
        "n": 7,
-       "ratio": 0.1429,
+       "ratio": 0.0,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0,
+        0.3543
        ]
       },
       "engine_vocabulary.engine_keys": {
@@ -493,93 +550,89 @@
      }
     },
     "kael": {
-     "utterances": 7,
-     "distinct_utterances": 7,
+     "utterances": 6,
+     "distinct_utterances": 6,
      "verbatim_duplicates": 0,
-     "distinct_opener_ratio": 0.1429,
+     "distinct_opener_ratio": 0.1667,
      "six_gram_reuse": {
-      "positions": 412,
-      "reused_positions": 4,
-      "reused_ratio": 0.0097,
-      "max_document_frequency": 4,
-      "top": "i liczymy grzywny co do jednej"
+      "positions": 341,
+      "reused_positions": 14,
+      "reused_ratio": 0.0411,
+      "max_document_frequency": 2,
+      "top": "a co do reszty podajesz mi"
      },
      "engine_vocabulary": {
-      "utterances_with_engine_vocabulary": 3,
-      "leakage_ratio": 0.4286,
-      "matched": {
-       "tick": 3
-      },
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
       "prompt_mandated_time": {
-       "count": 3,
-       "n": 7,
-       "ratio": 0.4286,
-       "wilson_95": [
-        0.1582,
-        0.7495
-       ],
-       "matches": 3,
-       "matched": {
-        "tick": 3
-       }
-      },
-      "engine_keys": {
        "count": 0,
-       "n": 7,
+       "n": 6,
        "ratio": 0.0,
        "wilson_95": [
         0.0,
-        0.3543
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
        ],
        "matches": 0,
        "matched": {}
       }
      },
-     "mattr_50": 0.8438,
+     "mattr_50": 0.8885,
      "intervals": {
       "distinct_opener_ratio": {
        "count": 1,
-       "n": 7,
-       "ratio": 0.1429,
+       "n": 6,
+       "ratio": 0.1667,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0301,
+        0.5635
        ]
       },
       "six_gram_reuse.reused_ratio": {
-       "count": 4,
-       "n": 412,
-       "ratio": 0.0097,
+       "count": 14,
+       "n": 341,
+       "ratio": 0.0411,
        "wilson_95": [
-        0.0038,
-        0.0247
+        0.0246,
+        0.0677
        ]
       },
       "engine_vocabulary.leakage_ratio": {
-       "count": 3,
-       "n": 7,
-       "ratio": 0.4286,
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
        "wilson_95": [
-        0.1582,
-        0.7495
+        0.0,
+        0.3903
        ]
       },
       "engine_vocabulary.prompt_mandated_time": {
-       "count": 3,
-       "n": 7,
-       "ratio": 0.4286,
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
        "wilson_95": [
-        0.1582,
-        0.7495
+        0.0,
+        0.3903
        ]
       },
       "engine_vocabulary.engine_keys": {
        "count": 0,
-       "n": 7,
+       "n": 6,
        "ratio": 0.0,
        "wilson_95": [
         0.0,
-        0.3543
+        0.3903
        ]
       }
      }
@@ -590,32 +643,28 @@
      "utterances": 7,
      "distinct_utterances": 7,
      "verbatim_duplicates": 0,
-     "distinct_opener_ratio": 0.2857,
+     "distinct_opener_ratio": 0.5714,
      "six_gram_reuse": {
-      "positions": 355,
-      "reused_positions": 37,
-      "reused_ratio": 0.1042,
+      "positions": 364,
+      "reused_positions": 33,
+      "reused_ratio": 0.0907,
       "max_document_frequency": 3,
-      "top": "i policzymy grzywny co do jednej"
+      "top": "bo od tego tylko wolniej mi"
      },
      "engine_vocabulary": {
-      "utterances_with_engine_vocabulary": 1,
-      "leakage_ratio": 0.1429,
-      "matched": {
-       "tick": 1
-      },
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
       "prompt_mandated_time": {
-       "count": 1,
+       "count": 0,
        "n": 7,
-       "ratio": 0.1429,
+       "ratio": 0.0,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0,
+        0.3543
        ],
-       "matches": 1,
-       "matched": {
-        "tick": 1
-       }
+       "matches": 0,
+       "matched": {}
       },
       "engine_keys": {
        "count": 0,
@@ -629,42 +678,42 @@
        "matched": {}
       }
      },
-     "mattr_50": 0.8891,
+     "mattr_50": 0.8727,
      "intervals": {
       "distinct_opener_ratio": {
-       "count": 2,
+       "count": 4,
        "n": 7,
-       "ratio": 0.2857,
+       "ratio": 0.5714,
        "wilson_95": [
-        0.0822,
-        0.6411
+        0.2505,
+        0.8418
        ]
       },
       "six_gram_reuse.reused_ratio": {
-       "count": 37,
-       "n": 355,
-       "ratio": 0.1042,
+       "count": 33,
+       "n": 364,
+       "ratio": 0.0907,
        "wilson_95": [
-        0.0766,
-        0.1404
+        0.0653,
+        0.1246
        ]
       },
       "engine_vocabulary.leakage_ratio": {
-       "count": 1,
+       "count": 0,
        "n": 7,
-       "ratio": 0.1429,
+       "ratio": 0.0,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0,
+        0.3543
        ]
       },
       "engine_vocabulary.prompt_mandated_time": {
-       "count": 1,
+       "count": 0,
        "n": 7,
-       "ratio": 0.1429,
+       "ratio": 0.0,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0,
+        0.3543
        ]
       },
       "engine_vocabulary.engine_keys": {
@@ -679,93 +728,89 @@
      }
     },
     "kael->barris": {
-     "utterances": 7,
-     "distinct_utterances": 7,
+     "utterances": 6,
+     "distinct_utterances": 6,
      "verbatim_duplicates": 0,
-     "distinct_opener_ratio": 0.1429,
+     "distinct_opener_ratio": 0.1667,
      "six_gram_reuse": {
-      "positions": 412,
-      "reused_positions": 4,
-      "reused_ratio": 0.0097,
-      "max_document_frequency": 4,
-      "top": "i liczymy grzywny co do jednej"
+      "positions": 341,
+      "reused_positions": 14,
+      "reused_ratio": 0.0411,
+      "max_document_frequency": 2,
+      "top": "a co do reszty podajesz mi"
      },
      "engine_vocabulary": {
-      "utterances_with_engine_vocabulary": 3,
-      "leakage_ratio": 0.4286,
-      "matched": {
-       "tick": 3
-      },
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
       "prompt_mandated_time": {
-       "count": 3,
-       "n": 7,
-       "ratio": 0.4286,
-       "wilson_95": [
-        0.1582,
-        0.7495
-       ],
-       "matches": 3,
-       "matched": {
-        "tick": 3
-       }
-      },
-      "engine_keys": {
        "count": 0,
-       "n": 7,
+       "n": 6,
        "ratio": 0.0,
        "wilson_95": [
         0.0,
-        0.3543
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
        ],
        "matches": 0,
        "matched": {}
       }
      },
-     "mattr_50": 0.8438,
+     "mattr_50": 0.8885,
      "intervals": {
       "distinct_opener_ratio": {
        "count": 1,
-       "n": 7,
-       "ratio": 0.1429,
+       "n": 6,
+       "ratio": 0.1667,
        "wilson_95": [
-        0.0257,
-        0.5131
+        0.0301,
+        0.5635
        ]
       },
       "six_gram_reuse.reused_ratio": {
-       "count": 4,
-       "n": 412,
-       "ratio": 0.0097,
+       "count": 14,
+       "n": 341,
+       "ratio": 0.0411,
        "wilson_95": [
-        0.0038,
-        0.0247
+        0.0246,
+        0.0677
        ]
       },
       "engine_vocabulary.leakage_ratio": {
-       "count": 3,
-       "n": 7,
-       "ratio": 0.4286,
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
        "wilson_95": [
-        0.1582,
-        0.7495
+        0.0,
+        0.3903
        ]
       },
       "engine_vocabulary.prompt_mandated_time": {
-       "count": 3,
-       "n": 7,
-       "ratio": 0.4286,
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
        "wilson_95": [
-        0.1582,
-        0.7495
+        0.0,
+        0.3903
        ]
       },
       "engine_vocabulary.engine_keys": {
        "count": 0,
-       "n": 7,
+       "n": 6,
        "ratio": 0.0,
        "wilson_95": [
         0.0,
-        0.3543
+        0.3903
        ]
       }
      }
@@ -786,11 +831,11 @@
      },
      "15": {
       "count": 0,
-      "n": 12,
+      "n": 10,
       "ratio": 0.0,
       "wilson_95": [
        0.0,
-       0.2425
+       0.2775
       ],
       "examples": []
      }
@@ -828,11 +873,11 @@
       },
       "15": {
        "count": 0,
-       "n": 6,
+       "n": 4,
        "ratio": 0.0,
        "wilson_95": [
         0.0,
-        0.3903
+        0.4899
        ]
       }
      }
@@ -846,26 +891,26 @@
      0.95
     ],
     "six_gram_reuse": [
-     0.0316,
-     0.1136
+     0.0599,
+     0.1134
     ],
     "distinct_opener_ratio": [
-     0.1429,
-     0.2143
+     0.2308,
+     0.3846
     ],
     "prompt_mandated_time": [
-     0.0714,
-     0.5
+     0.0,
+     0.0
     ]
    }
   }
  },
  "dialogue": [
   {
-   "tick": 45,
+   "tick": 46,
    "actor": "barris",
    "target": null,
-   "summary": "Kael, słowo Barrisa stoi i nie będę go łamał. Trzos mam przy sobie, ale nie otwieram go tutaj — mam na rynku sprawę, której nie odłożę, i to ona trzyma mnie w karczmie dłużej, niż chcę. Ruszam teraz, w tym ticku, i idziesz ze mną: na miejscu otwieram trzos i liczymy grzywny co do jednej, przy tobie. Jeśli wolisz czekać tu, wrócę i policzymy, ale nie każ mi wybierać między słowem a sprawą, bo jedno",
+   "summary": "Kael, słowo Barrisa stoi: trzy grzywny kładę na stół, a resztę liczymy, gdy wrócę z rynku — do końca tego wieczoru. Trzymam się drogi, którą mi wskazałeś: głównymi drzwiami prosto na plac targowy, tam stoi Marta. Nie stój mi nad karkiem, bo od tego tylko wolniej mi idzie.",
    "kind": "dialogue"
   },
   {
@@ -879,14 +924,7 @@
    "tick": 50,
    "actor": "kael",
    "target": null,
-   "summary": "Barris, jesteśmy w karczmie i tu masz trzos. Do terminu zostało dziesięć ticków, więc dłużej na słowie nie czekam: albo otwierasz trzos teraz, przy świadkach, i liczymy grzywny co do jednej, albo idziemy razem na rynek w tym samym ticku, w którym wstajesz, i tam uregulujesz należność. Powiedz wprost: otwierasz tu, czy ruszamy — i w którym ticku. Słowo Barrisa stoi, więc niech stanie się liczbą.",
-   "kind": "dialogue"
-  },
-  {
-   "tick": 55,
-   "actor": "barris",
-   "target": null,
-   "summary": "Kael, dość odkładania. Trzos mam przy sobie i otwieram go teraz, tutaj, przy tobie — liczymy grzywny co do jednej, a ty patrzysz na każdą monetę. Rynek został mi na karku jako sprawa, którą muszę zamknąć, ale rachunek z tobą zamykam w tym ticku, nie w słowie. Jeśli po liczeniu zostanie coś do dopłaty, powiem ci to wprost i podam tick, w którym dopłacę.",
+   "summary": "Barris, jesteś z powrotem, więc dotrzymajmy słowa po spokoju. Kładziesz trzy grzywny na stół teraz — przyjmuję. Resztę liczymy, gdy wrócisz z rynku, do końca tego wieczoru, najdalej za dziesięć ticków. Jeśli coś ci wyskoczy, powiesz mi od razu, ile i kiedy. Nie stoję ci nad karkiem — idź na targ, załatw swoje, i wracaj, to doliczymy resztę.",
    "kind": "dialogue"
   },
   {
@@ -897,17 +935,17 @@
    "kind": "reflection"
   },
   {
-   "tick": 60,
-   "actor": "kael",
+   "tick": 57,
+   "actor": "barris",
    "target": null,
-   "summary": "Barris, słowo dałeś w ticku 55 i tu, w karczmie, przy świadkach: trzos masz przy sobie i otwierasz go teraz. Termin mija w tym ticku, więc nie ma już „potem” — kładź trzos na stół i liczymy grzywny co do jednej, a ja patrzę na każdą monetę. Jeśli po liczeniu zostanie coś do dopłaty, powiedz to wprost i podaj tick, w którym dopłacisz — bez tego nie zamykam rachunku. Rynek został ci na karku, ale to",
+   "summary": "Kael, mówię od razu, jak ustaliliśmy: coś mi wyskoczyło. Rynek i Marta są poza moim zasięgiem w tę noc — nie dojdę tam teraz, więc i trzy grzywny na stół nie pójdą, dopóki nie wyjmę mieszków na spokojnie. Słowo Barrisa stoi: jak tylko będę mógł wyjść na plac, idę tam pierwszym krokiem, a potem wracam do ciebie i liczymy — ile i kiedy, powiem ci wtedy bez zwłoki. Nie stój mi nad karkiem, bo od tego",
    "kind": "dialogue"
   },
   {
-   "tick": 66,
-   "actor": "barris",
+   "tick": 60,
+   "actor": "kael",
    "target": null,
-   "summary": "Kael, słowo stoi: trzos jest na stole i liczę przy tobie, co do jednej. Dwadzieścia grzywien w mieszku, kładę każdą na blat, patrz na ręce. Jeśli po liczeniu zostanie coś do dopłaty, mówię wprost: dopłacę do ticku 70, a jeśli wolisz, żeby liczenie było ostatnim słowem tego rachunku, potwierdź kwotę i zamknijmy go tu i teraz. Rynek mam na karku i ruszam tam, gdy tylko potwierdzisz, że liczba się zg",
+   "summary": "Barris, wysłuchaj mnie raz i dokładnie. Rynek nie jest ci potrzebny, żeby położyć trzy grzywny na stół — mieszki masz przy sobie, sam mówiłeś. Umowa brzmiała: trzy grzywny teraz, reszta liczona po targu, do końca wieczoru. Termin jest teraz. Kładziesz trzy grzywny, a co do reszty podajesz mi jasno: ile i do którego ticka — i to zapamiętam. Jeśli znowu chcesz to przesuwać, to powiedz wprost, że nie",
    "kind": "dialogue"
   },
   {
@@ -921,7 +959,14 @@
    "tick": 70,
    "actor": "kael",
    "target": null,
-   "summary": "Barris, tick 70 jest teraz — to ten, który sam podałeś jako granicę dopłaty. Trzos leży na stole i liczymy grzywny co do jednej, przy mnie, w tym ticku. Licz na głos: dwadzieścia w mieszku i każda moneta na blat. Jeśli po liczeniu zostaje coś do dopłaty, mówisz kwotę i kładziesz ją teraz, nie w słowie na później. Rynek poczeka tyle, co jedno liczenie — a potem potwierdzam kwotę i zamykamy rachunek",
+   "summary": "Barris, wieczór się kończy i termin minął. Rynek nie jest ci teraz potrzebny — mieszki masz przy sobie, sam mówiłeś. Kładziesz teraz trzy grzywny na stół, a co do reszty podajesz mi wprost: ile i do którego ticka. Jeśli znowu chcesz to przesuwać, powiedz wprost, że nie zapłacisz — wtedy ja wyciągnę z tego wnioski.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, dosyć zwłoki — słowo Barrisa stoi i tym razem bez wykrętów. Trzy grzywny kładę na stół od razu, mam je przy sobie. Rynek w tę noc zamknięty, Marta poza zasięgiem, więc mówię ci prosto: targu nie będzie, ale dług zostanie spłacony. Reszta — siedemnaście grzywien z mieska — do ticka 80, czyli w ciągu dziesięciu ticków od teraz. Zapamiętaj to sobie: trzy teraz, siedemnaście do ticka 80. Nie prz",
    "kind": "dialogue"
   },
   {
