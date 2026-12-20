@@ -59,6 +59,82 @@ DEMO_AGENTS: dict[str, dict[str, Any]] = {
     },
 }
 
+
+def _payload_rows(value: Any) -> list[dict[str, Any]]:
+    """Normalise a fixture list/mapping of rows into a list of dicts (§ fixture dump shape)."""
+    rows: list[dict[str, Any]] = []
+    if isinstance(value, Mapping):
+        for key, raw in value.items():
+            if isinstance(raw, Mapping):
+                row = {str(k): v for k, v in raw.items()}
+                row.setdefault("key", str(key))
+                rows.append(row)
+    elif isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        for raw in value:
+            if isinstance(raw, Mapping):
+                rows.append({str(k): v for k, v in raw.items()})
+    return rows
+
+
+def _located_in_targets(edges: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """Map agent key → location key from ``LOCATED_IN`` edges (``from`` or legacy ``from_key``)."""
+    targets: dict[str, str] = {}
+    for edge in edges:
+        if edge.get("type") != "LOCATED_IN":
+            continue
+        source = edge.get("from") or edge.get("from_key")
+        target = edge.get("to")
+        if isinstance(source, str) and isinstance(target, str):
+            targets.setdefault(source, target)
+    return targets
+
+
+def _build_locations(payload: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    rows = _payload_rows(payload.get("locations"))
+    if not rows:
+        return {k: dict(v) for k, v in DEMO_LOCATIONS.items()}
+    locations: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        key = str(row["key"])
+        location = dict(row)
+        location["key"] = key
+        location.setdefault("name", key)
+        location.setdefault("kind", "room")
+        location.setdefault("region", None)
+        locations[key] = location
+    return locations
+
+
+def _build_agents(
+    payload: Mapping[str, Any], locations: Mapping[str, dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    rows = _payload_rows(payload.get("agents"))
+    if not rows:
+        return {k: dict(v) for k, v in DEMO_AGENTS.items()}
+    located = _located_in_targets(_payload_rows(payload.get("edges")))
+    fallback_location = next(iter(locations), None)
+    agents: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        key = str(row["key"])
+        agent = dict(row)
+        agent["key"] = key
+        agent.setdefault("name", key)
+        agent.setdefault("role", None)
+        agent.setdefault("mood", 0.5)
+        agent.setdefault("energy", 1.0)
+        agent.setdefault("gold", 0)
+        location: str | None = None
+        for candidate in (located.get(key), row.get("location"), fallback_location):
+            if isinstance(candidate, str) and candidate in locations:
+                location = candidate
+                break
+        if location is None:
+            raise ValueError(f"agent {key!r} has no location in the world fixture")
+        agent["location"] = location
+        agents[key] = agent
+    return agents
+
+
 # (tick, agent, location, summary) — deterministic scripted external events.
 DEFAULT_SCRIPT: tuple[tuple[int, str, str, str], ...] = (
     (10, "marta", "rynek", "Marta słyszy plotkę o długu Barrisa"),
@@ -91,13 +167,14 @@ class ScriptedAdapter(AbstractEnvironmentAdapter):
         self._seed = seed
         self._tick = 0
         self._event_cursor = 0
-        agents = {k: dict(v) for k, v in DEMO_AGENTS.items()}
+        locations = _build_locations(world)
+        agents = _build_agents(world, locations)
         for agent in agents.values():
             # seeded but deterministic per-agent jitter keeps the demo from being a constant
             rng = make_rng(derive_seed(seed, 0, agent["key"]))
-            agent["mood"] = round(agent["mood"] + rng.uniform(-0.05, 0.05), 3)
+            agent["mood"] = round(float(agent["mood"]) + rng.uniform(-0.05, 0.05), 3)
         self._agents = agents
-        self._locations = {k: dict(v) for k, v in DEMO_LOCATIONS.items()}
+        self._locations = locations
         return await self._get_snapshot()
 
     async def _get_observations(
@@ -118,7 +195,7 @@ class ScriptedAdapter(AbstractEnvironmentAdapter):
             )
             percepts = [f"{agent['name']} jest w {self._locations[location]['name']}"]
             percepts.extend(f"Widzisz {self._agents[o]['name']}" for o in co_located)
-            percepts.extend(summary for actor, summary in upcoming if actor == key)
+            percepts.extend(summary for _t, actor, summary in upcoming if actor == key)
             out.append(
                 Observation(
                     tick=tick,

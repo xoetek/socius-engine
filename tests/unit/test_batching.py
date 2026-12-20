@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 from socius_engine.inference import InferenceOutcome
 from socius_engine.inference.errors import InferenceClientError
@@ -153,3 +154,57 @@ async def test_batched_payload_equals_serial_payload():
         await serial_rec.generate(list(req.messages), json_schema=req.json_schema, seed=req.seed)
 
     assert batched_rec.calls == serial_rec.calls
+
+
+def _prompt(agent: str, tick: int = 0) -> list[dict[str, str]]:
+    return [{"role": "user", "content": f"t={tick} kontekst\nAGENT a:{agent}|ego\n"}]
+
+
+async def test_cli_mock_inference_is_order_independent_and_batch_parity() -> None:
+    """D37-T1: the CLI mock backend keys decisions by the parsed agent, not call order."""
+    from socius_engine.cli.commands.run import AgentMockInference
+
+    agents = ["kael", "barris", "marta", "iwan"]
+
+    forward = AgentMockInference(agents)
+    forward_out = {
+        agent: json.loads((await forward.generate(_prompt(agent))).content) for agent in agents
+    }
+    reverse = AgentMockInference(agents)
+    reverse_out = {
+        agent: json.loads((await reverse.generate(_prompt(agent))).content)
+        for agent in reversed(agents)
+    }
+
+    assert forward_out == reverse_out
+    # even fixture index WAITs; odd fixture index speaks to the first agent, never itself.
+    assert forward_out["kael"]["action"]["type"] == "WAIT"
+    assert forward_out["barris"]["action"]["type"] == "SPEAK_TO"
+    assert forward_out["barris"]["action"]["target_agent_id"] == "a:kael"
+    assert forward_out["marta"]["action"]["type"] == "WAIT"
+    assert forward_out["iwan"]["action"]["type"] == "SPEAK_TO"
+    for agent, payload in forward_out.items():
+        action = payload["action"]
+        assert action.get("target_agent_id") != f"a:{agent}"
+
+    # Repeated calls (even for another tick) return the same decision for that agent.
+    again = json.loads((await forward.generate(_prompt("barris", tick=7))).content)
+    assert again == forward_out["barris"]
+
+    # BatchCoordinator maps the same per-agent payloads as the serial call order.
+    batch_mock = AgentMockInference(agents)
+    requests = [
+        BatchRequest(
+            request_id=f"{agent}:0",
+            agent_id=agent,
+            messages=tuple(_prompt(agent)),
+        )
+        for agent in reversed(agents)
+    ]
+    outcome = await BatchCoordinator(batch_mock, batch_size=2).run(0, requests)
+    assert outcome.partial_failures == 0
+    batched_actions = {
+        request_id: json.loads(item.content or "{}")["action"]
+        for request_id, item in outcome.items.items()
+    }
+    assert batched_actions == {f"{agent}:0": forward_out[agent]["action"] for agent in agents}

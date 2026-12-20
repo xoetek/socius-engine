@@ -11,6 +11,7 @@ from ...config import Settings
 from ...domain import WorldFixture
 from ...graph import MigrationRunner, Neo4jConnection, load_fixture
 from ...graph.maintenance import reset_world, world_is_empty
+from ...simulation.worldgen import generate_fixture
 
 __all__ = [
     "REPO_ROOT",
@@ -27,22 +28,45 @@ WORLD_DIR = REPO_ROOT / "world"
 console = Console()
 
 
-def scenario_path(scenario: str) -> Path:
-    # M0 ships a single demo scenario; procedural worlds arrive in M6 (gen-world).
+def scenario_path(scenario: str, *, seed: int = 42) -> Path:
+    """Resolve a scenario name to a fixture path.
+
+    ``demo`` is the tracked reference world; ``scale`` is a deterministic generated fixture
+    (``generate_fixture(200, seed=seed, cognitive_ratio=0.05)``) written under
+    ``scenarios/generated/``; anything else must be an existing JSON fixture path (relative to the
+    current directory or the repository root).
+    """
     if scenario == "demo":
         path = WORLD_DIR / "demo_v1.json"
-    else:
-        path = REPO_ROOT / "scenarios" / f"{scenario}.yaml"
-        if path.exists():
-            raise SystemExit(f"scenario '{scenario}' is a YAML scenario (not implemented until M6)")
-        raise SystemExit(f"unknown scenario '{scenario}' (expected 'demo')")
-    if not path.exists():
-        raise SystemExit(f"scenario file not found: {path}")
-    return path
+        if not path.exists():
+            raise SystemExit(f"scenario file not found: {path}")
+        return path
+    if scenario == "scale":
+        path = REPO_ROOT / "scenarios" / "generated" / f"scale-{seed}.json"
+        fixture = generate_fixture(200, seed=seed, cognitive_ratio=0.05)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(
+                fixture.model_dump(mode="json", by_alias=True), ensure_ascii=False, indent=1
+            ),
+            encoding="utf-8",
+        )
+        return path
+
+    candidate = Path(scenario)
+    if candidate.exists():
+        return candidate
+    repo_candidate = REPO_ROOT / scenario
+    if repo_candidate.exists():
+        return repo_candidate
+    raise SystemExit(
+        f"unknown scenario '{scenario}' (expected 'demo', 'scale', or an existing fixture path; "
+        f"e.g. {REPO_ROOT / 'scenarios' / 'generated' / f'scale-{seed}.json'})"
+    )
 
 
-def load_world_fixture(scenario: str) -> WorldFixture:
-    raw = json.loads(scenario_path(scenario).read_text(encoding="utf-8"))
+def load_world_fixture(scenario: str, *, seed: int = 42) -> WorldFixture:
+    raw = json.loads(scenario_path(scenario, seed=seed).read_text(encoding="utf-8"))
     return WorldFixture.model_validate(raw)
 
 
@@ -82,7 +106,7 @@ async def init_and_seed(
         if not records:
             console.print("[dim]migrations[/] up to date")
 
-        fixture = load_world_fixture(scenario)
+        fixture = load_world_fixture(scenario, seed=seed)
         result = await load_fixture(conn.driver, fixture, database=settings.neo4j_database)
         console.print(
             "[green]seeded[/] "

@@ -81,7 +81,7 @@ class GraphRepository:
     # -- typed reads -----------------------------------------------------------
 
     async def world_state(self) -> dict[str, Any]:
-        query = "MATCH (w:_WorldState {key: 'world'}) RETURN w.tick AS tick, coalesce(w.graph_version, 0) AS graph_version, w.seed AS seed"
+        query = read_query("world_state")
         async with self._session() as session:
             result = await session.run(query)
             record = await result.single()
@@ -139,9 +139,7 @@ class GraphRepository:
                     if rel is not None and nxt is not None:
                         self._add_node(nodes, nxt)
                         self._add_edge(edges, rel)
-            version_result = await tx.run(
-                "MATCH (w:_WorldState {key: 'world'}) RETURN coalesce(w.graph_version, 0) AS gv"
-            )
+            version_result = await tx.run(read_query("graph_version"))
             version_record = await version_result.single()
             gv = int(version_record["gv"]) if version_record else 0
             return nodes, edges, gv
@@ -208,7 +206,7 @@ class GraphRepository:
 
     async def activation_signals(self, tick: int) -> list[dict[str, Any]]:
         """Per-agent activation inputs for one tick (M6-T1), one bounded read per agent."""
-        query = "MATCH (a:Agent) RETURN a.key AS agent ORDER BY a.key"
+        query = read_query("agent_keys")
         async with self._session() as session:
             result = await session.run(query)
             keys = [record["agent"] async for record in result]

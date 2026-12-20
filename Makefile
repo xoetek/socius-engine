@@ -22,7 +22,7 @@ logs:          ; docker compose logs -f
 # --- World / DB ---
 init:          ; $(UV) run socius db init --seed 42 --reset
 init-world:    ; $(UV) run socius init-world --scenario demo --seed 42 --reset
-gen-world:     ; $(UV) run socius gen-world --agents 1000 --seed 42 --cognitive-ratio 0.05 --out scenarios/generated/village-42.yaml
+gen-world:     ; $(UV) run socius gen-world --agents 1000 --seed 42 --cognitive-ratio 0.05 --out scenarios/generated/village-42.json
 
 # --- Simulation ---
 run:           ; $(UV) run socius run --scenario demo --ticks 50 --seed 42 --out traces/

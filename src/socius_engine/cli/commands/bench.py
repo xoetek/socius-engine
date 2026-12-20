@@ -15,12 +15,16 @@ import json
 import platform
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import typer
 from rich.console import Console
 
 from ...adapters import FullContextBaseline, VectorBaseline
 from ...graph.serializer import estimate_tokens
+
+if TYPE_CHECKING:
+    from ...config import Settings
 
 __all__ = ["bench", "CONFIGS", "ABLATIONS"]
 
@@ -46,13 +50,117 @@ def _commit() -> str:
 def _dirty() -> bool:
     """A benchmark stamped on a dirty tree cannot be cited from the thesis."""
     # Output paths are results, not source: regenerating them must not mark the run dirty.
+    # Harness code under benchmarks/harness/** is source and DOES mark the run dirty.
     return bool(
-        _git("status", "--porcelain", "--", ".", ":(exclude)benchmarks", ":(exclude)traces")
+        _git(
+            "status",
+            "--porcelain",
+            "--",
+            ".",
+            ":(exclude)benchmarks/results",
+            ":(exclude)traces",
+        )
     )
 
 
 def _hardware() -> str:
     return f"{platform.system()}-{platform.machine()}-{platform.python_version()}"
+
+
+def _build_plan(
+    scenarios: list[str],
+    configs: list[str],
+    seeds: list[int],
+    horizons: list[int],
+    ablations: list[str],
+) -> list[tuple[str, str, int, int, str]]:
+    """Build the full matrix plan: every scenario x configs/ablations x seeds x horizons."""
+    plan: list[tuple[str, str, int, int, str]] = []
+    for scenario in scenarios:
+        for config in configs:
+            for seed in seeds:
+                for horizon in horizons:
+                    plan.append((scenario, config, seed, horizon, ""))
+        for ablation in ablations:
+            for seed in seeds:
+                for horizon in horizons:
+                    plan.append((scenario, "graphrag", seed, horizon, ablation))
+    return plan
+
+
+def _agents_from_fixture(fixture: Any) -> list[str]:
+    """Agent keys in fixture order (never a hard-coded demo roster)."""
+    return [str(agent.key) for agent in fixture.agents]
+
+
+def _model_label(provider: str, settings: Settings | None = None) -> str:
+    """Name the actual inference backend behind a row."""
+    if provider == "mock":
+        return "scripted-inference"
+    if settings is None:
+        return "unknown-external-model"
+    return settings.llm_model_alias
+
+
+def _system2_block() -> dict[str, Any]:
+    """Honest System 2 disclosure: the benchmark matrix does not wire the narrator."""
+    return {
+        "enabled": False,
+        "note": (
+            "System 2 narrator is intentionally out of scope for the benchmark matrix and is "
+            "not wired here; rows measure System 1 turns only."
+        ),
+    }
+
+
+def _summary_row(
+    *,
+    commit: str,
+    dirty: bool,
+    scenario: str,
+    config: str,
+    ablation: str,
+    seed: int,
+    horizon: int,
+    reports: list[Any],
+    agent_ticks: int,
+    batched: bool,
+    structured_mode: str,
+    notes: str,
+    consistency_ok: bool,
+    provider: str,
+    model: str,
+    hardware: str,
+) -> dict[str, Any]:
+    """Build one result row; ``consistency_ok`` is the caller's real checker result."""
+    active = sum(r.cognitive_active for r in reports)
+    context_tokens = [a.context_tokens for r in reports for a in r.agents]
+    return {
+        "commit": commit,
+        "dirty": dirty,
+        "config": config,
+        "ablation": ablation or "-",
+        "scenario": scenario,
+        "seed": seed,
+        "ticks": horizon,
+        "wall_s": round(sum(r.tick_duration_ms for r in reports) / 1000.0, 3),
+        "active_turns": active,
+        "agent_ticks": agent_ticks,
+        "activation_ratio": round(active / max(1, agent_ticks), 4),
+        "calls_per_tick": round(active / max(1, horizon), 2),
+        "context_tokens_mean": round(sum(context_tokens) / max(1, len(context_tokens)), 1),
+        "context_tokens_max": max(context_tokens) if context_tokens else 0,
+        "degraded": sum(1 for r in reports for a in r.agents if a.degraded),
+        "batched": batched,
+        "activation_selective": ablation != "activation",
+        "structured_mode": structured_mode,
+        "notes": notes,
+        "consistency_ok": bool(consistency_ok),
+        "system2": _system2_block(),
+        "provider": provider,
+        "model": model,
+        "hardware": hardware,
+    }
 
 
 def bench(
@@ -120,7 +228,6 @@ async def _run_matrix(
 ) -> list[dict]:
     from ... import __version__  # noqa: F401  (ensures the package is importable)
     from ...config import get_settings
-    from ...domain import WorldFixture
     from ...graph import (
         GraphRAGRetriever,
         GraphRepository,
@@ -133,6 +240,7 @@ async def _run_matrix(
     from ...orchestrator import (
         ActionExecutor,
         BatchCoordinator,
+        ConsistencyChecker,
         ContextBuilder,
         EventQueue,
         TickEngine,
@@ -142,6 +250,7 @@ async def _run_matrix(
     from ...simulation import ScriptedAdapter
     from ...simulation.scripted_inference import ScriptedInference
     from ...telemetry import TraceWriter
+    from .common import load_world_fixture
 
     out.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
@@ -149,28 +258,23 @@ async def _run_matrix(
     # Rejection diagnostics are wired here too (X2-T5.3): the benchmark path must be able to
     # capture the same bounded, redacted evidence as ``socius run``.
     settings = get_settings()
+    budget = settings.max_context_tokens
+    model_label = _model_label(provider, settings)
 
     from testcontainers.neo4j import Neo4jContainer
 
-    world = Path("world/demo_v1.json")
     with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:
         driver = create_async_driver(container.get_connection_url(), auth=("neo4j", "testpass"))
         await MigrationRunner(driver).apply()
 
-        plan: list[tuple[str, int, int, str]] = []
-        for config in configs:
-            for seed in seeds:
-                for horizon in horizons:
-                    plan.append((config, seed, horizon, ""))
-        for ablation in ablations:
-            for seed in seeds:
-                for horizon in horizons:
-                    plan.append(("graphrag", seed, horizon, ablation))
+        plan = _build_plan(scenarios, configs, seeds, horizons, ablations)
 
-        for config, seed, horizon, ablation in plan:
+        for scenario, config, seed, horizon, ablation in plan:
             await reset_world(driver)
-            fixture = WorldFixture.model_validate(json.loads(world.read_text(encoding="utf-8")))
+            fixture = load_world_fixture(scenario, seed=seed)
             await load_fixture(driver, fixture)
+            agent_keys = _agents_from_fixture(fixture)
+            agent_ticks = horizon * len(agent_keys)
 
             repo = GraphRepository(driver)
             writer = Writer(driver)
@@ -197,8 +301,8 @@ async def _run_matrix(
             )
             trace_path.parent.mkdir(parents=True, exist_ok=True)
 
-            context_builder = ContextBuilder(budget_tokens=1200)
-            renderer = _renderer_for(config, budget=1200)
+            context_builder = ContextBuilder(budget_tokens=budget)
+            renderer = _renderer_for(config, budget=budget)
             runner = TurnRunner(
                 retriever=GraphRAGRetriever(repo),
                 context_renderer=renderer,
@@ -211,13 +315,18 @@ async def _run_matrix(
                 rejection_excerpt_chars=settings.rejection_excerpt_chars,
             )
             adapter = ScriptedAdapter()
-            await adapter.initialize_world({}, seed=seed)
+            await adapter.initialize_world(
+                fixture.model_dump(mode="json", by_alias=True), seed=seed
+            )
 
             queue = EventQueue()
             for tick in range(horizon):
                 external = await adapter.drain_external_events(tick)
-                actors = [str(e["agent_id"]) for e in external] or ["kael"]
-                for actor in dict.fromkeys(actors):
+                seed_actors = [str(e["agent_id"]) for e in external]
+                if not seed_actors:
+                    seed_actors = agent_keys[:1]
+                actors = [actor for actor in dict.fromkeys(seed_actors) if actor in agent_keys]
+                for actor in actors:
                     from ...domain import ObservationEvent
 
                     queue.ingest(
@@ -235,12 +344,13 @@ async def _run_matrix(
                     )
 
             batcher = None if ablation == "batching" else BatchCoordinator(model, batch_size=16)
+            trace = TraceWriter(trace_path)
             engine = TickEngine(
                 adapter=adapter,
                 event_queue=queue,
-                trace=TraceWriter(trace_path),
+                trace=trace,
                 session_seed=seed,
-                agents=["kael", "barris", "marta"],
+                agents=agent_keys,
                 session_id=f"bench:{config}",
                 repository=repo,
                 writer=writer,
@@ -256,42 +366,37 @@ async def _run_matrix(
                 notes = "unmeasurable with the mock backend (no decoding constraints to disable)"
             structured = "none" if ablation == "grammar" else "json_schema"
 
-            reports = await engine.run(0, horizon)
-            active = sum(r.cognitive_active for r in reports)
-            context_tokens = [a.context_tokens for r in reports for a in r.agents]
-            rows.append(
-                {
-                    "commit": commit,
-                    "dirty": dirty,
-                    "config": config,
-                    "ablation": ablation or "-",
-                    "scenario": scenarios[0],
-                    "seed": seed,
-                    "ticks": horizon,
-                    "wall_s": round(sum(r.tick_duration_ms for r in reports) / 1000.0, 3),
-                    "active_turns": active,
-                    "agent_ticks": horizon * 3,
-                    "activation_ratio": round(active / max(1, horizon * 3), 4),
-                    "calls_per_tick": round(active / max(1, horizon), 2),
-                    "context_tokens_mean": round(
-                        sum(context_tokens) / max(1, len(context_tokens)), 1
-                    ),
-                    "context_tokens_max": max(context_tokens) if context_tokens else 0,
-                    "degraded": sum(1 for r in reports for a in r.agents if a.degraded),
-                    "batched": batcher is not None,
-                    "activation_selective": ablation != "activation",
-                    "structured_mode": structured,
-                    "notes": notes,
-                    "consistency_ok": True,
-                    "provider": "mock" if provider == "mock" else "external",
-                    "model": "scripted-inference" if provider == "mock" else "external-model",
-                    "hardware": hardware if provider == "mock" else "remote",
-                }
+            try:
+                reports = await engine.run(0, horizon)
+            finally:
+                trace.close()
+
+            report = await ConsistencyChecker(repo).run(
+                ConsistencyChecker.select_rules(None), trace=trace_path
             )
+            row = _summary_row(
+                commit=commit,
+                dirty=dirty,
+                scenario=scenario,
+                config=config,
+                ablation=ablation,
+                seed=seed,
+                horizon=horizon,
+                reports=reports,
+                agent_ticks=agent_ticks,
+                batched=batcher is not None,
+                structured_mode=structured,
+                notes=notes,
+                consistency_ok=bool(report.ok),
+                provider=provider,
+                model=model_label,
+                hardware=hardware if provider == "mock" else "remote",
+            )
+            rows.append(row)
             console.print(
                 f"  {config:8s} seed={seed} ticks={horizon:3d}"
                 f"{' abl=' + ablation if ablation else '':14s} "
-                f"active={active:3d} ctx={rows[-1]['context_tokens_mean']}"
+                f"active={row['active_turns']:3d} ctx={row['context_tokens_mean']}"
             )
 
         await driver.close()
@@ -312,6 +417,13 @@ def _renderer_for(config: str, *, budget: int):
     return None
 
 
+def _csv_cell(value: Any) -> Any:
+    """Scalar cells stay unchanged; structured cells serialise as compact JSON."""
+    if isinstance(value, (dict, list, tuple)):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    return value
+
+
 def _write_csv(rows: list[dict], path: Path) -> None:
     import csv
 
@@ -321,7 +433,7 @@ def _write_csv(rows: list[dict], path: Path) -> None:
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows([{key: _csv_cell(value) for key, value in row.items()} for row in rows])
 
 
 _ = estimate_tokens  # keep the accounting reference visible in this module

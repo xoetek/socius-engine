@@ -1,7 +1,7 @@
 {
  "schema_version": "measurement-v2",
  "gate": "D25",
- "generator": "bench/measurement_v2.py",
+ "generator": "benchmarks/harness/measurement_v2.py",
  "scenario": {
   "world": "world/demo_v1.json",
   "intended_task": "t_seed_debt",
