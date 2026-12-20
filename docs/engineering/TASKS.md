@@ -56,8 +56,163 @@ Branch: feature/d46-stimulus-loop
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d46-stimulus-loop (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
 Lifecycle: feature
-ImplementerWrite: benchmarks/results
+ImplementerWrite: benchmarks/results, world/demo_v1.json
 Baseline: main `4c81fdf` (cleanup-D45 merged; D45 `742cd2f` merged; autonomy roadmap `8053018`)
+
+---
+
+
+## D46 triage note (architect, 2026-12-20)
+
+The implementer reported **BLOCKED** on one item only: `world/demo_v1.json` cannot receive its 4–6
+`ambient_beats` entries because `world/` is in the implementer sandbox `denyWrite` and the gate header
+did not declare it. This is a **policy** blocker, not an external one, so the policy is fixed here:
+1. the gate header now declares `ImplementerWrite: benchmarks/results, world/demo_v1.json` (the
+   sandbox generator and `check-role-scope.sh` both honour that header; same pattern as D23);
+2. the D46 contract text had been archived by mistake in the D46-opening commit (the archive ran after
+   the splice) — it is restored below verbatim; the implementer had implemented against the archived
+   copy, which is byte-identical;
+3. the implementer is re-run to add the beats to `world/demo_v1.json`, then **re-run the recorded
+   provider pair** (the previous treatment arm showed 0 ambient events because the fixture had no
+   beats) and rewrite `AUDIT_ANSWERS.md` to `READY_FOR_AUDIT`.
+
+Nothing else in the contract changes.
+
+---
+
+# D46 (active) — Stimulus loop and ambient world (autonomy roadmap #3)
+
+**Owner decision (2026-12-20):** autonomy roadmap #3, under the standing delegation; promotes **D36-a**
+(committed `SPEAK_TO` stimulates the target and witnesses) and the deterministic half of **D14**
+(ambient world beats). **Decisions (architect, recorded explicitly):**
+- **S1 committed speech stimulates (D36-a).** When a `speak` turn commits at tick *N*, the engine
+  enqueues **one stimulus** `ObservationEvent` for tick *N+1* with `actor_id = speaker`,
+  `target_ids = (named listener(s), witnesses)` read from the committed Event's `PARTICIPATED_IN`
+  edges (new static read `graph/cypher/read/event_participants.cypher`), `payload = {"summary":
+  dialogue[:200]}`, and a deterministic `event_id` from `derive_seed(session_seed, tick,
+  "stimulus:" + event_key)`. A failed participant read falls back to the named target and records the
+  error — it never aborts the tick. No stimulus from non-`speak` actions; re-running the tick does not
+  enqueue a duplicate.
+- **S2 ambient beats (D14, deterministic half).** `WorldFixture` gains an optional `ambient_beats:
+  list[AmbientBeat]` (text ≤ 120 chars + a `location` key present in the fixture; default `[]`);
+  `world/demo_v1.json` gains 4–6 short non-agent Polish beats. `EventKind` gains `AMBIENT =
+  "ambient"` (and the `EventSeed` literal). Cadence: one beat every `ticks_per_day // 4` = **5** ticks
+  (`tick % 5 == 2`), chosen deterministically by `derive_seed(session_seed, tick, "ambient")`.
+  Committed through the gatekeeper (`world`/`world-worker`) by a new static template
+  `graph/cypher/write/T16_ambient_beat.cypher` (key `ambient:<tick>`, `kind='ambient'`,
+  `visibility='PUBLIC'`, `summary`, `source='world'`, `OCCURRED_AT` → the beat's location, **no**
+  `PARTICIPATED_IN`, **no** actor from the agent roster, **no** Event-queue stimulus, **no** wake).
+  Replay-idempotent (key); an empty `ambient_beats` list emits nothing.
+- **S3 ambient visibility and rendering.** The Event gate in `ego_vis_d{1,2,3}.cypher` admits a
+  `kind='ambient'` Event reached via `OCCURRED_AT` from a location the agent is currently at (the
+  participant/perceiver rule for dialogue Events is unchanged). `context_builder._event_lines` renders
+  an ambient Event without an actor as `ZDARZ t=<tick> swiat: "<summary>"` (deterministic order
+  unchanged). Ambient Events do not stimulate and do not change activation.
+- **S4 tests and evidence.** S1: target + witnesses activated the next tick with an `"event"` reason,
+  the summary reaches the target's prompt `ZDARZENIA`, a non-participant is not stimulated, replay
+  enqueues once, non-`speak` actions enqueue nothing. S2: cadence, deterministic pick, location-scoped
+  visibility, no wake, no `PARTICIPATED_IN`, replay no-op, empty list → nothing. Mock re-stamp and a
+  fresh recorded provider pair (base = branch base commit, treatment = implementation commit) —
+  prompt-affecting — with the single-seed caveat.
+- **S5 not taken:** narrator-authored ambient beats (sampled; D47/D12 territory), the optional D18
+  option 2 social pull (needs already cover social drive), `D35-a`.
+
+## Where this gate starts (read from the tree 2026-12-20, `main` @ `4c81fdf`)
+
+- Committed speech today writes `T2_speak.cypher` (Event + `PARTICIPATED_IN` `actor`/`listener`/
+  `witness` from D35-T2, `OCCURRED_AT` → location) and the dispatch `SPEAK` command, but nothing
+  re-enters the event queue: `tick_engine.py` ingests only adapter rows (`drain_external_events`);
+  `_signals` event_agents comes from frozen queue events only (`activation.py` `event_agents`).
+- D36-T6 plumbing: `tick_engine` builds `ObservationEvent(kind="SYSTEM", source="adapter", …)` rows
+  (summary → `payload`, `target_ids`, `location_id`) and `TurnRunner.prepare` merges this tick's
+  observations for `actor or target` into the prompt `ZDARZENIA`; `context_builder._event_lines`
+  renders `ZDARZ t=… actor->target: "summary"`.
+- D35-T2 witness edges: `T2_speak.cypher:24-37` records co-located `witness` `PARTICIPATED_IN` edges;
+  no reader returns an Event's participants today.
+- Event vocabulary is closed: `domain/enums.py:105-112` `EventKind` (7 values), `EventSeed.kind`
+  literal in `domain/ontology.py:191-193`; `WorldFixture` is `extra="forbid"` (`ontology.py`), so the
+  fixture field must be declared in the schema.
+- Event gate in `ego_vis_d{1,2,3}.cypher` is participants/perceivers only (D35-T2 tightening);
+  `Location` hop-2 list includes `OCCURRED_AT` (`domain/predicates.py:58`).
+- `context_builder._event_lines` expects `actor_key`/`target_key`; an ambient Event has neither.
+- Existing tests to respect: `tests/unit/test_queries.py` (registry: 14 checks, `T13`/`T14`/`T15`
+  present), `tests/unit/test_context_builder.py`, `tests/unit/test_event_queue.py`,
+  `tests/unit/test_d36_tick.py`, `tests/integration/test_d35_witness.py`, `tests/e2e/test_determinism.py`.
+
+## D46-T1. Committed `SPEAK_TO` re-enters the queue (S1)
+
+- After the turn loop (before `writer.seal_tick`), for each committed `speak` command of the tick,
+  read the Event's participants (new `read/event_participants.cypher`: listener(s) + witnesses,
+  excluding the speaker) and ingest one stimulus row for the **next** tick with the deterministic
+  `event_id`, `actor_id = speaker`, `target_ids`, `payload={"summary": dialogue[:200]}`; fall back to
+  the named target on read failure and record `signal_errors`-style diagnostics (never abort).
+- Tests: unit (stimulus built with the right targets/id/summary; non-speak → none; read failure →
+  named-target fallback + recorded error; replay of the same tick → one stimulus) and integration
+  (real Neo4j: witness edges are read, the target wakes next tick with reason `"event"`, prompt shows
+  the summary, an unrelated agent is not stimulated).
+
+## D46-T2. Ambient beats: fixture, event kind, template, cadence (S2)
+
+- `domain/ontology.py` `AmbientBeat` + `WorldFixture.ambient_beats` (default `[]`) + `EventSeed` literal;
+  `domain/enums.py` `EventKind.AMBIENT`; `world/demo_v1.json` 4–6 beats (text + existing location).
+- `graph/cypher/write/T16_ambient_beat.cypher` + `TEMPLATE_BY_KIND["ambient_beat"]` + `_params`
+  validation (typed `TurnRejected`; key `ambient:<tick>`, no `PARTICIPATED_IN`, no actor);
+  `WriteActionKind` literal; engine commit on `tick % 5 == 2` through the gatekeeper
+  (`world`/`world-worker`), deterministic pick by `derive_seed`, replay-idempotent.
+- Tests: cadence ticks only; deterministic pick; empty list → nothing; replay writes no duplicate;
+  no wake (activation plan unchanged); integration: Event stored with `kind='ambient'`, `OCCURRED_AT`
+  at the beat's location, zero `PARTICIPATED_IN`.
+
+## D46-T3. Ambient visibility and rendering (S3)
+
+- `ego_vis_d{1,2,3}.cypher` Event gate admits `kind='ambient'` reached via `OCCURRED_AT` from the
+  agent's current location; dialogue Events keep the participants/perceivers rule.
+- `_event_lines` renders ambient Events as `ZDARZ t=<tick> swiat: "<summary>"`; ordering deterministic.
+- Tests: an agent at the beat's location sees it in its prompt (`ZDARZ … swiat:`), an agent elsewhere
+  does not; ambient never appears as `PRAWDA`/`PRZEKONANIA`/`KRAW`; determinism/byte-identical render.
+
+## D46-T4. Regression, re-stamp and recorded provider pair (S4)
+
+- ruff/format/`mypy --strict` clean; unit/contract/e2e green (`876 passed` before this gate);
+  integration/concurrency green against real Neo4j 5.26 (127+); `make audit` 0 fail; mock summaries
+  re-stamped (`dirty=False`, diff shown).
+- **Recorded provider pair**: `ab-armB-d46-base` (branch base `4c81fdf`) and `ab-armB-d46`
+  (implementation commit), 80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, both
+  `dirty=false`; report turns / degraded / multi-attempt / `SPEAK_TO` / replies within 1–2 ticks /
+  ambient events per run, with the single-seed caveat.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A9**: **A1** T1 stimulus construction (participants
+read, deterministic id, summary, non-speak none, replay once, fallback on read error); **A2** T1
+integration (target/witness woken next tick with `"event"`, prompt summary, non-participant
+unaffected); **A3** T2 ambient fixture/enum/template/cadence (typed validation, no `PARTICIPATED_IN`,
+no actor, replay-idempotent, empty list); **A4** T3 visibility (same-location sees, elsewhere does
+not) and rendering `ZDARZ … swiat:`; **A5** S5 boundaries (no narrator-authored beats, no social pull,
+`D35-a` untouched, activation weights unchanged); **A6** provider pair numbers + caveat; **A7** no
+regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit`); **A8** scope
+boundary (only `domain/{enums,ontology,writes,errors?}.py`, `orchestrator/{context_builder,tick_engine,
+activation?}.py`, `graph/{writer,queries,repository?}.py`, `graph/cypher/read/{event_participants,
+ego_vis_d1,ego_vis_d2,ego_vis_d3}.cypher`, `graph/cypher/write/T16_ambient_beat.cypher`,
+`world/demo_v1.json` (beats only), `tests/**`, `benchmarks/results` re-stamp,
+`benchmarks/results/external/ab-armB-d46*/summary.json`, `docs/engineering/AUDIT_ANSWERS.md`; no
+`automation/**`, `benchmarks/harness/**`, `TASKS.md`, `BACKLOG.md`, `README.md` edit); **A9**
+determinism (`tests/e2e/test_determinism.py` + repo-backed determinism incl. stimulus ids and ambient
+picks).
+
+## Out of scope
+
+- **D47** narrator-authored plans, **D48** typed effects, **D49** movement realism, **D50**
+  evaluation/dialogue quality; **D35-a**; narrator-authored ambient beats (S2/D14's sampled half);
+  D18 option 2 social pull; activation-weight or threshold changes; `gold`; task/plan content from
+  D44; needs from D45.
+
+## Definition of done
+
+A1–A9 hold; a committed `SPEAK_TO` wakes its target and witnesses on the next tick and their prompt
+carries the summary; ambient beats are deterministic, fixture-driven, location-visible, never wake
+anyone and never puppet an agent; replay is idempotent; the recorded provider pair and mock re-stamp
+show the effect; `make audit` 0 fail; the auditor's PASS is the only thing that closes D46.
 
 ---
 
