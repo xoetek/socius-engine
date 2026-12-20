@@ -62,13 +62,13 @@ INVARIANTS: tuple[Invariant, ...] = (
         "INV-07",
         "No direct LLM writes (WF_01)",
         "only graph/writer.py holds socius_rw; retrieval uses socius_ro",
-        "test_no_dynamic_cypher",
+        None,
     ),
     Invariant(
         "INV-08",
         "Facts append-only; statement/confidence never rewritten",
         "writer has no update path; supersession/retraction only",
-        "test_fact_supersession",
+        None,
     ),
     Invariant(
         "INV-09",

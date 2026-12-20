@@ -113,10 +113,7 @@ class Writer:
 
     @staticmethod
     async def _seal(tx: Any, tick: int) -> None:
-        await tx.run(
-            "MATCH (w:_WorldState {key: 'world'}) SET w.tick = $tick, w.active_tick = NULL",
-            tick=tick,
-        )
+        await tx.run(write_query("L5_seal_tick"), tick=tick)
 
     async def _commit(
         self,
@@ -128,21 +125,16 @@ class Writer:
     ) -> WriteOutcome:
         # 1. Replay check (idempotency) first: a committed turn_id is a no-op regardless of
         #    graph_version (a retried request after a crash must not double-write).
-        replay = await tx.run("MATCH (t:_TurnAudit {turn_key: $k}) RETURN t.id", k=turn.turn_id)
+        replay = await tx.run(write_query("G1_replay_check"), k=turn.turn_id)
         if await replay.single() is not None:
-            version = await tx.run(
-                "MATCH (w:_WorldState {key: 'world'}) RETURN w.graph_version AS gv"
-            )
+            version = await tx.run(write_query("G2_read_graph_version"))
             gv = (await version.single())["gv"]
             return WriteOutcome(turn_id=turn.turn_id, replayed=True, graph_version_after=int(gv))
 
         # 2. graph_version guard (C4). Turns after the first in a tick share the tick's snapshot.
-        comparison = "=" if turn.strict_graph_version else ">="
-        guard = await tx.run(
-            f"MATCH (w:_WorldState {{key: 'world'}}) WHERE w.graph_version {comparison} $gv "
-            "RETURN w.graph_version AS gv",
-            gv=turn.graph_version,
-        )
+        # The operator is selected from two static templates (never interpolated).
+        guard_name = "G3_graph_version_eq" if turn.strict_graph_version else "G4_graph_version_ge"
+        guard = await tx.run(write_query(guard_name), gv=turn.graph_version)
         if await guard.single() is None:
             raise Conflict(
                 "graph_version mismatch: another turn committed since the snapshot",
@@ -201,10 +193,7 @@ class Writer:
         )
 
         # 7. Commit marker: bump the global graph_version.
-        bumped = await tx.run(
-            "MATCH (w:_WorldState {key: 'world'}) "
-            "SET w.graph_version = w.graph_version + 1 RETURN w.graph_version AS gv"
-        )
+        bumped = await tx.run(write_query("G5_bump_graph_version"))
         record = await bumped.single()
         assert record is not None
         return WriteOutcome(
