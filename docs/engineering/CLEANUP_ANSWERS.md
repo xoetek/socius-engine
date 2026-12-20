@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d39
 Branch: chore/d39
 Branch base: 7039ff7 (D39 merge 692998b + merge record; current main)
-Cleanup commit: <pending follow-up SHA record>
+Cleanup commit: 50045f1b67b66b5c9288477bd349623b13291c64
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -145,7 +145,7 @@ DOCX checkout-mtime WARN.
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`7039ff7`; branch `chore/d39`),
-cleanup commit `<pending follow-up SHA record>`.
+cleanup commit `50045f1b67b66b5c9288477bd349623b13291c64`.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-041 and
 TD-042 are recorded as `candidate`; TD-005 and TD-035 were refreshed to the D39-shifted
 `tick_engine.py` line numbers; TD-008/TD-009/TD-010/TD-011/TD-014/TD-015/TD-016/TD-017/TD-022/
