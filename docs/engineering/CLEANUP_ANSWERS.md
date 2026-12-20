@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d37
 Branch: chore/d37
 Branch base: 61118dc (D37 merge 9ba5de9 + merge record; current main)
-Cleanup commit: <pending follow-up SHA record>
+Cleanup commit: ac76eda10e8116b11509fb6e1d63ad9bfd571de5
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -154,7 +154,7 @@ integration/concurrency suite green against real Neo4j 5.26 (`112 passed`) and C
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`61118dc`; branch `chore/d37`),
-cleanup commit `<recorded in follow-up commit>`.
+cleanup commit `ac76eda10e8116b11509fb6e1d63ad9bfd571de5`.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-043 and
 TD-044 are recorded as `candidate`; TD-017 is `done` via merged D37; TD-014/TD-015/TD-040 were
 refreshed to D37-shifted line numbers; all other TD statuses are unchanged. No waiver or re-stamp is
