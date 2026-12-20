@@ -23,6 +23,8 @@ from ..domain import (
     WriteOutcome,
     uuid7,
 )
+from ..domain.day_clock import PLANNER_CREATED_BY
+from ..domain.ontology import validate_key
 from ..simulation import monotonic_ms
 from .queries import write_query
 
@@ -42,6 +44,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "settle_debt": "T11_settle_debt",
     "change_relation": "T8_change_relation",
     "character_tick": "T14_character_tick",
+    "create_task": "T15_create_task",
 }
 
 # Kinds whose template carries an optimistic version guard (empty result => Conflict).
@@ -232,6 +235,10 @@ class Writer:
                 code=ErrorCode.E_STALE_SNAPSHOT,
                 expected=params.get("expected_version"),
             )
+        if action.kind == "create_task" and not found:
+            # T15 MATCHes the assignee Agent before MERGE-create: no row means an unknown
+            # assignee, which is refused typed instead of silently auditing a no-op write.
+            raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
 
     @staticmethod
     def _change_relation_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
@@ -284,6 +291,93 @@ class Writer:
             out[name] = number
         return out
 
+    @staticmethod
+    def _create_task_params(raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate and normalise a ``create_task`` action's params (D44-T3, A4)."""
+        for name in ("task_key", "assignee", "title", "priority", "due_tick"):
+            if name not in raw or raw[name] is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+
+        task_key = raw["task_key"]
+        if not isinstance(task_key, str) or not task_key or len(task_key) > 80:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(task_key)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+
+        assignee = raw["assignee"]
+        if not isinstance(assignee, str) or not assignee:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(assignee)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+
+        title = raw["title"]
+        if not isinstance(title, str) or not title.strip() or len(title) > 80:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        priority = raw["priority"]
+        if isinstance(priority, bool) or not isinstance(priority, int):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        if priority < 0 or priority > 10:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        due_tick = raw["due_tick"]
+        if isinstance(due_tick, bool) or not isinstance(due_tick, int) or due_tick < 0:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        if "created_by" in raw:
+            created_by = raw["created_by"]
+            if not isinstance(created_by, str) or not created_by:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        else:
+            created_by = PLANNER_CREATED_BY
+
+        description = raw.get("description")
+        if description is not None and (not isinstance(description, str) or len(description) > 400):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        location_key = raw.get("location_key")
+        if location_key is not None:
+            if not isinstance(location_key, str) or not location_key:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            try:
+                validate_key(location_key)
+            except ValueError:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+
+        if "confidence" in raw:
+            confidence_raw = raw["confidence"]
+            if isinstance(confidence_raw, bool) or not isinstance(confidence_raw, (int, float)):
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            confidence = float(confidence_raw)
+            if not math.isfinite(confidence) or confidence < 0.0 or confidence > 1.0:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        else:
+            confidence = 1.0
+
+        if "source" in raw:
+            source = raw["source"]
+            if not isinstance(source, str) or not source:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        else:
+            source = "system"
+
+        return {
+            "task_key": task_key,
+            "assignee": assignee,
+            "title": title,
+            "priority": priority,
+            "due_tick": due_tick,
+            "created_by": created_by,
+            "description": description,
+            "location_key": location_key,
+            "confidence": confidence,
+            "source": source,
+        }
+
     def _params(self, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> dict[str, Any]:
         params: dict[str, Any] = {
             "agent_key": turn.agent_key,
@@ -314,6 +408,13 @@ class Writer:
             "trust_delta",
             "affinity_delta",
             "reason",
+            "assignee",
+            "title",
+            "priority",
+            "due_tick",
+            "created_by",
+            "description",
+            "task_id",
         ):
             params.setdefault(optional, None)
         # D38-T4: change_relation is required-param validated here (before any query runs) so
@@ -325,6 +426,11 @@ class Writer:
         # so a missing/non-finite/out-of-range value is a typed refusal, never ParameterMissing.
         if action.kind == "character_tick":
             params.update(self._character_tick_params(action.params))
+        # D44-T3: create_task params are validated here (before any query runs) so a
+        # missing/invalid value is a typed refusal, never ParameterMissing. MERGE-create has
+        # no prior node version, so it is deliberately not version/lease/guard mapped.
+        if action.kind == "create_task":
+            params.update(self._create_task_params(action.params))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
         params.setdefault("requires_settled", False)
 

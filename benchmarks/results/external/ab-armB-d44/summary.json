@@ -1,0 +1,1017 @@
+{
+ "arm": "B_d44",
+ "commit": "0b6ac813ec8cd277e8dba1289c1c644b10bb1937",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d44 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d44",
+ "timestamp": "2026-12-20T10:36:47.686973+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 450.07,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 32,
+  "turn_count": 32,
+  "degraded": 1,
+  "attempts": 43,
+  "repairs": 10,
+  "repair_rate": 0.3125,
+  "repair_rate_all_turns": 0.3125,
+  "multi_attempt_turns": 10,
+  "multi_attempt_rate": 0.3125,
+  "multi_attempt_rate_all_turns": 0.3125,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 6,
+  "schema_repair_rate": 0.1875,
+  "schema_repair_rate_all_turns": 0.1875,
+  "turns_without_transport": 32,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 2,
+  "hoisted_key_histogram": {
+   "dialogue": 2
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 5,
+  "repair_outcomes": {
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 3,
+    "recovered_on_attempt_2": 3,
+    "degraded": 1
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 1
+   },
+   "E_TRUNCATED": {
+    "recovered": 4,
+    "recovered_on_attempt_2": 4,
+    "degraded": 1
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "stop": 32
+  },
+  "errors": {
+   "E_REF_UNKNOWN_NODE": 4,
+   "E_SCHEMA_TYPE": 2,
+   "E_TRUNCATED": 5,
+   "E_VERB_UNSUPPORTED": 1
+  },
+  "error_details": {
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 4,
+   "E_VERB_UNSUPPORTED [/action/verb]": 1,
+   "Value error, dialogue requires action SPEAK_TO": 2,
+   "provider stopped at max_tokens": 5
+  },
+  "missing_fields": {
+   "/action/target_location_id": 4,
+   "/action/verb": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 1
+  },
+  "turn_errors": {
+   "E_REF_UNKNOWN_NODE": 4,
+   "E_SCHEMA_TYPE": 2,
+   "E_VERB_UNSUPPORTED": 1
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 9,
+   "COMPLETE_TASK": 4,
+   "INTERACT_WITH": 1,
+   "SPEAK_TO": 11,
+   "WAIT": 7
+  },
+  "completed_tasks": 4,
+  "claims_completed_tasks": 4,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 4,
+    "powiedz": 3
+   },
+   "questions": 7,
+   "answered_5": 3,
+   "answered_15": 5,
+   "answered_5_ratio": 0.4286,
+   "answered_5_wilson_95": [
+    0.1582,
+    0.7495
+   ],
+   "answered_15_ratio": 0.7143,
+   "answered_15_wilson_95": [
+    0.3589,
+    0.9178
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 15,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Rynek znajdziesz, idąc główną drogą na wschód od karczmy — miniesz studnię i skręcisz w prawo za murem. Ale zanim tam pójdziesz, Barrisie: wisisz mi pieniądze. "
+    },
+    {
+     "tick": 23,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kael, nie będę się wymigiwał. Mam przy sobie mieszek z 20 grzywnami — powiedz, ile z tego pokrywa dług, a wyłożę to teraz na stół. Reszta, jeśli będzie trzeba, "
+    },
+    {
+     "tick": 55,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kael, dług mamy zamknięty — mieszek u ciebie, więc nie ma o czym gadać. Noc już zapadła, a Marta ma być przy straganach tylko do zmroku, więc nie ma na co czeka"
+    },
+    {
+     "tick": 77,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kael, noc już jest, a ja wciąż z nożem przy pasie i z zaległym rynkiem. Prowadź teraz wschodnią drogą, jak mówiłeś — miniemy studnię i skręcimy w prawo za murem"
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 23,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kael, nie będę się wymigiwał. Mam przy sobie mieszek z 20 grzywnami — powiedz, ile z tego pokrywa dług, a wyłożę to teraz na stół. Reszta, jeśli będzie trzeba, "
+    },
+    {
+     "tick": 77,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kael, noc już jest, a ja wciąż z nożem przy pasie i z zaległym rynkiem. Prowadź teraz wschodnią drogą, jak mówiłeś — miniemy studnię i skręcimy w prawo za murem"
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 3,
+     "n": 7,
+     "ratio": 0.4286,
+     "wilson_95": [
+      0.1582,
+      0.7495
+     ]
+    },
+    "15": {
+     "count": 5,
+     "n": 7,
+     "ratio": 0.7143,
+     "wilson_95": [
+      0.3589,
+      0.9178
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 4,
+   "claims_n": 32,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 33,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 10,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 16,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 32,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 33,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 34,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 44,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 58,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 59,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 62,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 66,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 14,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 15,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 33,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris"
+   },
+   "claims": [
+    {
+     "tick": 16,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 33,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 44,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 59,
+     "agent": "kael",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 200,
+  "events_dropped": 0,
+  "context_tokens_mean": 799.1,
+  "context_tokens_max": 1198,
+  "truncated_turns": 10,
+  "ttft_p50_ms": 4235,
+  "ttft_p95_ms": 7552,
+  "tick_duration_ms_mean": 4142.6,
+  "tick_duration_ms_max": 41404,
+  "degeneracy": {
+   "utterances": 11,
+   "distinct_utterances": 11,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.3636,
+   "six_gram_reuse": {
+    "positions": 422,
+    "reused_positions": 37,
+    "reused_ratio": 0.0877,
+    "max_document_frequency": 4,
+    "top": "i skręcimy w prawo za murem"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.906,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 4,
+     "n": 11,
+     "ratio": 0.3636,
+     "wilson_95": [
+      0.1517,
+      0.6462
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 37,
+     "n": 422,
+     "ratio": 0.0877,
+     "wilson_95": [
+      0.0643,
+      0.1185
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 7,
+     "distinct_utterances": 7,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.2857,
+     "six_gram_reuse": {
+      "positions": 255,
+      "reused_positions": 9,
+      "reused_ratio": 0.0353,
+      "max_document_frequency": 3,
+      "top": "i skręcimy w prawo za murem"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9046,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 7,
+       "ratio": 0.2857,
+       "wilson_95": [
+        0.0822,
+        0.6411
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 9,
+       "n": 255,
+       "ratio": 0.0353,
+       "wilson_95": [
+        0.0187,
+        0.0657
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 4,
+     "distinct_utterances": 4,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 167,
+      "reused_positions": 25,
+      "reused_ratio": 0.1497,
+      "max_document_frequency": 3,
+      "top": "główną drogą na wschód od karczmy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9072,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 4,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.15,
+        0.85
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 25,
+       "n": 167,
+       "ratio": 0.1497,
+       "wilson_95": [
+        0.1035,
+        0.2117
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 7,
+     "distinct_utterances": 7,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.2857,
+     "six_gram_reuse": {
+      "positions": 255,
+      "reused_positions": 9,
+      "reused_ratio": 0.0353,
+      "max_document_frequency": 3,
+      "top": "i skręcimy w prawo za murem"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9046,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 7,
+       "ratio": 0.2857,
+       "wilson_95": [
+        0.0822,
+        0.6411
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 9,
+       "n": 255,
+       "ratio": 0.0353,
+       "wilson_95": [
+        0.0187,
+        0.0657
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 4,
+     "distinct_utterances": 4,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 167,
+      "reused_positions": 25,
+      "reused_ratio": 0.1497,
+      "max_document_frequency": 3,
+      "top": "główną drogą na wschód od karczmy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9072,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 4,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.15,
+        0.85
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 25,
+       "n": 167,
+       "ratio": 0.1497,
+       "wilson_95": [
+        0.1035,
+        0.2117
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 1,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.7935
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 8,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.3244
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0431,
+     0.1368
+    ],
+    "distinct_opener_ratio": [
+     0.1818,
+     0.3636
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 44,
+   "actor": "kael",
+   "target": null,
+   "summary": "task SUCCESS",
+   "kind": "task_update"
+  },
+  {
+   "tick": 45,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, mieszek już u ciebie, więc sprawa długu zamknięta. Został mi tylko nóż — chcę go zbyć na rynku, zanim noc zapadnie. Prowadź na wschód, miniemy studnię i skręcimy w prawo za murem. I powiedz mi jeszcze: gdzie mogę znaleźć martę? Mam z nią pomówić, a nie chcę jej szukać po ciemku.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 48,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, sprawa długu zamknięta — mieszek przyjąłem, więcej nie jesteś mi winien. Marty szukaj na rynku: pracuje tam i przed zmrokiem powinna być przy straganach. Droga ta sama, co do rynku: główną drogą na wschód od karczmy, miniesz studnię i skręcisz w prawo za murem. Sam też muszę tam dziś zajrzeć, więc chodźmy razem — za studnią nie zgubisz się po ciemku.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 49,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 55,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, dług mamy zamknięty — mieszek u ciebie, więc nie ma o czym gadać. Noc już zapadła, a Marta ma być przy straganach tylko do zmroku, więc nie ma na co czekać: prowadź teraz wschodnią drogą, miniemy studnię i skręcimy w prawo za murem. Powiedz mi tylko po drodze, przy którym straganie mam jej szukać, żebym nie błąkał się po ciemku.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 59,
+   "actor": "kael",
+   "target": null,
+   "summary": "task FAILED",
+   "kind": "task_update"
+  },
+  {
+   "tick": 63,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, dług zamknięty — mieszek jest u mnie i temat pieniędzy uważam za skończony. Trasa na rynek: główną drogą na wschód od karczmy, miniemy studnię i skręcimy w prawo za murem. Marta pracuje na rynku i przed zmrokiem powinna być przy straganach — szukaj jej tam, nie po ciemku. Chodźmy razem teraz, bo sam też muszę tam dziś zajrzeć.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 67,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, dług zamknięty, więc nie ma zwłoki. Prowadź teraz wschodnią drogą — idę z tobą. Na rynku wskaż mi stragan, przy którym szukać Marty.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, noc już jest, a ja wciąż z nożem przy pasie i z zaległym rynkiem. Prowadź teraz wschodnią drogą, jak mówiłeś — miniemy studnię i skręcimy w prawo za murem. Tylko powiedz mi po drodze, przy którym straganie szukać Marty, bo po ciemku nie chcę się błąkać.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 79,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d44/trace.jsonl"
+}

@@ -25,6 +25,7 @@ def test_all_query_files_load():
     assert {"T1_move", "T2_speak", "T5_update_task", "T9_idle"} <= set(WRITE_QUERIES)
     assert "T13_knows_about" in WRITE_QUERIES
     assert "T14_character_tick" in WRITE_QUERIES
+    assert "T15_create_task" in WRITE_QUERIES
     assert "T3_assert_fact" not in WRITE_QUERIES
 
 

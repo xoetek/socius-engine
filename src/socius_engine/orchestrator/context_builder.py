@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..domain.day_clock import day_for, phase_for
 from ..graph.budget import bfs_hops
 from ..graph.serializer import estimate_tokens
 from ..graph.snapshot import GraphContext, GraphEdge, GraphNode
@@ -121,7 +122,9 @@ class ContextBuilder:
         sections: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
 
         # --- priority buckets (reservation order, A §1.7) ------------------------
-        core: list[str] = []
+        # D44-T1: the day/phase header is a mandatory core line (never budget-truncated) and
+        # always renders right after the SIM header, even when the root agent is absent.
+        core: list[str] = [f"DZIEN {day_for(ctx.tick)} | faza={phase_for(ctx.tick)}"]
         if agent is not None:
             core.append(self._agent_line(agent))
             # Current location + co-located agents: a compact, deterministic line in AGENT so the
