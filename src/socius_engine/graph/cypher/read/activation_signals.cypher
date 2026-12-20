@@ -11,4 +11,6 @@ RETURN a.key AS agent,
        coalesce(a.next_think_tick, 0) AS next_think_tick,
        CASE WHEN nearest_due = 1000000 THEN null ELSE nearest_due - $tick END AS task_due_in,
        coalesce(a.mood_delta, 0.0) AS mood_delta,
+       coalesce(a.social, 0.5) AS social,
+       coalesce(a.purpose, 0.5) AS purpose,
        co_located AS co_located;

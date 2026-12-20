@@ -16,6 +16,7 @@ from ..domain import (
     ActivationPlan,
     AgentDecision,
     AgentTurnReport,
+    BeginTask,
     CognitiveState,
     CompleteTask,
     DispatchCommand,
@@ -26,7 +27,7 @@ from ..domain import (
     ValidatedAction,
     WaitAction,
 )
-from ..domain.character import character_tick
+from ..domain.character import character_needs_tick
 from ..domain.day_clock import (
     TICKS_PER_DAY,
     day_for,
@@ -375,7 +376,7 @@ class TickEngine:
         plan: ActivationPlan,
         commands: Sequence[DispatchCommand],
     ) -> None:
-        """Apply the D39 C2 character model to every agent once per tick (D39-T3, C4).
+        """Apply the D39/D45 character model to every agent once per tick (D39-T3, D45-T3).
 
         Runs only on the repo-backed path: a harness with no repository/writer, or a fake repo
         without ``agent_core``/``world_state``, is a clean no-op. Each agent's update is a
@@ -392,15 +393,24 @@ class TickEngine:
         if gatekeeper is None:
             return
 
-        # The +0.15 terms come from the tick's committed commands, not from LLM payloads.
+        # The D39 mood terms and D45 need terms come from the tick's committed commands, not
+        # from LLM payloads. ``spoke_involved`` is the speaker-or-named-target union, so a
+        # self-directed SPEAK_TO still yields only one +0.20 social term.
         spoke_targets: set[str] = set()
+        spoke_involved: set[str] = set()
         completed_task_agents: set[str] = set()
+        began_task_agents: set[str] = set()
         for command in commands:
             action = command.action
             if isinstance(action, SpeakTo):
-                spoke_targets.add(strip_handle(action.target_agent_id))
+                target = strip_handle(action.target_agent_id)
+                spoke_targets.add(target)
+                spoke_involved.add(command.agent_id)
+                spoke_involved.add(target)
             elif isinstance(action, CompleteTask):
                 completed_task_agents.add(command.agent_id)
+            elif isinstance(action, BeginTask):
+                began_task_agents.add(command.agent_id)
 
         state = await self.repository.world_state()
         graph_version = int(state["graph_version"])
@@ -414,15 +424,30 @@ class TickEngine:
             raw_energy = props.get("energy")
             mood = float(raw_mood) if raw_mood is not None else 0.5
             energy = float(raw_energy) if raw_energy is not None else 1.0
+            raw_social = props.get("social")
+            raw_purpose = props.get("purpose")
+            social = float(raw_social) if raw_social is not None else 0.5
+            purpose = float(raw_purpose) if raw_purpose is not None else 0.5
             version = max(1, int(props.get("version", 1) or 1))
             updated_tick = max(0, int(props.get("updated_tick", 0) or 0))
 
-            mood_prime, energy_prime, mood_delta = character_tick(
+            (
+                mood_prime,
+                energy_prime,
+                mood_delta,
+                social_prime,
+                purpose_prime,
+            ) = character_needs_tick(
                 mood,
                 energy,
+                social,
+                purpose,
                 was_active=agent_key in plan.active,
                 spoke_target_of_agent=agent_key in spoke_targets,
                 completed_task_by_agent=agent_key in completed_task_agents,
+                spoke_involved=agent_key in spoke_involved,
+                began_task=agent_key in began_task_agents,
+                completed_task=agent_key in completed_task_agents,
             )
             ctx = GraphContext(
                 root_key=agent_key,
@@ -462,6 +487,8 @@ class TickEngine:
                         "mood": mood_prime,
                         "energy": energy_prime,
                         "mood_delta": mood_delta,
+                        "social": social_prime,
+                        "purpose": purpose_prime,
                     },
                 ),
             )
@@ -651,12 +678,16 @@ class TickEngine:
         out: dict[str, AgentSignals] = {}
         for row in rows:
             key = str(row.get("agent"))
+            raw_social = row.get("social")
+            raw_purpose = row.get("purpose")
             out[key] = AgentSignals(
                 last_think_tick=int(row.get("last_think_tick") or 0),
                 next_think_tick=int(row.get("next_think_tick") or 0),
                 task_due_in=row.get("task_due_in"),
                 mood_delta=float(row.get("mood_delta") or 0.0),
                 co_located=int(row.get("co_located") or 0),
+                social=0.5 if raw_social is None else float(raw_social),
+                purpose=0.5 if raw_purpose is None else float(raw_purpose),
             )
         return out
 

@@ -21,6 +21,8 @@ def _graph(n_nodes: int = 80, *, secret: bool = False) -> GraphContext:
                 "energy": 0.8,
                 "gold": 14,
                 "traits": ["lojalny", "podejrzliwy"],
+                "social": 0.5,
+                "purpose": 0.5,
                 "visibility": "PUBLIC",
                 "source": "world_init",
             },
@@ -71,6 +73,12 @@ def test_s1_budget_enforced():
     built = _build(1200)
     assert built.tokens <= 1200
     assert built.truncated is True
+    # D45-T3: the core AGENT line grew with needs but stays mandatory and intact; non-core
+    # facts are what gets truncated under the unchanged S1 budget.
+    agent_line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:kael"))
+    assert agent_line.endswith("|social=0.50|purpose=0.50")
+    assert "ZADANIE t_seed_debt" in built.text
+    assert "f_079" not in built.text
 
 
 def test_s2_budget_allows_more():
@@ -102,7 +110,8 @@ def test_traits_render_after_gold_in_seed_order():
     built = _build(3200)
     line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:kael"))
     assert line == (
-        "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny,podejrzliwy"
+        "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|"
+        "traits=lojalny,podejrzliwy|social=0.50|purpose=0.50"
     )
     assert "traits=lojalny,podejrzliwy" in line
     again = _build(3200)
@@ -129,8 +138,68 @@ def test_agent_without_traits_renders_byte_identical_to_old_line():
         line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:anon"))
         assert line == old_line
         assert "traits=" not in line
+        assert "social=" not in line and "purpose=" not in line
         again = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="anon")
         assert again.text == built.text and again.prompt_hash == built.prompt_hash
+
+
+def test_absent_needs_render_byte_identical_to_pre_d45_line_with_traits():
+    """D45-T3: present traits but absent needs keep the exact D39 AGENT line."""
+    props: dict[str, object] = {
+        "name": "Kael",
+        "role": "szynkarz",
+        "mood": 0.6,
+        "energy": 0.8,
+        "gold": 14,
+        "traits": ["lojalny", "podejrzliwy"],
+        "visibility": "PUBLIC",
+    }
+    old_line = "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny,podejrzliwy"
+    for extra in ({}, {"social": None, "purpose": None}):
+        node = GraphNode(key="kael", label="Agent", props={**props, **extra})
+        ctx = GraphContext(
+            root_key="kael", tick=1, depth=1, graph_version=0, nodes=(node,), edges=()
+        )
+        built = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="kael")
+        line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:kael"))
+        assert line == old_line
+        assert "social=" not in line and "purpose=" not in line
+
+
+def test_needs_render_in_fixed_order_with_two_decimals():
+    """D45-T3: social then purpose after traits, 2 dp, each rendered only when present."""
+    base: dict[str, object] = {
+        "name": "Kael",
+        "role": "szynkarz",
+        "mood": 0.6,
+        "energy": 0.8,
+        "gold": 14,
+        "traits": ["lojalny"],
+        "visibility": "PUBLIC",
+    }
+    cases = (
+        (
+            {"social": 0.6, "purpose": 0.4},
+            "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|"
+            "traits=lojalny|social=0.60|purpose=0.40",
+        ),
+        (
+            {"purpose": 0.444},
+            "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny|purpose=0.44",
+        ),
+        (
+            {"social": 0},
+            "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny|social=0.00",
+        ),
+    )
+    for extra, expected in cases:
+        node = GraphNode(key="kael", label="Agent", props={**base, **extra})
+        ctx = GraphContext(
+            root_key="kael", tick=1, depth=1, graph_version=0, nodes=(node,), edges=()
+        )
+        built = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="kael")
+        line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:kael"))
+        assert line == expected
 
 
 def test_truncation_drops_farthest_first():

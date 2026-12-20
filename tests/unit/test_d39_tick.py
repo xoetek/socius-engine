@@ -20,7 +20,7 @@ from socius_engine.domain import (
     SpeakTo,
     TurnRejected,
 )
-from socius_engine.domain.character import character_tick
+from socius_engine.domain.character import character_needs_tick
 from socius_engine.orchestrator import EventQueue, TickEngine
 from socius_engine.orchestrator.activation import ActivationScheduler, AgentSignals
 from socius_engine.orchestrator.gatekeeper import turn_id_for
@@ -288,14 +288,41 @@ async def test_character_update_commits_for_all_agents_with_c2_params_and_gateke
 
     initial = _initial_agents()
     expected_params = {
-        "kael": character_tick(
-            0.6, 0.8, was_active=True, spoke_target_of_agent=False, completed_task_by_agent=False
+        "kael": character_needs_tick(
+            0.6,
+            0.8,
+            0.5,
+            0.5,
+            was_active=True,
+            spoke_target_of_agent=False,
+            completed_task_by_agent=False,
+            spoke_involved=True,
+            began_task=False,
+            completed_task=False,
         ),
-        "barris": character_tick(
-            -0.2, 0.55, was_active=True, spoke_target_of_agent=False, completed_task_by_agent=True
+        "barris": character_needs_tick(
+            -0.2,
+            0.55,
+            0.5,
+            0.5,
+            was_active=True,
+            spoke_target_of_agent=False,
+            completed_task_by_agent=True,
+            spoke_involved=False,
+            began_task=False,
+            completed_task=True,
         ),
-        "marta": character_tick(
-            0.4, 0.9, was_active=False, spoke_target_of_agent=True, completed_task_by_agent=False
+        "marta": character_needs_tick(
+            0.4,
+            0.9,
+            0.5,
+            0.5,
+            was_active=False,
+            spoke_target_of_agent=True,
+            completed_task_by_agent=False,
+            spoke_involved=True,
+            began_task=False,
+            completed_task=False,
         ),
     }
     # ACTIVE energy decays by 0.02; ASLEEP energy rises by 0.04.
@@ -323,11 +350,13 @@ async def test_character_update_commits_for_all_agents_with_c2_params_and_gateke
         actions = kwargs["actions"]
         assert len(actions) == 1
         assert actions[0].kind == "character_tick"
-        mood_prime, energy_prime, mood_delta = expected_params[agent]
+        mood_prime, energy_prime, mood_delta, social_prime, purpose_prime = expected_params[agent]
         assert actions[0].params == {
             "mood": mood_prime,
             "energy": energy_prime,
             "mood_delta": mood_delta,
+            "social": social_prime,
+            "purpose": purpose_prime,
         }
         # expected_version comes from the per-node lock token carrying the current version.
         lock = call.ctx.lock_tokens[f"Agent:{agent}"]

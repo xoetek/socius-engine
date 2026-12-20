@@ -1,0 +1,955 @@
+{
+ "arm": "B_d45_base",
+ "commit": "9231a06a4d9a94a209e0b895e8552b05e9f92c3c",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d45_base --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d45-base",
+ "timestamp": "2026-12-20T11:19:50.023594+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": false,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 320.6,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 26,
+  "turn_count": 26,
+  "degraded": 1,
+  "attempts": 30,
+  "repairs": 4,
+  "repair_rate": 0.1538,
+  "repair_rate_all_turns": 0.1538,
+  "multi_attempt_turns": 4,
+  "multi_attempt_rate": 0.1538,
+  "multi_attempt_rate_all_turns": 0.1538,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 4,
+  "schema_repair_rate": 0.1538,
+  "schema_repair_rate_all_turns": 0.1538,
+  "turns_without_transport": 26,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 21,
+  "hoisted_key_histogram": {
+   "action.rationale": 4,
+   "dialogue": 12,
+   "rationale": 5
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 0,
+  "repair_outcomes": {
+   "E_CYPHER_LEAK": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_SCHEMA_MISSING_FIELD": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   }
+  },
+  "finish_reason": {
+   "stop": 26
+  },
+  "errors": {
+   "E_CYPHER_LEAK": 1,
+   "E_SCHEMA_MISSING_FIELD": 2,
+   "E_SCHEMA_TYPE": 1,
+   "E_VERB_UNSUPPORTED": 1
+  },
+  "error_details": {
+   "E_CYPHER_LEAK [/rationale]": 1,
+   "E_VERB_UNSUPPORTED [/action/verb]": 1,
+   "Field required [memory_proposals.0.proposal_id]": 2,
+   "Value error, dialogue requires action SPEAK_TO": 1
+  },
+  "missing_fields": {
+   "/action/verb": 1,
+   "/rationale": 1,
+   "memory_proposals.0.proposal_id": 2
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 1
+  },
+  "turn_errors": {
+   "E_CYPHER_LEAK": 1,
+   "E_SCHEMA_MISSING_FIELD": 2,
+   "E_SCHEMA_TYPE": 1,
+   "E_VERB_UNSUPPORTED": 1
+  },
+  "stale_snapshot": 0,
+  "actions": {
+   "BEGIN_TASK": 6,
+   "COMPLETE_TASK": 3,
+   "INTERACT_WITH": 1,
+   "SPEAK_TO": 11,
+   "WAIT": 5
+  },
+  "completed_tasks": 3,
+  "claims_completed_tasks": 3,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 3,
+    "ile": 3,
+    "powiedz": 1
+   },
+   "questions": 7,
+   "answered_5": 3,
+   "answered_15": 7,
+   "answered_5_ratio": 0.4286,
+   "answered_5_wilson_95": [
+    0.1582,
+    0.7495
+   ],
+   "answered_15_ratio": 1.0,
+   "answered_15_wilson_95": [
+    0.6457,
+    1.0
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 13,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "?",
+     "dialogue": "Kael, muszę jeszcze zdążyć na rynek, zanim się ściemni. Wiesz, gdzie teraz handlują?"
+    },
+    {
+     "tick": 44,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "ile",
+     "dialogue": "Dobrze, Barris. Przyjmuję nóż jako zastaw — zapiszmy to jak ludzie. Ale reszta sumy ma być spłacona z najmu, co do miedziaka, i nie będę czekał do kolejnego ryn"
+    },
+    {
+     "tick": 57,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "ile",
+     "dialogue": "Kael, siadajmy, jak prosisz. Nóż masz w zastawie, to jedna pozycja mniej — teraz policzmy co do miedziaka, ile z najmu zostaje na rękę i w jakich ratach ci to s"
+    },
+    {
+     "tick": 67,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "?",
+     "dialogue": "Kael, siadaj, to piszemy. Z najmu zostaje mi na rękę trzy grzywny po opłaceniu karczmy i tyle daję na pierwszą ratę w najbliższych tickach. Potem, w każdym rozl"
+    }
+   ],
+   "unanswered_15_examples": [],
+   "windows": {
+    "5": {
+     "count": 3,
+     "n": 7,
+     "ratio": 0.4286,
+     "wilson_95": [
+      0.1582,
+      0.7495
+     ]
+    },
+    "15": {
+     "count": 7,
+     "n": 7,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.6457,
+      1.0
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 3,
+   "claims_n": 26,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 1,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [
+     {
+      "tick": 47,
+      "item": "i_noz",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 10,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 15,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 32,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 33,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 33,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 77,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 14,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 16,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "in_progress",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "kael"
+   },
+   "claims": [
+    {
+     "tick": 15,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 33,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 33,
+     "agent": "marta",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 127,
+  "events_dropped": 0,
+  "context_tokens_mean": 704.0,
+  "context_tokens_max": 1199,
+  "truncated_turns": 5,
+  "ttft_p50_ms": 3661,
+  "ttft_p95_ms": 8785,
+  "tick_duration_ms_mean": 2525.0,
+  "tick_duration_ms_max": 27731,
+  "degeneracy": {
+   "utterances": 11,
+   "distinct_utterances": 11,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.5455,
+   "six_gram_reuse": {
+    "positions": 373,
+    "reused_positions": 16,
+    "reused_ratio": 0.0429,
+    "max_document_frequency": 2,
+    "top": "aż do zera co do miedziaka"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8555,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 6,
+     "n": 11,
+     "ratio": 0.5455,
+     "wilson_95": [
+      0.2801,
+      0.7873
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 16,
+     "n": 373,
+     "ratio": 0.0429,
+     "wilson_95": [
+      0.0266,
+      0.0685
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 11,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2588
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6,
+     "six_gram_reuse": {
+      "positions": 151,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a ja się na to piszę"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8708,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 5,
+       "ratio": 0.6,
+       "wilson_95": [
+        0.2307,
+        0.8824
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 151,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0248
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 222,
+      "reused_positions": 4,
+      "reused_ratio": 0.018,
+      "max_document_frequency": 2,
+      "top": "nóż zostaje u mnie jako zastaw"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8485,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 6,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.1876,
+        0.8124
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 4,
+       "n": 222,
+       "ratio": 0.018,
+       "wilson_95": [
+        0.007,
+        0.0454
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6,
+     "six_gram_reuse": {
+      "positions": 151,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a ja się na to piszę"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8708,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 5,
+       "ratio": 0.6,
+       "wilson_95": [
+        0.2307,
+        0.8824
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 151,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0248
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 222,
+      "reused_positions": 4,
+      "reused_ratio": 0.018,
+      "max_document_frequency": 2,
+      "top": "nóż zostaje u mnie jako zastaw"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8485,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 6,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.1876,
+        0.8124
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 4,
+       "n": 222,
+       "ratio": 0.018,
+       "wilson_95": [
+        0.007,
+        0.0454
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 0,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 8,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.3244
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.006,
+     0.0771
+    ],
+    "distinct_opener_ratio": [
+     0.2727,
+     0.5455
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 44,
+   "actor": "kael",
+   "target": null,
+   "summary": "Dobrze, Barris. Przyjmuję nóż jako zastaw — zapiszmy to jak ludzie. Ale reszta sumy ma być spłacona z najmu, co do miedziaka, i nie będę czekał do kolejnego rynku. Siadaj, policzymy teraz, ile zostaje i kiedy dopłacisz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 47,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris przekazuje i_noz do kael",
+   "kind": "trade"
+  },
+  {
+   "tick": 49,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 54,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, nóż leży u mnie jako zastaw, ale reszta sumy nadal wisi. Termin mija za sześć ticków — siadajmy teraz i policzmy, ile z najmu zostaje i kiedy dokładnie dopłacisz, co do miedziaka.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 57,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, siadajmy, jak prosisz. Nóż masz w zastawie, to jedna pozycja mniej — teraz policzmy co do miedziaka, ile z najmu zostaje na rękę i w jakich ratach ci to spłacę. Powiedz, co wpisujemy, a ja się na to piszę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, nóż zostaje u mnie jako zastaw i to zapisujemy od razu. Ale reszta sumy ma być w ratach z najmu — i chcę liczby, nie obietnic. Powiedz, ile z najmu zostaje ci na rękę po opłaceniu karczmy, i podziel to na raty co do miedziaka. Pierwsza rata ma wejść w najbliższych tickach, kolejne w każdym następnym rozliczeniu najmu, aż do zera. Siadajmy i piszemy, bo termin już minął.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 67,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, siadaj, to piszemy. Z najmu zostaje mi na rękę trzy grzywny po opłaceniu karczmy i tyle daję na pierwszą ratę w najbliższych tickach. Potem, w każdym rozliczeniu najmu, dokładam po dwie grzywny, aż do zera — co do miedziaka. Nóż masz u siebie jako zastaw i jego wartość idzie na poczet sumy. Zgoda na takie liczby?",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda, Barris. Trzy grzywny pierwszej raty w najbliższych tickach, potem po dwie grzywny przy każdym rozliczeniu najmu, aż do zera — co do miedziaka. Nóż zostaje u mnie jako zastaw i jego wartość idzie na poczet sumy. Zapiszmy to teraz, bo termin już minął i słowo ma być jak miedź.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 79,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d45-base/trace.jsonl"
+}

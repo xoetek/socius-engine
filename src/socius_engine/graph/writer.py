@@ -273,12 +273,19 @@ class Writer:
 
     @staticmethod
     def _character_tick_params(raw: dict[str, Any]) -> dict[str, Any]:
-        """Validate and normalise a ``character_tick`` action's params (D39-T2, C3)."""
+        """Validate and normalise a ``character_tick`` action's params (D39-T2, C3; D45 N2).
+
+        D45 extends the required params with the ``social`` and ``purpose`` needs, both finite
+        numbers in ``[0, 1]``; missing/None is ``E_SCHEMA_MISSING_FIELD``, bad/out-of-range is
+        ``E_SCHEMA_TYPE``.
+        """
         out: dict[str, Any] = {}
         for name, low, high in (
             ("mood", -1.0, 1.0),
             ("energy", 0.0, 1.0),
             ("mood_delta", -2.0, 2.0),
+            ("social", 0.0, 1.0),
+            ("purpose", 0.0, 1.0),
         ):
             if name not in raw or raw[name] is None:
                 raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
@@ -422,8 +429,9 @@ class Writer:
         # added: T8 deltas commute, so there is no lost update by design.
         if action.kind == "change_relation":
             params.update(self._change_relation_params(turn, action))
-        # D39-T2: character_tick numeric params are validated here (before any query runs)
-        # so a missing/non-finite/out-of-range value is a typed refusal, never ParameterMissing.
+        # D39-T2/D45: character_tick numeric params (mood/energy/mood_delta/social/purpose) are
+        # validated here (before any query runs) so a missing/non-finite/out-of-range value is a
+        # typed refusal, never ParameterMissing.
         if action.kind == "character_tick":
             params.update(self._character_tick_params(action.params))
         # D44-T3: create_task params are validated here (before any query runs) so a

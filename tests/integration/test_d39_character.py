@@ -209,7 +209,13 @@ async def test_t14_writes_expected_character_values_and_is_version_guarded(seede
         actions=(
             ValidatedAction(
                 kind="character_tick",
-                params={"mood": 0.57, "energy": 0.78, "mood_delta": -0.03},
+                params={
+                    "mood": 0.57,
+                    "energy": 0.78,
+                    "mood_delta": -0.03,
+                    "social": 0.67,
+                    "purpose": 0.93,
+                },
             ),
         ),
     )
@@ -221,6 +227,8 @@ async def test_t14_writes_expected_character_values_and_is_version_guarded(seede
     assert after["mood"] == pytest.approx(0.57)
     assert after["energy"] == pytest.approx(0.78)
     assert after["mood_delta"] == pytest.approx(-0.03)
+    assert after["social"] == pytest.approx(0.67)
+    assert after["purpose"] == pytest.approx(0.93)
     assert after["updated_tick"] == 0
     assert after["version"] == int(before["version"]) + 1
     assert list(after["traits"]) == list(before["traits"])
@@ -239,7 +247,13 @@ async def test_t14_writes_expected_character_values_and_is_version_guarded(seede
         actions=(
             ValidatedAction(
                 kind="character_tick",
-                params={"mood": 0.5, "energy": 0.5, "mood_delta": 0.0},
+                params={
+                    "mood": 0.5,
+                    "energy": 0.5,
+                    "mood_delta": 0.0,
+                    "social": 0.5,
+                    "purpose": 0.5,
+                },
             ),
         ),
     )
@@ -258,7 +272,12 @@ async def test_t14_writes_expected_character_values_and_is_version_guarded(seede
         agent_key="kael",
         graph_version=gv_now,
         expected_versions={"Agent:kael": version_now},
-        actions=(ValidatedAction(kind="character_tick", params={"mood": 0.5, "energy": 0.5}),),
+        actions=(
+            ValidatedAction(
+                kind="character_tick",
+                params={"mood": 0.5, "energy": 0.5, "social": 0.5, "purpose": 0.5},
+            ),
+        ),
     )
     with pytest.raises(TurnRejected) as exc:
         await writer.commit_turn(missing, lease_owner="char-worker")
@@ -274,7 +293,13 @@ async def test_t14_writes_expected_character_values_and_is_version_guarded(seede
         actions=(
             ValidatedAction(
                 kind="character_tick",
-                params={"mood": float("nan"), "energy": 0.5, "mood_delta": 0.0},
+                params={
+                    "mood": float("nan"),
+                    "energy": 0.5,
+                    "mood_delta": 0.0,
+                    "social": 0.5,
+                    "purpose": 0.5,
+                },
             ),
         ),
     )
@@ -429,8 +454,14 @@ async def test_replayed_character_turn_writes_nothing(seeded, tmp_path):
 
 
 async def test_repo_backed_two_runs_have_identical_character_state_and_digest(seeded, tmp_path):
-    async def _run(tag: str) -> tuple[list[str], dict[str, dict[str, Any]]]:
+    async def _run(
+        tag: str,
+    ) -> tuple[list[str], dict[str, dict[str, Any]], list[dict[str, str]]]:
         await _reseed(seeded)
+        # D45: kael starts below the 0.3 need gate so tick 0 records a "needs" activation reason;
+        # the event still wakes kael, so the active set and response usage stay deterministic.
+        async with seeded.session() as session:
+            await session.run("MATCH (a:Agent {key: 'kael'}) SET a.social = 0.2")
         queue = EventQueue()
         _event(queue, "kael", 0)
         _event(queue, "kael", 1)
@@ -443,8 +474,14 @@ async def test_repo_backed_two_runs_have_identical_character_state_and_digest(se
                 "rationale": "upomina się",
             },
         )
+        scheduler = _RecordingScheduler()
         engine, _, trace = _engine(
-            seeded, [spoken, _wait("kael")], tmp_path, name=f"{tag}.jsonl", queue=queue
+            seeded,
+            [spoken, _wait("kael")],
+            tmp_path,
+            name=f"{tag}.jsonl",
+            scheduler=scheduler,
+            queue=queue,
         )
         try:
             reports = await engine.run(0, 2)
@@ -452,14 +489,28 @@ async def test_repo_backed_two_runs_have_identical_character_state_and_digest(se
             trace.close()
         digests = [report.deterministic_digest() for report in reports]
         props = {agent: await _agent_props(seeded, agent) for agent in AGENTS}
-        return digests, props
+        reasons = [dict(plan.reasons) for plan in scheduler.plans]
+        return digests, props, reasons
 
-    digests_a, props_a = await _run("a")
-    digests_b, props_b = await _run("b")
+    digests_a, props_a, reasons_a = await _run("a")
+    digests_b, props_b, reasons_b = await _run("b")
 
     assert digests_a == digests_b
+    assert reasons_a == reasons_b
+    assert any("needs" in reason for plan in reasons_a for reason in plan.values())
     for agent in AGENTS:
-        for field in ("mood", "energy", "mood_delta", "version", "updated_tick"):
+        for field in (
+            "mood",
+            "energy",
+            "mood_delta",
+            "social",
+            "purpose",
+            "version",
+            "updated_tick",
+        ):
             assert props_a[agent][field] == props_b[agent][field], (agent, field)
-    # The fixture actually moved: barris received the speech target bonus on tick 0.
+    # The fixture actually moved: barris received the speech target bonus on tick 0 and kael's
+    # social moved off its seeded 0.2 value; needs persisted alongside mood/energy.
     assert props_a["barris"]["mood"] != -0.2
+    assert props_a["kael"]["social"] != 0.2
+    assert "social" in props_a["kael"] and "purpose" in props_a["kael"]
