@@ -7776,3 +7776,309 @@ $ make audit
 archived (housekeeping, this commit); **D49 opened**. Note: the architect did **not** advance `main`
 during the cleanup audit (the cleanup-D47 Round 92 lesson) — the `Lifecycle: cleanup-audit` flip was
 skipped; Round 95 passed first time.
+
+---
+
+# D49 (active) — Movement realism (autonomy roadmap #6)
+
+**Owner decision (2026-12-20):** autonomy roadmap #6, under the standing owner delegation; promotes
+**D5** (adjacency, travel time, arrival tick; `MOVE_TO` takes ticks; co-location and activation
+follow). **Decisions (architect):**
+
+- **K1 — adjacency lives in the graph as `CONNECTS` edges.** New edge type `CONNECTS` between two
+  `Location` nodes; `EdgeSeed` gains optional `travel_ticks: int | None`. Fixture-load validation (a
+  `ValueError`, never a silent seed): a `CONNECTS` edge requires `travel_ticks` as an int in `1..10`
+  (bool rejected), both endpoints must be existing location keys, self-loops are rejected; any
+  non-`CONNECTS` edge carrying `travel_ticks` is rejected. `CONNECTS` is **symmetric** (one stored
+  edge serves both directions). Seeded by `graph/seed.py` (single open edge, `since_tick` 0).
+  Fixture (`world/demo_v1.json`): one edge `karczma ↔ rynek`, `travel_ticks: 2`. No other fixture
+  change.
+- **K2 — `MOVE_TO` becomes a journey.** A `MOVE_TO <dest>` at tick `T` is validated against the
+  committed route graph: destination must be a known location (`E_REF_UNKNOWN_NODE`, existing) that
+  is **reachable** from the actor's current location through `CONNECTS` edges (otherwise the existing
+  typed code **`E_LOCATION_UNREACHABLE`**, now live); moving to one's current location is the new
+  repairable **`E_ALREADY_THERE`**. Travel time = total `travel_ticks` along the deterministic
+  **minimum-tick path** (Dijkstra over ticks; ties broken by the lexicographically smallest location-key
+  sequence). The route is computed from the committed graph through a static read template
+  (`graph/cypher/read/routes.cypher`), never from the fixture list. A route that changes between
+  snapshot and commit surfaces as `E_STALE_SNAPSHOT` via the Agent version guard.
+- **K3 — departure state.** On commit of a move at tick `T` (template `T18_move.cypher`, kind
+  `move` — replaces `T1_move`): the actor's open `LOCATED_IN` edge is closed
+  (`valid_to_tick = $tick`) and the agent carries the journey state as properties
+  `moving_to = <dest>`, `moving_from = <origin>`, `arrival_tick = T + travel_ticks`,
+  `travel_ticks = <n>`; one PUBLIC `movement` Event
+  (`summary` names actor, origin and destination, `OCCURRED_AT` the origin, `key =
+  e_<turn_id>:move`). Agent version guard unchanged. The movement Event records the path keys
+  (`moving_path` on the Agent, deterministic) so the arrival event can name the route.
+- **K4 — arrival is an engine step, not a model action.** At the start of every tick, **after the
+  S2 barrier and before OBSERVE**, `TickEngine` runs a deterministic arrival pass: every agent with
+  `arrival_tick == tick` gets a fresh `LOCATED_IN` edge to `moving_to` created and the journey
+  properties cleared, through the gatekeeper with a dedicated lease owner/namespace
+  (`move-worker` / `move:<agent>:<arrival_tick>`), via a new static template `T19_arrive.cypher`
+  (Agent version guard, Event key `e_move:<agent>:<arrival_tick>:arrive`, `kind='movement'`,
+  `OCCURRED_AT` the destination). The pass is idempotent on replay (an agent without
+  `arrival_tick == tick` is a no-op) and never aborts the tick: a failed arrival is counted in the
+  report (`arrival_errors`) and surfaced, not swallowed silently — the agent stays in transit for
+  one more tick. Arrival happens before activation, so an arriving agent can act at its arrival
+  tick.
+- **K5 — in-transit state: no location, no turn.** An in-transit agent has **no open `LOCATED_IN`**
+  and is therefore invisible to every location join by construction (context `ego_vis_d*`, witness
+  scoping, event participants, co-location preconditions of `GIVE`/`TAKE`/`DROP`/`USE`/`PAY_GOLD`).
+  Invariant **C05** is updated to: an alive agent has exactly one open `LOCATED_IN` **or** is in
+  transit (`moving_to`, `arrival_tick` both set); a non-alive agent has none. The activation
+  scheduler excludes in-transit agents (score 0, reason `transit`) and the anti-starvation floor
+  never wakes a travelling agent. A model turn that somehow arises while in transit gets a
+  repairable new typed **`E_IN_TRANSIT`** for `MOVE_TO` and any co-location-dependent action
+  (`DROP`/`USE`/`GIVE`/`TAKE`/`PAY_GOLD`).
+- **K6 — context renders the routes truthfully.** The `MIEJSCE` line in the rendered context lists
+  the current location's exits with travel time (deterministic order, e.g.
+  `wyjscia=karczma(2)` / `wyjscia=rynek(2)`), and the system prompt / contract hint explains that
+  `MOVE_TO` takes ticks and cannot be cancelled mid-journey. Agents in transit get no turn, so no
+  in-transit prompt shape is required; the existing `AGENT`/`MIEJSCE` lines for at-location agents
+  are unchanged apart from the exit list.
+- **K7 — no interruption, no encounters, no coexistence with `MOVE` dispatch.** A journey cannot be
+  cancelled or redirected (`E_IN_TRANSIT`); in-transit agents never see or are seen by anything;
+  the adapter dispatch `MOVE` command keeps its current shape (`WorldCommand` action type `MOVE`,
+  target = destination, payload adds `travel_ticks` and `path`), fired at **departure** — the
+  adapter is told the journey started, and the arrival event is emitted by the engine step (a
+  second `MOVE` command is not dispatched). No new `EventKind`; `movement` covers departure and
+  arrival.
+- **K8 — evidence (prompt-affecting).** Mock summaries re-stamped at the implementation commit
+  (`dirty=false`) and a fresh recorded provider pair — base = branch base commit `5115742`,
+  treatment = the implementation commit, 80 ticks, seed 42, `deepseek-flash`, `--s2
+  --capture-rejections`, `dirty=false`, `reset_verified=true`, resolved model id — reporting turns,
+  degraded, attempts, **and the movement counts** (`MOVE_TO` committed vs refused by code,
+  departures, arrivals within the horizon, agents still in transit at tick 80, `WAIT` count,
+  `E_IN_TRANSIT`/`E_LOCATION_UNREACHABLE`/`E_ALREADY_THERE` counts), single-seed caveat stated. A
+  2-tick route means fewer same-tick relocations; the deterministic integration tests are the
+  mechanism evidence, the recorded numbers are observability.
+
+## Where this gate starts (read from the tree 2026-12-21, `main` @ `5115742`)
+
+- `MOVE_TO` is an instant relocation: gatekeeper maps `MoveTo → move{to_key}` (`gatekeeper.py:138-147`),
+  `T1_move.cypher` closes the open `LOCATED_IN` and opens one to `$to_key` in the same tick with an
+  Agent version CAS and a `movement` Event. No adjacency exists: `demo_v1.json` edges are only
+  `LOCATED_IN`, `KNOWS`, `DEPENDS_ON`; `EdgeSeed` has no `travel_ticks` (`ontology.py:132-141`);
+  `graph/seed.py` seeds only `LOCATED_IN`/`KNOWS`/`DEPENDS_ON`/`MA_DŁUG`/`OWNS`/`ASSIGNED_TO`.
+- `E_LOCATION_UNREACHABLE` exists in `domain/errors.py` but is unused (no validator or template path
+  reaches it).
+- `C05_location_cardinality.cypher` requires exactly one open `LOCATED_IN` per alive agent — an
+  in-transit agent with no location would violate it unless C05 is updated (K5).
+- `ActionExecutor._map_action` maps `MoveTo → MOVE` with payload `{rationale}` (`executor.py:86-87`).
+- The activation scheduler's `proximity` score reads co-location (`activation.py:245`); the
+  anti-starvation ceiling (`max_silence_ticks = 10` + `crc32(agent) % 10`) wakes silent agents.
+- `context_builder.py:445` renders `MIEJSCE l:<key>|<name>|<kind>|d=<depth>` — no exits, no travel
+  time.
+- `world/demo_v1.json` has two locations (`karczma`, `rynek`) and no route edge between them.
+
+## D49-T1. Routes, validation and the journey action (K1, K2, K6)
+
+`EdgeSeed.travel_ticks` + fixture-load validation + `CONNECTS` seeding; static read
+`graph/cypher/read/routes.cypher` + deterministic path/Dijkstra helper (pure, unit-tested, ties by
+lexicographic key sequence); `SemanticValidator` reachability (`E_LOCATION_UNREACHABLE`), same-place
+refusal (`E_ALREADY_THERE`), in-transit refusal (`E_IN_TRANSIT`); gatekeeper maps `move` with
+`to_key`, `travel_ticks`, `path`; context `MIEJSCE` exit list; prompt/hint truthfulness (no new
+verbs; `MOVE_TO` takes ticks, cannot be cancelled).
+
+## D49-T2. Departure, transit state, arrival step and C05 (K3, K4, K5)
+
+`T18_move.cypher` (departure: close `LOCATED_IN`, set `moving_to`/`moving_from`/`arrival_tick`/
+`travel_ticks`/`moving_path`, Agent CAS, movement Event at origin) replaces `T1_move`;
+`T19_arrive.cypher` (arrival: open `LOCATED_IN`, clear journey props, Agent CAS, movement Event at
+destination, key `e_move:<agent>:<arrival_tick>:arrive`); `TickEngine` arrival pass after the S2
+barrier and before OBSERVE with `move-worker` lease/namespace, `arrival_errors` counter in
+`TickReport` (digest-excluded like `system2_*`), never aborting the tick; C05 updated + C05 tests;
+scheduler excludes in-transit agents (reason `transit`) and the anti-starvation floor does not wake
+them; `E_IN_TRANSIT` for any turn that somehow occurs in transit.
+
+## D49-T3. Fixture and wiring proof (K1, K7)
+
+`world/demo_v1.json`: `CONNECTS karczma↔rynek travel_ticks: 2`; fixture-load validation tests
+(dangling endpoint, self-loop, missing/out-of-range `travel_ticks`, non-`CONNECTS` with
+`travel_ticks`); executor `MOVE` payload carries `travel_ticks` + `path` at departure only.
+
+## D49-T4. Tests (K1–K7)
+
+Unit: route/path helper (reachable, unreachable, tie-break, min-tick sum), fixture validation,
+validator codes (`E_LOCATION_UNREACHABLE`, `E_ALREADY_THERE`, `E_IN_TRANSIT`), C05 text/behaviour
+pin, scheduler transit exclusion. Integration (real Neo4j): departure closes `LOCATED_IN` and sets
+journey props + Event; arrival at T+2 opens `LOCATED_IN` at destination and clears props; in-transit
+agent absent from witness/event visibility and from `GIVE`/`TAKE`/`PAY_GOLD` co-location (refused);
+arrival Event visible to co-located agents next tick; replay of departure and arrival ticks is a
+no-op (keys/version); a stale Agent version on departure is `E_STALE_SNAPSHOT`; arrival step error
+is counted, not fatal.
+
+## D49-T5. Evidence and regression (K8)
+
+Mock re-stamp at the implementation commit (`dirty=false`); fresh recorded provider pair with the K8
+counts and single-seed caveat; unit/contract/e2e + integration/concurrency on real Neo4j green;
+lint/format/`mypy --strict`; `make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** K1 fixture/edge validation + seeding
+(`CONNECTS`, `travel_ticks` 1..10, endpoints, no self-loop, symmetric); **A2** K2 route helper +
+validator codes (`E_LOCATION_UNREACHABLE` live, `E_ALREADY_THERE`, `E_IN_TRANSIT`) with deterministic
+tie-break; **A3** K3 departure template (close `LOCATED_IN`, journey props, Agent CAS, movement
+Event, replay no-op); **A4** K4 arrival step (order after S2 barrier/before OBSERVE, `move-worker`
+lease, idempotency key, `arrival_errors` counted not swallowed, arrives before activation); **A5**
+K5 C05 update + transit exclusion from activation/anti-starvation/visibility/co-location
+preconditions; **A6** K6 context `MIEJSCE` exits + prompt/hint truthfulness; **A7** K8 provider pair
++ re-stamp with movement counts and caveat; **A8** no regression (lint/format/mypy,
+unit/contract/e2e, integration/concurrency, `make audit`); **A9** scope boundary (only
+`src/socius_engine/{domain/{ontology,errors,models?}.py, orchestrator/{gatekeeper,validators,executor,tick_engine,activation,context_builder,turn}.py, graph/{seed,writer,repository?}.py, graph/cypher/{read,write,checks}/*.cypher}`,
+`world/demo_v1.json`, `benchmarks/results` re-stamp,
+`benchmarks/results/external/ab-armB-d49*/summary.json`, `tests/**`,
+`docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`, `TASKS.md`, `BACKLOG.md`, `README.md`,
+`docs/thesis/**`, DOCX edit); **A10** determinism (journey keys/ids content-derived, arrival pass
+idempotent, no wall clock in replay state, digest behaviour of `arrival_errors` pinned,
+`TickReport.deterministic_digest()` unchanged for a no-move tick).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+**D6** coordinates / 3D transforms / `target_position`; **D52** affordances + intent resolution
+(exits are rendered as a plain line, not a general affordance system); multi-hop mechanics beyond
+the deterministic min-tick path (no terrain, weights, capacities, tolls, random encounters);
+journey cancellation/redirection; agents travelling together or meeting in transit; a travel
+`Event` per intermediate hop (one departure + one arrival event, path recorded); economy/tolls;
+`CONNECTS` mutation at runtime (routes are fixture data, no write template to edit edges); D50
+metrics or recalibration; the integration roadmap (D53–D60) and the post-roadmap queue.
+
+## Definition of done
+
+A1–A10 hold; `CONNECTS` routes are validated fixture data; `MOVE_TO` is a journey with a departure
+state, an engine-driven arrival at `T + travel_ticks`, and a deterministic min-tick path; in-transit
+agents have no location, no turn and no visibility; C05 and activation follow; the rendered context
+tells the truth about exits and travel time; `make audit` 0 fail; the recorded pair and re-stamped
+mock summaries are committed; the auditor's PASS is the only thing that closes D49.
+
+---
+
+## D49 acceptance and merge record (architect, Round 96)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 96 (`Gate: D49`), audited commit
+`b4af883a8b20b08c9bd41e5c03a1751de02a3999`, branch tip
+`e24f5debce87ed4a244d48fc7ed8dd6cb208f84d` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**What shipped.** Movement realism (autonomy roadmap #6; promotes D5; decisions K1–K8):
+- **K1 routes as data** — `CONNECTS` edge with validated `travel_ticks` 1..10 (symmetric, one stored
+  edge; fixture `world/demo_v1.json`: `karczma ↔ rynek`, `travel_ticks: 2`).
+- **K2 `MOVE_TO` journey** — deterministic min-tick path (Dijkstra by tick sum, lexicographic
+  tie-break) read from the committed graph (`routes.cypher`); `E_LOCATION_UNREACHABLE` live,
+  `E_ALREADY_THERE`, `E_IN_TRANSIT` added (`domain/errors.py:64-67`).
+- **K3 departure** — `T18_move.cypher` replaces `T1_move.cypher`: closes `LOCATED_IN`, sets
+  `moving_to`/`moving_from`/`arrival_tick`/`travel_ticks`/`moving_path`, movement Event at origin.
+- **K4 arrival step** — `T19_arrive.cypher` + `arrivals.cypher`; engine pass after the S2 barrier and
+  before OBSERVE (`tick_engine.py:241-244`), `move-worker` lease/namespace, idempotent key,
+  `arrival_errors` counted/surfaced and digest-excluded (`domain/decision.py:303,382-388`).
+- **K5 transit state** — C05 accepts "exactly one open `LOCATED_IN` or in transit"
+  (`C05_location_cardinality.cypher`); activation score 0 reason `transit` and anti-starvation
+  excluded; in-transit agents invisible to location joins/co-location by construction.
+- **K6 context** — `MIEJSCE` exit list with travel ticks; prompt/hint states `MOVE_TO` takes ticks
+  and cannot be cancelled.
+- **K8 evidence** — mock re-stamp at `adb4834` (`dirty=false`, 30/30 `consistency_ok`,
+  `degraded=0`; ablations keep the pre-existing 30/10 split); recorded `--s2` pair base `5115742`
+  vs treatment `adb4834`, both 80/80 ticks, seed 42, `DeepSeek-V4.1-Flash`, `dirty=false`,
+  `reset_verified=true`:
+  - base: 129 turns, 49 degraded, 52 repairs, 0 `MOVE_TO`; treatment: 73 turns, 30 degraded,
+    13 repairs, **8 `MOVE_TO`** (ticks 14, 21, 27×2, 48, 50, 69, 71), 0 `E_IN_TRANSIT` /
+    0 `E_LOCATION_UNREACHABLE` / 0 `E_ALREADY_THERE`, `arrival_errors=0` on all 80 ticks,
+    8 arrivals at ticks 16, 23, 29×2, 50, 52, 71, 73, 0 agents in transit at tick 80.
+  - treatment degraded composition: `E_STALE_SNAPSHOT` 17 (base 41) + `E_TASK_REQUIREMENT_UNMET`
+    13 (base 3 — the D48 delivery guard, now reachable because `COMPLETE_TASK` rose 6→20);
+    `COMPLETE_TASK` 6→20, `INTERACT_WITH` 54→24, `WAIT` 13→2. Single seed, single provider —
+    observability, stated as a caveat. Architect note: the degradation-rate target + per-reason
+    breakdown belongs to D50/D70, not a D49 amendment.
+
+**Checks (auditor round).** `make audit` 0 fail / 1 documented DOCX-mtime WARN / 8 info; ruff/format
+clean; `mypy --strict` clean (50 files); unit/contract/e2e **1014 passed**; unit coverage **81.25 %**
+(floor 60); integration/concurrency **155 passed** on real Neo4j 5.26; prompt consistency PASS.
+
+**Auditor's non-blocking notes.** A9 file allowlist was under-inclusive (eight companion edits
+disclosed and minimal — the architect widens future allowlists); arriving agents keep the departure
+cooldown unless a signal wakes them; arrival Event `source` defaults to `"llm"` (cosmetic);
+`ActionExecutor._move_routes` never cleared (cleanup-D49 candidate); one WAIT-row formatting
+ambiguity in `AUDIT_ANSWERS.md`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxxv1mov-8ffb`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D49 Round 96 PASS.
+`merge-gate.sh --require-human-approval feature/d49-movement-realism` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`93a2338d4c07e040fb1041efc5fe5ea915d4fada` (`--no-ff` of `feature/d49-movement-realism` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d49-movement-realism^{tree}
+97023deeacbb25797dd650591b86eb046d4b22f8  (merge tree == branch tree)
+97023deeacbb25797dd650591b86eb046d4b22f8
+$ git diff --name-only b4af883..93a2338
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+33
+$ git ls-files benchmarks/results/external | grep d49
+benchmarks/results/external/ab-armB-d49-base/summary.json
+benchmarks/results/external/ab-armB-d49/summary.json
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `5a4eb85..93a2338`.
+
+**Post-merge.** `.worktrees/d49-movement-realism` removed; branch
+`feature/d49-movement-realism` deleted; the treatment trace preserved host-locally at
+`/private/tmp/d49-armB-d49-trace.jsonl` before removal (not tracked); `.worktrees/chore-d49`
+(branch `chore/d49`) created; **cleanup-D49 opened**.
+
+---
+
+
+## cleanup-D49 acceptance and merge record (architect, cleanup Round 97)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 97 (`Gate: cleanup-D49`), audited commit
+`cdb62f4c73a15dda4591c10bad65a22fb38f1562`, branch tip
+`8bc9a6e6cdff898ab5033c8a20a27c0197d691a8` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — cleanup-D49 (no re-stamp)`,
+`Blockers: none`, `Required remediation: none`.
+
+**Cleanup scope.** Docs-only, benchmark-neutral: `TECH_DEBT.md` (+**TD-058** `ActionExecutor._move_routes`
+never cleared; +**TD-059** unreachable `if gatekeeper is None: return` in `_arrival_pass`; +**TD-060**
+four duplicated `_*_gatekeeper` helpers; +**TD-061** unreferenced `_params` bindings
+`arrival_tick`/`from_key` and `path` unused by `T19_arrive`; +**TD-062** engine arrival Event
+`source` defaults to `"llm"`; +**TD-063** duplicated in-transit precheck; ~25 prior TD rows' line
+references refreshed, TD-037 stale enum ref corrected) and `CLEANUP_ANSWERS.md` (`Verdict: READY`,
+`Benchmark: neutral`, `Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`,
+`benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`,
+`TASKS.md` or `BACKLOG.md` change; no cleanup deletion or refactor.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxxv8exl-d7f6` (`--gate cleanup-D49`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d49@8bc9a6e6cdff898ab5033c8a20a27c0197d691a8`;
+`merge-gate.sh --require-human-approval chore/d49` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `7cd1801b25cb0e9b9413c479205941508b6ede6d`
+(`--no-ff` of `chore/d49` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d49^{tree}
+f6a9eb7094462dc18802490f177a31acbbb2f08e  (merge tree == branch tree)
+f6a9eb7094462dc18802490f177a31acbbb2f08e
+$ git diff --name-only cdb62f4..7cd1801
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `626afb0..7cd1801`.
+
+**Post-merge.** `.worktrees/chore-d49` removed; branch `chore/d49` deleted; D49 and cleanup-D49
+archived (housekeeping, this commit). **No active gate** — **owner hold (2026-12-21): the conductor
+pauses after cleanup-D49**; D70 (provider-run efficiency), D50–D52, the integration roadmap
+(D53–D60) and the post-roadmap queue (D61–D64/D68/D69/D67) are **not authorized** until the owner's
+explicit pass.
+
+---

@@ -534,7 +534,8 @@ worker tests (parallel mock run equals serial assembly; backoff; incomplete arm 
   machine the surviving tick-level traces live **outside** the repo in `/private/tmp`: base arms in
   `/private/tmp/<gate>-base*/benchmarks/results/external/ab-armB-<gate>-base/trace.jsonl` —
   `d45-base-clone` (80 ticks), `d46-base` (80), `d46-base-r2` (80), `d47-base-repo` (54, aborted
-  attempt), `d47-base-r2` (80), `d49-base` (in flight 2026-12-21) — plus pre-D41 traces in the main
+  attempt), `d47-base-r2` (80), `d49-base` (80) — plus the preserved D49 treatment trace at
+  `/private/tmp/d49-armB-d49-trace.jsonl` and pre-D41 traces in the main
   checkout (`benchmarks/results/external/ab-armB-d37/trace.jsonl`, untracked;
   `benchmarks/results/external/ab-armB*/demo-42/trace.jsonl`) and the kept worktrees
   (`.worktrees/d16..d25`, `traces/d20`, `traces/d21`). Treatment-arm traces are written inside the
@@ -550,6 +551,21 @@ worker tests (parallel mock run equals serial assembly; backoff; incomplete arm 
   prompt mandates `due_tick`/`due_in_ticks` phrasing (`turn.py:184`), which is why
   `prompt_mandated_time` rose 1/48 → 17/38 in the D48 arm and characters say "do due_tick 79" — an
   input for V1's prompt-diff classifier and S1/S2 prompt review.
+- **Degradation-rate approach (owner direction 2026-12-21; D50 promotion rider candidate — NOT
+  authorized, nothing in the D70 brief yet):** keep `degraded` as low as possible by (1) making
+  commit-time `Conflict`s with `policy=REGENERATE` repairable **in-turn** — today a `TurnRejected`
+  from `commit_turn` returns immediately (`turn.py:1114-1124`) even though `E_STALE_SNAPSHOT`
+  carries `REGENERATE`; a **fresh-snapshot** re-read + one capped retry (counted separately) turns
+  a wasted turn into a corrected action; (2) making unmet requirements/affordances visible so the
+  refusal never happens (D51/D52); (3) measuring it as a pooled **rate + per-reason breakdown over
+  seeds 3–5** (D17), with transport failures tracked separately and excluded from the ceiling and
+  deterministic/scripted runs asserting 0. Evidence: the D49 treatment arm's 30/73 degraded turns
+  are **exactly two refusal classes** (`E_STALE_SNAPSHOT` 17 + `E_TASK_REQUIREMENT_UNMET` 13; zero
+  schema/transport), while effectively the same code varied `E_STALE_SNAPSHOT` 5 (D48 arm, 90
+  turns) vs 41 (D49 base, 129 turns) — one seed cannot prove an improvement. D70 reports the rate
+  and reasons; D50 declares the ceiling; the retry-on-conflict + requirement visibility need a
+  named rider in a behaviour gate (D50 or D51) before they can be implemented; conflict-guard
+  diagnostics (which guard, node, expected/actual) belong to **D62** (`conflicts` is `{}` today).
 - **Refused premise:** "no provider egress for sandboxed roles" is not a tree policy
   (`prepare-worktree-sandbox.py:245-269` allows the `.env` provider hosts for every role; D47 B2 was
   proxy TLS flakiness, not a prohibition). Host-only runs stay a convention.
