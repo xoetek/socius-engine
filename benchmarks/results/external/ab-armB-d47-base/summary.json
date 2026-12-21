@@ -1,0 +1,1102 @@
+{
+ "arm": "B_d47_base",
+ "commit": "f063a15a87cb6aaaa0c42f6a273676ba76b5996f",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d47_base --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-d47-base",
+ "timestamp": "2026-12-21T17:32:07.950025+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [],
+  "rejected": [
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "InferenceClientError",
+   "E_EVIDENCE_UNRESOLVED"
+  ],
+  "rejection_reasons": {
+   "E_EVIDENCE_UNRESOLVED": 5,
+   "E_REF_UNKNOWN_AGENT": 2,
+   "InferenceClientError": 1
+  },
+  "last_rejection": {
+   "attempt": 1,
+   "error_code": "E_EVIDENCE_UNRESOLVED",
+   "error_detail": "evidence keys are not in the snapshot",
+   "payload_sha256": "59870cf315aa1f1b06524614bac8ee8e15fed13641c1782df2f994f96810de48",
+   "payload_bytes": 2359,
+   "payload_excerpt": "{\"schema_version\":\"1.0\",\"proposal_id\":\"a1e9c1f4-7d3a-4f52-9b60-2c8f4e1a7b55\",\"session_id\":\"sim-t70-d2\",\"produced_at_tick\":70,\"model_id\":\"narrator-s2\",\"kind\":\"REFLECTION\",\"scope\":\"AGENT\",\"agent_id\":\"a:kael\",\"confidence\":0.72,\"summary\":\"Kael od dłuższego czasu stoi w tej samej karczmie z Barrisem, a rozmowa zapętliła się wokół jednej obietnicy: „prowadź na rynek”. Kael wie, że Marta pracuje na rynku, wie też, że rynek nocą stoi zamknięty — i czuje, że mówienie o drodze niczego nie posuwa. Mieszek z dwudziestoma grzywnami jest już w jego rękach jako pierwsza część długu, reszta wisi na słowie Barrisa i na nożu, którego ten nie sprzedał. Kael widzi, że Barris nie próbuje się wywinąć, ale krąży w miejscu — i że jego własna cierpliwość jest cieńsza, niż deklaruje. W tle ktoś przestawia ciężkie ławy, ogień w kominie huczy, a wieczór ma się ku końcowi: myśl Kaela krąży wokół tego, co właściwie znaczy „pójdziemy razem”, gdy nikt nie robi pierwszego kroku.\",\"evidence_keys\":[\"f_seed_debt\",\"f_seed_work_marta\",\"f_seed_work_kael\",\"i:i_mieszec\",\"a:barris\",\"l:karczma\",\"ZDARZ t=65\",\"ZDARZ t=37\",\"ZDARZ t=36\",\"ZDARZ t=67\",\"ZDARZ t=53\"],\"status\":\"PROPOSED\",\"payload\":{\"insight\":\"Obietnica padła dawno; powtarzanie jej nie zbliża do rynku. Dług jest już częściowo spłacony (mieszek w rękach Kaela), więc ciężar rozmowy przesunął się z pieniędzy na samo działanie — i to ono nie następuje.\",\"emotional_shift\":\"od kontrolowanej stanowczości do znużonej nieufności; duma z przyjętego długu miesza się z niepokojem, że słowo zostanie zastąpione kolejną rundą słów\",\"sensory_cue\":\"ciepło komina, deszcz o dach z poprzednich chwil wieczoru, zgrzyt ciężkich ław przestawianych w kącie sali\",\"open_threads\":[\"niespłacona reszta długu Barrisa wobec Kaela — bez ustalonej kwoty i terminu poza słowem\",\"Marta na rynku: Kael wie gdzie, ale nie wie, czy zastanie ją o tej porze\",\"nóż, którego Barris nie sprzedał — potencjalne źródło spłaty, wciąż w rękach dłużnika\",\"wieczór dnia 4 dobiega końca, a deklarowany termin „przed końcem wieczoru” wisi nierozstrzygnięt",
+   "truncated": true,
+   "payload_source": "raw",
+   "finish_reason": null
+  }
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 1056.88,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 65,
+  "turn_count": 65,
+  "degraded": 5,
+  "attempts": 97,
+  "repairs": 26,
+  "repair_rate": 0.4262,
+  "repair_rate_all_turns": 0.4,
+  "multi_attempt_turns": 26,
+  "multi_attempt_rate": 0.4262,
+  "multi_attempt_rate_all_turns": 0.4,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 24,
+  "schema_repair_rate": 0.3934,
+  "schema_repair_rate_all_turns": 0.3692,
+  "turns_without_transport": 61,
+  "transport_failures": 4,
+  "transport_failure_rate": 0.0615,
+  "transport_causes": {
+   "RetryableError: response-header deadline exceeded": 4
+  },
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 6,
+  "hoisted_key_histogram": {
+   "dialogue": 6
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 6,
+  "repair_outcomes": {
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 18,
+    "recovered_on_attempt_2": 13,
+    "degraded": 0
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 4,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_TRUNCATED": {
+    "recovered": 6,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 4,
+    "recovered_on_attempt_2": 4,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "none": 4,
+   "stop": 61
+  },
+  "errors": {
+   "E_REF_UNKNOWN_NODE": 18,
+   "E_SCHEMA_TYPE": 4,
+   "E_STALE_SNAPSHOT": 1,
+   "E_TRUNCATED": 6,
+   "E_VERB_UNSUPPORTED": 4,
+   "InferenceClientError": 4
+  },
+  "error_details": {
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 18,
+   "E_VERB_UNSUPPORTED [/action/verb]": 4,
+   "RetryableError: response-header deadline exceeded": 4,
+   "Value error, dialogue requires action SPEAK_TO": 4,
+   "gatekeeper rejected the turn": 1,
+   "provider stopped at max_tokens": 6
+  },
+  "missing_fields": {
+   "/action/target_location_id": 18,
+   "/action/verb": 4
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_STALE_SNAPSHOT": 1,
+   "InferenceClientError": 4
+  },
+  "turn_errors": {
+   "E_REF_UNKNOWN_NODE": 18,
+   "E_SCHEMA_TYPE": 4,
+   "E_STALE_SNAPSHOT": 1,
+   "E_VERB_UNSUPPORTED": 4,
+   "InferenceClientError": 4
+  },
+  "stale_snapshot": 1,
+  "actions": {
+   "BEGIN_TASK": 9,
+   "COMPLETE_TASK": 7,
+   "INTERACT_WITH": 2,
+   "SPEAK_TO": 27,
+   "WAIT": 20
+  },
+  "completed_tasks": 7,
+  "claims_completed_tasks": 7,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 3,
+    "ile": 3,
+    "kiedy": 1,
+    "pokaż": 1,
+    "powiedz": 4
+   },
+   "questions": 12,
+   "answered_5": 8,
+   "answered_15": 9,
+   "answered_5_ratio": 0.6667,
+   "answered_5_wilson_95": [
+    0.3906,
+    0.8619
+   ],
+   "answered_15_ratio": 0.75,
+   "answered_15_wilson_95": [
+    0.4677,
+    0.9111
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 14,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "kiedy",
+     "dialogue": "Nie powtórzę drugi raz, że długu się nie zapieram — mam go w pamięci lepiej, niż ty w swoim upominaniu. Ale nie wyliczę ci sumy na zawołanie, kiedy ledwom tu pr"
+    },
+    {
+     "tick": 65,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kaelu, stoimy w karczmie, a ty mi prawisz o rynku, jakby to była izba obok. Dość słów — ruszaj przodem albo mi powiedz, gdzie ta Marta stoi, bo sam jej po omack"
+    },
+    {
+     "tick": 76,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kaelu, słowa nie cofam — powiedziałem, że ruszam, i ruszam. Jeno wskaż mi drogę do Marty: nocą rynek stoi zamknięty, a ja po omacku błądzić nie będę, bo mi term"
+    },
+    {
+     "tick": 77,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kaelu, dość tego kręcenia w kółko. Termin mi depcze po piętach — zadanie z Martą mam przeterminowane, a ty mówisz: rynek. Jeno ja nocą stoję w karczmie i drogi "
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 14,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "kiedy",
+     "dialogue": "Nie powtórzę drugi raz, że długu się nie zapieram — mam go w pamięci lepiej, niż ty w swoim upominaniu. Ale nie wyliczę ci sumy na zawołanie, kiedy ledwom tu pr"
+    },
+    {
+     "tick": 76,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kaelu, słowa nie cofam — powiedziałem, że ruszam, i ruszam. Jeno wskaż mi drogę do Marty: nocą rynek stoi zamknięty, a ja po omacku błądzić nie będę, bo mi term"
+    },
+    {
+     "tick": 77,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Kaelu, dość tego kręcenia w kółko. Termin mi depcze po piętach — zadanie z Martą mam przeterminowane, a ty mówisz: rynek. Jeno ja nocą stoję w karczmie i drogi "
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 8,
+     "n": 12,
+     "ratio": 0.6667,
+     "wilson_95": [
+      0.3906,
+      0.8619
+     ]
+    },
+    "15": {
+     "count": 9,
+     "n": 12,
+     "ratio": 0.75,
+     "wilson_95": [
+      0.4677,
+      0.9111
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 7,
+   "claims_n": 65,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 37,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 10,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 20,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 24,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 25,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 33,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 34,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 47,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 47,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 63,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 77,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 78,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 78,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 12,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 37,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 25,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 33,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 34,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 77,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 78,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 78,
+     "agent": "kael",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 734,
+  "events_dropped": 194,
+  "context_tokens_mean": 1013.2,
+  "context_tokens_max": 1200,
+  "truncated_turns": 35,
+  "ttft_p50_ms": 2943,
+  "ttft_p95_ms": 6156,
+  "tick_duration_ms_mean": 11728.4,
+  "tick_duration_ms_max": 120101,
+  "degeneracy": {
+   "utterances": 27,
+   "distinct_utterances": 27,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.4074,
+   "six_gram_reuse": {
+    "positions": 995,
+    "reused_positions": 61,
+    "reused_ratio": 0.0613,
+    "max_document_frequency": 4,
+    "top": "przed tobą z tym com winien"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8803,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 11,
+     "n": 27,
+     "ratio": 0.4074,
+     "wilson_95": [
+      0.2451,
+      0.5927
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 61,
+     "n": 995,
+     "ratio": 0.0613,
+     "wilson_95": [
+      0.048,
+      0.078
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 17,
+     "distinct_utterances": 17,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3529,
+     "six_gram_reuse": {
+      "positions": 624,
+      "reused_positions": 27,
+      "reused_ratio": 0.0433,
+      "max_document_frequency": 4,
+      "top": "przed tobą z tym com winien"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8768,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 6,
+       "n": 17,
+       "ratio": 0.3529,
+       "wilson_95": [
+        0.1731,
+        0.587
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 27,
+       "n": 624,
+       "ratio": 0.0433,
+       "wilson_95": [
+        0.0299,
+        0.0622
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 10,
+     "distinct_utterances": 10,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 371,
+      "reused_positions": 30,
+      "reused_ratio": 0.0809,
+      "max_document_frequency": 3,
+      "top": "marta pracuje na rynku tam jej"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8921,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 10,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.2366,
+        0.7634
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 30,
+       "n": 371,
+       "ratio": 0.0809,
+       "wilson_95": [
+        0.0572,
+        0.1131
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 17,
+     "distinct_utterances": 17,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3529,
+     "six_gram_reuse": {
+      "positions": 624,
+      "reused_positions": 27,
+      "reused_ratio": 0.0433,
+      "max_document_frequency": 4,
+      "top": "przed tobą z tym com winien"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8768,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 6,
+       "n": 17,
+       "ratio": 0.3529,
+       "wilson_95": [
+        0.1731,
+        0.587
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 27,
+       "n": 624,
+       "ratio": 0.0433,
+       "wilson_95": [
+        0.0299,
+        0.0622
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 10,
+     "distinct_utterances": 10,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 371,
+      "reused_positions": 30,
+      "reused_ratio": 0.0809,
+      "max_document_frequency": 3,
+      "top": "marta pracuje na rynku tam jej"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8921,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 10,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.2366,
+        0.7634
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 30,
+       "n": 371,
+       "ratio": 0.0809,
+       "wilson_95": [
+        0.0572,
+        0.1131
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 17,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1843
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 23,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1431
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 12,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2425
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0391,
+     0.0859
+    ],
+    "distinct_opener_ratio": [
+     0.2222,
+     0.3704
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 56,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 64,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, dość tego czekania — termin mi depcze po piętach, a rynek sam się nie odwiedzi. Ruszajmy teraz razem: ty do Marty, ja za swoim obowiązkiem. Nie zostawaj w tyle.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 64,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, termin mi depcze po piętach, a Marta czekać nie będzie. Prowadź teraz — ruszam tuż za tobą i nie zostanę w tyle. Wskaż jeno drogę do rynku, bo po omacku jej szukać nie chcę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 65,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, słowo przyjęte — ruszamy teraz. Marta pracuje na rynku, tam jej szukaj; ja też tam idę za swoim obowiązkiem. Idź tuż za mną i nie zostawaj w tyle. O długu ani słowa więcej: dwadzieścia przyjąłem, reszta przy twoim słowie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 65,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, stoimy w karczmie, a ty mi prawisz o rynku, jakby to była izba obok. Dość słów — ruszaj przodem albo mi powiedz, gdzie ta Marta stoi, bo sam jej po omacku szukać nie będę. Termin mi depcze po piętach, a nóg nie będę marnował na daremne krążenie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 66,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 76,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, noc już nad nami, a ty stoisz w karczmie. Mówiłeś: rynek, zarobek, potem słowo. Nie wyliczam ci sumy nad uchem — pytam jeno: ruszasz teraz? Marta pracuje na rynku, tam jej szukaj. Ja też ruszam za swoim obowiązkiem, a gdy wrócisz, staniesz przede mną i powiesz, ile oddajesz, a ile zostaje.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, słowa nie cofam — powiedziałem, że ruszam, i ruszam. Jeno wskaż mi drogę do Marty: nocą rynek stoi zamknięty, a ja po omacku błądzić nie będę, bo mi termin depcze po piętach. Idź przodem albo powiedz, gdzie ona stoi, a stanę tam przed tobą z tym, com winien.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 77,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, dość tego kręcenia w kółko. Termin mi depcze po piętach — zadanie z Martą mam przeterminowane, a ty mówisz: rynek. Jeno ja nocą stoję w karczmie i drogi do rynku nie znam na tyle, by iść po omacku. Prowadź przodem albo powiedz wprost, gdzie Marta stoi, a ruszam tuż za tobą i nie zostanę w tyle. Dług przy mnie stoi i słowa nie cofam — ale bez drogi ani kroku nie zrobię.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "kael",
+   "target": null,
+   "summary": "task FAILED",
+   "kind": "task_update"
+  },
+  {
+   "tick": 78,
+   "actor": "barris",
+   "target": null,
+   "summary": "task FAILED",
+   "kind": "task_update"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d47-base/trace.jsonl"
+}

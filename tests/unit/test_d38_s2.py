@@ -124,10 +124,9 @@ def test_relationship_delta_converts_integer_deltas_to_float() -> None:
     assert isinstance(params["affinity_delta"], float) and params["affinity_delta"] == 0.0
 
 
-@pytest.mark.parametrize("kind", ["TASK_CREATION", "GLOBAL_EVENT"])
-def test_task_creation_and_global_event_are_refused_typed(kind: str) -> None:
+def test_global_event_is_refused_typed() -> None:
     with pytest.raises(TurnRejected) as exc:
-        validated_actions_for(_proposal(kind), ctx=_ctx(), agent_key="kael")
+        validated_actions_for(_proposal("GLOBAL_EVENT"), ctx=_ctx(), agent_key="kael")
     assert exc.value.code is ErrorCode.E_UNSUPPORTED_KIND
 
 
@@ -301,6 +300,9 @@ class _Repo:
     async def ego_subgraph(self, *a: Any, **k: Any) -> GraphContext:
         return _ctx()
 
+    async def open_tasks(self, *a: Any, **k: Any) -> list[dict[str, Any]]:
+        return []
+
 
 class _NoCommitGatekeeper:
     def __init__(self) -> None:
@@ -353,7 +355,7 @@ def _synth(gatekeeper: Any, responses: list[str], *, every_n_ticks: int = 1) -> 
 @pytest.mark.parametrize(
     ("raw", "code"),
     [
-        ({"kind": "TASK_CREATION", "summary": "zadanie"}, "E_UNSUPPORTED_KIND"),
+        ({"kind": "TASK_CREATION", "summary": "zadanie"}, "E_SCHEMA_MISSING_FIELD"),
         ({"kind": "GLOBAL_EVENT", "summary": "event"}, "E_UNSUPPORTED_KIND"),
         ({"kind": "REFLECTION", "summary": "x", "scope": "WORLD"}, "E_UNSUPPORTED_KIND"),
         (
@@ -386,7 +388,10 @@ async def test_run_refusal_writes_nothing_and_counts(raw: dict[str, Any], code: 
 async def test_gatekeeper_turn_rejected_records_typed_code() -> None:
     gate = _RejectingGatekeeper()
     synth = _synth(gate, [json.dumps({"kind": "REFLECTION", "summary": "x"})])
-    result = await synth.run(1, agent_key="kael")
+    staged = await synth.run(1, agent_key="kael")
+    assert staged is not None
+    assert gate.calls == 0  # D47-T2: run only stages; the barrier commit happens separately
+    result = await synth.commit_staged()
     assert result is None
     assert gate.calls == 1
     assert synth.rejected == ["E_SELF_TARGET"]
@@ -404,7 +409,10 @@ async def test_valid_relationship_delta_commits_change_relation() -> None:
     }
     gate = _RecordingGatekeeper()
     synth = _synth(gate, [json.dumps(raw)])
-    proposal = await synth.run(1, agent_key="kael")
+    staged = await synth.run(1, agent_key="kael")
+    assert staged is not None and staged.status == "VALIDATED"
+    assert gate.calls == 0  # staged only; no write before the tick barrier
+    proposal = await synth.commit_staged()
 
     assert proposal is not None and proposal.status == "VALIDATED"
     assert gate.calls == 1
@@ -436,7 +444,10 @@ async def test_replayed_relationship_delta_is_not_counted_committed() -> None:
     }
     gate = _RecordingGatekeeper(replayed=True)
     synth = _synth(gate, [json.dumps(raw)])
-    result = await synth.run(1, agent_key="kael")
+    staged = await synth.run(1, agent_key="kael")
+    assert staged is not None
+    assert gate.calls == 0
+    result = await synth.commit_staged()
 
     assert result is None
     assert gate.calls == 1
@@ -476,6 +487,6 @@ async def test_tick_report_counts_refusal_and_never_claims_it_committed(tmp_path
         trace.close()
 
     assert report.system2_rejected == 1
-    assert report.system2_rejection_reasons == {"E_UNSUPPORTED_KIND": 1}
+    assert report.system2_rejection_reasons == {"E_SCHEMA_MISSING_FIELD": 1}
     assert report.system2_committed == 0
     assert report.system2_last_committed is None

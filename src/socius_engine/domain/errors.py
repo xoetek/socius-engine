@@ -82,6 +82,8 @@ class ErrorCode(StrEnum):
     E_TASK_TAKEN = "E_TASK_TAKEN"
     E_ITEM_TAKEN = "E_ITEM_TAKEN"
     E_TASK_ILLEGAL_TRANSITION = "E_TASK_ILLEGAL_TRANSITION"
+    # D47-T1: narrator/planner task cap refusal (system-narrated open task already exists).
+    E_TASK_CAP_EXCEEDED = "E_TASK_CAP_EXCEEDED"
     E_LEASE_HELD = "E_LEASE_HELD"
     E_BATCH_MALFORMED = "E_BATCH_MALFORMED"
     E_ACTION_BUDGET_EXCEEDED = "E_ACTION_BUDGET_EXCEEDED"

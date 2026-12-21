@@ -1,0 +1,1088 @@
+{
+ "arm": "B_d47",
+ "commit": "768ae64e5fb33f5660e165af20c17ace6b190559",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d47 --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-d47",
+ "timestamp": "2026-12-21T18:18:48.062117+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [],
+  "rejected": [
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED"
+  ],
+  "rejection_reasons": {
+   "E_REF_UNKNOWN_AGENT": 2,
+   "E_EVIDENCE_UNRESOLVED": 6
+  },
+  "last_rejection": {
+   "attempt": 1,
+   "error_code": "E_EVIDENCE_UNRESOLVED",
+   "error_detail": "evidence keys are not in the snapshot",
+   "payload_sha256": "43f9287c3d7acde13f748ee6c1c98a07b545e8cc1eaca1a6814b43fe618645ed",
+   "payload_bytes": 2709,
+   "payload_excerpt": "{\"schema_version\":\"1.0\",\"proposal_id\":\"6f2b1c1e-9a3d-4f7b-8c2e-5b1a7d0e4c91\",\"session_id\":\"sim-kael-barris-t70\",\"produced_at_tick\":70,\"model_id\":\"narrator-s2\",\"kind\":\"REFLECTION\",\"scope\":\"AGENT\",\"agent_id\":\"a:kael\",\"confidence\":0.78,\"summary\":\"Kael od ticku 15 obiecuje Barrisowi wspólne wyjście na rynek i wskazanie Marty, ale od tego czasu obaj pozostają w karczmie — w zasięgu widoczna jest wyłącznie ta jedna lokacja, żadna droga do rynku nie jest dostępna. Każde kolejne „ruszamy” i „prowadzę” zostało skonfrontowane z bezruchem (t=64–70), a Barris wprost zażądał: albo wskaż drogę i rusz pierwszy, albo przyznaj, że wyjścia nie ma. Kael znajduje się w punkcie, w którym jego słowo przestało być walutą: obietnica złożona wiele razy bez ruchu zaczyna brzmieć jak wymówka, a Barris trzyma nóż w pochwie tylko dopóki wierzy w prowadzenie. Wewnętrznie Kael stoi przed wyborem między podtrzymaniem autorytetu przewodnika (kolejna obietnica kroku) a uczciwym nazwaniem ograniczenia, które sam widzi — i wie, że dalsze „słowo stoi” bez ruchu kosztuje go wiarygodność u jedynego człowieka, który jeszcze przy nim siedzi. Nie chodzi tu o winę za nieudane zadanie rynkowe (to już zamknięte), lecz o to, że Kael obiecał prowadzenie, którego najwyraźniej nie ma czym wypełnić.\",\"evidence_keys\":[\"a:kael\",\"a:barris\",\"l:karczma\",\"f_seed_kael_likes_marta\",\"f_seed_work_marta\",\"kraw:kael|KNOWS|a:barris\",\"kraw:kael|ASSIGNED_TO|daily:4:kael:0\",\"zdarz:t70:barris_ultimatum\",\"zdarz:t70:kael_przemieszcza_sie\",\"zdarz:t64:task_FAILED\",\"zdarz:t32:task_SUCCESS\",\"zdarz:t21:mieszek_przekazany\"],\"status\":\"PROPOSED\",\"payload\":{\"reflection_type\":\"credibility_and_limit_of_promised_lead\",\"agent\":\"a:kael\",\"topic\":\"obietnica_prowadzenia_do_ryna_bez_dostepnej_drogi\",\"loop_ticks\":{\"first_promise\":15,\"last_confrontation\":70},\"observed_constraint\":\"dostepna_wylacznie_l:karczma_brak_krawedzi_do_rynku\",\"repeated_claims\":[\"prowadze\",\"ruszamy_teraz\",\"marta_na_rynku_tam_jej_szukac\",\"slowo_stoi\"],\"counterparty_stance\":{\"agent\":\"a:barris\",\"demand\":\"wskaz_droge_albo_rusz_pier",
+   "truncated": true,
+   "payload_source": "raw",
+   "finish_reason": null
+  }
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 693.42,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 75,
+  "turn_count": 75,
+  "degraded": 2,
+  "attempts": 97,
+  "repairs": 19,
+  "repair_rate": 0.2533,
+  "repair_rate_all_turns": 0.2533,
+  "multi_attempt_turns": 19,
+  "multi_attempt_rate": 0.2533,
+  "multi_attempt_rate_all_turns": 0.2533,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 14,
+  "schema_repair_rate": 0.1867,
+  "schema_repair_rate_all_turns": 0.1867,
+  "turns_without_transport": 75,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 1,
+  "dropped_key_histogram": {
+   "dialogue_note": 1
+  },
+  "hoisted_keys": 18,
+  "hoisted_key_histogram": {
+   "action.rationale": 10,
+   "dialogue": 8
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 8,
+  "repair_outcomes": {
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 7,
+    "recovered_on_attempt_2": 6,
+    "degraded": 0
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 4,
+    "recovered_on_attempt_2": 2,
+    "degraded": 1
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_TRUNCATED": {
+    "recovered": 6,
+    "recovered_on_attempt_2": 5,
+    "degraded": 2
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 1
+   }
+  },
+  "finish_reason": {
+   "stop": 75
+  },
+  "errors": {
+   "E_REF_UNKNOWN_NODE": 7,
+   "E_SCHEMA_TYPE": 5,
+   "E_STALE_SNAPSHOT": 1,
+   "E_TRUNCATED": 8,
+   "E_VERB_UNSUPPORTED": 3
+  },
+  "error_details": {
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 7,
+   "E_VERB_UNSUPPORTED [/action/verb]": 3,
+   "Value error, dialogue requires action SPEAK_TO": 5,
+   "gatekeeper rejected the turn": 1,
+   "provider stopped at max_tokens": 8
+  },
+  "missing_fields": {
+   "/action/target_location_id": 7,
+   "/action/verb": 3
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 1,
+   "E_STALE_SNAPSHOT": 1
+  },
+  "turn_errors": {
+   "E_REF_UNKNOWN_NODE": 7,
+   "E_SCHEMA_TYPE": 5,
+   "E_STALE_SNAPSHOT": 1,
+   "E_VERB_UNSUPPORTED": 3
+  },
+  "stale_snapshot": 1,
+  "actions": {
+   "BEGIN_TASK": 9,
+   "COMPLETE_TASK": 6,
+   "INTERACT_WITH": 2,
+   "MOVE_TO": 1,
+   "SPEAK_TO": 39,
+   "WAIT": 18
+  },
+  "completed_tasks": 6,
+  "claims_completed_tasks": 6,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 4,
+    "gdzie": 3,
+    "ile": 2,
+    "kto": 2,
+    "pokaż": 1,
+    "powiedz": 6
+   },
+   "questions": 18,
+   "answered_5": 15,
+   "answered_15": 17,
+   "answered_5_ratio": 0.8333,
+   "answered_5_wilson_95": [
+    0.6078,
+    0.9416
+   ],
+   "answered_15_ratio": 0.9444,
+   "answered_15_wilson_95": [
+    0.7424,
+    0.9901
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 18,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "ile",
+     "dialogue": "Barris, umowa stoi i trzymam cię za słowo: dwadzieścia grzywien do ticku 19, a wieczorem liczymy przy tym stole do ostatniej. Skoro rynek mamy załatwić razem, i"
+    },
+    {
+     "tick": 19,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "pokaż",
+     "dialogue": "Barris, tick 19 nadszedł — umowa była jasna: dwadzieścia grzywien do ticku 19, a wieczorem liczymy przy tym stole do ostatniej. Wyjmij mieszek i licz teraz, tu,"
+    },
+    {
+     "tick": 73,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "kto",
+     "dialogue": "Kael, przyjmuję to, co mówisz — skoro drogi nie ma, słowo nie ma czego ciągnąć. Jesteś mi wolny od obietnicy prowadzenia, nie od długu; ten stoi i stoi nóż w po"
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 73,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "kto",
+     "dialogue": "Kael, przyjmuję to, co mówisz — skoro drogi nie ma, słowo nie ma czego ciągnąć. Jesteś mi wolny od obietnicy prowadzenia, nie od długu; ten stoi i stoi nóż w po"
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 15,
+     "n": 18,
+     "ratio": 0.8333,
+     "wilson_95": [
+      0.6078,
+      0.9416
+     ]
+    },
+    "15": {
+     "count": 17,
+     "n": 18,
+     "ratio": 0.9444,
+     "wilson_95": [
+      0.7424,
+      0.9901
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 6,
+   "claims_n": 75,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 21,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 10,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 21,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 24,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 25,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 31,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 32,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 49,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 49,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 64,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 65,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 72,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 12,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 21,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 25,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 31,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 32,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 64,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 72,
+     "agent": "barris",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 716,
+  "events_dropped": 664,
+  "context_tokens_mean": 1038.0,
+  "context_tokens_max": 1200,
+  "truncated_turns": 55,
+  "ttft_p50_ms": 3002,
+  "ttft_p95_ms": 4739,
+  "tick_duration_ms_mean": 7185.1,
+  "tick_duration_ms_max": 45963,
+  "degeneracy": {
+   "utterances": 39,
+   "distinct_utterances": 39,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1538,
+   "six_gram_reuse": {
+    "positions": 1945,
+    "reused_positions": 248,
+    "reused_ratio": 0.1275,
+    "max_document_frequency": 7,
+    "top": "nóż zostaje w pochwie dopóki nie"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 9,
+    "leakage_ratio": 0.2308,
+    "matched": {
+     "tick": 9
+    },
+    "prompt_mandated_time": {
+     "count": 9,
+     "n": 39,
+     "ratio": 0.2308,
+     "wilson_95": [
+      0.1265,
+      0.3834
+     ],
+     "matches": 9,
+     "matched": {
+      "tick": 9
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 39,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0897
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8733,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 6,
+     "n": 39,
+     "ratio": 0.1538,
+     "wilson_95": [
+      0.0725,
+      0.2973
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 248,
+     "n": 1945,
+     "ratio": 0.1275,
+     "wilson_95": [
+      0.1134,
+      0.1431
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 9,
+     "n": 39,
+     "ratio": 0.2308,
+     "wilson_95": [
+      0.1265,
+      0.3834
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 9,
+     "n": 39,
+     "ratio": 0.2308,
+     "wilson_95": [
+      0.1265,
+      0.3834
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 39,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0897
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 20,
+     "distinct_utterances": 20,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.25,
+     "six_gram_reuse": {
+      "positions": 972,
+      "reused_positions": 97,
+      "reused_ratio": 0.0998,
+      "max_document_frequency": 5,
+      "top": "idę za tobą krok w krok"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 5,
+      "leakage_ratio": 0.25,
+      "matched": {
+       "tick": 5
+      },
+      "prompt_mandated_time": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ],
+       "matches": 5,
+       "matched": {
+        "tick": 5
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.877,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 97,
+       "n": 972,
+       "ratio": 0.0998,
+       "wilson_95": [
+        0.0825,
+        0.1202
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 19,
+     "distinct_utterances": 19,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.0526,
+     "six_gram_reuse": {
+      "positions": 973,
+      "reused_positions": 146,
+      "reused_ratio": 0.1501,
+      "max_document_frequency": 5,
+      "top": "ode mnie idziesz pokażesz ostrze i"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 4,
+      "leakage_ratio": 0.2105,
+      "matched": {
+       "tick": 4
+      },
+      "prompt_mandated_time": {
+       "count": 4,
+       "n": 19,
+       "ratio": 0.2105,
+       "wilson_95": [
+        0.0851,
+        0.4333
+       ],
+       "matches": 4,
+       "matched": {
+        "tick": 4
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8703,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 19,
+       "ratio": 0.0526,
+       "wilson_95": [
+        0.0094,
+        0.2464
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 146,
+       "n": 973,
+       "ratio": 0.1501,
+       "wilson_95": [
+        0.129,
+        0.1739
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 4,
+       "n": 19,
+       "ratio": 0.2105,
+       "wilson_95": [
+        0.0851,
+        0.4333
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 4,
+       "n": 19,
+       "ratio": 0.2105,
+       "wilson_95": [
+        0.0851,
+        0.4333
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 20,
+     "distinct_utterances": 20,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.25,
+     "six_gram_reuse": {
+      "positions": 972,
+      "reused_positions": 97,
+      "reused_ratio": 0.0998,
+      "max_document_frequency": 5,
+      "top": "idę za tobą krok w krok"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 5,
+      "leakage_ratio": 0.25,
+      "matched": {
+       "tick": 5
+      },
+      "prompt_mandated_time": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ],
+       "matches": 5,
+       "matched": {
+        "tick": 5
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.877,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 97,
+       "n": 972,
+       "ratio": 0.0998,
+       "wilson_95": [
+        0.0825,
+        0.1202
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 5,
+       "n": 20,
+       "ratio": 0.25,
+       "wilson_95": [
+        0.1119,
+        0.4687
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 19,
+     "distinct_utterances": 19,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.0526,
+     "six_gram_reuse": {
+      "positions": 973,
+      "reused_positions": 146,
+      "reused_ratio": 0.1501,
+      "max_document_frequency": 5,
+      "top": "ode mnie idziesz pokażesz ostrze i"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 4,
+      "leakage_ratio": 0.2105,
+      "matched": {
+       "tick": 4
+      },
+      "prompt_mandated_time": {
+       "count": 4,
+       "n": 19,
+       "ratio": 0.2105,
+       "wilson_95": [
+        0.0851,
+        0.4333
+       ],
+       "matches": 4,
+       "matched": {
+        "tick": 4
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8703,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 19,
+       "ratio": 0.0526,
+       "wilson_95": [
+        0.0094,
+        0.2464
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 146,
+       "n": 973,
+       "ratio": 0.1501,
+       "wilson_95": [
+        0.129,
+        0.1739
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 4,
+       "n": 19,
+       "ratio": 0.2105,
+       "wilson_95": [
+        0.0851,
+        0.4333
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 4,
+       "n": 19,
+       "ratio": 0.2105,
+       "wilson_95": [
+        0.0851,
+        0.4333
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 32,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1072
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 35,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0989
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0869,
+     0.174
+    ],
+    "distinct_opener_ratio": [
+     0.0769,
+     0.1538
+    ],
+    "prompt_mandated_time": [
+     0.1282,
+     0.3333
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 69,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, słowo stoi — wstajemy i ruszamy. Marta pracuje na rynku, tam jej szukać; prowadzę i nie zgubię cię. Idź krok za mną, nóż zostaje w pochwie, dopóki nie staniemy przed nią.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 69,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słowo stoi, ale nogi mnie tu trzymają: z tego, co widzę, w zasięgu jest tylko ta karczma — żadnej drogi na rynek stąd nie widzę. Ty prowadzisz, więc prowadź do końca: nazwij miejsce, do którego mam iść, albo ruszaj pierwszy i niech ja widzę, gdzie skręcasz. Marta nie czeka, tick 59 minął, a ja dłużej przy tym stole siedzieć nie będę. Nóż zostaje w pochwie, dopóki nie staniemy przed nią.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, od kilku ticków słyszę „ruszamy”, a wciąż stoimy w karczmie. Z tego, co widzę, dostępna jest tylko karczma — żadnej drogi stąd nie widzę. Jeśli znasz drogę do Marty, rusz się pierwszy teraz i prowadź; jeśli nie, powiedz wprost, że nie ma wyjścia, zamiast obiecywać kolejny krok.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "kael przemieszcza się",
+   "kind": "movement"
+  },
+  {
+   "tick": 71,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, mówię wprost i nie będę już obiecywał kroku, którego nie widzę: z tego miejsca, gdzie stoję, widzę tylko tę karczmę — żadnej drogi na rynek stąd nie mam. Skłamałem, mówiąc „ruszamy”, i przyznaję to, zamiast ciągnąć cię za sobą w kolejny tick. Marta pracuje na rynku, to prawda, ale ja nie znam drogi, która by stąd prowadziła. Nóż zostaje w pochwie — to jedno trzymam. Jeśli chcesz, zostań pr",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słowo było dwa razy i tick 59 minął. Z tego, co widzę, w zasięgu jest tylko ta karczma — żadnej drogi na rynek stąd nie ma. Więc teraz wprost: albo w tym ticku ruszasz pierwszy i widzę, dokąd skręcasz, albo przyznaj, że wyjścia nie ma i przestajemy się okłamywać. Nóż zostaje w pochwie. Marta nie czeka, a ja dłużej przy tym stole siedzieć nie będę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, przyznaję: nie ma stąd wyjścia na rynek i nie będę cię dłużej ciągnął za sobą. Słowo było dwa razy, ale drogi nie widzę — więc idź sam, jeśli potrafisz, albo zostań. Nóż zostaje w pochwie. Kończę tę rozmowę wprost, bez kolejnej obietnicy kroku.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "barris",
+   "target": null,
+   "summary": "task FAILED",
+   "kind": "task_update"
+  },
+  {
+   "tick": 73,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, przyjmuję to, co mówisz — skoro drogi nie ma, słowo nie ma czego ciągnąć. Jesteś mi wolny od obietnicy prowadzenia, nie od długu; ten stoi i stoi nóż w pochwie. Zostaję w karczmie i nie będę cię już za sobą ciągnął. Kto inny, kto zna drogę na rynek, odpowie mi za ciebie. Kończę i ja.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 74,
+   "actor": "barris",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 76,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d47/trace.jsonl"
+}

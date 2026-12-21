@@ -1,22 +1,20 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D46
-Commit: 73c751768546ed4f134d5471920110105d5f6cd4
+Gate: D47
+Commit: d334426fb044ae0fcc92c93ee98e881f405f59c3
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: neutral — no re-stamp
 
-> Round 90 — independent cleanup audit of **cleanup-D46** (post-merge cleanup of D46, stimulus loop
-> + ambient world / autonomy roadmap #3) on `chore/d46`. Contract read from `main`
-> (`docs/engineering/TASKS.md`: `Gate: D46`, `Worktree: .worktrees/chore-d46`,
-> `Branch: chore/d46`, `Lifecycle: cleanup`), resolved with
-> `automation/workflow/gate-root.sh --status`. All evidence was read and all commands were run in
-> the recorded worktree, never from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this
-> file was written and committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
-> `automation/**`, `tools/**`, `Makefile`, DOCX, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`,
-> `README.md`, `TECH_DEBT.md` or `CLEANUP_ANSWERS.md` was edited; nothing was merged, pushed,
-> repaired or cleaned.
+> Round 91 — independent feature audit of **D47** (narrator-authored plans + D11/D15 riders +
+> CI cost-hygiene rider), active gate in `docs/engineering/TASKS.md`. Contract read from `main`
+> (`Gate: D47`, `Worktree: .worktrees/d47-narrator-plans`, `Branch: feature/d47-narrator-plans`,
+> `Lifecycle: feature`), resolved with `automation/workflow/gate-root.sh --status`. All evidence
+> was read and all commands were run in the recorded worktree, never from `main`'s older
+> `AUDIT_REPORT.md`. Read-only audit: only this file was written and committed; no `src/**`,
+> `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, DOCX,
+> `docs/thesis/**`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or
+> `CLEANUP_ANSWERS.md` was edited; nothing was merged or pushed.
 
 ---
 
@@ -24,148 +22,225 @@ Benchmark: neutral — no re-stamp
 
 | Field | Value |
 |---|---|
-| Worktree | `.worktrees/chore-d46` (matches `TASKS.md`; `gate-root.sh --status` rc=0) |
-| Branch | `chore/d46` (matches `TASKS.md`) |
-| Audited commit (branch HEAD before this report) | `73c751768546ed4f134d5471920110105d5f6cd4` (`cleanup-D46: record cleanup commit SHA`) |
-| Cleanup content commit | `4e3b11e038a37e5874ebdf316f6d138c245165c6` (`cleanup-D46: record review decisions (TD-050/051/052 candidates; refresh D46-shifted TD refs) and READY evidence`) |
-| Contract/base (`main`) | `2c5c10f940611a0fbc5f29289da931008e23e0ab` (D46 merge `f992262` + merge record `78157e2` + worktree header `2c5c10f`; `git merge-base --is-ancestor main HEAD` rc=0) |
-| Worktree state | clean (`git status --porcelain` empty) before and after all audit commands; `gate-root.sh --require-clean --require-main` rc=0 |
-| Contract header | `Gate: D46` (active gate id), `Lifecycle: cleanup` |
-| Waiver | none recorded in `TASKS.md` for cleanup-D46 |
-| Benchmark | neutral — no re-stamp (docs-only diff; audit reports both bench rows as `INFO ... only docs/artefacts changed since`) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d47-narrator-plans` (matches `TASKS.md`) |
+| Branch | `feature/d47-narrator-plans` (matches `TASKS.md`) |
+| Audited commit (branch HEAD before this report) | `d334426fb044ae0fcc92c93ee98e881f405f59c3` (`D47-R2: complete --s2 provider pair, verify architect D11 wording, READY_FOR_AUDIT`) |
+| Implementation commit (code/tests/harness) | `6c26b1190d3da20209e8f25eb287d8f8153e1ecd` (`D47: narrator TASK_CREATION, S2 barrier commits, CI on-demand, metrics aggregation, D11 wording (partial)`) |
+| Contract/base (`main`) | `3591f08dc8e04e670fc6a7f885fcb85040e391a8` (`main`; branch merged at `1ef47b1`; `git merge-base --is-ancestor main HEAD` rc=0) |
+| Worktree state | clean (`git status --porcelain` empty) before and after audit commands; `gate-root.sh --require-clean --require-main` rc=0 |
+| Contract header | `Gate: D47`, `Worktree: .worktrees/d47-narrator-plans`, `Branch: feature/d47-narrator-plans` |
+| Waiver | none recorded in `TASKS.md` for D47 |
+| Evidence status | `AUDIT_ANSWERS.md`: `Gate: D47`, `Round: D47-R2`, `Status: READY_FOR_AUDIT` |
 
 ```text
 $ automation/workflow/gate-root.sh --status
-Gate: D46
-Lifecycle: cleanup
-Branch: chore/d46
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d46
-HEAD: 73c7517
+Gate: D47
+Lifecycle: feature
+Branch: feature/d47-narrator-plans
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d47-narrator-plans
+HEAD: d334426
 Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d46 (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d47-narrator-plans
 ```
 
 ```text
-$ git diff --name-status main...HEAD
-M	docs/engineering/CLEANUP_ANSWERS.md
-M	docs/engineering/TECH_DEBT.md
+$ automation/workflow/gate-root.sh --require-clean --require-main
+rc=0
 
-$ git diff --name-only main...HEAD -- src tests benchmarks world automation tools Makefile \
-    docs/thesis '*.docx' README.md docs/engineering/TASKS.md docs/engineering/BACKLOG.md \
-    docs/engineering/AUDIT_ANSWERS.md .github pyproject.toml uv.lock
-(empty)
+$ git merge-base --is-ancestor main HEAD
+rc=0
+
+$ git log --oneline main..HEAD
+d334426 D47-R2: complete --s2 provider pair, verify architect D11 wording, READY_FOR_AUDIT
+768ae64 D47-R1: architect triage — BLOCKED status superseded (B1 docs applied, B2 base arm produced); re-run implementer for pair + A5/A7 verification
+1ef47b1 Merge branch 'main' into feature/d47-narrator-plans
+088ae2e D47-R1: record BLOCKED evidence (policy wording files + provider SSL) and green code evidence
+16c7277 D47: re-stamp mock benchmark summaries at 6c26b11
+6c26b11 D47: narrator TASK_CREATION, S2 barrier commits, CI on-demand, metrics aggregation, D11 wording (partial)
 ```
 
-The gate diff is **docs-only**: two engineering register/evidence files, no code, test, benchmark,
-generated artefact, dependency, thesis or DOCX path. No `automation/**`, `benchmarks/harness/**`,
-contract (`TASKS.md`/`BACKLOG.md`), `README.md` or `AUDIT_ANSWERS.md` change. No parked D47–D50
-work was implemented early (nothing outside the two docs files changed).
+The gate diff touches only the D47 surface: `src/socius_engine/{__init__,domain/day_clock,domain/errors,graph/cypher/read/tasks.cypher,orchestrator/synthesizer,orchestrator/tick_engine}`, `benchmarks/harness/ab_external.py` (aggregation helper only), the mock re-stamp and the two tracked `--s2` summaries, three architecture parts, `AUDIT_ANSWERS.md`, `.github/workflows/ci.yml`, and `tests/**`. Forbidden-path check over `automation`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md`, `AUDIT_REPORT.md`, `world`, `Makefile`, `tools`, `pyproject.toml`, `uv.lock` was empty. The architect-owned `README.md`/`docs/thesis/{ch3,ch5}.md`/DOCX changes landed on `main` at `3591f08` and were merged into the branch; no milestone/status row was touched by the implementer. No parked D48–D52 work was implemented early.
 
 ---
 
-## 2. Cleanup scope vs. the approved TD register
+## 2. Task-by-task verification (D47-T1 … D47-T5, A1–A10)
 
-### 2.1 Map of every changed file/symbol to an approved TD entry
+### D47-T1 / A1–A3 — `TASK_CREATION` payload, cap, mapping, integration, truthful hint — PASS
 
-| Change | Where | Maps to approved TD item | Verdict |
-|---|---|---|---|
-| Add **TD-050** (unused `_repo2` binding + weak `repo.world_state()` assert in `tests/integration/test_d46_ambient.py`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry recording a D46-adjacent observation; no code/test edit | PASS |
-| Add **TD-051** (unreachable `gatekeeper is None` guard in `tick_engine._ambient_beat`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry recording a D46-adjacent observation; no source edit | PASS |
-| Add **TD-052** (duplicated `AmbientBeat` / `Writer._ambient_beat_params` validation; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry recording a D46-adjacent observation; no source edit | PASS |
-| Refresh line refs TD-005 (`tick_engine.py:223`), TD-034 (`context_builder.py:205-211`), TD-035 (`tick_engine.py:244`), TD-036 (`context_builder.py:233-235`), TD-040 (`writer.py:248-277`), TD-043 (`repository.py:204-215`), TD-047 (`writer.py:458`), TD-048 (`tick_engine.py:82,865`) | `docs/engineering/TECH_DEBT.md` | Existing TD rows, line-reference refresh only; prior statuses/decisions unchanged | PASS |
-| Append cleanup-D46 deterministic review record | `docs/engineering/TECH_DEBT.md` (tail) | Register narrative for this cleanup; no code claim | PASS |
-| Replace stale cleanup-D45 handoff with cleanup-D46 review, decisions table, READY evidence, remaining candidates, handoff | `docs/engineering/CLEANUP_ANSWERS.md` (whole file) | Cleanup evidence file for this gate | PASS |
+- **Payload validation + exact mapping verified in code:** `S2_CONTRACT_HINT`
+  (`src/socius_engine/orchestrator/synthesizer.py:50-61`) advertises only
+  `REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION` and documents the `TASK_CREATION` payload;
+  `_task_creation_params` (`:510-566`) requires `title`/`assignee`/`priority`/`due_tick`
+  (`E_SCHEMA_MISSING_FIELD`), enforces non-empty `title` ≤ 80, non-empty string assignee,
+  non-bool int priority 0..10, non-bool int `due_tick` with `tick < due_tick <= tick + 20`,
+  agent membership in `ctx.nodes` (`E_REF_UNKNOWN_AGENT`), and maps to
+  `ValidatedAction(kind="create_task", params={task_key: "narrator:<tick>:<assignee>", assignee,
+  title, priority, due_tick, created_by: "narrator", source: "system"})`. `GLOBAL_EVENT` remains
+  `E_UNSUPPORTED_KIND` (`:587-589`). A new typed error `E_TASK_CAP_EXCEEDED` exists at
+  `src/socius_engine/domain/errors.py:86`.
+- **Cap + stored `created_by`:** `NARRATOR_CREATED_BY="narrator"`, `NARRATOR_MAX_OPEN=1` and
+  `is_open_narrator_task`/`is_open_planner_task` share the stored-`created_by` helper
+  (`src/socius_engine/domain/day_clock.py:48-49,258-282`); `tasks.cypher` now returns `.created_by`
+  (`src/socius_engine/graph/cypher/read/tasks.cypher:4`); `MemorySynthesizer.run` reads the
+  assignee's open tasks before validation (`synthesizer.py:268-276,309-335`) and `_task_creation_params`
+  refuses when one open narrator task exists, while a read failure is a typed `E_COMMIT_REJECTED`
+  refusal rather than a cap bypass.
+- **Tests verified (unit suite green):** exact params/mapping, handle normalisation, all refusal
+  cases, horizon inclusive bounds, cap use of stored `created_by`, query field, read-failure
+  refusal, and truthful hint in `tests/unit/test_d47_narrator_plans.py:97,118,128,141,157,166,174,
+  181,201,217,228,249,258,268,345,356`; updated hint pin at
+  `tests/unit/test_rejection_diagnostics.py:250-271`.
+- **Real-Neo4j integration verified (138 passed):**
+  `tests/integration/test_d47_narrator_plans.py:104` asserts a real `Task` node with
+  `created_by='narrator'`, `source='system'`, exact key/props, `ASSIGNED_TO` edge, `_TurnAudit`,
+  consistency checks `C07`/`C08`, and **no new Event/Fact**; `:162` asserts the one-open-narrator
+  cap and another assignee's independent allowance; `:201` asserts the planner's three day-1 plans
+  still commit with an open narrator task present.
 
-Every changed line is inside `docs/engineering/TECH_DEBT.md` or
-`docs/engineering/CLEANUP_ANSWERS.md`. No `src/`, `tests/`, `benchmarks/`, `world/`, `automation/`,
-`tools/`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md`, `BACKLOG.md` or `AUDIT_ANSWERS.md`
-change, so no behavioural, API, schema, dependency or generated-artefact change slipped in. No
-approved TD deletion/refactor was applied; TD-050/TD-051/TD-052 are `candidate` only. No TD ID is
-duplicated (`grep -oE '^\| TD-[0-9]+' | sort | uniq -d` empty) and no existing TD status was altered
-(`git diff main...HEAD -- docs/engineering/TECH_DEBT.md` edits only line references, evidence text
-and adds the three new `candidate` rows).
+### D47-T2 / A4, A10 — S2 commits at the tick barrier, skip accounting, race removal, determinism — PASS
 
-### 2.2 Verification of the cleaner's claims (`file:line` + command)
+- **Staging only in async S2:** `MemorySynthesizer.run` infers/validates and stores `_StagedS2`
+  without any graph write (`src/socius_engine/orchestrator/synthesizer.py:118-125,215-307`);
+  `commit_staged` (`:337-403`) performs the single gatekeeper commit with
+  `strict_graph_version=False` and unchanged `S2_TURN_NAMESPACE`/`S2_LEASE_OWNER`, refreshes the
+  snapshot at the barrier, and records refusal/failure without aborting the tick.
+  `maybe_spawn` refuses to start a new run while a stage is pending (`:185-188`).
+- **Barrier ordering:** `TickEngine.run_tick` calls `_commit_system2_barrier` first, before OBSERVE,
+  activation, the day planner (`_daily_plans`, `:766`) and the turn loop
+  (`src/socius_engine/orchestrator/tick_engine.py:223-233,430-445`). Missing/unfinished stages
+  increment `barrier_skipped` and are folded into `TickReport.system2_skipped` (`:390-401`);
+  unexpected barrier errors increment `system2_errors` and do not abort.
+- **Tests verified:** rewritten post-hoc-commit integration test at
+  `tests/integration/test_d34_s2_reflection.py:194` asserts order `[("s2",0),("s1",1)]`, S2 commit
+  first, S1 strict guard green (`barris.degraded is False`), and the per-agent character update;
+  replay/idempotency still writes the reflection Event once (`:107`); planner-vs-S2 race regression
+  at `tests/integration/test_d47_narrator_plans.py:245` commits S2 at the tick-20 barrier before the
+  strict planner commit; unit barrier order/skips and held-inference-later commit at
+  `tests/unit/test_d47_narrator_plans.py:386,437`; digest independence with updated barrier semantics
+  at `tests/unit/test_d34_s2_reflection.py::test_digest_is_independent_of_s2_task_completion_timing`
+  (green). `system2_*` counters remain digest-excluded (unchanged `TickReport` digest code).
 
-| Claim | Verified evidence | Verdict |
+### D47-T3 / A5 — D11 wording pass — PASS
+
+Verified every N3 site in the audited tree, including the architect-applied `main` files merged at
+`1ef47b1`:
+
+| Site | Verified wording |
+|---|---|
+| `README.md:3-7,18-22` | deterministic orchestrator given world state, events and seed; sampled agent decisions; reproducible from recorded decision log; byte-identical only in replay/mock profile |
+| `docs/thesis/ch3.md:19,63` | Polish contract wording; determinism explicitly not attributed to model output; replay/mock-only byte fidelity |
+| `docs/thesis/ch5.md:31` | same contract wording; reproducibility from recorded decision log, not model determinism |
+| `docs/engineering/architecture/part2-orchestrator.md:267,593` | orchestrator deterministic given state+events+seed; decisions sampled; recorded decision log; replay/mock-only byte identity |
+| `docs/engineering/architecture/part3-inference-ft.md:418,517` | fixed prompt set/backend + replay/mock seed+log; replay determinism over recorded decision log |
+| `docs/engineering/architecture/part4-sim-eval.md:160` | replay/mock profile byte-identical checksum; outside it sampled decisions, log-reproducible |
+| `src/socius_engine/__init__.py:1-5` | docstring-only wording change, no behaviour change |
+
+A targeted grep over the retired English/Polish claim phrasings found no hits at the N3 sites.
+The DOCX was rebuilt by the architect on `main` (`3591f08`) from the edited sources; `make audit`
+reports `0 warn`, so the DOCX-freshness check passes on this branch.
+
+### D47-T4 / A6 — CI cost hygiene — PASS
+
+- `.github/workflows/ci.yml:3-8` now has `on: workflow_dispatch:` only and workflow-level
+  `concurrency: {group: ci-${{ github.ref }}, cancel-in-progress: true}`; diff shows only those top
+  lines changed — all job definitions and the 3-OS `workflow-scripts` matrix are unchanged.
+- `docs/engineering/WORKFLOW.md:429-439` records the rule that the architect dispatches one
+  `ci.yml` run on `main` after each gate merge and records run id + job count; `make audit` remains
+  the local gate.
+
+### D47-T5 / A7 — metrics aggregation + recorded `--s2` provider pair — PASS
+
+- **Aggregation fix verified:** `_summary_metrics`
+  (`benchmarks/harness/ab_external.py:127-140`) merges `degraded_reasons` into `metrics.errors`
+  with per-code `max`, and is used by `_run`, `_recompute_arm_metrics` and arm-A assembly
+  (`:384,468,911`). Unit test
+  `tests/unit/test_ab_external.py:95` asserts `E_STALE_SNAPSHOT` reaches `errors` from
+  `degraded_reasons` and a code present in both views is counted once (green).
+- **Tracked provider artefacts verified:** both summaries are tracked (`git ls-files`) and
+  internally consistent with the answer table:
+
+| Field | `ab-armB-d47-base/summary.json` | `ab-armB-d47/summary.json` |
 |---|---|---|
-| TD-050: `test_ambient_commits_on_cadence_with_deterministic_pick_no_actor_and_no_wake` has unused `_repo2` and only a weak `repo.world_state()` assert | `tests/integration/test_d46_ambient.py:141` `engine2, _repo2 = _engine(...)`; `:154` `assert await repo.world_state() is not None`; `rg -n '\brepo\b|_repo2|world_state' tests/integration/test_d46_ambient.py` shows `repo` is otherwise only passed into `_engine` at `:70`, and `_repo2` is never read | PASS (observation accurately recorded, test untouched) |
-| TD-050 left `candidate`, not removed | Diff touches only `TECH_DEBT.md`/`CLEANUP_ANSWERS.md`; test file unchanged from `main` | PASS |
-| TD-051: `_ambient_beat` has an unreachable `if gatekeeper is None: return` | `tick_engine.py:530-532` is `gatekeeper = self._ambient_gatekeeper()` / `if gatekeeper is None: return`; `_ambient_gatekeeper` (`:588-595`) always returns either the runner gatekeeper (when present with `commit_turn`) or a new `TransactionGatekeeper`, and `:526-527` returns early when repository/writer are `None` | PASS (observation accurately recorded, source untouched) |
-| TD-051 left `candidate`, not deleted | Diff touches only `TECH_DEBT.md`/`CLEANUP_ANSWERS.md`; `tick_engine.py` unchanged from `main` | PASS |
-| TD-052: `AmbientBeat` model and `Writer._ambient_beat_params` duplicate validation and can drift | `ontology.py:189-199` `AmbientBeat` uses `Field(min_length=1, max_length=120)` (accepts whitespace-only text) + `validate_key(location)`; `writer.py:307-333` rejects blank (`not summary.strip()`), `len(summary) > 120`, and validates `location_key` with `validate_key`; both layers pinned by `tests/unit/test_d46_ambient.py` | PASS (observation accurately recorded, source untouched) |
-| TD-052 left `candidate`, not deduplicated | Diff touches only `TECH_DEBT.md`/`CLEANUP_ANSWERS.md`; `ontology.py`/`writer.py` unchanged from `main` | PASS |
-| TD-005 refreshed to `tick_engine.py:223` | `tick_engine.py:223` = `async def run_tick(self, tick_id: int, *, deadline_ms: int = 5000)` | PASS |
-| TD-034 refreshed to `context_builder.py:205-211` and test call `:351` | `context_builder.py:204-211` is `ContextBuilder._authorised`; `tests/unit/test_context_builder.py:351` is `assert ContextBuilder._authorised(ctx, "kael") == []` | PASS |
-| TD-035 refreshed to `turn.py:527`, `tick_engine.py:244` | `turn.py:527` is `"key": f"obs:{event.event_id}"`; `tick_engine.py:244` constructs `ObservationEvent(event_id=uuid4(), ...)` | PASS |
-| TD-036 refreshed to `context_builder.py:233-235` | `context_builder.py:233-235` is `learned = _int_or(edge.props.get("learned_tick"), 0)` / `if learned > ctx.tick: continue` | PASS |
-| TD-040 refreshed to `writer.py:248-277` | `writer.py:248-277` is `_change_relation_params` with the duplicated delta/reason validation | PASS |
-| TD-043 refreshed to `repository.py:204-215` | `repository.py:204-215` is `GraphRepository.neighbours_s2` (shifted by new `event_participants` at `:194-202`) | PASS |
-| TD-047 refreshed to `writer.py:458` (optional tuple `:436-461`) | `writer.py:436-461` is the optional-binding tuple with `"task_id"` at `:458` and `"ambient_key"` at `:459`; `rg -n '\$task_id\b' src/socius_engine/graph/cypher` empty, `$ambient_key` is used by `T16_ambient_beat.cypher:5-6` | PASS |
-| TD-048 refreshed to `tick_engine.py:82,865` | `tick_engine.py:82` is `_OPEN_TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")`; used at `:865` | PASS |
-| No cleanup deletion/refactor proposed; existing candidates' statuses stand | `CLEANUP_ANSWERS.md` decisions table and remaining-candidates list show only status/line refreshes and three new `candidate` rows; diff touches no code/test | PASS |
+| `commit` | `f063a15a87cb6aaaa0c42f6a273676ba76b5996f` (branch base; ancestor of HEAD) | `768ae64e5fb33f5660e165af20c17ace6b190559` (code identical to `6c26b11`; ancestor of HEAD) |
+| `dirty` / `reset_verified` | `false` / `true` | `false` / `true` |
+| ticks | 80/80 | 80/80 |
+| seed / model | 42 / `deepseek-flash` → `DeepSeek-V4.1-Flash` | 42 / `deepseek-flash` → `DeepSeek-V4.1-Flash` |
+| flags recorded | `--s2 --capture-rejections` (`s2.enabled=true`, `capture_rejections=true`) | same |
+| turns / degraded / multi-attempt / attempts | 65 / 5 / 26 / 97 | 75 / 2 / 19 / 97 |
+| S2 rejected / committed / calls (derived) | 8 / 0 / 8 | 8 / 0 / 8 |
+| S2 rejection reasons | `E_EVIDENCE_UNRESOLVED:5`, `E_REF_UNKNOWN_AGENT:2`, `InferenceClientError:1` | `E_EVIDENCE_UNRESOLVED:6`, `E_REF_UNKNOWN_AGENT:2` |
+| `metrics.errors.E_STALE_SNAPSHOT` | 1 | 1 |
+| S2 `committed` list | empty | empty (therefore zero S2 `create_task` actions / zero narrator tasks created in this sample) |
 
-Independent `rg`/source inspection of the merged D46 implementation (`f992262^1..f992262`) found no
-dead imports, unused new helpers or stale comments beyond TD-050/TD-051/TD-052; all new D46
-production symbols (`_ingest_speech_stimuli`, `_ambient_beat`, `_ambient_gatekeeper`,
-`_coerce_ambient_beat_list`, `_fixture_ambient_beats`, `_default_ambient_beats`, `AmbientBeat`,
-`AMBIENT_*`, `event_participants`, `_ambient_beat_params`, `T16_ambient_beat`) are referenced or
-test-pinned. This confirms the cleaner's "no cleanup deletion/refactor" decision without any code
-edit. Non-blocking note: the appended review record dates the cleanup PASS as "Round 89" (the D46
-feature round) while this cleanup audit is Round 90; this is narrative metadata in `TECH_DEBT.md`
-only and has no gate/merge effect (same convention as prior cleanup reviews).
+  The answer's caveat is honest: single seed 42, single provider alias/resolved model, one sample;
+  the provider sample rejected all 8 S2 proposals, so it did not exercise a successful narrator
+  `TASK_CREATION`; deterministic unit/integration tests cover that path. Because S2 committed zero
+  actions in both arms, S2-vs-turn staleness in the treatment is zero as targeted (the single
+  `E_STALE_SNAPSHOT` is an S1 degraded turn, not an S2 interleaving). The base summary's
+  `metrics.errors` includes the merged degraded codes, consistent with the D47 reporting helper
+  being applied to both arms (reporting only; no model/simulation behaviour change).
 
-### 2.3 Benchmark-neutrality
+### D47-T5 / A8 — no regression — PASS
 
-The diff touches no `src/`, `tests/`, `benchmarks/` or generated artefact, so the mock stamp
-`2bd16844fec0094c6b9272690e20c1fe99d80cfb` remains valid and no re-stamp or waiver applies.
-`make audit` from the worktree reports both bench rows as
-`INFO bench stamped 2bd16844fec0094c6b9272690e20c1fe99d80cfb; only docs/artefacts changed since`.
-
----
-
-## 3. Commands run in the worktree
+Independent commands run from the audited worktree:
 
 ```text
-$ automation/workflow/gate-root.sh --require-clean --require-main   # rc=0, Contains main=yes, Clean=yes
-$ git merge-base --is-ancestor main HEAD                           # rc=0
-$ git diff --name-status main...HEAD
-M	docs/engineering/CLEANUP_ANSWERS.md
-M	docs/engineering/TECH_DEBT.md
+$ make audit
+audit: 0 fail, 0 warn, 8 info
+INFO bench stamped 6c26b1190d3da20209e8f25eb287d8f8153e1ecd; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench stamped 6c26b1190d3da20209e8f25eb287d8f8153e1ecd; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+[other 6 rows: budget, cli, two compose user-supplied, two pre-existing stubs]
 
-$ .venv/bin/ruff check .
+$ make lint
 All checks passed!
+214 files already formatted
 
-$ .venv/bin/ruff format --check .
-212 files already formatted
-
-$ MYPY_CACHE_DIR=/tmp/d46-clean-audit-mypy .venv/bin/mypy --strict \
-    src/socius_engine/domain src/socius_engine/graph \
-    src/socius_engine/orchestrator src/socius_engine/inference
+$ make typecheck
 Success: no issues found in 50 source files
 
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
     tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
-913 passed in 3.28s
+963 passed in 3.38s
 
-$ make audit
-audit: 0 fail, 1 warn, 8 info
-WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
-INFO bench              stamped 2bd16844fec0094c6b9272690e20c1fe99d80cfb; only docs/artefacts changed since benchmarks/results/summary.csv
-INFO bench              stamped 2bd16844fec0094c6b9272690e20c1fe99d80cfb; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 \
+    .venv/bin/python -m pytest tests/integration tests/concurrency \
+    -o addopts="" -q -p no:cacheprovider
+138 passed in 15.48s
 
 $ git diff --check
 (clean, rc=0)
 ```
 
-`main` audit comparison (writable cache outside the sandbox): `make audit` on
-`/Users/marcinnisio/Repos/socius-engine` reports `0 fail, 0 warn, 8 info`; the worktree's single
-WARN is the documented fresh-worktree DOCX checkout-mtime artefact (not a D46/cleanup finding).
-Integration/concurrency were not re-run because the cleanup diff contains no Python/Cypher/schema
-change; the Round-89 feature audit ran the same tree's `134 passed` integration+concurrency suite
-green against real Neo4j 5.26.
+The mock benchmark rows are stamped `6c26b11` with `dirty=False`; since that commit the branch
+changed only docs/evidence/results (no `src`, `tests`, `bench`, `benchmarks/harness`), so the
+existing re-stamp at `16c7277` is valid and no further re-stamp is required. `tests/integration/
+test_d39_character.py:88-91` uses a deterministic `uuid5` fixture id (test-only; production
+unchanged, TD-035 remains open); this is within the allowed `tests/**` scope.
+
+### A9 — scope boundary — PASS (with non-blocking notes)
+
+- Every changed path maps to the D47 contract surface; no forbidden file changed. The two
+  architect-owned `main` commits (`7ab33b4` contract/WORKFLOW CI rule, `3591f08` README/thesis/DOCX
+  wording) are merged into the branch; the implementer did not edit those surfaces.
+- Non-blocking note 1: `TASKS.md` A9's path enumeration omitted `domain/day_clock.py`, but D47-T1
+  explicitly requires extending `is_open_planner_task` and adding the narrator cap helper next to
+  it; the diff is limited to the required constants/helpers (`day_clock.py:48-49,258-282`), not
+  scope creep.
+- Non-blocking note 2: a broad grep still finds the quoted worked-example S1 prompt fragment
+  `deterministycznej symulacji` at `docs/engineering/architecture/part3-inference-ft.md:300`,
+  which is outside the N3 line-site list (`:418,517`); all N3-listed claim sites are updated. Not a
+  D47 blocker; no extra scope is requested.
+
+### A10 — determinism — PASS
+
+S2 turn identity/lease unchanged (`session:s2:<tick>:<agent>`, `s2-worker`), barrier commit uses
+`strict_graph_version=False`, replay of the same S2 turn remains a no-op counted in `replayed`
+and the reflection Event is written once (integration `test_d34_s2_reflection.py:107` green);
+`system2_*` counters (including barrier skips) remain outside `TickReport.deterministic_digest()`
+(`tests/unit/test_d34_s2_reflection.py::test_digest_is_independent_of_s2_task_completion_timing`
+green with one session committing at the barrier and one held).
 
 ---
 
@@ -176,19 +251,25 @@ PASS
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Diff scope (docs-only, no code/test/benchmark/API/schema/dependency/thesis/DOCX change) | PASS | `git diff --name-status main...HEAD` = only `docs/engineering/CLEANUP_ANSWERS.md` and `docs/engineering/TECH_DEBT.md`; forbidden-path diff empty |
-| Every changed file/symbol maps to an approved TD entry / register | PASS | Section 2.1: TD-050/TD-051/TD-052 added as `candidate`; TD-005/034/035/036/040/043/047/048 line refs refreshed; no status changed; no duplicate TD IDs |
-| Cleaner evidence claims verified with `file:line` | PASS | Section 2.2: all new observations and all refreshed line references match the tree |
-| Worktree/branch/clean/main containment | PASS | `gate-root.sh --status`/`--require-clean --require-main` rc=0; HEAD `73c7517`; branch `chore/d46`; clean; `main` `2c5c10f` is ancestor |
-| Benchmark-neutral cleanup, no re-stamp/waiver | PASS | Docs-only diff; mock stamp `2bd1684` valid; both bench rows `only docs/artefacts changed since`; `Waiver: none` |
-| Tests/lint/mypy/audit | PASS | ruff check/format clean (`212` files); strict mypy `Success: 50 source files`; unit/contract/e2e `913 passed`; `make audit` `0 fail, 1 warn, 8 info` (DOCX mtime WARN only, `0 warn` on `main`) |
-| Scope boundary / parked work not implemented | PASS | No change outside the two docs files; no D47–D50 source/test work; `TASKS.md`, `BACKLOG.md`, `README.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md` untouched by this audit |
+| T1 / A1 payload validation + mapping | PASS | `synthesizer.py:50-61,510-566,569-596`; `errors.py:86`; unit tests in `test_d47_narrator_plans.py:97-224`; unit/contract/e2e `963 passed` |
+| T1 / A2 cap + `tasks.cypher` `created_by` | PASS | `day_clock.py:48-49,258-282`; `tasks.cypher:4`; `synthesizer.py:268-276,309-335`; unit tests `:228-268,345-364`; integration tests `:162,201`; integration/concurrency `138 passed` |
+| T1–T2 / A3 real-Neo4j integration + truthful hint | PASS | `tests/integration/test_d47_narrator_plans.py:104` (Task, `ASSIGNED_TO`, `created_by`, no Event/Fact, audits, C07/C08); unit hint test `:217`; `test_rejection_diagnostics.py:250-271` |
+| T2 / A4 barrier commit order, skips, planner race | PASS | `tick_engine.py:223-233,390-401,430-445`; `synthesizer.py:118-125,215-307,337-403`; rewritten `tests/integration/test_d34_s2_reflection.py:194`; planner-race regression `test_d47_narrator_plans.py:245`; unit barrier tests `:386,437` |
+| T3 / A5 D11 wording at all N3 sites | PASS | `README.md:3-7,18-22`; `docs/thesis/ch3.md:19,63`; `ch5.md:31`; architecture parts 2/3/4 at listed lines; `src/socius_engine/__init__.py:1-5`; architect `main` commit `3591f08`; grep pin no hits at N3 sites |
+| T4 / A6 CI on-demand + concurrency + WORKFLOW rule | PASS | `.github/workflows/ci.yml:3-8` (`workflow_dispatch` only, concurrency group/cancel); jobs/matrix unchanged; `WORKFLOW.md:429-439` rule present |
+| T5 / A7 provider pair + metrics errors fix | PASS | `ab_external.py:127-140,384,468,911`; `test_ab_external.py:95`; tracked `ab-armB-d47-base/summary.json` (base `f063a15`, dirty=false, 80/80, turns 65, degraded 5, multi 26, S2 calls/rejected/committed 8/8/0, `E_STALE_SNAPSHOT` 1) and `ab-armB-d47/summary.json` (treatment `768ae64`, dirty=false, 80/80, turns 75, degraded 2, multi 19, S2 calls/rejected/committed 8/8/0, `E_STALE_SNAPSHOT` 1); caveat recorded honestly |
+| T5 / A8 no regression | PASS | `make audit` `0 fail, 0 warn, 8 info`; `make lint` clean (`214 files formatted`); `make typecheck` clean (`50 source files`); unit/contract/e2e `963 passed`; integration/concurrency `138 passed` on real Neo4j 5.26; `git diff --check` rc=0; mock stamp `6c26b11` valid |
+| A9 scope boundary / no parked work | PASS | Diff limited to D47 surface; forbidden-path diff empty; architect `main` commits merged; no D48–D52 work; two non-blocking notes only |
+| A10 determinism / digest / replay | PASS | S2 identity + lease unchanged; replay no-op counted once; reflection Event once; digest timing test green; `system2_*` digest-excluded |
+| Worktree / branch / clean / main containment | PASS | `gate-root.sh --status` and `--require-clean --require-main` rc=0; branch `feature/d47-narrator-plans`; HEAD `d334426`; `main` ancestor |
 
 ## Blockers
 None.
 
 ## Required remediation for this gate
-None. The only WARN is the documented checkout-mtime DOCX warning (environment artefact, identical
-bytes; `main` reports `0 warn`). No source, test, benchmark, world, contract, roadmap or
-evidence-scope defect was found. The report is committed alone on `chore/d46`; no merge or push was
-performed.
+None. Two non-blocking observations are recorded above (A9 enumeration omitted `day_clock.py` even
+though T1 requires editing its helper; the quoted worked-example prompt line in
+`part3-inference-ft.md:300` is outside the N3 site list). Neither affects behaviour, scope
+containment, tests, or the D47 definition of done. No source, test, benchmark, workflow, contract
+or roadmap defect was found. This report is committed alone on `feature/d47-narrator-plans`; no
+merge or push was performed.

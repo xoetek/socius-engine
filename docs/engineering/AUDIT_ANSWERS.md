@@ -1,294 +1,308 @@
-Gate: D46
-Round: D46-R2
+Gate: D47
+Round: D47-R2
 Status: READY_FOR_AUDIT
 
-# D46-R2 — stimulus loop + ambient world (S1–S5)
+# D47-R2 — narrator-authored plans, D11/D15 riders, CI cost hygiene
 
-Implementer handoff for D46 in worktree `.worktrees/d46-stimulus-loop`, branch
-`feature/d46-stimulus-loop`, branch base `4c81fdf7993d3467fcdc6d0f29082de06d33910d`.
+Implementer handoff for D47 in worktree `.worktrees/d47-narrator-plans`, branch
+`feature/d47-narrator-plans`.
 
-D46-R1 was **BLOCKED** only on the policy-forbidden demo fixture edit (`world/demo_v1.json`); the
-architect triage note in `docs/engineering/TASKS.md` added `world/demo_v1.json` to
-`ImplementerWrite`. R2 applies that fixture edit (4–6 beats), adds the fixture/production-path tests,
-re-runs the mock re-stamp and the recorded provider pair, and rewrites this evidence to
-`READY_FOR_AUDIT`.
+R2 resolves both R1 blockers per the architect triage in `TASKS.md` (`D47-R1 triage — BLOCKED
+resolved by architect`):
 
-**Implementation commits on this branch:**
+- **B1 (policy) — D11 wording sites.** The architect applied the README/thesis wording patch and
+  rebuilt the DOCX on `main` at `3591f08`; it is merged into this branch at `1ef47b1`. A5 below
+  verifies every N3 site, including the concatenated retired-phrase grep pin. The implementer did
+  not edit `README.md`, `docs/thesis/**` or the DOCX.
+- **B2 (external) — recorded `--s2` provider pair.** Both committed summaries now exist:
+  `benchmarks/results/external/ab-armB-d47-base/summary.json` (base `f063a15`, produced by the
+  architect outside the role sandbox) and
+  `benchmarks/results/external/ab-armB-d47/summary.json` (treatment at this gate tip `768ae64`,
+  run in this session). Both are 80/80 ticks, seed 42, `deepseek-flash`,
+  `DeepSeek-V4.1-Flash`, `--s2 --capture-rejections`, `dirty=false`, `reset_verified=true`.
 
-- `3bfe0726c18b60a732f976af7a764e70916e84dd` — `D46: stimulus loop and ambient world (S1-S5)`
-  (domain/graph/orchestrator code + D46 unit/integration tests).
-- `2bd16844fec0094c6b9272690e20c1fe99d80cfb` — `D46-R2: add demo ambient beats fixture and
-  production-path tests` (`world/demo_v1.json` beats + fixture/default-path assertions).
+No code, test, harness, workflow or benchmark-stamp change was needed in R2; the code is identical
+to the R1 implementation commit `6c26b1190d3da20209e8f25eb287d8f8153e1ecd`. The mock benchmark stamp
+remains `6c26b1190d3da20209e8f25eb287d8f8153e1ecd` (`16c7277`; no prompt content moved).
 
-**Subagents used (with `agentScope="both"`, `confirmProjectAgents=false`):** `impl-graph` (R1 review
-of domain/Cypher/writer/repository), `impl-orchestrator` (R1 review of tick engine/context
-builder/replay/rendering), `impl-simulation` (R1 fixture schema review and R2 read-only review of
-the demo beats + new tests; confirmed clean). All subagent work was read-only; the lead made the
-edits and ran the tests/benchmarks.
+**Commits on this branch:**
+
+- `6c26b11` — `D47: narrator TASK_CREATION, S2 barrier commits, CI on-demand, metrics aggregation,
+  D11 wording (partial)` (implementation).
+- `16c7277` — `D47: re-stamp mock benchmark summaries at 6c26b11`.
+- `1ef47b1` — merge `main` (includes architect `3591f08` B1 wording + DOCX).
+- `768ae64` — architect triage header in this file (treatment commit; code identical to `6c26b11`).
+- R2 evidence commit — this file plus
+  `benchmarks/results/external/ab-armB-d47-base/summary.json` and
+  `benchmarks/results/external/ab-armB-d47/summary.json`.
+
+**Subagents used:** R1 dispatched `impl-tooling` (CI on-demand/concurrency and `ab_external.py`
+degraded-code aggregation + test) and `impl-docs` (D11 wording in `src/__init__.py` and architecture
+parts 2/3/4; the sandbox blocked README/thesis and returned exact patches instead), both with
+`agentScope="both"`, `confirmProjectAgents=false`. R2 used no subagents: the lead verified the
+architect-applied wording, ran the treatment arm, and ran the suites/lint/mypy/audit.
 
 ---
 
-## A1 — T1 stimulus construction (S1) — PASS
+## A1 — T1 payload validation + mapping (N1/N6) — PASS
 
-- **Claim:** after the turn loop and before `seal_tick`, each committed `SpeakTo` command builds one
-  next-tick stimulus `ObservationEvent` (`tick_id = N + 1`, `actor_id = speaker`,
-  `target_ids = listeners ∪ witnesses excluding speaker`, `payload={"summary": dialogue[:200]}`)
-  and ingests it; non-`speak` commands ingest nothing; a failed participant read falls back to the
-  named target and appends a diagnostic to `stimulus_errors`, never aborting the tick; replaying the
-  same tick produces one stimulus because the `event_id` is deterministic.
-- **Code:** `src/socius_engine/orchestrator/tick_engine.py:329,462-514`
-  (`_ingest_speech_stimuli`), deterministic id from
-  `derive_seed(session_seed, tick, "stimulus:" + event_key)` at `:491-492`;
-  `src/socius_engine/graph/cypher/read/event_participants.cypher:1-6`;
-  `src/socius_engine/graph/repository.py:194-202` (`event_participants`).
-- **Tests:** `tests/unit/test_d46_stimulus.py:116`
-  `test_speak_enqueues_one_next_tick_stimulus_with_participants_and_truncated_summary`, `:141`
-  `test_non_speak_command_enqueues_no_stimulus`, `:154`
-  `test_participant_read_failure_falls_back_to_named_target_and_records_error`, `:174`
-  `test_replaying_the_same_tick_enqueues_only_one_stimulus`, `:191`
-  `test_stimulus_id_is_event_key_content_derived`;
-  `tests/unit/test_d46_ambient.py:166`
-  `test_event_participants_query_excludes_speaker_and_keeps_listeners_witnesses`.
+- **Claim:** `System2Proposal(kind="TASK_CREATION")` validates
+  `payload={"title","assignee","priority","due_tick"}` with typed refusals; maps to
+  `ValidatedAction(kind="create_task", params={task_key, assignee, title, priority, due_tick,
+  created_by:"narrator", source:"system"})` with key `narrator:<tick>:<assignee>`; `created_by`
+  is always `"narrator"`; `GLOBAL_EVENT` remains a typed `E_UNSUPPORTED_KIND` and is no longer
+  advertised in `S2_CONTRACT_HINT`.
+- **Code:** `src/socius_engine/orchestrator/synthesizer.py:50-61` (`S2_CONTRACT_HINT`),
+  `:510-566` (`_task_creation_params`), `:569-596` (`validated_actions_for`);
+  `src/socius_engine/domain/errors.py:86` (`E_TASK_CAP_EXCEEDED`).
+- **Tests:** `tests/unit/test_d47_narrator_plans.py:97`
+  `test_task_creation_maps_to_create_task_with_exact_params`, `:118`
+  `test_task_creation_accepts_agent_handle_and_normalises_to_key`, `:128`
+  `test_missing_or_none_task_creation_field_is_refused`, `:141`
+  `test_invalid_task_title_is_refused_typed`, `:157`
+  `test_invalid_assignee_type_is_refused_typed`, `:166`
+  `test_unknown_or_non_agent_assignee_is_refused_typed`, `:174`
+  `test_missing_context_treats_assignee_as_unknown`, `:181`
+  `test_invalid_priority_is_refused_typed`, `:201`
+  `test_due_tick_must_be_in_bounded_horizon`, `:217`
+  `test_global_event_stays_refused_and_hint_is_truthful`;
+  `tests/unit/test_rejection_diagnostics.py:250-271`
+  `test_s2_contract_hint_lists_required_fields_and_forbids_puppeteering` (deliberately updated
+  for N6).
+- **Command/output:** full unit/contract/e2e run `963 passed in 3.45s` (see A8).
+
+## A2 — T1 cap (narrator ≤1, planner ≤2 unaffected) + `tasks.cypher` `created_by` — PASS
+
+- **Claim:** at most one open narrator-authored task per agent is allowed; the S2 validator
+  counts it from the agent's open tasks read from the repository (a read failure refuses with
+  `E_COMMIT_REJECTED`, never a silent cap bypass); `tasks.cypher` returns `created_by` and both
+  `is_open_planner_task` and `is_open_narrator_task` use the stored value (planner cap still 2
+  and ignores narrator tasks).
+- **Code:** `src/socius_engine/domain/day_clock.py:46-49,259-282`
+  (`NARRATOR_CREATED_BY`, `NARRATOR_MAX_OPEN`, stored-`created_by` helpers);
+  `src/socius_engine/graph/cypher/read/tasks.cypher:4` (adds `.created_by`);
+  `src/socius_engine/orchestrator/synthesizer.py:268-276,309-335,554-556`.
+- **Tests:** `tests/unit/test_d47_narrator_plans.py:228`
+  `test_open_narrator_task_counts_against_the_cap`, `:249`
+  `test_non_open_planner_seeded_or_terminal_tasks_do_not_count`, `:258`
+  `test_cap_uses_stored_created_by_not_the_key_prefix`, `:268`
+  `test_tasks_cypher_returns_created_by`, `:345`
+  `test_run_refuses_task_creation_when_assignee_has_open_narrator_task`, `:356`
+  `test_task_read_failure_is_a_typed_refusal_not_a_cap_bypass`;
+  `tests/integration/test_d47_narrator_plans.py:162`
+  `test_narrator_cap_is_one_open_task_per_agent_and_second_is_refused`, `:201`
+  `test_planner_cap_is_unaffected_by_an_open_narrator_task`.
+- **Command/output:** integration run `138 passed in 15.90s` (see A8).
+
+## A3 — T1 integration (real Neo4j) + truthful hint — PASS
+
+- **Claim:** through the real gatekeeper/Writer at the barrier, `TASK_CREATION` creates a real
+  `Task` node with `created_by='narrator'`, `ASSIGNED_TO` edge to the assignee, exact params and
+  key `narrator:<tick>:<assignee>`, **no new Event/Fact**, and replay/idempotency intact; the
+  hint advertises only `REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION`.
+- **Code:** `src/socius_engine/orchestrator/synthesizer.py:50-61,558-566,587-596`;
+  existing write path `src/socius_engine/graph/cypher/write/T15_create_task.cypher`;
+  `src/socius_engine/orchestrator/tick_engine.py:228-233,430-445`.
+- **Tests:** `tests/integration/test_d47_narrator_plans.py:104`
+  `test_narrator_task_creation_writes_task_assigned_edge_and_no_event_or_fact`;
+  `tests/unit/test_d47_narrator_plans.py:217`
+  `test_global_event_stays_refused_and_hint_is_truthful`.
 - **Command/output:**
 
 ```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit/test_d46_stimulus.py tests/unit/test_d46_ambient.py \
-    tests/unit/test_d46_tick.py -o addopts="" -q -p no:cacheprovider
-37 passed in 0.08s
+$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 \
+    .venv/bin/python -m pytest tests/integration/test_d47_narrator_plans.py \
+    tests/integration/test_d34_s2_reflection.py -o addopts="" -q -p no:cacheprovider
 ```
 
-## A2 — T1 integration: target + witness wake next tick, summary in prompt, non-participant unaffected — PASS
+Both files are included in the full integration run in A8 (`138 passed in 15.90s`); the
+real-Neo4j test asserts the `Task` node, `ASSIGNED_TO` edge, no Event/Fact, cap refusals and
+planner-cap independence.
 
-- **Claim:** on real Neo4j a committed `SPEAK_TO` at tick 0 (kael → barris, marta moved into karczma
-  as witness, dorian created in rynek) enqueues exactly one stimulus with targets
-  `("barris", "marta")`; on tick 1 barris and marta activate with an `"event"` reason, the summary
-  reaches barris/marta prompts in `ZDARZENIA`, dorian is not stimulated/active; replaying tick 0
-  leaves one queued stimulus.
-- **Code:** `src/socius_engine/orchestrator/tick_engine.py:329,462-514`;
-  `src/socius_engine/graph/cypher/read/event_participants.cypher:1-6`.
-- **Tests:** `tests/integration/test_d46_stimulus.py:196`
-  `test_committed_speak_stimulates_target_and_witness_next_tick`, `:237`
-  `test_replaying_the_same_tick_enqueues_one_stimulus`.
-- **Command/output:**
+## A4 — T2 barrier commit (order, skips, rewritten test, planner race) — PASS
+
+- **Claim:** `MemorySynthesizer.run` only infers/validates and stages proposal→actions→decision
+  identity; `TickEngine.run_tick` commits the staged action first at the tick barrier (before the
+  day planner and the turn loop) with `strict_graph_version=False` and unchanged
+  `s2`/`s2-worker`; an absent or unfinished stage increments `synthesizer.barrier_skipped` which
+  is folded into `TickReport.system2_skipped`, and a failure is recorded without aborting the
+  tick. The old post-hoc S2 commit test is rewritten to the barrier ordering (not deleted); an
+  S1 turn in the same tick keeps its strict guard green; the planner's strict commit no longer
+  races a staged/trailing S2 write.
+- **Code:** `src/socius_engine/orchestrator/synthesizer.py:118-125,215-307,337-403`;
+  `src/socius_engine/orchestrator/tick_engine.py:228-233,390-401,430-445`.
+- **Tests:** `tests/integration/test_d34_s2_reflection.py:194`
+  `test_s2_commit_happens_at_the_next_tick_barrier_before_the_s1_turn` (rewritten);
+  `:107` `test_s2_reflection_commits_with_distinct_identity_and_replays`;
+  `tests/integration/test_d47_narrator_plans.py:245`
+  `test_staged_s2_commits_before_the_strict_planner_commit`;
+  `tests/unit/test_d47_narrator_plans.py:386`
+  `test_barrier_commits_before_the_turn_and_counts_skips`, `:437`
+  `test_unfinished_s2_is_skipped_at_the_barrier_and_committed_later`;
+  `tests/unit/test_d34_s2_reflection.py` updated replay/commit tests.
+- **Command/output:** full integration+concurrency `138 passed in 15.90s`, unit `963 passed`.
+
+## A5 — T3 D11 wording sites (architect-applied + verified) — PASS
+
+- **Claim:** every N3 claim site now uses the contract language: the orchestrator is deterministic
+  given world state, events and seed; agent decisions are sampled; a run is reproducible from the
+  recorded decision log; byte-identical replay/mock only. No retired
+  "deterministic simulation/agents/multi-agent" or "same seed ⇒ same run" phrasing remains at the
+  listed sites. No behaviour change.
+- **Applied by the architect on `main` (`3591f08`, merged at `1ef47b1`)**, per the N3 split:
+  - `README.md:3-7` (lead paragraph now "Headless multi-agent orchestration core … deterministic
+    orchestrator … sampled agent decisions … recorded decision log") and `:18-22` (core-library
+    bullet with the same contract language).
+  - `docs/thesis/ch3.md:19` ("orkiestrator jest deterministyczny przy ustalonym stanie świata,
+    zdarzeniach i ziarnie … decyzje agentów są próbkowane … odtwarzalny z zapisanego dziennika
+    decyzji … wierne bajtowo … wyłącznie profil replay/mock") and `:63` (determinism no longer
+    attributed to model output; same contract wording).
+  - `docs/thesis/ch5.md:31` (API determinism claim replaced with state+events+seed orchestrator
+    determinism, sampled decisions and decision-log reproducibility).
+  - DOCX rebuilt by the architect from the edited `.md` sources with `tools/pages_to_docx.py`
+    (`3591f08`); implementer edited neither the DOCX nor the thesis markdown.
+- **Applied by the implementer in `6c26b11`** (R1):
+  - `docs/engineering/architecture/part2-orchestrator.md:267,593`
+  - `docs/engineering/architecture/part3-inference-ft.md:418,517`
+  - `docs/engineering/architecture/part4-sim-eval.md:160`
+  - `src/socius_engine/__init__.py:1-5`
+- **Verification:** per-site line dump plus concatenated retired-phrase grep pin over all nine
+  paths (`README.md`, `docs/thesis/ch3.md`, `docs/thesis/ch5.md`, the three architecture parts,
+  and `src/socius_engine/__init__.py`) returned no retired hits: `GREP_PIN_OK`.
+
+## A6 — T4 CI cost-hygiene rider — PASS
+
+- **Claim:** `.github/workflows/ci.yml` triggers on `workflow_dispatch` only, has workflow-level
+  concurrency `group: ci-${{ github.ref }}` / `cancel-in-progress: true`, and keeps all jobs
+  including the 3-OS `workflow-scripts` matrix unchanged. `WORKFLOW.md` records the architect's
+  one-dispatch-per-merge rule (landed in opening commit `7ab33b4`).
+- **Code:** `.github/workflows/ci.yml:3-8`; `docs/engineering/WORKFLOW.md:429-439`.
+- **Command/output:** `git diff main...HEAD -- .github/workflows/ci.yml` shows only the trigger
+  and concurrency changes; no job matrix edits. `.github/workflows/ci.yml:3-8` reads:
+  `on: workflow_dispatch:`, `concurrency: group: ci-${{ github.ref }}`,
+  `cancel-in-progress: true`.
+
+## A7 — T5 provider pair + `metrics.errors` fix — PASS
+
+- **Metrics aggregation fix:** summary metric blocks merge turn-level degraded reasons (e.g.
+  `E_STALE_SNAPSHOT`, absent from `rejected_attempts`) into `metrics.errors`, using
+  `max(existing, degraded_count)` per code so a code present in both views is not double counted.
+  Implemented in `benchmarks/harness/ab_external.py:127-140` and used by `_run` (`:384`),
+  `_recompute_arm_metrics` (`:468`) and arm-A assembly (`:911`). Test:
+  `tests/unit/test_ab_external.py:95`
+  `test_summary_metrics_merges_degraded_reasons_without_double_counting`.
+- **Recorded provider pair (both committed below):**
 
 ```text
-$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
-    tests/integration/test_d46_stimulus.py tests/integration/test_d46_ambient.py \
-    tests/integration/test_d46_visibility.py -o addopts="" -q -p no:cacheprovider
-7 passed in 1.29s
+base:      benchmarks/results/external/ab-armB-d47-base/summary.json
+           commit f063a15a87cb6aaaa0c42f6a273676ba76b5996f  dirty=false  80/80 ticks
+treatment: benchmarks/results/external/ab-armB-d47/summary.json
+           commit 768ae64e5fb33f5660e165af20c17ace6b190559  dirty=false  80/80 ticks
+both:      seed 42, model deepseek-flash -> DeepSeek-V4.1-Flash, --s2 --capture-rejections,
+           reset_verified=true; treatment code identical to implementation 6c26b11
 ```
 
-## A3 — T2 ambient fixture / enum / template / cadence — PASS
+| Metric | `B_d47_base` (`f063a15`) | `B_d47` (`768ae64`) |
+|---|---|---|
+| ticks / wall_s | 80/80, 1056.88 | 80/80, 693.42 |
+| turns | 65 | 75 |
+| degraded | 5 | 2 |
+| multi-attempt turns | 26 | 19 |
+| attempts | 97 | 97 |
+| `system2_calls` | 8 | 8 |
+| `system2_committed` | 0 | 0 |
+| `system2_rejected` | 8 | 8 |
+| S2 rejection reasons | `E_EVIDENCE_UNRESOLVED:5`, `E_REF_UNKNOWN_AGENT:2`, `InferenceClientError:1` | `E_EVIDENCE_UNRESOLVED:6`, `E_REF_UNKNOWN_AGENT:2` |
+| narrator `create_task` tasks created | 0 | 0 |
+| `E_STALE_SNAPSHOT` in `metrics.errors` | 1 | 1 |
+| S2-vs-turn staleness | 0 | 0 |
 
-- **Claim:** `EventKind.AMBIENT = "ambient"` and `EventSeed.kind` literal include `"ambient"`;
-  `AmbientBeat` (text 1–120 chars + valid location key) and `WorldFixture.ambient_beats` default
-  `[]` with fixture-location validation; `world/demo_v1.json` now has **6** short non-agent Polish
-  beats at existing locations `karczma`/`rynek` (no roster agent names); `WriteActionKind` includes
-  `ambient_beat`; `T16_ambient_beat.cypher` MERGE-creates key `ambient:<tick>`, `kind='ambient'`,
-  `visibility='PUBLIC'`, summary, `source='world'`, `OCCURRED_AT` → Location, with no
-  `PARTICIPATED_IN` and no agent actor; `Writer._ambient_beat_params` validates typed
-  `TurnRejected` and refuses an unknown location as `E_REF_UNKNOWN_NODE`; the engine commits only on
-  `tick % 5 == 2` through the gatekeeper under `world`/`world-worker` with deterministic pick
-  `make_rng(derive_seed(session_seed, tick, "ambient")).choice(beats)`, replay-idempotent, no wake,
-  no stimulus, empty list emits nothing, and the demo fixture beats load on the production default
-  path only for the demo roster.
-- **Code:** `src/socius_engine/domain/enums.py:107`; `src/socius_engine/domain/ontology.py:189-204,209-216,255-267`;
-  `src/socius_engine/domain/writes.py:40`; `src/socius_engine/graph/cypher/write/T16_ambient_beat.cypher:1-11`;
-  `src/socius_engine/graph/writer.py:48,243-246,307-333,479-480`;
-  `src/socius_engine/orchestrator/tick_engine.py:75-79,85-140,199-205,336,516-586`;
-  `world/demo_v1.json:43-50` (6 beats).
-- **Tests:** `tests/unit/test_d46_ambient.py:73,90,105,122,134,158,177,191,200,221,237`;
-  `tests/unit/test_d46_tick.py:79,107,125,136,158,176`;
-  `tests/integration/test_d46_ambient.py:100,157,172,211`.
-- **Command/output:**
+- **`E_STALE_SNAPSHOT` / narrator-task reading (honest):** the treatment's single
+  `E_STALE_SNAPSHOT` is at tick 20 in S1 agent `barris` (attempt 1 `E_TRUNCATED`, attempt 2
+  `E_STALE_SNAPSHOT`); that tick has `system2_committed=0`, and the treatment run committed zero
+  S2 actions overall (`system2_committed=0` at tick 79, `system2_committed` deltas empty), so
+  **S2-vs-turn staleness is 0 as targeted**. Likewise, all 8 treatment S2 proposals were rejected,
+  so no S2 `create_task` and no `narrator:<tick>:<assignee>` task were created in this provider
+  sample (the Neo4j `created_by='narrator'` node is the fixture seed `t_seed_roof`; S2 task
+  creation/cap/barrier behaviour is covered deterministically by the A1–A4 tests).
+- **Caveat:** single seed (42), single provider alias (`DeepSeek-V4.1-Flash`), one sample; the
+  treatment's lower degraded/multi counts are directional, not statistical claims, and the
+  provider sample did not exercise a successfully committed S2 `TASK_CREATION`.
+- **Command/output:** treatment run:
 
 ```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit/test_d46_stimulus.py tests/unit/test_d46_ambient.py \
-    tests/unit/test_d46_tick.py -o addopts="" -q -p no:cacheprovider
-37 passed in 0.08s
-
-$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
-    tests/integration/test_d46_stimulus.py tests/integration/test_d46_ambient.py \
-    tests/integration/test_d46_visibility.py -o addopts="" -q -p no:cacheprovider
-7 passed in 1.29s
+$ NEO4J_DATABASE=neo4j .venv/bin/python benchmarks/harness/ab_external.py \
+    --arm B_d47 --ticks 80 --seed 42 --s2 --capture-rejections \
+    --out benchmarks/results/external/ab-armB-d47
+attempt 1 rc=0  TREATMENT_OK
+treatment: B_d47 768ae64e5fb33f5660e165af20c17ace6b190559 dirty= False ticks= 80
+model_resolved= {'id': 'deepseek-flash', 'name': 'DeepSeek-V4.1-Flash', 'owned_by': 'deepseek'}
 ```
 
-## A4 — T3 ambient visibility and world-voice rendering (S3) — PASS
+## A8 — no regression — PASS
 
-- **Claim:** `ego_vis_d{1,2,3}.cypher` admits a `kind='ambient'` Event only when reached via
-  `OCCURRED_AT` from a Location the requesting agent is currently at (dialogue Events keep the
-  participants/perceivers rule); `_event_lines` renders an ambient Event as
-  `ZDARZ t=<tick> swiat: "<summary>"` in deterministic newest-first order; ambient events never
-  appear in `PRAWDA`/`PRZEKONANIA`/`KRAW`; render is byte-identical on repeat.
-- **Code:** `src/socius_engine/graph/cypher/read/ego_vis_d1.cypher:23-30`,
-  `ego_vis_d2.cypher:23-34,50-53`, `ego_vis_d3.cypher:23-34,50-53,60-61,77-80`;
-  `src/socius_engine/orchestrator/context_builder.py:179-190,482-485`.
-- **Tests:** `tests/unit/test_d46_ambient.py:248`
-  `test_context_builder_renders_ambient_event_in_world_voice_not_as_kraw`;
-  `tests/integration/test_d46_visibility.py:61`
-  `test_ambient_event_is_visible_only_at_its_location_and_renders_in_world_voice`;
-  query guard tests `tests/unit/test_queries.py:67,84`.
-- **Command/output:** same targeted integration run above (`7 passed in 1.29s`); full unit run
-  `913 passed in 3.44s` includes the render/query assertions.
+- **Lint/format:** `.venv/bin/ruff check .` → `All checks passed!`;
+  `.venv/bin/ruff format --check .` → `214 files already formatted`.
+- **Typed check:** `MYPY_CACHE_DIR=/tmp/d47-r2-mypy .venv/bin/mypy --strict
+  src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator
+  src/socius_engine/inference` → `Success: no issues found in 50 source files`.
+- **Unit/contract/e2e:** `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest
+  tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` →
+  `963 passed in 3.45s` (913 before gate; +50 new/updated tests).
+- **Integration/concurrency (real Neo4j 5.26, port 7688):**
+  `PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest
+  tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider` →
+  `138 passed in 15.90s`. (A first invocation hit a leftover `ambient:42` node in the shared test
+  container; after the fixture cleanup confirmed 0 nodes, the clean rerun above passed 138.)
+  Note: the D46-introduced `tests/integration/test_d39_character.py:88-91` deterministic
+  `uuid5` fixture fix from R1 remains in place; production code unchanged, TD-035 still open.
+- **Mock re-stamp:** unchanged from R1 — `socius bench` (30 runs) + ablations (40 runs) at
+  `6c26b11`, `dirty=False`, stamp `6c26b1190d3da20209e8f25eb287d8f8153e1ecd`, committed in
+  `16c7277`; no prompt content moved (D47 S2/S1 prompt edits stayed within R1 code; R2 is
+  docs/evidence only).
+- **`make audit` (worktree):** `audit: 0 fail, 0 warn, 8 info`; both bench rows `INFO bench
+  stamped 6c26b11...; only docs/artefacts changed since`. The DOCX warning is gone because the
+  architect rebuilt it on `main` (`3591f08`) and the branch merged `main`.
 
-## A5 — S5 boundaries — PASS
+## A9 — scope boundary — PASS
 
-- **Claim:** no narrator-authored ambient beats (sampled D14 half), no D18 option-2 social pull, no
-  `D35-a` edge kinds (`FEELS_ABOUT`/`OWNS`/`WITNESSED`/`AT_LOCATION`), no activation-weight or
-  threshold change, no new LLM action schema kind (`ambient_beat` is engine-only, not in
-  `AgentDecision`), no D44/D45 rule changes.
-- **Evidence:** `git diff main..HEAD -- src tests | grep -E
-  "FEELS_ABOUT|OWNS|WITNESSED|AT_LOCATION|narrator-authored|social_pull"` → no matches;
-  `activation.py` unchanged; `tests/unit/test_d46_ambient.py:286`
-  `test_ambient_beat_model_is_not_exposed_in_the_llm_action_schema`; `tests/unit/test_d46_ambient.py:294`
-  `test_ambient_beat_text_boundary_is_120_chars`.
-- **Command/output:** `(no forbidden boundary terms)`.
+Changed paths vs `main` (`git diff --name-status main...HEAD`), plus the two new summaries and
+this evidence file in the R2 commit:
 
-## A6 — T4 mock re-stamp and recorded provider pair (S4) — PASS
+- `.github/workflows/ci.yml`
+- `benchmarks/harness/ab_external.py` (aggregation only)
+- `benchmarks/results/{summary,ablations/summary}.{csv,json}` (R1 mock re-stamp `16c7277`)
+- `benchmarks/results/external/ab-armB-d47-base/summary.json`,
+  `benchmarks/results/external/ab-armB-d47/summary.json` (new)
+- `docs/engineering/architecture/{part2-orchestrator,part3-inference-ft,part4-sim-eval}.md`
+- `docs/engineering/AUDIT_ANSWERS.md`
+- `src/socius_engine/__init__.py`
+- `src/socius_engine/domain/{day_clock,errors}.py`
+- `src/socius_engine/graph/cypher/read/tasks.cypher`
+- `src/socius_engine/orchestrator/{synthesizer,tick_engine}.py`
+- `tests/**` (unit/contract/integration updates + new `test_d47_*`).
 
-### Mock re-stamp at implementation commit `2bd1684` (`dirty=False`)
+Boundary notes:
 
-- All 30 `benchmarks/results/summary.csv` rows and all 40
-  `benchmarks/results/ablations/summary.csv` rows carry
-  `commit=2bd16844fec0094c6b9272690e20c1fe99d80cfb`, `dirty=False`. Diff vs `main` baseline `d9ef0c8`:
-  6 files changed (`summary.{csv,json}`, `ablations/summary.{csv,json}`, two external provider
-  `summary.json` files). Example: graphrag seed 1 / 50 ticks active turns `57→76`, context mean
-  `930.8→944.7`; the ambient beats also enter the graphrag rows while rows without the graph engine
-  keep their active-turn counts. Commands:
+- Architect-applied `README.md`, `docs/thesis/ch3.md`, `docs/thesis/ch5.md` and the rebuilt DOCX
+  live on `main` (`3591f08`, merged at `1ef47b1`), per the N3 split; the implementer did not edit
+  them or `docs/engineering/WORKFLOW.md` (architect edit in opening commit `7ab33b4`).
+- No `automation/**`, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `world/**`,
+  `benchmarks/evidence/**` or `benchmarks/results/external/ab-summary.json` edit.
+- `domain/day_clock.py` is not enumerated in A9's original path list, but T1 explicitly requires
+  extending `is_open_planner_task` and adding the narrator cap helper beside it; the edit is
+  limited to those helpers/constants (as noted in R1).
 
-```text
-$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/socius bench \
-    --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 \
-    --out benchmarks/results
-bench complete 30 runs → benchmarks/results/summary.csv
+## A10 — determinism (S2 turn identity, digest exclusion, replay) — PASS
 
-$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/socius bench \
-    --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 \
-    --ablations activation,batching,grammar --out benchmarks/results/ablations
-bench complete 40 runs → benchmarks/results/ablations/summary.csv
-
-$ git diff --stat main -- benchmarks/results
- benchmarks/results/ablations/summary.csv           |   80 +-
- benchmarks/results/ablations/summary.json          |  500 ++++-----
- .../results/external/ab-armB-d46-base/summary.json |  981 ++++++++++++++++++
- .../results/external/ab-armB-d46/summary.json      | 1073 ++++++++++++++++++++
- benchmarks/results/summary.csv                     |   60 +-
- benchmarks/results/summary.json                    |  278 ++---
- 6 files changed, 2513 insertions(+), 459 deletions(-)
-```
-
-### Fresh recorded provider pair (80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, clean)
-
-Both summaries report `provider=deepseek`, `endpoint=https://api.deepseek.com`, `model=deepseek-flash`,
-resolved `DeepSeek-V4.1-Flash`, `ticks_completed=80`, `seed=42`, `capture_rejections=true`,
-`dirty=false`, `reset_verified=true`, `max_context_tokens=1200`, `max_decision_tokens=1600`,
-`retries=2`, `ttft_deadline_ms=30000`, `timeout_ms=60000`: base `ab-armB-d46-base` at `4c81fdf`
-(extracted tree from `git archive 4c81fdf` with a HEAD pin so the unmodified harness recorded the
-base commit), treatment `ab-armB-d46` at `2bd1684`. Only the two `summary.json` files are committed;
-traces stay gitignored.
-
-| Metric | Base `4c81fdf` | Treatment `2bd1684` |
-|---|---:|---:|
-| turns | 33 | 60 |
-| degraded | 5 | 4 |
-| attempts | 47 | 114 |
-| multi-attempt turns | 11 (0.3333) | 36 (0.6000) |
-| actions | `BEGIN_TASK 6, COMPLETE_TASK 2, INTERACT_WITH 3, SPEAK_TO 13, WAIT 9` | `BEGIN_TASK 9, COMPLETE_TASK 3, INTERACT_WITH 3, SPEAK_TO 22, WAIT 23` |
-| `SPEAK_TO` utterances / ticks with speech | 13 / 11 | 22 / 17 |
-| replies within 1 tick (reverse `SPEAK_TO` at t+1) | 0 / 13 | 13 / 22 |
-| replies within 2 ticks (reverse `SPEAK_TO` at t+1..t+2) | 0 / 13 | 16 / 22 |
-| ambient events per run | 0 | **16** (`ambient:2 … ambient:77`, every 5 ticks) |
-
-Reply metric definition: from each trace's committed `SPEAK_TO` commands, count utterances
-`(tick, speaker → target)` for which the target speaks back to the speaker in tick `t+1` (or
-`t+1..t+2`). Ambient count on the treatment run came from the final treatment graph before any reset:
-
-```text
-MATCH (e:Event {kind:'ambient'}) OPTIONAL MATCH (e)-[:OCCURRED_AT]->(l:Location)
-RETURN count(e) AS ambient_events, collect(DISTINCT l.key) AS locations
-→ {'ambient_events': 16, 'locations': ['karczma', 'rynek']}
-MATCH (e:Event {kind:'ambient'})<-[r:PARTICIPATED_IN]-() RETURN count(r) AS ambient_participants
-→ {'ambient_participants': 0}
-```
-
-This is a mechanism observation from **one seed / one provider** (`DeepSeek-V4.1-Flash`; alias
-behaviour can change; `capabilities.json_schema=false`), **not** a distribution claim.
-
-## A7 — Regression — PASS
-
-- **Commands/output (worktree; `git merge --no-edit main` → `Already up to date`):**
-
-```text
-$ .venv/bin/ruff check .
-All checks passed!
-
-$ .venv/bin/ruff format --check .
-212 files already formatted
-
-$ MYPY_CACHE_DIR=/tmp/d46-mypy-final .venv/bin/mypy --strict \
-    src/socius_engine/domain src/socius_engine/graph \
-    src/socius_engine/orchestrator src/socius_engine/inference
-Success: no issues found in 50 source files
-
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
-913 passed in 3.44s
-
-$ PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 .venv/bin/python -m pytest \
-    tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider
-134 passed in 14.96s
-
-$ make audit    # worktree, at this evidence commit
-audit: 0 fail, 1 warn, 8 info
-WARN thesis DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
-INFO bench stamped 2bd16844fec0094c6b9272690e20c1fe99d80cfb; only docs/artefacts changed since benchmarks/results/summary.csv
-INFO bench stamped 2bd16844fec0094c6b9272690e20c1fe99d80cfb; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
-```
-
-The single worktree DOCX WARN is the documented checkout-mtime artefact; the same audit from the
-`main` root reports `audit: 0 fail, 0 warn, 8 info`, confirming it is not a D46 finding. The shared
-test container was wiped before the final integration/concurrency run (it had stale graph residue
-from an earlier run); the suite passed `134 passed` and left the test database empty
-(`MATCH (n) RETURN count(n)` → `0`).
-
-## A8 — Scope boundary — PASS
-
-- **Implementation commit `3bfe072`** changed exactly the code/tests listed in the gate's A8 scope:
-  `domain/{__init__,enums,ontology,writes}.py`,
-  `graph/{repository,writer}.py` + `graph/cypher/read/{ego_vis_d1,ego_vis_d2,ego_vis_d3,event_participants}.cypher`
-  + `graph/cypher/write/T16_ambient_beat.cypher`,
-  `orchestrator/{context_builder,tick_engine}.py`, and D46 unit/integration test files plus
-  `tests/unit/test_queries.py`, `tests/integration/test_turn_pipeline.py`.
-- **Implementation commit `2bd1684`** changed exactly `world/demo_v1.json:43-50` (beats only, now
-  permitted by the gate header `ImplementerWrite: benchmarks/results, world/demo_v1.json`) and D46
-  tests (`tests/unit/test_d46_ambient.py`, `tests/unit/test_d46_tick.py`,
-  `tests/integration/test_d46_ambient.py`).
-- **Evidence commit adds:** mock re-stamp `benchmarks/results/{summary,ablations/summary}.{csv,json}`,
-  `benchmarks/results/external/ab-armB-d46{,-base}/summary.json`, `docs/engineering/AUDIT_ANSWERS.md`.
-- **Untouched:** no `automation/**`, `benchmarks/harness/**`, `migrations/**`; no edit to
-  `docs/engineering/TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`,
-  thesis/DOCX or dependencies/CI; no second worktree; no merge/push of `main`; traces not committed.
-
-```text
-$ git diff --name-only main...HEAD -- automation benchmarks/harness docs/engineering/TASKS.md \
-    docs/engineering/BACKLOG.md README.md docs/thesis '*.docx'
-(empty)
-```
-
-## A9 — Determinism — PASS
-
-- **Claim:** no wall clock/RNG beyond `derive_seed`/`make_rng`; stimulus `event_id` is
-  content-derived from `derive_seed(session_seed, tick, "stimulus:" + event_key)`; ambient picks are
-  `derive_seed(session_seed, tick, "ambient")` with deterministic world turn ids/keys; rendering is
-  byte-identical; deterministic e2e unchanged.
-- **Tests:** `tests/unit/test_d46_stimulus.py:191` (`test_stimulus_id_is_event_key_content_derived`),
-  `tests/unit/test_d46_tick.py:107,158` (deterministic decisions + production default fixture beats),
-  `tests/integration/test_d46_ambient.py:100,172` (deterministic pick/replay at cadence, including
-  the demo fixture default path), `tests/integration/test_d46_visibility.py:61` (byte-identical
-  render), `tests/e2e/test_determinism.py` (included in the `913 passed` unit/contract/e2e run).
-
-## Open questions
-
-None.
+- S2 turn identity/lease unchanged (`session:s2:<tick>:<agent>`, `s2-worker`) and the barrier
+  commit uses `strict_graph_version=False` (`synthesizer.py:372-379`); replay of the same S2 turn
+  is still a no-op counted in `replayed`, and the reflection Event is written once
+  (`tests/integration/test_d34_s2_reflection.py:107`).
+- `system2_*` counters (including the new barrier skips folded into `system2_skipped`) remain
+  excluded from `TickReport.deterministic_digest()`; the digest timing test still passes with one
+  session committing at the next barrier and one held/later
+  (`tests/unit/test_d34_s2_reflection.py::test_digest_is_independent_of_s2_task_completion_timing`,
+  `:343`).
+- Unit replay/refusal accounting updated and green in
+  `tests/unit/test_d34_s2_reflection.py` and `tests/unit/test_d38_s2.py`.

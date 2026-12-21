@@ -478,7 +478,7 @@ def test_system2_last_committed_is_not_replay_state():
 
 
 async def test_tick_engine_copies_the_accepted_proposal_into_the_trace(tmp_path):
-    """X2-T5.1 producer path: a committing synthesizer -> TickReport -> JSONL."""
+    """X2-T5.1 producer path: a staging synthesizer -> barrier commit -> TickReport -> JSONL."""
     import asyncio
 
     from socius_engine.orchestrator import EventQueue, MemorySynthesizer, TickEngine
@@ -527,15 +527,19 @@ async def test_tick_engine_copies_the_accepted_proposal_into_the_trace(tmp_path)
     )
     await engine.run_tick(0)
     for _ in range(100):  # the synthesizer is spawned, never awaited by the tick
-        if synth.last_committed is not None:
+        if synth.has_staged:
             break
         await asyncio.sleep(0.01)
-    assert gate.calls == 1
-    assert synth.last_committed is not None
+    assert synth.has_staged
+    assert gate.calls == 0  # D47-T2: no post-hoc commit; tick 1's barrier commits it
+    assert synth.last_committed is None
 
-    # Tick 1 is off-cadence: it must copy the stored proposal, not spawn a second call.
+    # Tick 1 is off-cadence: its barrier commits the staged proposal and copies it into the report.
     report = await engine.run_tick(1)
     trace.close()
+    assert gate.calls == 1
+    assert synth.last_committed is not None
+    assert report.system2_committed == 1
 
     assert report.system2_last_committed == synth.last_committed
     assert "kind=REFLECTION" in report.system2_last_committed

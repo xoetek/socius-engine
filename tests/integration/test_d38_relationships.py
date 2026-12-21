@@ -72,6 +72,14 @@ def _synth(driver: Any, responses: list[str]) -> MemorySynthesizer:
     )
 
 
+async def _run_and_commit(synth: MemorySynthesizer, tick: int) -> Any:
+    """Stage at S2 run tick, then commit at the barrier (D47-T2) and return the outcome."""
+    staged = await synth.run(tick, agent_key="kael")
+    if staged is None:
+        return None
+    return await synth.commit_staged()
+
+
 async def _knows_props(
     driver: Any, source: str = "kael", target: str = "barris"
 ) -> dict[str, Any] | None:
@@ -152,7 +160,7 @@ async def test_s2_relationship_delta_changes_knows_edge_and_replays_noop(seeded)
     proposal = _raw_proposal("RELATIONSHIP_DELTA", payload=_delta())
     synth = _synth(seeded, [proposal, proposal])
 
-    result = await synth.run(0, agent_key="kael")
+    result = await _run_and_commit(synth, 0)
     assert result is not None and result.status == "VALIDATED"
     assert synth.rejected == [] and synth.errors == []
     assert len(synth.committed) == 1
@@ -172,7 +180,7 @@ async def test_s2_relationship_delta_changes_knows_edge_and_replays_noop(seeded)
     assert await _audit_count(seeded) == audits_before + 1
 
     # Same S2 turn key replays: no second write, honest accounting, no committed duplicate.
-    replayed = await synth.run(0, agent_key="kael")
+    replayed = await _run_and_commit(synth, 0)
     assert replayed is None
     assert synth.replayed == 1
     assert len(synth.committed) == 1
@@ -218,7 +226,7 @@ async def test_s2_relationship_delta_clamps_to_bounds(seeded):
         (-1.0, 0.0, "down3"),
     ]
     for tick, (trust, affinity, reason) in enumerate(expected):
-        proposal = await synth.run(tick, agent_key="kael")
+        proposal = await _run_and_commit(synth, tick)
         assert proposal is not None, (tick, synth.rejected, synth.last_error)
         props = await _knows_props(seeded)
         assert props is not None
@@ -250,7 +258,7 @@ async def test_relationship_delta_guard_refusals_leave_graph_unchanged(seeded, p
     audits_before = await _audit_count(seeded)
 
     synth = _synth(seeded, [_raw_proposal("RELATIONSHIP_DELTA", payload=payload)])
-    result = await synth.run(0, agent_key="kael")
+    result = await _run_and_commit(synth, 0)
 
     assert result is None
     assert synth.committed == []
@@ -268,7 +276,7 @@ async def test_unknown_target_never_merges_a_knows_pair(seeded):
     synth = _synth(
         seeded, [_raw_proposal("RELATIONSHIP_DELTA", payload=_delta(target_key="ghost"))]
     )
-    assert await synth.run(0, agent_key="kael") is None
+    assert await _run_and_commit(synth, 0) is None
     assert await _knows_count(seeded) == count_before
     async with seeded.session() as session:
         record = await (
@@ -285,7 +293,7 @@ async def test_unknown_target_never_merges_a_knows_pair(seeded):
 @pytest.mark.parametrize(
     ("raw", "code"),
     [
-        (_raw_proposal("TASK_CREATION"), "E_UNSUPPORTED_KIND"),
+        (_raw_proposal("TASK_CREATION"), "E_SCHEMA_MISSING_FIELD"),
         (_raw_proposal("GLOBAL_EVENT"), "E_UNSUPPORTED_KIND"),
         (_raw_proposal("REFLECTION", scope="WORLD"), "E_UNSUPPORTED_KIND"),
         (
@@ -305,7 +313,7 @@ async def test_explicit_s2_refusals_write_nothing_and_are_counted(seeded, raw, c
     audits_before = await _audit_count(seeded)
 
     synth = _synth(seeded, [raw])
-    result = await synth.run(0, agent_key="kael")
+    result = await _run_and_commit(synth, 0)
 
     assert result is None
     assert synth.committed == []

@@ -26,6 +26,7 @@ from benchmarks.harness.ab_external import (
     _assemble,
     _recompute_arm_metrics,
     _restamp_trace,
+    _summary_metrics,
 )
 
 from socius_engine.domain import (
@@ -89,6 +90,66 @@ def test_restamp_changes_only_the_digest(tmp_path: Path) -> None:
     before = path.read_text(encoding="utf-8")
     assert _restamp_trace(path) == 0
     assert path.read_text(encoding="utf-8") == before
+
+
+def test_summary_metrics_merges_degraded_reasons_without_double_counting(
+    tmp_path: Path,
+) -> None:
+    """D47-T5: summary ``errors`` includes turn-level degraded codes and takes max per code."""
+    report = TickReport(
+        session_id="summary-metrics",
+        tick_id=0,
+        status="COMMIT",
+        rng_seed=42,
+        graph_version_before=0,
+        graph_version_after=1,
+        agents=(
+            AgentTurnReport(
+                agent_id="barris",
+                action_type="WAIT",
+                degraded=True,
+                fallback_reason="E_STALE_SNAPSHOT",
+                errors=("E_STALE_SNAPSHOT",),
+                rejected_attempts=(),
+            ),
+            AgentTurnReport(
+                agent_id="marta",
+                action_type="WAIT",
+                degraded=True,
+                fallback_reason="E_CYPHER_LEAK",
+                errors=("E_CYPHER_LEAK",),
+                rejected_attempts=(
+                    RejectedAttempt(
+                        attempt=1,
+                        error_code="E_CYPHER_LEAK",
+                        error_detail="E_CYPHER_LEAK:E_CYPHER_LEAK",
+                    ),
+                ),
+            ),
+        ),
+        trace_id="trace-summary-metrics",
+        started_at=datetime.now(UTC),
+        finished_at=datetime.now(UTC),
+    )
+
+    record = report.model_dump(mode="json")
+    record["recorded_digest"] = TickReport.model_validate(record).deterministic_digest()
+    trace_path = tmp_path / "trace.jsonl"
+    trace_path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+    summary_path = tmp_path / "summary.json"
+    summary_path.write_text(
+        json.dumps({"trace": str(trace_path), "metrics": {"stale": True}}), encoding="utf-8"
+    )
+
+    for metrics in (
+        _summary_metrics([report]),
+        _recompute_arm_metrics(summary_path)["metrics"],
+    ):
+        # E_STALE_SNAPSHOT is not a rejected attempt; it reaches ``errors`` via degraded_reasons.
+        assert metrics["errors"]["E_STALE_SNAPSHOT"] == 1
+        # E_CYPHER_LEAK appears in both views (1 rejection + 1 degraded) and is counted once.
+        assert metrics["errors"]["E_CYPHER_LEAK"] == 1
+        assert list(metrics["errors"]) == sorted(metrics["errors"])
 
 
 def _trace_record(session_id: str) -> dict[str, Any]:

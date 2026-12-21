@@ -225,6 +225,13 @@ class TickEngine:
         t0 = monotonic_ms()
         rng_seed = derive_seed(self.session_seed, tick_id)
 
+        # D47-T2 (D15 option 1): commit a staged System 2 action first, at the tick barrier,
+        # before the day planner and the turn loop. No S2 commit can interleave with an S1
+        # prepare→commit window or the planner's strict commit; an absent/unfinished stage is
+        # skipped and counted (system2_skipped), and a failure never aborts the tick.
+        if self.synthesizer is not None:
+            await self._commit_system2_barrier()
+
         # OBSERVE: adapter-emitted external events join the queue before the tick is frozen.
         try:
             external = await self.adapter.drain_external_events(tick_id)
@@ -385,7 +392,9 @@ class TickEngine:
             try:
                 self.synthesizer.maybe_spawn(tick_id, agent_key=self.agents[0])  # type: ignore[attr-defined]
                 self.system2_calls = int(getattr(self.synthesizer, "calls", 0))
-                self.system2_skipped = int(getattr(self.synthesizer, "skipped", 0))
+                self.system2_skipped = int(getattr(self.synthesizer, "skipped", 0)) + int(
+                    getattr(self.synthesizer, "barrier_skipped", 0)
+                )
                 self.system2_committed = len(getattr(self.synthesizer, "committed", []))
                 self.system2_replayed = int(getattr(self.synthesizer, "replayed", 0))
                 self.system2_rejected = len(getattr(self.synthesizer, "rejected", []))
@@ -417,6 +426,23 @@ class TickEngine:
         report = report.model_copy(update={"recorded_digest": report.deterministic_digest()})
         self.trace.write(report)
         return report
+
+    async def _commit_system2_barrier(self) -> None:
+        """Commit the staged S2 action at this tick's barrier (D47-T2).
+
+        Only synthesizers exposing ``commit_staged`` participate; a minimal test stub without it
+        is left alone. Any unexpected error is recorded and never aborts the tick.
+        """
+        commit = getattr(self.synthesizer, "commit_staged", None)
+        if not callable(commit):
+            return
+        try:
+            await commit()
+        except Exception as exc:
+            self.system2_errors += 1
+            errors = getattr(self.synthesizer, "errors", None)
+            if isinstance(errors, list):
+                errors.append(repr(exc))
 
     async def _turn(
         self,

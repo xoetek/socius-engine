@@ -18,6 +18,8 @@ __all__ = [
     "DAILY_ARCHETYPES",
     "PHASES",
     "PHASE_LENGTH",
+    "NARRATOR_CREATED_BY",
+    "NARRATOR_MAX_OPEN",
     "PLANNER_CREATED_BY",
     "PLANNER_MAX_OPEN",
     "PLANNER_PRIORITY",
@@ -27,6 +29,7 @@ __all__ = [
     "coerce_fixture_refs",
     "daily_task_key",
     "day_for",
+    "is_open_narrator_task",
     "is_open_planner_task",
     "phase_for",
     "phase_window",
@@ -40,6 +43,10 @@ DAILY_ARCHETYPES = ("talk", "visit", "free")
 PLANNER_CREATED_BY = "planner"
 PLANNER_PRIORITY = 5
 PLANNER_MAX_OPEN = 2
+# D47-T1: the narrator may keep at most one open authored task per agent, in addition to the
+# planner's two deterministic daily tasks.
+NARRATOR_CREATED_BY = "narrator"
+NARRATOR_MAX_OPEN = 1
 
 _OPEN_TASK_STATUSES = frozenset({"open", "in_progress", "blocked"})
 
@@ -242,20 +249,34 @@ def plan_daily_task(
     )
 
 
-def is_open_planner_task(task: Mapping[str, Any]) -> bool:
-    """Return ``True`` for an open planner-authored task mapping.
+def _task_key(task: Mapping[str, Any]) -> str | None:
+    key = task.get("task_key")
+    if key is None:
+        key = task.get("key")
+    return key if isinstance(key, str) else None
+
+
+def _is_open_authored_task(task: Mapping[str, Any], *, created_by: str, prefix: str) -> bool:
+    """An open task whose stored ``created_by`` names the author (legacy key-prefix fallback).
 
     Open means status in ``open``/``in_progress``/``blocked`` (absent status defaults to
-    ``open``). Planner-authored means ``created_by == "planner"`` when the field is present;
-    otherwise (the ``tasks.cypher`` read does not return ``created_by``) the task key must
-    start with ``daily:``. Existing seeded/world_init tasks therefore never count.
+    ``open``). ``tasks.cypher`` returns ``created_by`` (D47-T1), so the caps use the stored
+    value; the key-prefix branch exists only for hand-built/legacy rows without the field.
     """
     status = task.get("status", "open")
     if status not in _OPEN_TASK_STATUSES:
         return False
     if "created_by" in task:
-        return task.get("created_by") == PLANNER_CREATED_BY
-    key = task.get("task_key")
-    if key is None:
-        key = task.get("key")
-    return isinstance(key, str) and key.startswith("daily:")
+        return task.get("created_by") == created_by
+    key = _task_key(task)
+    return isinstance(key, str) and key.startswith(prefix)
+
+
+def is_open_planner_task(task: Mapping[str, Any]) -> bool:
+    """Return ``True`` for an open planner-authored task mapping (D44/D47 cap accounting)."""
+    return _is_open_authored_task(task, created_by=PLANNER_CREATED_BY, prefix="daily:")
+
+
+def is_open_narrator_task(task: Mapping[str, Any]) -> bool:
+    """Return ``True`` for an open narrator-authored task mapping (D47-T1 cap accounting)."""
+    return _is_open_authored_task(task, created_by=NARRATOR_CREATED_BY, prefix="narrator:")
