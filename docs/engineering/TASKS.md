@@ -14,6 +14,21 @@ Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D
 
 **Owner standing delegation — autonomy roadmap (2026-12-20):** the owner granted the architect the same standing permission for the **autonomy roadmap** (D44 → D45 → D46 → D47 → D48 → D49 → D50, plus each gate's cleanup): run the full cycle autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option recorded in `BACKLOG.md` § "Autonomy roadmap". **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL needing a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded autonomy roadmap, a new owner decision not covered by the recorded defaults, or a missing-evidence situation.
 
+**Owner standing delegation — all roadmaps (2026-12-21):** the owner granted the architect standing
+permission to run **all three recorded roadmaps** autonomously to completion — the remainder of the
+**autonomy roadmap** (D49 → D50 → D51 → D52), the **integration roadmap** (D53 → D54 → D55 → D56 →
+D57 → D58 → D59 → D60), and the **post-roadmap + maintainability queue** (D61 → D62 → D63 → D64 →
+D68 → D69 → D67; D66 is a pointer), **plus each gate's cleanup**. For every gate: promote it into
+this file with the architect's recommended option recorded in [`BACKLOG.md`](BACKLOG.md) (and for
+D51/D52 answer the recorded open questions with the architect's recommended default, recorded
+explicitly in the gate's decisions at promotion), run implementer → auditor → remediation via the
+conductor, record the human merge approval citing this delegation, run
+`merge-gate.sh --require-human-approval`, merge/push `main`, do the contract housekeeping, open the
+cleanup worktree and the next gate. **Stop and wait for the owner** on anything unexpected: an
+auditor FAIL/PARTIAL needing a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a
+merge conflict, a new owner decision not covered by the recorded defaults, or missing evidence.
+The three roadmaps execute strictly in order; nothing outside them is authorized.
+
 **Post-roadmap provider check (owner decision 2026-12-19, reaffirmed):** when **D37 and cleanup-D37** close, the next action is **one quick provider run** — a fresh recorded pair on a clean tree (`deepseek-flash`, 80 ticks, seed 42, resolved model id captured, `dirty=false`), an observability check of the gates just shipped, **not** a gate claim (single seed, single provider). Record the pair in `BACKLOG.md` § D17 and in the D37 merge record; do **not** close the roadmap without it.
 
 ---
