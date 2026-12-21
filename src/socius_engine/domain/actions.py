@@ -11,7 +11,14 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 __all__ = [
     "ActionBase",
@@ -23,6 +30,7 @@ __all__ = [
     "MemoryProposalKind",
     "MoveTo",
     "NonEmpty",
+    "PayGold",
     "SpeakTo",
     "TaskActionStatus",
     "WaitAction",
@@ -52,7 +60,22 @@ class SpeakTo(ActionBase):
 class InteractWith(ActionBase):
     type: Literal["INTERACT_WITH"]
     target_object_id: NonEmpty
-    verb: Literal["TAKE", "GIVE", "OPEN", "READ", "USE", "DESTROY"]
+    verb: Literal["TAKE", "GIVE", "OPEN", "READ", "USE", "DROP", "DESTROY"]
+
+
+class PayGold(ActionBase):
+    """D48 (D4 slice): transfer gold to a co-located agent through ``T20_transfer_gold``."""
+
+    type: Literal["PAY_GOLD"]
+    target_agent_id: NonEmpty
+    amount: int = Field(ge=1, le=1000)
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def _amount_not_bool(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("amount must be an integer in 1..1000")
+        return value
 
 
 class TaskActionStatus(StrEnum):
@@ -86,7 +109,7 @@ class WaitAction(ActionBase):
 
 
 AgentAction = Annotated[
-    MoveTo | SpeakTo | InteractWith | BeginTask | CompleteTask | WaitAction,
+    MoveTo | SpeakTo | InteractWith | BeginTask | CompleteTask | WaitAction | PayGold,
     Field(discriminator="type"),
 ]
 

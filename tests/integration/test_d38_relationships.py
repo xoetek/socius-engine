@@ -156,6 +156,7 @@ async def test_s2_relationship_delta_changes_knows_edge_and_replays_noop(seeded)
     gv_before = await _graph_version(seeded)
     events_before = await _event_count(seeded)
     audits_before = await _audit_count(seeded)
+    knows_before = await _knows_count(seeded)
 
     proposal = _raw_proposal("RELATIONSHIP_DELTA", payload=_delta())
     synth = _synth(seeded, [proposal, proposal])
@@ -174,7 +175,7 @@ async def test_s2_relationship_delta_changes_knows_edge_and_replays_noop(seeded)
     assert after["last_reason"] == "Barris spłacił część długu."
     assert after["last_interaction_tick"] == 0
     assert after["version"] == 2
-    assert await _knows_count(seeded) == 1
+    assert await _knows_count(seeded) == knows_before
     assert await _event_count(seeded) == events_before  # T8 emits no Event
     assert await _graph_version(seeded) == gv_before + 1
     assert await _audit_count(seeded) == audits_before + 1

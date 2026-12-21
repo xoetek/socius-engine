@@ -179,6 +179,7 @@ class TaskSeed(BaseModel):
     due_tick: int | None = Field(None, ge=0)
     created_by: str = "world_init"
     location: str | None = None
+    deliver_item: str | None = None
 
     @field_validator("key")
     @classmethod
@@ -262,4 +263,19 @@ class WorldFixture(BaseModel):
                 raise ValueError(
                     f"ambient beat location {beat.location!r} is not a fixture location"
                 )
+        # D48-T3/E5: fixture validation at load (never a silent seed). Task location must name
+        # an existing Location; deliver_item must name an existing Item and requires Location.
+        item_keys = {item.key for item in self.items}
+        for task in self.tasks:
+            if task.location is not None and task.location not in location_keys:
+                raise ValueError(
+                    f"task {task.key!r} location {task.location!r} is not a fixture location"
+                )
+            if task.deliver_item is not None:
+                if task.deliver_item not in item_keys:
+                    raise ValueError(
+                        f"task {task.key!r} deliver_item {task.deliver_item!r} is not a fixture item"
+                    )
+                if task.location is None:
+                    raise ValueError(f"task {task.key!r} deliver_item requires a location")
         return self

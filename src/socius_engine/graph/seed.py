@@ -129,6 +129,7 @@ def _task_row(t: TaskSeed) -> dict[str, Any]:
         "due_tick": t.due_tick,
         "progress": 0.0,
         "location_key": t.location,
+        "deliver_item": t.deliver_item,
         "source": "world_init",
         "confidence": 1.0,
         "visibility": "PUBLIC",
@@ -212,7 +213,8 @@ _NODE_TEMPLATES = {
         "SET n.label = 'Task', n.title = row.title, n.description = row.description, "
         "n.status = row.status, n.priority = row.priority, n.assignee_key = row.assignee_key, "
         "n.created_by = row.created_by, n.due_tick = row.due_tick, n.progress = row.progress, "
-        "n.location_key = row.location_key, n.source = row.source, n.confidence = row.confidence, "
+        "n.location_key = row.location_key, n.deliver_item = row.deliver_item, "
+        "n.source = row.source, n.confidence = row.confidence, "
         "n.visibility = row.visibility, n.schema_version = row.schema_version, "
         "n.created_tick = 0, n.updated_tick = 0, n.version = 1"
     ),

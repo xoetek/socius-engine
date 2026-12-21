@@ -17,6 +17,7 @@ from ..domain import (
     DispatchCommand,
     InteractWith,
     MoveTo,
+    PayGold,
     SpeakTo,
     WaitAction,
 )
@@ -30,6 +31,7 @@ _ACTION_TYPE_BY_VERB: dict[str, ActionType] = {
     "OPEN": "OBSERVE",
     "READ": "OBSERVE",
     "USE": "OBSERVE",
+    "DROP": "TRADE",
     "DESTROY": "TRADE",
 }
 
@@ -113,6 +115,12 @@ class ActionExecutor:
                     "evidence": action.evidence,
                     "rationale": action.rationale,
                 },
+            )
+        if isinstance(action, PayGold):
+            return (
+                "TRADE",
+                action.target_agent_id,
+                {"amount": action.amount, "rationale": action.rationale},
             )
         if isinstance(action, WaitAction):
             return (

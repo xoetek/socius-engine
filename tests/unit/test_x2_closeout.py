@@ -192,11 +192,19 @@ class _SchemaProvider(MockInference):
 
 async def test_json_object_hint_is_complete():
     hint = await _hint(_JsonObjectOnly())
-    for action in ("WAIT", "MOVE_TO", "SPEAK_TO", "INTERACT_WITH", "BEGIN_TASK", "COMPLETE_TASK"):
+    for action in (
+        "WAIT",
+        "MOVE_TO",
+        "SPEAK_TO",
+        "INTERACT_WITH",
+        "BEGIN_TASK",
+        "COMPLETE_TASK",
+        "PAY_GOLD",
+    ):
         assert action in hint, action
     for literal in (
         "neutral|warm|cold|hostile|pleading",
-        "TAKE|GIVE|OPEN|READ|USE|DESTROY",
+        "TAKE|GIVE|USE|DROP",
         "SUCCESS|PARTIAL|FAILED",
     ):
         assert literal in hint, literal

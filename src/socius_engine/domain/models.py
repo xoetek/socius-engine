@@ -154,6 +154,7 @@ class Task(EntityBase):
     due_tick: int | None = Field(None, ge=0)
     progress: float = Field(0.0, ge=0, le=1)
     location_key: str | None = None
+    deliver_item: str | None = None
 
 
 class Event(BaseModel):
