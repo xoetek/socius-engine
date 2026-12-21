@@ -124,6 +124,22 @@ def _scenario_effects() -> dict[str, Any]:
     )
 
 
+def _summary_metrics(reports: list[Any]) -> dict[str, Any]:
+    """D47-T5: the summary metric block merges degraded-turn codes into ``errors``.
+
+    ``metrics_from_reports`` records rejection failures in ``errors`` and turn-level degraded
+    codes (e.g. ``E_STALE_SNAPSHOT``) in ``degraded_reasons``. The summary's ``errors`` view is
+    the union per code, taking the larger of the two counts so a code present in both views is
+    not double counted.
+    """
+    metrics = metrics_from_reports(reports, effects=_scenario_effects())
+    errors = dict(metrics.get("errors", {}))
+    for code, count in metrics.get("degraded_reasons", {}).items():
+        errors[code] = max(errors.get(code, 0), count)
+    metrics["errors"] = dict(sorted(errors.items()))
+    return metrics
+
+
 def _git(*args: str) -> str:
     try:
         return subprocess.run(
@@ -365,7 +381,7 @@ async def _run(args: argparse.Namespace) -> int:
         "reset_verified": reset_verified,
         "wall_s": round(wall, 2),
         "pause_s": args.pause,
-        "metrics": metrics_from_reports(reports, effects=_scenario_effects()),
+        "metrics": _summary_metrics(reports),
         "dialogue": dialogue,
         "trace": str(trace_path),
     }
@@ -449,9 +465,7 @@ def _recompute_arm_metrics(summary_path: Path) -> dict[str, Any]:
     block = json.loads(summary_path.read_text(encoding="utf-8"))
     trace = Path(block["trace"])
     if trace.exists():
-        block["metrics"] = metrics_from_reports(
-            _reports_from_trace(trace), effects=_scenario_effects()
-        )
+        block["metrics"] = _summary_metrics(_reports_from_trace(trace))
         summary_path.write_text(json.dumps(block, indent=1, ensure_ascii=False), encoding="utf-8")
     return block
 
@@ -894,9 +908,7 @@ def _assemble(base: Path) -> dict[str, Any]:
                 "(MAX_CONTEXT_TOKENS=1200, MAX_DECISION_TOKENS=1600, LLM_MAX_RETRIES=2, "
                 "LLM_TIMEOUT_MS=60000); the original shell line did not capture them."
             ),
-            "metrics": metrics_from_reports(
-                _reports_from_trace(Path(ARM_A_TRACE)), effects=_scenario_effects()
-            ),
+            "metrics": _summary_metrics(_reports_from_trace(Path(ARM_A_TRACE))),
         },
         "B_d16": arm_b,
         "B_d16_with_s2": arm_s2,

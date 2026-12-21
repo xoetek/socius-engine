@@ -200,8 +200,11 @@ async def test_resolved_evidence_is_accepted():
         [json.dumps({"kind": "REFLECTION", "summary": "x", "evidence_keys": ["f_1"]})],
         gate,
     )
-    await synth.run(10, agent_key="kael")
-    # passes evidence validation, then the gatekeeper stub raises -> commit rejection recorded
+    staged = await synth.run(10, agent_key="kael")
+    assert staged is not None and synth.rejected == []
+    assert gate.calls == 0  # D47-T2: staged, not committed
+    # at the barrier the gatekeeper stub raises -> commit rejection recorded
+    assert await synth.commit_staged() is None
     assert synth.rejected and synth.rejected[0].startswith("E_COMMIT_REJECTED")
 
 
@@ -312,7 +315,10 @@ async def test_accepted_proposal_is_recorded_for_the_trace():
         ],
         gate,  # type: ignore[arg-type]
     )
-    proposal = await synth.run(10, agent_key="kael")
+    staged = await synth.run(10, agent_key="kael")
+    assert staged is not None
+    assert gate.calls == 0
+    proposal = await synth.commit_staged()
     assert proposal is not None
     assert gate.calls == 1
     assert synth.last_committed is not None
@@ -339,7 +345,9 @@ async def test_producer_redacts_credentials_in_the_accepted_proposal():
         ],
         gate,  # type: ignore[arg-type]
     )
-    proposal = await synth.run(10, agent_key="kael")
+    staged = await synth.run(10, agent_key="kael")
+    assert staged is not None and gate.calls == 0
+    proposal = await synth.commit_staged()
     assert proposal is not None and gate.calls == 1
     assert synth.last_committed is not None
     assert fake_bearer not in synth.last_committed

@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
@@ -86,9 +86,12 @@ async def _graph_version(driver: Any) -> int:
 
 
 def _event(queue: EventQueue, agent: str, tick: int) -> None:
+    # Deterministic input id: the same scenario fed twice is the same scenario (TD-035 records
+    # that the production prompt tie-break on random adapter UUIDs is a separate code gate).
+    event_id = uuid5(NAMESPACE_URL, f"{SESSION}:{agent}:{tick}")
     queue.ingest(
         ObservationEvent(
-            event_id=uuid4(),
+            event_id=event_id,
             session_id=SESSION,
             tick_id=tick,
             occurred_at=datetime.now(UTC),

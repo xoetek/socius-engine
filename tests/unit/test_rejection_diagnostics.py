@@ -260,11 +260,13 @@ def test_s2_contract_hint_lists_required_fields_and_forbids_puppeteering():
         "confidence",
         "summary",
         "REFLECTION",
-        "GLOBAL_EVENT",
         "TASK_CREATION",
         "RELATIONSHIP_DELTA",
     ):
         assert token in S2_CONTRACT_HINT, token
+    # D47 N6: GLOBAL_EVENT is refused typed, so the hint must no longer advertise it.
+    assert "GLOBAL_EVENT" not in S2_CONTRACT_HINT
+    assert '"kind":"REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION"' in S2_CONTRACT_HINT
     assert "TRUTH_FACT" in S2_CONTRACT_HINT  # stated as forbidden
     assert "action" in S2_CONTRACT_HINT  # named among the fields not to add
 

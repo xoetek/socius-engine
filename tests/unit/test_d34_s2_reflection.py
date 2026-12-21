@@ -197,7 +197,10 @@ async def test_replayed_commit_is_not_counted_as_committed() -> None:
     gate = _StubGatekeeper(replayed=True)
     synth = _synth(gate)
 
-    result = await synth.run(0, agent_key="kael")
+    staged = await synth.run(0, agent_key="kael")
+    assert staged is not None
+    assert gate.kwargs == []  # D47-T2: run stages only
+    result = await synth.commit_staged()
 
     assert result is None
     assert synth.committed == []
@@ -219,7 +222,10 @@ async def test_real_commit_is_validated_and_outcome_recorded() -> None:
     gate = _StubGatekeeper(replayed=False)
     synth = _synth(gate)
 
-    proposal = await synth.run(0, agent_key="kael")
+    staged = await synth.run(0, agent_key="kael")
+    assert staged is not None and staged.status == "VALIDATED"
+    assert gate.kwargs == []
+    proposal = await synth.commit_staged()
 
     assert proposal is not None and proposal.status == "VALIDATED"
     assert synth.replayed == 0
@@ -335,15 +341,16 @@ def _engine(tmp_path: Any, name: str, synth: MemorySynthesizer) -> tuple[TickEng
 
 
 async def test_digest_is_independent_of_s2_task_completion_timing(tmp_path: Any) -> None:
-    # Session A: the S2 task completes before tick 1 is reported.
+    # Session A: the S2 task completes before tick 1's barrier, so its commit happens there.
     synth_a = _synth(_NonReplayGatekeeper(), every_n_ticks=10)
     engine_a, trace_a = _engine(tmp_path, "a", synth_a)
     report_a0 = await engine_a.run_tick(0)
-    await _wait_until(lambda: len(synth_a.committed) == 1)
+    await _wait_until(lambda: synth_a.has_staged)
     report_a1 = await engine_a.run_tick(1)
+    assert report_a1.system2_committed == 1
     trace_a.close()
 
-    # Session B: the same S2 task is still held pending when tick 1 is reported.
+    # Session B: the same S2 task is still held pending when tick 1's barrier runs (a skip).
     held = _HeldInference(REFLECTION)
     synth_b = MemorySynthesizer(
         repository=_Repo(),  # type: ignore[arg-type]
@@ -358,6 +365,7 @@ async def test_digest_is_independent_of_s2_task_completion_timing(tmp_path: Any)
     assert synth_b.committed == []
     report_b1 = await engine_b.run_tick(1)
     assert synth_b.committed == []  # still pending while tick 1 was reported
+    assert report_b1.system2_skipped >= 1
     trace_b.close()
 
     # Tick 1 counters honestly differ, but the digest does not depend on S2 timing.
@@ -367,4 +375,6 @@ async def test_digest_is_independent_of_s2_task_completion_timing(tmp_path: Any)
     assert report_a0.deterministic_digest() == report_b0.deterministic_digest()
 
     held.release.set()
-    await _wait_until(lambda: len(synth_b.committed) == 1)
+    await _wait_until(lambda: synth_b.has_staged)
+    committed = await synth_b.commit_staged()
+    assert committed is not None

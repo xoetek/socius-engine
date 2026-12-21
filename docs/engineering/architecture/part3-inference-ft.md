@@ -415,7 +415,7 @@ ws        ::= [ \t\n\r]*
 
 **Special tokens and stops.** BOS comes from the chat template; EOS is permitted when the parser reaches an accepting state, so `root` must be derivable without a literal EOS. With `--jinja`, Qwen's `<|im_end|>` maps to EOS. Never pass `}` or `\n\n` as stop strings: `}` closes the grammar and `\n\n` can occur inside `text`/`statement`. `max_tokens` is a hard cap; a `length` finish is incomplete even if prefix-parsable, and the validator rejects it.
 
-**Overhead measurement.** A/B on 200 stratified prompts (`latency_v1`, 400/800/1,600 tokens), same seed/backend: grammar compile wall time, TTFT, prefill tok/s, decode tok/s, total, grammar bytes, cache hit rate. Hypothesis: 5–15% decode overhead, compile < 30 ms for ≤ 64 KiB. Accept only if p95 TTFT ≤ 1,500 ms and semantic validity does not regress; a > 20% regression blocks the release.
+**Overhead measurement.** A/B on 200 stratified prompts (`latency_v1`, 400/800/1,600 tokens; fixed prompt set, same backend; in the replay/mock profile the same seed and recorded decision log): grammar compile wall time, TTFT, prefill tok/s, decode tok/s, total, grammar bytes, cache hit rate. Hypothesis: 5–15% decode overhead, compile < 30 ms for ≤ 64 KiB. Accept only if p95 TTFT ≤ 1,500 ms and semantic validity does not regress; a > 20% regression blocks the release.
 
 **Fallback ladder.** (1) `json_schema` if the probe passes; (2) pre-converted GBNF; (3) shape-only GBNF without dynamic handles; (4) `response_format=json_object` + one part 2 repair attempt; (5) `WAIT` fallback with `degraded=true`. Each step is logged and counted in `grammar_fallback_rate`.
 
@@ -514,7 +514,7 @@ REPAIR ATTEMPT 2/3. Poprzednia odpowiedź naruszyła kontrakt.
 | ID | Criterion | Threshold | Verification |
 |---|---|---|---|
 | AC-INF-01 | All three backends pass the same contract suite | 100% | `pytest tests/inference/contract` |
-| AC-INF-02 | Replay determinism (`replay` profile, batch 1) | byte-identical, 20/20 runs | replay test, same seed/tick/agent |
+| AC-INF-02 | Replay determinism (`replay`/mock profile, batch 1, recorded decision log) | byte-identical, 20/20 runs | replay test over the recorded decision log (orchestrator deterministic given world state + events + seed; agent decisions sampled outside the replay/mock profile) |
 | AC-INF-03 | TTFT GPU profile, batches 1 and 8, 1,600-token prompts | p95 ≤ 1,500 ms, n=200 | `latency_v1` report |
 | AC-INF-04 | Grammar-path syntax validity | 100% parse, ≥ 99.5% schema | `benchmarks/harness/golden` + `benchmarks/harness/adversarial` |
 | AC-INF-05 | Semantic validity, hallucinated handles | ≥ 98%, ≤ 0.5% | part 2 validator report |

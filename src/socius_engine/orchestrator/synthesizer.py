@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
@@ -24,6 +26,12 @@ from ..domain import (
     WriteOutcome,
     redact,
     summarise_payload,
+)
+from ..domain.day_clock import (
+    NARRATOR_CREATED_BY,
+    NARRATOR_MAX_OPEN,
+    TICKS_PER_DAY,
+    is_open_narrator_task,
 )
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
@@ -42,11 +50,14 @@ S2_SYSTEM_PROMPT = (
 S2_CONTRACT_HINT = (
     "\n\nKontrakt (dokładnie te pola, bez dodatkowych):\n"
     '{"schema_version":"1.0","proposal_id":"<uuid>","session_id":"<id>","produced_at_tick":0,'
-    '"model_id":"narrator","kind":"REFLECTION|GLOBAL_EVENT|TASK_CREATION|RELATIONSHIP_DELTA",'
+    '"model_id":"narrator","kind":"REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION",'
     '"scope":"AGENT|WORLD","agent_id":"<a:key lub null>","confidence":0.0,'
     '"summary":"<jedno zdanie>","evidence_keys":["f_..."],"status":"PROPOSED"}\n'
     "Zasady: kind=TRUTH_FACT jest zabronione; nie dodawaj pól takich jak type, action, target, "
-    "expected_effects; evidence_keys opcjonalne, ale jeśli podane muszą istnieć w kontekście."
+    "expected_effects; evidence_keys opcjonalne, ale jeśli podane muszą istnieć w kontekście. "
+    'TASK_CREATION payload: {"title":"<krótki tytuł, max 80>",'
+    '"assignee":"<agent z kontekstu, np. a:kael>","priority":0-10,'
+    '"due_tick":<bieżący tick + 1..20>}; co najwyżej jedno otwarte zadanie narratora na agenta.'
 )
 
 # kinds an agent-action proposal would use — refused explicitly, never mapped to REFLECTION
@@ -103,6 +114,17 @@ def validate_system2_proposal(
         return None, f"E_SCHEMA_TYPE: {exc}"
 
 
+@dataclass(frozen=True)
+class _StagedS2:
+    """D47-T2: validated S2 work waiting for the next tick barrier commit."""
+
+    proposal: System2Proposal
+    actions: tuple[ValidatedAction, ...]
+    decision: AgentDecision
+    agent_key: str
+    ctx: GraphContext
+
+
 class MemorySynthesizer:
     def __init__(
         self,
@@ -132,6 +154,10 @@ class MemorySynthesizer:
         self.errors: list[str] = []
         self.calls = 0  # real generate() calls
         self.skipped = 0  # cadence skips / busy skips (not calls, not rejections)
+        # D47-T2: barrier skips (no staged S2 action at the tick barrier) are counted apart from
+        # cadence/busy skips; TickEngine folds both into report.system2_skipped.
+        self.barrier_skipped = 0
+        self._staged: _StagedS2 | None = None
         self.rejection_reasons: dict[str, int] = {}
         self.last_rejection: RejectedAttempt | None = None
         self.last_committed: str | None = None  # id/kind/redacted summary of the accepted proposal
@@ -152,9 +178,14 @@ class MemorySynthesizer:
         self._facts_seen += new_facts
         return tick % self.every_n_ticks == 0 or self._facts_seen >= self.facts_threshold
 
+    @property
+    def has_staged(self) -> bool:
+        """True when a validated S2 action is waiting for the next tick barrier (D47-T2)."""
+        return self._staged is not None
+
     def maybe_spawn(self, tick: int, *, agent_key: str) -> asyncio.Task[None] | None:
         """Schedule reflection without blocking the caller (the tick loop never awaits this)."""
-        if self._running:
+        if self._running or self._staged is not None:
             self.skipped += 1
             return None
         if not self.should_run(tick):
@@ -182,6 +213,12 @@ class MemorySynthesizer:
             self._running = False
 
     async def run(self, tick: int, *, agent_key: str) -> System2Proposal | None:
+        """Infer + validate an S2 proposal and stage it for the next tick barrier (D47-T2).
+
+        The async part ends here: no graph write happens in this coroutine. ``commit_staged`` is
+        called by :meth:`TickEngine.run_tick` at the next tick's barrier, before the planner and
+        the turn loop, so an S2 commit can never interleave with an S1 prepare→commit window.
+        """
         self._last_tick = tick
         self.calls += 1
 
@@ -228,15 +265,28 @@ class MemorySynthesizer:
             self._reject(1, error or "E_UNKNOWN", "proposal failed schema/policy", outcome.content)
             return None
 
-        # D38-T1/T2/T3: dispatch by proposal kind with the snapshot and reflecting agent. A
-        # refusal is typed and must happen before any turn is constructed or committed.
+        # D47-T1: the narrator cap must be counted from the assignee's stored open tasks, so the
+        # validator receives the rows read here (a read failure is a typed refusal, never a
+        # silent cap bypass).
+        open_tasks: tuple[Mapping[str, Any], ...] = ()
+        if proposal.kind == "TASK_CREATION":
+            loaded = await self._open_tasks_for_task_creation(proposal)
+            if loaded is None:
+                return None
+            open_tasks = loaded
+
+        # D38-T1/T2/T3 + D47-T1: dispatch by proposal kind with the snapshot and reflecting agent.
+        # A refusal is typed and must happen before any turn is constructed or staged.
         try:
-            actions = validated_actions_for(proposal, ctx=ctx, agent_key=agent_key)
+            actions = validated_actions_for(
+                proposal, ctx=ctx, agent_key=agent_key, open_tasks=open_tasks
+            )
         except TurnRejected as exc:
             self._reject(1, exc.code.value, f"proposal refused: {proposal.kind}", None)
             return None
 
-        # Commit through the gatekeeper using the S2 reflection action — never a direct write.
+        # D47-T2: stage the decision identity + validated actions; the commit happens at the
+        # next tick's barrier (MemorySynthesizer.commit_staged).
         decision = AgentDecision(
             decision_id=uuid4(),
             session_id=self.session_id,
@@ -246,15 +296,83 @@ class MemorySynthesizer:
             action=_reflection_action(proposal.summary),
             rationale=proposal.summary[:200] or "reflection",
         )
+        staged_proposal = proposal.model_copy(update={"status": "VALIDATED"})
+        self._staged = _StagedS2(
+            proposal=staged_proposal,
+            actions=actions,
+            decision=decision,
+            agent_key=agent_key,
+            ctx=ctx,
+        )
+        return staged_proposal
+
+    async def _open_tasks_for_task_creation(
+        self, proposal: System2Proposal
+    ) -> tuple[Mapping[str, Any], ...] | None:
+        """Read the proposed assignee's open tasks for the narrator cap (D47-T1)."""
+        raw_assignee = proposal.payload.get("assignee")
+        if not isinstance(raw_assignee, str) or not raw_assignee:
+            # Let the typed payload validator decide missing vs type; no read is needed.
+            return ()
+        assignee = _strip_agent_handle(raw_assignee)
+        reader = getattr(self.repository, "open_tasks", None)
+        if not callable(reader):
+            self._reject(1, "E_COMMIT_REJECTED", "open_tasks unavailable", None)
+            return None
         try:
-            # D34-T3 policy: the S2 task takes its own fresh snapshot above and commits with
-            # ``strict_graph_version=False`` so a legitimate S2 write still lands after the tick
-            # sealed and the graph advanced; per-node optimistic ``expected_versions`` guards are
-            # untouched. System 2 uses its own turn namespace and lease owner (D34-T1).
+            rows = await reader(assignee, statuses=("open", "in_progress", "blocked"), limit=200)
+        except TypeError:
+            try:
+                rows = await reader(assignee)
+            except Exception as exc:
+                self._reject(1, "E_COMMIT_REJECTED", f"open_tasks: {exc!r}", None)
+                return None
+        except Exception as exc:
+            self._reject(1, "E_COMMIT_REJECTED", f"open_tasks: {exc!r}", None)
+            return None
+        if rows is None:
+            return ()
+        return tuple(row for row in rows if isinstance(row, Mapping))
+
+    async def commit_staged(self) -> System2Proposal | None:
+        """Commit the staged S2 action at the tick barrier (D47-T2, D15 option 1).
+
+        Called by ``TickEngine.run_tick`` first, before the day planner and the turn loop, with
+        ``strict_graph_version=False`` (a later commit in the tick shares the snapshot version)
+        and the unchanged ``s2`` namespace / ``s2-worker`` lease owner. An absent stage is a
+        counted barrier skip. A refusal/failure is recorded and never aborts the tick.
+        """
+        staged = self._staged
+        if staged is None:
+            self.barrier_skipped += 1
+            return None
+        self._staged = None
+
+        # Refresh the snapshot at the barrier so per-node optimistic guards use the current
+        # versions; the validation snapshot stays authoritative for the already-validated action.
+        ctx = staged.ctx
+        try:
+            fresh = await self.repository.ego_subgraph(
+                staged.agent_key,
+                staged.decision.tick_id,
+                depth=2,
+                allowed_visibility=("PUBLIC",),
+                group_keys=(),
+            )
+            if fresh is not None:
+                ctx = fresh
+        except Exception:
+            ctx = staged.ctx
+
+        proposal = staged.proposal
+        try:
+            # D34-T3 policy: per-node ``expected_versions`` guards remain untouched; the
+            # graph-version guard is non-strict because this is the tick's first commit and may
+            # follow the snapshot tick. System 2 uses its own turn namespace and lease owner.
             result = await self.gatekeeper.commit_turn(
                 ctx,
-                decision,
-                actions=actions,
+                staged.decision,
+                actions=staged.actions,
                 strict_graph_version=False,
                 turn_namespace=S2_TURN_NAMESPACE,
                 lease_owner=S2_LEASE_OWNER,
@@ -276,7 +394,6 @@ class MemorySynthesizer:
             self.commit_outcomes.append(write_outcome)
             self.last_outcome = write_outcome
 
-        proposal = proposal.model_copy(update={"status": "VALIDATED"})
         self.committed.append(proposal)
         # Observability for the accepted proposal (X2-T5.1): identifier + kind + a redacted,
         # bounded summary. Never the raw payload, prompt, headers or keys.
@@ -345,6 +462,11 @@ def _reflection_action(summary: str) -> Any:
     return WaitAction(type="WAIT", duration_ticks=1, rationale=(summary or "reflection")[:600])
 
 
+def _strip_agent_handle(raw: str) -> str:
+    """Accept the context's ``a:<key>`` handle or the bare ``<key>`` and return the node key."""
+    return raw[2:] if raw.startswith("a:") and len(raw) > 2 else raw
+
+
 def _delta_from_payload(payload: dict[str, Any], field: str) -> float:
     """Validate one relationship delta: finite number in ``[-1, 1]``, never a bool."""
     raw = payload.get(field)
@@ -385,10 +507,73 @@ def _reason_from_payload(payload: dict[str, Any]) -> str:
     return raw
 
 
+def _task_creation_params(
+    proposal: System2Proposal,
+    *,
+    ctx: GraphContext | None,
+    open_tasks: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Validate a ``TASK_CREATION`` payload (D47-T1, N1) and build the create_task params.
+
+    Contract: ``{"title": str <= 80, "assignee": agent_key, "priority": int 0..10,
+    "due_tick": int}`` with ``tick < due_tick <= tick + TICKS_PER_DAY``; the assignee must be an
+    Agent in the S2 snapshot and the assignee may have at most ``NARRATOR_MAX_OPEN`` open
+    narrator-authored tasks. ``created_by`` is always ``"narrator"`` and the key is
+    ``narrator:<tick>:<assignee>``.
+    """
+    payload: dict[str, Any] = proposal.payload
+    for field in ("title", "assignee", "priority", "due_tick"):
+        if field not in payload or payload[field] is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+
+    title = payload["title"]
+    if not isinstance(title, str) or not title.strip() or len(title) > 80:
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+    raw_assignee = payload["assignee"]
+    if not isinstance(raw_assignee, str) or not raw_assignee:
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+    assignee = _strip_agent_handle(raw_assignee)
+
+    priority = payload["priority"]
+    if isinstance(priority, bool) or not isinstance(priority, int):
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+    if priority < 0 or priority > 10:
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+    due_tick = payload["due_tick"]
+    if isinstance(due_tick, bool) or not isinstance(due_tick, int):
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+    tick = ctx.tick if ctx is not None else proposal.produced_at_tick
+    if due_tick <= tick or due_tick > tick + TICKS_PER_DAY:
+        raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+    if ctx is None or assignee not in {node.key for node in ctx.nodes if node.label == "Agent"}:
+        raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
+
+    open_narrator = sum(1 for row in open_tasks if is_open_narrator_task(row))
+    if open_narrator >= NARRATOR_MAX_OPEN:
+        raise TurnRejected(ErrorCode.E_TASK_CAP_EXCEEDED)
+
+    return {
+        "task_key": f"narrator:{tick}:{assignee}",
+        "assignee": assignee,
+        "title": title,
+        "priority": priority,
+        "due_tick": due_tick,
+        "created_by": NARRATOR_CREATED_BY,
+        "source": "system",
+    }
+
+
 def validated_actions_for(
-    proposal: System2Proposal, *, ctx: GraphContext | None, agent_key: str
+    proposal: System2Proposal,
+    *,
+    ctx: GraphContext | None,
+    agent_key: str,
+    open_tasks: Sequence[Mapping[str, Any]] = (),
 ) -> tuple[ValidatedAction, ...]:
-    """Dispatch an S2 proposal by kind with no silent collapse (D38-T1/T2/T3)."""
+    """Dispatch an S2 proposal by kind with no silent collapse (D38-T1/T2/T3, D47-T1)."""
     if proposal.scope != "AGENT":
         # No world snapshot exists: a WORLD proposal is refused typed, never treated as AGENT.
         raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
@@ -399,8 +584,16 @@ def validated_actions_for(
         return (ValidatedAction(kind="reflect", params={"summary": proposal.summary[:400]}),)
     if proposal.kind == "TRUTH_FACT":
         raise TurnRejected(ErrorCode.E_TRUTH_FACT_FORBIDDEN)
-    if proposal.kind in {"TASK_CREATION", "GLOBAL_EVENT"}:
+    if proposal.kind == "GLOBAL_EVENT":
+        # D47 N6: GLOBAL_EVENT stays refused typed; the contract hint no longer advertises it.
         raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
+    if proposal.kind == "TASK_CREATION":
+        return (
+            ValidatedAction(
+                kind="create_task",
+                params=_task_creation_params(proposal, ctx=ctx, open_tasks=open_tasks),
+            ),
+        )
     if proposal.kind == "RELATIONSHIP_DELTA":
         payload: dict[str, Any] = proposal.payload
         target_key = _target_from_payload(payload, ctx=ctx, agent_key=agent_key)
