@@ -447,6 +447,69 @@ are linked from README; CI fails on new dead code / unused deps / CVEs above bas
 across the whole package, on complexity/coverage regressions; the release/changelog convention lands
 only after D54/D55/D62.
 
+
+### Provider-run efficiency track (external review 2026-12-21, architect + surveyor triaged) — folded into D50 riders / D56 / D61
+
+**Provenance.** The external agent replaced `POST_ROADMAP_QUEUE.md` again (untracked) with a
+**V1–V6 provider-run-efficiency** proposal for the three authorized roadmaps. The architect verified
+the claims and dispatched the read-only `src-surveyor` for an independent rating. **PARKED — nothing
+authorized.** Verdict: adopt three (V1 corrected, V3, V5), split one (V6), defer/reduce two (V2, V4);
+no new gate ID. **Nothing is added to D49 mid-gate** (the rider rule: a rider is named before a gate
+opens; D49's E11-style amendment was a correctness fix, not an evidence-policy change).
+
+**Where each item lands (rider rule: named in the contract before the gate opens):**
+- **D50 riders (D50 opens right after cleanup-D49):** **V1 corrected** — a standalone prompt-diff
+  classifier tool (`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON
+  schema, **S2 prompt + `System2Proposal` schema**, repair texts, fixture hash, context budget,
+  tick/mode, deterministic mock-run contexts) emitting manifests; a pair is mandatory iff a hash
+  changed; **V4 scoped** — bounded matrix workers (2–4) with separate Neo4j databases, 429/5xx
+  backoff, deterministic sorted assembly, failed arms recorded not dropped; **V5** — declared
+  measurement budget (arms, seeds 3–5 per D17, ticks, agents, concurrency, retry budget, stop rule;
+  incomplete arm recorded with reason); **V6** — eligibility rule text (pair mandatory if a manifest
+  hash moved, or the feature has no prior recorded activation, or it is a measurement gate, or digest/
+  dispatch semantics changed; otherwise mock re-stamp with the manifest pair as justification).
+- **D56 rider:** **V2 optionally, reduced** — arm reuse by content identity, only if the scale
+  matrix needs it; key = **resolved model name** (`model_resolved.name`; `.id` is the alias) +
+  source-tree hash + fixture hash + prompt manifest + seed/ticks + harness blob hash (`dirty`
+  excludes `benchmarks/**`); "no reuse across a different resolved id" is D17's rule, not a blanket
+  "no cross-window".
+- **D61:** already carries the **activation-count evidence policy** (V6's reporting half) — keep;
+  the machine skip rule lands with V1, not before.
+- **Architect practice, immediately (no gate):** **V3** — pre-run the base arm from the recorded
+  branch-base commit on the host while the implementer works; record base commit + manifest in the
+  gate evidence; fall back to a serial pair and record why if the base drifts. Put in `WORKFLOW.md`
+  at the next housekeeping.
+
+**Verified / corrected facts (2026-12-21, `main` @ `51eab93`):**
+- Pairs exist for D16, D20, D21, D41, D43–D48 (plus `final`/`s2-*`); **no pair** for D34, D35, D38,
+  D39; D37 had **no gate arm** but a post-roadmap single-arm run (`B_d37`, `81bc09e`, untracked
+  summary). Pair wall sums: d41–d45 10–13 min; d46 34.8, d47 29.2, d48 34.2 min; gate spans
+  50–158 min (D48 158 min) — arm wall is ~20–40 % of gate wall; the proposal's "~4–8 h saved" is
+  unsupported and dropped.
+- `ab_external.py` flags `--arm --ticks(80) --seed(42) --s2 --capture-rejections --context-tokens
+  --pause --out --force --assemble --restamp`; **no `--database`**; summary has **no** `hardware`,
+  harness version, fixture hash or config object; `dirty` excludes `benchmarks/**`; `model_resolved.id`
+  is the alias (`.name` is the resolved model); `prompt_hash` is per-turn context-text SHA-256
+  (`context_builder.py:76-86`) and **is inside `deterministic_digest()`** — do not add manifest or
+  activation fields to reports (it would move the digest); the classifier is a standalone tool.
+- `make audit` checks stamps only on `benchmarks/results/summary.csv` + `ablations/summary.csv`
+  (`tools/audit_repo.py:352,388`) — it does **not** verify `external/**` stamps; `.gitignore:43`
+  ignores `benchmarks/results/external/arms/**`.
+- **Refused premise:** "no provider egress for sandboxed roles" is not a tree policy
+  (`prepare-worktree-sandbox.py:245-269` allows the `.env` provider hosts for every role; D47 B2 was
+  proxy TLS flakiness, not a prohibition). Host-only runs stay a convention.
+- Concurrency: `tests/conftest.py` is one session-scoped `Neo4jContainer` that wipes the DB — not
+  parallel-safe; live runs need a unique `NEO4J_DATABASE` per arm (`WORKFLOW.md:604-607`).
+- D57/D62/D63 are not prompt-neutral (D57 conditional, D62 prompt/validator consistency, D63 "partly
+  — prompt text") — the eligibility rule applies to each on its own manifest, never by assumption.
+- V1's proposal list missed the S2 prompt/schema, repair texts, capability-conditional hint and
+  fixture/context budget — included above.
+
+**Refused:** "no provider egress for sandboxed roles" as a rule; V2 as written (audit does not check
+external stamps, arms dir is gitignored, whole-tree hash breaks on docs-only commits, `.id` alias,
+blanket no-cross-window contradicts D17); any change to `deterministic_digest()` inputs; any
+mid-D49 amendment of skip eligibility. **Dropped:** the proposal's time-saved estimates.
+
 ---
 
 ## Determinism contract (standing conclusion, 2026-10-23)
