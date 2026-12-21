@@ -452,9 +452,11 @@ only after D54/D55/D62.
 
 **Provenance.** The external agent replaced `POST_ROADMAP_QUEUE.md` again (untracked) with a
 **V1–V6 provider-run-efficiency** proposal for the three authorized roadmaps. The architect verified
-the claims and dispatched the read-only `src-surveyor` for an independent rating. **PARKED — nothing
-authorized.** Verdict: adopt V1 corrected, V3, V4 scoped, V5, V6 (split); defer/reduce V2 — and, by the
-owner decision below, promote them as **gate D70** (superseding the earlier "fold into D50" plan). **Nothing is added to D49 mid-gate** (the rider rule: a rider is named before a gate
+the claims and dispatched the read-only `src-surveyor` for an independent rating. Verdict: adopt V1
+corrected, V3, V4 scoped, V5, V6 (split); defer/reduce V2 — and, by the owner decision below,
+promote them as **gate D70** (superseding the earlier "fold into D50" plan). **Promoted as D70 on
+2026-12-21** (owner pass) — the V1/V4/V5/V6/V3 scope + riders R-a/R-b are the active contract in
+`TASKS.md`. **Nothing is added to D49 mid-gate** (the rider rule: a rider is named before a gate
 opens; D49's E11-style amendment was a correctness fix, not an evidence-policy change).
 
 **Owner decision 2026-12-21 (speed-up): the provider-run efficiency work is promoted as its own
@@ -463,7 +465,7 @@ the evidence rules speed up D50 itself and every prompt-affecting gate after it 
 original "fold into D50/D56" placement below is superseded for V1/V4/V5/V6; D50 simply consumes the
 D70 tooling.
 
-**D70 brief (to be written into `TASKS.md` when the owner lifts the hold before D70):** `D70 —
+**D70 brief (written into `TASKS.md` 2026-12-21 when the owner's pass lifted the hold):** `D70 —
 provider-run efficiency harness` (small **behaviour rider R-a** included; `ImplementerWrite:
 benchmarks/harness, benchmarks/results, tools/, docs/engineering,
 src/socius_engine/orchestrator/{turn,gatekeeper}.py, tests/`; prompt-affecting? **no** — no

@@ -4,9 +4,9 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **no active gate** — **owner hold (2026-12-21): the conductor pauses after cleanup-D49, before D70**; the autonomy roadmap continues D70 → D50 → D51 → D52. Autonomy roadmap so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) is the active gate; the autonomy roadmap continues D70 → D50 → D51 → D52. Autonomy roadmap so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
-**Owner hold (2026-12-21):** after **cleanup-D49** the conductor **pauses** (owner request: "After cleanup lets pause for a second"). **D70 — provider-run efficiency** (promoted by the owner decision 2026-12-21, queued next after cleanup-D49 and before D50) and everything after it — **D50–D52**, the **integration roadmap** (D53–D60), the **post-roadmap + maintainability queue** (D61–D64/D68/D69/D67) — are **not authorized** until the owner gives an explicit pass. The standing delegation below does not override this hold; no worktree, contract or push for D70+ happens before the pass. **Recorded while held (owner decision 2026-12-21, under the standing delegation, nothing started):** the D70 brief in `BACKLOG.md` now carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual), and the degradation placement names D50 (ceiling + multi-seed protocol), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
+**Owner hold (2026-12-21): LIFTED 2026-12-21** — the owner gave the pass ("Alright, so I am going to sleep and you may start doing your job"); the standing delegation below resumes for **D70 → D50 → D51 → D52 → D53–D60 → D61–D64/D68/D69/D67** (plus each cleanup). Recorded while held (owner decision 2026-12-21, under the standing delegation): the D70 brief carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual); the degradation placement names D50 (ceiling on reducible reasons + multi-seed protocol — **no 10 % per-run threshold**: owner dropped that number 2026-12-21), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -71,20 +71,177 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: cleanup-D49 (merged)
-Worktree: none — merged at `7cd1801` and removed
-Branch: chore/d49
+Gate: D70
+Worktree: .worktrees/d70-provider-run-efficiency
+Branch: feature/d70-provider-run-efficiency
 Contract root: main (this file and BACKLOG.md)
-Evidence root: main (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md; the chore worktree was removed after merge)
-Lifecycle: merged
-ImplementerWrite: —
-Merge commit: 7cd1801
-Closed: 2026-12-21 — cleanup-D49 accepted and merged; no active gate; owner hold before D70
-Baseline: main `7cd1801` (D49 `93a2338` + cleanup-D49 `7cd1801` merged; D70 provider-run efficiency is the next queued gate per the owner decision 2026-12-21 — NOT authorized until the owner's pass; integration roadmap D53–D60, post-roadmap queue D61–D64/D68/D69/D67 and product-readiness riders recorded in `BACKLOG.md` — not authorized)
+Evidence root: .worktrees/d70-provider-run-efficiency (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: benchmarks/harness, benchmarks/results, tools/, docs/engineering, src/socius_engine/orchestrator/turn.py, src/socius_engine/orchestrator/gatekeeper.py, src/socius_engine/domain/decision.py, tests/
+Baseline: main `161de51` (D49 `93a2338` + cleanup-D49 `7cd1801` merged; cleanup-D48 `5115742` merged; owner pass 2026-12-21 lifted the hold; D70 is the next gate per owner decision 2026-12-21; integration roadmap D53–D60, post-roadmap queue D61–D64/D68/D69/D67 and product-readiness riders recorded in `BACKLOG.md` — not authorized)
 
 ---
 
 ---
+
+---
+
+# D70 (active) — Provider-run efficiency harness (V1/V4/V5/V6 + V3 procedure + riders R-a/R-b)
+
+**Owner decision (2026-12-21):** the provider-run efficiency track (external review, architect +
+surveyor triaged, `BACKLOG.md` § "Provider-run efficiency track") is promoted as its own gate —
+**D70** — immediately after cleanup-D49 and **before D50**, so the prompt-diff classifier, the
+bounded matrix workers and the evidence rules speed up D50 and every prompt-affecting gate after
+it. **Decisions (architect):**
+
+- **V1 — standalone prompt-diff classifier + manifest + eligibility helper.** A deterministic tool
+  under `tools/` (no network, no repo mutation) that fingerprints the prompt-affecting surface into
+  a manifest: `system_prompt_sha256` (S1 `SYSTEM_PROMPT`, `turn.py:181-194`),
+  capability-conditional `_structured_hint` (`turn.py:740-783`), the action JSON schema
+  (`AgentDecision.model_json_schema(mode="validation")`), the S2 `S2_SYSTEM_PROMPT` +
+  `_contract_hint` (`synthesizer.py:44,239`) and its proposal schema, the repair texts
+  (`turn.py:443-454,1049-1059`), the fixture hash (`world/demo_v1.json`), the context/decision
+  budgets (`max_context_tokens=1200`, `max_decision_tokens=1600`) and `tick`/mode (`--s2`).
+  Deterministic mock-run contexts (scripted model, no provider) produce the manifest. An
+  **eligibility helper** turns two manifests into the recorded verdict: a pair is mandatory iff a
+  manifest hash moved, or the feature has no prior recorded activation, or it is a measurement
+  gate, or digest/dispatch semantics changed (otherwise mock re-stamp with the manifest pair as
+  justification).
+- **V4 — bounded matrix workers in `benchmarks/harness/ab_external.py`.** `--workers` 2–4 (default
+  serial), each arm on its own `NEO4J_DATABASE` (the harness has no `--database` flag today;
+  derive a per-arm database name), 429/5xx backoff, deterministic sorted assembly of the
+  `--assemble` output regardless of completion order, failed/incomplete arms recorded with a
+  reason (never silently dropped); the serial path output is unchanged.
+- **V5 — budgets and stop-rule fields in the summaries.** `summary.json` gains machine-readable
+  fields: call/attempt counts, token usage **where the provider reports it** (no fabricated
+  estimates), wall-clock, an `incomplete` flag with reason, and the **degraded rate + per-reason
+  breakdown** (`degraded/turns`, `degraded_reasons`, `conflict_retry` when R-a is present). Report
+  only — the harness does not fail an individual run on a rate; the budgets themselves are declared
+  by the D50/D56 contracts. Existing summary keys keep their names and meaning.
+- **V6 — eligibility rule text + V3 procedure in `WORKFLOW.md`.** Add the eligibility rule (above)
+  and the gate evidence-format entry (manifest pair + activation counts; a zero activation count is
+  a negative result); **V3** — the architect pre-runs the base arm from the branch-base commit on
+  the host during implementer work and records base commit + manifest in the gate evidence, falling
+  back to a serial pair with the reason recorded if the base drifts.
+- **R-a — in-turn regenerate on `REGENERATE`-class commit `Conflict` (owner decision 2026-12-21,
+  degradation).** Today a `TurnRejected` from `commit_turn` returns immediately
+  (`turn.py:1114-1124`), even though `E_STALE_SNAPSHOT` carries `ConflictPolicy.REGENERATE`. On a
+  `REGENERATE`-class refusal: re-prepare the turn from a **fresh snapshot** (re-read context /
+  routes / versions), append the refusal detail as the repair note, and allow **one** retry within
+  the same turn; no commit happened, so the turn key/idempotency must stay safe (pinned by test).
+  Count `conflict_retry` separately (digest-excluded, like `system2_*`/`arrival_errors`); keep
+  `TickReport.deterministic_digest()` unchanged for a no-conflict tick. **`E_TASK_REQUIREMENT_UNMET`
+  is `REJECT` policy and is NOT retried** — its prevention is D51/D52.
+- **R-b — rejection detail.** The rejection record names the guard that fired (global `G3`
+  graph-version equality vs per-node CAS), the node key and `expected`/`actual` — `Conflict`
+  already carries them (`domain/errors.py:113-141`) and `turn.py:1116` throws them away. Diagnostic
+  only, digest-neutral.
+- **No prompt/schema change.** R-a/R-b are orchestrator behaviour, not prompt/schema text: the V1
+  manifest must show **no prompt/schema hash moved**. Because the gate is behaviour-affecting,
+  recorded-pair evidence applies: **one provider pair** (base = branch base `161de51`, treatment =
+  the implementation commit, 80 ticks, seed 42, `deepseek-flash`, `--s2 --capture-rejections`,
+  `dirty=false`, `reset_verified=true`) reporting `E_STALE_SNAPSHOT`/degraded before→after; mock
+  summaries re-stamped only if the manifest/scripted behaviour actually changed.
+
+## Where this gate starts (read from the tree 2026-12-21, `main` @ `161de51`)
+
+- `tools/` has `audit_repo.py`, `pages_to_docx.py`, `watch_trace.py` — the V1 classifier is a new
+  standalone tool there; harness tests live at the repo root (`tests/test_ab_external.py`,
+  `tests/test_ab_metrics.py`, `tests/test_d37_bench.py`).
+- `ab_external.py` flags: `--arm --ticks(80) --seed(42) --s2 --capture-rejections --context-tokens
+  --pause --out --force --assemble --restamp`; **no `--database`**, no `--workers`; the summary has
+  no hardware / harness version / fixture hash / config / token fields; `dirty` excludes
+  `benchmarks/**`; `model_resolved.id` is the alias and `.name` is the resolved model.
+- `prompt_hash` is the per-turn context-text SHA-256 (`context_builder.py:76-86`) and is **inside
+  `deterministic_digest()`** — do not add manifest or activation fields to
+  `AgentTurnReport`/`TickReport`; a `conflict_retry` counter must be digest-excluded like
+  `system2_*`/`arrival_errors`.
+- `Conflict` carries `policy`, `expected`, `actual`, `holder` (`domain/errors.py:113-141`);
+  `gatekeeper.commit_turn` maps `Conflict` → `TurnRejected` (`gatekeeper.py:396-413`);
+  `E_STALE_SNAPSHOT` is `REGENERATE` (the `Conflict` default); `E_TASK_REQUIREMENT_UNMET` is raised
+  with `ConflictPolicy.REJECT` (`writer.py`, D48-E5).
+- `make audit` checks stamps only on `benchmarks/results/summary.csv` + `ablations/summary.csv`
+  (`tools/audit_repo.py:352,388`) — it does not verify `external/**` stamps; `.gitignore:42-44`
+  ignores raw traces under `benchmarks/results/external/*/*`.
+
+## D70-T1. V1 classifier, manifest and eligibility helper
+
+Standalone tool + manifest schema; deterministic mock-run manifest; eligibility helper; tests: a
+prompt-string change moves the verdict, a schema-only change moves the verdict, a neutral refactor
+does not; the manifest covers every field listed in V1; no network, no repo mutation.
+
+## D70-T2. V4 bounded matrix workers
+
+`ab_external.py` `--workers 2..4`, per-arm unique `NEO4J_DATABASE`, 429/5xx backoff, deterministic
+sorted assembly, failed/incomplete arms recorded with reason; tests: parallel mock run == serial
+assembly; backoff; incomplete arm recorded; serial path unchanged.
+
+## D70-T3. V5 summary fields
+
+`summary.json` gains call/attempt counts, token usage where available, wall-clock, `incomplete` +
+reason, `degraded/turns`, `degraded_reasons`, `conflict_retry` (R-a); existing keys keep their
+meaning; tests updated in `tests/test_ab_external.py` / `tests/test_ab_metrics.py`.
+
+## D70-T4. V6 + V3 in `WORKFLOW.md`
+
+Eligibility rule text + evidence-format entry (manifest pair, activation counts, zero = negative);
+V3 pre-run procedure; docs cross-links.
+
+## D70-T5. R-a + R-b (orchestrator)
+
+Fresh-snapshot regenerate on `REGENERATE`-class `Conflict`, one capped retry, `conflict_retry`
+counter (digest-excluded), rejection detail (guard/node/expected/actual, digest-neutral);
+`E_TASK_REQUIREMENT_UNMET` never retried. Unit tests (retry succeeds, counter, no double write,
+REJECT not retried, digest unchanged) + integration on real Neo4j (two-agent contention retried to
+commit; retry exhausted degrades once).
+
+## D70-T6. Evidence and regression
+
+Provider pair (base `161de51` vs implementation commit, 80 ticks, seed 42, `deepseek-flash`, `--s2
+--capture-rejections`, `dirty=false`, `reset_verified=true`) with the degraded before→after and the
+single-seed caveat; V1 manifest pair proving no prompt/schema change; mock re-stamp at the
+implementation commit only if the manifest/scripted behaviour changed; unit/contract/e2e +
+integration/concurrency on real Neo4j; lint/format/`mypy --strict`; `make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** V1 classifier + manifest schema +
+deterministic mock-run contexts (field list, test names); **A2** eligibility helper (manifest diff →
+verdict; tests: prompt change, schema-only change, neutral refactor); **A3** V4 matrix workers
+(workers, per-arm DB, backoff, deterministic sorted assembly, failed/incomplete recorded); **A4** V5
+summary fields (calls/tokens where available/wall-clock/incomplete + degraded rate + per-reason +
+`conflict_retry`; existing keys unchanged); **A5** R-a regenerate (fresh snapshot, one retry cap,
+`conflict_retry` counted, no double write, digest unchanged, `E_TASK_REQUIREMENT_UNMET` not retried
+— unit + integration evidence); **A6** R-b rejection detail (guard/node/expected/actual recorded,
+digest-neutral); **A7** V6/V3 docs (`WORKFLOW.md` rule + evidence format + procedure); **A8**
+evidence: prompt manifest unchanged, mock re-stamp (or why not), recorded pair with degraded
+before→after and caveat; **A9** no regression (lint/format/mypy, unit/contract/e2e,
+integration/concurrency, `make audit`); **A10** scope boundary (only `tools/`,
+`benchmarks/harness/**`, `benchmarks/results/**`, `docs/engineering/{WORKFLOW,AUDIT_ANSWERS}.md`,
+`src/socius_engine/orchestrator/{turn,gatekeeper}.py`,
+`src/socius_engine/domain/decision.py` + necessary companion edits disclosed, `tests/**`; no
+`TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no prompt/schema change; no world
+behaviour; no digest-contract change).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+**V2 arm reuse** (deferred to D56 if the scale matrix needs it); any digest-contract change; any
+prompt/schema/world-behaviour change; an `E_TASK_REQUIREMENT_UNMET` retry (D51/D52); D50 metrics or
+a degradation **threshold** (the rate is reported, not enforced — owner dropped the 10 % per-run
+idea 2026-12-21); D51/D52/D62 work; the integration roadmap (D53–D60) and the post-roadmap queue.
+
+## Definition of done
+
+A1–A10 hold; the V1 classifier + manifest + eligibility helper, V4 matrix workers, V5 summary fields
+(incl. degraded rate + per-reason + `conflict_retry`), V6/V3 in `WORKFLOW.md`, and riders R-a/R-b
+(in-turn regenerate on `REGENERATE` conflicts + rejection detail, digest-neutral, `REJECT` never
+retried) are implemented and test-pinned; the prompt manifest shows no prompt/schema change; the
+recorded pair and (if applicable) mock re-stamp are committed; `make audit` 0 fail; the auditor's
+PASS is the only thing that closes D70.
 
 ---
 
@@ -152,6 +309,7 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D48 | Round 95 | accepted; merged `5115742` — docs-only (TD-055..TD-057 candidates, line refs), benchmark-neutral | archive |
 | D49 movement realism (autonomy roadmap #6, promotes D5) | Round 96 | accepted; merged `93a2338` — `CONNECTS` routes + `travel_ticks` validation, deterministic min-tick path, `MOVE_TO` journey (`T18_move`), engine arrival pass (`T19_arrive`, `move-worker`, `arrival_errors`), in-transit isolation (C05 + activation), context exit list; provider pair turns 129→73, degraded 49→30, `MOVE_TO` 0→8 (8 arrivals, 0 in transit at tick 80) | archive |
 | cleanup-D49 | Round 97 | accepted; merged `7cd1801` — docs-only (TD-058..TD-063 candidates, line refs), benchmark-neutral | archive |
+| D70 provider-run efficiency (V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate/reason reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
