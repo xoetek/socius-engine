@@ -274,6 +274,22 @@ class GrammarValidator:
                 agent_id=agent_id,
             )
 
+        # D48-E11: a missing or empty INTERACT_WITH verb is a repairable missing-field rejection;
+        # the normaliser never invents a verb, so no silent USE effect can be performed.
+        if action_type == "INTERACT_WITH" and isinstance(action, dict):
+            verb = action.get("verb")
+            if verb is None or (isinstance(verb, str) and not verb.strip()):
+                return ValidationResult.fail(
+                    stage=ValidationStage.SCHEMA,
+                    code=ErrorCode.E_SCHEMA_MISSING_FIELD,
+                    message="action.verb is required for INTERACT_WITH",
+                    json_pointer="/action/verb",
+                    offending_value=verb,
+                    repair_hint="include verb: TAKE, GIVE, USE or DROP",
+                    attempt=attempt,
+                    agent_id=agent_id,
+                )
+
         try:
             decision = AgentDecision.model_validate(data)
         except ValidationError as exc:

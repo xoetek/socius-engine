@@ -22,7 +22,7 @@ from socius_engine.domain import (
 from socius_engine.graph.queries import READ_QUERIES, WRITE_QUERIES, read_query, write_query
 from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode, LockToken
 from socius_engine.inference import InferenceCapabilities, MockInference
-from socius_engine.orchestrator import ActionExecutor, SemanticValidator
+from socius_engine.orchestrator import ActionExecutor, GrammarValidator, SemanticValidator
 from socius_engine.orchestrator.gatekeeper import to_validated_actions
 from socius_engine.orchestrator.turn import (
     SYSTEM_PROMPT,
@@ -89,6 +89,37 @@ class _JsonObjectOnly(MockInference):
         )
 
 
+class _EmptyRepo:
+    async def open_tasks(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+        return []
+
+    async def recent_events(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+        return []
+
+
+class _StaticRetriever:
+    def __init__(self, ctx: GraphContext) -> None:
+        self.repository = _EmptyRepo()
+        self._ctx = ctx
+
+    async def retrieve(self, *_args: Any, **_kwargs: Any) -> GraphContext:
+        return self._ctx
+
+
+class _RecordingGate:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def commit_turn(self, ctx: Any, decision: Any, **_kwargs: Any) -> Any:
+        self.calls += 1
+        raise AssertionError("a missing-verb decision must never reach the commit path")
+
+
+class _StubExecutor:
+    def to_command(self, decision: Any, *, commit_tx_id: str, graph_version: int) -> Any:
+        raise AssertionError("a missing-verb decision must never dispatch")
+
+
 # -- A1: output contract and truthful hints -----------------------------------
 
 
@@ -140,6 +171,101 @@ async def test_prompt_and_hint_advertise_only_the_real_effects():
 
 
 # -- A1/A2: mapping and typed refusals ----------------------------------------
+
+
+def test_missing_or_empty_verb_is_never_invented_and_rejected_as_missing_field():
+    # D48-E11: the legacy flat shape (no verb) must not be coerced to "USE".
+    flat = {
+        "schema_version": "1.0",
+        "decision_id": "00000000-0000-4000-8000-000000000001",
+        "session_id": "s",
+        "tick_id": 0,
+        "agent_id": "kael",
+        "context_id": str(CONTEXT_ID),
+        "type": "INTERACT",
+        "action": "INTERACT",
+        "target": "i:i_noz",
+        "rationale": "działam",
+    }
+    coerced = TurnRunner._coerce_action_shape(flat)
+    assert coerced["action"]["type"] == "INTERACT_WITH"
+    assert "verb" not in coerced["action"]
+
+    def envelope(action: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "schema_version": "1.0",
+            "decision_id": "00000000-0000-4000-8000-000000000001",
+            "session_id": "s",
+            "tick_id": 0,
+            "agent_id": "kael",
+            "context_id": str(CONTEXT_ID),
+            "action": action,
+            "rationale": "działam",
+        }
+
+    typed_missing = envelope(
+        {"type": "INTERACT_WITH", "target_object_id": "i:i_noz", "rationale": "działam"}
+    )
+    typed_empty = envelope(
+        {
+            "type": "INTERACT_WITH",
+            "target_object_id": "i:i_noz",
+            "verb": "",
+            "rationale": "działam",
+        }
+    )
+    grammar = GrammarValidator()
+    for payload in (
+        envelope(coerced["action"]),
+        typed_missing,
+        typed_empty,
+    ):
+        result = grammar.validate(
+            json.dumps(payload, ensure_ascii=False),
+            context_id=CONTEXT_ID,
+            agent_id="kael",
+        )
+        assert result.ok is False
+        assert result.report is not None
+        assert result.report.code is ErrorCode.E_SCHEMA_MISSING_FIELD
+        assert result.report.json_pointer == "/action/verb"
+        assert result.report.retryable is True
+
+
+async def test_missing_verb_payload_degrades_without_performing_use():
+    flat = json.dumps(
+        {
+            "schema_version": "1.0",
+            "decision_id": "00000000-0000-4000-8000-000000000001",
+            "session_id": "s",
+            "tick_id": 0,
+            "agent_id": "kael",
+            "context_id": str(CONTEXT_ID),
+            "type": "INTERACT",
+            "action": "INTERACT",
+            "target": "i:i_noz",
+            "rationale": "działam",
+        },
+        ensure_ascii=False,
+    )
+    gate = _RecordingGate()
+    runner = TurnRunner(
+        retriever=_StaticRetriever(_ctx()),  # type: ignore[arg-type]
+        inference=MockInference([flat, flat, flat]),
+        gatekeeper=gate,  # type: ignore[arg-type]
+        executor=_StubExecutor(),  # type: ignore[arg-type]
+        session_id="s",
+    )
+    result = await runner.run("kael", 0)
+    assert result.report.degraded is True
+    assert result.decision is None
+    assert gate.calls == 0
+    assert [a.error_code for a in result.report.rejected_attempts] == [
+        ErrorCode.E_SCHEMA_MISSING_FIELD.value,
+        ErrorCode.E_SCHEMA_MISSING_FIELD.value,
+        ErrorCode.E_SCHEMA_MISSING_FIELD.value,
+    ]
+    assert all("/action/verb" in a.error_detail for a in result.report.rejected_attempts)
 
 
 def test_use_drop_pay_gold_map_to_expected_write_actions():

@@ -134,6 +134,25 @@ async def _move_agent(driver: Any, agent: str, location: str, tick: int) -> None
 
 async def test_drop_places_item_closes_owns_writes_trade_event_and_is_witness_visible(seeded):
     gv_before = await _graph_version(seeded)
+    # A stale Item version is still E_STALE_SNAPSHOT (the version guard runs before the write) and
+    # the failed transaction leaves ownership unchanged.
+    stale_drop = ValidatedTurn(
+        turn_id="d48:drop:stale",
+        session_id=SESSION,
+        tick=0,
+        agent_key="barris",
+        graph_version=gv_before,
+        expected_versions={"Item:i_noz": 999},
+        actions=(
+            ValidatedAction(kind="drop_item", params={"item_key": "i_noz", "summary": "stale"}),
+        ),
+    )
+    with pytest.raises(Conflict) as stale_exc:
+        await Writer(seeded).commit_turn(stale_drop)
+    assert stale_exc.value.code is ErrorCode.E_STALE_SNAPSHOT
+    assert await _scalar(seeded, "MATCH (i:Item {key:'i_noz'}) RETURN i.owner_key") == "barris"
+    assert await _graph_version(seeded) == gv_before
+
     result = await _runner(seeded, [_interact("barris", "DROP", "i:i_noz")]).run("barris", 0)
     assert result.report.degraded is False, result.report.errors
     assert result.report.action_type == "INTERACT_WITH"

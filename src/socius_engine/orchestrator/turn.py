@@ -685,7 +685,11 @@ class TurnRunner:
             coerced["target_object_id"] = (
                 target or payload.get("object") or payload.get("object_id")
             )
-            coerced["verb"] = str(payload.get("verb") or "USE").upper()
+            # D48-E11: never invent a verb. A missing/empty verb stays missing so the grammar
+            # validator rejects it as E_SCHEMA_MISSING_FIELD instead of silently performing USE.
+            raw_verb = payload.get("verb")
+            if raw_verb is not None and not (isinstance(raw_verb, str) and not raw_verb.strip()):
+                coerced["verb"] = str(raw_verb).strip().upper()
         elif kind in {"BEGIN_TASK", "COMPLETE_TASK"}:
             coerced["task_id"] = target or payload.get("task_id")
             if kind == "COMPLETE_TASK":
