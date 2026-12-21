@@ -1,0 +1,1175 @@
+{
+ "arm": "B_d48",
+ "commit": "e43bca08d4148883cbd399ba2db79907a0c8d8e7",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d48 --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-d48",
+ "timestamp": "2026-12-21T20:25:36.471466+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [],
+  "rejected": [
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED"
+  ],
+  "rejection_reasons": {
+   "E_EVIDENCE_UNRESOLVED": 7,
+   "E_REF_UNKNOWN_AGENT": 1
+  },
+  "last_rejection": {
+   "attempt": 1,
+   "error_code": "E_EVIDENCE_UNRESOLVED",
+   "error_detail": "evidence keys are not in the snapshot",
+   "payload_sha256": "6bc0bd0a4cac08094aa11f7edcb954d728eab8004dc121737a17ecef1dbeaab4",
+   "payload_bytes": 2128,
+   "payload_excerpt": "{\"schema_version\": \"1.0\", \"proposal_id\": \"c1a0f4d2-8b6e-4a71-9a3d-5f0e2b7c9d14\", \"session_id\": \"SIM\", \"produced_at_tick\": 70, \"model_id\": \"narrator-system2\", \"kind\": \"REFLECTION\", \"scope\": \"AGENT\", \"agent_id\": \"a:kael\", \"confidence\": 0.72, \"summary\": \"Kael — szynkarz z cechą podejrzliwości i poczuciem celu na poziomie 0.28 — stoi w wieczornej karczmie wobec słowa, które okazało się puste: Barris przyznał wprost, że nie zdążył przed due_tick 59, zadanie przepadło, a siedemnaście grzywien nie leży na stole. To nie jest już spór o drogę do straganu Marty ani o ciemność za progiem — to spór o wagę danego słowa, a Kael mierzy słowa wagą. Wewnętrznie rozważa, że ugoda zbudowana przy świadkach i odhaczona część długu (trzy grzywny przyjęte do ręki, mieszek oddany przy ludziach) nie zamyka rachunku; pozostaje niespłacona reszta i zawiedziony obowiązek, który wisi nad nim jak zamknięcie karczmy. Podejrzliwość podpowiada mu, że niespłacony dług będzie musiał zostać nazwany inaczej niż słowem, a lojalność wobec własnego porządku — że karczma pamięta, kto ile winien. Refleksja dotyczy wyłącznie ciężaru i znaczenia tej sytuacji dla Kaela, nie rozstrzyga, co zrobi ani co powie.\", \"evidence_keys\": [\"f_seed_debt\", \"t_seed_debt\", \"e_ab:B_d48:15:barris:pay:kael:3\", \"e_ab:B_d48:24:kael:speak:0\", \"e_ab:B_d48:23:barris:speak:0\", \"l:karczma\", \"a:barris\"], \"status\": \"PROPOSED\", \"payload\": {\"reflection_type\": \"unresolved_obligation\", \"focus\": \"niespłacona reszta długu Barrisa wobec Kaela po niepowodzeniu zadania o due_tick 59\", \"emotional_register\": \"zawiedziona stanowczość; ciężar słowa i rachunku przy świadkach\", \"salient_facts\": [\"Barris przyznał, że nie zdążył przed due_tick 59 i zadanie przepadło\", \"siedemnaście grzywien nie leży na stole\", \"trzy grzywny zostały wcześniej przyjęte do ręki przy świadkach\", \"mieszek z dwudziestoma grzywnami był przekazany i oddany przy ludziach\"], \"trait_resonance\": [\"lojalny\", \"podejrzliwy\"], \"purpose_delta_hint\": \"spadek poczucia celu wobec niedomkniętego rachunku\", \"non_directive\": true}}",
+   "truncated": true,
+   "payload_source": "raw",
+   "finish_reason": null
+  }
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 1101.01,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 90,
+  "turn_count": 90,
+  "degraded": 24,
+  "attempts": 141,
+  "repairs": 37,
+  "repair_rate": 0.4111,
+  "repair_rate_all_turns": 0.4111,
+  "multi_attempt_turns": 37,
+  "multi_attempt_rate": 0.4111,
+  "multi_attempt_rate_all_turns": 0.4111,
+  "unclassified_multi_attempt_turns": 3,
+  "schema_repairs": 25,
+  "schema_repair_rate": 0.2778,
+  "schema_repair_rate_all_turns": 0.2778,
+  "turns_without_transport": 90,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 2,
+  "dropped_key_histogram": {
+   "dialogue_note": 2
+  },
+  "hoisted_keys": 37,
+  "hoisted_key_histogram": {
+   "action.dialogue": 4,
+   "action.rationale": 13,
+   "dialogue": 16,
+   "rationale": 4
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 3,
+  "truncated": 17,
+  "repair_outcomes": {
+   "E_GOLD_INSUFFICIENT": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 8,
+    "recovered_on_attempt_2": 6,
+    "degraded": 1
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 6,
+    "recovered_on_attempt_2": 3,
+    "degraded": 9
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 5
+   },
+   "E_TASK_REQUIREMENT_UNMET": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 10
+   },
+   "E_TRUNCATED": {
+    "recovered": 11,
+    "recovered_on_attempt_2": 9,
+    "degraded": 6
+   }
+  },
+  "finish_reason": {
+   "stop": 90
+  },
+  "errors": {
+   "E_GOLD_INSUFFICIENT": 2,
+   "E_REF_UNKNOWN_NODE": 9,
+   "E_SCHEMA_TYPE": 29,
+   "E_STALE_SNAPSHOT": 5,
+   "E_TASK_REQUIREMENT_UNMET": 10,
+   "E_TRUNCATED": 17
+  },
+  "error_details": {
+   "E_GOLD_INSUFFICIENT [/action/amount]": 2,
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 8,
+   "E_REF_UNKNOWN_NODE [/action/target_object_id]": 1,
+   "Value error, dialogue requires action SPEAK_TO": 29,
+   "gatekeeper rejected the turn": 15,
+   "provider stopped at max_tokens": 17
+  },
+  "missing_fields": {
+   "/action/amount": 2,
+   "/action/target_location_id": 8,
+   "/action/target_object_id": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_SCHEMA_TYPE": 8,
+   "E_STALE_SNAPSHOT": 5,
+   "E_TASK_REQUIREMENT_UNMET": 10
+  },
+  "turn_errors": {
+   "E_EMPTY_RESPONSE": 3,
+   "E_GOLD_INSUFFICIENT": 2,
+   "E_REF_UNKNOWN_NODE": 9,
+   "E_SCHEMA_TYPE": 29,
+   "E_STALE_SNAPSHOT": 5,
+   "E_TASK_REQUIREMENT_UNMET": 10
+  },
+  "stale_snapshot": 5,
+  "actions": {
+   "BEGIN_TASK": 9,
+   "COMPLETE_TASK": 16,
+   "INTERACT_WITH": 12,
+   "PAY_GOLD": 3,
+   "SPEAK_TO": 38,
+   "WAIT": 12
+  },
+  "completed_tasks": 16,
+  "claims_completed_tasks": 16,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 3,
+    "czy": 2,
+    "gdzie": 3,
+    "ile": 2,
+    "kto": 3,
+    "pokaż": 1,
+    "powiedz": 6
+   },
+   "questions": 20,
+   "answered_5": 15,
+   "answered_15": 18,
+   "answered_5_ratio": 0.75,
+   "answered_5_wilson_95": [
+    0.5313,
+    0.8881
+   ],
+   "answered_15_ratio": 0.9,
+   "answered_15_wilson_95": [
+    0.699,
+    0.9721
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 13,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barrisie, czas najwyższy. Należysz mi za to, coś wypił i zjadł pod moim dachem, a wieczór już się kończy. Powiedz, kiedy wyłożysz złoto — dziś czy mam czekać do"
+    },
+    {
+     "tick": 14,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "kto",
+     "dialogue": "Dobrze, Barrisie: nie robię z ciebie złodzieja, póki słowo ma u ciebie wagę. Ale powiedziałeś „przed zamknięciem” — więc przed zamknięciem wyłożysz złoto na stó"
+    },
+    {
+     "tick": 35,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "pokaż",
+     "dialogue": "Barrisie, noc zapadła i karczma się domyka — a ty stoisz przede mną z mieszkiem, jak obiecałeś. Wyłoż teraz na stół siedemnaście grzywien, co do grosza, i odhac"
+    },
+    {
+     "tick": 79,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "ile",
+     "dialogue": "Barrisie, due_tick 79 nadszedl. Na stole widzialem trzy grzywny w t=77, co do grosza — nie zadam ich drugi raz. Zostaje czternascie i te czternascie ma byc u mn"
+    },
+    {
+     "tick": 79,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "ile",
+     "dialogue": "Kaelu, liczyłeś przy mnie trzy grzywny w t=77 i nie zapieram się ich ani na grosz. Dziś przy duszy nie mam nic — karczma wypłaca po robocie, a tej nocy nie wytr"
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 79,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "ile",
+     "dialogue": "Barrisie, due_tick 79 nadszedl. Na stole widzialem trzy grzywny w t=77, co do grosza — nie zadam ich drugi raz. Zostaje czternascie i te czternascie ma byc u mn"
+    },
+    {
+     "tick": 79,
+     "asker": "barris",
+     "addressee": "kael",
+     "marker": "ile",
+     "dialogue": "Kaelu, liczyłeś przy mnie trzy grzywny w t=77 i nie zapieram się ich ani na grosz. Dziś przy duszy nie mam nic — karczma wypłaca po robocie, a tej nocy nie wytr"
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 15,
+     "n": 20,
+     "ratio": 0.75,
+     "wilson_95": [
+      0.5313,
+      0.8881
+     ]
+    },
+    "15": {
+     "count": 18,
+     "n": 20,
+     "ratio": 0.9,
+     "wilson_95": [
+      0.699,
+      0.9721
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 16,
+   "claims_n": 90,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 39,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 14,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 21,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 25,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 25,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 26,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 36,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 47,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 49,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 59,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 59,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 69,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 12,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 39,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 13,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 14,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 25,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 26,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 27,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 36,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 48,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 49,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 50,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 51,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 52,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 53,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 54,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 59,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 59,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 79,
+     "agent": "marta",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 908,
+  "events_dropped": 638,
+  "context_tokens_mean": 1002.8,
+  "context_tokens_max": 1200,
+  "truncated_turns": 54,
+  "ttft_p50_ms": 2848,
+  "ttft_p95_ms": 6546,
+  "tick_duration_ms_mean": 12280.1,
+  "tick_duration_ms_max": 78050,
+  "degeneracy": {
+   "utterances": 38,
+   "distinct_utterances": 38,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1316,
+   "six_gram_reuse": {
+    "positions": 1990,
+    "reused_positions": 274,
+    "reused_ratio": 0.1377,
+    "max_document_frequency": 5,
+    "top": "je u marty z ludzkim słowem"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 17,
+    "leakage_ratio": 0.4474,
+    "matched": {
+     "tick": 20
+    },
+    "prompt_mandated_time": {
+     "count": 17,
+     "n": 38,
+     "ratio": 0.4474,
+     "wilson_95": [
+      0.3015,
+      0.6029
+     ],
+     "matches": 20,
+     "matched": {
+      "tick": 20
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 38,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0918
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8767,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 5,
+     "n": 38,
+     "ratio": 0.1316,
+     "wilson_95": [
+      0.0575,
+      0.2733
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 274,
+     "n": 1990,
+     "ratio": 0.1377,
+     "wilson_95": [
+      0.1232,
+      0.1535
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 17,
+     "n": 38,
+     "ratio": 0.4474,
+     "wilson_95": [
+      0.3015,
+      0.6029
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 17,
+     "n": 38,
+     "ratio": 0.4474,
+     "wilson_95": [
+      0.3015,
+      0.6029
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 38,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0918
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 17,
+     "distinct_utterances": 17,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1176,
+     "six_gram_reuse": {
+      "positions": 901,
+      "reused_positions": 55,
+      "reused_ratio": 0.061,
+      "max_document_frequency": 3,
+      "top": "i wrócił nim karczma się domknie"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 7,
+      "leakage_ratio": 0.4118,
+      "matched": {
+       "tick": 7
+      },
+      "prompt_mandated_time": {
+       "count": 7,
+       "n": 17,
+       "ratio": 0.4118,
+       "wilson_95": [
+        0.2161,
+        0.6399
+       ],
+       "matches": 7,
+       "matched": {
+        "tick": 7
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8834,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 17,
+       "ratio": 0.1176,
+       "wilson_95": [
+        0.0329,
+        0.3434
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 55,
+       "n": 901,
+       "ratio": 0.061,
+       "wilson_95": [
+        0.0472,
+        0.0786
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 7,
+       "n": 17,
+       "ratio": 0.4118,
+       "wilson_95": [
+        0.2161,
+        0.6399
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 7,
+       "n": 17,
+       "ratio": 0.4118,
+       "wilson_95": [
+        0.2161,
+        0.6399
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 21,
+     "distinct_utterances": 21,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1429,
+     "six_gram_reuse": {
+      "positions": 1089,
+      "reused_positions": 196,
+      "reused_ratio": 0.18,
+      "max_document_frequency": 4,
+      "top": "marty z ludzkim słowem żebym wiedział"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 10,
+      "leakage_ratio": 0.4762,
+      "matched": {
+       "tick": 13
+      },
+      "prompt_mandated_time": {
+       "count": 10,
+       "n": 21,
+       "ratio": 0.4762,
+       "wilson_95": [
+        0.2834,
+        0.6763
+       ],
+       "matches": 13,
+       "matched": {
+        "tick": 13
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 21,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1546
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8707,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 21,
+       "ratio": 0.1429,
+       "wilson_95": [
+        0.0498,
+        0.3464
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 196,
+       "n": 1089,
+       "ratio": 0.18,
+       "wilson_95": [
+        0.1583,
+        0.2039
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 10,
+       "n": 21,
+       "ratio": 0.4762,
+       "wilson_95": [
+        0.2834,
+        0.6763
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 10,
+       "n": 21,
+       "ratio": 0.4762,
+       "wilson_95": [
+        0.2834,
+        0.6763
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 21,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1546
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 17,
+     "distinct_utterances": 17,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1176,
+     "six_gram_reuse": {
+      "positions": 901,
+      "reused_positions": 55,
+      "reused_ratio": 0.061,
+      "max_document_frequency": 3,
+      "top": "i wrócił nim karczma się domknie"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 7,
+      "leakage_ratio": 0.4118,
+      "matched": {
+       "tick": 7
+      },
+      "prompt_mandated_time": {
+       "count": 7,
+       "n": 17,
+       "ratio": 0.4118,
+       "wilson_95": [
+        0.2161,
+        0.6399
+       ],
+       "matches": 7,
+       "matched": {
+        "tick": 7
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8834,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 17,
+       "ratio": 0.1176,
+       "wilson_95": [
+        0.0329,
+        0.3434
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 55,
+       "n": 901,
+       "ratio": 0.061,
+       "wilson_95": [
+        0.0472,
+        0.0786
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 7,
+       "n": 17,
+       "ratio": 0.4118,
+       "wilson_95": [
+        0.2161,
+        0.6399
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 7,
+       "n": 17,
+       "ratio": 0.4118,
+       "wilson_95": [
+        0.2161,
+        0.6399
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 21,
+     "distinct_utterances": 21,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1429,
+     "six_gram_reuse": {
+      "positions": 1089,
+      "reused_positions": 196,
+      "reused_ratio": 0.18,
+      "max_document_frequency": 4,
+      "top": "marty z ludzkim słowem żebym wiedział"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 10,
+      "leakage_ratio": 0.4762,
+      "matched": {
+       "tick": 13
+      },
+      "prompt_mandated_time": {
+       "count": 10,
+       "n": 21,
+       "ratio": 0.4762,
+       "wilson_95": [
+        0.2834,
+        0.6763
+       ],
+       "matches": 13,
+       "matched": {
+        "tick": 13
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 21,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1546
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8707,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 21,
+       "ratio": 0.1429,
+       "wilson_95": [
+        0.0498,
+        0.3464
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 196,
+       "n": 1089,
+       "ratio": 0.18,
+       "wilson_95": [
+        0.1583,
+        0.2039
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 10,
+       "n": 21,
+       "ratio": 0.4762,
+       "wilson_95": [
+        0.2834,
+        0.6763
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 10,
+       "n": 21,
+       "ratio": 0.4762,
+       "wilson_95": [
+        0.2834,
+        0.6763
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 21,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1546
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 29,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.117
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 35,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0989
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.098,
+     0.1814
+    ],
+    "distinct_opener_ratio": [
+     0.0789,
+     0.1316
+    ],
+    "prompt_mandated_time": [
+     0.3158,
+     0.5789
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 72,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, słowa już były i wiem, co się stało przy due_tick 59. Siedemnaście grzywien nie leży na stole — więc teraz je wyjmij i połóż, co do grosza, przy świadkach. Karczma domyka się wieczorem, a mnie przed due_tick 79 czeka jeszcze rynek. Płać teraz, a odhaczę dług i pójdę swoją drogą.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, słyszę: siedemnaście grzywien, z czego trzy masz przy duszy, a czternaście chcesz odpracować w karczmie. Przyjmuję trzy teraz jako pierwszą ratę, co do grosza, i czternaście z twojej pracy — ale termin stoi twardo: do due_tick 79 ma być u mnie całe siedemnaście, ani grosza mniej. Karczma domyka się wieczorem, a mnie przed due_tick 79 czeka jeszcze rynek. Kładź te trzy i mów, jak je odpra",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, nie będę kłamał: siedemnaście grzywien nie leży na stole i w tej chwili przy duszy mam tylko trzy. Kładę ci je teraz, co do grosza, jako pierwszą ratę — resztę, czternaście, odpracuję w karczmie, gdzie pracuję, i oddam przed domknięciem, jeśli tylko dasz mi na to czas do due_tick 79. Powiedz jedno słowo: przyjmujesz trzy teraz i czternaście z mojej pracy, czy mam szukać innej drogi?",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, słowo padło i stoi: przyjmuję trzy grzywny teraz, co do grosza — więc kładź je, nie chowaj w słowach, bo zaraz liczę. Czternaście zostaje na twojej pracy w karczmie i ma być u mnie, ani grosza mniej, do due_tick 79. Mnie przed due_tick 79 czeka jeszcze rynek, więc się streszczę: ty pracuj, a ja wrócę po resztę; jeśli cię nie zastanę, zostaw u Fontanny czy u Marty z ludzkim słowem, żebym ",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, przyjąłem: trzy grzywny kładziesz teraz, co do grosza, a czternaście zostaje na twojej pracy w karczmie i ma być u mnie do due_tick 79. Liczę teraz trzy na stole, a potem idę na rynek i wracam po resztę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, słowo stoi: trzy grzywny kładziesz teraz, co do grosza, na stół — nie w dłoni, nie w słowach. Liczę je przy tobie, jedna po drugiej. Czternaście zostaje na twojej pracy w karczmie i ma być u mnie, ani grosza mniej, do due_tick 79. Jeśli cię wtedy nie zastanę, zostaw je u Marty z ludzkim słowem, żebym wiedział, czyje. Mówię raz: kładź trzy i mów, jak odpracujesz resztę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, słowo stoi jak stało: kładziesz teraz trzy grzywny na stół, co do grosza, i liczę je przy tobie, jedna po drugiej. Reszta, czternaście, ma być u mnie do due_tick 79 — ja przedtem idę na rynek i wracam; jeśli cię nie zastanę, zostaw je u Marty z ludzkim słowem, żebym wiedział, czyje. Kładź trzy, mów, jak odpracujesz resztę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris płaci 3 grzywien kael",
+   "kind": "trade"
+  },
+  {
+   "tick": 78,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, trzy grzywny policzone i przyjęte — widziałem je na stole w t=77, co do grosza, i nie żądam ich drugi raz. Zostaje czternaście, ani grosza mniej, i ma być u mnie do due_tick 79: jeśli cię w karczmie nie zastanę, zostaw je u Marty z ludzkim słowem, żebym wiedział, czyje. Ja stąd nie wychodzę, dopóki sprawa nie jest domknięta — mów, jak odpracujesz resztę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 78,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, trzy grzywny położyłem na stole przy tobie w t=77, co do grosza i je policzyłeś — teraz przy duszy nie mam ani grosza, więc nie mogę drugi raz położyć tego samego. Czternaście zostaje na mojej pracy w karczmie i będzie u ciebie do due_tick 79, ani grosza mniej. Idź na rynek spokojnie: jeśli cię nie zastanę, zostawię je u Marty z ludzkim słowem, żebym wiedział, czyje. Powiedz tylko, czy mam ",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 79,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, due_tick 79 nadszedl. Na stole widzialem trzy grzywny w t=77, co do grosza — nie zadam ich drugi raz. Zostaje czternascie i te czternascie ma byc u mnie, ani grosza mniej. Mowisz, ze przy duszy nic nie masz: to pokaz, ile masz, i kladz na stol teraz, chocby po jednej, a ja licze przy tobie. Reszta zostaje na twojej pracy w karczmie i ma byc u mnie, co do grosza. A jesli dzis nie oddasz c",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 79,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, liczyłeś przy mnie trzy grzywny w t=77 i nie zapieram się ich ani na grosz. Dziś przy duszy nie mam nic — karczma wypłaca po robocie, a tej nocy nie wytrząsnę z nikogo czternastu. Nie każ mi kłaść na stół tego, czego nie mam; każ mi je odpracować. Od rana stoję za szynkwasem: z pierwszej zapłaty idzie do ciebie czternaście, co do grosza, i po każdej robocie pokażę ci, ile doszło. Jeśli nie ",
+   "kind": "dialogue"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d48/trace.jsonl"
+}

@@ -1,0 +1,1061 @@
+{
+ "arm": "B_d48_base",
+ "commit": "b0fb8d5dc8f86cd2538e33eca2cba40e454440e4",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d48_base --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-d48-base",
+ "timestamp": "2026-12-21T20:06:59.537857+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [],
+  "rejected": [
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED"
+  ],
+  "rejection_reasons": {
+   "E_EVIDENCE_UNRESOLVED": 6,
+   "E_REF_UNKNOWN_AGENT": 2
+  },
+  "last_rejection": {
+   "attempt": 1,
+   "error_code": "E_EVIDENCE_UNRESOLVED",
+   "error_detail": "evidence keys are not in the snapshot",
+   "payload_sha256": "6364573d3a75039766959bb4cf2e32284c9c37a2c3f8942834aaba34c6dd0095",
+   "payload_bytes": 1576,
+   "payload_excerpt": "{\"schema_version\":\"1.0\",\"proposal_id\":\"7c1f3a52-9b8e-4d3a-9a41-2e6f0b7d1c94\",\"session_id\":\"sim-t70-d2\",\"produced_at_tick\":70,\"model_id\":\"narrator-s2-v1\",\"kind\":\"GLOBAL_EVENT\",\"scope\":\"WORLD\",\"agent_id\":null,\"confidence\":0.6,\"summary\":\"Kael i Barris od ~ticka 38 wymieniają wyłącznie zdania o tym, kto ma iść przodem; mimo zgodnego słowa i ustalenia o nożu na stole nikt nie przekroczył progu karczmy (t=43–70 same deklaracje gotowości). Zamiast kierować postaciami, świat podnosi stawkę czasu: na zewnątrz zmierzch przechodzi w noc, deszcz gęstnieje, a na rynku kramy zaczynają się zwijać, co jest zewnętrznym, ambientowym faktem tła. To nie rozstrzyga sporu i nie wskazuje drogi — jedynie zmienia warunki, w których decyzja o wyjściu lub pozostaniu musi w końcu zapaść.\",\"evidence_keys\":[\"ZDARZ t=70\",\"ZDARZ t=69\",\"ZDARZ t=47 swiat\",\"ZDARZ t=67 swiat\",\"f_seed_work_marta\",\"f_seed_debt\",\"l:karczma\"],\"status\":\"PROPOSED\",\"payload\":{\"event_type\":\"AMBIENT_PRESSURE\",\"title\":\"Zmierzch przechodzi w noc — kramy na rynku się zwijają\",\"location_id\":\"l:karczma\",\"text\":\"Deszcz nad karczmą gęstnieje, woda spływa rynną strumieniem. Od strony rynku niesie się głuchy stukot zamykanych okiennic i skrzypienie zwijanych płócien — kupcy zamykają kramy na noc. W karczmie ktoś dorzuca drew do komina; ogień bucha jaśniej i na chwilę rozświetla kąt z ciężkimi ławami. Za progiem ciemno i mokro, a droga na rynek jest coraz mniej widoczna.\"},\"notes\":\"Propozycja wyłącznie tła świata; nie sugeruje ruchu ani wypowiedzi żadnej postaci.\"}",
+   "truncated": false,
+   "payload_source": "raw",
+   "finish_reason": null
+  }
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 951.26,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 82,
+  "turn_count": 82,
+  "degraded": 4,
+  "attempts": 128,
+  "repairs": 37,
+  "repair_rate": 0.4512,
+  "repair_rate_all_turns": 0.4512,
+  "multi_attempt_turns": 37,
+  "multi_attempt_rate": 0.4512,
+  "multi_attempt_rate_all_turns": 0.4512,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 26,
+  "schema_repair_rate": 0.3171,
+  "schema_repair_rate_all_turns": 0.3171,
+  "turns_without_transport": 82,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {
+   "RetryableError: empty response": 1
+  },
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 11,
+  "hoisted_key_histogram": {
+   "action.rationale": 6,
+   "dialogue": 5
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 15,
+  "repair_outcomes": {
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 18,
+    "recovered_on_attempt_2": 12,
+    "degraded": 2
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 9,
+    "recovered_on_attempt_2": 3,
+    "degraded": 2
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 2
+   },
+   "E_TRUNCATED": {
+    "recovered": 13,
+    "recovered_on_attempt_2": 11,
+    "degraded": 2
+   },
+   "E_VERB_UNSUPPORTED": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "stop": 82
+  },
+  "errors": {
+   "E_REF_UNKNOWN_NODE": 20,
+   "E_SCHEMA_TYPE": 11,
+   "E_STALE_SNAPSHOT": 2,
+   "E_TRUNCATED": 15,
+   "E_VERB_UNSUPPORTED": 1
+  },
+  "error_details": {
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 19,
+   "E_REF_UNKNOWN_NODE [/action/target_object_id]": 1,
+   "E_VERB_UNSUPPORTED [/action/verb]": 1,
+   "Value error, dialogue requires action SPEAK_TO": 11,
+   "gatekeeper rejected the turn": 2,
+   "provider stopped at max_tokens": 15
+  },
+  "missing_fields": {
+   "/action/target_location_id": 19,
+   "/action/target_object_id": 1,
+   "/action/verb": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_SCHEMA_TYPE": 1,
+   "E_STALE_SNAPSHOT": 2
+  },
+  "turn_errors": {
+   "E_REF_UNKNOWN_NODE": 20,
+   "E_SCHEMA_TYPE": 11,
+   "E_STALE_SNAPSHOT": 2,
+   "E_VERB_UNSUPPORTED": 1
+  },
+  "stale_snapshot": 2,
+  "actions": {
+   "BEGIN_TASK": 9,
+   "COMPLETE_TASK": 4,
+   "INTERACT_WITH": 3,
+   "MOVE_TO": 1,
+   "SPEAK_TO": 48,
+   "WAIT": 17
+  },
+  "completed_tasks": 4,
+  "claims_completed_tasks": 4,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 3,
+    "gdzie": 2,
+    "ile": 1,
+    "kto": 3,
+    "pokaż": 1,
+    "powiedz": 2
+   },
+   "questions": 12,
+   "answered_5": 9,
+   "answered_15": 11,
+   "answered_5_ratio": 0.75,
+   "answered_5_wilson_95": [
+    0.4677,
+    0.9111
+   ],
+   "answered_15_ratio": 0.9167,
+   "answered_15_wilson_95": [
+    0.6461,
+    0.9851
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 13,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "powiedz",
+     "dialogue": "Barris, jesteśmy obaj w karczmie, więc nie będę owijał w bawełnę. Wisisz mi złoto i wiedza o tym nie znika, nawet gdy karawana przechodzi za oknem. Powiedz mi, "
+    },
+    {
+     "tick": 14,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "kto",
+     "dialogue": "Barris, słowa są tanie, a ja mam dzisiaj interes do zamknięcia. Mówisz: 3 złote teraz, reszta przed zmrokiem, najdalej za sześć ticków. Dobrze — wyciągaj te 3 z"
+    },
+    {
+     "tick": 69,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "gdzie",
+     "dialogue": "Barris, słowo stoi — ale powiem ci prosto: z karczmy znam jeno te ściany, żadnej drogi za próg nie znam i sam na rynek nie trafię. Ruszaj ty pierwszy za próg i "
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 69,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "gdzie",
+     "dialogue": "Barris, słowo stoi — ale powiem ci prosto: z karczmy znam jeno te ściany, żadnej drogi za próg nie znam i sam na rynek nie trafię. Ruszaj ty pierwszy za próg i "
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 9,
+     "n": 12,
+     "ratio": 0.75,
+     "wilson_95": [
+      0.4677,
+      0.9111
+     ]
+    },
+    "15": {
+     "count": 11,
+     "n": 12,
+     "ratio": 0.9167,
+     "wilson_95": [
+      0.6461,
+      0.9851
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 4,
+   "claims_n": 82,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 5,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 24,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 10,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 12,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 23,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 24,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 24,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 25,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 33,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 41,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 42,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 66,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 12,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 24,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 23,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 25,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 33,
+     "agent": "kael",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 861,
+  "events_dropped": 802,
+  "context_tokens_mean": 1042.6,
+  "context_tokens_max": 1200,
+  "truncated_turns": 58,
+  "ttft_p50_ms": 3208,
+  "ttft_p95_ms": 5591,
+  "tick_duration_ms_mean": 10408.1,
+  "tick_duration_ms_max": 54990,
+  "degeneracy": {
+   "utterances": 48,
+   "distinct_utterances": 48,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.4167,
+   "six_gram_reuse": {
+    "positions": 2220,
+    "reused_positions": 501,
+    "reused_ratio": 0.2257,
+    "max_document_frequency": 18,
+    "top": "na stole nikt go nie rusza"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 1,
+    "leakage_ratio": 0.0208,
+    "matched": {
+     "tick": 1
+    },
+    "prompt_mandated_time": {
+     "count": 1,
+     "n": 48,
+     "ratio": 0.0208,
+     "wilson_95": [
+      0.0037,
+      0.109
+     ],
+     "matches": 1,
+     "matched": {
+      "tick": 1
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 48,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0741
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8559,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 20,
+     "n": 48,
+     "ratio": 0.4167,
+     "wilson_95": [
+      0.2885,
+      0.5572
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 501,
+     "n": 2220,
+     "ratio": 0.2257,
+     "wilson_95": [
+      0.2088,
+      0.2435
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 1,
+     "n": 48,
+     "ratio": 0.0208,
+     "wilson_95": [
+      0.0037,
+      0.109
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 1,
+     "n": 48,
+     "ratio": 0.0208,
+     "wilson_95": [
+      0.0037,
+      0.109
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 48,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0741
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 24,
+     "distinct_utterances": 24,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5833,
+     "six_gram_reuse": {
+      "positions": 981,
+      "reused_positions": 187,
+      "reused_ratio": 0.1906,
+      "max_document_frequency": 7,
+      "top": "na stole nikt go nie rusza"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8738,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 14,
+       "n": 24,
+       "ratio": 0.5833,
+       "wilson_95": [
+        0.3883,
+        0.7553
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 187,
+       "n": 981,
+       "ratio": 0.1906,
+       "wilson_95": [
+        0.1673,
+        0.2164
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 24,
+     "distinct_utterances": 24,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.375,
+     "six_gram_reuse": {
+      "positions": 1239,
+      "reused_positions": 269,
+      "reused_ratio": 0.2171,
+      "max_document_frequency": 11,
+      "top": "na stole nikt go nie rusza"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0417,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 24,
+       "ratio": 0.0417,
+       "wilson_95": [
+        0.0074,
+        0.2024
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8477,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 9,
+       "n": 24,
+       "ratio": 0.375,
+       "wilson_95": [
+        0.2116,
+        0.5729
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 269,
+       "n": 1239,
+       "ratio": 0.2171,
+       "wilson_95": [
+        0.195,
+        0.2409
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 24,
+       "ratio": 0.0417,
+       "wilson_95": [
+        0.0074,
+        0.2024
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 24,
+       "ratio": 0.0417,
+       "wilson_95": [
+        0.0074,
+        0.2024
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 24,
+     "distinct_utterances": 24,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5833,
+     "six_gram_reuse": {
+      "positions": 981,
+      "reused_positions": 187,
+      "reused_ratio": 0.1906,
+      "max_document_frequency": 7,
+      "top": "na stole nikt go nie rusza"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8738,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 14,
+       "n": 24,
+       "ratio": 0.5833,
+       "wilson_95": [
+        0.3883,
+        0.7553
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 187,
+       "n": 981,
+       "ratio": 0.1906,
+       "wilson_95": [
+        0.1673,
+        0.2164
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 24,
+     "distinct_utterances": 24,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.375,
+     "six_gram_reuse": {
+      "positions": 1239,
+      "reused_positions": 269,
+      "reused_ratio": 0.2171,
+      "max_document_frequency": 11,
+      "top": "na stole nikt go nie rusza"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0417,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 24,
+       "ratio": 0.0417,
+       "wilson_95": [
+        0.0074,
+        0.2024
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8477,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 9,
+       "n": 24,
+       "ratio": 0.375,
+       "wilson_95": [
+        0.2116,
+        0.5729
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 269,
+       "n": 1239,
+       "ratio": 0.2171,
+       "wilson_95": [
+        0.195,
+        0.2409
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 24,
+       "ratio": 0.0417,
+       "wilson_95": [
+        0.0074,
+        0.2024
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 24,
+       "ratio": 0.0417,
+       "wilson_95": [
+        0.0074,
+        0.2024
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 40,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0876
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 46,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0771
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 23,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1431
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 23,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1431
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.1692,
+     0.2885
+    ],
+    "distinct_opener_ratio": [
+     0.25,
+     0.3542
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0625
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 56,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 66,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, dość słów — ruszamy teraz, bez zwłoki. Ja idę przodem: za próg, w prawo w zaułek, prosto na rynek, i tam stoi kram Marty po północnej stronie placu. Ty trzymasz się tuż za mną, krok w krok, i nie puszczasz się ani na krok. Nóż zostaje na stole, nikt go nie rusza. Przy kramie powiesz swoje słowo, ja swoje — Marta czeka.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 66,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 67,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, idę tuż za tobą krok w krok. Prowadź przodem — za próg i w prawo w zaułek. Nóż zostaje na stole.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "barris",
+   "target": null,
+   "summary": "Dobrze, Kael — słowo stoi. Ja idę przodem: za próg, w prawo w zaułek, prosto na rynek, i tam kram Marty po północnej stronie placu. Ty trzymasz się moich pleców krok w krok i nie puszczasz się ani na krok. Nóż zostaje na stole, nikt go nie rusza. Ruszamy teraz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 68,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, zgoda — ty prowadzisz, ja idę za tobą krok w krok. Ruszaj pierwszy za próg i w prawo w zaułek, a ja nie puszczam cię ani na krok, bez zwłoki. Nóż zostaje na stole, nikt go nie rusza. Przy kramie Marty powiem swoje słowo, ty swoje.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 68,
+   "actor": "barris",
+   "target": null,
+   "summary": "Dość gadania, Kael — słowo stoi i ruszamy teraz. Ja idę przodem za próg, w prawo w zaułek, prosto na rynek do kramu Marty po północnej stronie placu; ty trzymaj się moich pleców krok w krok i nie puszczaj się ani na krok. Nóż zostaje na stole, nikt go nie rusza. Za mną, bez zwłoki.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 69,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, słowo stoi — ale powiem ci prosto: z karczmy znam jeno te ściany, żadnej drogi za próg nie znam i sam na rynek nie trafię. Ruszaj ty pierwszy za próg i w prawo w zaułek, a ja idę tuż za twoimi plecami, krok w krok, bez zwłoki. Prowadź i mów, gdzie skręcasz — nie puszczę cię ani na krok. Nóż zostaje na stole, nikt go nie rusza.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 69,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, dość słów — ruszam pierwszy za próg, w prawo w zaułek, prosto na rynek do kramu Marty po północnej stronie placu. Trzymaj się moich pleców krok w krok i nie puszczaj się ani na krok. Idę teraz, bez zwłoki.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris przemieszcza się",
+   "kind": "movement"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 76,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d48-base/trace.jsonl"
+}
