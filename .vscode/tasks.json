@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d47-narrator-plans"
+      "default": ".worktrees/d48-typed-world-effects"
     },
     {
       "id": "choreWorktree",
