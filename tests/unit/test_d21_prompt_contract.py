@@ -32,6 +32,7 @@ _EXPECTED_ACTION_KEYS: dict[str, set[str]] = {
     "INTERACT_WITH": {"type", "target_object_id", "verb"},
     "BEGIN_TASK": {"type", "task_id"},
     "COMPLETE_TASK": {"type", "task_id", "outcome"},
+    "PAY_GOLD": {"type", "target_agent_id", "amount"},
 }
 
 

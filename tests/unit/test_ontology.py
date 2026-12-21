@@ -52,7 +52,8 @@ def test_demo_fixture_loads_and_validates():
     assert len(fixture.facts) == 8
     assert len(fixture.tasks) == 3
     assert len(fixture.events) == 2
-    assert len(fixture.items) == 3
+    assert len(fixture.items) == 4
+    assert [item.key for item in fixture.items] == ["i_noz", "i_list", "i_mieszec", "i_ziola"]
 
 
 def test_demo_fixture_predicates_whitelisted():

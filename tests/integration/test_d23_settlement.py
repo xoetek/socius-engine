@@ -346,22 +346,26 @@ async def test_a_missing_task_link_does_not_freeze_the_fact(seeded):
 
 
 async def test_a_stale_closure_on_a_non_debt_task_is_a_stale_snapshot(seeded):
-    """T12 separates the predicate rejection from the CAS failure (no error-class regression)."""
+    """T12 separates the predicate rejection from the CAS failure (no error-class regression).
+
+    Uses ``t_seed_roof`` (neither a debt task nor a D48 delivery task) so both guards return an
+    empty result and the stale task version is what surfaces.
+    """
     repo = GraphRepository(seeded)
     writer = Writer(seeded)
     snapshot = await repo.ego_subgraph("marta", 0, depth=1, allowed_visibility=["PUBLIC"])
     turn = ValidatedTurn(
-        turn_id="d23:stale:herbs",
+        turn_id="d23:stale:roof",
         session_id="d23",
         tick=0,
         agent_key="marta",
         graph_version=snapshot.graph_version,
-        expected_versions={"Task:t_seed_herbs": 999},
+        expected_versions={"Task:t_seed_roof": 999},
         actions=(
             ValidatedAction(
                 kind="update_task",
                 params={
-                    "task_key": "t_seed_herbs",
+                    "task_key": "t_seed_roof",
                     "status": "done",
                     "progress": 1.0,
                     "from_status": "in_progress",

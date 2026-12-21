@@ -586,7 +586,7 @@ def _agent_decision(action: object) -> AgentDecision:
 def test_unsupported_interact_verbs_rejected_with_pointer_and_hint():
     from socius_engine.orchestrator import SemanticValidator
 
-    for verb in ("OPEN", "READ", "USE", "DESTROY"):
+    for verb in ("OPEN", "READ", "DESTROY"):
         decision = _agent_decision(
             InteractWith(
                 type="INTERACT_WITH",
@@ -607,7 +607,7 @@ def test_unsupported_interact_verbs_rejected_with_pointer_and_hint():
 def test_supported_interact_verbs_pass_semantic_validation():
     from socius_engine.orchestrator import SemanticValidator
 
-    for verb in ("TAKE", "GIVE"):
+    for verb in ("TAKE", "GIVE", "USE", "DROP"):
         decision = _agent_decision(
             InteractWith(
                 type="INTERACT_WITH",
@@ -623,7 +623,7 @@ def test_supported_interact_verbs_pass_semantic_validation():
 def test_to_validated_actions_unsupported_verb_raises_turn_rejected():
     from socius_engine.orchestrator import to_validated_actions
 
-    for verb in ("OPEN", "READ", "USE", "DESTROY"):
+    for verb in ("OPEN", "READ", "DESTROY"):
         decision = _agent_decision(
             InteractWith(
                 type="INTERACT_WITH",

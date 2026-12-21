@@ -26,6 +26,7 @@ from ..domain import (
     InteractWith,
     MoveTo,
     ObservationEvent,
+    PayGold,
     RejectedAttempt,
     SpeakTo,
     TurnRejected,
@@ -76,6 +77,7 @@ _ACTION_FIELDS: dict[str, frozenset[str]] = {
     "BEGIN_TASK": frozenset(BeginTask.model_fields),
     "COMPLETE_TASK": frozenset(CompleteTask.model_fields),
     "WAIT": frozenset(WaitAction.model_fields),
+    "PAY_GOLD": frozenset(PayGold.model_fields),
 }
 _DECISION_FIELDS: frozenset[str] = frozenset(AgentDecision.model_fields)
 
@@ -90,6 +92,7 @@ _TARGET_FIELD_BY_TYPE: dict[str, str] = {
     "MOVE_TO": "target_location_id",
     "BEGIN_TASK": "task_id",
     "COMPLETE_TASK": "task_id",
+    "PAY_GOLD": "target_agent_id",
 }
 # D41-T4: the five canonical values of ``SpeakTo.tone``; anything else is presentational noise.
 _SPEAK_TONES: frozenset[str] = frozenset({"neutral", "warm", "cold", "hostile", "pleading"})
@@ -112,6 +115,9 @@ _ALIASES: dict[str, str] = {
     "WAIT": "WAIT",
     "IDLE": "WAIT",
     "OBSERVE": "WAIT",
+    "PAY_GOLD": "PAY_GOLD",
+    "PAY": "PAY_GOLD",
+    "TRANSFER_GOLD": "PAY_GOLD",
 }
 
 
@@ -143,6 +149,8 @@ def _infer_action_type(action: Mapping[str, Any]) -> str | None:
         shapes.add("BEGIN_TASK")
     if _action_field_present(action, "target_location_id"):
         shapes.add("MOVE_TO")
+    if _action_field_present(action, "amount") and _action_field_present(action, "target_agent_id"):
+        shapes.add("PAY_GOLD")
     discriminating = {
         "verb",
         "target",
@@ -153,6 +161,7 @@ def _infer_action_type(action: Mapping[str, Any]) -> str | None:
         "task_id",
         "outcome",
         "dialogue",
+        "amount",
         *_DIALOGUE_ALIAS_KEYS,
     }
     # No action fields at all, or ``duration_ticks`` alone, is a WAIT. Unknown stray keys make
@@ -174,8 +183,10 @@ SYSTEM_PROMPT = (
     "Używaj wyłącznie identyfikatorów widocznych w kontekście. "
     "Czas wyrażaj wyłącznie w tickach i polach due_tick / due_in_ticks; "
     "nie wymyślaj dni, tygodni ani godzin. "
-    "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK i WAIT; "
-    "trzymane przedmioty możesz przekazać współobecnemu agentowi akcją INTERACT_WITH z verb GIVE."
+    "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
+    "PAY_GOLD i WAIT; akcją INTERACT_WITH możesz wziąć (TAKE), użyć (USE) lub upuścić (DROP) "
+    "przedmiot, a trzymane przedmioty możesz przekazać współobecnemu agentowi akcją INTERACT_WITH "
+    "z verb GIVE; PAY_GOLD przekazuje złoto współobecnemu agentowi."
 )
 
 _REQUIRED_IDENTITY = (
@@ -679,6 +690,9 @@ class TurnRunner:
             coerced["task_id"] = target or payload.get("task_id")
             if kind == "COMPLETE_TASK":
                 coerced["outcome"] = str(payload.get("outcome") or "SUCCESS").upper()
+        elif kind == "PAY_GOLD":
+            coerced["target_agent_id"] = target or payload.get("target_agent_id")
+            coerced["amount"] = payload.get("amount")
         else:
             coerced["duration_ticks"] = int(payload.get("duration_ticks") or 1)
         payload = dict(payload)
@@ -737,10 +751,11 @@ class TurnRunner:
                 'SPEAK_TO: {"type":"SPEAK_TO","target_agent_id":"a:...","dialogue":"...",'
                 '"tone":"neutral|warm|cold|hostile|pleading"}\n'
                 'INTERACT_WITH: {"type":"INTERACT_WITH","target_object_id":"i:...",'
-                '"verb":"TAKE|GIVE|OPEN|READ|USE|DESTROY"}\n'
+                '"verb":"TAKE|GIVE|USE|DROP"}\n'
                 'BEGIN_TASK: {"type":"BEGIN_TASK","task_id":"t_..."}\n'
                 'COMPLETE_TASK: {"type":"COMPLETE_TASK","task_id":"t_...",'
                 '"outcome":"SUCCESS|PARTIAL|FAILED"}\n'
+                'PAY_GOLD: {"type":"PAY_GOLD","target_agent_id":"a:...","amount":1}\n'
                 '"memory_proposals" (opcjonalne, max 4; predicate tylko "KNOWS_ABOUT"): '
                 '[{"kind":"BELIEF|OBSERVATION","predicate":"KNOWS_ABOUT","target_id":"f_...",'
                 '"statement":"...","confidence":0.0,"evidence_event_id":"f_...|e_..."}] '

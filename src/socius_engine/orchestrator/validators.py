@@ -20,6 +20,7 @@ from ..domain import (
     InteractWith,
     MemoryProposal,
     MemoryProposalKind,
+    PayGold,
     ValidationResult,
     ValidationStage,
     can_transition,
@@ -131,13 +132,21 @@ def validate_decision_json(text: str) -> ValidationError | None:
 
 
 KNOWN_ACTION_TYPES = frozenset(
-    {"MOVE_TO", "SPEAK_TO", "INTERACT_WITH", "BEGIN_TASK", "COMPLETE_TASK", "WAIT"}
+    {
+        "MOVE_TO",
+        "SPEAK_TO",
+        "INTERACT_WITH",
+        "BEGIN_TASK",
+        "COMPLETE_TASK",
+        "WAIT",
+        "PAY_GOLD",
+    }
 )
 
-# D41-T7: only these INTERACT_WITH verbs have a write mapping (TAKE -> item_claim,
-# GIVE -> transfer_item + settle_debt). The schema/prompt keep the wider literal; anything else
-# is a repairable validation rejection, never a run-aborting NotImplementedError.
-SUPPORTED_INTERACT_VERBS = frozenset({"TAKE", "GIVE"})
+# D41-T7/D48: only these INTERACT_WITH verbs have a write mapping (TAKE -> item_claim,
+# GIVE -> transfer_item + settle_debt, DROP -> drop_item, USE -> use_item). OPEN/READ/DESTROY
+# remain repairable validation rejections, never a run-aborting NotImplementedError.
+SUPPORTED_INTERACT_VERBS = frozenset({"TAKE", "GIVE", "USE", "DROP"})
 
 CYPHER_TOKENS = (
     "MATCH",
@@ -171,6 +180,45 @@ def resolve_handle(handle: str, ctx: GraphContext) -> GraphNode | None:
         if node.key == key and (label is None or node.label == label):
             return node
     return None
+
+
+def _active_edge(edge: Any, tick: int) -> bool:
+    """True when an edge is open at ``tick`` (valid_from<=tick<valid_to or valid_to null)."""
+    props = getattr(edge, "props", {}) or {}
+
+    def _int(value: Any, default: int) -> int:
+        if value is None:
+            return default
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return default
+
+    if _int(props.get("valid_from_tick"), 0) > tick:
+        return False
+    valid_to = props.get("valid_to_tick")
+    return valid_to is None or _int(valid_to, 0) > tick
+
+
+def _location_of(ctx: GraphContext, agent_key: str) -> str | None:
+    for edge in ctx.edges:
+        if edge.type == "LOCATED_IN" and edge.source == agent_key and _active_edge(edge, ctx.tick):
+            return edge.target
+    return None
+
+
+def _item_placement(ctx: GraphContext, item_key: str) -> tuple[set[str], set[str]]:
+    """Return (owners with active OWNS, locations with active LOCATED_IN) for an item."""
+    owners: set[str] = set()
+    locations: set[str] = set()
+    for edge in ctx.edges:
+        if not _active_edge(edge, ctx.tick):
+            continue
+        if edge.type == "OWNS" and edge.target == item_key:
+            owners.add(edge.source)
+        elif edge.type == "LOCATED_IN" and edge.source == item_key:
+            locations.add(edge.target)
+    return owners, locations
 
 
 def _decision_text(decision: AgentDecision) -> str:
@@ -277,7 +325,8 @@ class SemanticValidator:
         expected_graph_version: int | None = None,
     ) -> ValidationResult:
         for field in self._self_target_fields(decision):
-            if getattr(decision.action, field, None) == f"a:{agent_id}":
+            handle = getattr(decision.action, field, None)
+            if handle is not None and handle in {f"a:{agent_id}", agent_id}:
                 return self._fail(
                     ErrorCode.E_SELF_TARGET,
                     f"/action/{field}",
@@ -292,9 +341,14 @@ class SemanticValidator:
             if handle is None:
                 continue
             node = resolve_handle(handle, ctx)
+            unknown_code = (
+                ErrorCode.E_REF_UNKNOWN_AGENT
+                if isinstance(decision.action, PayGold)
+                else ErrorCode.E_REF_UNKNOWN_NODE
+            )
             if node is None:
                 return self._fail(
-                    ErrorCode.E_REF_UNKNOWN_NODE,
+                    unknown_code,
                     f"/action/{field}",
                     handle,
                     "every id must exist in the EGO-SUBGRAPH; never invent ids",
@@ -303,7 +357,7 @@ class SemanticValidator:
                 )
             if node_label and node.label != node_label:
                 return self._fail(
-                    ErrorCode.E_REF_UNKNOWN_NODE,
+                    unknown_code,
                     f"/action/{field}",
                     handle,
                     f"expected a {node_label} node",
@@ -319,10 +373,42 @@ class SemanticValidator:
                 ErrorCode.E_VERB_UNSUPPORTED,
                 "/action/verb",
                 action.verb,
-                "INTERACT_WITH supports only the verbs TAKE and GIVE",
+                "INTERACT_WITH supports only the verbs TAKE, GIVE, USE and DROP",
                 attempt=attempt,
                 agent_id=agent_id,
             )
+
+        # D48-T1/E6: PAY_GOLD semantic preconditions from the snapshot (repairable rejections).
+        if isinstance(action, PayGold):
+            target_key = resolve_handle(action.target_agent_id, ctx)
+            if target_key is not None:
+                actor_loc = _location_of(ctx, agent_id)
+                target_loc = _location_of(ctx, target_key.key)
+                if actor_loc is None or target_loc is None or actor_loc != target_loc:
+                    return self._fail(
+                        ErrorCode.E_NOT_CO_LOCATED,
+                        "/action/target_agent_id",
+                        action.target_agent_id,
+                        "PAY_GOLD requires the recipient to be at the same location as the actor",
+                        attempt=attempt,
+                        agent_id=agent_id,
+                    )
+            actor = next((n for n in ctx.nodes if n.key == agent_id), None)
+            raw_gold = actor.props.get("gold", 0) if actor is not None else 0
+            gold = (
+                int(raw_gold)
+                if isinstance(raw_gold, (int, float)) and not isinstance(raw_gold, bool)
+                else 0
+            )
+            if gold < action.amount:
+                return self._fail(
+                    ErrorCode.E_GOLD_INSUFFICIENT,
+                    "/action/amount",
+                    action.amount,
+                    "PAY_GOLD amount exceeds the actor's gold",
+                    attempt=attempt,
+                    agent_id=agent_id,
+                )
 
         # D43-M1: only TRUTH_FACT remains a semantic whole-turn refusal. Drop-eligible proposals
         # (wrong predicate / unknown target or evidence / unsupported kind) pass validation here
@@ -382,7 +468,7 @@ class SemanticValidator:
     @staticmethod
     def _self_target_fields(decision: AgentDecision) -> tuple[str, ...]:
         action_type = decision.action.type
-        if action_type == "SPEAK_TO":
+        if action_type in {"SPEAK_TO", "PAY_GOLD"}:
             return ("target_agent_id",)
         return ()
 
@@ -395,6 +481,8 @@ class SemanticValidator:
             return (("target_agent_id", "Agent"),)
         if action_type == "INTERACT_WITH":
             return (("target_object_id", "Item"),)
+        if action_type == "PAY_GOLD":
+            return (("target_agent_id", "Agent"),)
         if action_type in {"BEGIN_TASK", "COMPLETE_TASK"}:
             return (("task_id", "Task"),)
         return ()

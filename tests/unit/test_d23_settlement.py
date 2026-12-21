@@ -283,7 +283,7 @@ def test_other_verbs_do_not_gain_a_write_path():
 
     decision = _decision(MoveTo(type="MOVE_TO", target_location_id="l:rynek", rationale="idę"))
     assert [action.kind for action in to_validated_actions(decision, ctx=_ctx())] == ["move"]
-    for verb in ("OPEN", "READ", "USE", "DESTROY"):
+    for verb in ("OPEN", "READ", "DESTROY"):
         action = InteractWith(
             type="INTERACT_WITH",
             target_object_id="i_mieszec",

@@ -28,6 +28,7 @@ from ..domain import (
     InteractWith,
     MemoryProposalKind,
     MoveTo,
+    PayGold,
     SpeakTo,
     TurnRejected,
     ValidatedAction,
@@ -39,7 +40,12 @@ from ..domain import (
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..graph.writer import Writer
-from .validators import SUPPORTED_INTERACT_VERBS, memory_proposal_rejection
+from .validators import (
+    SUPPORTED_INTERACT_VERBS,
+    _item_placement,
+    _location_of,
+    memory_proposal_rejection,
+)
 
 __all__ = [
     "S1_LEASE_OWNER",
@@ -191,6 +197,73 @@ def _base_actions(decision: AgentDecision, ctx: GraphContext | None) -> tuple[Va
                     "item_key": item_key,
                     "to_key": recipient,
                     "summary": f"Rozliczenie długu przez {item_key}",
+                },
+            ),
+        )
+    if isinstance(action, InteractWith) and action.verb == "DROP":
+        item_key = strip_handle(action.target_object_id)
+        if ctx is not None:
+            owners, locations = _item_placement(ctx, item_key)
+            if decision.agent_id not in owners:
+                raise TurnRejected(ErrorCode.E_ITEM_NOT_OWNED)
+            actor_loc = _location_of(ctx, decision.agent_id)
+            if actor_loc is None or (locations and actor_loc not in locations):
+                raise TurnRejected(ErrorCode.E_NOT_CO_LOCATED)
+        return (
+            ValidatedAction(
+                kind="drop_item",
+                params={
+                    "item_key": item_key,
+                    "summary": f"{decision.agent_id} upuszcza {item_key}",
+                },
+            ),
+        )
+    if isinstance(action, InteractWith) and action.verb == "USE":
+        item_key = strip_handle(action.target_object_id)
+        if ctx is not None:
+            owners, locations = _item_placement(ctx, item_key)
+            actor_loc = _location_of(ctx, decision.agent_id)
+            carried = decision.agent_id in owners
+            placed_here = not owners and bool(locations) and actor_loc in locations
+            if actor_loc is None or not (carried or placed_here):
+                raise TurnRejected(ErrorCode.E_NOT_CO_LOCATED)
+        return (
+            ValidatedAction(
+                kind="use_item",
+                params={
+                    "item_key": item_key,
+                    "summary": f"{decision.agent_id} używa {item_key}",
+                },
+            ),
+        )
+    if isinstance(action, PayGold):
+        to_key = strip_handle(action.target_agent_id)
+        if ctx is not None:
+            if to_key == decision.agent_id:
+                raise TurnRejected(ErrorCode.E_SELF_TARGET)
+            target = next((n for n in ctx.nodes if n.key == to_key and n.label == "Agent"), None)
+            if target is None:
+                raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
+            actor_loc = _location_of(ctx, decision.agent_id)
+            target_loc = _location_of(ctx, to_key)
+            if actor_loc is None or target_loc is None or actor_loc != target_loc:
+                raise TurnRejected(ErrorCode.E_NOT_CO_LOCATED)
+            actor = next((n for n in ctx.nodes if n.key == decision.agent_id), None)
+            raw_gold = actor.props.get("gold", 0) if actor is not None else 0
+            gold = (
+                int(raw_gold)
+                if isinstance(raw_gold, (int, float)) and not isinstance(raw_gold, bool)
+                else 0
+            )
+            if gold < action.amount:
+                raise TurnRejected(ErrorCode.E_GOLD_INSUFFICIENT)
+        return (
+            ValidatedAction(
+                kind="transfer_gold",
+                params={
+                    "to_key": to_key,
+                    "amount": action.amount,
+                    "summary": f"{decision.agent_id} płaci {action.amount} grzywien {to_key}",
                 },
             ),
         )

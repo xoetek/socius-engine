@@ -123,7 +123,10 @@ def _legacy_world() -> dict[str, Any]:
     """
     world = _demoworld()
     world["edges"] = [edge for edge in world["edges"] if edge.get("type") != "DEPENDS_ON"]
-    world["items"] = [item for item in world["items"] if item["key"] != "i_mieszec"]
+    # Both post-D23 fixtures (the coin and the D48 delivery herb) are absent from that older world.
+    world["items"] = [
+        item for item in world["items"] if item["key"] not in {"i_mieszec", "i_ziola"}
+    ]
     return world
 
 
@@ -613,7 +616,7 @@ def test_scenario_descriptor_matches_the_tracked_fixture():
     assert DEMO_INTENDED_FACT in effects["facts"]
     assert effects["tasks"] == {task["key"]: task.get("status", "open") for task in world["tasks"]}
     assert effects["items"] == {item["key"]: item.get("owner") for item in world["items"]}
-    assert len(effects["items"]) == 3
+    assert len(effects["items"]) == 4
     # D23: the debt is linked to the task it closes, and the world states the payment's value.
     settlement = effects["settlement"]
     assert settlement["debts"] == [

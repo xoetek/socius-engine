@@ -26,7 +26,7 @@ from ..domain import (
 from ..domain.day_clock import PLANNER_CREATED_BY
 from ..domain.ontology import validate_key
 from ..simulation import monotonic_ms
-from .queries import write_query
+from .queries import read_query, write_query
 
 __all__ = ["TEMPLATE_BY_KIND", "Writer"]
 
@@ -40,6 +40,9 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "reflect": "T9_idle",
     "task_claim": "T6_task_claim",
     "item_claim": "T7_item_claim",
+    "drop_item": "T18_drop_item",
+    "use_item": "T19_use_item",
+    "transfer_gold": "T20_transfer_gold",
     "transfer_item": "T10_transfer_item",
     "settle_debt": "T11_settle_debt",
     "change_relation": "T8_change_relation",
@@ -58,6 +61,9 @@ _VERSION_GUARDED = {
     "reflect",
     "task_claim",
     "item_claim",
+    "drop_item",
+    "use_item",
+    "transfer_gold",
     "transfer_item",
     "character_tick",
 }
@@ -73,6 +79,9 @@ _LEASE_GUARDED = {
     "reflect",
     "change_relation",
     "transfer_item",
+    "drop_item",
+    "use_item",
+    "transfer_gold",
 }
 
 _GUARD_BY_KIND = {
@@ -84,6 +93,9 @@ _GUARD_BY_KIND = {
     "reflect": ("Agent", "agent"),
     "task_claim": ("Task", "task_key"),
     "item_claim": ("Item", "item_key"),
+    "drop_item": ("Item", "item_key"),
+    "use_item": ("Item", "item_key"),
+    "transfer_gold": ("Agent", "agent"),
     "transfer_item": ("Item", "item_key"),
     "character_tick": ("Agent", "agent"),
 }
@@ -226,16 +238,54 @@ class Writer:
                     code=ErrorCode.E_TASK_ILLEGAL_TRANSITION,
                     policy=ConflictPolicy.REJECT,
                 )
+            # D48-T3/E5: delivery requirement guard runs only for a SUCCESS closure too, and
+            # returns a row only when the task has deliver_item and it is not at task.location.
+            delivery_guard = await tx.run(
+                read_query("T21_delivery_guard"), task_key=action.params.get("task_key")
+            )
+            if await delivery_guard.single() is not None:
+                raise Conflict(
+                    "task closure requires the delivered item at the task location",
+                    code=ErrorCode.E_TASK_REQUIREMENT_UNMET,
+                    policy=ConflictPolicy.REJECT,
+                )
         result = await tx.run(write_query(template_name), **params)
         found = False
-        async for _ in result:
+        record: Any = None
+        async for row in result:
             found = True
+            record = row
         if action.kind in _VERSION_GUARDED and not found:
             raise Conflict(
                 f"optimistic version guard failed for {action.kind}",
                 code=ErrorCode.E_STALE_SNAPSHOT,
                 expected=params.get("expected_version"),
             )
+        if (
+            action.kind in {"item_claim", "use_item"}
+            and found
+            and record is not None
+            and record.get("ok") is False
+        ):
+            raise Conflict(
+                f"{action.kind} requires the actor to be co-located with the item",
+                code=ErrorCode.E_NOT_CO_LOCATED,
+                policy=ConflictPolicy.REJECT,
+            )
+        if action.kind == "transfer_gold" and found and record is not None:
+            status = str(record.get("status") or "OK")
+            if status == "E_NOT_CO_LOCATED":
+                raise Conflict(
+                    "gold transfer requires a co-located recipient",
+                    code=ErrorCode.E_NOT_CO_LOCATED,
+                    policy=ConflictPolicy.REJECT,
+                )
+            if status == "E_GOLD_INSUFFICIENT":
+                raise Conflict(
+                    "gold transfer exceeds the payer balance",
+                    code=ErrorCode.E_GOLD_INSUFFICIENT,
+                    policy=ConflictPolicy.REJECT,
+                )
         if action.kind == "create_task" and not found:
             # T15 MATCHes the assignee Agent before MERGE-create: no row means an unknown
             # assignee, which is refused typed instead of silently auditing a no-op write.
@@ -419,6 +469,49 @@ class Writer:
             "source": source,
         }
 
+    @staticmethod
+    def _transfer_gold_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
+        """Validate and normalise a ``transfer_gold`` action's params (D48-T2/E6)."""
+        raw = action.params
+        to_key = raw.get("to_key")
+        if to_key is None or "to_key" not in raw:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(to_key, str) or not to_key:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(to_key)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+        if to_key == turn.agent_key:
+            raise TurnRejected(ErrorCode.E_SELF_TARGET)
+        if "amount" not in raw or raw["amount"] is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        amount = raw["amount"]
+        if isinstance(amount, bool) or not isinstance(amount, int):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        if amount < 1 or amount > 1000:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        summary = raw.get("summary")
+        if summary is None:
+            summary = f"{turn.agent_key} płaci {amount} grzywien {to_key}"
+        if not isinstance(summary, str) or not summary.strip():
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        return {"to_key": to_key, "amount": amount, "summary": summary[:400]}
+
+    @staticmethod
+    def _bump_keys(turn: ValidatedTurn, action: ValidatedAction) -> list[tuple[str, str]]:
+        """Every (label, key) whose version this action increments (for in-turn expectations)."""
+        label, field = _GUARD_BY_KIND.get(action.kind, (None, None))
+        bumps: list[tuple[str, str]] = []
+        if label is not None and field is not None:
+            key = turn.agent_key if field == "agent" else action.params.get(field, "")
+            bumps.append((label, str(key)))
+        if action.kind == "transfer_gold":
+            recipient = action.params.get("to_key")
+            if isinstance(recipient, str) and recipient:
+                bumps.append(("Agent", recipient))
+        return bumps
+
     def _params(self, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> dict[str, Any]:
         params: dict[str, Any] = {
             "agent_key": turn.agent_key,
@@ -457,6 +550,8 @@ class Writer:
             "description",
             "task_id",
             "ambient_key",
+            "to_expected_version",
+            "amount",
         ):
             params.setdefault(optional, None)
         # D38-T4: change_relation is required-param validated here (before any query runs) so
@@ -478,6 +573,8 @@ class Writer:
         # derived from the turn tick so T16 MERGE-create is replay-idempotent per tick.
         if action.kind == "ambient_beat":
             params.update(self._ambient_beat_params(turn, action.params))
+        if action.kind == "transfer_gold":
+            params.update(self._transfer_gold_params(turn, action))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
         params.setdefault("requires_settled", False)
 
@@ -490,13 +587,18 @@ class Writer:
             # for later actions on the same (label, key).
             prior_bumps = 0
             for prior in turn.actions[:idx]:
-                prior_label, prior_field = _GUARD_BY_KIND.get(prior.kind, (None, None))
-                if prior_label != label or prior_field is None:
-                    continue
-                prior_key = (
-                    turn.agent_key if prior_field == "agent" else prior.params.get(prior_field, "")
-                )
-                if prior_key == key:
-                    prior_bumps += 1
+                for prior_label, prior_key in self._bump_keys(turn, prior):
+                    if prior_label == label and prior_key == key:
+                        prior_bumps += 1
             params["expected_version"] = turn.expected_version(label, key) + prior_bumps
+        if action.kind == "transfer_gold":
+            recipient = str(action.params.get("to_key", ""))
+            recipient_bumps = 0
+            for prior in turn.actions[:idx]:
+                for prior_label, prior_key in self._bump_keys(turn, prior):
+                    if prior_label == "Agent" and prior_key == recipient:
+                        recipient_bumps += 1
+            params["to_expected_version"] = (
+                turn.expected_version("Agent", recipient) + recipient_bumps
+            )
         return params

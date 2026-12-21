@@ -462,6 +462,11 @@ class ContextBuilder:
             for key in ("priority", "progress", "due_tick"):
                 if task.get(key) is not None:
                     bits.append(f"{key}={task[key]}")
+            # D48-T3/E5: delivery requirement renders only when the task carries it, so legacy
+            # task lines without location/deliver_item stay byte-identical.
+            for key in ("location_key", "deliver_item"):
+                if task.get(key) is not None:
+                    bits.append(f"{key}={task[key]}")
             due = task.get("due_tick")
             if due is not None and self._tick is not None:
                 bits.append(f"due_in_ticks={int(due) - int(self._tick)}")
