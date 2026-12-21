@@ -114,8 +114,11 @@ class ScriptedInference:
                 "outcome": "SUCCESS",
                 "rationale": "dostarczyła zioła",
             }
-        # Movement: Kael walks to the market and back (both locations are in his slice at depth 2).
+        # Movement (D49): Kael walks to the market (2 ticks) and back after arriving at tick 4
+        # (departure tick 2 -> arrival tick 4; departure tick 4 -> arrival tick 6).
         if agent == "kael" and tick == 2:
+            return {"type": "MOVE_TO", "target_location_id": "l:rynek", "rationale": "idzie"}
+        if agent == "kael" and tick == 4:
             return {"type": "MOVE_TO", "target_location_id": "l:karczma", "rationale": "wraca"}
         # Speech: only to agents that exist in the speaker's own ego slice.
         targets = {"kael": "a:barris", "barris": "a:kael"}

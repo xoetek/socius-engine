@@ -309,7 +309,17 @@ async def test_give_requires_current_co_location(seeded):
             agent_key="barris",
             graph_version=snapshot.graph_version,
             expected_versions={"Agent:barris": snapshot.lock_tokens["Agent:barris"].version},
-            actions=(ValidatedAction(kind="move", params={"to_key": "rynek", "summary": "idę"}),),
+            actions=(
+                ValidatedAction(
+                    kind="move",
+                    params={
+                        "to_key": "rynek",
+                        "travel_ticks": 2,
+                        "path": ["karczma", "rynek"],
+                        "summary": "idę",
+                    },
+                ),
+            ),
         )
     )
     later = await repo.ego_subgraph("barris", 1, depth=1, allowed_visibility=["PUBLIC"])

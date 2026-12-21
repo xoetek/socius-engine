@@ -21,7 +21,7 @@ RULES: dict[str, str] = {
     "C02": "no orphan facts (INV-02)",
     "C03": "no self-relationships (INV-03)",
     "C04": "monotonic tick (INV-04)",
-    "C05": "one open LOCATION per alive agent (INV-05)",
+    "C05": "one open LOCATION per alive agent, or in-transit journey state (INV-05)",
     "C06": "predicate whitelist (INV-06)",
     "C07": "no duplicate open edges (INV-03)",
     "C08": "task assignee matches ASSIGNED_TO (INV-10)",

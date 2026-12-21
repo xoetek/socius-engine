@@ -8,8 +8,11 @@ for storage.
 
 from __future__ import annotations
 
+import heapq
 import re
-from typing import Literal
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -23,10 +26,14 @@ __all__ = [
     "FactSeed",
     "ItemSeed",
     "LocationSeed",
+    "Route",
+    "RouteEdge",
     "TaskSeed",
     "WorldFixture",
     "WorldSpec",
+    "find_route",
     "normalize_key",
+    "route_edges_from_graph_edges",
     "slug",
     "strip_diacritics",
     "validate_key",
@@ -139,6 +146,111 @@ class EdgeSeed(BaseModel):
     affinity: float | None = Field(None, ge=0, le=1)
     amount: int | None = Field(None, gt=0)
     fact_key: str | None = None
+    # D49-K1: a CONNECTS route carries its travel time in ticks (1..10). Non-CONNECTS edges
+    # must not carry it; bool is never accepted as an int.
+    travel_ticks: int | None = None
+
+    @field_validator("travel_ticks", mode="before")
+    @classmethod
+    def _travel_ticks_type(cls, value: object) -> object:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("travel_ticks must be an integer in 1..10")
+        return value
+
+    @model_validator(mode="after")
+    def _connect_rules(self) -> EdgeSeed:
+        if self.type == "CONNECTS":
+            if self.travel_ticks is None:
+                raise ValueError("CONNECTS edge requires travel_ticks")
+            if not 1 <= self.travel_ticks <= 10:
+                raise ValueError("CONNECTS edge travel_ticks must be in 1..10")
+            if self.from_key == self.to:
+                raise ValueError("CONNECTS edge cannot be a self-loop")
+            validate_key(self.from_key)
+            validate_key(self.to)
+        elif self.travel_ticks is not None:
+            raise ValueError("travel_ticks is only valid on CONNECTS edges")
+        return self
+
+
+@dataclass(frozen=True)
+class RouteEdge:
+    """One undirected route segment between two fixture Locations (D49-K1)."""
+
+    from_key: str
+    to_key: str
+    travel_ticks: int
+
+
+@dataclass(frozen=True)
+class Route:
+    """A deterministic minimum-tick path (``path`` includes origin and destination)."""
+
+    path: tuple[str, ...]
+    travel_ticks: int
+
+
+def find_route(edges: Iterable[RouteEdge], origin: str, destination: str) -> Route | None:
+    """Deterministic min-tick route: Dijkstra, ties by lexicographically smallest key path.
+
+    ``CONNECTS`` is symmetric, so each stored edge is traversed in both directions. Returns
+    ``None`` when no route exists. ``origin == destination`` is the zero-tick path.
+    """
+    if origin == destination:
+        return Route(path=(origin,), travel_ticks=0)
+    adjacency: dict[str, list[tuple[str, int]]] = {}
+    for edge in edges:
+        if edge.from_key == edge.to_key or edge.travel_ticks <= 0:
+            continue
+        weight = int(edge.travel_ticks)
+        adjacency.setdefault(edge.from_key, []).append((edge.to_key, weight))
+        adjacency.setdefault(edge.to_key, []).append((edge.from_key, weight))
+    if origin not in adjacency or destination not in adjacency:
+        return None
+    for neighbours in adjacency.values():
+        neighbours.sort(key=lambda item: (item[0], item[1]))
+    # State ordering is (total ticks, full key-sequence path, node), so equal-cost paths tie by
+    # the lexicographically smallest location-key sequence.
+    heap: list[tuple[int, tuple[str, ...], str]] = [(0, (origin,), origin)]
+    best: dict[str, tuple[int, tuple[str, ...]]] = {origin: (0, (origin,))}
+    while heap:
+        cost, path, node = heapq.heappop(heap)
+        if best.get(node) != (cost, path):
+            continue
+        if node == destination:
+            return Route(path=path, travel_ticks=cost)
+        for neighbour, weight in adjacency.get(node, []):
+            if neighbour in path:
+                continue
+            candidate = (cost + weight, (*path, neighbour))
+            current = best.get(neighbour)
+            if current is None or candidate < current:
+                best[neighbour] = candidate
+                heapq.heappush(heap, (candidate[0], candidate[1], neighbour))
+    return None
+
+
+def route_edges_from_graph_edges(edges: Sequence[Any]) -> tuple[RouteEdge, ...]:
+    """Extract ``CONNECTS`` route edges from GraphContext-style edges (unit/test surfaces)."""
+    out: list[RouteEdge] = []
+    for edge in edges:
+        if getattr(edge, "type", None) != "CONNECTS":
+            continue
+        props = getattr(edge, "props", {}) or {}
+        raw = props.get("travel_ticks")
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            continue
+        travel_ticks = int(raw)
+        if travel_ticks < 1:
+            continue
+        source = str(getattr(edge, "source", ""))
+        target = str(getattr(edge, "target", ""))
+        if not source or not target or source == target:
+            continue
+        out.append(RouteEdge(source, target, travel_ticks))
+    return tuple(out)
 
 
 class FactSeed(BaseModel):
@@ -258,6 +370,15 @@ class WorldFixture(BaseModel):
     @model_validator(mode="after")
     def _ambient_locations(self) -> WorldFixture:
         location_keys = {location.key for location in self.locations}
+        # D49-K1: CONNECTS endpoints must both be fixture Locations (load-time ValueError).
+        for edge in self.edges:
+            if edge.type != "CONNECTS":
+                continue
+            for endpoint in (edge.from_key, edge.to):
+                if endpoint not in location_keys:
+                    raise ValueError(
+                        f"CONNECTS edge endpoint {endpoint!r} is not a fixture location"
+                    )
         for beat in self.ambient_beats:
             if beat.location not in location_keys:
                 raise ValueError(

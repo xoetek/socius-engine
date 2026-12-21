@@ -13,4 +13,6 @@ RETURN a.key AS agent,
        coalesce(a.mood_delta, 0.0) AS mood_delta,
        coalesce(a.social, 0.5) AS social,
        coalesce(a.purpose, 0.5) AS purpose,
-       co_located AS co_located;
+       co_located AS co_located,
+       CASE WHEN a.moving_to IS NOT NULL AND a.arrival_tick IS NOT NULL
+            THEN true ELSE false END AS in_transit;

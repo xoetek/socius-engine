@@ -62,6 +62,9 @@ class ErrorCode(StrEnum):
     E_REF_UNKNOWN_NODE = "E_REF_UNKNOWN_NODE"
     E_REF_UNKNOWN_AGENT = "E_REF_UNKNOWN_AGENT"
     E_LOCATION_UNREACHABLE = "E_LOCATION_UNREACHABLE"
+    # D49: movement realism refusals (already at destination, currently in transit).
+    E_ALREADY_THERE = "E_ALREADY_THERE"
+    E_IN_TRANSIT = "E_IN_TRANSIT"
     # D48: typed world-effect refusals (ownership, co-location, gold balance, task requirement).
     E_ITEM_NOT_OWNED = "E_ITEM_NOT_OWNED"
     E_NOT_CO_LOCATED = "E_NOT_CO_LOCATED"

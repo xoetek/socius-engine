@@ -49,6 +49,7 @@ class AgentSignals:
     event_priority: int | None = None  # 0 CRITICAL / 1 NORMAL / 2 AMBIENT (None = no event)
     social: float = 0.5  # D45 need satisfaction in [0, 1], missing defaults to 0.5
     purpose: float = 0.5  # D45 need satisfaction in [0, 1], missing defaults to 0.5
+    in_transit: bool = False  # D49: travelling agents have no location and get no turn
 
 
 @dataclass
@@ -97,6 +98,11 @@ class ActivationScheduler:
         for agent in sorted(agents):
             state = current.get(agent, self.default_state)
             sig0 = signals.get(agent, AgentSignals())
+            if sig0.in_transit:
+                # D49-K5: in transit means no location and no turn; nothing (not even an event
+                # or the anti-starvation deadline) wakes a travelling agent.
+                scored.append(_Scored(agent, 0.0, "transit"))
+                continue
             if sig0.next_think_tick > tick and agent not in event_agents:
                 # Cooldown after acting (e.g. a speech turn): stay routine until it elapses.
                 scored.append(_Scored(agent, 0.0, f"cooldown_until_{sig0.next_think_tick}"))

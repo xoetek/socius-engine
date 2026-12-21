@@ -64,19 +64,20 @@ async def move_lww(driver: AsyncDriver) -> int:
     gv = snap.graph_version
     v = snap.lock_tokens["Agent:kael"].version
 
+    route = {"to_key": "rynek", "travel_ticks": 2, "path": ["karczma", "rynek"]}
     t1 = _turn(
         "run:t:0:kael:1",
         "kael",
         gv,
         {"Agent:kael": v},
-        ValidatedAction(kind="move", params={"to_key": "rynek", "summary": "m1"}),
+        ValidatedAction(kind="move", params={**route, "summary": "m1"}),
     )
     t2 = _turn(
         "run:t:0:kael:2",
         "kael",
         gv,
         {"Agent:kael": v},
-        ValidatedAction(kind="move", params={"to_key": "karczma", "summary": "m2"}),
+        ValidatedAction(kind="move", params={**route, "summary": "m2"}),
     )
 
     results = await asyncio.gather(
@@ -86,7 +87,7 @@ async def move_lww(driver: AsyncDriver) -> int:
     conflicts = sum(1 for r in results if isinstance(r, Conflict))
 
     failures = 0 if (successes == 1 and conflicts == 1) else 1
-    # INV-05: exactly one open LOCATED_IN remains.
+    # D49-K3/K5/INV-05: a departure closes LOCATED_IN and marks the winner in transit.
     rows = await run_admin_query(
         driver,
         "MATCH (a:Agent {key:'kael'})-[r:LOCATED_IN]->() "
@@ -95,7 +96,16 @@ async def move_lww(driver: AsyncDriver) -> int:
     if rows:
         record = rows[0]
         assert record is not None
-        if record["c"] != 1:
+        if record["c"] != 0:
+            failures += 1
+    transit = await run_admin_query(
+        driver,
+        "MATCH (a:Agent {key:'kael'}) RETURN a.moving_to AS to_key, a.arrival_tick AS arrival_tick",
+    )
+    if transit:
+        row = transit[0]
+        assert row is not None
+        if row["to_key"] != "rynek" or row["arrival_tick"] != 2:
             failures += 1
     return failures
 

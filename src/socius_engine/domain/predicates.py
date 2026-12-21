@@ -55,7 +55,7 @@ HOP_TYPES_BY_LABEL: dict[str, str] = {
     "Fact": "SUPERSEDES",
     "Task": "REQUIRES|ASSIGNED_TO|UPDATES",
     "Event": "OCCURRED_AT|PRODUCED|PARTICIPATED_IN",
-    "Location": "LOCATED_IN|OCCURRED_AT",
+    "Location": "LOCATED_IN|OCCURRED_AT|CONNECTS",
 }
 
 # List forms for binding as Cypher parameters (``type(r) IN $hop_types``).

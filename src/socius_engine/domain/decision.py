@@ -299,6 +299,8 @@ class TickReport(BaseModel):
     activation_ratio: float = 0.0
     batch_partial_failures: int = 0
     dispatch_failures: int = 0
+    # D49-K4: cumulative count of failed engine arrival commits (diagnostics, digest-excluded).
+    arrival_errors: int = 0
     # System 2 (narrator) counters, cumulative for the run (X2-T1)
     system2_calls: int = 0
     system2_committed: int = 0
@@ -380,6 +382,8 @@ class TickReport(BaseModel):
                 "system2_rejection_reasons": True,
                 "system2_last_rejection": True,
                 "system2_last_committed": True,
+                # D49-K4: arrival failures are observability, not replay state.
+                "arrival_errors": True,
             },
         )
         # Dispatch commands carry a wall-clock ``issued_at`` (audit only); strip it so the digest is

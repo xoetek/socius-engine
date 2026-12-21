@@ -21,7 +21,9 @@ def test_all_query_files_load():
     assert "event_participants" in READ_QUERIES
     assert {"ego_vis_d1", "ego_vis_d2", "ego_vis_d3"} <= set(READ_QUERIES)
     assert len(CHECK_QUERIES) == 14
-    assert {"T1_move", "T2_speak", "T5_update_task", "T9_idle"} <= set(WRITE_QUERIES)
+    assert {"T18_move", "T19_arrive", "T2_speak", "T5_update_task", "T9_idle"} <= set(WRITE_QUERIES)
+    assert "T1_move" not in WRITE_QUERIES
+    assert "routes" in READ_QUERIES and "arrivals" in READ_QUERIES
     assert "T13_knows_about" in WRITE_QUERIES
     assert "T14_character_tick" in WRITE_QUERIES
     assert "T15_create_task" in WRITE_QUERIES

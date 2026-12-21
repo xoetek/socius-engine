@@ -15,7 +15,8 @@
     { "type": "LOCATED_IN", "from": "marta", "to": "rynek", "since_tick": 0 },
     { "type": "KNOWS", "from": "kael", "to": "barris", "trust": 0.3, "affinity": 0.4, "since_tick": 0 },
     { "type": "KNOWS", "from": "marta", "to": "kael", "trust": 0.2, "affinity": 0.3, "since_tick": 0 },
-    { "type": "DEPENDS_ON", "from": "t_seed_debt", "to": "f_seed_debt", "since_tick": 0 }
+    { "type": "DEPENDS_ON", "from": "t_seed_debt", "to": "f_seed_debt", "since_tick": 0 },
+    { "type": "CONNECTS", "from": "karczma", "to": "rynek", "travel_ticks": 2, "since_tick": 0 }
   ],
   "facts": [
     { "key": "f_seed_debt", "subject": "barris", "predicate": "MA_DŁUG", "object": "kael", "amount": 20, "known_by": ["kael", "barris"], "statement": "Barris winien Kaelowi 20 grzywien", "confidence": 0.95 },
