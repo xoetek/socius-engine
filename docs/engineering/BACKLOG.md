@@ -152,6 +152,105 @@ narrator-authored plans (D47) are wanted at all (**yes, after the claim wording*
 
 ---
 
+## Integration roadmap (owner direction 2026-12-21) — external engines, embedding vectors, dual-mode drivers
+
+**Owner direction (2026-12-21).** The engine is not to grow a built-in interactive UI. The product is a
+world kernel with *vectors*: a documented seam that lets whatever a user brings — a game driver, a
+game master, a physics or weather simulator, a chat server, a human at a keyboard — attach to the
+engine, and lets the engine run both as a **societal batch simulation** (large-scale behaviour, the
+individual is a distribution sample) and as an **interactive host-driven simulation** (a few visible
+agents are the product, the rest of the society ticks in the background). The modes are two *driver
+profiles* over the same kernel, not two engines: same graph, gatekeeper, validation, belief/visibility
+rules, stimulus queue, derived day clock, trace and digest.
+
+**This roadmap executes AFTER the autonomy roadmap completes** (D48 → D49 → D50 → D51 → D52, plus
+each gate's cleanup). **Nothing in it is authorized until the architect promotes a gate into
+`TASKS.md`**; one feature gate + its cleanup at a time, exactly like every previous roadmap.
+
+### What already exists, and what is missing (read from the tree 2026-12-21, `main` @ `4b95ba7`)
+
+The seam is not hypothetical — `simulation/adapter.py:1-6` already names the environment adapter as
+*“the only seam between the deterministic orchestrator and any external world”*: inbound
+`drain_external_events(tick)` / `get_observations(tick)`, outbound `apply_actions(tick, commands)`
+with an idempotency ledger and tick-monotonicity guard (`adapter.py:196-233`), `on_tick_end`,
+`get_world_snapshot`, `AdapterCapabilities`. Adapter events already enter the `EventQueue` at OBSERVE
+and are frozen before activation (`tick_engine.py:235-266`); committed `WorldCommand`s go out at
+DISPATCH with failures counted (`:349-363`); `run_tick` is a public async method and `run()` is a
+for-loop over it (`:220-221`), so a host can drive the loop tick by tick.
+
+What is missing, in the order it bites:
+
+1. **Nothing loads an adapter.** `run.py:145-148` hardcodes `adapter in {"scripted", "null"}` and
+   `pyproject.toml` has only the `socius` script — no entry points; `api/` is an empty package whose
+   docstring says “lands in a later milestone”. A host that implements the protocol must edit `src/`.
+2. **External input leaves no record.** Adapter events are ingested with `event_id=uuid4()` and
+   `occurred_at=datetime.now(UTC)` (`tick_engine.py:250-262`) and never appear in `TickReport`
+   (`domain/decision.py:284-326` has no `events` field; `AgentTurnReport` carries only
+   `events_kept`/`events_dropped` counts). A trace from a run with an external engine cannot be audited
+   or re-simulated: there is no evidence of what the outside world said, and the ids are wall-clock.
+3. **Adapter failure is silent.** `drain_external_events` is wrapped in `except Exception: external = ()`
+   (`tick_engine.py:238-239`) — an external engine outage is indistinguishable from a quiet tick.
+4. **No tick budget.** `run_tick(..., deadline_ms: int = 5000)` is declared at `tick_engine.py:223` and
+   never referenced in the body; adapter calls are awaited on the tick's critical path with no timeout.
+5. **In-process only.** No transport, versioning or handshake exists (the Protocol is runtime-checkable,
+   so it would mirror onto a wire).
+6. **Scale is unmeasured with a provider.** `world/demo_v1.json` is 3 agents;
+   `scenarios/generated/scale-42.json` is 200 agents / 20 locations / 10 tasks; `socius gen-world`
+   defaults to 1000; `benchmarks/harness/scale.py` runs 200/1000-agent passes — **on the mock path only**.
+   Every recorded provider arm is 3 agents. Society-level aggregates do not exist in the metric block.
+7. **One global clock constant.** `TICKS_PER_DAY = 20` (`domain/day_clock.py:40`) means 1 tick = 72 world
+   minutes for every mode; there is no way to give a visible cluster finer granularity.
+8. **Tick latency is reported as a mean only.** `metrics.py:1451-1453` emits `tick_duration_ms_mean` /
+   `_max`; in `B_d47_base` the median tick is 64 ms against an 11.7 s mean, and the top 10 of 80 ticks
+   carry 64 % of wall time — a few provider wobbles move the mean by a third. No median tick metric.
+9. **No human participation model.** D8 (talk to / possess / spectator) and D7 (conversation storage)
+   are parked; a player today can only be an event source on the adapter vector, not an agent.
+
+### Ordered gates
+
+| Order | Gate (new) | Promotes (parked) | What it ships | Why it serves the direction |
+|---|---|---|---|---|
+| 1 | **D53 — Embedding API and adapter loading** | new; makes the D§4.1 seam loadable | documented public API in `api/`: construct the engine, drive `run_tick`, read `TickReport`/commands, register an adapter; adapter loading via an entry-point group and `--adapter module:Class`; protocol version constant + `AdapterCapabilities` handshake; a reference host loop that drives N ticks and produces the same mock trace/digest as `socius run`; existing CLI/digest behaviour unchanged | a host can embed the kernel without editing `src/` |
+| 2 | **D54 — Recorded ingress, adapter failures, tick budget** | new; makes external input auditable | external adapter events recorded in the trace with deterministic ids (hash of `session/tick/ordinal/payload`) and a deterministic `occurred_at` (derived from tick, not wall clock); a stated digest rule (external ingress excluded from `deterministic_digest()` like diagnostics, recorded in the report — recommended, or canonicalised into it); adapter exceptions become typed failures in `TickReport` (`adapter_failures`, reason) instead of being swallowed; `deadline_ms` enforced on `drain_external_events`/`apply_actions`/`get_world_snapshot` with a typed timeout | replay/audit shows what the outside world said; an external engine cannot corrupt the evidence or hang a tick |
+| 3 | **D55 — Interactive driver profile (host-paced ticks)** | new; D8 prerequisite | a host-controlled loop (pause/step; tick per player action); player input delivered as an external event through the D54 ingress; **first acceptance evidence = a measured single-agent tick latency probe** (p50/p95 of a 1-actor tick, S2 on/off), plus a median-tick metric in the summary block; an interactive tick budget (repair cap 1; S2 off the barrier or throttled on interactive ticks — measured, not assumed); session save/rewind contract (graph snapshot + trace position + replay) | proves the interactive profile is usable and quantifies it instead of guessing 3–6 s |
+| 4 | **D56 — Societal scale mode: off-stage routine + society metrics + provider scale probe** | **D18** (off-stage routine half), rider **D17** | cheap deterministic off-stage routine so unvisited agents have continuity without a model call (D18 option 4 / routine micro-actions — no prompt change, deterministic through `simulation/rng.py`); society-level aggregate metrics block (turns/tick, task throughput per world-day, trust-graph shape, speech distribution, social-thread survival, active ratio); a **recorded provider-backed scale run** above 3 agents (size, budget, per-role model tier, wall/cost report) | turns “large-scale society” from a mock-path harness capability into an evidenced number |
+| 5 | **D57 — Clock granularity for dual mode** | new | configurable `ticks_per_day` (default 20 preserved) and/or an explicit sub-tick profile for the visible cluster; the clock stays derived, never stored; planner keys, `due_tick` horizons, day/phase rendering and replay identity rules follow; recorded provider pair if day rendering changes the prompt | one global 72-minute tick is the one place the two profiles genuinely conflict |
+| 6 | **D58 — Multi-client frontends: fan-out, ingress, sessions** | **D9** (+ **D7** if threads are needed) | one writer with many read-only views (event stream/snapshot cursor); client command ingress with idempotency keys and accepted/rejected/deferred responses; client identity ≠ agent identity; session/agent binding; reconnect + replay from cursor; backpressure so a slow client never stalls a tick | generalises one host loop into a product surface |
+| 7 | **D59 — Participant mode: human as first-class participant** | **D8** (talk to / possess / spectator) | human message enters as a dialogue event with a human actor; possession issues the same typed actions through the normal validator/gatekeeper; private speech visibility; read-only spectator mode; explicit authority model (`Player` bound to an agent, not a special `Agent`) | a human *inside* the world, beyond injecting events |
+| 8 | **D60 — World geometry adapter (optional)** | **D6** | coordinate mapping in the adapter; optional `target_position` on movement; the core stays coordinate-free; line-of-sight only if a host requires it | only when a 3D host asks |
+
+**Riders.** D17 (multi-seed / second provider) is a rider on D55 (latency probe) and D56 (scale probe);
+the median tick metric and the `tick_duration_ms` distribution note are part of D55's evidence. D7 is
+promoted only as D58/D59's prerequisite; if conversation threads are not needed by then, the current
+`:Event {kind:"dialogue"}` storage stays and D7 remains parked.
+
+**Cross-cutting rules for every gate in this roadmap.** (1) One feature gate + its cleanup per gate.
+(2) Prompt-affecting gates record a fresh provider pair (80 ticks, seed 42, `deepseek-flash`, clean tree,
+resolved model id, `dirty=false`), single-seed caveat stated. (3) Deterministic RNG only through
+`simulation/rng.py`; no wall clock in replay state; all new writes go through a static
+`graph/cypher/**` template and the gatekeeper. (4) **External input is recorded before it is obeyed** — a
+D53/D54 vector that leaves no evidence is not shippable. (5) An external engine may not write agent state
+except through validated `WorldCommand`s; it cannot puppet an agent any more than the narrator can.
+(6) The tick stays the single simulation clock; a host chooses *when* ticks run, never *what a tick is*.
+(7) Working profiles are driver profiles — the kernel, the digest contract and the write surface do not
+fork.
+
+**Explicitly NOT in this roadmap** (and why): a built-in real-time UI / twitch-speed play (model latency
+is the floor; the host owns the UI); a rendering or physics engine (D49/D60 are abstract); **D10**
+fine-tuning and **D40** event sourcing (unchanged priorities); **D24** PDF; the full **D4** economy; a
+multi-user shared-graph authority model (D9's open question, decided inside D58, not before); any
+opening of the write surface; any change to the autonomy roadmap's D48–D52 scope.
+
+**Open owner decisions at promotion (recommended defaults in brackets):** D53 API shape (**Python
+library entry points + `--adapter module:Class`**, both); D54 digest rule (**external ingress recorded
+excluded from the digest, like diagnostics**); D55 interactive turn policy (**repair cap 1 and S2
+throttled on interactive ticks — only after the latency probe says so**); D56 scale size (**20 agents
+provider-backed first, 200+ mock**); D57 clock (**configurable `ticks_per_day`, default 20; no
+per-region clocks**); D59 authority (**human = separate `Player` bound to an agent, not a special
+`Agent`**); execution start (**after cleanup-D52**, or earlier only on an explicit owner decision).
+
+---
+
 ## Determinism contract (standing conclusion, 2026-10-23)
 
 The thesis never claimed that the *simulation* is deterministic. It claims that the layer which owns
