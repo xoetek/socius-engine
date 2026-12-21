@@ -527,6 +527,29 @@ worker tests (parallel mock run equals serial assembly; backoff; incomplete arm 
 - `make audit` checks stamps only on `benchmarks/results/summary.csv` + `ablations/summary.csv`
   (`tools/audit_repo.py:352,388`) — it does **not** verify `external/**` stamps; `.gitignore:43`
   ignores `benchmarks/results/external/arms/**`.
+- **Provider-run traces are host-local, not repo artefacts (verified 2026-12-21).** The harness
+  writes `trace.jsonl` next to `summary.json` (`ab_external.py:174,386`), but `.gitignore:42-44`
+  (added in `ebbebbf`, X2-T5, 2026-10-23) tracks only `benchmarks/results/external/*/*.json`, so
+  every tracked `summary.json`'s `trace` field is a dangling path on a fresh clone. On this dev
+  machine the surviving tick-level traces live **outside** the repo in `/private/tmp`: base arms in
+  `/private/tmp/<gate>-base*/benchmarks/results/external/ab-armB-<gate>-base/trace.jsonl` —
+  `d45-base-clone` (80 ticks), `d46-base` (80), `d46-base-r2` (80), `d47-base-repo` (54, aborted
+  attempt), `d47-base-r2` (80), `d49-base` (in flight 2026-12-21) — plus pre-D41 traces in the main
+  checkout (`benchmarks/results/external/ab-armB-d37/trace.jsonl`, untracked;
+  `benchmarks/results/external/ab-armB*/demo-42/trace.jsonl`) and the kept worktrees
+  (`.worktrees/d16..d25`, `traces/d20`, `traces/d21`). Treatment-arm traces are written inside the
+  feature worktree and vanish with it at cleanup; D48 also `rm -rf`'d its `/tmp/d48-base` clone
+  after copying only `summary.json` — so D41–D48 have no tick-level trace left. Search
+  **`/private/tmp`**, not `/tmp`: on macOS `/tmp` is a symlink and `find /tmp` does not descend.
+- **Candidate D70 rider (owner-noted 2026-12-21; NOT in the D70 brief yet, nothing authorized):**
+  a trace-retention rule / evidence minimum — preserve both arms' tick-level `trace.jsonl` before
+  the worktree is removed, or record explicitly that only summaries are kept. Two related gaps found
+  while diffing surviving arm traces: (a) summaries carry no token counts or cost (`wall_s`,
+  `ttft_p50/p95`, `tick_duration_ms` only; `max_context_tokens`/`max_decision_tokens` are `null`
+  inside `metrics`) — V5 budgets cannot be declared over unmeasured tokens; (b) the D48 system
+  prompt mandates `due_tick`/`due_in_ticks` phrasing (`turn.py:184`), which is why
+  `prompt_mandated_time` rose 1/48 → 17/38 in the D48 arm and characters say "do due_tick 79" — an
+  input for V1's prompt-diff classifier and S1/S2 prompt review.
 - **Refused premise:** "no provider egress for sandboxed roles" is not a tree policy
   (`prepare-worktree-sandbox.py:245-269` allows the `.env` provider hosts for every role; D47 B2 was
   proxy TLS flakiness, not a prohibition). Host-only runs stay a convention.
