@@ -216,7 +216,7 @@ turn contention), plus the **CI cost-hygiene rider** decided earlier. **Decision
 
 ## Evidence format for this gate
 
-`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A9**: **A1** T1 payload validation + mapping
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** T1 payload validation + mapping
 (params, `created_by='narrator'`, key, refusals); **A2** T1 cap (narrator ≤1 open, planner ≤2
 unaffected) + `tasks.cypher` `created_by`; **A3** T1 integration (task node, `ASSIGNED_TO`, no
 Event/Fact) + `S2_CONTRACT_HINT` now truthful; **A4** T2 barrier commit (order, skip accounting,
@@ -231,6 +231,39 @@ boundary (only `orchestrator/{synthesizer,tick_engine}.py`, `domain/{decision,er
 `benchmarks/results` re-stamp, `benchmarks/results/external/ab-armB-d47*/summary.json`,
 `docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`, `TASKS.md`, `BACKLOG.md` edit); plus A10
 determinism (S2 turn identity, digest exclusion, replay).
+
+## D47-R1 triage — BLOCKED resolved by architect (2026-12-21)
+
+The implementer's R1 handoff (`088ae2e`, `AUDIT_ANSWERS.md` status BLOCKED) is clean on code:
+A1–A4, A6, A8, A10 PASS (unit/contract/e2e `963 passed`, integration/concurrency `138 passed`,
+ruff/format/mypy clean, mock re-stamp `16c7277`, `make audit` 0 fail). Two blockers, both resolved
+here — **nothing waived, no gate check weakened**:
+
+- **B1 (policy) — N3 wording sites in `README.md` and `docs/thesis/**`.** Both files are outside the
+  implementer sandbox (`.pi/local-sandbox.json` role policy + `check-role-scope.sh:96,98`: the
+  implementer never edits `README.md`, and `docs/thesis` belongs to the architect write surface).
+  **Resolution:** the architect applies the exact three-file wording patch from `AUDIT_ANSWERS.md`
+  (README.md:3,16; `docs/thesis/ch3.md`:19,63; `docs/thesis/ch5.md`:31), rebuilds the DOCX with
+  `tools/pages_to_docx.py`, and commits it on `main`. **N3 split stands:** implementer =
+  architecture parts 2/3/4 + `src/socius_engine/__init__.py` (done in `6c26b11`); architect =
+  `README.md` + `docs/thesis/*.md` + DOCX. The DOCX is regenerated, never hand-edited.
+- **B2 (external/environment) — recorded `--s2` provider pair.** Both role-sandbox base attempts
+  aborted mid-stream with `ssl.SSLError: [SSL] record layer failure` (proxy TLS flakiness, not a
+  code or harness failure; the harness trace showed 68 and 54 ticks). **Resolution:** the architect
+  runs the pair from outside the role sandbox (same harness, same params, clean checkouts):
+  `B_d47_base` at `f063a15` and `B_d47` at the gate tip, 80 ticks, seed 42, `--s2`,
+  `--capture-rejections`; summaries committed under `benchmarks/results/external/ab-armB-d47*`
+  (`ImplementerWrite: benchmarks/results` already covers them). Numbers recorded below in the
+  triage note when the runs finish; single-seed caveat applies.
+
+**What the implementer does on the re-run:** verify the architect-applied sites against A5 (the
+concatenated N3 grep pin still passes), cite the committed provider summaries in A7 with the
+numbers + caveat, re-run the fast suites if anything moved, and rewrite `AUDIT_ANSWERS.md` to
+`READY_FOR_AUDIT` with A1–A10 referencing the architect commits. **A7 is satisfied only by the
+committed `ab-armB-d47-base` and `ab-armB-d47` summary files** — a BLOCKED or partial pair is not.
+**A9 scope** now also includes the architect-applied `README.md`, `docs/thesis/ch3.md`,
+`docs/thesis/ch5.md` and the rebuilt `docs/thesis/praca inzynierska Marcin Nisio.docx` (architect
+commits on `main`, merged into the branch by the conductor).
 
 ## Out of scope
 

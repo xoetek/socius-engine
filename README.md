@@ -1,8 +1,10 @@
 # socius-engine
 
-Headless, deterministic multi-agent orchestration core built on a graph database as the
-**single source of truth** (SSoT), with topology- and visibility-scoped **GraphRAG** context
-injection and a **hybrid (System 1 / System 2)** inference split.
+Headless multi-agent orchestration core built on a graph database as the
+**single source of truth** (SSoT), with a deterministic orchestrator (given world state, events
+and seed) and sampled agent decisions (a run is reproducible from its recorded decision log),
+topology- and visibility-scoped **GraphRAG** context injection and a **hybrid (System 1 /
+System 2)** inference split.
 
 > Celem pracy jest zaprojektowanie i implementacja architektury orkiestracji wieloagentowej,
 > wykorzystującej grafową bazę danych jako centralne, spójne źródło prawdy (SSoT) oraz modele
@@ -13,7 +15,9 @@ Detailed engineering references live in [`docs/engineering/architecture/`](docs/
 
 ## What this is (and is not)
 
-- **Core library** (`socius_engine`): implemented — deterministic orchestrator skeleton, graph
+- **Core library** (`socius_engine`): implemented — orchestrator skeleton (deterministic given
+  world state, events and seed; agent decisions sampled; a run is reproducible from its recorded
+  decision log; byte-identical replay only in the replay/mock profile), graph
   repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor,
   inference client + capability probe, context builder, System 2 synthesizer, turn pipeline;
   planned (M6–M8) — batching, activation heuristics, consistency checker, CLI/adapter, benchmarks.

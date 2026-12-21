@@ -16,7 +16,7 @@ Tabela 3.1. Warstwy architektury i kierunek przepływu
 Projekt opiera się na pięciu zasadach, które są konsekwentnie egzekwowane w kodzie i w testach:
 
 - **jeden zapisujący** — wyłącznie brama transakcyjna rdzenia wykonuje operacje mutujące w grafie; model językowy formułuje wyłącznie propozycję, która nie ma dostępu do sterownika bazy;
-- **determinizm w miejscach krytycznych** — kolejność agentów, kolejność zapisów, ziarna losowania i temperatura modelu są ustalone, dzięki czemu przebieg można odtworzyć;
+- **determinizm w miejscach krytycznych** — orkiestrator jest deterministyczny przy ustalonym stanie świata, zdarzeniach i ziarnie (kolejność agentów, kolejność zapisów, ziarna losowania), natomiast decyzje agentów są próbkowane przez model; przebieg jest odtwarzalny z zapisanego dziennika decyzji, a wierne bajtowo odtworzenie gwarantuje wyłącznie profil replay/mock;
 - **jawna prawda i przekonanie** — fakty świata i przekonania agentów są rozróżnione na poziomie modelu danych, a nie tylko konwencji;
 - **ograniczone zasoby** — kontekst, liczba wywołań modelu, rozmiar partii, czas tury i liczba prób są ograniczone z góry;
 - **I/O na brzegu** — środowisko, interfejs użytkownika i transport są adapterami; rdzeń nie zna silnika gry ani formatu klienta.
@@ -60,7 +60,7 @@ Tabela 3.3. Porównanie rozważanych modeli przechowywania wiedzy
 | Dojrzałość ekosystemu | wysoka | średnia | bardzo wysoka | wysoka, ale inny paradygmat |
 | Role w pracy | baza podstawowa | alternatywa | odrzucona | tylko baseline badawczy |
 
-Warstwa wnioskowania została zaprojektowana jako niezależna od dostawcy modelu. Wybór między modelem lokalnym a API należy do integratora i jest wyłącznie kwestią konfiguracji: oba warianty korzystają z tego samego kontraktu, a różnią się konsekwencjami w zakresie opóźnienia, determinizmu, prywatności i kosztu. W środowisku pomiarowym dostawcą jest serwer llama.cpp udostępniający interfejs zgodny z OpenAI, co pozwala uruchamiać modele w formacie GGUF w kwantyzacji 4-bitowej zarówno na procesorze, jak i na karcie graficznej. Alternatywnym dostawcą może być vLLM, oferujący ciągłe przetwarzanie wsadowe i ponowne wykorzystanie pamięci podręcznej prefiksu. Obaj dostawcy są ukryci za wspólnym interfejsem, dzięki czemu rdzeń nie zależy od konkretnego rozwiązania.
+Warstwa wnioskowania została zaprojektowana jako niezależna od dostawcy modelu. Wybór między modelem lokalnym a API należy do integratora i jest wyłącznie kwestią konfiguracji: oba warianty korzystają z tego samego kontraktu, a różnią się konsekwencjami w zakresie opóźnienia, prywatności i kosztu. Determinizm nie dotyczy przy tym wyjścia modelu: orkiestrator jest deterministyczny przy ustalonym stanie świata, zdarzeniach i ziarnie, decyzje agentów są próbkowane, a przebieg jest odtwarzalny z zapisanego dziennika decyzji (wierność bajtowa wyłącznie w profilu replay/mock). W środowisku pomiarowym dostawcą jest serwer llama.cpp udostępniający interfejs zgodny z OpenAI, co pozwala uruchamiać modele w formacie GGUF w kwantyzacji 4-bitowej zarówno na procesorze, jak i na karcie graficznej. Alternatywnym dostawcą może być vLLM, oferujący ciągłe przetwarzanie wsadowe i ponowne wykorzystanie pamięci podręcznej prefiksu. Obaj dostawcy są ukryci za wspólnym interfejsem, dzięki czemu rdzeń nie zależy od konkretnego rozwiązania.
 
 Tabela 3.4. Porównanie dostawców inferencji
 | Kryterium | llama.cpp | vLLM | Dostawca zdalny |
