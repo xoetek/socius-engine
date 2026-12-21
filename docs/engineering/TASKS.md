@@ -59,7 +59,7 @@ Worktree: .worktrees/chore-d47
 Branch: chore/d47
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/chore-d47 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
+Lifecycle: cleanup-audit
 ImplementerWrite: —
 Merge commit: 4b95ba7
 Closed: 2026-12-21 — D47 accepted and merged (Round 91 PASS); cleanup-D47 now open
