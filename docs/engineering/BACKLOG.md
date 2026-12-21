@@ -249,6 +249,62 @@ provider-backed first, 200+ mock**); D57 clock (**configurable `ticks_per_day`, 
 per-region clocks**); D59 authority (**human = separate `Player` bound to an agent, not a special
 `Agent`**); execution start (**after cleanup-D52**, or earlier only on an explicit owner decision).
 
+
+---
+
+## Post-roadmap queue (external whole-project review 2026-12-21, architect-triaged)
+
+**Provenance.** An external agent reviewed the whole project and proposed gates **D61–D67** in an
+untracked file (`docs/engineering/POST_ROADMAP_QUEUE.md`, 2026-12-21, not committed). The architect
+triaged that proposal against the tree: facts corrected, duplicates of the autonomy (D44–D52) and
+integration (D53–D60) roadmaps removed, and the unsafe "ride as riders on D48–D60" suggestion
+rejected. This section is the register of what survives. **PARKED — nothing here is authorized.**
+It executes **after** the autonomy roadmap (D44–D52) and the integration roadmap (D53–D60), with
+each feature gate followed by its cleanup. One gate at a time into `TASKS.md`.
+
+**Verified findings the proposal contributed** (checked against the tree 2026-12-21, `main` @
+`c0c94c2`; the two that touched D48 were acted on immediately):
+- `TickReport.stage_ms`, `.conflicts`, `.commit_tx_id` are hard-coded empty/`None`
+  (`orchestrator/tick_engine.py:374-384`).
+- `adapter.on_tick_end` is declared (`simulation/adapter.py:146,234`, `scripted.py:256`) and never
+  called by the engine.
+- `SemanticValidator.validate` accepts `expected_graph_version` (`orchestrator/validators.py:277,370`)
+  but the only product caller never passes it (`orchestrator/turn.py:993`) — `E_CONTEXT_STALE` is dead.
+- `T7_item_claim.cypher` sets `owner_key` only, while `T10_transfer_item.cypher` sets
+  `owner_key`+`owner_id`+`visibility='OWNER'` and the seed writes `owner_id`
+  (`graph/seed.py:168-169`) — ownership is half-represented after a `TAKE`.
+- The S1 contract hint advertises `TAKE|GIVE|OPEN|READ|USE|DESTROY` (`turn.py:739-740`) while
+  `SUPPORTED_INTERACT_VERBS = {"TAKE","GIVE"}` (D48-T1 fixes it) and `normalise_action_envelope`
+  coerced a missing `verb` to `"USE"` (`turn.py:677`) — **pulled into D48 as amendment E11**
+  (`c0c94c2`) because E1 makes `USE` a supported effect.
+- `turn.py` 1178 lines, `tick_engine.py` 948 lines (verified).
+- Corrections applied: "807 tests" is stale (94 files, 24,813 lines, ~1,101 collected tests at D47);
+  "TASKS.md ~500 lines" is stale (313 lines; capping is already the archive-on-next-gate policy);
+  `deadline_ms` (proposal D62-4) is already **D54**; `on_tick_end` is folded into **D54**; the
+  proposal's D65 duplicated D50/D55/D56/D17 and is **folded** (no D65 gate); the proposal's
+  "D61/D62 ride as riders on any D48–D60 gate" is **rejected** — a rider must be named in a gate
+  contract before the gate opens, never added mid-gate.
+
+| Order | Gate | Effort | Behaviour-neutral? | What it ships |
+|---|---|---|---|---|
+| 1 | **D61 — Tech-debt wave + cleanup-inside-the-gate policy** | M | yes (except TD-035 key) | the policy fix (bounded neutral-cleanup allowance per feature gate: only files the gate already touches, ≤40 changed lines, deletions/dedup/rename only, declared in the gate header, each deletion with a revert test) written into `WORKFLOW.md`; delete/decide the cited `TECH_DEBT.md` candidates (TD-031, 033, 037, 038, 047, 051, 053 + test-only TD-034/043/014/015 — re-verify the list at promotion); dedupe TD-040/TD-052/TD-054; finish static-Cypher parity (TD-044) or register the one machine-checked exception list; **TD-035** deterministic adapter-event ids/ordering keys from `(session, tick, ordinal, payload)`; TD-008, TD-009, TD-010b (DOCX freshness by content hash, not mtime). Also carries the **feature-activation evidence policy** folded from the proposal's D65: every gate's evidence states whether its feature actually fired in the recorded sample, and a zero is recorded as a negative result, not a caveat |
+| 2 | **D62 — Tick plumbing truth + prompt/validator consistency** | S | no (adds real failures) | fill `stage_ms`/`conflicts`/`commit_tx_id` from the real commit path; thread `expected_graph_version` into `SemanticValidator.validate` so `E_CONTEXT_STALE` is live (or delete both); `T7_item_claim.cypher` sets `Item.owner_id` (and the ownership visibility rule) consistently with T10; missing `INTERACT_WITH` verb → `E_SCHEMA_MISSING_FIELD` (already D48-E11 — verify, do not duplicate); collapse the duplicate `"utterance"` alias path after verification. `on_tick_end` and the adapter tick budget stay in **D54**. Prompt text changed → re-stamp + recorded pair |
+| 3 | **D63 — Contract/telemetry compression + module split** | L | partly (prompt text) | split `turn.py` (prompt assembly / envelope normalisation / validation-repair loop) and `tick_engine.py` phases into cohesive units; one structured diagnostics sub-model on `AgentTurnReport` with digest exclusion by construction, not a hand-edited `exclude` set; replace ticket-coded comments with "why" comments; externalise Polish prompt/domain strings into one module (owner prompt text identical or re-stamped — the thesis pins Polish excerpts); light static gates (mypy on key test helpers, a ratcheted complexity ceiling) |
+| 4 | **D64 — Testing depth** | M | yes | property-based tests for the pure domain (`settlement`, `character`, `day_clock`, `activation`, `normalise_action_envelope`, `deterministic_digest`); cassette/record-replay tests for `InferenceClient` (real SSE, retries sharing one deadline, `finish_reason=length`, empty-response retry, `json_schema`→`json_object`→`none`) against a local stub transport; per-module coverage ratchet on `graph/writer`, `orchestrator/gatekeeper`, `orchestrator/validators`, `graph/budget`+`serializer`; golden trace fixtures (serial vs batched byte-identical digests) and a `TickReport`/`AgentDecision` round-trip schema test; model-based test for gatekeeper conflict paths (lease/version/replay) |
+| 5 | **D66 — World/simulation depth leftovers (pointer, not new work)** | — | — | **D35-a**, **D7**, full **D4**, **D10** remain parked where they already are; promote one only on an owner decision. Explicitly not proposed: **D40**, **D24**, **D6** unless a 3D host asks, **D26** unless repetition survives D50 |
+| 6 | **D67 — Docs and process diet** | S | yes | README status row generated from one data source (or written from it at housekeeping) one line per closed gate; keep TASKS capped to the active gate + index (already the archive-on-next-gate policy — verify, don't duplicate); collapse `TECH_DEBT.md` to a small live table with closed entries **archived, never deleted**; keep a one-paragraph decision log (D-number → date → one-line outcome); add `docs/ONBOARDING.md` (the six layers, first file to read, how a tick flows, how to run the fast suites) |
+
+**Folded, not a gate.** Proposal D65 (evidence strengthening) is covered by D17 (rider on D55/D56),
+D50 (dialogue quality), D55 (median/p95 tick latency), D56 (provider-backed scale run); its only new
+element — feature-activation evidence per gate — is in **D61**. Proposal D62-4 (`deadline_ms`) and the
+`on_tick_end` call are **D54**. D48 amendment **E11** already removes the `"USE"` verb coercion.
+
+**Definition of done for this queue.** D61, D62, D63, D64, D67 shipped (D66 as capacity allows), each
+with revert tests and stamped evidence where behaviour moved; the cleanup-inside-the-gate policy is
+live in `WORKFLOW.md` so `TECH_DEBT.md` stops growing monotonically; `turn.py`/`tick_engine.py` split;
+diagnostics/digest partition enforced by construction; post-roadmap evidence includes a multi-seed,
+second-provider, >3-agent provider run and a median/p95 latency report (via D55/D56/D17).
+
 ---
 
 ## Determinism contract (standing conclusion, 2026-10-23)
