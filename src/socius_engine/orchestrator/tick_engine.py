@@ -58,6 +58,8 @@ __all__ = [
     "AMBIENT_TURN_NAMESPACE",
     "CHARACTER_LEASE_OWNER",
     "CHARACTER_TURN_NAMESPACE",
+    "MOVE_LEASE_OWNER",
+    "MOVE_TURN_NAMESPACE",
     "PLANNER_LEASE_OWNER",
     "PLANNER_TURN_NAMESPACE",
     "TickEngine",
@@ -77,6 +79,10 @@ AMBIENT_TURN_NAMESPACE = "world"
 AMBIENT_LEASE_OWNER = "world-worker"
 AMBIENT_CADENCE = 5
 AMBIENT_OFFSET = 2
+
+# D49-K4: the deterministic arrival pass owns its own lease owner and per-agent namespace.
+MOVE_LEASE_OWNER = "move-worker"
+MOVE_TURN_NAMESPACE = "move"
 
 _DEMO_FIXTURE_PATH = Path(__file__).resolve().parents[3] / "world" / "demo_v1.json"
 _OPEN_TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
@@ -216,6 +222,7 @@ class TickEngine:
         self.planner_errors: list[str] = []
         self.stimulus_errors: list[str] = []
         self.ambient_errors: list[str] = []
+        self.arrival_errors: list[str] = []
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
@@ -231,6 +238,10 @@ class TickEngine:
         # skipped and counted (system2_skipped), and a failure never aborts the tick.
         if self.synthesizer is not None:
             await self._commit_system2_barrier()
+
+        # D49-K4: deterministic arrival pass after the S2 barrier and before OBSERVE. Arriving
+        # agents get their LOCATED_IN before activation, so they can act at their arrival tick.
+        await self._arrival_pass(tick_id)
 
         # OBSERVE: adapter-emitted external events join the queue before the tick is frozen.
         try:
@@ -379,6 +390,7 @@ class TickEngine:
             batch_partial_failures=batch_partial,
             batch_ids=tuple(batch_ids),
             dispatch_failures=dispatch_failures,
+            arrival_errors=len(self.arrival_errors),
             tick_duration_ms=tick_duration_ms,
             commands=tuple(commands),
             commit_tx_id=None,
@@ -426,6 +438,138 @@ class TickEngine:
         report = report.model_copy(update={"recorded_digest": report.deterministic_digest()})
         self.trace.write(report)
         return report
+
+    async def _arrival_pass(self, tick_id: int) -> None:
+        """D49-K4: commit every due journey arrival through the gatekeeper (idempotent).
+
+        Runs before OBSERVE/activation. Each arrival commit uses the ``move-worker`` lease owner
+        and a per-agent ``move:<agent>:<arrival_tick>`` turn namespace; the Agent version guard
+        (plus the fixed Event key in T19_arrive) makes replay a no-op. A failure is appended to
+        ``arrival_errors`` and reported on the TickReport; it never aborts the tick and the
+        travelling agent remains in transit for a retry on the next tick.
+        """
+        if self.repository is None or self.writer is None:
+            return
+        try:
+            rows = await self._due_arrivals(tick_id)
+        except Exception as exc:
+            self.arrival_errors.append(f"{tick_id}: {exc!r}")
+            return
+        if not rows:
+            return
+        gatekeeper = self._move_gatekeeper()
+        if gatekeeper is None:
+            return
+        for row in sorted(
+            rows, key=lambda item: str(item.get("agent") or item.get("agent_key") or "")
+        ):
+            agent_key = str(row.get("agent") or row.get("agent_key") or "")
+            to_key = str(row.get("to_key") or row.get("moving_to") or "")
+            raw_arrival = row.get("arrival_tick")
+            if not agent_key or not to_key or raw_arrival is None:
+                continue
+            try:
+                scheduled = int(raw_arrival)
+                if scheduled > tick_id:
+                    continue
+                version = max(1, int(row.get("version") or 1))
+                updated_tick = max(0, int(row.get("updated_tick") or 0))
+                raw_path = row.get("moving_path")
+                path = (
+                    [str(item) for item in raw_path] if isinstance(raw_path, (list, tuple)) else []
+                )
+                moving_from = row.get("from_key") or row.get("moving_from")
+                route_text = " -> ".join(path) if path else to_key
+                summary = f"{agent_key} przybywa do {to_key}: {route_text}"
+                namespace = f"{MOVE_TURN_NAMESPACE}:{agent_key}:{scheduled}"
+                graph_version = await self._graph_version()
+                ctx = GraphContext(
+                    root_key=agent_key,
+                    tick=tick_id,
+                    depth=1,
+                    graph_version=graph_version,
+                    nodes=(
+                        GraphNode(
+                            key=agent_key,
+                            label="Agent",
+                            props={
+                                "key": agent_key,
+                                "version": version,
+                                "updated_tick": updated_tick,
+                                "moving_to": to_key,
+                                "arrival_tick": scheduled,
+                            },
+                        ),
+                    ),
+                    edges=(),
+                    lock_tokens={
+                        f"Agent:{agent_key}": LockToken(version=version, updated_tick=updated_tick)
+                    },
+                )
+                decision = AgentDecision(
+                    decision_id=deterministic_uuid(
+                        self.session_id,
+                        namespace,
+                        str(tick_id),
+                        agent_key,
+                        "decision",
+                    ),
+                    session_id=self.session_id,
+                    tick_id=tick_id,
+                    agent_id=agent_key,
+                    context_id=deterministic_uuid(
+                        self.session_id,
+                        namespace,
+                        str(tick_id),
+                        agent_key,
+                        "context",
+                    ),
+                    action=WaitAction(type="WAIT", duration_ticks=1, rationale="arrival"),
+                    rationale="arrival",
+                )
+                actions = (
+                    ValidatedAction(
+                        kind="arrive",
+                        params={
+                            "to_key": to_key,
+                            "summary": summary,
+                            "arrival_tick": scheduled,
+                            "from_key": moving_from,
+                            "path": path,
+                        },
+                    ),
+                )
+                await gatekeeper.commit_turn(
+                    ctx,
+                    decision,
+                    actions=actions,
+                    strict_graph_version=False,
+                    turn_namespace=namespace,
+                    lease_owner=MOVE_LEASE_OWNER,
+                )
+            except TurnRejected as exc:
+                self.arrival_errors.append(f"{tick_id}: {agent_key}: {exc.code.value}")
+            except Exception as exc:
+                self.arrival_errors.append(f"{tick_id}: {agent_key}: {exc!r}")
+
+    async def _due_arrivals(self, tick_id: int) -> list[dict[str, Any]]:
+        reader = getattr(self.repository, "due_arrivals", None)
+        if not callable(reader):
+            return []
+        raw_rows: Any = await reader(tick_id)
+        out: list[dict[str, Any]] = []
+        for row in raw_rows:
+            out.append(dict(row))
+        return out
+
+    def _move_gatekeeper(self) -> Any:
+        runner_gatekeeper = getattr(self.turn_runner, "gatekeeper", None)
+        if runner_gatekeeper is not None and hasattr(runner_gatekeeper, "commit_turn"):
+            return runner_gatekeeper
+        return TransactionGatekeeper(
+            self.repository,  # type: ignore[arg-type]
+            self.writer,  # type: ignore[arg-type]
+        )
 
     async def _commit_system2_barrier(self) -> None:
         """Commit the staged S2 action at this tick's barrier (D47-T2).
@@ -930,6 +1074,8 @@ class TickEngine:
             key = str(row.get("agent"))
             raw_social = row.get("social")
             raw_purpose = row.get("purpose")
+            raw_transit = row.get("in_transit")
+            in_transit = raw_transit is True or str(raw_transit).strip().lower() in {"true", "1"}
             out[key] = AgentSignals(
                 last_think_tick=int(row.get("last_think_tick") or 0),
                 next_think_tick=int(row.get("next_think_tick") or 0),
@@ -938,6 +1084,7 @@ class TickEngine:
                 co_located=int(row.get("co_located") or 0),
                 social=0.5 if raw_social is None else float(raw_social),
                 purpose=0.5 if raw_purpose is None else float(raw_purpose),
+                in_transit=in_transit,
             )
         return out
 

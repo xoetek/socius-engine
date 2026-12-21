@@ -15,7 +15,7 @@ System 2 only produces a ``reflect`` Event.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from ..domain import (
@@ -37,11 +37,13 @@ from ..domain import (
     WriteOutcome,
     resolve_give_recipient,
 )
+from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..graph.writer import Writer
 from .validators import (
     SUPPORTED_INTERACT_VERBS,
+    _in_transit,
     _item_placement,
     _location_of,
     memory_proposal_rejection,
@@ -98,6 +100,7 @@ def to_validated_actions(
     *,
     ctx: GraphContext | None = None,
     dropped: list[tuple[int, str]] | None = None,
+    routes: Sequence[RouteEdge] | None = None,
 ) -> tuple[ValidatedAction, ...]:
     """Map a validated ``AgentDecision`` onto whitelisted write actions (B §7).
 
@@ -107,7 +110,7 @@ def to_validated_actions(
     drop-eligible — the proposal is skipped and ``(index, code)`` appended to ``dropped`` when
     supplied.
     """
-    actions = list(_base_actions(decision, ctx))
+    actions = list(_base_actions(decision, ctx, routes=routes))
     for index, proposal in enumerate(decision.memory_proposals):
         rejection = memory_proposal_rejection(proposal, ctx, index=index)
         if rejection is not None:
@@ -131,17 +134,55 @@ def to_validated_actions(
     return tuple(actions)
 
 
-def _base_actions(decision: AgentDecision, ctx: GraphContext | None) -> tuple[ValidatedAction, ...]:
+def _base_actions(
+    decision: AgentDecision,
+    ctx: GraphContext | None,
+    *,
+    routes: Sequence[RouteEdge] | None = None,
+) -> tuple[ValidatedAction, ...]:
     """Map the decision's single action onto its whitelisted write action(s)."""
     action = decision.action
 
+    if (
+        ctx is not None
+        and _in_transit(ctx, decision.agent_id)
+        and (
+            isinstance(action, (MoveTo, PayGold))
+            or (isinstance(action, InteractWith) and action.verb in {"DROP", "USE", "GIVE", "TAKE"})
+        )
+    ):
+        raise TurnRejected(ErrorCode.E_IN_TRANSIT)
+
     if isinstance(action, MoveTo):
+        destination = strip_handle(action.target_location_id)
+        if ctx is None:
+            path: tuple[str, ...] = (destination,)
+            travel_ticks = 1
+            summary = f"{decision.agent_id} wyrusza do {destination}"
+        else:
+            origin = _location_of(ctx, decision.agent_id)
+            if origin is None:
+                raise TurnRejected(ErrorCode.E_LOCATION_UNREACHABLE)
+            if origin == destination:
+                raise TurnRejected(ErrorCode.E_ALREADY_THERE)
+            resolved = (
+                tuple(routes) if routes is not None else route_edges_from_graph_edges(ctx.edges)
+            )
+            route = find_route(resolved, origin, destination)
+            if route is None:
+                raise TurnRejected(ErrorCode.E_LOCATION_UNREACHABLE)
+            path = route.path
+            travel_ticks = route.travel_ticks
+            route_text = " -> ".join(path)
+            summary = f"{decision.agent_id} wyrusza z {origin} do {destination}: {route_text}"
         return (
             ValidatedAction(
                 kind="move",
                 params={
-                    "to_key": strip_handle(action.target_location_id),
-                    "summary": f"{decision.agent_id} przemieszcza się",
+                    "to_key": destination,
+                    "travel_ticks": travel_ticks,
+                    "path": list(path),
+                    "summary": summary,
                 },
             ),
         )
@@ -365,6 +406,7 @@ class TransactionGatekeeper:
         strict_graph_version: bool = True,
         turn_namespace: str | None = None,
         lease_owner: str | None = None,
+        routes: Sequence[RouteEdge] | None = None,
     ) -> TurnResult:
         """Commit one turn.
 
@@ -374,6 +416,9 @@ class TransactionGatekeeper:
         """
         namespace = turn_namespace if turn_namespace is not None else self.turn_namespace
         owner = lease_owner if lease_owner is not None else self.lease_owner
+        resolved_routes = routes
+        if resolved_routes is None and isinstance(decision.action, MoveTo):
+            resolved_routes = await self._load_routes()
         drops: list[tuple[int, str]] = []
         turn = self._to_validated_turn(
             ctx,
@@ -382,6 +427,7 @@ class TransactionGatekeeper:
             strict_graph_version=strict_graph_version,
             namespace=namespace,
             dropped=drops if actions is None else None,
+            routes=resolved_routes,
         )
 
         for attempt in range(1, self.tx_attempts + 1):
@@ -408,11 +454,19 @@ class TransactionGatekeeper:
                         strict_graph_version=strict_graph_version,
                         namespace=namespace,
                         dropped=drops if actions is None else None,
+                        routes=resolved_routes,
                     )
                     continue
                 raise TurnRejected(exc.code, policy=exc.policy) from exc
 
         raise TurnRejected(ErrorCode.E_COMMIT_TIMEOUT)
+
+    async def _load_routes(self) -> tuple[RouteEdge, ...]:
+        """Read committed route edges for a direct MoveTo commit (production passes snapshot)."""
+        reader = getattr(self.repository, "routes", None)
+        if not callable(reader):
+            return ()
+        return tuple(await reader())
 
     async def seal_tick(self, tick: int) -> None:
         await self.writer.seal_tick(tick)
@@ -426,9 +480,10 @@ class TransactionGatekeeper:
         strict_graph_version: bool = True,
         namespace: str | None = None,
         dropped: list[tuple[int, str]] | None = None,
+        routes: Sequence[RouteEdge] | None = None,
     ) -> ValidatedTurn:
         if actions is None:
-            actions = to_validated_actions(decision, ctx=ctx, dropped=dropped)
+            actions = to_validated_actions(decision, ctx=ctx, dropped=dropped, routes=routes)
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
         think_every = 3 if actions and actions[0].kind == "speak" else 5
         return ValidatedTurn(

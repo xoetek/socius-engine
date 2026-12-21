@@ -31,7 +31,7 @@ from socius_engine.domain import (
     WaitAction,
     WriteOutcome,
 )
-from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.inference import (
     InferenceCapabilities,
     InferenceClientError,
@@ -104,6 +104,9 @@ def _ctx() -> GraphContext:
             GraphNode(
                 key="rynek", label="Location", props={"name": "Rynek", "visibility": "PUBLIC"}
             ),
+            GraphNode(
+                key="karczma", label="Location", props={"name": "Karczma", "visibility": "PUBLIC"}
+            ),
             GraphNode(key="noz", label="Item", props={"name": "Nóż", "visibility": "PUBLIC"}),
             GraphNode(
                 key="f_target",
@@ -121,7 +124,10 @@ def _ctx() -> GraphContext:
                 props={"summary": "obserwacja", "visibility": "PUBLIC"},
             ),
         ),
-        edges=(),
+        edges=(
+            GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+            GraphEdge(type="CONNECTS", source="karczma", target="rynek", props={"travel_ticks": 2}),
+        ),
     )
 
 

@@ -57,6 +57,7 @@ def _ctx() -> GraphContext:
             GraphEdge(type="LOCATED_IN", source="barris", target="karczma"),
             GraphEdge(type="LOCATED_IN", source="kael", target="karczma"),
             GraphEdge(type="OWNS", source="barris", target="i_mieszec"),
+            GraphEdge(type="CONNECTS", source="karczma", target="rynek", props={"travel_ticks": 2}),
         ),
         lock_tokens={"Item:i_mieszec": LockToken(version=1, updated_tick=0)},
     )

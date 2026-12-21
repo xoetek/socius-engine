@@ -34,6 +34,7 @@ from ..domain import (
     redact,
     summarise_payload,
 )
+from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
 from ..graph.retriever import GraphRAGRetriever
 from ..graph.snapshot import GraphContext
 from ..inference.capabilities import CapabilityError
@@ -44,7 +45,7 @@ from ..simulation import derive_seed, deterministic_uuid
 from .context_builder import ContextBuilder
 from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper
-from .validators import GrammarValidator, SemanticValidator
+from .validators import GrammarValidator, SemanticValidator, _location_of
 
 __all__ = [
     "TurnRunner",
@@ -186,7 +187,9 @@ SYSTEM_PROMPT = (
     "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
     "PAY_GOLD i WAIT; akcją INTERACT_WITH możesz wziąć (TAKE), użyć (USE) lub upuścić (DROP) "
     "przedmiot, a trzymane przedmioty możesz przekazać współobecnemu agentowi akcją INTERACT_WITH "
-    "z verb GIVE; PAY_GOLD przekazuje złoto współobecnemu agentowi."
+    "z verb GIVE; PAY_GOLD przekazuje złoto współobecnemu agentowi. MOVE_TO jest podróżą: trwa "
+    "tyle ticków, ile wynosi czas przejścia, i nie można jej przerwać ani zmienić celu w trakcie; "
+    "w drodze nie widzisz nikogo i nie masz tury."
 )
 
 _REQUIRED_IDENTITY = (
@@ -465,6 +468,7 @@ class PreparedTurn:
     truncated: bool = False
     events_kept: int = 0
     events_dropped: int = 0
+    routes: tuple[RouteEdge, ...] = ()
 
 
 @dataclass
@@ -544,11 +548,17 @@ class TurnRunner:
                 }
             )
         hint = await self._structured_hint()
+        repository = getattr(self.retriever, "repository", None)
+        routes_reader = getattr(repository, "routes", None)
+        if callable(routes_reader):
+            routes = tuple(await routes_reader())
+        else:
+            routes = route_edges_from_graph_edges(ctx.edges)
         if self.context_renderer is not None:
             built = self.context_renderer(ctx)
         else:
             built = self.context_builder.build(
-                ctx, agent_key=agent_id, tasks=tasks, events=event_rows
+                ctx, agent_key=agent_id, tasks=tasks, events=event_rows, routes=routes
             )
         return PreparedTurn(
             agent_id=agent_id,
@@ -560,6 +570,7 @@ class TurnRunner:
             truncated=built.truncated,
             events_kept=built.events_kept,
             events_dropped=built.events_dropped,
+            routes=routes,
             messages=(
                 {"role": "system", "content": SYSTEM_PROMPT + hint},
                 {"role": "user", "content": built.text},
@@ -765,7 +776,9 @@ class TurnRunner:
                 '"statement":"...","confidence":0.0,"evidence_event_id":"f_...|e_..."}] '
                 "— evidence_event_id to klucz grafu (f_.../e_...), a nie UUID.\n"
                 "Zasady: używaj wyłącznie identyfikatorów z kontekstu; nie dodawaj pól spoza kontraktu "
-                "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open."
+                "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open. "
+                "MOVE_TO trwa tyle ticków, ile wynosi czas przejścia, i nie można go przerwać "
+                "ani zmienić celu w trakcie podróży."
             )
         return self._schema_hint
 
@@ -1010,7 +1023,11 @@ class TurnRunner:
             )
             if result.ok and result.decision is not None:
                 semantic = self.semantic.validate(
-                    result.decision, ctx, agent_id=agent_id, attempt=attempt
+                    result.decision,
+                    ctx,
+                    agent_id=agent_id,
+                    attempt=attempt,
+                    routes=prepared.routes,
                 )
                 if semantic.ok:
                     # D20-T4: the repeat-dialogue policy is a pre-commit gate. A degenerate line
@@ -1110,7 +1127,10 @@ class TurnRunner:
 
         try:
             committed = await self.gatekeeper.commit_turn(
-                ctx, decision, strict_graph_version=strict_graph_version
+                ctx,
+                decision,
+                strict_graph_version=strict_graph_version,
+                routes=prepared.routes,
             )
         except TurnRejected as exc:
             self._record_rejection(attempts, exc.code.value, "gatekeeper rejected the turn", None)
@@ -1159,6 +1179,26 @@ class TurnRunner:
         if committed.outcome.replayed:
             command = None  # a replayed turn is not dispatched twice
         else:
+            if isinstance(decision.action, MoveTo):
+                register = getattr(self.executor, "register_move_route", None)
+                if callable(register):
+                    destination = (
+                        decision.action.target_location_id[2:]
+                        if decision.action.target_location_id[:2] == "l:"
+                        else decision.action.target_location_id
+                    )
+                    origin = _location_of(ctx, decision.agent_id)
+                    route = (
+                        find_route(prepared.routes, origin, destination)
+                        if origin is not None
+                        else None
+                    )
+                    if route is not None:
+                        register(
+                            decision.decision_id,
+                            travel_ticks=route.travel_ticks,
+                            path=route.path,
+                        )
             command = self.executor.to_command(
                 decision,
                 commit_tx_id=committed.outcome.turn_id,

@@ -12,7 +12,7 @@ from typing import Any
 
 from neo4j import AsyncDriver, AsyncSession
 
-from ..domain import PREDICATES
+from ..domain import PREDICATES, RouteEdge
 from .queries import check_query, ego_subgraph_params, read_query
 from .snapshot import GraphContext, GraphEdge, GraphNode, LockToken
 
@@ -79,6 +79,27 @@ class GraphRepository:
             )
 
     # -- typed reads -----------------------------------------------------------
+
+    async def routes(self) -> list[RouteEdge]:
+        """D49-K2: committed CONNECTS route edges (static ``routes.cypher`` read)."""
+        query = read_query("routes")
+        async with self._session() as session:
+            result = await session.run(query)
+            return [
+                RouteEdge(
+                    from_key=str(record["from_key"]),
+                    to_key=str(record["to_key"]),
+                    travel_ticks=int(record["travel_ticks"]),
+                )
+                async for record in result
+            ]
+
+    async def due_arrivals(self, tick: int) -> list[dict[str, Any]]:
+        """D49-K4: agents whose journey arrival tick is due (static ``arrivals.cypher`` read)."""
+        query = read_query("arrivals")
+        async with self._session() as session:
+            result = await session.run(query, tick=tick)
+            return [dict(record) async for record in result]
 
     async def world_state(self) -> dict[str, Any]:
         query = read_query("world_state")

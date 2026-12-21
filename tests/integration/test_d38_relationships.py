@@ -426,10 +426,10 @@ async def test_s1_actions_never_change_knows(seeded):
                 "rationale": "bierze",
             },
         ),
-        # move and wait
+        # move and wait (D49: kael starts in karczma; move to rynek over the CONNECTS route)
         _s1_json(
             "kael",
-            {"type": "MOVE_TO", "target_location_id": "l:karczma", "rationale": "ruch"},
+            {"type": "MOVE_TO", "target_location_id": "l:rynek", "rationale": "ruch"},
         ),
         _s1_json("kael", {"type": "WAIT", "duration_ticks": 1, "rationale": "czeka"}),
     ]
@@ -452,14 +452,15 @@ async def test_s1_actions_never_change_knows(seeded):
         ("kael", 6),
     ]
     for agent, tick in actions:
+        # Snapshot before the commit: D49 departure leaves the agent in transit afterwards.
+        ctx = await retriever_for(repo, agent, tick)
         result = await runner.run(agent, tick)
         assert result.report.degraded is False, (agent, tick, result.report.errors)
         assert result.decision is not None
         # Every mapped S1 action stays within the S1 write surface (never change_relation).
-        ctx = await retriever_for(repo, agent, tick)
         from socius_engine.orchestrator.gatekeeper import to_validated_actions
 
-        mapped = to_validated_actions(result.decision, ctx=ctx)
+        mapped = to_validated_actions(result.decision, ctx=ctx, routes=await repo.routes())
         assert all(action.kind != "change_relation" for action in mapped)
         assert await _knows_props(seeded) == before
 

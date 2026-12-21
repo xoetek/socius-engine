@@ -32,7 +32,8 @@ __all__ = ["TEMPLATE_BY_KIND", "Writer"]
 
 # write-action kind -> static template file (graph/cypher/write/*.cypher).
 TEMPLATE_BY_KIND: dict[str, str] = {
-    "move": "T1_move",
+    "move": "T18_move",
+    "arrive": "T19_arrive",
     "speak": "T2_speak",
     "knows_about": "T13_knows_about",
     "update_task": "T5_update_task",
@@ -54,6 +55,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
 # Kinds whose template carries an optimistic version guard (empty result => Conflict).
 _VERSION_GUARDED = {
     "move",
+    "arrive",
     "speak",
     "knows_about",
     "update_task",
@@ -73,6 +75,7 @@ _VERSION_GUARDED = {
 # mutate the L4 think clock or require a per-turn agent lease.
 _LEASE_GUARDED = {
     "move",
+    "arrive",
     "speak",
     "knows_about",
     "idle",
@@ -86,6 +89,7 @@ _LEASE_GUARDED = {
 
 _GUARD_BY_KIND = {
     "move": ("Agent", "agent"),
+    "arrive": ("Agent", "agent"),
     "speak": ("Agent", "agent"),
     "knows_about": ("Agent", "agent"),
     "update_task": ("Task", "task_key"),
@@ -180,7 +184,9 @@ class Writer:
             await self._apply(tx, turn, action, idx)
 
         # 4b. Persist the think clock (M6-T1): activation reads last_think_tick, so it must move.
-        if agent_scoped:
+        # D49-K4: an engine arrival is not a model turn and must not start the arriving agent's
+        # cooldown — the agent can act at its arrival tick.
+        if agent_scoped and not any(a.kind == "arrive" for a in turn.actions):
             await tx.run(
                 write_query("L4_think_clock"),
                 agent_key=turn.agent_key,
@@ -470,6 +476,77 @@ class Writer:
         }
 
     @staticmethod
+    def _move_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
+        """Validate a D49 departure action (``to_key``, ``travel_ticks`` 1..10, ``path``)."""
+        raw = action.params
+        to_key = raw.get("to_key")
+        if to_key is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(to_key, str) or not to_key:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(to_key)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+        if "travel_ticks" not in raw or raw.get("travel_ticks") is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        travel = raw["travel_ticks"]
+        if isinstance(travel, bool) or not isinstance(travel, int) or not 1 <= travel <= 10:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        if "path" not in raw or raw.get("path") is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        path_raw = raw["path"]
+        if isinstance(path_raw, (str, bytes)) or not isinstance(path_raw, (list, tuple)):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        path = [str(item) for item in path_raw]
+        if len(path) < 2 or path[-1] != to_key:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        for item in path:
+            try:
+                validate_key(item)
+            except ValueError:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+        summary = raw.get("summary")
+        if summary is None:
+            summary = f"{turn.agent_key} wyrusza do {to_key}"
+        if not isinstance(summary, str) or not summary.strip():
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        return {
+            "to_key": to_key,
+            "travel_ticks": travel,
+            "path": path,
+            "summary": summary[:400],
+        }
+
+    @staticmethod
+    def _arrive_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
+        """Validate a D49 engine arrival action and derive the fixed arrival Event key."""
+        raw = action.params
+        to_key = raw.get("to_key")
+        if to_key is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(to_key, str) or not to_key:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(to_key)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+        arrival_raw = raw.get("arrival_tick", turn.tick)
+        if isinstance(arrival_raw, bool) or not isinstance(arrival_raw, int) or arrival_raw < 0:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        summary = raw.get("summary")
+        if summary is None:
+            summary = f"{turn.agent_key} przybywa do {to_key}"
+        if not isinstance(summary, str) or not summary.strip():
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        return {
+            "to_key": to_key,
+            "summary": summary[:400],
+            "arrive_event_key": f"e_move:{turn.agent_key}:{arrival_raw}:arrive",
+            "arrival_tick": arrival_raw,
+        }
+
+    @staticmethod
     def _transfer_gold_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
         """Validate and normalise a ``transfer_gold`` action's params (D48-T2/E6)."""
         raw = action.params
@@ -552,6 +629,11 @@ class Writer:
             "ambient_key",
             "to_expected_version",
             "amount",
+            "travel_ticks",
+            "path",
+            "arrival_tick",
+            "arrive_event_key",
+            "from_key",
         ):
             params.setdefault(optional, None)
         # D38-T4: change_relation is required-param validated here (before any query runs) so
@@ -573,6 +655,10 @@ class Writer:
         # derived from the turn tick so T16 MERGE-create is replay-idempotent per tick.
         if action.kind == "ambient_beat":
             params.update(self._ambient_beat_params(turn, action.params))
+        if action.kind == "move":
+            params.update(self._move_params(turn, action))
+        if action.kind == "arrive":
+            params.update(self._arrive_params(turn, action))
         if action.kind == "transfer_gold":
             params.update(self._transfer_gold_params(turn, action))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.

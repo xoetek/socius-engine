@@ -5,7 +5,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from socius_engine.domain import ErrorCode, MoveTo, SpeakTo
-from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.orchestrator import GrammarValidator, SemanticValidator
 
 
@@ -16,7 +16,18 @@ def _ctx(*, graph_version: int = 0) -> GraphContext:
         GraphNode(key="karczma", label="Location", props={"name": "Karczma"}),
         GraphNode(key="rynek", label="Location", props={"name": "Rynek"}),
     )
-    return GraphContext(root_key="kael", tick=0, depth=2, graph_version=graph_version, nodes=nodes)
+    edges = (
+        GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+        GraphEdge(type="CONNECTS", source="karczma", target="rynek", props={"travel_ticks": 2}),
+    )
+    return GraphContext(
+        root_key="kael",
+        tick=0,
+        depth=2,
+        graph_version=graph_version,
+        nodes=nodes,
+        edges=edges,
+    )
 
 
 def _decision_json(action_type="MOVE_TO", **extra):

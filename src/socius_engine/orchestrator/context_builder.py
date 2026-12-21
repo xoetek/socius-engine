@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..domain.day_clock import day_for, phase_for
+from ..domain.ontology import RouteEdge, route_edges_from_graph_edges
 from ..graph.budget import bfs_hops
 from ..graph.serializer import estimate_tokens
 from ..graph.snapshot import GraphContext, GraphEdge, GraphNode
@@ -106,6 +107,7 @@ class ContextBuilder:
         tasks: Sequence[dict[str, Any]] = (),
         events: Sequence[dict[str, Any]] = (),
         mode: str = "S1",
+        routes: Sequence[RouteEdge] | None = None,
     ) -> BuiltContext:
         budget = self.budget_for(mode)
         self._tick = ctx.tick
@@ -131,6 +133,13 @@ class ContextBuilder:
             # model never has to infer its position from the generic slice (X2-T5.2/T2.4).
             core.append(self._location_line(agent_key, nodes, edges, ctx.tick))
         task_lines = self._task_lines(tasks)
+        # D49-K6: the current location's CONNECTS exits with travel ticks, from the committed
+        # route read (never the fixture list; unit callers may pass CONNECTS edges in the slice).
+        route_edges = (
+            tuple(routes) if routes is not None else route_edges_from_graph_edges(ctx.edges)
+        )
+        exits = self._exits_by_location(route_edges)
+        current_location = self._current_location(agent_key, edges, ctx.tick)
 
         ring1: list[str] = []
         ring2: list[str] = []
@@ -140,7 +149,8 @@ class ContextBuilder:
                 continue
             depth = hop.get(node.key, 3)
             admission = admitted[node.key]
-            line = self._node_line(node, depth, admission)
+            location_exits = exits.get(node.key) if node.key == current_location else None
+            line = self._node_line(node, depth, admission, exits=location_exits)
             if node.label == "Fact":
                 section = "PRZEKONANIA" if admission.kind == "belief" else "PRAWDA"
                 sections[section].append(line)
@@ -382,6 +392,38 @@ class ContextBuilder:
                 bits.append(f"{key}={float(p[key]):.2f}")
         return "|".join(b for b in bits if b)
 
+    @staticmethod
+    def _current_location(agent_key: str, edges: Sequence[GraphEdge], tick: int) -> str | None:
+        for edge in edges:
+            if (
+                edge.type == "LOCATED_IN"
+                and edge.source == agent_key
+                and _edge_valid_at(edge, tick)
+            ):
+                return edge.target
+        return None
+
+    @staticmethod
+    def _exits_by_location(
+        routes: Sequence[RouteEdge],
+    ) -> dict[str, tuple[tuple[str, int], ...]]:
+        neighbours: dict[str, dict[str, int]] = {}
+        for edge in routes:
+            if edge.from_key == edge.to_key or edge.travel_ticks <= 0:
+                continue
+            for source, target in (
+                (edge.from_key, edge.to_key),
+                (edge.to_key, edge.from_key),
+            ):
+                bucket = neighbours.setdefault(source, {})
+                previous = bucket.get(target)
+                if previous is None or edge.travel_ticks < previous:
+                    bucket[target] = int(edge.travel_ticks)
+        return {
+            key: tuple(sorted(value.items(), key=lambda item: item[0]))
+            for key, value in sorted(neighbours.items())
+        }
+
     def _location_line(
         self,
         agent_key: str,
@@ -416,7 +458,14 @@ class ContextBuilder:
         companions = ",".join(f"a:{key}" for key in co_located) or "-"
         return f"LOKALIZACJA l:{location}|wspolobecni={companions}"
 
-    def _node_line(self, node: GraphNode, depth: int, admission: _Admission) -> str:
+    def _node_line(
+        self,
+        node: GraphNode,
+        depth: int,
+        admission: _Admission,
+        *,
+        exits: tuple[tuple[str, int], ...] | None = None,
+    ) -> str:
         p = node.props
         prov = self._prov(p, admission)
         if node.label == "Fact":
@@ -442,9 +491,11 @@ class ContextBuilder:
                 f"|{prov}" if prov else ""
             )
         if node.label == "Location":
-            return f"MIEJSCE l:{node.key}|{p.get('name')}|{p.get('kind')}|d={depth}" + (
-                f"|{prov}" if prov else ""
-            )
+            line = f"MIEJSCE l:{node.key}|{p.get('name')}|{p.get('kind')}|d={depth}"
+            if exits is not None:
+                rendered = ",".join(f"{key}({ticks})" for key, ticks in exits) or "-"
+                line += f"|wyjscia={rendered}"
+            return line + (f"|{prov}" if prov else "")
         return f"AGENT a:{node.key}|{p.get('name')}|d={depth}" + (f"|{prov}" if prov else "")
 
     def _task_lines(self, tasks: Iterable[dict[str, Any]]) -> list[str]:

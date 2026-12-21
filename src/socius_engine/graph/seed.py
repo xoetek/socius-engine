@@ -374,6 +374,30 @@ async def load_fixture(
                 rows=[{"assignee": t.assignee, "key": t.key} for t in assigned],
             )
 
+        # CONNECTS route edges between fixture Locations (D49-K1). One stored edge is symmetric:
+        # the route read traverses it undirected.
+        connects = [e for e in fixture.edges if e.type == "CONNECTS"]
+        if connects:
+            edges += len(connects)
+            await tx.run(
+                "UNWIND $rows AS row "
+                "MATCH (a:Entity:Location {key: row.from_key}) "
+                "MATCH (b:Entity:Location {key: row.to}) "
+                "MERGE (a)-[r:CONNECTS]->(b) "
+                "SET r.travel_ticks = row.travel_ticks, r.since_tick = row.since_tick, "
+                "r.valid_from_tick = row.since_tick, r.valid_to_tick = NULL, "
+                "r.source = 'world_init', r.confidence = 1.0, r.version = 1",
+                rows=[
+                    {
+                        "from_key": e.from_key,
+                        "to": e.to,
+                        "travel_ticks": e.travel_ticks,
+                        "since_tick": e.since_tick,
+                    }
+                    for e in connects
+                ],
+            )
+
         # DEPENDS_ON from a task to the Fact it depends on (D23-T2: the settlement link). The
         # architecture schema allows Task -> Fact|Event; only the task link is materialized here.
         depends = [e for e in fixture.edges if e.type == "DEPENDS_ON"]

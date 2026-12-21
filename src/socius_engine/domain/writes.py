@@ -22,6 +22,7 @@ __all__ = [
 
 WriteActionKind = Literal[
     "move",
+    "arrive",
     "speak",
     "knows_about",
     "assert_fact",

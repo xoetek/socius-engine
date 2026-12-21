@@ -7,6 +7,7 @@ and a serial turn produce identical ``ValidationErrorReport`` instances (B §6).
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -20,11 +21,13 @@ from ..domain import (
     InteractWith,
     MemoryProposal,
     MemoryProposalKind,
+    MoveTo,
     PayGold,
     ValidationResult,
     ValidationStage,
     can_transition,
 )
+from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
 from ..graph.snapshot import GraphContext, GraphNode
 
 __all__ = [
@@ -200,6 +203,23 @@ def _active_edge(edge: Any, tick: int) -> bool:
     return valid_to is None or _int(valid_to, 0) > tick
 
 
+def _in_transit(ctx: GraphContext, agent_key: str) -> bool:
+    """True when the agent carries the D49 journey state (moving_to + arrival_tick set)."""
+    agent = next(
+        (node for node in ctx.nodes if node.key == agent_key and node.label == "Agent"), None
+    )
+    if agent is None:
+        return False
+    props = agent.props
+    return props.get("moving_to") is not None and props.get("arrival_tick") is not None
+
+
+def _resolve_routes(ctx: GraphContext, routes: Sequence[RouteEdge] | None) -> tuple[RouteEdge, ...]:
+    if routes is not None:
+        return tuple(routes)
+    return route_edges_from_graph_edges(ctx.edges)
+
+
 def _location_of(ctx: GraphContext, agent_key: str) -> str | None:
     for edge in ctx.edges:
         if edge.type == "LOCATED_IN" and edge.source == agent_key and _active_edge(edge, ctx.tick):
@@ -339,7 +359,25 @@ class SemanticValidator:
         agent_id: str,
         attempt: int = 1,
         expected_graph_version: int | None = None,
+        routes: Sequence[RouteEdge] | None = None,
     ) -> ValidationResult:
+        action = decision.action
+        # D49-K5: an in-transit agent has no location and no turn; any turn that somehow arises
+        # gets a repairable E_IN_TRANSIT for MOVE_TO and every co-location-dependent effect,
+        # before any target lookup can turn it into a different refusal.
+        if _in_transit(ctx, agent_id) and (
+            isinstance(action, (MoveTo, PayGold))
+            or (isinstance(action, InteractWith) and action.verb in {"DROP", "USE", "GIVE", "TAKE"})
+        ):
+            return self._fail(
+                ErrorCode.E_IN_TRANSIT,
+                "/action",
+                action.type,
+                "agent is in transit; it has no location and cannot act at a place until arrival",
+                attempt=attempt,
+                agent_id=agent_id,
+            )
+
         for field in self._self_target_fields(decision):
             handle = getattr(decision.action, field, None)
             if handle is not None and handle in {f"a:{agent_id}", agent_id}:
@@ -383,7 +421,6 @@ class SemanticValidator:
 
         # D41-T7: the schema/prompt still allow OPEN|READ|USE|DESTROY, but only TAKE/GIVE have
         # a write mapping. Reject the rest as a normal repairable validation failure.
-        action = decision.action
         if isinstance(action, InteractWith) and action.verb not in SUPPORTED_INTERACT_VERBS:
             return self._fail(
                 ErrorCode.E_VERB_UNSUPPORTED,
@@ -393,6 +430,36 @@ class SemanticValidator:
                 attempt=attempt,
                 agent_id=agent_id,
             )
+
+        # D49-K2: MOVE_TO is a journey over committed CONNECTS routes: same-place refusal and
+        # reachability are snapshot validations (never a fixture-list lookup).
+        if isinstance(action, MoveTo):
+            destination = resolve_handle(action.target_location_id, ctx)
+            if destination is not None:
+                origin = _location_of(ctx, agent_id)
+                if origin == destination.key:
+                    return self._fail(
+                        ErrorCode.E_ALREADY_THERE,
+                        "/action/target_location_id",
+                        action.target_location_id,
+                        "agent is already at this location",
+                        attempt=attempt,
+                        agent_id=agent_id,
+                    )
+                route = (
+                    find_route(_resolve_routes(ctx, routes), origin, destination.key)
+                    if origin is not None
+                    else None
+                )
+                if route is None:
+                    return self._fail(
+                        ErrorCode.E_LOCATION_UNREACHABLE,
+                        "/action/target_location_id",
+                        action.target_location_id,
+                        "MOVE_TO requires a CONNECTS route from the agent's current location",
+                        attempt=attempt,
+                        agent_id=agent_id,
+                    )
 
         # D48-T1/E6: PAY_GOLD semantic preconditions from the snapshot (repairable rejections).
         if isinstance(action, PayGold):

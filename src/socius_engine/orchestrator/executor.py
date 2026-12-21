@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from ..domain import (
@@ -37,6 +38,20 @@ _ACTION_TYPE_BY_VERB: dict[str, ActionType] = {
 
 
 class ActionExecutor:
+    def __init__(self) -> None:
+        # D49-K7: departure MOVE dispatch payload carries the route computed at commit time.
+        self._move_routes: dict[str, tuple[int, tuple[str, ...]]] = {}
+
+    def register_move_route(
+        self,
+        decision_id: Any,
+        *,
+        travel_ticks: int,
+        path: Sequence[str],
+    ) -> None:
+        """Attach the validated D49 journey metadata to the next MOVE command for a decision."""
+        self._move_routes[str(decision_id)] = (int(travel_ticks), tuple(str(item) for item in path))
+
     def to_command(
         self,
         decision: AgentDecision,
@@ -70,7 +85,10 @@ class ActionExecutor:
 
     def to_world_command(self, command: DispatchCommand) -> WorldCommand:
         action = command.action
-        action_type, target_id, payload = self._map_action(action)
+        move_route = None
+        if isinstance(action, MoveTo):
+            move_route = self._move_routes.get(str(command.decision_id))
+        action_type, target_id, payload = self._map_action(action, move_route=move_route)
         return WorldCommand(
             tick=command.tick_id,
             agent_id=command.agent_id,
@@ -82,9 +100,27 @@ class ActionExecutor:
         )
 
     @staticmethod
-    def _map_action(action: Any) -> tuple[ActionType, str | None, dict[str, Any]]:
+    def _map_action(
+        action: Any,
+        *,
+        move_route: tuple[int, tuple[str, ...]] | None = None,
+    ) -> tuple[ActionType, str | None, dict[str, Any]]:
         if isinstance(action, MoveTo):
-            return "MOVE", action.target_location_id, {"rationale": action.rationale}
+            destination = action.target_location_id
+            plain = destination[2:] if destination[:2] in ("l:", "a:") else destination
+            if move_route is not None:
+                travel_ticks, path = move_route
+            else:
+                travel_ticks, path = 1, (plain,)
+            return (
+                "MOVE",
+                destination,
+                {
+                    "rationale": action.rationale,
+                    "travel_ticks": travel_ticks,
+                    "path": list(path),
+                },
+            )
         if isinstance(action, SpeakTo):
             return (
                 "SPEAK",

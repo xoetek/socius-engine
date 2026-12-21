@@ -48,8 +48,10 @@ INVARIANTS: tuple[Invariant, ...] = (
     ),
     Invariant(
         "INV-05",
-        "One open LOCATED_IN per agent; exactly one if alive",
-        "close-then-open template + in-tx count guard",
+        "One open LOCATED_IN per agent; alive agents are either at exactly one location or in "
+        "transit (moving_to + arrival_tick set, no open LOCATED_IN); non-alive agents have none",
+        "T18 departure closes LOCATED_IN and sets journey props; T19 arrival opens LOCATED_IN and "
+        "clears them under the Agent version guard; C05 count guard",
         "C5",
     ),
     Invariant(

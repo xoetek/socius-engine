@@ -27,7 +27,7 @@ from socius_engine.domain import (
     TickReport,
     TurnRejected,
 )
-from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.inference import InferenceCapabilities, InferenceOutcome
 from socius_engine.orchestrator.turn import TurnRunner, normalise_action_envelope
 
@@ -81,6 +81,9 @@ def _ctx(*, task_status: str = "open") -> GraphContext:
             GraphNode(
                 key="rynek", label="Location", props={"name": "Rynek", "visibility": "PUBLIC"}
             ),
+            GraphNode(
+                key="karczma", label="Location", props={"name": "Karczma", "visibility": "PUBLIC"}
+            ),
             GraphNode(key="noz", label="Item", props={"name": "Nóż", "visibility": "PUBLIC"}),
             GraphNode(
                 key="t_debt",
@@ -92,7 +95,10 @@ def _ctx(*, task_status: str = "open") -> GraphContext:
                 },
             ),
         ),
-        edges=(),
+        edges=(
+            GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+            GraphEdge(type="CONNECTS", source="karczma", target="rynek", props={"travel_ticks": 2}),
+        ),
     )
 
 
