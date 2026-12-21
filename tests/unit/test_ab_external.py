@@ -39,6 +39,7 @@ from benchmarks.harness.ab_external import (
     run_matrix,
 )
 
+from socius_engine.config import Settings
 from socius_engine.domain import (
     AgentTurnReport,
     DispatchCommand,
@@ -960,6 +961,347 @@ async def test_retry_transient_reraises_non_retryable_immediately_without_sleepi
         await _retry_transient(fn, attempts=3, base_delay_s=0.5, sleep=sleep)
     assert calls == 1
     assert delays == []
+
+
+async def test_matrix_retry_recovers_from_real_run_mid_run_429(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D70 V4 B3: a mid-run 429 in the real ``_run`` path is cleaned and retried."""
+    settings = Settings(
+        neo4j_database="neo4j",
+        neo4j_uri="bolt://mock.invalid:7687",
+        neo4j_user="neo4j",
+        neo4j_password="pw",
+        llm_base_url="https://mock.invalid/v1",
+        llm_system2_base_url="https://mock.invalid/v1",
+        capture_rejections=False,
+    )
+    monkeypatch.setattr(ab_external, "get_settings", lambda: settings)
+
+    models: list[Any] = []
+
+    class _FakeModel:
+        def __init__(self, role: str) -> None:
+            self.role = role
+            self.closed = False
+            models.append(self)
+
+        async def probe(self) -> Any:
+            return SimpleNamespace(
+                model="mock-model",
+                supports_json_schema=True,
+                supports_json_object=True,
+                supports_grammar=False,
+            )
+
+        async def resolve_model_id(self) -> dict[str, str]:
+            return {"id": "mock-alias", "name": "mock-model"}
+
+        async def close(self) -> None:
+            self.closed = True
+
+    monkeypatch.setattr(
+        ab_external,
+        "build_inference",
+        lambda run_settings, *, role: _FakeModel(role),
+    )
+
+    drivers: list[Any] = []
+    reset_calls: list[str] = []
+
+    class _FakeDriver:
+        def __init__(self) -> None:
+            self.closed = False
+            drivers.append(self)
+
+        async def close(self) -> None:
+            self.closed = True
+
+    monkeypatch.setattr(ab_external, "create_async_driver", lambda *args, **kwargs: _FakeDriver())
+
+    async def fake_reset_world(driver: Any, *, database: str = "neo4j") -> None:
+        reset_calls.append(database)
+
+    monkeypatch.setattr(ab_external, "reset_world", fake_reset_world)
+
+    class _FakeMigrations:
+        def __init__(self, driver: Any, *, database: str = "neo4j") -> None:
+            self.driver = driver
+            self.database = database
+
+        async def apply(self) -> list[dict[str, object]]:
+            return []
+
+    monkeypatch.setattr(ab_external, "MigrationRunner", _FakeMigrations)
+
+    async def fake_load_fixture(driver: Any, fixture: Any, *, database: str = "neo4j") -> None:
+        return None
+
+    monkeypatch.setattr(ab_external, "load_fixture", fake_load_fixture)
+
+    class _FakeRepo:
+        def __init__(self, driver: Any, *, database: str = "neo4j") -> None:
+            self.driver = driver
+            self.database = database
+
+        async def world_state(self) -> dict[str, int]:
+            return {"tick": 0, "graph_version": 0}
+
+        async def recent_events(self, agent: str, ticks: int, **kwargs: Any) -> list[Any]:
+            return []
+
+    monkeypatch.setattr(ab_external, "GraphRepository", _FakeRepo)
+
+    class _StubTurnRunner:
+        def __init__(self, **kwargs: Any) -> None:
+            self.kwargs = kwargs
+
+    monkeypatch.setattr(ab_external, "TurnRunner", _StubTurnRunner)
+
+    engine_attempts: list[int] = []
+
+    def tick_report(tick_id: int) -> TickReport:
+        now = datetime.now(UTC)
+        return TickReport(
+            session_id="ab:B",
+            tick_id=tick_id,
+            status="COMMIT",
+            rng_seed=42,
+            graph_version_before=tick_id,
+            graph_version_after=tick_id + 1,
+            agents=(AgentTurnReport(agent_id="kael", action_type="WAIT"),),
+            trace_id=f"trace-{tick_id}",
+            started_at=now,
+            finished_at=now,
+        )
+
+    class _FakeTickEngine:
+        def __init__(self, **kwargs: Any) -> None:
+            self.trace = kwargs["trace"]
+            self.attempt = len(engine_attempts) + 1
+            engine_attempts.append(self.attempt)
+
+        async def run_tick(self, tick_id: int) -> TickReport:
+            self.trace.write({"attempt": self.attempt, "tick": tick_id})
+            if self.attempt == 1 and tick_id == 1:
+                raise RetryableError("retryable HTTP 429")
+            return tick_report(tick_id)
+
+    monkeypatch.setattr(ab_external, "TickEngine", _FakeTickEngine)
+
+    delays: list[float] = []
+
+    async def sleep(delay: float) -> None:
+        delays.append(delay)
+
+    arm_dir = tmp_path / "arms" / "b"
+    summary = await run_matrix(
+        [{"arm": "B", "out": str(arm_dir), "ticks": 2}],
+        _base_args(force=False, ticks=2, pause=0.0),
+        workers=1,
+        base_database="neo4j",
+        matrix_out=tmp_path,
+        retry_attempts=3,
+        retry_base_delay_s=0.25,
+        max_delay_s=8.0,
+        sleep=sleep,
+    )
+
+    assert engine_attempts == [1, 2]
+    assert delays == [0.25]
+    assert reset_calls == ["neo4j__b", "neo4j__b"]
+    assert summary["completed"] == 1
+    assert summary["failed"] == 0
+    record = summary["arms"][0]
+    assert record["arm"] == "B"
+    assert record["status"] == "completed"
+    assert record["reason"] is None
+    assert record["incomplete"] is False
+    assert record["incomplete_reason"] is None
+    assert record["summary"] == "arms/b/summary.json"
+    assert record["database"] == "neo4j__b"
+
+    trace_path = arm_dir / "trace.jsonl"
+    assert trace_path.exists()
+    trace_records = [
+        json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines()
+    ]
+    assert trace_records == [{"attempt": 2, "tick": 0}, {"attempt": 2, "tick": 1}]
+
+    written = json.loads((arm_dir / "summary.json").read_text(encoding="utf-8"))
+    assert written["arm"] == "B"
+    assert written["database"] == "neo4j__b"
+    assert written["ticks_requested"] == 2
+    assert written["ticks_completed"] == 2
+    assert written["incomplete"] is False
+    assert written["incomplete_reason"] is None
+    assert written["reset_verified"] is True
+    assert written["model"] == "mock-model"
+    assert written["model_resolved"] == {"id": "mock-alias", "name": "mock-model"}
+    assert written["trace"] == str(trace_path)
+    assert len(models) == 2
+    assert all(model.closed for model in models)
+    assert len(drivers) == 2
+    assert all(driver.closed for driver in drivers)
+
+
+async def test_matrix_transient_retry_cleans_partial_outputs_and_keeps_preexisting(
+    tmp_path: Path,
+) -> None:
+    clean_dir = tmp_path / "arms" / "clean"
+    keep_dir = tmp_path / "arms" / "keep"
+    keep_dir.mkdir(parents=True)
+    preexisting_prompts = keep_dir / "prompts.jsonl"
+    preexisting_prompts.write_text("pre-existing\n", encoding="utf-8")
+    attempts: dict[str, int] = {}
+    second_attempt_seen: dict[str, dict[str, bool]] = {}
+    delays: list[float] = []
+
+    async def run_one(namespace: argparse.Namespace, database: str) -> int:
+        arm = str(namespace.arm)
+        attempts[arm] = attempts.get(arm, 0) + 1
+        out = Path(namespace.out)
+        out.mkdir(parents=True, exist_ok=True)
+        if attempts[arm] == 1:
+            (out / "trace.jsonl").write_text("partial trace\n", encoding="utf-8")
+            (out / "summary.json").write_text("{}", encoding="utf-8")
+            if arm == "clean":
+                (out / "prompts.jsonl").write_text("partial prompts\n", encoding="utf-8")
+            raise RetryableError("retryable HTTP 503")
+        second_attempt_seen[arm] = {
+            "trace": (out / "trace.jsonl").exists(),
+            "summary": (out / "summary.json").exists(),
+            "prompts": (out / "prompts.jsonl").exists(),
+        }
+        (out / "trace.jsonl").write_text("final trace\n", encoding="utf-8")
+        (out / "summary.json").write_text(
+            json.dumps({"ticks_requested": 2, "ticks_completed": 2}), encoding="utf-8"
+        )
+        return 0
+
+    async def sleep(delay: float) -> None:
+        delays.append(delay)
+
+    summary = await run_matrix(
+        [
+            {"arm": "clean", "out": str(clean_dir), "ticks": 2},
+            {"arm": "keep", "out": str(keep_dir), "ticks": 2},
+        ],
+        _base_args(ticks=2),
+        workers=1,
+        run_one=run_one,
+        base_database="neo4j",
+        matrix_out=tmp_path,
+        retry_attempts=2,
+        retry_base_delay_s=0.25,
+        sleep=sleep,
+    )
+
+    assert attempts == {"clean": 2, "keep": 2}
+    assert delays == [0.25, 0.25]
+    assert second_attempt_seen["clean"] == {
+        "trace": False,
+        "summary": False,
+        "prompts": False,
+    }
+    assert second_attempt_seen["keep"] == {
+        "trace": False,
+        "summary": False,
+        "prompts": True,
+    }
+    assert (clean_dir / "trace.jsonl").read_text(encoding="utf-8") == "final trace\n"
+    assert preexisting_prompts.read_text(encoding="utf-8") == "pre-existing\n"
+    by_arm = {arm["arm"]: arm for arm in summary["arms"]}
+    assert by_arm["clean"]["status"] == "completed"
+    assert by_arm["keep"]["status"] == "completed"
+    assert summary["failed"] == 0
+
+
+async def test_matrix_non_retryable_failure_does_not_retry_or_clean(tmp_path: Path) -> None:
+    arm_dir = tmp_path / "arms" / "bad"
+    attempts = 0
+    delays: list[float] = []
+
+    async def run_one(namespace: argparse.Namespace, database: str) -> int:
+        nonlocal attempts
+        attempts += 1
+        out = Path(namespace.out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "trace.jsonl").write_text("partial\n", encoding="utf-8")
+        raise ValueError("bad request")
+
+    async def sleep(delay: float) -> None:
+        delays.append(delay)
+
+    summary = await run_matrix(
+        [{"arm": "bad", "out": str(arm_dir), "ticks": 2}],
+        _base_args(ticks=2),
+        run_one=run_one,
+        base_database="neo4j",
+        matrix_out=tmp_path,
+        retry_attempts=3,
+        retry_base_delay_s=0.25,
+        sleep=sleep,
+    )
+
+    assert attempts == 1
+    assert delays == []
+    assert (arm_dir / "trace.jsonl").read_text(encoding="utf-8") == "partial\n"
+    record = summary["arms"][0]
+    assert record["status"] == "failed"
+    assert record["incomplete"] is True
+    assert record["summary"] is None
+    assert record["reason"] == "ValueError: bad request"
+
+
+async def test_matrix_real_run_refuses_preexisting_trace_without_cleaning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = Settings(
+        neo4j_database="neo4j",
+        neo4j_uri="bolt://mock.invalid:7687",
+        neo4j_user="neo4j",
+        neo4j_password="pw",
+        llm_base_url="https://mock.invalid/v1",
+        llm_system2_base_url="https://mock.invalid/v1",
+    )
+    monkeypatch.setattr(ab_external, "get_settings", lambda: settings)
+
+    def fail_build_inference(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("_run must refuse before touching the inference provider")
+
+    monkeypatch.setattr(ab_external, "build_inference", fail_build_inference)
+    arm_dir = tmp_path / "arms" / "b"
+    arm_dir.mkdir(parents=True)
+    trace_path = arm_dir / "trace.jsonl"
+    trace_path.write_text('{"existing": true}\n', encoding="utf-8")
+    delays: list[float] = []
+
+    async def sleep(delay: float) -> None:
+        delays.append(delay)
+
+    summary = await run_matrix(
+        [{"arm": "B", "out": str(arm_dir), "ticks": 2}],
+        _base_args(force=False, ticks=2),
+        workers=1,
+        base_database="neo4j",
+        matrix_out=tmp_path,
+        retry_attempts=3,
+        retry_base_delay_s=0.25,
+        sleep=sleep,
+    )
+
+    assert delays == []
+    assert summary["completed"] == 0
+    assert summary["failed"] == 1
+    record = summary["arms"][0]
+    assert record["status"] == "failed"
+    assert record["incomplete"] is True
+    assert record["summary"] is None
+    assert record["reason"].startswith("SystemExit: refusing to reuse run directory:")
+    assert str(trace_path) in record["reason"]
+    assert trace_path.read_text(encoding="utf-8") == '{"existing": true}\n'
+    assert not (arm_dir / "summary.json").exists()
 
 
 async def test_matrix_serial_and_parallel_assemble_identical_bytes(

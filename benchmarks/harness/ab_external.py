@@ -505,6 +505,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
     s2_inference = s2_meter
     meters = [meter for meter in (s1_meter, s2_meter) if meter is not None]
 
+    trace: TraceWriter | None = None
     driver = create_async_driver(
         settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password)
     )
@@ -589,9 +590,12 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
             {(d["tick"], str(d["summary"])): d for d in dialogue}.values(),
             key=lambda d: (int(d["tick"] or 0), str(d["summary"])),
         )[-12:]
-        trace.close()
-        await driver.close()
     finally:
+        # Close the trace before an arm-level retry unlinks a partial trace.jsonl, and always close
+        # the driver so a mid-run provider failure does not leak either resource across attempts.
+        if trace is not None:
+            trace.close()
+        await driver.close()
         if prompt_capture is not None:
             prompt_capture.close()
         await model.close()
@@ -715,13 +719,16 @@ async def _retry_transient(
     base_delay_s: float = 0.5,
     max_delay_s: float = 8.0,
     sleep: Callable[[float], Any] = asyncio.sleep,
+    before_retry: Callable[[], Any] | None = None,
 ) -> Any:
     """Retry an operation only when its exception chain names a 429/5xx (D70 V4).
 
     ``attempts`` is the total number of tries (default 3). A non-retryable error re-raises
     immediately without sleeping; delays are deterministic exponential ``base * 2**i`` capped at
     ``max_delay_s``. ``fn`` may be async (or return an awaitable) and ``sleep`` is injectable so
-    tests can record the delays without waiting.
+    tests can record the delays without waiting. ``before_retry`` runs only before a retry that
+    follows a transient error (never for a non-retryable error) so callers can clean a failed
+    attempt's partial outputs before the next attempt.
     """
     if attempts < 1:
         raise ValueError("attempts must be >= 1")
@@ -734,6 +741,10 @@ async def _retry_transient(
         except Exception as exc:
             if index >= attempts - 1 or not _is_transient_error(exc):
                 raise
+            if before_retry is not None:
+                cleaned = before_retry()
+                if inspect.isawaitable(cleaned):
+                    await cleaned
             delay = min(max_delay_s, base_delay_s * (2**index))
             waited = sleep(delay)
             if inspect.isawaitable(waited):
@@ -847,7 +858,19 @@ async def _execute_arm(
     """Run one matrix arm and return its deterministic record (never raises an arm error)."""
     arm = str(namespace.arm)
     out_str = str(namespace.out)
-    summary_path = Path(out_str) / "summary.json"
+    out_dir = Path(out_str)
+    summary_path = out_dir / "summary.json"
+    # A whole-arm transient retry re-runs ``_run``, whose guard refuses a pre-existing trace.jsonl.
+    # Snapshot which per-arm artefacts existed before attempt 1: only files created by a failed
+    # attempt are removed, so pre-existing outputs (and the serial reuse guard) are never bypassed.
+    retry_artifacts = (out_dir / "trace.jsonl", summary_path, out_dir / PROMPT_SIDECAR)
+    preexisting_artifacts = {artifact: artifact.exists() for artifact in retry_artifacts}
+
+    def _clean_failed_attempt() -> None:
+        for artifact in retry_artifacts:
+            if not preexisting_artifacts[artifact]:
+                artifact.unlink(missing_ok=True)
+
     try:
         await _retry_transient(
             lambda: runner(namespace, database),
@@ -855,6 +878,7 @@ async def _execute_arm(
             base_delay_s=retry_base_delay_s,
             max_delay_s=max_delay_s,
             sleep=sleep,
+            before_retry=_clean_failed_attempt,
         )
         summary_ref: str | None = None
         incomplete = False
