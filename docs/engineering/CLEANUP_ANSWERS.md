@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d48
 Branch: chore/d48
 Branch base: d3ac840 (D48 merge b61f5b0 + merge record 291919f + worktree-header d3ac840)
-Cleanup commit: pending (recorded in the follow-up evidence commit)
+Cleanup commit: 212d3545c9bf8bb51f07567f099a3d599437d4e5
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
