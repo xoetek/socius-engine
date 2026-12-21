@@ -426,6 +426,18 @@ worktree contains `main`, whether its `.pi`/`.vscode`/`automation` match `main`,
 `--autonomy` it also enforces the headless workflow prerequisites (node, complete extension files, no
 duplicate user-level sandbox, kernel sandbox availability/WSL2 on Windows, pending approvals).
 
+### CI runs on demand (D47 N4, 2026-12-20)
+
+`.github/workflows/ci.yml` triggers on **`workflow_dispatch` only** (no `push`, no `pull_request`) and
+carries a workflow-level `concurrency` group with `cancel-in-progress: true`. Nothing in CI starts by
+itself. **After each gate merge the architect dispatches one `ci.yml` run on `main`** (GitHub API,
+`workflow_dispatch`) and records its run id and job count in that gate's merge record; a gate merge
+record that cannot cite a dispatched run says "post-merge CI: not dispatched" and why. `make audit`
+remains the local gate; `workflow-scripts` (3-OS matrix) runs on every dispatched run. This replaced
+per-push CI after 29 consecutive push runs were refused unstarted on GitHub Actions billing (each docs
+push produced 10 failure emails and zero executed steps) — the per-push trigger returns only behind a
+`paths` filter if it is ever wanted again.
+
 ### CI-only verifications
 
 The `workflow-scripts` job verifies behaviours that a role sandbox cannot reliably exercise on its own

@@ -5,7 +5,60 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-20, `main` @ `a1a55e2` (D39 `692998b` + cleanup-D39 `27da65e` merged)
+## Latest survey — 2026-12-20, `main` @ `f063a15` (D44–D46 + cleanups merged; D47 focus)
+
+Read-only pass focused on **D47** (narrator-authored plans — D2/D12 — plus D11/D15 and the CI
+cost-hygiene rider). Files read: all 78 `.py` under `src/socius_engine/**`, `tests/**`,
+`world/demo_v1.json`, `benchmarks/results/external/**`, `.github/workflows/ci.yml`, `Makefile`,
+`docs/engineering/{TASKS,BACKLOG,WORKFLOW,ARCHITECTURE}.md`, `docs/engineering/architecture/*.md`.
+No file modified.
+
+### Key facts
+
+- **S2 commits two kinds today**: `REFLECTION → reflect` (T9) and `RELATIONSHIP_DELTA →
+  change_relation` (T8) (`synthesizer.py:388-421`); `TASK_CREATION` and `GLOBAL_EVENT` are refused
+  typed (`synthesizer.py:402-403`) while `S2_CONTRACT_HINT` still advertises all four kinds
+  (`synthesizer.py:45`) — the hint lies; `tests/unit/test_rejection_diagnostics.py:256-272` pins it.
+- **The `create_task` write path already exists** (D44): `T15_create_task.cypher`,
+  `writer.py:336-420` `_create_task_params` (note `created_by` defaults to `"planner"` at `:372-377`),
+  the day-boundary planner `tick_engine.py:740-836` (`strict_graph_version=True`, `planner`/
+  `planner-worker`), and the caps in `domain/day_clock.py:203-208,247-261`. `create_task` is **not**
+  version- or lease-guarded (`writer.py:52,68,78`); unknown assignee surfaces as
+  `E_REF_UNKNOWN_AGENT` from the template row check (`writer.py:239-243`).
+- **`tasks.cypher:4` does not return `created_by`**, so the cap reader falls back to the `daily:`
+  key prefix (`day_clock.py:255-261`); a narrator key scheme would be invisible to it.
+- **D15 ordering**: tick order `tick_engine.py:272-386` — turns `:320-323`, `seal_tick` `:340`,
+  dispatch `:345`, **`maybe_spawn` S2 at `:386`** (after the barrier, reflects `agents[0]` only,
+  `strict_graph_version=False` at `synthesizer.py:258`); first commit in a tick is strict
+  (`writer.py:140-148`) so a trailing S2 commit can degrade the next tick's first turn or the
+  planner's strict commit. Recorded evidence `ab-armB-s2-final/summary.json:92-116`
+  (`E_STALE_SNAPSHOT: 3`, `turns 20`, `degraded 5`; `metrics.errors` omits it). The architecture doc
+  `part2-orchestrator.md:52` describes a `tick_gate` guard that does not exist (`rg tick_gate` → 0).
+- **D11 wording sites still stale**: `README.md:3,16`; `docs/thesis/ch3.md:19,63`, `ch5.md:31`;
+  `docs/engineering/architecture/part2-orchestrator.md:267,593`, `part4-sim-eval.md:160`,
+  `part3-inference-ft.md:418,517`; `src/socius_engine/__init__.py:1` — against the contract in
+  `BACKLOG.md:174-181` / `ARCHITECTURE.md:167`.
+- **Tests pinning the current refusals**: `tests/unit/test_d38_s2.py:127-131,356-357,458-479`;
+  `tests/integration/test_d38_relationships.py:285-320`;
+  `tests/integration/test_d34_s2_reflection.py:192-249` (S2 commit after an S1 turn).
+- **CI**: `.github/workflows/ci.yml:3-6` triggers on `push` main + `pull_request`; no workflow-level
+  `concurrency:` (the `concurrency` at `:53` is a job name); `workflow-scripts` 3-OS matrix `:66-70`;
+  last green run 2026-12-19T23:27Z; since then every run fails unstarted on Actions billing.
+- Dead candidates re-confirmed: `api/__init__.py`; `System2Reflection`/`TaskProposal`
+  (`decision.py:414-429,107-113`, deliberate dormant contract — do not delete without a decision);
+  `day_clock.phase_window` has no caller.
+
+### Triage (this pass)
+
+- **D47** absorbs these; promoted 2026-12-20 (owner pass after the hold) with decisions N1–N6 in
+  `TASKS.md` (payload contract, barrier commit for D15, D11 wording, CI on-demand rider, `--s2`
+  provider pair, `GLOBAL_EVENT` stays refused).
+- **Cleanup candidates for `TECH_DEBT.md` (cleaner-owned):** `System2Reflection`/`TaskProposal`
+  dormant-contract note; `day_clock.phase_window` unused; `part2-orchestrator.md:52` `tick_gate`
+  claim (architecture doc describes unimplemented guard); `metrics.errors` aggregation gap (D47-T5
+  may fix it).
+
+## Previous survey — 2026-12-20, `main` @ `a1a55e2` (D39 `692998b` + cleanup-D39 `27da65e` merged)
 
 Scope: read-only pass focused on **D37** (product-CLI parity, batching, loadable `gen-world`,
 benchmark honesty, test-gap closure, query parity): every `.py` under `src/socius_engine/**` (77

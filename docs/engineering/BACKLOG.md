@@ -88,7 +88,7 @@ re-enter the event queue (D36-a), so talk is one-way; the world does not move on
 | 1 | **D44 — Day clock and deterministic daily plans** | **D1** (+ D18 option 3, new `create_task` write path) | derived day/phase rendered (`DZIEN n \| faza=…`), lazy per-agent-day plan → task with `due_tick`, key `daily:<day>:<agent>:<slot>`, RNG `derive_seed(session_seed, day, agent)`, ≤2 open planned tasks/agent, only solvable archetypes, one free/social slot | agents have goals **nobody authored** |
 | 2 | **D45 — Needs drive behaviour** (PROMOTED, active — see `TASKS.md`) | new (follows D39); rider **D35-a** parked (not taken in D45) | needs (energy, social, purpose) decay + satisfaction from validated actions, rendered (`needs=…`), feed activation so an agent wakes because it *wants* something | characters act on their own reasons |
 | 3 | **D46 — Stimulus loop and ambient world** (PROMOTED, active — see `TASKS.md`) | **D36-a**, deterministic half of **D14** (narrator-authored beats and the D18 option 2 social pull stay parked) | committed `SPEAK_TO` re-enters the queue (target + witnesses stimulated); ambient beats by the world (never puppeteering `a:kael`/`a:barris`/`a:marta`) | conversations instead of monologues |
-| 4 | **D47 — Narrator-authored plans** | **D2**, **D12**; riders **D11**, **D15** | S2 `TASK_CREATION`/`DayPlanProposal` validated (assignee, verbs, caps) with the D44 template as fallback; commit at the tick barrier; the log-based claim stated first (D11) | sampled authorship of goals, bounded |
+| 4 | **D47 — Narrator-authored plans** (PROMOTED, active — see `TASKS.md`; + CI cost-hygiene rider) | **D2**, **D12**; riders **D11**, **D15** | S2 `TASK_CREATION`/`DayPlanProposal` validated (assignee, verbs, caps) with the D44 template as fallback; commit at the tick barrier; the log-based claim stated first (D11) | sampled authorship of goals, bounded |
 | 5 | **D48 — Typed world effects** | **D3**, **D18 option 3**, **D4 slice** | bounded validated effects (e.g. deliver/produce/open/use) with pre/postconditions, co-location, consequence events; `gold` mutable through a validated transfer | tasks become **completable** ("deliver the herbs" finally possible) |
 | 6 | **D49 — Movement realism** | **D5** | adjacency, travel time, arrival tick; `MOVE_TO` takes ticks; co-location/activation follow | agents *move through* the world |
 | 7 | **D50 — Living-simulation evaluation and dialogue quality** | **D13**, **D22**, **D21-a**; rider **D17** | metric suite (task completion, non-`WAIT` turns, moves, speeches, consequence chains, social-thread survival) across four arms (no plans / deterministic plans / narrator plans / + effects); dialogue brevity+variety clause; repeat-gate recalibration; recorded provider pair(s) | the claim becomes a number |
@@ -258,7 +258,10 @@ how plans interact with existing `due_tick`; scale behaviour for 1 000 agents.
 
 ---
 
-## D2 — Narrator-generated daily plans
+## D2 — Narrator-generated daily plans — PROMOTED (active, gate D47)
+
+**Status 2026-12-20: promoted as gate D47** (decisions N1–N6, `TASKS.md`). The text below is provenance only.
+
 
 **Autonomy roadmap (2026-12-20): selected → gate D47 (with D11 wording first) — not yet promoted.**
 
@@ -432,7 +435,10 @@ explicit thesis approval to change the inference claims.
 
 ---
 
-## D11 — Log-based reproducibility (the determinism claim, stated correctly)
+## D11 — Log-based reproducibility (the determinism claim, stated correctly) — PROMOTED (rider on gate D47)
+
+**Status 2026-12-20: promoted as a wording rider on gate D47 (decision N3).**
+
 
 **Idea:** stop promising “same seed → same run” and state the contract the system actually implements:
 the *orchestrator* is deterministic given world state + events + seed; the *agents* are sampled; a run is
@@ -450,7 +456,10 @@ at the end of this file). No code change required.
 
 ---
 
-## D12 — Expanded narrator powers (`GLOBAL_EVENT`, task creation)
+## D12 — Expanded narrator powers (`GLOBAL_EVENT`, task creation) — PROMOTED (TASK_CREATION half, gate D47)
+
+**Status 2026-12-20: the task-creation half is promoted in gate D47; `GLOBAL_EVENT` stays refused (D47 N6).**
+
 
 **Autonomy roadmap (2026-12-20): selected → folded into gate D47 — not yet promoted.**
 
@@ -508,7 +517,10 @@ How is repetition/quality controlled? Does an ambient beat count toward the 1 20
 
 ---
 
-## D15 — S2 commits vs. agent turns (snapshot contention)
+## D15 — S2 commits vs. agent turns (snapshot contention) — PROMOTED (rider on gate D47, option 1)
+
+**Status 2026-12-20: promoted as a rider on gate D47 (decision N2: S2 commits at the next tick barrier).**
+
 
 **Autonomy roadmap (2026-12-20): selected as a rider on gate D47 — not yet promoted.**
 
