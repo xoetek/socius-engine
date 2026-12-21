@@ -91,9 +91,9 @@ re-enter the event queue (D36-a), so talk is one-way; the world does not move on
 | 4 | **D47 — Narrator-authored plans** (PROMOTED, active — see `TASKS.md`; + CI cost-hygiene rider) | **D2**, **D12**; riders **D11**, **D15** | S2 `TASK_CREATION`/`DayPlanProposal` validated (assignee, verbs, caps) with the D44 template as fallback; commit at the tick barrier; the log-based claim stated first (D11) | sampled authorship of goals, bounded |
 | 5 | **D48 — Typed world effects** | **D3**, **D18 option 3**, **D4 slice** | bounded validated effects (e.g. deliver/produce/open/use) with pre/postconditions, co-location, consequence events; `gold` mutable through a validated transfer | tasks become **completable** ("deliver the herbs" finally possible) |
 | 6 | **D49 — Movement realism** | **D5** | adjacency, travel time, arrival tick; `MOVE_TO` takes ticks; co-location/activation follow | agents *move through* the world |
-| 7 | **D50 — Living-simulation evaluation and dialogue quality** | **D13**, **D22**, **D21-a**; rider **D17** | metric suite (task completion, non-`WAIT` turns, moves, speeches, consequence chains, social-thread survival) across four arms (no plans / deterministic plans / narrator plans / + effects); dialogue brevity+variety clause; repeat-gate recalibration; recorded provider pair(s) | the claim becomes a number |
-| 8 | **D51 — Improvised acts + declarative task conditions** (owner direction 2026-12-20; not authorized) | new; builds on **D35** witnesses, **D46** stimulus, **T12** settlement guard | `IMPROVISE` action (`what` ≤ 200 chars) → an `EventKind.ACTION` event via `T17_improv_event.cypher` (actor `PARTICIPATED_IN`, `OCCURRED_AT`, co-located witnesses via the D35-T2 logic; **no Fact, no Item, no relation, no task, no belief**; cypher/vocab-scanned; counted; stimulus-loop compatible); a task `condition` (tiny closed DSL: `at(agent, loc)`, `item_at(item, loc)`, `item_owned(item, agent)`, `debt_amount(fact, 0)`, …) compiled to a read-only `T12`-style completion guard so "deliver the herbs" needs no new verb; the prompt contract hint opens the "do something no action covers" door | agents can do things the schema never enumerated (**"dance in the middle of a fight"**) and tasks become data-driven goals |
-| 9 | **D52 — Affordances + intent resolution** (owner direction 2026-12-20; not authorized) | new; needs D48 effects + D51 | per-slice affordance rendering from world data (an `Item` kind offers `TAKE`/`GIVE`, a co-located agent offers `SPEAK_TO`/`GIVE`, a task with a satisfied `condition` offers `COMPLETE_TASK`); a free-verb `intent` (`{verb, object, quantity, target}`) resolved by a deterministic, per-world synonym table onto the small typed-effect set; unmapped/unavailable → typed `E_INTENT_UNSUPPORTED`, **no write**; replay records raw intent + resolved action, never re-infers | natural language in, closed writes out — "sprzedaj nóż"/"zapłać 3 grzywny" work without a verb per idea |
+| 7 | **D50 — Living-simulation evaluation and dialogue quality** | **D13**, **D22**, **D21-a**; rider **D17** | metric suite (task completion, non-`WAIT` turns, moves, speeches, consequence chains, social-thread survival) across four arms (no plans / deterministic plans / narrator plans / + effects); dialogue brevity+variety clause; repeat-gate recalibration; recorded provider pair(s); **degraded-rate ceiling + multi-seed protocol (seeds 3–5, per-reason breakdown, transport tracked separately and excluded, deterministic/scripted = 0) — owner decision 2026-12-21** | the claim becomes a number |
+| 8 | **D51 — Improvised acts + declarative task conditions** (owner direction 2026-12-20; not authorized) | new; builds on **D35** witnesses, **D46** stimulus, **T12** settlement guard | `IMPROVISE` action (`what` ≤ 200 chars) → an `EventKind.ACTION` event via `T17_improv_event.cypher` (actor `PARTICIPATED_IN`, `OCCURRED_AT`, co-located witnesses via the D35-T2 logic; **no Fact, no Item, no relation, no task, no belief**; cypher/vocab-scanned; counted; stimulus-loop compatible); a task `condition` (tiny closed DSL: `at(agent, loc)`, `item_at(item, loc)`, `item_owned(item, agent)`, `debt_amount(fact, 0)`, …) compiled to a read-only `T12`-style completion guard so "deliver the herbs" needs no new verb; the prompt contract hint opens the "do something no action covers" door; **unmet-condition visibility (owner decision 2026-12-21)**: render the unmet task condition (`E_TASK_REQUIREMENT_UNMET` — `deliver_item` + target location, then the DSL) in context and decide whether it stays commit-time/degraded or becomes a repairable semantic rejection (D48 merge-record open question) | agents can do things the schema never enumerated (**"dance in the middle of a fight"**) and tasks become data-driven goals |
+| 9 | **D52 — Affordances + intent resolution** (owner direction 2026-12-20; not authorized) | new; needs D48 effects + D51 | per-slice affordance rendering from world data (an `Item` kind offers `TAKE`/`GIVE`, a co-located agent offers `SPEAK_TO`/`GIVE`, a task with a satisfied `condition` offers `COMPLETE_TASK`); a free-verb `intent` (`{verb, object, quantity, target}`) resolved by a deterministic, per-world synonym table onto the small typed-effect set; unmapped/unavailable → typed `E_INTENT_UNSUPPORTED`, **no write**; replay records raw intent + resolved action, never re-infers; **affordances gate closure (owner decision 2026-12-21)**: offer `COMPLETE_TASK` only when its condition is satisfied | natural language in, closed writes out — "sprzedaj nóż"/"zapłać 3 grzywny" work without a verb per idea |
 
 ### Action channels — the open/closed split (owner direction, 2026-12-20)
 
@@ -288,7 +288,7 @@ each feature gate followed by its cleanup. One gate at a time into `TASKS.md`.
 | Order | Gate | Effort | Behaviour-neutral? | What it ships |
 |---|---|---|---|---|
 | 1 | **D61 — Tech-debt wave + cleanup-inside-the-gate policy** | M | yes (except TD-035 key) | the policy fix (bounded neutral-cleanup allowance per feature gate: only files the gate already touches, ≤40 changed lines, deletions/dedup/rename only, declared in the gate header, each deletion with a revert test) written into `WORKFLOW.md`; delete/decide the cited `TECH_DEBT.md` candidates (TD-031, 033, 037, 038, 047, 051, 053 + test-only TD-034/043/014/015 — re-verify the list at promotion); dedupe TD-040/TD-052/TD-054; finish static-Cypher parity (TD-044) or register the one machine-checked exception list; **TD-035** deterministic adapter-event ids/ordering keys from `(session, tick, ordinal, payload)`; TD-008, TD-009, TD-010b (DOCX freshness by content hash, not mtime). Also carries the **feature-activation evidence policy** folded from the proposal's D65: every gate's evidence states whether its feature actually fired in the recorded sample, and a zero is recorded as a negative result, not a caveat |
-| 2 | **D62 — Tick plumbing truth + prompt/validator consistency** | S | no (adds real failures) | fill `stage_ms`/`conflicts`/`commit_tx_id` from the real commit path; thread `expected_graph_version` into `SemanticValidator.validate` so `E_CONTEXT_STALE` is live (or delete both); `T7_item_claim.cypher` sets `Item.owner_id` (and the ownership visibility rule) consistently with T10; missing `INTERACT_WITH` verb → `E_SCHEMA_MISSING_FIELD` (already D48-E11 — verify, do not duplicate); collapse the duplicate `"utterance"` alias path after verification. `on_tick_end` and the adapter tick budget stay in **D54**. Prompt text changed → re-stamp + recorded pair |
+| 2 | **D62 — Tick plumbing truth + prompt/validator consistency** | S | no (adds real failures) | fill `stage_ms`/`conflicts`/`commit_tx_id` from the real commit path; each conflict/refusal names the guard (global `G3` vs per-node CAS), the node and `expected`/`actual` (owner decision 2026-12-21: the deep conflict diagnostics home); thread `expected_graph_version` into `SemanticValidator.validate` so `E_CONTEXT_STALE` is live (or delete both); `T7_item_claim.cypher` sets `Item.owner_id` (and the ownership visibility rule) consistently with T10; missing `INTERACT_WITH` verb → `E_SCHEMA_MISSING_FIELD` (already D48-E11 — verify, do not duplicate); collapse the duplicate `"utterance"` alias path after verification. `on_tick_end` and the adapter tick budget stay in **D54**. Prompt text changed → re-stamp + recorded pair |
 | 3 | **D63 — Contract/telemetry compression + module split** | L | partly (prompt text) | split `turn.py` (prompt assembly / envelope normalisation / validation-repair loop) and `tick_engine.py` phases into cohesive units; one structured diagnostics sub-model on `AgentTurnReport` with digest exclusion by construction, not a hand-edited `exclude` set; replace ticket-coded comments with "why" comments; externalise Polish prompt/domain strings into one module (owner prompt text identical or re-stamped — the thesis pins Polish excerpts); light static gates (mypy on key test helpers, a ratcheted complexity ceiling) |
 | 4 | **D64 — Testing depth** | M | yes | property-based tests for the pure domain (`settlement`, `character`, `day_clock`, `activation`, `normalise_action_envelope`, `deterministic_digest`); cassette/record-replay tests for `InferenceClient` (real SSE, retries sharing one deadline, `finish_reason=length`, empty-response retry, `json_schema`→`json_object`→`none`) against a local stub transport; per-module coverage ratchet on `graph/writer`, `orchestrator/gatekeeper`, `orchestrator/validators`, `graph/budget`+`serializer`; golden trace fixtures (serial vs batched byte-identical digests) and a `TickReport`/`AgentDecision` round-trip schema test; model-based test for gatekeeper conflict paths (lease/version/replay) |
 | 5 | **D66 — World/simulation depth leftovers (pointer, not new work)** | — | — | **D35-a**, **D7**, full **D4**, **D10** remain parked where they already are; promote one only on an owner decision. Explicitly not proposed: **D40**, **D24**, **D6** unless a 3D host asks, **D26** unless repetition survives D50 |
@@ -463,30 +463,49 @@ the evidence rules speed up D50 itself and every prompt-affecting gate after it 
 original "fold into D50/D56" placement below is superseded for V1/V4/V5/V6; D50 simply consumes the
 D70 tooling.
 
-**D70 brief (to be written into `TASKS.md` at cleanup-D49):** `D70 — provider-run efficiency
-harness` (no world/behaviour change; `ImplementerWrite: benchmarks/harness, benchmarks/results,
-tools/, docs/engineering`; prompt-affecting? **no** — no prompt/schema change, so mock re-stamp
-only unless its own manifest says otherwise). Scope: **V1** standalone prompt-diff classifier tool
-(`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON schema, S2 prompt +
-`System2Proposal` schema, repair texts, fixture hash, context budget, tick/mode; deterministic
-mock-run contexts; manifests emitted into gate evidence) + an eligibility helper; **V4**
-`benchmarks/harness/ab_external.py` bounded matrix workers (2–4, separate `NEO4J_DATABASE` per arm,
-429/5xx backoff, deterministic sorted assembly, failed/incomplete arms recorded with reason);
-**V5** budgets/stop-rule fields reported in summaries (calls, tokens where available, wall-clock,
-incomplete flag) — the D50/D56 contracts then declare their budgets; **V6** eligibility rule text in
-`WORKFLOW.md` + the gate evidence format (pair mandatory iff manifest hash moved, no prior recorded
-activation, measurement gate, or digest/dispatch semantics changed; every pair reports per-feature
-activation counts; a zero is a negative result); **V3** `WORKFLOW.md` procedure — architect pre-runs
-the base arm from the branch-base commit during implementer work and records base commit + manifest.
-Out of D70: **V2 arm reuse** (deferred to D56 if the scale matrix needs it), any digest-contract
-change, any prompt/schema change, any world behaviour. Acceptance: classifier unit tests (a prompt
-string change and a schema-only change both move the verdict; a neutral refactor does not), matrix
-worker tests (parallel mock run equals serial assembly; backoff; incomplete arm recorded),
-`make audit` 0 fail, lint/format/mypy clean, existing suites green, no `AgentTurnReport`/
-`TickReport` field added (the digest partition is untouched).
+**D70 brief (to be written into `TASKS.md` when the owner lifts the hold before D70):** `D70 —
+provider-run efficiency harness` (small **behaviour rider R-a** included; `ImplementerWrite:
+benchmarks/harness, benchmarks/results, tools/, docs/engineering,
+src/socius_engine/orchestrator/{turn,gatekeeper}.py, tests/`; prompt-affecting? **no** — no
+prompt/schema change, so the prompt manifest is unchanged; **behaviour-affecting** because of R-a,
+so D70 records its own provider pair to show `E_STALE_SNAPSHOT` before/after and re-stamps the mock
+summaries only if its own manifest says otherwise). Scope: **V1** standalone prompt-diff classifier
+tool (`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON schema, S2
+prompt + `System2Proposal` schema, repair texts, fixture hash, context budget, tick/mode;
+deterministic mock-run contexts; manifests emitted into gate evidence) + an eligibility helper;
+**V4** `benchmarks/harness/ab_external.py` bounded matrix workers (2–4, separate `NEO4J_DATABASE`
+per arm, 429/5xx backoff, deterministic sorted assembly, failed/incomplete arms recorded with
+reason); **V5** budgets/stop-rule fields reported in summaries (calls, tokens where available,
+wall-clock, incomplete flag) **plus the degraded rate and per-reason breakdown**
+(`degraded/turns`, `degraded_reasons`, `conflict_retry` when R-a is present) — the D50/D56
+contracts then declare their budgets; **V6** eligibility rule text in `WORKFLOW.md` + the gate
+evidence format (pair mandatory iff manifest hash moved, no prior recorded activation, measurement
+gate, or digest/dispatch semantics changed; every pair reports per-feature activation counts; a
+zero is a negative result); **V3** `WORKFLOW.md` procedure — architect pre-runs the base arm from
+the branch-base commit during implementer work and records base commit + manifest; **R-a (owner
+decision 2026-12-21 — degradation):** in-turn **regenerate on `REGENERATE`-class commit
+`Conflict`** — today `TurnRejected` from `commit_turn` returns immediately (`turn.py:1114-1124`)
+even though `E_STALE_SNAPSHOT` carries `ConflictPolicy.REGENERATE`; on such a refusal re-prepare
+from a **fresh snapshot**, feed the refusal detail back as the repair note (**R-b**: the rejection
+record names the guard — global `G3` vs per-node CAS — the node and `expected`/`actual`), allow
+one capped retry within the same turn (no write happened; the turn key/idempotency is pinned by
+test), count `conflict_retry` separately and keep `deterministic_digest()` unchanged
+(digest-excluded diagnostic like `system2_*`/`arrival_errors`); **`E_TASK_REQUIREMENT_UNMET` is
+NOT retried** — its `Conflict` policy is `REJECT` and its prevention belongs to D51/D52. Out of
+D70: **V2 arm reuse** (deferred to D56 if the scale matrix needs it), any digest-contract change,
+any prompt/schema change, any world behaviour, any `E_TASK_REQUIREMENT_UNMET` retry. Acceptance:
+classifier unit tests (a prompt string change and a schema-only change both move the verdict; a
+neutral refactor does not), matrix worker tests (parallel mock run equals serial assembly;
+backoff; incomplete arm recorded), **R-a tests** (unit: a `REGENERATE` conflict → fresh snapshot →
+retry succeeds, `conflict_retry` 1, no double write, `E_TASK_REQUIREMENT_UNMET`/`REJECT` never
+retried; integration on real Neo4j: two-agent contention retried to a committed turn; retry
+exhausted degrades once; `deterministic_digest()` unchanged for a no-conflict tick; summary
+carries the degraded rate + per-reason map), `make audit` 0 fail, lint/format/mypy clean, existing
+suites green, no digest-affecting `AgentTurnReport`/`TickReport` field added (a `conflict_retry`
+counter must be digest-excluded, like `system2_*`/`arrival_errors`).
 
 **Where each item lands (rider rule: named in the contract before the gate opens):**
-- **D70 (next gate after cleanup-D49):** **V1 corrected** — a standalone prompt-diff classifier
+- **D70 (next gate after the owner lifts the hold):** **V1 corrected** — a standalone prompt-diff classifier
   tool (`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON schema, **S2
   prompt + `System2Proposal` schema**, repair texts, fixture hash, context budget, tick/mode,
   deterministic mock-run contexts) emitting manifests + eligibility helper; **V4 scoped** — bounded
@@ -494,12 +513,26 @@ worker tests (parallel mock run equals serial assembly; backoff; incomplete arm 
   failed/incomplete arms recorded not dropped; **V6** — eligibility rule text (pair mandatory if a
   manifest hash moved, or the feature has no prior recorded activation, or it is a measurement gate,
   or digest/dispatch semantics changed; otherwise mock re-stamp with the manifest pair as
-  justification); **V3** — `WORKFLOW.md` procedure. D70 builds the tooling; D50/D56 declare the V5
-  numbers.
+  justification); **V3** — `WORKFLOW.md` procedure; **V5 + degradation (owner decision 2026-12-21):**
+  report degraded rate + per-reason breakdown in summaries, and carry **rider R-a** (in-turn
+  regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry, `conflict_retry`
+  counted, digest-excluded) and **R-b** (rejection detail: guard, node, expected/actual). D70 builds
+  the tooling; D50/D56 declare the V5 numbers.
 - **D50 (after cleanup-D70):** consumes D70's V1 classifier and V4 matrix workers; declares its
   **V5** measurement budget in the contract (arms, seeds 3–5 per D17, ticks, agents, concurrency,
-  retry budget, stop rule; incomplete arm recorded with reason) and reports per-feature activation
-  counts under V6.
+  retry budget, stop rule; incomplete arm recorded with reason); reports per-feature activation
+  counts under V6; **declares the degradation target (owner decision 2026-12-21):** a ceiling on
+  *reducible* reasons, per-reason breakdown, transport failures tracked separately and excluded,
+  deterministic/scripted runs asserting 0.
+- **D51 (owner decision 2026-12-21 — degradation):** unmet-condition visibility — render the task
+  requirement (`deliver_item` + target location, then the declarative DSL) in the agent context so
+  `E_TASK_REQUIREMENT_UNMET` is prevented rather than paid for in a degraded turn; resolve the D48
+  merge-record design question (stay commit-time/degraded or become a repairable semantic rejection).
+- **D52 (owner decision 2026-12-21 — degradation):** affordances gate closure — offer `COMPLETE_TASK`
+  only when its condition is satisfied.
+- **D62 (owner decision 2026-12-21 — degradation):** deep conflict diagnostics — `conflicts`/
+  `stage_ms`/`commit_tx_id` filled from the real commit path with the guard (global `G3` vs per-node
+  CAS), the node and `expected`/`actual` (the minimal version lands with R-b in D70).
 - **D56 rider:** **V2 optionally, reduced** — arm reuse by content identity, only if the scale
   matrix needs it; key = **resolved model name** (`model_resolved.name`; `.id` is the alias) +
   source-tree hash + fixture hash + prompt manifest + seed/ticks + harness blob hash (`dirty`
@@ -551,21 +584,23 @@ worker tests (parallel mock run equals serial assembly; backoff; incomplete arm 
   prompt mandates `due_tick`/`due_in_ticks` phrasing (`turn.py:184`), which is why
   `prompt_mandated_time` rose 1/48 → 17/38 in the D48 arm and characters say "do due_tick 79" — an
   input for V1's prompt-diff classifier and S1/S2 prompt review.
-- **Degradation-rate approach (owner direction 2026-12-21; D50 promotion rider candidate — NOT
-  authorized, nothing in the D70 brief yet):** keep `degraded` as low as possible by (1) making
-  commit-time `Conflict`s with `policy=REGENERATE` repairable **in-turn** — today a `TurnRejected`
-  from `commit_turn` returns immediately (`turn.py:1114-1124`) even though `E_STALE_SNAPSHOT`
-  carries `REGENERATE`; a **fresh-snapshot** re-read + one capped retry (counted separately) turns
-  a wasted turn into a corrected action; (2) making unmet requirements/affordances visible so the
-  refusal never happens (D51/D52); (3) measuring it as a pooled **rate + per-reason breakdown over
-  seeds 3–5** (D17), with transport failures tracked separately and excluded from the ceiling and
-  deterministic/scripted runs asserting 0. Evidence: the D49 treatment arm's 30/73 degraded turns
-  are **exactly two refusal classes** (`E_STALE_SNAPSHOT` 17 + `E_TASK_REQUIREMENT_UNMET` 13; zero
-  schema/transport), while effectively the same code varied `E_STALE_SNAPSHOT` 5 (D48 arm, 90
-  turns) vs 41 (D49 base, 129 turns) — one seed cannot prove an improvement. D70 reports the rate
-  and reasons; D50 declares the ceiling; the retry-on-conflict + requirement visibility need a
-  named rider in a behaviour gate (D50 or D51) before they can be implemented; conflict-guard
-  diagnostics (which guard, node, expected/actual) belong to **D62** (`conflicts` is `{}` today).
+- **Degradation-rate placement (owner decision 2026-12-21, recorded under the standing delegation;
+  nothing started — the hold before D70 stays in force):** keep `degraded` as low as possible by
+  (1) making commit-time `Conflict`s with `policy=REGENERATE` repairable **in-turn** — today a
+  `TurnRejected` from `commit_turn` returns immediately (`turn.py:1114-1124`) even though
+  `E_STALE_SNAPSHOT` carries `REGENERATE`; a **fresh-snapshot** re-read + one capped retry (counted
+  separately) turns a wasted turn into a corrected action; (2) making unmet
+  requirements/affordances visible so the refusal never happens; (3) measuring it as a pooled
+  **rate + per-reason breakdown over seeds 3–5** (D17), with transport failures tracked separately
+  and excluded from the ceiling and deterministic/scripted runs asserting 0. Evidence: the D49
+  treatment arm's 30/73 degraded turns are **exactly two refusal classes** (`E_STALE_SNAPSHOT` 17 +
+  `E_TASK_REQUIREMENT_UNMET` 13; zero schema/transport), while effectively the same code varied
+  `E_STALE_SNAPSHOT` 5 (D48 arm, 90 turns) vs 41 (D49 base, 129 turns) — one seed cannot prove an
+  improvement. **Placement (put into the briefs above):** D70 = V5 degraded rate + per-reason
+  reporting and **rider R-a** (in-turn regenerate on `REGENERATE` conflicts) + **R-b** (rejection
+  detail: guard/node/expected/actual); D50 = the ceiling + multi-seed protocol; D51 = unmet-condition
+  visibility; D52 = affordances gate closure; D62 = deep `conflicts` truth. **`E_TASK_REQUIREMENT_UNMET`
+  stays `REJECT`-policy and is not retried** — it is the visibility lever's job.
 - **Refused premise:** "no provider egress for sandboxed roles" is not a tree policy
   (`prepare-worktree-sandbox.py:245-269` allows the `.env` provider hosts for every role; D47 B2 was
   proxy TLS flakiness, not a prohibition). Host-only runs stay a convention.
