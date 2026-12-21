@@ -1,0 +1,1063 @@
+{
+ "arm": "B_d49_base",
+ "commit": "51157424262fe46d6a4d1624508d23bbc6a69471",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_d49_base --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-d49-base",
+ "timestamp": "2026-12-21T22:22:36.488858+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [],
+  "rejected": [
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED"
+  ],
+  "rejection_reasons": {
+   "E_EVIDENCE_UNRESOLVED": 6,
+   "E_REF_UNKNOWN_AGENT": 2
+  },
+  "last_rejection": {
+   "attempt": 1,
+   "error_code": "E_EVIDENCE_UNRESOLVED",
+   "error_detail": "evidence keys are not in the snapshot",
+   "payload_sha256": "9798dfb3cb54e53fe4285028014e7271bffcf24cb2fc28a1c234d6352fa682df",
+   "payload_bytes": 2399,
+   "payload_excerpt": "{\"schema_version\":\"1.0\",\"proposal_id\":\"3b8b9a7e-1b53-4c6f-9c2a-9a0f2a7d5e11\",\"session_id\":\"SIM t=70 d=2 mode=S2\",\"produced_at_tick\":70,\"model_id\":\"narrator-s2\",\"kind\":\"REFLECTION\",\"scope\":\"AGENT\",\"agent_id\":\"a:kael\",\"confidence\":0.62,\"summary\":\"Refleksja Kaela w ticku 70: spór o dług Barrisa (7 grzywien) przerodził się z prostego terminu w układ zastawu — nóż w garści Kaela, Barris ma sprzedać go na rynku i przynieść siedem grzywien co do grosza, a w razie fiaska Kael zapowiada świadków przy Marcie. Barris od kilku ticków deklaruje gotowość wymarszu, ale zamiast ruszyć pyta o drogę na rynek; inicjatywa wciąż leży po stronie Kaela, a jego jedynym realnym naciskiem pozostaje groźba publicznego oskarżenia o niespłacony dług. Bezpieczeństwo układu wisi na jednym nożu i jednym słowie, którego Barris już wcześniej nie dotrzymał (termin 42).\",\"evidence_keys\":[\"f_seed_debt\",\"f_seed_work_barris\",\"f_seed_work_kael\",\"f_seed_kael_likes_marta\",\"kraw:kael|ASSIGNED_TO|t_seed_debt\",\"zdarz:t=70:barris-pyta-o-droge\",\"zdarz:t=70:kael-czeka\",\"zdarz:t=64:barris-upuszcza-noz\",\"zdarz:t=47:barris-upuszcza-mieszec\",\"zdarz:t=42:termin-miniony-bez-zaplaty\"],\"status\":\"PROPOSED\",\"payload\":{\"agent_id\":\"a:kael\",\"reflection_type\":\"sytuacyjna\",\"temat\":\"dług Barrisa i zastaw z noża\",\"stan_ukladu\":\"zastaw_przyjety_brak_zaplaty\",\"kluczowe_spostrzezenie\":\"Barris od ticku 65-70 deklaruje wymarsz na rynek, lecz pozostaje w karczmie i pyta o drogę; deklaracja bez ruchu powtarza wzorzec z ticku 36-47, gdzie mieszek trzy razy byl w jego garsci, a zlota na stole nie bylo.\",\"pozycja_kaela\":\"trzyma noz jako zastaw, ma 17 grzywien wlasnych, kontroluje warunki rozmowy\",\"slaby_punkt_ukladu\":\"jedynym srodkiem nacisku pozostaje grozba publicznego oskarzenia przy Marcie; nie ma innego zabezpieczenia ani swiadka zdarzenia\",\"ryzyko\":\"kolejna tura czekania oslabi wiarygodnosc Kaela; jesli Barris opusci karczme z nozem, zastaw przestaje byc w jego rekach\",\"nastroj\":\"mood=0.90, energy=0.76, social=1.00, purpose=0.00 — wysoka gotowosc spoleczna przy braku zrealizowaneg",
+   "truncated": true,
+   "payload_source": "raw",
+   "finish_reason": null
+  }
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "wall_s": 1590.8,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 129,
+  "turn_count": 129,
+  "degraded": 49,
+  "attempts": 196,
+  "repairs": 52,
+  "repair_rate": 0.4031,
+  "repair_rate_all_turns": 0.4031,
+  "multi_attempt_turns": 52,
+  "multi_attempt_rate": 0.4031,
+  "multi_attempt_rate_all_turns": 0.4031,
+  "unclassified_multi_attempt_turns": 3,
+  "schema_repairs": 36,
+  "schema_repair_rate": 0.2791,
+  "schema_repair_rate_all_turns": 0.2791,
+  "turns_without_transport": 129,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {
+   "RetryableError: empty response": 2
+  },
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 47,
+  "hoisted_key_histogram": {
+   "action.dialogue": 2,
+   "action.rationale": 12,
+   "dialogue": 28,
+   "rationale": 5
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 5,
+  "truncated": 30,
+  "repair_outcomes": {
+   "E_CYPHER_LEAK": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_GOLD_INSUFFICIENT": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 2
+   },
+   "E_REF_UNKNOWN_NODE": {
+    "recovered": 12,
+    "recovered_on_attempt_2": 8,
+    "degraded": 2
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 5,
+    "recovered_on_attempt_2": 1,
+    "degraded": 10
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 41
+   },
+   "E_TASK_REQUIREMENT_UNMET": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 3
+   },
+   "E_TRUNCATED": {
+    "recovered": 20,
+    "recovered_on_attempt_2": 13,
+    "degraded": 10
+   }
+  },
+  "finish_reason": {
+   "stop": 129
+  },
+  "errors": {
+   "E_CYPHER_LEAK": 1,
+   "E_GOLD_INSUFFICIENT": 4,
+   "E_REF_UNKNOWN_NODE": 14,
+   "E_SCHEMA_TYPE": 15,
+   "E_STALE_SNAPSHOT": 41,
+   "E_TASK_REQUIREMENT_UNMET": 3,
+   "E_TRUNCATED": 31
+  },
+  "error_details": {
+   "E_CYPHER_LEAK [/rationale]": 1,
+   "E_GOLD_INSUFFICIENT [/action/amount]": 4,
+   "E_REF_UNKNOWN_NODE [/action/target_location_id]": 12,
+   "E_REF_UNKNOWN_NODE [/action/target_object_id]": 2,
+   "Value error, dialogue requires action SPEAK_TO": 15,
+   "gatekeeper rejected the turn": 44,
+   "provider stopped at max_tokens": 31
+  },
+  "missing_fields": {
+   "/action/amount": 4,
+   "/action/target_location_id": 12,
+   "/action/target_object_id": 2,
+   "/rationale": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 1,
+   "E_GOLD_INSUFFICIENT": 1,
+   "E_REF_UNKNOWN_NODE": 1,
+   "E_SCHEMA_TYPE": 2,
+   "E_STALE_SNAPSHOT": 41,
+   "E_TASK_REQUIREMENT_UNMET": 3
+  },
+  "turn_errors": {
+   "E_CYPHER_LEAK": 1,
+   "E_EMPTY_RESPONSE": 5,
+   "E_GOLD_INSUFFICIENT": 4,
+   "E_REF_UNKNOWN_NODE": 13,
+   "E_SCHEMA_TYPE": 10,
+   "E_STALE_SNAPSHOT": 41,
+   "E_TASK_REQUIREMENT_UNMET": 3
+  },
+  "stale_snapshot": 41,
+  "actions": {
+   "BEGIN_TASK": 8,
+   "COMPLETE_TASK": 6,
+   "INTERACT_WITH": 54,
+   "PAY_GOLD": 1,
+   "SPEAK_TO": 47,
+   "WAIT": 13
+  },
+  "completed_tasks": 6,
+  "claims_completed_tasks": 6,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 2,
+    "ile": 1,
+    "kiedy": 1,
+    "powiedz": 2
+   },
+   "questions": 6,
+   "answered_5": 5,
+   "answered_15": 6,
+   "answered_5_ratio": 0.8333,
+   "answered_5_wilson_95": [
+    0.4365,
+    0.9699
+   ],
+   "answered_15_ratio": 1.0,
+   "answered_15_wilson_95": [
+    0.6097,
+    1.0
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 13,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, czas się rozliczyć. Wisisz mi pieniądze i nadszedł moment, żebyś je oddał. Wiem, że pracujesz tu w karczmie i stać cię na spłatę. Ile możesz oddać teraz"
+    }
+   ],
+   "unanswered_15_examples": [],
+   "windows": {
+    "5": {
+     "count": 5,
+     "n": 6,
+     "ratio": 0.8333,
+     "wilson_95": [
+      0.4365,
+      0.9699
+     ]
+    },
+    "15": {
+     "count": 6,
+     "n": 6,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.6097,
+      1.0
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 6,
+   "claims_n": 129,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 2,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [
+     {
+      "tick": 47,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     },
+     {
+      "tick": 65,
+      "item": "i_noz",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 12,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 13,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 15,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 21,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 26,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 27,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 36,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 58,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 75,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 12,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "in_progress",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "kael",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 14,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 15,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 27,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 36,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 63,
+     "agent": "marta",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 1270,
+  "events_dropped": 1042,
+  "context_tokens_mean": 983.1,
+  "context_tokens_max": 1200,
+  "truncated_turns": 64,
+  "ttft_p50_ms": 3097,
+  "ttft_p95_ms": 6727,
+  "tick_duration_ms_mean": 18402.5,
+  "tick_duration_ms_max": 97165,
+  "degeneracy": {
+   "utterances": 47,
+   "distinct_utterances": 47,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1064,
+   "six_gram_reuse": {
+    "positions": 2241,
+    "reused_positions": 477,
+    "reused_ratio": 0.2129,
+    "max_document_frequency": 7,
+    "top": "ani mniej ani więcej jeśli rynek"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 12,
+    "leakage_ratio": 0.2553,
+    "matched": {
+     "tick": 13
+    },
+    "prompt_mandated_time": {
+     "count": 12,
+     "n": 47,
+     "ratio": 0.2553,
+     "wilson_95": [
+      0.1525,
+      0.3951
+     ],
+     "matches": 13,
+     "matched": {
+      "tick": 13
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 47,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0756
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.8389,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 5,
+     "n": 47,
+     "ratio": 0.1064,
+     "wilson_95": [
+      0.0463,
+      0.2259
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 477,
+     "n": 2241,
+     "ratio": 0.2129,
+     "wilson_95": [
+      0.1964,
+      0.2303
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 12,
+     "n": 47,
+     "ratio": 0.2553,
+     "wilson_95": [
+      0.1525,
+      0.3951
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 12,
+     "n": 47,
+     "ratio": 0.2553,
+     "wilson_95": [
+      0.1525,
+      0.3951
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 47,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0756
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 20,
+     "distinct_utterances": 20,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1,
+     "six_gram_reuse": {
+      "positions": 979,
+      "reused_positions": 201,
+      "reused_ratio": 0.2053,
+      "max_document_frequency": 6,
+      "top": "jeśli rynek zawiedzie mów marcie przy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.05,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 20,
+       "ratio": 0.05,
+       "wilson_95": [
+        0.0089,
+        0.2361
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8612,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 20,
+       "ratio": 0.1,
+       "wilson_95": [
+        0.0279,
+        0.301
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 201,
+       "n": 979,
+       "ratio": 0.2053,
+       "wilson_95": [
+        0.1812,
+        0.2317
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 20,
+       "ratio": 0.05,
+       "wilson_95": [
+        0.0089,
+        0.2361
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 20,
+       "ratio": 0.05,
+       "wilson_95": [
+        0.0089,
+        0.2361
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 27,
+     "distinct_utterances": 27,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1481,
+     "six_gram_reuse": {
+      "positions": 1262,
+      "reused_positions": 222,
+      "reused_ratio": 0.1759,
+      "max_document_frequency": 4,
+      "top": "co do grosza siedem dla mnie"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 11,
+      "leakage_ratio": 0.4074,
+      "matched": {
+       "tick": 12
+      },
+      "prompt_mandated_time": {
+       "count": 11,
+       "n": 27,
+       "ratio": 0.4074,
+       "wilson_95": [
+        0.2451,
+        0.5927
+       ],
+       "matches": 12,
+       "matched": {
+        "tick": 12
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 27,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1246
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8205,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 4,
+       "n": 27,
+       "ratio": 0.1481,
+       "wilson_95": [
+        0.0592,
+        0.3248
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 222,
+       "n": 1262,
+       "ratio": 0.1759,
+       "wilson_95": [
+        0.1559,
+        0.1979
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 11,
+       "n": 27,
+       "ratio": 0.4074,
+       "wilson_95": [
+        0.2451,
+        0.5927
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 11,
+       "n": 27,
+       "ratio": 0.4074,
+       "wilson_95": [
+        0.2451,
+        0.5927
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 27,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1246
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 20,
+     "distinct_utterances": 20,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1,
+     "six_gram_reuse": {
+      "positions": 979,
+      "reused_positions": 201,
+      "reused_ratio": 0.2053,
+      "max_document_frequency": 6,
+      "top": "jeśli rynek zawiedzie mów marcie przy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.05,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 20,
+       "ratio": 0.05,
+       "wilson_95": [
+        0.0089,
+        0.2361
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8612,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 20,
+       "ratio": 0.1,
+       "wilson_95": [
+        0.0279,
+        0.301
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 201,
+       "n": 979,
+       "ratio": 0.2053,
+       "wilson_95": [
+        0.1812,
+        0.2317
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 20,
+       "ratio": 0.05,
+       "wilson_95": [
+        0.0089,
+        0.2361
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 20,
+       "ratio": 0.05,
+       "wilson_95": [
+        0.0089,
+        0.2361
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 27,
+     "distinct_utterances": 27,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1481,
+     "six_gram_reuse": {
+      "positions": 1262,
+      "reused_positions": 222,
+      "reused_ratio": 0.1759,
+      "max_document_frequency": 4,
+      "top": "co do grosza siedem dla mnie"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 11,
+      "leakage_ratio": 0.4074,
+      "matched": {
+       "tick": 12
+      },
+      "prompt_mandated_time": {
+       "count": 11,
+       "n": 27,
+       "ratio": 0.4074,
+       "wilson_95": [
+        0.2451,
+        0.5927
+       ],
+       "matches": 12,
+       "matched": {
+        "tick": 12
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 27,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1246
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.8205,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 4,
+       "n": 27,
+       "ratio": 0.1481,
+       "wilson_95": [
+        0.0592,
+        0.3248
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 222,
+       "n": 1262,
+       "ratio": 0.1759,
+       "wilson_95": [
+        0.1559,
+        0.1979
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 11,
+       "n": 27,
+       "ratio": 0.4074,
+       "wilson_95": [
+        0.2451,
+        0.5927
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 11,
+       "n": 27,
+       "ratio": 0.4074,
+       "wilson_95": [
+        0.2451,
+        0.5927
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 27,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1246
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 38,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0918
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 44,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0803
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 23,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1431
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 26,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1287
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.1613,
+     0.2589
+    ],
+    "distinct_opener_ratio": [
+     0.0638,
+     0.1064
+    ],
+    "prompt_mandated_time": [
+     0.1489,
+     0.3617
+    ]
+   }
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 73,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, zgoda stoi: nóż zostaje w twojej garści jako zastaw, ty idziesz przodem i wołasz mnie z progu, a ja ruszam za tobą bez zwłoki. Na rynku sprzedasz nóż i policzysz grzywny co do grosza — siedem twoich, ani mniej, ani więcej. Jeśli rynek zawiedzie, mów Marcie przy świadkach, co chcesz. Idź.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda stoi, Barris. Ruszam przodem i zawołam cię z progu — ty idź za mną bez zwłoki. Nóż trzymam w garści jako zastaw i będzie na widoku przy sprzedaży. Licz grzywny co do grosza: siedem dla mnie, ani mniej, ani więcej.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, zgoda stoi i nie odstępuję od niej: nóż zostaje w mojej garści jako zastaw, idziemy razem, a siedem grzywien liczymy co do grosza. Powiem ci prosto — drogi na rynek nie wskażę ci po nazwie, bo z karczmy znam tylko próg. Prowadź albo wskaż kierunek, a ruszam tuż za tobą bez zwłoki; jeśli rynek zawiedzie, mówię Marcie przy świadkach, co chcę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 74,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, zgoda stoi i nie cofam się z niej: nóż trzymasz w garści jako zastaw, sprzedasz go na rynku, a siedem grzywien liczymy co do grosza. Skoro z karczmy znasz tylko próg, to ruszaj pierwszy i zawołaj mnie z progu — ja idę za tobą bez zwłoki, krok w krok. Jeśli rynek zawiedzie, mów Marcie przy świadkach, co chcesz — będziesz miał rację. Idź, ja tuż za tobą.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, dość tego. Skoro z karczmy znasz tylko próg, to ja prowadzę — ruszaj za mną bez zwłoki, trzymaj nóż w garści jako zastaw, a na rynku policzymy siedem grzywien co do grosza. Nie cofam zgody.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słuchaj uważnie, bo drogi po nazwie nie wskażę — z karczmy znam tylko próg i ściany. Skoro nóż trzymasz w garści jako zastaw, to ty ruszaj pierwszy i zawołaj mnie z progu, a ja ruszam za tobą bez zwłoki, krok w krok. Na rynku policzymy grzywny co do grosza: siedem twoich, ani mniej, ani więcej. Jeśli rynek zawiedzie, mów Marcie przy świadkach, co chcesz — będziesz miał rację. Idź przodem, ja",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda, Barris — prowadź. Ruszam tuż za tobą bez zwłoki, krok w krok, z nożem w garści jako zastaw i na widoku. Nie znam drogi po nazwie, więc idę za twoim krokiem. Na rynku liczymy co do grosza: siedem grzywien dla mnie, ani mniej, ani więcej. Jeśli rynek zawiedzie, mówię Marcie przy świadkach, co chcę. Ruszaj — jestem gotów.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "barris",
+   "target": null,
+   "summary": "Dobrze, Kael — prowadzę. Skoro obaj z karczmy znamy tylko próg i ściany, to ja ruszam pierwszy, a ty trzymaj się mnie krok w krok i nie puszczaj noża z garści. Za progiem zawołam cię, a na rynku liczymy siedem grzywien co do grosza — ani mniej, ani więcej.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 78,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, słowo stoi: prowadzę i ruszam pierwszy, ty za mną krok w krok, z nożem w garści na widoku. Za progiem zawołam cię, a na rynku liczymy siedem grzywien co do grosza — ani mniej, ani więcej. Nie ociągaj się, bo droga nie czeka.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 78,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 79,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, słowo stoi i nie cofam: nóż trzymam w garści jako zastaw, na widoku, idę za tobą krok w krok. Prowadź teraz — ruszaj pierwszy, a ja tuż za tobą; rynek czeka, a nam schodzi z oczu co do terminu. Na rynku liczymy co do grosza: siedem grzywien dla mnie, ani mniej, ani więcej. Jeśli rynek zawiedzie, mówię Marcie przy świadkach, co chcę. Idź, jestem gotów.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 79,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, zgoda stoi: prowadzę i ruszam pierwszy, ty krok za mną z nożem w garści na widoku. Za progiem karczmy zawołam cię i wtedy liczymy siedem grzywien co do grosza — ani mniej, ani więcej. Nie zwlekaj, bo termin nam schodzi z oczu.",
+   "kind": "dialogue"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d49-base/trace.jsonl"
+}
