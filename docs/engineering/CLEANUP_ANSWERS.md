@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d47
 Branch: chore/d47
 Branch base: 1fe4c88 (D47 merge 4b95ba7 + merge record 5beba9a + worktree-header 1fe4c88; current main)
-Cleanup commit: <pending>
+Cleanup commit: fbb4486931a356f92982583b14b9a7484bb15f88
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -170,7 +170,7 @@ integration/concurrency were not re-run; the Round-91 feature audit already ran 
 ## Handoff
 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`1fe4c88`; branch `chore/d47`),
-cleanup commit `<pending>`.
+cleanup commit `fbb4486931a356f92982583b14b9a7484bb15f88` (this handoff file records that SHA in a follow-up metadata commit).
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-039 is
 **done** via merged D47; TD-053 and TD-054 are recorded as `candidate` (approval-queue write was
 denied with `EPERM`, no architect answer recorded); TD-031/TD-035/TD-038/TD-040/TD-041/TD-042/
