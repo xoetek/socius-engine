@@ -210,7 +210,7 @@ What is missing, in the order it bites:
 
 | Order | Gate (new) | Promotes (parked) | What it ships | Why it serves the direction |
 |---|---|---|---|---|
-| 1 | **D53 — Embedding API and adapter loading** | new; makes the D§4.1 seam loadable | documented public API in `api/`: construct the engine, drive `run_tick`, read `TickReport`/commands, register an adapter; adapter loading via an entry-point group and `--adapter module:Class`; protocol version constant + `AdapterCapabilities` handshake; a reference host loop that drives N ticks and produces the same mock trace/digest as `socius run`; existing CLI/digest behaviour unchanged | a host can embed the kernel without editing `src/` |
+| 1 | **D53 — Embedding API and adapter loading** | new; makes the D§4.1 seam loadable | documented public API in `api/`: construct the engine, drive `run_tick`, read `TickReport`/commands, register an adapter; adapter loading via an entry-point group and `--adapter module:Class`; protocol version constant + `AdapterCapabilities` handshake; a reference host loop that drives N ticks and produces the same mock trace/digest as `socius run`; existing CLI/digest behaviour unchanged; **named riders (product-readiness review 2026-12-21): P1-expanded packaging + package-data, P4-trimmed worker-only compose profile, P6a `socius_ro`/`socius_rw` DB split** | a host can embed the kernel without editing `src/` |
 | 2 | **D54 — Recorded ingress, adapter failures, tick budget** | new; makes external input auditable | external adapter events recorded in the trace with deterministic ids (hash of `session/tick/ordinal/payload`) and a deterministic `occurred_at` (derived from tick, not wall clock); a stated digest rule (external ingress excluded from `deterministic_digest()` like diagnostics, recorded in the report — recommended, or canonicalised into it); adapter exceptions become typed failures in `TickReport` (`adapter_failures`, reason) instead of being swallowed; `deadline_ms` enforced on `drain_external_events`/`apply_actions`/`get_world_snapshot` with a typed timeout | replay/audit shows what the outside world said; an external engine cannot corrupt the evidence or hang a tick |
 | 3 | **D55 — Interactive driver profile (host-paced ticks)** | new; D8 prerequisite | a host-controlled loop (pause/step; tick per player action); player input delivered as an external event through the D54 ingress; **first acceptance evidence = a measured single-agent tick latency probe** (p50/p95 of a 1-actor tick, S2 on/off), plus a median-tick metric in the summary block; an interactive tick budget (repair cap 1; S2 off the barrier or throttled on interactive ticks — measured, not assumed); session save/rewind contract (graph snapshot + trace position + replay) | proves the interactive profile is usable and quantifies it instead of guessing 3–6 s |
 | 4 | **D56 — Societal scale mode: off-stage routine + society metrics + provider scale probe** | **D18** (off-stage routine half), rider **D17** | cheap deterministic off-stage routine so unvisited agents have continuity without a model call (D18 option 4 / routine micro-actions — no prompt change, deterministic through `simulation/rng.py`); society-level aggregate metrics block (turns/tick, task throughput per world-day, trust-graph shape, speech distribution, social-thread survival, active ratio); a **recorded provider-backed scale run** above 3 agents (size, budget, per-role model tier, wall/cost report) | turns “large-scale society” from a mock-path harness capability into an evidenced number |
@@ -304,6 +304,81 @@ with revert tests and stamped evidence where behaviour moved; the cleanup-inside
 live in `WORKFLOW.md` so `TECH_DEBT.md` stops growing monotonically; `turn.py`/`tick_engine.py` split;
 diagnostics/digest partition enforced by construction; post-roadmap evidence includes a multi-seed,
 second-provider, >3-agent provider run and a median/p95 latency report (via D55/D56/D17).
+
+
+---
+
+## Product-readiness track (external whole-project review 2026-12-21, architect + surveyor triaged)
+
+**Provenance.** The external agent replaced `docs/engineering/POST_ROADMAP_QUEUE.md` (2026-12-21, not
+committed) with a **product-readiness proposal P1–P10** — "can someone else adopt and operate it" —
+assuming the autonomy (D44–D52), integration (D53–D60) and post-roadmap (D61–D67) queues shipped.
+The architect rated it against the project aims and dispatched the read-only `src-surveyor` for an
+independent rating; both passes agree. **PARKED — nothing here is authorized.** The proposal's
+self-assigned readiness scores (~7.5–8 → ~9/10) are dropped: there is no rubric in the tree.
+
+### Verified tree facts (2026-12-21, `main` @ `6aac9c0`; surveyor-checked)
+
+- `src/socius_engine/py.typed` absent; **no `LICENSE` file** although `pyproject.toml:7` declares MIT;
+  no `[project.optional-dependencies]` (`[dependency-groups] dev` exists at `:29-40`); classifiers
+  **already exist** at `:10-17` (the proposal's "add classifiers" is stale); `requires-python >=3.11`
+  (`:6`).
+- **A wheel cannot run anything today:** `graph/migrations.py:21`, `cli/commands/common.py:25-26`,
+  `orchestrator/tick_engine.py:81` resolve repo-relative paths while `pyproject.toml:50` ships only
+  `src/socius_engine`. P1's acceptance (`import` + `--help`) hides this; D53's own acceptance ("same
+  mock trace/digest as `socius run`") would fail from an installed wheel.
+- No logging framework: `import logging` only in `graph/connection.py:9,21`; `settings.py:62`
+  `log_level` and `:63` `api_cors_origins` have **zero consumers** (dead knobs).
+- `api/` empty (`api/__init__.py:1`); no server/daemon; `_Run` node unwired (`domain/models.py:254-263`
+  + `V001_constraints.cypher:8`, never instantiated); `session_id` is a free string.
+- `socius view --json` already exists (`cli/commands/view.py:91`); `tools/watch_trace.py` is tracked
+  (`git ls-files tools/`), documented (`docs/guides/RUN_GUIDE.md:142`) and preflight-guarded — only
+  "unshipped" in the wheel sense. `.env.example` covers every `Settings` field (empty diff today).
+- Compose has `neo4j` + optional `llama-cpp`/`llama-cpp-s2` only (`docker-compose.yml`); `Makefile:55`
+  `viewer` points at a nonexistent `ui/`; no wheel build / release job in `.github/workflows/ci.yml`.
+- No retention/pruning beyond `graph/maintenance.py:20` `reset_world`; `graph/maintenance.py:47-62`
+  `run_admin_query` is a generic-Cypher escape hatch.
+- **Docstrings lie about the DB split:** `graph/__init__.py:3`, `graph/connection.py:3-5`,
+  `graph/repository.py:1`, `domain/invariants.py:64` assert `socius_ro`/`socius_rw` exists while
+  `settings.py:21` and `connection.py:40-45` use one `neo4j` user (README calls it a known deviation).
+- Cost cap has no data: `completion_tokens` appears nowhere in `domain/`/`telemetry/` (only
+  `inference/client.py:502-504` and a string at `turn.py:416-418`); existing caps are call-count/TTFT.
+- Digest exclusion is hand-maintained (`domain/decision.py:339-360`, recorded past bug at `:348`).
+- `tests/contract/test_adapter_contract.py` already is a shared adapter conformance suite (local, 5
+  tests); `[project.entry-points]` absent (`pyproject.toml:42-43` has only the `socius` script);
+  `ErrorCode` has 35 codes (`domain/errors.py:53-91`).
+
+### Triage (verdict → destination)
+
+| P | Verdict | Destination / notes |
+|---|---|---|
+| **P1** package | **adopt — as a named rider on D53, expanded** | Add `py.typed`, `LICENSE` (MIT), extras, project URLs, wheel+sdist build; **plus the wheel data-path fix** (`migrations/` + `world/demo_v1.json` via `importlib.resources`/hatch include); keep existing classifiers and dev group; mypy strict currently covers only 4 packages (`pyproject.toml:67`) — adding `py.typed` surfaces the rest. Effort S, not XS |
+| **P4** one-command stack | **adopt — trimmed rider on D53** | worker-only `compose --profile app` + healthchecks + graceful shutdown; fix `Makefile:55` (`ui/`); `.env.example` completeness is a regression guard, not a fix; keep it worker-only — no server (owner direction: no built-in UI) |
+| **P6a** DB user split | **adopt — rider on D53 (or the first small gate)** | `socius_ro`/`socius_rw` split + fix the four lying docstrings + decide `run_admin_query`'s fate; test "ro cannot write" |
+| **P6b** auth/tenant | **refuse as standalone; fold → D58/D59** | Pre-empts D58 (identity, ingress, session binding) and D59 (authority model); "one graph per session" contradicts the single-world SSoT thesis; `_Run`/session entity does not exist yet. Its criteria become D58/D59 acceptance riders, named before those gates open |
+| **P3** conformance kit + hosts + quickstart | **fold → D53 + D54 + D64** | Seed exists (`tests/contract/test_adapter_contract.py`); export as `socius_engine.testing` + 2 skeletons + quickstart; cannot certify adapters before D54 failure semantics and D53's entry-point group; quickstart blocked on the P1 data-path fix |
+| **P2** API facade + SemVer | **defer; keep only the export-surface pin** | D53 owns the documented `api/`; freezing `TickReport`/trace shapes before D54 (ingress/digest rule), D55 (median/p95, save/rewind) and D62 (`stage_ms`/`conflicts`/`commit_tx_id`) freezes a moving target. D64 owns the round-trip schema test |
+| **P5** observability + cost | **split: cost → D56; logs/metrics after D63** | `completion_tokens` plumbing + digest decision needed first; metrics/log fields before D63's structural digest exclusion risk replay regression (`decision.py:339-360`); OTel/Prometheus only behind an extra, never a core dependency; consume or delete `log_level` |
+| **P7** session lifecycle/retention/upgrade | **keep two slices; refuse the rest as written** | Keep `_Run` wiring + create/list/close and a read-only export bundle (feeds D55 save/rewind and D58); **refuse retention/pruning as written** — `_TurnAudit.turn_key` is the idempotency ledger (`V008:3-4`, `gatekeeper.py:74`) and Events/traces are what `replay` verifies against; any retention must be archive-first + digest-pinned; **refuse upgrade rollback** (migrations are checksum-immutable by design) |
+| **P8** provider resilience | **fold → D56** | Fallback chain/breaker belong to the inference layer; a fallback to a different model changes sampling → record the model id digest-visibly and re-record; cost budgets → P5/D56 |
+| **P9** reliability acceptance | **after D55 + D56** | Soak test is a **real gap** (none exists); load acceptance + sizing guide + performance envelope; the "promote the viewer" sub-item is packaging only (`view --json` and `watch_trace.py` already exist) |
+| **P10** release engineering | **fold docs → D67; release job after P1** | Changelog presupposes the D67 decision log; 35 `ErrorCode`s need one-line operator notes; per-session delete presupposes session identity (P7 slice) |
+
+**Bet on (adopt-now set):** P1-expanded, P4-trimmed, P6a — all three named as riders on D53's
+contract **before D53 opens** (plus P3's kit after D54, P5's cost half and P8 in D56, P9 after
+D55/D56, P10 docs in D67). **Refuse:** P6b standalone, P7 retention/rollback as written, any SemVer
+freeze before D54/D55/D62, and the unfalsifiable readiness scores.
+
+**New facts to fix inside those gates (truth over feature):** the four DB-split docstrings; the
+wheel data paths; `log_level`/`api_cors_origins` dead knobs; `graph/migrations.py:6` cites
+`test_migrations_immutable` which does not exist (real one: `tests/unit/test_d37_graph_units.py:159`);
+`Makefile:14` `.PHONY` omits `logs` (`:21`).
+
+**Definition of done for this track.** D53 (with its named riders) ships: a clean venv can
+`pip install` the wheel, run a quickstart to a committed tick in < 10 min (mock provider), and attach
+a conforming third-party adapter using only the documented API; a running session has structured
+logs, health probes, metrics, a cost cap and a documented export/resume path; the DB runs with
+least-privilege read/write users; no regression in research validity, determinism or audit checks.
 
 ---
 
