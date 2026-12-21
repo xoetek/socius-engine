@@ -4,11 +4,12 @@
 
 ```text
 Gate: cleanup-D47
-Lifecycle: cleanup (TASKS.md)
+Lifecycle: cleanup-audit (TASKS.md)
 Worktree: .worktrees/chore-d47
 Branch: chore/d47
-Branch base: 1fe4c88 (D47 merge 4b95ba7 + merge record 5beba9a + worktree-header 1fe4c88; current main)
+Branch base: 1fe4c88 (D47 merge 4b95ba7 + merge record 5beba9a + worktree-header 1fe4c88); synced main 9955c29 (lifecycle cleanup-audit) via merge 7e8a3e2
 Cleanup commit: fbb4486931a356f92982583b14b9a7484bb15f88
+Remediation commit: updated via merge 7e8a3e2; CLEANUP_ANSWERS refreshed in a follow-up commit described under Handoff
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -17,12 +18,20 @@ Waiver: none
 Gate: **post-merge cleanup of D47** (after the Round-91 feature PASS at `3e48d3d`/`d334426`,
 merge `4b95ba7`). Worktree `.worktrees/chore-d47`, branch `chore/d47`, based on current `main`
 (`1fe4c88`, which contains the D47 merge record and opens cleanup-D47).
-`automation/workflow/gate-root.sh --status` reports `Gate: D47`, `Lifecycle: cleanup`,
+`automation/workflow/gate-root.sh --status` reports `Gate: D47`, `Lifecycle: cleanup-audit`,
 `Branch: chore/d47`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d47`,
 `Contains main: yes`, `Clean: yes`; `git merge-base --is-ancestor main HEAD` returns `rc=0` and
 `git merge main` reports `Already up to date.` No source, test, benchmark, generated artefact,
 thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_ANSWERS.md` or
 `AUDIT_REPORT.md` file was edited.
+
+**cleanup-audit Round 92 remediation (main sync).** The Round-92 audit returned FAIL solely because
+`main` advanced from `1fe4c88` to `9955c29` (one-line `TASKS.md` lifecycle edit) after the cleaner
+handoff, so `chore/d47` did not contain current `main`. Remediation is limited to syncing `main`
+into the chore branch: merge commit `7e8a3e2` (`Merge branch 'main' into chore/d47 (conductor sync)`)
+contains `9955c29`; `gate-root.sh --status` now reports `Contains main: yes` and `Clean: yes`. No
+content defects were found by the audit, and no source, test, register, evidence, benchmark or
+contract remediation was required beyond this sync and refreshing this evidence file.
 
 The merged D47 diff (`4b95ba7^1..4b95ba7`, feature audited Round-91 PASS at `3e48d3d`/`d334426`)
 implements narrator-authored plans and the D11/D15/CI riders: `TASK_CREATION` payload
@@ -81,15 +90,15 @@ record non-blocking maintenance candidates without touching `src/` or `tests/`.
 
 ## Tests / audit
 
-Run in `.worktrees/chore-d47` on the D47 merge base (`1fe4c88`, `main`). `.venv/bin` provides
-Python 3.11, ruff and mypy.
+Run in `.worktrees/chore-d47` on the synced cleanup tree (`main` `9955c29` + merge `7e8a3e2`),
+re-run after the Round-92 main-sync remediation. `.venv/bin` provides Python 3.11, ruff and mypy.
 
 | Command | Output |
 |---|---|
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
 | `.venv/bin/ruff format --check .` | `214 files already formatted` (`rc=0`) |
-| `MYPY_CACHE_DIR=/tmp/d47-clean-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `963 passed in 4.56s` (`rc=0`) |
+| `MYPY_CACHE_DIR=/tmp/d47-remediate-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `963 passed in 3.34s` (`rc=0`) |
 | `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 6c26b1190d3da20209e8f25eb287d8f8153e1ecd; only docs/artefacts changed since ...` |
 | `automation/workflow/preflight.sh` (from repo root) | `preflight: 0 fail, 1 warn` (`rc=0`); worktree contains main, workflow files match main, audit `0 fail (8 info)`, no pending approvals for D47 |
 | `git diff --check` | clean (`rc=0`) |
@@ -169,8 +178,11 @@ integration/concurrency were not re-run; the Round-91 feature audit already ran 
 
 ## Handoff
 
-CLEANUP READY — benchmark-neutral docs-only cleanup on `main` (`1fe4c88`; branch `chore/d47`),
-cleanup commit `fbb4486931a356f92982583b14b9a7484bb15f88` (this handoff file records that SHA in a follow-up metadata commit).
+CLEANUP READY — benchmark-neutral docs-only cleanup on `chore/d47` synced with current `main`
+(`9955c29`) via merge `7e8a3e2`; cleanup content commit `fbb4486931a356f92982583b14b9a7484bb15f88`.
+Round-92 FAIL blocker (branch did not contain `main`) is resolved; `gate-root.sh --status` reports
+`Contains main: yes`, `Clean: yes`. Evidence refresh commit SHA is recorded in a follow-up metadata
+commit after this file is committed.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-039 is
 **done** via merged D47; TD-053 and TD-054 are recorded as `candidate` (approval-queue write was
 denied with `EPERM`, no architect answer recorded); TD-031/TD-035/TD-038/TD-040/TD-041/TD-042/
