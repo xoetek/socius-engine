@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d46-stimulus-loop"
+      "default": ".worktrees/d47-narrator-plans"
     },
     {
       "id": "choreWorktree",
