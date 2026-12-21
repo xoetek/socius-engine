@@ -294,6 +294,10 @@ each feature gate followed by its cleanup. One gate at a time into `TASKS.md`.
 | 5 | **D66 — World/simulation depth leftovers (pointer, not new work)** | — | — | **D35-a**, **D7**, full **D4**, **D10** remain parked where they already are; promote one only on an owner decision. Explicitly not proposed: **D40**, **D24**, **D6** unless a 3D host asks, **D26** unless repetition survives D50 |
 | 6 | **D67 — Docs and process diet** | S | yes | README status row generated from one data source (or written from it at housekeeping) one line per closed gate; keep TASKS capped to the active gate + index (already the archive-on-next-gate policy — verify, don't duplicate); collapse `TECH_DEBT.md` to a small live table with closed entries **archived, never deleted**; keep a one-paragraph decision log (D-number → date → one-line outcome); add `docs/ONBOARDING.md` (the six layers, first file to read, how a tick flows, how to run the fast suites) |
 
+**Third-roadmap order with the maintainability track folded in (below):** D61 → D62 → D63 → D64 →
+**D68** (human-first local loop) → **D69** (anti-regrowth static gates) → D67 (docs/process diet +
+ADR-lite, cookbooks, CONTRIBUTING/SECURITY, TD-027 dead-reference check); D66 is a pointer only.
+
 **Folded, not a gate.** Proposal D65 (evidence strengthening) is covered by D17 (rider on D55/D56),
 D50 (dialogue quality), D55 (median/p95 tick latency), D56 (provider-backed scale run); its only new
 element — feature-activation evidence per gate — is in **D61**. Proposal D62-4 (`deadline_ms`) and the
@@ -379,6 +383,69 @@ wheel data paths; `log_level`/`api_cors_origins` dead knobs; `graph/migrations.p
 a conforming third-party adapter using only the documented API; a running session has structured
 logs, health probes, metrics, a cost cap and a documented export/resume path; the DB runs with
 least-privilege read/write users; no regression in research validity, determinism or audit checks.
+
+
+### Maintainability / bus-factor track (external review 2026-12-21, architect + surveyor triaged) — folded into this third roadmap
+
+**Provenance.** The external agent replaced `POST_ROADMAP_QUEUE.md` again (2026-12-21, untracked)
+with an **M1–M8 maintainability/bus-factor** proposal. The architect verified the claims and
+dispatched the read-only `src-surveyor` for an independent rating. **PARKED — nothing authorized.**
+**This is the 3rd roadmap:** it now runs as **D61 → D62 → D63 → D64 → D68 → D69 → D67** (D66 remains
+a pointer), after the autonomy (D44–D52) and integration (D53–D60) roadmaps — only D68 and D69 are
+new gates; everything else is folded into gates already in this queue or the integration roadmap.
+
+**Verified / corrected tree facts (2026-12-21, `main` @ `28bfe73`):**
+- 30 tracked markdown files under `docs/` (the 31st was the untracked proposal); `archive/TASKS-HISTORY.md`
+  7,474 lines, `WORKFLOW.md` 740, `AUDIT_ANSWERS.md` 308; `README.md:36-65` is a 30-row table (all verified).
+- Ticket-coded tokens in `src/**/*.py`: **242** word-bounded (`D*` 179, `INV-*` 47, `X2-T*` 10,
+  `WF_*` 6, `TD-nnn` 0; 34 files, densest `orchestrator/turn.py` at 43) — the proposal's 259 does not
+  reproduce under any regex tried.
+- No `CONTRIBUTING*`, `CODEOWNERS`, issue/PR templates, `SECURITY.md` or `LICENSE` (LICENSE is P1's);
+  `.pi/` is tracked (44 files); `mypy --strict` covers four packages (`Makefile:46`, `ci.yml:32`;
+  `pyproject.toml:67,69` excludes `tests/`) — 27 of 78 `src` files are untyped; `.pre-commit-config.yaml`
+  mypy covers only **three** packages (inconsistent with Makefile/CI); `vulture`/`deptry`/`pip-audit`
+  are cited in `TECH_DEBT.md` but absent from dev deps and CI.
+- `docs/REPO_MAP.md` is hand-written and last touched at `e719844` (D31) — 6 gates stale. **TD-027**
+  (dead-reference check) is in `BACKLOG.md` § D27-era (`:1527`), not in `TECH_DEBT.md`. `docs/README.md`
+  and `docs/engineering/README.md` already index live vs history; `docs/engineering/README.md:8` still
+  says "D1–D19" and `README.md:23` still says "planned (M6–M8)" (two stale live-doc lines).
+- No `make bootstrap`/`doctor`/`test-fast`/`test-full`: `make test` (`Makefile:39`) runs unit+integration
+  +contract and `tests/conftest.py:24-30` starts a Neo4j container — **unit tests alone have no
+  no-Docker target**; `Makefile:14` `.PHONY` omits `logs` (`:21`).
+- Nothing in `src/`/`tests/`/`Makefile`/README requires `.pi/`, but **CI does**: `ci.yml:89-108`
+  builds `.pi/extensions/**` and `test-prompt-consistency.mjs` reads `.pi/prompts` + `.pi/roles`.
+  Never delete `.pi`.
+- **Hazard not in the proposal:** `tools/audit_repo.py:297-326` `_benchmark_neutral` treats any added
+  non-`#` line in `src/` (including a docstring edit) as a bench-stamp change (TD-030). A comment/ADR
+  pass must exclude docstrings or be its own gate.
+- Existing floors: coverage `fail_under = 60` (`pyproject.toml:88`, `ci.yml:42`); ruff already lints
+  `tests/`; 645 commits (572 non-merge), not 632; commit subjects are process-coded with **zero**
+  trailers (`Gate:`/`Decision:` count 0).
+
+**Triage (M1–M8 → destination):**
+
+| M | Verdict | Destination / notes |
+|---|---|---|
+| **M4** human-first local loop | **adopt, trimmed → new gate D68** | best value/risk: `make bootstrap`, `make doctor` (names missing prereqs), **`make test-fast`** (unit+contract, no Docker), `make test-full`, fix `.PHONY` (`logs`), README dev-loop block, a "how we run the agent loop — optional for contributors" **banner** on `WORKFLOW.md` (**do not move** `WORKFLOW.md`: `check-role-scope.sh:96-116` and 10 workflow scripts + 19 `.pi` paths hard-code it; merge authority and human-approval rule stay stated). Premise trimmed: `README.md:128-135` already documents a harness-free loop; the real gap is the missing no-Docker target and `doctor` |
+| **M5** anti-regrowth static gates | **split: slice → new gate D69; rest folded** | **D69** = `vulture`/`deptry`/`pip-audit` in `[dependency-groups] dev` + checked-in baselines (encode known false positives) + a CI job failing only above baseline; fix the pre-commit mypy 3-vs-4 packages mismatch. Widen `mypy --strict` to the whole package after **P1** (`py.typed`). Complexity ceiling + mypy on test helpers → **D63**; per-module coverage ratchet → **D64**. **Reject** "comment tickets → commit trailers + `docs/TRACEABILITY.md`": deletes in-file provenance that `TECH_DEBT.md`/D63/D64 cite, rewrites 242 tokens, mints a second index that will rot (cf. `REPO_MAP.md`). Keep the tickets; D63 fixes the wording only |
+| **M1** ADRs | **fold → D67** | ~10 half-page decision records hung off D67's decision log (not a new `docs/adr/` tree); link from `ARCHITECTURE.md` rather than duplicating it; the "why" comment pass is **D63's** scope and must not touch docstrings (`_benchmark_neutral`, TD-030) |
+| **M2** contributor surface | **fold → D67** | `CONTRIBUTING.md` + `SECURITY.md` after P1 ships `LICENSE`; one evidence-format paragraph, not a `.github/` template farm; **reject `CODEOWNERS`** (one maintainer) |
+| **M3** cookbooks + module map | **fold → D67; map deferred** | three cookbooks (new action+template; predicate/edge+check; context section) encode tacit knowledge with no other home; the generated module map waits until after D63's split — refresh hand-written `REPO_MAP.md` instead |
+| **M6** live-vs-archive docs + dead-ref | **checker only → D67/TD-027; reject the move** | wire TD-027 into `tools/audit_repo.py::check_links` (the `audit` CI job already runs) + a "historical" banner on the three registers; **reject** moving docs wholesale — it edits 10 `automation/workflow/*` scripts, 19 `.pi` paths and `check-role-scope.sh` allowlists, i.e. not docs-only; fix the two stale lines in D67 |
+| **M7** release/version + changelog | **defer** | already P10/D67 (`changelog` ⇒ D67 decision log) + release job after P1; no SemVer/commit convention before D54/D55/D62 settle shapes |
+| **M8** knowledge redundancy | **fold the two pages → D67; drop the rest** | tick walkthrough + "good first change" list into `ONBOARDING.md`; "a second person lands a PR" is a social fact, not an acceptance |
+
+**Bet on:** D68 (human-first loop), D69 (static-gate baseline), and the free D67 fixes (`CONTRIBUTING.md`/`SECURITY.md`
+after P1 + the two stale live-doc lines). **Refuse:** M6's document move, M5's trailer/TRACEABILITY
+rewrite, `CODEOWNERS` + reviewer theatre, and any comment/ADR pass that edits docstrings.
+
+**Definition of done for the 3rd roadmap (merged).** D61–D64, D68, D69, D67 shipped (D66 as pointer
+only): `TECH_DEBT.md` stops growing (cleanup-inside-the-gate policy live); a fresh clone with no `.pi`
+and no Neo4j runs the documented fast suite green and reaches a committed tick via the quickstart;
+contributor surface + ADR-lite + cookbooks + live/archive split with a dead-reference check exist and
+are linked from README; CI fails on new dead code / unused deps / CVEs above baseline, on type errors
+across the whole package, on complexity/coverage regressions; the release/changelog convention lands
+only after D54/D55/D62.
 
 ---
 
