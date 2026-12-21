@@ -132,6 +132,13 @@ parked). **Decisions (architect):**
   `TEMPLATE_BY_KIND`, `_GUARD_BY_KIND` and the writer `_params` per kind, and keeps inline Cypher at
   zero (no new migration unless a constraint/index is proven necessary — then a new `V009` is in
   scope).
+- **E11 — the `INTERACT_WITH` verb default is removed (amendment 2026-12-21).** The envelope
+  normaliser currently coerces a missing/empty `verb` to `"USE"`
+  (`orchestrator/turn.py:673-677`). That default was harmless only while `USE` was rejected as
+  `E_VERB_UNSUPPORTED`; once E1 makes `USE` a supported effect it would silently perform an effect
+  the model never chose. D48 therefore replaces the coercion: a missing/empty `verb` is a repairable
+  **`E_SCHEMA_MISSING_FIELD`** rejection (the normaliser never invents a verb), pinned by a test that
+  fails if the `"USE"` default returns. The contract hint may advertise only `TAKE|GIVE|USE|DROP`.
 - **E10 — evidence.** The gate is prompt-affecting (new action, two verbs, fixture): re-stamp the
   mock summaries at the implementation commit (`dirty=false`) and record a fresh provider pair —
   base = branch base commit `b0fb8d5`, treatment = the implementation commit, 80 ticks, seed 42,
@@ -170,7 +177,8 @@ use_item{item_key}`, `PAY_GOLD → transfer_gold{to_key, amount}` in `to_validat
 the preconditions above against the snapshot with the typed codes (`E_ITEM_NOT_OWNED`,
 `E_NOT_CO_LOCATED`, `E_SELF_TARGET`, `E_REF_UNKNOWN_AGENT`, `E_GOLD_INSUFFICIENT`); map `PAY_GOLD` in
 `ActionExecutor` (`TRADE`); update the S1 prompt / `S2_CONTRACT_HINT`-style contract hint truthfully
-(new action + the two verbs; no promise of `OPEN`/`READ`/`DESTROY`).
+(new action + the two verbs; no promise of `OPEN`/`READ`/`DESTROY`); remove the missing-verb `"USE"`
+coercion (`E_SCHEMA_MISSING_FIELD`, E11).
 
 ## D48-T2. Templates, writer wiring, replay idempotency (E2, E3, E4, E6, E9)
 
@@ -203,7 +211,8 @@ Neo4j, lint/format/`mypy --strict`, and `make audit` 0 fail.
 ## Evidence format for this gate
 
 `docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** T1 output contract (`PAY_GOLD` shape,
-`USE`/`DROP` verb set, hint truthfulness, `OPEN`/`READ`/`DESTROY` still `E_VERB_UNSUPPORTED`); **A2**
+`USE`/`DROP` verb set, hint truthfulness, `OPEN`/`READ`/`DESTROY` still `E_VERB_UNSUPPORTED`, E11:
+missing `verb` → `E_SCHEMA_MISSING_FIELD`, no invented verb); **A2**
 T1 mapping + all typed refusals (ownership, co-location, self, unknown agent, insufficient gold) with
 snapshot-sourced preconditions; **A3** T2 `drop_item` (OWNS closed, `LOCATED_IN` created, version
 guard, event, replay no-op) and `TAKE` co-location on placed items; **A4** T2 `use_item`
