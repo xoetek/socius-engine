@@ -457,6 +457,34 @@ authorized.** Verdict: adopt three (V1 corrected, V3, V5), split one (V6), defer
 no new gate ID. **Nothing is added to D49 mid-gate** (the rider rule: a rider is named before a gate
 opens; D49's E11-style amendment was a correctness fix, not an evidence-policy change).
 
+**Owner decision 2026-12-21 (speed-up): the provider-run efficiency work is promoted as its own
+gate — D70 — immediately after cleanup-D49, BEFORE D50**, so the classifier, the matrix workers and
+the evidence rules speed up D50 itself and every prompt-affecting gate after it (D51–D69). The
+original "fold into D50/D56" placement below is superseded for V1/V4/V5/V6; D50 simply consumes the
+D70 tooling.
+
+**D70 brief (to be written into `TASKS.md` at cleanup-D49):** `D70 — provider-run efficiency
+harness` (no world/behaviour change; `ImplementerWrite: benchmarks/harness, benchmarks/results,
+tools/, docs/engineering`; prompt-affecting? **no** — no prompt/schema change, so mock re-stamp
+only unless its own manifest says otherwise). Scope: **V1** standalone prompt-diff classifier tool
+(`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON schema, S2 prompt +
+`System2Proposal` schema, repair texts, fixture hash, context budget, tick/mode; deterministic
+mock-run contexts; manifests emitted into gate evidence) + an eligibility helper; **V4**
+`benchmarks/harness/ab_external.py` bounded matrix workers (2–4, separate `NEO4J_DATABASE` per arm,
+429/5xx backoff, deterministic sorted assembly, failed/incomplete arms recorded with reason);
+**V5** budgets/stop-rule fields reported in summaries (calls, tokens where available, wall-clock,
+incomplete flag) — the D50/D56 contracts then declare their budgets; **V6** eligibility rule text in
+`WORKFLOW.md` + the gate evidence format (pair mandatory iff manifest hash moved, no prior recorded
+activation, measurement gate, or digest/dispatch semantics changed; every pair reports per-feature
+activation counts; a zero is a negative result); **V3** `WORKFLOW.md` procedure — architect pre-runs
+the base arm from the branch-base commit during implementer work and records base commit + manifest.
+Out of D70: **V2 arm reuse** (deferred to D56 if the scale matrix needs it), any digest-contract
+change, any prompt/schema change, any world behaviour. Acceptance: classifier unit tests (a prompt
+string change and a schema-only change both move the verdict; a neutral refactor does not), matrix
+worker tests (parallel mock run equals serial assembly; backoff; incomplete arm recorded),
+`make audit` 0 fail, lint/format/mypy clean, existing suites green, no `AgentTurnReport`/
+`TickReport` field added (the digest partition is untouched).
+
 **Where each item lands (rider rule: named in the contract before the gate opens):**
 - **D50 riders (D50 opens right after cleanup-D49):** **V1 corrected** — a standalone prompt-diff
   classifier tool (`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON
