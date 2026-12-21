@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d49-movement-realism"
+      "default": ".worktrees/d70-provider-run-efficiency"
     },
     {
       "id": "choreWorktree",
