@@ -1,5 +1,183 @@
 # AUDIT_REPORT
 
+Gate: cleanup-D49
+Commit: cdb62f4c73a15dda4591c10bad65a22fb38f1562
+Verdict: PASS
+Ready for merge: yes
+Waiver: none
+Benchmark: neutral — cleanup-D49 (no re-stamp)
+
+> Round 97 — independent cleanup audit of **cleanup-D49** (post-merge cleanup of D49, movement
+> realism — autonomy roadmap #6) on `chore/d49`. Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D49`, `Worktree: .worktrees/chore-d49`, `Branch: chore/d49`,
+> `Lifecycle: cleanup`), resolved with `automation/workflow/gate-root.sh --status`. All evidence was
+> read and all commands were run in the recorded worktree, never from `main`'s older
+> `AUDIT_REPORT.md`. Read-only audit: only this file was written and committed; no `src/**`,
+> `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, DOCX,
+> `docs/thesis/**`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or `CLEANUP_ANSWERS.md` was
+> edited; nothing was merged or pushed.
+
+---
+
+## 1. Tree audited
+
+| Field | Value |
+|---|---|
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d49` (matches `TASKS.md`) |
+| Branch | `chore/d49` (matches `TASKS.md`) |
+| Audited commit (branch HEAD before this report) | `cdb62f4c73a15dda4591c10bad65a22fb38f1562` (`chore(D49): record cleanup commit SHA in CLEANUP_ANSWERS`) |
+| Cleanup content commit | `e778060f06694b8630ee5b1d1867df4e368cd82a` (`chore(D49): cleanup review — register TD-058..TD-063 candidates, refresh line refs`) |
+| Current `main` | `626afb018168a184af7931d9fb137bb57b80adc7` (`gate: D49 merge record (93a2338, Round 96 PASS); open cleanup-D49 (chore/d49)`; contains D49 merge `93a2338`) |
+| Worktree state | clean (`git status --porcelain` empty) before and after all audit commands |
+| Contract header | `Gate: D49`, `Lifecycle: cleanup`, `Worktree: .worktrees/chore-d49`, `Branch: chore/d49` |
+| Waiver | none recorded in `TASKS.md` for cleanup-D49 |
+| Benchmark | neutral — cleanup-D49 (no re-stamp; docs-only diff, both bench rows `INFO ... only docs/artefacts changed since`) |
+
+```text
+$ automation/workflow/gate-root.sh --status
+Gate: D49
+Lifecycle: cleanup
+Branch: chore/d49
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d49
+HEAD: cdb62f4
+Contains main: yes
+Clean: yes
+
+$ automation/workflow/gate-root.sh --require-clean --require-main
+/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d49
+rc=0
+
+$ git -C .worktrees/chore-d49 merge-base --is-ancestor main HEAD
+rc=0
+
+$ git -C .worktrees/chore-d49 diff --name-status main...HEAD
+M	docs/engineering/CLEANUP_ANSWERS.md
+M	docs/engineering/TECH_DEBT.md
+
+$ git -C .worktrees/chore-d49 diff --name-only main...HEAD -- . ':!docs'
+(empty)
+```
+
+---
+
+## 2. Cleanup scope vs. the approved TD register
+
+### 2.1 Map of every changed file/claim to an approved TD item
+
+| Change | Where | Maps to approved TD item | Verdict |
+|---|---|---|---|
+| Add **TD-058** (`ActionExecutor._move_routes` never cleared/pruned; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified `self._move_routes` initialised `executor.py:43`, written in `register_move_route` `:53`, read in `to_world_command` `:90`; `rg -n '_move_routes' src tests` hits only those three lines (no clear/pop); named a cleanup-D49 candidate in the `TASKS.md` D49 merge record; no source edit | PASS |
+| Add **TD-059** (unreachable `gatekeeper is None` guard in `_arrival_pass`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified guard at `tick_engine.py:460-462`, earlier early return `:451-452`, and `_move_gatekeeper` always returning a gatekeeper `:565-572`; no source edit | PASS |
+| Add **TD-060** (four duplicated private `_*_gatekeeper()` helpers; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified four identical bodies at `tick_engine.py:565-572,758-765,901-908,1049-1056`; no source edit | PASS |
+| Add **TD-061** (D49-added unreferenced `_params` optional bindings `arrival_tick`/`from_key`; `path` unused by `T19_arrive`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified bindings at `writer.py:633` (`path`), `:634` (`arrival_tick`), `:636` (`from_key`); `rg -n '\$(arrival_tick|from_key)\b' src/socius_engine/graph/cypher` empty; `$path` appears only in `write/T18_move.cypher:16`; no source edit | PASS |
+| Add **TD-062** (engine-driven arrival Event `source` defaults to `"llm"`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified arrival `ValidatedAction(kind="arrive", params={to_key,summary,arrival_tick,from_key,path})` at `tick_engine.py:530-541` sets no `source`, and `Writer._params` defaults `"source": action.params.get("source", "llm")` at `writer.py:599`; audit Round 96 non-blocking note; no source edit | PASS |
+| Add **TD-063** (duplicated in-transit precheck in validator and gatekeeper; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified the same `_in_transit` + `MoveTo`/`PayGold`/`{DROP,USE,GIVE,TAKE}` predicate at `validators.py:368-379` and `gatekeeper.py:146-154`; no source edit | PASS |
+| Refresh line refs **TD-005** (`tick_engine.py:230`), **TD-011** (`turn.py:603-626,1036-1058`, `domain/errors.py:99`), **TD-030** (`gatekeeper.py:334-335`, call `:351`), **TD-032** (`test_d41_decision_contract.py:577,706`), **TD-033** (`gatekeeper.py:329-331`), **TD-034** (`context_builder.py:215-221`, test `:351`), **TD-035** (`turn.py:542`, `tick_engine.py:262`), **TD-036** (`context_builder.py:243-245`), **TD-037** (`validators.py:69-74`, enum `domain/actions.py:117-120`), **TD-039** (`tick_engine.py:350`), **TD-040** (`writer.py:305-333`), **TD-043** (`repository.py:225-236`), **TD-044** (`seed.py:177-455`, `conflict_suite.py:93,103,109,119,148,201` — see note), **TD-045** (`gatekeeper.py:98,102,113-121,422-431,450-458`), **TD-046** (`validators.py:48-81,496-521`), **TD-047** (`writer.py:610-638,628`), **TD-048** (`tick_engine.py:88,1035`), **TD-049** (`activation.py:235-247`), **TD-051** (`tick_engine.py:700-701`), **TD-052** (`ontology.py:302-312`, `writer.py:363-389`), **TD-053** (`repository.py:129-138`), **TD-054** (`tick_engine.py:1029-1047`), **TD-055** (`validators.py:292,137-147`), **TD-056** (`validators.py:422-423,149-152`), **TD-057** (`validators.py:464-494`, `gatekeeper.py:280-310`), **TD-011/032/034/040/048 test refs** | `docs/engineering/TECH_DEBT.md` | Existing TD rows, line-reference refresh and TD-037 stale-enum correction only; every cited `src/` line re-checked with `nl -ba`/`rg` in the worktree (`turn.py:542,603-626,1036`; `tick_engine.py:88,230,262,700-701,1029-1047`; `gatekeeper.py:98,102,113-121,280-310,329-331,334-335,351,422-431,450-458`; `validators.py:48-81,137-152,292,422-432,464-521`; `context_builder.py:215-221,243-245`; `writer.py:305-333,363-389,610-638`; `repository.py:129-138,225-236`; `ontology.py:302-312`; `activation.py:235-247`; `day_clock.py:51,267`; `tests/unit/test_d41_decision_contract.py:577,706`; `tests/unit/test_context_builder.py:351`; D35/D36/D37/D39/D43/D44/D46/D48/D20 test refs). One extra stale number in TD-044 noted below; statuses/decisions otherwise unchanged | PASS (see §4 note) |
+| Update TD-047 wording for D49's new optional bindings (`travel_ticks`/`path` used by `T18_move`, `arrive_event_key` by `T19_arrive`, `arrival_tick`/`from_key` unreferenced → TD-061) | `docs/engineering/TECH_DEBT.md` | Existing TD-047 row; matches the placeholder scan above; no source edit | PASS |
+| Append cleanup-D49 deterministic review record | `docs/engineering/TECH_DEBT.md` (tail) | Register narrative for this cleanup; no code claim | PASS |
+| Replace stale cleanup-D48 handoff with cleanup-D49 review, decisions table, READY evidence, remaining candidates, handoff | `docs/engineering/CLEANUP_ANSWERS.md` (whole file) | Cleanup evidence file for this gate; re-checked its command outputs below | PASS |
+
+TD-id set is unchanged except for the six new candidates: `diff` of `| TD-nnn |` IDs between `main` and the branch
+lists exactly TD-058..TD-063 as added and removes/renames nothing. No status changed from `candidate`/`rejected`/`done`.
+No cleanup deletion, refactor or behavioural change was applied; the cleaner's decision is
+register/evidence-only, and no blocking approval-queue question was needed (`socius approvals.mjs pending
+--gate cleanup-D49 --json` → `[]`).
+
+### 2.2 Behaviour/API/schema/dependency/generated-artefact check
+
+- Diff `main...HEAD` is limited to `docs/engineering/TECH_DEBT.md` (67 added / 25 removed) and
+  `docs/engineering/CLEANUP_ANSWERS.md` (116 added / 93 removed); no `src/**`, `tests/**`,
+  `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, Cypher, schema, public API,
+  dependency (`pyproject.toml`/`uv.lock`), generated artefact, `docs/thesis/**`, DOCX or `README.md`
+  changed. The Python/test/benchmark tree is byte-identical to `main`
+  (`git diff --name-only main...HEAD -- . ':!docs'` is empty).
+- Benchmark-neutral: `make audit` reports both bench rows as
+  `INFO ... stamped adb4834678f4fb1b6b1a637c9074e90d7f429f1d; only docs/artefacts changed since`;
+  no waiver or re-stamp is needed.
+- Scope stayed inside the cleanup gate: no parked D50–D52/D53–D60/D61–D70 work implemented;
+  `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md`, `AUDIT_REPORT.md` and `README.md` were not edited by
+  the cleaner.
+
+---
+
+## 3. Commands run in the recorded worktree
+
+| Command | Output |
+|---|---|
+| `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
+| `.venv/bin/ruff format --check .` | `218 files already formatted` (`rc=0`) |
+| `MYPY_CACHE_DIR=/tmp/audit-d49-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1014 passed in 3.45s` (`rc=0`) |
+| `make audit` (worktree) | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO ... only docs/artefacts changed since` |
+| `.worktrees/chore-d49/.venv/bin/python tools/audit_repo.py` (run from `main` root) | `audit: 0 fail, 0 warn, 8 info` (`rc=0`) — identical bench/stub/budget/cli/compose rows, no DOCX warning, confirming the worktree WARN is the fresh-checkout mtime artefact, not a repo finding |
+| `git diff --check` | clean (`rc=0`) |
+| `git status --porcelain` | empty (clean worktree) |
+| `automation/workflow/gate-root.sh --status` | `Gate: D49`, `Lifecycle: cleanup`, `Branch: chore/d49`, `Contains main: yes`, `Clean: yes` |
+| `automation/workflow/gate-root.sh --require-clean --require-main` | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d49` (`rc=0`) |
+| `node automation/workflow/approvals.mjs pending --gate cleanup-D49 --json` | `[]` (no pending approvals) |
+
+Environment notes: `make audit` inside the worktree can use the repo's `uv` cache; running `make audit`
+from the `main` root fails in the audit sandbox (`failed to create directory .venv/.cache/uv:
+Operation not permitted`), so the `main` comparison was done by invoking the same
+`tools/audit_repo.py` with the worktree venv from the `main` root — same script, same tree. Integration/
+concurrency were not re-run because no Python, test, Cypher or benchmark file changed: Round 96 ran the
+identical source tree's `155 passed` integration+concurrency suite green against real Neo4j 5.26, and CI
+remains the verifier. `vulture`/`deptry`/`pip-audit` are not installed in `.venv`; `ruff check`,
+`rg` placeholder/symbol scans and source reading were used instead. `check-role-scope.sh cleaner`
+reports only the pre-existing untracked `benchmarks/results/external/ab-armB-d37/summary.json` on
+`main` (not tracked in this branch and not in `diff main...HEAD`).
+
+---
+
+## 4. Non-blocking observations (no gate action required)
+
+- `TECH_DEBT.md` TD-044 row lists `conflict_suite.py:93,103,109,119,148,201`; the `rg -n 'MATCH |MERGE '`
+  command quoted in the same row yields `93,103,119,148,201` — `:109` is a stale pre-D49 number
+  (`failures += 1`), retained from the earlier `:92,109,138,191` list. The substance of TD-044 (inline
+  Cypher remains in `migrations.py`, `maintenance.py`, `seed.py`, `conflict_suite.py`) is correct and
+  reproduced by the row's own command. Can be dropped at the next register refresh.
+- TD-061 writes `_arrive_params` (`:546`); `:546` is the returned `arrival_tick` key inside
+  `_arrive_params` (function defined at `writer.py:522`). Cosmetic pointer precision only.
+- Pre-existing (not introduced by this cleanup): TD-045 cites
+  `tests/unit/test_d43_memory_proposals.py:262`, which is a blank line before the test defined at
+  `:263`; the test does pass `dropped=`.
+- The `1 warn` in the worktree `make audit` output is the documented TD-010 DOCX checkout-mtime
+  artefact (identical script on `main` reports `0 warn`), not a finding.
+
+---
+
+## Verdict
+
+PASS
+
+## Evidence
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| Worktree/branch resolution and cleanliness | PASS | `gate-root.sh --status`: recorded worktree, `Gate: D49`, `Lifecycle: cleanup`, branch `chore/d49`, `Clean: yes`, `Contains main: yes`; `git status --porcelain` empty |
+| Worktree contains current `main` | PASS | `--require-clean --require-main` rc=0; `git merge-base --is-ancestor main HEAD` rc=0; main at `626afb0`, branch base `626afb0` |
+| Docs-only diff / no behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change | PASS | `git diff --name-status main...HEAD` = only `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`; non-docs diff empty; bench rows `only docs/artefacts changed since` |
+| Every change maps to TD register | PASS | TD-058..TD-063 verified against `executor.py:43,53,90`, `tick_engine.py:451-452,460-462,530-541,565-572,758-765,901-908,1049-1056`, `writer.py:599,633-636`, `validators.py:368-379`, `gatekeeper.py:146-154`; all refreshed TD rows verified with `nl -ba`/`rg`; TD-id set unchanged except TD-058..TD-063 |
+| No cleanup deletion/refactor smuggled in | PASS | `git diff --name-only main...HEAD -- . ':!docs'` empty; cleaner recorded candidates rather than editing source; TD statuses/decisions unchanged |
+| Lint / format / types | PASS | `ruff check .` clean; `ruff format --check .` `218 files already formatted`; strict `mypy` `50 source files` clean |
+| Unit/contract/e2e | PASS | `1014 passed in 3.45s` |
+| Audit gate | PASS | worktree `make audit` `0 fail, 1 warn, 8 info`; same `tools/audit_repo.py` on `main` `0 fail, 0 warn, 8 info`; WARN = documented TD-010 DOCX checkout-mtime artefact |
+| Benchmark neutrality / waiver | PASS | `Benchmark: neutral — cleanup-D49 (no re-stamp)`; no waiver needed; both bench rows INFO |
+| Scope stayed inside cleanup gate / no parked work | PASS | Diff only two docs files; no D50+ work, no `TASKS.md`/`BACKLOG.md`/`README.md`/`AUDIT_ANSWERS.md` edit |
+| Cleaner evidence file accuracy | PASS | `CLEANUP_ANSWERS.md` status fields match the tree (`e778060` content commit, `cdb62f4` SHA record, base `626afb0`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`); reported command outputs reproduced (`1014 passed`, `218 files`, `50 source files`, `0 fail, 1 warn, 8 info`) |
+
+## Blockers
+
+None.
+
+## Required remediation for this gate
+
+None. cleanup-D49 is ready for merge (`Ready for merge: yes`); merging/pushing remains the
+architect's action under the recorded owner delegation. The §4 notes are documentation-only and can
+be folded into a later register refresh.
+
+---
+
 Gate: D49
 Commit: b4af883a8b20b08c9bd41e5c03a1751de02a3999
 Verdict: PASS
