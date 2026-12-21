@@ -1,6 +1,12 @@
 Gate: D47
 Round: D47-R1
-Status: BLOCKED
+Status: BLOCKED_RESOLVED_BY_ARCHITECT — both R1 blockers triaged in `TASKS.md` (D47-R1 triage) and
+resolved: **B1** README/thesis D11 wording applied by the architect (commit `3591f08` on main, merged
+here at `1ef47b1`; DOCX rebuilt) — verify against A5; **B2** `--s2` provider pair: architect ran the
+base arm `B_d47_base` at `f063a15` (80/80 ticks, `dirty=false`, turns 65, degraded 5, `E_STALE_SNAPSHOT`
+1, wall 1057 s) — the partial/trace lives at `/private/tmp/d47-base-r2/benchmarks/results/external/ab-armB-d47-base/`;
+re-run the pair (retry on proxy SSL/502 up to 3x; not a code failure), commit both summaries under
+`benchmarks/results/external/ab-armB-d47-base/` and `ab-armB-d47/`, rewrite this file to READY_FOR_AUDIT.
 
 # D47-R1 — narrator-authored plans, D11/D15 riders, CI cost hygiene
 
