@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** is the active cleanup gate; the autonomy roadmap continues D48 → D49 → D50 → D51 → D52. Autonomy roadmap so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) is the active gate; the autonomy roadmap continues D48 → D49 → D50 → D51 → D52. Autonomy roadmap so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner standing delegation (2026-12-19):** the owner granted the architect standing permission to close the remaining slide-truth roadmap gates (D35 → D38 → D39 → D37, plus each gate's cleanup) autonomously — record the human merge approval citing this delegation, merge/push after `merge-gate --require-human-approval`, and when opening a new roadmap gate choose the architect's recommended option. **Stop and wait for the owner** on anything unexpected: an auditor FAIL/PARTIAL that needs a scope change, a `BLOCKED` handoff needing a waiver/defer/revert, a merge conflict, a gate outside the recorded roadmap, a new owner decision not covered by the recorded recommended options, or a missing-evidence situation.
 
@@ -54,314 +54,202 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D47
-Worktree: .worktrees/chore-d47
-Branch: chore/d47
+Gate: D48
+Worktree: .worktrees/d48-typed-world-effects
+Branch: feature/d48-typed-world-effects
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d47 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup-audit
-ImplementerWrite: —
-Merge commit: 4b95ba7
-Closed: 2026-12-21 — D47 accepted and merged (Round 91 PASS); cleanup-D47 now open
-Baseline: main `4b95ba7` (D47 merged; cleanup-D46 `d4838f3` merged; integration roadmap recorded 2026-12-21)
+Evidence root: .worktrees/d48-typed-world-effects (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: benchmarks/results, world/demo_v1.json
+Baseline: main `b0fb8d5` (cleanup-D47 `b0fb8d5` merged; D47 `4b95ba7` merged; integration roadmap recorded 2026-12-21 in `BACKLOG.md` § "Integration roadmap" — not authorized)
 
 ---
 
-
-## D46 triage note (architect, 2026-12-20)
-
-The implementer reported **BLOCKED** on one item only: `world/demo_v1.json` cannot receive its 4–6
-`ambient_beats` entries because `world/` is in the implementer sandbox `denyWrite` and the gate header
-did not declare it. This is a **policy** blocker, not an external one, so the policy is fixed here:
-1. the gate header now declares `ImplementerWrite: benchmarks/results, world/demo_v1.json` (the
-   sandbox generator and `check-role-scope.sh` both honour that header; same pattern as D23);
-2. the D46 contract text had been archived by mistake in the D46-opening commit (the archive ran after
-   the splice) — it is restored below verbatim; the implementer had implemented against the archived
-   copy, which is byte-identical;
-3. the implementer is re-run to add the beats to `world/demo_v1.json`, then **re-run the recorded
-   provider pair** (the previous treatment arm showed 0 ambient events because the fixture had no
-   beats) and rewrite `AUDIT_ANSWERS.md` to `READY_FOR_AUDIT`.
-
-Nothing else in the contract changes.
-
 ---
 
-# D47 (active) — Narrator-authored plans (autonomy roadmap #4), D11/D15 riders, CI cost hygiene
+# D48 (active) — Typed world effects (autonomy roadmap #5)
 
-**Owner decision (2026-12-20):** owner pass given ("Ok, you may now continue"); autonomy roadmap #4,
-promoting **D2** (narrator-generated daily plans) and **D12** (expanded narrator powers — the
-`TASK_CREATION` half), with riders **D11** (determinism claim wording) and **D15** (S2 commit vs agent
-turn contention), plus the **CI cost-hygiene rider** decided earlier. **Decisions (architect):**
-- **N1 `TASK_CREATION` payload contract.** `System2Proposal(kind="TASK_CREATION")` carries in
-  `payload` (`decision.py:396-411`, already capped at 16 keys): `{"title": str ≤ 80, "assignee":
-  agent_key, "priority": int 0..10, "due_tick": int}`; a per-kind validator beside the
-  `RELATIONSHIP_DELTA` helpers (`synthesizer.py:348-386`) enforces: `title` non-empty ≤ 80;
-  `assignee` is an **Agent in the S2 snapshot** (`ctx.nodes`), else `E_REF_UNKNOWN_AGENT`;
-  `priority` 0..10; `tick < due_tick <= tick + ticks_per_day` (bounded horizon); **`created_by`
-  is always `"narrator"`** (never inherits the `"planner"` default, `writer.py:372-377`). Mapped to
-  `ValidatedAction(kind="create_task", params={task_key, assignee, title, priority, due_tick,
-  created_by: "narrator", source: "system"})`; task key **`narrator:<tick>:<assignee>`**; reuses
-  `T15_create_task.cypher` (no new template). **Cap:** at most **1 open narrator task per agent** in
-  addition to the planner's 2; the cap is enforced in the S2 validator (counted from the agent's
-  open tasks), so it cannot be bypassed; `graph/cypher/read/tasks.cypher` gains `created_by` so the
-  planner and narrator caps are counted on the stored value, not just the `daily:` prefix.
-- **N2 D15 rider — S2 commits at the tick barrier.** S2 inference/validation stay async
-  (`maybe_spawn`, `synthesizer.py:155-175`), but the **commit** moves into the next tick's barrier:
-  `TickEngine.run_tick` commits a staged S2 action **first**, before the day planner and the turn
-  loop, with `strict_graph_version=False`; an unfinished/absent staged action is skipped and counted
-  (`system2_skipped`). No S2 commit can interleave with an S1 turn's prepare→commit window or the
-  planner's strict commit (D15 option 1, `BACKLOG.md` § D15). The integration test that pins post-hoc
-  S2 commits (`tests/integration/test_d34_s2_reflection.py:192-249`) is rewritten to the barrier
-  ordering — not deleted.
-- **N3 D11 rider — the claim says what the tree does.** Wording pass (no code change): replace any
-  "deterministic simulation/agents/same seed ⇒ same run" phrasing at the listed sites with the
-  contract's language (orchestrator deterministic given state + events + seed; agents sampled; a run
-  is reproducible from its recorded decision log; byte-identity only in the replay/mock profile):
-  `README.md:3,16`, `docs/thesis/ch3.md:19,63`, `docs/thesis/ch5.md:31`,
-  `docs/engineering/architecture/part2-orchestrator.md:267,593`, `part4-sim-eval.md:160`,
-  `part3-inference-ft.md:418,517`, `src/socius_engine/__init__.py:1` docstring. The
-  `docs/thesis/*.pages`/DOCX is regenerated by the architect in housekeeping if the wording lands
-  there (implementer edits only the `.md`, never the DOCX).
-- **N4 CI cost-hygiene rider.** `.github/workflows/ci.yml`: trigger **`workflow_dispatch` only**
-  (drop `push` and `pull_request`), add a workflow-level `concurrency` group with
-  `cancel-in-progress: true`, keep the 3-OS `workflow-scripts` matrix on dispatch runs. `WORKFLOW.md`
-  records the new rule: **the architect dispatches one `ci.yml` run on `main` per gate merge** and
-  records the run id + job count in the merge record. Rationale: 29 consecutive push runs were
-  refused unstarted on Actions billing while every docs push cost a 10-job email; per-push CI
-  returns only behind a `paths` filter if it is ever wanted again.
-- **N5 evidence.** Recorded provider pair **with S2 on** (`ab_external.py --arm B_d47_base|B_d47
-  --ticks 80 --seed 42 --s2 --capture-rejections`): base = branch base `f063a15`, treatment =
-  implementation commit, both `dirty=false`; report turns / degraded / multi-attempt /
-  `system2_calls|committed|rejected` / narrator `create_task` tasks created / `E_STALE_SNAPSHOT`
-  count (target: zero S2-vs-turn staleness in the treatment), single-seed caveat.
-- **N6 `GLOBAL_EVENT` stays refused** (typed `E_UNSUPPORTED_KIND`); the `S2_CONTRACT_HINT` drops it
-  from the advertised kinds (it currently lies, `synthesizer.py:45`) — `tests/unit/test_rejection_diagnostics.py:256-272`
-  is updated deliberately.
+**Owner decision (2026-12-20):** autonomy roadmap #5, under the standing owner delegation; promotes
+**D3** (a bounded set of typed world effects), **D18 option 3** (the scenario contract: an actionable
+task) and the **D4 slice** (`gold` mutable through a validated transfer; the full ledger stays
+parked). **Decisions (architect):**
 
-## Where this gate starts (read from the tree 2026-12-20, `main` @ `f063a15`, survey in [`SRC_SURVEY.md`](SRC_SURVEY.md))
+- **E1 — closed effect set: exactly three new effects.** `INTERACT_WITH` gains the verbs `USE` and
+  `DROP` (`SUPPORTED_INTERACT_VERBS = {"TAKE", "GIVE", "USE", "DROP"}`); the S1 action union gains
+  **`PAY_GOLD`**. `OPEN`, `READ` and `DESTROY` remain `E_VERB_UNSUPPORTED` (repairable semantic
+  rejection, as today). No `CLOSE`, no resource production, no containers, no quantity/durability.
+- **E2 — item placement is a `LOCATED_IN` edge.** An `Item` sits either **carried** (active `OWNS`
+  edge from an agent, no active `LOCATED_IN`) or **placed** (no active `OWNS`, exactly one active
+  `LOCATED_IN` edge to a `Location`). `DROP <item>` (`T18_drop_item.cypher`, kind `drop_item`)
+  requires the actor to own the item (active `OWNS`) and requires the actor to be co-located with
+  the item (an owned item is carried, so this is the actor's own location); it closes the `OWNS` edge
+  (`valid_to_tick = $tick`), clears the item's owner, closes any previous item `LOCATED_IN` and
+  creates `(item)-[:LOCATED_IN {since_tick: $tick}]->(actor's location)`, version-guarded on the
+  Item. A missing `OWNS` edge is the new typed refusal `E_ITEM_NOT_OWNED` (gatekeeper-level, from
+  the snapshot; `E_NOT_CO_LOCATED` is the new co-location refusal code).
+- **E3 — `TAKE` learns co-location.** `item_claim` (`T7_item_claim.cypher`) keeps its
+  first-valid-claim CAS on the open `OWNS` edge, but an item with an active `LOCATED_IN` can only be
+  taken by an actor at that location (checked in the committed graph, not the snapshot); a mismatch
+  is `E_NOT_CO_LOCATED`. Unplaced items keep today's behaviour exactly.
+- **E4 — `USE <item>` is an observable, bounded effect.** `T19_use_item.cypher` (kind `use_item`):
+  precondition — the actor is co-located with the item (placed at the actor's location, or owned and
+  carried by the actor; otherwise `E_NOT_CO_LOCATED`); effect — sets `i.last_used_tick = $tick` and
+  `i.last_used_by = $actor_key` under the optimistic Item version, and writes one `:Event`
+  (`kind='observation'`, plain-text summary naming the actor and the item). It changes nothing else
+  (no value, no owner, no location, no fact, no task).
+- **E5 — delivery task requirement: one fixed predicate, not the D51 DSL.** `TaskSeed` and the
+  `Task` node gain optional `deliver_item: str | None`; the existing `TaskSeed.location` is the
+  delivery target. Fixture validation at load (a `ValueError`, never a silent seed): `deliver_item`
+  must reference an existing item key, `location` an existing location key, and a task carrying
+  `deliver_item` must carry `location`. `COMPLETE_TASK` with `SUCCESS` on a task carrying
+  `deliver_item` is guarded by a new read-only `T21_delivery_guard.cypher` — the item must have an
+  active `LOCATED_IN` to the task's `location` — and the writer refuses the closure with the new
+  typed code **`E_TASK_REQUIREMENT_UNMET`** (same guard/path pattern as `T12_task_settled_guard`,
+  including the stale-version precedence rule: an empty guard result with a stale task version is
+  still `E_STALE_SNAPSHOT`). No condition language: the general declarative condition DSL stays
+  D51's.
+- **E6 — `PAY_GOLD` (D4 slice).** New S1 action: `{"type": "PAY_GOLD", "target_agent_id":
+  <a:…>, "amount": <int 1..1000>, "rationale": <…>}` (int, non-bool). Semantic preconditions read
+  from the snapshot: target ≠ actor (`E_SELF_TARGET`), target is a known agent
+  (`E_REF_UNKNOWN_AGENT`), target is co-located with the actor (`E_NOT_CO_LOCATED`), actor's `gold`
+  ≥ amount (`E_GOLD_INSUFFICIENT`, new code) — all repairable semantic rejections. `T20_transfer_gold.cypher`
+  (kind `transfer_gold`) re-checks co-location and `from.gold >= $amount` in the committed graph,
+  debits the payer and credits the recipient with version guards on both agents, and writes one
+  `:Event` (`kind='trade'`, actor and recipient `PARTICIPATED_IN`, `OCCURRED_AT` the actor's
+  location). **It never touches debt facts or `MA_DŁUG`** — `T11_settle_debt` stays the only
+  settlement path.
+- **E7 — no new `EventKind`, no new stimulus.** `DROP` and `PAY_GOLD` emit `kind='trade'`; `USE`
+  emits `kind='observation'`. Every new Event is `PUBLIC` with the actor `PARTICIPATED_IN` and
+  `OCCURRED_AT` the actor's location, so co-located witnesses see it next tick through the existing
+  `ego_vis_d*` gates. The D46 stimulus loop stays `SPEAK_TO`-only — the new effects wake nobody.
+- **E8 — scenario fix (D18 option 3).** `world/demo_v1.json`: add one item `i_ziola` (name `zioła`,
+  kind `food` — the existing `ItemKind`, portable true, value 3, owner `marta`); `t_seed_herbs`
+  gains `"location": "rynek"` and `"deliver_item": "i_ziola"`; add a `KNOWS` edge `marta → kael`
+  (`trust: 0.2`, `affinity: 0.3`, `since_tick: 0`). No other fixture change.
+- **E9 — templates and wiring.** `T17` stays reserved for the parked D51 sketch
+  (`T17_improv_event.cypher`). D48 adds static templates `T18_drop_item`, `T19_use_item`,
+  `T20_transfer_gold` (`graph/cypher/write`) and `T21_delivery_guard` (`graph/cypher/read`), wires
+  `TEMPLATE_BY_KIND`, `_GUARD_BY_KIND` and the writer `_params` per kind, and keeps inline Cypher at
+  zero (no new migration unless a constraint/index is proven necessary — then a new `V009` is in
+  scope).
+- **E10 — evidence.** The gate is prompt-affecting (new action, two verbs, fixture): re-stamp the
+  mock summaries at the implementation commit (`dirty=false`) and record a fresh provider pair —
+  base = branch base commit `b0fb8d5`, treatment = the implementation commit, 80 ticks, seed 42,
+  `deepseek-flash`, `--s2 --capture-rejections`, `dirty=false`, `reset_verified=true`, resolved
+  model id — reporting turns, degraded, attempts, and the effect counts (`DROP`/`USE`/`PAY_GOLD`
+  counts, `COMPLETE_TASK` outcomes on `t_seed_herbs`, `gold` totals before/after), single-seed
+  caveat stated. A provider 80-tick run may not complete `t_seed_herbs`; the deterministic
+  integration tests are the mechanism evidence, the recorded numbers are observability.
 
-- S2 path: `orchestrator/synthesizer.py` — `S2_CONTRACT_HINT` (`:42-50`, advertises four kinds),
-  `_FORBIDDEN_KINDS` (`:53-63`), `validate_system2_proposal` (`:77-100`), `validated_actions_for`
-  (`:388-421`: `REFLECTION → reflect`, `RELATIONSHIP_DELTA → change_relation`, **`TASK_CREATION` /
-  `GLOBAL_EVENT` → `E_UNSUPPORTED_KIND` at `:402-403`**), `MemorySynthesizer.run` (`:184-286`,
-  snapshot `:190-196`, `strict_graph_version=False` commit `:258-260`).
-- D44 planner + `create_task`: `domain/day_clock.py` (`plan_daily_task` `:180-244`,
-  `is_open_planner_task` `:247-261`), `graph/cypher/write/T15_create_task.cypher`,
-  `writer.py:47,336-420` (`_create_task_params`; `created_by` defaults to `"planner"` at `:372-377`;
-  `create_task` is not version/lease guarded), `tick_engine.py:740-836` `_daily_plans`
-  (`strict_graph_version=True`, `planner`/`planner-worker`, day boundary `:275-276`).
-- `tasks.cypher:4` returns `{key, title, status, priority, due_tick, assignee}` — **no `created_by`**.
-- D15: tick order `tick_engine.py:272-386` — turns `:320-323`, `seal_tick` `:340`, dispatch `:345`,
-  `maybe_spawn` `:386` (S2 reflects `agents[0]` only); first commit in a tick is strict
-  (`writer.py:140-148`), S2/character/ambient use `False`, planner uses `True`.
-- Recorded D15 evidence: `ab-armB-s2-final/summary.json:92-116` (`E_STALE_SNAPSHOT: 3`, `turns 20`,
-  `degraded 5`; `metrics.errors` omits the stale count — fix the aggregation in T5).
-- D11 claim sites: `README.md:3,16`, `docs/thesis/ch3.md:19,63`, `docs/thesis/ch5.md:31`,
-  `docs/engineering/architecture/part2-orchestrator.md:267,593`, `part4-sim-eval.md:160`,
-  `part3-inference-ft.md:418,517`, `src/socius_engine/__init__.py:1`.
-- CI: `.github/workflows/ci.yml:3-6` (`push` main + `pull_request`), no workflow-level
-  `concurrency:` (the `concurrency` at `:53` is a job name), `workflow-scripts` matrix `:66-70`.
-- Tests that pin the current refusals: `tests/unit/test_d38_s2.py:127-131,356-357,458-479`,
-  `tests/integration/test_d38_relationships.py:285-320`,
-  `tests/unit/test_rejection_diagnostics.py:250-289`, `tests/integration/test_d34_s2_reflection.py:192-249`.
+## Where this gate starts (read from the tree 2026-12-21, `main` @ `b0fb8d5`)
 
-## D47-T1. `TASK_CREATION` becomes a real narrator plan (N1, N6)
+- `InteractWith.verb` is `Literal["TAKE", "GIVE", "OPEN", "READ", "USE", "DESTROY"]`
+  (`domain/actions.py:52-55`), but `SUPPORTED_INTERACT_VERBS = frozenset({"TAKE", "GIVE"})`
+  (`orchestrator/validators.py:139-141`) — `USE`/`DROP`/`OPEN`/`READ`/`DESTROY` never reach a write.
+- `TAKE` → `item_claim` → `T7_item_claim.cypher` (first-valid-claim CAS on `OWNS`, no co-location
+  check); `GIVE` → `transfer_item` (`T10_transfer_item.cypher`) + `settle_debt`
+  (`T11_settle_debt.cypher`); `ActionExecutor._ACTION_TYPE_BY_VERB` maps `TAKE/GIVE/DESTROY → TRADE`
+  and `OPEN/READ/USE → OBSERVE` (`orchestrator/executor.py:28-35`).
+- Items have no location: they carry `owner_key` + an `OWNS` edge only (`T7_item_claim.cypher`,
+  `T10_transfer_item.cypher`); `ItemKind` is weapon/tool/food/key/treasure (`domain/enums.py:84-90`).
+- `gold` is an Agent property (`domain/ontology.py:107`, seeded at `graph/seed.py:63,180`, rendered
+  at `context_builder.py:368`) and **no template writes it after the seed**.
+- `TaskSeed` already carries `location: str | None` (`domain/ontology.py:186`); no task carries an
+  item requirement; in `world/demo_v1.json` `t_seed_herbs` has neither `location` nor an item, no
+  herb item exists, and `edges` has no `KNOWS` from `marta` (only `kael→barris`).
+- `COMPLETE_TASK SUCCESS` is guarded only by `requires_settled` → `T12_task_settled_guard.cypher`
+  (debt predicate); template/guard maps at `graph/writer.py:36-87`; error codes at
+  `domain/errors.py:54-91`.
 
-- Per-kind validator + `create_task` mapping as specified in N1; `title`/`assignee`/`priority`/
-  `due_tick` validated with typed refusals (`E_REF_UNKNOWN_AGENT`, `E_SCHEMA_MISSING_FIELD`,
-  `E_SCHEMA_TYPE`); `created_by` always `"narrator"`; key `narrator:<tick>:<assignee>`.
-- Cap: ≥1 open `created_by == "narrator"` task for the assignee → typed refusal (counted). Extend
-  `tasks.cypher` + `is_open_planner_task` so both caps use the stored `created_by`.
-- `S2_CONTRACT_HINT` advertises `REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION` only; `GLOBAL_EVENT`
-  stays refused typed.
-- Tests: valid `TASK_CREATION` → `create_task` action with the exact params; all refusal cases;
-  cap respected; planner cap unaffected by narrator tasks; real-Neo4j integration: the task exists
-  with `ASSIGNED_TO`, `created_by='narrator'`, no Event/Fact.
+## D48-T1. Effect actions in the output contract and mapping (E1–E4, E6)
 
-## D47-T2. S2 commits at the tick barrier (N2, D15)
+Extend `SUPPORTED_INTERACT_VERBS` to `TAKE|GIVE|USE|DROP`; add `PayGold` to the `AgentAction` union
+with `amount: int` (`1..1000`, bool rejected) and `target_agent_id: NonEmpty`; `OPEN`/`READ`/
+`DESTROY` stay rejected `E_VERB_UNSUPPORTED`. Map `DROP → drop_item{item_key}`, `USE →
+use_item{item_key}`, `PAY_GOLD → transfer_gold{to_key, amount}` in `to_validated_actions`; resolve
+the preconditions above against the snapshot with the typed codes (`E_ITEM_NOT_OWNED`,
+`E_NOT_CO_LOCATED`, `E_SELF_TARGET`, `E_REF_UNKNOWN_AGENT`, `E_GOLD_INSUFFICIENT`); map `PAY_GOLD` in
+`ActionExecutor` (`TRADE`); update the S1 prompt / `S2_CONTRACT_HINT`-style contract hint truthfully
+(new action + the two verbs; no promise of `OPEN`/`READ`/`DESTROY`).
 
-- Stage the validated S2 action (proposal → actions → decision identity) in `MemorySynthesizer`;
-  `TickEngine.run_tick` commits the staged action **first** in the next tick (before the day planner
-  and the turn loop), `strict_graph_version=False`, namespace `s2`/lease `s2-worker` unchanged; an
-  un-staged tick skips and counts; failure recorded, never aborts the tick.
-- Rewrite `tests/integration/test_d34_s2_reflection.py:192-249` to the barrier order; add: an S1
-  turn after an S2 commit in the same tick keeps its strict version guard green; no S2 commit
-  interleaves with a turn's prepare→commit window; `system2_*` counters still digest-excluded and the
-  reflection Event is committed once (replay-safe).
-- Planner strict commit no longer loses a race to a trailing S2 commit (regression test).
+## D48-T2. Templates, writer wiring, replay idempotency (E2, E3, E4, E6, E9)
 
-## D47-T3. D11 wording pass (N3)
+Four new static templates (`T18_drop_item`, `T19_use_item`, `T20_transfer_gold`,
+`T21_delivery_guard`), `TEMPLATE_BY_KIND` / `_GUARD_BY_KIND` / writer `_params` entries, `T7`
+co-location precondition for placed items, `T10`/`T11`/`T12` behaviour unchanged. Every new write
+carries its version guard and a content-derived Event key (`e_<turn_id>:…`), so replay of the same
+turn is a no-op and a stale version surfaces as `E_STALE_SNAPSHOT`. No inline Cypher.
 
-- Edit the claim sites listed in N3 to the contract's language; no behaviour change; a doc test or
-  grep-pin (optional) that the retired "deterministic simulation"/"same seed ⇒ same run" phrasing is
-  gone from those files.
+## D48-T3. Delivery requirement and guard (E5)
 
-## D47-T4. CI cost-hygiene rider (N4)
+`TaskSeed.deliver_item` + the `Task` node property; fixture-load validation for `deliver_item` /
+`location`; `T21_delivery_guard` wired into the `COMPLETE_TASK SUCCESS` path with the T12 precedence
+rule; typed `E_TASK_REQUIREMENT_UNMET`. A `SUCCESS` closure of a delivery task is allowed only when
+the item sits at the task's location; FAILED/PARTIAL and tasks without `deliver_item` behave as
+today.
 
-- `.github/workflows/ci.yml`: `on: workflow_dispatch` only; workflow-level
-  `concurrency: {group: ci-${{ github.ref }}, cancel-in-progress: true}`; jobs unchanged otherwise.
-- `docs/engineering/WORKFLOW.md`: post-merge CI rule (architect dispatches one run per gate merge
-  and records run id + job count); `make audit` stays the local gate.
+## D48-T4. Scenario fix (E8)
 
-## D47-T5. Evidence and regression (N5)
+`world/demo_v1.json`: `i_ziola`, `t_seed_herbs` (`location: "rynek"`, `deliver_item: "i_ziola"`),
+`KNOWS marta → kael`. A regression test pins that every seeded `deliver_item`/`location` reference
+exists in the fixture (the `t_seed_herbs` lesson).
 
-- Fix the summary error aggregation so `E_STALE_SNAPSHOT`/degraded codes appear in `metrics.errors`
-  (D15 caveat) — `benchmarks/harness/ab_external.py` if needed (note: harness edits are normally out
-  of scope; for this gate `ab_external.py` **is** allowed if the fix is one small aggregation).
-- ruff/format/`mypy --strict` clean; unit/contract/e2e green (`913 passed` before this gate);
-  integration/concurrency green against real Neo4j 5.26 (134+); `make audit` 0 fail; mock summaries
-  re-stamped only if prompt content moved (state it).
-- **Recorded provider pair with `--s2`**: `ab-armB-d47-base` (`f063a15`) and `ab-armB-d47`
-  (implementation commit), 80 ticks, seed 42, `deepseek-flash`, `--capture-rejections`, both
-  `dirty=false`; report turns/degraded/multi, `system2_calls|committed|rejected`, narrator tasks
-  created, `E_STALE_SNAPSHOT` count, single-seed caveat.
+## D48-T5. Evidence and regression (E10)
+
+Mock summaries re-stamped at the implementation commit (`dirty=false`); a fresh recorded provider
+pair with the numbers and caveat from E10; unit/contract/e2e suites, integration/concurrency on real
+Neo4j, lint/format/`mypy --strict`, and `make audit` 0 fail.
 
 ## Evidence format for this gate
 
-`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** T1 payload validation + mapping
-(params, `created_by='narrator'`, key, refusals); **A2** T1 cap (narrator ≤1 open, planner ≤2
-unaffected) + `tasks.cypher` `created_by`; **A3** T1 integration (task node, `ASSIGNED_TO`, no
-Event/Fact) + `S2_CONTRACT_HINT` now truthful; **A4** T2 barrier commit (order, skip accounting,
-rewritten test, no interleaving, planner race gone); **A5** T3 wording sites (before/after); **A6**
-T4 CI file + WORKFLOW note; **A7** provider pair numbers + caveat + `metrics.errors` fix; **A8** no
-regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit`); **A9** scope
-boundary (only `orchestrator/{synthesizer,tick_engine}.py`, `domain/{decision,errors,ontology?}.py`,
-`graph/cypher/read/tasks.cypher`, `graph/repository.py` if the read signature changes,
-`benchmarks/harness/ab_external.py` (aggregation only), `.github/workflows/ci.yml`,
-`docs/engineering/WORKFLOW.md`, `docs/engineering/architecture/*.md`, `docs/thesis/*.md`, `README.md`
-(non-milestone-row wording), `src/socius_engine/__init__.py`, `tests/**`,
-`benchmarks/results` re-stamp, `benchmarks/results/external/ab-armB-d47*/summary.json`,
-`docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`, `TASKS.md`, `BACKLOG.md` edit); plus A10
-determinism (S2 turn identity, digest exclusion, replay).
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** T1 output contract (`PAY_GOLD` shape,
+`USE`/`DROP` verb set, hint truthfulness, `OPEN`/`READ`/`DESTROY` still `E_VERB_UNSUPPORTED`); **A2**
+T1 mapping + all typed refusals (ownership, co-location, self, unknown agent, insufficient gold) with
+snapshot-sourced preconditions; **A3** T2 `drop_item` (OWNS closed, `LOCATED_IN` created, version
+guard, event, replay no-op) and `TAKE` co-location on placed items; **A4** T2 `use_item`
+(preconditions, `last_used_tick`/`last_used_by`, Event only — no value/owner/location/fact/task
+change); **A5** T2/T3 `transfer_gold` (both agent versions, graph re-check of co-location and
+balance, trade Event, **no** debt/settlement write) + delivery guard (`E_TASK_REQUIREMENT_UNMET`,
+stale-version precedence, T12 unchanged); **A6** T4 fixture (`i_ziola`, `t_seed_herbs`, `KNOWS
+marta→kael`, reference-validation test) and real-Neo4j delivery flow (DROP at `rynek` → `SUCCESS`
+closure commits; wrong location refuses); **A7** T5 provider pair + re-stamp with numbers and the
+single-seed caveat; **A8** no regression (lint/format/mypy, unit/contract/e2e,
+integration/concurrency, `make audit`); **A9** scope boundary (only
+`src/socius_engine/{domain/{actions,errors,ontology,models?}.py,
+orchestrator/{gatekeeper,validators,executor,turn,context_builder?}.py, graph/{writer,seed,repository?}.py,
+graph/cypher/{read,write}/*.cypher}`, `world/demo_v1.json`,
+`benchmarks/results` re-stamp, `benchmarks/results/external/ab-armB-d48*/summary.json`,
+`tests/**`, `docs/engineering/AUDIT_ANSWERS.md`; no `automation/**`, `TASKS.md`, `BACKLOG.md`,
+`README.md`, `docs/thesis/**`, DOCX edit); **A10** determinism (new templates' keys/ids content-derived
+and replay-idempotent, no wall clock in replay state, `TickReport.deterministic_digest()` unchanged
+for a no-effect tick, existing A/B traces untouched).
 
-## D47-R1 triage — BLOCKED resolved by architect (2026-12-21)
-
-The implementer's R1 handoff (`088ae2e`, `AUDIT_ANSWERS.md` status BLOCKED) is clean on code:
-A1–A4, A6, A8, A10 PASS (unit/contract/e2e `963 passed`, integration/concurrency `138 passed`,
-ruff/format/mypy clean, mock re-stamp `16c7277`, `make audit` 0 fail). Two blockers, both resolved
-here — **nothing waived, no gate check weakened**:
-
-- **B1 (policy) — N3 wording sites in `README.md` and `docs/thesis/**`.** Both files are outside the
-  implementer sandbox (`.pi/local-sandbox.json` role policy + `check-role-scope.sh:96,98`: the
-  implementer never edits `README.md`, and `docs/thesis` belongs to the architect write surface).
-  **Resolution:** the architect applies the exact three-file wording patch from `AUDIT_ANSWERS.md`
-  (README.md:3,16; `docs/thesis/ch3.md`:19,63; `docs/thesis/ch5.md`:31), rebuilds the DOCX with
-  `tools/pages_to_docx.py`, and commits it on `main`. **N3 split stands:** implementer =
-  architecture parts 2/3/4 + `src/socius_engine/__init__.py` (done in `6c26b11`); architect =
-  `README.md` + `docs/thesis/*.md` + DOCX. The DOCX is regenerated, never hand-edited.
-- **B2 (external/environment) — recorded `--s2` provider pair.** Both role-sandbox base attempts
-  aborted mid-stream with `ssl.SSLError: [SSL] record layer failure` (proxy TLS flakiness, not a
-  code or harness failure; the harness trace showed 68 and 54 ticks). **Resolution:** the architect
-  runs the pair from outside the role sandbox (same harness, same params, clean checkouts):
-  `B_d47_base` at `f063a15` and `B_d47` at the gate tip, 80 ticks, seed 42, `--s2`,
-  `--capture-rejections`; summaries committed under `benchmarks/results/external/ab-armB-d47*`
-  (`ImplementerWrite: benchmarks/results` already covers them). Numbers recorded below in the
-  triage note when the runs finish; single-seed caveat applies.
-
-**What the implementer does on the re-run:** verify the architect-applied sites against A5 (the
-concatenated N3 grep pin still passes), cite the committed provider summaries in A7 with the
-numbers + caveat, re-run the fast suites if anything moved, and rewrite `AUDIT_ANSWERS.md` to
-`READY_FOR_AUDIT` with A1–A10 referencing the architect commits. **A7 is satisfied only by the
-committed `ab-armB-d47-base` and `ab-armB-d47` summary files** — a BLOCKED or partial pair is not.
-**A9 scope** now also includes the architect-applied `README.md`, `docs/thesis/ch3.md`,
-`docs/thesis/ch5.md` and the rebuilt `docs/thesis/praca inzynierska Marcin Nisio.docx` (architect
-commits on `main`, merged into the branch by the conductor).
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, the trace
+excerpt and the commit; do not edit generated artefacts or weaken a check.
 
 ## Out of scope
 
-- **D48** typed effects/gold, **D49** movement realism, **D50** evaluation/dialogue quality,
-  **D51** improvised acts/conditions, **D52** affordances/intent; `GLOBAL_EVENT` writes; narrator
-  `RELATIONSHIP_DELTA` changes (D38 behaviour stays); S2 reflecting other agents than `agents[0]`;
-  planner algorithm changes (D44 intact); `System2Reflection`/`TaskProposal` removal (dead-candidate,
-  cleaner).
+**D49** movement realism (adjacency, travel time, arrival tick); **D51** `IMPROVISE`, `EventKind.ACTION`
+and the declarative task-condition DSL; **D52** affordances + intent resolution; the full **D4**
+economy/ledger/`TRANSFER`/balances and paying a `MA_DŁUG` fact with `gold`; resource production;
+item quantity, durability or containers; `OPEN`/`READ`/`DESTROY`/`CLOSE`; new `EventKind` values;
+D46 stimulus-loop wake for any new effect; narrator/S2 changes; the integration roadmap (D53–D60).
+`T17` stays reserved for D51.
 
 ## Definition of done
 
-A1–A10 hold; S2 `TASK_CREATION` produces a real capped narrator plan task through the gatekeeper at
-the tick barrier; no S2 commit can interleave with an S1 turn or the planner; the claim wording says
-what the tree does; CI runs on demand with concurrency; the recorded `--s2` provider pair and the
-re-stamp (if any) show the effect; `make audit` 0 fail; the auditor's PASS is the only thing that
-closes D47.
-
----
-
-## D47 acceptance and merge record (architect, Round 91)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 91 (`Gate: D47`), audited commit
-`d334426fb044ae0fcc92c93ee98e881f405f59c3`, branch tip `3e48d3dc926a716287f3fde240b43f546535b8e2`
-(adds only `AUDIT_REPORT.md`), `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`,
-`Blockers: none`, `Required remediation: none`.
-
-**What shipped.** Narrator-authored plans (autonomy roadmap #4; promotes D2/D12; riders D11/D15 and the
-CI cost-hygiene rider):
-- **T1 `TASK_CREATION` is a real narrator plan** — `synthesizer.py:50-61,510-566` validates the payload
-  (`title`/`assignee`/`priority`/`due_tick`, horizon `tick < due_tick <= tick + 20`, agent membership)
-  and maps it to `create_task` with key `narrator:<tick>:<assignee>`, `created_by="narrator"`,
-  `source="system"`; `NARRATOR_MAX_OPEN=1` cap via stored `created_by` (`day_clock.py:48-49,258-282`,
-  `tasks.cypher:4`), new typed `E_TASK_CAP_EXCEEDED`, `GLOBAL_EVENT` still refused.
-- **T2 S2 commits at the tick barrier** — `synthesizer.py:118-125,215-307,337-403` stages only;
-  `tick_engine.py:223-233,430-445` commits the S2 barrier before OBSERVE/planner/turns; skips counted in
-  `system2_skipped`; replay idempotency and digest independence preserved.
-- **T3 D11 wording** — every N3 claim site (README `:3-7,18-22`, thesis `ch3.md:19,63`, `ch5.md:31`,
-  architecture parts 2/3/4, `src/socius_engine/__init__.py:1-5`) states the orchestrator-determinism
-  contract; DOCX rebuilt by the architect on `main` at `3591f08`.
-- **T4 CI cost hygiene** — `.github/workflows/ci.yml:3-8` `workflow_dispatch` only + concurrency group
-  with cancel-in-progress; jobs/matrix unchanged; `WORKFLOW.md:429-439` records the on-demand rule.
-- **T5 metrics aggregation + recorded `--s2` pair** — `ab_external.py:127-140` merges
-  `degraded_reasons` into `metrics.errors`; both summaries tracked.
-
-**Recorded provider pair (`--s2`, 80/80 ticks, seed 42, `DeepSeek-V4.1-Flash`, `dirty=false`).**
-`ab-armB-d47-base` (`f063a15`) vs `ab-armB-d47` (`768ae64`, code identical to `6c26b11`):
-turns 65 → **75**, degraded 5 → **2**, multi-attempt 26 → 19, attempts 97 → 97, transport failures
-4 → **0**, tick mean 11.7 s → **7.2 s**, TTFT p50 2943 → 3002 ms, p95 6156 → 4739 ms; S2 rejected 8 in
-both, **committed 0 in both** (`E_EVIDENCE_UNRESOLVED` 6, `E_REF_UNKNOWN_AGENT` 2 on treatment) — the
-sample therefore did not exercise a successful narrator `TASK_CREATION`; that path is covered by the
-deterministic tests. Single seed, single provider, one sample; stated as a caveat, not a claim.
-
-**Auditor's non-blocking notes (A9).** `TASKS.md` A9's path enumeration omitted
-`domain/day_clock.py` even though T1 requires editing its helper; a quoted worked-example prompt
-fragment `deterministycznej symulacji` survives at `part3-inference-ft.md:300`, outside the N3 site
-list. Neither affects behaviour, scope or the definition of done; no remediation requested.
-
-**Checks (auditor round).** `make audit` `0 fail, 0 warn, 8 info`; lint clean (`214 files formatted`);
-`mypy --strict` clean (50 files); unit/contract/e2e **963 passed**; integration/concurrency
-**138 passed** on real Neo4j 5.26; mock stamp `6c26b11` valid.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxxmhu6t-56c3`, `--by human`, note
-“explicit human approval in chat 2026-12-21 ('Then merge D47'); autonomy roadmap standing delegation
-2026-12-20”, bound to `feature/d47-narrator-plans@3e48d3dc926a716287f3fde240b43f546535b8e2`;
-`merge-gate.sh --require-human-approval` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `4b95ba731d17b834f69f4b61edbf14f58b574b9c`
-(`--no-ff` of `feature/d47-narrator-plans` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d47-narrator-plans^{tree}
-778f718d9a8372dcaea82fd19178e7623975650b  (merge tree == branch tree)
-778f718d9a8372dcaea82fd19178e7623975650b
-$ git diff --name-only d334426..4b95ba7
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ git ls-files benchmarks/results/external benchmarks/evidence | grep d47
-benchmarks/results/external/ab-armB-d47-base/summary.json
-benchmarks/results/external/ab-armB-d47/summary.json
-$ make audit
-# audit: 0 fail, 0 warn, 8 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `3591f08..4b95ba7`.
-
-**Post-merge.** `.worktrees/d47-narrator-plans` removed; branch `feature/d47-narrator-plans` deleted;
-`.worktrees/chore-d47` (branch `chore/d47`) created; **cleanup-D47 opened**. **Owner direction
-2026-12-21:** the **integration roadmap** (external engines / embedding vectors / dual-mode drivers,
-D53–D60) is recorded in `BACKLOG.md` § “Integration roadmap”, to be executed **after** the autonomy
-roadmap; nothing in it is promoted here. The autonomy roadmap continues with **D48** (not authorized
-until promoted).
+A1–A10 hold; `DROP`/`USE`/`PAY_GOLD` are validated, atomic, version-guarded, replay-idempotent,
+observable to co-located witnesses next tick, and refuse bad input with the typed codes; `t_seed_herbs`
+is completable only after `i_ziola` is at `rynek`; `gold` moves only through `T20_transfer_gold` and
+never settles debt; `make audit` 0 fail; the recorded pair and re-stamped mock summaries are
+committed; the auditor's PASS is the only thing that closes D48.
 
 ---
 
 ## Gate history index
 
-Full text (D46/cleanup-D46, D45/cleanup-D45, D44/cleanup-D44, D43/cleanup-D43, D37/cleanup-D37, D39/cleanup-D39, D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
+Full text (D47/cleanup-D47, D46/cleanup-D46, D45/cleanup-D45, D44/cleanup-D44, D43/cleanup-D43, D37/cleanup-D37, D39/cleanup-D39, D38/cleanup-D38, D35/cleanup-D35, D36/cleanup-D36, D41/cleanup-D41, D34/cleanup-D34, D30/cleanup-D30, D33/cleanup-D33, D32/cleanup-D32, D31/cleanup-D31, D29/cleanup-D29,
 D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9–M4) is in
 [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). This table is the index; it is not a contract.
 
@@ -417,7 +305,9 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D45 | Round 88 | accepted; merged `4c81fdf` — docs-only (TD-049 candidate), benchmark-neutral | archive |
 | D46 stimulus loop + ambient world (autonomy roadmap #3, promotes D36-a/D14) | Round 89 | accepted; merged `f992262` — committed `SPEAK_TO` stimulates target+witnesses next tick (`event_participants.cypher`), deterministic ambient beats (`EventKind.AMBIENT`, `T16_ambient_beat.cypher`, location-visible, no wake); provider pair turns 33→60, `SPEAK_TO` 13→22, degraded 5→4 | archive |
 | cleanup-D46 | Round 90 | accepted; merged `d4838f3` — docs-only (TD-050/TD-051/TD-052 candidates), benchmark-neutral | archive |
-| D47 narrator-authored plans + D11/D15 riders + CI cost-hygiene rider | Round 91 | accepted; merged `4b95ba7` — narrator `TASK_CREATION` validated + capped (`created_by`), S2 commits at the tick barrier, D11 wording at all N3 sites, CI `workflow_dispatch` + concurrency, `errors` aggregation fix; provider pair turns 65→75, degraded 5→2, S2 committed 0 in sample (caveat) | this file (pending housekeeping) |
+| D47 narrator-authored plans + D11/D15 riders + CI cost-hygiene rider | Round 91 | accepted; merged `4b95ba7` — narrator `TASK_CREATION` validated + capped (`created_by`), S2 commits at the tick barrier, D11 wording at all N3 sites, CI `workflow_dispatch` + concurrency, `errors` aggregation fix; provider pair turns 65→75, degraded 5→2, S2 committed 0 in sample (caveat) | archive |
+| cleanup-D47 | Round 93 | accepted; merged `b0fb8d5` — docs-only (TD-039 done, TD-053/TD-054 candidates), benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit | archive |
+| D48 typed world effects (autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
