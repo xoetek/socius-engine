@@ -9,7 +9,7 @@ Worktree: .worktrees/chore-d47
 Branch: chore/d47
 Branch base: 1fe4c88 (D47 merge 4b95ba7 + merge record 5beba9a + worktree-header 1fe4c88); synced main 9955c29 (lifecycle cleanup-audit) via merge 7e8a3e2
 Cleanup commit: fbb4486931a356f92982583b14b9a7484bb15f88
-Remediation commit: updated via merge 7e8a3e2; CLEANUP_ANSWERS refreshed in a follow-up commit described under Handoff
+Remediation commit: 2cddeb9cc78d2cf89499c2e9bbfdf396a062f3f6 (main sync merge 7e8a3e2 + CLEANUP_ANSWERS refresh)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -181,8 +181,9 @@ integration/concurrency were not re-run; the Round-91 feature audit already ran 
 CLEANUP READY — benchmark-neutral docs-only cleanup on `chore/d47` synced with current `main`
 (`9955c29`) via merge `7e8a3e2`; cleanup content commit `fbb4486931a356f92982583b14b9a7484bb15f88`.
 Round-92 FAIL blocker (branch did not contain `main`) is resolved; `gate-root.sh --status` reports
-`Contains main: yes`, `Clean: yes`. Evidence refresh commit SHA is recorded in a follow-up metadata
-commit after this file is committed.
+`Contains main: yes`, `Clean: yes` and `gate-root.sh --require-clean --require-main` exits `0`.
+Remediation commit `2cddeb9cc78d2cf89499c2e9bbfdf396a062f3f6` refreshes this evidence; a final
+metadata commit records that SHA.
 No deletion or behavioural refactor was applied; no source/test/benchmark file changed. TD-039 is
 **done** via merged D47; TD-053 and TD-054 are recorded as `candidate` (approval-queue write was
 denied with `EPERM`, no architect answer recorded); TD-031/TD-035/TD-038/TD-040/TD-041/TD-042/
