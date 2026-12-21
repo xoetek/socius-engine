@@ -447,6 +447,124 @@ are linked from README; CI fails on new dead code / unused deps / CVEs above bas
 across the whole package, on complexity/coverage regressions; the release/changelog convention lands
 only after D54/D55/D62.
 
+
+### Provider-run efficiency track (external review 2026-12-21, architect + surveyor triaged) — gate D70 + D50/D56/D61 riders
+
+**Provenance.** The external agent replaced `POST_ROADMAP_QUEUE.md` again (untracked) with a
+**V1–V6 provider-run-efficiency** proposal for the three authorized roadmaps. The architect verified
+the claims and dispatched the read-only `src-surveyor` for an independent rating. **PARKED — nothing
+authorized.** Verdict: adopt V1 corrected, V3, V4 scoped, V5, V6 (split); defer/reduce V2 — and, by the
+owner decision below, promote them as **gate D70** (superseding the earlier "fold into D50" plan). **Nothing is added to D49 mid-gate** (the rider rule: a rider is named before a gate
+opens; D49's E11-style amendment was a correctness fix, not an evidence-policy change).
+
+**Owner decision 2026-12-21 (speed-up): the provider-run efficiency work is promoted as its own
+gate — D70 — immediately after cleanup-D49, BEFORE D50**, so the classifier, the matrix workers and
+the evidence rules speed up D50 itself and every prompt-affecting gate after it (D51–D69). The
+original "fold into D50/D56" placement below is superseded for V1/V4/V5/V6; D50 simply consumes the
+D70 tooling.
+
+**D70 brief (to be written into `TASKS.md` at cleanup-D49):** `D70 — provider-run efficiency
+harness` (no world/behaviour change; `ImplementerWrite: benchmarks/harness, benchmarks/results,
+tools/, docs/engineering`; prompt-affecting? **no** — no prompt/schema change, so mock re-stamp
+only unless its own manifest says otherwise). Scope: **V1** standalone prompt-diff classifier tool
+(`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON schema, S2 prompt +
+`System2Proposal` schema, repair texts, fixture hash, context budget, tick/mode; deterministic
+mock-run contexts; manifests emitted into gate evidence) + an eligibility helper; **V4**
+`benchmarks/harness/ab_external.py` bounded matrix workers (2–4, separate `NEO4J_DATABASE` per arm,
+429/5xx backoff, deterministic sorted assembly, failed/incomplete arms recorded with reason);
+**V5** budgets/stop-rule fields reported in summaries (calls, tokens where available, wall-clock,
+incomplete flag) — the D50/D56 contracts then declare their budgets; **V6** eligibility rule text in
+`WORKFLOW.md` + the gate evidence format (pair mandatory iff manifest hash moved, no prior recorded
+activation, measurement gate, or digest/dispatch semantics changed; every pair reports per-feature
+activation counts; a zero is a negative result); **V3** `WORKFLOW.md` procedure — architect pre-runs
+the base arm from the branch-base commit during implementer work and records base commit + manifest.
+Out of D70: **V2 arm reuse** (deferred to D56 if the scale matrix needs it), any digest-contract
+change, any prompt/schema change, any world behaviour. Acceptance: classifier unit tests (a prompt
+string change and a schema-only change both move the verdict; a neutral refactor does not), matrix
+worker tests (parallel mock run equals serial assembly; backoff; incomplete arm recorded),
+`make audit` 0 fail, lint/format/mypy clean, existing suites green, no `AgentTurnReport`/
+`TickReport` field added (the digest partition is untouched).
+
+**Where each item lands (rider rule: named in the contract before the gate opens):**
+- **D70 (next gate after cleanup-D49):** **V1 corrected** — a standalone prompt-diff classifier
+  tool (`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON schema, **S2
+  prompt + `System2Proposal` schema**, repair texts, fixture hash, context budget, tick/mode,
+  deterministic mock-run contexts) emitting manifests + eligibility helper; **V4 scoped** — bounded
+  matrix workers (2–4) with separate Neo4j databases, 429/5xx backoff, deterministic sorted assembly,
+  failed/incomplete arms recorded not dropped; **V6** — eligibility rule text (pair mandatory if a
+  manifest hash moved, or the feature has no prior recorded activation, or it is a measurement gate,
+  or digest/dispatch semantics changed; otherwise mock re-stamp with the manifest pair as
+  justification); **V3** — `WORKFLOW.md` procedure. D70 builds the tooling; D50/D56 declare the V5
+  numbers.
+- **D50 (after cleanup-D70):** consumes D70's V1 classifier and V4 matrix workers; declares its
+  **V5** measurement budget in the contract (arms, seeds 3–5 per D17, ticks, agents, concurrency,
+  retry budget, stop rule; incomplete arm recorded with reason) and reports per-feature activation
+  counts under V6.
+- **D56 rider:** **V2 optionally, reduced** — arm reuse by content identity, only if the scale
+  matrix needs it; key = **resolved model name** (`model_resolved.name`; `.id` is the alias) +
+  source-tree hash + fixture hash + prompt manifest + seed/ticks + harness blob hash (`dirty`
+  excludes `benchmarks/**`); "no reuse across a different resolved id" is D17's rule, not a blanket
+  "no cross-window".
+- **D61:** already carries the **activation-count evidence policy** (V6's reporting half) — keep;
+  the machine skip rule lands with V1, not before.
+- **Architect practice, immediately (no gate):** **V3** — pre-run the base arm from the recorded
+  branch-base commit on the host while the implementer works; record base commit + manifest in the
+  gate evidence; fall back to a serial pair and record why if the base drifts. Put in `WORKFLOW.md`
+  at the next housekeeping.
+
+**Verified / corrected facts (2026-12-21, `main` @ `51eab93`):**
+- Pairs exist for D16, D20, D21, D41, D43–D48 (plus `final`/`s2-*`); **no pair** for D34, D35, D38,
+  D39; D37 had **no gate arm** but a post-roadmap single-arm run (`B_d37`, `81bc09e`, untracked
+  summary). Pair wall sums: d41–d45 10–13 min; d46 34.8, d47 29.2, d48 34.2 min; gate spans
+  50–158 min (D48 158 min) — arm wall is ~20–40 % of gate wall; the proposal's "~4–8 h saved" is
+  unsupported and dropped.
+- `ab_external.py` flags `--arm --ticks(80) --seed(42) --s2 --capture-rejections --context-tokens
+  --pause --out --force --assemble --restamp`; **no `--database`**; summary has **no** `hardware`,
+  harness version, fixture hash or config object; `dirty` excludes `benchmarks/**`; `model_resolved.id`
+  is the alias (`.name` is the resolved model); `prompt_hash` is per-turn context-text SHA-256
+  (`context_builder.py:76-86`) and **is inside `deterministic_digest()`** — do not add manifest or
+  activation fields to reports (it would move the digest); the classifier is a standalone tool.
+- `make audit` checks stamps only on `benchmarks/results/summary.csv` + `ablations/summary.csv`
+  (`tools/audit_repo.py:352,388`) — it does **not** verify `external/**` stamps; `.gitignore:43`
+  ignores `benchmarks/results/external/arms/**`.
+- **Provider-run traces are host-local, not repo artefacts (verified 2026-12-21).** The harness
+  writes `trace.jsonl` next to `summary.json` (`ab_external.py:174,386`), but `.gitignore:42-44`
+  (added in `ebbebbf`, X2-T5, 2026-10-23) tracks only `benchmarks/results/external/*/*.json`, so
+  every tracked `summary.json`'s `trace` field is a dangling path on a fresh clone. On this dev
+  machine the surviving tick-level traces live **outside** the repo in `/private/tmp`: base arms in
+  `/private/tmp/<gate>-base*/benchmarks/results/external/ab-armB-<gate>-base/trace.jsonl` —
+  `d45-base-clone` (80 ticks), `d46-base` (80), `d46-base-r2` (80), `d47-base-repo` (54, aborted
+  attempt), `d47-base-r2` (80), `d49-base` (in flight 2026-12-21) — plus pre-D41 traces in the main
+  checkout (`benchmarks/results/external/ab-armB-d37/trace.jsonl`, untracked;
+  `benchmarks/results/external/ab-armB*/demo-42/trace.jsonl`) and the kept worktrees
+  (`.worktrees/d16..d25`, `traces/d20`, `traces/d21`). Treatment-arm traces are written inside the
+  feature worktree and vanish with it at cleanup; D48 also `rm -rf`'d its `/tmp/d48-base` clone
+  after copying only `summary.json` — so D41–D48 have no tick-level trace left. Search
+  **`/private/tmp`**, not `/tmp`: on macOS `/tmp` is a symlink and `find /tmp` does not descend.
+- **Candidate D70 rider (owner-noted 2026-12-21; NOT in the D70 brief yet, nothing authorized):**
+  a trace-retention rule / evidence minimum — preserve both arms' tick-level `trace.jsonl` before
+  the worktree is removed, or record explicitly that only summaries are kept. Two related gaps found
+  while diffing surviving arm traces: (a) summaries carry no token counts or cost (`wall_s`,
+  `ttft_p50/p95`, `tick_duration_ms` only; `max_context_tokens`/`max_decision_tokens` are `null`
+  inside `metrics`) — V5 budgets cannot be declared over unmeasured tokens; (b) the D48 system
+  prompt mandates `due_tick`/`due_in_ticks` phrasing (`turn.py:184`), which is why
+  `prompt_mandated_time` rose 1/48 → 17/38 in the D48 arm and characters say "do due_tick 79" — an
+  input for V1's prompt-diff classifier and S1/S2 prompt review.
+- **Refused premise:** "no provider egress for sandboxed roles" is not a tree policy
+  (`prepare-worktree-sandbox.py:245-269` allows the `.env` provider hosts for every role; D47 B2 was
+  proxy TLS flakiness, not a prohibition). Host-only runs stay a convention.
+- Concurrency: `tests/conftest.py` is one session-scoped `Neo4jContainer` that wipes the DB — not
+  parallel-safe; live runs need a unique `NEO4J_DATABASE` per arm (`WORKFLOW.md:604-607`).
+- D57/D62/D63 are not prompt-neutral (D57 conditional, D62 prompt/validator consistency, D63 "partly
+  — prompt text") — the eligibility rule applies to each on its own manifest, never by assumption.
+- V1's proposal list missed the S2 prompt/schema, repair texts, capability-conditional hint and
+  fixture/context budget — included above.
+
+**Refused:** "no provider egress for sandboxed roles" as a rule; V2 as written (audit does not check
+external stamps, arms dir is gitignored, whole-tree hash breaks on docs-only commits, `.id` alias,
+blanket no-cross-window contradicts D17); any change to `deterministic_digest()` inputs; any
+mid-D49 amendment of skip eligibility. **Dropped:** the proposal's time-saved estimates.
+
 ---
 
 ## Determinism contract (standing conclusion, 2026-10-23)
