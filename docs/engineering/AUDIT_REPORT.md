@@ -1,5 +1,124 @@
 # AUDIT_REPORT
 
+Gate: D48
+Commit: 142f33246f54c05ef79df4b5e53d10854f85bb63
+Verdict: PASS
+Ready for merge: yes
+Waiver: none
+
+> Round 94 — independent feature audit of **D48** (typed world effects — autonomy roadmap #5,
+> promotes D3 / D18 option 3 / D4 slice) on `feature/d48-typed-world-effects`. Contract read from
+> `main` (`docs/engineering/TASKS.md`: `Gate: D48`, `Worktree: .worktrees/d48-typed-world-effects`,
+> `Branch: feature/d48-typed-world-effects`, `Lifecycle: feature`), resolved with
+> `automation/workflow/gate-root.sh --status`. All evidence was read and all commands were run in
+> the recorded worktree, never from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this
+> file was written and committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+> `automation/**`, `tools/**`, `Makefile`, DOCX, `docs/thesis/**`, `README.md`, `TASKS.md`,
+> `BACKLOG.md`, `AUDIT_ANSWERS.md` or `TECH_DEBT.md` was edited; nothing was merged, pushed, repaired
+> or refactored.
+
+---
+
+## 1. Tree audited
+
+| Field | Value |
+|---|---|
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d48-typed-world-effects` (matches `TASKS.md`) |
+| Branch | `feature/d48-typed-world-effects` (matches `TASKS.md`) |
+| Audited commit (branch HEAD before this report) | `142f33246f54c05ef79df4b5e53d10854f85bb63` (`Merge branch 'main' into feature/d48-typed-world-effects (conductor sync)`) |
+| Implementation commit (re-stamped / treatment) | `e43bca08d4148883cbd399ba2db79907a0c8d8e7` (`D48: remove INTERACT_WITH missing-verb 'USE' default (E11) and pin refusal tests`) |
+| Branch base / provider baseline | `b0fb8d5dc8f86cd2538e33eca2cba40e454440e4` (`cleanup-D47` on `main`) |
+| Current `main` | `b0048afec0e94279ae80bcaaabf335baa98c062d` (docs-only BACKLOG commits after branch base) |
+| Worktree state | clean before and after all audit commands (`git status --porcelain` empty apart from gitignored caches/traces) |
+| Contract header | `Gate: D48`, `Lifecycle: feature`, `Worktree: .worktrees/d48-typed-world-effects`, `Branch: feature/d48-typed-world-effects` |
+| Waiver | none recorded in `TASKS.md` for D48 |
+| Provider evidence | base `ab-armB-d48-base/summary.json` (`b0fb8d5`), treatment `ab-armB-d48/summary.json` (`e43bca0`), both `dirty=false`, `reset_verified=true`, 80/80 ticks |
+
+```text
+$ automation/workflow/gate-root.sh --status
+Gate: D48
+Lifecycle: feature
+Branch: feature/d48-typed-world-effects
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d48-typed-world-effects
+HEAD: 142f332
+Contains main: yes
+Clean: yes
+Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d48-typed-world-effects (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
+
+$ automation/workflow/gate-root.sh --require-clean --require-main
+/Users/marcinnisio/Repos/socius-engine/.worktrees/d48-typed-world-effects
+rc=0
+
+$ git diff --check
+rc=0 (clean)
+```
+
+---
+
+## 2. Commands and outputs
+
+| Command | Output |
+|---|---|
+| `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); bench rows stamp `e43bca08...` and report `only docs/artefacts changed since` |
+| `make lint` (`ruff check . && ruff format --check .`) | `All checks passed!`; `216 files already formatted` (`rc=0`) |
+| `make typecheck` (`mypy --strict` on domain/graph/orchestrator/inference) | `Success: no issues found in 50 source files` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `979 passed in 3.36s` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run pytest tests/unit -q --cov=socius_engine --cov-fail-under=60 -p no:cacheprovider` | `Required test coverage of 60% reached. Total coverage: 81.42%` (all unit green) |
+| `PYTHONPATH=/tmp/d41-shim D41_NEO4J_TEST_URL=bolt://127.0.0.1:7688 uv run pytest tests/integration tests/concurrency -o addopts="" -q -p no:cacheprovider` (real Neo4j 5.26, test container 7688, wiped first) | `149 passed in 17.24s` (`rc=0`) |
+| `node automation/tests/test-prompt-consistency.mjs` | `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` |
+| `git log --oneline main..HEAD` | `142f332` merge main (conductor sync), `f9746cc` evidence note, `b5114d9` mock re-stamp + provider pair + READY evidence, `e43bca0` E11, `00975a7` merge main, `0d0af67` D48 implementation |
+
+The single `make audit` WARN is the documented TD-010 DOCX checkout-mtime artefact (never a FAIL). The
+same `tools/audit_repo.py` run from the worktree's venv against `main` reported `0 fail, 0 warn, 8
+info`, confirming it is a checkout-mtime artefact, not a repo finding.
+
+---
+
+## 3. Evidence per task (A1–A10)
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| **A1 — output contract, truthful prompts, E11** | PASS | `SUPPORTED_INTERACT_VERBS == {"TAKE","GIVE","USE","DROP"}` (`validators.py:149`); `InteractWith.verb` includes `DROP` and `PayGold` is in `AgentAction` with `target_agent_id: NonEmpty`, `amount: int` 1..1000 rejecting bool (`domain/actions.py:60-78,111-114`); `OPEN`/`READ`/`DESTROY` remain `E_VERB_UNSUPPORTED` (`validators.py:384-395`, `gatekeeper.py:165-168`); `SYSTEM_PROMPT` and structured contract hint advertise only the real actions/verbs and `TAKE\|GIVE\|USE\|DROP` (`turn.py:180-190,748-769`); E11 missing/empty verb is never invented (`turn.py:684-692`) and is rejected as repairable `E_SCHEMA_MISSING_FIELD` `/action/verb` (`validators.py:277-291`). Pinned by `tests/unit/test_d48_world_effects.py:126,131,152,176,235,426` and updated D41/X2 contract tests. |
+| **A2 — mapping and typed snapshot refusals** | PASS | `DROP→drop_item`, `USE→use_item`, `PAY_GOLD→transfer_gold{to_key,amount}` with snapshot checks for `E_ITEM_NOT_OWNED`, `E_NOT_CO_LOCATED`, `E_SELF_TARGET`, `E_REF_UNKNOWN_AGENT`, `E_GOLD_INSUFFICIENT` (`gatekeeper.py:203-269`, `validators.py:185-228,397-427`; codes `domain/errors.py:65-69`); `PAY_GOLD→TRADE`, `DROP→TRADE`, `USE→OBSERVE` in executor (`executor.py:29-35,116-122`). Pinned by `test_d48_world_effects.py:271,310,353,393,466`; all PAY_GOLD semantic refusals repairable. |
+| **A3 — `drop_item` + co-location-aware `TAKE`** | PASS | `T18_drop_item.cypher` requires active `OWNS` + actor `LOCATED_IN`, closes `OWNS`, clears owner/visibility, closes prior item `LOCATED_IN`, creates the placement edge, guards `Item.version`, writes one PUBLIC `trade` Event with actor + co-located witnesses and `OCCURRED_AT` the location (`src/.../write/T18_drop_item.cypher:1-35`); `T7_item_claim.cypher` keeps the first-valid-claim CAS and rejects a placed item when the actor is not at its location (`T7_item_claim.cypher:1-33`), mismatch mapped in `writer.py:264-274`; replay no-op via writer replay check and content key `e_<turn_id>:drop:<item>`. Pinned by integration `test_d48_world_effects.py:135,264` (stale version, wrong location, witness slice, replay, C07/C08). |
+| **A4 — `use_item` bounded observable effect** | PASS | `T19_use_item.cypher` requires carried-or-placed-at-actor-location, sets only `last_used_tick`/`last_used_by` under Item version guard, writes one PUBLIC `observation` Event naming actor + item, no value/owner/location/fact/task change (`write/T19_use_item.cypher:1-33`, `writer.py:264-274`); mismatch `E_NOT_CO_LOCATED`, stale `E_STALE_SNAPSHOT`, replay no-op. Pinned by integration `test_d48_world_effects.py:363,430`. |
+| **A5 — `transfer_gold` + delivery guard** | PASS | `T20_transfer_gold.cypher` re-checks co-location and balance in the committed graph, debits/credits both Agents under version guards on both, writes one PUBLIC `trade` Event (`actor`/`target` participants, `OCCURRED_AT` location), never touches debt facts/`MA_DŁUG`/debt task (`write/T20_transfer_gold.cypher:1-39`, writer guards/params `writer.py:43-45,96-98,275-288,473-513,576-603`). `T21_delivery_guard.cypher` is read-only and only refuses SUCCESS closure when a `deliver_item` task's item is not active-`LOCATED_IN` at the task location (`read/T21_delivery_guard.cypher:1-12`), mapped to `E_TASK_REQUIREMENT_UNMET` after T12 (`writer.py:231-251`); empty guard + stale task version remains `E_STALE_SNAPSHOT`. Pinned by `test_d48_world_effects.py:484,570,639,653,725,759`. |
+| **A6 — fixture validation + real-Neo4j delivery flow** | PASS | `TaskSeed.deliver_item` and `Task.deliver_item` added (`ontology.py:182`, `models.py:157`), seeded into `Task` nodes (`seed.py:132,216`), returned by `tasks.cypher:4` and rendered only when present (`context_builder.py:465-469`); load-time `ValueError` validation for unknown `deliver_item`, unknown `location`, and `deliver_item` without `location` (`ontology.py:266-281`). `world/demo_v1.json` has exactly the E8 diff: `i_ziola` (`zioła`, `food`, value 3, owner `marta`), `t_seed_herbs` (`location: rynek`, `deliver_item: i_ziola`), `KNOWS marta→kael` (`trust 0.2`, `affinity 0.3`, `since_tick 0`). Pinned by unit fixture tests `test_d48_world_effects.py:515,550` and real-Neo4j flow `tests/integration/test_d48_world_effects.py:653,725,759,777`; fixture counts updated in `test_ontology.py:55`, `test_d25_measurement.py:126,619`, `test_migrations.py:18`. |
+| **A7 — mock re-stamp + recorded provider pair** | PASS | `benchmarks/results/summary.csv` (30 runs) and `ablations/summary.csv` (40 runs) all stamp `e43bca08...` and `dirty=False`; both tracked external summaries record base `b0fb8d5` and treatment `e43bca0`, `dirty=false`, 80/80 ticks, seed 42, `deepseek-flash` resolved to `DeepSeek-V4.1-Flash`, `--s2 --capture-rejections`, `reset_verified=true`. Verified summary numbers match the recorded table: base turns 82 / degraded 4 / attempts 128; treatment turns 90 / degraded 24 / attempts 141, `PAY_GOLD` 3, `E_GOLD_INSUFFICIENT` 2, `E_TASK_REQUIREMENT_UNMET` 10, `t_seed_herbs` final `in_progress` (no committed completion). The ignored treatment trace confirms committed verbs `USE 4, DROP 1, GIVE 1, TAKE 1`, payments at ticks 15/50/77, and no `t_seed_herbs` closure; the single-seed caveat and observability-only interpretation are stated in A7. Mock bench files are unchanged source-wise from `e43bca0` (post-audit diff only docs/artefacts/results/BACKLOG). |
+| **A8 — no regression** | PASS | All commands in §2 green: lint/format clean, strict mypy clean over 50 source files, 979 unit/contract/e2e passed, 149 integration/concurrency passed on real Neo4j 5.26, `make audit` 0 fail (single documented DOCX mtime WARN). |
+| **A9 — scope boundary** | PASS | `git diff --name-status main...HEAD` touches only `src/socius_engine/{domain,graph,orchestrator}` + new `T7/T18/T19/T20/T21` Cypher + `graph/seed.py`/`writer.py`/`tasks.cypher` + `world/demo_v1.json` + `tests/**` + `benchmarks/results/**` + `docs/engineering/AUDIT_ANSWERS.md`; forbidden-path diff is empty (no `automation/**`, `tools/**`, `migrations/**`, `benchmarks/harness/**`, `docs/thesis/**`, DOCX, `README.md`, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`). No parked work implemented early: no D49 movement, no D51 `IMPROVISE`/`T17`, no D52, no D53–D60, no new `EventKind`, no migrations, no new stimulus/tick-loop change. |
+| **A10 — determinism / replay** | PASS | New Event keys are content-derived (`e_<turn_id>:drop:<item>`, `:use:<item>`, `:pay:<to>:<amount>`) with no wall-clock/`now()`; stale versions surface as `E_STALE_SNAPSHOT`; writer replay check runs before guards/writes; replay assertions at integration `test_d48_world_effects.py:135,363,484` and deterministic key pin `tests/unit/test_d48_world_effects.py:495`; e2e determinism and tick digest tests passed. No inline Cypher added (T21 uses `read_query`), no new migration. |
+
+---
+
+## 4. Non-blocking observations (no gate action required)
+
+- `validators.py:272` (`E_UNKNOWN_ACTION` repair hint) still lists the pre-D48 six action types
+  (`MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, WAIT`) and omits `PAY_GOLD`; the
+  S1 system prompt and structured JSON contract hint are both correct and truthful. This is a stale
+  model-facing hint only, not a contract or behaviour failure — suitable for post-merge cleanup if
+  the architect wants it.
+- `validators.py:384-385` carries a stale D41 comment ("only TAKE/GIVE have a write mapping") while
+  the code and guard message correctly use the four supported verbs. Comment-only.
+
+---
+
+## Verdict
+
+PASS
+
+## Blockers
+
+None.
+
+## Required remediation for this gate
+
+None. D48 is ready for merge (`Ready for merge: yes`); merging/pushing remains the architect's action
+under the recorded owner delegation.
+
+---
+
 Gate: cleanup-D47
 Commit: 3cf446bf0ff1cb2cbf0f1ded5ed18507f2db3d49
 Verdict: PASS
