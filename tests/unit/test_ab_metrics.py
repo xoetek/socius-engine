@@ -807,3 +807,33 @@ def test_degeneracy_block_is_zeroed_without_speak_to_commands():
             "prompt_mandated_time": [0.0, 0.0],
         },
     }
+
+
+def test_metrics_include_degraded_rate_and_conflict_retry():
+    """D70 V5: degraded/turns rate and the R-a conflict_retry sum are additive metrics."""
+    plain = AgentTurnReport(agent_id="kael", action_type="WAIT")
+    degraded = AgentTurnReport(
+        agent_id="barris",
+        action_type="WAIT",
+        degraded=True,
+        fallback_reason="E_STALE_SNAPSHOT",
+        errors=("E_STALE_SNAPSHOT",),
+    )
+    if "conflict_retry" in AgentTurnReport.model_fields:
+        retried = AgentTurnReport(agent_id="marta", action_type="WAIT", conflict_retry=1)
+    else:
+        retried = AgentTurnReport(agent_id="marta", action_type="WAIT").model_copy(
+            update={"conflict_retry": 1}
+        )
+
+    metrics = metrics_from_reports([_report((plain, degraded, retried))])
+
+    assert metrics["turns"] == 3
+    assert metrics["degraded"] == 1
+    assert metrics["degraded_rate"] == 0.3333
+    assert metrics["conflict_retry"] == 1
+
+    empty = metrics_from_reports([])
+    assert empty["turns"] == 0
+    assert empty["degraded_rate"] == 0.0
+    assert empty["conflict_retry"] == 0

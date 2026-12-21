@@ -711,6 +711,62 @@ not to the cleaner’s guess. Record answers in `TECH_DEBT.md` before editing.
 - never rewrite `benchmarks/results/**`, `traces/**`, `world/**`, `docs/*.docx`, or the thesis sources;
 - every cleanup PR must state what was removed, why it is safe, and how tests cover it.
 
+## Provider-run eligibility (V6) and base pre-run (V3) — D70
+
+**Prompt manifest (V1).** The prompt-affecting surface is fingerprinted by a standalone,
+deterministic tool with no network and no repo mutation: `tools/prompt_manifest.py`. It hashes the
+S1 `SYSTEM_PROMPT`, the capability-conditional S1 `_structured_hint`, the `AgentDecision` action
+JSON schema, the S2 `S2_SYSTEM_PROMPT` + `_contract_hint` + `System2Proposal` schema, the repair
+texts, the world fixture, the context/decision budgets and the tick/mode, and the prompt messages
+produced by a deterministic scripted mock run (no provider). Use it at both the branch-base commit
+and the implementation commit:
+
+```bash
+uv run python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d70-manifests/base.json
+uv run python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d70-manifests/new.json
+uv run python tools/prompt_manifest.py eligibility --base .../base.json --new .../new.json \
+    --activation-count <N> [--measurement-gate] [--digest-changed] [--dispatch-changed]
+```
+
+**Eligibility rule (V6).** A recorded provider pair is **mandatory** iff **any** of:
+
+1. a manifest hash moved (prompt/structured hint/action schema/S2 prompt+contract hint+proposal
+   schema/repair texts/fixture/context-decision budget/mode/ticks/scripted mock contexts);
+2. the feature has **no prior recorded activation** (`--activation-count 0`) — a zero activation
+   count is a **negative result**, not a pass, and must be reported as such in gate evidence;
+3. it is a **measurement gate**;
+4. **digest or dispatch semantics** changed.
+
+Otherwise the gate is eligible for a **mock re-stamp with the manifest pair as justification**
+(no provider pair), and `make audit`'s benchmark-stamp rule still applies: if `src/` or
+`benchmarks/harness/` changed non-neutrally the mock summaries are re-stamped at the
+implementation commit and the manifest pair is recorded as the reason no provider pair was run.
+The rule applies to each prompt-affecting gate on its own manifest, never by assumption.
+
+**Gate evidence format (V6).** Every gate's `AUDIT_ANSWERS.md` evidence includes: the manifest pair
+paths + their hashes and the eligibility verdict (`verdict`, `reasons`, `changed_hashes`), the
+recorded `--activation-count` (zero stated explicitly as a negative result), and — when a pair is
+mandatory — both arms' summaries with the V5 `usage`/`incomplete`/`degraded_rate`/`degraded_reasons`/
+`conflict_retry` fields. A single-seed, single-provider pair is observability, not a distribution;
+the deterministic mechanism tests remain the proof.
+
+**Base pre-run procedure (V3).** While the implementer works, the architect **pre-runs the base
+arm** from the branch-base commit on the host, in a separate checkout of that commit (not the
+feature worktree) and on a separate `NEO4J_DATABASE`:
+
+```bash
+uv run python benchmarks/harness/ab_external.py --arm B_<gate>_base --ticks 80 --seed 42 \
+    --s2 --capture-rejections --out benchmarks/results/external/ab-armB-<gate>-base
+```
+
+The architect records the base commit + base manifest in the gate evidence (the implementer copies
+the base `summary.json` into the gate worktree's `benchmarks/results/external/ab-armB-<gate>-base/`
+and produces the treatment arm at the implementation commit with `dirty=false`,
+`reset_verified=true`). If the base drifts (the branch base moves while the gate is open), fall back
+to a serial pair and record the reason in the gate evidence. Cross-links: the V1/V4/V5/V6/V3
+contract and riders R-a/R-b are in [`TASKS.md`](TASKS.md) (gate D70); the rationale is in
+[`BACKLOG.md`](BACKLOG.md) § "Provider-run efficiency track".
+
 ## Evidence format
 
 Every claim:

@@ -1365,6 +1365,10 @@ def metrics_from_reports(
         "turns": len(turns),
         "turn_count": len(turns),
         "degraded": len(degraded),
+        # D70 V5: the degraded rate (reported, never enforced here) and the R-a conflict-retry
+        # counter summed over turns; read defensively so the field can land independently.
+        "degraded_rate": round(len(degraded) / max(1, len(turns)), 4),
+        "conflict_retry": sum(int(getattr(a, "conflict_retry", 0) or 0) for a in turns),
         "attempts": sum(attempts),
         # X2 key names kept (D16-T3/R2) but they mean the *historical* X2 quantity: every turn with
         # attempts>1, not the T3 schema repair (that is `schema_repairs` below).

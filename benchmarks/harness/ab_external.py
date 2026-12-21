@@ -18,16 +18,30 @@ can never overwrite a historical arm directory. The X2 arms (``ab-armB-final`` /
 ``ab-armB-s2-final``), the D16 arms (``ab-armB-d16`` / ``ab-armB-s2-d16``) and the D20 arms
 (``ab-armB-d20`` / ``ab-armB-s2-d20``) stay tracked; ``--assemble`` reads their summaries read-only
 and never rewrites them (D16-T4).
+
+D70 V4 (bounded matrix workers): ``--matrix PATH`` reads a non-empty JSON list of arm specs (each
+with required ``arm`` and ``out``; optional ``s2``, ``seed``, ``ticks``, ``context_tokens`` and
+``database``), merged over the CLI defaults per arm. At most ``--workers`` arms (1..4; ``1`` runs
+strictly serially) are in flight; every arm gets its own Neo4j database derived by
+``arm_database`` and the matrix writes a deterministic, arm-sorted ``matrix-summary.json`` into
+``--matrix-out DIR`` (default: the parent directory of the first arm's ``out``). Failed and
+incomplete arms are recorded there with a reason, never dropped. ``--database`` overrides the base
+database (single-arm: used as-is; matrix: the per-arm prefix). ``--assemble`` adds a deterministic
+``matrix`` block when ``matrix-summary.json`` is present next to the other artefacts.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import inspect
 import json
+import os
+import re
 import subprocess
 import sys
 import time
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -50,7 +64,7 @@ except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
     from benchmarks.harness.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
 from socius_engine.config import get_settings
-from socius_engine.domain import WorldFixture
+from socius_engine.domain import WorldFixture, redact
 from socius_engine.graph import (
     GraphRAGRetriever,
     GraphRepository,
@@ -165,8 +179,275 @@ async def _resolve_model_id(model: Any | None) -> dict[str, str] | None:
     return resolved if isinstance(resolved, dict) else None
 
 
-async def _run(args: argparse.Namespace) -> int:
+# --- D70 V4/V5: per-arm database, usage meter and pure summary shaping ------------------------
+
+
+def arm_database(base_database: str, arm: str, *, matrix: bool) -> str:
+    """The Neo4j database one arm runs on (D70 V4).
+
+    Single-arm mode uses ``base_database`` unchanged so the serial path is byte-identical to the
+    pre-D70 harness; matrix mode derives a deterministic, arm-specific name
+    ``f"{base_database}__{slug}"`` where the slug lowercases the arm and maps every non
+    ``[a-z0-9]`` character to ``_``.
+    """
+    if not matrix:
+        return base_database
+    slug = re.sub(r"[^a-z0-9]", "_", arm.lower())
+    return f"{base_database}__{slug}"
+
+
+def _int_token(value: Any) -> int | None:
+    """A provider-reported token count, or ``None``: never estimated, never fabricated."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
+
+
+class _UsageMeter:
+    """Instrumented pass-through proxy around one inference client (D70 V5).
+
+    Counts ``generate`` calls and provider attempts (on success from ``InferenceOutcome.attempts``,
+    on exception from ``InferenceClientError.attempts`` or 1) and sums provider-reported token
+    counts. Tokens are recorded only when an outcome reports an integer for that field: a field the
+    provider never reported stays ``None`` (never estimated). Every attribute other than
+    ``generate`` is forwarded to the wrapped client, so provenance still describes the real model.
+    """
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self.calls = 0
+        self.attempts = 0
+        self._tokens: dict[str, int] = {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+        }
+        self._reported: dict[str, bool] = {
+            "prompt_tokens": False,
+            "completion_tokens": False,
+            "total_tokens": False,
+        }
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    async def generate(self, *args: Any, **kwargs: Any) -> Any:
+        self.calls += 1
+        try:
+            outcome = await self._inner.generate(*args, **kwargs)
+        except Exception as exc:
+            self.attempts += int(getattr(exc, "attempts", 1) or 1)
+            raise
+        self.attempts += int(getattr(outcome, "attempts", 1) or 1)
+        for field in ("prompt_tokens", "completion_tokens", "total_tokens"):
+            value = _int_token(getattr(outcome, field, None))
+            if value is not None:
+                self._tokens[field] += value
+                self._reported[field] = True
+        return outcome
+
+    async def probe(self) -> Any:
+        return await self._inner.probe()
+
+    async def warmup(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._inner.warmup(*args, **kwargs)
+
+    async def resolve_model_id(self) -> dict[str, str] | None:
+        resolver = getattr(self._inner, "resolve_model_id", None)
+        if not callable(resolver):
+            return None
+        resolved = await resolver()
+        return resolved if isinstance(resolved, dict) else None
+
+    async def close(self) -> None:
+        closer = getattr(self._inner, "close", None)
+        if callable(closer):
+            await closer()
+
+    def snapshot(self) -> dict[str, Any]:
+        """The meter's current counts; unreported token fields are ``None``."""
+        return {
+            "calls": self.calls,
+            "attempts": self.attempts,
+            "prompt_tokens": (
+                self._tokens["prompt_tokens"] if self._reported["prompt_tokens"] else None
+            ),
+            "completion_tokens": (
+                self._tokens["completion_tokens"] if self._reported["completion_tokens"] else None
+            ),
+            "total_tokens": (
+                self._tokens["total_tokens"] if self._reported["total_tokens"] else None
+            ),
+            "tokens_reported": any(self._reported.values()),
+        }
+
+
+def _usage_block(meters: Sequence[_UsageMeter], *, wall_s: float) -> dict[str, Any]:
+    """Merge the S1/S2 usage meters into the summary's ``usage`` block (D70 V5)."""
+    snapshots = [meter.snapshot() for meter in meters]
+
+    def token_total(field: str) -> int | None:
+        values = [s[field] for s in snapshots if s[field] is not None]
+        return sum(values) if values else None
+
+    return {
+        "calls": sum(int(s["calls"]) for s in snapshots),
+        "attempts": sum(int(s["attempts"]) for s in snapshots),
+        "prompt_tokens": token_total("prompt_tokens"),
+        "completion_tokens": token_total("completion_tokens"),
+        "total_tokens": token_total("total_tokens"),
+        "tokens_reported": any(bool(s["tokens_reported"]) for s in snapshots),
+        "wall_s": round(float(wall_s), 2),
+    }
+
+
+def _summary_shaping(
+    *,
+    reports: Sequence[Any],
+    ticks_requested: int,
+    metrics: Mapping[str, Any],
+    meters: Sequence[_UsageMeter],
+    wall_s: float,
+) -> dict[str, Any]:
+    """D70 V5 additive summary fields: usage, incomplete flag and the degraded-rate block.
+
+    A pure function over the recorded reports, the metrics block and the usage meters (no Neo4j,
+    no clock), so the additive shape is unit-testable without a live database. ``incomplete`` is
+    derived from the actual report count against the requested tick count.
+    """
+    ticks_completed = len(reports)
+    incomplete = ticks_completed < ticks_requested
+    degraded = int(metrics.get("degraded", 0) or 0)
+    turns = int(metrics.get("turns", 0) or 0)
+    reported_conflict_retry = sum(
+        int(getattr(turn, "conflict_retry", 0) or 0)
+        for report in reports
+        for turn in report.agents
+        if turn.action_type != "ROUTINE"
+    )
+    conflict_retry = (
+        int(metrics["conflict_retry"]) if "conflict_retry" in metrics else reported_conflict_retry
+    )
+    return {
+        "usage": _usage_block(meters, wall_s=wall_s),
+        "incomplete": incomplete,
+        "incomplete_reason": (
+            f"ticks_completed {ticks_completed} < ticks_requested {ticks_requested}"
+            if incomplete
+            else None
+        ),
+        "degraded": degraded,
+        "turns": turns,
+        "degraded_rate": round(degraded / max(1, turns), 4),
+        "degraded_reasons": dict(sorted((metrics.get("degraded_reasons") or {}).items())),
+        "conflict_retry": conflict_retry,
+    }
+
+
+def _summary_result(
+    *,
+    args: argparse.Namespace,
+    settings: Any,
+    caps: Any,
+    s2_caps: Any,
+    model_resolved: dict[str, str] | None,
+    s2_resolved: dict[str, str] | None,
+    s2_committed: list[dict[str, Any]],
+    synthesizer: Any,
+    reports: Sequence[Any],
+    dialogue: list[dict[str, Any]],
+    capture: bool,
+    capture_prompts: bool,
+    excerpt_chars: int,
+    reset_verified: bool,
+    wall: float,
+    database: str,
+    trace_path: Path,
+    metrics: Mapping[str, Any],
+    meters: Sequence[_UsageMeter],
+    commit: str,
+    dirty: bool,
+    command: str,
+    timestamp: str,
+) -> dict[str, Any]:
+    """Build one arm's ``summary.json`` object (pure; no Neo4j, no clock).
+
+    Existing keys keep their names and meaning; D70 adds only the V5 additive fields
+    (``usage``, ``incomplete``/``incomplete_reason``, ``degraded``/``turns``/``degraded_rate``/
+    ``degraded_reasons``/``conflict_retry``) and V4's per-arm ``database``.
+    """
+    extras = _summary_shaping(
+        reports=reports,
+        ticks_requested=args.ticks,
+        metrics=metrics,
+        meters=meters,
+        wall_s=wall,
+    )
+    return {
+        "arm": args.arm,
+        "commit": commit,
+        "dirty": dirty,
+        "command": command,
+        "timestamp": timestamp,
+        "ticks_requested": args.ticks,
+        "ticks_completed": len(reports),
+        "seed": args.seed,
+        "agents": list(AGENTS),
+        "scenario": "demo-42",
+        "database": database,
+        "provider": "deepseek" if "deepseek" in settings.llm_base_url else "openai_compatible",
+        "endpoint": settings.llm_base_url,
+        "model": caps.model,
+        "model_resolved": model_resolved,
+        "capabilities": {
+            "json_schema": caps.supports_json_schema,
+            "json_object": caps.supports_json_object,
+            "grammar": caps.supports_grammar,
+        },
+        "s2": {
+            "enabled": bool(args.s2),
+            "endpoint": settings.llm_system2_base_url,
+            "model": s2_caps.model if s2_caps is not None else None,
+            "model_resolved": s2_resolved,
+            "committed": s2_committed,
+            "rejected": list(getattr(synthesizer, "rejected", []))
+            if synthesizer is not None
+            else [],
+            "rejection_reasons": dict(getattr(synthesizer, "rejection_reasons", {}))
+            if synthesizer is not None
+            else {},
+            "last_rejection": (
+                synthesizer.last_rejection.model_dump(mode="json")
+                if synthesizer is not None and synthesizer.last_rejection is not None
+                else None
+            ),
+        },
+        "capture_rejections": capture,
+        # D25-T4: the flag only. No prompt text ever reaches summary.json.
+        "capture_prompts": capture_prompts,
+        "prompt_sidecar": PROMPT_SIDECAR if capture_prompts else None,
+        "rejection_excerpt_chars": excerpt_chars,
+        "max_context_tokens": args.context_tokens,
+        # D16-T2.2: the full run configuration, so two arms cannot differ silently.
+        "max_decision_tokens": MAX_DECISION_TOKENS,
+        "retries": settings.llm_max_retries,
+        "ttft_deadline_ms": args.ttft_deadline_ms,
+        "timeout_ms": settings.llm_timeout_ms,
+        "reset_verified": reset_verified,
+        "wall_s": round(wall, 2),
+        "pause_s": args.pause,
+        "metrics": metrics,
+        "dialogue": dialogue,
+        "trace": str(trace_path),
+        **extras,
+    }
+
+
+async def _run(args: argparse.Namespace, database: str | None = None) -> int:
     settings = get_settings()
+    # D70 V4: single-arm mode uses the base database unchanged; matrix mode passes the per-arm
+    # database explicitly, so this never mutates the global environment.
+    database = database or getattr(args, "database", None) or settings.neo4j_database
     # A remote provider needs a realistic first-token budget; the local reference default (1 500 ms)
     # would abort every call at 2-8 s TTFT. Recorded in the summary.
     run_settings = settings.model_copy(update={"ttft_budget_ms": args.ttft_deadline_ms})
@@ -208,24 +489,33 @@ async def _run(args: argparse.Namespace) -> int:
         if capture_prompts
         else None
     )
-    s1_model = prompt_capture.wrap(model, role="s1") if prompt_capture is not None else model
-    s2_inference = (
-        (prompt_capture.wrap(s2_model, role="s2") if prompt_capture is not None else s2_model)
+    # D70 V5: meter the real client *after* probe/resolve, so provenance still describes the
+    # unwrapped provider client. One meter per role, merged into the summary's usage block.
+    s1_meter = _UsageMeter(
+        prompt_capture.wrap(model, role="s1") if prompt_capture is not None else model
+    )
+    s2_meter = (
+        _UsageMeter(
+            prompt_capture.wrap(s2_model, role="s2") if prompt_capture is not None else s2_model
+        )
         if s2_model is not None
         else None
     )
+    s1_model = s1_meter
+    s2_inference = s2_meter
+    meters = [meter for meter in (s1_meter, s2_meter) if meter is not None]
 
     driver = create_async_driver(
         settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password)
     )
     try:
-        await reset_world(driver, database=settings.neo4j_database)
-        await MigrationRunner(driver, database=settings.neo4j_database).apply()
+        await reset_world(driver, database=database)
+        await MigrationRunner(driver, database=database).apply()
         fixture = WorldFixture.model_validate(json.loads(WORLD.read_text(encoding="utf-8")))
-        await load_fixture(driver, fixture, database=settings.neo4j_database)
+        await load_fixture(driver, fixture, database=database)
 
-        repo = GraphRepository(driver, database=settings.neo4j_database)
-        writer = Writer(driver, database=settings.neo4j_database)
+        repo = GraphRepository(driver, database=database)
+        writer = Writer(driver, database=database)
         state = await repo.world_state()
         reset_verified = state["tick"] == 0 and state["graph_version"] == 0
 
@@ -318,10 +608,29 @@ async def _run(args: argparse.Namespace) -> int:
         for p in (synthesizer.committed if synthesizer is not None else [])
     ]
 
-    result: dict[str, Any] = {
-        "arm": args.arm,
-        "commit": _git("rev-parse", "HEAD"),
-        "dirty": bool(
+    metrics = _summary_metrics(reports)
+    result = _summary_result(
+        args=args,
+        settings=settings,
+        caps=caps,
+        s2_caps=s2_caps,
+        model_resolved=model_resolved,
+        s2_resolved=s2_resolved,
+        s2_committed=s2_committed,
+        synthesizer=synthesizer,
+        reports=reports,
+        dialogue=dialogue,
+        capture=capture,
+        capture_prompts=capture_prompts,
+        excerpt_chars=excerpt_chars,
+        reset_verified=reset_verified,
+        wall=wall,
+        database=database,
+        trace_path=trace_path,
+        metrics=metrics,
+        meters=meters,
+        commit=_git("rev-parse", "HEAD"),
+        dirty=bool(
             _git(
                 "status",
                 "--porcelain",
@@ -332,62 +641,360 @@ async def _run(args: argparse.Namespace) -> int:
                 ":(exclude).runtime",
             )
         ),
-        "command": "uv run python "
-        + " ".join(["benchmarks/harness/ab_external.py", *sys.argv[1:]]),
-        "timestamp": datetime.now(UTC).isoformat(),
-        "ticks_requested": args.ticks,
-        "ticks_completed": len(reports),
-        "seed": args.seed,
-        "agents": list(AGENTS),
-        "scenario": "demo-42",
-        "provider": "deepseek" if "deepseek" in settings.llm_base_url else "openai_compatible",
-        "endpoint": settings.llm_base_url,
-        "model": caps.model,
-        "model_resolved": model_resolved,
-        "capabilities": {
-            "json_schema": caps.supports_json_schema,
-            "json_object": caps.supports_json_object,
-            "grammar": caps.supports_grammar,
-        },
-        "s2": {
-            "enabled": bool(args.s2),
-            "endpoint": settings.llm_system2_base_url,
-            "model": s2_caps.model if s2_caps is not None else None,
-            "model_resolved": s2_resolved,
-            "committed": s2_committed,
-            "rejected": list(getattr(synthesizer, "rejected", []))
-            if synthesizer is not None
-            else [],
-            "rejection_reasons": dict(getattr(synthesizer, "rejection_reasons", {}))
-            if synthesizer is not None
-            else {},
-            "last_rejection": (
-                synthesizer.last_rejection.model_dump(mode="json")
-                if synthesizer is not None and synthesizer.last_rejection is not None
-                else None
-            ),
-        },
-        "capture_rejections": capture,
-        # D25-T4: the flag only. No prompt text ever reaches summary.json.
-        "capture_prompts": capture_prompts,
-        "prompt_sidecar": PROMPT_SIDECAR if capture_prompts else None,
-        "rejection_excerpt_chars": excerpt_chars,
-        "max_context_tokens": args.context_tokens,
-        # D16-T2.2: the full run configuration, so two arms cannot differ silently.
-        "max_decision_tokens": MAX_DECISION_TOKENS,
-        "retries": settings.llm_max_retries,
-        "ttft_deadline_ms": args.ttft_deadline_ms,
-        "timeout_ms": settings.llm_timeout_ms,
-        "reset_verified": reset_verified,
-        "wall_s": round(wall, 2),
-        "pause_s": args.pause,
-        "metrics": _summary_metrics(reports),
-        "dialogue": dialogue,
-        "trace": str(trace_path),
-    }
+        command="uv run python " + " ".join(["benchmarks/harness/ab_external.py", *sys.argv[1:]]),
+        timestamp=datetime.now(UTC).isoformat(),
+    )
     (out / "summary.json").write_text(json.dumps(result, indent=1, ensure_ascii=False), "utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "dialogue"}, indent=1), flush=True)
     return 0
+
+
+# --- D70 V4: matrix specs, bounded workers and transient backoff ------------------------------
+
+_WORKERS_MIN = 1
+_WORKERS_MAX = 4
+_RETRYABLE_HTTP_RE = re.compile(r"retryable HTTP (?:429|5)")
+_MAX_REASON_CHARS = 300
+_MATRIX_SPEC_KEYS = frozenset({"arm", "out", "s2", "seed", "ticks", "context_tokens", "database"})
+
+
+def _validate_workers(workers: int) -> int:
+    """Bound ``--workers`` to 1..4 (D70 V4); anything else is a clear error."""
+    if not _WORKERS_MIN <= workers <= _WORKERS_MAX:
+        raise ValueError(
+            f"--workers must be between {_WORKERS_MIN} and {_WORKERS_MAX} (got {workers})"
+        )
+    return workers
+
+
+def _is_retryable_status(value: Any) -> bool:
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and (value == 429 or 500 <= value <= 599)
+    )
+
+
+def _is_transient_error(exc: BaseException) -> bool:
+    """True iff the exception chain names a retryable HTTP 429 or 5xx (D70 V4).
+
+    Walks the whole chain (``__cause__``, ``__context__`` and ``InferenceClientError.cause``): a
+    message naming ``retryable HTTP 429`` or any ``retryable HTTP 5xx``, or an integer status
+    attribute (``status``/``status_code``/``http_status``/``code``, or ``response.status_code``)
+    equal to 429 or in 500..599.
+    """
+    stack: list[BaseException] = [exc]
+    seen: set[int] = set()
+    while stack:
+        current = stack.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if _RETRYABLE_HTTP_RE.search(str(current)):
+            return True
+        for attr in ("status", "status_code", "http_status", "code"):
+            if _is_retryable_status(getattr(current, attr, None)):
+                return True
+        response = getattr(current, "response", None)
+        if _is_retryable_status(getattr(response, "status_code", None)):
+            return True
+        for candidate in (
+            getattr(current, "cause", None),
+            getattr(current, "__cause__", None),
+            getattr(current, "__context__", None),
+        ):
+            if isinstance(candidate, BaseException):
+                stack.append(candidate)
+    return False
+
+
+async def _retry_transient(
+    fn: Callable[[], Any],
+    *,
+    attempts: int = 3,
+    base_delay_s: float = 0.5,
+    max_delay_s: float = 8.0,
+    sleep: Callable[[float], Any] = asyncio.sleep,
+) -> Any:
+    """Retry an operation only when its exception chain names a 429/5xx (D70 V4).
+
+    ``attempts`` is the total number of tries (default 3). A non-retryable error re-raises
+    immediately without sleeping; delays are deterministic exponential ``base * 2**i`` capped at
+    ``max_delay_s``. ``fn`` may be async (or return an awaitable) and ``sleep`` is injectable so
+    tests can record the delays without waiting.
+    """
+    if attempts < 1:
+        raise ValueError("attempts must be >= 1")
+    for index in range(attempts):
+        try:
+            result = fn()
+            if inspect.isawaitable(result):
+                result = await result
+            return result
+        except Exception as exc:
+            if index >= attempts - 1 or not _is_transient_error(exc):
+                raise
+            delay = min(max_delay_s, base_delay_s * (2**index))
+            waited = sleep(delay)
+            if inspect.isawaitable(waited):
+                await waited
+    raise AssertionError(
+        "unreachable: _retry_transient loop must return or raise"
+    )  # pragma: no cover
+
+
+def _validate_matrix_specs(loaded: Any) -> list[dict[str, Any]]:
+    """Validate a matrix arm-spec list and return normalised specs (D70 V4)."""
+    if not isinstance(loaded, list) or not loaded:
+        raise ValueError("--matrix must contain a non-empty JSON list of arm specs")
+    specs: list[dict[str, Any]] = []
+    arms: set[str] = set()
+    for position, raw in enumerate(loaded):
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"--matrix spec #{position} must be a JSON object")
+        unknown = set(raw) - _MATRIX_SPEC_KEYS
+        if unknown:
+            raise ValueError(f"--matrix spec #{position} has unknown keys: {sorted(unknown)}")
+        arm = raw.get("arm")
+        if not isinstance(arm, str) or not arm.strip():
+            raise ValueError(f"--matrix spec #{position} requires a non-empty string 'arm'")
+        out = raw.get("out")
+        if not isinstance(out, str) or not out.strip():
+            raise ValueError(f"--matrix spec #{position} requires a non-empty string 'out'")
+        if arm in arms:
+            raise ValueError(f"--matrix has a duplicate arm name: {arm!r}")
+        arms.add(arm)
+        spec: dict[str, Any] = {"arm": arm, "out": out}
+        if "s2" in raw:
+            if not isinstance(raw["s2"], bool):
+                raise ValueError(f"--matrix spec {arm!r}: 's2' must be a bool")
+            spec["s2"] = raw["s2"]
+        for key in ("seed", "ticks", "context_tokens"):
+            if key in raw:
+                value = raw[key]
+                if not isinstance(value, int) or isinstance(value, bool):
+                    raise ValueError(f"--matrix spec {arm!r}: {key!r} must be an int")
+                spec[key] = value
+        if "database" in raw and raw["database"] is not None:
+            database = raw["database"]
+            if not isinstance(database, str) or not database.strip():
+                raise ValueError(f"--matrix spec {arm!r}: 'database' must be a non-empty string")
+            spec["database"] = database
+        specs.append(spec)
+    return specs
+
+
+def _load_matrix(path: Path) -> list[dict[str, Any]]:
+    """Read and validate the ``--matrix`` JSON arm-spec list (D70 V4)."""
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"cannot read --matrix file {path}: {exc}") from exc
+    except ValueError as exc:
+        raise ValueError(f"--matrix file {path} is not valid JSON: {exc}") from exc
+    return _validate_matrix_specs(loaded)
+
+
+def _matrix_entries(
+    specs: Sequence[Mapping[str, Any]],
+    base_args: argparse.Namespace,
+    *,
+    base_database: str,
+) -> list[tuple[argparse.Namespace, str]]:
+    """Merge each spec over the CLI defaults and assign its unique per-arm database."""
+    entries: list[tuple[argparse.Namespace, str]] = []
+    seen: dict[str, str] = {}
+    for spec in specs:
+        namespace = argparse.Namespace(**vars(base_args))
+        namespace.arm = str(spec["arm"])
+        namespace.out = str(spec["out"])
+        for key in ("s2", "seed", "ticks", "context_tokens"):
+            if key in spec:
+                setattr(namespace, key, spec[key])
+        explicit = spec.get("database")
+        database = (
+            str(explicit) if explicit else arm_database(base_database, namespace.arm, matrix=True)
+        )
+        namespace.database = database
+        if database in seen and seen[database] != namespace.arm:
+            raise ValueError(
+                f"matrix arms {seen[database]!r} and {namespace.arm!r} both map to database "
+                f"{database!r}; give one an explicit 'database'"
+            )
+        seen[database] = namespace.arm
+        entries.append((namespace, database))
+    return entries
+
+
+def _bounded_reason(exc: BaseException) -> str:
+    """``<ErrorClass>: <bounded, redacted message>`` for a failed matrix arm."""
+    message = " ".join(redact(str(exc)).split())
+    reason = f"{type(exc).__name__}: {message}" if message else type(exc).__name__
+    return reason[:_MAX_REASON_CHARS]
+
+
+async def _execute_arm(
+    namespace: argparse.Namespace,
+    database: str,
+    *,
+    matrix_out: Path,
+    runner: Callable[[argparse.Namespace, str], Awaitable[Any]],
+    retry_attempts: int,
+    retry_base_delay_s: float,
+    max_delay_s: float,
+    sleep: Callable[[float], Any],
+) -> dict[str, Any]:
+    """Run one matrix arm and return its deterministic record (never raises an arm error)."""
+    arm = str(namespace.arm)
+    out_str = str(namespace.out)
+    summary_path = Path(out_str) / "summary.json"
+    try:
+        await _retry_transient(
+            lambda: runner(namespace, database),
+            attempts=retry_attempts,
+            base_delay_s=retry_base_delay_s,
+            max_delay_s=max_delay_s,
+            sleep=sleep,
+        )
+        summary_ref: str | None = None
+        incomplete = False
+        incomplete_reason: str | None = None
+        if summary_path.exists():
+            block = json.loads(summary_path.read_text(encoding="utf-8"))
+            if not isinstance(block, dict):
+                raise ValueError("summary.json is not a JSON object")
+            relative = os.path.relpath(summary_path.resolve(), matrix_out.resolve())
+            summary_ref = Path(relative).as_posix()
+            requested = int(block.get("ticks_requested", getattr(namespace, "ticks", 0)) or 0)
+            completed = int(block.get("ticks_completed", requested) or 0)
+            if block.get("incomplete") is True or completed < requested:
+                incomplete = True
+                fallback_reason = (
+                    f"ticks_completed {completed} < ticks_requested {requested}"
+                    if completed < requested
+                    else "run marked incomplete without a reason"
+                )
+                incomplete_reason = block.get("incomplete_reason") or fallback_reason
+        return {
+            "arm": arm,
+            "out": out_str,
+            "status": "completed",
+            "reason": None,
+            "database": database,
+            "incomplete": incomplete,
+            "incomplete_reason": incomplete_reason,
+            "summary": summary_ref,
+        }
+    except (Exception, SystemExit) as exc:
+        reason = _bounded_reason(exc)
+        return {
+            "arm": arm,
+            "out": out_str,
+            "status": "failed",
+            "reason": reason,
+            "database": database,
+            "incomplete": True,
+            "incomplete_reason": reason,
+            "summary": None,
+        }
+
+
+async def run_matrix(
+    arm_specs: Sequence[Mapping[str, Any]],
+    base_args: argparse.Namespace,
+    *,
+    workers: int = 1,
+    run_one: Callable[[argparse.Namespace, str], Awaitable[Any]] | None = None,
+    base_database: str | None = None,
+    matrix_out: Path | str | None = None,
+    retry_attempts: int = 3,
+    retry_base_delay_s: float = 0.5,
+    max_delay_s: float = 8.0,
+    sleep: Callable[[float], Any] = asyncio.sleep,
+) -> dict[str, Any]:
+    """Run a matrix of arms with at most ``workers`` in flight and write matrix-summary.json.
+
+    ``run_one`` is injectable for tests (signature ``run_one(namespace, database)``); the real
+    default is ``_run`` with the transient backoff wired around each arm. ``workers == 1`` runs
+    the arms strictly serially; for 2..4 a semaphore bounds concurrency. Records are sorted by arm
+    name and contain no timestamps, so completion order cannot affect the written artefact.
+    """
+    _validate_workers(workers)
+    specs = _validate_matrix_specs(list(arm_specs))
+    resolved_base = (
+        base_database or getattr(base_args, "database", None) or get_settings().neo4j_database
+    )
+    entries = _matrix_entries(specs, base_args, base_database=str(resolved_base))
+    output_dir = Path(matrix_out) if matrix_out is not None else Path(str(entries[0][0].out)).parent
+    runner = run_one if run_one is not None else _run
+
+    async def one(namespace: argparse.Namespace, database: str) -> dict[str, Any]:
+        return await _execute_arm(
+            namespace,
+            database,
+            matrix_out=output_dir,
+            runner=runner,
+            retry_attempts=retry_attempts,
+            retry_base_delay_s=retry_base_delay_s,
+            max_delay_s=max_delay_s,
+            sleep=sleep,
+        )
+
+    if workers == 1:
+        records: list[dict[str, Any]] = []
+        for namespace, database in entries:
+            records.append(await one(namespace, database))
+    else:
+        semaphore = asyncio.Semaphore(workers)
+
+        async def bounded(namespace: argparse.Namespace, database: str) -> dict[str, Any]:
+            async with semaphore:
+                return await one(namespace, database)
+
+        records = list(await asyncio.gather(*(bounded(ns, db) for ns, db in entries)))
+
+    records.sort(key=lambda record: str(record["arm"]))
+    summary: dict[str, Any] = {
+        "arms": records,
+        "workers": workers,
+        "completed": sum(1 for record in records if record["status"] == "completed"),
+        "failed": sum(1 for record in records if record["status"] == "failed"),
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "matrix-summary.json").write_text(
+        json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
+    return summary
+
+
+def _matrix_block(matrix_summary: Mapping[str, Any]) -> dict[str, Any]:
+    """The deterministic, arm-sorted ``matrix`` block added by ``--assemble`` (D70 V4)."""
+    raw_arms = matrix_summary.get("arms")
+    raw_list = raw_arms if isinstance(raw_arms, list) else []
+    arms: list[dict[str, Any]] = []
+    for raw in raw_list:
+        if not isinstance(raw, Mapping):
+            continue
+        arms.append(
+            {
+                "arm": raw.get("arm"),
+                "out": raw.get("out"),
+                "status": raw.get("status"),
+                "reason": raw.get("reason"),
+                "database": raw.get("database"),
+                "incomplete": bool(raw.get("incomplete", False)),
+                "incomplete_reason": raw.get("incomplete_reason"),
+                "summary": raw.get("summary"),
+            }
+        )
+    arms.sort(key=lambda arm: str(arm.get("arm") or ""))
+    # `workers` stays in matrix-summary.json only: the assembled block is a pure function of the
+    # arm records, so a serial and a parallel run of the same arms assemble byte-identically.
+    return {
+        "arms": arms,
+        "completed": sum(1 for arm in arms if arm["status"] == "completed"),
+        "failed": sum(1 for arm in arms if arm["status"] == "failed"),
+    }
 
 
 def _restamp_trace(path: Path) -> int:
@@ -1193,10 +1800,32 @@ def _assemble(base: Path) -> dict[str, Any]:
             "action": "measured and reported in D16; not fixed (see TASKS D16 out-of-scope)",
         },
     }
+    # D70 V4: a matrix summary, when present, adds a deterministic arm-sorted block; when it is
+    # absent the assembled output keeps exactly its pre-D70 keys.
+    matrix_summary = _read_json(base / "matrix-summary.json")
+    if matrix_summary is not None:
+        summary["matrix"] = _matrix_block(matrix_summary)
     (base / "ab-summary.json").write_text(
         json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8"
     )
     return summary
+
+
+async def _run_matrix_cli(args: argparse.Namespace) -> int:
+    """CLI entry for ``--matrix``: load specs, run the bounded matrix, print the summary."""
+    settings = get_settings()
+    specs = _load_matrix(Path(args.matrix))
+    base_database = args.database or settings.neo4j_database
+    matrix_out = Path(args.matrix_out) if args.matrix_out else Path(specs[0]["out"]).parent
+    summary = await run_matrix(
+        specs,
+        args,
+        workers=args.workers,
+        base_database=base_database,
+        matrix_out=matrix_out,
+    )
+    print(json.dumps(summary, indent=1, ensure_ascii=False), flush=True)
+    return 0 if summary["failed"] == 0 else 1
 
 
 def main() -> None:
@@ -1214,6 +1843,30 @@ def main() -> None:
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", default=f"benchmarks/results/external/{ARM_B_D21_DIR}")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Max concurrent arms in --matrix mode (1..4; default 1 = strictly serial).",
+    )
+    parser.add_argument(
+        "--database",
+        default=None,
+        help="Base Neo4j database (default: settings.neo4j_database). Single-arm: used as-is; "
+        "matrix: prefix for each arm's derived database name.",
+    )
+    parser.add_argument(
+        "--matrix",
+        default="",
+        help="Run a JSON list of arm specs (each requires 'arm' and 'out'; optional s2, seed, "
+        "ticks, context_tokens, database), merged over the CLI defaults per arm.",
+    )
+    parser.add_argument(
+        "--matrix-out",
+        default="",
+        help="Directory for the deterministic matrix-summary.json (default: the parent directory "
+        "of the first arm's 'out').",
+    )
     parser.add_argument("--pause", type=float, default=1.5, help="Seconds between ticks.")
     parser.add_argument(
         "--ttft-deadline-ms",
@@ -1240,6 +1893,10 @@ def main() -> None:
     )
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
+    try:
+        _validate_workers(args.workers)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.restamp:
         changed = _restamp_trace(Path(args.restamp))
         print(f"restamped {changed} records in {args.restamp}")
@@ -1247,6 +1904,12 @@ def main() -> None:
     if args.assemble:
         _assemble(Path(args.assemble))
         return
+    if args.matrix:
+        try:
+            code = asyncio.run(_run_matrix_cli(args))
+        except ValueError as exc:
+            parser.error(str(exc))
+        raise SystemExit(code)
     raise SystemExit(asyncio.run(_run(args)))
 
 

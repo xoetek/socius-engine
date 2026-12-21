@@ -176,6 +176,9 @@ class AgentTurnReport(BaseModel):
     transport_cause: str | None = Field(None, max_length=400)
     # D16-T4: provider stop reason of the last accepted/failed attempt (``stop`` / ``length``).
     finish_reason: str | None = Field(None, max_length=40)
+    # D70 R-a: number of in-turn regenerations after a REGENERATE-class commit conflict (0 or 1).
+    # Diagnostic, digest-excluded like the other rejection telemetry.
+    conflict_retry: int = Field(0, ge=0)
 
 
 class ActivationPlan(BaseModel):
@@ -367,6 +370,8 @@ class TickReport(BaseModel):
                         "dropped_proposal_reasons",
                         "transport_cause",
                         "finish_reason",
+                        # D70 R-a: the conflict-retry counter is observability, not replay state.
+                        "conflict_retry",
                     }
                 },
                 # D34-T3 (option c): S2 runs asynchronously, so its cumulative counters are
