@@ -5,7 +5,12 @@ Status: READY_FOR_AUDIT
 # D48-R1 — typed world effects (DROP/USE/PAY_GOLD, placement, delivery guard, fixture)
 
 Implementer handoff for D48 in worktree `.worktrees/d48-typed-world-effects`, branch
-`feature/d48-typed-world-effects`, contract merged from `main` (`6aac9c0`; branch contains `main`).
+`feature/d48-typed-world-effects`. Contract `main` was merged at `00975a7` (through `6aac9c0`,
+including the E11 amendment `c0c94c2`). During the provider runs `main` advanced twice with
+**docs-only BACKLOG commits** (`28bfe73`, `b0048af`); a local `git merge main` in this role fails
+with `EPERM unable to unlink old 'docs/engineering/BACKLOG.md'` because the role sandbox denies
+writing architect-owned files outside `ImplementerWrite`. There is no code conflict; the conductor
+`main_sync` (or architect) must merge current `main` before audit.
 Treatment implementation commit: `e43bca08d4148883cbd399ba2db79907a0c8d8e7` (on top of the initial
 D48 implementation `0d0af67`; adds the E11 missing-verb refusal). Evidence + mock re-stamp +
 provider summaries are committed in the final evidence commit.
@@ -304,4 +309,8 @@ $ NEO4J_DATABASE=neo4j UV_CACHE_DIR="$PWD/.venv/.cache/uv" uv run python \
 
 ## Open questions
 
-None.
+None in the gate scope. Environment note: current `main` (`b0048af`) contains two docs-only
+`BACKLOG.md` commits made after the D48 branch merged `main`; the role sandbox blocks the implementer
+from writing `docs/engineering/BACKLOG.md`, so `git merge main` cannot complete inside this role.
+Conductor `main_sync` / architect should merge current `main` into this clean branch before the
+auditor runs (no source, test, fixture, benchmark or contract conflict).
