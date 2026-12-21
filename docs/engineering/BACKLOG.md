@@ -448,13 +448,13 @@ across the whole package, on complexity/coverage regressions; the release/change
 only after D54/D55/D62.
 
 
-### Provider-run efficiency track (external review 2026-12-21, architect + surveyor triaged) — folded into D50 riders / D56 / D61
+### Provider-run efficiency track (external review 2026-12-21, architect + surveyor triaged) — gate D70 + D50/D56/D61 riders
 
 **Provenance.** The external agent replaced `POST_ROADMAP_QUEUE.md` again (untracked) with a
 **V1–V6 provider-run-efficiency** proposal for the three authorized roadmaps. The architect verified
 the claims and dispatched the read-only `src-surveyor` for an independent rating. **PARKED — nothing
-authorized.** Verdict: adopt three (V1 corrected, V3, V5), split one (V6), defer/reduce two (V2, V4);
-no new gate ID. **Nothing is added to D49 mid-gate** (the rider rule: a rider is named before a gate
+authorized.** Verdict: adopt V1 corrected, V3, V4 scoped, V5, V6 (split); defer/reduce V2 — and, by the
+owner decision below, promote them as **gate D70** (superseding the earlier "fold into D50" plan). **Nothing is added to D49 mid-gate** (the rider rule: a rider is named before a gate
 opens; D49's E11-style amendment was a correctness fix, not an evidence-policy change).
 
 **Owner decision 2026-12-21 (speed-up): the provider-run efficiency work is promoted as its own
@@ -486,16 +486,20 @@ worker tests (parallel mock run equals serial assembly; backoff; incomplete arm 
 `TickReport` field added (the digest partition is untouched).
 
 **Where each item lands (rider rule: named in the contract before the gate opens):**
-- **D50 riders (D50 opens right after cleanup-D49):** **V1 corrected** — a standalone prompt-diff
-  classifier tool (`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON
-  schema, **S2 prompt + `System2Proposal` schema**, repair texts, fixture hash, context budget,
-  tick/mode, deterministic mock-run contexts) emitting manifests; a pair is mandatory iff a hash
-  changed; **V4 scoped** — bounded matrix workers (2–4) with separate Neo4j databases, 429/5xx
-  backoff, deterministic sorted assembly, failed arms recorded not dropped; **V5** — declared
-  measurement budget (arms, seeds 3–5 per D17, ticks, agents, concurrency, retry budget, stop rule;
-  incomplete arm recorded with reason); **V6** — eligibility rule text (pair mandatory if a manifest
-  hash moved, or the feature has no prior recorded activation, or it is a measurement gate, or digest/
-  dispatch semantics changed; otherwise mock re-stamp with the manifest pair as justification).
+- **D70 (next gate after cleanup-D49):** **V1 corrected** — a standalone prompt-diff classifier
+  tool (`system_prompt_sha256`, capability-conditional `_structured_hint`, action JSON schema, **S2
+  prompt + `System2Proposal` schema**, repair texts, fixture hash, context budget, tick/mode,
+  deterministic mock-run contexts) emitting manifests + eligibility helper; **V4 scoped** — bounded
+  matrix workers (2–4) with separate Neo4j databases, 429/5xx backoff, deterministic sorted assembly,
+  failed/incomplete arms recorded not dropped; **V6** — eligibility rule text (pair mandatory if a
+  manifest hash moved, or the feature has no prior recorded activation, or it is a measurement gate,
+  or digest/dispatch semantics changed; otherwise mock re-stamp with the manifest pair as
+  justification); **V3** — `WORKFLOW.md` procedure. D70 builds the tooling; D50/D56 declare the V5
+  numbers.
+- **D50 (after cleanup-D70):** consumes D70's V1 classifier and V4 matrix workers; declares its
+  **V5** measurement budget in the contract (arms, seeds 3–5 per D17, ticks, agents, concurrency,
+  retry budget, stop rule; incomplete arm recorded with reason) and reports per-feature activation
+  counts under V6.
 - **D56 rider:** **V2 optionally, reduced** — arm reuse by content identity, only if the scale
   matrix needs it; key = **resolved model name** (`model_resolved.name`; `.id` is the alias) +
   source-tree hash + fixture hash + prompt manifest + seed/ticks + harness blob hash (`dirty`
