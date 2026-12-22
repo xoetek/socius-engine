@@ -12369,3 +12369,46 @@ $ make audit
 deleted; `.worktrees/chore-d73` (branch `chore/d73`) created; **cleanup-D73 opened**.
 
 ---
+
+---
+
+
+---
+
+## cleanup-D73 acceptance and merge record (architect, cleanup Round 137 after Round 136 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 137 (`Gate: cleanup-D73`), audited commit
+`85083b6d5a7b5e3edbda07a605225b4d58b12da5`, branch tip
+`9225a3edb202a2aa3d46110a7b01a348bae478b4` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral.
+
+**Round-136 PARTIAL and remediation.** The cleanup diff was safe (four files: `TECH_DEBT.md`,
+`CLEANUP_ANSWERS.md`, an additive TD-157 repair-hint test, the prior audit report), but two new
+register rows (TD-155, TD-156) cited `main`'s pre-insertion line numbers. Remediation `c230139`
+refreshed the refs (`:393-401`, `:343-351`; TD-155 block `:202`), `85083b6` recorded the remediation
+SHA; Round 137 PASS. Docs/tests/register-only, benchmark-neutral (10 new candidates TD-148..TD-157;
+the additive repair-hint test fails if the D73 agent-specific `E_REF_UNKNOWN_AGENT` hint is removed).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzd4v81-e2b7` (`--gate cleanup-D73`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ owner direction
+2026-12-22 run-quality roadmap)**, bound to `chore/d73@9225a3edb202a2aa3d46110a7b01a348bae478b4`;
+`merge-gate.sh --require-human-approval chore/d73` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `7944e64a86af45c2821dfbf32408781005a3d196`
+(`--no-ff` of `chore/d73` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d73^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 9225a3e..7944e64
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `a5a3c36..7944e64`.
+
+**Post-merge.** `.worktrees/chore-d73` removed; branch `chore/d73` deleted; cleanup-D73 merged;
+**D74 opened** (run-quality roadmap #4).
+
+---
