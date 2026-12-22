@@ -240,6 +240,29 @@ or serial with the recorded reason, budget ≤ 2.6 M/arm honest) is committed wi
 block and honest zeros; manifest unchanged (`mock_restamp`); `make audit` 0 fail; the auditor's PASS
 is the only thing that closes D71.
 
+
+### D71 BLOCKED triage (architect, 2026-12-22) — environment-only, choice: sync-main
+
+- **Handoff.** Implementer `Status: BLOCKED` at 21:38Z: `git merge main` in the role sandbox failed
+  on `docs/engineering/BACKLOG.md` and `docs/engineering/TASKS.md` (`Operation not permitted`;
+  `.pi/local-sandbox.json` `filesystem.denyWrite` lists the architect-owned contract files). Cause:
+  the architect committed `18a088c` (docs-only — `D63` restored in the queue order) to `main` while
+  the D71 implementer was running. No conflict, no source change, no implementer edit to those files.
+- **Decision: sync-main** (the implementer offered sync-main / defer / revert). The architect merges
+  `main` (`18a088c` + this triage commit) into `feature/d71-measurement-truth` outside the role
+  sandbox and flips the evidence `Status` `BLOCKED → READY_FOR_AUDIT` with a triage note; **no waiver,
+  no scope change, no defer, no revert**. Commit range: branch `70d7f7d` + the sync merge commit on
+  `feature/d71-measurement-truth`; `main` `18a088c` + this commit.
+- **Missing evidence.** None — instruments, tests, manifest pair, the recorded probe (36/40 ticks per
+  arm; the budget stop is honest `incomplete=true`/`budget_ok=false`), the mock re-stamp and A1–A10
+  are committed by the implementer; the auditor re-runs the post-merge suites/audit.
+- **Void condition.** If the sync merge introduces any non-docs difference or a conflict, or the
+  auditor finds a post-merge tree difference beyond `docs/engineering/{TASKS,BACKLOG}.md` and the
+  evidence file — none expected (`git diff 18a088c..HEAD` docs-only).
+- **Lesson (architect, for the housekeeping note).** Do not advance `main` while a role is in flight:
+  an advance touching the architect-owned contract files cannot be merged by the implementer
+  sandbox. Docs-only follow-ups wait for the merge/housekeeping commit.
+
 ---
 
 ## Gate history index
