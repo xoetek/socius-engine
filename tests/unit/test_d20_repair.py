@@ -451,7 +451,7 @@ async def test_near_duplicate_of_the_agents_own_utterance_is_rejected():
     """The similarity threshold is a pinned constant, not a guess: below it, the line passes."""
     original = "Barris, oddaj dług do ticka pięćdziesiątego, bo inaczej kończymy rozmowę."
     near = "Barris, oddaj dług do ticka pięćdziesiątego, bo inaczej kończymy tę rozmowę."
-    assert DIALOGUE_SIMILARITY_THRESHOLD == 0.85
+    assert DIALOGUE_SIMILARITY_THRESHOLD == 0.65
     model = _ScriptedModel([_speak(original), _speak(near), _speak("Inna zupełnie linia.")])
     runner = _runner(model)
 
@@ -478,12 +478,12 @@ async def test_different_dialogue_passes():
 
 
 async def test_repeat_outside_the_window_passes():
-    """The window is 5 ticks; a repeat after it is a new decision, not a loop."""
+    """The window is 18 ticks (D50/D21-a); a repeat after it is a new decision, not a loop."""
     model = _ScriptedModel([_speak("Barris, oddaj dług."), _speak("Barris, oddaj dług.")])
     runner = _runner(model)
 
     await runner.run("kael", 3)
-    later = await runner.run("kael", 9)
+    later = await runner.run("kael", 22)  # gap 19 > 18, outside the window
 
     assert later.report.rejected_attempts == ()
     assert later.report.attempts == 1
@@ -544,7 +544,7 @@ def test_repeat_rejection_is_recorded_like_any_other_rejection():
     rejection = RejectedAttempt(
         attempt=1,
         error_code=ErrorCode.E_REPEATED_DIALOGUE.value,
-        error_detail="repeated dialogue within 5 ticks: Barris, oddaj dług.",
+        error_detail="repeated dialogue within 18 ticks: Barris, oddaj dług.",
         payload_source="normalised",
     )
     report = AgentTurnReport(

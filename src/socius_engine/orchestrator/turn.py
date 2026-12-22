@@ -63,11 +63,14 @@ MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
 MAX_DECISION_TOKENS = 1600  # JSON modes can return empty/truncated content without a budget
 _TRANSPORT_CAUSE_CHARS = 200  # bounded cause message (redacted before truncation)
 
-# D20-T4: repeat-dialogue policy. The window and the similarity threshold are constants in code, so
-# the policy is deterministic and test-pinned; a near-duplicate of the agent's own last utterance
-# inside the window is a loop, not a decision.
-_REPEAT_WINDOW_TICKS = 5
-DIALOGUE_SIMILARITY_THRESHOLD = 0.85
+# D20-T4 / D50 (D21-a): repeat-dialogue policy. The window and the similarity threshold are
+# constants in code, so the policy is deterministic and test-pinned; a near-duplicate of the
+# agent's own last utterance inside the window is a loop, not a decision. D50 widened the window
+# from 5 to 18 ticks (measured repeat gaps are 12-14 ticks) and lowered the similarity threshold
+# from 0.85 to 0.65 (measured band 0.60-0.70): a restated demand with a new tick number stays
+# below the threshold and passes, a near-verbatim re-send inside the window is blocked.
+_REPEAT_WINDOW_TICKS = 18
+DIALOGUE_SIMILARITY_THRESHOLD = 0.65
 
 # D16-T1: the closed envelope of each concrete action model. Keeping only these keys inside
 # ``action`` is what removes ``tone`` on WAIT / ``target_id`` on WAIT etc. before validation;
@@ -191,6 +194,7 @@ SYSTEM_PROMPT = (
     "z verb GIVE; PAY_GOLD przekazuje złoto współobecnemu agentowi. MOVE_TO jest podróżą: trwa "
     "tyle ticków, ile wynosi czas przejścia, i nie można jej przerwać ani zmienić celu w trakcie; "
     "w drodze nie widzisz nikogo i nie masz tury."
+    " Pole dialogue ogranicz do jednego krótkiego zdania i nie powtarzaj własnej wcześniejszej wypowiedzi."
 )
 
 _REQUIRED_IDENTITY = (
@@ -630,12 +634,15 @@ class TurnRunner:
         return tuple(self._rejections)
 
     def _repeated_dialogue(self, payload: dict[str, Any], agent_id: str, tick: int) -> str | None:
-        """A repeat of the agent's own utterance within 5 ticks is a loop, not a decision (D20-T4).
+        """A repeat of the agent's own utterance within the window is a loop, not a decision.
 
-        Comparison is on the normalised form (casefold, punctuation stripped, whitespace collapsed)
-        so ``"Barris, dość"`` and ``"barris dość!"`` are the same phrase, and a near-duplicate above
-        ``DIALOGUE_SIMILARITY_THRESHOLD`` counts too. The accepted (non-repeated) utterance becomes
-        the reference for the next window; a blocked one leaves the reference untouched.
+        D20-T4 introduced the gate; D50 (D21-a) recalibrated it to an 18-tick window
+        (``_REPEAT_WINDOW_TICKS``) and a 0.65 similarity threshold
+        (``DIALOGUE_SIMILARITY_THRESHOLD``). Comparison is on the normalised form (casefold,
+        punctuation stripped, whitespace collapsed) so ``"Barris, dość"`` and ``"barris dość!"``
+        are the same phrase, and a near-duplicate at or above the threshold counts too. The
+        accepted (non-repeated) utterance becomes the reference for the next window; a blocked
+        one leaves the reference untouched.
         """
         action = payload.get("action")
         if not isinstance(action, dict) or action.get("type") != "SPEAK_TO":

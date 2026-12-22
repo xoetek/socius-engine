@@ -52,7 +52,8 @@ async def test_scripted_inference_varies_its_dialogue_deterministically(agent: s
     assert len({normalise_dialogue(line) for line in lines}) >= 4
 
     # At these ticks each line is the agent's previous accepted utterance and the gate window
-    # (5 ticks) always applies, so every consecutive pair is exactly what the gate compares.
+    # (18 ticks, D50/D21-a) always applies, so every consecutive pair is exactly what the gate
+    # compares.
     for previous, current in pairwise(lines):
         assert normalise_dialogue(previous) != normalise_dialogue(current)
         ratio = SequenceMatcher(

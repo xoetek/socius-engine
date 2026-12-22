@@ -1059,6 +1059,7 @@ async def test_matrix_retry_recovers_from_real_run_mid_run_429(
     monkeypatch.setattr(ab_external, "TurnRunner", _StubTurnRunner)
 
     engine_attempts: list[int] = []
+    engine_planner: list[Any] = []
 
     def tick_report(tick_id: int) -> TickReport:
         now = datetime.now(UTC)
@@ -1078,6 +1079,7 @@ async def test_matrix_retry_recovers_from_real_run_mid_run_429(
     class _FakeTickEngine:
         def __init__(self, **kwargs: Any) -> None:
             self.trace = kwargs["trace"]
+            engine_planner.append(kwargs.get("enable_planner"))
             self.attempt = len(engine_attempts) + 1
             engine_attempts.append(self.attempt)
 
@@ -1096,7 +1098,7 @@ async def test_matrix_retry_recovers_from_real_run_mid_run_429(
 
     arm_dir = tmp_path / "arms" / "b"
     summary = await run_matrix(
-        [{"arm": "B", "out": str(arm_dir), "ticks": 2}],
+        [{"arm": "B", "out": str(arm_dir), "ticks": 2, "planner": False}],
         _base_args(force=False, ticks=2, pause=0.0),
         workers=1,
         base_database="neo4j",
@@ -1108,6 +1110,7 @@ async def test_matrix_retry_recovers_from_real_run_mid_run_429(
     )
 
     assert engine_attempts == [1, 2]
+    assert engine_planner == [False, False]
     assert delays == [0.25]
     assert reset_calls == ["neo4j__b", "neo4j__b"]
     assert summary["completed"] == 1
