@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d51
 Branch: chore/d51
 Branch base: 69bdf27 (D51 merge 15078dc + merge record 69bdf27)
-Cleanup commit: PENDING
+Cleanup commit: b3e7916e650c36a342ff4c777fee8b1c88363d45
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -182,4 +182,4 @@ concurrency suites green against real Neo4j and CI remains verifier.
 
 ## Handoff
 
-CLEANUP READY — PENDING
+CLEANUP READY — commit b3e7916e650c36a342ff4c777fee8b1c88363d45 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
