@@ -12148,3 +12148,224 @@ $ make audit
 archived (housekeeping, this commit); **D73 opened** (run-quality roadmap #3).
 
 ---
+
+---
+
+# D73 (active) — Identity & naming hygiene (run-quality roadmap #3)
+
+**Purpose (owner direction 2026-12-22):** the recorded D56 speech leaked raw keys (`agent_0011`,
+`agenta 0019`) and the engine printed ids/English in narrative summaries (`task SUCCESS`,
+`przybywa do loc_0003`, `Road 2`) while `worldgen` recycled first names. Put **names** where the
+model reads, make the narrative summaries Polish and name-based, and make the roster names unique —
+**the first prompt/fixture gate of the roadmap: it carries a recorded pair.**
+
+**Decisions (architect, 2026-12-22 at promotion):**
+
+- **D73-D1 — names in the context, keys still resolvable.** Every rendered agent reference in the
+  S1/S2 context shows the display name **beside** the key (e.g. `AGENT agent_0011 (Barris z Rynku)`,
+  `ZDARZ … a:agent_0011 (Barris z Rynku) -> …`): the roster/core `AGENT` line (`context_builder.py`
+  ~`:413`), `wspolobecni` (`:494`, needs the key→name map from the location line's `nodes`), `_node_line`
+  (`:535`), `_affordance_lines` (`:606`), `_event_lines` (`:677-694`), the `KRAW` edge line
+  (`:700-729`). **The id stays present and is still the identifier the model must echo in
+  `target_agent_id`** — never a blind handle→name swap (that would raise `E_REF_UNKNOWN_AGENT`); the
+  structured hint/repair keep saying the id is the identifier, and the context says the name is how
+  people are addressed in prose. Place/item/fact/task lines keep their keys (`l:`/`i:`/`t_`) — no
+  scope creep into non-agent handles unless a line already shows a name.
+- **D73-D2 — engine narrative summaries: Polish, name-based, no raw ids.** `gatekeeper.py` (`:225`
+  `"czeka"`, `:349` `f"task {outcome}"`, move/improv/item/gold summaries at `:173,189,197,219,254,
+  264,282,300,331`), `writer.py` (`:671` move, `:699` arrive, `:733` pay) and `tick_engine.py:1363`
+  (arrival) must render a **name** (`Barris z Rynku`, `Rynek`) and a Polish verb — no `loc_*`,
+  `item_*`, `agent_*` keys and no English tokens (`task SUCCESS/FAILED/PARTIAL` → Polish). Names are
+  resolved from the context where available (gatekeeper has `ctx`); the writer keeps a key fallback
+  and the fallback is disclosed. Tests pin the new strings and the no-id/no-English rule.
+- **D73-D3 — worldgen naming hygiene.** `simulation/worldgen.py`: **unique first names** across the
+  roster (20 distinct at scale-20; still unique at 200 — extend the pools or index them), **localised
+  Polish location names** (no `Tavern 0 / Market 1 / Road 2 / Room 3`; the generated facts that name
+  them follow), **RNG draw order preserved** via the documented extra-stream salt pattern so no other
+  fixture statistic moves; **regenerate `scenarios/scale-20.json` in the same commit** (byte parity
+  pinned by `tests/unit/test_d56_worldgen.py`); `world/demo_v1.json` untouched. `test_scale_200_count_pins`
+  stays green.
+- **D73-D4 — recorded pair (the roadmap's first prompt pair).** The prompt context and the fixture
+  move → `pair_required`: a recorded **80-tick pair** (base arm at the branch-base commit, treatment
+  arm at the implementation commit; seed 42, `deepseek-flash`, resolved model id, `dirty=false`,
+  `--batch-size 16`, `--pause 0`, declared budget with the stop rule, `budget_ok`/`incomplete`
+  honest; the V3 pre-run may be done by the architect or the implementer — record how it ran). The
+  evidence reports the D71 metrics on both arms — `id_leakage`, `name_match_ratio`,
+  `unresolvable_address_ratio`, `distinct_first_content_token_ratio`, degraded rate, claims/claims
+  precision — as numbers, no thresholds.
+- **D73-D5 — no thresholds; activation count recorded.** The activation count for D73 is the number
+  of D71 metric outcomes that moved in the intended direction on the pair (e.g. `id_leakage` down,
+  `name_match_ratio` populated); a zero or a regression is recorded as a negative result, not a
+  caveat. `behaviour_sha256` (D72) is unchanged unless a behaviour knob moves (none intended).
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `122cee4`, surveyor reference)
+
+- Rendering sites all in `orchestrator/context_builder.py`: `:413` AGENT core line
+  `AGENT a:{node.key}|{name}|{role}…`; `:494` `wspolobecni=a:…` (no names — needs a key→name map from
+  `nodes`, available in `_location_line` at `:466`); `:535` `_node_line`; `:606` `_affordance_lines`
+  `AGENT a:{key}|{name}|…`; `:677-694` `_event_lines` `actor->target` (raw keys from `recent_events`/
+  observation rows, `turn.py:634-653`); `:700-729` `_edge_line` `KRAW …|a:{target}…`. `graph/serializer.py`
+  is off the S1 prompt path (tests only). Pinned raw-handle strings to update: `test_context_builder.py`
+  (~14 lines), `test_d38_render.py` (~15), `test_d52_affordances_intent.py` (~35),
+  `test_d41_decision_contract.py` (~19), `test_d48_world_effects.py` (~9), singles in
+  `test_d20_repair.py`, `test_d23_settlement.py`, `test_d50_dialogue.py`, `test_d70_conflict_retry.py`,
+  `test_validators.py`, `test_prompt_fixes.py`.
+- Engine summary sites: `orchestrator/gatekeeper.py:225` `"czeka"`, `:349` `f"task {action.outcome}"`,
+  `:173,189,197` move summaries, `:219` improv, `:254,264,282,300,331` item/gold;
+  `graph/writer.py:671` `f"{turn.agent_key} wyrusza do {to_key}"`, `:699` arrive, `:733` pay;
+  `tick_engine.py:1363` arrival summary. Names reachable from `ctx` in the gatekeeper; the writer's
+  `_move_params` has no name map — pass one or resolve in the gatekeeper with a writer fallback.
+- `simulation/worldgen.py`: `_FIRST/_LAST` `:25-26`, name `:65` (`_FIRST[i % 10]` — every first name
+  repeats at 20 agents; full names collide every 60 at 200), locations `:44-52`, fact statements `:123`,
+  the extra-stream salt comment `:23-24` (RNG order), task `due_tick` `:95`; byte parity pin
+  `tests/unit/test_d56_worldgen.py:88-105`; `test_scale_200_count_pins`.
+- Manifest: (D1) moves `mock_context_sha256` (`AGENT`/`LOKALIZACJA`/`DOSTĘPNE`/`KRAW` lines are in the
+  mock); the demo fixture is unchanged (worldgen affects `scenarios/scale-20.json`, not `demo_v1.json`);
+  `prompt_hash` is digest-covered → the recorded pair covers it; `behaviour_sha256` untouched.
+  D72's `evaluate_eligibility` now sees a moved `mock_context_sha256` → `pair_required` with the
+  hash named.
+- D71's metrics are live: baseline `id_leakage` 19.9 % / 18.1 % of utterances (46/231, 35/193 on the
+  36-tick arms), `name_match_ratio`/`unresolvable_address_ratio`/`distinct_first_content_token_ratio`
+  populated.
+
+## D73-T1. Names in the context (D1)
+
+The six rendering sites show the name beside the key; the model still echoes the key; tests updated
+with new pinned strings + a test that a name-bearing line still contains the key (resolvable) and
+that a missing name falls back to the key (never crashes).
+
+## D73-T2. Narrative summaries (D2)
+
+Gatekeeper/writer/tick-engine summaries name-based + Polish, no raw ids, no English tokens; tests
+pin the new strings and a small AST/string check that no narrative template carries `loc_`/`item_`
+/`agent_` or `task SUCCESS`-style tokens.
+
+## D73-T3. Worldgen names + locations + scale-20 regeneration (D3)
+
+Unique first names (20 and 200), Polish location names, RNG order preserved, `scenarios/scale-20.json`
+regenerated, `world/demo_v1.json` untouched; tests for uniqueness/localisation + the existing
+byte-parity and count pins.
+
+## D73-T4. Recorded 80-tick pair + D71 metrics (D4/D5)
+
+Base arm at the branch base and treatment arm at the implementation commit (recorded commands,
+budget, `dirty=false`, resolved model id, batch 16, pause 0); summaries committed under
+`benchmarks/results/external/ab-armB-d73{,-base}/` and the manifest pair `ab-d73-manifests/`
+(`pair_required`, the changed hash named); the evidence reports `id_leakage`, `name_match_ratio`,
+`unresolvable_address_ratio`, `distinct_first_content_token_ratio`, degraded rate, claims —
+numbers, no thresholds; activation count recorded.
+
+## D73-T5. Evidence + suites
+
+`AUDIT_ANSWERS.md` A1–A10; ruff/mypy/suites/`make audit` 0 fail/scope OK.
+
+## Evidence format for this gate
+
+- **A1** names beside keys in all six render sites (+ key still present; fallback);
+- **A2** narrative summaries name-based/Polish/no ids/no English (with the string guard test);
+- **A3** worldgen unique first names + Polish locations + RNG order preserved + `scale-20.json`
+  regenerated + `demo_v1.json` untouched;
+- **A4** the recorded pair (commands, budget, model, dirty=false) and the D71 metric tables
+  before/after; activation count; negative results if any;
+- **A5** manifest pair + `pair_required` verdict with the changed hash + `behaviour_sha256`
+  unchanged;
+- **A6** no-regression suites/lint/mypy/audit + the updated pinned-string tests;
+- **A7** honest reading (what improved, what did not; single seed, one provider — not a distribution;
+  what the metrics can and cannot show);
+- **A8** scope boundary (`check-role-scope.sh`, no D74+ scope, no new deps);
+- **A9** digest/back-compat (what moved: prompt_hash/digests because the prompt changed — disclosed;
+  `demo_v1.json` untouched; historical arms untouched);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+New actions/effects; prompt instructions beyond the name-beside-key rendering; D74's question block;
+D75 activation; D76 S2 contract; changing `world/demo_v1.json`; renaming `agent_XXXX` keys;
+localising English tokens in *model* output (the prompt asks; the metric measures); thresholds; a
+second provider; line-of-sight.
+
+## Definition of done
+
+A1–A10 hold; every rendered agent reference in the context shows a name beside a resolvable key;
+engine narrative summaries are name-based, Polish and id-free; worldgen first names are unique and
+locations localised with RNG order preserved and `scale-20.json` regenerated; the recorded 80-tick
+pair and the D71 metric tables are committed with `pair_required` naming the changed hash; suites/
+lint/mypy/`make audit` green; the auditor's PASS is the only thing that closes D73.
+
+---
+
+## D73 acceptance and merge record (architect, Round 135) — run-quality roadmap #3
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 135 (`Gate: D73`), audited commit
+`3da590eedfd93a7f265a109c2161da5655f67ca0`, branch tip
+`8ce22afd0e68ee4fcefd15ee79547ae30d2279e6` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`.
+
+**What shipped:**
+- **T1 / D1 names beside resolvable keys** — `context_builder._agent_ref` renders `a:<key> (<name>)`
+  with an `a:<key>` fallback at all six sites (`_agent_line`, `_location_line` `wspolobecni`,
+  `_node_line`, `_affordance_lines`, `_event_lines` via `_event_ref`, `_edge_line` via
+  `_edge_endpoint`); prompt/hints keep the key as the identifier the model must echo
+  (`turn.py:221-224`, `:1119-1122`, `validators.py:619-622`); `a:barris`-style echo still validates.
+- **T2 / D2 narrative summaries** — gatekeeper/writer/tick-engine summaries are Polish, name-based,
+  id-free and English-outcome-free (`Zadanie <title>: ukończone pomyślnie/…`, `Kael przybywa do
+  Rynek`), via `arrivals.cypher` name fields and `_display_name` resolution with a disclosed key
+  fallback; an AST scan pins the summary templates.
+- **T3 / D3 worldgen** — 200 distinct Polish first names (`_first_name` unique at 20/200/210),
+  per-kind Polish location names, **RNG-derived fixture data unchanged vs `main` at 20 and 200**,
+  `scenarios/scale-20.json` regenerated (non-name JSON equal), `world/demo_v1.json` untouched.
+- **T4 / D4 recorded 80-tick pair** (`scale-20-42`, seed 42, `--batch-size 16`, `--pause 0`,
+  `--system2-every 5`, budget 12 M/arm, both **80/80 ticks**, `budget_ok=true`, `incomplete=false`,
+  `DeepSeek-V4.1-Flash`, `dirty=false`; base at `122cee4`, treatment at `7cce90d`; base pre-run in
+  `/private/tmp/d73-base`, arms concurrent on separate Neo4j containers):
+
+| metric | base (`ab-armB-d73-base`) | treatment (`ab-armB-d73`) |
+|---|---|---|
+| turns / degraded | 916 / 54 (**5.90 %**) | 903 / 40 (**4.43 %**) |
+| utterances | 576 | 630 |
+| **`id_leakage`** | 71/576 = **12.33 %** | 101/630 = **16.03 %** (worse) |
+| S2 summary id leakage | 1/2 | 1/1 |
+| `name_match_ratio` | 0.9062 | 0.8905 (slightly worse) |
+| `unresolvable_address_ratio` | 0.0 | 0.0 |
+| `distinct_first_content_token_ratio` | 0.3941 | 0.3794 |
+| verified closures / claims | 48/56 (0.857) | 45/54 (0.833) |
+| tokens | 7,557,121 | 7,022,169 |
+| **activation count** | — | **1** (degraded rate moved right) |
+
+**Honest reading (A7, recorded):** the naming change **did not reduce id leakage** — it rose from
+12.33 % to 16.03 % (all `agent_id` matches) — and `name_match_ratio` slipped slightly; the degraded
+rate improved and tokens fell. The models still prefer ids in prose even when the name sits beside
+the key; a prompt/rendering tweak is not a cure. Recorded as the negative naming result per the
+activation-evidence policy; no threshold.
+
+- **T5 / D5 manifest** — `pair_required` (`changed_hashes`: six `mock_context_sha256.*` +
+  `structured_hint_sha256.json_object` + `system_prompt_sha256`; `activation_count: 1`);
+  `behaviour_sha256` unchanged, `fixture_sha256` unchanged (demo untouched); mock summaries
+  re-stamped at `7cce90d` (`dirty=false`; only `commit`/`wall_s`/`context_tokens_*` moved).
+
+**Checks (auditor round).** ruff check/format clean (276 files); `mypy --strict` clean (97 files);
+unit/contract/e2e **1421 passed**; integration+concurrency **199 passed**; `make audit` 0 fail;
+scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzcsq8n-f9e3`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D73 Round
+135 PASS. `merge-gate.sh --require-human-approval feature/d73-identity-naming` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `2ebebc08ec96a7ecf5a25f0a90a5fc75478ec25a`
+(`--no-ff` of `feature/d73-identity-naming` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d73-identity-naming^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 3da590e..2ebebc0
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `2161c00..2ebebc0`.
+
+**Post-merge.** `.worktrees/d73-identity-naming` removed; branch `feature/d73-identity-naming`
+deleted; `.worktrees/chore-d73` (branch `chore/d73`) created; **cleanup-D73 opened**.
+
+---
