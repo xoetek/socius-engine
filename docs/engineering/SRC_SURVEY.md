@@ -5,7 +5,75 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-22, `main` @ `7a22c83` (D56 + cleanup-D56 merged; D57 focus)
+## Latest survey — 2026-12-22, `main` @ `640688a` (D57 + cleanup-D57 merged; D58 focus)
+
+Read-only `src-surveyor` pass focused on **D58** (multi-client frontends: fan-out, ingress, sessions).
+No file modified. (Condensed.)
+
+### Key facts
+
+- **One writer seam**: `SociusEngine` (`api/engine.py`) wires `TickEngine` + `Writer`/`Gatekeeper`;
+  `cli/commands/run.py:100-172` duplicates that wiring inline (parity pinned by
+  `tests/integration/test_d53_api_parity.py:64`); `api/worker.py:88-152` runs `run_tick` in a loop
+  with a ready file and SIGTERM handling. **No driver lock / session lease / re-entrancy guard** in
+  `api/` or `cli/` — only per-agent per-turn exclusivity (`L1_guard_lease`, `L2`, `V008` turn_key).
+- **Trace** = append-only JSONL, one line per tick, `flush()` per record, no fsync
+  (`telemetry/tracing.py:28-34`); row order = tick order; `TickReport.tick_id` is the only monotonic
+  sequence; `trace_id = "<session>:tick:<n>"`. **No cursor/stream API**: `socius view` loads the
+  whole file (`cli/commands/view.py:24-29`); `replay` has `--from-tick` but is digest verification
+  only (`cli/commands/replay.py:68-79`, `--into-session` refused). Graph anchors:
+  `_WorldState {key:'world', tick, graph_version}` (`domain/models.py:225-235`,
+  `repository.world_state()`).
+- **Ingress** (D54/D55): `submit_external_event` appends to an **unbounded** list
+  (`api/engine.py:299,338-394`); **no idempotency key, no client identity, no cross-tick dedup**
+  (deterministic `event_id` hashes `session/tick/ordinal/payload`, `tick_engine.py:820-821`); **no
+  accepted/rejected/deferred response** (only totals); no per-row outcome. Outbound `WorldCommand`
+  already carries `idempotency_key` (`domain/decision.py:280-294`, `executor.py`).
+- **No client identity**: `session_id` is a session label; `Run`/`_Run` (`domain/models.py:255`)
+  exists only as a constraint (`migrations/V001_constraints.cypher:8`).
+- **Transport is in-process + CLI + JSONL only** (`pyproject.toml:21-29`); `httpx` only for the
+  outbound inference client; `test_d53_packaging.py:153-154` asserts no fastapi/uvicorn.
+- **Latent hazards**: `INV-04` claimed but unenforced (`domain/invariants.py:43-48` vs
+  `graph/cypher/write/L5_seal_tick.cypher:2-3` — bare `SET w.tick = $tick`); session trace path is
+  scenario+seed keyed (`api/engine.py:804-808`) so two sessions collide; `save_session` writes
+  non-atomically (`api/session.py:213-227`); `rewind` unlinks+recreates the trace
+  (`api/engine.py:604-611`) changing inode; `save_session` refuses non-contiguous-from-0
+  (`api/engine.py:458-461`); `EventQueue._seen` unbounded (`orchestrator/event_queue.py:21-30`).
+- **D7 not needed**: dialogue is `:Event {kind:'dialogue', visibility:'PUBLIC'}` with
+  `actor`/`listener`/`witness` `PARTICIPATED_IN` edges (`T2_speak.cypher:8-36`), no thread field;
+  D50's social-thread metric is pair-derived (`benchmarks/harness/metrics.py:1652-1696`).
+- **What breaks with two hosts on one session**: interleaved trace lines with duplicate `tick_id`
+  (silent, per-record digests still pass); `L5_seal_tick` has no cursor guard so a lagging writer can
+  move `w.tick` backwards; per-agent conflicts mostly caught by leases/versioning except unleased
+  `character_tick`; non-atomic bundle writes + trace inode change under a tailing reader; two
+  private `_pending_external` queues with no shared ordering or dedup.
+
+### Tests that pin current behaviour
+
+`tests/unit/test_d55_interactive_profile.py` (`:426,492,529,613,670,753`),
+`tests/integration/test_d55_interactive_profile.py` (`:125,222,261`),
+`tests/unit/test_d54_recorded_ingress.py` (`:227,294,315,336,539,666,758`),
+`tests/integration/test_d53_api_parity.py` (`:64,123,188`), `tests/unit/test_d53_api_adapters.py`
+(`:96,270`), `tests/unit/test_d53_packaging.py:153-154`, `tests/unit/test_replay_view.py`
+(`:45,51,63,78`), `tests/unit/test_d57_clock_granularity.py:685,697`.
+
+### D58 planning facts
+
+1. One writer seam exists; **no enforcement** (no lock of any kind) — D58-D2 must add one.
+2. Trace is tail-able append-only JSONL with `tick_id` monotonic; **no read-view/cursor API**.
+3. Ingress is thin: unbounded list, no `client_id`, no idempotency, no receipts, no per-row outcome.
+4. No client identity; `session_id` only; `Run` model inert.
+5. Transport in-process + CLI + JSONL only (no server, no new deps).
+6. `INV-04` claimed, unenforced in `L5_seal_tick.cypher` — make it real or correct the claim.
+7. Trace path collision (scenario+seed) and non-atomic bundles / rewind inode change — fan-out hazards.
+8. `save_session` refuses non-contiguous-from-0; `rewind` replays from 0; `replay --into-session` refused.
+9. D7 threads not needed for D58; D50 thread metric is pair-derived.
+10. D9 open questions answered in `TASKS.md` D58-D1..D6 (transport, one writer, cursor view,
+    identity ≠ agent, single-writer per session, no collaborative authority).
+
+---
+
+## Previous survey — 2026-12-22, `main` @ `7a22c83` (D56 + cleanup-D56 merged; D57 focus)
 
 Read-only `src-surveyor` pass focused on **D57** (clock granularity for dual mode). Deep-read every
 clock-touching file; docstring + reference scan elsewhere. No file modified. (Condensed.)

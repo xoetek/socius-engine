@@ -10243,3 +10243,271 @@ $ make audit
 archived (housekeeping, this commit); **D57 opened**.
 
 ---
+
+---
+
+# D57 (active) — Clock granularity for dual mode (integration roadmap #5)
+
+**Owner direction (2026-12-21):** one global 72-minute tick is the one place the two driver profiles
+genuinely conflict — a visible interactive cluster wants finer granularity than a batch society.
+**Recorded default adopted at promotion (BACKLOG):** **configurable `ticks_per_day`, default 20
+preserved; no per-region clocks; no sub-tick profile.**
+
+**Decisions (architect, 2026-12-22 at promotion):**
+
+- **D57-D1 — config surface.** One integer setting: `Settings.ticks_per_day = 20`
+  (env-configurable), `create_engine(ticks_per_day=None)` (None inherits settings) and
+  `socius run --ticks-per-day`. Validated in **one** place and **fail-closed before any tick runs**:
+  integer, `4 <= ticks_per_day <= 240`, divisible by 4 (the four phases split evenly); bool /
+  non-int / out-of-range / non-multiple-of-4 refused with a clear error. `false`/`true` are not
+  integers here (no bool coercions).
+- **D57-D2 — the clock stays derived; the phases derive from it.** Day and phase are still computed
+  from the tick id (`day = tick // ticks_per_day + 1`, 1-based, unchanged), never stored;
+  `PHASE_LENGTH = ticks_per_day // len(PHASES)`; `phase_for` must be index-safe for every valid
+  `ticks_per_day` (today it raises `IndexError` at `> 20` and silently collapses phases at `< 20`).
+  `phase_window` stays consistent. No per-region clocks, no sub-tick profile.
+- **D57-D3 — every numeric consumer follows the same clock, and the report/session carry it.**
+  Day-boundary planner (`tick_id % ticks_per_day == 0`), planner keys `daily:<day>:<agent>:<slot>`
+  (day numbers from the configured clock), `due_tick` = day end, S2 `due_tick` horizon
+  `tick + ticks_per_day`, ambient cadence derived as `max(1, ticks_per_day // 4)` with the existing
+  offset (default 5 / offset 2 unchanged — the docs claimed `ticks_per_day // 4` while the code
+  hardcoded 5), and D56's `task_throughput_per_world_day` divides by the **run's** day length, not
+  the module constant. `TickReport` gains an additive `ticks_per_day: int = 20` field **excluded
+  from `deterministic_digest()`** (observability, like `stage_ms` / `tick_duration_ms`), so the
+  pinned D54/D55/D56 digests stay **byte-identical at default 20**; the session `profile` snapshot
+  gains `ticks_per_day` and `rewind` refuses a bundle saved under a different clock **before** any
+  world reset (D55 pre-reset validation). A mid-run clock change is still caught by the digest
+  because day boundaries and planner keys move. `task_due` activation threshold (3 ticks) stays
+  fixed — recorded here, not silently day-relative.
+- **D57-D4 — default-preserving and manifest-neutral.** At `ticks_per_day = 20` the rendered
+  `DZIEN {day} | faza={phase}` line, planner keys, due-tick horizons, ambient cadence and mock
+  traces are **byte-identical** to `main`; the S2 contract hint literal
+  (`synthesizer.py:60` `"due_tick":<…+ 1..20>`) becomes a formatted value that renders the same
+  string at 20. The clock is **not** added to `tools/prompt_manifest.py` `CONFIG_FIELDS` (that would
+  move the manifest for the default); non-default values move the manifest only through the
+  rendered `DZIEN` text — the surveyed weakness that a 1-tick manifest does not see a day-length
+  change is **disclosed in A7, not fixed here**. If any prompt text has to change at the default →
+  **stop and ask** through the approval queue (that triggers the provider-pair rule); otherwise the
+  verdict is `mock_restamp` and the mock rows should move only in `commit` / `wall_s` (plus any
+  additive key).
+- **D57-D5 — clock scope.** Changing the clock changes the *reading* of the world, not the kernel:
+  no new phases, no per-region clocks, no sub-tick cadence, no weeks/months, no fixture `calendar`
+  block, no default change. Docs numbers quoting 20 ticks / 72 minutes stay as the default and get
+  a "configurable" note only where the gate touches them.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `7a22c83`, D57 read-only survey)
+
+- The clock is two module constants `TICKS_PER_DAY = 20`, `PHASE_LENGTH = 5` and
+  `PHASES = ("rano","poludnie","wieczor","noc")` (`domain/day_clock.py:39-41`); day/phase are
+  derived, never stored (`:62-76`); **no config surface exists anywhere** (`config/settings.py`,
+  `api/engine.py:737-756`, `cli/commands/run.py:44-68`, `cli/commands/bench.py:198-206`); nothing
+  validates a day length today.
+- Consumers: `context_builder.py:149-151` renders `DZIEN {day_for(tick)} | faza={phase_for(tick)}`
+  unconditionally into the core bucket → both S1 (`turn.py:640`) and S2 (`synthesizer.py:266`);
+  day-boundary planner `tick_engine.py:412-417`; `due_tick` = day end `day_clock.py:246`; S2 horizon
+  `synthesizer.py:579`; D56 throughput `benchmarks/harness/metrics.py:2032,2054` (module constant).
+- Latent failures if the constant moves: `phase_for` indexes `PHASES[(t % TICKS_PER_DAY) //
+  PHASE_LENGTH]` with no bound (`day_clock.py:76`) → `IndexError` for `> 20`, silent phase collapse
+  for `< 20`; `synthesizer.py:60` hardcodes `1..20` in the S2 contract hint; ambient cadence is a
+  separate hardcoded `AMBIENT_CADENCE = 5` / `AMBIENT_OFFSET = 2` (`tick_engine.py:91-92`); planner
+  RNG `derive_seed(session_seed, day, agent)` (`day_clock.py:221`) means a different day length
+  changes day numbers → archetypes/targets; session `profile` has no clock field
+  (`api/engine.py:437-448`) and `prompt_manifest_sha256` does not cover it.
+- Manifest: `TICKS_PER_DAY` is not a `prompt_manifest.py` field (`CONFIG_FIELDS =
+  ("max_context_tokens","max_decision_tokens","mode","s2","ticks")`, `:66-72`); a default-preserving
+  config reproduces the committed `ab-d56-manifests/new.json` byte-for-byte; a changed day length
+  moves `mock_context_sha256` only at ticks where the rendered `DZIEN` text changes (a 1-tick
+  manifest is blind to it — disclosed).
+- Pins to keep green at default 20: `tests/unit/test_d44_day_clock.py:30-60,64-97,217`,
+  `tests/unit/test_d44_tick.py:322,396-397,417,459`, `tests/unit/test_context_builder.py:536-547`
+  (`DZIEN` table), `tests/integration/test_d44_planner.py:89,166,210,291,308,405-406`,
+  `tests/unit/test_d47_narrator_plans.py:198-214`, `tests/unit/test_d44_storage.py:59,153,190`,
+  `tests/unit/test_d56_society_metrics.py:36,252-258,328-347,380-385`, and the pinned digests in
+  `tests/unit/test_d54_recorded_ingress.py`.
+
+## D57-T1. `ticks_per_day` config + validation
+
+- `Settings.ticks_per_day = 20`; `create_engine(..., ticks_per_day: int | None = None)` (None
+  inherits settings); `socius run --ticks-per-day`; one validator (pydantic or a shared helper used
+  by both) enforcing D57-D1, exercised by tests for: accepted `4, 8, 12, 20, 40, 80, 240`; refused
+  `0, -4, 3, 5, 21, 241, True, "20"` — with a clear message, before any tick runs.
+- `socius bench` keeps its current surface unless it already needs the value; if the society metric
+  reads the report field (T3), the default path stays 20.
+
+## D57-T2. Derived clock parameterised (`domain/day_clock.py`)
+
+- Day length is a parameter everywhere the module derives day/phase/length (`day_for`, `phase_for`,
+  `phase_window`, `due_tick`/day-end helper, planner `plan_daily_task`): the default 20 stays the
+  module default so existing callers/tests keep working; a `Clock`/explicit-`ticks_per_day`
+  threading is acceptable if it stays pure and deterministic.
+- New tests: for `ticks_per_day ∈ {4, 12, 20, 40}` — day 1-based from tick 0, phase boundaries fill
+  the day exactly (`tick = ticks_per_day - 1` never raises), `phase_window` consistent, planner key
+  `daily:<day>:<agent>:<slot>` from the configured day, `due_tick` = day end; the pinned default
+  tables (`test_d44_day_clock.py`) unchanged.
+
+## D57-T3. Wire one clock through every consumer; report + session carry it
+
+- `context_builder` `DZIEN` render (S1 and S2) uses the configured clock; `tick_engine` day
+  boundary uses it; `synthesizer` S2 horizon uses it and the contract hint literal renders from it
+  (byte-identical at 20); `society_from_reports` divides by the report's `ticks_per_day`
+  (default 20 when absent); ambient cadence derived (`max(1, ticks_per_day // 4)`, offset kept) —
+  at default 20 the behaviour is unchanged (5 / 2).
+- `TickReport.ticks_per_day: int = 20` additive and **digest-excluded**; session bundle `profile`
+  gains `ticks_per_day`; `rewind` refuses a mismatching clock in the pre-reset validation with a
+  typed `SessionError`/`SessionIntegrityError` and **no world reset**.
+- Tests: at default 20 the render table, planner keys, horizons and pinned digests are unchanged; at
+  a non-default (e.g. `ticks_per_day = 8` and `40`) a mock run shows: planner fires at
+  `tick % ticks_per_day == 0` only, `due_tick` = day end for the configured day length, S2 accepts
+  `tick + ticks_per_day` and rejects `tick + ticks_per_day + 1`, the rendered line matches the
+  configured phases, `society.turns_per_tick` / `task_throughput_per_world_day` use the configured
+  day length, and a bundle saved at 20 rewound under 8 is refused before any reset.
+
+## D57-T4. Default-preserving evidence: manifest, re-stamp, suites, honest reading
+
+- Manifest pair identical at default 20 (`benchmarks/results/external/ab-d57-manifests/base.json` /
+  `new.json`, eligibility → `mock_restamp`); mock summaries re-stamped at the implementation commit
+  (`dirty=false`) — at default 20 the diff should be `commit`/`wall_s` only, and any other moved
+  column is investigated and explained.
+- Full suites: ruff check/format, `mypy --strict src/socius_engine`, unit/contract/e2e,
+  integration, concurrency, `make audit` 0 fail, `check-role-scope.sh implementer main` OK.
+- Honest reading (A7): what is claimed — the clock is configurable, derived, one source of truth,
+  default-preserving, replay-safe; what is **not** claimed — no provider pair (no prompt change at
+  default), no non-default recorded provider run, the 1-tick manifest blindness to day-length
+  changes is disclosed, no claim that a finer tick improves simulation quality.
+
+## Evidence format for this gate
+
+`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
+- **A1** config + validation (accepted/refused values, fail-closed before a tick);
+- **A2** parameterised derived clock (default table unchanged; `{4,12,20,40}` behaviour, no
+  `IndexError`, phases fill the day);
+- **A3** consumers wired to one clock (planner boundary/keys, horizons, ambient cadence, `DZIEN`
+  render, society throughput);
+- **A4** `TickReport.ticks_per_day` digest-excluded + session profile refusal before reset (with
+  the negative test);
+- **A5** default-preserving evidence: manifest pair identical → `mock_restamp`, re-stamp diff;
+- **A6** no-regression suite output + the pins list above;
+- **A7** honest reading (what is and is not claimed; manifest blindness disclosed);
+- **A8** scope boundary (`check-role-scope.sh`, no D58+ scope);
+- **A9** digest/back-compat (pinned digests unchanged at 20; why the new field is excluded);
+- **A10** tech-debt observations (not fixed in the gate).
+
+## Out of scope
+
+Per-region or per-agent clocks; a sub-tick cadence/UI profile; changing the default `ticks_per_day`
+or `PHASE_LENGTH`; weeks/months or a fixture `calendar` block; making `task_due` day-relative;
+adding the clock to the manifest `CONFIG_FIELDS`; provider runs (none needed unless the default
+prompt moves — then stop and ask); D58/D59/D60; new phases or phase names; DOCX rebuild.
+
+## Definition of done
+
+A1–A10 hold; `ticks_per_day` is a validated single setting wired through every consumer; the clock
+stays derived with phase length derived from it and no index crash for any valid value; at default
+20 the render, planner keys, horizons, digests and mock traces are unchanged and the manifest pair
+is identical (`mock_restamp`); the report carries the clock and `rewind` refuses a clock mismatch
+before any reset; `make audit` 0 fail; the auditor's PASS is the only thing that closes D57.
+
+---
+
+## D57 acceptance and merge record (architect, Round 120)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 120 (`Gate: D57`), audited commit
+`a24afc2e5f6a237ee9825e4f643f322767d8bae1`, branch tip
+`30d09764872de2ba490b54915c80deb53ec40a60` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`,
+benchmark `mock_restamp`.
+
+**Runner note.** First implementer step ran 16:14:38Z → 16:55:08Z inside the 3 h per-role budget
+(the new timeout policy — no 1800 s kill this time). One non-blocking sandbox network request for
+`github.com:443` was answered `deny` per the minimal-host allowlist policy.
+
+**What shipped.** Integration roadmap #5:
+- **T1 / D1 config** — `Settings.ticks_per_day = 20` (env `TICKS_PER_DAY`), one validator
+  `validate_ticks_per_day` (bool/non-int/out-of-range/non-multiple-of-4 refused; `4 <= tpd <= 240`);
+  `create_engine(ticks_per_day=None)` and `socius run --ticks-per-day` validate fail-closed before
+  wiring roles or running a tick.
+- **T2 / D2 derived clock** — `PHASE_LENGTH = TICKS_PER_DAY // len(PHASES)`; `day_for` / `phase_for` /
+  `phase_window` parameterised with the default-20 keyword; `phase_for` index-safe (fixed the
+  `IndexError` above 20 and phase collapse below 20); `day_end_tick` helper; planner key
+  `daily:<day>:<agent>:<slot>` unchanged for default.
+- **T3 / D3 consumers** — `ContextBuilder` renders `DZIEN {day} | faza={phase}` from the configured
+  clock in both S1 and S2; planner fires only at `tick % ticks_per_day == 0`; S2 horizon
+  `tick + ticks_per_day` and the contract hint formatted from the clock (byte-identical at 20);
+  ambient cadence `max(1, tpd // 4)` with fixed offset 2 (default 5/2 unchanged); D56
+  `task_throughput_per_world_day` divides by `TickReport.ticks_per_day` (20 fallback).
+- **T3 / D4 report + session** — `TickReport.ticks_per_day: int = 20` additive and **excluded from
+  `deterministic_digest()`** (pinned D54/D55/D56 digests byte-identical at default); session
+  `profile` carries the clock and `rewind` raises typed `SessionError` for a mismatching bundle
+  **before** any world reset.
+- **T4 / manifest + re-stamp** — default-20 manifest pair byte-identical (`4cac7b21…`), eligibility
+  `mock_restamp`, no provider pair; mock summaries re-stamped at `d59f8f5` (`dirty=false`, only
+  `commit`/`wall_s` moved); the 1-tick manifest blindness to non-default `DZIEN` text disclosed in
+  A7, `tools/prompt_manifest.py` untouched.
+
+**Checks (auditor round).** ruff check/format clean (262 files); `mypy --strict` clean (93 files);
+unit/contract/e2e **1312 passed**; integration+concurrency **183** (shimmed loopback Neo4j);
+`make audit` 0 fail / 1 documented DOCX-mtime WARN in a fresh worktree (`main` audits 0 warn);
+scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyy59zc-afac`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D57 Round 120 PASS.
+`merge-gate.sh --require-human-approval feature/d57-clock-granularity` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `617e0308740aeb6aed97a968d3cc990f856b4616`
+(`--no-ff` of `feature/d57-clock-granularity` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d57-clock-granularity^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only a24afc2..617e030
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `6368269..617e030`.
+
+**Post-merge.** `.worktrees/d57-clock-granularity` removed; branch `feature/d57-clock-granularity`
+deleted; `.worktrees/chore-d57` (branch `chore/d57`) created; **cleanup-D57 opened**.
+
+---
+
+## cleanup-D57 acceptance and merge record (architect, cleanup Round 121)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 121 (`Gate: cleanup-D57`), audited commit
+`9ddf576a68379feab18d4c9d7325f4983f8f2998`, branch tip
+`2a02c61ba8b72872d7b91ec0fad3934a8e9bd4cc` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`,
+`Required remediation: none`. Single audit round.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`17489ac`, `9ddf576`): `TECH_DEBT.md`
+(+**TD-103**..**TD-109** candidates, D57-shifted line refs, last-review note) and
+`CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), plus
+`AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md`
+change; the approval queue was unavailable (sandbox `EPERM`), so no deletion/refactor was applied
+and every candidate stays `candidate`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyychgq-466d` (`--gate cleanup-D57`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d57@2a02c61ba8b72872d7b91ec0fad3934a8e9bd4cc`;
+`merge-gate.sh --require-human-approval chore/d57` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `640688a583553c75f99f322c9a58152c40e28f0c`
+(`--no-ff` of `chore/d57` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d57^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 9ddf576..640688a
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `cd43582..640688a`.
+
+**Post-merge.** `.worktrees/chore-d57` removed; branch `chore/d57` deleted; D57 and cleanup-D57
+archived (housekeeping, this commit); **D58 opened**.
+
+---
