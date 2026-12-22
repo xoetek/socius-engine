@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d70
 Branch: chore/d70
 Branch base: e4ba654 (D70 merge 450f920 + merge record e4ba654)
-Cleanup commit: PENDING
+Cleanup commit: 6fb353c55d8eea91ff13e561f14ddd79276535f7
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -193,4 +193,4 @@ remains verifier.
 
 ## Handoff
 
-CLEANUP READY — PENDING
+CLEANUP READY — commit 6fb353c55d8eea91ff13e561f14ddd79276535f7 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
