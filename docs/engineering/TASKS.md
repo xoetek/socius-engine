@@ -108,9 +108,10 @@ earlier gates.**
   undeclared path fails; a `+` executable line fails; >40 lines fails). `docs/engineering/WORKFLOW.md`
   states the rule under "Benchmark-neutral cleanup" and cross-references "Cleaner rules"; **each
   deletion carries a revert test in the gate's suite** (an evidence rule the auditor checks, not
-  diff-checkable). Also: **`docs/engineering/TECH_DEBT.md` becomes declarable in `ImplementerWrite`**
-  (still denied by default) so a tech-debt gate can flip the rows it resolves in the same gate —
-  the policy and the TD wave must be able to ship together.
+  diff-checkable). **Who flips the TD rows:** the implementer stays hard-denied `TECH_DEBT.md` (the
+  scope guard enforces main's copy), so the **cleanup-D61 cleaner** flips the resolved rows from the
+  implementer's `AUDIT_ANSWERS.md` evidence (row id → commit → revert test); the feature gate does
+  the deletions and the evidence, the cleanup gate writes the register.
 - **D61-D2 — the verified TD wave.** Landed at promotion (TB = `TECH_DEBT.md`; every row keeps its
   ID — no deletions, so archive citations stay valid; statuses flip to `done`/`rejected` with
   evidence):
@@ -188,14 +189,18 @@ earlier gates.**
 `CleanupAllowance:` parsed from the active gate header; `check-role-scope.sh` implementer branch
 enforces declared-files ∩ gate-touched, deletion-only (dedupe/rename allowed, no added executable
 lines), ≤ 40 changed lines; `automation/tests/test-workflow.sh` pass/fail cases; `WORKFLOW.md` prose
-(+ "revert test" evidence rule); `TECH_DEBT.md` declarable in `ImplementerWrite` (default denied).
+(+ "revert test" evidence rule + the cleaner-flips-the-TD-row rule). Note: the guard that runs at
+gate check time is main's copy, so the new `CleanupAllowance` enforcement takes effect for gates
+after D61 — D61 itself carries the header field and the implementation.
 
 ## D61-T2. The TD wave (verified list)
 
 The 7 dead-code deletions + 8 dead-test deletions + the four architect decisions (TD-034, TD-043,
-TD-014, TD-015) + TD-040/052/054 reclassification + TD-010 status fix + TD-008 deferred to D69;
-each resolved row status-flipped with commit/line evidence; a revert test per deletion (an assertion
-that fails if the symbol returns) in the gate's suite.
+TD-014, TD-015) + the register-only TD-040/052/054 reclassification list + the TD-010 status fix
+item + TD-008 deferred to D69, each with a revert test (an assertion that fails if the symbol
+returns) and a row-by-row evidence table in `AUDIT_ANSWERS.md` (`TD id → commit → test`). **The
+cleanup-D61 cleaner** applies those flips to `TECH_DEBT.md` (the implementer does not edit that
+file); TD-009/TD-035 are noted as already done and need no flip.
 
 ## D61-T3. TD-010b content-hash DOCX freshness + its unit test
 
@@ -219,8 +224,9 @@ ruff/mypy/suites/`make audit` 0 fail/scope OK.
 `AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
 - **A1** allowance policy: header field, guard enforcement (pass/fail cases from `test-workflow.sh`),
   WORKFLOW prose, `TECH_DEBT.md` declarable, revert-test rule;
-- **A2** TD wave: each row flipped with the deletion/decision and its revert test; TD-014 outcome
-  recorded; TD-040/052/054 reclassified; TD-008 deferred; TD-009/TD-035 noted done;
+- **A2** TD wave: each deletion/decision with its revert test and a `TD id → commit → test` table
+  for the cleanup-D61 cleaner to flip; TD-014 outcome recorded; TD-040/052/054 register-only list;
+  TD-008 deferred; TD-009/TD-035 noted done;
 - **A3** TD-010b: hash check + `DOCX_NOTES.md` digest + the new unit tests;
 - **A4** TD-044: repo-wide scan + allow-list + negative test (new offender fails);
 - **A5** activation-evidence policy sentence + D61's activation count 0 as a negative result;
