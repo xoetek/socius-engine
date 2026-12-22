@@ -3,111 +3,99 @@
 ## Status
 
 ```text
-Gate: cleanup-D70
+Gate: cleanup-D50
 Lifecycle: cleanup (TASKS.md)
-Worktree: .worktrees/chore-d70
-Branch: chore/d70
-Branch base: e4ba654 (D70 merge 450f920 + merge record e4ba654)
-Cleanup commit: 6fb353c55d8eea91ff13e561f14ddd79276535f7
+Worktree: .worktrees/chore-d50
+Branch: chore/d50
+Branch base: 458b9d2 (D50 merge 8c6950d + merge records ee9c997/458b9d2)
+Cleanup commit: PENDING
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
 ```
 
-Gate: **post-merge cleanup of D70** (after the Round-99 feature PASS at `fefbb82`/`d1dca16`,
-implementation `e1998c2`/`4e9d3e9`, merge `450f920`). Worktree `.worktrees/chore-d70`, branch
-`chore/d70`, based on current `main` (`e4ba654`, which contains the D70 merge record and opens
-cleanup-D70). `automation/workflow/gate-root.sh --status` reports `Gate: D70`,
-`Lifecycle: cleanup`, `Branch: chore/d70`, `Worktree:
-/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d70`, `Contains main: yes`, `Clean: yes`;
-`git merge-base --is-ancestor main HEAD` returns `rc=0` and `git merge main` reports
-`Already up to date.` No source, test, benchmark, generated artefact, thesis/DOCX, contract
+Gate: **post-merge cleanup of D50** (after the Round-101 feature PASS at `686a110`/`7dfd6a2`,
+implementation `7dfd6a2`, merge `8c6950d`). Worktree `.worktrees/chore-d50`, branch `chore/d50`,
+based on current `main` (`458b9d2`, which carries the D50 merge record and opens cleanup-D50).
+`automation/workflow/gate-root.sh --status` reports `Gate: D50`, `Lifecycle: cleanup`, `Branch:
+chore/d50`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d50`, `Contains
+main: yes`, `Clean: yes`; `git merge-base --is-ancestor main HEAD` returns `rc=0` and `git merge
+main` reports `Already up to date.` No test, benchmark, generated artefact, thesis/DOCX, contract
 (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_ANSWERS.md` or `AUDIT_REPORT.md` file was edited.
 
-The merged D70 diff (`450f920^1..450f920`, feature audited Round-99 PASS at `fefbb82`/`d1dca16`)
-implements provider-run efficiency:
+The merged D50 diff (`8c6950d^1..8c6950d`, feature audited Round-101 PASS at `686a110`/`7dfd6a2`)
+implements living-simulation evaluation and dialogue quality:
 
-- V1 prompt-diff classifier/manifest and V6 eligibility helper (`tools/prompt_manifest.py`,
-  `tests/unit/test_prompt_manifest.py`).
-- V4 bounded matrix workers with per-arm Neo4j databases, transient 429/5xx retry/backoff and
-  partial-attempt cleanup, and V5 usage meter/summary fields (`benchmarks/harness/ab_external.py`,
-  `benchmarks/harness/metrics.py`, `tests/unit/test_ab_external.py`,
-  `tests/unit/test_ab_metrics.py`).
-- R-a one-shot REGENERATE conflict retry with fresh snapshot and R-b rejection detail
-  (`orchestrator/turn.py`, `orchestrator/gatekeeper.py`, `graph/writer.py`, new
-  `G6_read_node_version.cypher`, `domain/errors.py`, `domain/decision.py`,
-  `tests/unit/test_d70_conflict_retry.py`, `tests/integration/test_d70_conflict_retry.py`).
-- Provider-reported token usage (`inference/capabilities.py`, `inference/client.py`).
-- V6/V3 procedure (`docs/engineering/WORKFLOW.md`), the manifest pair, re-stamped mock summaries
-  and the recorded `ab-armB-d70-base`/`ab-armB-d70` provider pair.
+- T1 evaluation metric block and movement/speech/thread/followup metrics
+  (`benchmarks/harness/metrics.py`, `tests/unit/test_d50_evaluation.py`).
+- T2 four-arm matrix wiring (`--planner/--no-planner`, `--assemble-matrix`, deterministic
+  evaluation/degradation aggregates and summary keys in `benchmarks/harness/ab_external.py`,
+  `tests/unit/test_d50_evaluation.py`).
+- T3 D22 prompt clause and D21-a 18-tick/0.65 repeat gate (`src/socius_engine/orchestrator/turn.py`,
+  `tests/unit/test_d50_dialogue.py` and updated repeat-policy tests).
+- T4 degradation reporting rule (`benchmarks/harness/metrics.py`), mock re-stamp, the 12-arm
+  provider/base evidence and manifests.
 
 ## Clarification / architect decisions
 
-No source deletion, refactor or behavioural change was proposed or applied for this cleanup: the
-merged D70 diff is clean under `ruff check`, `ruff format --check`, strict `mypy`, `rg`
-symbol/placeholder inspection and source/AST reading, with every new production helper referenced
-(`arm_database`, `_UsageMeter`, `_usage_block`, `_summary_shaping`, `_summary_result`,
-`_validate_workers`, `_is_transient_error`, `_retry_transient`, `_validate_matrix_specs`,
-`_load_matrix`, `_matrix_entries`, `_bounded_reason`, `_execute_arm`, `run_matrix`, `_matrix_block`,
-`_run_matrix_cli`, `_conflict_detail`, `_conflict_repair_note`, `build_manifest`, `manifest_hashes`,
-`evaluate_eligibility`) and no dead imports, unused private helpers or unused new tests. The two
-new candidates below are recorded as `candidate`, not edited; no ambiguous deletion/refactor was
-proposed, so no blocking approval-queue question was needed and the cleanup delta is
-register/evidence-only.
+One unambiguous stale comment introduced by the D50 recalibration was fixed (comment-only,
+benchmark-neutral). Every ambiguous or behaviour-affecting finding is recorded as `candidate` and
+was **not** deleted or refactored; no approval question was needed because the applied diff does
+not delete or refactor an ambiguous candidate.
 
 | Candidate | Decision | Rationale |
 |---|---|---|
-| Merged D70 diff (`450f920`, feature `fefbb82`/`d1dca16`) | **no cleanup deletion/refactor** | `ruff check` / `ruff format --check` and strict `mypy` clean; every new production symbol/helper is referenced or test-pinned; no dead imports, unused private helpers or stale comments introduced beyond the recorded candidates. |
-| TD-009 `ab_external.py::_run` | **done — resolved by merged D70** | D70's B3 remediation initialises `trace` before the `try` (`ab_external.py:508`) and closes it in the `finally` beside the driver/models (`:593-603`), so a mid-run failure cannot leave the trace writer unflushed before arm-level retry cleanup; exercised by `tests/unit/test_ab_external.py::test_matrix_retry_recovers_from_real_run_mid_run_429`. |
-| TD-064 `tools/prompt_manifest.py:60` | **candidate — not changed** | `DEFAULT_CONTEXT_BUDGET = 1200` duplicates `ContextBuilder`/`S1_BUDGET = 1200` (`context_builder.py:23`); aligning it with `S1_BUDGET` (value-preserving today) or documenting a fixed baseline is a `tools/` change for the next tooling/code gate. |
-| TD-065 `benchmarks/harness/ab_external.py:249-269` | **candidate — not removed** | `_UsageMeter.probe` is production-used (TurnRunner/MemorySynthesizer capability probe through the meter), while explicit pass-through `warmup`/`resolve_model_id`/`close` are only exercised by `test_usage_meter_forwards_client_attributes`; `__getattr__` already forwards. Removing test-pinned wrapper methods is an interface simplification for a future code gate or explicit approval. |
-| TD-003, TD-004, TD-007 | **line/path references refreshed only** | D70 moved `benchmarks/harness/ab_external.py` constants/imports: `_assemble` `:1414`, arm constants `:104-105`, `from metrics import` `:50`. |
-| TD-011, TD-035, TD-040, TD-047, TD-052, TD-061, TD-062 | **line references refreshed only** | D70 shifted `turn.py` (`_repeated_dialogue` `:632-655`, call/record block `:1075-1102`, `obs:` key `:570`), `writer.py` (`_change_relation_params` `:340-368`, `_ambient_beat_params` `:398-424`, `_params` optional tuple `:641-672`/`task_id` `:663`/`travel_ticks` `:667`/`path` `:668`/`arrival_tick` `:669`/`arrive_event_key` `:670`/`from_key` `:671`, `_arrive_params` `:557`, `$source` default `:634`). Statuses stand. |
-| TD-005, TD-008, TD-010, TD-014, TD-015, TD-016, TD-022, TD-031, TD-032, TD-033, TD-034, TD-036, TD-037, TD-038, TD-041, TD-042, TD-043, TD-044, TD-045, TD-046, TD-048, TD-049, TD-050, TD-051, TD-053, TD-054, TD-055, TD-056, TD-057, TD-058, TD-059, TD-060, TD-063 | **unchanged** | Prior decisions stand; none is touched by D70 or by this cleanup. |
+| `src/socius_engine/simulation/scripted_inference.py:23-24` | **fixed (stale comment only)** | Comment said the dialogue cycles stay below `DIALOGUE_SIMILARITY_THRESHOLD` `(0.85)`; D50/D21-a set the pinned constant to `0.65` (`turn.py:73`). Updated to `(0.65, D50/D21-a)`, wrapped to keep ruff formatting. No runtime change; `tests/unit/test_scripted_inference.py:62` already uses the imported threshold. |
+| TD-066 `_logical_arm_group` / `_arm_group` | **candidate — not deduplicated** | `ab_external.py:1011-1013` duplicates `metrics.py:1695-1697` (same `_s<digits>` regex); sharing one helper crosses the metrics/ab_external boundary (TD-054 class), so defer to a code gate or explicit approval. |
+| TD-067 `_merge_counts` / `_merge_histogram` | **candidate — not removed** | `metrics.py:1776-1778` duplicates the existing `_merge_histogram` (`:296-298`); a `benchmarks/harness` edit is not docs-only and needs a companion `tests/` change to stay benchmark-neutral (TD-013), so defer. |
+| TD-068 `assemble_matrix` `retry_attempts` | **candidate — not removed** | `ab_external.py:1300-1317` accepts an unused parameter (`del retry_attempts`, signature parity with `run_matrix`); no caller passes it. Dropping it is a public helper API simplification needing explicit approval/code gate. |
+| TD-069 `scenario_movement` / `_transit_at_horizon` parsing | **candidate — not deduplicated** | `metrics.py:882-930,1360-1397` duplicate CONNECTS/`travel_ticks` validation for two different input shapes (world fixture vs movement descriptor); keep as documented duplication or revisit. |
+| TD-070 `tests/unit/test_d50_dialogue.py::_ctx` | **candidate — not removed** | `_ctx(root="barris")` has a dead non-`barris` branch (`:136-137`); every call uses the default. Test-only cleanup deferred, same treatment as TD-041/TD-050. |
+| TD-003, TD-007, TD-009, TD-011, TD-035, TD-065 | **line references refreshed only** | D50 shifted `benchmarks/harness/ab_external.py` (`_assemble` `:1838-1845`, constants `:118-119`, `from metrics import` `:60`, `trace` init `:573`, `finally` `:619-629`, `_UsageMeter` `:226-285`, `_run` `:471-496,619-629`) and `src/socius_engine/orchestrator/turn.py` (`_repeated_dialogue` `:636-663`, call/record block `:1079-1109`, observation key `:574`). Statuses stand. |
+| TD-008, TD-010, TD-014, TD-015, TD-016, TD-022, TD-031, TD-032, TD-033, TD-034, TD-036, TD-037, TD-038, TD-040, TD-041, TD-042, TD-043, TD-044, TD-045, TD-046, TD-047, TD-048, TD-049, TD-050, TD-051, TD-052, TD-053, TD-054, TD-055, TD-056, TD-057, TD-058, TD-059, TD-060, TD-061, TD-062, TD-063, TD-064 | **unchanged** | Prior decisions stand; none is touched by D50 or by this cleanup. |
 
 ## Removed / changed
 
-- `docs/engineering/TECH_DEBT.md`: marked TD-009 **done** (fixed by merged D70); added TD-064
-  (`DEFAULT_CONTEXT_BUDGET` duplicates `S1_BUDGET`) and TD-065 (`_UsageMeter` explicit pass-through
-  methods beyond production-used `probe`), both `candidate`; refreshed D70-shifted line/path
-  references for TD-003, TD-004, TD-007, TD-011, TD-035, TD-040, TD-047, TD-052, TD-061 and
-  TD-062; appended the cleanup-D70 deterministic review record.
-- `docs/engineering/CLEANUP_ANSWERS.md`: replaced the stale cleanup-D49 handoff with this
-  cleanup-D70 review and READY evidence.
-- **No source, test, benchmark, generated artefact, thesis/DOCX, contract, `README.md` or audit
-  file changed.** The cleanup delta is docs-only (`TECH_DEBT.md`, `CLEANUP_ANSWERS.md`).
+- `src/socius_engine/simulation/scripted_inference.py`: updated the stale repeat-gate comment from
+  `(0.85)` to `(0.65, D50/D21-a)` (comment-only; no executable line changed).
+- `docs/engineering/TECH_DEBT.md`: added TD-066–TD-070 candidates, refreshed D50-shifted line
+  references for TD-003, TD-007, TD-009, TD-011, TD-035 and TD-065, and appended the cleanup-D50
+  deterministic review record.
+- `docs/engineering/CLEANUP_ANSWERS.md`: replaced the stale cleanup-D70 handoff with this
+  cleanup-D50 review and READY evidence.
+- **No test, benchmark, generated artefact, thesis/DOCX, contract, `README.md` or audit file
+  changed.**
 
 ## Why safe
 
-The cleanup is register/evidence-only: it changes no executable code, tests, Cypher query, schema,
-public API, dependency, benchmark artefact, thesis source or DOCX. It cannot change runtime
-behaviour or benchmark numbers; the mock stamp
-`4e9d3e9133ac12932b5c187eec3c4090687190af` remains valid (`make audit` reports both bench rows as
-`INFO ... only docs/artefacts changed since`) and no re-stamp or waiver is needed. TD-009 is
-recorded as resolved by the merged D70 code; TD-064/TD-065 record maintenance candidates without
-touching `src/`, `tools/`, `benchmarks/` or `tests/`.
+The only executable-tree change is a comment-only edit in `scripted_inference.py`: it changes no
+Python statement, runtime behaviour, test expectation, schema, public API, dependency, Cypher query
+or benchmark artefact. `tools/audit_repo.py::_benchmark_neutral` skips comment-only `src/` lines and
+`make audit` keeps both bench rows at `INFO ... only docs/artefacts changed since` (mock stamp
+`7dfd6a2605691d3b93d03e5f58e8a26567d85e42` stays valid; no re-stamp or waiver). TD-066–TD-070 are
+recorded without touching code; existing tests continue to pin the D50 behaviour they describe.
 
 ## Tests / audit
 
-Run in `.worktrees/chore-d70` on the cleanup tree. `.venv/bin` provides Python 3.11, ruff and
+Run in `.worktrees/chore-d50` on the cleanup tree. `.venv/bin` provides Python 3.11, ruff and
 mypy.
 
 | Command | Output |
 |---|---|
-| `git merge main` | `Already up to date.` |
+| `git merge main` | `Already up to date.` (`rc=0`) |
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
-| `.venv/bin/ruff format --check .` | `221 files already formatted` (`rc=0`) |
-| `MYPY_CACHE_DIR=/tmp/d70-cleaner-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1055 passed in 3.83s` (`rc=0`) |
-| `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 4e9d3e9133ac12932b5c187eec3c4090687190af; only docs/artefacts changed since ...` |
+| `.venv/bin/ruff format --check .` | `223 files already formatted` (`rc=0`) |
+| `MYPY_CACHE_DIR=/tmp/d50-cleaner-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1075 passed in 4.04s` (`rc=0`) |
+| `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 7dfd6a2605691d3b93d03e5f58e8a26567d85e42; only docs/artefacts changed since ...` |
 | `git diff --check` | clean (`rc=0`) |
 
-Environment notes: `vulture`, `deptry` and `pip-audit` are not installed in `.venv` or globally,
-so they were not run; `rg`, placeholder scan and AST/source inspection found no dead imports,
-unused new helpers or stale comments beyond TD-064/TD-065. No Python code changed, so
-integration/concurrency were not re-run; the Round-99 feature audit ran the same tree's
-`152 passed` integration and `6 passed` concurrency suites green against real Neo4j and CI
-remains verifier.
+Environment notes: `vulture`, `deptry` and `pip-audit` are not installed in `.venv` or globally, so
+they were not run; `rg`, AST/source inspection and reading of the merged D50 diff found every new
+production symbol/helper referenced and no dead imports or unused new test helpers beyond the
+recorded TD-070. No Python statement changed, so integration/concurrency were not re-run; the
+Round-101 feature audit ran the same tree's `152 passed` integration and `6 passed` concurrency
+suites green against real Neo4j and CI remains verifier.
 
 ## Remaining candidates
 
@@ -128,7 +116,7 @@ remains verifier.
   `_base_actions` is unreachable for validated decisions; candidate, source/type change deferred.
 - TD-034 — `context_builder.py:215-221` `_authorised` now test-only (`test_context_builder.py:351`);
   candidate, source/test change deferred.
-- TD-035 — `turn.py:570` / `tick_engine.py:262` observation key uses random UUID for same-tick
+- TD-035 — `turn.py:574` / `tick_engine.py:262` observation key uses random UUID for same-tick
   tie-break; candidate, behavioural prompt-ordering fix deferred.
 - TD-036 — `context_builder.py:243-245` missing-`learned_tick` default differs from Cypher;
   candidate, code-gate decision deferred.
@@ -173,7 +161,7 @@ remains verifier.
 - TD-056 — `validators.py:422-423` stale D41-T7 comment above the supported-verb guard; candidate,
   comment-only deferred with TD-055.
 - TD-057 — `validators.py:464-494` / `gatekeeper.py:280-310` duplicated `PAY_GOLD` snapshot
-  preconditions; candidate, two-layer duplication/deferred refactor.
+  preconditions; candidate, two-layer duplication deferred.
 - TD-058 — `executor.py:42-53,88-90` `ActionExecutor._move_routes` never cleared; candidate,
   source/behaviour change deferred.
 - TD-059 — `tick_engine.py:460-462` unreachable `gatekeeper is None` guard in `_arrival_pass`;
@@ -185,12 +173,22 @@ remains verifier.
 - TD-062 — `tick_engine.py:530-541` / `writer.py:634` engine-driven arrival Event `source`
   defaults to `"llm"`; candidate, observability/source change deferred.
 - TD-063 — `validators.py:368-379` / `gatekeeper.py:146-154` duplicated in-transit precheck;
-  candidate, two-layer duplication/deferred refactor.
+  candidate, two-layer duplication deferred.
 - TD-064 — `tools/prompt_manifest.py:60` `DEFAULT_CONTEXT_BUDGET` duplicates
   `ContextBuilder.S1_BUDGET`; candidate, tooling change deferred.
-- TD-065 — `benchmarks/harness/ab_external.py:249-269` `_UsageMeter` explicit pass-through methods
+- TD-065 — `benchmarks/harness/ab_external.py:226-285` `_UsageMeter` explicit pass-through methods
   beyond production-used `probe`; candidate, interface simplification deferred.
+- TD-066 — `benchmarks/harness/ab_external.py:1011-1013` / `benchmarks/harness/metrics.py:1695-1697`
+  `_logical_arm_group` duplicates `_arm_group`; candidate, cross-module helper dedupe deferred.
+- TD-067 — `benchmarks/harness/metrics.py:1776-1778` `_merge_counts` duplicates existing
+  `_merge_histogram`; candidate, benchmarks edit deferred to a code gate.
+- TD-068 — `benchmarks/harness/ab_external.py:1300-1317` `assemble_matrix` unused
+  `retry_attempts` parameter; candidate, public helper API simplification deferred.
+- TD-069 — `benchmarks/harness/metrics.py:882-930,1360-1397` duplicated CONNECTS/`travel_ticks`
+  parsing in `scenario_movement` and `_transit_at_horizon`; candidate, refactor deferred.
+- TD-070 — `tests/unit/test_d50_dialogue.py:136-137` `_ctx` dead non-`barris` branch; candidate,
+  test-only cleanup deferred.
 
 ## Handoff
 
-CLEANUP READY — commit 6fb353c55d8eea91ff13e561f14ddd79276535f7 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — PENDING
