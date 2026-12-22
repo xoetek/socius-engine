@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d71
 Branch: chore/d71
 Branch base: ae24bef (D71 merge ae24bef + merge record 8f11d97)
-Cleanup commit: <filled in follow-up commit>
+Cleanup commit: 9974543a6a1f535b070b876c0456f9c66c35a46b
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -86,7 +86,7 @@ Run in `.worktrees/chore-d71` on the cleanup tree after `git merge main` (`Alrea
 | `.venv/bin/ruff format --check .` | `275 files already formatted` (`rc=0`) |
 | `MYPY_CACHE_DIR=/tmp/chore-d71-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 97 source files` (`rc=0`) |
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1389 passed in 5.66s` (`rc=0`; +1 revert test) |
-| `make audit` (pre-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`) |
+| `make audit` (post-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped b58261c...; benchmark-neutral cleanup since (tests/imports/deletions)` |
 | `bash automation/workflow/check-role-scope.sh cleaner main` | `check-role-scope: OK (cleaner, base=main)` |
 
 Environment note: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
@@ -118,4 +118,4 @@ green (`199 passed`) on the same engine code.
 
 ## Handoff
 
-CLEANUP READY — commit <filled in follow-up commit>; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 9974543a6a1f535b070b876c0456f9c66c35a46b; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
