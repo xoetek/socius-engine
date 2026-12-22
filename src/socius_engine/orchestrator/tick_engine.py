@@ -232,7 +232,15 @@ class TickEngine:
         fixture_refs: object | None = None,
         ambient_beats: Sequence[AmbientBeat] | None = None,
         enable_planner: bool = True,
+        interactive: bool = False,
+        interactive_system2_every: int | None = None,
     ) -> None:
+        if interactive_system2_every is not None and (
+            isinstance(interactive_system2_every, bool)
+            or not isinstance(interactive_system2_every, int)
+            or interactive_system2_every < 1
+        ):
+            raise ValueError("interactive_system2_every must be a positive int or None")
         self.adapter = adapter
         self.event_queue = event_queue
         self.trace = trace
@@ -255,6 +263,9 @@ class TickEngine:
                 declared if declared is not None else _default_ambient_beats(self.agents)
             )
         self.enable_planner = enable_planner
+        # D55 interactive driver profile (default off => non-interactive behaviour unchanged).
+        self.interactive = bool(interactive)
+        self.interactive_system2_every = interactive_system2_every
         self.system2_calls = 0
         self.system2_committed = 0
         self.system2_replayed = 0
@@ -268,6 +279,47 @@ class TickEngine:
         self.stimulus_errors: list[str] = []
         self.ambient_errors: list[str] = []
         self.arrival_errors: list[str] = []
+        # D55 session bundle state: per-tick decisions/degraded reports + cached fixture refs.
+        self.tick_decisions: dict[int, dict[str, AgentDecision]] = {}
+        self.tick_degraded_reports: dict[int, dict[str, AgentTurnReport]] = {}
+        self.last_fixture_refs: object | None = None
+        # D55 session rewind: per-tick saved report/batch metadata consumed by the next replay
+        # tick (set by SociusEngine.rewind; cleared after use).
+        self._replay_turn_reports_override: Mapping[str, AgentTurnReport] | None = None
+        self._replay_batch_ids_override: Sequence[str] | None = None
+        self._replay_batch_partial_override: int = 0
+
+    def _system2_runs_on_tick(self, tick_id: int) -> bool:
+        """D55: interactive defaults S2 off the tick barrier; optional every-N throttle."""
+        if not self.interactive:
+            return True
+        if self.interactive_system2_every is None:
+            return False
+        return tick_id % self.interactive_system2_every == 0
+
+    def reset_for_replay(self, *, fixture_refs: object | None = None) -> None:
+        """D55 session rewind: fresh queue/states/errors and cached fixture refs ready for replay."""
+        self.event_queue = EventQueue()
+        self._states = {}
+        self.signal_errors.clear()
+        self.character_errors.clear()
+        self.planner_errors.clear()
+        self.stimulus_errors.clear()
+        self.ambient_errors.clear()
+        self.arrival_errors.clear()
+        self.system2_calls = 0
+        self.system2_committed = 0
+        self.system2_replayed = 0
+        self.system2_rejected = 0
+        self.system2_errors = 0
+        self.system2_skipped = 0
+        self.tick_decisions.clear()
+        self.tick_degraded_reports.clear()
+        self._replay_turn_reports_override = None
+        self._replay_batch_ids_override = None
+        self._replay_batch_partial_override = 0
+        self.fixture_refs = fixture_refs
+        self.last_fixture_refs = fixture_refs
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
@@ -279,9 +331,16 @@ class TickEngine:
         deadline_ms: int = 5000,
         recorded_decisions: Mapping[str, AgentDecision] | None = None,
         recorded_external: Sequence[ExternalEventRecord | Mapping[str, Any]] | None = None,
+        recorded_turn_reports: Mapping[str, AgentTurnReport] | None = None,
+        host_external: Sequence[Mapping[str, Any]] | None = None,
+        replay: bool = False,
     ) -> TickReport:
         if isinstance(deadline_ms, bool) or not isinstance(deadline_ms, int) or deadline_ms <= 0:
             raise ValueError("deadline_ms must be a positive int")
+        if replay and host_external:
+            raise ValueError("host_external is not allowed in replay mode")
+        if not replay and recorded_external is not None and host_external:
+            raise ValueError("cannot combine recorded_external replay with host_external")
         started_at = utc_now()
         t0 = monotonic_ms()
         tick_deadline_at = t0 + deadline_ms
@@ -292,7 +351,11 @@ class TickEngine:
         # before the day planner and the turn loop. No S2 commit can interleave with an S1
         # prepare→commit window or the planner's strict commit; an absent/unfinished stage is
         # skipped and counted (system2_skipped), and a failure never aborts the tick.
-        if self.synthesizer is not None:
+        # D55: interactive defaults S2 off the interactive tick barrier; replay never touches S2.
+        system2_active = (
+            self.synthesizer is not None and not replay and self._system2_runs_on_tick(tick_id)
+        )
+        if system2_active:
             await self._commit_system2_barrier()
 
         # D49-K4: deterministic arrival pass after the S2 barrier and before OBSERVE. Arriving
@@ -303,7 +366,12 @@ class TickEngine:
         # D54-R1/R3/R4/R5: the drain is bounded by the tick deadline, failures are typed and
         # recorded, and recorded ingress replays without calling the adapter.
         external_rows: Sequence[object] = ()
-        if recorded_external is None:
+        ingest_recorded: Sequence[ExternalEventRecord | Mapping[str, Any]] | None
+        if replay:
+            # D55 replay: never call the adapter drain; recorded ingress is the only source.
+            ingest_recorded = recorded_external if recorded_external is not None else ()
+        elif recorded_external is None:
+            drained_rows: list[object] = []
             ok, drained = await self._adapter_call(
                 "drain_external_events",
                 lambda: self.adapter.drain_external_events(tick_id),
@@ -312,13 +380,18 @@ class TickEngine:
             )
             if ok and drained is not None:
                 try:
-                    external_rows = list(drained)
+                    drained_rows.extend(drained)
                 except Exception as exc:
                     failures.append(_adapter_failure("drain_external_events", exc))
+            # D55: host/player input goes through the same D54 recorded ingress after adapter rows.
+            external_rows = [*drained_rows, *(host_external or ())]
+            ingest_recorded = None
+        else:
+            ingest_recorded = recorded_external
         records, skipped = self._ingest_external_rows(
             tick_id,
             external_rows=external_rows,
-            recorded_rows=recorded_external,
+            recorded_rows=ingest_recorded,
         )
         events = await self.event_queue.freeze(tick_id)
 
@@ -337,8 +410,32 @@ class TickEngine:
         # D44-T4/A5: on a day boundary the deterministic planner commits the day's tasks before
         # batch preparation and the serial turn loop, so the new tasks are visible in prompts.
         if tick_id % TICKS_PER_DAY == 0:
-            await self._daily_plans(tick_id, deadline_at=tick_deadline_at, failures=failures)
+            await self._daily_plans(
+                tick_id, deadline_at=tick_deadline_at, failures=failures, replay=replay
+            )
 
+        tick_decisions: dict[str, AgentDecision] = {}
+        tick_degraded: dict[str, AgentTurnReport] = {}
+        replay_reports: Mapping[str, AgentTurnReport] = (
+            recorded_turn_reports if replay and recorded_turn_reports is not None else {}
+        )
+        # D55 session rewind: saved live turns override the report fields a recorded-decision
+        # commit cannot reconstruct (ttft/mode/inference_attempts), so the replayed digest matches
+        # the persisted digest chain without changing the digest contract.
+        if replay:
+            replay_turn_reports = self._replay_turn_reports_override
+            recorded_batch_ids = self._replay_batch_ids_override
+            recorded_batch_partial_failures = self._replay_batch_partial_override
+            self._replay_turn_reports_override = None
+            self._replay_batch_ids_override = None
+            self._replay_batch_partial_override = 0
+        else:
+            replay_turn_reports = None
+            recorded_batch_ids = None
+            recorded_batch_partial_failures = 0
+        saved_turn_reports: Mapping[str, AgentTurnReport] = (
+            replay_turn_reports if replay and replay_turn_reports is not None else {}
+        )
         reports: list[AgentTurnReport] = []
         commands: list[DispatchCommand] = []
         batch_ids: list[str] = []
@@ -348,18 +445,30 @@ class TickEngine:
             # Round 1: retrieve + render for every ACTIVE agent, then one batched inference pass.
             prepared = []
             for agent_id in turn_order:
+                # D55 replay: recorded reports for degraded turns need no prepare/inference.
+                if agent_id in replay_reports and (
+                    recorded_decisions is None or agent_id not in recorded_decisions
+                ):
+                    continue
                 if hasattr(self.turn_runner, "prepare"):
                     prepared.append(
                         await self.turn_runner.prepare(agent_id, tick_id, observations=events)
                     )
-            if prepared:
+            if prepared or (replay and replay_reports):
                 from .batching import BatchRequest
 
                 unrecorded = [
                     p
                     for p in prepared
-                    if recorded_decisions is None or p.agent_id not in recorded_decisions
+                    if (recorded_decisions is None or p.agent_id not in recorded_decisions)
+                    and p.agent_id not in replay_reports
                 ]
+                if replay and unrecorded:
+                    missing = ", ".join(sorted(p.agent_id for p in unrecorded))
+                    raise ValueError(
+                        "replay is missing a recorded decision or report for agent(s) "
+                        f"{missing} at tick {tick_id}"
+                    )
                 outcome = None
                 if unrecorded:
                     outcome = await self.batcher.run(  # type: ignore[attr-defined]
@@ -379,6 +488,9 @@ class TickEngine:
                     )
                     batch_ids.append(outcome.batch_id)
                     batch_partial = outcome.partial_failures
+                batch_results: dict[
+                    str, tuple[AgentTurnReport, DispatchCommand | None, AgentDecision | None]
+                ] = {}
                 for index, p in enumerate(prepared):
                     recorded = (
                         recorded_decisions.get(p.agent_id)
@@ -389,6 +501,11 @@ class TickEngine:
                         result = await self.turn_runner.run_prepared(  # type: ignore[attr-defined]
                             p, recorded_decision=recorded, strict_graph_version=(index == 0)
                         )
+                    elif replay and p.agent_id in replay_reports:
+                        saved = replay_reports[p.agent_id]
+                        batch_results[p.agent_id] = (saved, None, None)
+                        tick_degraded[p.agent_id] = saved
+                        continue
                     else:
                         item = (
                             outcome.get(f"{p.agent_id}:{tick_id}") if outcome is not None else None
@@ -397,20 +514,77 @@ class TickEngine:
                         result = await self.turn_runner.run_prepared(  # type: ignore[attr-defined]
                             p, prefetched=prefetched, strict_graph_version=(index == 0)
                         )
-                    reports.append(result.report)
-                    if result.command is not None:
-                        commands.append(result.command)
+                    result_decision = getattr(result, "decision", None)
+                    if result_decision is None and recorded is not None:
+                        result_decision = recorded
+                    batch_results[p.agent_id] = (
+                        saved_turn_reports.get(p.agent_id, result.report),
+                        result.command,
+                        result_decision,
+                    )
+                if replay and replay_reports:
+                    for agent_id in turn_order:
+                        if agent_id in batch_results:
+                            continue
+                        if recorded_decisions is not None and agent_id in recorded_decisions:
+                            continue
+                        saved_report = replay_reports.get(agent_id)
+                        if saved_report is not None:
+                            batch_results[agent_id] = (saved_report, None, None)
+                            tick_degraded[agent_id] = saved_report
+                for agent_id in turn_order:
+                    if agent_id not in batch_results:
+                        continue
+                    batch_report, batch_command, batch_decision = batch_results[agent_id]
+                    reports.append(batch_report)
+                    if batch_command is not None:
+                        commands.append(batch_command)
+                    if batch_decision is not None:
+                        tick_decisions[agent_id] = batch_decision
+                    elif batch_report.action_type != "ROUTINE":
+                        tick_degraded[agent_id] = batch_report
+            if replay:
+                if recorded_batch_ids is not None:
+                    batch_ids = list(recorded_batch_ids)
+                    batch_partial = recorded_batch_partial_failures
+                elif (
+                    not batch_ids
+                    and self.turn_runner is not None
+                    and hasattr(self.turn_runner, "prepare")
+                    and turn_order
+                ):
+                    # Reproduce the deterministic batch id a live batched pass would stamp;
+                    # replay runs no inference, but the digest covers ``batch_ids``.
+                    batch_ids = [f"b{tick_id}-{len(turn_order)}"]
         else:
             for agent_id in turn_order:
                 recorded = (
                     recorded_decisions.get(agent_id) if recorded_decisions is not None else None
                 )
-                turn_report, command = await self._turn(
+                if replay and recorded is None:
+                    if agent_id in replay_reports:
+                        saved = replay_reports[agent_id]
+                        reports.append(saved)
+                        tick_degraded[agent_id] = saved
+                        continue
+                    if self.turn_runner is not None:
+                        raise ValueError(
+                            "replay is missing a recorded decision or report for agent "
+                            f"{agent_id} at tick {tick_id}"
+                        )
+                turn_report, command, decision_out = await self._turn(
                     agent_id, tick_id, plan, events, recorded_decision=recorded
                 )
+                turn_report = saved_turn_reports.get(agent_id, turn_report)
                 reports.append(turn_report)
                 if command is not None:
                     commands.append(command)
+                if decision_out is not None:
+                    tick_decisions[agent_id] = decision_out
+                elif turn_report.action_type != "ROUTINE":
+                    tick_degraded[agent_id] = turn_report
+        self.tick_decisions[tick_id] = dict(tick_decisions)
+        self.tick_degraded_reports[tick_id] = dict(tick_degraded)
 
         # D46-T1: committed SPEAK_TO re-enters the event queue for the next tick (target +
         # witnesses read from the committed Event's PARTICIPATED_IN edges).
@@ -435,25 +609,29 @@ class TickEngine:
             executor = getattr(self.turn_runner, "executor", None)
             if executor is not None:
                 world_commands = [executor.to_world_command(c) for c in commands]
-                ok, _ = await self._adapter_call(
-                    "apply_actions",
-                    lambda: self.adapter.apply_actions(tick_id, world_commands),
-                    deadline_at=tick_deadline_at,
-                    failures=failures,
-                )
-                if not ok:
-                    dispatch_failures = len(world_commands)
+                # D55 replay never dispatches to the adapter (dispatch_failures stays 0).
+                if not replay:
+                    ok, _ = await self._adapter_call(
+                        "apply_actions",
+                        lambda: self.adapter.apply_actions(tick_id, world_commands),
+                        deadline_at=tick_deadline_at,
+                        failures=failures,
+                    )
+                    if not ok:
+                        dispatch_failures = len(world_commands)
 
         # D54-R3/R4: the previously-uncalled tick-end callback runs after dispatch, bounded by the
         # tick deadline; a failure is recorded and never aborts the tick.
-        on_tick_end = getattr(self.adapter, "on_tick_end", None)
-        if callable(on_tick_end):
-            await self._adapter_call(
-                "on_tick_end",
-                lambda: on_tick_end(tick_id, committed=world_commands),
-                deadline_at=tick_deadline_at,
-                failures=failures,
-            )
+        # D55 replay skips the adapter callback entirely.
+        if not replay:
+            on_tick_end = getattr(self.adapter, "on_tick_end", None)
+            if callable(on_tick_end):
+                await self._adapter_call(
+                    "on_tick_end",
+                    lambda: on_tick_end(tick_id, committed=world_commands),
+                    deadline_at=tick_deadline_at,
+                    failures=failures,
+                )
 
         graph_version_after = await self._graph_version()
         tick_duration_ms = monotonic_ms() - t0
@@ -489,17 +667,20 @@ class TickEngine:
             finished_at=utc_now(),
         )
         # System 2 (narrator): scheduled, never awaited — the tick wall clock must not depend on it.
-        if self.synthesizer is not None and self.agents:
+        synthesizer = self.synthesizer
+        if system2_active and self.agents and synthesizer is not None:
             try:
-                self.synthesizer.maybe_spawn(tick_id, agent_key=self.agents[0])  # type: ignore[attr-defined]
-                self.system2_calls = int(getattr(self.synthesizer, "calls", 0))
-                self.system2_skipped = int(getattr(self.synthesizer, "skipped", 0)) + int(
-                    getattr(self.synthesizer, "barrier_skipped", 0)
+                synthesizer.maybe_spawn(  # type: ignore[attr-defined]
+                    tick_id, agent_key=self.agents[0]
                 )
-                self.system2_committed = len(getattr(self.synthesizer, "committed", []))
-                self.system2_replayed = int(getattr(self.synthesizer, "replayed", 0))
-                self.system2_rejected = len(getattr(self.synthesizer, "rejected", []))
-                self.system2_errors = len(getattr(self.synthesizer, "errors", []))
+                self.system2_calls = int(getattr(synthesizer, "calls", 0))
+                self.system2_skipped = int(getattr(synthesizer, "skipped", 0)) + int(
+                    getattr(synthesizer, "barrier_skipped", 0)
+                )
+                self.system2_committed = len(getattr(synthesizer, "committed", []))
+                self.system2_replayed = int(getattr(synthesizer, "replayed", 0))
+                self.system2_rejected = len(getattr(synthesizer, "rejected", []))
+                self.system2_errors = len(getattr(synthesizer, "errors", []))
             except Exception:
                 self.system2_errors += 1
 
@@ -804,7 +985,7 @@ class TickEngine:
         observations: Sequence[ObservationEvent] = (),
         *,
         recorded_decision: AgentDecision | None = None,
-    ) -> tuple[AgentTurnReport, DispatchCommand | None]:
+    ) -> tuple[AgentTurnReport, DispatchCommand | None, AgentDecision | None]:
         state = plan.state.get(agent_id, CognitiveState.ACTIVE)
         if state is not CognitiveState.ACTIVE:
             return (
@@ -815,6 +996,7 @@ class TickEngine:
                     degraded=False,
                     action_type="ROUTINE",
                 ),
+                None,
                 None,
             )
         if self.turn_runner is None:
@@ -829,6 +1011,7 @@ class TickEngine:
                     fallback_reason="inference_unavailable",
                     action_type="WAIT",
                 ),
+                None,
                 None,
             )
 
@@ -854,7 +1037,10 @@ class TickEngine:
             )
         report: AgentTurnReport = result.report
         command: DispatchCommand | None = result.command
-        return report, command
+        decision_out: AgentDecision | None = getattr(result, "decision", None)
+        if decision_out is None and recorded_decision is not None:
+            decision_out = recorded_decision
+        return report, command, decision_out
 
     async def _ingest_speech_stimuli(
         self, tick_id: int, commands: Sequence[DispatchCommand]
@@ -1183,6 +1369,7 @@ class TickEngine:
         *,
         deadline_at: int,
         failures: list[AdapterFailure],
+        replay: bool = False,
     ) -> None:
         """Create the day's deterministic plans in one engine-initiated turn (D44-T4, A5).
 
@@ -1198,7 +1385,9 @@ class TickEngine:
             return
 
         day = day_for(tick_id)
-        fixture_refs = await self._daily_fixture_refs(deadline_at=deadline_at, failures=failures)
+        fixture_refs = await self._daily_fixture_refs(
+            deadline_at=deadline_at, failures=failures, replay=replay
+        )
         actions: list[ValidatedAction] = []
         for agent_key in sorted(self.agents):
             rows = await self._planner_task_rows(tick_id, agent_key)
@@ -1287,10 +1476,16 @@ class TickEngine:
         *,
         deadline_at: int,
         failures: list[AdapterFailure],
+        replay: bool = False,
     ) -> object:
         """Fixture refs for the planner: explicit refs, else agents + adapter snapshot locations."""
         if self.fixture_refs is not None:
             return self.fixture_refs
+        if replay:
+            # D55 replay never calls adapter.get_world_snapshot; use cached/fallback refs.
+            if self.last_fixture_refs is not None:
+                return self.last_fixture_refs
+            return {"agents": list(self.agents), "locations": []}
         locations: list[str] = []
         capabilities = getattr(self.adapter, "capabilities", None)
         if bool(getattr(capabilities, "supports_world_snapshot", False)):
@@ -1311,7 +1506,9 @@ class TickEngine:
                         locations = [str(item) for item in raw_locations]
                 except Exception:
                     locations = []
-        return {"agents": list(self.agents), "locations": locations}
+        refs = {"agents": list(self.agents), "locations": locations}
+        self.last_fixture_refs = refs
+        return refs
 
     async def _planner_task_rows(self, tick_id: int, agent_key: str) -> list[Any] | None:
         """Read all tasks for one agent; ``None`` means the read failed and was recorded."""

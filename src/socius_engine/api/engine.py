@@ -63,8 +63,10 @@ from typing import Any, cast
 from ..config import Settings, get_settings
 from ..domain import (
     AgentDecision,
+    AgentTurnReport,
     DispatchCommand,
     ExternalEventRecord,
+    SpeakTo,
     TickReport,
     WorldFixture,
 )
@@ -93,6 +95,7 @@ from ..orchestrator import (
     TurnRunner,
 )
 from ..orchestrator.gatekeeper import S2_LEASE_OWNER, S2_TURN_NAMESPACE
+from ..orchestrator.turn import INTERACTIVE_MAX_ATTEMPTS, MAX_ATTEMPTS
 from ..simulation import (
     AdapterCapabilities,
     AgentId,
@@ -105,6 +108,17 @@ from ..simulation import (
 from ..telemetry import TraceWriter
 from .adapter_loading import AdapterInfo, _load_adapter_with_info
 from .mock import AgentMockInference
+from .session import (
+    SESSION_BUNDLE_VERSION,
+    SessionError,
+    SessionIntegrityError,
+    SessionManifest,
+    SessionTickDigest,
+    fixture_sha256,
+    prompt_manifest_sha256,
+    read_session_bundle,
+    write_session_bundle,
+)
 
 __all__ = [
     "SociusEngine",
@@ -153,9 +167,50 @@ class _RecordingAdapter:
     async def close(self) -> None:
         await self._adapter.close()
 
+    def reset(self) -> None:
+        """D55 session rewind: drop recorded world commands before replaying ticks."""
+        self._commands.clear()
+
     @property
     def recorded_world_commands(self) -> tuple[WorldCommand, ...]:
         return tuple(self._commands)
+
+
+def _normalise_external_target_ids(value: object) -> list[str]:
+    """Host external-event targets: a string or sequence, stripped, empty entries dropped."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        candidates: list[object] = [value]
+    elif isinstance(value, Iterable) and not isinstance(value, (bytes, bytearray, Mapping)):
+        candidates = list(value)
+    else:
+        candidates = [value]
+    out: list[str] = []
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        text = str(candidate).strip()
+        if text:
+            out.append(text)
+    return out
+
+
+def _jsonable(value: object) -> Any | None:
+    """Round-trip a value through JSON so a manifest field is always JSON-safe."""
+    if value is None:
+        return None
+    dump = getattr(value, "model_dump", None)
+    if callable(dump):
+        with suppress(Exception):
+            value = dump(mode="json")
+    try:
+        return json.loads(json.dumps(value, ensure_ascii=False))
+    except (TypeError, ValueError):
+        try:
+            return json.loads(json.dumps(value, ensure_ascii=False, default=str))
+        except (TypeError, ValueError):
+            return None
 
 
 async def _close_resource(resource: object | None) -> None:
@@ -205,16 +260,30 @@ class SociusEngine:
         tick_engine: TickEngine,
         recording_adapter: _RecordingAdapter,
         trace: TraceWriter,
+        seed: int,
         roles: RoleConnections | None = None,
         inference: object | None = None,
         synthesizer: object | None = None,
         system2: object | None = None,
+        interactive: bool = False,
+        interactive_system2_every: int | None = None,
+        batch_size: int = 1,
+        depth: int = 2,
+        system2_enabled: bool = False,
+        system2_every: int = 10,
     ) -> None:
         self.settings = settings
         self.fixture = fixture
         self.adapter = adapter
         self.session_id = session_id
         self.next_tick = next_tick
+        self._seed = seed
+        self._interactive = bool(interactive)
+        self.interactive_system2_every = interactive_system2_every
+        self.batch_size = batch_size
+        self.depth = depth
+        self.system2_enabled = bool(system2_enabled)
+        self.system2_every = system2_every
         self._adapter_info = adapter_info
         self._tick_engine = tick_engine
         self._recording_adapter = recording_adapter
@@ -225,12 +294,24 @@ class SociusEngine:
         self._system2 = system2
         self._reports: list[TickReport] = []
         self._commands: list[DispatchCommand] = []
+        self._pending_external: list[dict[str, Any]] = []
+        self._last_session_dir: Path | None = None
         self._closed = False
 
     @property
     def tick_engine(self) -> TickEngine:
         """The underlying :class:`TickEngine` (read-only access for advanced hosts)."""
         return self._tick_engine
+
+    @property
+    def interactive(self) -> bool:
+        """True when the explicit D55 interactive profile is active (default off)."""
+        return self._interactive
+
+    @property
+    def seed(self) -> int:
+        """The session seed this engine was constructed with."""
+        return self._seed
 
     @property
     def reports(self) -> tuple[TickReport, ...]:
@@ -247,6 +328,69 @@ class SociusEngine:
         """All :class:`WorldCommand`s passed to the adapter's ``apply_actions``, in order."""
         return self._recording_adapter.recorded_world_commands
 
+    def submit_external_event(
+        self,
+        event: Mapping[str, Any] | None = None,
+        *,
+        summary: str | None = None,
+        actor_id: str | None = None,
+        target_ids: Sequence[str] = (),
+        location_id: str | None = None,
+    ) -> None:
+        """Queue host/player input for the next live tick (D55; delivered via D54 ingress).
+
+        Accepts either a mapping with allowed keys ``summary``/``actor_id``/``agent_id``/
+        ``target_ids``/``location_id`` or the ``summary=`` keyword (one is required). The row is
+        normalised to the D54 adapter-row shape and consumed by the next live ``step()``/``run_tick``
+        through the deterministic recorded-ingress path (deterministic id, tick-derived
+        ``occurred_at``, digest-excluded).
+        """
+        allowed = {"summary", "actor_id", "agent_id", "target_ids", "location_id"}
+        if event is not None:
+            if not isinstance(event, Mapping):
+                raise ValueError("event must be a mapping")
+            unknown = sorted(set(event) - allowed)
+            if unknown:
+                raise ValueError(f"unknown external event field(s): {', '.join(unknown)}")
+        if event is None and summary is None:
+            raise ValueError("submit_external_event requires an event mapping or summary=")
+
+        if event is not None:
+            raw_actor = event.get("actor_id")
+            if raw_actor is None:
+                raw_actor = event.get("agent_id")
+            raw_summary = event.get("summary")
+            raw_targets = event.get("target_ids", ())
+            raw_location = event.get("location_id")
+            if raw_summary is None and summary is not None:
+                raw_summary = summary
+            if raw_actor is None and actor_id is not None:
+                raw_actor = actor_id
+            if "target_ids" not in event and target_ids:
+                raw_targets = target_ids
+            if raw_location is None and location_id is not None:
+                raw_location = location_id
+        else:
+            raw_actor = actor_id
+            raw_summary = summary
+            raw_targets = target_ids
+            raw_location = location_id
+
+        actor = None if raw_actor is None else (str(raw_actor).strip() or None)
+        location = None if raw_location is None else (str(raw_location).strip() or None)
+        self._pending_external.append(
+            {
+                "agent_id": actor,
+                "summary": "" if raw_summary is None else str(raw_summary),
+                "target_ids": _normalise_external_target_ids(raw_targets),
+                "location_id": location,
+            }
+        )
+
+    async def step(self, *, deadline_ms: int = 5000) -> TickReport:
+        """D55 host-paced driver: run exactly one tick at ``next_tick`` (pause = don't call)."""
+        return await self.run_tick(deadline_ms=deadline_ms)
+
     async def run_tick(
         self,
         tick_id: int | None = None,
@@ -254,23 +398,262 @@ class SociusEngine:
         deadline_ms: int = 5000,
         recorded_decisions: Mapping[str, AgentDecision] | None = None,
         recorded_external: Sequence[ExternalEventRecord | Mapping[str, Any]] | None = None,
+        recorded_turn_reports: Mapping[str, AgentTurnReport] | None = None,
+        replay: bool = False,
     ) -> TickReport:
         """Run one tick (defaulting to ``next_tick``), record it and return its report.
 
         ``recorded_external`` replays recorded external ingress without calling the adapter's
-        ``drain_external_events`` (D54-R5); ``None`` keeps the live drain.
+        ``drain_external_events`` (D54-R5); ``None`` keeps the live drain and delivers any pending
+        host/player input (D55).
         """
         effective_tick = self.next_tick if tick_id is None else tick_id
-        report = await self._tick_engine.run_tick(
-            effective_tick,
-            deadline_ms=deadline_ms,
-            recorded_decisions=recorded_decisions,
-            recorded_external=recorded_external,
-        )
+        if recorded_external is not None and self._pending_external:
+            raise SessionError("cannot replay recorded_external while host events are pending")
+        host_external: list[dict[str, Any]] | None = None
+        if not replay and recorded_external is None and self._pending_external:
+            host_external = list(self._pending_external)
+            self._pending_external.clear()
+        try:
+            report = await self._tick_engine.run_tick(
+                effective_tick,
+                deadline_ms=deadline_ms,
+                recorded_decisions=recorded_decisions,
+                recorded_external=recorded_external,
+                recorded_turn_reports=recorded_turn_reports,
+                host_external=host_external,
+                replay=replay,
+            )
+        except BaseException:
+            if host_external:
+                self._pending_external = [*host_external, *self._pending_external]
+            raise
         self._reports.append(report)
         self._commands.extend(report.commands)
         self.next_tick = max(self.next_tick, effective_tick + 1)
         return report
+
+    def _profile_snapshot(self) -> dict[str, Any]:
+        """Profile fields recorded in the session manifest and checked before rewind."""
+        return {
+            "interactive": self._interactive,
+            "interactive_system2_every": self.interactive_system2_every,
+            "batch_size": self.batch_size,
+            "depth": self.depth,
+            "system2_enabled": self.system2_enabled,
+            "system2_every": self.system2_every,
+            "max_context_tokens": self.settings.max_context_tokens,
+            "capture_rejections": self.settings.capture_rejections,
+        }
+
+    async def save_session(self, directory: Path | str) -> Path:
+        """Write a portable D55 session bundle (manifest + trace + recorded inputs) to ``directory``."""
+        report_ticks = [report.tick_id for report in self._reports]
+        if report_ticks != list(range(len(self._reports))):
+            raise SessionError(
+                f"reports must be contiguous from tick 0 to save a session; got ticks {report_ticks}"
+            )
+        reports = tuple(self._reports)
+        last_report = reports[-1] if reports else None
+        fixture_refs = (
+            self._tick_engine.fixture_refs
+            if self._tick_engine.fixture_refs is not None
+            else self._tick_engine.last_fixture_refs
+        )
+        manifest = SessionManifest(
+            bundle_version=SESSION_BUNDLE_VERSION,
+            fixture_sha256=fixture_sha256(self.fixture),
+            seed=self.seed,
+            session_id=self.session_id,
+            profile=self._profile_snapshot(),
+            prompt_manifest_sha256=await prompt_manifest_sha256(),
+            last_tick=last_report.tick_id if last_report is not None else -1,
+            tick_digests=tuple(
+                SessionTickDigest(
+                    tick_id=report.tick_id,
+                    deterministic_digest=report.deterministic_digest(),
+                )
+                for report in reports
+            ),
+            planner_fixture_refs=_jsonable(fixture_refs),
+        )
+        decisions = {
+            tick: dict(entries) for tick, entries in self._tick_engine.tick_decisions.items()
+        }
+        degraded = {
+            tick: dict(entries) for tick, entries in self._tick_engine.tick_degraded_reports.items()
+        }
+        external = {report.tick_id: tuple(report.external_events) for report in reports}
+        path = write_session_bundle(
+            Path(directory),
+            manifest=manifest,
+            reports=reports,
+            decisions=decisions,
+            degraded_reports=degraded,
+            external=external,
+        )
+        self._last_session_dir = Path(directory)
+        return path
+
+    async def rewind(
+        self,
+        tick: int,
+        *,
+        session_dir: Path | str | None = None,
+        deadline_ms: int = 5000,
+    ) -> TickReport:
+        """D55 rewind: validate the saved bundle, reset the world/trace and replay to ``tick``.
+
+        The replay is adapter-free (recorded decisions/reports and recorded ingress only) and
+        verifies the recorded digest chain before any destructive reset as well as after every
+        replayed tick. After the call, :meth:`step` continues at ``tick + 1``.
+        """
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
+            raise ValueError("tick must be a non-negative int")
+        directory = Path(session_dir) if session_dir is not None else self._last_session_dir
+        if directory is None:
+            raise SessionError("no saved session; call save_session(directory) first")
+        bundle = read_session_bundle(directory)
+        manifest = bundle.manifest
+
+        # Validation happens before any world reset or destructive action.
+        if manifest.fixture_sha256 != fixture_sha256(self.fixture):
+            raise SessionError("session fixture_sha256 does not match the current fixture")
+        if manifest.seed != self.seed:
+            raise SessionError("session seed does not match the engine seed")
+        if manifest.session_id != self.session_id:
+            raise SessionError("session session_id does not match the engine session_id")
+        if manifest.profile != self._profile_snapshot():
+            raise SessionError("session profile does not match the current engine profile")
+        if manifest.prompt_manifest_sha256 != await prompt_manifest_sha256():
+            raise SessionError("session prompt_manifest_sha256 does not match the prompt surface")
+        last_tick = manifest.last_tick
+        if last_tick < 0 or tick > last_tick:
+            raise SessionError(
+                f"cannot rewind to tick {tick}: saved manifest last_tick is {last_tick}"
+            )
+        expected_ticks = list(range(last_tick + 1))
+        report_ticks = [report.tick_id for report in bundle.reports]
+        if len(bundle.reports) != last_tick + 1 or report_ticks != expected_ticks:
+            raise SessionIntegrityError(
+                f"trace.jsonl ticks {report_ticks} do not cover 0..{last_tick}"
+            )
+        digest_ticks = [entry.tick_id for entry in manifest.tick_digests]
+        if len(manifest.tick_digests) != last_tick + 1 or digest_ticks != expected_ticks:
+            raise SessionIntegrityError(
+                f"manifest tick_digests ticks {digest_ticks} do not cover 0..{last_tick}"
+            )
+        for saved_tick in expected_ticks:
+            saved_report = bundle.reports[saved_tick]
+            recomputed = saved_report.deterministic_digest()
+            recorded = saved_report.recorded_digest
+            manifest_digest = manifest.tick_digests[saved_tick].deterministic_digest
+            if recorded != recomputed or recomputed != manifest_digest:
+                raise SessionIntegrityError(
+                    f"tick {saved_tick}: digest chain mismatch "
+                    f"(recorded={recorded!r} recomputed={recomputed!r} "
+                    f"manifest={manifest_digest!r})"
+                )
+        for saved_tick in expected_ticks:
+            if saved_tick not in bundle.decisions:
+                raise SessionIntegrityError(f"decisions.jsonl is missing tick {saved_tick}")
+            if saved_tick not in bundle.degraded_reports:
+                raise SessionIntegrityError(
+                    f"decisions.jsonl is missing degraded reports for tick {saved_tick}"
+                )
+            if saved_tick not in bundle.external:
+                raise SessionIntegrityError(f"external_events.jsonl is missing tick {saved_tick}")
+
+        # Reset the world through the admin connection (never through the adapter).
+        database = self.settings.neo4j_database
+        conn = Neo4jConnection(
+            self.settings.neo4j_uri,
+            self.settings.neo4j_user,
+            self.settings.neo4j_password,
+            database,
+        )
+        try:
+            await reset_world(conn.driver, database=database)
+            await MigrationRunner(conn.driver, database=database).apply()
+            await provision_role_users(
+                conn.driver,
+                read_user=self.settings.neo4j_read_user,
+                read_password=self.settings.neo4j_read_password,
+                write_user=self.settings.neo4j_write_user,
+                write_password=self.settings.neo4j_write_password,
+                database=database,
+            )
+            await load_fixture(conn.driver, self.fixture, database=database)
+        finally:
+            await _close_resource(conn)
+
+        # Reset the live trace file and reopen a fresh writer on the same path.
+        trace_path = Path(self._trace.path)
+        self._trace.close()
+        with suppress(FileNotFoundError):
+            trace_path.unlink()
+        new_trace = TraceWriter(trace_path)
+        self._trace = new_trace
+        self._tick_engine.trace = new_trace
+
+        self._recording_adapter.reset()
+        if hasattr(self.adapter, "_last_applied_tick"):
+            # D55 rewind only resets the built-in adapter's monotonic tick guard and never calls
+            # any adapter method; custom adapter state is the host's responsibility.
+            self.adapter._last_applied_tick = tick
+
+        self._tick_engine.reset_for_replay(fixture_refs=manifest.planner_fixture_refs)
+        turn_runner = self._tick_engine.turn_runner
+        executor = getattr(turn_runner, "executor", None)
+        for component in (turn_runner, executor, self._tick_engine.synthesizer):
+            reset = getattr(component, "reset_for_replay", None)
+            if callable(reset):
+                reset()
+
+        self._reports = []
+        self._commands = []
+        self._pending_external = []
+        self.next_tick = 0
+
+        replay_turn_runner = self._tick_engine.turn_runner
+        for replay_tick in range(tick + 1):
+            decisions_for_tick = bundle.decisions.get(replay_tick, {})
+            saved_tick_report = bundle.reports[replay_tick]
+            if isinstance(self._tick_engine, TickEngine):
+                # Saved live reports/batch metadata keep the replayed digest chain identical to
+                # the persisted one (the digest covers report facts a recorded commit cannot
+                # reconstruct, e.g. ttft/mode/inference_attempts and batch ids).
+                self._tick_engine._replay_turn_reports_override = {
+                    agent_report.agent_id: agent_report for agent_report in saved_tick_report.agents
+                }
+                self._tick_engine._replay_batch_ids_override = saved_tick_report.batch_ids
+                self._tick_engine._replay_batch_partial_override = (
+                    saved_tick_report.batch_partial_failures
+                )
+            report = await self._tick_engine.run_tick(
+                replay_tick,
+                deadline_ms=deadline_ms,
+                recorded_decisions=decisions_for_tick,
+                recorded_external=bundle.external.get(replay_tick, ()),
+                recorded_turn_reports=bundle.degraded_reports.get(replay_tick, {}),
+                replay=True,
+            )
+            self._reports.append(report)
+            self._commands.extend(report.commands)
+            self.next_tick = replay_tick + 1
+            expected_digest = manifest.tick_digests[replay_tick].deterministic_digest
+            if report.deterministic_digest() != expected_digest:
+                raise SessionIntegrityError(
+                    f"tick {replay_tick}: replayed digest "
+                    f"{report.deterministic_digest()} does not match saved digest {expected_digest}"
+                )
+            if replay_turn_runner is not None:
+                last_said = getattr(replay_turn_runner, "_last_said", None)
+                if isinstance(last_said, dict):
+                    for agent_id, decision in decisions_for_tick.items():
+                        if isinstance(decision.action, SpeakTo):
+                            last_said[agent_id] = (replay_tick, decision.action.dialogue)
+        return self._reports[tick]
 
     async def run(
         self,
@@ -365,6 +748,8 @@ async def create_engine(
     depth: int = 2,
     system2_enabled: bool = False,
     system2_every: int = 10,
+    interactive: bool | None = None,
+    interactive_system2_every: int | None = None,
 ) -> SociusEngine:
     """Construct a wired :class:`SociusEngine` (same wiring as ``socius run --mock``).
 
@@ -382,6 +767,19 @@ async def create_engine(
     effective_batch_size = resolved_settings.batch_size if batch_size is None else batch_size
     if effective_batch_size < 1:
         raise ValueError("batch_size must be >= 1 (1 = serial)")
+
+    resolved_interactive = resolved_settings.interactive if interactive is None else interactive
+    resolved_throttle = (
+        resolved_settings.interactive_system2_every
+        if interactive_system2_every is None
+        else interactive_system2_every
+    )
+    if resolved_throttle is not None and (
+        isinstance(resolved_throttle, bool)
+        or not isinstance(resolved_throttle, int)
+        or resolved_throttle < 1
+    ):
+        raise ValueError("interactive_system2_every must be a positive int or None")
 
     resolved_session_id = session_id if session_id is not None else f"run:{seed}"
     scenario_name = scenario if scenario in {"demo", "scale"} else Path(scenario).stem
@@ -453,6 +851,7 @@ async def create_engine(
             depth=depth,
             capture_rejections=resolved_settings.capture_rejections,
             rejection_excerpt_chars=resolved_settings.rejection_excerpt_chars,
+            max_attempts=(INTERACTIVE_MAX_ATTEMPTS if resolved_interactive else MAX_ATTEMPTS),
         )
         recording_adapter = _RecordingAdapter(resolved_adapter)
         tick_engine = TickEngine(
@@ -467,6 +866,8 @@ async def create_engine(
             turn_runner=runner,
             batcher=batcher,
             synthesizer=synthesizer_obj,
+            interactive=resolved_interactive,
+            interactive_system2_every=resolved_throttle,
         )
         await resolved_adapter.initialize_world(
             resolved_fixture.model_dump(mode="json", by_alias=True), seed=seed
@@ -481,10 +882,17 @@ async def create_engine(
             tick_engine=tick_engine,
             recording_adapter=recording_adapter,
             trace=trace,
+            seed=seed,
             roles=roles,
             inference=inference_obj,
             synthesizer=synthesizer_obj,
             system2=system2_obj,
+            interactive=resolved_interactive,
+            interactive_system2_every=resolved_throttle,
+            batch_size=effective_batch_size,
+            depth=depth,
+            system2_enabled=system2_enabled,
+            system2_every=system2_every,
         )
     except BaseException:
         await _cleanup_setup(

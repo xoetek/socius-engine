@@ -61,6 +61,7 @@ from .validators import (
 
 __all__ = [
     "TurnRunner",
+    "INTERACTIVE_MAX_ATTEMPTS",
     "MAX_ATTEMPTS",
     "DIALOGUE_SIMILARITY_THRESHOLD",
     "SYSTEM_PROMPT",
@@ -71,6 +72,8 @@ __all__ = [
 ]
 
 MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
+# D55: interactive profile = 1 initial + 1 repair (non-interactive keeps MAX_ATTEMPTS = 3).
+INTERACTIVE_MAX_ATTEMPTS = 2
 MAX_DECISION_TOKENS = 1600  # JSON modes can return empty/truncated content without a budget
 _TRANSPORT_CAUSE_CHARS = 200  # bounded cause message (redacted before truncation)
 
@@ -489,17 +492,24 @@ def _conflict_repair_note(detail: str) -> str:
     )
 
 
-def _repair_instruction(attempt: int, report: object, action_type: str | None) -> str:
+def _repair_instruction(
+    attempt: int,
+    report: object,
+    action_type: str | None,
+    max_attempts: int = MAX_ATTEMPTS,
+) -> str:
     """The repair message: error code, offending JSON pointer and the action's field list (D20-T3).
 
     The pointer and the field names are what the second attempt needs to aim at; the field list
     comes from the action model itself (``action_field_names``), never from a hand-written copy.
+    ``max_attempts`` defaults to ``MAX_ATTEMPTS`` so the default repair text is byte-identical
+    (D55 interactive passes the smaller interactive cap).
     """
     code = getattr(getattr(report, "code", None), "value", "unknown")
     pointer = getattr(report, "json_pointer", "") or "/"
     hint = getattr(report, "repair_hint", "")
     parts = [
-        f"REPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — ",
+        f"REPAIR ATTEMPT {attempt + 1}/{max_attempts} — ",
         f"code: {code} pointer: {pointer} hint: {hint}",
     ]
     fields = action_field_names(action_type)
@@ -557,7 +567,11 @@ class TurnRunner:
         capture_rejections: bool = False,
         rejection_excerpt_chars: int = 0,
         intent_synonyms: Sequence[IntentRule] | None = None,
+        max_attempts: int = MAX_ATTEMPTS,
     ) -> None:
+        if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts <= 0:
+            raise ValueError("max_attempts must be a positive int")
+        self.max_attempts = int(max_attempts)
         self.retriever = retriever
         self.inference = inference
         self.gatekeeper = gatekeeper
@@ -579,6 +593,11 @@ class TurnRunner:
         self._schema_hint: str | None = None
         # (agent, dialogue) -> tick of the last utterance; policy gate for repeated speech (P1-5)
         self._last_said: dict[str, tuple[int, str]] = {}
+
+    def reset_for_replay(self) -> None:
+        """D55 session rewind: clear live validation history rebuilt from recorded decisions."""
+        self._last_said.clear()
+        self._rejections.clear()
 
     async def prepare(
         self,
@@ -1056,8 +1075,9 @@ class TurnRunner:
         tone_unknown = 0
         # D20-T2: the double-budget empty-response retry is allowed once per turn.
         empty_retry_used = False
+        max_attempts = self.max_attempts
 
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+        for attempt in range(1, max_attempts + 1):
             attempt_number = attempt
             attempts = attempt
             raw_intent_diag = None
@@ -1081,7 +1101,7 @@ class TurnRunner:
                 # D20-T2: an empty provider response is retried once at twice the decision budget in
                 # the same turn. Reasoning models can spend the whole budget before emitting a
                 # token; the first failure is a budget symptom, not a transport verdict.
-                if _is_empty_response(exc) and not empty_retry_used and attempt < MAX_ATTEMPTS:
+                if _is_empty_response(exc) and not empty_retry_used and attempt < max_attempts:
                     empty_retry_used = True
                     decision_budget = min(decision_budget * 2, MAX_DECISION_TOKENS * 3)
                     last_errors.append(
@@ -1182,7 +1202,7 @@ class TurnRunner:
                     getattr(outcome, "content", None),
                 )
                 already_recorded = True
-                if attempt < MAX_ATTEMPTS:
+                if attempt < max_attempts:
                     decision_budget = min(
                         MAX_DECISION_TOKENS * (attempt + 1), MAX_DECISION_TOKENS * 3
                     )
@@ -1308,14 +1328,14 @@ class TurnRunner:
                         last_errors.append(
                             f"{ErrorCode.E_REPEATED_DIALOGUE.value}: {_REPEAT_REPAIR_HINT}"
                         )
-                        if attempt < MAX_ATTEMPTS:
+                        if attempt < max_attempts:
                             messages = [
                                 *messages[:1],
                                 {
                                     "role": "user",
                                     "content": (
                                         f"{built_text}\n\nREPAIR ATTEMPT "
-                                        f"{attempt + 1}/{MAX_ATTEMPTS} — "
+                                        f"{attempt + 1}/{max_attempts} — "
                                         f"code: {ErrorCode.E_REPEATED_DIALOGUE.value} "
                                         f"pointer: /action/dialogue hint: {_REPEAT_REPAIR_HINT}"
                                     ),
@@ -1340,11 +1360,18 @@ class TurnRunner:
             if report is not None and not report.retryable:
                 break
             if report is not None:
+                # D55: keep the default 3-arg call for the non-interactive profile so existing
+                # prompt-manifest hashes and monkeypatched 3-arg callers stay byte-identical.
+                instruction = (
+                    _repair_instruction(attempt, report, action_type)
+                    if max_attempts == MAX_ATTEMPTS
+                    else _repair_instruction(attempt, report, action_type, max_attempts)
+                )
                 messages = [
                     *messages[:1],
                     {
                         "role": "user",
-                        "content": f"{built_text}\n\n{_repair_instruction(attempt, report, action_type)}",
+                        "content": f"{built_text}\n\n{instruction}",
                     },
                 ]
 

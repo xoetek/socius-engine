@@ -2285,6 +2285,10 @@ def metrics_from_reports(
         "truncated_turns": sum(1 for a in turns if a.context_truncated),
         "ttft_p50_ms": _percentile(ttft, 0.50),
         "ttft_p95_ms": _percentile(ttft, 0.95),
+        # D55-T2: percentile tick latency beside mean/max, same nearest-index rule as TTFT so the
+        # interactive-profile comparison has a tail figure that one slow tick cannot dominate.
+        "tick_duration_ms_p50": _percentile(durations, 0.50),
+        "tick_duration_ms_p95": _percentile(durations, 0.95),
         "tick_duration_ms_mean": round(statistics.fmean(durations), 1) if durations else 0,
         "tick_duration_ms_max": max(durations, default=0),
         # D20-T5: read-only degeneracy diagnostics from the committed SPEAK_TO dialogue.

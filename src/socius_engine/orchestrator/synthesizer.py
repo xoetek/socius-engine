@@ -169,6 +169,7 @@ class MemorySynthesizer:
         self.last_outcome: WriteOutcome | None = None
         self.commit_outcomes: list[WriteOutcome] = []
         self._hint_cache: str | None = None
+        self._task: asyncio.Task[None] | None = None
         self.capture_rejections = capture_rejections
         self.rejection_excerpt_chars = rejection_excerpt_chars if capture_rejections else 0
 
@@ -177,6 +178,33 @@ class MemorySynthesizer:
             return False
         self._facts_seen += new_facts
         return tick % self.every_n_ticks == 0 or self._facts_seen >= self.facts_threshold
+
+    def reset_for_replay(self) -> None:
+        """D55 session rewind: cancel/clear tracked S2 work and reset all counters/state.
+
+        Normal S2 behaviour is untouched unless this is explicitly called by a session rewind.
+        """
+        task = self._task
+        self._task = None
+        if task is not None and not task.done():
+            task.cancel()
+        self._running = False
+        self._staged = None
+        self._last_tick = -1
+        self._facts_seen = 0
+        self.calls = 0
+        self.skipped = 0
+        self.barrier_skipped = 0
+        self.committed.clear()
+        self.rejected.clear()
+        self.errors.clear()
+        self.replayed = 0
+        self.commit_outcomes.clear()
+        self.rejection_reasons.clear()
+        self.last_rejection = None
+        self.last_committed = None
+        self.last_error = None
+        self.last_outcome = None
 
     @property
     def has_staged(self) -> bool:
@@ -193,11 +221,14 @@ class MemorySynthesizer:
             return None
         self._running = True  # set before scheduling; the coroutine starts on the next loop turn
         task = asyncio.create_task(self._run_silently(tick, agent_key=agent_key))
+        self._task = task
         task.add_done_callback(self._retrieve_exception)
         return task
 
     def _retrieve_exception(self, task: asyncio.Task[None]) -> None:
         """Never leave an unretrieved task exception behind."""
+        if self._task is task:
+            self._task = None
         self._running = False
         if task.cancelled():
             return
