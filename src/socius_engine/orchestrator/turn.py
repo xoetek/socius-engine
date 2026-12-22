@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from typing import Any
 from uuid import UUID, uuid4
@@ -22,6 +22,7 @@ from ..domain import (
     BeginTask,
     CognitiveState,
     CompleteTask,
+    ConflictPolicy,
     ErrorCode,
     InteractWith,
     MoveTo,
@@ -432,6 +433,31 @@ def _parse_failure_detail(exc: json.JSONDecodeError, outcome: object) -> str:
     return f"{exc} (finish_reason={reason}, completion_tokens={tokens_text})"
 
 
+def _conflict_detail(exc: TurnRejected) -> str:
+    """D70 R-b: the rejection detail carried from the commit ``Conflict`` (diagnostic only).
+
+    Names the guard that fired, the node key and expected/actual so the rejection record is
+    actionable instead of a generic "gatekeeper rejected the turn".
+    """
+    parts = [
+        f"guard={exc.guard or 'unknown'}",
+        f"node={exc.node or 'graph'}",
+        f"expected={exc.expected if exc.expected is not None else 'none'}",
+        f"actual={exc.actual if exc.actual is not None else 'unknown'}",
+    ]
+    if exc.holder:
+        parts.append(f"holder={exc.holder}")
+    return " ".join(parts)
+
+
+def _conflict_repair_note(detail: str) -> str:
+    """D70 R-a: the repair note appended to a regenerated turn after a REGENERATE conflict."""
+    return (
+        f"REPAIR — commit refused ({detail}); the world changed since the snapshot. "
+        "Re-read the refreshed context and decide again."
+    )
+
+
 def _repair_instruction(attempt: int, report: object, action_type: str | None) -> str:
     """The repair message: error code, offending JSON pointer and the action's field list (D20-T3).
 
@@ -469,6 +495,8 @@ class PreparedTurn:
     events_kept: int = 0
     events_dropped: int = 0
     routes: tuple[RouteEdge, ...] = ()
+    # D70 R-a: observations are replayed into a fresh-snapshot regeneration of the same turn.
+    observations: tuple[ObservationEvent, ...] = ()
 
 
 @dataclass
@@ -571,6 +599,7 @@ class TurnRunner:
             events_kept=built.events_kept,
             events_dropped=built.events_dropped,
             routes=routes,
+            observations=tuple(observations),
             messages=(
                 {"role": "system", "content": SYSTEM_PROMPT + hint},
                 {"role": "user", "content": built.text},
@@ -799,6 +828,9 @@ class TurnRunner:
         *,
         prefetched: str | None = None,
         strict_graph_version: bool = True,
+        _conflict_retry: int = 0,
+        _prior_rejections: tuple[RejectedAttempt, ...] = (),
+        _prior_errors: tuple[str, ...] = (),
     ) -> TurnResult:
         agent_id = prepared.agent_id
         tick_id = prepared.tick_id
@@ -813,16 +845,20 @@ class TurnRunner:
         messages: list[Mapping[str, str]] = list(prepared.messages)
 
         attempts = 0
+        conflict_retry = _conflict_retry
         last_ttft_ms: int | None = None
         last_mode: str | None = None
         last_inference_attempts = 0
         last_finish_reason: str | None = None
         last_transport_cause: str | None = None
         decision_budget = MAX_DECISION_TOKENS
-        self._rejections = []
+        self._rejections = list(_prior_rejections)
         last_error: str | None = None
-        last_errors: list[str] = []
+        last_errors: list[str] = list(_prior_errors)
         decision: AgentDecision | None = None
+        # D70 R-a: snapshot the repeat-dialogue reference so a regenerated turn is not blocked by
+        # the uncommitted first-pass proposal it is replacing.
+        prior_last_said = self._last_said.get(agent_id)
         # D16-T1/T3: envelope-normalisation telemetry, accumulated across attempts for the turn.
         dropped_keys = 0
         dropped_histogram: dict[str, int] = {}
@@ -840,6 +876,7 @@ class TurnRunner:
         empty_retry_used = False
 
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            attempt_number = attempt
             attempts = attempt
             try:
                 if attempt == 1 and prefetched is not None:
@@ -873,12 +910,12 @@ class TurnRunner:
                     # generic InferenceClientError, and degrade once (D20-T2).
                     code = ErrorCode.E_EMPTY_RESPONSE.value
                     detail = f"empty response (retried at {decision_budget} tokens)"
-                    self._record_rejection(attempt, code, detail, None)
+                    self._record_rejection(attempt_number, code, detail, None)
                     return TurnResult(
                         report=AgentTurnReport(
                             agent_id=agent_id,
                             cognitive_state=CognitiveState.ACTIVE,
-                            attempts=attempt,
+                            attempts=attempts,
                             ttft_ms=last_ttft_ms,
                             structured_mode=last_mode,
                             inference_attempts=last_inference_attempts,
@@ -889,6 +926,7 @@ class TurnRunner:
                             context_tokens=built_tokens,
                             action_type="WAIT",
                             rejected_attempts=self.rejected_attempts(),
+                            conflict_retry=conflict_retry,
                             dropped_keys=dropped_keys,
                             dropped_key_histogram=dict(sorted(dropped_histogram.items())),
                             hoisted_keys=hoisted_keys,
@@ -905,13 +943,13 @@ class TurnRunner:
                     )
                 # The cause class (timeout vs 429 vs 5xx) is diagnostics, not the metric key: the
                 # metric split still keys on ``type(exc).__name__`` (D16-T2.1).
-                self._record_rejection(attempt, type(exc).__name__, reason, None)
+                self._record_rejection(attempt_number, type(exc).__name__, reason, None)
                 # A provider outage degrades this turn; it must never abort the tick.
                 return TurnResult(
                     report=AgentTurnReport(
                         agent_id=agent_id,
                         cognitive_state=CognitiveState.ACTIVE,
-                        attempts=attempt,
+                        attempts=attempts,
                         ttft_ms=last_ttft_ms,
                         structured_mode=last_mode,
                         inference_attempts=last_inference_attempts,
@@ -922,6 +960,7 @@ class TurnRunner:
                         context_tokens=built_tokens,
                         action_type="WAIT",
                         rejected_attempts=self.rejected_attempts(),
+                        conflict_retry=conflict_retry,
                         dropped_keys=dropped_keys,
                         dropped_key_histogram=dict(sorted(dropped_histogram.items())),
                         hoisted_keys=hoisted_keys,
@@ -947,7 +986,7 @@ class TurnRunner:
                 # counting it as a schema error (X2-T2d). One record per provider attempt: on the
                 # last attempt this is the only rejection for this response.
                 self._record_rejection(
-                    attempt,
+                    attempt_number,
                     "E_TRUNCATED",
                     "provider stopped at max_tokens",
                     getattr(outcome, "content", None),
@@ -966,7 +1005,7 @@ class TurnRunner:
                 raw = {}
                 # D20-T2: finish_reason/completion_tokens make a cut payload attributable.
                 self._record_rejection(
-                    attempt,
+                    attempt_number,
                     "E_JSON_PARSE",
                     _parse_failure_detail(exc, outcome),
                     getattr(outcome, "content", None),
@@ -1019,14 +1058,14 @@ class TurnRunner:
             action_type = action.get("type") if isinstance(action, dict) else None
 
             result = self.grammar.validate(
-                text, context_id=context_id, agent_id=agent_id, attempt=attempt
+                text, context_id=context_id, agent_id=agent_id, attempt=attempt_number
             )
             if result.ok and result.decision is not None:
                 semantic = self.semantic.validate(
                     result.decision,
                     ctx,
                     agent_id=agent_id,
-                    attempt=attempt,
+                    attempt=attempt_number,
                     routes=prepared.routes,
                 )
                 if semantic.ok:
@@ -1039,7 +1078,7 @@ class TurnRunner:
                         break
                     repetitions_blocked += 1
                     self._record_rejection(
-                        attempt,
+                        attempt_number,
                         ErrorCode.E_REPEATED_DIALOGUE.value,
                         f"repeated dialogue within {_REPEAT_WINDOW_TICKS} ticks: {repeated}",
                         text,
@@ -1073,7 +1112,7 @@ class TurnRunner:
                 if report.json_pointer:
                     detail = f"{detail} [{report.json_pointer}]"
                 self._record_rejection(
-                    attempt, report.code.value, detail, text, payload_source="normalised"
+                    attempt_number, report.code.value, detail, text, payload_source="normalised"
                 )
             last_errors.append(f"{report.code.value}:{report.message}" if report else "unknown")
             if report is not None and not report.retryable:
@@ -1109,6 +1148,7 @@ class TurnRunner:
                     ttft_ms=last_ttft_ms,
                     structured_mode=last_mode,
                     action_type="WAIT",
+                    conflict_retry=conflict_retry,
                     dropped_keys=dropped_keys,
                     dropped_key_histogram=dict(sorted(dropped_histogram.items())),
                     hoisted_keys=hoisted_keys,
@@ -1133,7 +1173,33 @@ class TurnRunner:
                 routes=prepared.routes,
             )
         except TurnRejected as exc:
-            self._record_rejection(attempts, exc.code.value, "gatekeeper rejected the turn", None)
+            detail = _conflict_detail(exc)
+            self._record_rejection(
+                attempts, exc.code.value, detail, None, payload_source="gatekeeper"
+            )
+            # D70 R-a: one in-turn regeneration on a REGENERATE-class refusal (stale snapshot).
+            # No commit happened (the tx rolled back), so the deterministic turn key is still
+            # unused; the retry re-reads a fresh snapshot and is capped at one per turn. A
+            # REJECT-policy refusal (e.g. E_TASK_REQUIREMENT_UNMET) is never retried.
+            if exc.policy is ConflictPolicy.REGENERATE and conflict_retry == 0:
+                if prior_last_said is None:
+                    self._last_said.pop(agent_id, None)
+                else:
+                    self._last_said[agent_id] = prior_last_said
+                fresh = await self.prepare(agent_id, tick_id, observations=prepared.observations)
+                note = _conflict_repair_note(detail)
+                retry_messages = (
+                    fresh.messages[0],
+                    {"role": "user", "content": f"{fresh.messages[-1]['content']}\n\n{note}"},
+                )
+                return await self.run_prepared(
+                    replace(fresh, messages=retry_messages),
+                    strict_graph_version=strict_graph_version,
+                    _conflict_retry=1,
+                    _prior_rejections=self.rejected_attempts(),
+                    _prior_errors=tuple(last_errors),
+                )
+            last_errors.append(f"{exc.code.value}:{detail}")
             return TurnResult(
                 report=AgentTurnReport(
                     agent_id=agent_id,
@@ -1142,12 +1208,13 @@ class TurnRunner:
                     attempts=attempts,
                     degraded=True,
                     fallback_reason=exc.code.value,
-                    errors=(exc.code.value,),
+                    errors=tuple(last_errors) or (exc.code.value,),
                     context_tokens=built_tokens,
                     inference_attempts=last_inference_attempts,
                     last_error=last_error,
                     action_type=decision.action.type,
                     rejected_attempts=self.rejected_attempts(),
+                    conflict_retry=conflict_retry,
                     events_kept=events_kept,
                     events_dropped=events_dropped,
                     dropped_keys=dropped_keys,
@@ -1217,6 +1284,7 @@ class TurnRunner:
                 ttft_ms=last_ttft_ms,
                 structured_mode=last_mode,
                 action_type=decision.action.type,
+                conflict_retry=conflict_retry,
                 dropped_keys=dropped_keys,
                 dropped_key_histogram=dict(sorted(dropped_histogram.items())),
                 hoisted_keys=hoisted_keys,

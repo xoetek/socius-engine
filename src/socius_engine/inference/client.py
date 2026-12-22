@@ -396,9 +396,14 @@ class InferenceClient:
             try:
                 if remaining <= 0:
                     raise RetryableError("overall deadline exceeded")
-                content, ttft_ms, finish_reason, completion_tokens = await self._stream_once(
-                    payload, remaining
-                )
+                (
+                    content,
+                    ttft_ms,
+                    finish_reason,
+                    completion_tokens,
+                    prompt_tokens,
+                    total_tokens,
+                ) = await self._stream_once(payload, remaining)
                 return InferenceOutcome(
                     content=content,
                     attempts=attempt,
@@ -406,6 +411,8 @@ class InferenceClient:
                     mode=mode,
                     finish_reason=finish_reason,
                     completion_tokens=completion_tokens,
+                    prompt_tokens=prompt_tokens,
+                    total_tokens=total_tokens,
                 )
             except RetryableError as exc:
                 last_cause = exc
@@ -427,7 +434,7 @@ class InferenceClient:
 
     async def _stream_once(
         self, payload: dict[str, Any], remaining_ms: int
-    ) -> tuple[str, int | None, str | None, int | None]:
+    ) -> tuple[str, int | None, str | None, int | None, int | None, int | None]:
         """Three-phase budget (T1).
 
         1. connect + send + response headers -- bounded by the TTFT budget, so a server that
@@ -441,6 +448,8 @@ class InferenceClient:
         ttft_ms: int | None = None
         finish_reason: str | None = None
         completion_tokens: int | None = None
+        prompt_tokens: int | None = None
+        total_tokens: int | None = None
         parts: list[str] = []
 
         request = self._client.build_request(
@@ -502,6 +511,12 @@ class InferenceClient:
                     reported = usage.get("completion_tokens")
                     if isinstance(reported, int):
                         completion_tokens = reported
+                    reported_prompt = usage.get("prompt_tokens")
+                    if isinstance(reported_prompt, int):
+                        prompt_tokens = reported_prompt
+                    reported_total = usage.get("total_tokens")
+                    if isinstance(reported_total, int):
+                        total_tokens = reported_total
                 choices = chunk.get("choices") or []
                 if not choices:
                     continue
@@ -530,4 +545,11 @@ class InferenceClient:
 
         if not parts:
             raise RetryableError("empty response")
-        return "".join(parts), ttft_ms, finish_reason, completion_tokens
+        return (
+            "".join(parts),
+            ttft_ms,
+            finish_reason,
+            completion_tokens,
+            prompt_tokens,
+            total_tokens,
+        )

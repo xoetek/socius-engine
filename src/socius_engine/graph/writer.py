@@ -156,10 +156,18 @@ class Writer:
         guard_name = "G3_graph_version_eq" if turn.strict_graph_version else "G4_graph_version_ge"
         guard = await tx.run(write_query(guard_name), gv=turn.graph_version)
         if await guard.single() is None:
+            # D70 R-b: name the guard that fired and the actual graph version, not just the
+            # expected one. Diagnostic only; the transaction is still refused.
+            current = await tx.run(write_query("G2_read_graph_version"))
+            current_row = await current.single()
+            actual_gv = int(current_row["gv"]) if current_row is not None else None
             raise Conflict(
                 "graph_version mismatch: another turn committed since the snapshot",
                 code=ErrorCode.E_STALE_SNAPSHOT,
                 expected=turn.graph_version,
+                actual=actual_gv,
+                guard="G3" if turn.strict_graph_version else "G4",
+                node="graph_version",
             )
 
         # 3. Per-agent lease guard (agent-scoped turns only).
@@ -177,6 +185,8 @@ class Writer:
                     "agent lease held by another worker",
                     code=ErrorCode.E_LEASE_HELD,
                     holder=lease_owner or None,
+                    guard="lease",
+                    node=turn.agent_key,
                 )
 
         # 4. Apply each action template in order (deterministic replay ordering).
@@ -243,6 +253,8 @@ class Writer:
                     "task closure requires a settled dependency",
                     code=ErrorCode.E_TASK_ILLEGAL_TRANSITION,
                     policy=ConflictPolicy.REJECT,
+                    guard="task_settled_guard",
+                    node=str(action.params.get("task_key") or ""),
                 )
             # D48-T3/E5: delivery requirement guard runs only for a SUCCESS closure too, and
             # returns a row only when the task has deliver_item and it is not at task.location.
@@ -254,6 +266,8 @@ class Writer:
                     "task closure requires the delivered item at the task location",
                     code=ErrorCode.E_TASK_REQUIREMENT_UNMET,
                     policy=ConflictPolicy.REJECT,
+                    guard="delivery_guard",
+                    node=str(action.params.get("task_key") or ""),
                 )
         result = await tx.run(write_query(template_name), **params)
         found = False
@@ -262,10 +276,31 @@ class Writer:
             found = True
             record = row
         if action.kind in _VERSION_GUARDED and not found:
+            # D70 R-b: per-node CAS detail (node label/key + actual stored version) so a rejection
+            # record names the guard that fired instead of a generic message.
+            guard_label, guard_field = _GUARD_BY_KIND.get(action.kind, (None, None))
+            node_key = (
+                turn.agent_key
+                if guard_field == "agent"
+                else str(params.get(guard_field or "", "") or "")
+            )
+            actual_version: Any = None
+            if guard_label is not None and node_key:
+                probe = await tx.run(
+                    write_query("G6_read_node_version"),
+                    node_key=node_key,
+                    node_label=guard_label,
+                )
+                probe_row = await probe.single()
+                if probe_row is not None:
+                    actual_version = probe_row.get("version")
             raise Conflict(
                 f"optimistic version guard failed for {action.kind}",
                 code=ErrorCode.E_STALE_SNAPSHOT,
                 expected=params.get("expected_version"),
+                actual=actual_version,
+                guard="node_cas",
+                node=node_key or None,
             )
         if (
             action.kind in {"item_claim", "use_item"}

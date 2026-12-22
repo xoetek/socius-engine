@@ -30,6 +30,10 @@ class InferenceOutcome(BaseModel):
     # Provider stop signal and completion usage (X2-T2d): "length" means truncation, not a schema error
     finish_reason: str | None = None
     completion_tokens: int | None = None
+    # D70 V5: provider-reported token usage (None when the provider did not report it; never
+    # estimated). ``prompt_tokens``/``total_tokens`` travel only when the provider sent them.
+    prompt_tokens: int | None = None
+    total_tokens: int | None = None
 
 
 class CapabilityError(RuntimeError):

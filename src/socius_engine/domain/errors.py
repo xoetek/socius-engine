@@ -128,9 +128,15 @@ class Conflict(SociusError):
         expected: Any = None,
         actual: Any = None,
         holder: str | None = None,
+        guard: str | None = None,
+        node: str | None = None,
     ) -> None:
         self.code = code
         self.policy = policy
+        # D70 R-b: the guard that fired (e.g. ``G3`` graph-version equality vs ``node_cas``),
+        # the node key and expected/actual. Diagnostic only; never part of replay state.
+        self.guard = guard
+        self.node = node
         super().__init__(
             message,
             details={
@@ -138,6 +144,8 @@ class Conflict(SociusError):
                 "actual": actual,
                 "holder": holder,
                 "policy": policy.value,
+                "guard": guard,
+                "node": node,
             },
         )
 
@@ -145,10 +153,36 @@ class Conflict(SociusError):
 class TurnRejected(SociusError):
     """A turn could not commit and is degraded (tick still seals)."""
 
-    def __init__(self, code: ErrorCode, *, policy: ConflictPolicy | None = None) -> None:
+    def __init__(
+        self,
+        code: ErrorCode,
+        *,
+        policy: ConflictPolicy | None = None,
+        expected: Any = None,
+        actual: Any = None,
+        holder: str | None = None,
+        guard: str | None = None,
+        node: str | None = None,
+    ) -> None:
         self.code = code
         self.policy = policy
-        super().__init__(code.value, details={"policy": policy.value if policy else None})
+        # D70 R-b: rejection detail carried from the underlying ``Conflict`` (diagnostic only).
+        self.expected = expected
+        self.actual = actual
+        self.holder = holder
+        self.guard = guard
+        self.node = node
+        super().__init__(
+            code.value,
+            details={
+                "policy": policy.value if policy else None,
+                "expected": expected,
+                "actual": actual,
+                "holder": holder,
+                "guard": guard,
+                "node": node,
+            },
+        )
 
 
 class ValidationRejected(SociusError):

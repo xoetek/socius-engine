@@ -457,7 +457,17 @@ class TransactionGatekeeper:
                         routes=resolved_routes,
                     )
                     continue
-                raise TurnRejected(exc.code, policy=exc.policy) from exc
+                # D70 R-b: carry the conflict detail (guard/node/expected/actual) through the
+                # typed rejection so the turn report can name what fired instead of discarding it.
+                raise TurnRejected(
+                    exc.code,
+                    policy=exc.policy,
+                    expected=exc.details.get("expected"),
+                    actual=exc.details.get("actual"),
+                    holder=exc.details.get("holder"),
+                    guard=exc.guard,
+                    node=exc.node,
+                ) from exc
 
         raise TurnRejected(ErrorCode.E_COMMIT_TIMEOUT)
 
