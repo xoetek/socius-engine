@@ -50,5 +50,23 @@
     { "text": "Kupcy wołają na rynku, przekładając towary z wozów.", "location": "rynek" },
     { "text": "Wiatr niesie po rynku zapach świeżego chleba.", "location": "rynek" },
     { "text": "Strażnik miejski obchodzi rynek, nucąc pod nosem.", "location": "rynek" }
+  ],
+  "intent_synonyms": [
+    { "verb": "zapłać", "action": "PAY_GOLD", "bind": { "target_agent_id": "$target", "amount": "$quantity" } },
+    { "verb": "pay", "action": "PAY_GOLD", "bind": { "target_agent_id": "$target", "amount": "$quantity" } },
+    { "verb": "daj", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "GIVE" }, "require": ["$target"] },
+    { "verb": "give", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "GIVE" }, "require": ["$target"] },
+    { "verb": "weź", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "TAKE" } },
+    { "verb": "take", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "TAKE" } },
+    { "verb": "upuść", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "DROP" } },
+    { "verb": "drop", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "DROP" } },
+    { "verb": "użyj", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "USE" } },
+    { "verb": "use", "action": "INTERACT_WITH", "bind": { "target_object_id": "$object" }, "fixed": { "verb": "USE" } },
+    { "verb": "idź", "action": "MOVE_TO", "bind": { "target_location_id": "$target" } },
+    { "verb": "go", "action": "MOVE_TO", "bind": { "target_location_id": "$target" } },
+    { "verb": "zakończ", "action": "COMPLETE_TASK", "bind": { "task_id": "$target" }, "fixed": { "outcome": "SUCCESS" } },
+    { "verb": "complete", "action": "COMPLETE_TASK", "bind": { "task_id": "$target" }, "fixed": { "outcome": "SUCCESS" } },
+    { "verb": "zacznij", "action": "BEGIN_TASK", "bind": { "task_id": "$target" }, "fixed": { "status": "STARTED" } },
+    { "verb": "begin", "action": "BEGIN_TASK", "bind": { "task_id": "$target" }, "fixed": { "status": "STARTED" } }
   ]
 }

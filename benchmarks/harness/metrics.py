@@ -403,6 +403,82 @@ def _cypher_leak_on_what(turns: Sequence[Any]) -> int:
     )
 
 
+# D52: the repairable intent-refusal code. ``E_INTENT_UNSUPPORTED`` is raised only by the
+# SemanticValidator precheck (there is no commit-time guard for it), so a rejected attempt with
+# the code is the repairable class and a degraded turn carrying it is the fallback class.
+_INTENT_UNSUPPORTED = "E_INTENT_UNSUPPORTED"
+
+
+def _intent_unsupported_split(turns: Sequence[Any]) -> dict[str, int]:
+    """D52: split ``E_INTENT_UNSUPPORTED`` refusals into repairable vs degraded.
+
+    Deterministic and wall-clock free, over non-``ROUTINE`` turns only. ``repairable`` counts
+    turns carrying at least one rejected attempt with the code (every such rejection is the
+    SemanticValidator precheck, which has no commit-time guard); ``recovered`` is the un-degraded
+    subset of those turns. ``degraded`` counts degraded turns whose ``fallback_reason`` or any
+    ``errors`` entry is the code.
+    """
+    non_routine = [turn for turn in turns if getattr(turn, "action_type", None) != "ROUTINE"]
+    repairable_turns = [
+        turn
+        for turn in non_routine
+        if any(
+            _code(getattr(attempt, "error_code", None)) == _INTENT_UNSUPPORTED
+            for attempt in (getattr(turn, "rejected_attempts", ()) or ())
+        )
+    ]
+    degraded = [
+        turn
+        for turn in non_routine
+        if bool(getattr(turn, "degraded", False))
+        and (
+            _code(getattr(turn, "fallback_reason", None)) == _INTENT_UNSUPPORTED
+            or any(
+                _code(error) == _INTENT_UNSUPPORTED for error in (getattr(turn, "errors", ()) or ())
+            )
+        )
+    ]
+    return {
+        "repairable": len(repairable_turns),
+        "recovered": sum(
+            1 for turn in repairable_turns if not bool(getattr(turn, "degraded", False))
+        ),
+        "degraded": len(degraded),
+    }
+
+
+def _committed_intent_turns(turns: Sequence[Any]) -> list[Any]:
+    """D52: committed intent turns — non-``ROUTINE``, un-degraded, resolved action mapping."""
+    committed: list[Any] = []
+    for turn in turns:
+        if getattr(turn, "action_type", None) == "ROUTINE":
+            continue
+        if bool(getattr(turn, "degraded", False)):
+            continue
+        resolved = getattr(turn, "resolved_action", None)
+        if isinstance(resolved, Mapping) and isinstance(resolved.get("type"), str):
+            committed.append(turn)
+    return committed
+
+
+def _intent_commits(turns: Sequence[Any]) -> int:
+    """D52: count committed intent turns (resolved action recorded, un-degraded)."""
+    return len(_committed_intent_turns(turns))
+
+
+def _intent_histogram(turns: Sequence[Any], field: str) -> dict[str, int]:
+    """D52: deterministic sorted counts of ``field`` (``type``/``rule_id``) over committed intents."""
+    counts: dict[str, int] = {}
+    for turn in _committed_intent_turns(turns):
+        resolved = getattr(turn, "resolved_action", None)
+        if not isinstance(resolved, Mapping):
+            continue
+        value = resolved.get(field)
+        if isinstance(value, str):
+            counts[value] = counts.get(value, 0) + 1
+    return dict(sorted(counts.items()))
+
+
 def wilson_interval(successes: int, n: int, *, z: float = WILSON_Z) -> list[float]:
     """Wilson score interval for a binomial proportion, rounded to 4 dp (D25-T1.5).
 
@@ -1673,6 +1749,14 @@ def evaluation_from_reports(
       ``fallback_reason`` or any ``errors`` entry is the code; ``commit_guard_degraded`` counts
       degraded turns whose rejected attempt names the commit-time guard (``guard=``), the
       race-safe backstop that degrades only when the graph moved between snapshot and commit.
+    * **Intent resolution (D52)**: ``intent_commits`` counts committed intent turns (non-
+      ``ROUTINE``, un-degraded, with a mapping ``resolved_action`` carrying a string ``type``);
+      ``intent_unsupported`` splits ``E_INTENT_UNSUPPORTED`` refusals into ``repairable`` (non-
+      ``ROUTINE`` turns carrying a rejected attempt with the code), ``recovered`` (the
+      un-degraded subset) and ``degraded`` (degraded non-``ROUTINE`` turns whose
+      ``fallback_reason`` or any ``errors`` entry is the code); ``intent_resolved_by_action``
+      and ``intent_resolved_by_rule`` are sorted histograms of the committed intents'
+      ``resolved_action`` ``type`` and ``rule_id`` (missing/non-string values skipped).
     """
     turns = [
         agent
@@ -1719,6 +1803,10 @@ def evaluation_from_reports(
     improv_degraded = _improv_degraded(turns)
     cypher_leak_on_what = _cypher_leak_on_what(turns)
     condition_refusal = _condition_refusal_split(turns)
+    intent_commits = _intent_commits(turns)
+    intent_unsupported = _intent_unsupported_split(turns)
+    intent_resolved_by_action = _intent_histogram(turns, "type")
+    intent_resolved_by_rule = _intent_histogram(turns, "rule_id")
     arrival_errors = max(
         (int(getattr(report, "arrival_errors", 0) or 0) for report in reports), default=0
     )
@@ -1758,6 +1846,10 @@ def evaluation_from_reports(
         "improv_degraded": improv_degraded,
         "cypher_leak_on_what": cypher_leak_on_what,
         "condition_refusal": condition_refusal,
+        "intent_commits": intent_commits,
+        "intent_unsupported": intent_unsupported,
+        "intent_resolved_by_action": intent_resolved_by_action,
+        "intent_resolved_by_rule": intent_resolved_by_rule,
         "effect_changes": effect_changes,
         "stimulus_followups": stimulus_followups,
         "thread_count": thread_count,
@@ -2157,6 +2249,12 @@ def metrics_from_reports(
         "improv_commits": evaluation["improv_commits"],
         "improv_degraded": evaluation["improv_degraded"],
         "cypher_leak_on_what": evaluation["cypher_leak_on_what"],
+        # D52: intent resolution counters and resolved-action/rule histograms (same computation as
+        # the evaluation block above).
+        "intent_commits": evaluation["intent_commits"],
+        "intent_unsupported": evaluation["intent_unsupported"],
+        "intent_resolved_by_action": evaluation["intent_resolved_by_action"],
+        "intent_resolved_by_rule": evaluation["intent_resolved_by_rule"],
         # D25-T3: did a question-shaped committed utterance get a reply inside 5 / 15 ticks?
         "answerhood": answerhood_from_reports(reports),
         # D25-T2: what the engine committed, distinct from what the model claimed.

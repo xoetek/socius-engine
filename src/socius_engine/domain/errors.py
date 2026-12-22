@@ -97,6 +97,8 @@ class ErrorCode(StrEnum):
     E_ACTION_BUDGET_EXCEEDED = "E_ACTION_BUDGET_EXCEEDED"
     E_BATCH_TIMEOUT = "E_BATCH_TIMEOUT"
     E_REPEATED_DIALOGUE = "E_REPEATED_DIALOGUE"
+    # D52: INTENT cannot be deterministically resolved (unmapped/missing/unknown/binding).
+    E_INTENT_UNSUPPORTED = "E_INTENT_UNSUPPORTED"
 
 
 class SociusError(Exception):

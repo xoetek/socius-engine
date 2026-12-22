@@ -141,6 +141,9 @@ class AgentTurnReport(BaseModel):
     action_type: str | None = None
     # D51: action type the model attempted before normalisation/degradation (diagnostic only).
     attempted_action_type: str | None = None
+    # D52: raw intent and resolved action are diagnostics, digest-excluded like attempted_action_type.
+    raw_intent: dict[str, JsonValue] | None = None
+    resolved_action: dict[str, JsonValue] | None = None
     # Structured-output mode actually used: json_schema | json_object | grammar | none (X1-T3)
     structured_mode: str | None = None
     # Prompt facts (P2-7): hash, truncation, event accounting, transport attempts
@@ -376,6 +379,9 @@ class TickReport(BaseModel):
                         "conflict_retry",
                         # D51: attempted action type is diagnostics, not replay state.
                         "attempted_action_type",
+                        # D52: raw intent + resolved action are diagnostics, not replay state.
+                        "raw_intent",
+                        "resolved_action",
                     }
                 },
                 # D34-T3 (option c): S2 runs asynchronously, so its cumulative counters are

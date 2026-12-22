@@ -17,6 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .conditions import TaskCondition
+from .intent import IntentRule
 
 __all__ = [
     "KEY_RE",
@@ -26,6 +27,7 @@ __all__ = [
     "EdgeSeed",
     "EventSeed",
     "FactSeed",
+    "IntentRule",
     "ItemSeed",
     "LocationSeed",
     "Route",
@@ -378,9 +380,18 @@ class WorldFixture(BaseModel):
     events: list[EventSeed] = Field(default_factory=list)
     items: list[ItemSeed] = Field(default_factory=list)
     ambient_beats: list[AmbientBeat] = Field(default_factory=list)
+    # D52 (A3): deterministic per-world intent synonym table.
+    intent_synonyms: list[IntentRule] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _ambient_locations(self) -> WorldFixture:
+        # D52 (A3): synonym verbs are unique after normalization (IntentRule normalizes them).
+        seen_verbs: set[str] = set()
+        for rule in self.intent_synonyms:
+            verb = rule.verb.strip().lower()
+            if verb in seen_verbs:
+                raise ValueError(f"duplicate intent synonym verb {verb!r}")
+            seen_verbs.add(verb)
         location_keys = {location.key for location in self.locations}
         # D49-K1: CONNECTS endpoints must both be fixture Locations (load-time ValueError).
         for edge in self.edges:

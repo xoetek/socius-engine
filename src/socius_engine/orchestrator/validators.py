@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -19,11 +20,14 @@ from ..domain import (
     CompleteTask,
     ErrorCode,
     Improvise,
+    IntentAction,
+    IntentRule,
     InteractWith,
     MemoryProposal,
     MemoryProposalKind,
     MoveTo,
     PayGold,
+    TaskRef,
     ValidationResult,
     ValidationStage,
     can_transition,
@@ -31,17 +35,21 @@ from ..domain import (
     evaluate_condition,
     format_condition,
 )
+from ..domain import intent as intent_module
 from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
 from ..graph.snapshot import GraphContext, GraphNode
+from .intent_rules import default_intent_rules
 
 __all__ = [
     "CYPHER_TOKENS",
     "KNOWN_ACTION_TYPES",
     "SUPPORTED_INTERACT_VERBS",
     "GrammarValidator",
+    "IntentDecisionResolution",
     "SemanticValidator",
     "memory_proposal_rejection",
     "resolve_handle",
+    "resolve_intent_decision",
     "strip_task_key",
     "validate_decision_json",
 ]
@@ -148,6 +156,7 @@ KNOWN_ACTION_TYPES = frozenset(
         "WAIT",
         "PAY_GOLD",
         "IMPROVISE",
+        "INTENT",
     }
 )
 
@@ -247,12 +256,23 @@ def _item_placement(ctx: GraphContext, item_key: str) -> tuple[set[str], set[str
 
 
 def _decision_text(decision: AgentDecision) -> str:
+    action = decision.action
     parts = [
         decision.rationale,
         decision.dialogue or "",
-        getattr(decision.action, "rationale", ""),
-        getattr(decision.action, "what", "") or "",
+        getattr(action, "rationale", ""),
+        getattr(action, "what", "") or "",
     ]
+    if isinstance(action, IntentAction):
+        intent = action.intent
+        parts.extend(
+            [
+                intent.verb,
+                intent.object or "",
+                intent.target or "",
+                "" if intent.quantity is None else str(intent.quantity),
+            ]
+        )
     parts += [p.statement for p in decision.memory_proposals]
     return "\n".join(parts)
 
@@ -264,8 +284,16 @@ def _contains_cypher_token(value: object) -> bool:
 
 
 def _cypher_leak_pointer(decision: AgentDecision) -> str:
-    """Deterministic JSON pointer naming the first leaking field (D51 I3)."""
+    """Deterministic JSON pointer naming the first leaking field (D51 I3, D52 A4)."""
     action = decision.action
+    if isinstance(action, IntentAction):
+        intent = action.intent
+        if _contains_cypher_token(intent.verb):
+            return "/action/intent/verb"
+        if _contains_cypher_token(intent.object):
+            return "/action/intent/object"
+        if _contains_cypher_token(intent.target):
+            return "/action/intent/target"
     if _contains_cypher_token(getattr(action, "what", "")):
         return "/action/what"
     if _contains_cypher_token(decision.rationale):
@@ -275,6 +303,139 @@ def _cypher_leak_pointer(decision: AgentDecision) -> str:
     if _contains_cypher_token(getattr(action, "dialogue", "")):
         return "/action/dialogue"
     return "/rationale"
+
+
+@dataclass(frozen=True)
+class IntentDecisionResolution:
+    """Raw intent plus resolved typed action, kept as digest-excluded diagnostics (D52 A5)."""
+
+    decision: AgentDecision
+    raw_intent: dict[str, Any]
+    action_type: str
+    rule_id: str
+    bound_params: dict[str, Any]
+
+
+def resolve_intent_decision(
+    decision: AgentDecision,
+    ctx: GraphContext,
+    *,
+    rules: Sequence[IntentRule],
+    agent_id: str,
+    attempt: int,
+) -> tuple[AgentDecision | None, IntentDecisionResolution | None, ValidationResult | None]:
+    """Resolve a structured ``INTENT`` decision onto its typed action (D52 A2-A4).
+
+    Runs before the gatekeeper (no write): a leaking raw intent field is a non-retryable
+    ``E_CYPHER_LEAK``; an unresolvable intent is a repairable ``E_INTENT_UNSUPPORTED``.
+    """
+    action = decision.action
+    if not isinstance(action, IntentAction):
+        return decision, None, None
+
+    raw = action.intent
+    raw_dict = raw.model_dump(mode="json", exclude_none=True)
+    if _in_transit(ctx, agent_id):
+        return (
+            None,
+            None,
+            ValidationResult.fail(
+                stage=ValidationStage.SEMANTIC,
+                code=ErrorCode.E_IN_TRANSIT,
+                message=ErrorCode.E_IN_TRANSIT.value,
+                json_pointer="/action",
+                offending_value="INTENT",
+                repair_hint=(
+                    "agent is in transit; it has no location and cannot act at a place until arrival"
+                ),
+                retryable=True,
+                attempt=attempt,
+                agent_id=agent_id,
+            ),
+        )
+    for field in ("verb", "object", "target"):
+        value = getattr(raw, field)
+        if _contains_cypher_token(value):
+            return (
+                None,
+                None,
+                ValidationResult.fail(
+                    stage=ValidationStage.SEMANTIC,
+                    code=ErrorCode.E_CYPHER_LEAK,
+                    message=ErrorCode.E_CYPHER_LEAK.value,
+                    json_pointer=f"/action/intent/{field}",
+                    offending_value=value,
+                    repair_hint="no query-language tokens in any field",
+                    retryable=False,
+                    attempt=attempt,
+                    agent_id=agent_id,
+                ),
+            )
+    if _contains_cypher_token(getattr(action, "rationale", "")):
+        return (
+            None,
+            None,
+            ValidationResult.fail(
+                stage=ValidationStage.SEMANTIC,
+                code=ErrorCode.E_CYPHER_LEAK,
+                message=ErrorCode.E_CYPHER_LEAK.value,
+                json_pointer="/action/rationale",
+                offending_value=None,
+                repair_hint="no query-language tokens in any field",
+                retryable=False,
+                attempt=attempt,
+                agent_id=agent_id,
+            ),
+        )
+    try:
+        resolved = intent_module.resolve_intent(
+            raw,
+            rationale=decision.rationale,
+            rules=tuple(rules),
+            visible_nodes=ctx.nodes,
+        )
+    except intent_module.IntentUnsupported as exc:
+        hint = (
+            "use a verb from the world synonym table with its required $object/$target/"
+            f"$quantity slots and visible refs: {exc.reason}"
+        )[:300]
+        return (
+            None,
+            None,
+            ValidationResult.fail(
+                stage=ValidationStage.SEMANTIC,
+                code=ErrorCode.E_INTENT_UNSUPPORTED,
+                message=ErrorCode.E_INTENT_UNSUPPORTED.value,
+                json_pointer="/action/intent",
+                offending_value=raw.verb,
+                repair_hint=hint,
+                retryable=True,
+                attempt=attempt,
+                agent_id=agent_id,
+            ),
+        )
+
+    task_ref = decision.task_ref
+    if task_ref is None and isinstance(resolved.action, (BeginTask, CompleteTask)):
+        task_key = strip_task_key(resolved.action.task_id)
+        node = next((n for n in ctx.nodes if n.key == task_key), None)
+        if node is not None:
+            task_ref = TaskRef(
+                task_id=task_key,
+                title=str(node.props.get("title") or "zadanie"),
+                status=str(node.props.get("status") or "open"),
+            )
+    resolved_decision = decision.model_copy(
+        update={"action": resolved.action, "task_ref": task_ref}
+    )
+    resolution = IntentDecisionResolution(
+        decision=resolved_decision,
+        raw_intent=raw_dict,
+        action_type=resolved.action_type,
+        rule_id=resolved.rule_id,
+        bound_params=resolved.bound_params,
+    )
+    return resolved_decision, resolution, None
 
 
 class GrammarValidator:
@@ -321,7 +482,7 @@ class GrammarValidator:
                 offending_value=action_type,
                 repair_hint=(
                     "use one of MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
-                    "WAIT, PAY_GOLD, IMPROVISE"
+                    "WAIT, PAY_GOLD, IMPROVISE, INTENT"
                 ),
                 attempt=attempt,
                 agent_id=agent_id,
@@ -384,6 +545,9 @@ class GrammarValidator:
 class SemanticValidator:
     """Gates (b)+(c): references, self-target, Cypher leak, write-set confinement."""
 
+    def __init__(self, *, intent_rules: Sequence[IntentRule] | None = None) -> None:
+        self.intent_rules = tuple(intent_rules) if intent_rules is not None else None
+
     def validate(
         self,
         decision: AgentDecision,
@@ -393,7 +557,27 @@ class SemanticValidator:
         attempt: int = 1,
         expected_graph_version: int | None = None,
         routes: Sequence[RouteEdge] | None = None,
+        intent_rules: Sequence[IntentRule] | None = None,
     ) -> ValidationResult:
+        if isinstance(decision.action, IntentAction):
+            rules = (
+                intent_rules
+                if intent_rules is not None
+                else self.intent_rules
+                if self.intent_rules is not None
+                else default_intent_rules()
+            )
+            resolved_decision, _resolution, failure = resolve_intent_decision(
+                decision,
+                ctx,
+                rules=rules,
+                agent_id=agent_id,
+                attempt=attempt,
+            )
+            if failure is not None:
+                return failure
+            assert resolved_decision is not None
+            decision = resolved_decision
         action = decision.action
         # D49-K5: an in-transit agent has no location and no turn; any turn that somehow arises
         # gets a repairable E_IN_TRANSIT for MOVE_TO and every co-location-dependent effect,

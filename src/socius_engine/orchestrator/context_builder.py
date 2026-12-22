@@ -19,12 +19,33 @@ from ..graph.budget import bfs_hops
 from ..graph.serializer import estimate_tokens
 from ..graph.snapshot import GraphContext, GraphEdge, GraphNode
 
-__all__ = ["BuiltContext", "ContextBuilder", "S1_BUDGET", "S2_BUDGET", "SECTION_ORDER"]
+__all__ = [
+    "AFFORDANCE_LEGEND",
+    "BuiltContext",
+    "ContextBuilder",
+    "S1_BUDGET",
+    "S2_BUDGET",
+    "SECTION_ORDER",
+]
 
 S1_BUDGET = 1200
 S2_BUDGET = 3200
 
-SECTION_ORDER = ("AGENT", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZADANIA", "ZDARZENIA")
+SECTION_ORDER = (
+    "AGENT",
+    "RELACJE",
+    "PRAWDA",
+    "PRZEKONANIA",
+    "ZADANIA",
+    "DOSTĘPNE",
+    "ZDARZENIA",
+)
+
+AFFORDANCE_LEGEND = (
+    "LEGENDA: DOSTĘPNE = akcje oferowane teraz z danych swiata (PRZEDMIOT/AGENT/ZADANIE); "
+    "MOVE_TO korzysta z wyjsc w MIEJSCE; INTENT sluzy do czasownika z tabeli synonimow "
+    "(akcje typowane sa pierwsze, jedna akcja na ture)"
+)
 
 _LABEL_RANK = {"Agent": 0, "Location": 1, "Item": 2, "Fact": 3, "Task": 4, "Event": 5}
 
@@ -133,7 +154,8 @@ class ContextBuilder:
             # Current location + co-located agents: a compact, deterministic line in AGENT so the
             # model never has to infer its position from the generic slice (X2-T5.2/T2.4).
             core.append(self._location_line(agent_key, nodes, edges, ctx.tick))
-        task_lines = self._task_lines(tasks, ctx)
+        task_rows = tuple(tasks)
+        task_lines = self._task_lines(task_rows, ctx)
         # D49-K6: the current location's CONNECTS exits with travel ticks, from the committed
         # route read (never the fixture list; unit callers may pass CONNECTS edges in the slice).
         route_edges = (
@@ -166,6 +188,11 @@ class ContextBuilder:
 
         sections["AGENT"] = core
         sections["ZADANIA"] = task_lines
+        # D52 A1: affordances come from the same authorised snapshot (nodes/edges already filtered
+        # by ``admitted``), never from the fixture list; deterministic order, empty renders nothing.
+        sections["DOSTĘPNE"] = self._affordance_lines(
+            agent_key, nodes, edges, task_rows, ctx.tick, agent
+        )
         # Newest events first. Merge the Event nodes from the retrieved slice with the events handed
         # in by the caller (dialogue log), deduplicated by key: replacing them made every
         # conversation stateless (audit round 29).
@@ -293,10 +320,11 @@ class ContextBuilder:
 
         # 2. remaining sections in fixed order; RELACJE ring-1 before PRAWDA/facts.
         legends = {
+            "DOSTĘPNE": AFFORDANCE_LEGEND,
             "PRAWDA": "LEGENDA: PRAWDA = fakty obiektywne swiata",
             "PRZEKONANIA": "LEGENDA: PRZEKONANIA = to, co agent wie lub przypuszcza (moze byc falszywe)",
         }
-        for name in ("ZADANIA", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZDARZENIA"):
+        for name in ("ZADANIA", "DOSTĘPNE", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZDARZENIA"):
             if kept[name]:
                 continue
             block = sections.get(name, [])
@@ -498,6 +526,97 @@ class ContextBuilder:
                 line += f"|wyjscia={rendered}"
             return line + (f"|{prov}" if prov else "")
         return f"AGENT a:{node.key}|{p.get('name')}|d={depth}" + (f"|{prov}" if prov else "")
+
+    def _affordance_lines(
+        self,
+        agent_key: str,
+        nodes: Sequence[GraphNode],
+        edges: Sequence[GraphEdge],
+        tasks: Iterable[dict[str, Any]],
+        tick: int,
+        agent_node: GraphNode | None,
+    ) -> list[str]:
+        """Render deterministic ``DOSTĘPNE`` lines from the authorised snapshot (D52 A1)."""
+        lines: list[str] = []
+
+        location_targets = sorted(
+            edge.target
+            for edge in edges
+            if edge.type == "LOCATED_IN" and edge.source == agent_key and _edge_valid_at(edge, tick)
+        )
+        location = location_targets[0] if location_targets else None
+
+        agent_nodes = sorted(
+            (node for node in nodes if node.label == "Agent" and node.key != agent_key),
+            key=lambda node: node.key,
+        )
+        co_located: list[GraphNode] = []
+        if location is not None:
+            for node in agent_nodes:
+                if any(
+                    edge.type == "LOCATED_IN"
+                    and edge.source == node.key
+                    and edge.target == location
+                    and _edge_valid_at(edge, tick)
+                    for edge in edges
+                ):
+                    co_located.append(node)
+
+        gold: int | float = 0
+        if agent_node is not None:
+            raw_gold = agent_node.props.get("gold", 0)
+            if isinstance(raw_gold, (int, float)) and not isinstance(raw_gold, bool):
+                gold = raw_gold
+        has_gold = gold >= 1
+
+        for item in sorted((n for n in nodes if n.label == "Item"), key=lambda n: n.key):
+            owners = {
+                edge.source
+                for edge in edges
+                if edge.type == "OWNS" and edge.target == item.key and _edge_valid_at(edge, tick)
+            }
+            item_locations = {
+                edge.target
+                for edge in edges
+                if edge.type == "LOCATED_IN"
+                and edge.source == item.key
+                and _edge_valid_at(edge, tick)
+            }
+            name = str(item.props.get("name") or item.key)
+            if agent_key in owners:
+                if location is None:
+                    continue
+                item_verbs = ["DROP", "USE"]
+                if co_located:
+                    item_verbs.append("GIVE")
+                lines.append(f"PRZEDMIOT i:{item.key}|{name}|{','.join(item_verbs)}")
+            elif not owners and location is not None and location in item_locations:
+                lines.append(f"PRZEDMIOT i:{item.key}|{name}|TAKE")
+
+        for node in co_located:
+            name = str(node.props.get("name") or node.key)
+            agent_verbs = "SPEAK_TO,PAY_GOLD" if has_gold else "SPEAK_TO"
+            lines.append(f"AGENT a:{node.key}|{name}|{agent_verbs}")
+
+        for task in sorted(tasks, key=lambda row: str(row.get("key") or "")):
+            key = str(task.get("key") or "")
+            if not key:
+                continue
+            status = str(task.get("status", ""))
+            task_verbs: list[str] = []
+            if status == "open":
+                task_verbs.append("BEGIN_TASK")
+            elif status == "in_progress":
+                condition = condition_from_props(task)
+                if (
+                    condition is None
+                    or evaluate_condition(condition, nodes=nodes, edges=edges, tick=tick) is True
+                ):
+                    task_verbs.append("COMPLETE_TASK")
+            if task_verbs:
+                lines.append(f"ZADANIE {key}|{','.join(task_verbs)}")
+
+        return lines
 
     def _task_lines(
         self, tasks: Iterable[dict[str, Any]], ctx: GraphContext | None = None

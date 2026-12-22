@@ -228,7 +228,13 @@ class TickEngine:
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
 
-    async def run_tick(self, tick_id: int, *, deadline_ms: int = 5000) -> TickReport:
+    async def run_tick(
+        self,
+        tick_id: int,
+        *,
+        deadline_ms: int = 5000,
+        recorded_decisions: Mapping[str, AgentDecision] | None = None,
+    ) -> TickReport:
         started_at = utc_now()
         t0 = monotonic_ms()
         rng_seed = derive_seed(self.session_seed, tick_id)
@@ -310,35 +316,59 @@ class TickEngine:
             if prepared:
                 from .batching import BatchRequest
 
-                outcome = await self.batcher.run(  # type: ignore[attr-defined]
-                    tick_id,
-                    [
-                        BatchRequest(
-                            request_id=f"{p.agent_id}:{tick_id}",
-                            agent_id=p.agent_id,
-                            messages=p.messages,
-                            # Same structured-output contract as the serial path: without this the
-                            # batched request silently drops response_format (audit round 15).
-                            json_schema=AgentDecision.model_json_schema(mode="validation"),
-                            seed=derive_seed(self.session_seed, tick_id, p.agent_id),
-                        )
-                        for p in prepared
-                    ],
-                )
-                batch_ids.append(outcome.batch_id)
-                batch_partial = outcome.partial_failures
-                for index, p in enumerate(prepared):
-                    item = outcome.get(f"{p.agent_id}:{tick_id}")
-                    prefetched = item.content if item is not None and item.ok else None
-                    result = await self.turn_runner.run_prepared(  # type: ignore[attr-defined]
-                        p, prefetched=prefetched, strict_graph_version=(index == 0)
+                unrecorded = [
+                    p
+                    for p in prepared
+                    if recorded_decisions is None or p.agent_id not in recorded_decisions
+                ]
+                outcome = None
+                if unrecorded:
+                    outcome = await self.batcher.run(  # type: ignore[attr-defined]
+                        tick_id,
+                        [
+                            BatchRequest(
+                                request_id=f"{p.agent_id}:{tick_id}",
+                                agent_id=p.agent_id,
+                                messages=p.messages,
+                                # Same structured-output contract as the serial path: without this
+                                # the batched request silently drops response_format (audit 15).
+                                json_schema=AgentDecision.model_json_schema(mode="validation"),
+                                seed=derive_seed(self.session_seed, tick_id, p.agent_id),
+                            )
+                            for p in unrecorded
+                        ],
                     )
+                    batch_ids.append(outcome.batch_id)
+                    batch_partial = outcome.partial_failures
+                for index, p in enumerate(prepared):
+                    recorded = (
+                        recorded_decisions.get(p.agent_id)
+                        if recorded_decisions is not None
+                        else None
+                    )
+                    if recorded is not None:
+                        result = await self.turn_runner.run_prepared(  # type: ignore[attr-defined]
+                            p, recorded_decision=recorded, strict_graph_version=(index == 0)
+                        )
+                    else:
+                        item = (
+                            outcome.get(f"{p.agent_id}:{tick_id}") if outcome is not None else None
+                        )
+                        prefetched = item.content if item is not None and item.ok else None
+                        result = await self.turn_runner.run_prepared(  # type: ignore[attr-defined]
+                            p, prefetched=prefetched, strict_graph_version=(index == 0)
+                        )
                     reports.append(result.report)
                     if result.command is not None:
                         commands.append(result.command)
         else:
             for agent_id in turn_order:
-                turn_report, command = await self._turn(agent_id, tick_id, plan, events)
+                recorded = (
+                    recorded_decisions.get(agent_id) if recorded_decisions is not None else None
+                )
+                turn_report, command = await self._turn(
+                    agent_id, tick_id, plan, events, recorded_decision=recorded
+                )
                 reports.append(turn_report)
                 if command is not None:
                     commands.append(command)
@@ -595,6 +625,8 @@ class TickEngine:
         tick_id: int,
         plan: ActivationPlan,
         observations: Sequence[ObservationEvent] = (),
+        *,
+        recorded_decision: AgentDecision | None = None,
     ) -> tuple[AgentTurnReport, DispatchCommand | None]:
         state = plan.state.get(agent_id, CognitiveState.ACTIVE)
         if state is not CognitiveState.ACTIVE:
@@ -623,9 +655,26 @@ class TickEngine:
                 None,
             )
 
-        result = await self.turn_runner.run(  # type: ignore[attr-defined]
-            agent_id, tick_id, observations=observations
-        )
+        if recorded_decision is not None:
+            run_recorded = getattr(self.turn_runner, "run_recorded", None)
+            if callable(run_recorded):
+                result = await run_recorded(
+                    agent_id,
+                    tick_id,
+                    decision=recorded_decision,
+                    observations=observations,
+                )
+            else:
+                prepared = await self.turn_runner.prepare(  # type: ignore[attr-defined]
+                    agent_id, tick_id, observations=observations
+                )
+                result = await self.turn_runner.run_prepared(  # type: ignore[attr-defined]
+                    prepared, recorded_decision=recorded_decision
+                )
+        else:
+            result = await self.turn_runner.run(  # type: ignore[attr-defined]
+                agent_id, tick_id, observations=observations
+            )
         report: AgentTurnReport = result.report
         command: DispatchCommand | None = result.command
         return report, command
