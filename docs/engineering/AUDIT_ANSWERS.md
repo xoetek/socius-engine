@@ -2,7 +2,9 @@
 
 Gate: D71
 Round: D71-R1
-Status: BLOCKED
+Status: READY_FOR_AUDIT
+
+> **Architect triage (2026-12-22, decision `sync-main`).** The BLOCKED handoff below was the implementer sandbox denying `git merge main` on the architect-owned `docs/engineering/TASKS.md` and `docs/engineering/BACKLOG.md` after the architect's docs-only `18a088c`. The architect merged `main` (`a3dd20b`) into this branch outside the role sandbox (merge commit `b5bfac4`; the branch delta vs `main` adds no files beyond the evidence here) and flipped this `Status` from the blocked value to `READY_FOR_AUDIT`; no implementer code, test, probe or evidence text was changed. See `TASKS.md` § "D71 BLOCKED triage".
 
 Worktree: `.worktrees/d71-measurement-truth`
 Branch: `feature/d71-measurement-truth`
