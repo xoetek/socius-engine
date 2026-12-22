@@ -9450,3 +9450,250 @@ $ make audit
 archived (housekeeping, this commit); **D54 opened**.
 
 ---
+
+---
+
+# D54 (active) — Recorded ingress, adapter failures, tick budget (integration roadmap #2)
+
+**Owner direction (2026-12-21):** *external input is recorded before it is obeyed* — a vector that
+leaves no evidence is not shippable; an external engine cannot corrupt the evidence or hang a tick.
+**Open owner decision, answered here (recommended default):** the digest rule — **external ingress
+is recorded on the report and excluded from `deterministic_digest()`, like diagnostics**.
+**Named rider (from the product-readiness triage folded into D53 + D54 + D64):** **P3-slice** —
+export the adapter conformance runner as `socius_engine.testing` + one minimal adapter skeleton +
+a quickstart snippet using D54's failure semantics (the round-trip schema test stays D64).
+
+**Decisions (architect):**
+
+- **R1 — recorded external ingress.** Every adapter-emitted external event accepted at OBSERVE is
+  recorded on `TickReport` (new digest-excluded field, e.g. `external_events`): deterministic
+  `event_id` = hash of `(session_id, tick_id, ordinal, canonical payload)` (replacing the current
+  `uuid4()`), a deterministic `occurred_at` derived from the tick (no wall clock), the ordinal,
+  and the ingested payload summary (existing excerpt limits). The queue ingests those deterministic
+  ids; the same adapter output produces the same ids/timestamps across runs; a different payload
+  produces a different id. Malformed rows still skip individually, but a skipped row is counted
+  (see R3).
+- **R2 — digest rule (decision recorded above).** `external_events` and `adapter_failures` are
+  **excluded from `TickReport.deterministic_digest()`** (same class as `system2_*`/`arrival_errors`/
+  diagnostics); a unit test pins digest neutrality (altering only the recorded lists does not move
+  the digest) and that existing runs' digests are unchanged. No other digest-contract change.
+- **R3 — adapter failures are typed, never swallowed.** The current silent
+  `except Exception: external = ()` at the OBSERVE drain and any other adapter-call failure
+  (`get_observations`, `apply_actions`, `get_world_snapshot`, `on_tick_end`) become recorded
+  entries in a new `TickReport.adapter_failures` (phase, error class/type, bounded reason message,
+  and a `timeout` reason where R4 applies); the tick still never aborts on an adapter failure
+  (existing graceful fallbacks stay), `dispatch_failures` keeps its meaning, and failures are
+  counted in the metrics block (`adapter_failures` by phase, `external_events` count). `degraded`
+  semantics are unchanged.
+- **R4 — `deadline_ms` enforced on adapter calls.** `run_tick(..., deadline_ms: int = 5000)` bounds
+  the tick's adapter calls: `drain_external_events`, `get_observations`, `apply_actions`,
+  `get_world_snapshot`, `on_tick_end` are awaited under the remaining tick budget
+  (`asyncio.wait_for`); a timeout becomes a typed `adapter_failures` entry (phase, `timeout`) and
+  the tick continues without that call's effect — it never hangs. The budget is wall-clock
+  diagnostics: it is excluded from the digest, and the timeout is recorded so replay sees the
+  same evidence. `deadline_ms` must be rejected/validated for non-positive values. Tests: a hanging
+  adapter returns within the bound with a typed timeout recorded and the tick completing; a
+  non-hanging adapter is unaffected.
+- **R5 — replay with recorded ingress.** `run_tick(..., recorded_external=…)` (and the tick-engine
+  replay path) re-ingests the recorded ingress **without calling the adapter** (proved by a
+  drain that raises on replay); replay of a tick with recorded ingress + recorded decisions
+  reproduces the same digest as the live tick; external events remain part of the evidence in the
+  trace.
+- **R6 — P3-slice (rider).** Export `socius_engine.testing` with an adapter conformance runner
+  (wrapping the existing contract-suite checks), one minimal adapter skeleton, and a quickstart
+  snippet using D54 failure semantics; tests pin that a conforming adapter passes and a broken one
+  fails.
+- **Eligibility (V6) — no provider pair expected.** No prompt/schema change: V1 manifest pair
+  identical (`hashes_equal: true` → `mock_restamp`); if the manifest somehow moves, a pair becomes
+  mandatory and that is a contract change to flag. Mock summaries re-stamped at the
+  implementation commit (src changed).
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `f913a08`)
+
+- `orchestrator/tick_engine.py:235` `run_tick(tick_id, *, deadline_ms: int = 5000,
+  recorded_decisions=None)` — `deadline_ms` is declared and never used; OBSERVE drain at
+  `:253-257` wraps `drain_external_events` in `except Exception: external = ()` and ingests with
+  `event_id=uuid4()`, `occurred_at=datetime.now(UTC)`; `dispatch_failures` at `:393-403`;
+  `get_world_snapshot` at `:1110`.
+- `domain/decision.py` `TickReport` fields (`:290-330+`) and `deterministic_digest()` exclusion
+  block (`:339-395+`); `adapter_failures`/`external_events` belong beside `arrival_errors`/
+  `system2_*`.
+- `simulation/adapter.py`: `BaseEnvironmentAdapter` protocol, `AdapterCapabilities`,
+  `ADAPTER_PROTOCOL_VERSION`, typed `AdapterError` hierarchy; `api/engine.py` (D53) ticks/reports/
+  `recorded_decisions` replay; `tests/contract/test_adapter_contract.py` is the P3 seed;
+  `benchmarks/harness/metrics.py` aggregates reports into the summary.
+
+## D54-T1. Recorded ingress + digest rule (R1, R2)
+
+Deterministic id/occurred_at + report field; queue ingestion; replay with recorded ingress (R5);
+digest-exclusion test + existing-digest pin.
+
+## D54-T2. Typed adapter failures + metrics (R3)
+
+`TickReport.adapter_failures`; every adapter call wrapped with typed failure records; drain
+skip-row accounting; metrics `adapter_failures`/`external_events`; tests (drain exception recorded
+not swallowed; dispatch failure typed; skipped row counted; tick continues; metrics counts).
+
+## D54-T3. Tick budget (R4)
+
+`deadline_ms` enforced on the adapter awaits with typed `timeout` failures; hanging-adapter test;
+no-hang guarantee; validation of `deadline_ms`.
+
+## D54-T4. P3-slice conformance kit (R6)
+
+`socius_engine.testing` conformance runner + adapter skeleton + quickstart snippet; tests
+(conforming passes, broken fails).
+
+## D54-T5. Evidence and regression
+
+Manifest pair (`mock_restamp`) + mock re-stamp at the implementation commit; lint/format/
+`mypy --strict`; unit/contract/e2e; integration/concurrency; `make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** recorded ingress fields +
+deterministic id/occurred_at tests; **A2** digest rule (exclusions, digest-neutrality test, no
+existing-digest change); **A3** typed `adapter_failures` per adapter call + drain skip accounting +
+metrics; **A4** `deadline_ms` enforcement + hanging-adapter test + validation; **A5** replay with
+recorded ingress (adapter not called; same digest); **A6** P3-slice conformance kit + skeleton +
+quickstart test; **A7** manifest pair + eligibility (`mock_restamp`) + mock re-stamp; **A8** honest
+reading (what this gate does/does not prove, any negative result); **A9** no regression
+(lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail); **A10**
+scope boundary (only `ImplementerWrite` areas + necessary companion edits disclosed; no
+`TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no prompt/schema change;
+no D55+ feature).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+D55 (interactive profile, latency probe, save/rewind); D56 (scale mode, society metrics, provider
+scale probe); D57 (clock granularity); D58/D59 (multi-client, participant); D60 (geometry); a wire/
+transport protocol (HTTP/WebSocket); D64's round-trip schema test; changing `degraded` semantics;
+any provider pair (not expected); new prompt/schema/world behaviour.
+
+## Definition of done
+
+A1–A10 hold; external ingress is recorded with deterministic ids/occurred_at and replayed without
+the adapter; the digest rule is pinned (excluded, existing digests unchanged); every adapter
+failure is a typed recorded entry (never swallowed) and counted in metrics; `deadline_ms` is
+enforced with a typed timeout that cannot hang a tick; the P3-slice conformance kit is exported
+with a passing conforming and a failing broken adapter; manifest pair identical (mock re-stamped);
+`make audit` 0 fail; the auditor's PASS is the only thing that closes D54.
+
+---
+
+## D54 acceptance and merge record (architect, Round 111 after Round 110 FAIL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 111 (`Gate: D54`), audited commit
+`fac50f66e336f44065f7e83e6b5ef9a0000dda2f`, branch tip
+`0562ada4528b35b2770d4790dbcbdc9f472fe563` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**Round-110 FAIL and remediation.** One real blocker (B1): live ingestion queued the **raw**
+external summary while `ExternalEventRecord.payload` stored the bounded/redacted excerpt, so
+`recorded_external=` replay fed a different payload into the prompt → `deterministic_digest()`
+diverged for long/redacted summaries (auditor reproduction: 8 228-char summary → live `b6611f54…`
+vs replay `0edc4b80…`); the committed replay test only used short, non-secret text. Remediation
+`8c4f407` makes live ingestion queue the same bounded/redacted summary stored on the record, plus
+a long/redacted replay regression test; evidence `fac50f6`; Round 111 PASS.
+
+**What shipped.** Integration roadmap #2 + rider P3-slice:
+- **R1 recorded ingress** — `TickReport.external_events` (`ExternalEventRecord`): deterministic id
+  from `(session_id, tick_id, ordinal, canonical payload)`, tick-derived `occurred_at` (no wall
+  clock), bounded/redacted payload with sha/bytes/truncated; skipped malformed rows counted
+  (`external_events_skipped`); trace JSONL carries the records.
+- **R2 digest rule** — `external_events`, `external_events_skipped`, `adapter_failures` excluded
+  from `deterministic_digest()`; digest-neutrality test + an unchanged existing-tick digest
+  (pinned `503b6fdc…`).
+- **R3 typed adapter failures** — `_adapter_call` wraps every adapter call (drain, dispatch,
+  `on_tick_end`, `get_world_snapshot`), records bounded/redacted `adapter_failures` (phase, error
+  class, reason, `timeout` flag), never raises, tick continues; `dispatch_failures` keeps meaning;
+  metrics `adapter_failures` by phase + `external_events`. (`get_observations` has no `TickEngine`
+  call site — disclosed, not invented.)
+- **R4 tick budget** — `deadline_ms` validated (positive non-bool int) and enforced on every adapter
+  await via `asyncio.wait_for` with the remaining tick budget; hanging-adapter tests return in
+  <1.5 s under a 50 ms budget with a typed `timeout` failure and a `COMMIT` tick.
+- **R5 replay** — `recorded_external=` re-ingests recorded payloads without calling the adapter;
+  the same digest as the live tick (after `8c4f407`), adapter drain not called.
+- **R6 P3-slice** — `socius_engine.testing`: `run_adapter_conformance`, `ConformanceReport`,
+  `AdapterSkeleton`, `QUICKSTART_SNIPPET`; contract suite parametrised with the skeleton; passing
+  conforming adapters and failing broken ones pinned; `docs/engineering/API.md` updated.
+- **V6 evidence** — manifest pair identical (`4cac7b21…`, eligibility `mock_restamp`, no provider
+  pair); mock summaries re-stamped at `10367e14` (Round 110 evidence) / `8c4f407` (remediation
+  re-stamp; only `commit`/`wall_s` moved).
+
+**Checks (auditor round, clean tree).** ruff check/format clean (247 files); `mypy --strict` clean
+(91 files); unit/contract/e2e **1205 passed**; integration **169**, concurrency **6** (sequential on
+the host loopback Neo4j); `make audit` 0 fail / 1 documented DOCX-mtime WARN / 9 info; manifest +
+eligibility replayed identical; scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyhpboq-76fb`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D54 Round 111 PASS
+(after Round 110 FAIL remediated). `merge-gate.sh --require-human-approval
+feature/d54-recorded-ingress` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `042891a8e50667cad3149f5ef918bb7c2ac3d63a`
+(`--no-ff` of `feature/d54-recorded-ingress` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d54-recorded-ingress^{tree}
+79e1a67e137216bf22f978d6e925c6bf10258827  (merge tree == branch tree)
+79e1a67e137216bf22f978d6e925c6bf10258827
+$ git diff --name-only fac50f6..042891a
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `f1a0815..042891a`.
+
+**Post-merge.** `.worktrees/d54-recorded-ingress` removed; branch
+`feature/d54-recorded-ingress` deleted; `.worktrees/chore-d54` (branch `chore/d54`) created;
+**cleanup-D54 opened**.
+
+---
+
+
+## cleanup-D54 acceptance and merge record (architect, cleanup Round 112)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 112 (`Gate: cleanup-D54`), audited commit
+`602dd49c8de3f4105a21519524c15b0080259c20`, branch tip
+`6262b31aa4606e88a371de7ad3ddcdfab22b24d5` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`,
+`Blockers: none`, `Required remediation: none`.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`5c560f0` + `602dd49`): `TECH_DEBT.md`
+(+**TD-087** write-only `AdapterSkeleton._last_tick_end`; +**TD-088** repeated `ConformanceReport`
+construction; +**TD-089** `_expected_id` test oracle duplication; TD-005/TD-035 resolved, D54
+line-ref refreshes) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`, `Waiver:
+none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md`
+change; no cleanup deletion or refactor.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyhxfo7-ebbc` (`--gate cleanup-D54`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d54@6262b31aa4606e88a371de7ad3ddcdfab22b24d5`;
+`merge-gate.sh --require-human-approval chore/d54` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `399b8ce2b3d560cffea6cf3231d4371684356c43`
+(`--no-ff` of `chore/d54` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d54^{tree}
+b75d7861c605b15a4290a81e1da60c4ce2db1a02  (merge tree == branch tree)
+b75d7861c605b15a4290a81e1da60c4ce2db1a02
+$ git diff --name-only 602dd49..399b8ce
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `ecbe091..399b8ce`.
+
+**Post-merge.** `.worktrees/chore-d54` removed; branch `chore/d54` deleted; D54 and cleanup-D54
+archived (housekeeping, this commit); **D55 opened**.
+
+---

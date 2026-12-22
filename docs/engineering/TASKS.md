@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** is the active cleanup gate — the **integration roadmap** continues D55 → D60. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) is the active gate; the **integration roadmap** continues D55 → D60. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner hold (2026-12-21): LIFTED 2026-12-21** — the owner gave the pass ("Alright, so I am going to sleep and you may start doing your job"); the standing delegation below resumes for **D70 → D50 → D51 → D52 → D53–D60 → D61–D64/D68/D69/D67** (plus each cleanup). Recorded while held (owner decision 2026-12-21, under the standing delegation): the D70 brief carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual); the degradation placement names D50 (ceiling on reducible reasons + multi-seed protocol — **no 10 % per-run threshold**: owner dropped that number 2026-12-21), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
 
@@ -71,16 +71,14 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D54
-Worktree: .worktrees/chore-d54
-Branch: chore/d54
+Gate: D55
+Worktree: .worktrees/d55-interactive-profile
+Branch: feature/d55-interactive-profile
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d54 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-ImplementerWrite: —
-Merge commit: 042891a
-Closed: 2026-12-22 — D54 accepted and merged (Round 111 PASS); cleanup-D54 now open
-Baseline: main `042891a` (D54 merged; cleanup-D53 `f913a08` merged; D55 is the next gate after cleanup-D54; integration roadmap continues D55 → D60; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
+Evidence root: .worktrees/d55-interactive-profile (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: src/socius_engine/api, src/socius_engine/orchestrator, src/socius_engine/simulation, src/socius_engine/domain, benchmarks/harness, benchmarks/results, tests/, docs/engineering
+Baseline: main `399b8ce` (cleanup-D54 `399b8ce` merged; D54 `042891a` merged; D55 is the next gate of the integration roadmap; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
 
 ---
 
@@ -88,115 +86,106 @@ Baseline: main `042891a` (D54 merged; cleanup-D53 `f913a08` merged; D55 is the n
 
 ---
 
-# D54 (active) — Recorded ingress, adapter failures, tick budget (integration roadmap #2)
+# D55 (active) — Interactive driver profile (host-paced ticks) (integration roadmap #3)
 
-**Owner direction (2026-12-21):** *external input is recorded before it is obeyed* — a vector that
-leaves no evidence is not shippable; an external engine cannot corrupt the evidence or hang a tick.
-**Open owner decision, answered here (recommended default):** the digest rule — **external ingress
-is recorded on the report and excluded from `deterministic_digest()`, like diagnostics**.
-**Named rider (from the product-readiness triage folded into D53 + D54 + D64):** **P3-slice** —
-export the adapter conformance runner as `socius_engine.testing` + one minimal adapter skeleton +
-a quickstart snippet using D54's failure semantics (the round-trip schema test stays D64).
+**Owner direction (2026-12-21):** a host-driven mode over the same kernel — the host chooses *when*
+ticks run, never *what a tick is*. First acceptance evidence is a **measured single-actor tick
+latency probe**, not a guess. **Open owner decision (recommended default, adopted here):**
+interactive turn policy — **repair cap 1 and S2 off the interactive tick barrier**, *with the probe
+as the evidence* (the probe measures S2 off and S2 on; if S2 on is within 15 % p95 of S2 off, the
+default stays off for cost/simplicity and the number is recorded). **D17 rider:** the probe runs 2
+seeds on one provider; the second provider stays parked in D17/D56.
 
 **Decisions (architect):**
 
-- **R1 — recorded external ingress.** Every adapter-emitted external event accepted at OBSERVE is
-  recorded on `TickReport` (new digest-excluded field, e.g. `external_events`): deterministic
-  `event_id` = hash of `(session_id, tick_id, ordinal, canonical payload)` (replacing the current
-  `uuid4()`), a deterministic `occurred_at` derived from the tick (no wall clock), the ordinal,
-  and the ingested payload summary (existing excerpt limits). The queue ingests those deterministic
-  ids; the same adapter output produces the same ids/timestamps across runs; a different payload
-  produces a different id. Malformed rows still skip individually, but a skipped row is counted
-  (see R3).
-- **R2 — digest rule (decision recorded above).** `external_events` and `adapter_failures` are
-  **excluded from `TickReport.deterministic_digest()`** (same class as `system2_*`/`arrival_errors`/
-  diagnostics); a unit test pins digest neutrality (altering only the recorded lists does not move
-  the digest) and that existing runs' digests are unchanged. No other digest-contract change.
-- **R3 — adapter failures are typed, never swallowed.** The current silent
-  `except Exception: external = ()` at the OBSERVE drain and any other adapter-call failure
-  (`get_observations`, `apply_actions`, `get_world_snapshot`, `on_tick_end`) become recorded
-  entries in a new `TickReport.adapter_failures` (phase, error class/type, bounded reason message,
-  and a `timeout` reason where R4 applies); the tick still never aborts on an adapter failure
-  (existing graceful fallbacks stay), `dispatch_failures` keeps its meaning, and failures are
-  counted in the metrics block (`adapter_failures` by phase, `external_events` count). `degraded`
-  semantics are unchanged.
-- **R4 — `deadline_ms` enforced on adapter calls.** `run_tick(..., deadline_ms: int = 5000)` bounds
-  the tick's adapter calls: `drain_external_events`, `get_observations`, `apply_actions`,
-  `get_world_snapshot`, `on_tick_end` are awaited under the remaining tick budget
-  (`asyncio.wait_for`); a timeout becomes a typed `adapter_failures` entry (phase, `timeout`) and
-  the tick continues without that call's effect — it never hangs. The budget is wall-clock
-  diagnostics: it is excluded from the digest, and the timeout is recorded so replay sees the
-  same evidence. `deadline_ms` must be rejected/validated for non-positive values. Tests: a hanging
-  adapter returns within the bound with a typed timeout recorded and the tick completing; a
-  non-hanging adapter is unaffected.
-- **R5 — replay with recorded ingress.** `run_tick(..., recorded_external=…)` (and the tick-engine
-  replay path) re-ingests the recorded ingress **without calling the adapter** (proved by a
-  drain that raises on replay); replay of a tick with recorded ingress + recorded decisions
-  reproduces the same digest as the live tick; external events remain part of the evidence in the
-  trace.
-- **R6 — P3-slice (rider).** Export `socius_engine.testing` with an adapter conformance runner
-  (wrapping the existing contract-suite checks), one minimal adapter skeleton, and a quickstart
-  snippet using D54 failure semantics; tests pin that a conforming adapter passes and a broken one
-  fails.
-- **Eligibility (V6) — no provider pair expected.** No prompt/schema change: V1 manifest pair
-  identical (`hashes_equal: true` → `mock_restamp`); if the manifest somehow moves, a pair becomes
-  mandatory and that is a contract change to flag. Mock summaries re-stamped at the
-  implementation commit (src changed).
+- **D1 — host-paced driver in `api/`.** Extend the D53 API surface with a host-driven session:
+  `submit_external_event(...)` delivers host/player input **through the D54 recorded ingress**
+  (deterministic id, tick-derived `occurred_at`, digest-excluded as in D54), `step()` runs exactly
+  one tick, `run(n)` runs n — "pause" is simply not calling `step()`. The host reads `TickReport`
+  and dispatched commands per tick; the kernel, digest contract and write surface do not fork.
+- **D2 — interactive profile.** An explicit `interactive=True` mode (API + settings, default off):
+  **repair cap 1** (at most one repair attempt — 2 attempts total, vs the default `MAX_ATTEMPTS = 3`,
+  `turn.py:73`) and **S2 off the interactive tick barrier by default** (no S2 commit on an
+  interactive tick; a documented throttle option every N ticks is allowed but off by default).
+  Non-interactive paths stay byte-identical to today (defaults unchanged; digest unchanged).
+- **D3 — single-actor latency probe (the gate's provider evidence).** A small harness probe
+  (e.g. `benchmarks/harness/latency_probe.py`) measuring **1 actor** tick latency: 20 ticks per
+  config, **seeds 42 and 43**, **S2 off and S2 on** = **80 one-actor ticks** on `deepseek-flash`
+  (`--capture-rejections`), reporting `tick_duration_ms` p50/p95/p99 per config/seed plus
+  calls/tokens via the V5 `usage` fields. **Declared budget: ≤ 0.6 M tokens**, one provider, no
+  matrix, no retries beyond the harness default. The probe is the recorded provider evidence for
+  D55 (not a base/treatment pair; the manifest does not move).
+- **D4 — median/p95 tick metric.** Add `tick_duration_ms_p50` and `tick_duration_ms_p95` to the
+  metrics/summary block (keep mean/max); unit test on synthetic reports; the probe and existing
+  summaries report them.
+- **D5 — session save/rewind contract (replay-based).** `save_session(dir)` writes a portable
+  bundle: manifest (fixture hash, seed, settings/profile, prompt-manifest hash, last tick,
+  per-tick recorded `deterministic_digest`), the trace JSONL to date, and the recorded decisions +
+  external ingress; `rewind(tick ≤ saved)` resets the world, replays the recorded trace to that
+  tick **without calling the adapter** (D52/D54 recorded replay), verifies the recorded digest
+  chain, and hands the session back to the host for further `step()` calls. Deterministic round
+  trip: `save → rewind(T) → replay == same digest`; no graph binary format invented; no
+  retention/pruning (P7 refused in the triage).
+- **Eligibility (V6).** No prompt/schema change expected: V1 manifest pair identical
+  (`mock_restamp`) — mock summaries re-stamped at the implementation commit (src changed). The
+  D3 probe is the recorded provider run, with its budget and the single-seed/single-provider
+  caveat stated.
 
-## Where this gate starts (read from the tree 2026-12-22, `main` @ `f913a08`)
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `399b8ce`)
 
-- `orchestrator/tick_engine.py:235` `run_tick(tick_id, *, deadline_ms: int = 5000,
-  recorded_decisions=None)` — `deadline_ms` is declared and never used; OBSERVE drain at
-  `:253-257` wraps `drain_external_events` in `except Exception: external = ()` and ingests with
-  `event_id=uuid4()`, `occurred_at=datetime.now(UTC)`; `dispatch_failures` at `:393-403`;
-  `get_world_snapshot` at `:1110`.
-- `domain/decision.py` `TickReport` fields (`:290-330+`) and `deterministic_digest()` exclusion
-  block (`:339-395+`); `adapter_failures`/`external_events` belong beside `arrival_errors`/
-  `system2_*`.
-- `simulation/adapter.py`: `BaseEnvironmentAdapter` protocol, `AdapterCapabilities`,
-  `ADAPTER_PROTOCOL_VERSION`, typed `AdapterError` hierarchy; `api/engine.py` (D53) ticks/reports/
-  `recorded_decisions` replay; `tests/contract/test_adapter_contract.py` is the P3 seed;
-  `benchmarks/harness/metrics.py` aggregates reports into the summary.
+- `api/engine.py` (D53): `ApiEngine` construction, `run_tick`, `reports`/`commands`/
+  `world_commands`, `recorded_decisions` replay; `api/__init__.py` pinned `__all__`;
+  `orchestrator/tick_engine.py`: `run_tick(tick_id, *, deadline_ms, recorded_decisions)`,
+  external ingress from D54, `_commit_system2_barrier`, `enable_planner`; `turn.py:73`
+  `MAX_ATTEMPTS = 3`; `synthesizer` construction on the engine.
+- `domain/decision.py`: `TickReport` fields + `deterministic_digest()` exclusions (D54
+  `external_events`/`adapter_failures`); `benchmarks/harness/metrics.py:2130,2271-2272`
+  (`tick_duration_ms` mean/max); `benchmarks/harness/ab_external.py` V5 `usage`/`degraded_rate`
+  summary shaping; `docs/engineering/API.md` (D53/D54 docs).
 
-## D54-T1. Recorded ingress + digest rule (R1, R2)
+## D55-T1. Host-paced driver + interactive profile (D1, D2)
 
-Deterministic id/occurred_at + report field; queue ingestion; replay with recorded ingress (R5);
-digest-exclusion test + existing-digest pin.
+API `submit_external_event` via the D54 ingress (recorded, deterministic); `step()`/`run(n)`;
+`interactive=True` → repair cap 1 + S2 off the interactive barrier (defaults unchanged off);
+unit + integration tests (host event recorded and obeyed next tick; repair cap 1 measured on a
+synthetic failing-then-succeeding turn; S2 barrier skipped in interactive; non-interactive
+digest unchanged).
 
-## D54-T2. Typed adapter failures + metrics (R3)
+## D55-T2. Median/p95 tick metric (D4)
 
-`TickReport.adapter_failures`; every adapter call wrapped with typed failure records; drain
-skip-row accounting; metrics `adapter_failures`/`external_events`; tests (drain exception recorded
-not swallowed; dispatch failure typed; skipped row counted; tick continues; metrics counts).
+`tick_duration_ms_p50`/`_p95` in metrics/summary; unit test.
 
-## D54-T3. Tick budget (R4)
+## D55-T3. Session save/rewind (D5)
 
-`deadline_ms` enforced on the adapter awaits with typed `timeout` failures; hanging-adapter test;
-no-hang guarantee; validation of `deadline_ms`.
+`save_session` bundle (manifest + trace + recorded inputs + digest chain) + `rewind(tick)` =
+reset + recorded replay to tick (adapter not called, digest verified) + resume via `step()`;
+unit + integration tests (round trip equals live digest; adapter not called on rewind; a tampered
+digest is refused).
 
-## D54-T4. P3-slice conformance kit (R6)
+## D55-T4. Single-actor latency probe (D3)
 
-`socius_engine.testing` conformance runner + adapter skeleton + quickstart snippet; tests
-(conforming passes, broken fails).
+Probe harness (1 actor, 20 ticks, seeds 42/43, S2 off/on, `deepseek-flash`, budget ≤ 0.6 M tokens);
+run the probe; commit the probe summaries (V5 usage, p50/p95 tick latency); report numbers with
+the caveat; record the S2-off-vs-on decision rule outcome.
 
-## D54-T5. Evidence and regression
+## D55-T5. Evidence and regression
 
 Manifest pair (`mock_restamp`) + mock re-stamp at the implementation commit; lint/format/
 `mypy --strict`; unit/contract/e2e; integration/concurrency; `make audit` 0 fail.
 
 ## Evidence format for this gate
 
-`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** recorded ingress fields +
-deterministic id/occurred_at tests; **A2** digest rule (exclusions, digest-neutrality test, no
-existing-digest change); **A3** typed `adapter_failures` per adapter call + drain skip accounting +
-metrics; **A4** `deadline_ms` enforcement + hanging-adapter test + validation; **A5** replay with
-recorded ingress (adapter not called; same digest); **A6** P3-slice conformance kit + skeleton +
-quickstart test; **A7** manifest pair + eligibility (`mock_restamp`) + mock re-stamp; **A8** honest
-reading (what this gate does/does not prove, any negative result); **A9** no regression
-(lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail); **A10**
-scope boundary (only `ImplementerWrite` areas + necessary companion edits disclosed; no
-`TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no prompt/schema change;
-no D55+ feature).
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** host-paced driver
+(`submit_external_event` via D54 ingress, `step`/`run`, per-tick reports/commands); **A2**
+interactive profile (repair cap 1 + S2 off the barrier by default; non-interactive unchanged);
+**A3** median/p95 tick metric; **A4** save/rewind contract (bundle contents, reset+recorded
+replay, digest chain verified, adapter not called, round-trip equality); **A5** latency probe
+(command, budget used, per-config p50/p95/p99, calls/tokens, S2-off-vs-on decision outcome,
+caveat); **A6** manifest pair + eligibility (`mock_restamp`) + mock re-stamp; **A7** honest reading
+(what the probe shows and does not show, any negative result); **A8** no regression
+(lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail); **A9** scope
+boundary; **A10** digest/back-compat (no existing digest change; interactive defaults only under
+`interactive=True`).
 
 **BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
 retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
@@ -204,90 +193,19 @@ excerpt and commit; do not edit generated artefacts or weaken a check.
 
 ## Out of scope
 
-D55 (interactive profile, latency probe, save/rewind); D56 (scale mode, society metrics, provider
-scale probe); D57 (clock granularity); D58/D59 (multi-client, participant); D60 (geometry); a wire/
-transport protocol (HTTP/WebSocket); D64's round-trip schema test; changing `degraded` semantics;
-any provider pair (not expected); new prompt/schema/world behaviour.
+D56 (scale mode, society metrics, provider scale probe); D57 (clock granularity); D58/D59
+(multi-client, participant mode); D60 (geometry); a real-time/twitch UI or a built-in UI; a wire
+protocol; a second provider (D17/D56); a binary graph-dump format; retention/pruning (P7);
+changing the default (non-interactive) profile or prompt/schema.
 
 ## Definition of done
 
-A1–A10 hold; external ingress is recorded with deterministic ids/occurred_at and replayed without
-the adapter; the digest rule is pinned (excluded, existing digests unchanged); every adapter
-failure is a typed recorded entry (never swallowed) and counted in metrics; `deadline_ms` is
-enforced with a typed timeout that cannot hang a tick; the P3-slice conformance kit is exported
-with a passing conforming and a failing broken adapter; manifest pair identical (mock re-stamped);
-`make audit` 0 fail; the auditor's PASS is the only thing that closes D54.
-
----
-
-## D54 acceptance and merge record (architect, Round 111 after Round 110 FAIL)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 111 (`Gate: D54`), audited commit
-`fac50f66e336f44065f7e83e6b5ef9a0000dda2f`, branch tip
-`0562ada4528b35b2770d4790dbcbdc9f472fe563` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
-
-**Round-110 FAIL and remediation.** One real blocker (B1): live ingestion queued the **raw**
-external summary while `ExternalEventRecord.payload` stored the bounded/redacted excerpt, so
-`recorded_external=` replay fed a different payload into the prompt → `deterministic_digest()`
-diverged for long/redacted summaries (auditor reproduction: 8 228-char summary → live `b6611f54…`
-vs replay `0edc4b80…`); the committed replay test only used short, non-secret text. Remediation
-`8c4f407` makes live ingestion queue the same bounded/redacted summary stored on the record, plus
-a long/redacted replay regression test; evidence `fac50f6`; Round 111 PASS.
-
-**What shipped.** Integration roadmap #2 + rider P3-slice:
-- **R1 recorded ingress** — `TickReport.external_events` (`ExternalEventRecord`): deterministic id
-  from `(session_id, tick_id, ordinal, canonical payload)`, tick-derived `occurred_at` (no wall
-  clock), bounded/redacted payload with sha/bytes/truncated; skipped malformed rows counted
-  (`external_events_skipped`); trace JSONL carries the records.
-- **R2 digest rule** — `external_events`, `external_events_skipped`, `adapter_failures` excluded
-  from `deterministic_digest()`; digest-neutrality test + an unchanged existing-tick digest
-  (pinned `503b6fdc…`).
-- **R3 typed adapter failures** — `_adapter_call` wraps every adapter call (drain, dispatch,
-  `on_tick_end`, `get_world_snapshot`), records bounded/redacted `adapter_failures` (phase, error
-  class, reason, `timeout` flag), never raises, tick continues; `dispatch_failures` keeps meaning;
-  metrics `adapter_failures` by phase + `external_events`. (`get_observations` has no `TickEngine`
-  call site — disclosed, not invented.)
-- **R4 tick budget** — `deadline_ms` validated (positive non-bool int) and enforced on every adapter
-  await via `asyncio.wait_for` with the remaining tick budget; hanging-adapter tests return in
-  <1.5 s under a 50 ms budget with a typed `timeout` failure and a `COMMIT` tick.
-- **R5 replay** — `recorded_external=` re-ingests recorded payloads without calling the adapter;
-  the same digest as the live tick (after `8c4f407`), adapter drain not called.
-- **R6 P3-slice** — `socius_engine.testing`: `run_adapter_conformance`, `ConformanceReport`,
-  `AdapterSkeleton`, `QUICKSTART_SNIPPET`; contract suite parametrised with the skeleton; passing
-  conforming adapters and failing broken ones pinned; `docs/engineering/API.md` updated.
-- **V6 evidence** — manifest pair identical (`4cac7b21…`, eligibility `mock_restamp`, no provider
-  pair); mock summaries re-stamped at `10367e14` (Round 110 evidence) / `8c4f407` (remediation
-  re-stamp; only `commit`/`wall_s` moved).
-
-**Checks (auditor round, clean tree).** ruff check/format clean (247 files); `mypy --strict` clean
-(91 files); unit/contract/e2e **1205 passed**; integration **169**, concurrency **6** (sequential on
-the host loopback Neo4j); `make audit` 0 fail / 1 documented DOCX-mtime WARN / 9 info; manifest +
-eligibility replayed identical; scope OK.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxyhpboq-76fb`, `--by human`, note:
-standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D54 Round 111 PASS
-(after Round 110 FAIL remediated). `merge-gate.sh --require-human-approval
-feature/d54-recorded-ingress` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `042891a8e50667cad3149f5ef918bb7c2ac3d63a`
-(`--no-ff` of `feature/d54-recorded-ingress` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d54-recorded-ingress^{tree}
-79e1a67e137216bf22f978d6e925c6bf10258827  (merge tree == branch tree)
-79e1a67e137216bf22f978d6e925c6bf10258827
-$ git diff --name-only fac50f6..042891a
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 9 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `f1a0815..042891a`.
-
-**Post-merge.** `.worktrees/d54-recorded-ingress` removed; branch
-`feature/d54-recorded-ingress` deleted; `.worktrees/chore-d54` (branch `chore/d54`) created;
-**cleanup-D54 opened**.
+A1–A10 hold; a host drives ticks with `step()`, submits input through the D54 ingress, and the
+interactive profile (repair cap 1, S2 off the barrier) is explicit and default-off; the summary
+reports tick p50/p95; `save_session`/`rewind` round-trips deterministically with the adapter not
+called; the latency probe ran within its declared ≤ 0.6 M-token budget and its numbers are
+committed with the S2 decision outcome; manifest pair identical (mock re-stamped); `make audit`
+0 fail; the auditor's PASS is the only thing that closes D55.
 
 ---
 
@@ -365,8 +283,9 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D52 | Round 107 | accepted; merged `38a8930` — docs-only (TD-076..TD-079 candidates, line refs), benchmark-neutral | archive |
 | D53 embedding API + adapter loading (integration roadmap #1; riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) | Round 108 | accepted; merged `0869471` — public `api/` surface + reference host loop (mock-digest parity with `socius run`), `--adapter module:Class` + `socius_engine.adapters` entry-point group + `ADAPTER_PROTOCOL_VERSION` handshake with typed refusal, P1 (`py.typed`, `LICENSE`, URLs, `dev` extra, wheel force-include + `importlib.resources` data paths, mypy strict on 87 files, clean-venv wheel quickstart), P4 (worker-only `--profile app`, healthchecks, graceful shutdown, `Makefile:55`), P6a (`socius_ro`/`socius_rw` provisioning + role wiring + 4 docstrings; Communities enforce via `READ_ACCESS` + credentials, disclosed); manifest pair identical → `mock_restamp`, no provider pair; unit/contract/e2e `1172 passed`, integration `169`, concurrency `6` | archive |
 | cleanup-D53 | Round 109 | accepted; merged `f913a08` — docs-only (TD-080..TD-086 candidates, line refs), benchmark-neutral | archive |
-| D54 recorded ingress + adapter failures + tick budget (integration roadmap #2; rider P3-slice conformance kit export) | Round 111 | accepted; merged `042891a` — recorded external ingress (deterministic id = hash(session,tick,ordinal,payload), tick-derived `occurred_at`, bounded/redacted payload), digest rule (`external_events`/`adapter_failures` excluded; existing digests pinned), typed `adapter_failures` per adapter call + drain skip accounting + metrics, `deadline_ms` enforced (typed `timeout`, no hang), replay with recorded ingress **same payload as live** (Round 110 FAIL fixed in `8c4f407`), P3-slice `socius_engine.testing` conformance runner + skeleton + quickstart; manifest pair identical → `mock_restamp`; unit/contract/e2e `1205`, integration `169`, concurrency `6` | this file |
-| cleanup-D54 | — | active | this file |
+| D54 recorded ingress + adapter failures + tick budget (integration roadmap #2; rider P3-slice conformance kit export) | Round 111 | accepted; merged `042891a` — recorded external ingress (deterministic id = hash(session,tick,ordinal,payload), tick-derived `occurred_at`, bounded/redacted payload), digest rule (`external_events`/`adapter_failures` excluded; existing digests pinned), typed `adapter_failures` per adapter call + drain skip accounting + metrics, `deadline_ms` enforced (typed `timeout`, no hang), replay with recorded ingress **same payload as live** (Round 110 FAIL fixed in `8c4f407`), P3-slice `socius_engine.testing` conformance runner + skeleton + quickstart; manifest pair identical → `mock_restamp`; unit/contract/e2e `1205`, integration `169`, concurrency `6` | archive |
+| cleanup-D54 | Round 112 | accepted; merged `399b8ce` — docs-only (TD-087..TD-089 candidates, refs), benchmark-neutral | archive |
+| D55 interactive driver profile (integration roadmap #3: host-paced ticks, latency probe, median/p95 tick metric, save/rewind) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
