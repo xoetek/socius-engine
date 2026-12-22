@@ -42,8 +42,10 @@ INVARIANTS: tuple[Invariant, ...] = (
     ),
     Invariant(
         "INV-04",
-        "Monotonic tick: exactly tick -> tick+1, commit marker last",
-        "_WorldState guard WHERE w.tick + 1 = $tick",
+        "Monotonic tick cursor: the L5 tick seal never moves the world tick backwards; "
+        "C4 ensures no entity tick is ahead of the world tick",
+        "L5_seal_tick guard WHERE w.tick <= $tick (a lagging seal is a no-op); "
+        "C4 checks created_tick/updated_tick <= world tick",
         "C4",
     ),
     Invariant(

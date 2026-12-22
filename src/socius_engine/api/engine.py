@@ -65,7 +65,9 @@ from ..domain import (
     AgentDecision,
     AgentTurnReport,
     DispatchCommand,
+    ExternalEventReceipt,
     ExternalEventRecord,
+    IngressReason,
     SpeakTo,
     TickReport,
     WorldFixture,
@@ -109,9 +111,15 @@ from ..simulation import (
 )
 from ..telemetry import TraceWriter
 from .adapter_loading import AdapterInfo, _load_adapter_with_info
+from .binding import (
+    ClientBindingRegistry,
+    validate_client_bindings,
+)
+from .driver_lock import DriverLock
 from .mock import AgentMockInference
 from .session import (
     SESSION_BUNDLE_VERSION,
+    ClientBinding,
     SessionError,
     SessionIntegrityError,
     SessionManifest,
@@ -119,15 +127,26 @@ from .session import (
     fixture_sha256,
     prompt_manifest_sha256,
     read_session_bundle,
+    session_trace_path,
+    validate_session_id,
     write_session_bundle,
 )
+from .view import iter_trace_reports
 
 __all__ = [
+    "DEFAULT_MAX_INGRESS_OUTCOME_JOURNAL",
+    "DEFAULT_MAX_PENDING_EXTERNAL_EVENTS",
     "SociusEngine",
     "create_engine",
     "run_reference_host_loop",
     "seed_world",
 ]
+
+# D58-D4: bounded pending host-ingress queue; overflow is an explicit ``deferred`` receipt.
+DEFAULT_MAX_PENDING_EXTERNAL_EVENTS = 64
+# D58-D4: bounded per-tick receipt journal (receipts are always returned synchronously; receipts
+# beyond the journal bound are counted in TickReport.ingress_outcomes_suppressed).
+DEFAULT_MAX_INGRESS_OUTCOME_JOURNAL = 128
 
 
 class _RecordingAdapter:
@@ -273,7 +292,24 @@ class SociusEngine:
         depth: int = 2,
         system2_enabled: bool = False,
         system2_every: int = 10,
+        max_pending_external_events: int = DEFAULT_MAX_PENDING_EXTERNAL_EVENTS,
+        driver_lock: DriverLock | None = None,
     ) -> None:
+        if (
+            isinstance(max_pending_external_events, bool)
+            or not isinstance(max_pending_external_events, int)
+            or max_pending_external_events < 1
+        ):
+            raise ValueError("max_pending_external_events must be a positive int")
+        session_id = validate_session_id(session_id)
+        # D58-D2: exactly one writer per session trace (in-process guard + advisory lock file).
+        # create_engine acquires the lock early (before roles/trace); direct construction takes it
+        # here. Either way exactly one DriverLock is owned and released by close().
+        self._driver_lock = (
+            driver_lock
+            if driver_lock is not None
+            else DriverLock.acquire(trace.path, session_id=session_id)
+        )
         self.settings = settings
         self.fixture = fixture
         self.adapter = adapter
@@ -297,6 +333,20 @@ class SociusEngine:
         self._reports: list[TickReport] = []
         self._commands: list[DispatchCommand] = []
         self._pending_external: list[dict[str, Any]] = []
+        self._pending_outcomes: list[ExternalEventReceipt] = []
+        self._pending_outcomes_suppressed = 0
+        self._max_pending_external_events = max_pending_external_events
+        self._max_outcome_journal = max(
+            DEFAULT_MAX_INGRESS_OUTCOME_JOURNAL, max_pending_external_events * 4
+        )
+        self._known_agents = frozenset(agent.key for agent in fixture.agents)
+        self._bindings = ClientBindingRegistry(known_agents=self._known_agents)
+        self._ingress_idempotency: dict[tuple[str | None, str], ExternalEventReceipt] = {}
+        try:
+            self._load_idempotency_from_trace(trace.path)
+        except BaseException:
+            self._driver_lock.release()
+            raise
         self._last_session_dir: Path | None = None
         self._closed = False
 
@@ -321,6 +371,37 @@ class SociusEngine:
         return self._seed
 
     @property
+    def trace_path(self) -> Path:
+        """The session trace JSONL this engine (and its driver lock) is anchored to."""
+        return Path(self._trace.path)
+
+    @property
+    def bindings(self) -> tuple[ClientBinding, ...]:
+        """D58-D5: active client->agent control bindings (sorted by ``client_id``)."""
+        return self._bindings.bindings
+
+    @property
+    def max_pending_external_events(self) -> int:
+        """D58-D4: bounded pending host-ingress queue capacity."""
+        return self._max_pending_external_events
+
+    def bind_client(self, client_id: str, agent_id: str) -> ClientBinding:
+        """Bind one client to one agent (one client per agent, one agent per client)."""
+        return self._bindings.bind_client(client_id, agent_id)
+
+    def unbind(self, client_id: str) -> ClientBinding | None:
+        """Release ``client_id``'s agent binding (no-op for a spectator/unbound client)."""
+        return self._bindings.unbind(client_id)
+
+    def binding_for_client(self, client_id: str) -> str | None:
+        """The agent bound to ``client_id``, or ``None`` (spectator/unbound)."""
+        return self._bindings.binding_for_client(client_id)
+
+    def client_for_agent(self, agent_id: str) -> str | None:
+        """The client controlling ``agent_id``, or ``None`` (unbound)."""
+        return self._bindings.client_for_agent(agent_id)
+
+    @property
     def reports(self) -> tuple[TickReport, ...]:
         """All tick reports produced by this engine so far, in order."""
         return tuple(self._reports)
@@ -335,6 +416,48 @@ class SociusEngine:
         """All :class:`WorldCommand`s passed to the adapter's ``apply_actions``, in order."""
         return self._recording_adapter.recorded_world_commands
 
+    def _remember_outcome(self, receipt: ExternalEventReceipt) -> ExternalEventReceipt:
+        if len(self._pending_outcomes) < self._max_outcome_journal:
+            self._pending_outcomes.append(receipt)
+        else:
+            self._pending_outcomes_suppressed += 1
+        return receipt
+
+    def _remember_event_records(self, records: Iterable[ExternalEventRecord]) -> None:
+        """Update the durable in-memory idempotency ledger from accepted record evidence."""
+        for record in records:
+            if record.idempotency_key is None:
+                continue
+            key = (record.client_id, record.idempotency_key)
+            self._ingress_idempotency[key] = ExternalEventReceipt(
+                status="accepted",
+                client_id=record.client_id,
+                idempotency_key=record.idempotency_key,
+                event_id=record.event_id,
+                tick_id=record.tick_id,
+            )
+
+    def _load_idempotency_from_trace(self, path: Path) -> None:
+        """Reconnect (D58-D6): rebuild accepted ``(client_id, key)`` ids from the existing trace."""
+        if not path.exists():
+            return
+        for report in iter_trace_reports(path):
+            self._remember_event_records(report.external_events)
+
+    @staticmethod
+    def _normalise_ingress_identity(
+        value: object,
+    ) -> tuple[str | None, bool]:
+        """Return ``(normalised_value, valid)`` for an optional client id / idempotency key."""
+        if value is None:
+            return None, True
+        if not isinstance(value, str):
+            return None, False
+        text = value.strip()
+        if not text or len(text) > 128:
+            return text or None, False
+        return text, True
+
     def submit_external_event(
         self,
         event: Mapping[str, Any] | None = None,
@@ -343,7 +466,9 @@ class SociusEngine:
         actor_id: str | None = None,
         target_ids: Sequence[str] = (),
         location_id: str | None = None,
-    ) -> None:
+        client_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ExternalEventReceipt:
         """Queue host/player input for the next live tick (D55; delivered via D54 ingress).
 
         Accepts either a mapping with allowed keys ``summary``/``actor_id``/``agent_id``/
@@ -351,6 +476,16 @@ class SociusEngine:
         normalised to the D54 adapter-row shape and consumed by the next live ``step()``/``run_tick``
         through the deterministic recorded-ingress path (deterministic id, tick-derived
         ``occurred_at``, digest-excluded).
+
+        D58-D4: ``client_id`` and ``idempotency_key`` are optional submission attributes (never an
+        ``Agent``). Every submission returns an :class:`ExternalEventReceipt` with status
+        ``accepted`` / ``duplicate`` / ``rejected`` / ``deferred`` and a typed reason for the
+        non-accepted outcomes; receipts are also attached to the next tick report as
+        ``TickReport.ingress_outcomes``. The pending queue is bounded by
+        :attr:`max_pending_external_events`; overflow is an explicit ``deferred`` receipt and is
+        never a silent drop. Same ``(client_id, idempotency_key)`` as an accepted submission is a
+        ``duplicate`` returning the original event identity and never queues a second event;
+        accepted rows carry ``client_id``/``idempotency_key`` into the recorded evidence.
         """
         allowed = {"summary", "actor_id", "agent_id", "target_ids", "location_id"}
         if event is not None:
@@ -385,14 +520,76 @@ class SociusEngine:
 
         actor = None if raw_actor is None else (str(raw_actor).strip() or None)
         location = None if raw_location is None else (str(raw_location).strip() or None)
-        self._pending_external.append(
-            {
-                "agent_id": actor,
-                "summary": "" if raw_summary is None else str(raw_summary),
-                "target_ids": _normalise_external_target_ids(raw_targets),
-                "location_id": location,
-            }
+
+        normalised_client, client_valid = self._normalise_ingress_identity(client_id)
+        normalised_key, key_valid = self._normalise_ingress_identity(idempotency_key)
+        if not client_valid:
+            return self._remember_outcome(
+                ExternalEventReceipt(
+                    status="rejected",
+                    client_id=normalised_client,
+                    idempotency_key=normalised_key,
+                    reason=IngressReason.INVALID_CLIENT_ID,
+                    queue_depth=len(self._pending_external),
+                )
+            )
+        if not key_valid:
+            return self._remember_outcome(
+                ExternalEventReceipt(
+                    status="rejected",
+                    client_id=normalised_client,
+                    idempotency_key=normalised_key,
+                    reason=IngressReason.INVALID_IDEMPOTENCY_KEY,
+                    queue_depth=len(self._pending_external),
+                )
+            )
+
+        if normalised_key is not None:
+            original = self._ingress_idempotency.get((normalised_client, normalised_key))
+            if original is not None:
+                return self._remember_outcome(
+                    ExternalEventReceipt(
+                        status="duplicate",
+                        client_id=normalised_client,
+                        idempotency_key=normalised_key,
+                        reason=IngressReason.DUPLICATE_IDEMPOTENCY_KEY,
+                        event_id=original.event_id,
+                        tick_id=original.tick_id,
+                        queue_depth=len(self._pending_external),
+                    )
+                )
+
+        if len(self._pending_external) >= self._max_pending_external_events:
+            return self._remember_outcome(
+                ExternalEventReceipt(
+                    status="deferred",
+                    client_id=normalised_client,
+                    idempotency_key=normalised_key,
+                    reason=IngressReason.QUEUE_FULL,
+                    queue_depth=len(self._pending_external),
+                )
+            )
+
+        entry: dict[str, Any] = {
+            "agent_id": actor,
+            "summary": "" if raw_summary is None else str(raw_summary),
+            "target_ids": _normalise_external_target_ids(raw_targets),
+            "location_id": location,
+        }
+        if normalised_client is not None:
+            entry["client_id"] = normalised_client
+        if normalised_key is not None:
+            entry["idempotency_key"] = normalised_key
+        self._pending_external.append(entry)
+        receipt = ExternalEventReceipt(
+            status="accepted",
+            client_id=normalised_client,
+            idempotency_key=normalised_key,
+            queue_depth=len(self._pending_external),
         )
+        if normalised_key is not None:
+            self._ingress_idempotency[(normalised_client, normalised_key)] = receipt
+        return self._remember_outcome(receipt)
 
     async def step(self, *, deadline_ms: int = 5000) -> TickReport:
         """D55 host-paced driver: run exactly one tick at ``next_tick`` (pause = don't call)."""
@@ -418,9 +615,17 @@ class SociusEngine:
         if recorded_external is not None and self._pending_external:
             raise SessionError("cannot replay recorded_external while host events are pending")
         host_external: list[dict[str, Any]] | None = None
-        if not replay and recorded_external is None and self._pending_external:
-            host_external = list(self._pending_external)
-            self._pending_external.clear()
+        host_outcomes: list[ExternalEventReceipt] | None = None
+        host_outcomes_suppressed = 0
+        if not replay and recorded_external is None:
+            if self._pending_external:
+                host_external = list(self._pending_external)
+                self._pending_external.clear()
+            if self._pending_outcomes or self._pending_outcomes_suppressed:
+                host_outcomes = list(self._pending_outcomes)
+                host_outcomes_suppressed = self._pending_outcomes_suppressed
+                self._pending_outcomes.clear()
+                self._pending_outcomes_suppressed = 0
         try:
             report = await self._tick_engine.run_tick(
                 effective_tick,
@@ -429,12 +634,18 @@ class SociusEngine:
                 recorded_external=recorded_external,
                 recorded_turn_reports=recorded_turn_reports,
                 host_external=host_external,
+                host_ingress_outcomes=host_outcomes,
+                host_ingress_outcomes_suppressed=host_outcomes_suppressed,
                 replay=replay,
             )
         except BaseException:
             if host_external:
                 self._pending_external = [*host_external, *self._pending_external]
+            if host_outcomes is not None:
+                self._pending_outcomes = [*host_outcomes, *self._pending_outcomes]
+            self._pending_outcomes_suppressed += host_outcomes_suppressed
             raise
+        self._remember_event_records(report.external_events)
         self._reports.append(report)
         self._commands.extend(report.commands)
         self.next_tick = max(self.next_tick, effective_tick + 1)
@@ -484,6 +695,7 @@ class SociusEngine:
                 for report in reports
             ),
             planner_fixture_refs=_jsonable(fixture_refs),
+            client_bindings=self._bindings.bindings,
         )
         decisions = {
             tick: dict(entries) for tick, entries in self._tick_engine.tick_decisions.items()
@@ -541,6 +753,10 @@ class SociusEngine:
             raise SessionError("session profile does not match the current engine profile")
         if manifest.prompt_manifest_sha256 != await prompt_manifest_sha256():
             raise SessionError("session prompt_manifest_sha256 does not match the prompt surface")
+        # D58-D5: a bundle with a conflicting or dangling client binding is refused before reset.
+        validated_bindings = validate_client_bindings(
+            manifest.client_bindings, known_agents=self._known_agents
+        )
         last_tick = manifest.last_tick
         if last_tick < 0 or tick > last_tick:
             raise SessionError(
@@ -627,6 +843,18 @@ class SociusEngine:
         self._reports = []
         self._commands = []
         self._pending_external = []
+        self._pending_outcomes = []
+        self._pending_outcomes_suppressed = 0
+        # D58-D5/D6: restore the saved binding registry and rebuild the idempotency ledger from
+        # the whole saved bundle; accepted keys from the pre-rewind ledger (including pending
+        # submissions) stay duplicates after a rewind.
+        self._bindings = ClientBindingRegistry(validated_bindings, known_agents=self._known_agents)
+        previous_idempotency = dict(self._ingress_idempotency)
+        self._ingress_idempotency = {}
+        for saved_records in bundle.external.values():
+            self._remember_event_records(saved_records)
+        for key, receipt in previous_idempotency.items():
+            self._ingress_idempotency.setdefault(key, receipt)
         self.next_tick = 0
 
         replay_turn_runner = self._tick_engine.turn_runner
@@ -715,6 +943,7 @@ class SociusEngine:
                 await self._roles.close()
             except Exception as exc:
                 errors.append(exc)
+        self._driver_lock.release()
         if errors:
             raise errors[0]
 
@@ -765,6 +994,7 @@ async def create_engine(
     interactive: bool | None = None,
     interactive_system2_every: int | None = None,
     ticks_per_day: int | None = None,
+    max_pending_external_events: int = DEFAULT_MAX_PENDING_EXTERNAL_EVENTS,
 ) -> SociusEngine:
     """Construct a wired :class:`SociusEngine` (same wiring as ``socius run --mock``).
 
@@ -800,29 +1030,45 @@ async def create_engine(
     ):
         raise ValueError("interactive_system2_every must be a positive int or None")
 
-    resolved_session_id = session_id if session_id is not None else f"run:{seed}"
-    scenario_name = scenario if scenario in {"demo", "scale"} else Path(scenario).stem
+    resolved_session_id = validate_session_id(
+        session_id if session_id is not None else f"run:{seed}"
+    )
+    if (
+        isinstance(max_pending_external_events, bool)
+        or not isinstance(max_pending_external_events, int)
+        or max_pending_external_events < 1
+    ):
+        raise ValueError("max_pending_external_events must be a positive int")
     resolved_trace_path = (
         Path(trace_path)
         if trace_path is not None
-        else Path(resolved_settings.trace_dir) / f"{scenario_name}-{seed}" / "trace.jsonl"
+        else session_trace_path(
+            resolved_settings.trace_dir,
+            scenario=scenario,
+            seed=seed,
+            session_id=resolved_session_id,
+        )
     )
     agent_keys = [agent.key for agent in resolved_fixture.agents]
 
-    roles = open_role_connections(
-        resolved_settings.neo4j_uri,
-        database=resolved_settings.neo4j_database,
-        read_user=resolved_settings.neo4j_read_user,
-        read_password=resolved_settings.neo4j_read_password,
-        write_user=resolved_settings.neo4j_write_user,
-        write_password=resolved_settings.neo4j_write_password,
-    )
+    # D58-D2: take the session driver lock before opening roles/DB or the trace writer, so a
+    # second driver fails fast with DriverLockError and touches nothing.
+    driver_lock = DriverLock.acquire(resolved_trace_path, session_id=resolved_session_id)
+    roles: RoleConnections | None = None
     trace: TraceWriter | None = None
     inference_obj: InferenceClient | MockInference | None = None
     system2_obj: InferenceClient | None = None
     synthesizer_obj: MemorySynthesizer | None = None
     roles_opened = False
     try:
+        roles = open_role_connections(
+            resolved_settings.neo4j_uri,
+            database=resolved_settings.neo4j_database,
+            read_user=resolved_settings.neo4j_read_user,
+            read_password=resolved_settings.neo4j_read_password,
+            write_user=resolved_settings.neo4j_write_user,
+            write_password=resolved_settings.neo4j_write_password,
+        )
         await roles.__aenter__()
         roles_opened = True
         repo = GraphRepository(roles.reader.driver, database=resolved_settings.neo4j_database)
@@ -920,6 +1166,8 @@ async def create_engine(
             depth=depth,
             system2_enabled=system2_enabled,
             system2_every=system2_every,
+            max_pending_external_events=max_pending_external_events,
+            driver_lock=driver_lock,
         )
     except BaseException:
         await _cleanup_setup(
@@ -928,6 +1176,7 @@ async def create_engine(
             resources=(synthesizer_obj, inference_obj, system2_obj),
             adapter=resolved_adapter,
         )
+        driver_lock.release()
         raise
 
 

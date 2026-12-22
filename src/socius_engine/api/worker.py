@@ -3,6 +3,11 @@
 Runs ticks through the public API (:func:`socius_engine.api.engine.create_engine`) and writes an
 atomic readiness file after the first committed tick so a container healthcheck can probe it.
 ``SIGTERM``/``SIGINT`` request a graceful stop after the current tick.
+
+D58-D2: the worker drives through ``create_engine`` -> ``SociusEngine``, which takes the session
+driver lock (in-process guard + advisory ``<trace>.lock`` next to its session trace) for the whole
+worker lifetime; a second driver on the same session fails fast with ``DriverLockError`` and
+``engine.close()`` releases the lock on shutdown.
 """
 
 from __future__ import annotations

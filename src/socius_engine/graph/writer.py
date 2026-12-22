@@ -145,6 +145,8 @@ class Writer:
 
     @staticmethod
     async def _seal(tx: Any, tick: int) -> None:
+        # D58-D2/INV-04: L5 guards ``w.tick <= $tick``; a lagging seal (e.g. an idempotent
+        # replay) leaves the world cursor untouched instead of moving it backwards.
         await tx.run(write_query("L5_seal_tick"), tick=tick)
 
     async def _commit(

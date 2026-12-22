@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import tempfile
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -40,6 +44,7 @@ __all__ = [
     "SESSION_MANIFEST_FILE",
     "SESSION_TRACE_FILE",
     "TRACE_FILE",
+    "ClientBinding",
     "SessionBundle",
     "SessionError",
     "SessionIntegrityError",
@@ -50,6 +55,8 @@ __all__ = [
     "fixture_sha256",
     "prompt_manifest_sha256",
     "read_session_bundle",
+    "session_trace_path",
+    "validate_session_id",
     "write_session_bundle",
 ]
 
@@ -87,6 +94,19 @@ class SessionTickDigest(BaseModel):
     deterministic_digest: str = Field(pattern=_SHA256_PATTERN)
 
 
+class ClientBinding(BaseModel):
+    """D58-D5: one controlling client bound to one agent inside a session.
+
+    ``client_id`` is a submission attribute, never an ``Agent``; a client that holds no binding is
+    a spectator. Bindings are persisted in the session manifest and validated at ``rewind``.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    client_id: str = Field(min_length=1, max_length=128)
+    agent_id: str = Field(min_length=1, max_length=80)
+
+
 class SessionManifest(BaseModel):
     """Bundle manifest: everything needed to refuse an incompatible rewind before any reset."""
 
@@ -101,6 +121,8 @@ class SessionManifest(BaseModel):
     last_tick: int = Field(ge=-1)
     tick_digests: tuple[SessionTickDigest, ...] = ()
     planner_fixture_refs: Any | None = None
+    # D58-D5: durable client->agent control bindings (validated before any reset at rewind).
+    client_bindings: tuple[ClientBinding, ...] = ()
 
 
 class TickDecisionsRecord(BaseModel):
@@ -210,8 +232,63 @@ async def prompt_manifest_sha256() -> str:
     return _sha256_json(hashes)
 
 
+def validate_session_id(session_id: object) -> str:
+    """Validate a session id (non-empty, <=128 chars, no surrounding whitespace)."""
+    if not isinstance(session_id, str):
+        raise ValueError("session_id must be a non-empty string")
+    if session_id != session_id.strip():
+        raise ValueError("session_id must not have surrounding whitespace")
+    if not session_id or len(session_id) > 128:
+        raise ValueError("session_id must be 1..128 characters")
+    return session_id
+
+
+def session_trace_path(
+    base_dir: Path | str,
+    *,
+    scenario: str,
+    seed: int,
+    session_id: str,
+    legacy_default: bool = False,
+) -> Path:
+    """Resolve the session-scoped trace path under ``base_dir`` (D58-D2).
+
+    Every session writes ``<base>/<scenario>-<seed>/sessions/<slug>-<sha256[:8]>/trace.jsonl`` so
+    two sessions with the same scenario+seed never share one trace file (and therefore never share
+    one driver lock); the JSONL row format is unchanged. ``legacy_default=True`` keeps the
+    historical ``<base>/<scenario>-<seed>/trace.jsonl`` layout for the CLI's default ``run:<seed>``
+    session (existing `socius run --out` paths and pinned tests stay compatible).
+    """
+    validated = validate_session_id(session_id)
+    scenario_name = scenario if scenario in {"demo", "scale"} else Path(scenario).stem
+    scenario_dir = Path(base_dir) / f"{scenario_name}-{seed}"
+    if legacy_default and validated == f"run:{seed}":
+        return scenario_dir / "trace.jsonl"
+    digest = hashlib.sha256(validated.encode("utf-8")).hexdigest()[:8]
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", validated).strip("-._")[:48] or "session"
+    return scenario_dir / "sessions" / f"{slug}-{digest}" / "trace.jsonl"
+
+
+def _atomic_write_lines(path: Path, lines: Sequence[str]) -> None:
+    """Write ``lines`` as newline-terminated text atomically (temp file + fsync + rename)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            for line in lines:
+                handle.write(f"{line}\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_path, path)
+    except BaseException:
+        with suppress(FileNotFoundError):
+            temp_path.unlink()
+        raise
+
+
 def _write_jsonl(path: Path, lines: Sequence[str]) -> None:
-    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    _atomic_write_lines(path, lines)
 
 
 def write_session_bundle(
@@ -233,7 +310,8 @@ def write_session_bundle(
         ensure_ascii=False,
         indent=2,
     )
-    (root / MANIFEST_FILE).write_text(manifest_text + "\n", encoding="utf-8")
+    # D58-D6: every bundle file is written atomically (temp file + fsync + rename) and the
+    # manifest is replaced last, so a concurrent reader never sees a partial JSON/JSONL file.
     _write_jsonl(
         root / TRACE_FILE,
         [
@@ -270,6 +348,7 @@ def write_session_bundle(
         )
     _write_jsonl(root / DECISIONS_FILE, decision_lines)
     _write_jsonl(root / EXTERNAL_EVENTS_FILE, external_lines)
+    _atomic_write_lines(root / MANIFEST_FILE, manifest_text.splitlines())
     return root
 
 

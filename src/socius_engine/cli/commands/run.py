@@ -8,13 +8,14 @@ deterministic scripted backend; otherwise the configured OpenAI-compatible endpo
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 import typer
 from rich.console import Console
 
 from ...api.adapter_loading import load_adapter
+from ...api.driver_lock import DriverLock, DriverLockError
 from ...api.mock import AgentMockInference
+from ...api.session import session_trace_path, validate_session_id
 from ...config import get_settings
 from ...domain import TickReport
 from ...domain.day_clock import validate_ticks_per_day
@@ -46,6 +47,14 @@ def run(
     scenario: str = typer.Option("demo", help="Scenario to run."),
     ticks: int = typer.Option(10, help="Number of ticks."),
     seed: int = typer.Option(42, help="Session seed (determinism)."),
+    session_id: str | None = typer.Option(
+        None,
+        "--session-id",
+        help=(
+            "Session id (default: run:<seed>). Non-default sessions write a session-scoped "
+            "trace path so two sessions with the same scenario+seed never collide."
+        ),
+    ),
     out: str = typer.Option("traces/", help="Trace output directory."),
     adapter: str = typer.Option(
         "scripted",
@@ -93,9 +102,26 @@ def run(
         raise SystemExit("--batch-size must be >= 1 (1 = serial)")
     fixture = load_world_fixture(scenario, seed=seed)
     agent_keys = [a.key for a in fixture.agents]
-    scenario_name = scenario if scenario in {"demo", "scale"} else Path(scenario).stem
-    out_dir = Path(out) / f"{scenario_name}-{seed}"
-    trace = TraceWriter(out_dir / "trace.jsonl")
+    try:
+        resolved_session_id = validate_session_id(
+            session_id if session_id is not None else f"run:{seed}"
+        )
+    except ValueError as exc:
+        raise SystemExit(f"--session-id must be valid: {exc}") from exc
+    trace_path = session_trace_path(
+        out,
+        scenario=scenario,
+        seed=seed,
+        session_id=resolved_session_id,
+        legacy_default=True,
+    )
+    out_dir = trace_path.parent
+    # D58-D2: exactly one writer per session trace (in-process guard + advisory lock file).
+    try:
+        driver_lock = DriverLock.acquire(trace_path, session_id=resolved_session_id)
+    except DriverLockError as exc:
+        typer.echo(f"driver lock error: {exc}", err=True)
+        raise typer.Exit(code=3) from exc
 
     async def _main() -> list[TickReport]:
         roles = open_role_connections(
@@ -130,7 +156,7 @@ def run(
                         turn_namespace=S2_TURN_NAMESPACE,
                     ),
                     inference=system2,
-                    session_id=f"run:{seed}",
+                    session_id=resolved_session_id,
                     every_n_ticks=max(1, system2_every),
                     context_builder=ContextBuilder(
                         budget_tokens=S2_BUDGET, ticks_per_day=resolved_ticks_per_day
@@ -148,7 +174,7 @@ def run(
                     budget_tokens=settings.max_context_tokens,
                     ticks_per_day=resolved_ticks_per_day,
                 ),
-                session_id=f"run:{seed}",
+                session_id=resolved_session_id,
                 depth=depth,
                 capture_rejections=settings.capture_rejections,
                 rejection_excerpt_chars=settings.rejection_excerpt_chars,
@@ -160,7 +186,7 @@ def run(
                 session_seed=seed,
                 agents=agent_keys,
                 scheduler=ActivationScheduler(cognitive_budget=settings.cognitive_budget),
-                session_id=f"run:{seed}",
+                session_id=resolved_session_id,
                 repository=repo,
                 writer=writer,
                 turn_runner=runner,
@@ -177,9 +203,15 @@ def run(
             return reports
 
     try:
+        trace = TraceWriter(trace_path)
+    except BaseException:
+        driver_lock.release()
+        raise
+    try:
         reports = asyncio.run(_main())
     finally:
         trace.close()
+        driver_lock.release()
 
     committed = sum(
         1 for r in reports for a in r.agents if not a.degraded and a.action_type != "ROUTINE"
