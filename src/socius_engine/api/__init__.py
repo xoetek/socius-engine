@@ -10,9 +10,16 @@ What is pinned by :data:`__all__`
 - **Construction**: :func:`create_engine` (settings, fixture/scenario, adapter, batching, System 2,
   trace path, mock flag), :class:`SociusEngine`, and :func:`seed_world` for admin-side
   migrations/provisioning/seeding.
-- **Tick driving and inspection**: ``SociusEngine.run_tick`` / ``run`` / ``close`` and the
-  ``reports``, ``commands`` and ``world_commands`` properties; :func:`run_reference_host_loop` is
-  the documented reference host loop.
+- **Tick driving and inspection**: ``SociusEngine.step`` (one host-paced tick, D55),
+  ``SociusEngine.run_tick`` / ``run`` / ``close`` and the ``reports``, ``commands`` and
+  ``world_commands`` properties; :func:`run_reference_host_loop` is the documented reference host
+  loop.
+- **Host-paced interactive profile + session save/rewind (D55)**: ``step()`` runs exactly one tick
+  at a time, ``submit_external_event(...)`` queues host/player input through the D54 recorded
+  ingress, ``interactive=True`` opts into the interactive profile (repair cap 1, System 2 off the
+  interactive tick barrier by default), and ``save_session(directory)`` / ``rewind(tick)`` write
+  and replay a portable JSON/JSONL bundle with digest-chain verification. :class:`SessionError`
+  and :class:`SessionIntegrityError` are the session failures.
 - **Adapters**: :data:`ENTRY_POINT_GROUP`, :func:`load_adapter`, :func:`register_adapter`,
   :func:`unregister_adapter`, :func:`available_adapters`, :func:`inspect_adapter`,
   :func:`validate_adapter`, :class:`AdapterInfo`, :class:`AdapterLoadError`.
@@ -84,8 +91,11 @@ from .adapter_loading import (
     validate_adapter,
 )
 from .engine import SociusEngine, create_engine, run_reference_host_loop, seed_world
+from .session import SessionError, SessionIntegrityError
 
 __all__ = [
+    "SessionError",
+    "SessionIntegrityError",
     "SociusEngine",
     "create_engine",
     "seed_world",

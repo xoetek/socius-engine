@@ -43,6 +43,10 @@ class ActionExecutor:
         # D49-K7: departure MOVE dispatch payload carries the route computed at commit time.
         self._move_routes: dict[str, tuple[int, tuple[str, ...]]] = {}
 
+    def reset_for_replay(self) -> None:
+        """D55 session rewind: drop the D49 route registry rebuilt by recorded replay."""
+        self._move_routes.clear()
+
     def register_move_route(
         self,
         decision_id: Any,

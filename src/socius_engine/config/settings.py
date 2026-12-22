@@ -52,6 +52,14 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("interactive_system2_every", mode="before")
+    @classmethod
+    def _empty_interactive_throttle_is_none(cls, value: object) -> object:
+        """An empty ``INTERACTIVE_SYSTEM2_EVERY=`` means off (``None``), not invalid input."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     # Budgets — single source of truth: thesis ch.3 (S1 context 1200 / S2 3200, 160 calls/tick).
     max_context_tokens: int = 1200
     max_queue_wait_ms: int = 8000
@@ -63,6 +71,11 @@ class Settings(BaseSettings):
     # Rejection diagnostics (X2-T2b): off by default, excerpts bounded and redacted
     capture_rejections: bool = False
     rejection_excerpt_chars: int = Field(2048, ge=0, le=8192)
+
+    # D55 interactive driver profile: explicit opt-in, default off (non-interactive unchanged).
+    interactive: bool = False
+    # D55: System 2 throttle on interactive ticks; None = S2 off the interactive tick barrier.
+    interactive_system2_every: int | None = Field(default=None, ge=1)
 
     # Runtime
     trace_dir: str = "traces/"
