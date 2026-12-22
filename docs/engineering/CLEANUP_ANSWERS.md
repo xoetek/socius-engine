@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d54
 Branch: chore/d54
 Branch base: ecbe091 (D54 merge 042891a + merge record ecbe091)
-Cleanup commit: pending (recorded in the follow-up commit)
+Cleanup commit: 5c560f049aaeb474f971a1399d5c07d752dad2c1
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -189,4 +189,4 @@ verifier.
 
 ## Handoff
 
-CLEANUP READY — commit pending (recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 5c560f049aaeb474f971a1399d5c07d752dad2c1 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
