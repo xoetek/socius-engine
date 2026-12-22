@@ -501,3 +501,79 @@ bundles read with default empty) and replay/rewind re-commits recorded participa
 scope: filtered spectator projection, in-flight interrupt/cancellable inference, possession of two
 agents by one client or shared control, god-mode/admin/direct writes, HTTP/WS/auth, D7 conversation
 threads, D60 geometry, prompt/schema changes at default, changing the agent-to-agent witness model.
+
+## Coordinates and geometry (D60)
+
+D60 adds an optional, adapter-owned geometry seam: the host maps location keys to 3D points and
+carries agent positions privately, while the core stays coordinate-free. Nothing here adds a
+coordinate to `domain/`, `graph/cypher/**`, prompts, validators, `TickReport` or
+`TickReport.deterministic_digest()`.
+
+### Ownership and contract (D60-D1, D60-D2)
+
+- The adapter owns the mapping `Location.key ⇄ (x, y, z)`. Coordinates are **adapter-private
+  ephemera**: never persisted, never rendered in prompts, never digested, and never a second source
+  of truth — `Location.key` is authoritative.
+- `MoveTo` and `AgentDecision` have **no coordinate field**; there are no model-emitted coordinates.
+  A schema field would move `action_schema_sha256` and, because pydantic serialises defaults, the
+  digest of every future `MOVE_TO` tick at default, so the schema stays untouched.
+
+### Pathing and reconciliation (D60-D3)
+
+The **graph owns topology and time** (`CONNECTS`, `find_route`, `travel_ticks`, arrival ticks,
+in-transit isolation, `E_LOCATION_UNREACHABLE`); a coordinate never satisfies or bypasses a route
+check. The **adapter owns points in space** (how a location looks and traverses, distances,
+animation, per-move points). If geometry disagrees with the route graph, the graph wins and the
+adapter handles it.
+
+### Payload seam: host-supplied `target_position`
+
+A host maps the existing `MOVE` `WorldCommand` (`target_id = l:<location>`) and may accept an
+optional `target_position` key in `WorldCommand.payload` — **only when the host supplies it**.
+Unknown payload keys are tolerated by the reference adapters and are inert to validation and the
+digest (`WorldCommand` is not digested; `TickReport` digests `DispatchCommand.action`).
+`WorldFixture` remains `extra="forbid"`, so coordinates in a fixture are rejected at load time.
+There is no `target_position` on `MoveTo`; a future model-emitted schema variant is parked (it would
+need a prompt/schema change plus a recorded provider pair).
+
+### Units, precision and missing coordinates
+
+- A coordinate is three finite floating-point components `(x, y, z)` in adapter-defined units (the
+  demo adapter uses abstract world units). The core has no unit or precision policy; equality,
+  rounding and nearest matching are entirely the adapter's choice.
+- Mapping methods return `None` for an unknown/unmapped key or point. A coordinate is never required
+  for movement or validation: `Location.key` still works when no coordinate exists.
+- If a host supplies no `target_position`, the adapter may use its own location point. Malformed
+  optional values are the adapter's responsibility — the reference adapter falls back to the mapped
+  location point (ignoring the malformed value) without aborting the tick.
+
+### Capability and conformance (D60-D5)
+
+`AdapterCapabilities.supports_coordinates: bool = False` is an additive frozen-dataclass field,
+default off (`ScriptedAdapter`, `NullAdapter` and `AdapterSkeleton` stay `False`; not part of
+`TickReport`, so no digest or prompt impact). `socius_engine.testing.run_adapter_conformance` checks
+it: default `False` is valid; `True` requires the adapter to expose the documented mapping contract:
+
+- `location_coordinates(location_key: str) -> tuple[float, float, float] | None` — the mapped point
+  for a location key, or `None` for an unknown/unmapped key.
+- `location_key_for_position(position: Sequence[float]) -> str | None` — the location key for a
+  point, or `None` for an unknown/unmapped point.
+
+Both must be callable on an adapter declaring `supports_coordinates=True`, unknown keys/points must
+return `None`, and every `Location` in the adapter's `WorldSnapshot` must have a finite 3-float
+coordinate that maps back to the same key.
+
+`socius_engine.simulation` exports the reference demonstration adapter `CoordinateReferenceAdapter`
+(and `DEMO_COORDINATES`). It maps demo locations, tracks agent positions privately, handles `MOVE`
+against its own points including an optional host-supplied `target_position`, ignores unknown payload
+keys, and exposes an optional `agent_position(agent_id)`. Coordinates remain out of observations,
+snapshots, checksums and reports.
+
+### Honest limits and parked items (D60-D4, D60-D6)
+
+No line-of-sight or geometric perception in D60; `get_observations()` has no engine consumer today,
+so wiring an adapter perception path is out of scope and parked. If a host ever needs LOS, the
+adapter computes it and would report it through `Observation.meta`/`visible_agents` (parked).
+Also out of scope: geometric validation, a physics engine, rendering, mesh/collision; any change to
+route/travel-time semantics; model-emitted `target_position`; and touching the checked-in historical
+traces that already fail `socius replay`.

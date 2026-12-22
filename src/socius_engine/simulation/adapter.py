@@ -93,6 +93,7 @@ class AdapterCapabilities:
     deterministic_ordering: bool = True
     max_agents: int | None = None
     protocol_version: str = ADAPTER_PROTOCOL_VERSION
+    supports_coordinates: bool = False
 
 
 class AdapterError(Exception):

@@ -26,6 +26,7 @@ from .adapter import (
     WorldCommand,
     WorldSnapshot,
 )
+from .coordinates import DEMO_COORDINATES, CoordinateReferenceAdapter
 from .rng import derive_seed, deterministic_uuid, make_rng, monotonic_ms, rand_key, utc_now
 from .scripted import DEFAULT_SCRIPT, DEMO_AGENTS, DEMO_LOCATIONS, ScriptedAdapter
 from .worldgen import generate_fixture
@@ -54,6 +55,8 @@ __all__ = [
     "WorldCommand",
     "WorldSnapshot",
     "ScriptedAdapter",
+    "CoordinateReferenceAdapter",
+    "DEMO_COORDINATES",
     "DEMO_AGENTS",
     "DEMO_LOCATIONS",
     "DEFAULT_SCRIPT",
