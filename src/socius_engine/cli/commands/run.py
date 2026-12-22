@@ -22,6 +22,7 @@ from ...inference import build_inference
 from ...orchestrator import (
     S2_BUDGET,
     ActionExecutor,
+    ActivationScheduler,
     BatchCoordinator,
     ContextBuilder,
     EventQueue,
@@ -139,6 +140,7 @@ def run(
                 trace=trace,
                 session_seed=seed,
                 agents=agent_keys,
+                scheduler=ActivationScheduler(cognitive_budget=settings.cognitive_budget),
                 session_id=f"run:{seed}",
                 repository=repo,
                 writer=writer,

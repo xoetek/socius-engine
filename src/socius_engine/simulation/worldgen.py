@@ -1,7 +1,10 @@
 """Procedural world generation (M6-T3): ``socius gen-world``.
 
-Deterministic from the seed: roles, locations, relationships and tasks, plus a routine state
-machine label per agent so the scale profile can keep most agents non-cognitive.
+Deterministic from the seed: roles, locations, routes, relationships, items, facts and tasks,
+plus a routine state machine label per agent so the scale profile can keep most agents
+non-cognitive. The generated world is loadable and its tasks are satisfiable at seed time:
+``CONNECTS`` routes keep every location reachable and each task owns an item held by its
+assignee (``item_owned`` condition).
 """
 
 from __future__ import annotations
@@ -9,12 +12,16 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from ..domain import WorldFixture
+from ..domain import PRACUJE_W, WorldFixture
 
 __all__ = ["generate_fixture", "ROLES", "LOCATION_KINDS"]
 
 ROLES = ("szynkarz", "najemnik", "gończyni", "kupiec", "strażnik", "rzemieślnik")
 LOCATION_KINDS = ("tavern", "market", "road", "room")
+_ITEM_KINDS = ("weapon", "tool", "food", "key", "treasure")
+# Separate RNG stream for the D56 additions so the pre-existing agent/task draw sequence is
+# unchanged byte-for-byte.
+_EXTRA_STREAM_SALT = 0xD56
 _FIRST = ("Kael", "Barris", "Marta", "Iwan", "Zofia", "Piotr", "Hanka", "Jur", "Aldona", "Mikołaj")
 _LAST = ("z Karczmy", "z Rynku", "z Traktu", "z Bramy", "z Młyna", "z Kuźni")
 
@@ -27,6 +34,7 @@ def generate_fixture(
     locations: int | None = None,
 ) -> WorldFixture:
     rng = random.Random(seed)
+    extra_rng = random.Random(seed ^ _EXTRA_STREAM_SALT)
     n_locations = locations or max(2, agents // 10)
 
     locs: list[dict[str, Any]] = []
@@ -44,6 +52,8 @@ def generate_fixture(
     agent_rows: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
     tasks: list[dict[str, Any]] = []
+    facts: list[dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     cognitive_cutoff = max(1, int(agents * cognitive_ratio))
 
     for i in range(agents):
@@ -87,15 +97,58 @@ def generate_fixture(
                 }
             )
 
+    # D56-T3: connected chain of CONNECTS routes so every location is reachable via find_route.
+    for i in range(n_locations - 1):
+        edges.append(
+            {
+                "type": "CONNECTS",
+                "from": locs[i]["key"],
+                "to": locs[i + 1]["key"],
+                "travel_ticks": extra_rng.randint(1, 3),
+                "since_tick": 0,
+            }
+        )
+
+    # D56-T3: one item per generated task, owned by the assignee, and a satisfiable
+    # ``item_owned`` condition referencing it (WorldFixture validates every reference).
+    for idx, task in enumerate(tasks):
+        item_key = f"item_{idx:04d}"
+        assignee = task["assignee"]
+        items.append(
+            {
+                "key": item_key,
+                "name": f"Przedmiot {idx}",
+                "kind": _ITEM_KINDS[extra_rng.randrange(len(_ITEM_KINDS))],
+                "value": extra_rng.randint(1, 20),
+                "owner": assignee,
+            }
+        )
+        task["condition"] = {"kind": "item_owned", "item": item_key, "agent": assignee}
+
+    # D56-T3: one PRACUJE_W fact per agent pointing at its initial location.
+    for i, agent_row in enumerate(agent_rows):
+        loc = locs[i % len(locs)]
+        facts.append(
+            {
+                "key": f"fact_{i:04d}",
+                "subject": agent_row["key"],
+                "predicate": PRACUJE_W,
+                "object": loc["key"],
+                "known_by": [agent_row["key"]],
+                "statement": f"{agent_row['name']} pracuje w {loc['name']}",
+                "confidence": round(extra_rng.uniform(0.85, 1.0), 2),
+            }
+        )
+
     return WorldFixture.model_validate(
         {
             "world": {"key": "world", "tick": 0, "seed": seed, "schema_version": 1},
             "agents": agent_rows,
             "locations": locs,
             "edges": edges,
-            "facts": [],
+            "facts": facts,
             "tasks": tasks,
             "events": [],
-            "items": [],
+            "items": items,
         }
     )

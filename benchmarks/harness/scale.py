@@ -19,6 +19,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+try:  # ``python benchmarks/harness/scale.py`` puts ``benchmarks/harness/`` on sys.path
+    from metrics import (  # type: ignore[import-not-found]
+        metrics_from_reports,
+        scenario_effects,
+        trust_graph_shape,
+    )
+except ImportError:  # imported as ``benchmarks.harness.scale``
+    from benchmarks.harness.metrics import (  # type: ignore[no-redef]
+        metrics_from_reports,
+        scenario_effects,
+        trust_graph_shape,
+    )
+
 from socius_engine.domain import ObservationEvent
 from socius_engine.graph import (
     GraphRAGRetriever,
@@ -31,6 +44,7 @@ from socius_engine.graph.writer import Writer
 from socius_engine.inference import MockInference
 from socius_engine.orchestrator import (
     ActionExecutor,
+    ActivationScheduler,
     BatchCoordinator,
     ContextBuilder,
     EventQueue,
@@ -65,6 +79,19 @@ def _git(*args: str) -> str:
         ).stdout.strip()
     except OSError:
         return ""
+
+
+VOCABULARY_NOTE = (
+    "Legacy row keys (active_turns, active_ratio, calls_per_tick, p50/p95_tick_ms, degraded, "
+    "batch_ids_seen) are retained for M6 compatibility; canonical society definitions live in "
+    "the 'society' block from benchmarks.harness.metrics.metrics_from_reports, and active_ratio "
+    "is the canonical mean activation ratio (society.activation_routine.mean_activation_ratio)."
+)
+
+
+def _scheduler(cognitive_budget: int) -> ActivationScheduler:
+    """D56-D5: build the tick scheduler with the configured per-tick cognitive budget."""
+    return ActivationScheduler(cognitive_budget=cognitive_budget)
 
 
 def _stamp() -> tuple[str, bool]:
@@ -122,6 +149,7 @@ async def _measure(
         writer=writer,
         turn_runner=runner,
         batcher=BatchCoordinator(runner.inference, batch_size=batch_size),
+        scheduler=_scheduler(cognitive_budget),
     )
     await env.initialize_world({}, seed=42)
 
@@ -132,6 +160,12 @@ async def _measure(
 
     active = sum(r.cognitive_active for r in reports)
     ticks = [r.tick_duration_ms for r in reports]
+    shape = await repo.graph_shape()
+    trust = trust_graph_shape(nodes=int(shape["nodes"]), edges=int(shape["edges"]))
+    effects = scenario_effects(
+        fixture.model_dump(mode="json", by_alias=True), intended_task="", intended_fact=""
+    )
+    metrics = metrics_from_reports(reports, effects=effects, trust_graph=trust)
     commit, dirty = _stamp()
     return {
         "commit": commit,
@@ -142,12 +176,15 @@ async def _measure(
         "seed_load_s": round(seed_s, 2),
         "active_turns": active,
         "agent_ticks": agents * passes,
-        "active_ratio": round(active / max(1, agents * passes), 4),
+        "active_ratio": metrics["society"]["activation_routine"]["mean_activation_ratio"],
         "calls_per_tick": round(active / max(1, passes), 1),
         "p50_tick_ms": sorted(ticks)[len(ticks) // 2],
         "p95_tick_ms": sorted(ticks)[min(len(ticks) - 1, int(0.95 * len(ticks)))],
         "degraded": sum(1 for r in reports for a in r.agents if a.degraded),
         "batch_ids_seen": len(reports[-1].batch_ids) if reports else 0,
+        "society": metrics["society"],
+        "society_source": "benchmarks.harness.metrics.metrics_from_reports",
+        "vocabulary_note": VOCABULARY_NOTE,
     }
 
 

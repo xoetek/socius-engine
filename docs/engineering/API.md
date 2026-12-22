@@ -17,10 +17,10 @@ async def main() -> None:
     await seed_world(scenario="demo", seed=42, reset=True)
     engine = await create_engine(adapter="scripted", scenario="demo", seed=42, mock=True)
     async with engine:
-        report = await engine.run_tick()             # tick 0
+        report = await engine.run_tick()  # tick 0
         print(report.status, report.deterministic_digest())
         print(engine.reports, engine.commands, engine.world_commands)
-        await engine.run(4)                          # ticks 1..4
+        await engine.run(4)  # ticks 1..4
 
 
 asyncio.run(main())
@@ -166,16 +166,17 @@ from socius_engine.api import create_engine
 
 
 async def main() -> None:
-    engine = await create_engine(adapter="scripted", scenario="demo", seed=42, mock=True,
-                                 interactive=True)
+    engine = await create_engine(
+        adapter="scripted", scenario="demo", seed=42, mock=True, interactive=True
+    )
     async with engine:
         engine.submit_external_event(summary="A traveller arrives", actor_id="kael")
-        first = await engine.step()                 # tick 0 (host event delivered via D54)
-        second = await engine.step()                # tick 1
+        first = await engine.step()  # tick 0 (host event delivered via D54)
+        second = await engine.step()  # tick 1
         bundle = await engine.save_session(Path("session-bundle"))
-        replayed = await engine.rewind(0)           # reset + recorded replay to tick 0, no adapter call
+        replayed = await engine.rewind(0)  # reset + recorded replay to tick 0, no adapter call
         assert replayed.deterministic_digest() == first.deterministic_digest()
-        resumed = await engine.step()               # tick 1 again from recorded replay
+        resumed = await engine.step()  # tick 1 again from recorded replay
         assert resumed.deterministic_digest() == second.deterministic_digest()
 
 
@@ -185,3 +186,38 @@ asyncio.run(main())
 **Metrics.** The benchmark/summary metrics block now reports `tick_duration_ms_p50` and
 `tick_duration_ms_p95` in addition to the existing `tick_duration_ms_mean` and
 `tick_duration_ms_max` (and the unchanged TTFT percentiles).
+
+## Societal scale mode (D56)
+
+**Off-stage routine.** Every deferred agent (ASLEEP, in-transit/cooldown excluded, or fail-closed)
+gets exactly one deterministic `RoutineRecord(tick_id, agent_id, routine_kind)` per non-active tick
+in `TickReport.routine`; the closed kind set is `ROUTINE_KINDS = ("rest", "keep", "drift", "tend")`
+(`domain/routine.py`), chosen from `derive_seed(session_seed, tick, agent_key)` via
+`simulation/rng.py`. Active agents emit no routine record. The pass is engine-only: no prompt or
+schema change, no provider call and no extra character-state write; routine records are replay
+state covered by `deterministic_digest()`.
+
+**Society metrics.** `benchmarks/harness/metrics.py::metrics_from_reports` adds a `society` block
+(shared by `socius bench`, `benchmarks/harness/scale.py` and the external-provider probe summary):
+
+- `turns_per_tick` and `task_throughput_per_world_day` (with `task_throughput_detail`; the world-day
+  length comes from `domain/day_clock.TICKS_PER_DAY`);
+- `trust_graph` shape (`nodes`, `edges`, `mean_degree`, `density`, `relationship_deltas`) built by
+  the harness from the `KNOWS` graph snapshot via `trust_graph_shape`; reports alone carry no graph
+  snapshot so the block is explicitly `available: false` when it is not injected;
+- `speech` reusing the `degeneracy.by_speaker` data (`utterances`, `distinct_speakers`,
+  `by_speaker`);
+- `activation_routine` (`mean_activation_ratio`, `routine_per_tick`, `routine_records_total`,
+  `routine_agent_share_per_tick`, `routine_kinds`);
+- `social_threads` as a pointer to the existing D50 `evaluation` keys (not duplicated).
+
+**Scale fixture and harness.** `scenarios/scale-20.json` is the deterministic 20-agent fixture
+(generated from `worldgen.generate_fixture(20, seed=42, cognitive_ratio=0.25, locations=4)`) with
+connected `CONNECTS` routes, items, facts and satisfiable `item_owned` task conditions.
+`benchmarks/harness/scale.py --cognitive-budget` and `Settings.cognitive_budget` both feed
+`ActivationScheduler(cognitive_budget=...)` (default 160 unchanged). `benchmarks/harness/ab_external.py`
+accepts `--scenario` (name or fixture path; the roster is read from the fixture, never hardcoded),
+`--batch-size`, and `--budget-tokens` with a hard stop rule and honest `budget_ok` / `incomplete`
+fields; its summary records `agents`, `scenario`, `batch_size`, `model_tiers` (s1/s2 resolved ids),
+`cost` (token usage + wall, provider monetary cost not reported), `society`, and the standard V5
+usage/degradation blocks.

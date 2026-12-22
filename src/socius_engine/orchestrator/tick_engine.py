@@ -29,6 +29,7 @@ from ..domain import (
     ExternalEventRecord,
     Improvise,
     ObservationEvent,
+    RoutineRecord,
     SpeakTo,
     TickReport,
     TurnRejected,
@@ -37,6 +38,7 @@ from ..domain import (
     WorldFixture,
     payload_digest,
     redact,
+    routine_kind_for,
 )
 from ..domain.character import character_needs_tick
 from ..domain.day_clock import (
@@ -651,6 +653,7 @@ class TickEngine:
             cognitive_active=len(turn_order),
             deferred_turns=len(plan.deferred),
             activation_ratio=round(len(turn_order) / max(1, len(self.agents)), 4),
+            routine=self._routine_records(tick_id, plan),
             batch_partial_failures=batch_partial,
             batch_ids=tuple(batch_ids),
             dispatch_failures=dispatch_failures,
@@ -1218,6 +1221,26 @@ class TickEngine:
         return TransactionGatekeeper(
             self.repository,  # type: ignore[arg-type]
             self.writer,  # type: ignore[arg-type]
+        )
+
+    def _routine_records(self, tick_id: int, plan: ActivationPlan) -> tuple[RoutineRecord, ...]:
+        """D56-T1/D56-D2: deterministic off-stage routine records for deferred agents.
+
+        Pure (no I/O, no LLM, no prompt): exactly one record per deferred agent in ``plan``
+        (ASLEEP, transit- and cooldown-excluded, and every agent of the fail-closed plan),
+        ordered by sorted agent key. Active agents emit no record. The kind comes from the
+        closed ``ROUTINE_KINDS`` set via ``routine_kind_for(session_seed, tick_id, agent_key)``
+        so replay is byte-identical.
+        """
+        active = set(plan.active)
+        return tuple(
+            RoutineRecord(
+                tick_id=tick_id,
+                agent_id=agent_key,
+                routine_kind=routine_kind_for(self.session_seed, tick_id, agent_key),
+            )
+            for agent_key in sorted(set(plan.deferred))
+            if agent_key not in active
         )
 
     async def _character_updates(
