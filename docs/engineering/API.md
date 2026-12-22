@@ -393,6 +393,111 @@ keeps recording the cursor `last_tick` it already carried. Rewind remains a full
 from 0 and `socius replay --into-session` remains refused.
 
 **Out of scope (honest reading).** No HTTP/WebSocket/SSE server or new dependency; no D7
-conversation threads; no D59 participant mode/private visibility; no collaborative multi-user
+conversation threads; D59 participant mode and opt-in private speech are additive on top of D58
+and are documented in the D59 section below (not part of D58); no collaborative multi-user
 write authority; no D60 geometry; no authentication beyond in-process trust; no partial replay from
 a cursor; no change to the default profile or digests.
+
+## Participant mode: human as first-class participant (D59)
+
+D59 lets a bound client talk to an agent as a player identity and possess its bound agent through
+the same validated action union. It adds no transport (D58 in-process API + JSONL + CLI only), no
+agent prompt text, no `AgentDecision` schema change and no new fixture or budget.
+
+### Player identity and authority (D59-D1)
+
+`Player(player_id, agent_id)` (frozen dataclass, exported from `socius_engine.api` and
+`api.binding`) is a record derived from a D58 `ClientBinding`: `player_id` is the bound `client_id`
+and the binding stays one-to-one via `ClientBindingRegistry` / `engine.bind_client`.
+`engine.player_for_client(client_id)` and `engine.players` query it. A player is never an
+`:Entity:Agent`, has no admin/god-mode path and no direct graph write. When human speech needs an
+actor node it uses the smallest non-Agent node: `:Entity:Player` (labels `Entity`+`Player`,
+`visibility='PUBLIC'`), never `:Agent`; the bound agent supplies the location/witness anchor and
+the player never appears as an `AGENT a:...` prompt line. `AgentKind.PLAYER` stays an inert,
+reserved fixture enum value (no live code gates on it). Bindings persist in the session manifest as
+before and `rewind` restores them.
+
+### Talk: human dialogue event through the normal validator path (D59-D2)
+
+`await engine.submit_player_message(client_id, target_agent_id, message, *, private=False) ->
+PlayerReceipt`. An unbound or invalid client is a typed `rejected` receipt. The message is
+validated through `GrammarValidator` + `SemanticValidator` against the bound agent's snapshot;
+accepted input is queued for a tick boundary (the next tick, never mid-tick) and committed through
+`gatekeeper.commit_turn` -> `Writer` as `:Event {kind:'dialogue'}` with `actor_key` = the
+deterministic player key (`player_key_for(client_id)`, e.g. `player:alice`), the target as
+`listener`, `visibility='PUBLIC'` by default, co-located Agent witnesses snapshotted exactly like
+agent speech, and a tick-derived location from the bound agent. `decision_id`/`context_id`/turn id/
+event key are deterministic; the command is included in `TickReport.commands` (digest-covered) and
+replay re-commits it. It renders in the target's prompt as a normal `ZDARZ t=<tick> <player-key>:
+"<summary>"` line at that tick, and the target is woken at that tick. Invalid payloads
+(empty/blank, >1200 chars, Cypher tokens) are rejected with typed validator/schema codes and write
+nothing.
+
+### Possession: same typed actions for the bound agent (D59-D3)
+
+`await engine.submit_player_action(client_id, action, *, agent_id=None, private=False) ->
+PlayerReceipt` where `action` is an ordinary `AgentAction` (or mapping) from the existing action
+union (`SPEAK_TO`, `MOVE_TO`, `BEGIN_TASK`, `COMPLETE_TASK`, `INTERACT_WITH`, `PAY_GOLD`,
+`IMPROVISE`, `INTENT`, `WAIT`). Binding is enforced: unbound client -> `unbound_client`; an optional
+`agent_id` mismatch -> `binding_mismatch`. The action runs the full `GrammarValidator` + intent
+resolver + `SemanticValidator` chain (same references, co-location, conditions, affordances,
+in-transit rule) and commits through the gatekeeper -> `Writer` with the same static templates and
+guards — not the recorded-decision validator-skipping path. It uses a distinct turn namespace
+(`player`) and lease owner (`player-worker`) so it cannot silently no-op against the bound agent's
+S1 turn; `decision_id`/`context_id`/turn id are deterministic, the command and turn report are
+digest-covered and replay re-commits. One actor per agent per tick: an accepted possession action
+replaces the bound agent's S1 turn for that tick (no model call for that agent); a second pending
+possession action for the same agent/tick is rejected `pending_conflict`; with no submission the
+agent turns normally. There is no god mode: the same validators stop a human that would stop an
+agent.
+
+### Private speech (D59-D4)
+
+`private=True` before `submit_player_message` or on a `SPEAK_TO` `submit_player_action` writes the
+dialogue `:Event` with `visibility='PRIVATE'` and `owner_id` = the listener agent (new
+`Visibility.PRIVATE` enum member; the model guard requires `owner_id` and C12 checks it), creates
+no witness `PARTICIPATED_IN` edges, and sends the next-tick `AGENT_SPEECH` stimulus to the listener
+only. Third-party retrieval and prompts cannot reach the Event (participation-gated +
+visibility-owned). **Disclosure (host/GM trust level):** the trace remains the authoritative host
+evidence (D58-D3) — a private line's content is visible in `TickReport.commands[*].action.dialogue`,
+`socius view` and the JSONL trace; a filtered/redacted spectator projection is out of scope. Human
+speech is public by default.
+
+### Spectator (D59-D5)
+
+An unbound client is a spectator: no `Player`, no talk or possession
+(`submit_player_message`/`submit_player_action` reject with `unbound_client`) and no write
+authority (only `Writer` inside a driver is reached via the validated paths; the one client write,
+`submit_external_event`, remains D54/D58 ingress with receipts). A spectator reads the session
+through `TraceView` / `socius view` / the trace JSONL and sees the full authoritative trace,
+private command content included (the D4 disclosure).
+
+### Input timing (D59-D6)
+
+Human input (talk or possession) is queued and drained at the next tick boundary; an in-flight
+tick/S1 turn is never interrupted. A submission arriving while a tick is in flight returns status
+`queued` with `target_tick = tick+1` (never applied mid-tick); a full pending queue returns
+`deferred` (`queue_full`). "The NPC is waiting" (deferred/routine target) is woken at the next tick
+by the input; an in-transit agent is still refused by the same in-transit validator (`E_IN_TRANSIT`
+for possession) and receives talk after arrival.
+
+### Receipts
+
+`PlayerReceipt` (exported) fields: `kind` (`dialogue`/`action`), `player_id`, `agent_id`, `status`
+(`accepted`/`queued`/`rejected`/`deferred`), `queued`, `reason` (validator/error code or
+`unbound_client`/`binding_mismatch`/`pending_conflict`/`queue_full`/`duplicate_pending`/
+`invalid_client_id`), `detail`, `target_tick`, `decision_id`, `context_id`, `turn_id`, `event_key`.
+Final per-tick outcomes are attached to `TickReport.player_outcomes` (digest-excluded diagnostics);
+submission-time validation returns a typed `rejected` receipt with the validator code and writes
+nothing (accepted input is revalidated against the fresh boundary snapshot). Each per-tick input
+is recorded as a `PlayerTurn` in the session bundle.
+
+### Compatibility / no prompt change
+
+No agent prompt text, structured hint, `AgentDecision` schema, fixture or budget changed (manifest
+pair identical, mock re-stamp); default profiles and digests are byte-identical when no player
+input is submitted; session bundle decisions lines gain an additive `player_turns` field (old
+bundles read with default empty) and replay/rewind re-commits recorded participant turns. Out of
+scope: filtered spectator projection, in-flight interrupt/cancellable inference, possession of two
+agents by one client or shared control, god-mode/admin/direct writes, HTTP/WS/auth, D7 conversation
+threads, D60 geometry, prompt/schema changes at default, changing the agent-to-agent witness model.

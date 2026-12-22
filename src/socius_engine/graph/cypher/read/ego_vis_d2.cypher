@@ -9,7 +9,7 @@ WHERE type(r1) IN $hop1_types
        (n1.visibility = 'LOCATION' AND EXISTS { MATCH (root)-[loc1:LOCATED_IN]->(lnode1:Location) WHERE lnode1.key = n1.location_key AND coalesce(loc1.valid_from_tick, 0) <= $tick AND (loc1.valid_to_tick IS NULL OR loc1.valid_to_tick > $tick) })
        OR (n1.visibility <> 'LOCATION' AND (
             n1.visibility IN $allowed_visibility
-            OR (n1.visibility = 'OWNER' AND n1.owner_id = $agent_key)
+            OR (n1.visibility IN ['OWNER', 'PRIVATE'] AND n1.owner_id = $agent_key)
             OR (n1.visibility = 'GROUP' AND n1.owner_id IN $group_keys)
             OR EXISTS { MATCH (root)-[b:KNOWS_ABOUT|PERCEIVED]->(n1) WHERE b.learned_tick <= $tick }
        ))
@@ -36,7 +36,7 @@ WHERE n1.label IN $expandable
        (n2.visibility = 'LOCATION' AND EXISTS { MATCH (root)-[loc2:LOCATED_IN]->(lnode2:Location) WHERE lnode2.key = n2.location_key AND coalesce(loc2.valid_from_tick, 0) <= $tick AND (loc2.valid_to_tick IS NULL OR loc2.valid_to_tick > $tick) })
        OR (n2.visibility <> 'LOCATION' AND (
             n2.visibility IN $allowed_visibility
-            OR (n2.visibility = 'OWNER' AND n2.owner_id = $agent_key)
+            OR (n2.visibility IN ['OWNER', 'PRIVATE'] AND n2.owner_id = $agent_key)
             OR (n2.visibility = 'GROUP' AND n2.owner_id IN $group_keys)
             OR EXISTS { MATCH (root)-[b2:KNOWS_ABOUT|PERCEIVED]->(n2) WHERE b2.learned_tick <= $tick }
        ))

@@ -35,6 +35,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "move": "T18_move",
     "arrive": "T19_arrive",
     "speak": "T2_speak",
+    "player_speak": "T23_player_speak",
     "improv": "T17_improv_event",
     "knows_about": "T13_knows_about",
     "update_task": "T5_update_task",
@@ -352,6 +353,113 @@ class Writer:
             # T16 MATCHes the beat's Location before MERGE-create: no row means the fixture
             # location does not exist, refused typed instead of auditing an empty write.
             raise TurnRejected(ErrorCode.E_REF_UNKNOWN_NODE)
+
+    @staticmethod
+    def _speak_params(raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate and normalise public/private speech scope for T2 (D59-D4)."""
+        private = raw.get("private", False)
+        if not isinstance(private, bool):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        visibility_raw = raw.get("visibility")
+        if private:
+            if visibility_raw is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+            if visibility_raw != "PRIVATE":
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            owner_id = raw.get("owner_id")
+            if owner_id is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+            if not isinstance(owner_id, str) or not owner_id:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            return {"private": True, "visibility": "PRIVATE", "owner_id": owner_id}
+        if visibility_raw is not None and visibility_raw != "PUBLIC":
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        return {"private": False, "visibility": "PUBLIC", "owner_id": None}
+
+    @staticmethod
+    def _player_speak_params(raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate and normalise a ``player_speak`` action's params (D59-D2/D4)."""
+        for name in (
+            "player_key",
+            "target_key",
+            "bound_agent_key",
+            "player_id",
+            "player_name",
+            "summary",
+            "private",
+            "visibility",
+        ):
+            if name not in raw or raw[name] is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+
+        keys: dict[str, str] = {}
+        for name in ("player_key", "target_key", "bound_agent_key"):
+            value = raw[name]
+            if not isinstance(value, str) or not value:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            try:
+                validate_key(value)
+            except ValueError:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+            keys[name] = value
+
+        player_id = raw["player_id"]
+        if not isinstance(player_id, str) or not 1 <= len(player_id) <= 128:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        player_name = raw["player_name"]
+        if not isinstance(player_name, str) or not player_name.strip() or len(player_name) > 128:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        summary = raw["summary"]
+        if not isinstance(summary, str) or not summary.strip() or len(summary) > 400:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        private = raw["private"]
+        if not isinstance(private, bool):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        visibility = raw["visibility"]
+        if not isinstance(visibility, str) or visibility not in {"PUBLIC", "PRIVATE"}:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+
+        target_key = keys["target_key"]
+        if private:
+            if visibility != "PRIVATE":
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            owner_id = raw.get("owner_id")
+            if owner_id is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+            if not isinstance(owner_id, str) or not owner_id or owner_id != target_key:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        else:
+            if visibility != "PUBLIC":
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            if raw.get("owner_id") is not None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            owner_id = None
+
+        location_key = raw.get("location_key")
+        if location_key is not None:
+            if not isinstance(location_key, str) or not location_key:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            try:
+                validate_key(location_key)
+            except ValueError:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+
+        return {
+            "player_key": keys["player_key"],
+            "player_name": player_name,
+            "player_id": player_id,
+            "target_key": target_key,
+            "bound_agent_key": keys["bound_agent_key"],
+            "summary": summary,
+            "location_key": location_key,
+            "private": private,
+            "visibility": visibility,
+            "owner_id": owner_id,
+        }
 
     @staticmethod
     def _change_relation_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
@@ -687,11 +795,22 @@ class Writer:
             "arrival_tick",
             "arrive_event_key",
             "from_key",
+            "private",
+            "visibility",
+            "owner_id",
+            "player_key",
+            "player_name",
+            "bound_agent_key",
+            "player_id",
         ):
             params.setdefault(optional, None)
         # D38-T4: change_relation is required-param validated here (before any query runs) so
         # ParameterMissing can never escape as a commit failure. No expected_version guard is
         # added: T8 deltas commute, so there is no lost update by design.
+        if action.kind == "speak":
+            params.update(self._speak_params(action.params))
+        if action.kind == "player_speak":
+            params.update(self._player_speak_params(action.params))
         if action.kind == "change_relation":
             params.update(self._change_relation_params(turn, action))
         # D39-T2/D45: character_tick numeric params (mood/energy/mood_delta/social/purpose) are

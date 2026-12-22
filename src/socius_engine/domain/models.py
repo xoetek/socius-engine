@@ -74,8 +74,10 @@ class EntityBase(BaseModel):
 
     @model_validator(mode="after")
     def _visibility_owner(self) -> EntityBase:
-        if self.visibility in {Visibility.OWNER, Visibility.GROUP} and not self.owner_id:
-            raise ValueError("OWNER/GROUP visibility requires owner_id")
+        if self.visibility in {Visibility.OWNER, Visibility.GROUP, Visibility.PRIVATE} and not (
+            self.owner_id
+        ):
+            raise ValueError("OWNER/GROUP/PRIVATE visibility requires owner_id")
         return self
 
 
@@ -185,8 +187,10 @@ class Event(BaseModel):
 
     @model_validator(mode="after")
     def _visibility_owner(self) -> Event:
-        if self.visibility in {Visibility.OWNER, Visibility.GROUP} and not self.owner_id:
-            raise ValueError("OWNER/GROUP visibility requires owner_id")
+        if self.visibility in {Visibility.OWNER, Visibility.GROUP, Visibility.PRIVATE} and not (
+            self.owner_id
+        ):
+            raise ValueError("OWNER/GROUP/PRIVATE visibility requires owner_id")
         return self
 
 

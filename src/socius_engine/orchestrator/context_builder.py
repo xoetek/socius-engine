@@ -303,7 +303,7 @@ class ContextBuilder:
             if vis == "PUBLIC":
                 admitted[node.key] = _Admission("public")
                 continue
-            if vis in {"OWNER", "GROUP"} and node.props.get("owner_id") == agent_key:
+            if vis in {"OWNER", "GROUP", "PRIVATE"} and node.props.get("owner_id") == agent_key:
                 admitted[node.key] = _Admission(vis.lower())
                 continue
             belief = beliefs.get(node.key)
@@ -395,6 +395,8 @@ class ContextBuilder:
             return "OWNER"
         if admission.kind == "group":
             return "GROUP"
+        if admission.kind == "private":
+            return "PRIVATE"
         if admission.kind == "self":
             return "self"
         return "PUBLIC"

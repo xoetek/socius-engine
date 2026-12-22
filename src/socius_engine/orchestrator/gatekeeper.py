@@ -52,6 +52,9 @@ from .validators import (
 )
 
 __all__ = [
+    "PLAYER_LEASE_OWNER",
+    "PLAYER_TALK_TURN_NAMESPACE",
+    "PLAYER_TURN_NAMESPACE",
     "S1_LEASE_OWNER",
     "S1_TURN_NAMESPACE",
     "S2_LEASE_OWNER",
@@ -69,6 +72,11 @@ S1_LEASE_OWNER = "worker-0"
 S2_LEASE_OWNER = "s2-worker"
 S1_TURN_NAMESPACE = "s1"
 S2_TURN_NAMESPACE = "s2"
+# D59-D2/D3: human participant turns use a distinct turn namespace + lease owner so they can
+# never silently no-op against the bound agent's own S1 turn (or collide with S2).
+PLAYER_TURN_NAMESPACE = "player"
+PLAYER_TALK_TURN_NAMESPACE = "player-talk"
+PLAYER_LEASE_OWNER = "player-worker"
 
 
 @dataclass(frozen=True)
@@ -103,6 +111,7 @@ def to_validated_actions(
     ctx: GraphContext | None = None,
     dropped: list[tuple[int, str]] | None = None,
     routes: Sequence[RouteEdge] | None = None,
+    private: bool = False,
 ) -> tuple[ValidatedAction, ...]:
     """Map a validated ``AgentDecision`` onto whitelisted write actions (B §7).
 
@@ -112,7 +121,7 @@ def to_validated_actions(
     drop-eligible — the proposal is skipped and ``(index, code)`` appended to ``dropped`` when
     supplied.
     """
-    actions = list(_base_actions(decision, ctx, routes=routes))
+    actions = list(_base_actions(decision, ctx, routes=routes, private=private))
     for index, proposal in enumerate(decision.memory_proposals):
         rejection = memory_proposal_rejection(proposal, ctx, index=index)
         if rejection is not None:
@@ -141,6 +150,7 @@ def _base_actions(
     ctx: GraphContext | None,
     *,
     routes: Sequence[RouteEdge] | None = None,
+    private: bool = False,
 ) -> tuple[ValidatedAction, ...]:
     """Map the decision's single action onto its whitelisted write action(s)."""
     action = decision.action
@@ -189,16 +199,16 @@ def _base_actions(
             ),
         )
     if isinstance(action, SpeakTo):
-        return (
-            ValidatedAction(
-                kind="speak",
-                params={
-                    "targets": [strip_handle(action.target_agent_id)],
-                    "summary": action.dialogue[:400],
-                    "location_key": _current_location(ctx, decision.agent_id),
-                },
-            ),
-        )
+        listener = strip_handle(action.target_agent_id)
+        params: dict[str, object] = {
+            "targets": [listener],
+            "summary": action.dialogue[:400],
+            "location_key": _current_location(ctx, decision.agent_id),
+            "private": private,
+            "visibility": "PRIVATE" if private else "PUBLIC",
+            "owner_id": listener if private else None,
+        }
+        return (ValidatedAction(kind="speak", params=params),)
     if isinstance(action, Improvise):
         # D51 I2: an improvised act writes only an ``action`` Event (no facts/items/tasks/beliefs).
         return (
@@ -425,6 +435,7 @@ class TransactionGatekeeper:
         turn_namespace: str | None = None,
         lease_owner: str | None = None,
         routes: Sequence[RouteEdge] | None = None,
+        private: bool = False,
     ) -> TurnResult:
         """Commit one turn.
 
@@ -446,6 +457,7 @@ class TransactionGatekeeper:
             namespace=namespace,
             dropped=drops if actions is None else None,
             routes=resolved_routes,
+            private=private,
         )
 
         for attempt in range(1, self.tx_attempts + 1):
@@ -473,6 +485,7 @@ class TransactionGatekeeper:
                         namespace=namespace,
                         dropped=drops if actions is None else None,
                         routes=resolved_routes,
+                        private=private,
                     )
                     continue
                 # D70 R-b: carry the conflict detail (guard/node/expected/actual) through the
@@ -509,9 +522,12 @@ class TransactionGatekeeper:
         namespace: str | None = None,
         dropped: list[tuple[int, str]] | None = None,
         routes: Sequence[RouteEdge] | None = None,
+        private: bool = False,
     ) -> ValidatedTurn:
         if actions is None:
-            actions = to_validated_actions(decision, ctx=ctx, dropped=dropped, routes=routes)
+            actions = to_validated_actions(
+                decision, ctx=ctx, dropped=dropped, routes=routes, private=private
+            )
         expected_versions = {k: token.version for k, token in ctx.lock_tokens.items()}
         think_every = 3 if actions and actions[0].kind == "speak" else 5
         return ValidatedTurn(

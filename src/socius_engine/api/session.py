@@ -15,7 +15,7 @@ import re
 import tempfile
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -26,6 +26,7 @@ from ..domain import (
     AgentDecision,
     AgentTurnReport,
     ExternalEventRecord,
+    PlayerTurn,
     System2Proposal,
     TickReport,
     WorldFixture,
@@ -133,6 +134,8 @@ class TickDecisionsRecord(BaseModel):
     tick_id: int = Field(ge=0)
     decisions: dict[str, AgentDecision] = Field(default_factory=dict)
     degraded_reports: dict[str, AgentTurnReport] = Field(default_factory=dict)
+    # D59-D2/D3: human participant turns processed at this tick (dialogue/possession).
+    player_turns: tuple[PlayerTurn, ...] = ()
 
 
 class TickExternalRecord(BaseModel):
@@ -153,6 +156,7 @@ class SessionBundle:
     decisions: dict[int, dict[str, AgentDecision]]
     degraded_reports: dict[int, dict[str, AgentTurnReport]]
     external: dict[int, tuple[ExternalEventRecord, ...]]
+    player_turns: dict[int, tuple[PlayerTurn, ...]] = field(default_factory=dict)
 
 
 def _canonical_json(value: Any) -> str:
@@ -299,6 +303,7 @@ def write_session_bundle(
     decisions: Mapping[int, Mapping[str, AgentDecision]],
     degraded_reports: Mapping[int, Mapping[str, AgentTurnReport]],
     external: Mapping[int, Sequence[ExternalEventRecord]],
+    player_turns: Mapping[int, Sequence[PlayerTurn]] | None = None,
 ) -> Path:
     """Write a fresh session bundle directory (manifest + trace + decisions + external ingress)."""
     root = Path(directory)
@@ -327,6 +332,7 @@ def write_session_bundle(
             tick_id=tick_id,
             decisions=dict(decisions.get(tick_id, {})),
             degraded_reports=dict(degraded_reports.get(tick_id, {})),
+            player_turns=tuple((player_turns or {}).get(tick_id, ())),
         )
         decision_lines.append(
             json.dumps(
@@ -400,6 +406,7 @@ def read_session_bundle(directory: Path | str) -> SessionBundle:
 
     decisions: dict[int, dict[str, AgentDecision]] = {}
     degraded: dict[int, dict[str, AgentTurnReport]] = {}
+    player_turns: dict[int, tuple[PlayerTurn, ...]] = {}
     for index, row in enumerate(_load_jsonl(root / DECISIONS_FILE), start=1):
         try:
             record = TickDecisionsRecord.model_validate(row)
@@ -407,6 +414,7 @@ def read_session_bundle(directory: Path | str) -> SessionBundle:
             raise SessionIntegrityError(f"invalid decisions record {index}: {exc}") from exc
         decisions[record.tick_id] = dict(record.decisions)
         degraded[record.tick_id] = dict(record.degraded_reports)
+        player_turns[record.tick_id] = tuple(record.player_turns)
 
     external: dict[int, tuple[ExternalEventRecord, ...]] = {}
     for index, row in enumerate(_load_jsonl(root / EXTERNAL_EVENTS_FILE), start=1):
@@ -422,4 +430,5 @@ def read_session_bundle(directory: Path | str) -> SessionBundle:
         decisions=decisions,
         degraded_reports=degraded,
         external=external,
+        player_turns=player_turns,
     )

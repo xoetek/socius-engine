@@ -35,6 +35,10 @@ __all__ = [
     "IngressReason",
     "IngressStatus",
     "ObservationEvent",
+    "PlayerReceipt",
+    "PlayerReceiptStatus",
+    "PlayerTurn",
+    "PlayerTurnKind",
     "RelationshipDelta",
     "RoutineRecord",
     "Subgraph",
@@ -372,6 +376,55 @@ class AdapterFailure(BaseModel):
     timeout: bool = False
 
 
+PlayerTurnKind = Literal["dialogue", "action"]
+PlayerReceiptStatus = Literal["accepted", "queued", "rejected", "deferred", "duplicate"]
+
+
+class PlayerReceipt(BaseModel):
+    """D59-D2/D3: typed outcome for one human participant submission.
+
+    Returned synchronously by ``submit_player_message`` / ``submit_player_action`` and attached to
+    the next tick report as :attr:`TickReport.player_outcomes` (digest-excluded diagnostics).
+    ``accepted``/``queued`` means the input is queued for a tick boundary (never applied mid-tick);
+    ``rejected`` carries the validator/error reason code in ``reason``.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: PlayerTurnKind
+    player_id: str = Field(min_length=1, max_length=128)
+    agent_id: str = Field(default="", max_length=80)
+    status: PlayerReceiptStatus
+    queued: bool = False
+    reason: str | None = Field(default=None, max_length=120)
+    detail: str | None = Field(default=None, max_length=400)
+    target_tick: int | None = Field(default=None, ge=0)
+    decision_id: UUID | None = None
+    context_id: UUID | None = None
+    turn_id: str | None = None
+    event_key: str | None = None
+
+
+class PlayerTurn(BaseModel):
+    """D59-D2/D3: one recorded human participant input delivered at a tick boundary.
+
+    ``kind='dialogue'`` is human speech (action is the target ``SpeakTo``; the actor is the player
+    identity, never an Agent). ``kind='action'`` is possession of the bound ``agent_id`` through
+    the ordinary validated action union. Stored per tick in session bundles so replay re-commits
+    the same deterministic turn.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: PlayerTurnKind
+    player_id: str = Field(min_length=1, max_length=128)
+    agent_id: str = Field(min_length=1, max_length=80)
+    action: AgentAction
+    private: bool = False
+    decision_id: UUID
+    context_id: UUID
+
+
 class TickReport(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -401,6 +454,9 @@ class TickReport(BaseModel):
     # The evidence journal is bounded; receipts beyond the bound are counted here (never silent).
     ingress_outcomes: tuple[ExternalEventReceipt, ...] = ()
     ingress_outcomes_suppressed: int = Field(0, ge=0)
+    # D59-D2/D3: human participant receipts (dialogue/possession) applied or refused this tick.
+    # Diagnostics, digest-excluded like the D58 ingress outcomes.
+    player_outcomes: tuple[PlayerReceipt, ...] = ()
     # D54-R3: typed adapter call failures per phase (diagnostics, digest-excluded).
     adapter_failures: tuple[AdapterFailure, ...] = ()
     # D56: off-stage routine records for deferred agents this tick. Replay state, NOT
@@ -505,6 +561,8 @@ class TickReport(BaseModel):
                 # D58-D4: client-ingress receipts are observability, not replay state.
                 "ingress_outcomes": True,
                 "ingress_outcomes_suppressed": True,
+                # D59-D2/D3: player receipts are observability, not replay state.
+                "player_outcomes": True,
                 # D54-R3/R2: adapter failures are observability, not replay state.
                 "adapter_failures": True,
             },
