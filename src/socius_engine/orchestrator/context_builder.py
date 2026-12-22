@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..domain import condition_from_props, evaluate_condition, format_condition
-from ..domain.day_clock import day_for, phase_for
+from ..domain.day_clock import TICKS_PER_DAY, day_for, phase_for, validate_ticks_per_day
 from ..domain.ontology import RouteEdge, route_edges_from_graph_edges
 from ..graph.budget import bfs_hops
 from ..graph.serializer import estimate_tokens
@@ -112,9 +112,20 @@ class BuiltContext:
 class ContextBuilder:
     """Render an ego subgraph into the S1/S2 prompt body."""
 
-    def __init__(self, *, budget_tokens: int | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        budget_tokens: int | None = None,
+        ticks_per_day: int = TICKS_PER_DAY,
+    ) -> None:
         self._explicit_budget = budget_tokens
+        self._ticks_per_day = validate_ticks_per_day(ticks_per_day)
         self._tick: int | None = None
+
+    @property
+    def ticks_per_day(self) -> int:
+        """Configured day-clock length used for the day/phase header (D57)."""
+        return self._ticks_per_day
 
     def budget_for(self, mode: str) -> int:
         if self._explicit_budget is not None:
@@ -148,7 +159,10 @@ class ContextBuilder:
         # --- priority buckets (reservation order, A §1.7) ------------------------
         # D44-T1: the day/phase header is a mandatory core line (never budget-truncated) and
         # always renders right after the SIM header, even when the root agent is absent.
-        core: list[str] = [f"DZIEN {day_for(ctx.tick)} | faza={phase_for(ctx.tick)}"]
+        core: list[str] = [
+            f"DZIEN {day_for(ctx.tick, ticks_per_day=self._ticks_per_day)} | "
+            f"faza={phase_for(ctx.tick, ticks_per_day=self._ticks_per_day)}"
+        ]
         if agent is not None:
             core.append(self._agent_line(agent))
             # Current location + co-located agents: a compact, deterministic line in AGENT so the

@@ -6,11 +6,98 @@ Values come from the environment / ``.env``; see ``.env.example`` for the full s
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Any
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic.fields import FieldInfo
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
+
+from ..domain.day_clock import validate_ticks_per_day
 
 __all__ = ["Settings", "get_settings"]
+
+
+def _decode_ticks_per_day_env(value: object) -> object:
+    """Decode an env/``.env`` string for ``ticks_per_day`` before validation.
+
+    Only environment text is decoded: init kwargs keep their raw type so the shared
+    validator refuses e.g. a programmatic ``"20"``. Non-numeric text is returned as-is so
+    ``validate_ticks_per_day`` raises its clear non-int error.
+    """
+    if isinstance(value, str):
+        try:
+            return int(value.strip(), 10)
+        except ValueError:
+            return value
+    return value
+
+
+class _TicksPerDayEnvSource(EnvSettingsSource):
+    """Env source that decodes ``TICKS_PER_DAY`` to ``int`` before validation (D57-D1).
+
+    Built from the source pydantic-settings configured, so per-call overrides
+    (``_env_prefix``, ``_case_sensitive``, ...) keep their meaning.
+    """
+
+    def __init__(self, configured: EnvSettingsSource) -> None:
+        super().__init__(
+            configured.settings_cls,
+            case_sensitive=configured.case_sensitive,
+            env_prefix=configured.env_prefix,
+            env_prefix_target=configured.env_prefix_target,
+            env_nested_delimiter=configured.env_nested_delimiter,
+            env_nested_max_split=configured.env_nested_max_split,
+            env_ignore_empty=configured.env_ignore_empty,
+            env_parse_none_str=configured.env_parse_none_str,
+            env_parse_enums=configured.env_parse_enums,
+            _init_state=configured._init_state,
+        )
+
+    def prepare_field_value(
+        self, field_name: str, field: FieldInfo, value: Any, value_is_complex: bool
+    ) -> Any:
+        if field_name == "ticks_per_day":
+            value = _decode_ticks_per_day_env(value)
+        return super().prepare_field_value(field_name, field, value, value_is_complex)
+
+
+class _TicksPerDayDotEnvSource(DotEnvSettingsSource):
+    """``.env`` source that decodes ``TICKS_PER_DAY`` to ``int`` before validation (D57-D1).
+
+    Built from the source pydantic-settings configured, so ``Settings(_env_file=None)`` and
+    ``Settings(_env_file=path)`` keep pointing at the intended file.
+    """
+
+    def __init__(self, configured: DotEnvSettingsSource) -> None:
+        super().__init__(
+            configured.settings_cls,
+            env_file=configured.env_file,
+            env_file_encoding=configured.env_file_encoding,
+            env_file_depth=configured.env_file_depth,
+            dotenv_filtering=configured.dotenv_filtering,
+            case_sensitive=configured.case_sensitive,
+            env_prefix=configured.env_prefix,
+            env_prefix_target=configured.env_prefix_target,
+            env_nested_delimiter=configured.env_nested_delimiter,
+            env_nested_max_split=configured.env_nested_max_split,
+            env_ignore_empty=configured.env_ignore_empty,
+            env_parse_none_str=configured.env_parse_none_str,
+            env_parse_enums=configured.env_parse_enums,
+            _init_state=configured._init_state,
+        )
+
+    def prepare_field_value(
+        self, field_name: str, field: FieldInfo, value: Any, value_is_complex: bool
+    ) -> Any:
+        if field_name == "ticks_per_day":
+            value = _decode_ticks_per_day_env(value)
+        return super().prepare_field_value(field_name, field, value, value_is_complex)
 
 
 class Settings(BaseSettings):
@@ -77,11 +164,42 @@ class Settings(BaseSettings):
     # D55: System 2 throttle on interactive ticks; None = S2 off the interactive tick barrier.
     interactive_system2_every: int | None = Field(default=None, ge=1)
 
+    # D57-D1: configurable day-clock length (env-configurable); validated by the single shared
+    # contract in ``domain.day_clock.validate_ticks_per_day`` (4..240, divisible by 4).
+    ticks_per_day: int = 20
+
+    @field_validator("ticks_per_day", mode="before")
+    @classmethod
+    def _validate_ticks_per_day(cls, value: object) -> int:
+        return validate_ticks_per_day(value)
+
     # Runtime
     trace_dir: str = "traces/"
     run_seed: int = 42
     log_level: str = "INFO"
     api_cors_origins: str = "http://localhost:5173"
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Keep precedence (init > env > .env > secrets) with int-decoding env sources."""
+        env_source: PydanticBaseSettingsSource = (
+            _TicksPerDayEnvSource(env_settings)
+            if isinstance(env_settings, EnvSettingsSource)
+            else env_settings
+        )
+        dotenv_source: PydanticBaseSettingsSource = (
+            _TicksPerDayDotEnvSource(dotenv_settings)
+            if isinstance(dotenv_settings, DotEnvSettingsSource)
+            else dotenv_settings
+        )
+        return (init_settings, env_source, dotenv_source, file_secret_settings)
 
 
 @lru_cache

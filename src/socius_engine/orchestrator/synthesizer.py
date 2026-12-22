@@ -32,6 +32,7 @@ from ..domain.day_clock import (
     NARRATOR_MAX_OPEN,
     TICKS_PER_DAY,
     is_open_narrator_task,
+    validate_ticks_per_day,
 )
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
@@ -47,7 +48,11 @@ S2_SYSTEM_PROMPT = (
     "Nie sterujesz agentami — nie proponuj akcji, ruchów ani wypowiedzi."
 )
 
-S2_CONTRACT_HINT = (
+# D57: the ``due_tick`` bound is the configured day length; a template + sentinel keeps the
+# JSON's literal braces intact (``str.format`` cannot be used) and renders the default-20
+# contract byte-for-byte.
+_S2_TICKS_PER_DAY_SENTINEL = "__TICKS_PER_DAY__"
+_S2_CONTRACT_HINT_TEMPLATE = (
     "\n\nKontrakt (dokładnie te pola, bez dodatkowych):\n"
     '{"schema_version":"1.0","proposal_id":"<uuid>","session_id":"<id>","produced_at_tick":0,'
     '"model_id":"narrator","kind":"REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION",'
@@ -57,8 +62,18 @@ S2_CONTRACT_HINT = (
     "expected_effects; evidence_keys opcjonalne, ale jeśli podane muszą istnieć w kontekście. "
     'TASK_CREATION payload: {"title":"<krótki tytuł, max 80>",'
     '"assignee":"<agent z kontekstu, np. a:kael>","priority":0-10,'
-    '"due_tick":<bieżący tick + 1..20>}; co najwyżej jedno otwarte zadanie narratora na agenta.'
+    '"due_tick":<bieżący tick + 1..' + _S2_TICKS_PER_DAY_SENTINEL + ">}; co najwyżej jedno otwarte "
+    "zadanie narratora na agenta."
 )
+
+
+def _render_s2_contract_hint(ticks_per_day: int = TICKS_PER_DAY) -> str:
+    """Render the S2 contract hint for the configured day length (default 20 unchanged)."""
+    tpd = validate_ticks_per_day(ticks_per_day)
+    return _S2_CONTRACT_HINT_TEMPLATE.replace(_S2_TICKS_PER_DAY_SENTINEL, str(tpd))
+
+
+S2_CONTRACT_HINT = _render_s2_contract_hint(TICKS_PER_DAY)
 
 # kinds an agent-action proposal would use — refused explicitly, never mapped to REFLECTION
 _FORBIDDEN_KINDS = {
@@ -138,7 +153,10 @@ class MemorySynthesizer:
         context_builder: ContextBuilder | None = None,
         capture_rejections: bool = False,
         rejection_excerpt_chars: int = 0,
+        ticks_per_day: int = TICKS_PER_DAY,
     ) -> None:
+        # D57: validate the configurable day clock fail-closed before any state is built.
+        self.ticks_per_day = validate_ticks_per_day(ticks_per_day)
         self.repository = repository
         self.gatekeeper = gatekeeper
         self.inference = inference
@@ -148,7 +166,9 @@ class MemorySynthesizer:
         self._last_tick = -1
         self._facts_seen = 0
         self._running = False
-        self.builder = context_builder or ContextBuilder()  # S2 budget chosen by mode
+        self.builder = context_builder or ContextBuilder(
+            ticks_per_day=self.ticks_per_day
+        )  # S2 budget chosen by mode
         self.committed: list[System2Proposal] = []
         self.rejected: list[str] = []
         self.errors: list[str] = []
@@ -310,7 +330,11 @@ class MemorySynthesizer:
         # A refusal is typed and must happen before any turn is constructed or staged.
         try:
             actions = validated_actions_for(
-                proposal, ctx=ctx, agent_key=agent_key, open_tasks=open_tasks
+                proposal,
+                ctx=ctx,
+                agent_key=agent_key,
+                open_tasks=open_tasks,
+                ticks_per_day=self.ticks_per_day,
             )
         except TurnRejected as exc:
             self._reject(1, exc.code.value, f"proposal refused: {proposal.kind}", None)
@@ -459,7 +483,13 @@ class MemorySynthesizer:
             except Exception:
                 caps = None
             if caps is not None and not getattr(caps, "supports_json_schema", False):
-                self._hint_cache = S2_CONTRACT_HINT
+                # D57: the module symbol stays the default-20 hint (monkeypatchable); a
+                # non-default clock renders its own bound.
+                self._hint_cache = (
+                    S2_CONTRACT_HINT
+                    if self.ticks_per_day == TICKS_PER_DAY
+                    else _render_s2_contract_hint(self.ticks_per_day)
+                )
         return self._hint_cache
 
     @staticmethod
@@ -543,15 +573,17 @@ def _task_creation_params(
     *,
     ctx: GraphContext | None,
     open_tasks: Sequence[Mapping[str, Any]],
+    ticks_per_day: int = TICKS_PER_DAY,
 ) -> dict[str, Any]:
     """Validate a ``TASK_CREATION`` payload (D47-T1, N1) and build the create_task params.
 
     Contract: ``{"title": str <= 80, "assignee": agent_key, "priority": int 0..10,
-    "due_tick": int}`` with ``tick < due_tick <= tick + TICKS_PER_DAY``; the assignee must be an
-    Agent in the S2 snapshot and the assignee may have at most ``NARRATOR_MAX_OPEN`` open
-    narrator-authored tasks. ``created_by`` is always ``"narrator"`` and the key is
-    ``narrator:<tick>:<assignee>``.
+    "due_tick": int}`` with ``tick < due_tick <= tick + ticks_per_day`` (default
+    ``TICKS_PER_DAY`` = 20); the assignee must be an Agent in the S2 snapshot and the assignee
+    may have at most ``NARRATOR_MAX_OPEN`` open narrator-authored tasks. ``created_by`` is
+    always ``"narrator"`` and the key is ``narrator:<tick>:<assignee>``.
     """
+    tpd = validate_ticks_per_day(ticks_per_day)
     payload: dict[str, Any] = proposal.payload
     for field in ("title", "assignee", "priority", "due_tick"):
         if field not in payload or payload[field] is None:
@@ -576,7 +608,7 @@ def _task_creation_params(
     if isinstance(due_tick, bool) or not isinstance(due_tick, int):
         raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
     tick = ctx.tick if ctx is not None else proposal.produced_at_tick
-    if due_tick <= tick or due_tick > tick + TICKS_PER_DAY:
+    if due_tick <= tick or due_tick > tick + tpd:
         raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
 
     if ctx is None or assignee not in {node.key for node in ctx.nodes if node.label == "Agent"}:
@@ -603,8 +635,12 @@ def validated_actions_for(
     ctx: GraphContext | None,
     agent_key: str,
     open_tasks: Sequence[Mapping[str, Any]] = (),
+    ticks_per_day: int = TICKS_PER_DAY,
 ) -> tuple[ValidatedAction, ...]:
-    """Dispatch an S2 proposal by kind with no silent collapse (D38-T1/T2/T3, D47-T1)."""
+    """Dispatch an S2 proposal by kind with no silent collapse (D38-T1/T2/T3, D47-T1).
+
+    ``ticks_per_day`` bounds ``TASK_CREATION.due_tick`` (default ``TICKS_PER_DAY`` = 20).
+    """
     if proposal.scope != "AGENT":
         # No world snapshot exists: a WORLD proposal is refused typed, never treated as AGENT.
         raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
@@ -622,7 +658,12 @@ def validated_actions_for(
         return (
             ValidatedAction(
                 kind="create_task",
-                params=_task_creation_params(proposal, ctx=ctx, open_tasks=open_tasks),
+                params=_task_creation_params(
+                    proposal,
+                    ctx=ctx,
+                    open_tasks=open_tasks,
+                    ticks_per_day=ticks_per_day,
+                ),
             ),
         )
     if proposal.kind == "RELATIONSHIP_DELTA":

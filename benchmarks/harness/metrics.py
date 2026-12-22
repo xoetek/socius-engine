@@ -2000,11 +2000,14 @@ def society_from_reports(
     * ``turns_per_tick`` — ``round(turns / ticks, 4)`` where ``ticks = len(reports)`` and ``turns``
       is ``evaluation["turns"]`` when an evaluation mapping is supplied, else the number of
       non-``ROUTINE`` agent rows across the reports (``0.0`` on empty reports).
-    * ``task_throughput_per_world_day`` — completed tasks per world-day. A world-day is
-      ``TICKS_PER_DAY`` ticks from :mod:`socius_engine.domain.day_clock` (imported lazily here so
-      the harness never re-declares the day length); ``world_days = round(ticks / TICKS_PER_DAY,
-      4)`` and the throughput is ``round(completed_tasks / world_days, 4)`` (``0.0`` when no
-      world-day elapsed). ``completed_tasks`` is ``evaluation["verified_task_closures"]`` when it
+    * ``task_throughput_per_world_day`` — completed tasks per world-day. A world-day is the
+      run's configured day length, ``TickReport.ticks_per_day`` (D57-D3), falling back to the
+      module ``TICKS_PER_DAY`` from :mod:`socius_engine.domain.day_clock` (imported lazily here
+      so the harness never re-declares the day length) when reports are empty or an older
+      report-like object lacks the field (or carries an invalid value).
+      ``world_days = round(ticks / ticks_per_world_day, 4)`` and the throughput is
+      ``round(completed_tasks / world_days, 4)`` (``0.0`` when no world-day elapsed).
+      ``completed_tasks`` is ``evaluation["verified_task_closures"]`` when it
       is numeric (bools rejected), else ``0`` with ``completed_tasks_source ==
       "unavailable_without_effects_descriptor"``; the raw inputs live under
       ``task_throughput_detail``.
@@ -2051,7 +2054,17 @@ def society_from_reports(
     completed_tasks_source = (
         "verified_task_closures" if verified_numeric else "unavailable_without_effects_descriptor"
     )
-    ticks_per_world_day = int(TICKS_PER_DAY)
+    default_ticks_per_day = int(TICKS_PER_DAY)
+    configured_ticks_per_day = default_ticks_per_day
+    if reports:
+        reported_ticks_per_day = getattr(reports[0], "ticks_per_day", None)
+        if (
+            isinstance(reported_ticks_per_day, int)
+            and not isinstance(reported_ticks_per_day, bool)
+            and reported_ticks_per_day >= 1
+        ):
+            configured_ticks_per_day = reported_ticks_per_day
+    ticks_per_world_day = configured_ticks_per_day
     world_days = round(ticks / ticks_per_world_day, 4) if ticks else 0.0
     task_throughput_per_world_day = (
         round(completed_tasks / world_days, 4) if world_days > 0 else 0.0

@@ -339,6 +339,8 @@ class TickReport(BaseModel):
     tick_id: int
     status: Literal["COMMIT", "FAILED"]
     degraded: bool = False
+    # D57: configured day length carried as observability; excluded from deterministic_digest().
+    ticks_per_day: int = 20
     rng_seed: int
     graph_version_before: int
     graph_version_after: int | None = None
@@ -403,6 +405,9 @@ class TickReport(BaseModel):
                 "trace_id": True,
                 "tick_duration_ms": True,
                 "stage_ms": True,
+                # D57: observability, like stage_ms; day boundaries/planner keys still move the
+                # digest.
+                "ticks_per_day": True,
                 "recorded_digest": True,
                 # diagnostics are observability, not replay state (X2-T2b). ``rejected_attempts``
                 # is nested under ``agents[]``, so it needs the nested ``__all__`` form; a
