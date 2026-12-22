@@ -1,0 +1,1112 @@
+{
+ "arm": "A_none_s43",
+ "commit": "7dfd6a2605691d3b93d03e5f58e8a26567d85e42",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm A_none_s43 --ticks 80 --seed 43 --capture-rejections --out benchmarks/results/external/ab-armB-d50/A_none_s43 --database neo4j --no-planner",
+ "timestamp": "2026-12-22T04:28:08.106246+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 43,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "database": "neo4j",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "planner": false,
+ "wall_s": 1590.39,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 123,
+  "turn_count": 123,
+  "degraded": 66,
+  "degraded_rate": 0.5366,
+  "conflict_retry": 24,
+  "attempts": 224,
+  "repairs": 59,
+  "repair_rate": 0.4797,
+  "repair_rate_all_turns": 0.4797,
+  "multi_attempt_turns": 59,
+  "multi_attempt_rate": 0.4797,
+  "multi_attempt_rate_all_turns": 0.4797,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 52,
+  "schema_repair_rate": 0.4228,
+  "schema_repair_rate_all_turns": 0.4228,
+  "turns_without_transport": 123,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 23,
+  "hoisted_key_histogram": {
+   "dialogue": 10,
+   "rationale": 13
+  },
+  "repetitions_blocked": 4,
+  "E_EMPTY_RESPONSE": 4,
+  "truncated": 17,
+  "repair_outcomes": {
+   "E_REPEATED_DIALOGUE": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 2
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 10,
+    "recovered_on_attempt_2": 5,
+    "degraded": 42
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 0,
+    "degraded": 23
+   },
+   "E_TASK_REQUIREMENT_UNMET": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 6
+   },
+   "E_TRUNCATED": {
+    "recovered": 8,
+    "recovered_on_attempt_2": 7,
+    "degraded": 9
+   }
+  },
+  "finish_reason": {
+   "stop": 123
+  },
+  "errors": {
+   "E_REPEATED_DIALOGUE": 4,
+   "E_SCHEMA_TYPE": 115,
+   "E_STALE_SNAPSHOT": 47,
+   "E_TASK_REQUIREMENT_UNMET": 6,
+   "E_TRUNCATED": 17
+  },
+  "error_details": {
+   "Value error, dialogue requires action SPEAK_TO": 115,
+   "guard=delivery_guard node=t_seed_herbs expected=none actual=unknown": 6,
+   "guard=node_cas node=i_ziola expected=4 actual=4": 47,
+   "provider stopped at max_tokens": 17,
+   "repeated dialogue within 18 ticks: Barrisie, do 60 zostały trzy ticki — siedem grzywien ma leżeć na stole, inaczej ": 1,
+   "repeated dialogue within 18 ticks: Barrisie, siedem grzywien biorę z mieszka, a trzynaście ci zwracam — nasz rachun": 1,
+   "repeated dialogue within 18 ticks: Barrisie, siedem grzywien zostawiam sobie z mieszka, a trzynaście ci oddaję — na": 1,
+   "repeated dialogue within 18 ticks: Kaelu, siedem grzywien twoje — odlicz je z mieszka i podaj mi mieszek z trzynast": 1
+  },
+  "missing_fields": {},
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 36,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 6
+  },
+  "turn_errors": {
+   "E_EMPTY_RESPONSE": 4,
+   "E_REPEATED_DIALOGUE": 4,
+   "E_SCHEMA_TYPE": 115,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 6
+  },
+  "stale_snapshot": 23,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 6,
+   "INTERACT_WITH": 28,
+   "PAY_GOLD": 1,
+   "SPEAK_TO": 36,
+   "WAIT": 50
+  },
+  "completed_tasks": 6,
+  "claims_completed_tasks": 6,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 3,
+    "powiedz": 1
+   },
+   "questions": 4,
+   "answered_5": 4,
+   "answered_15": 4,
+   "answered_5_ratio": 1.0,
+   "answered_5_wilson_95": [
+    0.5101,
+    1.0
+   ],
+   "answered_15_ratio": 1.0,
+   "answered_15_wilson_95": [
+    0.5101,
+    1.0
+   ],
+   "unanswered_examples": [],
+   "unanswered_15_examples": [],
+   "windows": {
+    "5": {
+     "count": 4,
+     "n": 4,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.5101,
+      1.0
+     ]
+    },
+    "15": {
+     "count": 4,
+     "n": 4,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.5101,
+      1.0
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 6,
+   "claims_n": 123,
+   "verified_task_closures": 1,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 60,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": []
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 17,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 60,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 23,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 47,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 70,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 71,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 72,
+     "agent": "marta",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 2010,
+  "events_dropped": 43,
+  "context_tokens_mean": 949.7,
+  "context_tokens_max": 1200,
+  "truncated_turns": 60,
+  "ttft_p50_ms": 2909,
+  "ttft_p95_ms": 5655,
+  "tick_duration_ms_mean": 18396.7,
+  "tick_duration_ms_max": 61309,
+  "degeneracy": {
+   "utterances": 36,
+   "distinct_utterances": 36,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.4444,
+   "six_gram_reuse": {
+    "positions": 373,
+    "reused_positions": 15,
+    "reused_ratio": 0.0402,
+    "max_document_frequency": 3,
+    "top": "siedem złota ma leżeć na stole"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 1,
+    "leakage_ratio": 0.0278,
+    "matched": {
+     "tick": 1
+    },
+    "prompt_mandated_time": {
+     "count": 1,
+     "n": 36,
+     "ratio": 0.0278,
+     "wilson_95": [
+      0.0049,
+      0.1417
+     ],
+     "matches": 1,
+     "matched": {
+      "tick": 1
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 36,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0964
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.9791,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 16,
+     "n": 36,
+     "ratio": 0.4444,
+     "wilson_95": [
+      0.2954,
+      0.6042
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 15,
+     "n": 373,
+     "ratio": 0.0402,
+     "wilson_95": [
+      0.0245,
+      0.0653
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 1,
+     "n": 36,
+     "ratio": 0.0278,
+     "wilson_95": [
+      0.0049,
+      0.1417
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 1,
+     "n": 36,
+     "ratio": 0.0278,
+     "wilson_95": [
+      0.0049,
+      0.1417
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 36,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0964
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 18,
+     "distinct_utterances": 18,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4444,
+     "six_gram_reuse": {
+      "positions": 212,
+      "reused_positions": 4,
+      "reused_ratio": 0.0189,
+      "max_document_frequency": 2,
+      "top": "a siedem grzywien położę na stół"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0556,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 18,
+       "ratio": 0.0556,
+       "wilson_95": [
+        0.0099,
+        0.2576
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9828,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 8,
+       "n": 18,
+       "ratio": 0.4444,
+       "wilson_95": [
+        0.2456,
+        0.6628
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 4,
+       "n": 212,
+       "ratio": 0.0189,
+       "wilson_95": [
+        0.0074,
+        0.0475
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 18,
+       "ratio": 0.0556,
+       "wilson_95": [
+        0.0099,
+        0.2576
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 18,
+       "ratio": 0.0556,
+       "wilson_95": [
+        0.0099,
+        0.2576
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 18,
+     "distinct_utterances": 18,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5556,
+     "six_gram_reuse": {
+      "positions": 161,
+      "reused_positions": 11,
+      "reused_ratio": 0.0683,
+      "max_document_frequency": 3,
+      "top": "siedem złota ma leżeć na stole"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9753,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 10,
+       "n": 18,
+       "ratio": 0.5556,
+       "wilson_95": [
+        0.3372,
+        0.7544
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 11,
+       "n": 161,
+       "ratio": 0.0683,
+       "wilson_95": [
+        0.0386,
+        0.1182
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 18,
+     "distinct_utterances": 18,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4444,
+     "six_gram_reuse": {
+      "positions": 212,
+      "reused_positions": 4,
+      "reused_ratio": 0.0189,
+      "max_document_frequency": 2,
+      "top": "a siedem grzywien położę na stół"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0556,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 18,
+       "ratio": 0.0556,
+       "wilson_95": [
+        0.0099,
+        0.2576
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9828,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 8,
+       "n": 18,
+       "ratio": 0.4444,
+       "wilson_95": [
+        0.2456,
+        0.6628
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 4,
+       "n": 212,
+       "ratio": 0.0189,
+       "wilson_95": [
+        0.0074,
+        0.0475
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 18,
+       "ratio": 0.0556,
+       "wilson_95": [
+        0.0099,
+        0.2576
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 18,
+       "ratio": 0.0556,
+       "wilson_95": [
+        0.0099,
+        0.2576
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 18,
+     "distinct_utterances": 18,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5556,
+     "six_gram_reuse": {
+      "positions": 161,
+      "reused_positions": 11,
+      "reused_ratio": 0.0683,
+      "max_document_frequency": 3,
+      "top": "siedem złota ma leżeć na stole"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9753,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 10,
+       "n": 18,
+       "ratio": 0.5556,
+       "wilson_95": [
+        0.3372,
+        0.7544
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 11,
+       "n": 161,
+       "ratio": 0.0683,
+       "wilson_95": [
+        0.0386,
+        0.1182
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 28,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1206
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 34,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1015
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0182,
+     0.0664
+    ],
+    "distinct_opener_ratio": [
+     0.2778,
+     0.3889
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0833
+    ]
+   }
+  },
+  "evaluation": {
+   "turns": 123,
+   "verified_task_closures": 1,
+   "claims_completed_tasks": 6,
+   "task_claim_precision": 0.1667,
+   "non_wait_turns": 73,
+   "non_wait_rate": 0.5935,
+   "move_commits": 0,
+   "arrival_errors": 0,
+   "agents_in_transit_at_horizon": 0,
+   "in_transit_agents": [],
+   "speak_commits": 36,
+   "effect_changes": 3,
+   "stimulus_followups": 36,
+   "thread_count": 4,
+   "longest_thread_ticks": 14,
+   "threads_with_both_speakers": 3,
+   "dialogue_degeneracy": {
+    "six_gram_reuse": {
+     "positions": 373,
+     "reused_positions": 15,
+     "reused_ratio": 0.0402,
+     "max_document_frequency": 3,
+     "top": "siedem złota ma leżeć na stole"
+    },
+    "distinct_opener_ratio": 0.4444,
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 1,
+     "leakage_ratio": 0.0278,
+     "matched": {
+      "tick": 1
+     },
+     "prompt_mandated_time": {
+      "count": 1,
+      "n": 36,
+      "ratio": 0.0278,
+      "wilson_95": [
+       0.0049,
+       0.1417
+      ],
+      "matches": 1,
+      "matched": {
+       "tick": 1
+      }
+     },
+     "engine_keys": {
+      "count": 0,
+      "n": 36,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0964
+      ],
+      "matches": 0,
+      "matched": {}
+     }
+    }
+   }
+  }
+ },
+ "evaluation": {
+  "turns": 123,
+  "verified_task_closures": 1,
+  "claims_completed_tasks": 6,
+  "task_claim_precision": 0.1667,
+  "non_wait_turns": 73,
+  "non_wait_rate": 0.5935,
+  "move_commits": 0,
+  "arrival_errors": 0,
+  "agents_in_transit_at_horizon": 0,
+  "in_transit_agents": [],
+  "speak_commits": 36,
+  "effect_changes": 3,
+  "stimulus_followups": 36,
+  "thread_count": 4,
+  "longest_thread_ticks": 14,
+  "threads_with_both_speakers": 3,
+  "dialogue_degeneracy": {
+   "six_gram_reuse": {
+    "positions": 373,
+    "reused_positions": 15,
+    "reused_ratio": 0.0402,
+    "max_document_frequency": 3,
+    "top": "siedem złota ma leżeć na stole"
+   },
+   "distinct_opener_ratio": 0.4444,
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 1,
+    "leakage_ratio": 0.0278,
+    "matched": {
+     "tick": 1
+    },
+    "prompt_mandated_time": {
+     "count": 1,
+     "n": 36,
+     "ratio": 0.0278,
+     "wilson_95": [
+      0.0049,
+      0.1417
+     ],
+     "matches": 1,
+     "matched": {
+      "tick": 1
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 36,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0964
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   }
+  }
+ },
+ "degradation": {
+  "arm": "A_none_s43",
+  "group": "A_none",
+  "seed": 43,
+  "turns": 123,
+  "degraded": 66,
+  "degraded_rate": 0.5366,
+  "degraded_reasons": {
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 36,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 6
+  },
+  "reducible_degraded": 66,
+  "reducible_rate": 0.5366,
+  "reducible_reasons": {
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 36,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 6
+  },
+  "transport_degraded": 0,
+  "transport_reasons": {},
+  "transport_failures": 0,
+  "transport_causes": {}
+ },
+ "dialogue": [
+  {
+   "tick": 58,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda, Barrisie — siedem biorę z mieszka, trzynaście ci zwracam i rachunek zamknięty.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 58,
+   "actor": "barris",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 59,
+   "actor": "barris",
+   "target": null,
+   "summary": "Zgoda, Kaelu — bierz siedem z mieszka i oddaj mi mieszek z trzynastoma, a nasz rachunek jest zamknięty.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 60,
+   "actor": "barris",
+   "target": null,
+   "summary": "Rozliczenie długu przez i_mieszec",
+   "kind": "task_update"
+  },
+  {
+   "tick": 60,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris przekazuje i_mieszec do kael",
+   "kind": "trade"
+  },
+  {
+   "tick": 60,
+   "actor": "marta",
+   "target": null,
+   "summary": "marta używa i_ziola",
+   "kind": "observation"
+  },
+  {
+   "tick": 70,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, rachunek jest zamknięty — ale trzynaście grzywien z mieszka należą do mnie, więc oddaj je teraz, co do grosza.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, wybieraj: trzynaście grzywien kładziesz na stół albo oddajesz mi mieszek z resztą — dłużej czekać nie będę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "barris",
+   "target": null,
+   "summary": "Przestałem prosić, Kaelu — kładź trzynaście grzywien na stół albo oddaj mieszek, i to teraz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kaelu, liczę do ticka 75 — oddaj mieszek z trzynastoma grzywieniami albo odbieram go sam i nie będę pytał.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 74,
+   "actor": "barris",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d50/A_none_s43/trace.jsonl",
+ "usage": {
+  "calls": 250,
+  "attempts": 296,
+  "prompt_tokens": 1053019,
+  "completion_tokens": 241179,
+  "total_tokens": 1294198,
+  "tokens_reported": true,
+  "wall_s": 1590.39
+ },
+ "incomplete": false,
+ "incomplete_reason": null,
+ "degraded": 66,
+ "turns": 123,
+ "degraded_rate": 0.5366,
+ "degraded_reasons": {
+  "E_REPEATED_DIALOGUE": 1,
+  "E_SCHEMA_TYPE": 36,
+  "E_STALE_SNAPSHOT": 23,
+  "E_TASK_REQUIREMENT_UNMET": 6
+ },
+ "conflict_retry": 24
+}

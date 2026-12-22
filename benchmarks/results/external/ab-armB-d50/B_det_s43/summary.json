@@ -1,0 +1,1686 @@
+{
+ "arm": "B_det_s43",
+ "commit": "7dfd6a2605691d3b93d03e5f58e8a26567d85e42",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_det_s43 --ticks 80 --seed 43 --capture-rejections --out benchmarks/results/external/ab-armB-d50/B_det_s43 --database neo4j --planner",
+ "timestamp": "2026-12-22T02:03:50.634350+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 43,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "database": "neo4j",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "planner": true,
+ "wall_s": 2318.26,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 132,
+  "turn_count": 132,
+  "degraded": 63,
+  "degraded_rate": 0.4773,
+  "conflict_retry": 5,
+  "attempts": 286,
+  "repairs": 88,
+  "repair_rate": 0.6667,
+  "repair_rate_all_turns": 0.6667,
+  "multi_attempt_turns": 88,
+  "multi_attempt_rate": 0.6667,
+  "multi_attempt_rate_all_turns": 0.6667,
+  "unclassified_multi_attempt_turns": 1,
+  "schema_repairs": 74,
+  "schema_repair_rate": 0.5606,
+  "schema_repair_rate_all_turns": 0.5606,
+  "turns_without_transport": 132,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {
+   "RetryableError: empty response": 2
+  },
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 36,
+  "hoisted_key_histogram": {
+   "dialogue": 22,
+   "rationale": 14
+  },
+  "repetitions_blocked": 1,
+  "E_EMPTY_RESPONSE": 6,
+  "truncated": 32,
+  "repair_outcomes": {
+   "E_REPEATED_DIALOGUE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 0,
+    "degraded": 0
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 12,
+    "recovered_on_attempt_2": 6,
+    "degraded": 60
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 5
+   },
+   "E_TASK_REQUIREMENT_UNMET": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 6
+   },
+   "E_TRUNCATED": {
+    "recovered": 16,
+    "recovered_on_attempt_2": 13,
+    "degraded": 16
+   }
+  },
+  "finish_reason": {
+   "length": 3,
+   "stop": 129
+  },
+  "errors": {
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 171,
+   "E_STALE_SNAPSHOT": 8,
+   "E_TASK_REQUIREMENT_UNMET": 6,
+   "E_TRUNCATED": 35
+  },
+  "error_details": {
+   "Value error, dialogue requires action SPEAK_TO": 171,
+   "guard=delivery_guard node=t_seed_herbs expected=none actual=unknown": 6,
+   "guard=node_cas node=i_ziola expected=4 actual=4": 8,
+   "provider stopped at max_tokens": 35,
+   "repeated dialogue within 18 ticks: Barris, skoro trzech grzywien nie masz, daj dziś choćby jedną, a resztę rozpiszę": 1
+  },
+  "missing_fields": {},
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 51,
+   "E_STALE_SNAPSHOT": 3,
+   "E_TASK_REQUIREMENT_UNMET": 6,
+   "E_TRUNCATED": 3
+  },
+  "turn_errors": {
+   "E_EMPTY_RESPONSE": 6,
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 171,
+   "E_STALE_SNAPSHOT": 3,
+   "E_TASK_REQUIREMENT_UNMET": 6,
+   "E_TRUNCATED": 3
+  },
+  "stale_snapshot": 3,
+  "actions": {
+   "BEGIN_TASK": 6,
+   "COMPLETE_TASK": 10,
+   "INTERACT_WITH": 6,
+   "MOVE_TO": 4,
+   "SPEAK_TO": 51,
+   "WAIT": 55
+  },
+  "completed_tasks": 10,
+  "claims_completed_tasks": 10,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 7,
+    "gdzie": 1,
+    "ile": 6,
+    "podaj": 2,
+    "powiedz": 8
+   },
+   "questions": 24,
+   "answered_5": 8,
+   "answered_15": 9,
+   "answered_5_ratio": 0.3333,
+   "answered_5_wilson_95": [
+    0.1797,
+    0.5329
+   ],
+   "answered_15_ratio": 0.375,
+   "answered_15_wilson_95": [
+    0.2116,
+    0.5729
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 24,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, mam do ciebie sprawę — znajdziesz chwilę?"
+    },
+    {
+     "tick": 25,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, jesteś zajęta? Chcę chwilę pogadać o mojej robocie i o Kaelu."
+    },
+    {
+     "tick": 26,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "powiedz",
+     "dialogue": "Marta, dość już zwlekania — powiedz mi wprost, co myślisz o Kaelu i moim długu."
+    },
+    {
+     "tick": 27,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, odpowiedz mi krótko i szczerze: czy Kael chce, żebym spłacił dług, czy tylko mnie upokorzył?"
+    },
+    {
+     "tick": 28,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, powiedz mi konkretnie: ile Kael żąda i czy zgodzi się na spłatę w ratach?"
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 24,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, mam do ciebie sprawę — znajdziesz chwilę?"
+    },
+    {
+     "tick": 25,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, jesteś zajęta? Chcę chwilę pogadać o mojej robocie i o Kaelu."
+    },
+    {
+     "tick": 26,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "powiedz",
+     "dialogue": "Marta, dość już zwlekania — powiedz mi wprost, co myślisz o Kaelu i moim długu."
+    },
+    {
+     "tick": 27,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, odpowiedz mi krótko i szczerze: czy Kael chce, żebym spłacił dług, czy tylko mnie upokorzył?"
+    },
+    {
+     "tick": 28,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "?",
+     "dialogue": "Marta, powiedz mi konkretnie: ile Kael żąda i czy zgodzi się na spłatę w ratach?"
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 8,
+     "n": 24,
+     "ratio": 0.3333,
+     "wilson_95": [
+      0.1797,
+      0.5329
+     ]
+    },
+    "15": {
+     "count": 9,
+     "n": 24,
+     "ratio": 0.375,
+     "wilson_95": [
+      0.2116,
+      0.5729
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 10,
+   "claims_n": 132,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 1,
+   "verified_effect_changes": 0,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 13,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 27,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 30,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 31,
+      "agent": "barris",
+      "task": "daily:2:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 35,
+      "agent": "barris",
+      "task": "daily:2:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 48,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 78,
+      "agent": "marta",
+      "task": "daily:4:marta:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 14,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 77,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "close",
+     "from": "in_progress",
+     "to": "failed",
+     "outcome": "PARTIAL"
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "failed",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "barris",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 30,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 35,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 48,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 60,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 74,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 76,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 77,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 79,
+     "agent": "marta",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 2850,
+  "events_dropped": 356,
+  "context_tokens_mean": 1131.8,
+  "context_tokens_max": 1200,
+  "truncated_turns": 104,
+  "ttft_p50_ms": 3124,
+  "ttft_p95_ms": 7851,
+  "tick_duration_ms_mean": 27495.0,
+  "tick_duration_ms_max": 109126,
+  "degeneracy": {
+   "utterances": 51,
+   "distinct_utterances": 51,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.1765,
+   "six_gram_reuse": {
+    "positions": 593,
+    "reused_positions": 21,
+    "reused_ratio": 0.0354,
+    "max_document_frequency": 3,
+    "top": "za 7 ticków trzecia za 14"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 51,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.07
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 51,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.07
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.9813,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 9,
+     "n": 51,
+     "ratio": 0.1765,
+     "wilson_95": [
+      0.0957,
+      0.3025
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 21,
+     "n": 593,
+     "ratio": 0.0354,
+     "wilson_95": [
+      0.0233,
+      0.0535
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 51,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.07
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 51,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.07
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 51,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.07
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 9,
+     "distinct_utterances": 9,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3333,
+     "six_gram_reuse": {
+      "positions": 85,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "3 grzywny a resztę dołożę z"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9838,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 9,
+       "ratio": 0.3333,
+       "wilson_95": [
+        0.1206,
+        0.6458
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 85,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0432
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 33,
+     "distinct_utterances": 33,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1212,
+     "six_gram_reuse": {
+      "positions": 384,
+      "reused_positions": 12,
+      "reused_ratio": 0.0312,
+      "max_document_frequency": 2,
+      "top": "a marta zapisze to jako pierwszą"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 33,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1043
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 33,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1043
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9826,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 4,
+       "n": 33,
+       "ratio": 0.1212,
+       "wilson_95": [
+        0.0482,
+        0.2733
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 12,
+       "n": 384,
+       "ratio": 0.0312,
+       "wilson_95": [
+        0.018,
+        0.0538
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 33,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 33,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 33,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1043
+       ]
+      }
+     }
+    },
+    "marta": {
+     "utterances": 9,
+     "distinct_utterances": 9,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5556,
+     "six_gram_reuse": {
+      "positions": 124,
+      "reused_positions": 2,
+      "reused_ratio": 0.0161,
+      "max_document_frequency": 2,
+      "top": "za 7 ticków trzecia za 14"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9741,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 9,
+       "ratio": 0.5556,
+       "wilson_95": [
+        0.2666,
+        0.8112
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 2,
+       "n": 124,
+       "ratio": 0.0161,
+       "wilson_95": [
+        0.0044,
+        0.0569
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 3,
+     "distinct_utterances": 3,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 32,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "3 grzywny a resztę dołożę z"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 1.0,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 3,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.4385,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 32,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1072
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     }
+    },
+    "barris->marta": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.1667,
+     "six_gram_reuse": {
+      "positions": 53,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a ja powiem ile mogę płacić"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9757,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 6,
+       "ratio": 0.1667,
+       "wilson_95": [
+        0.0301,
+        0.5635
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 53,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0676
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 24,
+     "distinct_utterances": 24,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.0833,
+     "six_gram_reuse": {
+      "positions": 299,
+      "reused_positions": 12,
+      "reused_ratio": 0.0401,
+      "max_document_frequency": 2,
+      "top": "a marta zapisze to jako pierwszą"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9853,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 24,
+       "ratio": 0.0833,
+       "wilson_95": [
+        0.0232,
+        0.2585
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 12,
+       "n": 299,
+       "ratio": 0.0401,
+       "wilson_95": [
+        0.0231,
+        0.0688
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 24,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.138
+       ]
+      }
+     }
+    },
+    "kael->marta": {
+     "utterances": 9,
+     "distinct_utterances": 9,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3333,
+     "six_gram_reuse": {
+      "positions": 85,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a ja przestaję barrisa nagabywać na"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9752,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 9,
+       "ratio": 0.3333,
+       "wilson_95": [
+        0.1206,
+        0.6458
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 85,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0432
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      }
+     }
+    },
+    "marta->barris": {
+     "utterances": 1,
+     "distinct_utterances": 1,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 16,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a resztę w dwóch ratach po"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9524,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 1,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.2065,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      }
+     }
+    },
+    "marta->kael": {
+     "utterances": 8,
+     "distinct_utterances": 8,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5,
+     "six_gram_reuse": {
+      "positions": 108,
+      "reused_positions": 2,
+      "reused_ratio": 0.0185,
+      "max_document_frequency": 2,
+      "top": "za 7 ticków trzecia za 14"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9769,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 4,
+       "n": 8,
+       "ratio": 0.5,
+       "wilson_95": [
+        0.2152,
+        0.7848
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 2,
+       "n": 108,
+       "ratio": 0.0185,
+       "wilson_95": [
+        0.0051,
+        0.065
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 41,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0857
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 46,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0771
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 29,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.117
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 32,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1072
+       ]
+      }
+     },
+     "marta": {
+      "5": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0177,
+     0.0541
+    ],
+    "distinct_opener_ratio": [
+     0.098,
+     0.1765
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "evaluation": {
+   "turns": 132,
+   "verified_task_closures": 0,
+   "claims_completed_tasks": 10,
+   "task_claim_precision": 0.0,
+   "non_wait_turns": 77,
+   "non_wait_rate": 0.5833,
+   "move_commits": 4,
+   "arrival_errors": 0,
+   "agents_in_transit_at_horizon": 0,
+   "in_transit_agents": [],
+   "speak_commits": 51,
+   "effect_changes": 0,
+   "stimulus_followups": 51,
+   "thread_count": 9,
+   "longest_thread_ticks": 14,
+   "threads_with_both_speakers": 4,
+   "dialogue_degeneracy": {
+    "six_gram_reuse": {
+     "positions": 593,
+     "reused_positions": 21,
+     "reused_ratio": 0.0354,
+     "max_document_frequency": 3,
+     "top": "za 7 ticków trzecia za 14"
+    },
+    "distinct_opener_ratio": 0.1765,
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 0,
+     "leakage_ratio": 0.0,
+     "matched": {},
+     "prompt_mandated_time": {
+      "count": 0,
+      "n": 51,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.07
+      ],
+      "matches": 0,
+      "matched": {}
+     },
+     "engine_keys": {
+      "count": 0,
+      "n": 51,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.07
+      ],
+      "matches": 0,
+      "matched": {}
+     }
+    }
+   }
+  }
+ },
+ "evaluation": {
+  "turns": 132,
+  "verified_task_closures": 0,
+  "claims_completed_tasks": 10,
+  "task_claim_precision": 0.0,
+  "non_wait_turns": 77,
+  "non_wait_rate": 0.5833,
+  "move_commits": 4,
+  "arrival_errors": 0,
+  "agents_in_transit_at_horizon": 0,
+  "in_transit_agents": [],
+  "speak_commits": 51,
+  "effect_changes": 0,
+  "stimulus_followups": 51,
+  "thread_count": 9,
+  "longest_thread_ticks": 14,
+  "threads_with_both_speakers": 4,
+  "dialogue_degeneracy": {
+   "six_gram_reuse": {
+    "positions": 593,
+    "reused_positions": 21,
+    "reused_ratio": 0.0354,
+    "max_document_frequency": 3,
+    "top": "za 7 ticków trzecia za 14"
+   },
+   "distinct_opener_ratio": 0.1765,
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 51,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.07
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 51,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.07
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   }
+  }
+ },
+ "degradation": {
+  "arm": "B_det_s43",
+  "group": "B_det",
+  "seed": 43,
+  "turns": 132,
+  "degraded": 63,
+  "degraded_rate": 0.4773,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 51,
+   "E_STALE_SNAPSHOT": 3,
+   "E_TASK_REQUIREMENT_UNMET": 6,
+   "E_TRUNCATED": 3
+  },
+  "reducible_degraded": 63,
+  "reducible_rate": 0.4773,
+  "reducible_reasons": {
+   "E_SCHEMA_TYPE": 51,
+   "E_STALE_SNAPSHOT": 3,
+   "E_TASK_REQUIREMENT_UNMET": 6,
+   "E_TRUNCATED": 3
+  },
+  "transport_degraded": 0,
+  "transport_reasons": {},
+  "transport_failures": 0,
+  "transport_causes": {
+   "RetryableError: empty response": 2
+  }
+ },
+ "dialogue": [
+  {
+   "tick": 68,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, dość tych samych słów — wyjmij, ile masz teraz przy sobie, choćby dwie grzywny, a Marta zapisze to jako pierwszą ratę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 69,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, osiem próśb już padło i żadnej grzywny nie widzę — daj mi teraz choć jedną, a Marta zapisze to jako pierwszą ratę i sprawę zamkniemy polubownie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, więcej nie poproszę — powiedz wprost 'dziś nie płacę' albo połóż pierwszą ratę, a Marta to zapisze.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "kael",
+   "target": null,
+   "summary": "Marta, dość tego cyrku — weź kartkę i spiszmy raty, a ja przestaję Barrisa nagabywać na rynku.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "kael",
+   "target": null,
+   "summary": "Marta, zapisz proszę kwotę długu i pierwszy termin, a Barris niech potwierdzi.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "marta",
+   "target": null,
+   "summary": "Zapiszę raty, Kael, ale najpierw podaj wprost kwotę długu, a Barris niech powie, ile kładzie dziś.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "marta",
+   "target": null,
+   "summary": "Barris, zapisuję: dług dziewięć grzywien — dziś kładziesz trzy, a resztę w dwóch ratach po trzy; potwierdź wprost, że tak się zgadzasz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "Kwota długu Barrisa wobec mnie to dziewięć grzywien: dziś kładzie trzy, a resztę spłaca w dwóch ratach po trzy — zapisz to, Marto, i niech Barris potwierdzi.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, kwota dziewięć grzywien i trzy raty po trzy są zapisane u Marty — powiedz 'tak' i połóż dziś trzy grzywny albo zamykam ugodę jako niespłaconą.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 75,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, to moje ostatnie słowo w tej sprawie: albo kładziesz teraz trzy grzywny przy Marcie, albo ona zapisuje, że odmawiasz.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 76,
+   "actor": "kael",
+   "target": null,
+   "summary": "Marto, zapisz wprost: Barris odmawia dziś zapłaty pierwszej raty, więc ugoda jest niespłacona.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 77,
+   "actor": "kael",
+   "target": null,
+   "summary": "task PARTIAL",
+   "kind": "task_update"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d50/B_det_s43/trace.jsonl",
+ "usage": {
+  "calls": 296,
+  "attempts": 356,
+  "prompt_tokens": 1309483,
+  "completion_tokens": 316509,
+  "total_tokens": 1625992,
+  "tokens_reported": true,
+  "wall_s": 2318.26
+ },
+ "incomplete": false,
+ "incomplete_reason": null,
+ "degraded": 63,
+ "turns": 132,
+ "degraded_rate": 0.4773,
+ "degraded_reasons": {
+  "E_SCHEMA_TYPE": 51,
+  "E_STALE_SNAPSHOT": 3,
+  "E_TASK_REQUIREMENT_UNMET": 6,
+  "E_TRUNCATED": 3
+ },
+ "conflict_retry": 5
+}
