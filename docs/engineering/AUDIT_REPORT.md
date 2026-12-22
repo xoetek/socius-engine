@@ -1,21 +1,20 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D70
-Commit: 2e7966e96fc0321e74a7d99b71a2f49da90a53d1
+Gate: D50
+Commit: 686a1101e0793decce42ce1ffa73f479c22677e7
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: neutral — cleanup-D70 (no re-stamp)
 
-> Round 100 — independent cleanup audit of **cleanup-D70** (post-merge cleanup of D70,
-> provider-run efficiency) on `chore/d70`. Contract read from `main`
-> (`docs/engineering/TASKS.md`: `Gate: D70`, `Worktree: .worktrees/chore-d70`,
-> `Branch: chore/d70`, `Lifecycle: cleanup`), resolved with
-> `automation/workflow/gate-root.sh --status`. All evidence was read and all commands were run in
-> the recorded worktree, never from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this
-> file was written and committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
-> `automation/**`, `tools/**`, `Makefile`, DOCX, `docs/thesis/**`, `README.md`, `TASKS.md`,
-> `BACKLOG.md`, `TECH_DEBT.md` or `CLEANUP_ANSWERS.md` was edited; nothing was merged or pushed.
+> Round 101 — independent audit of **D50** (living-simulation evaluation + dialogue quality;
+> autonomy roadmap #7) on `feature/d50-living-sim-evaluation`. Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D50`, `Worktree:
+> .worktrees/d50-living-sim-evaluation`, `Branch: feature/d50-living-sim-evaluation`,
+> `Lifecycle: feature`), resolved with `automation/workflow/gate-root.sh --status`. All evidence
+> was read and all commands run in the recorded worktree, never from `main`'s older
+> `AUDIT_REPORT.md`. Read-only audit: only this report was written and committed; no source,
+> tests, benchmarks, world, automation, tools, Makefile, DOCX, README, TASKS, BACKLOG, TECH_DEBT
+> or AUDIT_ANSWERS was edited; nothing was merged or pushed.
 
 ---
 
@@ -23,74 +22,205 @@ Benchmark: neutral — cleanup-D70 (no re-stamp)
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d70` (matches `TASKS.md`) |
-| Branch | `chore/d70` (matches `TASKS.md`) |
-| Audited commit (branch HEAD before this report) | `2e7966e96fc0321e74a7d99b71a2f49da90a53d1` (`chore(D70): record cleanup commit SHA in CLEANUP_ANSWERS`) |
-| Cleanup content commit | `6fb353c55d8eea91ff13e561f14ddd79276535f7` (`chore(D70): cleanup review — mark TD-009 done, refresh D70 line refs, record TD-064/TD-065 candidates`) |
-| Current `main` | `e4ba654ac4aa00499e76feed5d1abd2755b798c5` (`gate: D70 merge record (450f920, Round 99 PASS); open cleanup-D70 (chore/d70)`; contains D70 merge `450f920`) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d50-living-sim-evaluation` (matches `TASKS.md`) |
+| Branch | `feature/d50-living-sim-evaluation` (matches `TASKS.md`) |
+| Audited commit (HEAD before this report) | `686a1101e0793decce42ce1ffa73f479c22677e7` (`D50-T5: 12-arm evidence, manifests, mock re-stamp and D50-R1 answers`) |
+| Implementation commit | `7dfd6a2605691d3b93d03e5f58e8a26567d85e42` (`D50-T1..T4: evaluation metric block, four-arm matrix wiring, D22/D21-a dialogue policy, degradation report`) |
+| Contract base / V3 pre-run commit | `37641322699983e2dc0710d4076210b91f41c644` (`main` at gate open; ancestor of HEAD) |
+| Current `main` | `624ca0b` (`gate: default VS Code worktree -> d50-living-sim-evaluation`; ancestor of HEAD) |
 | Worktree state | clean (`git status --porcelain` empty) before and after all audit commands |
-| Contract header | `Gate: D70`, `Lifecycle: cleanup`, `Worktree: .worktrees/chore-d70`, `Branch: chore/d70` |
-| Waiver | none recorded in `TASKS.md` for cleanup-D70 |
-| Benchmark | neutral — cleanup-D70 (no re-stamp; docs-only diff, both bench rows `INFO ... only docs/artefacts changed since`) |
+| `TASKS.md` header | `Gate: D50`, `Lifecycle: feature`, `Worktree: .worktrees/d50-living-sim-evaluation`, `Branch: feature/d50-living-sim-evaluation` |
+| Waiver | none recorded in `TASKS.md` for D50 |
 
 ```text
 $ automation/workflow/gate-root.sh --status
-Gate: D70
-Lifecycle: cleanup
-Branch: chore/d70
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d70
-HEAD: 2e7966e
+Gate: D50
+Lifecycle: feature
+Branch: feature/d50-living-sim-evaluation
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d50-living-sim-evaluation
+HEAD: 686a110
 Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d70 (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d50-living-sim-evaluation (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
 
-$ git -C .worktrees/chore-d70 merge-base --is-ancestor main HEAD
+$ git merge-base --is-ancestor main HEAD && echo rc=0
 rc=0
-
-$ git -C .worktrees/chore-d70 diff --name-status main...HEAD
-M	docs/engineering/CLEANUP_ANSWERS.md
-M	docs/engineering/TECH_DEBT.md
-
-$ git -C .worktrees/chore-d70 diff --name-only main...HEAD -- . ':!docs'
-(empty)
+$ git diff --stat main...HEAD
+32 files changed, 23389 insertions(+), 680 deletions(-)
 ```
+
+Changed files vs `main`: `benchmarks/harness/{metrics,ab_external}.py`,
+`src/socius_engine/orchestrator/turn.py`, D50 unit tests + existing repeat-policy test updates,
+`benchmarks/results/**` (mock re-stamp CSVs/JSON, 12 arm summaries, base summary, matrix
+spec/summary, manifest pair/eligibility), and `docs/engineering/AUDIT_ANSWERS.md`. No edit to
+`tick_engine.py` (it already accepted `enable_planner`), `world/**`, `docs/thesis/**`, DOCX,
+`README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md`, `Makefile`,
+`automation/**`, `tools/**`, or migrations.
 
 ---
 
-## 2. Cleanup scope vs. the approved TD register
+## 2. Task-by-task verification
 
-### 2.1 Map of every changed file/claim to an approved TD item
+### D50-T1 / A1 — evaluation metric block (PASS)
 
-| Change | Where | Maps to approved TD item | Verdict |
-|---|---|---|---|
-| Mark **TD-009** `done` (TraceWriter now closed in `finally` beside driver/models) | `docs/engineering/TECH_DEBT.md` | Verified pre-D70 (`450f920^1`) closed `trace.close()` only on the happy path before `finally:`; merged D70 (`450f920`) initialises `trace: TraceWriter \| None = None` before the `try` (`benchmarks/harness/ab_external.py:508`) and closes it in `finally` (`:596-597`); exercised by `tests/unit/test_ab_external.py:966::test_matrix_retry_recovers_from_real_run_mid_run_429`; no source edit | PASS |
-| Add **TD-064** (`DEFAULT_CONTEXT_BUDGET = 1200` duplicates production `S1_BUDGET`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified `tools/prompt_manifest.py:60` `DEFAULT_CONTEXT_BUDGET = 1200`, used at `:449,591`; production `S1_BUDGET = 1200` at `src/socius_engine/orchestrator/context_builder.py:23`, used at `:93-98`; no source edit (test ref note in §4) | PASS |
-| Add **TD-065** (`_UsageMeter` explicit pass-through `probe`/`warmup`/`resolve_model_id`/`close`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified class at `benchmarks/harness/ab_external.py:206`, `__getattr__` forwarding `:231-232`, pass-throughs `:249-265`, `probe` reached via the wrapped client capability probe (`src/socius_engine/inference/client.py:250`), while `warmup`/`resolve_model_id`/`close` are only exercised by `tests/unit/test_ab_external.py:1600-1608`; `_run` calls probe/resolve/close on the unwrapped client (`:462,464,469-470,601,603`); no source edit | PASS |
-| Refresh D70-shifted line refs for **TD-003** (`ab_external.py:1414` `_assemble`, constants `:104-105`), **TD-004** (`_restamp_trace`), **TD-007** (`ab_external.py:50` `from metrics import`), **TD-011** (`turn.py:632-655,1075-1102`), **TD-035** (`turn.py:570`, `:567-577`), **TD-040** (`writer.py:340-368`), **TD-047** (`writer.py:663`, tuple `:641-672`, `travel_ticks` `:667`, `path` `:668`, `arrival_tick` `:669`, `arrive_event_key` `:670`, `from_key` `:671`), **TD-052** (`writer.py:398-424`), **TD-061** (`writer.py:668-671`, `_arrive_params` `:557`), **TD-062** (`writer.py:634`, `:627-638`) | `docs/engineering/TECH_DEBT.md` | Existing TD rows, line-reference refresh only; every cited line re-checked in the worktree with `nl -ba`/`rg`: `writer.py:340-368` (`_change_relation_params`), `:398-424` (`_ambient_beat_params`), `:627-638` (`_params`, `"source"` default `:634`), `:641-672` (optional bindings tuple, `task_id` `:663`), `:557` (`_arrive_params`); `turn.py:567-577` (`obs:` key `:570`), `:632-655` (`_repeated_dialogue`), `:1075-1102` (call/record block); `ab_external.py:50,104-105,1414`. Statuses/decisions otherwise unchanged | PASS |
-| Append cleanup-D70 deterministic review record | `docs/engineering/TECH_DEBT.md` (tail) | Register narrative for this cleanup; no code claim | PASS |
-| Replace the stale cleanup-D49 handoff with the cleanup-D70 review, decisions table, READY evidence, remaining candidates and handoff | `docs/engineering/CLEANUP_ANSWERS.md` (whole file) | Cleanup evidence file for this gate; re-checked its reported commands/outputs below | PASS |
+- Implementation: `benchmarks/harness/metrics.py:1524` `evaluation_from_reports` (pure,
+  additive, docstring definitions `:1531-1605`), helpers `_transit_at_horizon` `:1360`,
+  `_stimulus_followups` `:1438`, `_social_threads` `:1477`, `scenario_movement` `:882`,
+  `metrics_from_reports` wiring `:1917,1958-2066`; `benchmarks/harness/ab_external.py:461`
+  summary `evaluation` key and `:145-155` movement descriptor attached next to (not inside)
+  `scenario_effects`.
+- Definitions match the contract: task closures/claims/precision from the outcome block;
+  non-WAIT non-ROUTINE turns/rate; `MOVE_TO` commits, max cumulative `arrival_errors`, transit
+  replay from committed commands via `RouteEdge`/`find_route`; `SPEAK_TO` commits;
+  `verified_effect_changes` (gold transfers, item placement/claim, task closures) plus
+  next-tick named-target wake (`stimulus_followups`); unordered-pair speech runs with gap ≤ 5
+  inclusive spans; existing `degeneracy` fields copied unchanged. Without a movement/effects
+  descriptor the corresponding fields are `None` (never invented zeros).
+- Tests (`tests/unit/test_d50_evaluation.py`): `test_evaluation_task_precision_and_non_wait_counts`
+  asserts `turns == 3`, `verified_task_closures == 2`, precision `1.0`/`2.0`, non-wait rate
+  `0.6667`, and `None` without effects; `test_evaluation_movement_replay_transit_and_cumulative_arrival_errors`
+  asserts move commits 3, max-not-sum arrival errors 2, in-transit `["barris"]`, `None` without
+  movement; `test_evaluation_speech_and_stimulus_followups` asserts 4 speaks and 1 named-target
+  wake (self/ROUTINE excluded); `test_evaluation_social_threads_gap_rule_and_two_way_counts`
+  asserts 5 threads, longest 6, 2 two-way; `test_evaluation_reuses_outcome_degeneracy_and_keeps_metrics_keys`
+  asserts equality with existing `outcome`/`degeneracy` and all legacy keys retained;
+  `test_scenario_movement_reads_fixture_without_touching_scenario_effects` pins fixture movement
+  and that `scenario_effects` stays movement-free. These fail if the block/helpers are removed or
+  change counts.
 
-TD-id set delta between `main` and the branch: only **TD-064** and **TD-065** added; no TD removed or
-renamed; the only status change is TD-009 `candidate` → `done`. Changed rows are exactly TD-003,
-TD-004, TD-007, TD-009, TD-011, TD-035, TD-040, TD-047, TD-052, TD-061, TD-062 (all mapped) plus the
-two new candidates. No cleanup deletion, refactor or behavioural change was applied; no approval
-question was needed (`node automation/workflow/approvals.mjs pending --gate cleanup-D70 --json` → `[]`).
+### D50-T2 / A2 — four-arm matrix wiring + 12-arm budget (PASS)
 
-### 2.2 Behaviour/API/schema/dependency/generated-artefact check
+- Implementation: `benchmarks/harness/ab_external.py:688` `_MATRIX_SPEC_KEYS` includes
+  `planner`; `:785` validates bool; `:841` merges over CLI defaults; `:2323` adds
+  `--planner/--no-planner` (default on); `:585` passes `enable_planner=bool(...)` into
+  `TickEngine`; `:454` records `planner`/`evaluation`/`degradation` in summaries; `:1098`
+  `matrix_evaluation_aggregate` (deterministic rows/per-arm median/min-max/pooled counts);
+  `:1215` `run_matrix` and `:1300` `assemble_matrix` write sorted, deterministic
+  `matrix-summary.json`; `:1398` `_matrix_block` forwards `planner` and new aggregates; missing
+  or unreadable summaries are recorded `failed`/`incomplete` with a reason.
+- Tests (`tests/unit/test_d50_evaluation.py`):
+  `test_matrix_spec_validates_planner_bool_and_propagates_namespace`,
+  `test_run_matrix_evaluation_and_degradation_aggregate_deterministic` (serial vs parallel
+  equality except `workers`; medians/min-max/pooled counts),
+  `test_assemble_matrix_records_missing_and_completed_deterministically` (missing = failed with
+  reason), `test_assemble_matrix_matches_run_matrix_bytes_for_identical_summaries` (byte
+  equality), `test_assemble_includes_matrix_evaluation_and_degradation_blocks`,
+  `test_summary_result_planner_evaluation_and_degradation_keys`;
+  `tests/unit/test_ab_external.py::test_matrix_retry_recovers_from_real_run_mid_run_429` now
+  pins `enable_planner == [False, False]`.
+- Recorded artefacts: `matrix-spec.json` is 4 arms × seeds 42/43/44 × 80 ticks (12 specs);
+  all 12 `summary.json` files verified directly: `commit=7dfd6a2`, `dirty=False`,
+  `reset_verified=True`, `ticks_completed=80`, `incomplete=False`, resolved model
+  `DeepSeek-V4.1-Flash`, planner/S2 flags exactly per arm (`A_none` F/F, `B_det` T/F,
+  `C_narr` F/T, `D_both` T/T), all 17 evaluation keys and degradation block present.
+  `matrix-summary.json` has `completed: 12, failed: 0`, all four logical arms with
+  `seeds: [42,43,44]`. Recomputing both aggregates directly from the 12 committed summaries
+  with `degradation_from_summaries` and `matrix_evaluation_aggregate` reproduced the committed
+  `degradation` and `evaluation` blocks exactly (`deg_equal True`, `eval_equal True`).
 
-- Diff `main...HEAD` is limited to `docs/engineering/TECH_DEBT.md` and
-  `docs/engineering/CLEANUP_ANSWERS.md`; `git diff --name-only main...HEAD -- . ':!docs'` is empty.
-  No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`,
-  Cypher, schema, public API, dependency (`pyproject.toml`/`uv.lock`), generated artefact,
-  `docs/thesis/**`, DOCX or `README.md` changed. The Python/test/benchmark tree is byte-identical to
-  `main`.
-- Benchmark-neutral: `make audit` reports both bench rows as
-  `INFO ... stamped 4e9d3e9133ac12932b5c187eec3c4090687190af; only docs/artefacts changed since`; no
-  waiver or re-stamp is needed.
-- Scope stayed inside the cleanup gate: no parked D50–D52/D53–D60/D61–D70 work implemented;
-  `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md` and `README.md` were not edited by the cleaner
-  (`check-role-scope.sh cleaner` → `OK (cleaner, base=main)`).
+### D50-T3 / A3 + A4 — D22 prompt clause + D21-a repeat gate (PASS, negative result reported)
+
+- Implementation: `src/socius_engine/orchestrator/turn.py:197` appends the single Polish clause
+  capping `dialogue` to one short sentence and forbidding restatement of one's own earlier line
+  to `SYSTEM_PROMPT`; `SpeakTo` schema/fields/length unchanged (`minLength 1`, `maxLength 1200`).
+  `turn.py:72-73` pins `_REPEAT_WINDOW_TICKS = 18` and `DIALOGUE_SIMILARITY_THRESHOLD = 0.65`;
+  `:636-662` implements the 18-tick window; `:1078-1109` keeps a blocked line as a repairable
+  rejection counted in `repetitions_blocked`, not an immediate degradation.
+- Tests (`tests/unit/test_d50_dialogue.py`):
+  `test_repeat_gate_constants_are_pinned_to_the_d50_policy`,
+  `test_older_937_similarity_pair_is_blocked_inside_the_window` (0.937 at gap 12 blocked),
+  `test_b_d20_barris_t59_t71_pair_is_blocked` (0.746 at gap 12 blocked),
+  `test_b_d20_kael_escalation_t64_t67_t70_is_not_blocked` (all pair ratios < 0.65 pass),
+  `test_blocked_repeat_is_one_repairable_rejection_not_a_degradation` (attempts 2,
+  `repetitions_blocked == 1`, `degraded is False`, admissible line commits),
+  `test_d22_clause_is_in_the_system_prompt_and_schema_is_unchanged`.
+  Existing repeat-gate tests updated to the new policy
+  (`tests/unit/test_d20_repair.py`, `test_prompt_fixes.py`, `test_scripted_inference.py`).
+- Falsifiable prediction verdict checked against the committed V3 base summary and treatment
+  summaries: base `B_d50_base` s42 `six_gram_reuse=0.1138`, `truncated=8`, `events_kept=890`
+  (12.71/turn), TTFT p50/p95 `3146/8171 ms`; treatment `B_det_s42` `0.0`, `truncated=20`,
+  `events_kept=1279` (14.70/turn), `2341/5873 ms`; pooled `B_det` `truncated=81/355` and
+  `six_gram_reuse` max `0.0354`. The failed truncated-turns prediction and the large decision-level
+  `dialogue` schema-rejection increase (base `Value error, dialogue requires action SPEAK_TO`
+  10 attempts → `B_det_s42` 104; seeds 43/44 171/209 in answers) are reported as negative results,
+  not hidden and not iterated mid-gate, as M5 requires. `repetitions_blocked` pooled 17
+  (`A_none 5, B_det 4, C_narr 1, D_both 7`) matches the committed matrix summary.
+
+### D50-T4 / A5 — degradation reporting rule (PASS)
+
+- Implementation: `benchmarks/harness/metrics.py:125-128` records D70 baseline `0.2188`, margin
+  `0.05` and `TRANSPORT_DEGRADED_REASONS = {InferenceClientError, CapabilityError,
+  E_EMPTY_RESPONSE}`; `:1736` `_degradation_entry` splits reducible vs transport reasons;
+  `:1787` `_pool_degradation` sums counts and recomputes rates from sums (never averaged);
+  `:1818` `degradation_from_summaries` reports per-arm×seed and per-arm/pooled rates/reasons,
+  copies transport failures/causes separately, sets `pooled_above_threshold`/`must_name_cause`
+  only when pooled reducible rate > baseline + 5 points, and exposes
+  `threshold_policy: reported, never enforced; no numeric per-run threshold fails a run`;
+  `:1907` `assert_deterministic_zero` asserts 0 degraded for deterministic/scripted runs.
+  Summary/matrix wiring at `ab_external.py:462-464`, `:1280-1291`, `:1378-1389`.
+- Tests: `test_degradation_split_pooling_order_and_baseline_report` asserts exact transport
+  split, sorted pooling, exact `0.2688` not above / `0.2689` above boundary, `must_name_cause`,
+  and no pass/fail field; `test_assert_deterministic_zero` asserts zero pass and non-zero
+  `AssertionError` with reason histogram.
+- Recorded 12-arm report verified against `matrix-summary.json`: pooled `turns=1442`,
+  `degraded=770` (0.5340), `reducible=768` (0.5326), `transport_degraded=2` (`E_EMPTY_RESPONSE`
+  in `D_both_s43/s44`), `transport_failures=0`; pooled delta `0.3138` above baseline,
+  `pooled_above_threshold=true`, `must_name_cause=true`; each logical arm's pooled reducible
+  rate matches the A5 table (`A_none 0.6345`, `B_det 0.5211`, `C_narr 0.5411`, `D_both 0.4464`)
+  and each > baseline+5 points has its dominant cause named in the evidence. Per-arm×seed
+  reason histograms sum exactly to each run's `degraded` count. No per-run threshold is
+  enforced. Mock scripted re-stamp verified: `summary.csv` 30/30 rows `degraded=0`; the 10
+  pre-existing `activation` ablation rows with `degraded=1` are byte-identical to `main` in
+  every non-stamp column (`nonstamp diffs 0` for both CSVs), so this is not a D50 regression.
+
+### D50-T5 / A6–A10 — runs, manifests, mock re-stamp, reading, scope (PASS)
+
+- V1 manifest pair regenerated independently: extracted base `3764132` with `git archive` to
+  `/tmp/audit-d50-base`, ran `tools/prompt_manifest.py manifest --s2 --fixture
+  /tmp/audit-d50-base/world/demo_v1.json` with `PYTHONPATH=/tmp/audit-d50-base/src` → exact
+  match to committed `base.json` (`BASE_MATCH`); current worktree → `NEW_MATCH`; eligibility
+  replay with `--activation-count 0 --measurement-gate` → `ELIG_MATCH` (`verdict:
+  pair_required`, `pair_required: true`, reasons `manifest_hash_changed`, `measurement_gate`,
+  `no_prior_activation`, `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`).
+  Zero activation count is explicitly reported as a negative result.
+- V3 base pre-run: `benchmarks/results/external/ab-armB-d50-base/summary.json` verified
+  `commit=3764132`, `arm=B_d50_base`, `seed=42`, `dirty=false`, `reset_verified=true`,
+  `ticks=80/80`, `s2.enabled=false` (planner on by base default = `B_det` config),
+  `model_resolved.name=DeepSeek-V4.1-Flash`, `turns=70`, `degraded=19` (0.2714, reasons
+  `E_SCHEMA_TYPE 2`, `E_STALE_SNAPSHOT 2`, `E_TASK_REQUIREMENT_UNMET 15`), `incomplete=false`,
+  and the recorded V3 command in the summary.
+- All 12 arm summaries verified as above; `matrix-summary.json` recomputed equal; A7
+  per-arm medians/min–max and pooled evaluation counts verified from the committed aggregate
+  (`non_wait_turns=866/0.6006`, `move_commits=35`, `arrival_errors=0`,
+  `agents_in_transit_at_horizon=0`, `speak_commits=446`, `effect_changes=6`,
+  `stimulus_followups=438`, `thread_count=80`, `threads_with_both_speakers=45`,
+  `verified_task_closures=2`, `claims_completed_tasks=122`, precision `0.0164`).
+- A8 honest reading covers the D22 negative result (truncated rose, schema rejections/degraded
+  above baseline), near-zero task closure precision, live-but-sparse movement, high speech
+  follow-through, and no clear arm winner on a single-provider 3-seed sample; it does not
+  claim more than the numbers show.
+- Mock re-stamp: both CSVs stamped `7dfd6a2605691d3b93d03e5f58e8a26567d85e42`, `dirty=False`,
+  `0` behavioural diffs vs `main` excluding stamp columns; `make audit` reports both bench rows
+  `INFO bench stamped 7dfd6a2...; only docs/artefacts changed since`.
+- A10 scope boundary: every changed path is inside `TASKS.md` `ImplementerWrite`
+  (`benchmarks/harness`, `benchmarks/results`, `src/socius_engine/orchestrator/turn.py`,
+  `tests/`, `docs/engineering/AUDIT_ANSWERS.md`); no forbidden path changed; no D51/D52/D53+
+  feature, no digest-contract or dispatch change, no schema/field change, no world/fixture edit.
+  `bash automation/workflow/check-role-scope.sh implementer main` → `OK (implementer, base=main)`.
+
+```text
+$ git diff --name-only main...HEAD | reject-allowed-patterns
+ALL_IN_SCOPE
+$ bash automation/workflow/check-role-scope.sh implementer main
+check-role-scope: OK (implementer, base=main)
+$ .venv/bin/python - (verify 12 summaries + aggregates + manifest replay)
+BASE_MATCH
+NEW_MATCH
+ELIG_MATCH
+deg_equal True
+eval_equal True
+```
 
 ---
 
@@ -99,39 +229,46 @@ question was needed (`node automation/workflow/approvals.mjs pending --gate clea
 | Command | Output |
 |---|---|
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
-| `.venv/bin/ruff format --check .` | `221 files already formatted` (`rc=0`) |
-| `MYPY_CACHE_DIR=/tmp/d70-audit-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1055 passed in 3.82s` (`rc=0`) |
-| `make audit` (worktree) | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO ... only docs/artefacts changed since` |
-| `git diff --check main...HEAD` | clean (`rc=0`) |
-| `git status --porcelain` | empty (clean worktree) |
-| `automation/workflow/gate-root.sh --status` | `Gate: D70`, `Lifecycle: cleanup`, `Branch: chore/d70`, `Contains main: yes`, `Clean: yes` |
+| `.venv/bin/ruff format --check .` | `223 files already formatted` (`rc=0`) |
+| `MYPY_CACHE_DIR=/tmp/d50-audit-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1075 passed in 4.10s` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/d70-shim .venv/bin/python -m pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `152 passed in 12.64s` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/d70-shim .venv/bin/python -m pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed in 3.39s` (`rc=0`) |
+| `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO ... stamped 7dfd6a2...; only docs/artefacts changed since` |
+| `automation/workflow/gate-root.sh --status` | `Gate: D50`, `Lifecycle: feature`, `Branch: feature/d50-living-sim-evaluation`, `Contains main: yes`, `Clean: yes` |
 | `git merge-base --is-ancestor main HEAD` | `rc=0` |
-| `node automation/workflow/approvals.mjs pending --gate cleanup-D70 --json` | `[]` (no pending approvals) |
-| `bash automation/workflow/check-role-scope.sh cleaner` | `check-role-scope: OK (cleaner, base=main)` (`rc=0`) |
+| `bash automation/workflow/check-role-scope.sh implementer main` | `check-role-scope: OK (implementer, base=main)` |
+| Output checks against `main` | mock CSV `nonstamp diffs 0` both files; DOCX blob hash identical to `main`; no `docs/thesis/**`/`tools/**` diff |
 
-Environment notes: `make audit` from the `main` root fails in the audit sandbox on the `uv` cache
-(`failed to create directory .venv/.cache/uv: Operation not permitted`), so the worktree audit was
-the verified run; the WARN is the documented TD-010 checkout-mtime limitation (matching the recorded
-cleanup-D49/D48/D47 worktree audits). Integration/concurrency were not re-run because no Python,
-test, Cypher or benchmark file changed: the merged D70 feature audit (Round 99) ran the identical
-source tree green against real Neo4j (`152 passed` integration, `6 passed` concurrency) and CI
-remains the verifier. `vulture`/`deptry`/`pip-audit` are not installed in `.venv`; `ruff`, `mypy`,
-`rg` and source reading were used instead.
+Environment note: integration and concurrency were run sequentially against the standard
+`seeded` fixture via the environment-only `/tmp/d70-shim` pointing at local container
+`socius-d43-neo4j-test` (port 7688), with the container cleared before each suite (the first
+parallel attempt interfered via the shared test DB and was discarded; sequential runs are the
+verified results). No repo file changed for this.
 
 ---
 
 ## 4. Non-blocking observations (no gate action required)
 
-- TD-064 cites `tests/unit/test_prompt_manifest.py:110-116` for the `max_context_tokens == 1200` pin;
-  the assertion is actually at `:106` (lines `:110-116` are the `mode`/fixture assertions and the
-  next test def). The substance of TD-064 (the duplicated `1200` default) is verified and unaffected;
-  can be corrected at the next register refresh.
-- TD-065's location range `ab_external.py:249-269` spans the four pass-through methods (`:249-265`)
-  plus the start of `snapshot` (`:267-269`). Cosmetic range precision only; the four methods and
-  their use are verified.
-- The `1 warn` in the worktree `make audit` output is the documented TD-010 DOCX checkout-mtime
-  artefact (fresh-checkout mtime order), not a repo finding.
+- The 12 provider arms were executed as single-arm commands on exclusive Neo4j containers and
+  assembled deterministically with `--assemble-matrix` because Neo4j Community has one user DB
+  per container (`neo4j__<arm>` does not exist); this is disclosed in `AUDIT_ANSWERS.md` and
+  `matrix-summary.json` records `workers: 1` for assembly. All 12 final summaries are clean
+  (`dirty=false`, `reset_verified=true`, 80/80 ticks), failed partial attempts and replacements
+  are documented, and no arm was silently mapped or re-run twice.
+- `docs/engineering/AUDIT_ANSWERS.md` A10 says `git diff --check` is clean; `git diff --check`
+  is clean for the code/evidence commit and for all non-CSV files, but the changed generated
+  benchmark CSV lines carry the repo's existing CRLF endings (also present in `main`), so a
+  whole-branch `git diff --check` flags those generated lines as trailing whitespace. This is a
+  pre-existing CSV format property, not a source finding.
+- The worktree `make audit` DOCX WARN is the documented fresh-checkout mtime artefact (all
+  tracked files extracted in the same second ordering `tools/pages_to_docx.py` after the DOCX);
+  the DOCX blob is byte-identical to `main` (`5fa6d684...`) and no `docs/thesis/**` or
+  `tools/pages_to_docx.py` file changed. Not a repo finding.
+- D22's negative result (truncated turns rose; decision-level `dialogue` schema rejections
+  dominate `E_SCHEMA_TYPE`, pushing every pooled arm above the D70 baseline + 5 points) is
+  correctly reported rather than iterated mid-gate; the gate requires honest reporting, not
+  improvement.
 
 ---
 
@@ -143,17 +280,14 @@ PASS
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Worktree/branch resolution and cleanliness | PASS | `gate-root.sh --status`: `Gate: D70`, `Lifecycle: cleanup`, branch `chore/d70`, recorded worktree, `Clean: yes`, `Contains main: yes`; `git status --porcelain` empty |
-| Worktree contains current `main` | PASS | `git merge-base --is-ancestor main HEAD` `rc=0`; main `e4ba654`, branch base `e4ba654`, HEAD `2e7966e` |
-| Docs-only diff / no behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change | PASS | `git diff --name-status main...HEAD` = only `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`; non-docs diff empty; bench rows `only docs/artefacts changed since` |
-| Every changed file/symbol maps to an approved TD entry | PASS | §2.1: TD-009 `done` verified against `ab_external.py:508,596-597` and `test_ab_external.py:966`; TD-064 verified `tools/prompt_manifest.py:60,449,591` vs `context_builder.py:23,93-98`; TD-065 verified `ab_external.py:206,231-232,249-265` + `test_ab_external.py:1600-1608`; refreshed rows TD-003/004/007/011/035/040/047/052/061/062 re-checked line-for-line; TD-id set delta only TD-064/TD-065 |
-| No cleanup deletion/refactor or behaviour smuggled in | PASS | `git diff --name-only main...HEAD -- . ':!docs'` empty; cleaner recorded candidates instead of editing source; TD statuses unchanged except TD-009 `done` (resolved by merged D70) |
-| Lint / format / types | PASS | `ruff check .` clean; `ruff format --check .` `221 files already formatted`; strict `mypy` `50 source files` clean |
-| Unit/contract/e2e | PASS | `1055 passed in 3.82s` |
-| Audit gate | PASS | worktree `make audit` `0 fail, 1 warn, 8 info`; WARN = documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO ... only docs/artefacts changed since` |
-| Benchmark neutrality / waiver | PASS | `Benchmark: neutral — cleanup-D70 (no re-stamp)`; `Waiver: none`; both bench rows INFO |
-| Scope stayed inside cleanup gate / no parked work | PASS | Diff only two docs files; `check-role-scope.sh cleaner` `OK`; no D50+ work, `TASKS.md`/`BACKLOG.md`/`README.md`/`AUDIT_ANSWERS.md` untouched |
-| Cleaner evidence file accuracy | PASS | `CLEANUP_ANSWERS.md` status fields match the tree (`6fb353c` content commit, `2e7966e` SHA record, base `e4ba654`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`); reproduced its command outputs (`1055 passed`, `221 files`, `50 source files`, `0 fail, 1 warn, 8 info`) |
+| T1 evaluation metric block | PASS | `benchmarks/harness/metrics.py:882,1360,1438,1477,1524,1917,2062`; `ab_external.py:145-155,461`; 6 targeted tests in `tests/unit/test_d50_evaluation.py`; full unit/contract/e2e `1075 passed` |
+| T2 four-arm matrix + 12-arm budget | PASS | `ab_external.py:585,688,785,841,1098,1215,1300,2323`; 7 targeted tests incl. byte-equal assembly and `enable_planner` retry pin; 12 summaries verified `dirty=false/reset_verified=true/80 ticks/7dfd6a2` with exact planner/S2 flags; `matrix-summary.json completed=12 failed=0`, aggregates recomputed equal |
+| T3 D22 clause + D21-a repeat gate | PASS | `turn.py:72-73,197,636-662,1078-1109`; constants + three pinned cases + repairable-rejection + schema-unchanged tests in `tests/unit/test_d50_dialogue.py`; updated legacy repeat tests pass; negative result (truncation/schema rejection/degradation) reported with numbers matching summaries |
+| T4 degradation reporting rule | PASS | `metrics.py:125-128,1736,1787,1818,1907`; `test_degradation_split_pooling_order_and_baseline_report`, `test_assert_deterministic_zero`; 12-arm pooled/per-arm/per-seed values match matrix summary; transport split (`E_EMPTY_RESPONSE` 2, excluded); deterministic mock `degraded=0` 30/30, ablation diffs vs `main` 0; no per-run threshold enforced |
+| T5 evidence, manifests, re-stamp, reading | PASS | `BASE_MATCH`/`NEW_MATCH`/`ELIG_MATCH` replay; base summary `3764132` seed 42 `B_det` `dirty=false/reset_verified=true/80 ticks/degraded 19`; all artefacts committed; mock CSVs stamped `7dfd6a2` `dirty=False` with 0 behavioural diffs; A7/A8 tables verified against matrix summary; A8 reports D22 negative result and sparse closures honestly |
+| Regression commands | PASS | ruff check `All checks passed!`; ruff format `223 files already formatted`; mypy strict `50 source files` clean; pytest unit/contract/e2e `1075 passed`; integration `152 passed`; concurrency `6 passed`; `make audit` `0 fail, 1 warn, 8 info` (WARN = TD-010 checkout-mtime artefact, DOCX blob identical to main) |
+| Scope / no parked work | PASS | all changed paths inside `ImplementerWrite`; `check-role-scope.sh implementer main` `OK`; no `TASKS.md`/`BACKLOG.md`/`README.md`/thesis/DOCX/world/tools/automation edit; no D51/D52/D53+ feature |
+| Worktree/branch preconditions | PASS | `gate-root.sh --status`: `Gate: D50`, correct worktree/branch, `Clean: yes`, `Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0; clean tree before/after audit |
 
 ## Blockers
 
@@ -161,125 +295,4 @@ None.
 
 ## Required remediation for this gate
 
-None. cleanup-D70 is ready for merge (`Ready for merge: yes`); merging/pushing remains the
-architect's action under the recorded owner delegation. The §4 notes are documentation-only and can
-be folded into a later register refresh.
-
----
-
-Gate: D70
-Commit: fefbb823230d32d534a7fe3dbc80822fd1275f5b
-Verdict: PASS
-Ready for merge: yes
-Waiver: none
-
-> Round 99 — independent feature audit of **D70** (provider-run efficiency: V1 prompt-diff
-> classifier/manifest/eligibility, V4 matrix workers, V5 summary fields, V6 eligibility rule, V3
-> base pre-run procedure, riders R-a/R-b) on `feature/d70-provider-run-efficiency`. Contract read
-> from `main` (`docs/engineering/TASKS.md`: `Gate: D70`,
-> `Worktree: .worktrees/d70-provider-run-efficiency`, `Branch:
-> feature/d70-provider-run-efficiency`, `Lifecycle: feature`), resolved with
-> `automation/workflow/gate-root.sh --status`. All evidence was read and every command was run in
-> the recorded worktree, never from `main`'s older report. Read-only audit: only this file was
-> written and committed; no source, test, benchmark, tool, workflow or other evidence file was
-> edited; nothing was merged or pushed.
-
----
-
-## 1. Tree audited
-
-| Field | Value |
-|---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d70-provider-run-efficiency` (matches `TASKS.md`) |
-| Branch | `feature/d70-provider-run-efficiency` (matches `TASKS.md`) |
-| Audited commit (branch HEAD before this report) | `fefbb823230d32d534a7fe3dbc80822fd1275f5b` (`D70 evidence: clean provider pair, mock re-stamp, manifests, D70-R2 answers`) |
-| Implementation code commit | `4e9d3e9133ac12932b5c187eec3c4090687190af` (B3 remediation on `e1998c2`; no source/tests/harness change between it and `fefbb82`) |
-| Branch base / gate-open base | `161de51a55620aa68edb3306a1531899d40de2f7` |
-| Current `main` | `d0dcf9887301ca3bfe844c97885492148d2d91eb` (`main` is an ancestor of the audited branch) |
-| Worktree state | **clean** (`git status --porcelain` empty) |
-| Contract header | `Gate: D70`, `Lifecycle: feature`, `Worktree: .worktrees/d70-provider-run-efficiency`, `Branch: feature/d70-provider-run-efficiency` |
-| Waiver | none recorded in `TASKS.md` for D70 |
-
-```text
-$ automation/workflow/gate-root.sh --status
-Gate: D70
-Lifecycle: feature
-Branch: feature/d70-provider-run-efficiency
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d70-provider-run-efficiency
-HEAD: fefbb82
-Contains main: yes
-Clean: yes
-Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d70-provider-run-efficiency
-```
-
-Changed files vs `main...HEAD` stay inside the gate scope: `tools/prompt_manifest.py`,
-`benchmarks/harness/{ab_external,metrics}.py`, benchmark re-stamp + external evidence,
-`docs/engineering/{WORKFLOW,AUDIT_ANSWERS,AUDIT_REPORT}.md`, disclosed companion edits
-(`domain/errors.py`, `graph/writer.py`, `graph/cypher/write/G6_read_node_version.cypher`,
-`inference/{capabilities,client}.py`, `orchestrator/gatekeeper.py`), `orchestrator/turn.py`,
-`domain/decision.py`, and tests. No `TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX,
-`world/`, `automation/` or `Makefile` edit.
-
----
-
-## 2. Verification of Round 98 blockers
-
-| Round 98 blocker | Status | Evidence |
-|---|---|---|
-| B1 — dirty worktree / uncommitted evidence and stale bench stamp | **Resolved** | `gate-root.sh --status` reports `Clean: yes`; `fefbb82` commits `AUDIT_ANSWERS.md`, the mock re-stamp and all three external evidence directories; `git diff --check` (excluding the repo's CRLF CSV artefacts) is clean; clean-tree `make audit` reports `0 fail, 1 warn, 8 info` (`rc=0`), with `INFO bench stamped 4e9d3e91…; only docs/artefacts changed since…` on both CSVs. `AUDIT_ANSWERS.md` A9/A10/pair numbers are filled in and committed. |
-| B2 — invalid provider pair (dirty treatment + provider outage) | **Resolved** | Both committed summaries are clean and complete: base `161de51…`, `dirty=False`, `reset_verified=True`, 80/80 ticks, model resolved `DeepSeek-V4.1-Flash`; treatment `4e9d3e9…`, `dirty=False`, `reset_verified=True`, 80/80 ticks, model resolved `DeepSeek-V4.1-Flash`, `transport_failures=0`, `incomplete=False`. Before→after: `E_STALE_SNAPSHOT` 20→6, degraded `33/77 (0.4286)`→`14/64 (0.2188)`, `conflict_retry` 8; single-seed/single-provider observability caveat stated. |
-| B3 — V4 arm-level 429/5xx retry failed on existing `trace.jsonl` | **Resolved** | `_execute_arm` snapshots pre-existing per-arm artefacts and `_retry_transient(before_retry=…)` removes only files created by the failed attempt before retrying; `_run` closes trace/driver in `finally`; the guard for pre-existing traces is preserved. Real-path test `test_matrix_retry_recovers_from_real_run_mid_run_429` drives the real default `_run` through `run_matrix`, gets a mid-run 429 at tick 1, retries, and leaves only attempt-2 trace records and a real `summary.json`. All targeted tests pass (62 passed). |
-| B4 — V3 architect base record / fallback reason missing | **Resolved as recorded fallback** | `AUDIT_ANSWERS.md` header/A7/A8 record the V3 serial-pair fallback reason (no architect pre-run artefact existed; base did not drift), the base commit `161de51`, the separate branch-base checkout `/private/tmp/d70-base`, and the base manifest hash `d0be97ac…`. The base manifest was independently reproduced from `/private/tmp/d70-base` (HEAD `161de51…`) and matches `base.json` byte-for-byte. |
-
----
-
-## 3. Task-by-task evidence
-
-| Task | Verdict | Evidence |
-|---|---|---|
-| D70-T1 V1 classifier, manifest, eligibility | **PASS** | `tools/prompt_manifest.py` hashes S1 `SYSTEM_PROMPT`, both capability-conditional `_structured_hint` probes, `AgentDecision` validation schema, S2 `S2_SYSTEM_PROMPT` + `_contract_hint` + `System2Proposal` schema, repair texts + mock repair notes, fixture SHA-256, budgets 1200/1600, ticks/mode and deterministic scripted mock contexts; no network/no repo mutation test is pinned (`test_build_manifest_blocks_sockets_and_writes_no_files`). Independent re-run in the worktree matches `new.json` (`a373b9f4…`, `MANIFEST_MATCHES_NEW`); independent base re-run from `/private/tmp/d70-base` matches `base.json` (same SHA); `base.json == new.json` (`d0be97ac…`, `hashes_equal: true`, `changed_hashes: []`), proving no prompt/schema hash moved. Eligibility re-run returns `pair_required: true`, `reasons: ["no_prior_activation"]`, `changed_hashes: []` (zero activation reported as negative result). Change-detection tests (prompt, repeat hint, structured hint, S2 prompt, S2 contract hint, repair instruction, schema-only, neutral refactor, rule cases) pass. |
-| D70-T2 V4 bounded matrix workers | **PASS** | `ab_external.py`: `--workers` validated 1..4 (`--workers 5` → parser error, rc=2); `--matrix` validates arm specs and derives a unique per-arm `NEO4J_DATABASE` (`arm_database`, serial mode unchanged, `--database` override); concurrency bounded by semaphore; transient 429/5xx detection walks the exception chain and retries with capped deterministic exponential backoff; partial failed-attempt artefacts cleaned before retry while pre-existing outputs still trigger the reuse guard; failed/incomplete arms recorded in arm-sorted `matrix-summary.json` and assembled deterministically. Tests: retry/backoff, error classification, non-retryable re-raise, real `_run` mid-run 429 recovery, partial cleanup keeping pre-existing, non-retryable no-clean, pre-existing trace refusal, serial==parallel assembled bytes, incomplete/failed never dropped, concurrency bound — all pass. |
-| D70-T3 V5 summary fields | **PASS** | Arm `summary.json` keeps all existing serial keys and adds `usage` (`calls`, `attempts`, provider-reported `prompt_tokens`/`completion_tokens`/`total_tokens` or `null`, `tokens_reported`, `wall_s`), `incomplete`, `incomplete_reason`, `degraded`, `turns`, `degraded_rate`, `degraded_reasons`, `conflict_retry`, `database`. `metrics_from_reports` adds `degraded_rate` and defensive `conflict_retry`. Provider token fields are parsed only when reported (no estimates). Treatment summary carries the full V5 block (`calls=97, attempts=109, prompt_tokens=403928, completion_tokens=113835, total_tokens=517763, tokens_reported=true`, `incomplete=false`, `degraded_rate=0.2188`, `conflict_retry=8`, `database="neo4j"`). Summary-shaping and metrics tests pass. |
-| D70-T4 V6 + V3 in `WORKFLOW.md` | **PASS** | `docs/engineering/WORKFLOW.md:714-768` contains the V1 manifest invocation, full V6 eligibility rule (manifest moved / no prior activation / measurement gate / digest-or-dispatch changed; otherwise mock re-stamp with manifest pair), gate evidence-format entry (manifest pair hashes, eligibility verdict, activation count with zero = negative result, V5 fields when a pair is mandatory, single-seed caveat) and V3 base pre-run procedure with separate checkout/database and serial-fallback reason, with cross-links to `TASKS.md` D70 and `BACKLOG.md`. |
-| D70-T5 R-a + R-b | **PASS** | `turn.py` retries once only when `exc.policy is ConflictPolicy.REGENERATE` and `conflict_retry == 0`: restores the pre-turn speech reference, re-`prepare()`s from a fresh snapshot replaying observations, appends the conflict repair note, and caps the retry at one. `REJECT`-policy refusals (incl. `E_TASK_REQUIREMENT_UNMET`) are never retried. `conflict_retry` is digest-excluded in `AgentTurnReport`/`TickReport` (no-conflict digest unchanged). R-b: `Conflict`/`TurnRejected` carry `guard`/`node`/`expected`/`actual`/`holder`; `writer.py` fills G3/G4, lease, task/delivery guards and per-node CAS (with `G6_read_node_version.cypher`); `gatekeeper.py` carries them; `turn.py::_conflict_detail` records `guard=… node=… expected=… actual=… [holder=…]` (rejection telemetry already digest-excluded). Unit `tests/unit/test_d70_conflict_retry.py` 6 passed (fresh-snapshot retry, R-b detail, cap/one-degrade, REJECT not retried, digest neutrality, speech reference); real-Neo4j integration `tests/integration/test_d70_conflict_retry.py` included in 152 passed (two-agent contention → one commit, retry exhausted degrades once, per-node CAS detail). |
-| D70-T6 Evidence and regression | **PASS** | Manifest pair unchanged (above); mock re-stamp committed at `4e9d3e9` with all 30 + 40 CSV rows stamped `4e9d3e9…`, `dirty=False`, and **0 non-commit/wall/dirty diffs vs `main`** on both CSVs (behaviourally neutral, consistent with the identical manifest); recorded provider pair committed clean (`dirty=false`, `reset_verified=true`, 80/80, seed 42, `--s2 --capture-rejections`, base `161de51` vs treatment `4e9d3e9`) with before→after `E_STALE_SNAPSHOT` 20→6 and degraded `33/77→14/64`, single-seed caveat stated; clean-tree `make audit` 0 fail; lint/format/`mypy --strict`/unit-contract-e2e/integration/concurrency all green. |
-| A1/A2 manifest + eligibility | **PASS** | Independently reproduced base and current manifests and eligibility output (see D70-T1); 17 manifest/eligibility tests included in the passing unit run. |
-| A3/A4 V4/V5 implementation + tests | **PASS** | B3 fixed and real-path tested; V5 fields verified in code, tests and committed treatment summary (see D70-T2/T3). |
-| A5/A6 R-a/R-b | **PASS** | Unit 6 passed; real-Neo4j integration 3 passed inside full 152-passed run; digest neutrality test-pinned. |
-| A7 V6/V3 docs | **PASS** | Section present with required rule/evidence/procedure; V3 fallback (no architect pre-run artefact, base not drifted, separate checkout at `161de51`) recorded in header/A7/A8 and base manifest independently reproduced. |
-| A8 evidence | **PASS** | Manifest pair equal (`a373b9f4…` both, content `d0be97ac…`), eligibility `pair_required` due to `no_prior_activation`; mock re-stamp behaviourally neutral and committed; clean provider pair committed with V5 fields and honest before→after numbers. |
-| A9 regression | **PASS** | All commands in §4 pass on the clean audited tree. |
-| A10 scope boundary | **PASS** | Committed diff contains only allowed areas plus disclosed companion edits; no forbidden file (`TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX, `world/`, `automation/`, `Makefile`) changed; no prompt/schema change (manifest pair equal); no world behaviour; no digest-contract change; no parked item implemented. |
-
-### Commands run in the recorded worktree (clean tree)
-
-| Command | Output |
-|---|---|
-| `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both benchmarks `stamped 4e9d3e91…; only docs/artefacts changed since…` |
-| `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | `All checks passed!` / `221 files already formatted` (`rc=0`) |
-| `MYPY_CACHE_DIR=/tmp/d70-audit2-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1055 passed in 3.95s` (`rc=0`) |
-| `.venv/bin/python -m pytest tests/unit/test_prompt_manifest.py tests/unit/test_d70_conflict_retry.py tests/unit/test_ab_external.py tests/unit/test_ab_metrics.py -o addopts="" -q -p no:cacheprovider` | `62 passed in 0.62s` (`rc=0`) |
-| Real-Neo4j integration via environment-only `PYTHONPATH=/tmp/d70-shim` (tests unchanged, standard `seeded` fixture): `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/d70-shim .venv/bin/python -m pytest tests/integration -o addopts="" -q -p no:cacheprovider` | `152 passed in 14.94s` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/d70-shim .venv/bin/python -m pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | `6 passed in 4.52s` (`rc=0`) |
-| `PYTHONPATH=src .venv/bin/python tools/prompt_manifest.py manifest --s2 --fixture world/demo_v1.json --out /tmp/d70-audit-manifest.json` vs committed `new.json` | byte-identical (`a373b9f4…`) |
-| Base re-run: `PYTHONPATH=/private/tmp/d70-base/src … tools/prompt_manifest.py manifest --s2 --fixture /private/tmp/d70-base/world/demo_v1.json` vs committed `base.json` | byte-identical (`a373b9f4…`) |
-| `PYTHONPATH=src .venv/bin/python tools/prompt_manifest.py eligibility --base …/base.json --new …/new.json --activation-count 0` | `pair_required: true`, `reasons: ["no_prior_activation"]`, `changed_hashes: []`, `hashes_equal: true` |
-| `PYTHONPATH=src .venv/bin/python benchmarks/harness/ab_external.py --workers 5` | parser error `--workers must be between 1 and 4 (got 5)`, `rc=2` |
-| CSV comparison of committed summaries vs `main` (excluding `commit`/`wall_s`/`dirty`/`timestamp`/`run_id`) | 30/30 and 40/40 rows identical; stamps all `4e9d3e91…`, `dirty=False` |
-
----
-
-## Verdict
-
-PASS
-
-## Blockers
-
 None.
-
-## Required remediation for this gate
-
-None. The D70 gate (V1/V4/V5/V6 + V3 procedure + riders R-a/R-b) is complete, test-pinned,
-evidence-backed and in scope; ready for the architect to request human merge approval.
