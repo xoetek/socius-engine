@@ -8665,3 +8665,266 @@ $ make audit
 archived (housekeeping, this commit); **D51 opened**.
 
 ---
+
+---
+
+# D51 (active) — Improvised acts + declarative task conditions (autonomy roadmap #8)
+
+**Owner direction (2026-12-20):** the action-channel split — world state stays a closed write surface,
+the **observation** channel opens (`IMPROVISE` → an event only) and **task goals** become data
+(declarative conditions). **Decisions (architect):**
+
+- **I0 — the recorded open questions, answered (recommended defaults from `BACKLOG.md` § Action
+  channels).** (a) **Improv cap:** no numeric cap in D51 — at most one `IMPROVISE` per turn by
+  construction; `improv_commits` is counted per arm/agent; a cap is deferred to D52/D56 if the
+  recorded pair shows drift (measured first). (b) **Stimulus:** **yes** — a committed `IMPROVISE`
+  re-enters the D46 stimulus loop for co-located witnesses next tick (actor excluded; summary
+  `"<actor>: <what>"` truncated to the existing stimulus limit; deterministic `event_id` via
+  `derive_seed(session_seed, tick, "improv:" + event_key)`; replay enqueues once); non-speech typed
+  effects stay non-stimulating. (c) **Event kind name:** `EventKind.ACTION = "action"` (`IMPROVISE`
+  is the verb; the kind names the channel). (d) **Condition DSL:** a closed structured object (not
+  free text), exactly four predicates — `at(agent, loc)`, `item_at(item, loc)`,
+  `item_owned(item, agent)`, `debt_amount(fact, 0)` — validated at fixture load and run as static
+  read guards against the committed graph.
+- **I1 — `IMPROVISE` action.** `{"type": "IMPROVISE", "what": <1..200 chars>, "rationale": <…>}`
+  joins the S1 action union; the prompt/contract hint opens the door explicitly ("an act no typed
+  verb covers → `IMPROVISE`; it records an event, nothing else"). No new field; no other action
+  changes; no new `EventKind` beyond `ACTION`.
+- **I2 — the event only (no write beyond it).** Static write template `T17_improv_event.cypher`
+  (kind `improv`): `:Event {kind: 'action', visibility: 'PUBLIC', key: e_<turn_id>:improv}`, actor
+  `PARTICIPATED_IN`, `OCCURRED_AT` the actor's location, co-located witnesses via the D35-T2 logic;
+  Agent version CAS; **no Fact, no Item, no relation, no task, no belief**; replay no-op via the turn
+  ledger/key; `event_key`/summary derived deterministically.
+- **I3 — validation.** `what` non-empty ≤ 200 chars; the D41 cypher/vocab scan (`E_CYPHER_LEAK`)
+  covers `what` and `rationale`; an in-transit actor is refused with the existing `E_IN_TRANSIT`;
+  committed improv is counted (`improv_commits`); failed improv is counted (`improv_degraded`); no
+  LLM judge, no prose score.
+- **I4 — visibility and stimulus.** The action event renders in `ZDARZENIA` like any Event and is
+  visible only to participants/perceivers via the existing `ego_vis_d*` witness rule; co-located
+  witnesses receive the next-tick stimulus (D46 loop extended to `action` events; actor excluded);
+  no other activation change.
+- **I5 — declarative task conditions.** `TaskSeed.condition` (optional, structured) validated at
+  fixture load (unknown kind, unknown/missing param, dangling refs → `ValueError`, never a silent
+  seed); four static read templates (one per predicate, e.g. `T22_condition_at.cypher` …) executed
+  by a small dispatch; `COMPLETE_TASK SUCCESS` runs the task's condition guard. **Legacy
+  `deliver_item` stays supported and compiles to `condition: item_at(deliver_item, location)`** —
+  one canonical guard path; `T12_task_settled_guard` (settled dependency) and
+  `T21_delivery_guard` (item at location) are the existing specializations and stay semantically
+  equivalent. `world/demo_v1.json` unchanged (no new scenario content in this gate).
+- **I6 — unmet-condition visibility + repairable precheck (degradation placement, owner decision
+  2026-12-21).** The rendered task line shows the task condition and its snapshot status
+  (`warunek: item_at(i_ziola, rynek) — NIESPEŁNIONY`); `SemanticValidator` prechecks
+  snapshot-derivable conditions and refuses with a **repairable** `E_TASK_REQUIREMENT_UNMET`; the
+  commit-time guard remains as the race-safe backstop and degrades only if state moved between
+  snapshot and commit. Evidence reports `E_TASK_REQUIREMENT_UNMET` split repairable vs degraded
+  before→after (D50 base: 15 of 19 degraded turns were this class).
+- **I7 — evidence (prompt-affecting + behaviour-changing → pair mandatory).** V1 manifest pair
+  (prompt moved), **V3 base pre-run** by the architect from `84caeb5` (seed 42, `--s2`), recorded
+  pair base vs treatment (80 ticks, seed 42, `deepseek-flash`, `--s2 --capture-rejections`,
+  `dirty=false`, `reset_verified=true`), mock re-stamp at the implementation commit, D50 evaluation
+  metrics on the pair (`improv_commits`, `improv_degraded`, `non_wait_rate`,
+  `verified_task_closures` / `claims_completed_tasks` / precision, condition-refusal split,
+  degraded rate + reasons, `E_CYPHER_LEAK` on `what`), single-seed caveat. Mechanism proof is the
+  deterministic unit/integration suite.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `84caeb5`)
+
+- Action union `domain/actions.py` (`AgentAction`, `KNOWN_ACTION_TYPES` in `validators.py`),
+  `AgentDecision` (`domain/decision.py`), `EventKind` (`domain/enums.py`), `EventSeed`/`TaskSeed`
+  literals and `WorldFixture` (`domain/ontology.py`).
+- Mapping/writer: `gatekeeper._base_actions` / `to_validated_actions`, `writer.TEMPLATE_BY_KIND`
+  and `_params`, `executor._map_action`; existing templates `T12_task_settled_guard.cypher`,
+  `T21_delivery_guard.cypher`, `T2_speak.cypher`, write templates under `graph/cypher/write/`.
+- Stimulus loop is speech-only (`tick_engine._ingest_speech_stimuli`, D46/D48-E7); witness logic in
+  `T2_speak.cypher` / `event_participants.cypher`.
+- Context: `context_builder` task rendering (`ZADANIA` line) and event lines; `validators`
+  `E_CYPHER_LEAK` scan; `D50` evaluation metrics in `benchmarks/harness/metrics.py`.
+
+## D51-T1. `IMPROVISE` action, template and validation (I1–I3)
+
+Action schema + hint; gatekeeper mapping + writer template `T17_improv_event.cypher`; `what` length
++ cypher/vocab scan + `E_IN_TRANSIT`; counters; replay no-op.
+
+## D51-T2. Stimulus and visibility (I4)
+
+`action` events enter the D46 stimulus loop for co-located witnesses (actor excluded; deterministic
+id; replay once); `ZDARZENIA` rendering; witness-only visibility through `ego_vis_d*`.
+
+## D51-T3. Declarative task conditions (I5)
+
+`TaskSeed.condition` schema + fixture validation; four static read guards; `COMPLETE_TASK SUCCESS`
+runs the condition; `deliver_item` compiled to `item_at`; equivalence tests.
+
+## D51-T4. Unmet-condition visibility + repairable precheck (I6)
+
+Context task line renders the condition and status; validator precheck (repairable); commit-time
+guard stays as backstop; refusal split counted.
+
+## D51-T5. Evidence and regression (I7)
+
+Manifest pair + eligibility; V3 base pre-run; recorded pair with evaluation/improv/condition-split
+numbers and caveat; mock re-stamp; lint/format/mypy; unit/contract/e2e; integration/concurrency;
+`make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** `IMPROVISE` action schema + hint +
+`T17_improv_event.cypher` (only the Event: fields, actor, witnesses, key, replay no-op, no other
+write); **A2** validation (length, `E_CYPHER_LEAK`, `E_IN_TRANSIT`, counters); **A3** stimulus +
+visibility (witness stimulus next tick, actor excluded, deterministic id, one enqueue, `ZDARZENIA`,
+non-participant sees nothing); **A4** condition DSL fixture validation + four guards + `deliver_item`
+equivalence; **A5** unmet-condition visibility + repairable precheck + commit-time backstop (split
+counts before→after); **A6** manifest pair + eligibility (`pair_required: true`) + V3 base pre-run
+record; **A7** recorded pair with D50 evaluation metrics (`improv_commits`, `improv_degraded`,
+non-WAIT rate, closures/claims/precision, degraded rate + reasons) and single-seed caveat;
+**A8** honest reading (what the pair does and does not show, including a negative result); **A9** no
+regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail, mock
+re-stamp at the implementation commit); **A10** scope boundary (only the `ImplementerWrite` areas +
+necessary companion edits disclosed; no `TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`,
+DOCX edit; no digest-contract change; no D52 affordance/intent work; no fixture change).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+D52 affordances + intent resolver; a general condition language beyond the four predicates; scenario
+content changes (`world/demo_v1.json` untouched); new `EventKind`s beyond `ACTION`; a numeric improv
+cap; LLM-judged prose; D53+ (integration roadmap); any world/behaviour change outside I1–I6.
+
+## Definition of done
+
+A1–A10 hold; `IMPROVISE` writes only an `action` event with co-located witnesses, deterministic id
+and next-tick stimulus; declarative conditions are fixture-validated, guarded and equivalent to
+`deliver_item`; unmet conditions are visible and prechecked repairably with the commit-time
+backstop; manifest pair + V3 base pre-run + recorded pair + mock re-stamp committed; `make audit`
+0 fail; the auditor's PASS is the only thing that closes D51.
+
+---
+
+## D51 acceptance and merge record (architect, Round 104)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 104 (`Gate: D51`), audited commit
+`9a25311caec3622726fd3f76a9a7608d207b5672`, branch tip
+`3137bbe132cc71bca3984c804528dcadd7896851` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`. First-pass
+PASS.
+
+**What shipped.** Improvised acts + declarative task conditions (autonomy roadmap #8; open questions
+answered in I0):
+- **I1–I3 `IMPROVISE`** (`domain/actions.py:112-126`; `EventKind.ACTION = "action"` only new kind):
+  `what` 1..200 non-blank, cypher/vocab scan covers `what` with `/action/what` pointer,
+  `E_IN_TRANSIT` in both layers; one `improv` action → `T17_improv_event.cypher` writes **only** a
+  PUBLIC `action` Event (`e_<turn_id>:improv`, actor + D35-T2 co-located witnesses `PARTICIPATED_IN`,
+  `OCCURRED_AT`, Agent version CAS; no Fact/Item/Task/relation/belief; replay no-op); counters
+  `improv_commits`/`improv_degraded`/`cypher_leak_on_what`; executor `OBSERVE` command (no world mutation).
+- **I4 stimulus + visibility**: D46 loop extended to `action` events only — co-located witnesses
+  next tick, actor excluded, deterministic id `derive_seed(…, "improv:" + event_key)`, replay
+  enqueues once; witness-only visibility via unchanged `ego_vis_d*`; non-speech typed effects
+  enqueue nothing.
+- **I5 declarative conditions** (`domain/conditions.py:33-202`): closed `TaskCondition`
+  (`extra="forbid"`, four predicates `at`/`item_at`/`item_owned`/`debt_amount`), fixture-load
+  dangling-ref `ValueError`, persisted props, four static read guards
+  `T22_condition_at`/`T23_condition_item_at`/`T24_condition_item_owned`/`T25_condition_debt_amount`,
+  canonical guard dispatch (`writer.py:268-289`), `T12` still runs, `T21_delivery_guard` retained and
+  tested equivalent to `T23`; legacy `deliver_item` compiles to `item_at`; fixture sha256 identical
+  to `main`.
+- **I6 visibility + repairable precheck**: task line renders `warunek: <cond> — NIESPEŁNIONY/SPEŁNIONY`
+  (`context_builder.py:502-548`); `SemanticValidator` prechecks snapshot-derivable unmet conditions
+  with a **repairable** `E_TASK_REQUIREMENT_UNMET` (`retryable=True`, pointer `/action/task_id`);
+  commit-time guard stays as backstop (`Conflict`, policy REJECT, `guard=condition_<kind>`);
+  `condition_refusal` split counted in metrics.
+- **I7 evidence**: manifest pair replayed (`new` sha `2b9aa8aa…`, `eligibility` sha `45f5e37d…`,
+  `pair_required: true`, reasons `manifest_hash_changed` + `measurement_gate` + `no_prior_activation`;
+  changed hashes: action schema, five mock contexts, structured hint, system prompt; fixture/S2/repair
+  unchanged); **V3 base pre-run** `84caeb5` (architect, seed 42, `--s2`, `dirty=false`,
+  `reset_verified=true`, 80/80): 107 turns, **56 degraded (0.5234)**, `conflict_retry` 12; treatment
+  `092690a`: 124 turns, **49 degraded (0.3952)**, reasons `E_SCHEMA_TYPE` 47 + `E_CYPHER_LEAK` 2
+  (base: schema 32, stale 9, illegal transition 5, task-requirement 8, truncated 2); closures/claims/
+  precision 0/19/0.0 → 1/5/0.2; non-WAIT 0.6542 → 0.5806; transport failures 0 both arms; mock
+  re-stamp at `092690a` (`dirty=False`, behavioural columns unchanged).
+- **Honest negative results (stated, not hidden):** treatment pair sampled **zero `IMPROVISE`**
+  (`improv_commits=0`, `cypher_leak_on_what=0`) — negative activation, mechanism proven by the
+  deterministic suite; zero `E_TASK_REQUIREMENT_UNMET` in treatment (the precheck moved the class to
+  repairable; zero-observation on this sample, not a measured rate reduction); `E_SCHEMA_TYPE` rose
+  32→47 (the D22 clause's `dialogue requires action SPEAK_TO` wave persists).
+
+**Checks (auditor round, clean tree).** `make audit` 0 fail / 1 documented DOCX-mtime WARN; `make
+lint` clean (226 files); `make typecheck` clean (51 source files); unit/contract/e2e **1114 passed**
+(39 D51 unit); real-Neo4j integration **159 passed** (7 D51), concurrency **6 passed**; scope
+boundary verified (37 changed paths inside `ImplementerWrite`, fixture identical, no forbidden paths).
+
+**Non-blocking notes.** A9's wording on the non-stamp mock diff omitted the `wall_s` timing column
+(only `commit`/`wall_s`/`dirty` are expected exclusions — noted for future evidence); commit-time
+condition guards rely on seeded `condition_kind` props (fresh seeding compiles legacy `deliver_item`;
+no migration required by the contract).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyb6zze-cea0`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D51 Round 104 PASS.
+`merge-gate.sh --require-human-approval feature/d51-improv-conditions` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `15078dcc62533c13b905be12500a395a06bea1d5`
+(`--no-ff` of `feature/d51-improv-conditions` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d51-improv-conditions^{tree}
+bb8ab8c3664b10a589e712d5e2b1d944d2f6cbec  (merge tree == branch tree)
+bb8ab8c3664b10a589e712d5e2b1d944d2f6cbec
+$ git diff --name-only 9a25311..15078dc
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `8cb8289..15078dc`.
+
+**Post-merge.** `.worktrees/d51-improv-conditions` removed; branch
+`feature/d51-improv-conditions` deleted; `.worktrees/chore-d51` (branch `chore/d51`) created;
+**cleanup-D51 opened**.
+
+---
+
+
+## cleanup-D51 acceptance and merge record (architect, cleanup Round 105)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 105 (`Gate: cleanup-D51`), audited commit
+`ebde34c42e16d7d8a48f2418add622f74879c4a6`, branch tip
+`88de43afb6facb2944ffc29843d70ec08d704dd2` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — cleanup-D51 (no re-stamp)`,
+`Blockers: none`, `Required remediation: none`.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`b3e7916` + `ebde34c`): `TECH_DEBT.md` (**TD-055
+done** — D48's stale `E_UNKNOWN_ACTION` hint resolved by D51's `KNOWN_ACTION_TYPES` update;
++**TD-072** unused `"what"` binding in `writer._params`; +**TD-073** unreachable final `return None`
+in `evaluate_condition`; +**TD-074** `_cypher_leak_pointer` reads `action.dialogue` while the scan
+reads `decision.dialogue`; +**TD-075** `T21_delivery_guard` retained as the T21↔T23 equivalence
+reference with no production caller; D51 line-ref refreshes) and `CLEANUP_ANSWERS.md` (`Verdict:
+READY`, `Benchmark: neutral`, `Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`,
+`benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`,
+`TASKS.md` or `BACKLOG.md` change; the Round-102 lesson held (no `src/` comment edit this time).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxybdbn8-17c4` (`--gate cleanup-D51`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d51@88de43afb6facb2944ffc29843d70ec08d704dd2`;
+`merge-gate.sh --require-human-approval chore/d51` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `08ad95ae2f8449db6e615fcea906a5f04dbcee84`
+(`--no-ff` of `chore/d51` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d51^{tree}
+1e59c74d5cad6bc964ce78042819b86185ada172  (merge tree == branch tree)
+1e59c74d5cad6bc964ce78042819b86185ada172
+$ git diff --name-only ebde34c..08ad95a
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `69bdf27..08ad95a`.
+
+**Post-merge.** `.worktrees/chore-d51` removed; branch `chore/d51` deleted; D51 and cleanup-D51
+archived (housekeeping, this commit); **D52 opened**.
+
+---
