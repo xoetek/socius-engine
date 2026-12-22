@@ -1,181 +1,171 @@
 # AUDIT_ANSWERS
 
-Gate: D57
-Round: D57-R1
+Gate: D58
+Round: D58-R1
 Status: READY_FOR_AUDIT
 
-Worktree: `.worktrees/d57-clock-granularity`
-Branch: `feature/d57-clock-granularity`
-Implementation commit: `d59f8f5409e4a78afb89aba19694fad4d6677309` (`D57: configurable day clock (ticks_per_day) across domain, engine, API/CLI, metrics`)
-Main merged before final runs: `6368269d5d3348357206d6a5489468672aa23dbb`; `git merge main` -> `Already up to date.`
-Mock re-stamp commit: `d59f8f5409e4a78afb89aba19694fad4d6677309` (`dirty=False` on all 30 + 40 rows)
-Evidence/results commit: the branch tip containing this file, the marker manifest pair, the re-stamped mock summaries and `docs/engineering/API.md`
+Worktree: `.worktrees/d58-multi-client`
+Branch: `feature/d58-multi-client`
+Implementation commit: `9e542c98d0a4a03175ee495e1e3a986d68d148d1` (`D58: multi-client fan-out, ingress receipts, driver lock and session bindings`)
+Main merged before final runs: `d0f4becc88dba7d8e1424989277e4ac987e97b73`; `git merge main` -> `Already up to date.`
+Mock re-stamp commit: `9e542c98d0a4a03175ee495e1e3a986d68d148d1` (`dirty=False` on all 30 + 40 rows; only `commit`/`wall_s` moved)
+Evidence/results commit: the branch tip containing this file, the marker manifest pair and the re-stamped mock summaries
 
-Subagents used (all `agentScope="both"`, `confirmProjectAgents=false`, sequential in this worktree): `impl-graph` (`domain/day_clock.py`, `domain/decision.py`), `impl-inference` (`config/settings.py`), `impl-orchestrator` (`orchestrator/{context_builder,tick_engine,synthesizer}.py`, `api/engine.py`, `cli/commands/run.py`), `impl-bench` (`benchmarks/harness/metrics.py`). The lead wrote the D57 tests, the API doc note, ran all suites/lint/mypy/audit and the benchmark re-stamp. No built-in `worker` or `tester` was used.
+Subagents used (all `agentScope="both"`, `confirmProjectAgents=false`, same worktree): `impl-graph` wrote the `INV-04` L5 guard (`L5_seal_tick.cypher`, `writer._seal`, `domain/invariants.py`); `impl-orchestrator` performed a read-only review of the D58 implementation (no edits). The lead implemented the remaining D58 source/tests/docs and ran all suites/lint/mypy/audit, the manifest pair and the mock re-stamp. No built-in `worker` or `tester` was used.
 
 Environment notes:
-- Integration/concurrency used the environment-only `/private/tmp/d70-shim` (`PYTHONPATH`) pointing at `bolt://127.0.0.1:7688` (auth `neo4j`/`testpass`) and the shared D43 Neo4j container; the database was reset once before the suite because the preceding `socius bench` re-stamp had left events in that shared DB.
-- Mock re-stamp used `PYTHONPATH=/private/tmp/d70-shim NEO4J_DATABASE=neo4j` (environment override only; no `.env` edit) against that container.
-- The worktree `UV_CACHE_DIR` was seeded from the bundled read-only `.runtime/cache` so `uv build --offline` (D53 packaging integration test) could find the cached `hatchling`.
+- Integration/concurrency and the mock re-stamp used the environment-only `/private/tmp/d70-shim` (`PYTHONPATH`) pointing at the allowed-loopback Neo4j (`bolt://127.0.0.1:7688`, `neo4j`/`testpass`). No source/test/benchmark file depends on the shim.
+- `make audit` on this worktree reports the documented DOCX-mtime `WARN`; running the same `tools/audit_repo.py` on `main` reports `0 fail, 0 warn, 9 info`, confirming the WARN is a worktree checkout-mtime artefact (not a D58 finding).
 
 ---
 
-## A1 — `ticks_per_day` config + single validation + fail-closed entry points
-
-**Claim.** One integer setting `Settings.ticks_per_day = 20` is env-configurable (`TICKS_PER_DAY`); `create_engine(ticks_per_day=None)` inherits settings and `socius run --ticks-per-day` overrides it. The single validator `domain.day_clock.validate_ticks_per_day` accepts `4, 8, 12, 20, 40, 80, 240` and refuses bools, non-ints, out-of-range values and non-multiples of 4 (`0, -4, 3, 5, 21, 241, True, False, "20", 20.0, None`) with a clear `ticks_per_day` error. `create_engine` validates before opening role connections; the CLI validates before fixture/roles/ticks; `TickEngine`/`ContextBuilder`/`MemorySynthesizer` call the same helper in their constructors. `.env.example` documents `TICKS_PER_DAY=20` (necessary sync companion required by the existing `test_env_example_completeness_matches_settings`; see A8).
-
-**Where.** Shared validator + constants: `src/socius_engine/domain/day_clock.py:75-93` (`MIN`/`MAX` at `:52-53`). Settings field/validator: `src/socius_engine/config/settings.py:168-174`; env/`.env` int decoding sources and precedence: `settings.py:26-101,177-201`; `TICKS_PER_DAY=20`: `.env.example:34-35`. `create_engine` signature/resolution before wiring: `src/socius_engine/api/engine.py:750-779`; wiring to components: `engine.py:855-897`. CLI option/default and fail-closed check: `src/socius_engine/cli/commands/run.py:70-90`; wiring: `run.py:132-169`. Constructor fail-closed: `src/socius_engine/orchestrator/tick_engine.py:237-243`, `src/socius_engine/orchestrator/context_builder.py:115-128`, `src/socius_engine/orchestrator/synthesizer.py:156-170`.
-
-**Tests.** `tests/unit/test_d57_clock_granularity.py:291` (`test_clock_constants_keep_defaults_and_derived_phase_length`), `:300` (`test_ticks_per_day_accepted_values`), `:309` (`test_ticks_per_day_refused_values_are_fail_closed`), `:316` (`test_ticks_per_day_env_is_configurable_and_invalid_env_is_refused`), `:328` (`test_create_engine_refuses_invalid_clock_before_wiring`), `:346` (`test_create_engine_wires_clock_override_or_settings_into_components`), `:381` (`test_cli_run_exposes_and_validates_ticks_per_day`). The invalid `create_engine`/CLI tests monkeypatch `open_role_connections` to raise if called, proving fail-closed before any wiring or tick.
-
-**Command + output.** In the final unit/contract/e2e run (A6): `1312 passed`; the 46 D57 unit cases are green. The CLI test asserts `--ticks-per-day` appears in `socius run --help`, invalid `5` exits non-zero with `ticks_per_day` in output and never opens roles, and `--ticks-per-day 8` reaches `TickEngine(ticks_per_day=8)`.
-
----
-
-## A2 — Derived clock parameterised (`domain/day_clock.py`)
-
-**Claim.** `day_for`, `phase_for`, `phase_window`, `day_end_tick` and `plan_daily_task` take keyword-only `ticks_per_day` (default `TICKS_PER_DAY = 20`, preserving every pinned default table). `PHASE_LENGTH` is derived as `TICKS_PER_DAY // len(PHASES)` (still 5); for a configured clock the phase length is `ticks_per_day // 4`, the bounded index never raises `IndexError`, and the four phases fill the day exactly for `{4, 12, 20, 40}` (and all valid values). `plan_daily_task` keys stay `daily:<day>:<agent>:<slot>` with the configured day and `due_tick` = configured day end (`day * tpd - 1`).
-
-**Where.** Constants/derivation: `src/socius_engine/domain/day_clock.py:52-56`. `validate_ticks_per_day`: `:75-93`. `day_for`: `:96-103`; `phase_for` (derived length, bounded): `:106-119`; `phase_window`: `:121-135`; `day_end_tick`: `:137-146`; `plan_daily_task` due tick: `:247-309` (`due_tick=day_end_tick(...)` at `:306`).
-
-**Tests.** `tests/unit/test_d57_clock_granularity.py:423` (`test_derived_clock_is_parameterised_and_phases_fill_the_day` for `4,12,20,40`: day 1 at tick 0/`tpd-1`, day 2 at `tpd`, contiguous phase windows of length `tpd//4` covering the day, last tick in `noc` without raising), `:450` (`test_day_end_tick_rejects_bad_day_and_clock`), `:460` (`test_plan_daily_task_uses_configured_day_and_due_tick`), `:475` (`test_default_tables_are_unchanged`). Existing pinned `tests/unit/test_d44_day_clock.py` (`test_constants_match_gate_contract`, `test_day_phase_window_table`, `test_plan...` due tick `:217`) stayed green unchanged.
-
-**Command + output.** Final unit/contract/e2e run: `1312 passed in 5.24s`. `tests/unit/test_d44_day_clock.py` unchanged and green.
-
----
-
-## A3 — One clock wired through every consumer
+## A1 — One writer: driver lock, session-scoped traces, honest INV-04
 
 **Claim.**
-- `ContextBuilder` renders `DZIEN {day} | faza={phase}` with the configured clock (both S1 and S2 share the builder instances constructed with the same resolved clock in `create_engine` and `socius run`); default line is byte-identical.
-- `TickEngine` day-boundary planner fires only at `tick % ticks_per_day == 0`, passes the configured day/clock to `plan_daily_task`, and emits the clock on every `TickReport`.
-- `MemorySynthesizer` S2 `TASK_CREATION` horizon accepts `tick + ticks_per_day` and rejects `tick + ticks_per_day + 1`; its non-json-schema contract hint renders the configured bound from a sentinel template while the module `S2_CONTRACT_HINT` remains the byte-identical default-20 string (monkeypatchable, verified by the manifest-pair test).
-- Ambient cadence is derived as `max(1, ticks_per_day // 4)` with the existing fixed offset 2 (default 20 -> 5/offset 2 unchanged; e.g. 40 -> 10/offset 2, 12 -> 3/offset 2).
-- `society_from_reports`/`task_throughput_per_world_day` divides by the run's `TickReport.ticks_per_day` (default 20 when absent/empty reports).
-- Real-Neo4j integration at `ticks_per_day = 8` and `40`: non-boundary ticks plan nothing; the `tick = ticks_per_day` boundary creates day-2 planner tasks (`daily:2:<agent>:0`) with `due_tick = 2*tpd - 1`.
+- Every session driver takes a **session driver lock**: `SociusEngine` (direct construction and `create_engine`, hence `run_reference_host_loop` and the headless `worker`) and `socius run` acquire `DriverLock` before wiring roles/DB (`engine.py:1056`) or opening the trace (`run.py:121`). A second driver on the same session trace fails fast with typed `DriverLockError` (a `SessionError`; CLI prints `driver lock error:` and exits 3 before roles/DB: `run.py:121-124`).
+- The lock has both an **in-process asyncio-safe guard** (module registry keyed by resolved lock path + `threading.Lock`, atomic check-and-set with no await: `driver_lock.py:55,162-178,226-228`) and an **advisory lock file** `<trace>.lock` created atomically with `O_CREAT|O_EXCL`, carrying `{pid, host, session_id, token, created_at}` (`driver_lock.py:67,162-215`). Release is idempotent, verifies our token before unlinking, and runs on `SociusEngine.close()` (`engine.py:946`) and `socius run`'s `finally` (`run.py:199-207`).
+- **Stale-lock rule** documented in `driver_lock.py:1-29` and `API.md:245-286`: same-host dead PID = stale/reclaimed; live PID never stale regardless of age; malformed metadata (bad JSON or missing/non-string host/pid) stale only after `MALFORMED_LOCK_STALE_SECONDS = 300`s; other-host lock treated as held; release removes only our token.
+- **Session trace paths do not collide**: `session_trace_path` writes `<base>/<scenario>-<seed>/sessions/<slug>-<sha256[:8]>/trace.jsonl` for every session (`session.py:246-269`), and `create_engine`'s default trace path uses it (`engine.py:1030-1039`). `socius run` uses the same scoped path for custom `--session-id` and passes `legacy_default=True` only for its default `run:<seed>` session so existing `--out`/Makefile/pinned CLI paths stay byte-compatible (`run.py:113-117`, `session.py:265-266`). `session_id` is validated non-empty/1..128/no surrounding whitespace (`session.py:235-243`).
+- **`INV-04` is real and honest**: `L5_seal_tick.cypher:3-6` guards `WHERE w.tick <= $tick` and returns `count(w) AS sealed`; `writer._seal` runs that guarded template (`writer.py:147-150`) so a lagging/replayed seal is a no-op and can never move the world tick backwards. `domain/invariants.py:44-49` states this exact monotonic-cursor invariant (C4 still checks no entity tick is ahead of the world tick). This weaker guard is the real invariant (seed tick is 0 and D46's replay test seals tick 2 after tick 5 as an idempotent no-op); claim and code now agree.
 
-**Where.** `ContextBuilder` clock + render: `src/socius_engine/orchestrator/context_builder.py:115-128,159-165`. Planner boundary/day/due: `src/socius_engine/orchestrator/tick_engine.py:418,1416-1450`; ambient cadence: `tick_engine.py:1150-1162`; report clock: `tick_engine.py:648-652`. S2 hint renderer: `src/socius_engine/orchestrator/synthesizer.py:51-76`; synthesizer clock/default builder: `:153-170`; hint selection: `:483-492`; horizon validator: `:571-588,632-666`; call site `:330-337`. Clock wiring in API: `src/socius_engine/api/engine.py:777-779,855-897`; CLI: `src/socius_engine/cli/commands/run.py:86-90,132-169`. Society metric day length: `benchmarks/harness/metrics.py:2003-2007,2057-2067,2111-2116`.
+**Where.** `src/socius_engine/api/driver_lock.py:1-29,55-67,112-141,144-234`; `src/socius_engine/api/engine.py:295-306,334-349,946,997-1060,1141-1143`; `src/socius_engine/api/worker.py:7-11`; `src/socius_engine/api/session.py:235-269`; `src/socius_engine/cli/commands/run.py:50-57,105-124,199-207`; `src/socius_engine/graph/cypher/write/L5_seal_tick.cypher:1-6`; `src/socius_engine/graph/writer.py:147-150`; `src/socius_engine/domain/invariants.py:43-50`.
 
-**Tests.** `tests/unit/test_d57_clock_granularity.py:494` (`test_context_builder_renders_configured_day_and_phase` for `4,8,12,20,40`), `:512` (`test_planner_fires_only_on_configured_day_boundaries` for `4,8,12,20,40`: boundary at `tick=tpd` plans day 2 keys/due ticks; ticks `1`, `tpd-1`, `tpd+1` never call the planner), `:562` (`test_ambient_cadence_is_derived_from_ticks_per_day`: default 20 fires at 7 not 5; 40 fires at 12 not 7; 12 fires at 5 not 3), `:594` (`test_s2_contract_hint_renders_configured_horizon_and_default_stays_identical`: exact default-20 literal, 8 -> `1..8`, 40 -> `1..40`), `:630` (`test_s2_due_tick_horizon_uses_configured_day_length`: 8/40 inclusive bound + default 20 boundary), `:660` (`test_society_throughput_divides_by_the_reports_clock` for 8/40). Integration: `tests/integration/test_d57_clock_granularity.py:82` (`test_non_boundary_ticks_do_not_plan_under_non_default_clock`), `:105` (`test_boundary_tick_plans_day_two_keys_and_configured_due_tick`), both parametrized `8, 40` against real Neo4j.
+**Tests.** `tests/unit/test_d58_multi_client.py:167` (`test_driver_lock_in_process_contention_release_and_context_manager`: same-process contention, release, context manager, re-acquire), `:194` (`test_driver_lock_file_contention_and_stale_recovery`: live-PID file refusal, dead-PID recovery, malformed recent/old JSON including `{}`, other-host treated as held), `:242` (`test_driver_lock_real_second_process_contention`: real child process holds the lock, parent gets `DriverLockError`, child exits, parent acquires), `:285` (`test_socius_engine_takes_lock_and_cli_run_refuses_a_locked_session`: engine lock file exists, second engine refuses, close releases, CLI `run` refuses with exit 3 before roles and `--session-id` is exposed), `:338` (`test_session_trace_paths_are_session_scoped`: distinct scoped paths per session id, CLI legacy opt-in, invalid session id refused), `:357` (`test_create_engine_and_worker_refuse_a_locked_session_before_wiring_roles`: `create_engine` and `worker.run_worker` fail fast with `DriverLockError` before `open_role_connections`; invalid session ids refused). Integration: `tests/integration/test_d58_multi_client.py:97` (`test_inv04_seal_tick_guard_prevents_a_lagging_writer_moving_backwards`: seal 5 -> world tick 5; seal 3 and 2 -> stays 5; seal 6/6 -> 6), `:131` (`test_create_engine_session_trace_paths_do_not_collide_and_lock_refuses_second_driver`), `:343` (`test_cli_run_takes_and_releases_the_session_driver_lock`: two consecutive CLI runs on the same session both exit 0 and lock file absent after each).
 
-**Command + output.** Final unit/contract/e2e: `1312 passed in 5.24s`. Final integration+concurrency on the shimmed Neo4j: `183 passed in 25.48s` (177 integration including the 4 D57 cases + 6 concurrency). Default-20 byte-identity: existing `tests/unit/test_context_builder.py:536-547` DZIEN table, `tests/unit/test_d44_tick.py` boundary planner tests, `tests/unit/test_d47_narrator_plans.py`, `tests/unit/test_d56_society_metrics.py` all pass unchanged; manifest pair is identical (A5).
-
----
-
-## A4 — `TickReport.ticks_per_day` digest-excluded; session carries the clock; rewind refuses mismatch before reset
-
-**Claim.** `TickReport` gains additive `ticks_per_day: int = 20`; it is explicitly listed in `deterministic_digest()`'s exclusion set (observability). The session `profile` snapshot carries `ticks_per_day`; `SociusEngine.rewind` compares the saved profile clock to the engine clock in the pre-reset validation and raises typed `SessionError` naming `ticks_per_day` before any fixture/seed/profile/digest check that could reach `reset_world`. Negative test: a bundle saved at 20 rewound by an engine at 8 is refused with `SessionError` and the monkeypatched `reset_world` spy records zero calls.
-
-**Where.** Field: `src/socius_engine/domain/decision.py:341-343`; digest exclusion: `decision.py:408-411`. Profile snapshot field: `src/socius_engine/api/engine.py:443-455` (`ticks_per_day` at `:454`); rewind pre-reset refusal: `engine.py:531-539`; engine property delegating to the single `TickEngine` clock: `engine.py:308-311`.
-
-**Tests.** `tests/unit/test_d57_clock_granularity.py:685` (`test_tick_report_ticks_per_day_is_additive_and_digest_excluded`: default 20 == 8 == 40 digest, while changing a covered field still moves it), `:697` (`test_session_profile_carries_clock_and_rewind_refuses_clock_mismatch_before_reset`: saved manifest has `profile.ticks_per_day == 20`; engine at 8 refused; `reset_calls == []`).
-
-**Command + output.** Included in the `1312 passed` unit/contract/e2e run (A6); both D57 tests green.
+**Command + output.** Final unit/contract/e2e `1329 passed in 5.55s`; final integration+concurrency `188 passed in 27.84s` (both include all D58 tests above). `tests/unit/test_d37_graph_units.py` and D46 `test_ambient_commits_on_cadence...` (the existing replay no-op pin) are green.
 
 ---
 
-## A5 — Default-preserving evidence: manifest pair identical -> `mock_restamp`, re-stamp diff
+## A2 — Read-only fan-out view with cursor; streaming `socius view`
 
-**Claim.** No prompt text, structured hint, action/S2 schema, repair text, fixture, budget or dispatch changed. The V1 manifest is byte-identical between base `main` (`6368269` source; source unchanged since `7a22c83`) and implementation tree `d59f8f5`: `hashes_equal: true`, `changed_hashes: []`, `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`, `pair_required: false`, `verdict: "mock_restamp"`. `activation_count` is `2` — the two prior recorded D56 provider arms whose manifest is this same canonical manifest (`71c0f40a…`); zero activation is not claimed and no provider run was made for D57 (default prompt unchanged).
+**Claim.** Public read API `TraceView` is exported from `socius_engine.api` (`api/__init__.py:120-127,135-139`) and documented in `API.md:287-324`:
+- `TraceCursor(session_id, tick_id)` (`view.py:48-61`, `-1` = start), row key `trace_id == "<session>:tick:<n>"` exposed by `TraceViewPage.row_keys` (`view.py:64-77`).
+- `TraceView.read_after(cursor, limit=100)` reads at most `limit` rows with `tick_id > cursor.tick_id` and returns `TraceViewPage(rows, cursor, has_more, inode, reopened)` (`view.py:220-273`). Bounded reads stop before parsing the row past the bound (`view.py:252-255`); `iter_trace_reports(limit=0)` yields nothing (`view.py:131-133`).
+- A tick is visible only once its **newline-terminated line is flushed**: a partial trailing line is ignored (`view.py:127-129,238-240`). Reads are synchronous/line-by-line, never a whole-file `read_text`; no tick path awaits a consumer (structural backpressure; the engine has no reader reference), so an absent/slow reader cannot stall a tick.
+- `TraceView.world_state()` returns the latest visible `WorldStateSnapshot(tick, graph_version, session_id, trace_id)`; empty trace -> `tick=-1`, `graph_version=0` (`view.py:79-85,275-305`).
+- A rewrite (inode change, e.g. real `rewind`) reopens the stream: `_ensure_stream` tracks `(st_dev, st_ino)`, reopens on change, increments `reopen_count`, and `reopened` is per-read (not sticky) (`view.py:186-207,264-272`).
+- `socius view` streams: `--from-tick N` is a cursor read (`tick_id >= N`), `--limit M` bounds rows and stops reading; without `--from-tick`, `--limit N` keeps the historical last-N semantics via a streaming ring buffer (`view.py` CLI `cli/commands/view.py:97-129,131-180`). `load_trace`/`render_overview`/`render_tick` stay compatible.
 
-Manifest pair (tracked): `benchmarks/results/external/ab-d57-manifests/base.json` and `new.json`, both SHA-256 `4cac7b21e525c33e6b9266d4ef64735b85c34997850fc6b495910cae4da72222` (identical; canonical manifest hash `71c0f40a246eae8506becf74122d3e061531e6a9ce2cbe6d1a3f91f6c11fc39a`), `eligibility.json` SHA-256 `baafc88402ccbd779224220bc2c7cb41259f5fe3ebcbcbb2708a7f4cdf681980` (`eligibility.json:1-16`; canonical hash identical to the committed D56 pair).
+**Where.** `src/socius_engine/api/view.py:43-85,117-147,152-312`; `src/socius_engine/cli/commands/view.py:17-28,85-180`; `src/socius_engine/api/__init__.py:103-150`; `docs/engineering/API.md:287-324`.
 
-**Mock re-stamp.** Regenerated at clean commit `d59f8f5` (`dirty=False` on every row): `benchmarks/results/summary.csv` 30/30 rows, `benchmarks/results/ablations/summary.csv` 40/40 rows. Honest diff vs the D56-stamped summaries (`HEAD:benchmarks/results/...` at `d59f8f5`, exact column comparison):
-- main summary: columns equal; among existing columns only `commit` (30/30) and `wall_s` (30/30) changed; no other column moved;
-- ablations summary: columns equal; only `commit` (40/40) and `wall_s` (40/40) changed; no other column moved;
-- all rows carry `commit=d59f8f5409e4a78afb89aba19694fad4d6677309`, `dirty=False`.
+**Tests.** `tests/unit/test_d58_multi_client.py:409` (`test_trace_view_cursor_bounded_reads_visibility_and_identical_readers`: bounded pages, cursor/row keys, tuple cursor, session mismatch/limit errors, concurrent readers identical, corrupt row past bound not parsed, partial line invisible then visible after newline), `:468` (`test_trace_view_world_state_snapshot_and_rewrite_reopen`: empty snapshot, values, os.replace inode reopen, `reopened` true once then false, reopen count), `:510` (`test_slow_or_absent_reader_cannot_stall_ticks_and_reads_identical_rows`: ticks complete under `asyncio.wait_for` while readers are absent, two readers catch up identically), `:546` (`test_iter_trace_reports_is_bounded_and_cli_view_streams_from_cursor`: malformed line after bound not parsed, from-tick/limit, `limit=0`, CLI `--from-tick/--limit --json`, tail `--limit --json`, `--tick`). Integration: `tests/integration/test_d58_multi_client.py:298` (`test_real_engine_view_reads_rows_tick_by_tick_and_snapshot`: real engine ticks read by cursor and snapshot), and `:188` also proves a live `TraceView` detects the real `rewind` rewrite (`reopened is True`) while continuing from the cursor. Existing `tests/unit/test_replay_view.py` stays green.
+
+**Command + output.** Final unit/contract/e2e `1329 passed in 5.55s`; final integration+concurrency `188 passed in 27.84s`; pinned `tests/integration/test_d55_interactive_profile.py` + `tests/integration/test_d53_api_parity.py` -> `6 passed in 2.65s`.
+
+---
+
+## A3 — Client command ingress: identity, idempotency, receipts, bounds
+
+**Claim.** `SociusEngine.submit_external_event(..., client_id=None, idempotency_key=None) -> ExternalEventReceipt` (`engine.py:461-586`) keeps old callers byte-compatible when both are omitted; accepted records carry `client_id`/`idempotency_key` (`domain/decision.py:325-330,852-853` in tick engine), and `client_id` enters the canonical event-id payload only when present (`tick_engine.py:816-839`). Deterministic event id / digest exclusion stay as recorded (`external_events` and `ingress_outcomes` are excluded: `decision.py:494-507`).
+- Outcomes: `accepted` / `duplicate` / `rejected` / `deferred` with typed `IngressReason` (`domain/decision.py:335-361`); duplicates carry the original event identity when known and never queue a second event (`engine.py:541-559`); invalid blank/oversized/wrong-type client id or key -> `rejected` with `invalid_client_id` / `invalid_idempotency_key` (`engine.py:432-459,506-528`); queue full -> `deferred` with `queue_full`, never silent drop (`engine.py:562-574`).
+- Bounded pending host queue: `max_pending_external_events` default `DEFAULT_MAX_PENDING_EXTERNAL_EVENTS = 64`, positive-int validated in `create_engine`/`SociusEngine` (`engine.py:146,295-302,997-1013`). FIFO order is preserved by list append and the tick delivers host rows after adapter rows; per-client FIFO follows from global FIFO. The per-tick receipt evidence journal is also bounded (`DEFAULT_MAX_INGRESS_OUTCOME_JOURNAL = 128`, or `4*max_pending` if larger) with an explicit `TickReport.ingress_outcomes_suppressed` counter (`engine.py:149,338-341,419-425`; `decision.py:400-404`; `tick_engine.py:343-353,675-676`).
+- Every receipt is returned synchronously and attached to the next live tick report as `TickReport.ingress_outcomes` (trace evidence); accepted `ExternalEventRecord` rows carry identity/key.
+- Idempotency survives reconnect (engine rebuilds the ledger from the existing trace at construction: `engine.py:440-447`) and rewind (ledger rebuilt from the whole saved bundle plus preserved pre-rewind accepted/pending keys: `engine.py:852-858`), so a resubmitted `(client_id, key)` is a `duplicate` and never a second action.
+
+**Where.** `src/socius_engine/api/engine.py:419-586,612-650,698,852-858`; `src/socius_engine/domain/decision.py:325-361,400-404,506-507`; `src/socius_engine/orchestrator/tick_engine.py:343-353,675-676,816-856`; `src/socius_engine/api/__init__.py:138-141`; `docs/engineering/API.md:325-362`.
+
+**Tests.** `tests/unit/test_d58_multi_client.py:593` (`test_submit_external_event_receipts_fifo_bounds_and_recorded_evidence`: rejected invalid id/key, accepted/duplicate/deferred receipts, bounded queue, global/per-client FIFO records, recorded `client_id`/`idempotency_key`, `ingress_outcomes` statuses, canonical event id, duplicate after tick with original `event_id`/`tick_id` and empty next tick evidence), `:691` (`test_ingress_outcome_journal_is_bounded_with_explicit_suppressed_count`: 140 rejections -> 128 journal entries + 12 suppressed, next tick resets), `:712` (`test_old_callers_canonical_event_id_and_digest_unchanged_by_d58`: legacy canonical id exact, null identity fields, `ingress_outcomes` digest-excluded), `:752` (`test_idempotency_survives_reconnect_from_the_trace_file`: new engine on the existing trace returns duplicate with original identity and no second event). Integration: `tests/integration/test_d58_multi_client.py:188` (`test_rewind_restores_bindings_and_duplicate_key_survives_rewind`: accepted key and pending accepted key both duplicate after real rewind; replayed external event not duplicated). Existing D54/D55 ingress pins are green in the suites.
+
+**Command + output.** Final unit/contract/e2e `1329 passed`; final integration+concurrency `188 passed`. Existing pinned tests `tests/unit/test_d54_recorded_ingress.py` and `tests/unit/test_d55_interactive_profile.py` green in the final suite.
+
+---
+
+## A4 — Client identity ≠ agent identity; durable one-to-one bindings
+
+**Claim.** `SociusEngine.bind_client(client_id, agent_id)` / `unbind(client_id)` delegate to `ClientBindingRegistry` (`engine.py:374-388`; `binding.py:71-166`): one client per agent and one agent per client; same-pair re-bind is idempotent; cross conflicts raise typed `ClientBindingError` with codes `client_already_bound` / `agent_already_bound` / `unknown_agent` / `invalid_binding` (`binding.py:26-35,88-118`). `binding_for_client`/`client_for_agent` query; `bindings` is client-sorted. A client with no binding is a spectator (can submit events as `client_id`, holds no binding). `client_id` is only an ingress attribute — there is no API to puppet an agent and no write path bypassing S1 → validator → gatekeeper; integration verifies no `Agent` node exists for the client id.
+- Bindings are persisted in the session manifest (`SessionManifest.client_bindings`, `session.py:97-125`; `save_session` passes `client_bindings=self._bindings.bindings`, `engine.py:698`) and validated **before any reset** at `rewind` (`engine.py:757-760`): conflicting duplicate client/agent or dangling unknown-agent bindings raise typed `ClientBindingError` and `reset_world` is never called; a valid rewind restores the saved registry (`engine.py:845-851`).
+
+**Where.** `src/socius_engine/api/binding.py:26-61,71-166`; `src/socius_engine/api/session.py:97-125`; `src/socius_engine/api/engine.py:365-388,698,757-760,845-851`; `docs/engineering/API.md:363-383`.
+
+**Tests.** `tests/unit/test_d58_multi_client.py:784` (`test_bind_client_registry_conflicts_spectator_and_unbind`: bind, idempotent same pair, typed client/agent conflicts, unknown agent, invalid id, spectator holds no binding but submits, unbind frees both), `:828` (`test_save_session_persists_bindings_and_rewind_refuses_bad_bindings_before_reset`: manifest bindings recorded; tampered duplicate-agent, duplicate-client and dangling-agent bundles refused with the right codes before any `reset_world` call). Integration: `tests/integration/test_d58_multi_client.py:188` (`test_rewind_restores_bindings_and_duplicate_key_survives_rewind`: saved binding restored after real rewinding even after unbind; graph has only fixture agents, no client Agent node).
+
+**Command + output.** Final unit/contract/e2e `1329 passed`; final integration+concurrency `188 passed`.
+
+---
+
+## A5 — Default-preserving manifest pair and mock re-stamp
+
+**Claim.** No prompt text, structured hint, schema, repair text, fixture, budget or dispatch changed. The V1 prompt manifest (`--s2`) is byte-identical between baseline `base.json` and implementation `new.json`: both SHA-256 `4cac7b21e525c33e6b9266d4ef64735b85c34997850fc6b495910cae4da72222`; canonical manifest hash `71c0f40a246eae8506becf74122d3e061531e6a9ce2cbe6d1a3f91f6c11fc39a`; `eligibility.json` SHA-256 `baafc88402ccbd779224220bc2c7cb41259f5fe3ebcbcbb2708a7f4cdf681980` reports `changed_hashes: []`, `changed_fields: []`, `pair_required: false`, `verdict: "mock_restamp"` (`activation_count: 2`). No provider pair is claimed or needed.
+- Mock summaries re-stamped at implementation commit `9e542c98d0a4a03175ee495e1e3a986d68d148d1` with a clean tree (`dirty=False` on all 30 + 40 rows). Diff against the previous stamp: every moved CSV column / JSON key across all 70 rows is exactly `commit` (d59f8f5 -> 9e542c9) and `wall_s`; no metric value moved. The parser diff confirms: `summary.csv moved ['commit','wall_s']`, `ablations/summary.csv moved ['commit','wall_s']`, same for JSON.
+
+**Where.** `benchmarks/results/external/ab-d58-manifests/base.json`, `new.json`, `eligibility.json`; `benchmarks/results/summary.{csv,json}`; `benchmarks/results/ablations/summary.{csv,json}`.
 
 **Commands + output.**
-```
-$ git archive main | tar -x -C /tmp/d57-base
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/d57-base/src .venv/bin/python \
-    /tmp/d57-base/tools/prompt_manifest.py manifest --s2 \
-    --out benchmarks/results/external/ab-d57-manifests/base.json
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python tools/prompt_manifest.py manifest --s2 \
-    --out benchmarks/results/external/ab-d57-manifests/new.json
-MANIFEST_IDENTICAL
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python tools/prompt_manifest.py eligibility \
-    --base benchmarks/results/external/ab-d57-manifests/base.json \
-    --new benchmarks/results/external/ab-d57-manifests/new.json --activation-count 2 \
-    --out benchmarks/results/external/ab-d57-manifests/eligibility.json
-# -> "verdict": "mock_restamp", "pair_required": false, "reasons": [], "hashes_equal": true
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/private/tmp/d70-shim NEO4J_DATABASE=neo4j \
-    uv run socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 \
-    --horizons 50,200 --out benchmarks/results
+```text
+$ .venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d58-manifests/new.json
+$ .venv/bin/python tools/prompt_manifest.py eligibility \
+    --base benchmarks/results/external/ab-d58-manifests/base.json \
+    --new benchmarks/results/external/ab-d58-manifests/new.json \
+    --activation-count 2 --out benchmarks/results/external/ab-d58-manifests/eligibility.json
+# eligibility.json: verdict "mock_restamp", hashes_equal true, changed_hashes []
+$ sha256sum benchmarks/results/external/ab-d58-manifests/{base,new,eligibility}.json
+4cac7b21... base.json
+4cac7b21... new.json
+baafc884... eligibility.json
+
+# at clean commit 9e542c98 (environment-only Neo4j shim):
+$ PYTHONPATH=/private/tmp/d70-shim .venv/bin/socius bench --scenarios demo \
+    --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
 bench complete 30 runs → benchmarks/results/summary.csv
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/private/tmp/d70-shim NEO4J_DATABASE=neo4j \
-    uv run socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 \
-    --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations
+$ PYTHONPATH=/private/tmp/d70-shim .venv/bin/socius bench --scenarios demo \
+    --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 \
+    --ablations activation,batching,grammar --out benchmarks/results/ablations
 bench complete 40 runs → benchmarks/results/ablations/summary.csv
-$ # column diff check vs d59f8f5 summaries:
-benchmarks/results/summary.csv 30 {'commit': 30, 'wall_s': 30} {'d59f8f5409e4a78afb89aba19694fad4d6677309'} {'False'}
-benchmarks/results/ablations/summary.csv 40 {'commit': 40, 'wall_s': 40} {'d59f8f5409e4a78afb89aba19694fad4d6677309'} {'False'}
+# parser verification: moved columns/keys = ['commit','wall_s'] only; commits = 9e542c98...; dirty = False
 ```
 
 ---
 
-## A6 — No-regression suite output + pins
+## A6 — No-regression suites, lint, types, audit, pins
 
-**Claim.** On the final tree (source at `d59f8f5`, `main` merged -> `Already up to date.`): `ruff check .` clean; `ruff format --check .` 262 files formatted; `mypy --strict src/socius_engine` clean (93 source files); unit/contract/e2e **1312 passed** (1266 pre-existing + 46 D57); integration **177 passed** (173 pre-existing + 4 D57 on real Neo4j); concurrency **6 passed**; `make audit` `0 fail, 1 warn, 7 info` (the single WARN is the documented TD-010 DOCX checkout-mtime artefact; no docs/thesis link FAILs); `check-role-scope.sh implementer main` OK. All named pins stayed green unchanged: `tests/unit/test_d44_day_clock.py:30-60,64-97,217`, `tests/unit/test_d44_tick.py:322,396-397,417,459`, `tests/unit/test_context_builder.py:536-547`, `tests/integration/test_d44_planner.py:89,166,210,291,308,405-406`, `tests/unit/test_d47_narrator_plans.py:198-214`, `tests/unit/test_d44_storage.py:59,153,190`, `tests/unit/test_d56_society_metrics.py:36,252-258,328-347,380-385`, and the pinned digests in `tests/unit/test_d54_recorded_ingress.py`.
-
-**Commands + output.**
-```
-$ UV_CACHE_DIR=$PWD/.venv/.cache/uv uv run ruff check .
+**Claim / commands + output.**
+```text
+$ .venv/bin/ruff check .
 All checks passed!
-$ UV_CACHE_DIR=$PWD/.venv/.cache/uv uv run ruff format --check .
-262 files already formatted
-$ MYPY_CACHE_DIR=$PWD/.venv/.cache/mypy UV_CACHE_DIR=$PWD/.venv/.cache/uv uv run mypy --strict src/socius_engine
-Success: no issues found in 93 source files
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=$PWD/.venv/.cache/uv \
-    uv run pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1312 passed in 5.24s
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/private/tmp/d70-shim UV_CACHE_DIR=$PWD/.venv/.cache/uv \
-    uv run pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider
-183 passed in 25.48s
+$ .venv/bin/ruff format --check .
+267 files already formatted
+$ MYPY_CACHE_DIR=/tmp/d58-mypy .venv/bin/mypy --strict src/socius_engine
+Success: no issues found in 96 source files
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
+1329 passed in 5.55s
+$ PYTHONPATH=/private/tmp/d70-shim .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider
+188 passed in 27.84s
 $ make audit
-audit: 0 fail, 1 warn, 7 info
-WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+audit: 0 fail, 1 warn, 7 info   # WARN = documented DOCX checkout-mtime artefact; main audits 0 fail, 0 warn, 9 info
 $ automation/workflow/check-role-scope.sh implementer main
 check-role-scope: OK (implementer, base=main)
 ```
+**Pins kept green:** `tests/unit/test_d55_interactive_profile.py`, `tests/unit/test_d54_recorded_ingress.py`, `tests/unit/test_d53_api_adapters.py`, `tests/unit/test_d53_packaging.py`, `tests/unit/test_replay_view.py`, `tests/unit/test_d57_clock_granularity.py`, `tests/integration/test_d55_interactive_profile.py` + `tests/integration/test_d53_api_parity.py` (individually `6 passed in 2.65s`), `tests/integration/test_d46_ambient.py` (replay seal pin), plus all 1329 + 188 suite tests. The audit WARN was reproduced as absent on `main` (`tools/audit_repo.py` -> `audit: 0 fail, 0 warn, 9 info`), confirming the checkout-mtime artefact.
 
 ---
 
-## A7 — Honest reading
+## A7 — Honest reading: what D58 is and is not
 
-**What is claimed.**
-- `ticks_per_day` is a single validated configuration setting (default 20), settable by env, `Settings`, `create_engine` and `socius run --ticks-per-day`, fail-closed before wiring/ticks.
-- The day/phase clock remains derived from the tick id, one source of truth, with phase length derived from `ticks_per_day` (no `IndexError` at >20, no silent phase collapse at <20 for any valid value).
-- Every numeric consumer follows the configured clock: `DZIEN` render (S1/S2), planner boundary/day/keys/due tick, S2 horizon + contract hint, ambient cadence, society throughput; `TickReport` and the session profile carry the clock; `rewind` refuses a mismatched-clock bundle before any reset.
-- Default 20 is byte-preserving: prompt manifest identical, mock summaries differ only in `commit`/`wall_s`, pinned digests unchanged.
-- Replay-safety: the clock is in the session profile and a mismatch is refused before reset; the digest excludes the observability field, while day-boundary/planner facts still move the digest when the clock changes.
-
-**What is NOT claimed.**
-- No provider pair was run: the default prompt surface is unchanged, and the V6 eligibility verdict is `mock_restamp` (activation evidence is the two prior recorded D56 arms under the identical canonical manifest; no new activation is claimed).
-- No non-default (`ticks_per_day != 20`) recorded provider run was made; non-default behaviour is proven by deterministic unit/integration tests, not by a provider sample.
-- No claim that a finer tick improves simulation quality, agent behaviour or cost.
-- Disclosed manifest weakness: the V1 manifest runs 1 tick by default, so a non-default `ticks_per_day` that changes the rendered `DZIEN` text only at a different tick would not be seen by a 1-tick manifest (`tools/prompt_manifest.py` deliberately does not add the clock to `CONFIG_FIELDS`, because adding it would move the manifest at the default 20; this weakness is disclosed here, not fixed in D57).
-- `task_due` activation threshold (3 ticks) stays fixed (not day-relative), per the gate decision.
-- No per-region clocks, sub-tick profile, new phases, weeks/months, fixture calendar block, or default change.
+**Claim.** D58 ships the **contract + in-process/JSONL/CLI surface** only (D58-D1): no HTTP/WebSocket/SSE server, no new dependency, no authentication beyond in-process trust. It is one enforced writer per session with an advisory lock and honest monotonic tick cursor (`INV-04`), a cursor-based non-blocking read-only view over the authoritative session trace (no filtered projection/private visibility), client ingress with optional `client_id`/`idempotency_key`, typed receipts (accepted/duplicate/rejected/deferred), a bounded host queue and bounded receipt journal, one-client-per-agent bindings persisted/validated in bundles, atomic per-file session bundle writes, and reconnect/rewind duplicate safety. What it is **not**: no D7 conversation threads (not needed; dialogue is already `:Event`), no D59 participant mode/possession/private speech visibility, no D60 geometry, no collaborative multi-user write authority or per-client permissions, no partial replay from a cursor (rewind remains full validated replay from 0), `socius replay --into-session` remains refused (existing `tests/unit/test_d37_cli.py:190` green), no default profile or digest change. `API.md:239-399` records this explicitly.
 
 ---
 
 ## A8 — Scope boundary
 
-**Claim.** `automation/workflow/check-role-scope.sh implementer main` -> `check-role-scope: OK (implementer, base=main)`. Changed paths are the declared `ImplementerWrite` areas: `src/socius_engine/{domain,config,orchestrator,api,cli}/**`, `benchmarks/harness/metrics.py`, `benchmarks/results/**` (D57 manifest pair/eligibility and re-stamped mock summaries), `tests/**`, `docs/engineering/{API.md,AUDIT_ANSWERS.md}`. Necessary companion outside the literal header subpaths: `.env.example` gained `TICKS_PER_DAY=20` because the existing `tests/unit/test_d53_packaging.py::test_env_example_completeness_matches_settings` requires `.env.example` keys to equal `Settings.model_fields` (checked by `check-role-scope.sh`, which allows it; no secret or contract file touched). No edits to `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, `docs/thesis/**`, the DOCX, `world/**`, `automation/**`, `tools/**` (including `tools/prompt_manifest.py`), or `Makefile`. No D58+ scope (no multi-client/wire protocol, human participant, geometry, UI, second provider, sub-tick profile). Historical provider arm/summary was not re-run or edited. Probe traces are gitignored and not committed.
+**Claim.** Diff vs `main` is confined to the gate's `ImplementerWrite` paths: `src/socius_engine/{api,cli,domain,graph,orchestrator}`, `tests/unit|integration` D58 tests, `docs/engineering/{API.md,AUDIT_ANSWERS.md}`, and `benchmarks/results/{summary.*,ablations/summary.*,external/ab-d58-manifests/*}`. No `TASKS.md`/`BACKLOG.md`/`AUDIT_REPORT.md`/`TECH_DEBT.md`/`README.md`/`world/**`/DOCX/tools/automation/Makefile edit; no new dependency in `pyproject.toml` (D53 packaging pin `fastapi`/`uvicorn` absent stays green). No D59/D60/parked scope. **Command/output:** `automation/workflow/check-role-scope.sh implementer main` -> `check-role-scope: OK (implementer, base=main)`.
 
 ---
 
 ## A9 — Digest / back-compat
 
-**Claim.** `TickReport.ticks_per_day: int = 20` is additive (`domain/decision.py:343`) and explicitly digest-excluded (`decision.py:410`, observability like `stage_ms`/`tick_duration_ms`). Because it is excluded, all pinned D54/D55/D56 digests remain byte-identical at default 20 (proven by the unchanged pinned-digest tests in the 1312-test run, and by `test_tick_report_ticks_per_day_is_additive_and_digest_excluded` showing 20/8/40 digests equal while a covered field still moves the digest). At a non-default clock the digest still moves through report facts: planner task keys/due ticks, `DZIEN`-driven decisions and other day-derived outputs. Existing trace records without the field deserialize at the default 20; the D55/D54 replay and session tests stayed green. The new field is observability, not replay state; the rewind clock guard lives in `profile.ticks_per_day` (pre-reset validation), not in the digest.
+**Claim.** Old callers (no `client_id`/`idempotency_key`) keep the exact canonical event-id payload and deterministic digests: `test_old_callers_canonical_event_id_and_digest_unchanged_by_d58` (`tests/unit/test_d58_multi_client.py:712`) recomputes the legacy canonical hash and pins `ingress_outcomes` digest exclusion; the existing D54 digest pin `test_existing_tick_digest_is_unchanged` (in the green D54 file) still passes; all D53/D55/D56/D57 mock parity/digest pins stay green; manifest pair is identical (A5). What moved and why: `TickReport` gained additive, digest-excluded `ingress_outcomes` / `ingress_outcomes_suppressed`; `ExternalEventRecord` gained additive nullable `client_id`/`idempotency_key` (None for legacy adapter/old host rows — trace JSONL may carry the null fields, excluded from the digest with all `external_events`); `create_engine`'s default trace path is now session-scoped (JSONL row format unchanged; CLI default `--out` layout preserved); `save_session` manifest gains `client_bindings` (default empty) and writes per-file atomically; no prompt/schema/fixture/budget changed.
 
 ---
 
-## A10 — Tech-debt observations (not fixed in this gate)
+## A10 — Tech-debt observations (not fixed in gate)
 
-1. **Ambient offset vs small cadences** — with the fixed `AMBIENT_OFFSET = 2`, a derived cadence of 1 (`ticks_per_day = 4`) or 2 (`ticks_per_day = 8`) makes `tick % cadence != 2` always true, so no ambient beat fires at those clock lengths. This follows the gate's recorded rule (`max(1, ticks_per_day // 4)` with the existing offset); a future gate may decide whether the offset should be `min(2, cadence - 1)` or day-relative.
-2. **Settings env decoding subclasses `pydantic-settings` sources** — `config/settings.py:26-101` currently forwards private `_init_state` to preserve per-call `_env_file` overrides while decoding only env/`.env` text for `ticks_per_day`; a future `pydantic-settings` upgrade may require revisiting this private hook (programmatic `"20"` must stay refused while env `TICKS_PER_DAY=20` works).
-3. **Threading style** — the clock is threaded as a keyword-only `ticks_per_day` parameter rather than a `Clock` object; one source of truth is preserved at wiring (`SociusEngine.ticks_per_day` delegates to `TickEngine.ticks_per_day`), but a future central `Clock` value object could reduce parameter duplication across constructors.
-4. **1-tick manifest blindness** — disclosed in A7: non-default `ticks_per_day` can change rendered `DZIEN` text only at ticks beyond the manifest's default 1-tick mock run; a later prompt-manifest gate could parameterise the mock tick for non-default clocks without moving the default manifest.
-5. **Bench CSV line endings** — the existing `socius bench` writer emits CRLF rows; `git diff --check` flags regenerated rows as trailing whitespace (pre-existing artefact behaviour, not changed here to keep the re-stamp diff to `commit`/`wall_s`).
+- `orchestrator/event_queue.py` `EventQueue._seen` still grows unbounded (pre-existing hazard noted in the gate survey).
+- `cli/commands/replay.py` `replay_trace` still reads the whole trace text; D58 only streamed `view`/`TraceView` (`replay` remains digest verification, not a cursor reader).
+- `save_session` guarantees **per-file** temp+fsync+rename atomicity and replaces the manifest last, but not a whole-bundle snapshot; a concurrent multi-file reader should use `read_session_bundle` validation. (Documented in `API.md:384-394`.)
+- `TraceView.world_state()` streams the trace to the last row (O(n) time, O(1) memory); no offset index yet.
+- Driver lock uses `O_CREAT|O_EXCL` + PID liveness rather than an OS `flock`; two processes racing a stale takeover rely on the bounded retry and token check (local in-process trust model).
+- Pending host submissions accepted but not yet ticked live only in the bounded in-memory queue (not durable across process crash); accepted-and-ticked keys are durable via trace/bundle. A fresh engine on an existing trace rebuilds the idempotency ledger but still starts from `next_tick=0` (host must reset/seed or continue deliberately).
+- Rewind unlinks+recreates the trace; an open `TraceView` detects the inode change on POSIX (tested), while on Windows an open reader handle could make unlink fail — a temp+`os.replace` trace swap or an explicit stream-generation token would harden that.
+- Worker default trace path moved to the session-scoped `worker:<seed>` path (documented); no pinned test referenced it.
+- `benchmarks/results/*/summary.csv` keeps the pre-existing CRLF line endings (TD-109); the re-stamp did not alter them (only `commit`/`wall_s` moved).
+- `socius view --limit` without `--from-tick` preserves last-N tail semantics via a streaming ring; with `--from-tick` it is a bounded cursor read. If a future frontend wants both in one flag, an explicit `--tail N` would remove the dual meaning.
