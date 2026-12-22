@@ -1,4 +1,4 @@
-"""Deterministic day clock and daily plan template (D44-T2, A1-A3).
+"""Deterministic day clock and daily plan template (D44-T2, D57-T2, A1-A3/A2).
 
 Pure, zero-I/O helpers: the day number and phase are *derived* from the absolute tick
 (never stored on a node), and the daily planner is a deterministic function of
@@ -6,6 +6,11 @@ Pure, zero-I/O helpers: the day number and phase are *derived* from the absolute
 ``derive_seed``/``make_rng`` in :mod:`socius_engine.simulation.rng` (imported lazily inside
 :func:`plan_daily_task` to avoid a domain/simulation import cycle); no wall clock, no provider,
 no I/O.
+
+D57: the day length is configurable. Every derived helper takes a keyword-only
+``ticks_per_day`` (default :data:`TICKS_PER_DAY` = 20, which preserves the pre-D57 behaviour
+byte-for-byte) validated by :func:`validate_ticks_per_day`; the phase length is derived as
+``ticks_per_day // len(PHASES)`` (5 at the default) so the four phases always fill the day.
 """
 
 from __future__ import annotations
@@ -16,6 +21,8 @@ from typing import Any
 
 __all__ = [
     "DAILY_ARCHETYPES",
+    "MAX_TICKS_PER_DAY",
+    "MIN_TICKS_PER_DAY",
     "PHASES",
     "PHASE_LENGTH",
     "NARRATOR_CREATED_BY",
@@ -28,17 +35,23 @@ __all__ = [
     "FixtureRefs",
     "coerce_fixture_refs",
     "daily_task_key",
+    "day_end_tick",
     "day_for",
     "is_open_narrator_task",
     "is_open_planner_task",
     "phase_for",
     "phase_window",
     "plan_daily_task",
+    "validate_ticks_per_day",
 ]
 
 TICKS_PER_DAY = 20
-PHASE_LENGTH = 5
 PHASES = ("rano", "poludnie", "wieczor", "noc")
+# D57: phase length is derived from the day length (5 at the default 20).
+PHASE_LENGTH = TICKS_PER_DAY // len(PHASES)
+# D57-D1: one validation contract for the configurable day clock (divisible by len(PHASES)).
+MIN_TICKS_PER_DAY = 4
+MAX_TICKS_PER_DAY = 240
 DAILY_ARCHETYPES = ("talk", "visit", "free")
 PLANNER_CREATED_BY = "planner"
 PLANNER_PRIORITY = 5
@@ -59,35 +72,77 @@ def _require_tick(tick: int) -> int:
     return tick
 
 
-def day_for(tick: int) -> int:
-    """Return the 1-based day for an absolute tick (day 1 at tick 0..19)."""
-    t = _require_tick(tick)
-    return t // TICKS_PER_DAY + 1
+def validate_ticks_per_day(value: object) -> int:
+    """Validate the configurable day clock length (D57-D1) and return it as an ``int``.
+
+    Rejects bools (``True``/``False`` are not day lengths), non-ints, values outside
+    ``[MIN_TICKS_PER_DAY, MAX_TICKS_PER_DAY]`` and values not divisible by ``len(PHASES)``
+    so the four phases always fill the day exactly.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"ticks_per_day must be an int, got {value!r}")
+    if value < MIN_TICKS_PER_DAY or value > MAX_TICKS_PER_DAY:
+        raise ValueError(
+            f"ticks_per_day must be between {MIN_TICKS_PER_DAY} and "
+            f"{MAX_TICKS_PER_DAY}, got {value!r}"
+        )
+    if value % len(PHASES) != 0:
+        raise ValueError(
+            f"ticks_per_day must be divisible by {len(PHASES)} (one slot per phase), got {value!r}"
+        )
+    return value
 
 
-def phase_for(tick: int) -> str:
-    """Return the phase name for an absolute tick.
+def day_for(tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> int:
+    """Return the 1-based day for an absolute tick.
 
-    Each day has four 5-tick phases: ``rano`` 0-4, ``poludnie`` 5-9, ``wieczor`` 10-14,
-    ``noc`` 15-19 within the day.
+    Day 1 starts at tick 0 and ends at ``ticks_per_day - 1`` (default 20: ticks 0..19).
     """
     t = _require_tick(tick)
-    index = (t % TICKS_PER_DAY) // PHASE_LENGTH
+    tpd = validate_ticks_per_day(ticks_per_day)
+    return t // tpd + 1
+
+
+def phase_for(tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> str:
+    """Return the phase name for an absolute tick.
+
+    Each day has four phases of ``ticks_per_day // len(PHASES)`` ticks (default 20 -> 5-tick
+    phases: ``rano`` 0-4, ``poludnie`` 5-9, ``wieczor`` 10-14, ``noc`` 15-19 within the day).
+    The index is bounded because ``ticks_per_day`` is validated to be divisible by 4, so the
+    phases fill the configured day exactly and no valid day length can raise ``IndexError``.
+    """
+    t = _require_tick(tick)
+    tpd = validate_ticks_per_day(ticks_per_day)
+    phase_length = tpd // len(PHASES)
+    index = (t % tpd) // phase_length
     return PHASES[index]
 
 
-def phase_window(tick: int) -> tuple[int, int]:
+def phase_window(tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> tuple[int, int]:
     """Return the inclusive ``(start, end)`` absolute tick window of ``tick``'s phase.
 
-    The window is expressed in absolute ticks (not day-relative): tick 0 -> (0, 4),
-    tick 5 -> (5, 9), tick 19 -> (15, 19), tick 20 -> (20, 24), tick 39 -> (35, 39),
-    tick 40 -> (40, 44).
+    The window is expressed in absolute ticks (not day-relative); the phase length is derived
+    from ``ticks_per_day``. At the default 20: tick 0 -> (0, 4), tick 5 -> (5, 9),
+    tick 19 -> (15, 19), tick 20 -> (20, 24), tick 39 -> (35, 39), tick 40 -> (40, 44).
     """
     t = _require_tick(tick)
-    day_start = (t // TICKS_PER_DAY) * TICKS_PER_DAY
-    phase_index = (t % TICKS_PER_DAY) // PHASE_LENGTH
-    start = day_start + phase_index * PHASE_LENGTH
-    return (start, start + PHASE_LENGTH - 1)
+    tpd = validate_ticks_per_day(ticks_per_day)
+    phase_length = tpd // len(PHASES)
+    day_start = (t // tpd) * tpd
+    phase_index = (t % tpd) // phase_length
+    start = day_start + phase_index * phase_length
+    return (start, start + phase_length - 1)
+
+
+def day_end_tick(day: int, *, ticks_per_day: int = TICKS_PER_DAY) -> int:
+    """Return the absolute tick of the last tick in ``day`` (1-based day, inclusive end).
+
+    At the default 20: day 1 -> tick 19, day 2 -> tick 39. This is the planner's ``due_tick``.
+    """
+    if not isinstance(day, int) or isinstance(day, bool) or day < 1:
+        raise ValueError(f"day must be an int >= 1, got {day!r}")
+    tpd = validate_ticks_per_day(ticks_per_day)
+    return (day - 1) * tpd + tpd - 1
 
 
 def daily_task_key(day: int, agent: str, slot: int = 0) -> str:
@@ -197,6 +252,7 @@ def plan_daily_task(
     *,
     open_planner_tasks: int = 0,
     existing_keys: Iterable[str] = (),
+    ticks_per_day: int = TICKS_PER_DAY,
 ) -> DailyPlan | None:
     """Return the deterministic daily plan for ``(session_seed, day, agent)`` or ``None``.
 
@@ -204,11 +260,15 @@ def plan_daily_task(
     - ``open_planner_tasks >= PLANNER_MAX_OPEN`` -> ``None`` (cap).
     - Archetype ``free`` -> ``None``; ``talk``/``visit`` pick a deterministic fixture target
       (``talk`` excludes the agent itself) or ``None`` when no eligible target exists.
+    - ``due_tick`` is the end of the configured day (``day_end_tick``), i.e. the day end for
+      ``ticks_per_day`` (default 20: day ``d`` is due at ``d * 20 - 1``); the task key stays
+      ``daily:<day>:<agent>:<slot>``.
     """
     if not isinstance(day, int) or isinstance(day, bool) or day < 1:
         raise ValueError(f"day must be an int >= 1, got {day!r}")
     if not isinstance(agent, str) or not agent:
         raise ValueError(f"agent must be a non-empty str, got {agent!r}")
+    tpd = validate_ticks_per_day(ticks_per_day)
 
     task_key = daily_task_key(day, agent)
     if task_key in set(existing_keys):
@@ -243,7 +303,7 @@ def plan_daily_task(
         archetype=archetype,
         target=target,
         day=day,
-        due_tick=(day - 1) * TICKS_PER_DAY + TICKS_PER_DAY - 1,
+        due_tick=day_end_tick(day, ticks_per_day=tpd),
         priority=PLANNER_PRIORITY,
         created_by=PLANNER_CREATED_BY,
     )

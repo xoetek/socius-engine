@@ -17,6 +17,7 @@ from ...api.adapter_loading import load_adapter
 from ...api.mock import AgentMockInference
 from ...config import get_settings
 from ...domain import TickReport
+from ...domain.day_clock import validate_ticks_per_day
 from ...graph import GraphRAGRetriever, GraphRepository, Writer, open_role_connections
 from ...inference import build_inference
 from ...orchestrator import (
@@ -66,6 +67,13 @@ def run(
         True, "--system2/--no-system2", help="Run the System 2 narrator (needs LLM_SYSTEM2_*)."
     ),
     system2_every: int = typer.Option(10, help="System 2 cadence in ticks."),
+    ticks_per_day: int | None = typer.Option(
+        None,
+        "--ticks-per-day",
+        help=(
+            "Ticks per world day (4..240, divisible by 4; default: settings.ticks_per_day = 20)."
+        ),
+    ),
 ) -> None:
     """Run the tick loop, commit every ACTIVE turn, and write a JSONL trace."""
     try:
@@ -75,6 +83,11 @@ def run(
         raise typer.Exit(code=2) from exc
 
     settings = get_settings()
+    resolved_ticks_per_day = settings.ticks_per_day if ticks_per_day is None else ticks_per_day
+    try:
+        resolved_ticks_per_day = validate_ticks_per_day(resolved_ticks_per_day)
+    except ValueError as exc:
+        raise SystemExit(f"--ticks-per-day must be valid: {exc}") from exc
     effective_batch_size = settings.batch_size if batch_size is None else batch_size
     if effective_batch_size < 1:
         raise SystemExit("--batch-size must be >= 1 (1 = serial)")
@@ -119,16 +132,22 @@ def run(
                     inference=system2,
                     session_id=f"run:{seed}",
                     every_n_ticks=max(1, system2_every),
-                    context_builder=ContextBuilder(budget_tokens=S2_BUDGET),
+                    context_builder=ContextBuilder(
+                        budget_tokens=S2_BUDGET, ticks_per_day=resolved_ticks_per_day
+                    ),
                     capture_rejections=settings.capture_rejections,
                     rejection_excerpt_chars=settings.rejection_excerpt_chars,
+                    ticks_per_day=resolved_ticks_per_day,
                 )
             runner = TurnRunner(
                 retriever=GraphRAGRetriever(repo),
                 inference=inference,
                 gatekeeper=TransactionGatekeeper(repo, writer),
                 executor=ActionExecutor(),
-                context_builder=ContextBuilder(budget_tokens=settings.max_context_tokens),
+                context_builder=ContextBuilder(
+                    budget_tokens=settings.max_context_tokens,
+                    ticks_per_day=resolved_ticks_per_day,
+                ),
                 session_id=f"run:{seed}",
                 depth=depth,
                 capture_rejections=settings.capture_rejections,
@@ -147,6 +166,7 @@ def run(
                 turn_runner=runner,
                 batcher=batcher,
                 synthesizer=synthesizer,
+                ticks_per_day=resolved_ticks_per_day,
             )
             await env.initialize_world(fixture.model_dump(mode="json", by_alias=True), seed=seed)
             reports = await engine.run(0, ticks)

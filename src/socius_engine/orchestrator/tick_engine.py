@@ -46,6 +46,7 @@ from ..domain.day_clock import (
     day_for,
     is_open_planner_task,
     plan_daily_task,
+    validate_ticks_per_day,
 )
 from ..graph.resources import demo_fixture_path
 from ..graph.snapshot import GraphContext, GraphNode, LockToken
@@ -236,7 +237,10 @@ class TickEngine:
         enable_planner: bool = True,
         interactive: bool = False,
         interactive_system2_every: int | None = None,
+        ticks_per_day: int = TICKS_PER_DAY,
     ) -> None:
+        # D57: validate the configurable day clock fail-closed before any state is built.
+        self.ticks_per_day = validate_ticks_per_day(ticks_per_day)
         if interactive_system2_every is not None and (
             isinstance(interactive_system2_every, bool)
             or not isinstance(interactive_system2_every, int)
@@ -411,7 +415,7 @@ class TickEngine:
         graph_version_before = await self._graph_version()
         # D44-T4/A5: on a day boundary the deterministic planner commits the day's tasks before
         # batch preparation and the serial turn loop, so the new tasks are visible in prompts.
-        if tick_id % TICKS_PER_DAY == 0:
+        if tick_id % self.ticks_per_day == 0:
             await self._daily_plans(
                 tick_id, deadline_at=tick_deadline_at, failures=failures, replay=replay
             )
@@ -644,6 +648,7 @@ class TickEngine:
             tick_id=tick_id,
             status="COMMIT",
             degraded=degraded,
+            ticks_per_day=self.ticks_per_day,
             rng_seed=rng_seed,
             graph_version_before=graph_version_before,
             graph_version_after=graph_version_after,
@@ -1143,14 +1148,18 @@ class TickEngine:
                 )
 
     async def _ambient_beat(self, tick_id: int) -> None:
-        """Commit one deterministic ambient world beat on cadence ``tick % 5 == 2`` (D46-T2).
+        """Commit one deterministic ambient world beat on the engine's ambient cadence (D46-T2).
 
-        Picked from the fixture beats by ``derive_seed(session_seed, tick, "ambient")`` and
-        committed through the gatekeeper under the ``world`` namespace / ``world-worker`` lease
-        owner with key ``ambient:<tick>``. An empty list emits nothing; a rejected commit is
-        recorded on ``ambient_errors`` and never aborts the tick.
+        D57: the cadence is derived from the configured day length
+        (``max(1, ticks_per_day // 4)``, i.e. 5 at the default 20) with the fixed
+        ``AMBIENT_OFFSET`` 2 (default: ``tick % 5 == 2``). Picked from the fixture beats by
+        ``derive_seed(session_seed, tick, "ambient")`` and committed through the gatekeeper
+        under the ``world`` namespace / ``world-worker`` lease owner with key
+        ``ambient:<tick>``. An empty list emits nothing; a rejected commit is recorded on
+        ``ambient_errors`` and never aborts the tick.
         """
-        if tick_id % AMBIENT_CADENCE != AMBIENT_OFFSET or not self.ambient_beats:
+        cadence = max(1, self.ticks_per_day // 4)
+        if tick_id % cadence != AMBIENT_OFFSET or not self.ambient_beats:
             return
         if self.repository is None or self.writer is None:
             return
@@ -1407,7 +1416,7 @@ class TickEngine:
         if not hasattr(self.repository, "world_state"):
             return
 
-        day = day_for(tick_id)
+        day = day_for(tick_id, ticks_per_day=self.ticks_per_day)
         fixture_refs = await self._daily_fixture_refs(
             deadline_at=deadline_at, failures=failures, replay=replay
         )
@@ -1436,6 +1445,7 @@ class TickEngine:
                     fixture_refs,
                     open_planner_tasks=open_planner_tasks,
                     existing_keys=existing_keys,
+                    ticks_per_day=self.ticks_per_day,
                 )
             except Exception as exc:
                 self.planner_errors.append(f"{tick_id}: {agent_key}: {exc!r}")

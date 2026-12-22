@@ -27,7 +27,8 @@ asyncio.run(main())
 ```
 
 `create_engine` accepts a `Settings`, a `WorldFixture`/mapping/JSON path/scenario, an adapter
-instance/spec, an inference override, batching and optional System 2 settings. `SociusEngine`
+instance/spec, an inference override, batching, optional System 2 settings and an optional
+`ticks_per_day` day-clock override (default: `Settings.ticks_per_day = 20`). `SociusEngine`
 exposes `run_tick`/`run`, `reports` (`TickReport`), `commands` (`DispatchCommand`) and
 `world_commands` (the `WorldCommand`s actually passed to the adapter's `apply_actions`). The
 documented reference host loop is `run_reference_host_loop(ticks=...)`; it drives the same ticks
@@ -201,7 +202,8 @@ state covered by `deterministic_digest()`.
 (shared by `socius bench`, `benchmarks/harness/scale.py` and the external-provider probe summary):
 
 - `turns_per_tick` and `task_throughput_per_world_day` (with `task_throughput_detail`; the world-day
-  length comes from `domain/day_clock.TICKS_PER_DAY`);
+  length comes from the run's `TickReport.ticks_per_day`, i.e. `Settings.ticks_per_day`, default 20 —
+  configurable per D57);
 - `trust_graph` shape (`nodes`, `edges`, `mean_degree`, `density`, `relationship_deltas`) built by
   the harness from the `KNOWS` graph snapshot via `trust_graph_shape`; reports alone carry no graph
   snapshot so the block is explicitly `available: false` when it is not injected;
@@ -221,3 +223,15 @@ accepts `--scenario` (name or fixture path; the roster is read from the fixture,
 fields; its summary records `agents`, `scenario`, `batch_size`, `model_tiers` (s1/s2 resolved ids),
 `cost` (token usage + wall, provider monetary cost not reported), `society`, and the standard V5
 usage/degradation blocks.
+
+## Day clock granularity (D57)
+
+`Settings.ticks_per_day` (env `TICKS_PER_DAY`, default 20) is the single day-length setting and is
+validated fail-closed by `domain/day_clock.validate_ticks_per_day`: integer in `4..240`, divisible
+by 4 (one slot per phase). `create_engine(..., ticks_per_day=None)` and `socius run
+--ticks-per-day` override the setting; `None` inherits settings. Day and phase stay derived from
+the tick (`day = tick // ticks_per_day + 1`) and the phase length is `ticks_per_day // len(PHASES)`
+(5 at the default); the default 20 keeps the rendered `DZIEN` line, planner keys/due ticks, S2
+horizon/contract hint, ambient cadence and deterministic digests byte-identical. `TickReport`
+carries the clock as an additive digest-excluded observability field, and a saved session's
+`profile.ticks_per_day` makes `rewind` refuse a bundle from a different clock before any reset.

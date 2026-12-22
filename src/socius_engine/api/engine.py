@@ -70,6 +70,7 @@ from ..domain import (
     TickReport,
     WorldFixture,
 )
+from ..domain.day_clock import TICKS_PER_DAY, validate_ticks_per_day
 from ..graph import (
     GraphRAGRetriever,
     GraphRepository,
@@ -305,6 +306,11 @@ class SociusEngine:
         return self._tick_engine
 
     @property
+    def ticks_per_day(self) -> int:
+        """Configured day-clock length (single source of truth: the :class:`TickEngine`)."""
+        return self._tick_engine.ticks_per_day
+
+    @property
     def interactive(self) -> bool:
         """True when the explicit D55 interactive profile is active (default off)."""
         return self._interactive
@@ -445,6 +451,7 @@ class SociusEngine:
             "system2_every": self.system2_every,
             "max_context_tokens": self.settings.max_context_tokens,
             "capture_rejections": self.settings.capture_rejections,
+            "ticks_per_day": self.ticks_per_day,
         }
 
     async def save_session(self, directory: Path | str) -> Path:
@@ -524,6 +531,12 @@ class SociusEngine:
             raise SessionError("session seed does not match the engine seed")
         if manifest.session_id != self.session_id:
             raise SessionError("session session_id does not match the engine session_id")
+        saved_ticks_per_day = manifest.profile.get("ticks_per_day", TICKS_PER_DAY)
+        if saved_ticks_per_day != self.ticks_per_day:
+            raise SessionError(
+                f"session ticks_per_day {saved_ticks_per_day!r} does not match the engine "
+                f"ticks_per_day {self.ticks_per_day}"
+            )
         if manifest.profile != self._profile_snapshot():
             raise SessionError("session profile does not match the current engine profile")
         if manifest.prompt_manifest_sha256 != await prompt_manifest_sha256():
@@ -751,6 +764,7 @@ async def create_engine(
     system2_every: int = 10,
     interactive: bool | None = None,
     interactive_system2_every: int | None = None,
+    ticks_per_day: int | None = None,
 ) -> SociusEngine:
     """Construct a wired :class:`SociusEngine` (same wiring as ``socius run --mock``).
 
@@ -759,6 +773,10 @@ async def create_engine(
     opened connections, trace and inference resources before re-raising.
     """
     resolved_settings = settings if settings is not None else get_settings()
+    # D57: resolve and validate the day clock early, before anything is constructed.
+    resolved_ticks_per_day = validate_ticks_per_day(
+        resolved_settings.ticks_per_day if ticks_per_day is None else ticks_per_day
+    )
     resolved_fixture = _resolve_fixture(fixture, scenario=scenario, seed=seed)
     adapter_spec: str | BaseEnvironmentAdapter | object = (
         adapter if adapter is not None else "scripted"
@@ -837,9 +855,12 @@ async def create_engine(
                 inference=system2_obj,
                 session_id=resolved_session_id,
                 every_n_ticks=max(1, system2_every),
-                context_builder=ContextBuilder(budget_tokens=S2_BUDGET),
+                context_builder=ContextBuilder(
+                    budget_tokens=S2_BUDGET, ticks_per_day=resolved_ticks_per_day
+                ),
                 capture_rejections=resolved_settings.capture_rejections,
                 rejection_excerpt_chars=resolved_settings.rejection_excerpt_chars,
+                ticks_per_day=resolved_ticks_per_day,
             )
 
         runner = TurnRunner(
@@ -847,7 +868,10 @@ async def create_engine(
             inference=inference_obj,
             gatekeeper=TransactionGatekeeper(repo, writer),
             executor=ActionExecutor(),
-            context_builder=ContextBuilder(budget_tokens=resolved_settings.max_context_tokens),
+            context_builder=ContextBuilder(
+                budget_tokens=resolved_settings.max_context_tokens,
+                ticks_per_day=resolved_ticks_per_day,
+            ),
             session_id=resolved_session_id,
             depth=depth,
             capture_rejections=resolved_settings.capture_rejections,
@@ -870,6 +894,7 @@ async def create_engine(
             synthesizer=synthesizer_obj,
             interactive=resolved_interactive,
             interactive_system2_every=resolved_throttle,
+            ticks_per_day=resolved_ticks_per_day,
         )
         await resolved_adapter.initialize_world(
             resolved_fixture.model_dump(mode="json", by_alias=True), seed=seed
