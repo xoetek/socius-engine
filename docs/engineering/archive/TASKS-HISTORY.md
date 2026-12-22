@@ -11938,3 +11938,213 @@ $ make audit
 archived (housekeeping, this commit); **D72 opened** (run-quality roadmap #2).
 
 ---
+
+---
+
+# D72 (active) — Manifest gap closure (run-quality roadmap #2)
+
+**Purpose (owner direction 2026-12-22, run-quality roadmap):** close the two V1 prompt-manifest
+blind spots the survey found, so a **behaviour-only** change can no longer be waved through as
+`mock_restamp` and the Event-rendering path is actually fingerprinted. **Tooling + tests only — no
+prompt text change, no `src/` behaviour change, no provider pair.**
+
+**Decisions (architect, 2026-12-22 at promotion):**
+
+- **D72-D1 — behaviour fingerprint (`behaviour_sha256`, `manifest_version` → 2).** Add a manifest
+  field hashing the behaviour constants the surveys named: the activation table — `SIGNAL_WEIGHTS`,
+  `DEFAULT_THRESHOLD`, `NEED_WEIGHT`, `max_silence_ticks`, `cognitive_budget` — plus the S2 cadence
+  defaults (`every_n_ticks`, `facts_threshold`) and the think-clock values (`think_every` speak /
+  idle) — each read from its defining module (the implementer lists exactly what is hashed and
+  where in A-evidence). A behaviour-only change must move `behaviour_sha256` → V6 reports the
+  change (see D3) instead of `mock_restamp`. Bump the manifest `manifest_version` to **2**.
+- **D72-D2 — fingerprint the Event rendering.** `_mock_context` gains one Event node (actor, a
+  target with a roster `name`, kind `dialogue`, summary, tick) and `_StubRepository.recent_events`
+  returns one matching row, so the `ZDARZ` / `_event_lines` rendering path (and the
+  `KRAW`-with-props path) is inside `mock_context_sha256`: a change to the Event render — today it
+  is invisible — moves the manifest. The rendered mock prompt must stay a *valid* prompt for the
+  existing manifest hash-field set (no new hash keys beyond the documented ones; the field list is
+  the contract).
+- **D72-D3 — honest eligibility.** `evaluate_eligibility` treats a moved `behaviour_sha256` like
+  any moved hash: `pair_required` with the changed hash named (a behaviour-only gate is a
+  measurement question, not a prompt question; the verdict must say so — the gate decides whether
+  the change is measured by a recorded pair or declared as `--measurement-gate`). Existing verdicts
+  stay: a schema-only change still yields `changed_hashes == ["action_schema_sha256"]` and a
+  mock-context-only change still leaves the other hashes equal (pinned by
+  `tests/unit/test_prompt_manifest.py:231-253`, `:247`).
+- **D72-D4 — the manifest pair for a tooling change.** Both `base.json` and `new.json` are
+  generated with the **new** tool — base against the branch-base commit's source (extracted tree),
+  new against the implementation tree — so the pair compares the *surface*, not the tool: the pair
+  is identical (`mock_restamp`, no provider pair — no product prompt text changed). Disclose that
+  the manifest **bytes** differ from D71's manifest (new `manifest_version`, new `behaviour_sha256`,
+  the new Event row in the mock) — that is the tooling change, not a prompt change.
+- **D72-D5 — no product behaviour change.** Only `tools/prompt_manifest.py` (+ the manifest pair
+  and tests + docs) changes; no `src/` change → no mock re-stamp needed (if `make audit` says
+  otherwise, follow the audit and record it); **activation count** = 2 (the two new fingerprint
+  fields populated); any zero/None key recorded as a negative result.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `31d5aa5`, surveyor reference)
+
+- `tools/prompt_manifest.py`: `CONFIG_FIELDS = ("max_context_tokens","max_decision_tokens","mode",
+  "s2","ticks")` (~`:69-75`); manifest field list (`action_schema_sha256`, `fixture_sha256`,
+  `manifest_version` 1, budgets, `mock_context_sha256`, `mode`, `repair_texts_sha256`, S2 hashes,
+  `structured_hint_sha256`, `system_prompt_sha256`, `ticks`); `_mock_context` (~`:184-234`) builds
+  the stub prompt **with no Event node**; `_StubRepository.recent_events` returns `[]` (~`:149`);
+  `evaluate_eligibility` ~`:505-556`.
+- The behaviour knobs the manifest cannot see today: `SIGNAL_WEIGHTS` / `DEFAULT_THRESHOLD` /
+  `NEED_WEIGHT` / `max_silence_ticks` / `cognitive_budget` (`orchestrator/activation.py`), S2
+  `every_n_ticks` / `facts_threshold` (`orchestrator/synthesizer.py`), `think_every` values
+  (`orchestrator/gatekeeper.py`). Every behaviour-only gate before D72 (D56's activation/routine
+  change, D71's activation-adjacent metrics) got `mock_restamp` because none of these is hashed.
+- Pins to keep green: `tests/unit/test_prompt_manifest.py:72-114` (field set uses `>=` subsets —
+  new fields are add-only safe), `:203-230` (S2 prompt/hint movement), `:231-253` (schema-only →
+  `changed_hashes == ["action_schema_sha256"]`), `:247` (schema-only leaves `mock_context` equal);
+  the D55/D56 manifest artefacts stay untouched.
+
+## D72-T1. `behaviour_sha256` field + `manifest_version` 2
+
+Hash the named behaviour constants from their defining modules; emit `behaviour_sha256` (and the
+manifest version 2); unit tests: the field exists and is deterministic; changing any hashed
+constant (monkeypatch) moves it; the manifest's other hashes unchanged by the tooling change.
+
+## D72-T2. Event node + `recent_events` stub in `_mock_context`
+
+One Event row (actor, target-with-name, kind `dialogue`, summary, tick) in the mock context and in
+`_StubRepository.recent_events`; a test shows a change to the Event render (e.g. the event-line
+format) moves `mock_context_sha256` (the old blind spot is closed); the schema-only no-move pin
+stays green.
+
+## D72-T3. Eligibility honesty + the pair
+
+`evaluate_eligibility` reports a moved `behaviour_sha256` as a changed hash; the manifest pair
+`benchmarks/results/external/ab-d72-manifests/{base,new,eligibility}.json` generated with the new
+tool at base source and new source → identical hashes (`mock_restamp`), with the tooling-change
+disclosure (bytes differ from D71's manifest); tests for the verdict paths.
+
+## D72-T4. Evidence, suites, scope
+
+`AUDIT_ANSWERS.md` A1–A9; ruff/mypy/suites/`make audit` 0 fail/scope OK; no `src/` change; no
+provider pair.
+
+## Evidence format for this gate
+
+- **A1** `behaviour_sha256` + manifest v2 (what is hashed, where, determinism, monkeypatch moves);
+- **A2** Event-node mock context + `recent_events` stub + the render-moves-hash test;
+- **A3** eligibility honesty (behaviour move → changed hash; schema-only pin; mock-context pin);
+- **A4** the manifest pair with the new tool (base vs new identical) + the tooling-change
+  disclosure vs D71's manifest bytes;
+- **A5** no `src/` change / no re-stamp needed (or the audit-driven outcome) + suites/lint/mypy/audit;
+- **A6** activation count (2 new fields) and any zeros as negative results;
+- **A7** honest reading (this strengthens the classifier; it does not measure quality);
+- **A8** scope boundary (`check-role-scope.sh`, no D73+ scope, no new deps);
+- **A9** back-compat (existing manifest pins green; D71 manifest artefact untouched).
+
+## Out of scope
+
+Any prompt text change; any `src/` behaviour change; a hash of every constant in the repo (only the
+named behaviour knobs); changing V6's verdict semantics beyond the new hash; a provider pair; re-running
+or editing historical arms; D73+ gates.
+
+## Definition of done
+
+A1–A9 hold; `behaviour_sha256` and `manifest_version` 2 exist and are deterministic; the Event
+rendering is fingerprinted; `evaluate_eligibility` reports behaviour moves honestly; the new-tool
+manifest pair is identical (`mock_restamp`) with the tooling change disclosed; no `src/` change;
+suites/lint/mypy/`make audit` green; the auditor's PASS is the only thing that closes D72.
+
+---
+
+## D72 acceptance and merge record (architect, Round 133) — run-quality roadmap #2
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 133 (`Gate: D72`), audited commit
+`f262671dc6955328099c65cd490f1148e79e3e09`, branch tip
+`c31ade4337c2b571bd9395d11d9db0c38d7158c3` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`; six files: `tools/prompt_manifest.py`, its tests, the new
+`ab-d72-manifests/{base,new,eligibility}.json`, `AUDIT_ANSWERS.md` — **no `src/` change, no prompt
+text change, no provider pair**.
+
+**Approval queue.** One sandbox network request (`proxy:github.com:443`,
+`A-sbx-mxz8of0r-8f48`) parked the loop at `awaiting-approval`; answered **deny** (minimal-host
+policy, same ruling as D36/D41/D47/D55/D57), resumed — `merge-ready` immediately.
+
+**What shipped:**
+- **T1 / D1 `MANIFEST_VERSION = 2` + `behaviour_sha256`** — deterministic sha256 over exactly the
+  named behaviour knobs (activation `SIGNAL_WEIGHTS`, `DEFAULT_THRESHOLD`, `NEED_WEIGHT`,
+  `max_silence_ticks`, `cognitive_budget`; S2 `every_n_ticks`, `facts_threshold`; `think_every`
+  values) read from their defining modules; fail-closed if extraction fails; tests prove each moved
+  knob moves **only** `behaviour_sha256` (`test_prompt_manifest.py:158-261`).
+- **T2 / D2 Event rendering fingerprinted** — `_mock_context` gains one Event node, an outgoing
+  `KNOWS`-with-props edge and a matching `recent_events` stub row, so the `ZDARZ`/`_event_lines`
+  and `KRAW` render paths move `mock_context_sha256` (the old blind spot is closed); the
+  schema-only no-move pin stays green.
+- **T3 / D3 eligibility honesty** — a moved `behaviour_sha256` is reported as `pair_required`
+  naming the hash; existing verdicts unchanged.
+- **T4 / D4–D5** — new-tool manifest pair generated at base and new source: **byte-identical**
+  (`mock_restamp`, `hashes_equal`, no changed hashes); the manifest **bytes** differ from D71's by
+  the tooling change (version 2, new field, Event row) — disclosed; no mock re-stamp needed
+  (bench rows `benchmark-neutral cleanup since`), no provider pair.
+
+**Checks (auditor round).** ruff check/format clean (275 files); `mypy --strict` clean (97 files);
+unit/contract/e2e **1406 passed**; integration+concurrency **199 passed**; `make audit` 0 fail;
+scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz8qx05-9044`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D72 Round
+133 PASS. `merge-gate.sh --require-human-approval feature/d72-manifest-gap` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `1b5bbf994616eca4e5e8a2e0c5e73fed15b7c539`
+(`--no-ff` of `feature/d72-manifest-gap` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d72-manifest-gap^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only f262671..1b5bbf9
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `620fe18..1b5bbf9`.
+
+**Post-merge.** `.worktrees/d72-manifest-gap` removed; branch `feature/d72-manifest-gap` deleted;
+`.worktrees/chore-d72` (branch `chore/d72`) created; **cleanup-D72 opened**.
+
+---
+
+## cleanup-D72 acceptance and merge record (architect, cleanup Round 134)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 134 (`Gate: cleanup-D72`), audited commit
+`2798f58bb10c654fa5266ebe8bdef8091532d1a5`, branch tip
+`f36efcdef59517b79d9831450eb00f95e5f7d7eb` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`.
+Single audit round.
+
+**Cleanup scope.** Register/evidence-only, benchmark-neutral (`09ee759`, `2798f58`):
+`TECH_DEBT.md` (+**TD-146**/**TD-147** candidates, D72-shifted refs; the deterministic review found
+no dead imports/helpers/tests in the D72 diff) and `CLEANUP_ANSWERS.md` (`Verdict: READY`,
+`Benchmark: neutral`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`,
+`world/**`, `scenarios/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`,
+`TASKS.md` or `BACKLOG.md` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz8vmip-e893` (`--gate cleanup-D72`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ owner direction
+2026-12-22 run-quality roadmap)**, bound to `chore/d72@f36efcdef59517b79d9831450eb00f95e5f7d7eb`;
+`merge-gate.sh --require-human-approval chore/d72` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `122cee4f533817165523b7b08ec88525fe5b1090`
+(`--no-ff` of `chore/d72` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d72^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 2798f58..122cee4
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `bb8d4b0..122cee4`.
+
+**Post-merge.** `.worktrees/chore-d72` removed; branch `chore/d72` deleted; D72 and cleanup-D72
+archived (housekeeping, this commit); **D73 opened** (run-quality roadmap #3).
+
+---
