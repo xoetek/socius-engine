@@ -9697,3 +9697,252 @@ $ make audit
 archived (housekeeping, this commit); **D55 opened**.
 
 ---
+
+---
+
+# D55 (active) — Interactive driver profile (host-paced ticks) (integration roadmap #3)
+
+**Owner direction (2026-12-21):** a host-driven mode over the same kernel — the host chooses *when*
+ticks run, never *what a tick is*. First acceptance evidence is a **measured single-actor tick
+latency probe**, not a guess. **Open owner decision (recommended default, adopted here):**
+interactive turn policy — **repair cap 1 and S2 off the interactive tick barrier**, *with the probe
+as the evidence* (the probe measures S2 off and S2 on; if S2 on is within 15 % p95 of S2 off, the
+default stays off for cost/simplicity and the number is recorded). **D17 rider:** the probe runs 2
+seeds on one provider; the second provider stays parked in D17/D56.
+
+**Decisions (architect):**
+
+- **D1 — host-paced driver in `api/`.** Extend the D53 API surface with a host-driven session:
+  `submit_external_event(...)` delivers host/player input **through the D54 recorded ingress**
+  (deterministic id, tick-derived `occurred_at`, digest-excluded as in D54), `step()` runs exactly
+  one tick, `run(n)` runs n — "pause" is simply not calling `step()`. The host reads `TickReport`
+  and dispatched commands per tick; the kernel, digest contract and write surface do not fork.
+- **D2 — interactive profile.** An explicit `interactive=True` mode (API + settings, default off):
+  **repair cap 1** (at most one repair attempt — 2 attempts total, vs the default `MAX_ATTEMPTS = 3`,
+  `turn.py:73`) and **S2 off the interactive tick barrier by default** (no S2 commit on an
+  interactive tick; a documented throttle option every N ticks is allowed but off by default).
+  Non-interactive paths stay byte-identical to today (defaults unchanged; digest unchanged).
+- **D3 — single-actor latency probe (the gate's provider evidence).** A small harness probe
+  (e.g. `benchmarks/harness/latency_probe.py`) measuring **1 actor** tick latency: 20 ticks per
+  config, **seeds 42 and 43**, **S2 off and S2 on** = **80 one-actor ticks** on `deepseek-flash`
+  (`--capture-rejections`), reporting `tick_duration_ms` p50/p95/p99 per config/seed plus
+  calls/tokens via the V5 `usage` fields. **Declared budget: ≤ 0.6 M tokens**, one provider, no
+  matrix, no retries beyond the harness default. The probe is the recorded provider evidence for
+  D55 (not a base/treatment pair; the manifest does not move).
+- **D4 — median/p95 tick metric.** Add `tick_duration_ms_p50` and `tick_duration_ms_p95` to the
+  metrics/summary block (keep mean/max); unit test on synthetic reports; the probe and existing
+  summaries report them.
+- **D5 — session save/rewind contract (replay-based).** `save_session(dir)` writes a portable
+  bundle: manifest (fixture hash, seed, settings/profile, prompt-manifest hash, last tick,
+  per-tick recorded `deterministic_digest`), the trace JSONL to date, and the recorded decisions +
+  external ingress; `rewind(tick ≤ saved)` resets the world, replays the recorded trace to that
+  tick **without calling the adapter** (D52/D54 recorded replay), verifies the recorded digest
+  chain, and hands the session back to the host for further `step()` calls. Deterministic round
+  trip: `save → rewind(T) → replay == same digest`; no graph binary format invented; no
+  retention/pruning (P7 refused in the triage).
+- **Eligibility (V6).** No prompt/schema change expected: V1 manifest pair identical
+  (`mock_restamp`) — mock summaries re-stamped at the implementation commit (src changed). The
+  D3 probe is the recorded provider run, with its budget and the single-seed/single-provider
+  caveat stated.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `399b8ce`)
+
+- `api/engine.py` (D53): `ApiEngine` construction, `run_tick`, `reports`/`commands`/
+  `world_commands`, `recorded_decisions` replay; `api/__init__.py` pinned `__all__`;
+  `orchestrator/tick_engine.py`: `run_tick(tick_id, *, deadline_ms, recorded_decisions)`,
+  external ingress from D54, `_commit_system2_barrier`, `enable_planner`; `turn.py:73`
+  `MAX_ATTEMPTS = 3`; `synthesizer` construction on the engine.
+- `domain/decision.py`: `TickReport` fields + `deterministic_digest()` exclusions (D54
+  `external_events`/`adapter_failures`); `benchmarks/harness/metrics.py:2130,2271-2272`
+  (`tick_duration_ms` mean/max); `benchmarks/harness/ab_external.py` V5 `usage`/`degraded_rate`
+  summary shaping; `docs/engineering/API.md` (D53/D54 docs).
+
+## D55-T1. Host-paced driver + interactive profile (D1, D2)
+
+API `submit_external_event` via the D54 ingress (recorded, deterministic); `step()`/`run(n)`;
+`interactive=True` → repair cap 1 + S2 off the interactive barrier (defaults unchanged off);
+unit + integration tests (host event recorded and obeyed next tick; repair cap 1 measured on a
+synthetic failing-then-succeeding turn; S2 barrier skipped in interactive; non-interactive
+digest unchanged).
+
+## D55-T2. Median/p95 tick metric (D4)
+
+`tick_duration_ms_p50`/`_p95` in metrics/summary; unit test.
+
+## D55-T3. Session save/rewind (D5)
+
+`save_session` bundle (manifest + trace + recorded inputs + digest chain) + `rewind(tick)` =
+reset + recorded replay to tick (adapter not called, digest verified) + resume via `step()`;
+unit + integration tests (round trip equals live digest; adapter not called on rewind; a tampered
+digest is refused).
+
+## D55-T4. Single-actor latency probe (D3)
+
+Probe harness (1 actor, 20 ticks, seeds 42/43, S2 off/on, `deepseek-flash`, budget ≤ 0.6 M tokens);
+run the probe; commit the probe summaries (V5 usage, p50/p95 tick latency); report numbers with
+the caveat; record the S2-off-vs-on decision rule outcome.
+
+## D55-T5. Evidence and regression
+
+Manifest pair (`mock_restamp`) + mock re-stamp at the implementation commit; lint/format/
+`mypy --strict`; unit/contract/e2e; integration/concurrency; `make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** host-paced driver
+(`submit_external_event` via D54 ingress, `step`/`run`, per-tick reports/commands); **A2**
+interactive profile (repair cap 1 + S2 off the barrier by default; non-interactive unchanged);
+**A3** median/p95 tick metric; **A4** save/rewind contract (bundle contents, reset+recorded
+replay, digest chain verified, adapter not called, round-trip equality); **A5** latency probe
+(command, budget used, per-config p50/p95/p99, calls/tokens, S2-off-vs-on decision outcome,
+caveat); **A6** manifest pair + eligibility (`mock_restamp`) + mock re-stamp; **A7** honest reading
+(what the probe shows and does not show, any negative result); **A8** no regression
+(lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail); **A9** scope
+boundary; **A10** digest/back-compat (no existing digest change; interactive defaults only under
+`interactive=True`).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+D56 (scale mode, society metrics, provider scale probe); D57 (clock granularity); D58/D59
+(multi-client, participant mode); D60 (geometry); a real-time/twitch UI or a built-in UI; a wire
+protocol; a second provider (D17/D56); a binary graph-dump format; retention/pruning (P7);
+changing the default (non-interactive) profile or prompt/schema.
+
+## Definition of done
+
+A1–A10 hold; a host drives ticks with `step()`, submits input through the D54 ingress, and the
+interactive profile (repair cap 1, S2 off the barrier) is explicit and default-off; the summary
+reports tick p50/p95; `save_session`/`rewind` round-trips deterministically with the adapter not
+called; the latency probe ran within its declared ≤ 0.6 M-token budget and its numbers are
+committed with the S2 decision outcome; manifest pair identical (mock re-stamped); `make audit`
+0 fail; the auditor's PASS is the only thing that closes D55.
+
+---
+
+## D55 acceptance and merge record (architect, Round 113)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 113 (`Gate: D55`), audited commit
+`a4158f4f9f0cf1ae1b9c72e8186e8cbd77ace293`, branch tip
+`ce8b6255ea896ab13922c6fdfc46fabed85093d9` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**What shipped.** Integration roadmap #3 + the D17 rider (2 seeds, one provider):
+- **T1 host-paced driver + D54 ingress** — `SociusEngine.step()` runs exactly one tick and returns
+  that tick's `TickReport` + dispatched commands (pause = simply not calling `step()`);
+  `submit_external_event(...)` normalises to the D54 adapter-row shape and goes through the same
+  `_ingest_external_rows`/`_external_row` path (`deterministic_uuid(session_id, tick, ordinal,
+  canonical_payload)`, tick-derived `occurred_at`, bounded/redacted, digest-excluded);
+  `recorded_external` + pending host events and `replay=True` + `host_external` refused.
+- **T1 interactive profile (D55-D2, adopted default)** — `Settings.interactive = False` /
+  `interactive_system2_every = None` default-off; `TurnRunner.max_attempts =
+  INTERACTIVE_MAX_ATTEMPTS = 2` (1 repair) vs unchanged `MAX_ATTEMPTS = 3`; S2 barrier commit and
+  spawn skipped on interactive ticks unless throttled (`tick_id % N == 0`); non-interactive prompt,
+  report fields and digests unchanged.
+- **T2 median/p95 tick metric** — `tick_duration_ms_p50`/`_p95` added beside unchanged mean/max
+  (same nearest-index `_percentile` as TTFT); probe per-run `metrics` and `tick_duration_ms`
+  block carry p50/p95/p99; historical summaries not retro-edited.
+- **T3 save/rewind** — `save_session(directory)` writes portable `manifest.json` (fixture/prompt
+  fingerprints, profile snapshot, per-tick digests)/`trace.jsonl`/`decisions.jsonl`/
+  `external_events.jsonl`; `rewind(tick)` validates fixture/seed/session/profile/prompt/tick
+  bounds and `recorded_digest == deterministic_digest() == manifest` **before any reset**, then
+  resets the world and replays adapter-free, verifying each digest; `SessionIntegrityError` on
+  tamper.
+- **T4 latency probe (recorded provider evidence)** — 80 ticks (20 × seeds 42,43 × `s2_off,s2_on`),
+  actor `marta`, `deepseek-flash` → resolved `DeepSeek-V4.1-Flash`, `dirty=false`; **476,330 /
+  600,000** tokens (`budget_ok=true`, `incomplete=false`), `wall_s=611.7`; p50 4,088–5,495 ms, p95
+  8,932–10,918 ms, p99 14,057–27,749 ms; pooled p95 `s2_off` 10,697 vs `s2_on` 10,918 (+2.07%),
+  per-seed +2.07% / +14.33% → both within the 15% band → **default stays S2-off** for
+  cost/simplicity. Disclosed negatives: S2 activation negative (4 rejected proposals, 0 committed),
+  seed-43 +14.33% near the band edge, 73/80 active turns, 4 degraded turns, single provider/two
+  seeds, 2 earlier aborted invocations, save/rewind proven on mock not live provider.
+- **T5 manifest pair + mock re-stamp** — `ab-d55-manifests/base.json` ≡ `new.json` (SHA-256
+  `4cac7b21…`), eligibility `mock_restamp`, no provider pair; mock summaries re-stamped at `3902983`
+  (30/30 main, 40/40 ablation rows; only `commit`/`wall_s` moved).
+
+**Checks (auditor round, clean tree).** ruff check/format clean (252 files); `mypy --strict` clean
+(92 files); unit/contract/e2e **1222 passed**; integration **172**, concurrency **6** (sequential on
+host loopback Neo4j); `make audit` 0 fail / 1 documented DOCX-mtime WARN / 9 info; scope OK
+(`check-role-scope.sh implementer main`).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyp1yyn-4c72`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D55 Round 113 PASS
+(interactive driver profile). `merge-gate.sh --require-human-approval
+feature/d55-interactive-profile` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `aa9a80566068a6222460438a1d1d80b03ab16ed8`
+(`--no-ff` of `feature/d55-interactive-profile` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d55-interactive-profile^{tree}
+68d9e6398add74cd04d9048a1ded5ceb08a2d6ae  (merge tree == branch tree)
+68d9e6398add74cd04d9048a1ded5ceb08a2d6ae
+$ git diff --name-only a4158f4..aa9a805
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence
+# ab-d55-manifests, d55-latency-probe/summary.json tracked; ab-armB-d37/ untracked on main (as recorded)
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `96c5e57..aa9a805`.
+
+**Post-merge.** `.worktrees/d55-interactive-profile` removed; branch
+`feature/d55-interactive-profile` deleted; `.worktrees/chore-d55` (branch `chore/d55`) created;
+**cleanup-D55 opened**.
+
+---
+
+## cleanup-D55 acceptance and merge record (architect, cleanup Round 117)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 117 (`Gate: cleanup-D55`), audited commit
+`f38cb1ff1e07b9066266e869222c7f00fa30bd3c`, branch tip
+`c5ba7142ab6b96acc0ef068c2fd404a66fc3a160` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`,
+`Required remediation: none`. Rounds 115 and 116 were PARTIAL on documentation-accuracy defects in
+the register, both remediated docs-only: `37f908f` (TD-076 drifted ref `turn.py:1275-1281` ->
+`turn.py:1295-1301`, reads `:1298-1300`) and `a109b05` (TD-079 wrongly listed in the "unchanged"
+row while also listed as refreshed and recorded as shifted in `TECH_DEBT.md`). Round 114 PASS at
+`65d6506` was followed by a redundant second audit round because `gate-loop.sh:report_is_current`
+does not allowlist `docs/engineering/CLEANUP_ANSWERS.md`, which the cleaner's SHA-record commit
+touched; that extra round is what surfaced the TD-076 miss (parked as a workflow nit in
+`BACKLOG.md`).
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`1c92622`, `64a677e`, `37f908f`, `41abbc8`,
+`a109b05`, `f38cb1f`): `TECH_DEBT.md` (+**TD-090**..**TD-094** candidates, D55 line-ref refreshes,
+cleanup-D55 last-review note), `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`,
+`Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md`
+change; no cleanup deletion or refactor (the cleaner's blocking approval-queue write for TD-090 was
+denied `EPERM` by the sandbox — the known constraint from cleanup-D37/D47/D53/D54 — so
+TD-090..TD-094 stay open candidates).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyphf2i-f674` (`--gate cleanup-D55`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d55@c5ba7142ab6b96acc0ef068c2fd404a66fc3a160`;
+`merge-gate.sh --require-human-approval chore/d55` -> `OK`. (A first approval
+`M-mxyphdgt-700c` was recorded against gate `D55` in error; it is inert — the merge gate validates
+gate + branch + commit — and the correct `cleanup-D55` record authorizes the merge.)
+
+**Merge record (no post-merge audit).** Merge commit `61e5df916b0d0ca01d48ae252a061cd37447ac73`
+(`--no-ff` of `chore/d55` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d55^{tree}
+e0c6004410c90106a802b490eb51da216d75a1f9  (merge tree == branch tree)
+e0c6004410c90106a802b490eb51da216d75a1f9
+$ git diff --name-only f38cb1f..61e5df9
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `aab8dcf..61e5df9`.
+
+**Post-merge.** `.worktrees/chore-d55` removed; branch `chore/d55` deleted; D55 and cleanup-D55
+archived (housekeeping, this commit); **D56 opened**.
+
+---

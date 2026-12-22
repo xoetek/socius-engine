@@ -5,7 +5,144 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-20, `main` @ `f063a15` (D44–D46 + cleanups merged; D47 focus)
+## Latest survey — 2026-12-22, `main` @ `61e5df9` (D55 + cleanup-D55 merged; D56 focus)
+
+Read-only `src-surveyor` pass focused on **D56** (societal scale mode: off-stage routine + society
+metrics + provider scale probe). Files read: all 92 `.py` under `src/socius_engine/**`,
+`benchmarks/harness/{metrics,scale,ab_external,external_pilot,latency_probe}.py`,
+`cli/commands/**`, `scenarios/generated/scale-42.json`, `world/demo_v1.json`, `tests/**`,
+`docs/engineering/{TASKS,BACKLOG,WORKFLOW}.md`. No file modified. (File inventory condensed; facts
+carry `file:line`.)
+
+### Key facts
+
+- **No off-stage routine exists.** `ActivationScheduler.activate` emits only `ACTIVE` / `ASLEEP`
+  (`orchestrator/activation.py:143-146`); `CognitiveState.ROUTINE` exists (`domain/enums.py:59`) but
+  is never assigned live, and the ROUTINE branch of `tick_engine._turn` (`tick_engine.py:990-1000`) is
+  unreachable because the turn loop iterates `plan.active` only (`tick_engine.py:406,509`). A deferred
+  agent produces no report row and no graph write of its own.
+- **What deferred agents already get:** `_character_updates` writes mood/energy/social/purpose for
+  **every** agent with `was_active=agent_key in plan.active` (`tick_engine.py:1223-1350`,
+  `domain/character.py:61-118`); D46 stimulus wakes them (weight 2.0, `activation.py:88-90,215-227`);
+  D44 daily plans run for all agents (`tick_engine.py:417-419`, caps `PLANNER_MAX_OPEN=2`,
+  `TICKS_PER_DAY=20`, `day_clock.py:38-45`); exclusions are in-transit isolation (`activation.py:101`)
+  and the `next_think_tick` cooldown (`:106`, think clock advances only on lease-guarded turns,
+  `writer.py:86-99,208-216`); anti-starvation is `max_silence_ticks=10` + `crc32(agent) % 10`
+  (`activation.py:181-184`).
+- **Determinism hooks ready:** `derive_seed(session_seed, tick, agent_id)` (blake2b, `simulation/rng.py:29-36`),
+  `rand_key`, `make_rng`, `crc32`; no wall clock in state; digest covers `agents[]` and `commands[]`
+  (`domain/decision.py:384-440`), so any routine report row enters the digest and must be
+  replay-identical. `metrics_from_reports` filters `action_type != "ROUTINE"` (`metrics.py:2129`).
+- **Society metrics gaps (exact):** `metrics_from_reports` (`benchmarks/harness/metrics.py:2120-2299`)
+  has tick p50/p95/mean/max, `turns`, `degraded`, `degraded_rate`, `conflict_retry`, `actions`,
+  `outcome`, `degeneracy`, `evaluation` — **no** turns/tick, **no** per-world-day normalisation
+  (day length only in `day_clock.py`), **no** trust/affinity graph shape (0 hits for `trust|affinity`),
+  only partial speech distribution (`degeneracy.by_speaker`/`by_pair`, `:849-873`). Social-thread
+  keys **already exist** (D50: `thread_count`, `longest_thread_ticks`, `threads_with_both_speakers`,
+  `:1644-1689,1857-1859`). `activation_ratio` is a `TickReport` field (`domain/decision.py:347`,
+  `tick_engine.py:653`) and a row key in `bench.py:150` / `scale.py:145` (`active_ratio`), **absent**
+  from `metrics_from_reports` and `summary.json.metrics`; `ActivationPlan.stats["ratio_ppm"]`
+  (`activation.py:150-157`) is computed but unused.
+- **Scale harness is mock-only:** `benchmarks/harness/scale.py --real-provider` raises `SystemExit`
+  (`:187-188`); runs 200/1000-agent generated fixtures with `MockInference` + `NullAdapter`, 5 %-of-N
+  `AGENT_SPEECH` events, prints an ad-hoc row (`wall_s/seed_load_s/active_turns/active_ratio/
+  calls_per_tick/p50_tick_ms/p95_tick_ms/degraded/batch_ids_seen`). `--cognitive-budget` is accepted
+  and threaded to `_measure()` but never applied (`:78,168,181`); `Settings.cognitive_budget`
+  (`config/settings.py:67`) is read by nothing (scheduler default 160 at `activation.py:69`).
+  Largest fixture: `scenarios/generated/scale-42.json` = 200 agents / 20 locations / 399 edges /
+  10 tasks; `world/demo_v1.json` = 3 agents / 2 locations, no `CONNECTS` routes.
+- **Provider-backed harness cannot address >3 agents:** `benchmarks/harness/ab_external.py` hardcodes
+  `AGENTS = ("kael","barris","marta")` (`:105`) and `WORLD = world/demo_v1.json` (`:106`), stamps
+  `"scenario": "demo-42"` (`:415`), and has no `--scenario` / `--world` / `--agents` / `--batch-size` /
+  `--budget-tokens` (argparse `:2276-2360`). `--workers` is matrix-arm concurrency 1..4 (`:693-699`),
+  `--pause 1.5` s per tick dominates wall at 80 ticks. Token accounting exists
+  (`_UsageMeter:226-302`, `usage` block `:305-327`) with **no** budget stop rule (the pattern lives in
+  `latency_probe.py:627-634`). Serial S1: no `batcher=` passed to `TickEngine` (`:574-585`).
+- **What breaks at 20 agents in `ab_external` as written:** hardcoded `AGENTS`/`WORLD`; `"scenario":
+  "demo-42"`; `ScriptedAdapter.initialize_world({})` falls back to `DEMO_AGENTS`/`DEMO_LOCATIONS`
+  (`scripted.py:99-118`); `dialogue` loop over `AGENTS` (`:595-604`); `_default_ambient_beats` returns
+  `()` for any non-demo roster (`tick_engine.py:189-190`); `worldgen` emits no `CONNECTS` routes,
+  items, facts or ambient beats (`simulation/worldgen.py:31-99`) → `MOVE_TO` would fail
+  `E_LOCATION_UNREACHABLE` and item/task conditions cannot resolve.
+- **Per-tick DB cost scales O(N):** `activation_signals` = 1 + N queries (`graph/repository.py:241-253`;
+  per-agent query has an unbounded `OPTIONAL MATCH` over co-located agents), `_character_updates` = 1
+  `world_state` + N `agent_core` reads + N gatekeeper commits (`tick_engine.py:1264-1350`, ~7 Cypher
+  statements per commit, `writer.py:186-238`), day boundary adds N `open_tasks` reads + 1 planner
+  commit (`:1392`). S2 does not scale with N (one call per trigger tick, `:668-670`).
+- **Constants assuming 3 agents / demo roster:** `ab_external.AGENTS`/`WORLD`
+  (`benchmarks/harness/ab_external.py:105-106`), `external_pilot.AGENTS`/`WORLD`,
+  `latency_probe.AGENTS=("marta",)` (`:90-92`), `scripted.DEFAULT_SCRIPT` (`scripted.py:138-145`),
+  `scripted_inference` kael/barris branches (`:119-124`), `tick_engine._default_ambient_beats`
+  roster equality (`:189`).
+- **New write kinds need a template + wiring:** `WriteActionKind` literal (`domain/writes.py:23-46`,
+  `extra="forbid"`) has no routine kind; adding one needs a `graph/cypher/write/T*.cypher` template +
+  `writer._apply` branch (`writer.py:249-350`) + `_params` whitelist (`:641-688`).
+- **Cost drivers at 20 agents:** per tick = (1+N) `activation_signals` reads + 1 `world_state` + N
+  `agent_core` reads + N `character_tick` commits + up to `min(20, cognitive_budget=160)` S1 turns
+  (S1 budget 1200, decision `MAX_DECISION_TOKENS=1600`, ×2/×3 on retry, `turn.py:1055,1106,1207`) +
+  1 `seal_tick`; day boundary N `open_tasks` reads + planner commit; S2 one call every 10 ticks.
+
+### Dead / unreferenced candidates (noted only)
+
+- `Settings.cognitive_budget` (`config/settings.py:67`) and `scale.py --cognitive-budget`
+  (`scale.py:78,168,181`) — dead knob (D56-D5).
+- `ActivationPlan.stats` / `plan.reasons` (`activation.py:150-157,194-210`) produced, consumed only by
+  tests.
+- `tick_engine._turn` ROUTINE branch (`:990-1000`) and `CognitiveState.ROUTINE` (`domain/enums.py:59`)
+  — no live producer.
+- `benchmarks/harness/postfix_trace.py` — no references anywhere; `simulation/scripted.py:265-270`
+  `world_fixture_payload` (TD-014); `cli/commands/common.py:50-57` writes
+  `scenarios/generated/scale-{seed}.json` as a side effect of resolving the `scale` scenario.
+
+### Tests that pin behaviour
+
+- Activation: `tests/unit/test_activation.py` (`test_events_make_agents_active`,
+  `test_deferred_are_kept_out_of_turn_order`), `tests/unit/test_activation_signals.py:165`
+  (`test_existing_signal_weights_and_threshold_unchanged` pins `DEFAULT_THRESHOLD=1.0`,
+  `NEED_WEIGHT=1.0`, exact `SIGNAL_WEIGHTS`), `:423` in `tests/unit/test_d49_movement.py`
+  (in-transit exclusion), `tests/unit/test_d36_tick.py:94,185,215`.
+- Off-stage dynamics: `tests/unit/test_d45_tick.py`, `tests/integration/test_d45_needs_tick.py`,
+  `tests/unit/test_d44_tick.py:268,342`, `tests/integration/test_d39_character.py`.
+- Metrics: `tests/unit/test_ab_metrics.py:752,812`, `tests/unit/test_d50_evaluation.py:264,819`,
+  `tests/unit/test_d55_latency_metrics.py:58,75`.
+- Scale/bench: `tests/integration/test_scale_world.py:90` (`activation_ratio < 0.5` at 40 agents),
+  `tests/integration/test_d37_gen_world.py`, `tests/unit/test_d37_bench.py:176,200`.
+- `ab_external`: `tests/unit/test_ab_external.py:287,1542,1614,848,1481,1310,1399`.
+- Digest/replay: `tests/e2e/test_determinism.py`, `tests/integration/test_d55_interactive_profile.py`.
+
+### Cleanup / TD observations (noted only)
+
+TD-049 (`activation.py:237-248` unnamed literals), TD-048 (`_OPEN_TASK_STATUSES` duplicated with
+different membership: `tick_engine.py:97` six vs `day_clock.py:51` three), TD-060 (four identical
+`_*_gatekeeper()` helpers), TD-051/TD-059 (unreachable `gatekeeper is None` guards), TD-065/TD-066
+(`ab_external` wrapper pass-throughs / `_logical_arm_group` duplication), `bench.py:381-382` mutates
+the scheduler post-construction for the `activation` ablation.
+
+### D56 planning facts
+
+1. **Off-stage state is "silence", not `ROUTINE`** — classifier emits ACTIVE/ASLEEP only; deferred
+   agents produce no report row. A routine needs an engine-initiated pass (like `_character_updates` /
+   `_ambient_beat`) plus, if it writes, a `WriteActionKind` + Cypher template + `writer._apply` branch.
+2. **Deferred agents already drift deterministically** (`_character_updates` for all agents) — D56
+   must not double-write mood/energy/social/purpose.
+3. **Stimulus already wakes deferred agents**; exclusions are in-transit and think-clock cooldown;
+   silence/anti-starvation is real.
+4. **Daily plans are state-independent** (`PLANNER_MAX_OPEN=2`, `TICKS_PER_DAY=20`).
+5. **Determinism hooks ready**; digest covers `agents[]` + `commands[]`, so any routine row enters the
+   digest and must be replay-identical.
+6. **Metrics gaps (exact):** no turns/tick, no per-world-day throughput, no trust-graph shape, only
+   partial speech distribution; thread survival exists (D50); `activation_ratio` absent from
+   `metrics_from_reports`.
+7. **Scale harness is mock-only** with an ad-hoc vocabulary and a dead `--cognitive-budget` knob.
+8. **`ab_external` cannot run >3 agents**: hardcoded roster/world/scenario, no `--scenario`/
+   `--budget-tokens`/`--batch-size`, usage accounting without a stop rule, serial turns.
+9. **20-agent world needs routes/items/facts** — `worldgen` supplies none of them today.
+10. **Cost at 20 agents** is O(N) reads + N character commits per tick plus up to 20 S1 turns/tick
+    (each ~1.6k decision tokens + 1.2k context), so the probe budget must be declared and guarded.
+
+---
+
+## Previous survey — 2026-12-20, `main` @ `f063a15` (D44–D46 + cleanups merged; D47 focus)
 
 Read-only pass focused on **D47** (narrator-authored plans — D2/D12 — plus D11/D15 and the CI
 cost-hygiene rider). Files read: all 78 `.py` under `src/socius_engine/**`, `tests/**`,
