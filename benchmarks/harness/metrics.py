@@ -82,6 +82,7 @@ no graph. Existing keys and definitions are unchanged.
 from __future__ import annotations
 
 import difflib
+import itertools
 import json
 import math
 import random
@@ -100,8 +101,11 @@ __all__ = [
     "ADJACENCY_WINDOWS",
     "BOOTSTRAP_RESAMPLES",
     "BOOTSTRAP_SEED",
+    "ANSWERHOOD_STOPWORDS",
     "ENGINE_KEYS",
     "ENGINE_VOCABULARY",
+    "ID_LEAKAGE_RE",
+    "ID_LEAKAGE_RULE",
     "D70_BASELINE_DEGRADED_RATE",
     "DEGRADATION_REGRESSION_MARGIN",
     "DEMO_INTENDED_FACT",
@@ -114,14 +118,17 @@ __all__ = [
     "Utterance",
     "answerhood_from_reports",
     "assert_deterministic_zero",
+    "id_leakage_from_texts",
     "degeneracy_from_reports",
     "degradation_from_summaries",
     "evaluation_from_reports",
     "metrics_from_reports",
     "outcome_from_reports",
     "ratio_block",
+    "scenario_agent_names",
     "scenario_effects",
     "scenario_movement",
+    "scenario_roster",
     "society_from_reports",
     "trust_graph_shape",
     "utterances_from_reports",
@@ -214,6 +221,149 @@ QUESTION_TOKENS = frozenset(
         "wyjaśnij",
     }
 )
+
+# D71-T1: id leakage is a regex over the VERBATIM utterance/S2 text, not the normalised tokens.
+# It catches agent/agenta IDs with an optional separator, location/item/task keys and the
+# a:/l:/i:/t: handles. It deliberately does NOT match the prompt-mandated word ``tick``.
+ID_LEAKAGE_RE = re.compile(
+    r"(?P<agent_id>\bagent[a-ząćęłńóśźż]*[\s_-]*\d{2,}\b)"
+    r"|(?P<location_id>\bloc[a-ząćęłńóśźż]*[\s_-]*\d{2,}\b)"
+    r"|(?P<item_id>\bitem[a-ząćęłńóśźż]*[\s_-]*\d{2,}\b)"
+    r"|(?P<task_id>\bt_[A-Za-z0-9_]+\b)"
+    r"|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+    re.IGNORECASE | re.UNICODE,
+)
+ID_LEAKAGE_RULE = (
+    "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* "
+    "keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched"
+)
+
+# D71-T1 answerhood v2: content-token/bigram overlap is a disclosed lexical proxy. Tokens are
+# casefolded, punctuation becomes space, tokens shorter than 2 chars and stopwords are removed.
+ANSWERHOOD_STOPWORDS = frozenset(
+    {
+        "a",
+        "aby",
+        "ale",
+        "albo",
+        "bez",
+        "bo",
+        "by",
+        "być",
+        "był",
+        "była",
+        "było",
+        "byli",
+        "co",
+        "ci",
+        "cię",
+        "czy",
+        "dla",
+        "do",
+        "gdy",
+        "gdzie",
+        "go",
+        "i",
+        "ich",
+        "ile",
+        "im",
+        "ja",
+        "jak",
+        "jaki",
+        "jaka",
+        "jakie",
+        "jako",
+        "je",
+        "jego",
+        "jej",
+        "jest",
+        "jeszcze",
+        "już",
+        "kiedy",
+        "kto",
+        "która",
+        "które",
+        "który",
+        "ma",
+        "mam",
+        "masz",
+        "mi",
+        "mnie",
+        "może",
+        "mu",
+        "my",
+        "na",
+        "nam",
+        "nas",
+        "nie",
+        "nim",
+        "o",
+        "od",
+        "on",
+        "ona",
+        "oni",
+        "po",
+        "pod",
+        "przed",
+        "przez",
+        "się",
+        "sobie",
+        "są",
+        "ta",
+        "tak",
+        "tam",
+        "te",
+        "ten",
+        "teraz",
+        "tego",
+        "tej",
+        "to",
+        "tu",
+        "ty",
+        "tym",
+        "u",
+        "w",
+        "we",
+        "wy",
+        "z",
+        "za",
+        "że",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "but",
+        "for",
+        "from",
+        "he",
+        "her",
+        "him",
+        "his",
+        "in",
+        "is",
+        "it",
+        "its",
+        "me",
+        "of",
+        "or",
+        "our",
+        "she",
+        "so",
+        "that",
+        "the",
+        "their",
+        "them",
+        "they",
+        "this",
+        "was",
+        "were",
+        "with",
+        "you",
+        "your",
+    }
+)
+NAME_MATCH_STEM_CHARS = 4
 
 # D25-T6: the bootstrap is pinned (1 000 resamples, fixed seed, 5-95 % band) so it is reproducible.
 BOOTSTRAP_RESAMPLES = 1000
@@ -516,6 +666,75 @@ def ratio_block(successes: int, n: int) -> dict[str, Any]:
     }
 
 
+def id_leakage_from_texts(texts: Sequence[Any]) -> dict[str, Any]:
+    """D71-T1: scan VERBATIM text for engine ids/handles with a disclosed regex.
+
+    Pure and deterministic. ``texts`` is any sequence of strings (committed utterance text or
+    committed S2 summaries); non-string entries are ignored. Returns counts by category, the
+    matched strings and at most five bounded examples. A ratio of 0.0 means the regex found no
+    id/handle in the supplied text — it is not a semantic quality claim.
+    """
+    scanned = 0
+    with_leakage = 0
+    total_matches = 0
+    by_category: dict[str, int] = {}
+    matched: dict[str, int] = {}
+    examples: list[dict[str, Any]] = []
+    for index, raw in enumerate(texts):
+        if not isinstance(raw, str):
+            continue
+        scanned += 1
+        matches = list(ID_LEAKAGE_RE.finditer(raw))
+        if matches:
+            with_leakage += 1
+        for match in matches:
+            total_matches += 1
+            category = match.lastgroup or "unknown"
+            by_category[category] = by_category.get(category, 0) + 1
+            key = match.group(0).strip()
+            matched[key] = matched.get(key, 0) + 1
+            if len(examples) < 5:
+                examples.append(
+                    {
+                        "text_index": index,
+                        "category": category,
+                        "match": key,
+                        "excerpt": raw[:160],
+                    }
+                )
+    return {
+        "pattern": ID_LEAKAGE_RE.pattern,
+        "definition": ID_LEAKAGE_RULE,
+        "scanned": scanned,
+        "with_id_leakage": with_leakage,
+        "leakage_ratio": round(with_leakage / scanned, 4) if scanned else 0.0,
+        "wilson_95": wilson_interval(with_leakage, scanned),
+        "matches": total_matches,
+        "by_category": dict(sorted(by_category.items())),
+        "matched": dict(sorted(matched.items())),
+        "examples": examples,
+    }
+
+
+def _first_content_token(utterance: Utterance, roster_stems: Sequence[str] = ()) -> str:
+    """First token after skipping a leading vocative (D71-T1 opener-ratio companion).
+
+    A leading vocative is recognised by (a) a roster name/stem prefix match when roster names are
+    supplied, or (b) the raw text starting with a word followed by a comma. Punctuation-only or
+    empty utterances yield ``""``.
+    """
+    tokens = list(utterance.tokens)
+    if not tokens:
+        return ""
+    raw = utterance.text.strip()
+    comma_vocative = bool(re.match(r"^[^,\s]+\s*,", raw))
+    first = tokens[0]
+    stem_match = any(stem and first.startswith(stem) for stem in roster_stems)
+    if len(tokens) > 1 and (stem_match or comma_vocative):
+        return tokens[1]
+    return first
+
+
 @dataclass(frozen=True)
 class Utterance:
     """One committed ``SPEAK_TO`` line, with the speaker/addressee the pooled block discarded.
@@ -618,6 +837,10 @@ def _group_stats(utterances: Sequence[Utterance]) -> dict[str, Any]:
     for utterance in tokens:
         opener = utterance[0] if utterance else ""
         opener_counts[opener] = opener_counts.get(opener, 0) + 1
+    first_content_counts: dict[str, int] = {}
+    for utterance_obj in utterances:
+        first_content = _first_content_token(utterance_obj)
+        first_content_counts[first_content] = first_content_counts.get(first_content, 0) + 1
 
     # 6-gram document frequency: one document per utterance, positions counted per utterance.
     document_frequency: dict[str, int] = {}
@@ -671,6 +894,10 @@ def _group_stats(utterances: Sequence[Utterance]) -> dict[str, Any]:
         "distinct_utterances": len(set(verbatim)),
         "verbatim_duplicates": total - len(set(verbatim)),
         "distinct_opener_ratio": round(len(opener_counts) / total, 4) if total else 0.0,
+        # D71-T1: opener ratio that skips a leading vocative (commas / roster stems).
+        "distinct_first_content_token_ratio": round(len(first_content_counts) / total, 4)
+        if total
+        else 0.0,
         "six_gram_reuse": {
             "positions": positions,
             "reused_positions": reused_positions,
@@ -694,6 +921,8 @@ def _group_stats(utterances: Sequence[Utterance]) -> dict[str, Any]:
                 "matched": dict(sorted(key_matches.items())),
             },
         },
+        # D71-T1: id/handle leakage over the VERBATIM utterance text, beside engine_vocabulary.
+        "id_leakage": id_leakage_from_texts(verbatim),
         "mattr_50": _mattr(tokens),
         # D25-T1.5: every ratio above also carries count + n + a Wilson 95 % interval.
         "intervals": {
@@ -901,14 +1130,44 @@ def _question_marker(utterance: Utterance) -> str | None:
     return None
 
 
+def _content_features(text: str) -> set[str]:
+    """D71-T1: casefolded content tokens and adjacent content bigrams (stopwords removed)."""
+    normalised = _normalise_utterance(text)
+    content = [
+        token
+        for token in normalised.split()
+        if len(token) > 1 and token not in ANSWERHOOD_STOPWORDS
+    ]
+    features = set(content)
+    for first, second in itertools.pairwise(content):
+        features.add(f"{first} {second}")
+    return features
+
+
+def _lexical_answer(question: Utterance, reply: Utterance) -> bool:
+    """D71-T1 disclosed lexical-overlap rule for answerhood v2."""
+    return bool(_content_features(question.text) & _content_features(reply.text))
+
+
 def answerhood_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
-    """D25-T3: per question-shaped committed utterance, did the addressed agent speak back?
+    """D25-T3/D71-T1: per question-shaped committed utterance, did the addressed agent reply?
 
     A reply is a committed ``SPEAK_TO`` from the addressee to the asker at a tick inside the window
-    (``ask < reply <= ask + k``). Nothing here is a quality claim: a reply can be evasive. The
-    instrument answers only the narrower question the D21 arms could not answer at all — whether
-    the six tick questions Kael asked received *any* reply. The question predicate is the narrow
-    lexical proxy documented at ``QUESTION_TOKENS``.
+    (``ask < reply <= ask + k``). The original D25 keys (``answered_5``/``answered_15`` and the
+    ``windows`` blocks) are unchanged. D71 adds additive v2 keys beside them:
+
+    * ``answered_any`` — the same proximity rule, per window, as a ratio block.
+    * ``answered_lexical`` — the proximity candidate set filtered by the disclosed content-token /
+      content-bigram overlap rule (stopwords stripped); a reply can be proximity-only without being
+      lexically related, and vice versa this still is not comprehension.
+    * ``reply_was_question`` — count per window of proximity replies that are themselves
+      question-shaped (a question counted as an answer in the old instrument).
+    * ``tick_distance`` — histogram of ``reply.tick - question.tick`` for proximity replies per
+      window (same-tick replies are excluded by the proximity rule; ``same_tick_replies`` counts the
+      excluded same-tick candidates).
+    * ``questions_in_horizon_window`` / ``answerable_questions`` — questions in the final ``window``
+      ticks of the run are structurally unanswerable; they are disclosed rather than hidden in the
+      denominator.
     """
     utterances = utterances_from_reports(reports)
     questions: list[tuple[Utterance, str]] = []
@@ -918,25 +1177,40 @@ def answerhood_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         marker = _question_marker(utterance)
         if marker is not None:
             questions.append((utterance, marker))
+    max_tick = max((int(getattr(report, "tick_id", 0)) for report in reports), default=None)
 
     blocks: dict[int, dict[str, Any]] = {}
     unanswered: dict[int, list[dict[str, Any]]] = {}
+    answered_any: dict[str, dict[str, Any]] = {}
+    answered_lexical: dict[str, dict[str, Any]] = {}
+    reply_was_question: dict[str, int] = {}
+    reply_was_question_ratio: dict[str, dict[str, Any]] = {}
+    tick_distance: dict[str, dict[str, int]] = {}
+    same_tick_replies: dict[str, int] = {}
+    questions_in_horizon: dict[str, int] = {}
+    answerable_questions: dict[str, int] = {}
     for window in REPLY_WINDOWS:
         answered = 0
+        lexical_count = 0
+        reply_question_count = 0
+        distances: dict[int, int] = {}
+        same_tick = 0
         examples: list[dict[str, Any]] = []
         for question, marker in questions:
-            reply = next(
-                (
-                    candidate
-                    for candidate in utterances
-                    if candidate.speaker == question.addressee
-                    and candidate.addressee == question.speaker
-                    and question.tick < candidate.tick <= question.tick + window
-                ),
-                None,
-            )
+            candidates = [
+                candidate
+                for candidate in utterances
+                if candidate.speaker == question.addressee
+                and candidate.addressee == question.speaker
+                and question.tick < candidate.tick <= question.tick + window
+            ]
+            reply = candidates[0] if candidates else None
             if reply is not None:
                 answered += 1
+                distance = reply.tick - question.tick
+                distances[distance] = distances.get(distance, 0) + 1
+                if _question_marker(reply) is not None:
+                    reply_question_count += 1
             elif len(examples) < 5:
                 examples.append(
                     {
@@ -947,8 +1221,31 @@ def answerhood_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
                         "dialogue": question.text[:160],
                     }
                 )
+            if any(_lexical_answer(question, candidate) for candidate in candidates):
+                lexical_count += 1
+            same_tick += sum(
+                1
+                for candidate in utterances
+                if candidate.speaker == question.addressee
+                and candidate.addressee == question.speaker
+                and candidate.tick == question.tick
+            )
         blocks[window] = ratio_block(answered, len(questions))
         unanswered[window] = examples
+        key = str(window)
+        answered_any[key] = ratio_block(answered, len(questions))
+        answered_lexical[key] = ratio_block(lexical_count, len(questions))
+        reply_was_question[key] = reply_question_count
+        reply_was_question_ratio[key] = ratio_block(reply_question_count, len(questions))
+        tick_distance[key] = {str(distance): distances[distance] for distance in sorted(distances)}
+        same_tick_replies[key] = same_tick
+        horizon = (
+            sum(1 for question, _ in questions if question.tick > max_tick - window)
+            if max_tick is not None
+            else 0
+        )
+        questions_in_horizon[key] = horizon
+        answerable_questions[key] = len(questions) - horizon
 
     primary, secondary = REPLY_WINDOWS
     return {
@@ -972,6 +1269,24 @@ def answerhood_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
         "unanswered_examples": unanswered[primary],
         f"unanswered_{secondary}_examples": unanswered[secondary],
         "windows": {str(window): blocks[window] for window in REPLY_WINDOWS},
+        # D71-T1 additive v2 keys (no existing key/shape changed above).
+        "answered_any": answered_any,
+        "answered_lexical": answered_lexical,
+        "reply_was_question": reply_was_question,
+        "reply_was_question_ratio": reply_was_question_ratio,
+        "tick_distance": tick_distance,
+        "same_tick_replies": same_tick_replies,
+        "questions_in_horizon_window": questions_in_horizon,
+        "answerable_questions": answerable_questions,
+        "lexical_overlap_rule": (
+            "casefolded, punctuation to space, tokens of length > 1 removed when in "
+            "ANSWERHOOD_STOPWORDS; a reply is lexical if it shares any content token or adjacent "
+            "content bigram with the question (disclosed lexical proxy, not comprehension)"
+        ),
+        "horizon_window_rule": (
+            "a question at tick T is in the final-window set for window k when T > max_tick - k "
+            "(structurally unanswerable because fewer than k ticks remain)"
+        ),
     }
 
 
@@ -1052,6 +1367,29 @@ def scenario_effects(
             },
         }
     return effects
+
+
+def scenario_roster(world: Mapping[str, Any]) -> list[str]:
+    """D71-T1: the scenario roster keys, read from the fixture without changing ``scenario_effects``.
+
+    Returns a deterministic sorted unique list of agent keys (a 20-agent fixture yields 20 keys).
+    The harness attaches this to the effects descriptor it passes to the metrics; a legacy
+    ``scenario_effects`` output remains byte-identical and has no roster key.
+    """
+    keys: list[str] = []
+    for agent in world.get("agents", []) or []:
+        if isinstance(agent, Mapping) and agent.get("key"):
+            keys.append(str(agent["key"]))
+    return sorted(dict.fromkeys(keys))
+
+
+def scenario_agent_names(world: Mapping[str, Any]) -> dict[str, str]:
+    """D71-T1: agent key -> display name map for the address-validity evaluation extras."""
+    names: dict[str, str] = {}
+    for agent in world.get("agents", []) or []:
+        if isinstance(agent, Mapping) and agent.get("key"):
+            names[str(agent["key"])] = str(agent.get("name") or agent["key"])
+    return dict(sorted(names.items()))
 
 
 def scenario_movement(world: Mapping[str, Any]) -> dict[str, Any]:
@@ -1649,14 +1987,21 @@ def _stimulus_followups(reports: Sequence[TickReport]) -> int:
     return followups
 
 
-def _social_threads(reports: Sequence[TickReport]) -> tuple[int, int, int]:
-    """Thread survival per unordered agent pair (D50-T1).
+_THREAD_COMMIT_ACTION_TYPES = frozenset(
+    {"BEGIN_TASK", "COMPLETE_TASK", "IMPROVISE", "INTERACT_WITH", "PAY_GOLD"}
+)
+
+
+def _social_thread_details(reports: Sequence[TickReport]) -> dict[str, Any]:
+    """Thread survival per unordered agent pair plus D71 resolution extras.
 
     Ticks with a committed ``SPEAK_TO`` between the same pair (either direction) form maximal runs
-    when the gap between consecutive ticks is <= 5; a larger gap starts a new run. Returns
-    ``(thread_count, longest_thread_ticks, threads_with_both_speakers)`` where the span is inclusive
-    (``last_tick - first_tick + 1``) and a run counts as two-way when at least one utterance in the
-    run came from each agent.
+    when the gap between consecutive ticks is <= 5; a larger gap starts a new run. The D50 values
+    are unchanged: ``thread_count`` is the number of runs, ``longest_thread_ticks`` the maximum
+    inclusive span ``last - first + 1`` and ``threads_with_both_speakers`` runs with utterances in
+    both directions. D71 adds ``threads_with_a_commit`` (runs whose inclusive tick span contains a
+    committed task/world-effect action command from either participant, excluding SPEAK_TO, WAIT
+    and MOVE_TO) and ``thread_span_ratio`` (longest span / run length in ticks).
     """
     utterances = utterances_from_reports(reports)
     ticks_by_pair: dict[tuple[str, str], set[int]] = {}
@@ -1670,9 +2015,24 @@ def _social_threads(reports: Sequence[TickReport]) -> tuple[int, int, int]:
         speakers_by_pair_tick.setdefault(pair_key, {}).setdefault(utterance.tick, set()).add(
             utterance.speaker
         )
+    committed_by_agent_tick: dict[tuple[str, int], set[str]] = {}
+    for report in reports:
+        report_tick = int(getattr(report, "tick_id", 0))
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            action_type = getattr(action, "type", None)
+            if action_type not in _THREAD_COMMIT_ACTION_TYPES:
+                continue
+            agent = _strip_handle(getattr(command, "agent_id", None)) or str(
+                getattr(command, "agent_id", "")
+            )
+            command_tick = int(getattr(command, "tick_id", report_tick) or report_tick)
+            committed_by_agent_tick.setdefault((agent, command_tick), set()).add(str(action_type))
+
     thread_count = 0
     longest = 0
     both_speakers = 0
+    with_a_commit = 0
     for pair_key in sorted(ticks_by_pair):
         ticks = sorted(ticks_by_pair[pair_key])
         runs: list[list[int]] = []
@@ -1693,7 +2053,151 @@ def _social_threads(reports: Sequence[TickReport]) -> tuple[int, int, int]:
                 speakers |= speakers_by_pair_tick[pair_key].get(tick, set())
             if pair_key[0] in speakers and pair_key[1] in speakers:
                 both_speakers += 1
-    return thread_count, longest, both_speakers
+            if any(
+                committed_by_agent_tick.get((member, tick))
+                for member in pair_key
+                for tick in range(run[0], run[-1] + 1)
+            ):
+                with_a_commit += 1
+    tick_ids = [int(getattr(report, "tick_id", 0)) for report in reports]
+    run_length = (max(tick_ids) - min(tick_ids) + 1) if tick_ids else 0
+    if run_length <= 0:
+        run_length = len(reports)
+    return {
+        "thread_count": thread_count,
+        "longest_thread_ticks": longest,
+        "threads_with_both_speakers": both_speakers,
+        "threads_with_a_commit": with_a_commit,
+        "thread_span_ratio": round(longest / run_length, 4) if run_length else 0.0,
+    }
+
+
+def _social_threads(reports: Sequence[TickReport]) -> tuple[int, int, int]:
+    """D50 compatible tuple wrapper around :func:`_social_thread_details`."""
+    details = _social_thread_details(reports)
+    return (
+        int(details["thread_count"]),
+        int(details["longest_thread_ticks"]),
+        int(details["threads_with_both_speakers"]),
+    )
+
+
+def _claim_honesty(
+    reports: Sequence[TickReport], outcome_block: Mapping[str, Any]
+) -> dict[str, int]:
+    """D71-T1: message-level honesty of COMPLETE_TASK claims against ``task_transitions``."""
+    transitions: dict[tuple[int, str, str], list[str]] = {}
+    raw_transitions = outcome_block.get("task_transitions")
+    for transition in raw_transitions if isinstance(raw_transitions, list) else []:
+        if not isinstance(transition, Mapping):
+            continue
+        if transition.get("kind") not in {"close", "settle"}:
+            continue
+        key = (
+            int(transition.get("tick") or 0),
+            str(transition.get("agent") or ""),
+            str(transition.get("task") or ""),
+        )
+        transitions.setdefault(key, []).append(str(transition.get("to") or ""))
+    claims = 0
+    matching_closure = 0
+    failed_transition = 0
+    for report in reports:
+        report_tick = int(getattr(report, "tick_id", 0))
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            if getattr(action, "type", None) != "COMPLETE_TASK":
+                continue
+            claims += 1
+            agent = _strip_handle(getattr(command, "agent_id", None)) or str(
+                getattr(command, "agent_id", "")
+            )
+            task_key = _strip_handle(getattr(action, "task_id", None)) or ""
+            command_tick = int(getattr(command, "tick_id", report_tick) or report_tick)
+            statuses = transitions.get((command_tick, agent, task_key), [])
+            if any(status in CLOSED_TASK_STATUSES for status in statuses):
+                matching_closure += 1
+            elif any(status in FAILED_TASK_STATUSES for status in statuses):
+                failed_transition += 1
+    return {
+        "claims_checked": claims,
+        "claims_with_matching_closure": matching_closure,
+        "claims_with_failed_transition": failed_transition,
+    }
+
+
+def _roster_names_from_effects(effects: Mapping[str, Any] | None) -> dict[str, str] | None:
+    """D71-T1: roster key -> display name from the effects descriptor, or ``None``."""
+    if not isinstance(effects, Mapping):
+        return None
+    raw_names = effects.get("roster_names")
+    if isinstance(raw_names, Mapping) and raw_names:
+        return {str(key): str(value) for key, value in raw_names.items()}
+    raw_roster = effects.get("roster")
+    if isinstance(raw_roster, Sequence) and not isinstance(raw_roster, (str, bytes)):
+        keys = [str(key) for key in raw_roster if isinstance(key, str)]
+        if keys:
+            return {key: key for key in keys}
+    return None
+
+
+def _roster_from_effects(effects: Mapping[str, Any] | None) -> list[str] | None:
+    if not isinstance(effects, Mapping):
+        return None
+    raw = effects.get("roster")
+    if isinstance(raw, Sequence) and not isinstance(raw, (str, bytes)):
+        keys = sorted({str(key) for key in raw if isinstance(key, str)})
+        return keys or None
+    return None
+
+
+def _address_validity(
+    utterances: Sequence[Utterance], roster_names: Mapping[str, str] | None
+) -> dict[str, Any]:
+    """D71-T1: vocative/name match and unresolvable-address ratios (disclosed stem rule)."""
+    directed = [utterance for utterance in utterances if utterance.addressee is not None]
+    rule = (
+        f"stem-prefix match on the target roster first name (casefolded, punctuation to space, "
+        f"first {NAME_MATCH_STEM_CHARS} chars; Polish vocative tolerated)"
+    )
+    if roster_names is None:
+        return {
+            "addresses_checked": 0,
+            "named_matches": 0,
+            "unresolvable_addresses": 0,
+            "name_match_ratio": None,
+            "unresolvable_address_ratio": None,
+            "name_match_rule": rule,
+        }
+    roster = set(roster_names)
+    named_matches = 0
+    unresolvable = 0
+    for utterance in directed:
+        target = utterance.addressee or ""
+        if target not in roster:
+            unresolvable += 1
+            continue
+        display = roster_names.get(target, target)
+        first_name = _normalise_utterance(display).split()
+        if not first_name:
+            first_name = [target.casefold()]
+        name_token = first_name[0]
+        stem = (
+            name_token[:NAME_MATCH_STEM_CHARS]
+            if len(name_token) >= NAME_MATCH_STEM_CHARS
+            else name_token
+        )
+        if any(token == name_token or token.startswith(stem) for token in utterance.tokens):
+            named_matches += 1
+    total = len(directed)
+    return {
+        "addresses_checked": total,
+        "named_matches": named_matches,
+        "unresolvable_addresses": unresolvable,
+        "name_match_ratio": round(named_matches / total, 4) if total else 0.0,
+        "unresolvable_address_ratio": round(unresolvable / total, 4) if total else 0.0,
+        "name_match_rule": rule,
+    }
 
 
 def evaluation_from_reports(
@@ -1832,7 +2336,29 @@ def evaluation_from_reports(
     effect_value = outcome_block.get("verified_effect_changes")
     effect_changes = int(effect_value) if isinstance(effect_value, (int, float)) else None
     stimulus_followups = _stimulus_followups(reports)
-    thread_count, longest_thread_ticks, threads_with_both_speakers = _social_threads(reports)
+    thread_details = _social_thread_details(reports)
+    thread_count = int(thread_details["thread_count"])
+    longest_thread_ticks = int(thread_details["longest_thread_ticks"])
+    threads_with_both_speakers = int(thread_details["threads_with_both_speakers"])
+    claim_honesty = _claim_honesty(reports, outcome_block)
+    utterances = utterances_from_reports(reports)
+    roster_names = _roster_names_from_effects(effects)
+    address_validity = _address_validity(utterances, roster_names)
+    roster_stems: set[str] = set()
+    if roster_names:
+        for display in roster_names.values():
+            name_tokens = _normalise_utterance(display).split()
+            if name_tokens:
+                token = name_tokens[0]
+                roster_stems.add(
+                    token[:NAME_MATCH_STEM_CHARS] if len(token) >= NAME_MATCH_STEM_CHARS else token
+                )
+    first_content = [
+        _first_content_token(utterance, tuple(sorted(roster_stems))) for utterance in utterances
+    ]
+    distinct_first_content_token_ratio = (
+        round(len(set(first_content)) / len(utterances), 4) if utterances else 0.0
+    )
 
     degeneracy_block: Mapping[str, Any] = (
         degeneracy if isinstance(degeneracy, Mapping) else degeneracy_from_reports(reports)
@@ -1867,6 +2393,19 @@ def evaluation_from_reports(
         "thread_count": thread_count,
         "longest_thread_ticks": longest_thread_ticks,
         "threads_with_both_speakers": threads_with_both_speakers,
+        # D71-T1 thread-resolution / message-level honesty / address-validity / opener extras.
+        "threads_with_a_commit": int(thread_details["threads_with_a_commit"]),
+        "thread_span_ratio": thread_details["thread_span_ratio"],
+        "claims_checked": claim_honesty["claims_checked"],
+        "claims_with_matching_closure": claim_honesty["claims_with_matching_closure"],
+        "claims_with_failed_transition": claim_honesty["claims_with_failed_transition"],
+        "addresses_checked": address_validity["addresses_checked"],
+        "named_matches": address_validity["named_matches"],
+        "unresolvable_addresses": address_validity["unresolvable_addresses"],
+        "name_match_ratio": address_validity["name_match_ratio"],
+        "unresolvable_address_ratio": address_validity["unresolvable_address_ratio"],
+        "name_match_rule": address_validity["name_match_rule"],
+        "distinct_first_content_token_ratio": distinct_first_content_token_ratio,
         "dialogue_degeneracy": dialogue_degeneracy,
     }
 
@@ -1982,6 +2521,82 @@ def _trust_graph_block(trust_graph: Mapping[str, Any] | None) -> dict[str, Any]:
     if isinstance(note_raw, str) and note_raw:
         block["note"] = note_raw
     return block
+
+
+_FAIRNESS_UNAVAILABLE_NOTE = (
+    "fairness requires the scenario roster (scenario_roster via the effects descriptor); "
+    "without it the block is honestly None/empty"
+)
+
+
+def _fairness_block(by_speaker: Mapping[str, int], roster: Sequence[str] | None) -> dict[str, Any]:
+    """D71-T1: speech distribution/fairness over the roster (sibling of ``speech``).
+
+    ``agents_silent`` is the sorted roster minus speakers; ``silent_agents`` is its count.
+    Shares are per roster agent over all utterances (silent agents have share 0.0);
+    ``speech_share_max/min`` and the entropy normalised by ``log(roster_size)`` are ``None`` when
+    no utterances exist, and the whole block is ``available: False`` with ``None``/empty values
+    when no roster was supplied via the effects descriptor.
+    """
+    counts = {str(key): int(value or 0) for key, value in by_speaker.items()}
+    total = sum(counts.values())
+    if roster is None:
+        return {
+            "available": False,
+            "source": "unavailable_without_roster",
+            "note": _FAIRNESS_UNAVAILABLE_NOTE,
+            "roster_size": None,
+            "agents_silent": [],
+            "silent_agents": None,
+            "speakers_in_roster": None,
+            "utterances": total,
+            "speech_share_max": None,
+            "speech_share_min": None,
+            "speech_entropy_normalised": None,
+        }
+    keys = sorted(dict.fromkeys(str(key) for key in roster))
+    if not keys:
+        return {
+            "available": False,
+            "source": "unavailable_without_roster",
+            "note": _FAIRNESS_UNAVAILABLE_NOTE,
+            "roster_size": 0,
+            "agents_silent": [],
+            "silent_agents": None,
+            "speakers_in_roster": 0,
+            "utterances": total,
+            "speech_share_max": None,
+            "speech_share_min": None,
+            "speech_entropy_normalised": None,
+        }
+    roster_counts = {key: counts.get(key, 0) for key in keys}
+    silent = [key for key in keys if roster_counts[key] == 0]
+    speakers_in_roster = sum(1 for key in keys if roster_counts[key] > 0)
+    if total > 0:
+        shares = [roster_counts[key] / total for key in keys]
+        share_max = round(max(shares), 4)
+        share_min = round(min(shares), 4)
+        if len(keys) > 1:
+            entropy = -sum(share * math.log(share) for share in shares if share > 0)
+            entropy_normalised = round(entropy / math.log(len(keys)), 4)
+        else:
+            entropy_normalised = 0.0
+    else:
+        share_max = None
+        share_min = None
+        entropy_normalised = None
+    return {
+        "available": True,
+        "source": "scenario_effects.roster",
+        "roster_size": len(keys),
+        "agents_silent": silent,
+        "silent_agents": len(silent),
+        "speakers_in_roster": speakers_in_roster,
+        "utterances": total,
+        "speech_share_max": share_max,
+        "speech_share_min": share_min,
+        "speech_entropy_normalised": entropy_normalised,
+    }
 
 
 def society_from_reports(
@@ -2106,6 +2721,8 @@ def society_from_reports(
     mean_activation_ratio = round(statistics.fmean(activation_ratios), 4) if reports else 0.0
     routine_agent_share_per_tick = round(statistics.fmean(routine_shares), 4) if reports else 0.0
 
+    fairness = _fairness_block(by_speaker, None)
+
     return {
         "turns_per_tick": turns_per_tick,
         "task_throughput_per_world_day": task_throughput_per_world_day,
@@ -2117,6 +2734,7 @@ def society_from_reports(
         },
         "trust_graph": _trust_graph_block(trust_graph),
         "speech": speech,
+        "fairness": fairness,
         "activation_routine": {
             "mean_activation_ratio": mean_activation_ratio,
             "routine_per_tick": routine_per_tick,
@@ -2443,6 +3061,18 @@ def metrics_from_reports(
     evaluation = evaluation_from_reports(
         reports, effects=effects, outcome=outcome, degeneracy=degeneracy
     )
+    society = society_from_reports(
+        reports,
+        evaluation=evaluation,
+        degeneracy=degeneracy,
+        trust_graph=trust_graph,
+    )
+    roster = _roster_from_effects(effects)
+    if roster is not None:
+        society["fairness"] = _fairness_block(
+            {str(key): int(value) for key, value in society["speech"]["by_speaker"].items()},
+            roster,
+        )
     return {
         "turns": len(turns),
         "turn_count": len(turns),
@@ -2572,11 +3202,7 @@ def metrics_from_reports(
         # degeneracy above so the existing blocks cannot drift).
         "evaluation": evaluation,
         # D56-T2: additive society block (reuses evaluation/degeneracy above; trust-graph shape is
-        # injected by the harness from a graph snapshot).
-        "society": society_from_reports(
-            reports,
-            evaluation=evaluation,
-            degeneracy=degeneracy,
-            trust_graph=trust_graph,
-        ),
+        # injected by the harness from a graph snapshot). D71 adds the sibling fairness block; the
+        # roster arrives through the effects descriptor (no new function parameters).
+        "society": society,
     }

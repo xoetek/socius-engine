@@ -298,6 +298,9 @@ def test_pooled_degeneracy_keys_are_unchanged_from_d20():
         "adjacency",
         "bootstrap",
         "intervals",
+        # D71-T1 additive sibling instruments (old pooled values unchanged).
+        "id_leakage",
+        "distinct_first_content_token_ratio",
     }
     assert {"tick", "ticks"} == PROMPT_MANDATED_TIME
     assert ENGINE_KEYS.isdisjoint(PROMPT_MANDATED_TIME)

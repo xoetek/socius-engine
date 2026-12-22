@@ -61,10 +61,15 @@ try:  # ``python benchmarks/harness/ab_external.py`` puts ``benchmarks/harness/`
         DEMO_INTENDED_FACT,
         DEMO_INTENDED_TASK,
         degradation_from_summaries,
+        id_leakage_from_texts,
         metrics_from_reports,
+        ratio_block,
+        scenario_agent_names,
         scenario_effects,
         scenario_movement,
+        scenario_roster,
         trust_graph_shape,
+        utterances_from_reports,
     )
     from prompt_capture import PromptCapture  # type: ignore[import-not-found]
 except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
@@ -72,10 +77,15 @@ except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
         DEMO_INTENDED_FACT,
         DEMO_INTENDED_TASK,
         degradation_from_summaries,
+        id_leakage_from_texts,
         metrics_from_reports,
+        ratio_block,
+        scenario_agent_names,
         scenario_effects,
         scenario_movement,
+        scenario_roster,
         trust_graph_shape,
+        utterances_from_reports,
     )
     from benchmarks.harness.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
@@ -198,6 +208,10 @@ def _scenario_effects(world_path: Path = WORLD) -> dict[str, Any]:
         world, intended_task=intended_task, intended_fact=intended_fact
     )
     effects["movement"] = scenario_movement(world)
+    # D71-T1: roster (and display names) via the effects descriptor; scenario_effects itself stays
+    # byte-identical for the legacy golden pin.
+    effects["roster"] = scenario_roster(world)
+    effects["roster_names"] = scenario_agent_names(world)
     return effects
 
 
@@ -449,6 +463,32 @@ def _summary_shaping(
     }
 
 
+DIALOGUE_SAMPLE_WINDOW = 40
+DIALOGUE_SAMPLE_LIMIT_PER_AGENT = 20
+DIALOGUE_SAMPLE_CAP = 12
+
+
+def _dialogue_sample_descriptor() -> dict[str, Any]:
+    """D71-T1: honest descriptor of the summary's mixed horizon dialogue sample."""
+    return {
+        "kind_filter": "mixed",
+        "window": DIALOGUE_SAMPLE_WINDOW,
+        "limit_per_agent": DIALOGUE_SAMPLE_LIMIT_PER_AGENT,
+        "cap": DIALOGUE_SAMPLE_CAP,
+        "order": (
+            "one recent_events_targets query per roster agent (newest first, limit_per_agent); "
+            "deduplicate by (tick, summary); sort ascending by (tick, summary); keep the last cap "
+            "rows (highest ticks); mixed event kinds, not a speech-only corpus"
+        ),
+        "source_query": "recent_events_targets (harness-only, with named listener target)",
+        "dedup_key": "(tick, summary)",
+        "speech_only_filter": (
+            "dialogue_speech_only is the subset of this selected sample with "
+            "in_degeneracy_corpus=true"
+        ),
+    }
+
+
 def _summary_result(
     *,
     args: argparse.Namespace,
@@ -478,6 +518,8 @@ def _summary_result(
     scenario: str | None = None,
     batch_size: int | None = None,
     declared_budget_tokens: int | None = None,
+    dialogue_selection: Mapping[str, Any] | None = None,
+    dialogue_speech_only: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build one arm's ``summary.json`` object (pure; no Neo4j, no clock).
 
@@ -506,6 +548,28 @@ def _summary_result(
         declared_budget_tokens=resolved_declared,
     )
     usage = extras["usage"]
+    resolved_system2_every = int(getattr(args, "system2_every", 10) or 10)
+    s2_texts = [str(item.get("summary") or "") for item in s2_committed]
+    s2_id_leakage = id_leakage_from_texts(s2_texts)
+    degeneracy_metrics = metrics.get("degeneracy") if isinstance(metrics, Mapping) else None
+    if isinstance(degeneracy_metrics, Mapping):
+        nested_id = degeneracy_metrics.get("id_leakage")
+        if isinstance(nested_id, Mapping) and isinstance(nested_id.get("s2_summaries"), Mapping):
+            s2_id_leakage = dict(nested_id["s2_summaries"])
+    s2_calls = int(getattr(synthesizer, "calls", 0) or 0) if synthesizer is not None else 0
+    s2_barrier_skipped = (
+        int(getattr(synthesizer, "barrier_skipped", 0) or 0) if synthesizer is not None else 0
+    )
+    s2_skipped = (
+        int(getattr(synthesizer, "skipped", 0) or 0) + s2_barrier_skipped
+        if synthesizer is not None
+        else 0
+    )
+    selection = (
+        dict(dialogue_selection)
+        if isinstance(dialogue_selection, Mapping)
+        else _dialogue_sample_descriptor()
+    )
     return {
         "arm": args.arm,
         "commit": commit,
@@ -518,6 +582,7 @@ def _summary_result(
         "agents": resolved_agents,
         "scenario": resolved_scenario,
         "batch_size": resolved_batch_size,
+        "system2_every": resolved_system2_every,
         "database": database,
         "provider": "deepseek" if "deepseek" in settings.llm_base_url else "openai_compatible",
         "endpoint": settings.llm_base_url,
@@ -533,6 +598,10 @@ def _summary_result(
             "endpoint": settings.llm_system2_base_url,
             "model": s2_caps.model if s2_caps is not None else None,
             "model_resolved": s2_resolved,
+            "every_n_ticks": resolved_system2_every,
+            "calls": s2_calls,
+            "skipped": s2_skipped,
+            "barrier_skipped": s2_barrier_skipped,
             "committed": s2_committed,
             "rejected": list(getattr(synthesizer, "rejected", []))
             if synthesizer is not None
@@ -545,6 +614,7 @@ def _summary_result(
                 if synthesizer is not None and synthesizer.last_rejection is not None
                 else None
             ),
+            "id_leakage": s2_id_leakage,
         },
         "capture_rejections": capture,
         # D25-T4: the flag only. No prompt text ever reaches summary.json.
@@ -567,6 +637,10 @@ def _summary_result(
             [{"arm": args.arm, "seed": args.seed, "metrics": metrics}]
         )["per_arm_seed"][0],
         "dialogue": dialogue,
+        "dialogue_sample_selection": selection,
+        "dialogue_speech_only": [
+            dict(row) for row in (dialogue_speech_only if dialogue_speech_only is not None else [])
+        ],
         "trace": str(trace_path),
         "model_tiers": {
             "s1": {"model": caps.model, "resolved": model_resolved},
@@ -612,6 +686,9 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
     scenario_label = _scenario_label(scenario_arg, fixture_path, args.seed)
     effective_batch_size = int(getattr(args, "batch_size", 0) or 0) or settings.batch_size
     declared_budget_tokens = int(getattr(args, "budget_tokens", 0) or 0)
+    system2_every = int(getattr(args, "system2_every", 10) or 10)
+    if system2_every < 1:
+        raise ValueError("--system2-every must be >= 1")
 
     s2_model = build_inference(run_settings, role="s2") if args.s2 else None
     model = build_inference(run_settings, role="s1")
@@ -693,7 +770,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
                 gatekeeper=TransactionGatekeeper(repo, writer),
                 inference=s2_inference,
                 session_id=f"ab:{args.arm}",
-                every_n_ticks=10,
+                every_n_ticks=system2_every,
                 context_builder=ContextBuilder(budget_tokens=3200),
                 capture_rejections=capture,
                 rejection_excerpt_chars=excerpt_chars,
@@ -760,22 +837,51 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
         except Exception:
             trust = None
 
+        corpus = {
+            (utterance.tick, utterance.speaker, utterance.text.strip())
+            for utterance in utterances_from_reports(reports)
+        }
         dialogue = []
+        reader = getattr(repo, "recent_events_with_targets", None)
+        if not callable(reader):
+            reader = repo.recent_events
         for agent in roster:
-            for event in await repo.recent_events(agent, args.ticks, window=40, limit=20):
+            for event in await reader(
+                agent,
+                args.ticks,
+                window=DIALOGUE_SAMPLE_WINDOW,
+                limit=DIALOGUE_SAMPLE_LIMIT_PER_AGENT,
+            ):
+                tick_value = event.get("tick")
+                actor_value = event.get("actor_key") or event.get("actor")
+                summary_value = event.get("summary")
+                in_corpus = (
+                    event.get("kind") == "dialogue"
+                    and (
+                        int(tick_value or 0),
+                        str(actor_value or ""),
+                        str(summary_value or "").strip(),
+                    )
+                    in corpus
+                )
                 dialogue.append(
                     {
-                        "tick": event.get("tick"),
-                        "actor": event.get("actor_key") or event.get("actor"),
-                        "target": event.get("target_key") or event.get("target"),
-                        "summary": event.get("summary"),
+                        "tick": tick_value,
+                        "actor": actor_value,
+                        "target": event.get("target")
+                        or event.get("target_key")
+                        or event.get("target"),
+                        "summary": summary_value,
                         "kind": event.get("kind"),
+                        "event_key": event.get("key"),
+                        "in_degeneracy_corpus": in_corpus,
                     }
                 )
         dialogue = sorted(
             {(d["tick"], str(d["summary"])): d for d in dialogue}.values(),
             key=lambda d: (int(d["tick"] or 0), str(d["summary"])),
-        )[-12:]
+        )[-DIALOGUE_SAMPLE_CAP:]
+        dialogue_speech_only = [row for row in dialogue if bool(row.get("in_degeneracy_corpus"))]
     finally:
         # Close the trace before an arm-level retry unlinks a partial trace.jsonl, and always close
         # the driver so a mid-run provider failure does not leak either resource across attempts.
@@ -799,6 +905,12 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
     ]
 
     metrics = _summary_metrics(reports, world_path=fixture_path, trust_graph=trust)
+    if isinstance(metrics.get("degeneracy"), dict) and isinstance(
+        metrics["degeneracy"].get("id_leakage"), dict
+    ):
+        metrics["degeneracy"]["id_leakage"]["s2_summaries"] = id_leakage_from_texts(
+            [p.summary for p in (synthesizer.committed if synthesizer is not None else [])]
+        )
     result = _summary_result(
         args=args,
         settings=settings,
@@ -837,6 +949,8 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
         scenario=scenario_label,
         batch_size=effective_batch_size,
         declared_budget_tokens=declared_budget_tokens or None,
+        dialogue_selection=_dialogue_sample_descriptor(),
+        dialogue_speech_only=dialogue_speech_only,
     )
     (out / "summary.json").write_text(json.dumps(result, indent=1, ensure_ascii=False), "utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "dialogue"}, indent=1), flush=True)
@@ -850,7 +964,17 @@ _WORKERS_MAX = 4
 _RETRYABLE_HTTP_RE = re.compile(r"retryable HTTP (?:429|5)")
 _MAX_REASON_CHARS = 300
 _MATRIX_SPEC_KEYS = frozenset(
-    {"arm", "out", "s2", "planner", "seed", "ticks", "context_tokens", "database"}
+    {
+        "arm",
+        "out",
+        "s2",
+        "planner",
+        "seed",
+        "ticks",
+        "context_tokens",
+        "system2_every",
+        "database",
+    }
 )
 
 
@@ -976,11 +1100,13 @@ def _validate_matrix_specs(loaded: Any) -> list[dict[str, Any]]:
             if not isinstance(raw["planner"], bool):
                 raise ValueError(f"--matrix spec {arm!r}: 'planner' must be a bool")
             spec["planner"] = raw["planner"]
-        for key in ("seed", "ticks", "context_tokens"):
+        for key in ("seed", "ticks", "context_tokens", "system2_every"):
             if key in raw:
                 value = raw[key]
                 if not isinstance(value, int) or isinstance(value, bool):
                     raise ValueError(f"--matrix spec {arm!r}: {key!r} must be an int")
+                if key == "system2_every" and value < 1:
+                    raise ValueError(f"--matrix spec {arm!r}: 'system2_every' must be >= 1")
                 spec[key] = value
         if "database" in raw and raw["database"] is not None:
             database = raw["database"]
@@ -1020,7 +1146,7 @@ def _matrix_entries(
         namespace = argparse.Namespace(**vars(base_args))
         namespace.arm = str(spec["arm"])
         namespace.out = str(spec["out"])
-        for key in ("s2", "planner", "seed", "ticks", "context_tokens"):
+        for key in ("s2", "planner", "seed", "ticks", "context_tokens", "system2_every"):
             if key in spec:
                 setattr(namespace, key, spec[key])
         explicit = spec.get("database")
@@ -1148,17 +1274,38 @@ _EVALUATION_METRIC_KEYS = (
     "thread_count",
     "longest_thread_ticks",
     "threads_with_both_speakers",
+    # D71-T1 evaluation extras.
+    "threads_with_a_commit",
+    "thread_span_ratio",
+    "claims_checked",
+    "claims_with_matching_closure",
+    "claims_with_failed_transition",
+    "addresses_checked",
+    "named_matches",
+    "unresolvable_addresses",
+    "name_match_ratio",
+    "unresolvable_address_ratio",
+    "distinct_first_content_token_ratio",
 )
 _METRICS_METRIC_KEYS = (
     "turns",
     "degraded",
     "degraded_rate",
     "ttft_p50_ms",
+    "ttft_p95_ms",
     "truncated",
     "events_kept",
     "events_dropped",
     "context_tokens_mean",
     "repetitions_blocked",
+    # D71-T1/T2 flattened metrics (present when the summary carries them).
+    "s2_calls",
+    "s2_skipped",
+    "id_leakage_utterance_ratio",
+    "id_leakage_utterance_matches",
+    "id_leakage_utterances_with_id",
+    "id_leakage_s2_ratio",
+    "id_leakage_s2_matches",
 )
 _POOLED_COUNT_KEYS = (
     "verified_task_closures",
@@ -1176,12 +1323,24 @@ _POOLED_COUNT_KEYS = (
     "stimulus_followups",
     "thread_count",
     "threads_with_both_speakers",
+    "threads_with_a_commit",
+    "claims_checked",
+    "claims_with_matching_closure",
+    "claims_with_failed_transition",
+    "addresses_checked",
+    "named_matches",
+    "unresolvable_addresses",
     "turns",
     "degraded",
     "truncated",
     "events_kept",
     "events_dropped",
     "repetitions_blocked",
+    "s2_calls",
+    "s2_skipped",
+    "id_leakage_utterance_matches",
+    "id_leakage_utterances_with_id",
+    "id_leakage_s2_matches",
 )
 
 
@@ -1220,9 +1379,33 @@ def _extract_matrix_metrics(summary: Mapping[str, Any]) -> dict[str, Any]:
             values["six_gram_reuse_reused_ratio"] = six_gram["reused_ratio"]
         if "distinct_opener_ratio" in degeneracy:
             values["distinct_opener_ratio"] = degeneracy["distinct_opener_ratio"]
+        if "distinct_first_content_token_ratio" in degeneracy:
+            values["distinct_first_content_token_ratio"] = degeneracy[
+                "distinct_first_content_token_ratio"
+            ]
         engine_vocabulary = degeneracy.get("engine_vocabulary")
         if isinstance(engine_vocabulary, Mapping) and "leakage_ratio" in engine_vocabulary:
             values["engine_vocabulary_leakage_ratio"] = engine_vocabulary["leakage_ratio"]
+        id_leakage = degeneracy.get("id_leakage")
+        if isinstance(id_leakage, Mapping):
+            if "leakage_ratio" in id_leakage:
+                values["id_leakage_utterance_ratio"] = id_leakage["leakage_ratio"]
+            if "matches" in id_leakage:
+                values["id_leakage_utterance_matches"] = id_leakage["matches"]
+            if "with_id_leakage" in id_leakage:
+                values["id_leakage_utterances_with_id"] = id_leakage["with_id_leakage"]
+            s2_block = id_leakage.get("s2_summaries")
+            if isinstance(s2_block, Mapping):
+                if "leakage_ratio" in s2_block:
+                    values["id_leakage_s2_ratio"] = s2_block["leakage_ratio"]
+                if "matches" in s2_block:
+                    values["id_leakage_s2_matches"] = s2_block["matches"]
+    s2_summary = summary.get("s2")
+    if isinstance(s2_summary, Mapping):
+        if "calls" in s2_summary:
+            values["s2_calls"] = s2_summary["calls"]
+        if "skipped" in s2_summary:
+            values["s2_skipped"] = s2_summary["skipped"]
     return {key: value for key, value in sorted(values.items()) if _is_number(value)}
 
 
@@ -1270,6 +1453,197 @@ def _summary_mapping(
     if mapping.get("seed") is None and seed_fallback is not None:
         mapping["seed"] = seed_fallback
     return mapping
+
+
+def _aggregate_answerhood(summaries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """D71-D3: aggregate answerhood counts across arms; ratios recomputed from summed counts."""
+    states: dict[str, dict[str, Any]] = {}
+    runs = 0
+
+    def state(window: str) -> dict[str, Any]:
+        return states.setdefault(
+            window,
+            {
+                "questions": 0,
+                "questions_seen": False,
+                "any_count": 0,
+                "any_n": 0,
+                "any_seen": False,
+                "lex_count": 0,
+                "lex_n": 0,
+                "lex_seen": False,
+                "reply_question": 0,
+                "reply_question_seen": False,
+                "horizon": 0,
+                "horizon_seen": False,
+                "answerable": 0,
+                "answerable_seen": False,
+                "same_tick": 0,
+                "same_tick_seen": False,
+                "tick_distance": {},
+                "tick_distance_seen": False,
+            },
+        )
+
+    for summary in summaries:
+        raw_metrics = summary.get("metrics")
+        metrics = raw_metrics if isinstance(raw_metrics, Mapping) else {}
+        answerhood = metrics.get("answerhood")
+        if not isinstance(answerhood, Mapping):
+            answerhood = summary.get("answerhood")
+        if not isinstance(answerhood, Mapping):
+            continue
+        runs += 1
+        windows: set[str] = set()
+        for field in (
+            "answered_any",
+            "answered_lexical",
+            "reply_was_question",
+            "reply_was_question_ratio",
+            "tick_distance",
+            "same_tick_replies",
+            "questions_in_horizon_window",
+            "answerable_questions",
+        ):
+            mapping = answerhood.get(field)
+            if isinstance(mapping, Mapping):
+                windows |= {str(key) for key in mapping}
+        raw_windows = answerhood.get("windows")
+        if isinstance(raw_windows, Mapping):
+            windows |= {str(key) for key in raw_windows}
+        if not windows and "questions" in answerhood:
+            windows = {"5", "15"}
+        questions = answerhood.get("questions")
+        for window in windows:
+            current = state(window)
+            if _is_number(questions):
+                current["questions"] += int(questions)
+                current["questions_seen"] = True
+
+            for field, count_key, n_key, seen_key in (
+                ("answered_any", "any_count", "any_n", "any_seen"),
+                ("answered_lexical", "lex_count", "lex_n", "lex_seen"),
+            ):
+                mapping = answerhood.get(field)
+                if not isinstance(mapping, Mapping):
+                    continue
+                block = mapping.get(window)
+                if not isinstance(block, Mapping):
+                    continue
+                if _is_number(block.get("count")) and _is_number(block.get("n")):
+                    current[count_key] += int(block["count"])
+                    current[n_key] += int(block["n"])
+                    current[seen_key] = True
+
+            for field, key, seen_key in (
+                ("reply_was_question", "reply_question", "reply_question_seen"),
+                ("questions_in_horizon_window", "horizon", "horizon_seen"),
+                ("answerable_questions", "answerable", "answerable_seen"),
+                ("same_tick_replies", "same_tick", "same_tick_seen"),
+            ):
+                mapping = answerhood.get(field)
+                value: Any = None
+                if isinstance(mapping, Mapping):
+                    value = mapping.get(window)
+                elif field == "questions_in_horizon_window":
+                    value = answerhood.get(f"{field}_{window}")
+                if _is_number(value):
+                    current[key] += int(value)
+                    current[seen_key] = True
+            distances = answerhood.get("tick_distance")
+            if isinstance(distances, Mapping) and isinstance(distances.get(window), Mapping):
+                current["tick_distance_seen"] = True
+                bucket = current["tick_distance"]
+                for distance, count in distances[window].items():
+                    if _is_number(count):
+                        bucket[str(distance)] = int(bucket.get(str(distance), 0)) + int(count)
+
+    windows_out: dict[str, Any] = {}
+    for window in sorted(states, key=lambda item: (int(item) if item.isdigit() else 999, item)):
+        current = states[window]
+        windows_out[window] = {
+            "questions": current["questions"] if current["questions_seen"] else None,
+            "answered_any": (
+                ratio_block(current["any_count"], current["any_n"]) if current["any_seen"] else None
+            ),
+            "answered_lexical": (
+                ratio_block(current["lex_count"], current["lex_n"]) if current["lex_seen"] else None
+            ),
+            "reply_was_question": (
+                current["reply_question"] if current["reply_question_seen"] else None
+            ),
+            "questions_in_horizon_window": (
+                current["horizon"] if current["horizon_seen"] else None
+            ),
+            "answerable_questions": (current["answerable"] if current["answerable_seen"] else None),
+            "same_tick_replies": current["same_tick"] if current["same_tick_seen"] else None,
+            "tick_distance": (
+                dict(sorted(current["tick_distance"].items()))
+                if current["tick_distance_seen"]
+                else None
+            ),
+        }
+    return {"runs": runs, "windows": windows_out}
+
+
+def _aggregate_fairness(summaries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """D71-D3: aggregate fairness blocks (pooled silent_agents count, stats for shares)."""
+    runs = 0
+    runs_with_roster = 0
+    runs_without_roster = 0
+    silent_total = 0
+    silent_seen = False
+    utterances_total = 0
+    utterances_seen = False
+    ratios: dict[str, list[float]] = {
+        "speech_share_max": [],
+        "speech_share_min": [],
+        "speech_entropy_normalised": [],
+    }
+    for summary in summaries:
+        raw_metrics = summary.get("metrics")
+        metrics = raw_metrics if isinstance(raw_metrics, Mapping) else {}
+        society = metrics.get("society")
+        if not isinstance(society, Mapping):
+            society = summary.get("society")
+        fairness = society.get("fairness") if isinstance(society, Mapping) else None
+        if not isinstance(fairness, Mapping):
+            continue
+        runs += 1
+        if fairness.get("available") is True:
+            runs_with_roster += 1
+            if _is_number(fairness.get("silent_agents")):
+                silent_total += int(fairness["silent_agents"])
+                silent_seen = True
+            if _is_number(fairness.get("utterances")):
+                utterances_total += int(fairness["utterances"])
+                utterances_seen = True
+            for key in ratios:
+                if _is_number(fairness.get(key)):
+                    ratios[key].append(float(fairness[key]))
+        else:
+            runs_without_roster += 1
+
+    def stats(values: Sequence[float]) -> dict[str, float] | None:
+        if not values:
+            return None
+        ordered = sorted(values)
+        return {
+            "median": round(float(statistics.median(ordered)), 4),
+            "min": float(min(ordered)),
+            "max": float(max(ordered)),
+        }
+
+    return {
+        "runs": runs,
+        "runs_with_roster": runs_with_roster,
+        "runs_without_roster": runs_without_roster,
+        "pooled": {
+            "silent_agents": silent_total if silent_seen else None,
+            "utterances": utterances_total if utterances_seen else None,
+            **{key: stats(values) for key, values in ratios.items()},
+        },
+    }
 
 
 def matrix_evaluation_aggregate(
@@ -1386,6 +1760,10 @@ def matrix_evaluation_aggregate(
         "pooled": pooled,
         "rows": rows,
         "metric_names": metric_names,
+        # D71-D3: answerhood/fairness blocks aggregate across arms; missing keys stay honest
+        # (None/absent, never an invented zero for a summary that predates the key).
+        "answerhood": _aggregate_answerhood(summaries),
+        "fairness": _aggregate_fairness(summaries),
     }
 
 
@@ -2473,7 +2851,8 @@ def main() -> None:
         "--matrix",
         default="",
         help="Run a JSON list of arm specs (each requires 'arm' and 'out'; optional s2, planner, "
-        "seed, ticks, context_tokens, database), merged over the CLI defaults per arm.",
+        "seed, ticks, context_tokens, system2_every, database), merged over the CLI defaults per "
+        "arm.",
     )
     parser.add_argument(
         "--assemble-matrix",
@@ -2518,6 +2897,13 @@ def main() -> None:
     )
     parser.add_argument("--s2", action="store_true", help="Enable the System 2 narrator.")
     parser.add_argument(
+        "--system2-every",
+        dest="system2_every",
+        type=int,
+        default=10,
+        help="System 2 cadence: call the narrator every N ticks (default 10; must be >= 1).",
+    )
+    parser.add_argument(
         "--planner",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -2545,6 +2931,8 @@ def main() -> None:
         _validate_workers(args.workers)
     except ValueError as exc:
         parser.error(str(exc))
+    if args.system2_every < 1:
+        parser.error("--system2-every must be >= 1")
     if args.restamp:
         changed = _restamp_trace(Path(args.restamp))
         print(f"restamped {changed} records in {args.restamp}")
