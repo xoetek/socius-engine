@@ -1,13 +1,13 @@
 [
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 1,
   "ticks": 50,
-  "wall_s": 2.89,
+  "wall_s": 2.833,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -50,6 +50,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -128,14 +141,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 1,
   "ticks": 200,
-  "wall_s": 17.418,
+  "wall_s": 17.212,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -178,6 +191,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -406,14 +432,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 2,
   "ticks": 50,
-  "wall_s": 2.831,
+  "wall_s": 2.858,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -456,6 +482,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -534,14 +573,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 2,
   "ticks": 200,
-  "wall_s": 16.348,
+  "wall_s": 16.493,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -584,6 +623,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -812,14 +864,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 3,
   "ticks": 50,
-  "wall_s": 3.227,
+  "wall_s": 2.894,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -862,6 +914,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -940,14 +1005,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 3,
   "ticks": 200,
-  "wall_s": 16.708,
+  "wall_s": 16.368,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -990,6 +1055,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -1218,14 +1296,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 4,
   "ticks": 50,
-  "wall_s": 3.163,
+  "wall_s": 2.864,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -1268,6 +1346,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -1346,14 +1437,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 4,
   "ticks": 200,
-  "wall_s": 16.93,
+  "wall_s": 16.605,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -1396,6 +1487,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -1624,14 +1728,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 5,
   "ticks": 50,
-  "wall_s": 3.204,
+  "wall_s": 2.833,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -1674,6 +1778,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -1752,14 +1869,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "-",
   "scenario": "demo",
   "seed": 5,
   "ticks": 200,
-  "wall_s": 16.736,
+  "wall_s": 16.502,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -1802,6 +1919,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -2030,14 +2160,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 1,
   "ticks": 50,
-  "wall_s": 4.764,
+  "wall_s": 4.897,
   "active_turns": 150,
   "agent_ticks": 150,
   "activation_ratio": 1.0,
@@ -2082,6 +2212,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 48,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -2154,14 +2297,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 1,
   "ticks": 200,
-  "wall_s": 30.511,
+  "wall_s": 30.926,
   "active_turns": 600,
   "agent_ticks": 600,
   "activation_ratio": 1.0,
@@ -2206,6 +2349,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 198,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -2428,14 +2584,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 2,
   "ticks": 50,
-  "wall_s": 4.802,
+  "wall_s": 4.923,
   "active_turns": 150,
   "agent_ticks": 150,
   "activation_ratio": 1.0,
@@ -2480,6 +2636,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 48,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -2552,14 +2721,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 2,
   "ticks": 200,
-  "wall_s": 30.644,
+  "wall_s": 31.627,
   "active_turns": 600,
   "agent_ticks": 600,
   "activation_ratio": 1.0,
@@ -2604,6 +2773,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 198,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -2826,14 +3008,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 3,
   "ticks": 50,
-  "wall_s": 5.19,
+  "wall_s": 4.906,
   "active_turns": 150,
   "agent_ticks": 150,
   "activation_ratio": 1.0,
@@ -2878,6 +3060,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 48,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -2950,14 +3145,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 3,
   "ticks": 200,
-  "wall_s": 31.579,
+  "wall_s": 32.219,
   "active_turns": 600,
   "agent_ticks": 600,
   "activation_ratio": 1.0,
@@ -3002,6 +3197,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 198,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -3224,14 +3432,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 4,
   "ticks": 50,
-  "wall_s": 4.772,
+  "wall_s": 5.245,
   "active_turns": 150,
   "agent_ticks": 150,
   "activation_ratio": 1.0,
@@ -3276,6 +3484,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 48,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -3348,14 +3569,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 4,
   "ticks": 200,
-  "wall_s": 31.503,
+  "wall_s": 31.265,
   "active_turns": 600,
   "agent_ticks": 600,
   "activation_ratio": 1.0,
@@ -3400,6 +3621,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 198,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -3622,14 +3856,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 5,
   "ticks": 50,
-  "wall_s": 5.309,
+  "wall_s": 4.836,
   "active_turns": 150,
   "agent_ticks": 150,
   "activation_ratio": 1.0,
@@ -3674,6 +3908,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 48,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -3746,14 +3993,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "activation",
   "scenario": "demo",
   "seed": 5,
   "ticks": 200,
-  "wall_s": 31.04,
+  "wall_s": 30.728,
   "active_turns": 600,
   "agent_ticks": 600,
   "activation_ratio": 1.0,
@@ -3798,6 +4045,19 @@
     "distinct_speakers": 2,
     "source": "degeneracy.by_speaker"
    },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 198,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
+   },
    "activation_routine": {
     "mean_activation_ratio": 1.0,
     "routine_per_tick": [
@@ -4020,14 +4280,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 1,
   "ticks": 50,
-  "wall_s": 2.797,
+  "wall_s": 2.851,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -4070,6 +4330,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -4148,14 +4421,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 1,
   "ticks": 200,
-  "wall_s": 16.172,
+  "wall_s": 16.501,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -4198,6 +4471,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -4426,14 +4712,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 2,
   "ticks": 50,
-  "wall_s": 2.848,
+  "wall_s": 2.771,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -4476,6 +4762,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -4554,14 +4853,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 2,
   "ticks": 200,
-  "wall_s": 16.222,
+  "wall_s": 16.555,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -4604,6 +4903,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -4832,14 +5144,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 3,
   "ticks": 50,
-  "wall_s": 2.802,
+  "wall_s": 2.788,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -4882,6 +5194,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -4960,14 +5285,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 3,
   "ticks": 200,
-  "wall_s": 16.103,
+  "wall_s": 16.527,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -5010,6 +5335,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -5238,14 +5576,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 4,
   "ticks": 50,
-  "wall_s": 2.85,
+  "wall_s": 3.193,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -5288,6 +5626,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -5366,14 +5717,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 4,
   "ticks": 200,
-  "wall_s": 16.332,
+  "wall_s": 17.019,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -5416,6 +5767,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -5644,14 +6008,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 5,
   "ticks": 50,
-  "wall_s": 2.852,
+  "wall_s": 3.221,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -5694,6 +6058,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -5772,14 +6149,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "batching",
   "scenario": "demo",
   "seed": 5,
   "ticks": 200,
-  "wall_s": 16.264,
+  "wall_s": 16.896,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -5822,6 +6199,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -6050,14 +6440,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 1,
   "ticks": 50,
-  "wall_s": 2.849,
+  "wall_s": 3.193,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -6100,6 +6490,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -6178,14 +6581,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 1,
   "ticks": 200,
-  "wall_s": 16.314,
+  "wall_s": 16.872,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -6228,6 +6631,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -6456,14 +6872,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 2,
   "ticks": 50,
-  "wall_s": 2.895,
+  "wall_s": 2.826,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -6506,6 +6922,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -6584,14 +7013,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 2,
   "ticks": 200,
-  "wall_s": 16.751,
+  "wall_s": 16.49,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -6634,6 +7063,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -6862,14 +7304,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 3,
   "ticks": 50,
-  "wall_s": 3.202,
+  "wall_s": 2.833,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -6912,6 +7354,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -6990,14 +7445,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 3,
   "ticks": 200,
-  "wall_s": 16.669,
+  "wall_s": 16.288,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -7040,6 +7495,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -7268,14 +7736,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 4,
   "ticks": 50,
-  "wall_s": 3.278,
+  "wall_s": 2.827,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -7318,6 +7786,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -7396,14 +7877,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 4,
   "ticks": 200,
-  "wall_s": 16.893,
+  "wall_s": 17.335,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -7446,6 +7927,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
@@ -7674,14 +8168,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 5,
   "ticks": 50,
-  "wall_s": 3.165,
+  "wall_s": 2.815,
   "active_turns": 73,
   "agent_ticks": 150,
   "activation_ratio": 0.4867,
@@ -7724,6 +8218,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 22,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.4867,
@@ -7802,14 +8309,14 @@
   "hardware": "Darwin-arm64-3.11.17"
  },
  {
-  "commit": "32706d3ef71f6bcbc2839b45bb090538f85ec9fb",
+  "commit": "b58261c911fdbad1a9b4c04c58f35c951f336f99",
   "dirty": false,
   "config": "graphrag",
   "ablation": "grammar",
   "scenario": "demo",
   "seed": 5,
   "ticks": 200,
-  "wall_s": 16.692,
+  "wall_s": 17.231,
   "active_turns": 313,
   "agent_ticks": 600,
   "activation_ratio": 0.5217,
@@ -7852,6 +8359,19 @@
     },
     "distinct_speakers": 1,
     "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": false,
+    "source": "unavailable_without_roster",
+    "note": "fairness requires the scenario roster (scenario_roster via the effects descriptor); without it the block is honestly None/empty",
+    "roster_size": null,
+    "agents_silent": [],
+    "silent_agents": null,
+    "speakers_in_roster": null,
+    "utterances": 97,
+    "speech_share_max": null,
+    "speech_share_min": null,
+    "speech_entropy_normalised": null
    },
    "activation_routine": {
     "mean_activation_ratio": 0.5217,
