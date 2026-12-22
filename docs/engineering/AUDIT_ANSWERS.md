@@ -1,164 +1,162 @@
 # AUDIT_ANSWERS
 
-Gate: D53
-Round: D53-R1
+Gate: D54
+Round: D54-R1
 Status: READY_FOR_AUDIT
 
-Worktree: `.worktrees/d53-embedding-api`
-Branch: `feature/d53-embedding-api`
-Implementation commit: `0b1a2f6ee322cf6b2b066df223ae145f3cfa4c15` (`D53: embedding API, adapter loading, packaging, worker compose profile and DB role split`)
-Branch base / `main` at gate open and before final runs: `db9a756a469e8ee5d977692152028be3fd26c878`; `git merge main` -> `Already up to date.`
-Evidence/results commit: the branch tip containing this file, the re-stamped mock summaries and the D53 manifest pair
+Worktree: `.worktrees/d54-recorded-ingress`
+Branch: `feature/d54-recorded-ingress`
+Implementation commit: `10367e142d0439fda3846ce592e473ed7724248b` (`D54: recorded external ingress, typed adapter failures, tick budget and testing kit`)
+Branch base / `main` at gate open and before final runs: `f1a0815607666d7ff0af28e7d66788db844eed9f`; `git merge main` -> `Already up to date.`
+Evidence/results commit: the branch tip containing this file, the re-stamped mock summaries and the D54 manifest pair
 
 Subagents used (routing table, `agentScope="both"`, `confirmProjectAgents=false`):
-- **impl-simulation** — `simulation/adapter.py` + `simulation/__init__.py` re-export (`ADAPTER_PROTOCOL_VERSION`, `AdapterCapabilities.protocol_version`, typed protocol errors).
-- **impl-graph** — `graph/resources.py`, `graph/provisioning.py`, `graph/migrations.py`, `graph/connection.py` (`RoleConnections`/`open_role_connections`/`READ_ACCESS`), `graph/__init__.py`, `graph/repository.py`, `graph/maintenance.py`, `domain/invariants.py`.
-- **impl-tooling** — `pyproject.toml`, `LICENSE`, `src/socius_engine/py.typed`, `Makefile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml` typecheck line.
-- **impl-inference** — `config/settings.py` role-user fields (`neo4j_read_user/password`, `neo4j_write_user/password`).
-- **impl-orchestrator** — `api/` package (`__init__`, `adapter_loading`, `engine`, `mock`, `worker`), CLI wiring (`run`, `common`, `consistency`, `conflict_test`, `bench`), `orchestrator/{tick_engine,intent_rules}.py` resource paths.
-The lead reviewed the diff, wrote the D53 unit/integration tests, updated the two pre-existing CLI tests for the role-connection seam, fixed the baseline import guard, ran the manifest pair/eligibility and mock re-stamp, and wrote this evidence file. No built-in `worker` or `tester` was used.
+- **impl-graph** — `domain/decision.py` + `domain/__init__.py` (`ExternalEventRecord`, `AdapterFailure`, `AdapterCallPhase`, `TickReport` D54 fields and digest exclusions).
+- **impl-orchestrator** — `orchestrator/tick_engine.py`, `api/engine.py`, `api/__init__.py` (deterministic recorded ingress, typed adapter failures, `deadline_ms`, `on_tick_end`, `recorded_external` replay, API pass-through/export).
+- **impl-simulation** — `src/socius_engine/testing/**` (conformance runner, `AdapterSkeleton`, `QUICKSTART_SNIPPET`) and the D54 section of `docs/engineering/API.md`.
+- **impl-bench** — `benchmarks/harness/metrics.py` (`external_events`, `external_events_skipped`, `adapter_failures` by phase).
+The lead wrote the D54 unit/contract tests, extended the adapter contract parametrisation to the skeleton, generated the manifest pair/eligibility, re-stamped the mock summaries at `10367e1`, ran all suites/lint/mypy/audit and wrote this evidence file. No built-in `worker` or `tester` was used.
 
-Environment notes (transparent):
-- Runtime: worktree `.venv` (CPython 3.11.17); ruff/mypy/pytest/`make audit` run from the worktree. `make audit` used the worktree `.venv/.cache/uv`; `uv.lock` was updated to record the new `dev` optional extra so `uv run` does not attempt an offline re-lock.
-- Integration/concurrency used the repo's standard `neo4j_container`/`seeded` fixtures with the environment-only `/private/tmp/d70-shim/testcontainers/neo4j.py` shim pointing at the allowed loopback container `bolt://127.0.0.1:7688` (`neo4j`/`testpass`, Neo4j 5.26 Community), as in previous gates. The container was cleared between suites; no repo file was changed for the shim.
-- Worktree `make audit` reports the documented TD-010 DOCX checkout-mtime `WARN`; the same `tools/audit_repo.py` on `main` reports `0 fail, 0 warn, 8 info` (checkout artefact only).
-- `uv.lock`, `.github/workflows/ci.yml`, `src/socius_engine/config/settings.py`, `src/socius_engine/domain/invariants.py`, `src/socius_engine/simulation/__init__.py` and `src/socius_engine/py.typed` are necessary companion edits outside the task's `ImplementerWrite` list; they are disclosed in A10.
+Environment notes:
+- Worktree `.venv` (CPython 3.11.17). Integration/concurrency used the environment-only `/private/tmp/d70-shim` pointing at `bolt://127.0.0.1:7688`; the two suites were run **sequentially** (they share the shimmed Neo4j database; parallel execution makes them reset/deadlock each other).
+- Worktree `make audit` reports the documented TD-010 DOCX checkout-mtime `WARN`; the same read-only `tools/audit_repo.py` on `main` reports `0 fail, 0 warn, 9 info` (checkout artefact only).
 
 ---
 
-## A1 — `api/` exports + reference host loop + mock-digest parity with `socius run`
+## A1 — Recorded ingress fields + deterministic id/occurred_at tests
 
-**Claim.** `socius_engine.api` is no longer an empty package: it pins a documented `__all__` surface (construct engine, drive `run_tick`/`run`, read `reports`/`commands`/`world_commands`, register/inspect adapters, contract/report types) and documents a reference host-loop example in the package and `api/engine.py` docstrings. `SociusEngine` is a facade over the existing `TickEngine`/`GraphRepository`/`Writer`/gatekeeper/turn pipeline/adapter seam: `create_engine` wires the same reader/writer connections, mock inference (`AgentMockInference` moved to `api/mock.py` with byte-identical behaviour), batcher, optional System 2 and trace path as `socius run`; `_RecordingAdapter` delegates the full adapter protocol and records the exact `WorldCommand`s passed to `apply_actions`. `run_reference_host_loop` drives the engine tick by tick through `SociusEngine.run_tick`. The integration parity test runs `socius run --mock` and `run_reference_host_loop` from the same seeded demo world, seed 42, 11 ticks and batch size 16, and the per-tick `deterministic_digest()`/recorded digests are identical.
+**Claim.** Every adapter-emitted external event accepted at OBSERVE is now recorded on `TickReport.external_events` as an `ExternalEventRecord`: ordinal (source sequence index, including skipped rows), deterministic `event_id`, deterministic `occurred_at`, actor/targets/location, and the ingested payload summary bounded by the existing `MAX_EXCERPT_CHARS` excerpt limit (redacted, with raw `payload_sha256`/`payload_bytes`/`truncated`). The `ObservationEvent` ingested into `EventQueue` uses the same deterministic id and timestamp (the `uuid4()` and `datetime.now(UTC)` in the drain are gone); `occurred_at = EXTERNAL_EVENT_EPOCH + timedelta(seconds=tick_id)` (`2026-01-01T00:00:00Z` epoch, no wall clock). `event_id = UUID(deterministic_uuid(session_id, str(tick_id), str(ordinal), canonical_payload))` where canonical payload is sorted JSON of `{actor_id, location_id, summary, target_ids}`. Malformed/non-mapping rows skip individually and increment `report.external_events_skipped` without aborting the tick. The same adapter output produces identical ids/timestamps across fresh engines; a changed summary produces a different id while other rows keep theirs; the trace JSONL carries `external_events` as evidence.
 
-**Where.** `src/socius_engine/api/__init__.py:1-115` (documentation + `__all__`), `src/socius_engine/api/engine.py:1-52` (docstring reference loop), `:111-155` (`_RecordingAdapter`), `:181-339` (`SociusEngine` properties/`run_tick`/`run`/`inspect_adapter`/`close`), `:341-506` (`create_engine`), `:509-554` (`seed_world`), `:556+` (`run_reference_host_loop`), `src/socius_engine/api/mock.py:18` (`AgentMockInference`). Tests: `tests/unit/test_d53_api_adapters.py::test_public_api_pins_documented_exports`; integration `tests/integration/test_d53_api_parity.py::test_api_reference_host_loop_matches_socius_run_mock_digest`, `::test_api_drives_run_tick_and_reads_reports_and_world_commands`.
+**Where.** `src/socius_engine/domain/decision.py:304-319` (`ExternalEventRecord`), `:354` (`TickReport.external_events`), `src/socius_engine/orchestrator/tick_engine.py:100-107` (`EXTERNAL_EVENT_EPOCH`, `_tick_occurred_at`), `:110-118` (`_external_payload`), `:558-655` (`_ingest_external_rows` / `_external_row`), `:480` (report field). Tests: `tests/unit/test_d54_recorded_ingress.py::test_recorded_ingress_ids_and_occurred_at_are_deterministic`, `::test_recorded_ingress_payload_summary_is_bounded_and_redacted`, `::test_malformed_external_rows_skip_individually_and_are_counted`.
 
 **Command + output.**
 ```
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d53_api_adapters.py tests/unit/test_d53_packaging.py -q -o addopts="" -p no:cacheprovider
-15 passed in 0.10s
-$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration/test_d53_api_parity.py tests/integration/test_d53_db_roles.py tests/integration/test_d53_packaging.py -q -o addopts="" -p no:cacheprovider
-5 passed in 4.57s
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d54_recorded_ingress.py tests/unit/test_d54_testing_kit.py -q -o addopts="" -p no:cacheprovider
+28 passed in 0.33s
 ```
-The parity test asserts exact equality of all 11 CLI trace `recorded_digest` values with the API reports and the API trace file; the tick-driving test asserts `next_tick`, reports length/order, `engine.commands == tuple(report.commands)` and `engine.world_commands` matching every dispatch (`tick`/`agent_id`/`idempotency_key`), with the final report status `COMMIT`.
+The deterministic test asserts equal record tuples across two fresh engines, exact recomputation of both event ids from `(session, tick, ordinal, canonical payload)`, `occurred_at == 2026-01-01T00:00:03Z`, UUID version 4, changed-payload id difference, and trace JSON equality; the excerpt test asserts length <= `MAX_EXCERPT_CHARS`, redaction of a `Bearer` token, and raw digest/byte/truncation fields; the malformed-row test asserts ordinals `[0, 2]` and `external_events_skipped == 2`.
 
 ---
 
-## A2 — Adapter loading (`--adapter module:Class`, entry point group, resolution order) + protocol handshake + typed refusals
+## A2 — Digest rule (exclusions, digest-neutrality test, no existing-digest change)
 
-**Claim.** `simulation/adapter.py` declares `ADAPTER_PROTOCOL_VERSION = "1.0"`, adds `protocol_version` to the existing `AdapterCapabilities` handshake, and defines typed `AdapterProtocolError` / `AdapterProtocolVersionMismatch(expected, actual)` with the message `adapter protocol version mismatch: expected X, got Y`. `api/adapter_loading.py` resolves adapters in the documented order: explicit non-string instance/factory → `module:Class` path (importable without editing `src/`, dotted attribute supported) → in-process registration → entry point group `socius_engine.adapters` → built-ins `scripted`/`null`; unknown/bad-import/bad-class/non-protocol/construction failures raise `AdapterLoadError` with no silent fallback, and a version mismatch raises `AdapterProtocolVersionMismatch`. `socius run --adapter` uses the same loader and exits non-zero with the expected/actual message. `register_adapter`/`unregister_adapter`/`available_adapters`/`inspect_adapter` expose registration and inspection; entry points precede built-ins (tested with an entry point named `scripted`).
+**Claim.** `external_events`, `external_events_skipped` and `adapter_failures` are top-level excluded in `TickReport.deterministic_digest()` (diagnostics class, like `system2_*`/`arrival_errors`); no other exclusion or deterministic field changed. Altering only those three fields leaves the digest identical, while a real deterministic field (`degraded`) still moves it. A pre-D54 baseline digest for the standard NullAdapter tick (`session_id="run:42"`, seed 42, agents `kael/barris/marta`, tick 0, planner disabled) is pinned and unchanged at `503b6fdce56f89fd5b32e409b4d70b9f461bb012f05c5d2b5d3e41b78271e6e3`.
 
-**Where.** `src/socius_engine/simulation/adapter.py:41` (`ADAPTER_PROTOCOL_VERSION`), `:95` (`AdapterCapabilities.protocol_version`), `:105-115` (typed protocol errors), `src/socius_engine/api/adapter_loading.py:50` (`ENTRY_POINT_GROUP`), `:60` (`AdapterLoadError`), `:80-97` (registry), `:155-175` (`available_adapters`), `:178-203` (`validate_adapter` handshake), `:300-369` (`_load_adapter_with_info` order/errors), `:371-402` (`load_adapter`/`inspect_adapter`), `src/socius_engine/cli/commands/run.py:16,71-74` (CLI loading/refusal). Tests: `tests/unit/test_d53_api_adapters.py::test_builtin_adapters_resolve_and_inspect`, `::test_protocol_handshake_refuses_mismatch_with_typed_error`, `::test_validate_adapter_rejects_non_protocol_object`, `::test_module_class_path_loads_and_reports_clear_errors`, `::test_in_process_registry_register_inspect_unregister`, `::test_entry_point_group_resolution_precedes_builtins`, `::test_cli_refuses_unknown_and_mismatched_adapter_paths`; integration `tests/integration/test_d53_api_parity.py::test_test_defined_adapter_loads_by_path_and_runs_a_tick`.
+**Where.** `src/socius_engine/domain/decision.py:384-459` (`deterministic_digest` exclusion block at `:445-452`). Tests: `tests/unit/test_d54_recorded_ingress.py::test_external_ingress_and_adapter_failures_are_digest_excluded`, `::test_existing_tick_digest_is_unchanged`.
 
-**Command + output.** Covered by A1 commands (`15 passed`, `5 passed`). The mismatch unit test asserts `.expected == "1.0"`, `.actual == "0.9"` and both values in the message; the CLI test asserts `exit_code != 0` and output contains `expected 1.0` / `got 0.9`; the integration test defines `HostAdapter` in a temporary module outside `src/`, loads it via `module:Class` through both the API and `socius run --adapter` and commits a tick.
-
----
-
-## A3 — Existing CLI/digest behaviour unchanged
-
-**Claim.** No prompt, schema, dispatcher or `TickReport.deterministic_digest()` contract changed. `socius run` still builds the same engine wiring/session id (`run:{seed}`), trace output path and printing; the only runtime changes are adapter resolution through the shared loader and the DB connection split (reader `socius_ro` / writer `socius_rw`). Existing CLI tests remain green (the 0-tick tests now fake `open_role_connections` instead of the removed local `Neo4jConnection` use), the existing D37 serial-vs-batched integration parity test remains green after provisioning the role users, and the new API-vs-CLI 11-tick digest parity test is byte-identical. The baseline import guard was narrowly corrected to match import statements (not the required `socius_engine.adapters` entry-point string) without changing its intent.
-
-**Where.** `src/socius_engine/cli/commands/run.py:71-111` (adapter load + role connections; same engine wiring), `tests/unit/test_d37_cli.py:39-57,250,266,295` (fake role connections), `tests/integration/test_d37_cli_parity.py:44-58,90` (reseed provisions roles). Tests: `tests/unit/test_d37_cli.py`, `tests/unit/test_batching.py`, `tests/integration/test_d37_cli_parity.py`, `tests/integration/test_d53_api_parity.py`.
-
-**Command + output.** Full suites in A9 (`1172 passed`, `169 passed`, `6 passed`); targeted `test_d53_api_parity.py` is in the 5-passed command in A1.
+**Command + output.** Covered by the targeted `28 passed` run above (both tests execute in `test_d54_recorded_ingress.py`). The baseline hash was captured from `main` `f1a0815` before editing and asserted verbatim after D54.
 
 ---
 
-## A4 — R1 packaging (files, extras, wheel+sdist, wheel data paths, clean-venv quickstart, mypy strict widened)
+## A3 — Typed `adapter_failures` per adapter call + drain skip accounting + metrics
 
-**Claim.** `LICENSE` (MIT, matching `pyproject.toml:7`), `src/socius_engine/py.typed`, project URLs and the documented `dev` optional extra (mirroring the PEP 735 dev group; core dependencies unchanged) are added; `pyproject.toml` force-includes `migrations/` and `world/demo_v1.json` inside the wheel (`socius_engine/migrations`, `socius_engine/world/demo_v1.json`) and restricts the sdist to source/data only (no `.venv`/`.runtime`/traces/benchmarks). Runtime data paths resolve through `importlib.resources` (`graph/resources.py`, used by `graph/migrations.py:21`, `cli/commands/common.py:46`, `orchestrator/tick_engine.py:88`, `orchestrator/intent_rules.py:20`) with a source-checkout fallback. `Makefile:46` and CI `.github/workflows/ci.yml:32` widen `mypy --strict` to the whole `src/socius_engine` package; strict mypy is clean on 87 source files (previously errors in `cli/commands/{bench,consistency,conflict_test}.py` were fixed, not hidden). The integration test builds a wheel+sdist offline, asserts wheel/sdist contents, reduces to a clean venv (locked runtime deps only, no project source), installs the wheel with `--no-deps`, and runs a mock quickstart to committed ticks through both the API and console script; the installed wheel resolves intent rules (16), ambient beats (6), migrations and the demo fixture.
+**Claim.** Adapter failures are typed, bounded `AdapterFailure` records (`phase`, `error_type`, `reason`, `timeout`) in `TickReport.adapter_failures`; the tick never aborts and graceful fallbacks remain. The silent OBSERVE `except Exception: external = ()` is replaced: a drain exception records `phase="drain_external_events"` with class name and redacted/bounded reason (400 chars), no external events, and `degraded` unchanged. Every adapter call made by the tick is guarded: `drain_external_events`, `apply_actions` (failure keeps `dispatch_failures = len(world_commands)` and `degraded` semantics), `on_tick_end` (now actually invoked after dispatch with `committed=world_commands`, failure recorded only), and `get_world_snapshot` in the planner fixture refs (failure records `phase="get_world_snapshot"`, fallback locations `[]`). `get_observations` remains in the typed phase literal; TickEngine has no call site for it today and no new adapter call was invented. Malformed drain rows are counted in `external_events_skipped` (and the metrics block). `benchmarks/harness/metrics.py::metrics_from_reports` adds `adapter_failures` (sorted histogram by phase), `external_events` (total recorded entries) and `external_events_skipped`.
 
-**Where.** `LICENSE:1`, `src/socius_engine/py.typed`, `pyproject.toml:17-23` (license/authors/classifiers unchanged), `:44-51` (`dev` extra), `:57-61` (URLs), `:69-88` (wheel force-include + sdist `only-include`), `src/socius_engine/graph/resources.py:1-63`, `src/socius_engine/graph/migrations.py:21`, `src/socius_engine/cli/commands/common.py:19,46`, `src/socius_engine/orchestrator/tick_engine.py:88`, `src/socius_engine/orchestrator/intent_rules.py:20`, `Makefile:46,58`, `.github/workflows/ci.yml:32`, `docs/engineering/API.md`. Tests: `tests/unit/test_d53_packaging.py::test_p1_packaging_files_metadata_and_extras`, `::test_p1_resource_paths_resolve_consistently`, `::test_makefile_typecheck_widened_and_viewer_points_at_trace_viewer`; integration `tests/integration/test_d53_packaging.py::test_wheel_and_sdist_contents_and_clean_venv_quickstart`.
+**Where.** `src/socius_engine/domain/decision.py:322-330` (`AdapterFailure`), `:357` (`TickReport.adapter_failures`); `src/socius_engine/orchestrator/tick_engine.py:531-556` (`_adapter_call`), `:306-322` (drain), `:435-456` (apply_actions + on_tick_end), `:1285-1315` (`get_world_snapshot`), `:480-482` (report fields); `benchmarks/harness/metrics.py:2245-2258`. Tests: `tests/unit/test_d54_recorded_ingress.py::test_drain_exception_is_recorded_typed_not_swallowed`, `::test_apply_actions_failure_is_typed_and_keeps_dispatch_failures`, `::test_on_tick_end_failure_is_recorded_and_tick_continues`, `::test_on_tick_end_is_called_for_clean_ticks`, `::test_get_world_snapshot_failure_is_recorded`, `::test_metrics_count_external_events_and_adapter_failures_by_phase`; existing `tests/integration/test_turn_pipeline.py::test_adapter_failure_degrades_tick_not_crash` remains green.
 
-**Command + output.** Targeted in A1 (`15 passed` unit/packaging, `5 passed` integration including the wheel test). Wheel check in the integration test asserts `socius_engine/py.typed`, all migrations, `socius_engine/world/demo_v1.json`, Cypher templates (`.../graph/cypher/write/T2_speak.cypher`), `api/engine.py`, MIT license metadata, `Provides-Extra: dev`, Repository URL; sdist contains `src`/`migrations`/`world`/`LICENSE` and no `.venv`/`.runtime`/traces/benchmarks and is <5 MB. `mypy --strict src/socius_engine` -> `Success: no issues found in 87 source files` (A9).
+**Command + output.** Targeted `28 passed` above; full integration `169 passed` in A9. The metrics test asserts `external_events == 2`, `external_events_skipped == 1`, `adapter_failures == {"apply_actions": 2, "drain_external_events": 1}`; the failure tests assert typed phase/error class, bounded/redacted reason, unchanged `degraded` for non-dispatch failures, `dispatch_failures == 1` + `degraded is True` for dispatch failure, `on_tick_end` invoked for clean ticks and recorded when raising, and snapshot failure recorded while the tick completes.
 
 ---
 
-## A5 — R2 compose profile (worker-only, healthchecks, shutdown, `Makefile:55`, `.env.example`)
+## A4 — `deadline_ms` enforcement + hanging-adapter tests + validation
 
-**Claim.** `docker-compose.yml` adds a worker-only `worker` service under `profiles: ["app"]` (no server, UI or viewer service): it depends on `neo4j` being healthy, runs `socius init-world` then `python -m socius_engine.api.worker` with the role credentials and isolated `UV_PROJECT_ENVIRONMENT`, has a ready-file `healthcheck`, `stop_grace_period: 15s` and `restart: unless-stopped`. `api/worker.py` writes the readiness file atomically after the first committed tick, handles SIGTERM/SIGINT cross-platform to finish the current tick and close the engine cleanly, and removes the readiness file on exit. `Makefile:55` now points `viewer` at the committed `tools/watch_trace.py` (no nonexistent `ui/`), and a `build` target was added. `.env.example` lists every `Settings` field including the four DB role variables (completeness test + `audit_repo` env check both 0 warn). `docker compose --profile app config` renders the worker profile successfully.
+**Claim.** `run_tick(..., deadline_ms: int = 5000)` validates that `deadline_ms` is a positive non-bool int (`ValueError` otherwise) and bounds every adapter await by the tick's remaining wall-clock budget via `asyncio.wait_for`. Exhausted budget or an `asyncio.TimeoutError` records `AdapterFailure(phase=..., error_type="TimeoutError", reason="timeout", timeout=True)` and the tick continues without that call's effect. A hanging drain, `apply_actions`, `on_tick_end` or `get_world_snapshot` each returns within the bound with a typed timeout entry and a completing `COMMIT` tick; a non-hanging adapter is unaffected. `deadline_ms` never enters replay state or the digest; the timeout is recorded in the report/trace evidence.
 
-**Where.** `docker-compose.yml:84-120` (`worker` service, profile `app`, `UV_PROJECT_ENVIRONMENT`, ready-file healthcheck, `stop_grace_period`), `:126` (`uv-cache` volume), `src/socius_engine/api/worker.py:28-183` (atomic ready file, signal handlers, loop, cleanup), `Makefile:55` (`viewer`), `:58` (`build`), `.env.example:1-14` (role variables). Tests: `tests/unit/test_d53_packaging.py::test_p4_compose_app_profile_is_worker_only_with_healthcheck_and_shutdown`, `::test_p4_worker_only_app_profile_has_no_external_server_dependency`, `::test_env_example_completeness_matches_settings`, `tests/unit/test_d53_api_adapters.py::test_worker_writes_ready_file_and_stops_after_max_ticks`.
+**Where.** `src/socius_engine/orchestrator/tick_engine.py:275-288` (signature + validation + deadline), `:531-556` (`_adapter_call` with remaining budget, `asyncio.wait_for`, timeout entry), `:306-312`, `:438-456`, `:1295-1303`. Tests: `tests/unit/test_d54_recorded_ingress.py::test_deadline_ms_rejects_non_positive_values` (param `0, -1, True`), `::test_hanging_drain_returns_within_bound_and_records_timeout`, `::test_hanging_apply_actions_returns_within_bound_and_records_timeout`, `::test_hanging_on_tick_end_returns_within_bound_and_records_timeout`, `::test_hanging_snapshot_returns_within_bound_and_records_timeout`, `::test_non_hanging_adapter_is_unaffected_by_budget`.
+
+**Command + output.** Covered by `28 passed` in A1. Every hanging test sleeps 5 s with `deadline_ms=50` and asserts elapsed `< 1500 ms`, `report.status == "COMMIT"`, and a `timeout=True`/`reason == "timeout"` record for the relevant phase; the draining timeout test also asserts all later no-budget calls are recorded as timeouts and `degraded is False`, while the hanging apply test asserts `dispatch_failures == 1`/`degraded is True`.
+
+---
+
+## A5 — Replay with recorded ingress (adapter not called; same digest)
+
+**Claim.** `run_tick(..., recorded_external=...)` (and `SociusEngine.run_tick`) re-ingests recorded ingress **without calling** `adapter.drain_external_events`; `recorded_external=()` suppresses the drain and yields no events. It accepts `ExternalEventRecord` instances or trace mappings, preserves event ids/timestamps/ordinal/payload, and a replay tick with recorded ingress + recorded decisions reproduces the live tick's `deterministic_digest()`. The trace JSONL of the replay still contains `external_events`. A replay adapter that raises on drain is proven never called (`drain_calls == 0`); the runner's report digest depends on the ingested deterministic event ids, so matching digests also prove the re-ingested ids match.
+
+**Where.** `src/socius_engine/orchestrator/tick_engine.py:275-282` (parameter), `:305-322` (skip drain when provided), `:558-612` (replay ingestion/validation); `src/socius_engine/api/engine.py:250-269` (API pass-through); `src/socius_engine/api/__init__.py:54,58,118-119` (re-export `AdapterFailure`, `ExternalEventRecord`). Test: `tests/unit/test_d54_recorded_ingress.py::test_replay_with_recorded_ingress_skips_adapter_and_reproduces_digest`.
+
+**Command + output.** Covered by `28 passed` in A1. The test runs a live engine with two external rows and recorded decisions, then a replay engine with `_ForbiddenDrainAdapter` (raises + counts) using the report's records, asserts `drain_calls == 0`, record equality, equal digests, equal observed event ids/payloads, replay trace `external_events` length 2, mapping-form (trace JSON) replay equality, and `recorded_external=()` yielding `()`.
+
+---
+
+## A6 — P3-slice conformance kit + skeleton + quickstart test
+
+**Claim.** New package `socius_engine.testing` exports `run_adapter_conformance` (async runner wrapping the contract-suite checks: pre-init guards, double init, stale tick, ordered `apply_actions` ids, idempotent replay, plus protocol/capabilities/version handshake), `ConformanceReport`/`ConformanceFailure`/`AdapterConformanceError`, `AdapterSkeleton` (minimal conforming adapter with canned external events), and `QUICKSTART_SNIPPET` (compile-checked example using `deadline_ms`, `external_events`, `adapter_failures` and `recorded_external`). A conforming adapter (`AdapterSkeleton`, `NullAdapter`, `ScriptedAdapter`) passes; a broken adapter fails with stable check names and `raise_for_status()` raises `AdapterConformanceError`; the skeleton also joins the existing contract-suite parametrisation. `docs/engineering/API.md` documents the kit and D54 fields.
+
+**Where.** `src/socius_engine/testing/conformance.py:43-305` (`AdapterConformanceError`, `ConformanceReport`, `run_adapter_conformance` at `:229`), `src/socius_engine/testing/skeleton.py:25-65` (`AdapterSkeleton`), `src/socius_engine/testing/quickstart.py:12+` (`QUICKSTART_SNIPPET`), `src/socius_engine/testing/__init__.py:1-27`, `docs/engineering/API.md:81-105`. Tests: `tests/unit/test_d54_testing_kit.py::test_testing_package_pins_documented_exports`, `::test_quickstart_snippet_compiles_and_mentions_d54_failure_semantics`, `::test_conformance_runner_passes_conforming_adapters`, `::test_conformance_runner_reports_broken_adapter_failures`, `::test_skeleton_reports_external_events_under_tick_budget`, `::test_conformance_runner_handles_supplied_instance`; `tests/contract/test_adapter_contract.py` now also runs its 5 checks against `AdapterSkeleton`.
 
 **Command + output.**
 ```
-$ docker compose --profile app config >/dev/null
-(exit 0; rendered worker has profiles: app, healthcheck, stop_grace_period: 15s, UV_PROJECT_ENVIRONMENT)
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d54_recorded_ingress.py tests/unit/test_d54_testing_kit.py tests/contract/test_adapter_contract.py tests/unit/test_tick_engine.py tests/unit/test_d36_tick.py tests/unit/test_d44_tick.py -q -o addopts="" -p no:cacheprovider
+70 passed in 0.33s
 ```
-Unit tests in A1 (`15 passed`); `make audit` reports no `cli`/`make`/`compose`/`env` warnings.
+(Contract suite is now 15 cases: 5 checks × 3 adapters; `test_conformance_runner_reports_broken_adapter_failures` asserts failed checks `ordered_ids`/`idempotent_replay` and `AdapterConformanceError.failures == report.failures`.)
 
 ---
 
-## A6 — R3 DB split (`socius_ro`/`socius_rw` provisioning + wiring, four docstrings, `run_admin_query` decision, ro-cannot-write test)
+## A7 — Manifest pair + eligibility (`mock_restamp`) + mock re-stamp
 
-**Claim.** `graph/provisioning.py:provision_role_users` creates/updates the distinct `socius_ro` and `socius_rw` credentials (idempotent; same-password re-run handled), attempts `GRANT ROLE reader/editor` (Enterprise) and gracefully ignores the unsupported administration command on Neo4j 5.26 Community where RBAC is absent. Product wiring opens `open_role_connections`: reader connection uses `READ_ACCESS` session mode for `GraphRepository` (which also pins its own private `_session()` to `READ_ACCESS`), writer connection uses the `socius_rw` credentials for `Writer`; the admin `neo4j_user` remains the documented path for migrations/seeding/provisioning and `run_admin_query`. The four docstrings were made truthful (`graph/__init__.py:1-6`, `graph/connection.py:1-9`, `graph/repository.py:1-10`, `domain/invariants.py` INV-07), and `run_admin_query` (`graph/maintenance.py:38`) is kept as the single documented admin/maintenance generic-Cypher escape hatch. The integration test provisions twice, connects both roles, proves a reader-session write raises `Neo4jError` with `code == "Neo.ClientError.Statement.AccessMode"`, proves `GraphRepository._session()` on a write driver is also read-only, proves the writer session can write/delete, and proves the admin `run_admin_query` path works. **Honest limitation:** on Neo4j 5.26 Community RBAC `GRANT ROLE` is unsupported, so `socius_ro` cannot write because its product connection/session is `READ_ACCESS`; on Enterprise the reader role grant adds DB-level enforcement.
-
-**Where.** `src/socius_engine/graph/provisioning.py:1-100`, `src/socius_engine/graph/connection.py:88-140` (`RoleConnections`/`open_role_connections`/`READ_ACCESS`), `src/socius_engine/graph/repository.py:1-10,30-32` (`_session` `READ_ACCESS`), `src/socius_engine/graph/__init__.py:1-6`, `src/socius_engine/graph/maintenance.py:38-62`, `src/socius_engine/domain/invariants.py:64-70`, `src/socius_engine/config/settings.py:21-33` (role fields), `src/socius_engine/cli/commands/common.py:115-125` (provision on init), `src/socius_engine/api/engine.py:341+` and `src/socius_engine/cli/commands/run.py:87-95` (role wiring), `src/socius_engine/cli/commands/consistency.py:40-46` (reader role), `src/socius_engine/cli/commands/bench.py:280-287` (role split in bench). Test: `tests/integration/test_d53_db_roles.py::test_ro_user_cannot_write_and_rw_user_can_against_real_neo4j`.
-
-**Command + output.** Covered by the `5 passed in 4.57s` integration command in A1.
-
----
-
-## A7 — Manifest pair + eligibility (`mock_restamp`) + mock re-stamp at the implementation commit
-
-**Claim.** The V1 prompt-affecting manifest is byte-identical before and after D53 (`hashes_equal: true`, `changed_hashes: []`, `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`), because no prompt/schema/world/dispatch/digest semantics changed. Recorded under `benchmarks/results/external/ab-d53-manifests/{base,new,eligibility}.json`; base and new SHA-256 `4cac7b21e525c33e6b9266d4ef64735b85c34997850fc6b495910cae4da72222` are identical, eligibility SHA-256 `19f1ada3279187eed8e161d7a27178c3f7ff2d7750cf46eea424791424faf8d7` records `verdict: "mock_restamp"`, `pair_required: false`, `reasons: []` with `activation_count: 1` (the gate's deterministic API/adapter activation; no provider activation is claimed or needed — the manifest itself is unchanged). Mock summaries were regenerated at clean implementation commit `0b1a2f6ee322cf6b2b066df223ae145f3cfa4c15` (`dirty=False` for every row): 30/30 main rows and 40/40 ablation rows; compared with the previous `67175fa` summaries, only `commit` (all rows) and `wall_s` (30/40 rows) changed — active turns, context tokens, degraded counts, `consistency_ok`, and all other columns are identical, confirming no behavioural/digest change.
+**Claim.** The V1 prompt-affecting manifest is byte-identical before and after D54 (`hashes_equal: true`, `changed_hashes: []`, `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`) because no prompt/schema/world/dispatch/digest semantics changed (the new report fields are excluded diagnostics and no prompt text or decision schema moved). Recorded under `benchmarks/results/external/ab-d54-manifests/{base,new,eligibility}.json`; base and new file SHA-256 are both `4cac7b21e525c33e6b9266d4ef64735b85c34997850fc6b495910cae4da72222` (canonical manifest hash `71c0f40a246eae8506becf74122d3e061531e6a9ce2cbe6d1a3f91f6c11fc39a`); `eligibility.json` SHA-256 `19f1ada3279187eed8e161d7a27178c3f7ff2d7750cf46eea424791424faf8d7` records `verdict: "mock_restamp"`, `pair_required: false`, `reasons: []`, `activation_count: 1`. No provider pair was run or needed. Mock summaries were regenerated at clean implementation commit `10367e142d0439fda3846ce592e473ed7724248b` (`dirty=False` for all rows): 30/30 main rows and 40/40 ablation rows; compared with the D53 summaries, only `commit` (all rows) and `wall_s` changed — active turns, context tokens, degraded counts, `consistency_ok`, structured mode and all other columns are identical.
 
 **Artefacts / commands.**
 ```
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d53-manifests/new.json
-$ .venv/bin/python tools/prompt_manifest.py eligibility --base benchmarks/results/external/ab-d53-manifests/base.json --new benchmarks/results/external/ab-d53-manifests/new.json --activation-count 1 --out benchmarks/results/external/ab-d53-manifests/eligibility.json
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d54-manifests/new.json
+$ .venv/bin/python tools/prompt_manifest.py eligibility --base benchmarks/results/external/ab-d54-manifests/base.json --new benchmarks/results/external/ab-d54-manifests/new.json --activation-count 1 --out benchmarks/results/external/ab-d54-manifests/eligibility.json
 # -> "verdict": "mock_restamp", "pair_required": false, "reasons": [], hashes_equal: true
 $ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=$PWD/.venv/.cache/uv .venv/bin/socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
 bench complete 30 runs → benchmarks/results/summary.csv
 $ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=$PWD/.venv/.cache/uv .venv/bin/socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations
 bench complete 40 runs → benchmarks/results/ablations/summary.csv
 ```
-Row audit: `benchmarks/results/summary.csv` rows 30, commits `{0b1a2f6...}`, dirty `{False}`, changed columns vs `HEAD` `{'commit': 30, 'wall_s': 30}`; `ablations/summary.csv` rows 40, commits `{0b1a2f6...}`, dirty `{False}`, changed columns `{'commit': 40, 'wall_s': 39}`.
+Row audit: `summary.csv` 30 rows, commits `{10367e1...}`, dirty `{False}`, changed columns vs `HEAD` `{'commit': 30, 'wall_s': 30}`; `ablations/summary.csv` 40 rows, commits `{10367e1...}`, dirty `{False}`, changed columns `{'commit': 40, 'wall_s': 40}`.
 
 ---
 
-## A8 — Honest reading (what this gate does and does not prove; negative/limitation results)
+## A8 — Honest reading (what this gate does/does not prove; limitations)
 
-**Claim.** D53 proves host embedding and adapter loading deterministically: the public API drives real committed ticks against Neo4j, the reference loop reproduces `socius run --mock` digests exactly, a custom adapter class outside `src/` loads by `module:Class` through both API and CLI, unknown/broken/mismatched adapters are refused with typed errors and non-zero CLI exits, and an installed wheel runs a mock quickstart to committed ticks using its bundled migrations/fixture/Cypher data. It does **not** claim any model-behaviour change: no prompt/schema/digest/dispatch semantics changed and the V1 manifest pair is identical; no provider pair was run and the mock summaries were re-stamped solely at the implementation commit (A7). It also does not claim database-level RBAC enforcement on Neo4j 5.26 Community: `GRANT ROLE` is unsupported there (`UnsupportedAdministrationCommand`), so the `socius_ro` read-only guarantee is enforced by the reader connection/session `READ_ACCESS` mode and distinct credentials (the integration test proves the actual `AccessMode` refusal and that `GraphRepository._session()` is read-only even on a write driver); Enterprise additionally receives reader/editor role grants. P3 conformance-kit packaging is not in this gate (stays after D54). `run_admin_query` deliberately remains the one admin generic-Cypher maintenance path (documented, not on the product turn path), and the admin password/role settings remain required for migrations/seeding/provisioning.
+**Claim.** D54 proves deterministically that (a) adapter-emitted external ingress is recorded with deterministic ids/timestamps and replayed without calling the adapter, (b) the digest rule is pinned and existing digests are unchanged, (c) every adapter call made by the tick is deadline-bounded and failures are typed/recorded/counted without aborting the tick, (d) the previously-uncalled `on_tick_end` now runs after dispatch under the budget, and (e) `socius_engine.testing` certifies conforming adapters and rejects broken ones. Limits disclosed: `get_observations` still has **no call site** in `TickEngine` (only the phase literal/helper supports it; no new adapter call was invented), so its failure path is not exercised by the tick; the timeout tests use a 50 ms budget and assert the wall bound `< 1.5 s` (scheduler-tolerant, not a latency distribution); `on_tick_end` now executes for the first time and is covered by unit tests plus the full integration suite; no provider/model behaviour, prompt, schema, world fixture or dispatch semantics changed (manifest identical, mock re-stamp only); the recorded payload summary is an excerpt (max 8192 chars, redacted) while the event id hashes the full canonical fields; integration/concurrency share the shimmed Neo4j database and must run sequentially.
 
-**Where.** A4/A6/A7 evidence above; `src/socius_engine/graph/provisioning.py:1-12,70-100`, `src/socius_engine/graph/connection.py:113-140`, `docs/engineering/API.md` (compose/role/limitation notes).
+**Where.** A1–A7 above; `src/socius_engine/orchestrator/tick_engine.py:100-118,275-322,435-482,531-655,1285-1315`.
 
 ---
 
 ## A9 — No regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail)
 
-**Claim.** On the final tree (implementation commit `0b1a2f6`, `main` merged -> `Already up to date.`): `ruff check .` clean; `ruff format --check .` `241 files already formatted`; `mypy --strict src/socius_engine` `Success: no issues found in 87 source files`; unit/contract/e2e `1172 passed`; integration `169 passed`; concurrency `6 passed`; `make audit` `0 fail, 1 warn` (the documented TD-010 DOCX checkout-mtime WARN; `main` gives `0 fail, 0 warn, 8 info`), with the D53-specific operator-visible INFO rows (worker stub etc.). The mock summaries are stamped `0b1a2f6` (`dirty=False`).
+**Claim.** On the final tree (`main` merged -> `Already up to date.`): `ruff check .` clean; `ruff format --check .` `247 files already formatted`; `mypy --strict src/socius_engine` `Success: no issues found in 91 source files`; unit/contract/e2e **1205 passed**; real-Neo4j integration **169 passed**; concurrency **6 passed**; `make audit` `0 fail, 1 warn, 9 info` after the final commit (the single WARN is the documented TD-010 DOCX checkout-mtime artefact; the same read-only script on `main` reports `0 fail, 0 warn, 9 info`). Mock summaries are stamped `10367e1` with `dirty=False`. `check-role-scope.sh implementer main` -> `OK`.
 
 **Commands + output.**
 ```
 $ .venv/bin/ruff check .
 All checks passed!
 $ .venv/bin/ruff format --check .
-241 files already formatted
-$ MYPY_CACHE_DIR=/tmp/d53-mypy-final .venv/bin/mypy --strict src/socius_engine
-Success: no issues found in 87 source files
+247 files already formatted
+$ MYPY_CACHE_DIR=/tmp/d54-mypy .venv/bin/mypy --strict src/socius_engine
+Success: no issues found in 91 source files
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1172 passed in 4.16s
+1205 passed in 4.73s
 $ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration -q -o addopts="" -p no:cacheprovider
-169 passed in 18.85s
+169 passed in 20.61s
 $ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/concurrency -q -o addopts="" -p no:cacheprovider
-6 passed in 5.58s
+6 passed in 3.61s
 $ UV_CACHE_DIR=$PWD/.venv/.cache/uv make audit
-audit: 0 fail, 1 warn, 7 info   # before committing the re-stamped results; after the final commit the two bench stamps report INFO and it is 0 fail, 1 warn, 9 info
+audit: 0 fail, 1 warn, 9 info
 WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
+$ (cd <main checkout> && <worktree>/.venv/bin/python tools/audit_repo.py)
+audit: 0 fail, 0 warn, 9 info
+$ bash automation/workflow/check-role-scope.sh implementer main
+check-role-scope: OK (implementer, base=main)
 ```
 
 ---
 
 ## A10 — Scope boundary
 
-**Claim.** Changed paths are exactly the declared `ImplementerWrite` areas plus disclosed companion edits: `src/socius_engine/api/**` (new public API/engine/mock/worker/loader), `src/socius_engine/cli/**` (run/common/consistency/conflict_test/bench), `src/socius_engine/graph/**` (resources/provisioning/connection/repository/migrations/maintenance/__init__), `src/socius_engine/orchestrator/{tick_engine,intent_rules}.py`, `src/socius_engine/simulation/adapter.py`, `src/socius_engine/config/settings.py` (companion role fields), `src/socius_engine/domain/invariants.py` (mandated INV-07 docstring), `src/socius_engine/simulation/__init__.py` (companion re-exports), `src/socius_engine/py.typed` (new), `pyproject.toml`, `LICENSE`, `uv.lock` (companion metadata for the new `dev` extra), `Makefile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml` (companion mypy scope line), `tests/**` (new D53 tests + updated D37 CLI/parity fakes and baseline import guard), `benchmarks/results/external/ab-d53-manifests/*`, re-stamped `benchmarks/results/{summary.csv,summary.json,ablations/summary.csv,ablations/summary.json}`, `docs/engineering/API.md` (new) and `docs/engineering/AUDIT_ANSWERS.md`. No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, `docs/thesis/**` or DOCX edit; no new prompt/schema/world-behaviour change; no D54+ feature (no ingress record, no failure semantics, no tick budget, no interactive profile/latency probe, no scale mode, no clock change, no multi-client/participant/geometry).
+**Claim.** Changed paths are the declared `ImplementerWrite` areas plus necessary companions, all within `src/socius_engine/{orchestrator,domain,api,testing}`, `benchmarks/harness/metrics.py`, `benchmarks/results/**`, `tests/**`, `docs/engineering/API.md` and `docs/engineering/AUDIT_ANSWERS.md`: `src/socius_engine/domain/{decision,__init__}.py`, `src/socius_engine/orchestrator/tick_engine.py`, `src/socius_engine/api/{engine,__init__}.py`, new `src/socius_engine/testing/{__init__,conformance,skeleton,quickstart}.py`, `benchmarks/harness/metrics.py`, `benchmarks/results/external/ab-d54-manifests/{base,new,eligibility}.json`, re-stamped `benchmarks/results/{summary.csv,summary.json,ablations/summary.csv,ablations/summary.json}`, new `tests/unit/test_d54_recorded_ingress.py` and `tests/unit/test_d54_testing_kit.py`, updated `tests/contract/test_adapter_contract.py`, `docs/engineering/API.md`, and this file. No edit to `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, `docs/thesis/**` or the DOCX; no prompt/schema/world change; no D55+ feature (no interactive profile/latency probe/save-rewind, no scale mode, no clock change, no multi-client/participant/geometry, no D64 round-trip schema test, no wire/transport protocol).
 
-**Where.** `git diff --name-status main...HEAD` (checked before the evidence commit) and the accompanying files listed above.
+**Where.** `git diff --name-status main...HEAD` (implementation commit `10367e1` plus this evidence/results commit) and the files listed above.
 
 ---
 
 ## Open questions / residual limitations
 
-- Neo4j 5.26 Community has no RBAC (`GRANT ROLE` unsupported); the DB split is enforced by distinct `socius_ro`/`socius_rw` credentials plus `READ_ACCESS` for the reader on Community, with role grants applied on Enterprise. This is stated in `graph/provisioning.py`/`docs/engineering/API.md` and in A6/A8.
-- The `.env.example` and `docs/guides/RUN_GUIDE.md` still describe single-user examples in places outside this gate's write scope (`README.md` is architect-owned and carries the old known-deviation note; architect housekeeping can update the narrative).
-- `uv.lock` was updated for the new `dev` optional extra; `uv run` in an offline sandbox uses the local `.venv/.cache/uv`, as recorded in A9.
+- `get_observations` is declared in `AdapterCallPhase`/the budget helper but `TickEngine` has no call site for it; this is recorded in A8 rather than introducing a new adapter call outside D54's scope.
+- Unrelated to D54: the two `docs/thesis` link `FAIL`s mentioned in the role prompt do not appear in this worktree (`make audit` is `0 fail`); only the documented DOCX mtime WARN remains.
