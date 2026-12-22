@@ -5,7 +5,66 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-22, `main` @ `751a751` (D59 + cleanup-D59 merged; D60 focus)
+## Latest survey — 2026-12-22, `main` @ `db22a3f` (D60 + cleanup-D60 merged; integration roadmap complete; D61 focus)
+
+Read-only `src-surveyor` pass focused on **D61** (tech-debt wave + cleanup-inside-the-gate policy).
+No file modified. (Condensed.)
+
+### Key facts
+
+- **`TECH_DEBT.md` census** (1197 lines): 132 rows → **110 `candidate`, 18 `done`, 3 `rejected`, 1
+  non-conforming (TD-010)**. Rows are retained and status-flipped on resolution (precedent
+  TD-001/002/005/009), so "delete a TD" = apply the change + flip the Status cell.
+- **BACKLOG-named list re-verified**: TD-009 and TD-035 are **already `done`** (D70 / D54);
+  TD-010 is half-done (link half; DOCX check remains); the other 11 (TD-031, 033, 037, 038, 047, 051,
+  053, 034, 043, 014, 015) are open `candidate` with accurate line refs.
+- **Cleanup policy today**: `WORKFLOW.md:383-401` (benchmark-neutral cleanup), `:713-725` (cleaner
+  rules), `:189-196` (decision classes); `check-role-scope.sh:44-114` is **path-only** (implementer
+  hard-denied `TECH_DEBT.md`/`TASKS.md`/`BACKLOG.md`/`AUDIT_REPORT.md`/`README.md`/`*.docx`;
+  benchmark artefacts allowed only when declared in `ImplementerWrite:`); no line-count /
+  gate-touched / deletion-only rule exists; `automation/tests/test-workflow.sh:243-292,715-733` is
+  the only test of the guard; `prepare-worktree-sandbox.py:118-125` reads `ImplementerWrite` only.
+- **TD-044**: `graph/queries.py` registry + `cypher/{read,write,checks}`; guard only covers
+  `repository.py`/`writer.py` (`tests/unit/test_d37_graph_units.py:52-63`); **27 inline Cypher
+  literals** in `graph/migrations.py:62,93`, `graph/maintenance.py:20,27`, `graph/seed.py:184-459`
+  (18), `orchestrator/conflict_suite.py:93,103,119,148,201` (5; TD row's `:109` is stale).
+- **TD-010b**: `tools/audit_repo.py:134-146` compares **mtimes only** (WARN `"DOCX is older than its
+  sources; rebuild it"`); `docs/thesis/DOCX_NOTES.md` is the natural digest host; **no unit test
+  covers `tools/audit_repo.py`**.
+- **TD-035** already satisfied by D54 (`tick_engine.py:1301-1303` deterministic id from
+  `(session, tick, ordinal, canonical_payload)`, `event_queue.py:41-45` ordering, `turn.py:641`
+  `obs:{event_id}`), pinned `tests/unit/test_d54_recorded_ingress.py:227-252`.
+- **TD-008**: `pip-audit` `pytest 8.4.2` → `PYSEC-2026-1845`; dev-dependency bump, needs its own
+  gate — defer to D69.
+- **TD-040/052/054**: three distinct duplications sharing one disposition (documented two-layer
+  hardening) — register-only edit.
+- **Activation evidence**: `WORKFLOW.md:759-765` (V6) mentions `--activation-count` only for the
+  manifest-pair vote; the universal "Evidence format" (`:783-795`) and `TASKS.md:5` have no
+  activation clause; practice exists only in merge records.
+
+### Tests that pin / would break
+
+`tests/unit/test_queries.py:20` (TD-043 removal), `tests/unit/test_context_builder.py:351` (TD-034
+removal), `tests/unit/test_d37_graph_units.py:52-63` (TD-044 allow-list),
+`automation/tests/test-workflow.sh:243-292,715-733` (scope guard), and the full suites. TD citations
+in `archive/TASKS-HISTORY.md` (148), `CLEANUP_ANSWERS.md`, `TASKS.md`, `BACKLOG.md` stay valid
+because rows are retained.
+
+### D61 planning facts
+
+1. Verified open list: 7 dead-code deletions (TD-031, 033, 037, 038, 047, 051, 053) + 8 dead-test
+   items (041, 042, 050, 070, 085, 098, 104, 135); 4 decisions (TD-034, 043, 014, 015); TD-009/035
+   already done; TD-008 deferred to D69; TD-040/052/054 register-only; TD-010 status fix.
+2. Policy needs: `CleanupAllowance:` header field + `check-role-scope.sh` branch + `test-workflow.sh`
+   cases + WORKFLOW prose; "revert test" is an evidence rule; `TECH_DEBT.md` declarable.
+3. TD-044 smallest machine-checked option: repo-wide AST scan + explicit allow-list (test-only).
+4. TD-010b: sha256 over `tools/pages_to_docx.py` + `ch*.md` recorded in `DOCX_NOTES.md` + unit test.
+5. Activation-evidence sentence goes in WORKFLOW "Evidence format" + `TASKS.md:5`.
+6. D61's own activation count is 0 (negative result, per the new policy).
+
+---
+
+## Previous survey — 2026-12-22, `main` @ `751a751` (D59 + cleanup-D59 merged; D60 focus)
 
 Read-only `src-surveyor` pass focused on **D60** (world geometry adapter, optional; promotes D6). No
 file modified. (Condensed.)

@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** merged `7a22c83` (Round 119 PASS, docs-only, benchmark-neutral; TD-095..TD-102 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D57** (clock granularity for dual mode — integration roadmap #5) merged `617e030` (Round 120 PASS, audited `a24afc2`, branch tip `30d0976`); **cleanup-D57** merged `640688a` (Round 121 PASS, docs-only, benchmark-neutral; TD-103..TD-109 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D58** (multi-client frontends: fan-out, ingress, sessions — integration roadmap #6, promotes D9; D7 not promoted) merged `644654f` (Round 122 PASS, audited `d2e2147`, branch tip `9008f64`); **cleanup-D58** merged `f643903` (Round 123 PASS, docs-only, benchmark-neutral; TD-110..TD-123 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D59** (participant mode: human as first-class participant — integration roadmap #7, promotes D8) merged `d0a4224` (Round 125 PASS after Round 124 FAIL remediated, audited `f6876ca`, branch tip `ce5b83d`); **cleanup-D59** merged `751a751` (Round 126 PASS, docs-only, benchmark-neutral; TD-124..TD-134 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D60** (world geometry adapter, optional — the last integration-roadmap gate, promotes D6) merged `71ed5ed` (Round 127 PASS, audited `c2e1845`, branch tip `bcb0ac7`); **cleanup-D60** is the active cleanup gate — with D60 the **integration roadmap is complete** (D53–D60, each with a docs-only cleanup); the next queued work is the post-roadmap queue (D61–D64/D68/D69/D67, recorded in `BACKLOG.md` under the 2026-12-21 standing delegation). Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** merged `7a22c83` (Round 119 PASS, docs-only, benchmark-neutral; TD-095..TD-102 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D57** (clock granularity for dual mode — integration roadmap #5) merged `617e030` (Round 120 PASS, audited `a24afc2`, branch tip `30d0976`); **cleanup-D57** merged `640688a` (Round 121 PASS, docs-only, benchmark-neutral; TD-103..TD-109 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D58** (multi-client frontends: fan-out, ingress, sessions — integration roadmap #6, promotes D9; D7 not promoted) merged `644654f` (Round 122 PASS, audited `d2e2147`, branch tip `9008f64`); **cleanup-D58** merged `f643903` (Round 123 PASS, docs-only, benchmark-neutral; TD-110..TD-123 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D59** (participant mode: human as first-class participant — integration roadmap #7, promotes D8) merged `d0a4224` (Round 125 PASS after Round 124 FAIL remediated, audited `f6876ca`, branch tip `ce5b83d`); **cleanup-D59** merged `751a751` (Round 126 PASS, docs-only, benchmark-neutral; TD-124..TD-134 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D60** (world geometry adapter, optional — the last integration-roadmap gate, promotes D6) merged `71ed5ed` (Round 127 PASS, audited `c2e1845`, branch tip `bcb0ac7`); **cleanup-D60** merged `db22a3f` (Round 128 PASS, docs-only, benchmark-neutral; TD-135..TD-138 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) — **the integration roadmap (D53 → D60) is complete**. **D61** (tech-debt wave + cleanup-inside-the-gate policy — post-roadmap queue item #1) is the active gate. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner hold (2026-12-21): LIFTED 2026-12-21** — the owner gave the pass ("Alright, so I am going to sleep and you may start doing your job"); the standing delegation below resumes for **D70 → D50 → D51 → D52 → D53–D60 → D61–D64/D68/D69/D67** (plus each cleanup). Recorded while held (owner decision 2026-12-21, under the standing delegation): the D70 brief carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual); the degradation placement names D50 (ceiling on reducible reasons + multi-seed protocol — **no 10 % per-run threshold**: owner dropped that number 2026-12-21), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
 
@@ -71,16 +71,15 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D60
-Worktree: .worktrees/chore-d60
-Branch: chore/d60
+Gate: D61
+Worktree: .worktrees/d61-tech-debt-wave
+Branch: feature/d61-tech-debt-wave
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d60 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-ImplementerWrite: —
-Merge commit: 71ed5ed
-Closed: 2026-12-22 — D60 accepted and merged (Round 127 PASS); cleanup-D60 now open
-Baseline: main `71ed5ed` (D60 merged — integration roadmap complete D53–D60; cleanup-D59 `751a751` merged; D61 is the next gate after cleanup-D60; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — under the 2026-12-21 standing delegation)
+Evidence root: .worktrees/d61-tech-debt-wave (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: src/socius_engine, tests, tools, automation, docs/engineering, docs/thesis/DOCX_NOTES.md, benchmarks/results
+CleanupAllowance: src/socius_engine, tests, tools, automation, docs — deletions/dedupe/rename only, ≤40 changed lines, revert test per deletion
+Baseline: main `db22a3f` (cleanup-D60 `db22a3f` merged; integration roadmap complete D53–D60; D61 is post-roadmap queue item #1; queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — under the 2026-12-21 standing delegation)
 
 ---
 
@@ -90,227 +89,162 @@ Baseline: main `71ed5ed` (D60 merged — integration roadmap complete D53–D60;
 
 ---
 
-# D60 (active) — World geometry adapter (optional, last integration-roadmap gate) (promotes D6)
+# D61 (active) — Tech-debt wave + cleanup-inside-the-gate policy (post-roadmap queue #1)
 
-**Owner direction (2026-12-21):** geometry belongs to the host, not to the kernel — the core stays
-**coordinate-free**; a 3D adapter may map locations to coordinates and carry positions privately.
-**Recorded default adopted at promotion:** adapter-owned coordinate mapping, optional
-`target_position` **only when a host supplies it**, no line-of-sight in D60.
+**Purpose:** write down and enforce the policy that lets a feature gate neutral-clean dead code
+inline (bounded, declared, revert-tested), land the verified tech-debt wave, and add the universal
+**feature-activation evidence** sentence folded from the proposal's D65. **The verified list at
+promotion is below — two of the BACKLOG's named TDs (TD-009, TD-035) were already resolved by
+earlier gates.**
 
-**Decisions (architect, 2026-12-22 at promotion — answers to the D6 open questions):**
+**Decisions (architect, 2026-12-22 at promotion — verified against the tree @ `db22a3f`):**
 
-- **D60-D1 — geometry is adapter-owned and never core.** The adapter owns the mapping
-  `Location.key ⇄ coordinates`. Coordinates live only in adapter-private state and in the open
-  mapping seams that already exist (`WorldCommand.payload`, `Observation.meta`,
-  `WorldSnapshot.locations[*]`). No `domain/`, `graph/cypher/**`, prompt, validator or `TickReport`
-  field gains geometry; `TickReport.deterministic_digest()` never sees a coordinate.
-- **D60-D2 — no coordinate field on `MoveTo`/`AgentDecision`; `target_position` is an adapter-side
-  optional payload key.** The survey proved that adding an optional field to `MoveTo` would move
-  `action_schema_sha256` (`prompt_manifest.py` hashes `AgentDecision.model_json_schema()`) → the
-  cross-cutting rule would force a fresh recorded provider pair, and because pydantic serialises
-  defaults the field would change `payload_hash` → `idempotency_key` → the **digest** of every
-  future `MOVE_TO` tick at default. D60 therefore keeps the schema untouched. A host that needs
-  points maps the existing `MOVE` `WorldCommand` (`target_id = l:<location>`) and may accept an
-  optional `target_position` key in `WorldCommand.payload` — **only when the host supplies it**, with
-  the reference adapters tolerating unknown payload keys (they already do, `scripted.py:218-224`).
-  The contract is documented in `docs/engineering/API.md`; the model-side schema variant is
-  **parked** (a future gate that wants the model to emit a point needs the prompt/schema change +
-  provider pair, and is out of scope here).
-- **D60-D3 — who owns pathing, and the reconciliation rule.** The **graph owns topology and time**
-  (`find_route` over `CONNECTS`, `travel_ticks`, arrival ticks, in-transit isolation, 
-  `E_LOCATION_UNREACHABLE`) — a coordinate never satisfies or bypasses a route check. The **adapter
-  owns points in space** (how a location looks/traverses, distances, animation, per-move points).
-  Reconciliation: **`Location.key` is authoritative; coordinates are adapter-private ephemera** —
-  never persisted, never a second source of truth, never rendered or digested. If a host's geometry
-  disagrees with the route graph, the graph wins and the adapter handles it (documented rule).
-- **D60-D4 — no line-of-sight / geometric perception in D60.** Perception stays co-location +
-  witness (`T2_speak`/`T18_move`/`T19_arrive` witnesses, `ego_vis_*`). Line-of-sight, if a host ever
-  needs it, is computed by the adapter and reported through `Observation.meta`/`visible_agents` — but
-  `get_observations()` has **no engine consumer today** (survey fact), so wiring an adapter
-  perception path is **out of scope and parked**. D60 states this plainly rather than pretending.
-- **D60-D5 — one additive capability flag, default off, with a conformance check.** Add
-  `AdapterCapabilities.supports_coordinates: bool = False` (frozen dataclass, defaults keep
-  `ScriptedAdapter`/`NullAdapter`/`AdapterSkeleton` valid; not part of `TickReport`, so no digest or
-  prompt impact) and have the D54 conformance kit assert it (default `False` stays valid;
-  `True` requires the adapter to expose its coordinate mapping per the documented contract). A
-  reference demonstration adapter (or a test adapter) maps `Location.key ⇄ (x,y,z)` and handles
-  `MOVE` against its own points; **the core neither sees nor stores a coordinate** — proven by
-  identical prompt and identical `deterministic_digest()` with and without the coordinate adapter.
-- **D60-D6 — default-preserving, manifest-neutral.** No prompt/schema change at default: manifest
-  pair identical → `mock_restamp`, mock summaries re-stamped at the implementation commit (only
-  `commit`/`wall_s` move). Coordinates in an adapter's own state never move a digest. Checked-in
-  historical traces that already fail `socius replay` (survey observation) are **not** touched.
+- **D61-D1 — cleanup-inside-the-gate allowance (policy + machine check).** A feature gate may
+  declare `CleanupAllowance:` in its `TASKS.md` header: the implementer may then neutral-clean
+  **only files the gate already touches**, **deletions/dedupe/rename only** (no added executable
+  lines), **≤ 40 changed lines**, declared before the gate opens. `automation/workflow/check-role-scope.sh`
+  enforces it on the implementer delta (path ∩ gate-touched files, deletion-only, ≤ 40 lines — fail
+  otherwise); `automation/tests/test-workflow.sh` gains pass/fail cases (declared clean passes;
+  undeclared path fails; a `+` executable line fails; >40 lines fails). `docs/engineering/WORKFLOW.md`
+  states the rule under "Benchmark-neutral cleanup" and cross-references "Cleaner rules"; **each
+  deletion carries a revert test in the gate's suite** (an evidence rule the auditor checks, not
+  diff-checkable). Also: **`docs/engineering/TECH_DEBT.md` becomes declarable in `ImplementerWrite`**
+  (still denied by default) so a tech-debt gate can flip the rows it resolves in the same gate —
+  the policy and the TD wave must be able to ship together.
+- **D61-D2 — the verified TD wave.** Landed at promotion (TB = `TECH_DEBT.md`; every row keeps its
+  ID — no deletions, so archive citations stay valid; statuses flip to `done`/`rejected` with
+  evidence):
+  - **already `done`, no work:** TD-009 (D70), TD-035 (D54 deterministic ingress ids/ordering
+    already implemented and pinned).
+  - **delete (verified dead code, ≤3 lines each):** TD-031 (`synthesizer.py:514-515`), TD-033
+    (`gatekeeper.py:359`), TD-037 (`validators.py:81-86`), TD-038 (`synthesizer.py:686`), TD-047
+    (`writer.py:789` unused `task_id` binding), TD-051 (`tick_engine.py:1652-1653`), TD-053
+    (`synthesizer.py:417-418`); plus the 8 dead-**test** items TD-041, TD-042, TD-050, TD-070,
+    TD-085, TD-098, TD-104, TD-135.
+  - **architect decisions on the four decision rows:** **TD-034** — delete
+    `ContextBuilder._authorised` (test-only caller; replace the direct pin with a public-path
+    equivalent or drop it with the reason recorded). **TD-043** — delete
+    `GraphRepository.neighbours_s2` and its registry-test entry (dead read query). **TD-014** —
+    delete `ScriptedAdapter.world_fixture_payload` (dead; fix docstring references) unless a test
+    uses it as an oracle, in which case keep it, fix the docstring and mark the row `rejected` with
+    the reason. **TD-015** — delete the write-only `_seed`/`_event_cursor` fields of
+    `ScriptedAdapter`.
+  - **register-only (no code):** TD-040, TD-052, TD-054 → status `**rejected** — documented
+    two-layer hardening (intentional duplication; a shared helper crosses the S2/writer boundary)`
+    with cross-references.
+  - **deferred:** **TD-008** (the `pytest` dev-dependency bump) — explicitly deferred to **D69**
+    (dependency work is not cleanup work).
+  - **TD-010:** fix the non-conforming status cell; the DOCX half is TD-010b (D3).
+- **D61-D3 — TD-010b: DOCX freshness by content hash, not mtime.** Replace the mtime comparison in
+  `tools/audit_repo.py:134-146` with a sha256 digest of `tools/pages_to_docx.py` + `docs/thesis/ch*.md`
+  recorded in `docs/thesis/DOCX_NOTES.md`; WARN (same severity) when the recorded digest is missing
+  or stale; add the missing unit test for the checker on a tmp tree (same content + different mtime
+  → no WARN; changed content → WARN). No DOCX rebuild in this gate.
+- **D61-D4 — TD-044: the machine-checked inline-Cypher exception list.** Widen the existing AST scan
+  (`tests/unit/test_d37_graph_units.py:52-63`, today only `repository.py`/`writer.py`) to all of
+  `src/socius_engine/**/*.py` with an explicit allow-list of the verified 27 literals: `graph/migrations.py`
+  2, `graph/maintenance.py` 2, `graph/seed.py` 18, `orchestrator/conflict_suite.py` 5 (each with a
+  one-line reason); the test fails when a file exceeds its allowance or a new file adds inline
+  Cypher. Fix the stale `:109` → `:119` reference in the TD-044 row. Migrating the 27 queries to
+  `cypher/**` templates is **out of scope** (a behaviour-risky refactor, not a policy gate).
+- **D61-D5 — feature-activation evidence policy (folded from the proposal's D65).** One sentence in
+  `docs/engineering/WORKFLOW.md` "Evidence format" (mirrored in the `TASKS.md` header evidence
+  sentence): *"Every gate's evidence states whether the gate's own feature actually fired in the
+  recorded sample, as a count; a zero is recorded as a negative result, not a caveat."* The V6
+  provider-run section stays the manifest-pair specialisation.
+- **D61-D6 — no new runtime behaviour, no prompt change.** D61 ships deletions, policy, tooling and
+  tests only: **the D61 feature-activation count is 0 — recorded as a negative result** per the new
+  policy; manifest pair identical → `mock_restamp` only if the audit's stamp rule requires it (the
+  deletions are neutral under `_benchmark_neutral`; if no re-stamp is required, record that with the
+  audit evidence instead of a cosmetic re-stamp).
 
-## Where this gate starts (read from the tree 2026-12-22, `main` @ `751a751`, D60 read-only survey)
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `db22a3f`, D61 survey)
 
-- **No geometry exists anywhere**: no `x/y/z`/`position`/`coord*` field in `src/`, `migrations/`,
-  `graph/cypher/**`, `world/`, `scenarios/`, `benchmarks/harness/**` or tests; movement is
-  **location + ticks** — `Location` nodes, `CONNECTS {travel_ticks}` (`domain/ontology.py:165-278`),
-  `find_route` (`:224-249`), `MoveTo.target_location_id` (`domain/actions.py:51-53`), validator
-  `E_LOCATION_UNREACHABLE`/`E_ALREADY_THERE` (`orchestrator/validators.py:655-682`), in-transit
-  refusal (`:583-598`), `T18_move`/`T19_arrive`, arrival pass (`tick_engine.py:1322-1425`).
-- **The extension point already exists**: `WorldCommand.payload: Mapping[str, Any]`
-  (`simulation/adapter.py:65-76`), `Observation.meta` (`:52-62`), `WorldSnapshot`
-  (`:78-85`); `ActionType` is a closed literal incl. `"MOVE"` (`:46-48`); reference adapters ignore
-  unknown payload keys (`simulation/scripted.py:212-224`); `WorldCommand` is not digested
-  (`TickReport` digests `DispatchCommand.action` — `domain/decision.py:288-301,481`).
-- **`AdapterCapabilities` is a frozen dataclass with no extension slot** (`adapter.py:87-95`:
-  `supports_partial_observation`, `supports_external_events`, `supports_world_snapshot`,
-  `supports_rollback`, `supports_async_apply`, `deterministic_ordering`, `max_agents`,
-  `protocol_version`); `validate_adapter` only checks `protocol_version`
-  (`api/adapter_loading.py:195-201`); only `supports_world_snapshot` is consumed
-  (`tick_engine.py:2006-2007`); the conformance kit checks capabilities (`testing/conformance.py:268-281`).
-- **`get_observations()` has no engine consumer**: `TickEngine` touches the adapter only at
-  `drain_external_events` (`tick_engine.py:407`), `apply_actions` (`:722`), `on_tick_end` (`:733`),
-  `get_world_snapshot` (`:2010`); `get_observations` is exposed on the API (`api/engine.py:178-181`)
-  and exercised by the conformance kit (`testing/conformance.py:137`) only.
-- **Why not a `MoveTo` field**: `tools/prompt_manifest.py:469` hashes
-  `AgentDecision.model_json_schema(mode="validation")` → `action_schema_sha256`; a schema change
-  yields `pair_required` (`tests/unit/test_prompt_manifest.py:231-253`); pydantic serialises
-  defaults (`"duration_ticks":1` appears in checked-in traces), so `payload_hash` →
-  `idempotency_key` (`orchestrator/executor.py:70-78`) → `TickReport.commands` → digest would move
-  for every future `MOVE_TO` tick at default.
-- **Guards that already keep the core coordinate-free**: `graph/writer.py:638-681` whitelists move
-  params and drops extras before the graph; `context_builder.py:173-183` renders exits as
-  `Location.key + travel_ticks`; `WorldFixture` is `extra="forbid"` (`domain/ontology.py:149-162`)
-  so a coordinate field in a fixture is a load-time reject today.
-- Pins to keep green: `tests/unit/test_d49_movement.py` (`:115-145,156-182,291-305,526-627`),
-  `tests/integration/test_d49_movement.py` (`:173,197,379,443,475,527`),
-  `tests/unit/test_d48_world_effects.py:473-489`, `tests/unit/test_d53_api_adapters.py:96-270`,
-  `tests/contract/test_adapter_contract.py:36-70`, `tests/unit/test_d54_testing_kit.py`,
-  `tests/unit/test_scripted_adapter.py`, `tests/unit/test_d54_recorded_ingress.py:379-381` (frozen
-  digest), `tests/e2e/test_determinism.py:27-37`,
-  `tests/unit/test_prompt_manifest.py:72-114,231-253`, `tests/unit/test_replay_view.py`,
-  `tests/unit/test_ontology.py`, `tests/unit/test_predicates.py`,
-  `tests/unit/test_envelope_normalisation.py` (`extra="forbid"`).
+- `TECH_DEBT.md` (1197 lines): **132 rows — 110 `candidate`, 18 `done`, 3 `rejected`, 1
+  non-conforming (TD-010)**; rows are retained and status-flipped when resolved (precedent TD-001/002/
+  005/009), so "delete a TD" means *apply the change and flip the Status cell*. The BACKLOG list
+  shrinks: TD-009 and TD-035 are `done`; 11 named rows are open and their cited lines re-verified.
+- **Cleanup policy today**: `WORKFLOW.md:383-401` ("Benchmark-neutral cleanup"), `:713-725` ("Cleaner
+  rules"), `:189-196` decision classes; `check-role-scope.sh:44-114` is **path-only** (implementer
+  denied `TECH_DEBT.md`/`TASKS.md`/`BACKLOG.md`/`AUDIT_REPORT.md`/`README.md`/`*.docx`; benchmark
+  artefacts allowed only when declared in `ImplementerWrite`); **no line-count / gate-touched /
+  deletion-only check exists**; `automation/tests/test-workflow.sh:243-292,715-733` is the only test
+  of the guard; `prepare-worktree-sandbox.py:118-125` reads `ImplementerWrite` only.
+- **TD-044**: registry `graph/queries.py` + `cypher/{read,write,checks}`; guard covers only two files
+  (`tests/unit/test_d37_graph_units.py:52-63`); **27 inline literals** in `graph/migrations.py:62,93`,
+  `graph/maintenance.py:20,27`, `graph/seed.py:184-459` (18), `orchestrator/conflict_suite.py:93,103,
+  119,148,201` (5; TD row's `:109` is stale).
+- **TD-010b**: `tools/audit_repo.py:134-146` compares mtimes only (`WARN "DOCX is older than its
+  sources"`); `docs/thesis/DOCX_NOTES.md` exists as the natural digest host; **no unit test covers
+  `tools/audit_repo.py`**.
+- **Activation evidence**: `WORKFLOW.md:759-765` (V6) mentions `--activation-count` only for the
+  manifest-pair vote; the universal "Evidence format" (`:783-795`) and `TASKS.md:5` have no activation
+  clause; practice exists only in merge records ("`improv_commits=0` (negative activation, stated)").
+- Pins to touch knowingly: `tests/unit/test_queries.py:20` (TD-043 removal), `tests/unit/test_context_builder.py:351`
+  (TD-034 removal), `tests/unit/test_d37_graph_units.py` (TD-044 allow-list), plus the suites.
 
-## D60-T1. Adapter contract + capability + conformance
+## D61-T1. Cleanup-inside-the-gate allowance: header field, guard, tests, prose
 
-- `docs/engineering/API.md` gains a "Coordinates and geometry (D60)" contract section: the mapping
-  `Location.key ⇄ coordinates` is adapter-owned; a host maps `MOVE` (`target_id = l:<location>`) and
-  may accept an optional `target_position` key in `WorldCommand.payload` when it supplies one;
-  `Location.key` is authoritative; coordinates are never persisted/rendered/digested; pathing/time
-  stay with the graph; no line-of-sight in D60.
-- `AdapterCapabilities.supports_coordinates: bool = False` (additive, default off) with the
-  conformance kit asserting the default stays valid and a `True` adapter follows the contract;
-  `AdapterSkeleton` and reference adapters unchanged (default `False`).
+`CleanupAllowance:` parsed from the active gate header; `check-role-scope.sh` implementer branch
+enforces declared-files ∩ gate-touched, deletion-only (dedupe/rename allowed, no added executable
+lines), ≤ 40 changed lines; `automation/tests/test-workflow.sh` pass/fail cases; `WORKFLOW.md` prose
+(+ "revert test" evidence rule); `TECH_DEBT.md` declarable in `ImplementerWrite` (default denied).
 
-## D60-T2. Reference demonstration + core-purity proofs
+## D61-T2. The TD wave (verified list)
 
-- A reference/test adapter that maps `Location.key ⇄ (x,y,z)` and handles `MOVE` against its own
-  points (including an optional host-supplied `target_position` in the payload) — a mock/deterministic
-  run proves: identical prompt and **identical `deterministic_digest()`** with and without the
-  coordinate adapter, no coordinate in `TickReport`/trace/graph (`WorldFixture` stays
-  `extra="forbid"`), unknown payload keys tolerated, route/arrival/in-transit behaviour unchanged.
-- Tests: capability default `False`; conformance on a coordinate adapter; digest/prompt parity
-  (core purity); a host-supplied payload key does not alter validation or the digest; a
-  `MOVE_TO` to an unreachable location is still refused (coordinates cannot bypass the graph).
+The 7 dead-code deletions + 8 dead-test deletions + the four architect decisions (TD-034, TD-043,
+TD-014, TD-015) + TD-040/052/054 reclassification + TD-010 status fix + TD-008 deferred to D69;
+each resolved row status-flipped with commit/line evidence; a revert test per deletion (an assertion
+that fails if the symbol returns) in the gate's suite.
 
-## D60-T3. Recorded D6 answers + honest limits
+## D61-T3. TD-010b content-hash DOCX freshness + its unit test
 
-- The contract above (D1–D4 answers) is recorded in `AUDIT_ANSWERS.md` and `API.md`; the honest
-  limits are stated: no model-emitted `target_position` (schema/pair rule), no line-of-sight, no
-  geometric validation, `get_observations()` still unconsumed by the engine (parked), historical
-  traces untouched.
+`tools/audit_repo.py` digest check against `docs/thesis/DOCX_NOTES.md`; deterministic tmp-tree tests
+(mtime-only change → no WARN; content change → WARN; missing digest → WARN); commit the current
+digest so `make audit` stays `0 fail, 0 warn`.
 
-## D60-T4. Evidence, manifest, suites
+## D61-T4. TD-044 machine-checked exception list
 
-- Manifest pair identical (`benchmarks/results/external/ab-d60-manifests/{base,new}.json`,
-  eligibility → `mock_restamp`), mock summaries re-stamped at the implementation commit
-  (`dirty=false`, only `commit`/`wall_s` moved); ruff/mypy/suites/`make audit` 0 fail/scope OK; the
-  pins above stay green.
+Repo-wide AST inline-Cypher scan with the explicit allow-list (27 literals in 4 files, with reasons);
+stale TD-044 ref fixed; test proves an over-allowance or a new offender fails.
+
+## D61-T5. Activation-evidence policy sentence + evidence
+
+`WORKFLOW.md` "Evidence format" + `TASKS.md` header sentence; D61's own activation count recorded as
+0 (negative result); manifest pair identical → `mock_restamp` only if the stamp rule requires it;
+ruff/mypy/suites/`make audit` 0 fail/scope OK.
 
 ## Evidence format for this gate
 
 `AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
-- **A1** adapter contract + `supports_coordinates` capability (default `False`, conformance,
-  skeleton/reference adapters unchanged);
-- **A2** reference coordinate adapter + core-purity proofs (identical digest and prompt with/without
-  coordinates; nothing persisted/rendered; fixture schema still `extra="forbid"`);
-- **A3** host-supplied optional `target_position` payload key tolerated and inert to validation/digest
-  (and an unreachable `MOVE_TO` still refused);
-- **A4** D6 answers recorded (pathing ownership, reconciliation rule, missing-coordinate behaviour,
-  units/precision, LOS parked, model-schema variant parked);
-- **A5** default-preserving manifest pair + `mock_restamp` + re-stamp diff;
-- **A6** no-regression suite output + pins;
-- **A7** honest reading (what D60 is and is not: no core geometry, no LOS, no model-emitted
-  coordinates, no perception wiring);
-- **A8** scope boundary (`check-role-scope.sh`, no D61+ scope, no new deps);
-- **A9** digest/back-compat (existing pins unchanged; what moved and why);
+- **A1** allowance policy: header field, guard enforcement (pass/fail cases from `test-workflow.sh`),
+  WORKFLOW prose, `TECH_DEBT.md` declarable, revert-test rule;
+- **A2** TD wave: each row flipped with the deletion/decision and its revert test; TD-014 outcome
+  recorded; TD-040/052/054 reclassified; TD-008 deferred; TD-009/TD-035 noted done;
+- **A3** TD-010b: hash check + `DOCX_NOTES.md` digest + the new unit tests;
+- **A4** TD-044: repo-wide scan + allow-list + negative test (new offender fails);
+- **A5** activation-evidence policy sentence + D61's activation count 0 as a negative result;
+- **A6** manifest/stamp status (identical pair; re-stamp only if required) + suites/lint/mypy/audit;
+- **A7** honest reading (no new behaviour, no prompt change, what was NOT cleaned and why);
+- **A8** scope boundary (`check-role-scope.sh`, no D62+ scope, no new deps);
+- **A9** digest/back-compat (no pin moved except the two knowingly touched tests; rationale);
 - **A10** tech-debt observations (not fixed in-gate).
 
 ## Out of scope
 
-Adding coordinates to `domain/**`, `MoveTo`, `AgentDecision`, prompts, `TickReport` or the digest;
-model-emitted `target_position` (needs a prompt/schema change + provider pair — parked); line-of-sight
-or any geometric perception; wiring `get_observations()` into the engine (parked); a 3D/physics
-engine, rendering, mesh/collision; changing route/travel-time semantics; editing historical traces;
-D61+ queue items; new transports.
+TD-008 dependency bump (deferred to D69); migrating the 27 inline Cypher literals to templates;
+deduplicating TD-040/TD-052/TD-054 (register-only here); the remaining ~90 TD candidates (40
+refactors + 29 behavioural/API/platform rows — triaged later); new runtime features; prompt/schema
+changes; DOCX rebuild; D62+ queue items; new dependencies.
 
 ## Definition of done
 
-A1–A10 hold; the coordinate mapping is documented as adapter-owned and the core stays provably
-coordinate-free (identical prompt and digest with a coordinate adapter); one additive default-off
-capability flag with a conformance check; a host-supplied optional `target_position` payload key is
-tolerated and inert; the D6 open questions are answered in the contract and the honest limits stated;
-manifest identical (`mock_restamp`) and suites green; `make audit` 0 fail; the auditor's PASS is the
-only thing that closes D60 — and with it the **integration roadmap**.
-
----
-
-## D60 acceptance and merge record (architect, Round 127) — **integration roadmap complete**
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 127 (`Gate: D60`), audited commit
-`c2e1845522fa96ee13e578ce06b0f5da2229559b`, branch tip
-`bcb0ac7bf874622d49f4fca5f2db021cd536b039` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
-
-**What shipped.** Integration roadmap #8 (promotes D6) — optional, adapter-owned, no kernel change:
-- **T1 / D1–D3 contract + capability** — `docs/engineering/API.md` "Coordinates and geometry (D60)":
-  the adapter owns `Location.key ⇄ coordinates`; `Location.key` is authoritative and coordinates are
-  adapter-private ephemera (never persisted, rendered or digested); the graph keeps topology/time;
-  `AdapterCapabilities.supports_coordinates: bool = False` additive and default-off, asserted by the
-  D54 conformance kit (`testing/conformance.py`).
-- **T2 reference adapter + purity proofs** — `simulation/coordinates.py` (deterministic reference
-  coordinate adapter/mapping) plus tests proving **identical prompt and identical
-  `deterministic_digest()`** with and without coordinates, no coordinate in `TickReport`/trace/graph,
-  fixture schema still `extra="forbid"`, host-supplied optional `target_position` payload key
-  tolerated and inert to validation/digest, and an unreachable `MOVE_TO` still refused (a coordinate
-  cannot bypass the route graph).
-- **T3 / D4 honest limits stated** — no model-emitted `target_position` (a `MoveTo` field would move
-  `action_schema_sha256` → provider pair, and pydantic default serialisation would change
-  `payload_hash` → `idempotency_key` → the `MOVE_TO` digest at default); no line-of-sight /
-  geometric perception (perception stays co-location + witness); `get_observations()` remains
-  unconsumed by the engine; historical traces that already fail replay untouched.
-- **T4 manifest + suites** — manifest pair identical (`ab-d60-manifests`, `mock_restamp`), mock
-  re-stamped at `509417e` (`dirty=false`, only `commit`/`wall_s` moved).
-
-**Checks (auditor round).** ruff check/format clean (272 files); `mypy --strict` clean (97 files);
-unit/contract/e2e **1348 passed**; integration+concurrency **199 passed**; `make audit` 0 fail
-(worktree 1 documented DOCX-mtime WARN; `main` 0 warn); scope OK.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxz50ueh-c80b`, `--by human`, note:
-standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D60 Round 127 PASS.
-`merge-gate.sh --require-human-approval feature/d60-world-geometry` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `71ed5ede01bf7e8a5891a873da3afeddf317d219`
-(`--no-ff` of `feature/d60-world-geometry` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d60-world-geometry^{tree}
-# trees identical (checked at merge)
-$ git diff --name-only c2e1845..71ed5ed
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 9 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `5024194..71ed5ed`.
-
-**Post-merge.** `.worktrees/d60-world-geometry` removed; branch `feature/d60-world-geometry` deleted;
-`.worktrees/chore-d60` (branch `chore/d60`) created; **cleanup-D60 opened**. With D60 merged the
-**integration roadmap (D53 → D60) is complete**; the next queued work is the post-roadmap queue
-(D61 → D64 → D68 → D69 → D67, D66 a pointer) under the 2026-12-21 standing delegation.
+A1–A10 hold; `CleanupAllowance:` is enforced by the guard and tested, documented in WORKFLOW, and
+`TECH_DEBT.md` is declarable; the verified TD wave lands with revert tests and status flips (TD-009/
+TD-035 noted done, TD-008 deferred); DOCX freshness is content-hashed with a test; the inline-Cypher
+guard is repo-wide with an explicit allow-list; the activation-evidence sentence is in WORKFLOW and
+the TASKS header and D61's own count is 0 (negative result); suites/lint/mypy/`make audit` are green;
+the auditor's PASS is the only thing that closes D61.
 
 ---
 
@@ -400,8 +334,9 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D58 | Round 123 | accepted; merged `f643903` — docs-only, benchmark-neutral (TD-110..TD-123 candidates; approval-queue EPERM so no deletion applied) | archive |
 | D59 participant mode: human as first-class participant (integration roadmap #7, promotes D8) | Round 125 (Round 124 FAIL remediated) | accepted; merged `d0a4224` — `Player` = a client bound to one agent (never an Agent, no god mode), `submit_player_message` (human dialogue `:Event` with a player actor through the validator/gatekeeper/Writer chain, deterministic ids, replay, digest-covered), `submit_player_action` (possession through the **full** validator chain, own namespace/lease owner, replaces the agent's S1 turn, atomic admission across `await` after the Round 124 race fix, exactly one `player_outcomes` entry), opt-in private speech (`PRIVATE` + `owner_id`, no witness edges, listener-only stimulus, leak audit; trace authoritative and disclosed), spectator = read-only `TraceView`; `TickReport.player_outcomes` additive + digest-excluded; manifest identical → `mock_restamp` (only `commit`/`wall_s` moved); unit/contract/e2e `1334 passed`, integration/concurrency `197 passed` | archive |
 | cleanup-D59 | Round 126 | accepted; merged `751a751` — docs-only, benchmark-neutral (TD-124..TD-134 candidates; approval-queue EPERM so no deletion applied) | archive |
-| D60 world geometry adapter (optional — last integration-roadmap gate, promotes D6) | Round 127 | accepted; merged `71ed5ed` — adapter-owned coordinate mapping (`simulation/coordinates.py`), additive default-off `AdapterCapabilities.supports_coordinates`, conformance check, deterministic reference coordinate adapter, host-supplied optional `target_position` payload seam, core-purity proofs (identical prompt and `deterministic_digest()` with/without coordinates); no `MoveTo`/schema change (would move `action_schema_sha256` + default digest); no line-of-sight, `get_observations()` still unconsumed, historical traces untouched (disclosed); manifest identical → `mock_restamp` (only `commit`/`wall_s` moved); unit/contract/e2e `1348 passed`, integration+concurrency `199 passed` | this file |
-| cleanup-D60 | — | active | this file |
+| D60 world geometry adapter (optional — last integration-roadmap gate, promotes D6) | Round 127 | accepted; merged `71ed5ed` — adapter-owned coordinate mapping (`simulation/coordinates.py`), additive default-off `AdapterCapabilities.supports_coordinates`, conformance check, deterministic reference coordinate adapter, host-supplied optional `target_position` payload seam, core-purity proofs (identical prompt and `deterministic_digest()` with/without coordinates); no `MoveTo`/schema change (would move `action_schema_sha256` + default digest); no line-of-sight, `get_observations()` still unconsumed, historical traces untouched (disclosed); manifest identical → `mock_restamp` (only `commit`/`wall_s` moved); unit/contract/e2e `1348 passed`, integration+concurrency `199 passed` | archive |
+| cleanup-D60 | Round 128 | accepted; merged `db22a3f` — docs-only, benchmark-neutral (TD-135..TD-138 candidates; approval-queue EPERM so no deletion applied) | archive |
+| D61 tech-debt wave + cleanup-inside-the-gate policy (post-roadmap queue #1) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.

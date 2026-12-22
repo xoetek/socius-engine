@@ -11100,3 +11100,269 @@ $ make audit
 archived (housekeeping, this commit); **D60 opened**.
 
 ---
+
+---
+
+# D60 (active) — World geometry adapter (optional, last integration-roadmap gate) (promotes D6)
+
+**Owner direction (2026-12-21):** geometry belongs to the host, not to the kernel — the core stays
+**coordinate-free**; a 3D adapter may map locations to coordinates and carry positions privately.
+**Recorded default adopted at promotion:** adapter-owned coordinate mapping, optional
+`target_position` **only when a host supplies it**, no line-of-sight in D60.
+
+**Decisions (architect, 2026-12-22 at promotion — answers to the D6 open questions):**
+
+- **D60-D1 — geometry is adapter-owned and never core.** The adapter owns the mapping
+  `Location.key ⇄ coordinates`. Coordinates live only in adapter-private state and in the open
+  mapping seams that already exist (`WorldCommand.payload`, `Observation.meta`,
+  `WorldSnapshot.locations[*]`). No `domain/`, `graph/cypher/**`, prompt, validator or `TickReport`
+  field gains geometry; `TickReport.deterministic_digest()` never sees a coordinate.
+- **D60-D2 — no coordinate field on `MoveTo`/`AgentDecision`; `target_position` is an adapter-side
+  optional payload key.** The survey proved that adding an optional field to `MoveTo` would move
+  `action_schema_sha256` (`prompt_manifest.py` hashes `AgentDecision.model_json_schema()`) → the
+  cross-cutting rule would force a fresh recorded provider pair, and because pydantic serialises
+  defaults the field would change `payload_hash` → `idempotency_key` → the **digest** of every
+  future `MOVE_TO` tick at default. D60 therefore keeps the schema untouched. A host that needs
+  points maps the existing `MOVE` `WorldCommand` (`target_id = l:<location>`) and may accept an
+  optional `target_position` key in `WorldCommand.payload` — **only when the host supplies it**, with
+  the reference adapters tolerating unknown payload keys (they already do, `scripted.py:218-224`).
+  The contract is documented in `docs/engineering/API.md`; the model-side schema variant is
+  **parked** (a future gate that wants the model to emit a point needs the prompt/schema change +
+  provider pair, and is out of scope here).
+- **D60-D3 — who owns pathing, and the reconciliation rule.** The **graph owns topology and time**
+  (`find_route` over `CONNECTS`, `travel_ticks`, arrival ticks, in-transit isolation, 
+  `E_LOCATION_UNREACHABLE`) — a coordinate never satisfies or bypasses a route check. The **adapter
+  owns points in space** (how a location looks/traverses, distances, animation, per-move points).
+  Reconciliation: **`Location.key` is authoritative; coordinates are adapter-private ephemera** —
+  never persisted, never a second source of truth, never rendered or digested. If a host's geometry
+  disagrees with the route graph, the graph wins and the adapter handles it (documented rule).
+- **D60-D4 — no line-of-sight / geometric perception in D60.** Perception stays co-location +
+  witness (`T2_speak`/`T18_move`/`T19_arrive` witnesses, `ego_vis_*`). Line-of-sight, if a host ever
+  needs it, is computed by the adapter and reported through `Observation.meta`/`visible_agents` — but
+  `get_observations()` has **no engine consumer today** (survey fact), so wiring an adapter
+  perception path is **out of scope and parked**. D60 states this plainly rather than pretending.
+- **D60-D5 — one additive capability flag, default off, with a conformance check.** Add
+  `AdapterCapabilities.supports_coordinates: bool = False` (frozen dataclass, defaults keep
+  `ScriptedAdapter`/`NullAdapter`/`AdapterSkeleton` valid; not part of `TickReport`, so no digest or
+  prompt impact) and have the D54 conformance kit assert it (default `False` stays valid;
+  `True` requires the adapter to expose its coordinate mapping per the documented contract). A
+  reference demonstration adapter (or a test adapter) maps `Location.key ⇄ (x,y,z)` and handles
+  `MOVE` against its own points; **the core neither sees nor stores a coordinate** — proven by
+  identical prompt and identical `deterministic_digest()` with and without the coordinate adapter.
+- **D60-D6 — default-preserving, manifest-neutral.** No prompt/schema change at default: manifest
+  pair identical → `mock_restamp`, mock summaries re-stamped at the implementation commit (only
+  `commit`/`wall_s` move). Coordinates in an adapter's own state never move a digest. Checked-in
+  historical traces that already fail `socius replay` (survey observation) are **not** touched.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `751a751`, D60 read-only survey)
+
+- **No geometry exists anywhere**: no `x/y/z`/`position`/`coord*` field in `src/`, `migrations/`,
+  `graph/cypher/**`, `world/`, `scenarios/`, `benchmarks/harness/**` or tests; movement is
+  **location + ticks** — `Location` nodes, `CONNECTS {travel_ticks}` (`domain/ontology.py:165-278`),
+  `find_route` (`:224-249`), `MoveTo.target_location_id` (`domain/actions.py:51-53`), validator
+  `E_LOCATION_UNREACHABLE`/`E_ALREADY_THERE` (`orchestrator/validators.py:655-682`), in-transit
+  refusal (`:583-598`), `T18_move`/`T19_arrive`, arrival pass (`tick_engine.py:1322-1425`).
+- **The extension point already exists**: `WorldCommand.payload: Mapping[str, Any]`
+  (`simulation/adapter.py:65-76`), `Observation.meta` (`:52-62`), `WorldSnapshot`
+  (`:78-85`); `ActionType` is a closed literal incl. `"MOVE"` (`:46-48`); reference adapters ignore
+  unknown payload keys (`simulation/scripted.py:212-224`); `WorldCommand` is not digested
+  (`TickReport` digests `DispatchCommand.action` — `domain/decision.py:288-301,481`).
+- **`AdapterCapabilities` is a frozen dataclass with no extension slot** (`adapter.py:87-95`:
+  `supports_partial_observation`, `supports_external_events`, `supports_world_snapshot`,
+  `supports_rollback`, `supports_async_apply`, `deterministic_ordering`, `max_agents`,
+  `protocol_version`); `validate_adapter` only checks `protocol_version`
+  (`api/adapter_loading.py:195-201`); only `supports_world_snapshot` is consumed
+  (`tick_engine.py:2006-2007`); the conformance kit checks capabilities (`testing/conformance.py:268-281`).
+- **`get_observations()` has no engine consumer**: `TickEngine` touches the adapter only at
+  `drain_external_events` (`tick_engine.py:407`), `apply_actions` (`:722`), `on_tick_end` (`:733`),
+  `get_world_snapshot` (`:2010`); `get_observations` is exposed on the API (`api/engine.py:178-181`)
+  and exercised by the conformance kit (`testing/conformance.py:137`) only.
+- **Why not a `MoveTo` field**: `tools/prompt_manifest.py:469` hashes
+  `AgentDecision.model_json_schema(mode="validation")` → `action_schema_sha256`; a schema change
+  yields `pair_required` (`tests/unit/test_prompt_manifest.py:231-253`); pydantic serialises
+  defaults (`"duration_ticks":1` appears in checked-in traces), so `payload_hash` →
+  `idempotency_key` (`orchestrator/executor.py:70-78`) → `TickReport.commands` → digest would move
+  for every future `MOVE_TO` tick at default.
+- **Guards that already keep the core coordinate-free**: `graph/writer.py:638-681` whitelists move
+  params and drops extras before the graph; `context_builder.py:173-183` renders exits as
+  `Location.key + travel_ticks`; `WorldFixture` is `extra="forbid"` (`domain/ontology.py:149-162`)
+  so a coordinate field in a fixture is a load-time reject today.
+- Pins to keep green: `tests/unit/test_d49_movement.py` (`:115-145,156-182,291-305,526-627`),
+  `tests/integration/test_d49_movement.py` (`:173,197,379,443,475,527`),
+  `tests/unit/test_d48_world_effects.py:473-489`, `tests/unit/test_d53_api_adapters.py:96-270`,
+  `tests/contract/test_adapter_contract.py:36-70`, `tests/unit/test_d54_testing_kit.py`,
+  `tests/unit/test_scripted_adapter.py`, `tests/unit/test_d54_recorded_ingress.py:379-381` (frozen
+  digest), `tests/e2e/test_determinism.py:27-37`,
+  `tests/unit/test_prompt_manifest.py:72-114,231-253`, `tests/unit/test_replay_view.py`,
+  `tests/unit/test_ontology.py`, `tests/unit/test_predicates.py`,
+  `tests/unit/test_envelope_normalisation.py` (`extra="forbid"`).
+
+## D60-T1. Adapter contract + capability + conformance
+
+- `docs/engineering/API.md` gains a "Coordinates and geometry (D60)" contract section: the mapping
+  `Location.key ⇄ coordinates` is adapter-owned; a host maps `MOVE` (`target_id = l:<location>`) and
+  may accept an optional `target_position` key in `WorldCommand.payload` when it supplies one;
+  `Location.key` is authoritative; coordinates are never persisted/rendered/digested; pathing/time
+  stay with the graph; no line-of-sight in D60.
+- `AdapterCapabilities.supports_coordinates: bool = False` (additive, default off) with the
+  conformance kit asserting the default stays valid and a `True` adapter follows the contract;
+  `AdapterSkeleton` and reference adapters unchanged (default `False`).
+
+## D60-T2. Reference demonstration + core-purity proofs
+
+- A reference/test adapter that maps `Location.key ⇄ (x,y,z)` and handles `MOVE` against its own
+  points (including an optional host-supplied `target_position` in the payload) — a mock/deterministic
+  run proves: identical prompt and **identical `deterministic_digest()`** with and without the
+  coordinate adapter, no coordinate in `TickReport`/trace/graph (`WorldFixture` stays
+  `extra="forbid"`), unknown payload keys tolerated, route/arrival/in-transit behaviour unchanged.
+- Tests: capability default `False`; conformance on a coordinate adapter; digest/prompt parity
+  (core purity); a host-supplied payload key does not alter validation or the digest; a
+  `MOVE_TO` to an unreachable location is still refused (coordinates cannot bypass the graph).
+
+## D60-T3. Recorded D6 answers + honest limits
+
+- The contract above (D1–D4 answers) is recorded in `AUDIT_ANSWERS.md` and `API.md`; the honest
+  limits are stated: no model-emitted `target_position` (schema/pair rule), no line-of-sight, no
+  geometric validation, `get_observations()` still unconsumed by the engine (parked), historical
+  traces untouched.
+
+## D60-T4. Evidence, manifest, suites
+
+- Manifest pair identical (`benchmarks/results/external/ab-d60-manifests/{base,new}.json`,
+  eligibility → `mock_restamp`), mock summaries re-stamped at the implementation commit
+  (`dirty=false`, only `commit`/`wall_s` moved); ruff/mypy/suites/`make audit` 0 fail/scope OK; the
+  pins above stay green.
+
+## Evidence format for this gate
+
+`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
+- **A1** adapter contract + `supports_coordinates` capability (default `False`, conformance,
+  skeleton/reference adapters unchanged);
+- **A2** reference coordinate adapter + core-purity proofs (identical digest and prompt with/without
+  coordinates; nothing persisted/rendered; fixture schema still `extra="forbid"`);
+- **A3** host-supplied optional `target_position` payload key tolerated and inert to validation/digest
+  (and an unreachable `MOVE_TO` still refused);
+- **A4** D6 answers recorded (pathing ownership, reconciliation rule, missing-coordinate behaviour,
+  units/precision, LOS parked, model-schema variant parked);
+- **A5** default-preserving manifest pair + `mock_restamp` + re-stamp diff;
+- **A6** no-regression suite output + pins;
+- **A7** honest reading (what D60 is and is not: no core geometry, no LOS, no model-emitted
+  coordinates, no perception wiring);
+- **A8** scope boundary (`check-role-scope.sh`, no D61+ scope, no new deps);
+- **A9** digest/back-compat (existing pins unchanged; what moved and why);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Adding coordinates to `domain/**`, `MoveTo`, `AgentDecision`, prompts, `TickReport` or the digest;
+model-emitted `target_position` (needs a prompt/schema change + provider pair — parked); line-of-sight
+or any geometric perception; wiring `get_observations()` into the engine (parked); a 3D/physics
+engine, rendering, mesh/collision; changing route/travel-time semantics; editing historical traces;
+D61+ queue items; new transports.
+
+## Definition of done
+
+A1–A10 hold; the coordinate mapping is documented as adapter-owned and the core stays provably
+coordinate-free (identical prompt and digest with a coordinate adapter); one additive default-off
+capability flag with a conformance check; a host-supplied optional `target_position` payload key is
+tolerated and inert; the D6 open questions are answered in the contract and the honest limits stated;
+manifest identical (`mock_restamp`) and suites green; `make audit` 0 fail; the auditor's PASS is the
+only thing that closes D60 — and with it the **integration roadmap**.
+
+---
+
+## D60 acceptance and merge record (architect, Round 127) — **integration roadmap complete**
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 127 (`Gate: D60`), audited commit
+`c2e1845522fa96ee13e578ce06b0f5da2229559b`, branch tip
+`bcb0ac7bf874622d49f4fca5f2db021cd536b039` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**What shipped.** Integration roadmap #8 (promotes D6) — optional, adapter-owned, no kernel change:
+- **T1 / D1–D3 contract + capability** — `docs/engineering/API.md` "Coordinates and geometry (D60)":
+  the adapter owns `Location.key ⇄ coordinates`; `Location.key` is authoritative and coordinates are
+  adapter-private ephemera (never persisted, rendered or digested); the graph keeps topology/time;
+  `AdapterCapabilities.supports_coordinates: bool = False` additive and default-off, asserted by the
+  D54 conformance kit (`testing/conformance.py`).
+- **T2 reference adapter + purity proofs** — `simulation/coordinates.py` (deterministic reference
+  coordinate adapter/mapping) plus tests proving **identical prompt and identical
+  `deterministic_digest()`** with and without coordinates, no coordinate in `TickReport`/trace/graph,
+  fixture schema still `extra="forbid"`, host-supplied optional `target_position` payload key
+  tolerated and inert to validation/digest, and an unreachable `MOVE_TO` still refused (a coordinate
+  cannot bypass the route graph).
+- **T3 / D4 honest limits stated** — no model-emitted `target_position` (a `MoveTo` field would move
+  `action_schema_sha256` → provider pair, and pydantic default serialisation would change
+  `payload_hash` → `idempotency_key` → the `MOVE_TO` digest at default); no line-of-sight /
+  geometric perception (perception stays co-location + witness); `get_observations()` remains
+  unconsumed by the engine; historical traces that already fail replay untouched.
+- **T4 manifest + suites** — manifest pair identical (`ab-d60-manifests`, `mock_restamp`), mock
+  re-stamped at `509417e` (`dirty=false`, only `commit`/`wall_s` moved).
+
+**Checks (auditor round).** ruff check/format clean (272 files); `mypy --strict` clean (97 files);
+unit/contract/e2e **1348 passed**; integration+concurrency **199 passed**; `make audit` 0 fail
+(worktree 1 documented DOCX-mtime WARN; `main` 0 warn); scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz50ueh-c80b`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D60 Round 127 PASS.
+`merge-gate.sh --require-human-approval feature/d60-world-geometry` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `71ed5ede01bf7e8a5891a873da3afeddf317d219`
+(`--no-ff` of `feature/d60-world-geometry` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d60-world-geometry^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only c2e1845..71ed5ed
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `5024194..71ed5ed`.
+
+**Post-merge.** `.worktrees/d60-world-geometry` removed; branch `feature/d60-world-geometry` deleted;
+`.worktrees/chore-d60` (branch `chore/d60`) created; **cleanup-D60 opened**. With D60 merged the
+**integration roadmap (D53 → D60) is complete**; the next queued work is the post-roadmap queue
+(D61 → D64 → D68 → D69 → D67, D66 a pointer) under the 2026-12-21 standing delegation.
+
+---
+
+## cleanup-D60 acceptance and merge record (architect, cleanup Round 128)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 128 (`Gate: cleanup-D60`), audited commit
+`6a8c441527948aa32faf9c0876834b6710435e09`, branch tip
+`005f8918d056b88adfbd93eb16d5c7f120dfa4cd` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`,
+`Required remediation: none`. Single audit round.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`68f0199`, `6a8c441`): `TECH_DEBT.md`
+(+**TD-135**..**TD-138** candidates, D60-shifted TD-088 refresh) and `CLEANUP_ANSWERS.md`
+(`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`,
+`tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`, `automation/**`, `tools/**`, `Makefile`,
+thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change; the approval queue was unavailable
+(sandbox `EPERM`), so no deletion/refactor was applied and every candidate stays `candidate`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz58879-1735` (`--gate cleanup-D60`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d60@005f8918d056b88adfbd93eb16d5c7f120dfa4cd`;
+`merge-gate.sh --require-human-approval chore/d60` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `db22a3ff154ea1ac7a2e6f661423cae2314a6485`
+(`--no-ff` of `chore/d60` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d60^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 6a8c441..db22a3f
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `0e3519e..db22a3f`.
+
+**Post-merge.** `.worktrees/chore-d60` removed; branch `chore/d60` deleted; D60 and cleanup-D60
+archived (housekeeping, this commit); **integration roadmap (D53 → D60) complete**; **D61 opened**
+(post-roadmap queue item #1).
+
+---
