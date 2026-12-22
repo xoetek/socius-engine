@@ -15,6 +15,7 @@ contract checks on that one instance. Every check is isolated: an exception beco
 
 from __future__ import annotations
 
+import math
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import cast
@@ -211,6 +212,60 @@ async def _check_idempotent_replay(adapter: BaseEnvironmentAdapter) -> None:
         raise _CheckFailure(f"expected replayed ids ['c-idem', 'c-fresh'], got {list(replayed)!r}")
 
 
+def _coerce_point(value: object) -> tuple[float, float, float]:
+    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
+        raise _CheckFailure(f"coordinate must be a 3-number tuple, got {value!r}")
+    if len(value) != 3:
+        raise _CheckFailure(f"coordinate must have exactly three components, got {value!r}")
+    parts: list[float] = []
+    for component in value:
+        if isinstance(component, bool) or not isinstance(component, (int, float)):
+            raise _CheckFailure(f"coordinate component must be a number, got {component!r}")
+        number = float(component)
+        if not math.isfinite(number):
+            raise _CheckFailure(f"coordinate component must be finite, got {component!r}")
+        parts.append(number)
+    return (parts[0], parts[1], parts[2])
+
+
+async def _check_coordinates(
+    adapter: BaseEnvironmentAdapter,
+    capabilities: AdapterCapabilities,
+) -> None:
+    """D60: default-off capability; a True adapter must expose its coordinate mapping contract."""
+    if not capabilities.supports_coordinates:
+        return
+    location_coordinates = getattr(adapter, "location_coordinates", None)
+    location_key_for_position = getattr(adapter, "location_key_for_position", None)
+    missing = [
+        name
+        for name, method in (
+            ("location_coordinates(location_key)", location_coordinates),
+            ("location_key_for_position(position)", location_key_for_position),
+        )
+        if not callable(method)
+    ]
+    if missing:
+        raise _CheckFailure("supports_coordinates=True requires callable " + " and ".join(missing))
+    assert callable(location_coordinates) and callable(location_key_for_position)
+    unknown = location_coordinates("__d60_unmapped_location__")
+    if unknown is not None:
+        raise _CheckFailure(f"location_coordinates(unknown key) must return None, got {unknown!r}")
+    if not capabilities.supports_world_snapshot:
+        return
+    snapshot = await adapter.get_world_snapshot()
+    for key in sorted(snapshot.locations):
+        raw = location_coordinates(key)
+        if raw is None:
+            raise _CheckFailure(f"location {key!r} has no adapter coordinate mapping")
+        point = _coerce_point(raw)
+        reverse = location_key_for_position(point)
+        if reverse != key:
+            raise _CheckFailure(
+                f"location_key_for_position({point!r}) returned {reverse!r}, expected {key!r}"
+            )
+
+
 async def _run_check(
     checks: list[str],
     failures: list[ConformanceFailure],
@@ -266,6 +321,7 @@ async def run_adapter_conformance(
     adapter: BaseEnvironmentAdapter = constructed
 
     checks.append("capabilities")
+    capabilities: AdapterCapabilities
     try:
         capabilities = adapter.capabilities
         if not isinstance(capabilities, AdapterCapabilities):
@@ -319,5 +375,12 @@ async def run_adapter_conformance(
                 "idempotent_replay",
                 lambda: _check_idempotent_replay(adapter),
             )
+
+    await _run_check(
+        checks,
+        failures,
+        "coordinates",
+        lambda: _check_coordinates(adapter, capabilities),
+    )
 
     return ConformanceReport(adapter=adapter_name, checks=tuple(checks), failures=tuple(failures))
