@@ -1,87 +1,73 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D61
-Commit: a8cc4976002c69681982b2374aa56452530d1855
+Gate: D71
+Commit: ffa7f1dbd1222934ecc5bb6870051b9da0a81be6
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
 
-> Round 130 — independent **cleanup audit of D61** on `chore/d61` (post-merge cleanup of D61,
-> tech-debt wave + cleanup-inside-the-gate policy; post-roadmap queue item #1; feature audited
-> Round 129 PASS at `d82f7a2`, merge `5f369ca`). Contract read from `main` (`docs/engineering/TASKS.md`:
-> `Gate: D61`, `Lifecycle: cleanup`, `Worktree: .worktrees/chore-d61`, `Branch: chore/d61`),
-> resolved with `automation/workflow/gate-root.sh --status` (`Gate: D61`, `Lifecycle: cleanup`,
-> `Branch: chore/d61`, `Contains main: yes`, `Clean: yes`). All evidence was read from the recorded
-> worktree; `main`'s older `AUDIT_REPORT.md` was not audited. `TASKS.md` records no waiver for this
-> gate. Cleanup evidence is `docs/engineering/CLEANUP_ANSWERS.md` (status READY);
-> `docs/engineering/AUDIT_ANSWERS.md` was used only to cross-check the implementer's A2 table that
-> the cleaner was contracted to flip (`TASKS.md:112-115`, `TASKS.md:300-303`).
+> Round 131 — independent **feature audit of D71** (measurement truth + probe protocol v2, run-quality
+> roadmap #1) on `feature/d71-measurement-truth`. Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D71`, `Lifecycle: feature`, `Worktree:
+> .worktrees/d71-measurement-truth`, `Branch: feature/d71-measurement-truth`), resolved with
+> `automation/workflow/gate-root.sh --status` (`Gate: D71`, `Lifecycle: feature`, `Contains main:
+> yes`, `Clean: yes`). All evidence was read and all tests were run in the recorded worktree;
+> `main`'s older `AUDIT_REPORT.md` was not audited or reused. `TASKS.md` records no waiver and the
+> D71-D5 contract is explicitly manifest-neutral (`mock_restamp`, no provider prompt pair); no
+> `Waiver:` anchor is needed.
 >
-> Audited branch HEAD `a8cc4976002c69681982b2374aa56452530d1855` (cleanup commit
-> `d5962936001f5becd8f542dd38577bb0f31712ee` + SHA-record follow-up `a8cc497`). `main` is
-> `0a2d276d58d26517af8466c1e44a454186164dab` (D61 merge `5f369ca` + merge record `0a2d276`, opens
-> cleanup-D61), the merge-base and an ancestor of HEAD. Read-only audit: only this report was
-> written and committed; no source, tests, benchmarks, world, automation, tools, Makefile, DOCX,
-> thesis, README, TASKS, BACKLOG, TECH_DEBT or CLEANUP_ANSWERS was edited; nothing was merged or
-> pushed.
-
-**Benchmark: neutral — no re-stamp**
-
----
+> Audited branch HEAD `ffa7f1dbd1222934ecc5bb6870051b9da0a81be6` (implementation commit
+> `b58261c911fdbad1a9b4c04c58f35c951f336f99`, probe/restamp/evidence `a19a819`, architect
+> sync-main merge `b5bfac4`, triage `ffa7f1d`). `main` is
+> `a3dd20bf2fa12a189ca6a9b0b57cc0f4515d2f21`; it is the merge-base and an ancestor of HEAD
+> (`git merge-base --is-ancestor main HEAD` → exit 0). Read-only audit: only this report was written
+> and committed; no `src/`, `tests/`, `benchmarks/`, `world/`, `automation/`, `tools/`, `Makefile`,
+> DOCX, thesis, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or `AUDIT_ANSWERS.md` file was
+> edited; nothing was merged or pushed.
 
 ## Verdict
 PASS
 
-The cleanup branch differs from `main` in exactly two cleaner-owned documentation files:
-`docs/engineering/TECH_DEBT.md` and `docs/engineering/CLEANUP_ANSWERS.md`
-(`git -C .worktrees/chore-d61 diff --name-status main...HEAD`). There is no source, test, benchmark,
-harness, scenario, fixture, dependency, schema, API, generated-artefact, thesis or DOCX change and
-no behavioural change of any kind: `git diff --name-status 5f369ca...HEAD` shows only
-`.vscode/tasks.json`/`TASKS.md` housekeeping carried in from `main`'s merge record plus the two
-docs files. Every register edit maps to the approved D61-D2 scope and the cleaner-owned task in the
-D61 contract (`TASKS.md:112-115`, `TASKS.md:300-303`); the flips cite the merged D61 implementation
-commit `32706d3` (verified as an ancestor of `main`) and revert tests that exist and pass in
-`tests/unit/test_d61_tech_debt.py` (25 tests, all green). Because the cleanup delta is docs-only
-under `tools/audit_repo.py::_benchmark_neutral`, `make audit` reports both bench rows as `only
-docs/artefacts changed since` (`0 fail, 0 warn, 9 info`) — benchmark-neutral, no waiver or re-stamp.
-Lint, format, strict mypy, unit/contract/e2e and workflow-script tests are green from the worktree.
+D71 adds only instruments and plumbing (no prompt, fixture, schema or engine behaviour change). Every
+D71-D1..D5 requirement was verified in the worktree with a test that fails if the code is removed,
+the recorded probe is committed with honest budget/completion flags, and the full quality gate is
+green (`make audit` 0 fail, ruff, strict mypy, 1388 unit/contract/e2e, 199 integration/concurrency).
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d61` (matches `TASKS.md`) |
-| Branch | `chore/d61` |
-| HEAD | `a8cc4976002c69681982b2374aa56452530d1855` |
-| Cleanup commit | `d5962936001f5becd8f542dd38577bb0f31712ee` |
-| `main` (merge-base) | `0a2d276d58d26517af8466c1e44a454186164dab` |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d71-measurement-truth` (matches `TASKS.md`) |
+| Branch | `feature/d71-measurement-truth` |
+| HEAD | `ffa7f1dbd1222934ecc5bb6870051b9da0a81be6` |
+| Implementation commit | `b58261c911fdbad1a9b4c04c58f35c951f336f99` (code unchanged between `b58261c` and HEAD) |
+| `main` (merge-base) | `a3dd20bf2fa12a189ca6a9b0b57cc0f4515d2f21` |
 | Worktree status | clean (`git status --porcelain` empty at handoff); contains `main` |
-| Diff vs `main` | 2 files, `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md` |
-| Approvals pending | `node automation/workflow/approvals.mjs pending --gate cleanup-D61` → `approvals: none (pending, gate cleanup-D61)` |
-| Benchmark | neutral — no re-stamp |
+| Diff vs `main` | 21 files: `benchmarks/harness/{metrics,ab_external}.py`, benchmark result/manifest/probe artefacts, `docs/engineering/AUDIT_ANSWERS.md`, `src/socius_engine/graph/{repository.py,cypher/read/recent_events_targets.cypher}`, 4 unit test files |
+| Approvals pending | `node automation/workflow/approvals.mjs pending --gate D71` → `approvals: none (pending, gate D71)` |
+| Waiver | none (manifest-neutral / measurement gate) |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D61`, `Lifecycle: cleanup`, `Branch: chore/d61`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d61`, `Contains main: yes`, `Clean: yes`. `git merge-base --is-ancestor main HEAD` → exit 0. |
-| Scope: only cleaner-owned docs changed | PASS | `git -C <worktree> diff main...HEAD --name-status` → only `docs/engineering/TECH_DEBT.md` (`docs/engineering/TECH_DEBT.md:1205` cleanup review section) and `docs/engineering/CLEANUP_ANSWERS.md`. `git diff --name-status 5f369ca...HEAD` adds only `main`-side housekeeping (`.vscode/tasks.json`, `docs/engineering/TASKS.md`); no `src/`, `tests/`, `benchmarks/`, `world/`, `automation/`, `tools/`, `Makefile`, DOCX or thesis path appears in either range. `git diff main...HEAD --check` → clean. |
-| TD register flips (21 rows → `done`) | PASS | `docs/engineering/TECH_DEBT.md:20` (TD-010), `:24` (TD-014), `:25` (TD-015), `:35` (TD-031), `:37` (TD-033), `:38` (TD-034), `:41` (TD-037), `:42` (TD-038), `:45` (TD-041), `:46` (TD-042), `:47` (TD-043), `:48` (TD-044), `:51` (TD-047), `:54` (TD-050), `:55` (TD-051), `:57` (TD-053), `:75` (TD-070), `:90` (TD-085), `:104` (TD-098), `:111` (TD-104), `:142` (TD-135). Exactly the D61-D2 verified list (`TASKS.md:116-127`) plus TD-010's status fix (`TASKS.md:133`); each flipped cell cites merge `5f369ca`, implementation `32706d3` and its revert test, matching the implementer A2 table (`docs/engineering/AUDIT_ANSWERS.md:43-69`). |
-| Flip evidence: commit + revert tests | PASS | `git merge-base --is-ancestor 32706d3 main` → yes (`32706d3 D61: tech-debt wave, cleanup allowance guard, DOCX hash and inline-Cypher allow-list`). Every revert test named in the flipped rows resolves to a collected test in `tests/unit/test_d61_tech_debt.py` (12 distinct names / 25 tests; `pytest tests/unit/test_d61_tech_debt.py tests/unit/test_d37_graph_units.py tests/unit/test_audit_repo.py -q` → `41 passed`). The tests are genuine absence/pin assertions (`tests/unit/test_d61_tech_debt.py:37-176`) that fail if the deleted symbol/guard/field returns. |
-| TD-040/TD-052/TD-054 → `rejected` (register-only) | PASS | `docs/engineering/TECH_DEBT.md:44` (`rejected** — documented two-layer hardening … S2/writer boundary … same rationale as TD-052/TD-054/TD-057`), `:56` (TD-052, domain/writer boundary, cross-references TD-040/TD-054/TD-057), `:58` (TD-054, synthesizer/tick_engine boundary). Matches `TASKS.md:128-131` (register-only, no code). |
-| TD-008 deferred to D69 | PASS | `docs/engineering/TECH_DEBT.md:18` stays `**candidate**` with `deferred to D69 (dependency work, not cleanup work; recorded in cleanup-D61 per D61-D2/A2)`; no `pyproject.toml` diff. Matches `TASKS.md:132`. |
-| TD-009/TD-035 noted already done (no flip) | PASS | `docs/engineering/TECH_DEBT.md` TD-009 (`:19`) and TD-035 remain `**done**` unchanged from `main` (not in the diff); the cleanup review section records the note (`TECH_DEBT.md:1248`). |
-| New candidates TD-139…TD-142 | PASS | Added as `**candidate**` only, no code change: `docs/engineering/TECH_DEBT.md:146` (TD-139 `# type: ignore[return]`, verified at `src/socius_engine/orchestrator/gatekeeper.py:148`), `:147` (TD-140 `check-role-scope.sh`), `:148` (TD-141 admin DDL exclusion), `:149` (TD-142 source-only DOCX digest, verified `tools/audit_repo.py:139-169`). All map to the D61 audit A10 observations (`docs/engineering/AUDIT_ANSWERS.md` A10 #1–#4); no row deleted (TD row count `main` 132 → HEAD 136 = +4). |
-| TD-044 stale reference corrected | PASS | `docs/engineering/TECH_DEBT.md:48` now lists `conflict_suite.py:93,103,119,148,201` and `seed.py:184-461`; verified in the tree: `grep -nE 'MATCH \|MERGE ' src/socius_engine/orchestrator/conflict_suite.py` → `:93,103,119,148,201`; allow-list `tests/unit/test_d37_graph_units.py:43-48` (2/2/18/5 = 27 literals in 4 files) and `tests/unit/test_d37_graph_units.py::test_inline_cypher_literals_match_repo_allowlist` green. |
-| `D61-shifted` line-reference refresh | PASS | Only line refs changed (status unchanged) for TD-030, TD-036, TD-040, TD-046, TD-048, TD-054, TD-056, TD-057, TD-060, TD-061, TD-063, TD-074, TD-076, TD-077, TD-095, TD-137. Spot-checked against the tree: `validators.py:303-310,425-431,565` (TD-076), `tick_engine.py:1716-1734` (TD-095), `scripted.py:206-220` (TD-137), `gatekeeper.py:359-360` (TD-030) all match the recorded ranges. |
-| CLEANUP_ANSWERS evidence file | PASS | `docs/engineering/CLEANUP_ANSWERS.md:6-14` (`Gate: cleanup-D61`, `Cleanup commit: d596293…`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`), `:17-46` merged-D61 summary, `:24-44` decision table, `:48-70` removed/changed with an explicit "No source, test, benchmark, harness, generated artefact, scenario fixture, thesis/DOCX, contract, README, API or audit file changed" note, `:72-151` tests/audit and candidates. Recorded claims re-verified below. |
-| No behavioural / API / schema / dependency / artefact / thesis / DOCX change | PASS | Diff is docs-only (above); `pyproject.toml`, `src/`, `tests/`, `benchmarks/`, `docs/thesis/`, `world/` untouched vs `main`; no generated artefact or DOCX rebuilt. The D61 deletions/allow-list/DOCX-digest code they document were already merged and audited at Round 129. |
-| ruff check / format | PASS | `.venv/bin/ruff check .` → `All checks passed!` (rc=0); `.venv/bin/ruff format --check .` → `274 files already formatted` (rc=0). |
-| strict mypy | PASS | `MYPY_CACHE_DIR=/tmp/chore-d61-audit-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 97 source files` (rc=0). |
-| unit/contract/e2e suites | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1378 passed in 5.35s` (rc=0). `env -u …` is required only because the dev shell exports provider keys (`tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key`), an environment artefact. |
-| `make audit` | PASS | `make audit` → `audit: 0 fail, 0 warn, 9 info` (rc=0); both bench rows `INFO bench stamped 32706d3ef71f6bcbc2839b45bb090538f85ec9fb; only docs/artefacts changed since benchmarks/results/summary.csv` and `…ablations/summary.csv` → benchmark-neutral, no re-stamp/waiver. The former fresh-checkout DOCX `WARN` is gone per D61-T3 (no finding to compare against `main`). |
-| D61-T1 guard regression (workflow scripts) | PASS | `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.`, including `PASS  D61-T1 cleanup allowance: declared deletion OK; undeclared, executable add, >40 lines rejected`. |
-| Integration / concurrency | PASS (not re-run; N/A) | The cleanup delta touches no Python/file outside `docs/engineering/`, so the source tree is byte-identical to the Round-129-audited D61 merge for all executable paths (`git diff --name-status 5f369ca...HEAD` has no `src/`/`tests/`/`automation/`/`tools/` entry). The Round-129 audit ran integration+concurrency green (`199 passed`) on that same tree; no loopback Neo4j shim was provisioned for this docs-only cleanup. |
+| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D71`, `Lifecycle: feature`, `Branch: feature/d71-measurement-truth`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d71-measurement-truth`, `HEAD: ffa7f1d`, `Contains main: yes`, `Clean: yes`. `git merge-base --is-ancestor main HEAD` → exit 0. |
+| A1 — `id_leakage` instrument | PASS | `ID_LEAKAGE_RE` (`benchmarks/harness/metrics.py:228`) is a single regex over verbatim text with a disclosed rule (`:236`); `id_leakage_from_texts` (`:669`) returns counts/ratio/Wilson/matched/bounded examples; placed beside `engine_vocabulary` in degeneracy (`:925`) and S2 summaries (`benchmarks/harness/ab_external.py:551-628`, `:920-928`). Tests `test_d71_measurement_truth.py::test_id_leakage_regex_catches_ids_and_handles_but_not_tick` and `::test_id_leakage_in_degeneracy_and_s2_summaries_flags_recorded_d56_data` pass; the D56-in-data test flags recorded `agenta 0019` / `agent_0011` and S2 `loc_0000`. Recorded D71 probe: 46/231 (0.1991) and 35/193 (0.1813) utterances; S2 1/1 (seed 42, 0 matches) and 4/4 (seed 43, 8 matches). |
+| A2 — `answerhood` v2 | PASS | `answerhood_from_reports` (`metrics.py:1152-1308`) preserves every D25 key/window shape and adds `answered_any`, `answered_lexical` with `lexical_overlap_rule`, `reply_was_question`, `tick_distance`, `same_tick_replies`, `questions_in_horizon_window` / `answerable_questions` with `horizon_window_rule`. Test `test_answerhood_v2_lexical_any_question_reply_and_horizon_disclosure` passes (legacy `questions=4`, `answered_5=2`; `answered_any=2`, `answered_lexical=1`, `reply_was_question=1`, `tick_distance={"1":2}`, horizon `1`/`answerable=3`). Legacy D25 exact `windows["5"]` test remains green. |
+| A3 — dialogue sample honesty + target query | PASS | New harness-only `src/socius_engine/graph/cypher/read/recent_events_targets.cypher` resolves the listener via `PARTICIPATED_IN {role: 'listener'}`; `GraphRepository.recent_events_with_targets` (`repository.py:230-254`) returns sorted `targets` + scalar `target`; `recent_events.cypher` is byte-identical (`git diff main...HEAD -- …/recent_events.cypher` empty). Harness uses it (`ab_external.py:845-878`), adds per-row `event_key`/`in_degeneracy_corpus`, descriptor `_dialogue_sample_descriptor` (`:471-489`) and `dialogue_sample_selection` / `dialogue_speech_only` (`:640-642`). Tests `test_queries.py::test_recent_events_targets_query_is_harness_only`, `::test_recent_events_with_targets_returns_scalar_target` and `::test_dialogue_sample_selection_descriptor_is_honest` pass. Recorded summaries: 12 rows each, 7/9 non-null targets, 7/9 speech-only rows, all rows carry `event_key` and `in_degeneracy_corpus`. |
+| A4 — `society.fairness` + `evaluation` extras | PASS | `_fairness_block` (`metrics.py:2532`) is a sibling of the pinned `speech` dict (speech keys unchanged, `fairness` not inside speech) with `available`, roster size, `agents_silent`, `silent_agents`, shares and normalised entropy; roster arrives through the effects descriptor via `scenario_roster`/`scenario_agent_names` (`:1372-1395`, attached by `ab_external._scenario_effects:208-214` without adding parameters or changing legacy `scenario_effects`), and no-roster results are honest `available=false`/`None`/empty. `evaluation_from_reports` adds `threads_with_a_commit`, `thread_span_ratio`, `claims_checked`/`claims_with_matching_closure`/`claims_with_failed_transition`, `addresses_checked`/`named_matches`/`unresolvable_addresses`/`name_match_ratio`/`unresolvable_address_ratio` + disclosed `name_match_rule`, and `distinct_first_content_token_ratio` (`:1995-2408`). Tests `::test_society_fairness_with_20_key_roster_and_without_roster` (20-key roster, 18 silent, shares 0.5/0.0, entropy in (0,1), no roster → None/empty) and `::test_evaluation_extras_thread_claim_address_and_opener` pass; pinned `test_d56_society_metrics.py` speech equality stays green. |
+| A5 — `--system2-every`, S2 counters, matrix pooling | PASS | CLI flag `--system2-every` default 10 with `>= 1` validation (`ab_external.py:2900-2935`), passed to `MemorySynthesizer(every_n_ticks=...)` (`:773`), accepted in matrix specs (`_MATRIX_SPEC_KEYS:966`, validation `:1103-1109`, entries `:1149`) and echoed as `system2_every` + `s2.every_n_ticks`. Summary records `s2.calls`, `s2.skipped` (skipped + barrier_skipped), `s2.barrier_skipped`, `s2.id_leakage` (`:585-628`). Pooling extends `_EVALUATION_METRIC_KEYS`/`_METRICS_METRIC_KEYS`/`_POOLED_COUNT_KEYS` and adds `_aggregate_answerhood` (`:1458`) + `_aggregate_fairness` (`:1589`) with summed counts, recomputed ratios and honest absent/None handling. Tests `::test_system2_every_flag_and_summary_counters` and `::test_matrix_pooling_new_keys_answerhood_and_fairness_aggregation` pass. |
+| A6 — recorded probe at protocol v2 | PASS | Committed under `benchmarks/results/external/d71-scale-probe/`: `matrix-spec.json` (arms `B_d71_s42`/`B_d71_s43`, seeds 42/43, ticks 40, planner/s2 true, `system2_every=5`, database `neo4j`), both `summary.json` and `matrix-summary.json`. Both arms: `agents=20`, `batch_size=16`, `pause_s=0.0`, `scenario=scale-20-42/43`, `commit=b58261c…`, `dirty=false`, `reset_verified=true`, `database=neo4j`, model resolved `DeepSeek-V4.1-Flash`. Serial fallback `workers=1` is recorded with the host reason (Neo4j 5.26 Community rejects `CREATE DATABASE`; per D71-D4/V6). Honest budget stop: declared `2,600,000`/arm, used `2,609,584` and `2,696,017`, `ticks_completed=36 < 40`, `budget_ok=false`, `incomplete=true` with explicit reason. Reported rounds/latency/TTFT: 35/31 S1 batch rounds, 14.03/18.24 s per round, TTFT p50/p95 1,968/3,766 ms and 1,635/2,589 ms. Recorded quality block matches claims: answerhood (questions 82/101; lexical5 43/82 and 29/101; any5 49/82 and 36/101; horizon5 21/18; horizon15 38/48), fairness (20 roster, 20 speakers, `silent_agents=0`), evaluation extras (threads with commit 26/25; span ratio 0.5556/0.3056; claims closure 24/5 and 25/4; name match 0.9004/0.8497; opener ratio 0.5368/0.4611), S2 counters (calls 6/6, skipped 65/62, barrier 35/32). Matrix aggregate recomputed and verified (`evaluation.answerhood` questions 183, any5 85/183, lexical5 72/183, horizon5 39, same_tick 38; `evaluation.fairness` runs 2, pooled silent 0, utterances 424, entropy median 0.9625). Activation count reported as 45/48 populated with 3 recorded negative results (`unresolvable_addresses=0`, `unresolvable_address_ratio=0.0`, `silent_agents=0`; S2 id leakage activates in 1/2 arms: 0/1 vs 4/4). |
+| A7 — honest reading, no thresholds | PASS | `AUDIT_ANSWERS.md` A7 states what each metric does and does not measure and attaches no quality threshold. D71 adds no threshold to code or summaries; probe `incomplete=true`/`budget_ok=false` is reported as a baseline fact, not a passed 40/40 claim. |
+| A8 — scope boundary | PASS | `git diff --name-only main...HEAD -- pyproject.toml uv.lock world scenarios prompts .github automation tools Makefile README.md docs/engineering/TASKS.md docs/engineering/BACKLOG.md docs/engineering/TECH_DEBT.md docs/thesis docs/engineering/CLEANUP_ANSWERS.md` → empty. `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. No D72+ work, no new dependency, no prompt/fixture/schema change. |
+| A9 — digest/back-compat | PASS | `recent_events.cypher` untouched; manifest pair `benchmarks/results/external/ab-d71-manifests/{base,new}.json` identical (sha256 `4cac7b21…` both) with `eligibility.json` verdict `mock_restamp`, `pair_required=false`, no changed hashes/fields. Existing metric shapes preserved additively; pinned degeneracy/speech/D25 tests updated only for additive keys/shape and pass. Mock benchmark re-stamp is at `b58261c` (`dirty=false`) and `make audit` accepts the stamp (`only docs/artefacts changed since …`). No engine digest/action-schema/dispatch behaviour changed (`src` diff is one additive harness-only repository method + one harness-only Cypher file). |
+| A10 — tech-debt observations | PASS | A10 records the Community Neo4j single-database limitation, the 2.6 M/arm budget-stop baseline, the lexical-overlap proxy limits, the mixed sample speech-only subset, the no-roster bench fairness case and the narrow disclosed regex. These are observations only, not in-gate changes; correct for a measurement gate. |
+| Quality gates: lint / format | PASS | `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `275 files already formatted` (rc 0). |
+| Quality gates: strict mypy | PASS | `MYPY_CACHE_DIR="$PWD/.venv/.cache/mypy-audit" .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 97 source files` (rc 0). |
+| Quality gates: unit/contract/e2e | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1388 passed in 5.66s` (rc 0). D71 acceptance module alone: `8 passed`. |
+| Quality gates: integration/concurrency | PASS | `PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider` (host loopback Neo4j 7688, reset before run) → `199 passed in 32.63s` (rc 0). |
+| Quality gates: `make audit` | PASS | `make audit` → `audit: 0 fail, 0 warn, 9 info` (rc 0); both bench rows accepted as stamped `b58261c…` with only docs/artefacts changed since. |
+| Workflow scripts | PASS | `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.` (rc 0). |
 
 ## Blockers
 
@@ -89,21 +75,27 @@ None.
 
 ## Non-blocking observations
 
-1. **Line-range annotation inside the TD-044 `done` row:** the evidence cell says
-   `graph/seed.py` 18 at `:184-459` while the row's `Where` column says `:184-461`. Measured in the
-   tree, the 18 literals span `:185-461`. The load-bearing facts (file list, 27 literals, 2/2/18/5
-   counts, `conflict_suite.py:93,103,119,148,201`) are correct and pinned by
-   `tests/unit/test_d37_graph_units.py`; only the free-text range is off by one/two lines. Register
-   accuracy nit only — no remediation required for this gate.
-2. **TD-139…TD-142 are `candidate` only:** the four D61 audit observations were recorded, not
-   fixed, which is correct for a register-only cleanup; they stay in the candidate pool for future
-   code/tooling gates.
-3. **`vulture`/`deptry`/`pip-audit` not run:** not installed in `.venv` and the sandbox blocks
-   PyPI; the cleanup delta is docs-only, so this has no bearing on the verdict.
+1. **Probe is honest-incomplete (36/40 ticks):** the declared 2.6 M/arm cap stopped both arms at tick
+   36 and the summaries say so (`budget_ok=false`, `incomplete=true`). Per D71-D4 this is recorded
+   rather than hidden; no threshold or 40/40 claim is made.
+2. **Serial fallback (workers=1):** the host Neo4j is 5.26 Community and rejects `CREATE DATABASE`,
+   so the two pre-provisioned per-arm databases were impossible; the serial run and reason are
+   recorded per D71-D4/V6. No in-repo change was made or required.
+3. **`git diff --check` CSV whitespace noise:** the tracked benchmark CSVs use CRLF (identical on
+   `main`), so `git diff --check` reports the newly generated lines as trailing whitespace. This is a
+   pre-existing generator/line-ending artefact, not introduced by D71; `make audit` and all gates are
+   unaffected.
+4. **Fairness roster plumbing:** `scenario_effects` itself is kept byte-identical for its legacy
+   golden pin; the harness `_scenario_effects` attaches the roster via the new `scenario_roster` /
+   `scenario_agent_names` helpers, and `metrics_from_reports` reads it from the effects descriptor
+   with no new parameters. Transparent and within D71-T1/D71-D1.
+5. **D71 activation count:** 45 of 48 reported new leaf keys carry a non-zero/non-empty value in at
+   least one recorded arm; the three zero/empty keys and the seed-42-only zero S2 id-leakage arm are
+   explicitly recorded as negative results in A6/A7.
 
 ## Required remediation for this gate
 
-None. The `chore/d61` branch (through `a8cc497`, plus this audit-report commit) is ready for the
-architect to request merge approval; this report is a verdict, not a merge command. The cleanup
-delta is docs-only and benchmark-neutral (no re-stamp, no waiver), and the TD register at HEAD
-matches the architect-approved D61-D1/D2 scope.
+None. The `feature/d71-measurement-truth` branch (through `ffa7f1d`, plus this audit-report commit)
+is ready for the architect to request merge approval; this report is a verdict, not a merge command.
+No prompt/fixture/schema/digest change and no waiver; the manifest pair is identical (`mock_restamp`)
+and the measured probe is recorded with honest zeros/incomplete flags.

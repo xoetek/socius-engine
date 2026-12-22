@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from socius_engine.graph.queries import (
@@ -14,6 +16,7 @@ from socius_engine.graph.queries import (
     read_query,
     write_query,
 )
+from socius_engine.graph.repository import GraphRepository
 
 
 def test_all_query_files_load():
@@ -29,6 +32,92 @@ def test_all_query_files_load():
     assert "T15_create_task" in WRITE_QUERIES
     assert "T16_ambient_beat" in WRITE_QUERIES
     assert "T3_assert_fact" not in WRITE_QUERIES
+
+
+def test_recent_events_targets_query_is_harness_only():
+    # D71: harness-only query resolves the named listener target; recent_events stays untouched.
+    assert "recent_events_targets" in READ_QUERIES
+    assert "recent_events" in READ_QUERIES
+    new_q = read_query("recent_events_targets")
+    assert "Harness-only" in new_q
+    assert "PARTICIPATED_IN {role: 'listener'}" in new_q
+    assert "AS event" in new_q
+    assert "collect(DISTINCT t.key) AS targets" in new_q
+    assert "ORDER BY e.tick DESC, e.key DESC LIMIT $limit" in new_q
+    for placeholder in ("$agent_key", "$tick", "$window", "$limit"):
+        assert placeholder in new_q
+
+    old_q = read_query("recent_events")
+    assert "listener" not in old_q
+    assert "targets" not in old_q
+    assert (
+        old_q == "// Q-D \u2014 recent events the agent participated in (A \u00a71.5(d)).\n"
+        "MATCH (a:Entity:Agent {key: $agent_key})-[:PARTICIPATED_IN]->(e:Event)\n"
+        "WHERE e.tick <= $tick AND e.tick > $tick - $window\n"
+        "WITH DISTINCT e\n"
+        "RETURN e{.key, .kind, .tick, .summary, .actor_key, .location_key} AS event\n"
+        "ORDER BY e.tick DESC, e.key DESC LIMIT $limit;\n"
+    )
+
+
+class _FakeSession:
+    def __init__(self, records: list[dict[str, Any]], calls: list[tuple[str, dict[str, Any]]]):
+        self._records = records
+        self._calls = calls
+
+    async def __aenter__(self) -> _FakeSession:
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        return None
+
+    async def run(self, query: str, **params: Any):
+        self._calls.append((query, params))
+
+        async def _records():
+            for record in self._records:
+                yield record
+
+        return _records()
+
+
+class _FakeDriver:
+    def __init__(self, records: list[dict[str, Any]]):
+        self._records = records
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    def session(self, **_kwargs: Any) -> _FakeSession:
+        return _FakeSession(self._records, self.calls)
+
+
+async def test_recent_events_with_targets_returns_scalar_target():
+    driver = _FakeDriver(
+        [
+            {
+                "event": {"key": "evt-1", "kind": "dialogue", "tick": 5},
+                "targets": ["marta"],
+            },
+            {
+                "event": {"key": "evt-2", "kind": "ambient", "tick": 4},
+                "targets": ["barris", "marta"],
+            },
+            {
+                "event": {"key": "evt-3", "kind": "ambient", "tick": 3},
+                "targets": [],
+            },
+        ]
+    )
+    repo = GraphRepository(driver)  # type: ignore[arg-type]
+    rows = await repo.recent_events_with_targets("kael", 6, window=10, limit=3)
+
+    assert [r["key"] for r in rows] == ["evt-1", "evt-2", "evt-3"]
+    assert rows[0]["targets"] == ["marta"] and rows[0]["target"] == "marta"
+    assert rows[1]["targets"] == ["barris", "marta"] and rows[1]["target"] == "barris"
+    assert rows[2]["targets"] == [] and rows[2]["target"] is None
+
+    query, params = driver.calls[0]
+    assert query == read_query("recent_events_targets")
+    assert params == {"agent_key": "kael", "tick": 6, "window": 10, "limit": 3}
 
 
 def test_query_text_is_static_parameterized():

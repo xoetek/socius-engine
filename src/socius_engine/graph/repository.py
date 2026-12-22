@@ -227,6 +227,32 @@ class GraphRepository:
             )
             return [dict(record["event"]) async for record in result]
 
+    async def recent_events_with_targets(
+        self, agent_key: str, tick: int, *, window: int = 20, limit: int = 15
+    ) -> list[dict[str, Any]]:
+        """Harness-only (D71): recent events plus the named listener target per event.
+
+        Uses ``recent_events_targets.cypher``; ``recent_events`` (the S1 prompt-path query)
+        is left untouched.
+        """
+        async with self._session() as session:
+            result = await session.run(
+                read_query("recent_events_targets"),
+                agent_key=agent_key,
+                tick=tick,
+                window=window,
+                limit=limit,
+            )
+            rows: list[dict[str, Any]] = []
+            async for record in result:
+                event = dict(record["event"])
+                raw_targets = record["targets"] or []
+                targets = sorted(str(t) for t in raw_targets if t is not None)
+                event["targets"] = targets
+                event["target"] = targets[0] if targets else None
+                rows.append(event)
+            return rows
+
     async def event_participants(self, event_key: str, *, speaker_key: str) -> list[str]:
         """Participants (listeners + witnesses) of a committed Event, speaker excluded (D46-T1)."""
         async with self._session() as session:

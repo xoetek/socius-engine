@@ -1,0 +1,22 @@
+[
+ {
+  "arm": "B_d71_s42",
+  "out": "benchmarks/results/external/d71-scale-probe/B_d71_s42",
+  "seed": 42,
+  "ticks": 40,
+  "planner": true,
+  "s2": true,
+  "system2_every": 5,
+  "database": "neo4j"
+ },
+ {
+  "arm": "B_d71_s43",
+  "out": "benchmarks/results/external/d71-scale-probe/B_d71_s43",
+  "seed": 43,
+  "ticks": 40,
+  "planner": true,
+  "s2": true,
+  "system2_every": 5,
+  "database": "neo4j"
+ }
+]

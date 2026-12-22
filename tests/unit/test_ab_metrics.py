@@ -9,7 +9,12 @@ from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from benchmarks.harness.metrics import NON_SCHEMA_REJECTION_CODES, metrics_from_reports
+from benchmarks.harness.metrics import (
+    ID_LEAKAGE_RE,
+    ID_LEAKAGE_RULE,
+    NON_SCHEMA_REJECTION_CODES,
+    metrics_from_reports,
+)
 
 from socius_engine.domain import (
     AgentTurnReport,
@@ -762,6 +767,7 @@ def test_degeneracy_block_is_zeroed_without_speak_to_commands():
         "distinct_utterances": 0,
         "verbatim_duplicates": 0,
         "distinct_opener_ratio": 0.0,
+        "distinct_first_content_token_ratio": 0.0,
         "six_gram_reuse": {
             "positions": 0,
             "reused_positions": 0,
@@ -779,6 +785,18 @@ def test_degeneracy_block_is_zeroed_without_speak_to_commands():
                 "matched": {},
             },
             "engine_keys": {**zero_ratio, "matches": 0, "matched": {}},
+        },
+        "id_leakage": {
+            "pattern": ID_LEAKAGE_RE.pattern,
+            "definition": ID_LEAKAGE_RULE,
+            "scanned": 0,
+            "with_id_leakage": 0,
+            "leakage_ratio": 0.0,
+            "wilson_95": [0.0, 0.0],
+            "matches": 0,
+            "by_category": {},
+            "matched": {},
+            "examples": [],
         },
         "mattr_50": 0.0,
         "intervals": {
