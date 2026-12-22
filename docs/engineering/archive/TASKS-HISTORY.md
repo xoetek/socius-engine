@@ -8082,3 +8082,292 @@ pauses after cleanup-D49**; D70 (provider-run efficiency), D50–D52, the integr
 explicit pass.
 
 ---
+
+---
+
+# D70 (active) — Provider-run efficiency harness (V1/V4/V5/V6 + V3 procedure + riders R-a/R-b)
+
+**Owner decision (2026-12-21):** the provider-run efficiency track (external review, architect +
+surveyor triaged, `BACKLOG.md` § "Provider-run efficiency track") is promoted as its own gate —
+**D70** — immediately after cleanup-D49 and **before D50**, so the prompt-diff classifier, the
+bounded matrix workers and the evidence rules speed up D50 and every prompt-affecting gate after
+it. **Decisions (architect):**
+
+- **V1 — standalone prompt-diff classifier + manifest + eligibility helper.** A deterministic tool
+  under `tools/` (no network, no repo mutation) that fingerprints the prompt-affecting surface into
+  a manifest: `system_prompt_sha256` (S1 `SYSTEM_PROMPT`, `turn.py:181-194`),
+  capability-conditional `_structured_hint` (`turn.py:740-783`), the action JSON schema
+  (`AgentDecision.model_json_schema(mode="validation")`), the S2 `S2_SYSTEM_PROMPT` +
+  `_contract_hint` (`synthesizer.py:44,239`) and its proposal schema, the repair texts
+  (`turn.py:443-454,1049-1059`), the fixture hash (`world/demo_v1.json`), the context/decision
+  budgets (`max_context_tokens=1200`, `max_decision_tokens=1600`) and `tick`/mode (`--s2`).
+  Deterministic mock-run contexts (scripted model, no provider) produce the manifest. An
+  **eligibility helper** turns two manifests into the recorded verdict: a pair is mandatory iff a
+  manifest hash moved, or the feature has no prior recorded activation, or it is a measurement
+  gate, or digest/dispatch semantics changed (otherwise mock re-stamp with the manifest pair as
+  justification).
+- **V4 — bounded matrix workers in `benchmarks/harness/ab_external.py`.** `--workers` 2–4 (default
+  serial), each arm on its own `NEO4J_DATABASE` (the harness has no `--database` flag today;
+  derive a per-arm database name), 429/5xx backoff, deterministic sorted assembly of the
+  `--assemble` output regardless of completion order, failed/incomplete arms recorded with a
+  reason (never silently dropped); the serial path output is unchanged.
+- **V5 — budgets and stop-rule fields in the summaries.** `summary.json` gains machine-readable
+  fields: call/attempt counts, token usage **where the provider reports it** (no fabricated
+  estimates), wall-clock, an `incomplete` flag with reason, and the **degraded rate + per-reason
+  breakdown** (`degraded/turns`, `degraded_reasons`, `conflict_retry` when R-a is present). Report
+  only — the harness does not fail an individual run on a rate; the budgets themselves are declared
+  by the D50/D56 contracts. Existing summary keys keep their names and meaning.
+- **V6 — eligibility rule text + V3 procedure in `WORKFLOW.md`.** Add the eligibility rule (above)
+  and the gate evidence-format entry (manifest pair + activation counts; a zero activation count is
+  a negative result); **V3** — the architect pre-runs the base arm from the branch-base commit on
+  the host during implementer work and records base commit + manifest in the gate evidence, falling
+  back to a serial pair with the reason recorded if the base drifts.
+- **R-a — in-turn regenerate on `REGENERATE`-class commit `Conflict` (owner decision 2026-12-21,
+  degradation).** Today a `TurnRejected` from `commit_turn` returns immediately
+  (`turn.py:1114-1124`), even though `E_STALE_SNAPSHOT` carries `ConflictPolicy.REGENERATE`. On a
+  `REGENERATE`-class refusal: re-prepare the turn from a **fresh snapshot** (re-read context /
+  routes / versions), append the refusal detail as the repair note, and allow **one** retry within
+  the same turn; no commit happened, so the turn key/idempotency must stay safe (pinned by test).
+  Count `conflict_retry` separately (digest-excluded, like `system2_*`/`arrival_errors`); keep
+  `TickReport.deterministic_digest()` unchanged for a no-conflict tick. **`E_TASK_REQUIREMENT_UNMET`
+  is `REJECT` policy and is NOT retried** — its prevention is D51/D52.
+- **R-b — rejection detail.** The rejection record names the guard that fired (global `G3`
+  graph-version equality vs per-node CAS), the node key and `expected`/`actual` — `Conflict`
+  already carries them (`domain/errors.py:113-141`) and `turn.py:1116` throws them away. Diagnostic
+  only, digest-neutral.
+- **No prompt/schema change.** R-a/R-b are orchestrator behaviour, not prompt/schema text: the V1
+  manifest must show **no prompt/schema hash moved**. Because the gate is behaviour-affecting,
+  recorded-pair evidence applies: **one provider pair** (base = branch base `161de51`, treatment =
+  the implementation commit, 80 ticks, seed 42, `deepseek-flash`, `--s2 --capture-rejections`,
+  `dirty=false`, `reset_verified=true`) reporting `E_STALE_SNAPSHOT`/degraded before→after; mock
+  summaries re-stamped only if the manifest/scripted behaviour actually changed.
+
+## Where this gate starts (read from the tree 2026-12-21, `main` @ `161de51`)
+
+- `tools/` has `audit_repo.py`, `pages_to_docx.py`, `watch_trace.py` — the V1 classifier is a new
+  standalone tool there; harness tests live at the repo root (`tests/test_ab_external.py`,
+  `tests/test_ab_metrics.py`, `tests/test_d37_bench.py`).
+- `ab_external.py` flags: `--arm --ticks(80) --seed(42) --s2 --capture-rejections --context-tokens
+  --pause --out --force --assemble --restamp`; **no `--database`**, no `--workers`; the summary has
+  no hardware / harness version / fixture hash / config / token fields; `dirty` excludes
+  `benchmarks/**`; `model_resolved.id` is the alias and `.name` is the resolved model.
+- `prompt_hash` is the per-turn context-text SHA-256 (`context_builder.py:76-86`) and is **inside
+  `deterministic_digest()`** — do not add manifest or activation fields to
+  `AgentTurnReport`/`TickReport`; a `conflict_retry` counter must be digest-excluded like
+  `system2_*`/`arrival_errors`.
+- `Conflict` carries `policy`, `expected`, `actual`, `holder` (`domain/errors.py:113-141`);
+  `gatekeeper.commit_turn` maps `Conflict` → `TurnRejected` (`gatekeeper.py:396-413`);
+  `E_STALE_SNAPSHOT` is `REGENERATE` (the `Conflict` default); `E_TASK_REQUIREMENT_UNMET` is raised
+  with `ConflictPolicy.REJECT` (`writer.py`, D48-E5).
+- `make audit` checks stamps only on `benchmarks/results/summary.csv` + `ablations/summary.csv`
+  (`tools/audit_repo.py:352,388`) — it does not verify `external/**` stamps; `.gitignore:42-44`
+  ignores raw traces under `benchmarks/results/external/*/*`.
+
+## D70-T1. V1 classifier, manifest and eligibility helper
+
+Standalone tool + manifest schema; deterministic mock-run manifest; eligibility helper; tests: a
+prompt-string change moves the verdict, a schema-only change moves the verdict, a neutral refactor
+does not; the manifest covers every field listed in V1; no network, no repo mutation.
+
+## D70-T2. V4 bounded matrix workers
+
+`ab_external.py` `--workers 2..4`, per-arm unique `NEO4J_DATABASE`, 429/5xx backoff, deterministic
+sorted assembly, failed/incomplete arms recorded with reason; tests: parallel mock run == serial
+assembly; backoff; incomplete arm recorded; serial path unchanged.
+
+## D70-T3. V5 summary fields
+
+`summary.json` gains call/attempt counts, token usage where available, wall-clock, `incomplete` +
+reason, `degraded/turns`, `degraded_reasons`, `conflict_retry` (R-a); existing keys keep their
+meaning; tests updated in `tests/test_ab_external.py` / `tests/test_ab_metrics.py`.
+
+## D70-T4. V6 + V3 in `WORKFLOW.md`
+
+Eligibility rule text + evidence-format entry (manifest pair, activation counts, zero = negative);
+V3 pre-run procedure; docs cross-links.
+
+## D70-T5. R-a + R-b (orchestrator)
+
+Fresh-snapshot regenerate on `REGENERATE`-class `Conflict`, one capped retry, `conflict_retry`
+counter (digest-excluded), rejection detail (guard/node/expected/actual, digest-neutral);
+`E_TASK_REQUIREMENT_UNMET` never retried. Unit tests (retry succeeds, counter, no double write,
+REJECT not retried, digest unchanged) + integration on real Neo4j (two-agent contention retried to
+commit; retry exhausted degrades once).
+
+## D70-T6. Evidence and regression
+
+Provider pair (base `161de51` vs implementation commit, 80 ticks, seed 42, `deepseek-flash`, `--s2
+--capture-rejections`, `dirty=false`, `reset_verified=true`) with the degraded before→after and the
+single-seed caveat; V1 manifest pair proving no prompt/schema change; mock re-stamp at the
+implementation commit only if the manifest/scripted behaviour changed; unit/contract/e2e +
+integration/concurrency on real Neo4j; lint/format/`mypy --strict`; `make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** V1 classifier + manifest schema +
+deterministic mock-run contexts (field list, test names); **A2** eligibility helper (manifest diff →
+verdict; tests: prompt change, schema-only change, neutral refactor); **A3** V4 matrix workers
+(workers, per-arm DB, backoff, deterministic sorted assembly, failed/incomplete recorded); **A4** V5
+summary fields (calls/tokens where available/wall-clock/incomplete + degraded rate + per-reason +
+`conflict_retry`; existing keys unchanged); **A5** R-a regenerate (fresh snapshot, one retry cap,
+`conflict_retry` counted, no double write, digest unchanged, `E_TASK_REQUIREMENT_UNMET` not retried
+— unit + integration evidence); **A6** R-b rejection detail (guard/node/expected/actual recorded,
+digest-neutral); **A7** V6/V3 docs (`WORKFLOW.md` rule + evidence format + procedure); **A8**
+evidence: prompt manifest unchanged, mock re-stamp (or why not), recorded pair with degraded
+before→after and caveat; **A9** no regression (lint/format/mypy, unit/contract/e2e,
+integration/concurrency, `make audit`); **A10** scope boundary (only `tools/`,
+`benchmarks/harness/**`, `benchmarks/results/**`, `docs/engineering/{WORKFLOW,AUDIT_ANSWERS}.md`,
+`src/socius_engine/orchestrator/{turn,gatekeeper}.py`,
+`src/socius_engine/domain/decision.py` + necessary companion edits disclosed, `tests/**`; no
+`TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no prompt/schema change; no world
+behaviour; no digest-contract change).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+**V2 arm reuse** (deferred to D56 if the scale matrix needs it); any digest-contract change; any
+prompt/schema/world-behaviour change; an `E_TASK_REQUIREMENT_UNMET` retry (D51/D52); D50 metrics or
+a degradation **threshold** (the rate is reported, not enforced — owner dropped the 10 % per-run
+idea 2026-12-21); D51/D52/D62 work; the integration roadmap (D53–D60) and the post-roadmap queue.
+
+## Definition of done
+
+A1–A10 hold; the V1 classifier + manifest + eligibility helper, V4 matrix workers, V5 summary fields
+(incl. degraded rate + per-reason + `conflict_retry`), V6/V3 in `WORKFLOW.md`, and riders R-a/R-b
+(in-turn regenerate on `REGENERATE` conflicts + rejection detail, digest-neutral, `REJECT` never
+retried) are implemented and test-pinned; the prompt manifest shows no prompt/schema change; the
+recorded pair and (if applicable) mock re-stamp are committed; `make audit` 0 fail; the auditor's
+PASS is the only thing that closes D70.
+
+---
+
+## D70 acceptance and merge record (architect, Round 99)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 99 (`Gate: D70`), audited commit
+`fefbb823230d32d534a7fe3dbc80822fd1275f5b`, branch tip
+`d1dca16d808363cb0a5dc7aa7631833d5ed77a8c` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**What shipped.** Provider-run efficiency harness (decisions V1/V4/V5/V6/V3 + riders R-a/R-b):
+- **V1** `tools/prompt_manifest.py` — manifest of the prompt-affecting surface (S1 prompt +
+  capability-conditional hint, action schema, S2 prompt + contract hint + proposal schema, repair
+  texts, fixture SHA-256, budgets 1200/1600, ticks/mode) + deterministic mock-run contexts +
+  eligibility helper; committed manifest pair `base.json == new.json` (content SHA `d0be97ac…`) —
+  no prompt/schema hash moved; eligibility `pair_required: true` (`no_prior_activation`).
+- **V4** `ab_external.py` `--workers 1..4`, `--matrix` per-arm `NEO4J_DATABASE` derivation, bounded
+  semaphore, 429/5xx transient detection + capped deterministic backoff, failed-attempt
+  partial-trace cleanup before retry (`_retry_transient(before_retry=…)`), pre-existing-output
+  guard preserved, deterministic arm-sorted assembly, failed/incomplete arms recorded.
+- **V5** `summary.json` + `metrics_from_reports`: `usage` (calls/attempts/provider-reported
+  tokens/wall), `incomplete`/`incomplete_reason`, `degraded`, `turns`, `degraded_rate`,
+  `degraded_reasons`, `conflict_retry`, `database`; existing serial keys unchanged.
+- **V6/V3** `WORKFLOW.md:714-768` — eligibility rule, gate evidence-format entry (manifest pair,
+  activation count, zero = negative), V3 base pre-run procedure with serial-fallback reason.
+- **R-a/R-b** `turn.py` one fresh-snapshot regenerate on `REGENERATE`-class `Conflict` (restores
+  speech reference, caps at one, `conflict_retry` digest-excluded, `REJECT` never retried);
+  `Conflict`/`TurnRejected` carry `guard`/`node`/`expected`/`actual`/`holder`,
+  `G6_read_node_version.cypher`, `_conflict_detail` recorded.
+- **Evidence** — mock re-stamp at `4e9d3e9` (30/30 + 40/40 rows, 0 non-commit/wall/dirty diffs vs
+  main, `dirty=False`); recorded `--s2` pair base `161de51` vs treatment `4e9d3e9`, both 80/80,
+  seed 42, `DeepSeek-V4.1-Flash`, `dirty=false`, `reset_verified=true`, transport failures 0:
+  degraded 33/77 (0.4286) → **14/64 (0.2188)**, `E_STALE_SNAPSHOT` 20 → 6, `conflict_retry` 8,
+  treatment `usage` calls 97 / attempts 109 / tokens 403 928 + 113 835 = 517 763. Single seed,
+  single provider — observability only.
+
+**Checks (auditor round, clean tree).** `make audit` 0 fail / 1 documented DOCX-mtime WARN;
+ruff/format clean (221 formatted); `mypy --strict` clean (50 files); unit/contract/e2e
+**1055 passed**; targeted D70 tests 62 passed; real-Neo4j integration **152 passed** + concurrency
+**6 passed**; manifest re-run byte-identical for both base and new; `--workers 5` parser error rc=2.
+
+**Incidents recorded (no waiver).** First implementer run hit the 30-min per-role timeout (exit
+143) after committing `e1998c2` and launching the treatment arm with the evidence file still
+modified; the orphaned arm finished `dirty=true` with 149 `ConnectError` transport failures.
+Auditor Round 98 → **FAIL** (B1 uncommitted evidence/stale stamp, B2 invalid pair, B3 real V4
+mid-run retry defect on the existing-`trace.jsonl` guard, B4 missing V3 fallback record); the
+auditor's post-run write-scope check then false-positived on the implementer's pre-existing
+uncommitted files and stopped the loop at `scope_violation` (architect resumed with `timeout=5400`;
+both sandbox PyPI requests denied per minimal-host policy). Remediation commits `4e9d3e9` (B3 fix)
+and `fefbb82` (clean pair + evidence) → Round 99 PASS. **V3 deviation on me:** the architect did
+not pre-run the base arm (one shared Neo4j Community DB; the implementer ran the base serially
+from `/private/tmp/d70-base` at `161de51`); the serial-fallback reason is recorded in
+`AUDIT_ANSWERS.md` header/A7/A8 — the architect base pre-run applies from D50's contract.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxxygx86-a101`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D70 Round 99 PASS.
+`merge-gate.sh --require-human-approval feature/d70-provider-run-efficiency` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`450f9203cd9829516ef74dd6864457567bd77b90` (`--no-ff` of `feature/d70-provider-run-efficiency` into
+`main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d70-provider-run-efficiency^{tree}
+64cea898fbd462016e85e192fbfbde7dc4dd7b4e  (merge tree == branch tree)
+64cea898fbd462016e85e192fbfbde7dc4dd7b4e
+$ git diff --name-only fefbb82..450f920
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+38
+$ git ls-files benchmarks/results/external | grep d70
+benchmarks/results/external/ab-armB-d70-base/summary.json
+benchmarks/results/external/ab-armB-d70/summary.json
+benchmarks/results/external/ab-d70-manifests/base.json
+benchmarks/results/external/ab-d70-manifests/eligibility.json
+benchmarks/results/external/ab-d70-manifests/new.json
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `d0dcf98..450f920`.
+
+**Post-merge.** `.worktrees/d70-provider-run-efficiency` removed; branch
+`feature/d70-provider-run-efficiency` deleted; `.worktrees/chore-d70` (branch `chore/d70`)
+created; **cleanup-D70 opened**.
+
+---
+
+
+## cleanup-D70 acceptance and merge record (architect, cleanup Round 100)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 100 (`Gate: cleanup-D70`), audited commit
+`2e7966e96fc0321e74a7d99b71a2f49da90a53d1`, branch tip
+`bb2a52ca66882824f5b1c42cc18320568e3dca38` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — cleanup-D70 (no re-stamp)`,
+`Blockers: none`, `Required remediation: none`.
+
+**Cleanup scope.** Docs-only, benchmark-neutral: `TECH_DEBT.md` (**TD-009 marked done** — resolved by
+the merged D70 B3 fix; +**TD-064** `DEFAULT_CONTEXT_BUDGET = 1200` duplication in
+`tools/prompt_manifest.py:60`; +**TD-065** `_UsageMeter` pass-through wrappers
+`benchmarks/harness/ab_external.py:249-269`; line-ref refreshes for TD-003/004/007 and
+TD-011/035/040/047/052/061/062) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`,
+`Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md`
+change; no cleanup deletion or refactor.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxxyme88-f81d` (`--gate cleanup-D70`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d70@bb2a52ca66882824f5b1c42cc18320568e3dca38`;
+`merge-gate.sh --require-human-approval chore/d70` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `37641322699983e2dc0710d4076210b91f41c644`
+(`--no-ff` of `chore/d70` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d70^{tree}
+93539bbfc6ddf0896c5bf896e72193168fe57e5f  (merge tree == branch tree)
+93539bbfc6ddf0896c5bf896e72193168fe57e5f
+$ git diff --name-only 2e7966e..3764132
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `e4ba654..3764132`.
+
+**Post-merge.** `.worktrees/chore-d70` removed; branch `chore/d70` deleted; D70 and cleanup-D70
+archived (housekeeping, this commit); **D50 opened**.
+
+---

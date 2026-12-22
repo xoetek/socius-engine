@@ -91,7 +91,7 @@ re-enter the event queue (D36-a), so talk is one-way; the world does not move on
 | 4 | **D47 — Narrator-authored plans** (PROMOTED, active — see `TASKS.md`; + CI cost-hygiene rider) | **D2**, **D12**; riders **D11**, **D15** | S2 `TASK_CREATION`/`DayPlanProposal` validated (assignee, verbs, caps) with the D44 template as fallback; commit at the tick barrier; the log-based claim stated first (D11) | sampled authorship of goals, bounded |
 | 5 | **D48 — Typed world effects** | **D3**, **D18 option 3**, **D4 slice** | bounded validated effects (e.g. deliver/produce/open/use) with pre/postconditions, co-location, consequence events; `gold` mutable through a validated transfer | tasks become **completable** ("deliver the herbs" finally possible) |
 | 6 | **D49 — Movement realism** | **D5** | adjacency, travel time, arrival tick; `MOVE_TO` takes ticks; co-location/activation follow | agents *move through* the world |
-| 7 | **D50 — Living-simulation evaluation and dialogue quality** | **D13**, **D22**, **D21-a**; rider **D17** | metric suite (task completion, non-`WAIT` turns, moves, speeches, consequence chains, social-thread survival) across four arms (no plans / deterministic plans / narrator plans / + effects); dialogue brevity+variety clause; repeat-gate recalibration; recorded provider pair(s); **degraded-rate ceiling + multi-seed protocol (seeds 3–5, per-reason breakdown, transport tracked separately and excluded, deterministic/scripted = 0) — owner decision 2026-12-21** | the claim becomes a number |
+| 7 | **D50 — Living-simulation evaluation and dialogue quality** (PROMOTED, active — see `TASKS.md`) | **D13**, **D22**, **D21-a**; rider **D17** | metric suite (task completion, non-`WAIT` turns, moves, speeches, consequence chains, social-thread survival) across four arms (no plans / deterministic plans / narrator plans / + effects); dialogue brevity+variety clause; repeat-gate recalibration; recorded provider pair(s); **degraded-rate ceiling + multi-seed protocol (seeds 3–5, per-reason breakdown, transport tracked separately and excluded, deterministic/scripted = 0) — owner decision 2026-12-21** | the claim becomes a number |
 | 8 | **D51 — Improvised acts + declarative task conditions** (owner direction 2026-12-20; not authorized) | new; builds on **D35** witnesses, **D46** stimulus, **T12** settlement guard | `IMPROVISE` action (`what` ≤ 200 chars) → an `EventKind.ACTION` event via `T17_improv_event.cypher` (actor `PARTICIPATED_IN`, `OCCURRED_AT`, co-located witnesses via the D35-T2 logic; **no Fact, no Item, no relation, no task, no belief**; cypher/vocab-scanned; counted; stimulus-loop compatible); a task `condition` (tiny closed DSL: `at(agent, loc)`, `item_at(item, loc)`, `item_owned(item, agent)`, `debt_amount(fact, 0)`, …) compiled to a read-only `T12`-style completion guard so "deliver the herbs" needs no new verb; the prompt contract hint opens the "do something no action covers" door; **unmet-condition visibility (owner decision 2026-12-21)**: render the unmet task condition (`E_TASK_REQUIREMENT_UNMET` — `deliver_item` + target location, then the DSL) in context and decide whether it stays commit-time/degraded or becomes a repairable semantic rejection (D48 merge-record open question) | agents can do things the schema never enumerated (**"dance in the middle of a fight"**) and tasks become data-driven goals |
 | 9 | **D52 — Affordances + intent resolution** (owner direction 2026-12-20; not authorized) | new; needs D48 effects + D51 | per-slice affordance rendering from world data (an `Item` kind offers `TAKE`/`GIVE`, a co-located agent offers `SPEAK_TO`/`GIVE`, a task with a satisfied `condition` offers `COMPLETE_TASK`); a free-verb `intent` (`{verb, object, quantity, target}`) resolved by a deterministic, per-world synonym table onto the small typed-effect set; unmapped/unavailable → typed `E_INTENT_UNSUPPORTED`, **no write**; replay records raw intent + resolved action, never re-infers; **affordances gate closure (owner decision 2026-12-21)**: offer `COMPLETE_TASK` only when its condition is satisfied | natural language in, closed writes out — "sprzedaj nóż"/"zapłać 3 grzywny" work without a verb per idea |
 
@@ -943,7 +943,7 @@ an unrestricted truth writer.
 
 ## D13 — 80-tick plan evaluation (A/B/C/D)
 
-**Autonomy roadmap (2026-12-20): selected → gate D50 — not yet promoted.**
+**Promoted → gate D50 (active, `TASKS.md`), 2026-12-22 — 2×2 arms (planner × S2), 3 seeds, evaluation block.**
 
 **Idea:** compare no plans vs deterministic plans vs narrator plans vs narrator plans + world
 effects, using 80-tick runs and metrics for task completion, action diversity, consequence chains and
@@ -1063,6 +1063,8 @@ separate gate with its own before/after.
 ---
 
 ## D17 — A/B statistical strength (seeds, repetitions, second provider)
+
+**D50 rider (active, `TASKS.md`, 2026-12-22): 3 seeds per arm on one provider; the second provider/model stays parked here (and in D56).**
 
 **Post-roadmap provider check — EXECUTED 2026-12-20** (owner decision: one quick provider run after the
 prompt-affecting roadmap gates; not a gate claim). Command:
@@ -1262,7 +1264,7 @@ deterministic engine rule rather than a model request.
 
 ## D21-a — Repeat-gate recalibration (policy, not code)
 
-**Autonomy roadmap (2026-12-20): selected → gate D50 — not yet promoted.**
+**Promoted → gate D50 (active, `TASKS.md`), 2026-12-22 — window 18, threshold 0.65, three pinned cases.**
 
 **Parked 2026-10-25, from D20's own measurement.** D20-T4 wired the existing `_repeated_dialogue`
 policy and counted `repetitions_blocked`. It is wired, tested and mutated, and it **never fires**:
@@ -1292,7 +1294,7 @@ blocked line may cost a repair attempt at all.
 
 ## D22 — Dialogue brevity and variety (prompt-side)
 
-**Autonomy roadmap (2026-12-20): selected → gate D50 — not yet promoted.**
+**Promoted → gate D50 (active, `TASKS.md`), 2026-12-22 — one-sentence + no-restatement clause, falsifiable prediction recorded in gate evidence.**
 
 **Parked 2026-10-25.** Measured in the D20 arms: nothing in `SYSTEM_PROMPT` (`turn.py:101-110`) or
 `_structured_hint` bounds an utterance, `dialogue` allows 1 200 chars and `rationale` 600
