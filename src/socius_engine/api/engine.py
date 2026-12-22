@@ -345,6 +345,9 @@ class SociusEngine:
         self._pending_outcomes_suppressed = 0
         # D59: queued human participant inputs (target_tick, PlayerTurn); never applied mid-tick.
         self._pending_player: list[tuple[int, PlayerTurn]] = []
+        # D59-R2: synchronous admission reservations held across the validator await
+        # (target_tick, kind, agent_id, decision_id); released in a finally after validation.
+        self._player_reservations: list[tuple[int, str, str, UUID]] = []
         self._tick_in_flight = False
         self._in_flight_tick: int | None = None
         self._max_pending_external_events = max_pending_external_events
@@ -528,6 +531,9 @@ class SociusEngine:
         if any(
             tick == target_tick and turn.kind == "dialogue" and turn.decision_id == decision_uuid
             for tick, turn in self._pending_player
+        ) or any(
+            res_tick == target_tick and res_kind == "dialogue" and res_decision == decision_uuid
+            for res_tick, res_kind, _res_agent, res_decision in self._player_reservations
         ):
             return PlayerReceipt(
                 kind="dialogue",
@@ -539,7 +545,10 @@ class SociusEngine:
                 decision_id=decision_uuid,
                 context_id=context_uuid,
             )
-        if len(self._pending_player) >= self._max_pending_external_events:
+        if (
+            len(self._pending_player) + len(self._player_reservations)
+            >= self._max_pending_external_events
+        ):
             return PlayerReceipt(
                 kind="dialogue",
                 player_id=player_id,
@@ -563,48 +572,53 @@ class SociusEngine:
                 decision_id=decision_uuid,
                 context_id=context_uuid,
             )
-        validation = await validator(
-            agent_id=agent_id,
-            tick_id=target_tick,
-            player_id=player_id,
-            target_agent_id=target_text,
-            message=message,
-            decision_id=decision_uuid,
-            context_id=context_uuid,
-            private=private,
-        )
-        if validation.decision is None or validation.ctx is None:
+        reservation = (target_tick, "dialogue", agent_id, decision_uuid)
+        self._player_reservations.append(reservation)
+        try:
+            validation = await validator(
+                agent_id=agent_id,
+                tick_id=target_tick,
+                player_id=player_id,
+                target_agent_id=target_text,
+                message=message,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+                private=private,
+            )
+            if validation.decision is None or validation.ctx is None:
+                return PlayerReceipt(
+                    kind="dialogue",
+                    player_id=player_id,
+                    agent_id=agent_id,
+                    status="rejected",
+                    reason=validation.code or "E_SCHEMA_TYPE",
+                    detail=(validation.detail or "")[:400] or None,
+                    target_tick=target_tick,
+                    decision_id=decision_uuid,
+                    context_id=context_uuid,
+                )
+            turn = PlayerTurn(
+                kind="dialogue",
+                player_id=player_id,
+                agent_id=agent_id,
+                action=validation.decision.action,
+                private=private,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+            self._pending_player.append((target_tick, turn))
             return PlayerReceipt(
                 kind="dialogue",
                 player_id=player_id,
                 agent_id=agent_id,
-                status="rejected",
-                reason=validation.code or "E_SCHEMA_TYPE",
-                detail=(validation.detail or "")[:400] or None,
+                status=queue_status,
+                queued=True,
                 target_tick=target_tick,
                 decision_id=decision_uuid,
                 context_id=context_uuid,
             )
-        turn = PlayerTurn(
-            kind="dialogue",
-            player_id=player_id,
-            agent_id=agent_id,
-            action=validation.decision.action,
-            private=private,
-            decision_id=decision_uuid,
-            context_id=context_uuid,
-        )
-        self._pending_player.append((target_tick, turn))
-        return PlayerReceipt(
-            kind="dialogue",
-            player_id=player_id,
-            agent_id=agent_id,
-            status=queue_status,
-            queued=True,
-            target_tick=target_tick,
-            decision_id=decision_uuid,
-            context_id=context_uuid,
-        )
+        finally:
+            self._player_reservations.remove(reservation)
 
     async def submit_player_action(
         self,
@@ -716,6 +730,9 @@ class SociusEngine:
         if any(
             tick == target_tick and turn.kind == "action" and turn.agent_id == bound_agent
             for tick, turn in self._pending_player
+        ) or any(
+            res_tick == target_tick and res_kind == "action" and res_agent == bound_agent
+            for res_tick, res_kind, res_agent, _res_decision in self._player_reservations
         ):
             return PlayerReceipt(
                 kind="action",
@@ -728,7 +745,10 @@ class SociusEngine:
                 decision_id=decision_uuid,
                 context_id=context_uuid,
             )
-        if len(self._pending_player) >= self._max_pending_external_events:
+        if (
+            len(self._pending_player) + len(self._player_reservations)
+            >= self._max_pending_external_events
+        ):
             return PlayerReceipt(
                 kind="action",
                 player_id=player_id,
@@ -752,46 +772,51 @@ class SociusEngine:
                 decision_id=decision_uuid,
                 context_id=context_uuid,
             )
-        validation = await validator(
-            agent_id=bound_agent,
-            tick_id=target_tick,
-            action=parsed_action,
-            decision_id=decision_uuid,
-            context_id=context_uuid,
-            private=private,
-        )
-        if validation.decision is None or validation.ctx is None:
+        reservation = (target_tick, "action", bound_agent, decision_uuid)
+        self._player_reservations.append(reservation)
+        try:
+            validation = await validator(
+                agent_id=bound_agent,
+                tick_id=target_tick,
+                action=parsed_action,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+                private=private,
+            )
+            if validation.decision is None or validation.ctx is None:
+                return PlayerReceipt(
+                    kind="action",
+                    player_id=player_id,
+                    agent_id=bound_agent,
+                    status="rejected",
+                    reason=validation.code or "E_SCHEMA_TYPE",
+                    detail=(validation.detail or "")[:400] or None,
+                    target_tick=target_tick,
+                    decision_id=decision_uuid,
+                    context_id=context_uuid,
+                )
+            turn = PlayerTurn(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                action=parsed_action,
+                private=private,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+            self._pending_player.append((target_tick, turn))
             return PlayerReceipt(
                 kind="action",
                 player_id=player_id,
                 agent_id=bound_agent,
-                status="rejected",
-                reason=validation.code or "E_SCHEMA_TYPE",
-                detail=(validation.detail or "")[:400] or None,
+                status=queue_status,
+                queued=True,
                 target_tick=target_tick,
                 decision_id=decision_uuid,
                 context_id=context_uuid,
             )
-        turn = PlayerTurn(
-            kind="action",
-            player_id=player_id,
-            agent_id=bound_agent,
-            action=parsed_action,
-            private=private,
-            decision_id=decision_uuid,
-            context_id=context_uuid,
-        )
-        self._pending_player.append((target_tick, turn))
-        return PlayerReceipt(
-            kind="action",
-            player_id=player_id,
-            agent_id=bound_agent,
-            status=queue_status,
-            queued=True,
-            target_tick=target_tick,
-            decision_id=decision_uuid,
-            context_id=context_uuid,
-        )
+        finally:
+            self._player_reservations.remove(reservation)
 
     @property
     def reports(self) -> tuple[TickReport, ...]:
@@ -1266,6 +1291,7 @@ class SociusEngine:
         self._pending_outcomes = []
         self._pending_outcomes_suppressed = 0
         self._pending_player = []
+        self._player_reservations = []
         # D58-D5/D6: restore the saved binding registry and rebuild the idempotency ledger from
         # the whole saved bundle; accepted keys from the pre-rewind ledger (including pending
         # submissions) stay duplicates after a rewind.

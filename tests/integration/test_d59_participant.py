@@ -658,6 +658,252 @@ def test_possession_actions_replace_s1_turn_with_several_action_types(
     asyncio.run(_run())
 
 
+def test_concurrent_player_admission_is_atomic_and_never_drops_turns(
+    neo4j_container: Any, tmp_path: Path
+) -> None:
+    uri = neo4j_container.get_connection_url()
+    settings = _settings(uri, tmp_path)
+
+    async def _run() -> None:
+        await _reseed(uri)
+        try:
+            # Overflow cap=1: two distinct concurrent submissions cannot both be admitted.
+            overflow = await create_engine(
+                settings=settings,
+                adapter="null",
+                inference=_RecordingInference(),
+                scenario="demo",
+                seed=42,
+                trace_path=tmp_path / "overflow.jsonl",
+                mock=True,
+                batch_size=1,
+                interactive=True,
+                max_pending_external_events=1,
+            )
+            try:
+                overflow.bind_client("bob", "kael")
+                overflow.bind_client("ann", "barris")
+                first, second = await asyncio.gather(
+                    overflow.submit_player_action(
+                        "bob", {"type": "WAIT", "duration_ticks": 1, "rationale": "czekam"}
+                    ),
+                    overflow.submit_player_action(
+                        "ann", {"type": "WAIT", "duration_ticks": 1, "rationale": "czekam"}
+                    ),
+                )
+                assert sorted([first.status, second.status]) == ["accepted", "deferred"]
+                deferred = next(
+                    receipt for receipt in (first, second) if receipt.status == "deferred"
+                )
+                assert deferred.reason == "queue_full"
+            finally:
+                await overflow.close()
+
+            inference = _RecordingInference()
+            engine = await create_engine(
+                settings=settings,
+                adapter="null",
+                inference=inference,
+                scenario="demo",
+                seed=42,
+                trace_path=tmp_path / "concurrent.jsonl",
+                mock=True,
+                batch_size=1,
+                interactive=True,
+            )
+            try:
+                engine.bind_client("bob", "kael")
+                wait_action = {"type": "WAIT", "duration_ticks": 1, "rationale": "czekam"}
+                speak_action = {
+                    "type": "SPEAK_TO",
+                    "target_agent_id": "a:barris",
+                    "dialogue": "Równoległa mowa Kaela.",
+                    "rationale": "mówię",
+                }
+                wait_receipt, speak_receipt = await asyncio.gather(
+                    engine.submit_player_action("bob", wait_action),
+                    engine.submit_player_action("bob", speak_action),
+                )
+                assert sorted([wait_receipt.status, speak_receipt.status]) == [
+                    "accepted",
+                    "rejected",
+                ]
+                rejected = wait_receipt if wait_receipt.status == "rejected" else speak_receipt
+                accepted = speak_receipt if rejected is wait_receipt else wait_receipt
+                assert rejected.reason == "pending_conflict"
+                assert accepted.status in {"accepted", "queued"}
+                report0 = await engine.step()
+                assert report0.tick_id == 0
+                assert len(report0.player_outcomes) == 1
+                outcome0 = report0.player_outcomes[0]
+                assert outcome0.kind == "action" and outcome0.status == "accepted"
+                assert outcome0.decision_id == accepted.decision_id
+                kael_commands = [c for c in report0.commands if c.agent_id == "kael"]
+                assert len(kael_commands) == 1
+                assert kael_commands[0].action.type == (
+                    "WAIT" if accepted is wait_receipt else "SPEAK_TO"
+                )
+                conn = Neo4jConnection(uri, "neo4j", "testpass")
+                async with conn:
+                    written = await _dialogue_rows(conn.driver, "Równoległa mowa Kaela.")
+                    if accepted is speak_receipt:
+                        assert len(written) == 1
+                    else:
+                        assert written == []
+
+                # Concurrent duplicate dialogue at tick 1: one admission and one event.
+                message = "Równoległa wiadomość do Barrisa."
+                first_talk, second_talk = await asyncio.gather(
+                    engine.submit_player_message("bob", "barris", message),
+                    engine.submit_player_message("bob", "barris", message),
+                )
+                assert sorted([first_talk.status, second_talk.status]) == [
+                    "accepted",
+                    "rejected",
+                ]
+                rejected_talk = first_talk if first_talk.status == "rejected" else second_talk
+                accepted_talk = second_talk if rejected_talk is first_talk else first_talk
+                assert rejected_talk.reason == "duplicate_pending"
+                assert accepted_talk.status in {"accepted", "queued"}
+                report1 = await engine.step()
+                assert report1.tick_id == 1
+                assert len(report1.player_outcomes) == 1
+                talk_outcome = report1.player_outcomes[0]
+                assert talk_outcome.kind == "dialogue" and talk_outcome.status == "accepted"
+                assert talk_outcome.decision_id == accepted_talk.decision_id
+                talk_commands = [
+                    c
+                    for c in report1.commands
+                    if c.agent_id == player_key_for("bob") and c.action.type == "SPEAK_TO"
+                ]
+                assert len(talk_commands) == 1
+                conn = Neo4jConnection(uri, "neo4j", "testpass")
+                async with conn:
+                    events = await _dialogue_rows(conn.driver, message)
+                    assert len(events) == 1
+            finally:
+                await engine.close()
+        finally:
+            await _cleanup(uri)
+
+    asyncio.run(_run())
+
+
+def test_possession_replay_reproduces_live_ticks(neo4j_container: Any, tmp_path: Path) -> None:
+    uri = neo4j_container.get_connection_url()
+    settings = _settings(uri, tmp_path)
+
+    async def _run() -> None:
+        await _reseed(uri)
+        try:
+            inference = _RecordingInference()
+            engine = await create_engine(
+                settings=settings,
+                adapter="null",
+                inference=inference,
+                scenario="demo",
+                seed=42,
+                trace_path=tmp_path / "possession-replay.jsonl",
+                mock=True,
+                batch_size=1,
+                interactive=True,
+            )
+            try:
+                engine.bind_client("bob", "kael")
+                submissions = (
+                    {"type": "WAIT", "duration_ticks": 1, "rationale": "czekam"},
+                    {"type": "BEGIN_TASK", "task_id": "t_seed_debt", "rationale": "zaczynam"},
+                    {"type": "MOVE_TO", "target_location_id": "l:rynek", "rationale": "idę"},
+                )
+                live_reports = []
+                for tick, action in enumerate(submissions):
+                    receipt = await engine.submit_player_action("bob", action)
+                    assert receipt.status == "accepted"
+                    report = await engine.step()
+                    assert report.tick_id == tick
+                    live_reports.append(report)
+                assert "kael" not in [agent for _tick, agent in inference.calls]
+                live_digests = [report.deterministic_digest() for report in live_reports]
+                live_commands = [
+                    [
+                        (c.agent_id, c.action.type, c.action.model_dump(mode="json"))
+                        for c in report.commands
+                    ]
+                    for report in live_reports
+                ]
+                live_outcomes = [
+                    [(o.kind, o.status, str(o.decision_id)) for o in report.player_outcomes]
+                    for report in live_reports
+                ]
+                assert [
+                    [c.action.type for c in report.commands if c.agent_id == "kael"]
+                    for report in live_reports
+                ] == [["WAIT"], ["BEGIN_TASK"], ["MOVE_TO"]]
+                assert [len(report.player_outcomes) for report in live_reports] == [1, 1, 1]
+                assert all(
+                    outcome.kind == "action" and outcome.status == "accepted"
+                    for report in live_reports
+                    for outcome in report.player_outcomes
+                )
+                conn = Neo4jConnection(uri, "neo4j", "testpass")
+                async with conn:
+                    live_task_status = await _scalar(
+                        conn.driver,
+                        "MATCH (t:Task {key: 't_seed_debt'}) RETURN t.status",
+                    )
+                    live_move = (
+                        await _rows(
+                            conn.driver,
+                            "MATCH (a:Agent {key: 'kael'}) "
+                            "RETURN a.moving_to AS moving_to, a.arrival_tick AS arrival_tick",
+                        )
+                    )[0]
+                assert live_task_status == "in_progress"
+                assert live_move["moving_to"] == "rynek"
+                assert live_move["arrival_tick"] is not None
+
+                saved = tmp_path / "possession-replay-bundle"
+                await engine.save_session(saved)
+                replayed_last = await engine.rewind(live_reports[-1].tick_id)
+                assert replayed_last.deterministic_digest() == live_digests[-1]
+                assert [report.tick_id for report in engine.reports] == [0, 1, 2]
+                assert [report.deterministic_digest() for report in engine.reports] == live_digests
+                replayed_commands = [
+                    [
+                        (c.agent_id, c.action.type, c.action.model_dump(mode="json"))
+                        for c in report.commands
+                    ]
+                    for report in engine.reports
+                ]
+                assert replayed_commands == live_commands
+                replayed_outcomes = [
+                    [(o.kind, o.status, str(o.decision_id)) for o in report.player_outcomes]
+                    for report in engine.reports
+                ]
+                assert replayed_outcomes == live_outcomes
+                conn = Neo4jConnection(uri, "neo4j", "testpass")
+                async with conn:
+                    replayed_task_status = await _scalar(
+                        conn.driver,
+                        "MATCH (t:Task {key: 't_seed_debt'}) RETURN t.status",
+                    )
+                    replayed_move = (
+                        await _rows(
+                            conn.driver,
+                            "MATCH (a:Agent {key: 'kael'}) "
+                            "RETURN a.moving_to AS moving_to, a.arrival_tick AS arrival_tick",
+                        )
+                    )[0]
+                assert replayed_task_status == live_task_status
+                assert replayed_move == live_move
+            finally:
+                await engine.close()
+        finally:
+            await _cleanup(uri)
+
+    asyncio.run(_run())
+
+
 def test_possession_validator_refusals_writes_nothing_and_matches_agent_refusal(
     neo4j_container: Any, tmp_path: Path
 ) -> None:
@@ -667,7 +913,22 @@ def test_possession_validator_refusals_writes_nothing_and_matches_agent_refusal(
     async def _run() -> None:
         await _reseed(uri)
         try:
-            inference = _RecordingInference()
+            inference = _RecordingInference(
+                {
+                    (1, "kael"): {
+                        "type": "SPEAK_TO",
+                        "target_agent_id": "a:kael",
+                        "dialogue": "sam do siebie",
+                        "rationale": "mówię",
+                    },
+                    (2, "marta"): {
+                        "type": "COMPLETE_TASK",
+                        "task_id": "t_seed_herbs",
+                        "outcome": "SUCCESS",
+                        "rationale": "kończę",
+                    },
+                }
+            )
             engine = await create_engine(
                 settings=settings,
                 adapter="null",
@@ -762,6 +1023,56 @@ def test_possession_validator_refusals_writes_nothing_and_matches_agent_refusal(
                     )
                 assert condition.reason == ErrorCode.E_TASK_REQUIREMENT_UNMET.value
                 assert co_loc.reason == ErrorCode.E_NOT_CO_LOCATED.value
+
+                # Agent parity: the same invalid actions through normal agent turns are refused
+                # with the same typed code and write nothing.
+                engine.submit_external_event(
+                    summary="obudź kaela", actor_id="kael", target_ids=("kael",)
+                )
+                tick1 = await engine.step()
+                assert tick1.tick_id == 1
+                kael_report = next(a for a in tick1.agents if a.agent_id == "kael")
+                assert kael_report.degraded is True
+                kael_code = str(kael_report.fallback_reason).split(":", 1)[0]
+                assert kael_code == ErrorCode.E_SELF_TARGET.value
+                assert self_target.reason == kael_code
+                conn = Neo4jConnection(uri, "neo4j", "testpass")
+                async with conn:
+                    assert await _dialogue_rows(conn.driver, "sam do siebie") == []
+                    task_before = (
+                        await _rows(
+                            conn.driver,
+                            "MATCH (t:Task {key: 't_seed_herbs'}) RETURN properties(t) AS props",
+                        )
+                    )[0]["props"]
+
+                engine.submit_external_event(
+                    summary="obudź martę", actor_id="marta", target_ids=("marta",)
+                )
+                tick2 = await engine.step()
+                assert tick2.tick_id == 2
+                marta_report = next(a for a in tick2.agents if a.agent_id == "marta")
+                assert marta_report.degraded is True
+                marta_code = str(marta_report.fallback_reason).split(":", 1)[0]
+                assert marta_code == ErrorCode.E_TASK_REQUIREMENT_UNMET.value
+                assert condition.reason == marta_code
+                conn = Neo4jConnection(uri, "neo4j", "testpass")
+                async with conn:
+                    task_after = (
+                        await _rows(
+                            conn.driver,
+                            "MATCH (t:Task {key: 't_seed_herbs'}) RETURN properties(t) AS props",
+                        )
+                    )[0]["props"]
+                    assert task_after == task_before
+                    assert task_after["status"] == "in_progress"
+                    assert (
+                        await _scalar(
+                            conn.driver,
+                            "MATCH (e:Event {summary: 'task SUCCESS'}) RETURN count(e)",
+                        )
+                        == 0
+                    )
             finally:
                 await engine.close()
         finally:

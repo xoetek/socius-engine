@@ -432,12 +432,33 @@ class TickEngine:
         player_inputs_tuple = tuple(player_inputs or ())
         dialogue_inputs = tuple(item for item in player_inputs_tuple if item.kind == "dialogue")
         action_by_agent: dict[str, PlayerTurn] = {}
+        duplicate_actions: list[PlayerTurn] = []
         for player_input in player_inputs_tuple:
-            if player_input.kind == "action" and player_input.agent_id not in action_by_agent:
+            if player_input.kind != "action":
+                continue
+            if player_input.agent_id in action_by_agent:
+                duplicate_actions.append(player_input)
+            else:
                 action_by_agent[player_input.agent_id] = player_input
         talk_commands, player_outcomes, talk_targets = await self._process_player_dialogues(
             tick_id, dialogue_inputs
         )
+        # D59-R2: every drained PlayerTurn yields one typed receipt; an extra action for the same
+        # agent/tick is refused (the first action still runs) instead of being silently dropped.
+        for duplicate in duplicate_actions:
+            player_outcomes.append(
+                PlayerReceipt(
+                    kind="action",
+                    player_id=duplicate.player_id,
+                    agent_id=duplicate.agent_id,
+                    status="rejected",
+                    reason="pending_conflict",
+                    detail="one player action per agent per tick",
+                    target_tick=tick_id,
+                    decision_id=duplicate.decision_id,
+                    context_id=duplicate.context_id,
+                )
+            )
 
         # ACTIVATE (deterministic, no LLM)
         signals = await self._signals(tick_id)
