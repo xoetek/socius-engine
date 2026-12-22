@@ -32,7 +32,7 @@ Environment notes:
 
 **Tests.** `tests/unit/test_d58_multi_client.py:167` (`test_driver_lock_in_process_contention_release_and_context_manager`: same-process contention, release, context manager, re-acquire), `:194` (`test_driver_lock_file_contention_and_stale_recovery`: live-PID file refusal, dead-PID recovery, malformed recent/old JSON including `{}`, other-host treated as held), `:242` (`test_driver_lock_real_second_process_contention`: real child process holds the lock, parent gets `DriverLockError`, child exits, parent acquires), `:285` (`test_socius_engine_takes_lock_and_cli_run_refuses_a_locked_session`: engine lock file exists, second engine refuses, close releases, CLI `run` refuses with exit 3 before roles and `--session-id` is exposed), `:338` (`test_session_trace_paths_are_session_scoped`: distinct scoped paths per session id, CLI legacy opt-in, invalid session id refused), `:357` (`test_create_engine_and_worker_refuse_a_locked_session_before_wiring_roles`: `create_engine` and `worker.run_worker` fail fast with `DriverLockError` before `open_role_connections`; invalid session ids refused). Integration: `tests/integration/test_d58_multi_client.py:97` (`test_inv04_seal_tick_guard_prevents_a_lagging_writer_moving_backwards`: seal 5 -> world tick 5; seal 3 and 2 -> stays 5; seal 6/6 -> 6), `:131` (`test_create_engine_session_trace_paths_do_not_collide_and_lock_refuses_second_driver`), `:343` (`test_cli_run_takes_and_releases_the_session_driver_lock`: two consecutive CLI runs on the same session both exit 0 and lock file absent after each).
 
-**Command + output.** Final unit/contract/e2e `1329 passed in 5.55s`; final integration+concurrency `188 passed in 27.84s` (both include all D58 tests above). `tests/unit/test_d37_graph_units.py` and D46 `test_ambient_commits_on_cadence...` (the existing replay no-op pin) are green.
+**Command + output.** Final unit/contract/e2e `1329 passed in 5.20s`; final integration+concurrency `188 passed in 27.84s` (both include all D58 tests above). `tests/unit/test_d37_graph_units.py` and D46 `test_ambient_commits_on_cadence...` (the existing replay no-op pin) are green.
 
 ---
 
@@ -50,7 +50,7 @@ Environment notes:
 
 **Tests.** `tests/unit/test_d58_multi_client.py:409` (`test_trace_view_cursor_bounded_reads_visibility_and_identical_readers`: bounded pages, cursor/row keys, tuple cursor, session mismatch/limit errors, concurrent readers identical, corrupt row past bound not parsed, partial line invisible then visible after newline), `:468` (`test_trace_view_world_state_snapshot_and_rewrite_reopen`: empty snapshot, values, os.replace inode reopen, `reopened` true once then false, reopen count), `:510` (`test_slow_or_absent_reader_cannot_stall_ticks_and_reads_identical_rows`: ticks complete under `asyncio.wait_for` while readers are absent, two readers catch up identically), `:546` (`test_iter_trace_reports_is_bounded_and_cli_view_streams_from_cursor`: malformed line after bound not parsed, from-tick/limit, `limit=0`, CLI `--from-tick/--limit --json`, tail `--limit --json`, `--tick`). Integration: `tests/integration/test_d58_multi_client.py:298` (`test_real_engine_view_reads_rows_tick_by_tick_and_snapshot`: real engine ticks read by cursor and snapshot), and `:188` also proves a live `TraceView` detects the real `rewind` rewrite (`reopened is True`) while continuing from the cursor. Existing `tests/unit/test_replay_view.py` stays green.
 
-**Command + output.** Final unit/contract/e2e `1329 passed in 5.55s`; final integration+concurrency `188 passed in 27.84s`; pinned `tests/integration/test_d55_interactive_profile.py` + `tests/integration/test_d53_api_parity.py` -> `6 passed in 2.65s`.
+**Command + output.** Final unit/contract/e2e `1329 passed in 5.20s`; final integration+concurrency `188 passed in 27.84s`; pinned `tests/integration/test_d55_interactive_profile.py` + `tests/integration/test_d53_api_parity.py` -> `6 passed in 2.65s`.
 
 ---
 
@@ -127,11 +127,11 @@ $ .venv/bin/ruff format --check .
 $ MYPY_CACHE_DIR=/tmp/d58-mypy .venv/bin/mypy --strict src/socius_engine
 Success: no issues found in 96 source files
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1329 passed in 5.55s
+1329 passed in 5.20s
 $ PYTHONPATH=/private/tmp/d70-shim .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider
 188 passed in 27.84s
 $ make audit
-audit: 0 fail, 1 warn, 7 info   # WARN = documented DOCX checkout-mtime artefact; main audits 0 fail, 0 warn, 9 info
+audit: 0 fail, 1 warn, 9 info   # WARN = documented DOCX checkout-mtime artefact; main audits 0 fail, 0 warn, 9 info; both bench rows: stamped 9e542c9; only docs/artefacts changed since
 $ automation/workflow/check-role-scope.sh implementer main
 check-role-scope: OK (implementer, base=main)
 ```
