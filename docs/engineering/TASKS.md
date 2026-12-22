@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. **Every gate's evidence states whether the gate's own feature actually fired in the recorded sample, as a count; a zero is recorded as a negative result, not a caveat.** "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** merged `7a22c83` (Round 119 PASS, docs-only, benchmark-neutral; TD-095..TD-102 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D57** (clock granularity for dual mode — integration roadmap #5) merged `617e030` (Round 120 PASS, audited `a24afc2`, branch tip `30d0976`); **cleanup-D57** merged `640688a` (Round 121 PASS, docs-only, benchmark-neutral; TD-103..TD-109 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D58** (multi-client frontends: fan-out, ingress, sessions — integration roadmap #6, promotes D9; D7 not promoted) merged `644654f` (Round 122 PASS, audited `d2e2147`, branch tip `9008f64`); **cleanup-D58** merged `f643903` (Round 123 PASS, docs-only, benchmark-neutral; TD-110..TD-123 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D59** (participant mode: human as first-class participant — integration roadmap #7, promotes D8) merged `d0a4224` (Round 125 PASS after Round 124 FAIL remediated, audited `f6876ca`, branch tip `ce5b83d`); **cleanup-D59** merged `751a751` (Round 126 PASS, docs-only, benchmark-neutral; TD-124..TD-134 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D60** (world geometry adapter, optional — the last integration-roadmap gate, promotes D6) merged `71ed5ed` (Round 127 PASS, audited `c2e1845`, branch tip `bcb0ac7`); **cleanup-D60** merged `db22a3f` (Round 128 PASS, docs-only, benchmark-neutral; TD-135..TD-138 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) — **the integration roadmap (D53 → D60) is complete**. **D61** (tech-debt wave + cleanup-inside-the-gate policy — post-roadmap queue item #1) merged `5f369ca` (Round 129 PASS, audited `d82f7a2`, branch tip `a0cddf3`); **cleanup-D61** merged `79b43ee` (Round 130 PASS, docs-only, benchmark-neutral — 21 TD rows flipped to done, TD-008 deferred to D69, TD-040/052/054 rejected, TD-139..TD-142 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **Owner direction 2026-12-22: a run-quality roadmap (D71 → D77) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Run-quality roadmap" and delegated to the architect — it runs next; the post-roadmap queue (D62 → D63 → D64 → D68 → D69 → D67, D66 a pointer) resumes after it.** **D71** (measurement truth + probe protocol v2 — run-quality roadmap #1) merged `ae24bef` (Round 131 PASS, audited `ffa7f1d`, branch tip `609936b`); **cleanup-D71** is the active cleanup gate; the run-quality roadmap continues **D72** → D77, then the post-roadmap queue (D62 → D63 → D64 → D68 → D69 → D67) resumes. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** merged `7a22c83` (Round 119 PASS, docs-only, benchmark-neutral; TD-095..TD-102 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D57** (clock granularity for dual mode — integration roadmap #5) merged `617e030` (Round 120 PASS, audited `a24afc2`, branch tip `30d0976`); **cleanup-D57** merged `640688a` (Round 121 PASS, docs-only, benchmark-neutral; TD-103..TD-109 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D58** (multi-client frontends: fan-out, ingress, sessions — integration roadmap #6, promotes D9; D7 not promoted) merged `644654f` (Round 122 PASS, audited `d2e2147`, branch tip `9008f64`); **cleanup-D58** merged `f643903` (Round 123 PASS, docs-only, benchmark-neutral; TD-110..TD-123 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D59** (participant mode: human as first-class participant — integration roadmap #7, promotes D8) merged `d0a4224` (Round 125 PASS after Round 124 FAIL remediated, audited `f6876ca`, branch tip `ce5b83d`); **cleanup-D59** merged `751a751` (Round 126 PASS, docs-only, benchmark-neutral; TD-124..TD-134 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D60** (world geometry adapter, optional — the last integration-roadmap gate, promotes D6) merged `71ed5ed` (Round 127 PASS, audited `c2e1845`, branch tip `bcb0ac7`); **cleanup-D60** merged `db22a3f` (Round 128 PASS, docs-only, benchmark-neutral; TD-135..TD-138 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) — **the integration roadmap (D53 → D60) is complete**. **D61** (tech-debt wave + cleanup-inside-the-gate policy — post-roadmap queue item #1) merged `5f369ca` (Round 129 PASS, audited `d82f7a2`, branch tip `a0cddf3`); **cleanup-D61** merged `79b43ee` (Round 130 PASS, docs-only, benchmark-neutral — 21 TD rows flipped to done, TD-008 deferred to D69, TD-040/052/054 rejected, TD-139..TD-142 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **Owner direction 2026-12-22: a run-quality roadmap (D71 → D77) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Run-quality roadmap" and delegated to the architect — it runs next; the post-roadmap queue (D62 → D63 → D64 → D68 → D69 → D67, D66 a pointer) resumes after it.** **D71** (measurement truth + probe protocol v2 — run-quality roadmap #1) merged `ae24bef` (Round 131 PASS, audited `ffa7f1d`, branch tip `609936b`); **cleanup-D71** merged `31d5aa5` (Round 132 PASS — TD-143 dead-wrapper deletion + register flips, benchmark-neutral; TD-144/TD-145 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D72** (manifest gap closure — run-quality roadmap #2) is the active gate; the run-quality roadmap continues D72 → D77, then the post-roadmap queue (D62 → D63 → D64 → D68 → D69 → D67) resumes. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner hold (2026-12-21): LIFTED 2026-12-21** — the owner gave the pass ("Alright, so I am going to sleep and you may start doing your job"); the standing delegation below resumes for **D70 → D50 → D51 → D52 → D53–D60 → D61–D64/D68/D69/D67** (plus each cleanup). Recorded while held (owner decision 2026-12-21, under the standing delegation): the D70 brief carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual); the degradation placement names D50 (ceiling on reducible reasons + multi-seed protocol — **no 10 % per-run threshold**: owner dropped that number 2026-12-21), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
 
@@ -71,16 +71,14 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D71
-Worktree: .worktrees/chore-d71
-Branch: chore/d71
+Gate: D72
+Worktree: .worktrees/d72-manifest-gap
+Branch: feature/d72-manifest-gap
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d71 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-ImplementerWrite: —
-Merge commit: ae24bef
-Closed: 2026-12-22 — D71 accepted and merged (Round 131 PASS); cleanup-D71 now open
-Baseline: main `ae24bef` (D71 merged; cleanup-D61 `79b43ee` merged; D72 is the next gate after cleanup-D71; run-quality roadmap continues D72 → D77; post-roadmap queue D62 → D67 resumes after D77)
+Evidence root: .worktrees/d72-manifest-gap (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: tools, benchmarks/results, tests, docs/engineering
+Baseline: main `31d5aa5` (cleanup-D71 `31d5aa5` merged; run-quality roadmap owner direction 2026-12-22; D72 is run-quality roadmap #2; post-roadmap queue D62 → D67 resumes after D77)
 
 ---
 
@@ -90,252 +88,115 @@ Baseline: main `ae24bef` (D71 merged; cleanup-D61 `79b43ee` merged; D72 is the n
 
 ---
 
-# D71 (active) — Measurement truth + probe protocol v2 (run-quality roadmap #1)
+# D72 (active) — Manifest gap closure (run-quality roadmap #2)
 
-**Owner direction (2026-12-22):** improve the next recorded provider runs — the run-quality roadmap
-(D71 → D77) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Run-quality roadmap" and delegated to the
-architect. **This gate fixes the instruments and records the baseline probe; it changes no prompt, no
-fixture, no behaviour.** The rating of the recorded runs (D50–D56) and the independent surveyor
-reference are summarised in the roadmap section.
+**Purpose (owner direction 2026-12-22, run-quality roadmap):** close the two V1 prompt-manifest
+blind spots the survey found, so a **behaviour-only** change can no longer be waved through as
+`mock_restamp` and the Event-rendering path is actually fingerprinted. **Tooling + tests only — no
+prompt text change, no `src/` behaviour change, no provider pair.**
 
 **Decisions (architect, 2026-12-22 at promotion):**
 
-- **D71-D1 — instruments first, add-only.** New keys in `benchmarks/harness/metrics.py` /
-  `ab_external.py`; **no existing key, value or shape changes**:
-  - **`id_leakage`** beside `engine_vocabulary` (`metrics.py:681-696`): a regex over the **verbatim**
-    utterance text (not the normalised tokens) catching `agent_0011`, `agenta 0019`, `agenta_0019`,
-    `loc_0003`, `item_0002`, `t_seed_debt`, `a:`/`l:`/`i:`/`t:` handles; the same scan over committed
-    S2 summaries (`s2.committed[*].summary` — the recorded D56 reflection contains `loc_0000`).
-    (Today's `leakage_ratio: 0.0` only matches 21 literal words — that number is a mis-report for
-    the id-leakage question.)
-  - **`answerhood` v2** (additive beside `answered_5/15`): `answered_any` (the current proximity
-    rule), `answered_lexical` (content-token/bigram overlap between question and reply, stopword-
-    stripped, the rule disclosed), `reply_was_question` count, the tick-distance distribution, and
-    `questions_in_horizon_window` (questions in the final `window` ticks — structurally
-    unanswerable — disclosed rather than silently denominated).
-  - **`dialogue` sample honesty**: a **harness-only** read query
-    `graph/cypher/read/recent_events_targets.cypher` (do **not** touch `recent_events.cypher` — it is
-    on the S1 prompt path) so `target` is populated; add a `sample_selection` descriptor
-    (`kind_filter`/mixed, `window`, `limit_per_agent`, `cap`, `order`), a per-row `event_key` and
-    `in_degeneracy_corpus`; keep the mixed horizon slice but label it honestly and (optionally) add a
-    speech-only list.
-  - **`society.fairness`** (a new sibling block — **not** inside `speech`, whose dict is pinned):
-    `agents_silent` (roster minus speakers), `speech_share_max/min`, `speech_entropy_normalised`.
-    The roster arrives via `scenario_effects` (a `scenario_roster` helper; no new function
-    parameters); without a roster the block is honestly `None`/empty.
-  - **`evaluation` extras**: `threads_with_a_commit`, `thread_span_ratio` (span / run length),
-    `claims_with_matching_closure`, `claims_with_failed_transition` (message-level honesty against
-    `task_transitions`), `name_match_ratio` / `unresolvable_address_ratio` (vocative vs target
-    roster name; the stem-prefix rule disclosed, e.g. first 4 chars, Polish vocative tolerated), and
-    `distinct_first_content_token_ratio` beside the opener ratio (skip a leading vocative).
-- **D71-D2 — `--system2-every` + S2 counters.** Add the flag to `ab_external.py` (default 10), pass
-  it to `MemorySynthesizer(every_n_ticks=…)`, echo it in the summary; record `s2.calls` /
-  `s2.skipped` (the D56 summary cannot tell a skipped S2 call from a committed one).
-- **D71-D3 — matrix aggregate plumbing.** Extend `_EVALUATION_METRIC_KEYS` / `_METRICS_METRIC_KEYS`
-  / pooled counts so the new keys pool across arms; add `answerhood` / `fairness` aggregation
-  (counts summed, ratios recomputed; a pooled `silent_agents` count). Keep the honest `None`
-  handling for summaries that predate a key.
-- **D71-D4 — recorded probe at protocol v2 (measurement gate).** One recorded 20-agent probe:
-  **2 seeds (42, 43)**, **40 ticks (2 world-days)** via `--matrix` (the CLI has no `--seeds` list),
-  `--batch-size 16` (repo default, not 4), `--pause 0`, `--system2-every 5`, `--workers 2` **with two
-  pre-provisioned per-arm databases** (nothing in-repo creates a database — provision them on the
-  host; if that is not possible, run serial with the reason recorded per V6) and a declared budget
-  of **≤ 2.6 M tokens per arm (≤ 5.2 M total)** with the stop rule and honest
-  `budget_ok`/`incomplete`; report `batch_size`, rounds, per-round latency and TTFT. The recorded
-  summary/matrix goes under `benchmarks/results/external/d71-scale-probe/`.
-- **D71-D5 — no prompt change, no thresholds.** D71 moves no prompt/fixture/schema — the manifest
-  pair is identical (`mock_restamp`); the recorded probe is the exercise of a measurement gate (V6
-  rule 3), not a prompt pair. No quality threshold is attached to any number; the **feature-activation
-  count** for this gate is the number of new metric keys populated in the recorded probe (a count,
-  not an adjective), and any key that stays zero/None is recorded as a negative result.
+- **D72-D1 — behaviour fingerprint (`behaviour_sha256`, `manifest_version` → 2).** Add a manifest
+  field hashing the behaviour constants the surveys named: the activation table — `SIGNAL_WEIGHTS`,
+  `DEFAULT_THRESHOLD`, `NEED_WEIGHT`, `max_silence_ticks`, `cognitive_budget` — plus the S2 cadence
+  defaults (`every_n_ticks`, `facts_threshold`) and the think-clock values (`think_every` speak /
+  idle) — each read from its defining module (the implementer lists exactly what is hashed and
+  where in A-evidence). A behaviour-only change must move `behaviour_sha256` → V6 reports the
+  change (see D3) instead of `mock_restamp`. Bump the manifest `manifest_version` to **2**.
+- **D72-D2 — fingerprint the Event rendering.** `_mock_context` gains one Event node (actor, a
+  target with a roster `name`, kind `dialogue`, summary, tick) and `_StubRepository.recent_events`
+  returns one matching row, so the `ZDARZ` / `_event_lines` rendering path (and the
+  `KRAW`-with-props path) is inside `mock_context_sha256`: a change to the Event render — today it
+  is invisible — moves the manifest. The rendered mock prompt must stay a *valid* prompt for the
+  existing manifest hash-field set (no new hash keys beyond the documented ones; the field list is
+  the contract).
+- **D72-D3 — honest eligibility.** `evaluate_eligibility` treats a moved `behaviour_sha256` like
+  any moved hash: `pair_required` with the changed hash named (a behaviour-only gate is a
+  measurement question, not a prompt question; the verdict must say so — the gate decides whether
+  the change is measured by a recorded pair or declared as `--measurement-gate`). Existing verdicts
+  stay: a schema-only change still yields `changed_hashes == ["action_schema_sha256"]` and a
+  mock-context-only change still leaves the other hashes equal (pinned by
+  `tests/unit/test_prompt_manifest.py:231-253`, `:247`).
+- **D72-D4 — the manifest pair for a tooling change.** Both `base.json` and `new.json` are
+  generated with the **new** tool — base against the branch-base commit's source (extracted tree),
+  new against the implementation tree — so the pair compares the *surface*, not the tool: the pair
+  is identical (`mock_restamp`, no provider pair — no product prompt text changed). Disclose that
+  the manifest **bytes** differ from D71's manifest (new `manifest_version`, new `behaviour_sha256`,
+  the new Event row in the mock) — that is the tooling change, not a prompt change.
+- **D72-D5 — no product behaviour change.** Only `tools/prompt_manifest.py` (+ the manifest pair
+  and tests + docs) changes; no `src/` change → no mock re-stamp needed (if `make audit` says
+  otherwise, follow the audit and record it); **activation count** = 2 (the two new fingerprint
+  fields populated); any zero/None key recorded as a negative result.
 
-## Where this gate starts (read from the tree 2026-12-22, `main` @ `79b43ee`, surveyor reference)
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `31d5aa5`, surveyor reference)
 
-- `metrics.py:149-171` `ENGINE_VOCABULARY` is a 21-literal frozenset matched by exact token equality
-  (`:658-659`); the only `re.compile` in the module is `_POINTER_RE` (`:235`) — `agent_0011`,
-  `agenta 0019`, `agenta_0019`, `loc_*`, `item_*`, `t_*` are invisible; `leakage_ratio: 0.0` in both
-  D56 summaries is correct for its own definition and measures nothing about ids.
-- `answerhood_from_reports` (`metrics.py:904-981`): a **"reply"** is the first committed `SPEAK_TO`
-  with `candidate.speaker == question.addressee ∧ candidate.addressee == question.speaker ∧
-  question.tick < candidate.tick <= question.tick + window` (`:924-944`) — no lexical or topic test,
-  no check that the reply is not itself a question; the question predicate (`:894-901`) fires on `?`
-  or a token in `QUESTION_TOKENS` (`:196-215`). Verified mis-counts: a statement containing `gdzie`
-  logged as an unanswered question (D56 s42 `unanswered_examples[4]`), a question counted as an
-  answer (diag trace tick 11), and last-tick questions unanswerable by construction (8 of 13 in the
-  12-tick diag run).
-- The summary `dialogue` sample is built from **graph events** (`ab_external.py:762-779` →
-  `repo.recent_events` → `recent_events.cypher`), takes the 12 highest-tick rows (`[-12:]`),
-  mixes kinds (`dialogue/movement/task_update/observation/reflection`) and never fills `target`
-  (`recent_events.cypher` does not select a target; Event nodes have no `target_key` property — the
-  target is a `PARTICIPATED_IN {role:'listener'}` edge).
-- `society_from_reports` (`metrics.py:1987-2135`) has no roster and no `agents_silent`; the roster
-  is available in `ab_external.py` (`roster = [agent.key for agent in fixture.agents]` ~`:611`,
-  fixture path already passed to `_summary_metrics`); `scenario_effects` already reads
-  `world["agents"]`.
-- `--system2-every` does not exist in `ab_external.py` (argparse ~`:2445-2545`); `every_n_ticks=10`
-  is hardcoded (~`:696`); matrix spec keys are `{arm,out,s2,planner,seed,ticks,context_tokens,database}`
-  (~`:848-851`); `arm_database()` derives `f"{base}__{slug}"` and `_matrix_entries` refuses two arms
-  sharing a DB when `workers > 1` (~`:1032-1036`); D56's spec pinned `"database": "neo4j"` for both
-  arms, legal only at `workers == 1`.
-- Pins to respect: `tests/unit/test_ab_metrics.py:752-809` asserts the whole `degeneracy` dict equality
-  (extend with the new keys); `tests/unit/test_d56_society_metrics.py:268,398` assert `society["speech"]`
-  equality (put fairness in a sibling block); `test_ab_external.py:1614-1720` uses `<=` (new summary
-  keys safe); `tests/unit/test_d56_ab_scale.py:303` lists the flags.
+- `tools/prompt_manifest.py`: `CONFIG_FIELDS = ("max_context_tokens","max_decision_tokens","mode",
+  "s2","ticks")` (~`:69-75`); manifest field list (`action_schema_sha256`, `fixture_sha256`,
+  `manifest_version` 1, budgets, `mock_context_sha256`, `mode`, `repair_texts_sha256`, S2 hashes,
+  `structured_hint_sha256`, `system_prompt_sha256`, `ticks`); `_mock_context` (~`:184-234`) builds
+  the stub prompt **with no Event node**; `_StubRepository.recent_events` returns `[]` (~`:149`);
+  `evaluate_eligibility` ~`:505-556`.
+- The behaviour knobs the manifest cannot see today: `SIGNAL_WEIGHTS` / `DEFAULT_THRESHOLD` /
+  `NEED_WEIGHT` / `max_silence_ticks` / `cognitive_budget` (`orchestrator/activation.py`), S2
+  `every_n_ticks` / `facts_threshold` (`orchestrator/synthesizer.py`), `think_every` values
+  (`orchestrator/gatekeeper.py`). Every behaviour-only gate before D72 (D56's activation/routine
+  change, D71's activation-adjacent metrics) got `mock_restamp` because none of these is hashed.
+- Pins to keep green: `tests/unit/test_prompt_manifest.py:72-114` (field set uses `>=` subsets —
+  new fields are add-only safe), `:203-230` (S2 prompt/hint movement), `:231-253` (schema-only →
+  `changed_hashes == ["action_schema_sha256"]`), `:247` (schema-only leaves `mock_context` equal);
+  the D55/D56 manifest artefacts stay untouched.
 
-## D71-T1. The instrument fixes (D71-D1)
+## D72-T1. `behaviour_sha256` field + `manifest_version` 2
 
-`id_leakage`, `answerhood` v2, `dialogue` sample honesty + the harness-only target query,
-`society.fairness`, the `evaluation` extras, `distinct_first_content_token_ratio`; the roster via
-`scenario_effects`; new unit tests on synthetic reports (leakage catches `agent_0011`/`agenta 0019`
-and not `tick`; answerhood lexical vs any on a synthetic Q/A pair + horizon disclosure; fairness
-with a 20-key roster; thread-commit; address validity; opener ratio).
+Hash the named behaviour constants from their defining modules; emit `behaviour_sha256` (and the
+manifest version 2); unit tests: the field exists and is deterministic; changing any hashed
+constant (monkeypatch) moves it; the manifest's other hashes unchanged by the tooling change.
 
-## D71-T2. `--system2-every` + S2 counters + matrix pooling (D71-D2/D3)
+## D72-T2. Event node + `recent_events` stub in `_mock_context`
 
-The flag + summary echo + `s2.calls`/`s2.skipped`; the aggregate plumbing for the new keys.
+One Event row (actor, target-with-name, kind `dialogue`, summary, tick) in the mock context and in
+`_StubRepository.recent_events`; a test shows a change to the Event render (e.g. the event-line
+format) moves `mock_context_sha256` (the old blind spot is closed); the schema-only no-move pin
+stays green.
 
-## D71-T3. Recorded probe at protocol v2 (D71-D4)
+## D72-T3. Eligibility honesty + the pair
 
-The matrix spec + command + declared budget; the committed summary/matrix under
-`benchmarks/results/external/d71-scale-probe/`; the evidence reports budget used vs declared,
-`batch_size`, rounds/per-round latency, TTFT, and the new quality block with honest zeros/None.
+`evaluate_eligibility` reports a moved `behaviour_sha256` as a changed hash; the manifest pair
+`benchmarks/results/external/ab-d72-manifests/{base,new,eligibility}.json` generated with the new
+tool at base source and new source → identical hashes (`mock_restamp`), with the tooling-change
+disclosure (bytes differ from D71's manifest); tests for the verdict paths.
 
-## D71-T4. Evidence, manifest, suites
+## D72-T4. Evidence, suites, scope
 
-Manifest pair identical (`benchmarks/results/external/ab-d71-manifests/`, `mock_restamp`), mock
-re-stamp only if the audit's stamp rule requires it; ruff/mypy/suites/`make audit` 0 fail/scope OK.
+`AUDIT_ANSWERS.md` A1–A9; ruff/mypy/suites/`make audit` 0 fail/scope OK; no `src/` change; no
+provider pair.
 
 ## Evidence format for this gate
 
-`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
-- **A1** `id_leakage` (regex, verbatim text, S2 summaries) + the D56-in-data check (it flags the
-  recorded `agenta 0019` / `agent_0011`);
-- **A2** `answerhood` v2 keys + synthetic tests + the horizon disclosure;
-- **A3** `dialogue` sample honesty + harness-only target query + `sample_selection` (and that
-  `recent_events.cypher` was not touched);
-- **A4** `society.fairness` + `evaluation` extras + roster via `scenario_effects` + the undocumented or
-  implicit cases (`None` for bench without a roster);
-- **A5** `--system2-every` + S2 counters + matrix pooling;
-- **A6** the recorded probe: command, budget used vs declared, `budget_ok`/`incomplete`, results,
-  rounds/latency/TTFT, the new quality block, the **activation count** (new keys populated) and the
-  negative results;
-- **A7** honest reading (what the new metrics do and do not measure; no thresholds; the baseline
-  numbers are a baseline, not a verdict);
-- **A8** scope boundary (`check-role-scope.sh`, no D72+ scope, no new deps);
-- **A9** digest/back-compat (no digest change; `recent_events.cypher` untouched; existing keys
-  unchanged — the two pinned shapes extended, not weakened);
-- **A10** tech-debt observations (not fixed in-gate).
+- **A1** `behaviour_sha256` + manifest v2 (what is hashed, where, determinism, monkeypatch moves);
+- **A2** Event-node mock context + `recent_events` stub + the render-moves-hash test;
+- **A3** eligibility honesty (behaviour move → changed hash; schema-only pin; mock-context pin);
+- **A4** the manifest pair with the new tool (base vs new identical) + the tooling-change
+  disclosure vs D71's manifest bytes;
+- **A5** no `src/` change / no re-stamp needed (or the audit-driven outcome) + suites/lint/mypy/audit;
+- **A6** activation count (2 new fields) and any zeros as negative results;
+- **A7** honest reading (this strengthens the classifier; it does not measure quality);
+- **A8** scope boundary (`check-role-scope.sh`, no D73+ scope, no new deps);
+- **A9** back-compat (existing manifest pins green; D71 manifest artefact untouched).
 
 ## Out of scope
 
-Any prompt/fixture/schema change (D73–D76 own those); the manifest-gap gate (D72); the behaviour
-changes (D73 identity/naming, D74 questions, D75 staggered activation, D76 S2 contract); changing
-the existing metric definitions or keys; changing `recent_events.cypher`; new dependencies; a
-provider pair for prompts (manifest-neutral); thresholds on any quality number.
+Any prompt text change; any `src/` behaviour change; a hash of every constant in the repo (only the
+named behaviour knobs); changing V6's verdict semantics beyond the new hash; a provider pair; re-running
+or editing historical arms; D73+ gates.
 
 ## Definition of done
 
-A1–A10 hold; every instrument hole above is fixed add-only and tested; `--system2-every` and the S2
-counters exist; the matrix aggregate pools the new keys; a recorded 40-tick 2-seed 20-agent probe at
-protocol v2 (`--batch-size 16`, `--pause 0`, `--system2-every 5`, `--workers 2` with two per-arm DBs
-or serial with the recorded reason, budget ≤ 2.6 M/arm honest) is committed with the new quality
-block and honest zeros; manifest unchanged (`mock_restamp`); `make audit` 0 fail; the auditor's PASS
-is the only thing that closes D71.
-
-
-### D71 BLOCKED triage (architect, 2026-12-22) — environment-only, choice: sync-main
-
-- **Handoff.** Implementer `Status: BLOCKED` at 21:38Z: `git merge main` in the role sandbox failed
-  on `docs/engineering/BACKLOG.md` and `docs/engineering/TASKS.md` (`Operation not permitted`;
-  `.pi/local-sandbox.json` `filesystem.denyWrite` lists the architect-owned contract files). Cause:
-  the architect committed `18a088c` (docs-only — `D63` restored in the queue order) to `main` while
-  the D71 implementer was running. No conflict, no source change, no implementer edit to those files.
-- **Decision: sync-main** (the implementer offered sync-main / defer / revert). The architect merges
-  `main` (`18a088c` + this triage commit) into `feature/d71-measurement-truth` outside the role
-  sandbox and flips the evidence `Status` `BLOCKED → READY_FOR_AUDIT` with a triage note; **no waiver,
-  no scope change, no defer, no revert**. Commit range: branch `70d7f7d` + the sync merge commit on
-  `feature/d71-measurement-truth`; `main` `18a088c` + this commit.
-- **Missing evidence.** None — instruments, tests, manifest pair, the recorded probe (36/40 ticks per
-  arm; the budget stop is honest `incomplete=true`/`budget_ok=false`), the mock re-stamp and A1–A10
-  are committed by the implementer; the auditor re-runs the post-merge suites/audit.
-- **Void condition.** If the sync merge introduces any non-docs difference or a conflict, or the
-  auditor finds a post-merge tree difference beyond `docs/engineering/{TASKS,BACKLOG}.md` and the
-  evidence file — none expected (`git diff 18a088c..HEAD` docs-only).
-- **Lesson (architect, for the housekeeping note).** Do not advance `main` while a role is in flight:
-  an advance touching the architect-owned contract files cannot be merged by the implementer
-  sandbox. Docs-only follow-ups wait for the merge/housekeeping commit.
-
----
-
-## D71 acceptance and merge record (architect, Round 131) — run-quality roadmap #1
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 131 (`Gate: D71`), audited commit
-`ffa7f1dbd1222934ecc5bb6870051b9da0a81be6`, branch tip
-`609936baa267c9d11025df0e425bb60843f9af8d` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`; 21 files,
-no prompt/fixture/schema/digest change (manifest identical → `mock_restamp`).
-
-**Blocked handoff and triage (records closed).** The implementer reported `Status: BLOCKED` at 21:38Z
-because its sandboxed `git merge main` could not write the architect-owned
-`docs/engineering/{TASKS,BACKLOG}.md` after the architect's docs-only `18a088c`; triaged as
-**sync-main** (no waiver/scope change/defer/revert) — `main` merged into the branch outside the role
-sandbox (`b5bfac4`), evidence status flipped `BLOCKED → READY_FOR_AUDIT` with a labelled triage note
-(`ffa7f1d`), loop resumed, Round 131 PASS. Lesson recorded in `TASKS.md`: do not advance `main` while
-a role is in flight.
-
-**What shipped (instruments only, add-only):**
-- **T1 / D1** — `id_leakage` regex over verbatim text (+ committed S2 summaries); `answerhood` v2
-  (`answered_any` = the old proximity rule, `answered_lexical`, `reply_was_question`,
-  `tick_distance`, `questions_in_horizon_window`/`answerable_questions`); honest `dialogue` sample
-  via the **harness-only** `recent_events_targets.cypher` (`recent_events.cypher` untouched),
-  `target` populated, `sample_selection`, `in_degeneracy_corpus`; `society.fairness` (sibling of the
-  pinned `speech` dict: `agents_silent`, share min/max, entropy); `evaluation` extras
-  (`threads_with_a_commit`, `thread_span_ratio`, `claims_with_matching_closure`,
-  `claims_with_failed_transition`, `name_match_ratio`/`unresolvable_address_ratio`,
-  `distinct_first_content_token_ratio`); roster via `scenario_roster` (no new function parameters,
-  honest `None` without a roster).
-- **T2 / D2–D3** — `--system2-every` (default 10) + `s2.calls`/`s2.skipped`/`barrier_skipped`;
-  matrix pooling for the new keys (`_EVALUATION_METRIC_KEYS`, `_METRICS_METRIC_KEYS`,
-  `_POOLED_COUNT_KEYS`, `_aggregate_answerhood`, `_aggregate_fairness`).
-- **T3 / D4 recorded probe v2** — seeds 42/43, **36/40 ticks per arm**, serial (`--workers 1`; host
-  Neo4j 5.26 Community cannot `CREATE DATABASE` — reason recorded per D71-D4/V6), `--batch-size 16`,
-  `--pause 0`, `--system2-every 5`, declared 2.6 M/arm → **budget stop at tick 36**
-  (`budget_ok=false`, `incomplete=true`, 2,609,584 / 2,696,017 tokens) — reported honestly, no 40/40
-  claim. `benchmarks/results/external/d71-scale-probe/` committed (traces gitignored).
-- **Baseline numbers (descriptive, no thresholds):** id leakage **19.9 % / 18.1 %** of utterances
-  (46/231, 35/193) and 4/4 S2 summaries leaking in seed 43 (`loc_0000`/`item_0000`) — the old
-  `leakage_ratio 0.0` never saw ids; questions in the unanswerable horizon window 21/82 · 18/101
-  (w5) and 38/82 · 48/101 (w15); `silent_agents = 0` in both arms (measured zero → negative
-  result); **activation count 45 of 48** new leaf keys populated in at least one arm (3 zero/empty
-  recorded as negative results).
-- **T4 / D5** — manifest pair identical (`ab-d71-manifests`, `mock_restamp`), mock re-stamp at
-  `b58261c`; **note for D77**: a full 40-tick probe at scale 20 with S2 every 5 needs ≈ 2.9 M
-  tokens per arm, not 2.6 M — declare that (or keep the 36-tick baseline) rather than repeat the
-  stop.
-
-**Checks (auditor round).** ruff check/format clean (275 files); `mypy --strict` clean; unit/contract/
-e2e **1388 passed**; integration+concurrency **199 passed**; `make audit` 0 fail; scope OK.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxz8bdpx-6884`, `--by human`, note:
-standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D71 Round
-131 PASS. `merge-gate.sh --require-human-approval feature/d71-measurement-truth` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `ae24befda9fad4cd252a31c908d22afbe50d3513`
-(`--no-ff` of `feature/d71-measurement-truth` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d71-measurement-truth^{tree}
-# trees identical (checked at merge)
-$ git diff --name-only ffa7f1d..ae24bef
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 9 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `a3dd20b..ae24bef`.
-
-**Post-merge.** `.worktrees/d71-measurement-truth` removed; branch `feature/d71-measurement-truth`
-deleted; `.worktrees/chore-d71` (branch `chore/d71`) created; **cleanup-D71 opened**.
+A1–A9 hold; `behaviour_sha256` and `manifest_version` 2 exist and are deterministic; the Event
+rendering is fingerprinted; `evaluate_eligibility` reports behaviour moves honestly; the new-tool
+manifest pair is identical (`mock_restamp`) with the tooling change disclosed; no `src/` change;
+suites/lint/mypy/`make audit` green; the auditor's PASS is the only thing that closes D72.
 
 ---
 
@@ -429,8 +290,9 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D60 | Round 128 | accepted; merged `db22a3f` — docs-only, benchmark-neutral (TD-135..TD-138 candidates; approval-queue EPERM so no deletion applied) | archive |
 | D61 tech-debt wave + cleanup-inside-the-gate policy (post-roadmap queue #1) | Round 129 | accepted; merged `5f369ca` — `CleanupAllowance:` gate header + `check-role-scope.sh` enforcement (declared ∩ gate-touched, deletions/dedupe/rename only, ≤40 lines) + 4 workflow-script cases + WORKFLOW prose; verified TD wave (7 dead-code + 8 dead-test deletions, TD-034/043/014/015 decisions, each with a revert test); TD-010b DOCX freshness by sha256 digest in `DOCX_NOTES.md` + `tests/unit/test_audit_repo.py`; TD-044 repo-wide AST inline-Cypher scan with the explicit 27-literal/4-file allow-list + negative tests; activation-evidence sentence in WORKFLOW (mirrored in the TASKS header); manifest identical → `mock_restamp` (only `commit`/`wall_s` moved); D61 activation count 0 (negative result, per the new policy); unit/contract/e2e `1378 passed`, integration+concurrency `199 passed`, workflow-script tests green | archive |
 | cleanup-D61 | Round 130 | accepted; merged `79b43ee` — docs-only TD-register flip (21 rows done, TD-008 deferred, TD-040/052/054 rejected, TD-139..TD-142 candidates), benchmark-neutral | archive |
-| D71 measurement truth + probe protocol v2 (run-quality roadmap #1) | Round 131 | accepted; merged `ae24bef` — add-only instruments (`id_leakage` regex verbatim+S2, `answerhood` v2 lexical/any + reply-is-question + tick distance + horizon disclosure, honest `dialogue` sample via harness-only target query + `sample_selection`, `society.fairness`, thread/honesty/address extras, roster via `scenario_roster`), `--system2-every` + S2 call/skip counters, matrix pooling; recorded probe v2 (seeds 42/43, **36/40 ticks**, serial `workers=1` — host Neo4j Community cannot CREATE DATABASE, `--batch-size 16`, `--pause 0`, `--system2-every 5`, budget 2.6 M/arm → budget stop `incomplete=true`/`budget_ok=false` honest), baseline numbers: id leakage 19.9 %/18.1 % of utterances (46/231, 35/193), 4/4 S2 summaries leak in s43, horizon-window questions 21/82 · 18/101 (w5), `silent_agents=0` (measured zero), activation count 45/48 new leaf keys populated; manifest identical → `mock_restamp`; unit/contract/e2e `1388 passed`, integration+concurrency `199 passed` | this file |
-| cleanup-D71 | — | active | this file |
+| D71 measurement truth + probe protocol v2 (run-quality roadmap #1) | Round 131 | accepted; merged `ae24bef` — add-only instruments (`id_leakage` regex verbatim+S2, `answerhood` v2 lexical/any + reply-is-question + tick distance + horizon disclosure, honest `dialogue` sample via harness-only target query + `sample_selection`, `society.fairness`, thread/honesty/address extras, roster via `scenario_roster`), `--system2-every` + S2 call/skip counters, matrix pooling; recorded probe v2 (seeds 42/43, **36/40 ticks**, serial `workers=1` — host Neo4j Community cannot CREATE DATABASE, `--batch-size 16`, `--pause 0`, `--system2-every 5`, budget 2.6 M/arm → budget stop `incomplete=true`/`budget_ok=false` honest), baseline numbers: id leakage 19.9 %/18.1 % of utterances (46/231, 35/193), 4/4 S2 summaries leak in s43, horizon-window questions 21/82 · 18/101 (w5), `silent_agents=0` (measured zero), activation count 45/48 new leaf keys populated; manifest identical → `mock_restamp`; unit/contract/e2e `1388 passed`, integration+concurrency `199 passed` | archive |
+| cleanup-D71 | Round 132 | accepted; merged `31d5aa5` — TD-143 dead private helper `_social_threads` deleted + revert test, register flips, benchmark-neutral | archive |
+| D72 manifest gap closure (run-quality roadmap #2) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.

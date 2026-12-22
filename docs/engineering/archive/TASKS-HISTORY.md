@@ -11647,3 +11647,294 @@ archived (housekeeping, this commit); **D71 opened** (run-quality roadmap #1, ow
 2026-12-22).
 
 ---
+
+---
+
+# D71 (active) — Measurement truth + probe protocol v2 (run-quality roadmap #1)
+
+**Owner direction (2026-12-22):** improve the next recorded provider runs — the run-quality roadmap
+(D71 → D77) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Run-quality roadmap" and delegated to the
+architect. **This gate fixes the instruments and records the baseline probe; it changes no prompt, no
+fixture, no behaviour.** The rating of the recorded runs (D50–D56) and the independent surveyor
+reference are summarised in the roadmap section.
+
+**Decisions (architect, 2026-12-22 at promotion):**
+
+- **D71-D1 — instruments first, add-only.** New keys in `benchmarks/harness/metrics.py` /
+  `ab_external.py`; **no existing key, value or shape changes**:
+  - **`id_leakage`** beside `engine_vocabulary` (`metrics.py:681-696`): a regex over the **verbatim**
+    utterance text (not the normalised tokens) catching `agent_0011`, `agenta 0019`, `agenta_0019`,
+    `loc_0003`, `item_0002`, `t_seed_debt`, `a:`/`l:`/`i:`/`t:` handles; the same scan over committed
+    S2 summaries (`s2.committed[*].summary` — the recorded D56 reflection contains `loc_0000`).
+    (Today's `leakage_ratio: 0.0` only matches 21 literal words — that number is a mis-report for
+    the id-leakage question.)
+  - **`answerhood` v2** (additive beside `answered_5/15`): `answered_any` (the current proximity
+    rule), `answered_lexical` (content-token/bigram overlap between question and reply, stopword-
+    stripped, the rule disclosed), `reply_was_question` count, the tick-distance distribution, and
+    `questions_in_horizon_window` (questions in the final `window` ticks — structurally
+    unanswerable — disclosed rather than silently denominated).
+  - **`dialogue` sample honesty**: a **harness-only** read query
+    `graph/cypher/read/recent_events_targets.cypher` (do **not** touch `recent_events.cypher` — it is
+    on the S1 prompt path) so `target` is populated; add a `sample_selection` descriptor
+    (`kind_filter`/mixed, `window`, `limit_per_agent`, `cap`, `order`), a per-row `event_key` and
+    `in_degeneracy_corpus`; keep the mixed horizon slice but label it honestly and (optionally) add a
+    speech-only list.
+  - **`society.fairness`** (a new sibling block — **not** inside `speech`, whose dict is pinned):
+    `agents_silent` (roster minus speakers), `speech_share_max/min`, `speech_entropy_normalised`.
+    The roster arrives via `scenario_effects` (a `scenario_roster` helper; no new function
+    parameters); without a roster the block is honestly `None`/empty.
+  - **`evaluation` extras**: `threads_with_a_commit`, `thread_span_ratio` (span / run length),
+    `claims_with_matching_closure`, `claims_with_failed_transition` (message-level honesty against
+    `task_transitions`), `name_match_ratio` / `unresolvable_address_ratio` (vocative vs target
+    roster name; the stem-prefix rule disclosed, e.g. first 4 chars, Polish vocative tolerated), and
+    `distinct_first_content_token_ratio` beside the opener ratio (skip a leading vocative).
+- **D71-D2 — `--system2-every` + S2 counters.** Add the flag to `ab_external.py` (default 10), pass
+  it to `MemorySynthesizer(every_n_ticks=…)`, echo it in the summary; record `s2.calls` /
+  `s2.skipped` (the D56 summary cannot tell a skipped S2 call from a committed one).
+- **D71-D3 — matrix aggregate plumbing.** Extend `_EVALUATION_METRIC_KEYS` / `_METRICS_METRIC_KEYS`
+  / pooled counts so the new keys pool across arms; add `answerhood` / `fairness` aggregation
+  (counts summed, ratios recomputed; a pooled `silent_agents` count). Keep the honest `None`
+  handling for summaries that predate a key.
+- **D71-D4 — recorded probe at protocol v2 (measurement gate).** One recorded 20-agent probe:
+  **2 seeds (42, 43)**, **40 ticks (2 world-days)** via `--matrix` (the CLI has no `--seeds` list),
+  `--batch-size 16` (repo default, not 4), `--pause 0`, `--system2-every 5`, `--workers 2` **with two
+  pre-provisioned per-arm databases** (nothing in-repo creates a database — provision them on the
+  host; if that is not possible, run serial with the reason recorded per V6) and a declared budget
+  of **≤ 2.6 M tokens per arm (≤ 5.2 M total)** with the stop rule and honest
+  `budget_ok`/`incomplete`; report `batch_size`, rounds, per-round latency and TTFT. The recorded
+  summary/matrix goes under `benchmarks/results/external/d71-scale-probe/`.
+- **D71-D5 — no prompt change, no thresholds.** D71 moves no prompt/fixture/schema — the manifest
+  pair is identical (`mock_restamp`); the recorded probe is the exercise of a measurement gate (V6
+  rule 3), not a prompt pair. No quality threshold is attached to any number; the **feature-activation
+  count** for this gate is the number of new metric keys populated in the recorded probe (a count,
+  not an adjective), and any key that stays zero/None is recorded as a negative result.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `79b43ee`, surveyor reference)
+
+- `metrics.py:149-171` `ENGINE_VOCABULARY` is a 21-literal frozenset matched by exact token equality
+  (`:658-659`); the only `re.compile` in the module is `_POINTER_RE` (`:235`) — `agent_0011`,
+  `agenta 0019`, `agenta_0019`, `loc_*`, `item_*`, `t_*` are invisible; `leakage_ratio: 0.0` in both
+  D56 summaries is correct for its own definition and measures nothing about ids.
+- `answerhood_from_reports` (`metrics.py:904-981`): a **"reply"** is the first committed `SPEAK_TO`
+  with `candidate.speaker == question.addressee ∧ candidate.addressee == question.speaker ∧
+  question.tick < candidate.tick <= question.tick + window` (`:924-944`) — no lexical or topic test,
+  no check that the reply is not itself a question; the question predicate (`:894-901`) fires on `?`
+  or a token in `QUESTION_TOKENS` (`:196-215`). Verified mis-counts: a statement containing `gdzie`
+  logged as an unanswered question (D56 s42 `unanswered_examples[4]`), a question counted as an
+  answer (diag trace tick 11), and last-tick questions unanswerable by construction (8 of 13 in the
+  12-tick diag run).
+- The summary `dialogue` sample is built from **graph events** (`ab_external.py:762-779` →
+  `repo.recent_events` → `recent_events.cypher`), takes the 12 highest-tick rows (`[-12:]`),
+  mixes kinds (`dialogue/movement/task_update/observation/reflection`) and never fills `target`
+  (`recent_events.cypher` does not select a target; Event nodes have no `target_key` property — the
+  target is a `PARTICIPATED_IN {role:'listener'}` edge).
+- `society_from_reports` (`metrics.py:1987-2135`) has no roster and no `agents_silent`; the roster
+  is available in `ab_external.py` (`roster = [agent.key for agent in fixture.agents]` ~`:611`,
+  fixture path already passed to `_summary_metrics`); `scenario_effects` already reads
+  `world["agents"]`.
+- `--system2-every` does not exist in `ab_external.py` (argparse ~`:2445-2545`); `every_n_ticks=10`
+  is hardcoded (~`:696`); matrix spec keys are `{arm,out,s2,planner,seed,ticks,context_tokens,database}`
+  (~`:848-851`); `arm_database()` derives `f"{base}__{slug}"` and `_matrix_entries` refuses two arms
+  sharing a DB when `workers > 1` (~`:1032-1036`); D56's spec pinned `"database": "neo4j"` for both
+  arms, legal only at `workers == 1`.
+- Pins to respect: `tests/unit/test_ab_metrics.py:752-809` asserts the whole `degeneracy` dict equality
+  (extend with the new keys); `tests/unit/test_d56_society_metrics.py:268,398` assert `society["speech"]`
+  equality (put fairness in a sibling block); `test_ab_external.py:1614-1720` uses `<=` (new summary
+  keys safe); `tests/unit/test_d56_ab_scale.py:303` lists the flags.
+
+## D71-T1. The instrument fixes (D71-D1)
+
+`id_leakage`, `answerhood` v2, `dialogue` sample honesty + the harness-only target query,
+`society.fairness`, the `evaluation` extras, `distinct_first_content_token_ratio`; the roster via
+`scenario_effects`; new unit tests on synthetic reports (leakage catches `agent_0011`/`agenta 0019`
+and not `tick`; answerhood lexical vs any on a synthetic Q/A pair + horizon disclosure; fairness
+with a 20-key roster; thread-commit; address validity; opener ratio).
+
+## D71-T2. `--system2-every` + S2 counters + matrix pooling (D71-D2/D3)
+
+The flag + summary echo + `s2.calls`/`s2.skipped`; the aggregate plumbing for the new keys.
+
+## D71-T3. Recorded probe at protocol v2 (D71-D4)
+
+The matrix spec + command + declared budget; the committed summary/matrix under
+`benchmarks/results/external/d71-scale-probe/`; the evidence reports budget used vs declared,
+`batch_size`, rounds/per-round latency, TTFT, and the new quality block with honest zeros/None.
+
+## D71-T4. Evidence, manifest, suites
+
+Manifest pair identical (`benchmarks/results/external/ab-d71-manifests/`, `mock_restamp`), mock
+re-stamp only if the audit's stamp rule requires it; ruff/mypy/suites/`make audit` 0 fail/scope OK.
+
+## Evidence format for this gate
+
+`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
+- **A1** `id_leakage` (regex, verbatim text, S2 summaries) + the D56-in-data check (it flags the
+  recorded `agenta 0019` / `agent_0011`);
+- **A2** `answerhood` v2 keys + synthetic tests + the horizon disclosure;
+- **A3** `dialogue` sample honesty + harness-only target query + `sample_selection` (and that
+  `recent_events.cypher` was not touched);
+- **A4** `society.fairness` + `evaluation` extras + roster via `scenario_effects` + the undocumented or
+  implicit cases (`None` for bench without a roster);
+- **A5** `--system2-every` + S2 counters + matrix pooling;
+- **A6** the recorded probe: command, budget used vs declared, `budget_ok`/`incomplete`, results,
+  rounds/latency/TTFT, the new quality block, the **activation count** (new keys populated) and the
+  negative results;
+- **A7** honest reading (what the new metrics do and do not measure; no thresholds; the baseline
+  numbers are a baseline, not a verdict);
+- **A8** scope boundary (`check-role-scope.sh`, no D72+ scope, no new deps);
+- **A9** digest/back-compat (no digest change; `recent_events.cypher` untouched; existing keys
+  unchanged — the two pinned shapes extended, not weakened);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Any prompt/fixture/schema change (D73–D76 own those); the manifest-gap gate (D72); the behaviour
+changes (D73 identity/naming, D74 questions, D75 staggered activation, D76 S2 contract); changing
+the existing metric definitions or keys; changing `recent_events.cypher`; new dependencies; a
+provider pair for prompts (manifest-neutral); thresholds on any quality number.
+
+## Definition of done
+
+A1–A10 hold; every instrument hole above is fixed add-only and tested; `--system2-every` and the S2
+counters exist; the matrix aggregate pools the new keys; a recorded 40-tick 2-seed 20-agent probe at
+protocol v2 (`--batch-size 16`, `--pause 0`, `--system2-every 5`, `--workers 2` with two per-arm DBs
+or serial with the recorded reason, budget ≤ 2.6 M/arm honest) is committed with the new quality
+block and honest zeros; manifest unchanged (`mock_restamp`); `make audit` 0 fail; the auditor's PASS
+is the only thing that closes D71.
+
+
+### D71 BLOCKED triage (architect, 2026-12-22) — environment-only, choice: sync-main
+
+- **Handoff.** Implementer `Status: BLOCKED` at 21:38Z: `git merge main` in the role sandbox failed
+  on `docs/engineering/BACKLOG.md` and `docs/engineering/TASKS.md` (`Operation not permitted`;
+  `.pi/local-sandbox.json` `filesystem.denyWrite` lists the architect-owned contract files). Cause:
+  the architect committed `18a088c` (docs-only — `D63` restored in the queue order) to `main` while
+  the D71 implementer was running. No conflict, no source change, no implementer edit to those files.
+- **Decision: sync-main** (the implementer offered sync-main / defer / revert). The architect merges
+  `main` (`18a088c` + this triage commit) into `feature/d71-measurement-truth` outside the role
+  sandbox and flips the evidence `Status` `BLOCKED → READY_FOR_AUDIT` with a triage note; **no waiver,
+  no scope change, no defer, no revert**. Commit range: branch `70d7f7d` + the sync merge commit on
+  `feature/d71-measurement-truth`; `main` `18a088c` + this commit.
+- **Missing evidence.** None — instruments, tests, manifest pair, the recorded probe (36/40 ticks per
+  arm; the budget stop is honest `incomplete=true`/`budget_ok=false`), the mock re-stamp and A1–A10
+  are committed by the implementer; the auditor re-runs the post-merge suites/audit.
+- **Void condition.** If the sync merge introduces any non-docs difference or a conflict, or the
+  auditor finds a post-merge tree difference beyond `docs/engineering/{TASKS,BACKLOG}.md` and the
+  evidence file — none expected (`git diff 18a088c..HEAD` docs-only).
+- **Lesson (architect, for the housekeeping note).** Do not advance `main` while a role is in flight:
+  an advance touching the architect-owned contract files cannot be merged by the implementer
+  sandbox. Docs-only follow-ups wait for the merge/housekeeping commit.
+
+---
+
+## D71 acceptance and merge record (architect, Round 131) — run-quality roadmap #1
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 131 (`Gate: D71`), audited commit
+`ffa7f1dbd1222934ecc5bb6870051b9da0a81be6`, branch tip
+`609936baa267c9d11025df0e425bb60843f9af8d` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`; 21 files,
+no prompt/fixture/schema/digest change (manifest identical → `mock_restamp`).
+
+**Blocked handoff and triage (records closed).** The implementer reported `Status: BLOCKED` at 21:38Z
+because its sandboxed `git merge main` could not write the architect-owned
+`docs/engineering/{TASKS,BACKLOG}.md` after the architect's docs-only `18a088c`; triaged as
+**sync-main** (no waiver/scope change/defer/revert) — `main` merged into the branch outside the role
+sandbox (`b5bfac4`), evidence status flipped `BLOCKED → READY_FOR_AUDIT` with a labelled triage note
+(`ffa7f1d`), loop resumed, Round 131 PASS. Lesson recorded in `TASKS.md`: do not advance `main` while
+a role is in flight.
+
+**What shipped (instruments only, add-only):**
+- **T1 / D1** — `id_leakage` regex over verbatim text (+ committed S2 summaries); `answerhood` v2
+  (`answered_any` = the old proximity rule, `answered_lexical`, `reply_was_question`,
+  `tick_distance`, `questions_in_horizon_window`/`answerable_questions`); honest `dialogue` sample
+  via the **harness-only** `recent_events_targets.cypher` (`recent_events.cypher` untouched),
+  `target` populated, `sample_selection`, `in_degeneracy_corpus`; `society.fairness` (sibling of the
+  pinned `speech` dict: `agents_silent`, share min/max, entropy); `evaluation` extras
+  (`threads_with_a_commit`, `thread_span_ratio`, `claims_with_matching_closure`,
+  `claims_with_failed_transition`, `name_match_ratio`/`unresolvable_address_ratio`,
+  `distinct_first_content_token_ratio`); roster via `scenario_roster` (no new function parameters,
+  honest `None` without a roster).
+- **T2 / D2–D3** — `--system2-every` (default 10) + `s2.calls`/`s2.skipped`/`barrier_skipped`;
+  matrix pooling for the new keys (`_EVALUATION_METRIC_KEYS`, `_METRICS_METRIC_KEYS`,
+  `_POOLED_COUNT_KEYS`, `_aggregate_answerhood`, `_aggregate_fairness`).
+- **T3 / D4 recorded probe v2** — seeds 42/43, **36/40 ticks per arm**, serial (`--workers 1`; host
+  Neo4j 5.26 Community cannot `CREATE DATABASE` — reason recorded per D71-D4/V6), `--batch-size 16`,
+  `--pause 0`, `--system2-every 5`, declared 2.6 M/arm → **budget stop at tick 36**
+  (`budget_ok=false`, `incomplete=true`, 2,609,584 / 2,696,017 tokens) — reported honestly, no 40/40
+  claim. `benchmarks/results/external/d71-scale-probe/` committed (traces gitignored).
+- **Baseline numbers (descriptive, no thresholds):** id leakage **19.9 % / 18.1 %** of utterances
+  (46/231, 35/193) and 4/4 S2 summaries leaking in seed 43 (`loc_0000`/`item_0000`) — the old
+  `leakage_ratio 0.0` never saw ids; questions in the unanswerable horizon window 21/82 · 18/101
+  (w5) and 38/82 · 48/101 (w15); `silent_agents = 0` in both arms (measured zero → negative
+  result); **activation count 45 of 48** new leaf keys populated in at least one arm (3 zero/empty
+  recorded as negative results).
+- **T4 / D5** — manifest pair identical (`ab-d71-manifests`, `mock_restamp`), mock re-stamp at
+  `b58261c`; **note for D77**: a full 40-tick probe at scale 20 with S2 every 5 needs ≈ 2.9 M
+  tokens per arm, not 2.6 M — declare that (or keep the 36-tick baseline) rather than repeat the
+  stop.
+
+**Checks (auditor round).** ruff check/format clean (275 files); `mypy --strict` clean; unit/contract/
+e2e **1388 passed**; integration+concurrency **199 passed**; `make audit` 0 fail; scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz8bdpx-6884`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D71 Round
+131 PASS. `merge-gate.sh --require-human-approval feature/d71-measurement-truth` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `ae24befda9fad4cd252a31c908d22afbe50d3513`
+(`--no-ff` of `feature/d71-measurement-truth` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d71-measurement-truth^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only ffa7f1d..ae24bef
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `a3dd20b..ae24bef`.
+
+**Post-merge.** `.worktrees/d71-measurement-truth` removed; branch `feature/d71-measurement-truth`
+deleted; `.worktrees/chore-d71` (branch `chore/d71`) created; **cleanup-D71 opened**.
+
+---
+
+## cleanup-D71 acceptance and merge record (architect, cleanup Round 132)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 132 (`Gate: cleanup-D71`), audited commit
+`e1ee799f405db2b3e664999110ab3888eb3bfaea`, branch tip
+`670dd92e91b99065621d4467cc04931d4820a244` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`.
+Single audit round.
+
+**Cleanup scope (the D61 allowance policy at work).** `9974543` deleted one unreferenced private
+harness helper `benchmarks/harness/metrics.py::_social_threads` (TD-143, additive revert test in
+`tests/unit/test_d71_measurement_truth.py`), flipped TD-143 done, recorded TD-144/TD-145 candidates
+and refreshed D71-shifted refs; `e1ee799` recorded the cleanup SHA. Four files total (the helper +
+its test + `TECH_DEBT.md` + `CLEANUP_ANSWERS.md`) — **no `src/` change, no public API/schema/dependency
+change, no metric key/value/shape change, no behavioural change**; `make audit` reports both bench
+rows benchmark-neutral.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz8g7ln-7589` (`--gate cleanup-D71`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ owner direction
+2026-12-22 run-quality roadmap)**, bound to `chore/d71@670dd92e91b99065621d4467cc04931d4820a244`;
+`merge-gate.sh --require-human-approval chore/d71` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `31d5aa5fbecf173508944a4f02fcef94cd685101`
+(`--no-ff` of `chore/d71` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d71^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only e1ee799..31d5aa5
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `8f11d97..31d5aa5`.
+
+**Post-merge.** `.worktrees/chore-d71` removed; branch `chore/d71` deleted; D71 and cleanup-D71
+archived (housekeeping, this commit); **D72 opened** (run-quality roadmap #2).
+
+---
