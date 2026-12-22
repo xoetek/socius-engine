@@ -92,19 +92,26 @@ __all__ = [
     "BOOTSTRAP_SEED",
     "ENGINE_KEYS",
     "ENGINE_VOCABULARY",
+    "D70_BASELINE_DEGRADED_RATE",
+    "DEGRADATION_REGRESSION_MARGIN",
     "DEMO_INTENDED_FACT",
     "DEMO_INTENDED_TASK",
     "NON_SCHEMA_REJECTION_CODES",
     "PROMPT_MANDATED_TIME",
     "REPLY_WINDOWS",
+    "TRANSPORT_DEGRADED_REASONS",
     "TRANSPORT_FAILURES",
     "Utterance",
     "answerhood_from_reports",
+    "assert_deterministic_zero",
     "degeneracy_from_reports",
+    "degradation_from_summaries",
+    "evaluation_from_reports",
     "metrics_from_reports",
     "outcome_from_reports",
     "ratio_block",
     "scenario_effects",
+    "scenario_movement",
     "utterances_from_reports",
     "wilson_interval",
 ]
@@ -112,6 +119,13 @@ __all__ = [
 # D16-T3: the two codes the turn path records in ``fallback_reason`` when the provider never
 # produced a usable response. They are not schema repairs: no payload was there to repair.
 TRANSPORT_FAILURES = frozenset({"InferenceClientError", "CapabilityError"})
+
+# D50-T4: recorded D70 treatment reducible degraded rate and the >5-point regression rule (reported,
+# never enforced: no numeric per-run threshold fails a run).
+D70_BASELINE_DEGRADED_RATE = 0.2188
+DEGRADATION_REGRESSION_MARGIN = 0.05
+# Transport causes excluded from the *reducible* degradation target (D50-T4/M7).
+TRANSPORT_DEGRADED_REASONS = TRANSPORT_FAILURES | frozenset({"E_EMPTY_RESPONSE"})
 
 # D20-T2/D20-T5: a provider cut (``E_TRUNCATED``) or an empty completion (``E_EMPTY_RESPONSE``) is
 # a *retry*, not a schema repair: no payload was wrong. The strict schema-repair predicate therefore
@@ -865,6 +879,56 @@ def scenario_effects(
     return effects
 
 
+def scenario_movement(world: Mapping[str, Any]) -> dict[str, Any]:
+    """The scenario's movement descriptor (D50-T1), read from the tracked world fixture.
+
+    ``connections`` is the deterministic, sorted list of ``CONNECTS`` edges as ``{"from", "to",
+    "travel_ticks"}``. ``initial_locations`` maps every world agent key to its fixture location
+    from an ``Agent -> Location`` ``LOCATED_IN`` edge (the same filter ``scenario_effects`` uses,
+    so a Location -> Location containment edge never becomes an agent location). Callers that
+    want the movement block attach this dict next to ``scenario_effects``; the legacy
+    ``scenario_effects`` output itself is left byte-identical (D25/D30 golden).
+    """
+    edges = world.get("edges", []) or []
+    connections: list[dict[str, Any]] = []
+    for edge in edges:
+        if not isinstance(edge, Mapping) or str(edge.get("type")) != "CONNECTS":
+            continue
+        source = edge.get("from")
+        target = edge.get("to")
+        if not isinstance(source, str) or not isinstance(target, str):
+            continue
+        raw_ticks = edge.get("travel_ticks")
+        if isinstance(raw_ticks, bool):
+            continue
+        try:
+            travel_ticks = int(raw_ticks) if raw_ticks is not None else 0
+        except (TypeError, ValueError):
+            continue
+        connections.append({"from": source, "to": target, "travel_ticks": travel_ticks})
+    connections.sort(key=lambda item: (item["from"], item["to"], item["travel_ticks"]))
+    agent_keys = {
+        str(agent["key"])
+        for agent in world.get("agents", []) or []
+        if isinstance(agent, Mapping) and agent.get("key") is not None
+    }
+    located = sorted(
+        (str(edge.get("from")), str(edge.get("to")))
+        for edge in edges
+        if isinstance(edge, Mapping)
+        and str(edge.get("type")) == "LOCATED_IN"
+        and str(edge.get("from")) in agent_keys
+        and isinstance(edge.get("to"), str)
+    )
+    initial_locations: dict[str, str] = {}
+    for agent_key, location_key in located:
+        initial_locations.setdefault(agent_key, location_key)
+    return {
+        "connections": connections,
+        "initial_locations": dict(sorted(initial_locations.items())),
+    }
+
+
 def _committed_task_transition(action: Any) -> tuple[str, str] | None:
     """(claim|close, new status) for a committed task action — the gatekeeper's own mapping.
 
@@ -1285,6 +1349,317 @@ def _initial_debts(scenario: Mapping[str, Any]) -> list[Any]:
     ]
 
 
+def _movement_descriptor(effects: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    """The optional ``movement`` block of the scenario descriptor, or ``None`` (D50-T1)."""
+    if not isinstance(effects, Mapping):
+        return None
+    movement = effects.get("movement")
+    return movement if isinstance(movement, Mapping) else None
+
+
+def _transit_at_horizon(
+    reports: Sequence[TickReport], movement: Mapping[str, Any]
+) -> tuple[int, list[str]]:
+    """Replay committed ``MOVE_TO`` departures against the scenario route graph (D50-T1).
+
+    This replays the same ``moving_to``/``arrival_tick`` state the writer commits (departure tick
+    plus the deterministic min-tick route travel_ticks), resolving arrivals at the start of each
+    report tick and again at the final horizon. Returns ``(count, sorted in-transit agent keys)``.
+    """
+    from socius_engine.domain.ontology import RouteEdge, find_route
+
+    connections: list[RouteEdge] = []
+    for item in movement.get("connections") or ():
+        if not isinstance(item, Mapping):
+            continue
+        source = item.get("from")
+        target = item.get("to")
+        raw_ticks = item.get("travel_ticks")
+        if not isinstance(source, str) or not isinstance(target, str):
+            continue
+        if raw_ticks is None:
+            travel_ticks = 0
+        else:
+            if isinstance(raw_ticks, bool):
+                continue
+            try:
+                travel_ticks = int(raw_ticks)
+            except (TypeError, ValueError):
+                continue
+        connections.append(RouteEdge(source, target, travel_ticks))
+
+    locations: dict[str, str] = {}
+    raw_locations = movement.get("initial_locations") or {}
+    if isinstance(raw_locations, Mapping):
+        for agent, location in raw_locations.items():
+            if isinstance(agent, str) and isinstance(location, str):
+                locations[agent] = location
+    known_locations = {edge.from_key for edge in connections}
+    known_locations |= {edge.to_key for edge in connections}
+    known_locations |= set(locations.values())
+
+    transit: dict[str, dict[str, Any]] = {}
+    ordered = sorted(
+        enumerate(reports), key=lambda pair: (int(getattr(pair[1], "tick_id", 0)), pair[0])
+    )
+    for _, report in ordered:
+        tick = int(getattr(report, "tick_id", 0))
+        for agent in [key for key, state in transit.items() if state["arrival_tick"] <= tick]:
+            locations[agent] = str(transit[agent]["destination"])
+            del transit[agent]
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            if getattr(action, "type", None) != "MOVE_TO":
+                continue
+            agent = _strip_handle(getattr(command, "agent_id", None)) or str(
+                getattr(command, "agent_id", "")
+            )
+            target = _strip_handle(getattr(action, "target_location_id", None))
+            if not agent or not target:
+                continue
+            origin = locations.get(agent)
+            if origin is None or origin not in known_locations or target not in known_locations:
+                continue
+            route = find_route(connections, origin, target)
+            if route is None:
+                continue
+            transit[agent] = {"destination": target, "arrival_tick": tick + route.travel_ticks}
+
+    horizon = int(getattr(ordered[-1][1], "tick_id", 0)) if ordered else 0
+    for agent in [key for key, state in transit.items() if state["arrival_tick"] <= horizon]:
+        locations[agent] = str(transit[agent]["destination"])
+        del transit[agent]
+    in_transit = sorted(
+        agent for agent, state in transit.items() if int(state["arrival_tick"]) > horizon
+    )
+    return len(in_transit), in_transit
+
+
+def _stimulus_followups(reports: Sequence[TickReport]) -> int:
+    """Count committed ``SPEAK_TO`` lines whose named target acts non-ROUTINE at the next tick.
+
+    The named addressee is the only observable participant: witness-only stimuli are not
+    distinguishable from the reports. Self-speech is excluded.
+    """
+    reports_by_tick: dict[int, list[TickReport]] = {}
+    for report in reports:
+        reports_by_tick.setdefault(int(getattr(report, "tick_id", 0)), []).append(report)
+
+    def woke(target: str, tick: int) -> bool:
+        for follow in reports_by_tick.get(tick, ()):
+            for agent in getattr(follow, "agents", ()) or ():
+                agent_key = _strip_handle(getattr(agent, "agent_id", None)) or str(
+                    getattr(agent, "agent_id", "")
+                )
+                if agent_key == target and getattr(agent, "action_type", None) != "ROUTINE":
+                    return True
+        return False
+
+    followups = 0
+    for report in reports:
+        report_tick = int(getattr(report, "tick_id", 0))
+        for command in getattr(report, "commands", ()) or ():
+            action = getattr(command, "action", None)
+            if getattr(action, "type", None) != "SPEAK_TO":
+                continue
+            speaker = _strip_handle(getattr(command, "agent_id", None)) or str(
+                getattr(command, "agent_id", "")
+            )
+            target = _strip_handle(getattr(action, "target_agent_id", None))
+            if not target or target == speaker:
+                continue
+            command_tick = int(getattr(command, "tick_id", report_tick) or report_tick)
+            if woke(target, command_tick + 1):
+                followups += 1
+    return followups
+
+
+def _social_threads(reports: Sequence[TickReport]) -> tuple[int, int, int]:
+    """Thread survival per unordered agent pair (D50-T1).
+
+    Ticks with a committed ``SPEAK_TO`` between the same pair (either direction) form maximal runs
+    when the gap between consecutive ticks is <= 5; a larger gap starts a new run. Returns
+    ``(thread_count, longest_thread_ticks, threads_with_both_speakers)`` where the span is inclusive
+    (``last_tick - first_tick + 1``) and a run counts as two-way when at least one utterance in the
+    run came from each agent.
+    """
+    utterances = utterances_from_reports(reports)
+    ticks_by_pair: dict[tuple[str, str], set[int]] = {}
+    speakers_by_pair_tick: dict[tuple[str, str], dict[int, set[str]]] = {}
+    for utterance in utterances:
+        if utterance.addressee is None or utterance.addressee == utterance.speaker:
+            continue
+        pair = tuple(sorted((utterance.speaker, utterance.addressee)))
+        pair_key = (pair[0], pair[1])
+        ticks_by_pair.setdefault(pair_key, set()).add(utterance.tick)
+        speakers_by_pair_tick.setdefault(pair_key, {}).setdefault(utterance.tick, set()).add(
+            utterance.speaker
+        )
+    thread_count = 0
+    longest = 0
+    both_speakers = 0
+    for pair_key in sorted(ticks_by_pair):
+        ticks = sorted(ticks_by_pair[pair_key])
+        runs: list[list[int]] = []
+        current = [ticks[0]]
+        for tick in ticks[1:]:
+            if tick - current[-1] <= 5:
+                current.append(tick)
+            else:
+                runs.append(current)
+                current = [tick]
+        runs.append(current)
+        thread_count += len(runs)
+        for run in runs:
+            span = run[-1] - run[0] + 1
+            longest = max(longest, span)
+            speakers: set[str] = set()
+            for tick in run:
+                speakers |= speakers_by_pair_tick[pair_key].get(tick, set())
+            if pair_key[0] in speakers and pair_key[1] in speakers:
+                both_speakers += 1
+    return thread_count, longest, both_speakers
+
+
+def evaluation_from_reports(
+    reports: Sequence[TickReport],
+    *,
+    effects: Mapping[str, Any] | None = None,
+    outcome: Mapping[str, Any] | None = None,
+    degeneracy: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """D50-T1 deterministic evaluation block computed from reports, commands and descriptors.
+
+    Pure (no wall clock, no provider, no database) and additive; all definitions are fixed here so
+    two replays over the same reports are byte-identical:
+
+    * ``turns`` is the number of non-``ROUTINE`` agent turns (the same turn set
+      ``metrics_from_reports`` uses).
+    * **Task completion**: ``verified_task_closures`` is the outcome block's verified closure count
+      (``None`` when no scenario descriptor is available); ``claims_completed_tasks`` is the
+      outcome block's claim count (falling back to counting ``COMPLETE_TASK`` turns when no
+      outcome block was supplied); ``task_claim_precision`` is
+      ``round(verified_task_closures / claims_completed_tasks, 4)`` when claims > 0 and verified is
+      not ``None``, else ``None``. A settlement closure without a ``COMPLETE_TASK`` claim can push
+      the ratio above 1; the raw counts sit beside it so that is visible.
+    * **Engagement**: ``non_wait_turns`` counts non-``ROUTINE`` turns whose action is not ``WAIT``;
+      ``non_wait_rate`` is ``round(non_wait_turns / max(1, turns), 4)`` (``0.0`` with no turns).
+    * **Movement**: ``move_commits`` counts committed ``MOVE_TO`` commands in the reports;
+      ``arrival_errors`` is the maximum of the cumulative ``TickReport.arrival_errors`` field over
+      the reports (never the sum: the field is cumulative). ``agents_in_transit_at_horizon`` and
+      ``in_transit_agents`` come from replaying committed ``MOVE_TO`` commands against the
+      scenario movement descriptor's ``connections`` (``RouteEdge`` + ``find_route``, undirected
+      deterministic min-tick routes) and ``initial_locations``. The replay reproduces the writer's
+      committed ``moving_to``/``arrival_tick`` state: before each report's commands, transit with
+      ``arrival_tick <= tick`` resolves to its destination; a committed ``MOVE_TO`` at tick ``T``
+      sets ``arrival_tick = T + route.travel_ticks`` (keeping the old location until arrival); after
+      the final report tick ``H`` arrivals ``<= H`` resolve, and agents with ``arrival_tick > H``
+      are in transit at the horizon. An unknown origin/target or unreachable route leaves the
+      agent not in transit while still counting ``move_commits``. Without a ``movement``
+      descriptor, ``agents_in_transit_at_horizon`` is ``None`` and ``in_transit_agents`` is ``[]``
+      (never an invented zero).
+    * **Speech**: ``speak_commits`` counts committed ``SPEAK_TO`` commands.
+    * **Consequence chains**: ``effect_changes`` is the outcome block's
+      ``verified_effect_changes`` (``None`` when effects are unavailable); ``stimulus_followups``
+      counts committed ``SPEAK_TO`` commands at tick ``T`` whose next tick ``T+1`` report contains
+      a non-``ROUTINE`` ``AgentTurnReport`` for the named target (speaker != target). The named
+      addressee is the observable participant; witness-only stimuli are not distinguishable from
+      reports.
+    * **Social threads**: from ``utterances_from_reports``, utterances are grouped by unordered
+      pairs of distinct agents (both keys sorted) and their ticks (either direction) deduplicated.
+      Maximal runs merge consecutive ticks whose gap is <= 5. ``thread_count`` is the total number
+      of runs across pairs; ``longest_thread_ticks`` is the maximum inclusive span
+      ``last_tick - first_tick + 1`` (0 when no threads); ``threads_with_both_speakers`` counts runs
+      containing at least one utterance in each direction.
+    * **Dialogue degeneracy** is the existing degeneracy block, never recomputed differently:
+      ``dialogue_degeneracy`` copies ``six_gram_reuse``, ``distinct_opener_ratio`` and
+      ``engine_vocabulary`` (missing/``None`` stays ``None``).
+    """
+    turns = [
+        agent
+        for report in reports
+        for agent in getattr(report, "agents", ()) or ()
+        if getattr(agent, "action_type", None) != "ROUTINE"
+    ]
+    outcome_block: Mapping[str, Any] = (
+        outcome if isinstance(outcome, Mapping) else outcome_from_reports(reports, effects=effects)
+    )
+    claims_value = outcome_block.get("claims_completed_tasks")
+    claims_completed_tasks = (
+        int(claims_value)
+        if isinstance(claims_value, (int, float)) and not isinstance(claims_value, bool)
+        else sum(1 for turn in turns if getattr(turn, "action_type", None) == "COMPLETE_TASK")
+    )
+    verified_value = outcome_block.get("verified_task_closures")
+    verified_task_closures = (
+        int(verified_value) if isinstance(verified_value, (int, float)) else None
+    )
+    task_claim_precision = (
+        round(verified_task_closures / claims_completed_tasks, 4)
+        if verified_task_closures is not None and claims_completed_tasks > 0
+        else None
+    )
+
+    non_wait_turns = sum(1 for turn in turns if getattr(turn, "action_type", None) != "WAIT")
+    non_wait_rate = round(non_wait_turns / max(1, len(turns)), 4)
+
+    commands = [
+        command for report in reports for command in (getattr(report, "commands", ()) or ())
+    ]
+    move_commits = sum(
+        1
+        for command in commands
+        if getattr(getattr(command, "action", None), "type", None) == "MOVE_TO"
+    )
+    speak_commits = sum(
+        1
+        for command in commands
+        if getattr(getattr(command, "action", None), "type", None) == "SPEAK_TO"
+    )
+    arrival_errors = max(
+        (int(getattr(report, "arrival_errors", 0) or 0) for report in reports), default=0
+    )
+    movement = _movement_descriptor(effects)
+    if movement is None:
+        agents_in_transit: int | None = None
+        in_transit_agents: list[str] = []
+    else:
+        agents_in_transit, in_transit_agents = _transit_at_horizon(reports, movement)
+
+    effect_value = outcome_block.get("verified_effect_changes")
+    effect_changes = int(effect_value) if isinstance(effect_value, (int, float)) else None
+    stimulus_followups = _stimulus_followups(reports)
+    thread_count, longest_thread_ticks, threads_with_both_speakers = _social_threads(reports)
+
+    degeneracy_block: Mapping[str, Any] = (
+        degeneracy if isinstance(degeneracy, Mapping) else degeneracy_from_reports(reports)
+    )
+    dialogue_degeneracy = {
+        "six_gram_reuse": degeneracy_block.get("six_gram_reuse"),
+        "distinct_opener_ratio": degeneracy_block.get("distinct_opener_ratio"),
+        "engine_vocabulary": degeneracy_block.get("engine_vocabulary"),
+    }
+    return {
+        "turns": len(turns),
+        "verified_task_closures": verified_task_closures,
+        "claims_completed_tasks": claims_completed_tasks,
+        "task_claim_precision": task_claim_precision,
+        "non_wait_turns": non_wait_turns,
+        "non_wait_rate": non_wait_rate,
+        "move_commits": move_commits,
+        "arrival_errors": arrival_errors,
+        "agents_in_transit_at_horizon": agents_in_transit,
+        "in_transit_agents": in_transit_agents,
+        "speak_commits": speak_commits,
+        "effect_changes": effect_changes,
+        "stimulus_followups": stimulus_followups,
+        "thread_count": thread_count,
+        "longest_thread_ticks": longest_thread_ticks,
+        "threads_with_both_speakers": threads_with_both_speakers,
+        "dialogue_degeneracy": dialogue_degeneracy,
+    }
+
+
 def _repair_outcomes(turns: Sequence[Any]) -> dict[str, dict[str, int]]:
     """Recovery vs degradation per non-transport rejection class (D20-T5).
 
@@ -1315,6 +1690,228 @@ def _repair_outcomes(turns: Sequence[Any]) -> dict[str, dict[str, int]]:
             else:
                 entry["degraded"] += 1
     return dict(sorted(outcomes.items()))
+
+
+def _arm_group(arm: str) -> str:
+    """Logical arm group: strip a trailing ``_s<digits>`` seed suffix (``B_det_s42`` -> ``B_det``)."""
+    return re.sub(r"_s\d+$", "", arm)
+
+
+def _as_int(value: Any, default: int = 0) -> int:
+    """Defensive integer conversion for summary-like mappings (never raises on junk)."""
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_histogram(value: Any) -> dict[str, int]:
+    """Defensive sorted ``str -> int`` histogram read from a summary mapping."""
+    if not isinstance(value, Mapping):
+        return {}
+    return {
+        str(key): _as_int(count)
+        for key, count in sorted(value.items(), key=lambda item: str(item[0]))
+    }
+
+
+def _summary_reason_histogram(summary: Mapping[str, Any], key: str) -> dict[str, int]:
+    """Read a histogram from ``metrics`` when present, else from the summary top level."""
+    metrics = summary.get("metrics")
+    if isinstance(metrics, Mapping) and metrics.get(key) is not None:
+        return _as_histogram(metrics.get(key))
+    return _as_histogram(summary.get(key))
+
+
+def _summary_metric_value(summary: Mapping[str, Any], key: str) -> Any:
+    """Read one metric from ``metrics`` when present, else from the summary top level."""
+    metrics = summary.get("metrics")
+    if isinstance(metrics, Mapping) and metrics.get(key) is not None:
+        return metrics.get(key)
+    return summary.get(key)
+
+
+def _degradation_entry(
+    *,
+    arm: str,
+    group: str,
+    seed: Any,
+    turns: int,
+    degraded: int,
+    reasons: Mapping[str, int],
+    transport_failures: int,
+    transport_causes: Mapping[str, int],
+) -> dict[str, Any]:
+    """One arm x seed degradation row with transport causes split from the reducible target."""
+    reducible_reasons = {
+        key: value
+        for key, value in sorted(reasons.items())
+        if key not in TRANSPORT_DEGRADED_REASONS
+    }
+    transport_reasons = {
+        key: value for key, value in sorted(reasons.items()) if key in TRANSPORT_DEGRADED_REASONS
+    }
+    reducible_degraded = sum(reducible_reasons.values())
+    transport_degraded = max(0, degraded - reducible_degraded)
+    return {
+        "arm": arm,
+        "group": group,
+        "seed": seed,
+        "turns": turns,
+        "degraded": degraded,
+        "degraded_rate": round(degraded / max(1, turns), 4),
+        "degraded_reasons": dict(sorted(reasons.items())),
+        "reducible_degraded": reducible_degraded,
+        "reducible_rate": round(reducible_degraded / max(1, turns), 4),
+        "reducible_reasons": reducible_reasons,
+        "transport_degraded": transport_degraded,
+        "transport_reasons": transport_reasons,
+        "transport_failures": transport_failures,
+        "transport_causes": dict(sorted(transport_causes.items())),
+    }
+
+
+def _merge_counts(target: dict[str, int], source: Mapping[str, int]) -> None:
+    for key, value in source.items():
+        target[key] = target.get(key, 0) + value
+
+
+def _seed_sort_key(seed: Any) -> tuple[int, Any]:
+    if isinstance(seed, int) and not isinstance(seed, bool):
+        return (0, seed)
+    return (1, str(seed))
+
+
+def _pool_degradation(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Pool degradation rows by summing counts/reasons and recomputing the rates from sums."""
+    turns = sum(_as_int(entry.get("turns")) for entry in entries)
+    degraded = sum(_as_int(entry.get("degraded")) for entry in entries)
+    reducible_degraded = sum(_as_int(entry.get("reducible_degraded")) for entry in entries)
+    transport_degraded = sum(_as_int(entry.get("transport_degraded")) for entry in entries)
+    transport_failures = sum(_as_int(entry.get("transport_failures")) for entry in entries)
+    degraded_reasons: dict[str, int] = {}
+    reducible_reasons: dict[str, int] = {}
+    transport_reasons: dict[str, int] = {}
+    transport_causes: dict[str, int] = {}
+    for entry in entries:
+        _merge_counts(degraded_reasons, _as_histogram(entry.get("degraded_reasons")))
+        _merge_counts(reducible_reasons, _as_histogram(entry.get("reducible_reasons")))
+        _merge_counts(transport_reasons, _as_histogram(entry.get("transport_reasons")))
+        _merge_counts(transport_causes, _as_histogram(entry.get("transport_causes")))
+    return {
+        "turns": turns,
+        "degraded": degraded,
+        "degraded_rate": round(degraded / max(1, turns), 4),
+        "degraded_reasons": dict(sorted(degraded_reasons.items())),
+        "reducible_degraded": reducible_degraded,
+        "reducible_rate": round(reducible_degraded / max(1, turns), 4),
+        "reducible_reasons": dict(sorted(reducible_reasons.items())),
+        "transport_degraded": transport_degraded,
+        "transport_reasons": dict(sorted(transport_reasons.items())),
+        "transport_failures": transport_failures,
+        "transport_causes": dict(sorted(transport_causes.items())),
+    }
+
+
+def degradation_from_summaries(summaries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """D50-T4/M7 degradation report over arm summary-like mappings (reported, never enforced).
+
+    Each input carries ``arm``, ``seed`` and either a ``metrics`` mapping or metric keys at the top
+    level (missing metrics mean zeros, never an exception). The logical arm group strips a trailing
+    ``_s<digits>`` seed suffix (``B_det_s42`` -> ``B_det``); otherwise the group is the arm name.
+
+    Degraded reasons in ``TRANSPORT_DEGRADED_REASONS`` (``InferenceClientError``,
+    ``CapabilityError`` and ``E_EMPTY_RESPONSE``) are listed separately as ``transport_reasons`` /
+    ``transport_degraded`` and excluded from the reducible target; every other reason is reducible.
+    ``transport_failures`` / ``transport_causes`` are copied from the metric block. Rates are always
+    recomputed from summed counts, never averaged. ``baseline`` compares the pooled reducible rate
+    with the recorded D70 treatment baseline (0.2188) and flags a regression only when the pooled
+    rate exceeds it by more than 5 points. This report never fails a run: there is no numeric
+    per-run threshold and no pass/fail field. Deterministic/scripted runs instead use the separate
+    ``assert_deterministic_zero`` assertion.
+    """
+    entries: list[dict[str, Any]] = []
+    for summary in summaries:
+        if not isinstance(summary, Mapping):
+            summary = {}
+        arm = str(summary.get("arm") or "")
+        group = _arm_group(arm) or arm
+        raw_seed = summary.get("seed")
+        seed = 0 if raw_seed is None else raw_seed
+        turns = _as_int(_summary_metric_value(summary, "turns"))
+        degraded = _as_int(_summary_metric_value(summary, "degraded"))
+        reasons = _summary_reason_histogram(summary, "degraded_reasons")
+        transport_failures = _as_int(_summary_metric_value(summary, "transport_failures"))
+        transport_causes = _summary_reason_histogram(summary, "transport_causes")
+        entries.append(
+            _degradation_entry(
+                arm=arm,
+                group=group,
+                seed=seed,
+                turns=turns,
+                degraded=degraded,
+                reasons=reasons,
+                transport_failures=transport_failures,
+                transport_causes=transport_causes,
+            )
+        )
+    entries.sort(key=lambda entry: (entry["group"], _seed_sort_key(entry["seed"]), entry["arm"]))
+
+    per_arm: dict[str, Any] = {}
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for entry in entries:
+        grouped.setdefault(str(entry["group"]), []).append(entry)
+    for group in sorted(grouped):
+        group_entries = grouped[group]
+        pooled_group = _pool_degradation(group_entries)
+        pooled_group["seeds"] = sorted(
+            {entry["seed"] for entry in group_entries}, key=_seed_sort_key
+        )
+        pooled_group["runs"] = len(group_entries)
+        per_arm[group] = pooled_group
+
+    pooled = _pool_degradation(entries)
+    pooled["runs"] = len(entries)
+    baseline_threshold = round(D70_BASELINE_DEGRADED_RATE + DEGRADATION_REGRESSION_MARGIN, 4)
+    pooled_reducible_rate = float(pooled["reducible_rate"])
+    above_threshold = pooled_reducible_rate > baseline_threshold
+    return {
+        "per_arm_seed": entries,
+        "per_arm": per_arm,
+        "pooled": pooled,
+        "baseline": {
+            "d70_treatment_reducible_rate": D70_BASELINE_DEGRADED_RATE,
+            "margin": DEGRADATION_REGRESSION_MARGIN,
+            "pooled_delta": round(pooled_reducible_rate - D70_BASELINE_DEGRADED_RATE, 4),
+            "pooled_above_threshold": above_threshold,
+            "must_name_cause": above_threshold,
+            "rule": (
+                "an arm whose pooled reducible rate exceeds the recorded D70 treatment baseline by "
+                ">5 points must name its cause in the evidence; this report never fails a run"
+            ),
+        },
+        "threshold_policy": "reported, never enforced; no numeric per-run threshold fails a run",
+        "transport_rule": (
+            "transport failures (InferenceClientError, CapabilityError, E_EMPTY_RESPONSE transport "
+            "cause) are listed separately and excluded from the reducible target"
+        ),
+        "deterministic_zero": {
+            "rule": "deterministic/scripted runs assert 0 degraded",
+            "asserted_by": "assert_deterministic_zero",
+        },
+    }
+
+
+def assert_deterministic_zero(metrics: Mapping[str, Any]) -> None:
+    """Deterministic/scripted runs assert 0 degraded (D50-T4/M7)."""
+    degraded = _as_int(metrics.get("degraded", 0))
+    if degraded != 0:
+        reasons = _as_histogram(metrics.get("degraded_reasons"))
+        raise AssertionError(
+            f"deterministic/scripted run degraded {degraded} turns: degraded_reasons={reasons}"
+        )
 
 
 def metrics_from_reports(
@@ -1361,6 +1958,8 @@ def metrics_from_reports(
     pointers = [pointer for pointer in (_pointer(a.error_detail) for a in rejected) if pointer]
     rationale_classes = _field_rejection_classes(rejected, "rationale")
     dialogue_classes = _field_rejection_classes(rejected, "dialogue")
+    outcome = outcome_from_reports(reports, effects=effects)
+    degeneracy = degeneracy_from_reports(reports)
     return {
         "turns": len(turns),
         "turn_count": len(turns),
@@ -1444,7 +2043,7 @@ def metrics_from_reports(
         # D25-T3: did a question-shaped committed utterance get a reply inside 5 / 15 ticks?
         "answerhood": answerhood_from_reports(reports),
         # D25-T2: what the engine committed, distinct from what the model claimed.
-        "outcome": outcome_from_reports(reports, effects=effects),
+        "outcome": outcome,
         "events_kept": sum(a.events_kept for a in turns),
         "events_dropped": sum(a.events_dropped for a in turns),
         "context_tokens_mean": round(statistics.fmean([a.context_tokens for a in turns]), 1)
@@ -1457,5 +2056,10 @@ def metrics_from_reports(
         "tick_duration_ms_mean": round(statistics.fmean(durations), 1) if durations else 0,
         "tick_duration_ms_max": max(durations, default=0),
         # D20-T5: read-only degeneracy diagnostics from the committed SPEAK_TO dialogue.
-        "degeneracy": degeneracy_from_reports(reports),
+        "degeneracy": degeneracy,
+        # D50-T1: deterministic living-simulation evaluation block (additive; reuses outcome and
+        # degeneracy above so the existing blocks cannot drift).
+        "evaluation": evaluation_from_reports(
+            reports, effects=effects, outcome=outcome, degeneracy=degeneracy
+        ),
     }

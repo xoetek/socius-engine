@@ -142,22 +142,34 @@ async def test_json_schema_provider_gets_no_prompt_hint():
 
 
 def test_repeated_dialogue_is_rejected_then_allowed_after_cooldown():
-    """P1-5: an exact repeat within 5 ticks is flagged; later repeats are allowed."""
+    """P1-5 + D50/D21-a: an exact repeat inside the 18-tick window is flagged; after it, allowed."""
     from socius_engine.orchestrator.turn import TurnRunner
 
-    runner = TurnRunner(
-        retriever=object(),  # type: ignore[arg-type]
-        inference=object(),  # type: ignore[arg-type]
-        gatekeeper=object(),  # type: ignore[arg-type]
-        executor=object(),  # type: ignore[arg-type]
-        session_id="t",
-    )
+    def make_runner() -> TurnRunner:
+        return TurnRunner(
+            retriever=object(),  # type: ignore[arg-type]
+            inference=object(),  # type: ignore[arg-type]
+            gatekeeper=object(),  # type: ignore[arg-type]
+            executor=object(),  # type: ignore[arg-type]
+            session_id="t",
+        )
+
     said = {"action": {"type": "SPEAK_TO", "dialogue": "Oddaj dług."}}
+    runner = make_runner()
     assert runner._repeated_dialogue(said, "kael", 10) is None  # first time: fine
     assert runner._repeated_dialogue(said, "kael", 12) is not None  # exact repeat: rejected
-    assert runner._repeated_dialogue(said, "kael", 30) is None  # outside the window: allowed
+    # A blocked line leaves the reference (tick 10) untouched; the condition is
+    # ``tick - last_tick <= 18``, so gap 18 is still inside the window.
+    assert runner._repeated_dialogue(said, "kael", 28) is not None  # gap 18: blocked
+    assert runner._repeated_dialogue(said, "kael", 29) is None  # gap 19: allowed
+
+    # Boundary measured from a reference accepted at tick 12: 30 (gap 18) blocked, 31 allowed.
+    boundary = make_runner()
+    assert boundary._repeated_dialogue(said, "kael", 12) is None
+    assert boundary._repeated_dialogue(said, "kael", 30) is not None  # gap 18: blocked
+    assert boundary._repeated_dialogue(said, "kael", 31) is None  # gap 19: allowed
     other = {"action": {"type": "SPEAK_TO", "dialogue": "Co słychać?"}}
-    assert runner._repeated_dialogue(other, "kael", 31) is None
+    assert boundary._repeated_dialogue(other, "kael", 31) is None
 
 
 def test_prompt_declares_the_transfer_channel():

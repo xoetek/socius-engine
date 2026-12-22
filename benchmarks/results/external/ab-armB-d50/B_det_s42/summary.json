@@ -1,0 +1,1471 @@
+{
+ "arm": "B_det_s42",
+ "commit": "7dfd6a2605691d3b93d03e5f58e8a26567d85e42",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_det_s42 --ticks 80 --seed 42 --capture-rejections --out benchmarks/results/external/ab-armB-d50/B_det_s42 --database neo4j --planner",
+ "timestamp": "2026-12-22T01:35:04.450178+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "database": "neo4j",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "planner": true,
+ "wall_s": 1179.6,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 87,
+  "turn_count": 87,
+  "degraded": 44,
+  "degraded_rate": 0.5057,
+  "conflict_retry": 9,
+  "attempts": 184,
+  "repairs": 59,
+  "repair_rate": 0.6782,
+  "repair_rate_all_turns": 0.6782,
+  "multi_attempt_turns": 59,
+  "multi_attempt_rate": 0.6782,
+  "multi_attempt_rate_all_turns": 0.6782,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 49,
+  "schema_repair_rate": 0.5632,
+  "schema_repair_rate_all_turns": 0.5632,
+  "turns_without_transport": 87,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 14,
+  "hoisted_key_histogram": {
+   "dialogue": 8,
+   "rationale": 6
+  },
+  "repetitions_blocked": 1,
+  "E_EMPTY_RESPONSE": 2,
+  "truncated": 20,
+  "repair_outcomes": {
+   "E_REPEATED_DIALOGUE": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 13,
+    "recovered_on_attempt_2": 6,
+    "degraded": 35
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 0,
+    "degraded": 8
+   },
+   "E_TASK_ILLEGAL_TRANSITION": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_TASK_REQUIREMENT_UNMET": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 9
+   },
+   "E_TRUNCATED": {
+    "recovered": 12,
+    "recovered_on_attempt_2": 10,
+    "degraded": 8
+   }
+  },
+  "finish_reason": {
+   "length": 1,
+   "stop": 86
+  },
+  "errors": {
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 104,
+   "E_STALE_SNAPSHOT": 15,
+   "E_TASK_ILLEGAL_TRANSITION": 1,
+   "E_TASK_REQUIREMENT_UNMET": 9,
+   "E_TRUNCATED": 20
+  },
+  "error_details": {
+   "E_TASK_ILLEGAL_TRANSITION [/action/task_id]": 1,
+   "Value error, dialogue requires action SPEAK_TO": 104,
+   "guard=delivery_guard node=t_seed_herbs expected=none actual=unknown": 9,
+   "guard=node_cas node=i_noz expected=1 actual=1": 1,
+   "guard=node_cas node=i_ziola expected=5 actual=5": 14,
+   "provider stopped at max_tokens": 20,
+   "repeated dialogue within 18 ticks: Barrisie, trzy grzywny składaj teraz na dłoń Marty — Marta liczy, a jedenaście z": 1
+  },
+  "missing_fields": {
+   "/action/task_id": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 28,
+   "E_STALE_SNAPSHOT": 6,
+   "E_TASK_REQUIREMENT_UNMET": 9,
+   "E_TRUNCATED": 1
+  },
+  "turn_errors": {
+   "E_EMPTY_RESPONSE": 2,
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 104,
+   "E_STALE_SNAPSHOT": 6,
+   "E_TASK_ILLEGAL_TRANSITION": 1,
+   "E_TASK_REQUIREMENT_UNMET": 9,
+   "E_TRUNCATED": 1
+  },
+  "stale_snapshot": 6,
+  "actions": {
+   "BEGIN_TASK": 7,
+   "COMPLETE_TASK": 14,
+   "INTERACT_WITH": 10,
+   "MOVE_TO": 6,
+   "SPEAK_TO": 18,
+   "WAIT": 32
+  },
+  "completed_tasks": 14,
+  "claims_completed_tasks": 14,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 2,
+    "gdzie": 1
+   },
+   "questions": 3,
+   "answered_5": 3,
+   "answered_15": 3,
+   "answered_5_ratio": 1.0,
+   "answered_5_wilson_95": [
+    0.4385,
+    1.0
+   ],
+   "answered_15_ratio": 1.0,
+   "answered_15_wilson_95": [
+    0.4385,
+    1.0
+   ],
+   "unanswered_examples": [],
+   "unanswered_15_examples": [],
+   "windows": {
+    "5": {
+     "count": 3,
+     "n": 3,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.4385,
+      1.0
+     ]
+    },
+    "15": {
+     "count": 3,
+     "n": 3,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.4385,
+      1.0
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 14,
+   "claims_n": 87,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 0,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 16,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 17,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 20,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 22,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 24,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 26,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 45,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 48,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 49,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 59,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 12,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "in_progress",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "barris",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 14,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 15,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 17,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 18,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 19,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 21,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 22,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 23,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 26,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 38,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 49,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 59,
+     "agent": "barris",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 1279,
+  "events_dropped": 0,
+  "context_tokens_mean": 1029.8,
+  "context_tokens_max": 1200,
+  "truncated_turns": 42,
+  "ttft_p50_ms": 2341,
+  "ttft_p95_ms": 5873,
+  "tick_duration_ms_mean": 13261.8,
+  "tick_duration_ms_max": 72884,
+  "degeneracy": {
+   "utterances": 18,
+   "distinct_utterances": 18,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.6667,
+   "six_gram_reuse": {
+    "positions": 198,
+    "reused_positions": 0,
+    "reused_ratio": 0.0,
+    "max_document_frequency": 1,
+    "top": "a jedenaście czeka na twoją wypłatę"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 18,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1759
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 18,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1759
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.9573,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 12,
+     "n": 18,
+     "ratio": 0.6667,
+     "wilson_95": [
+      0.4375,
+      0.8372
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 0,
+     "n": 198,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.019
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 18,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1759
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 18,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1759
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 18,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1759
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 6,
+     "distinct_utterances": 6,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.8333,
+     "six_gram_reuse": {
+      "positions": 72,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a potem policzymy ile ci się"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9426,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 6,
+       "ratio": 0.8333,
+       "wilson_95": [
+        0.4365,
+        0.9699
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 72,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0507
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 6,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3903
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 10,
+     "distinct_utterances": 10,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6,
+     "six_gram_reuse": {
+      "positions": 99,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a jedenaście czeka na twoją wypłatę"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9624,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 6,
+       "n": 10,
+       "ratio": 0.6,
+       "wilson_95": [
+        0.3127,
+        0.8318
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 99,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0374
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      }
+     }
+    },
+    "marta": {
+     "utterances": 2,
+     "distinct_utterances": 2,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 27,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "barris oczekuję od ciebie tylko jednego"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9762,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 2,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 27,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1246
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 3,
+     "distinct_utterances": 3,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 43,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a potem policzymy ile ci się"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9444,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 3,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.4385,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 43,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.082
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     }
+    },
+    "barris->marta": {
+     "utterances": 3,
+     "distinct_utterances": 3,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6667,
+     "six_gram_reuse": {
+      "positions": 29,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "chcę widzieć to na własne oczy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9407,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 3,
+       "ratio": 0.6667,
+       "wilson_95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 29,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.117
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 10,
+     "distinct_utterances": 10,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6,
+     "six_gram_reuse": {
+      "positions": 99,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a jedenaście czeka na twoją wypłatę"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9624,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 6,
+       "n": 10,
+       "ratio": 0.6,
+       "wilson_95": [
+        0.3127,
+        0.8318
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 99,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0374
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      }
+     }
+    },
+    "marta->barris": {
+     "utterances": 2,
+     "distinct_utterances": 2,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 27,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "barris oczekuję od ciebie tylko jednego"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9762,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 2,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 27,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1246
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 11,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.2588
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 13,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.2281
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 3,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      }
+     },
+     "marta": {
+      "5": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0,
+     0.0
+    ],
+    "distinct_opener_ratio": [
+     0.3333,
+     0.5556
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "evaluation": {
+   "turns": 87,
+   "verified_task_closures": 0,
+   "claims_completed_tasks": 14,
+   "task_claim_precision": 0.0,
+   "non_wait_turns": 55,
+   "non_wait_rate": 0.6322,
+   "move_commits": 6,
+   "arrival_errors": 0,
+   "agents_in_transit_at_horizon": 0,
+   "in_transit_agents": [],
+   "speak_commits": 18,
+   "effect_changes": 0,
+   "stimulus_followups": 17,
+   "thread_count": 5,
+   "longest_thread_ticks": 7,
+   "threads_with_both_speakers": 3,
+   "dialogue_degeneracy": {
+    "six_gram_reuse": {
+     "positions": 198,
+     "reused_positions": 0,
+     "reused_ratio": 0.0,
+     "max_document_frequency": 1,
+     "top": "a jedenaście czeka na twoją wypłatę"
+    },
+    "distinct_opener_ratio": 0.6667,
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 0,
+     "leakage_ratio": 0.0,
+     "matched": {},
+     "prompt_mandated_time": {
+      "count": 0,
+      "n": 18,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1759
+      ],
+      "matches": 0,
+      "matched": {}
+     },
+     "engine_keys": {
+      "count": 0,
+      "n": 18,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1759
+      ],
+      "matches": 0,
+      "matched": {}
+     }
+    }
+   }
+  }
+ },
+ "evaluation": {
+  "turns": 87,
+  "verified_task_closures": 0,
+  "claims_completed_tasks": 14,
+  "task_claim_precision": 0.0,
+  "non_wait_turns": 55,
+  "non_wait_rate": 0.6322,
+  "move_commits": 6,
+  "arrival_errors": 0,
+  "agents_in_transit_at_horizon": 0,
+  "in_transit_agents": [],
+  "speak_commits": 18,
+  "effect_changes": 0,
+  "stimulus_followups": 17,
+  "thread_count": 5,
+  "longest_thread_ticks": 7,
+  "threads_with_both_speakers": 3,
+  "dialogue_degeneracy": {
+   "six_gram_reuse": {
+    "positions": 198,
+    "reused_positions": 0,
+    "reused_ratio": 0.0,
+    "max_document_frequency": 1,
+    "top": "a jedenaście czeka na twoją wypłatę"
+   },
+   "distinct_opener_ratio": 0.6667,
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 18,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1759
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 18,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1759
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   }
+  }
+ },
+ "degradation": {
+  "arm": "B_det_s42",
+  "group": "B_det",
+  "seed": 42,
+  "turns": 87,
+  "degraded": 44,
+  "degraded_rate": 0.5057,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 28,
+   "E_STALE_SNAPSHOT": 6,
+   "E_TASK_REQUIREMENT_UNMET": 9,
+   "E_TRUNCATED": 1
+  },
+  "reducible_degraded": 44,
+  "reducible_rate": 0.5057,
+  "reducible_reasons": {
+   "E_SCHEMA_TYPE": 28,
+   "E_STALE_SNAPSHOT": 6,
+   "E_TASK_REQUIREMENT_UNMET": 9,
+   "E_TRUNCATED": 1
+  },
+  "transport_degraded": 0,
+  "transport_reasons": {},
+  "transport_failures": 0,
+  "transport_causes": {}
+ },
+ "dialogue": [
+  {
+   "tick": 61,
+   "actor": "kael",
+   "target": null,
+   "summary": "kael przybywa do rynek: karczma -> rynek",
+   "kind": "movement"
+  },
+  {
+   "tick": 67,
+   "actor": "barris",
+   "target": null,
+   "summary": "Skoro oddajesz zioła tutaj na Rynku, to mów, komu i po co — chcę widzieć to na własne oczy.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 68,
+   "actor": "barris",
+   "target": null,
+   "summary": "Najpierw zobaczę na własne oczy, gdzie te zioła idą, a potem policzymy, ile ci się należy, Kael.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 68,
+   "actor": "kael",
+   "target": null,
+   "summary": "Żadnych ziół nie oddaję, Barrisie — stoję tu po swoje pieniądze, a ty od tygodni nie masz na nie ochoty, choć Marta to widzi.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 69,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, Marta stoi tu jako świadek — albo złoto teraz, albo sprawa idzie do starszyzny.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 70,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zioła wzięła Marta i użyła ich na tym Rynku na twoich oczach — widziałeś cel, więc teraz licz do czternastu i płać.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "kael",
+   "target": null,
+   "summary": "Trzy grzywny przyjmuję jako zadatek, Barrisie — brakujące jedenaście żądam w najbliższych tickach, a Marta stoi tu jako świadek.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "barris",
+   "target": null,
+   "summary": "Widziałem, jak Marta użyła tych ziół na Rynku — masz rację, Kael, ale przy duszy mam dziś ledwie trzy grzywny: bierz je jako zadatek, a resztę oddam z pierwszej wypłaty.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, trzy grzywny włóż teraz do mojej dłoni, a jedenaście zostaje na twojej głowie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barrisie, wyciągnij dłoń z trzema grzywnami — Marta je policzy, a jedenaście wpisz sobie w pamięć jako dług do najbliższej wypłaty.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 73,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, dość zwłoki: trzy grzywny kładź na dłoń Marty, a jedenaście czeka na twoją wypłatę.",
+   "kind": "dialogue"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d50/B_det_s42/trace.jsonl",
+ "usage": {
+  "calls": 195,
+  "attempts": 216,
+  "prompt_tokens": 863279,
+  "completion_tokens": 189700,
+  "total_tokens": 1052979,
+  "tokens_reported": true,
+  "wall_s": 1179.6
+ },
+ "incomplete": false,
+ "incomplete_reason": null,
+ "degraded": 44,
+ "turns": 87,
+ "degraded_rate": 0.5057,
+ "degraded_reasons": {
+  "E_SCHEMA_TYPE": 28,
+  "E_STALE_SNAPSHOT": 6,
+  "E_TASK_REQUIREMENT_UNMET": 9,
+  "E_TRUNCATED": 1
+ },
+ "conflict_retry": 9
+}

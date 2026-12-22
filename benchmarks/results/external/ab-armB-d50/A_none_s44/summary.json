@@ -1,0 +1,1170 @@
+{
+ "arm": "A_none_s44",
+ "commit": "7dfd6a2605691d3b93d03e5f58e8a26567d85e42",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm A_none_s44 --ticks 80 --seed 44 --capture-rejections --out benchmarks/results/external/ab-armB-d50/A_none_s44 --database neo4j --no-planner",
+ "timestamp": "2026-12-22T01:25:09.560984+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 44,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "database": "neo4j",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": true,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": false,
+  "endpoint": "https://api.deepseek.com",
+  "model": null,
+  "model_resolved": null,
+  "committed": [],
+  "rejected": [],
+  "rejection_reasons": {},
+  "last_rejection": null
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "planner": false,
+ "wall_s": 1163.72,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 102,
+  "turn_count": 102,
+  "degraded": 60,
+  "degraded_rate": 0.5882,
+  "conflict_retry": 23,
+  "attempts": 177,
+  "repairs": 44,
+  "repair_rate": 0.4314,
+  "repair_rate_all_turns": 0.4314,
+  "multi_attempt_turns": 44,
+  "multi_attempt_rate": 0.4314,
+  "multi_attempt_rate_all_turns": 0.4314,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 41,
+  "schema_repair_rate": 0.402,
+  "schema_repair_rate_all_turns": 0.402,
+  "turns_without_transport": 102,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 18,
+  "hoisted_key_histogram": {
+   "dialogue": 10,
+   "rationale": 8
+  },
+  "repetitions_blocked": 1,
+  "E_EMPTY_RESPONSE": 1,
+  "truncated": 15,
+  "repair_outcomes": {
+   "E_CYPHER_LEAK": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_REPEATED_DIALOGUE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_SCHEMA_TYPE": {
+    "recovered": 8,
+    "recovered_on_attempt_2": 5,
+    "degraded": 32
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 0,
+    "degraded": 22
+   },
+   "E_TASK_REQUIREMENT_UNMET": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 10
+   },
+   "E_TRUNCATED": {
+    "recovered": 4,
+    "recovered_on_attempt_2": 3,
+    "degraded": 11
+   }
+  },
+  "finish_reason": {
+   "stop": 102
+  },
+  "errors": {
+   "E_CYPHER_LEAK": 1,
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 92,
+   "E_STALE_SNAPSHOT": 44,
+   "E_TASK_REQUIREMENT_UNMET": 10,
+   "E_TRUNCATED": 15
+  },
+  "error_details": {
+   "E_CYPHER_LEAK [/rationale]": 1,
+   "Value error, dialogue requires action SPEAK_TO": 92,
+   "guard=delivery_guard node=t_seed_herbs expected=none actual=unknown": 10,
+   "guard=node_cas node=i_ziola expected=5 actual=5": 44,
+   "provider stopped at max_tokens": 15,
+   "repeated dialogue within 18 ticks: Barris, zostały trzy ticki — siedem grzywien ma leżeć na tym stole, albo nóż prz": 1
+  },
+  "missing_fields": {
+   "/rationale": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 1,
+   "E_SCHEMA_TYPE": 28,
+   "E_STALE_SNAPSHOT": 21,
+   "E_TASK_REQUIREMENT_UNMET": 10
+  },
+  "turn_errors": {
+   "E_CYPHER_LEAK": 1,
+   "E_EMPTY_RESPONSE": 1,
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_TYPE": 92,
+   "E_STALE_SNAPSHOT": 21,
+   "E_TASK_REQUIREMENT_UNMET": 10
+  },
+  "stale_snapshot": 21,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 10,
+   "INTERACT_WITH": 27,
+   "PAY_GOLD": 1,
+   "SPEAK_TO": 27,
+   "WAIT": 35
+  },
+  "completed_tasks": 10,
+  "claims_completed_tasks": 10,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 2,
+    "ile": 1,
+    "kiedy": 1,
+    "pokaż": 2,
+    "powiedz": 1
+   },
+   "questions": 7,
+   "answered_5": 2,
+   "answered_15": 6,
+   "answered_5_ratio": 0.2857,
+   "answered_5_wilson_95": [
+    0.0822,
+    0.6411
+   ],
+   "answered_15_ratio": 0.8571,
+   "answered_15_wilson_95": [
+    0.4869,
+    0.9743
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 17,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Dobrze, Barris: dziesięć złota, do dwudziestu ticków, i to tutaj, w karczmie — stoi?"
+    },
+    {
+     "tick": 29,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barris, umowa jest umową: dziesięć złota do trzydziestego siódmego ticka, a zostało ci jeszcze siedem — kiedy je dostanę?"
+    },
+    {
+     "tick": 57,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "ile",
+     "dialogue": "Barris, trzy ticki zostały do umowy — licz no, ile już odłożyłeś na ten stół."
+    },
+    {
+     "tick": 58,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "pokaż",
+     "dialogue": "Barris, dwa ticki do końca — pokaż, że słowo najemnika coś waży, i złóż brakujące grzywny."
+    },
+    {
+     "tick": 78,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "kiedy",
+     "dialogue": "Barris, dosyć czekania — mów, co zrobiłeś i kiedy dostanę resztę."
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 78,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "kiedy",
+     "dialogue": "Barris, dosyć czekania — mów, co zrobiłeś i kiedy dostanę resztę."
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 2,
+     "n": 7,
+     "ratio": 0.2857,
+     "wilson_95": [
+      0.0822,
+      0.6411
+     ]
+    },
+    "15": {
+     "count": 6,
+     "n": 7,
+     "ratio": 0.8571,
+     "wilson_95": [
+      0.4869,
+      0.9743
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 10,
+   "claims_n": 102,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 0,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": []
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 40,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "in_progress",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "barris",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 14,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 15,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 16,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 37,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 38,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 39,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 54,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 73,
+     "agent": "marta",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 1240,
+  "events_dropped": 0,
+  "context_tokens_mean": 901.9,
+  "context_tokens_max": 1199,
+  "truncated_turns": 40,
+  "ttft_p50_ms": 2270,
+  "ttft_p95_ms": 4992,
+  "tick_duration_ms_mean": 13063.2,
+  "tick_duration_ms_max": 60126,
+  "degeneracy": {
+   "utterances": 27,
+   "distinct_utterances": 27,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.5556,
+   "six_gram_reuse": {
+    "positions": 288,
+    "reused_positions": 0,
+    "reused_ratio": 0.0,
+    "max_document_frequency": 1,
+    "top": "a dług będzie topniał z każdą"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 1,
+    "leakage_ratio": 0.037,
+    "matched": {
+     "tick": 1
+    },
+    "prompt_mandated_time": {
+     "count": 1,
+     "n": 27,
+     "ratio": 0.037,
+     "wilson_95": [
+      0.0066,
+      0.1828
+     ],
+     "matches": 1,
+     "matched": {
+      "tick": 1
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.9881,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 15,
+     "n": 27,
+     "ratio": 0.5556,
+     "wilson_95": [
+      0.3731,
+      0.7241
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 0,
+     "n": 288,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0132
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 1,
+     "n": 27,
+     "ratio": 0.037,
+     "wilson_95": [
+      0.0066,
+      0.1828
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 1,
+     "n": 27,
+     "ratio": 0.037,
+     "wilson_95": [
+      0.0066,
+      0.1828
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 13,
+     "distinct_utterances": 13,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.7692,
+     "six_gram_reuse": {
+      "positions": 145,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a na zadatek daję ci teraz"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0769,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 13,
+       "ratio": 0.0769,
+       "wilson_95": [
+        0.0137,
+        0.3331
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9893,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 10,
+       "n": 13,
+       "ratio": 0.7692,
+       "wilson_95": [
+        0.4974,
+        0.9182
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 145,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0258
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 13,
+       "ratio": 0.0769,
+       "wilson_95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 13,
+       "ratio": 0.0769,
+       "wilson_95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 14,
+     "distinct_utterances": 14,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3571,
+     "six_gram_reuse": {
+      "positions": 143,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a dług będzie topniał z każdą"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9871,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 14,
+       "ratio": 0.3571,
+       "wilson_95": [
+        0.1634,
+        0.6124
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 143,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0262
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 13,
+     "distinct_utterances": 13,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.7692,
+     "six_gram_reuse": {
+      "positions": 145,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a na zadatek daję ci teraz"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 1,
+      "leakage_ratio": 0.0769,
+      "matched": {
+       "tick": 1
+      },
+      "prompt_mandated_time": {
+       "count": 1,
+       "n": 13,
+       "ratio": 0.0769,
+       "wilson_95": [
+        0.0137,
+        0.3331
+       ],
+       "matches": 1,
+       "matched": {
+        "tick": 1
+       }
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9893,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 10,
+       "n": 13,
+       "ratio": 0.7692,
+       "wilson_95": [
+        0.4974,
+        0.9182
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 145,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0258
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 1,
+       "n": 13,
+       "ratio": 0.0769,
+       "wilson_95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 1,
+       "n": 13,
+       "ratio": 0.0769,
+       "wilson_95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 14,
+     "distinct_utterances": 14,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3571,
+     "six_gram_reuse": {
+      "positions": 143,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a dług będzie topniał z każdą"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9871,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 14,
+       "ratio": 0.3571,
+       "wilson_95": [
+        0.1634,
+        0.6124
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 143,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0262
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 16,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1936
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 24,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.138
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 8,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3244
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0,
+     0.0
+    ],
+    "distinct_opener_ratio": [
+     0.2963,
+     0.4815
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.1111
+    ]
+   }
+  },
+  "evaluation": {
+   "turns": 102,
+   "verified_task_closures": 0,
+   "claims_completed_tasks": 10,
+   "task_claim_precision": 0.0,
+   "non_wait_turns": 67,
+   "non_wait_rate": 0.6569,
+   "move_commits": 0,
+   "arrival_errors": 0,
+   "agents_in_transit_at_horizon": 0,
+   "in_transit_agents": [],
+   "speak_commits": 27,
+   "effect_changes": 0,
+   "stimulus_followups": 26,
+   "thread_count": 6,
+   "longest_thread_ticks": 12,
+   "threads_with_both_speakers": 5,
+   "dialogue_degeneracy": {
+    "six_gram_reuse": {
+     "positions": 288,
+     "reused_positions": 0,
+     "reused_ratio": 0.0,
+     "max_document_frequency": 1,
+     "top": "a dług będzie topniał z każdą"
+    },
+    "distinct_opener_ratio": 0.5556,
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 1,
+     "leakage_ratio": 0.037,
+     "matched": {
+      "tick": 1
+     },
+     "prompt_mandated_time": {
+      "count": 1,
+      "n": 27,
+      "ratio": 0.037,
+      "wilson_95": [
+       0.0066,
+       0.1828
+      ],
+      "matches": 1,
+      "matched": {
+       "tick": 1
+      }
+     },
+     "engine_keys": {
+      "count": 0,
+      "n": 27,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1246
+      ],
+      "matches": 0,
+      "matched": {}
+     }
+    }
+   }
+  }
+ },
+ "evaluation": {
+  "turns": 102,
+  "verified_task_closures": 0,
+  "claims_completed_tasks": 10,
+  "task_claim_precision": 0.0,
+  "non_wait_turns": 67,
+  "non_wait_rate": 0.6569,
+  "move_commits": 0,
+  "arrival_errors": 0,
+  "agents_in_transit_at_horizon": 0,
+  "in_transit_agents": [],
+  "speak_commits": 27,
+  "effect_changes": 0,
+  "stimulus_followups": 26,
+  "thread_count": 6,
+  "longest_thread_ticks": 12,
+  "threads_with_both_speakers": 5,
+  "dialogue_degeneracy": {
+   "six_gram_reuse": {
+    "positions": 288,
+    "reused_positions": 0,
+    "reused_ratio": 0.0,
+    "max_document_frequency": 1,
+    "top": "a dług będzie topniał z każdą"
+   },
+   "distinct_opener_ratio": 0.5556,
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 1,
+    "leakage_ratio": 0.037,
+    "matched": {
+     "tick": 1
+    },
+    "prompt_mandated_time": {
+     "count": 1,
+     "n": 27,
+     "ratio": 0.037,
+     "wilson_95": [
+      0.0066,
+      0.1828
+     ],
+     "matches": 1,
+     "matched": {
+      "tick": 1
+     }
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 27,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.1246
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   }
+  }
+ },
+ "degradation": {
+  "arm": "A_none_s44",
+  "group": "A_none",
+  "seed": 44,
+  "turns": 102,
+  "degraded": 60,
+  "degraded_rate": 0.5882,
+  "degraded_reasons": {
+   "E_CYPHER_LEAK": 1,
+   "E_SCHEMA_TYPE": 28,
+   "E_STALE_SNAPSHOT": 21,
+   "E_TASK_REQUIREMENT_UNMET": 10
+  },
+  "reducible_degraded": 60,
+  "reducible_rate": 0.5882,
+  "reducible_reasons": {
+   "E_CYPHER_LEAK": 1,
+   "E_SCHEMA_TYPE": 28,
+   "E_STALE_SNAPSHOT": 21,
+   "E_TASK_REQUIREMENT_UNMET": 10
+  },
+  "transport_degraded": 0,
+  "transport_reasons": {},
+  "transport_failures": 0,
+  "transport_causes": {}
+ },
+ "dialogue": [
+  {
+   "tick": 59,
+   "actor": "kael",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 64,
+   "actor": "barris",
+   "target": null,
+   "summary": "Kael, sakiewka świeci pustką, ale ręce mam zdrowe — pozwól mi spłacić siedem grzywien pracą w karczmie, a nóż zostanie u ciebie do ostatniej zapłaty.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 65,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zgoda, Barris: pracujesz u mnie za stół, a nóż zostaje w moim ręku do ostatniej grzywny — i ani dnia dłużej.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 66,
+   "actor": "barris",
+   "target": null,
+   "summary": "Biorę się do roboty, Kael — mów, od czego zaczynam, a stół i izba będą jak nowe.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 66,
+   "actor": "kael",
+   "target": null,
+   "summary": "Dobrze, Barris — zabieraj się do pierwszych obowiązków, a dług będzie topniał z każdą robotą.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zacznij od izby — umyj stoły, zamieć podłogę, a potem wróć do mnie po dalsze zajęcie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 67,
+   "actor": "barris",
+   "target": null,
+   "summary": "Zaczynam od izby — stoły umyję i podłogę zamiotę, a potem wrócę po dalsze zajęcie.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 68,
+   "actor": "barris",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 74,
+   "actor": "marta",
+   "target": null,
+   "summary": "marta używa i_ziola",
+   "kind": "observation"
+  },
+  {
+   "tick": 78,
+   "actor": "kael",
+   "target": null,
+   "summary": "Barris, dosyć czekania — mów, co zrobiłeś i kiedy dostanę resztę.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 78,
+   "actor": "barris",
+   "target": null,
+   "summary": "Dosyć zwlekania, Kael — siedem grzywien mam w mieszku, więc bierz je teraz i oddaj mi nóż.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 79,
+   "actor": "kael",
+   "target": null,
+   "summary": "Dobrze, Barris — dawaj siedem grzywien, a nóż oddam ci zaraz po ich przeliczeniu.",
+   "kind": "dialogue"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d50/A_none_s44/trace.jsonl",
+ "usage": {
+  "calls": 206,
+  "attempts": 221,
+  "prompt_tokens": 873218,
+  "completion_tokens": 189788,
+  "total_tokens": 1063006,
+  "tokens_reported": true,
+  "wall_s": 1163.72
+ },
+ "incomplete": false,
+ "incomplete_reason": null,
+ "degraded": 60,
+ "turns": 102,
+ "degraded_rate": 0.5882,
+ "degraded_reasons": {
+  "E_CYPHER_LEAK": 1,
+  "E_SCHEMA_TYPE": 28,
+  "E_STALE_SNAPSHOT": 21,
+  "E_TASK_REQUIREMENT_UNMET": 10
+ },
+ "conflict_retry": 23
+}

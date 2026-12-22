@@ -20,14 +20,23 @@ can never overwrite a historical arm directory. The X2 arms (``ab-armB-final`` /
 and never rewrites them (D16-T4).
 
 D70 V4 (bounded matrix workers): ``--matrix PATH`` reads a non-empty JSON list of arm specs (each
-with required ``arm`` and ``out``; optional ``s2``, ``seed``, ``ticks``, ``context_tokens`` and
-``database``), merged over the CLI defaults per arm. At most ``--workers`` arms (1..4; ``1`` runs
-strictly serially) are in flight; every arm gets its own Neo4j database derived by
-``arm_database`` and the matrix writes a deterministic, arm-sorted ``matrix-summary.json`` into
-``--matrix-out DIR`` (default: the parent directory of the first arm's ``out``). Failed and
-incomplete arms are recorded there with a reason, never dropped. ``--database`` overrides the base
-database (single-arm: used as-is; matrix: the per-arm prefix). ``--assemble`` adds a deterministic
-``matrix`` block when ``matrix-summary.json`` is present next to the other artefacts.
+with required ``arm`` and ``out``; optional ``s2``, ``planner``, ``seed``, ``ticks``,
+``context_tokens`` and ``database``), merged over the CLI defaults per arm. ``--planner`` /
+``--no-planner`` (default ``--planner``) toggles ``TickEngine(enable_planner=...)``; single-arm
+runs keep the planner on by default. At most ``--workers`` arms (1..4; ``1`` runs strictly
+serially) are in flight; every arm gets its own Neo4j database derived by ``arm_database`` and the
+matrix writes a deterministic, arm-sorted ``matrix-summary.json`` into ``--matrix-out DIR``
+(default: the parent directory of the first arm's ``out``). Failed and incomplete arms are recorded
+there with a reason, never dropped. ``--database`` overrides the base database (single-arm: used
+as-is; matrix: the per-arm prefix). ``--assemble`` adds a deterministic ``matrix`` block when
+``matrix-summary.json`` is present next to the other artefacts.
+
+D50: matrix summaries gain deterministic ``evaluation`` (per-arm median/min-max over seeds,
+pooled counts/recomputed rates, and audit ``rows``) and ``degradation`` (per-arm x seed, per-arm
+and pooled rates with transport causes excluded from the reducible target; reported, never
+enforced) aggregates computed from the completed arm summaries. ``--assemble-matrix PATH`` builds
+the same deterministic matrix summary from already-written per-arm ``summary.json`` files without
+running a provider or database.
 """
 
 from __future__ import annotations
@@ -38,6 +47,7 @@ import inspect
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import time
@@ -50,16 +60,20 @@ try:  # ``python benchmarks/harness/ab_external.py`` puts ``benchmarks/harness/`
     from metrics import (  # type: ignore[import-not-found]
         DEMO_INTENDED_FACT,
         DEMO_INTENDED_TASK,
+        degradation_from_summaries,
         metrics_from_reports,
         scenario_effects,
+        scenario_movement,
     )
     from prompt_capture import PromptCapture  # type: ignore[import-not-found]
 except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
     from benchmarks.harness.metrics import (  # type: ignore[no-redef]
         DEMO_INTENDED_FACT,
         DEMO_INTENDED_TASK,
+        degradation_from_summaries,
         metrics_from_reports,
         scenario_effects,
+        scenario_movement,
     )
     from benchmarks.harness.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
@@ -131,11 +145,17 @@ PROMPT_SIDECAR = "prompts.jsonl"
 
 
 def _scenario_effects() -> dict[str, Any]:
-    """D25-T2: the demo scenario's initial effects, read from the tracked world fixture."""
+    """D25-T2: the demo scenario's initial effects, read from the tracked world fixture.
+
+    D50-T1 attaches the movement descriptor next to the outcome descriptor here (not inside
+    ``scenario_effects``, whose legacy golden output must stay byte-identical).
+    """
     world = json.loads(WORLD.read_text(encoding="utf-8"))
-    return scenario_effects(
+    effects: dict[str, Any] = scenario_effects(
         world, intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
     )
+    effects["movement"] = scenario_movement(world)
+    return effects
 
 
 def _summary_metrics(reports: list[Any]) -> dict[str, Any]:
@@ -434,9 +454,14 @@ def _summary_result(
         "ttft_deadline_ms": args.ttft_deadline_ms,
         "timeout_ms": settings.llm_timeout_ms,
         "reset_verified": reset_verified,
+        "planner": bool(getattr(args, "planner", True)),
         "wall_s": round(wall, 2),
         "pause_s": args.pause,
         "metrics": metrics,
+        "evaluation": metrics.get("evaluation", {}),
+        "degradation": degradation_from_summaries(
+            [{"arm": args.arm, "seed": args.seed, "metrics": metrics}]
+        )["per_arm_seed"][0],
         "dialogue": dialogue,
         "trace": str(trace_path),
         **extras,
@@ -557,6 +582,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
             writer=writer,
             turn_runner=runner,
             synthesizer=synthesizer,
+            enable_planner=bool(getattr(args, "planner", True)),
         )
 
         started = time.perf_counter()
@@ -659,7 +685,9 @@ _WORKERS_MIN = 1
 _WORKERS_MAX = 4
 _RETRYABLE_HTTP_RE = re.compile(r"retryable HTTP (?:429|5)")
 _MAX_REASON_CHARS = 300
-_MATRIX_SPEC_KEYS = frozenset({"arm", "out", "s2", "seed", "ticks", "context_tokens", "database"})
+_MATRIX_SPEC_KEYS = frozenset(
+    {"arm", "out", "s2", "planner", "seed", "ticks", "context_tokens", "database"}
+)
 
 
 def _validate_workers(workers: int) -> int:
@@ -780,6 +808,10 @@ def _validate_matrix_specs(loaded: Any) -> list[dict[str, Any]]:
             if not isinstance(raw["s2"], bool):
                 raise ValueError(f"--matrix spec {arm!r}: 's2' must be a bool")
             spec["s2"] = raw["s2"]
+        if "planner" in raw:
+            if not isinstance(raw["planner"], bool):
+                raise ValueError(f"--matrix spec {arm!r}: 'planner' must be a bool")
+            spec["planner"] = raw["planner"]
         for key in ("seed", "ticks", "context_tokens"):
             if key in raw:
                 value = raw[key]
@@ -819,7 +851,7 @@ def _matrix_entries(
         namespace = argparse.Namespace(**vars(base_args))
         namespace.arm = str(spec["arm"])
         namespace.out = str(spec["out"])
-        for key in ("s2", "seed", "ticks", "context_tokens"):
+        for key in ("s2", "planner", "seed", "ticks", "context_tokens"):
             if key in spec:
                 setattr(namespace, key, spec[key])
         explicit = spec.get("database")
@@ -908,6 +940,7 @@ async def _execute_arm(
             "incomplete": incomplete,
             "incomplete_reason": incomplete_reason,
             "summary": summary_ref,
+            "planner": bool(getattr(namespace, "planner", True)),
         }
     except (Exception, SystemExit) as exc:
         reason = _bounded_reason(exc)
@@ -920,7 +953,263 @@ async def _execute_arm(
             "incomplete": True,
             "incomplete_reason": reason,
             "summary": None,
+            "planner": bool(getattr(namespace, "planner", True)),
         }
+
+
+# D50-T2: deterministic evaluation/degradation aggregation over completed arm summaries. Ordering
+# is fully sorted and no timing/worker value enters the aggregate, so serial and parallel runs over
+# the same summaries assemble byte-identically.
+_EVALUATION_METRIC_KEYS = (
+    "verified_task_closures",
+    "claims_completed_tasks",
+    "task_claim_precision",
+    "non_wait_turns",
+    "non_wait_rate",
+    "move_commits",
+    "arrival_errors",
+    "agents_in_transit_at_horizon",
+    "speak_commits",
+    "effect_changes",
+    "stimulus_followups",
+    "thread_count",
+    "longest_thread_ticks",
+    "threads_with_both_speakers",
+)
+_METRICS_METRIC_KEYS = (
+    "turns",
+    "degraded",
+    "degraded_rate",
+    "ttft_p50_ms",
+    "truncated",
+    "events_kept",
+    "events_dropped",
+    "context_tokens_mean",
+    "repetitions_blocked",
+)
+_POOLED_COUNT_KEYS = (
+    "verified_task_closures",
+    "claims_completed_tasks",
+    "non_wait_turns",
+    "move_commits",
+    "arrival_errors",
+    "agents_in_transit_at_horizon",
+    "speak_commits",
+    "effect_changes",
+    "stimulus_followups",
+    "thread_count",
+    "threads_with_both_speakers",
+    "turns",
+    "degraded",
+    "truncated",
+    "events_kept",
+    "events_dropped",
+    "repetitions_blocked",
+)
+
+
+def _logical_arm_group(arm: str) -> str:
+    """D50: same ``_s<digits>`` seed-suffix stripping as ``degradation_from_summaries``."""
+    return re.sub(r"_s\d+$", "", arm)
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _extract_matrix_metrics(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """Flatten the D50 aggregated numeric fields from one arm summary (skip None/non-numeric)."""
+    raw_metrics = summary.get("metrics")
+    metrics = raw_metrics if isinstance(raw_metrics, Mapping) else {}
+    top_evaluation = summary.get("evaluation")
+    metric_evaluation = metrics.get("evaluation")
+    if isinstance(top_evaluation, Mapping) and top_evaluation:
+        evaluation: Mapping[str, Any] = top_evaluation
+    elif isinstance(metric_evaluation, Mapping):
+        evaluation = metric_evaluation
+    else:
+        evaluation = {}
+    values: dict[str, Any] = {}
+    for key in _EVALUATION_METRIC_KEYS:
+        if key in evaluation:
+            values[key] = evaluation[key]
+    for key in _METRICS_METRIC_KEYS:
+        if key in metrics:
+            values[key] = metrics[key]
+    degeneracy = metrics.get("degeneracy")
+    if isinstance(degeneracy, Mapping):
+        six_gram = degeneracy.get("six_gram_reuse")
+        if isinstance(six_gram, Mapping) and "reused_ratio" in six_gram:
+            values["six_gram_reuse_reused_ratio"] = six_gram["reused_ratio"]
+        if "distinct_opener_ratio" in degeneracy:
+            values["distinct_opener_ratio"] = degeneracy["distinct_opener_ratio"]
+        engine_vocabulary = degeneracy.get("engine_vocabulary")
+        if isinstance(engine_vocabulary, Mapping) and "leakage_ratio" in engine_vocabulary:
+            values["engine_vocabulary_leakage_ratio"] = engine_vocabulary["leakage_ratio"]
+    return {key: value for key, value in sorted(values.items()) if _is_number(value)}
+
+
+def _read_summary_object(path: Path) -> dict[str, Any] | None:
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return loaded if isinstance(loaded, dict) else None
+
+
+def _looks_like_matrix_record(item: Mapping[str, Any]) -> bool:
+    return (
+        "status" in item
+        and ("summary" in item or "out" in item)
+        and not any(key in item for key in ("metrics", "evaluation", "degradation"))
+    )
+
+
+def _load_record_summary(
+    record: Mapping[str, Any], matrix_out: Path | str | None
+) -> dict[str, Any] | None:
+    candidates: list[Path] = []
+    reference = record.get("summary")
+    if isinstance(reference, str) and reference:
+        candidates.append(
+            Path(matrix_out) / reference if matrix_out is not None else Path(reference)
+        )
+    out = record.get("out")
+    if isinstance(out, str) and out:
+        candidates.append(Path(out) / "summary.json")
+    for candidate in candidates:
+        block = _read_summary_object(candidate)
+        if block is not None:
+            return block
+    return None
+
+
+def _summary_mapping(
+    block: Mapping[str, Any], *, arm_fallback: Any, seed_fallback: Any
+) -> dict[str, Any]:
+    mapping = dict(block)
+    if not mapping.get("arm") and arm_fallback:
+        mapping["arm"] = arm_fallback
+    if mapping.get("seed") is None and seed_fallback is not None:
+        mapping["seed"] = seed_fallback
+    return mapping
+
+
+def matrix_evaluation_aggregate(
+    arm_summaries: Sequence[Mapping[str, Any]],
+    *,
+    matrix_out: Path | str | None = None,
+) -> dict[str, Any]:
+    """D50-T2 pure deterministic aggregate of completed arm summaries (M3/M4).
+
+    Accepts summary mappings (or matrix records when ``matrix_out`` is given, in which case the
+    record's ``summary.json`` is read relative to ``matrix_out`` with a ``Path(out)/summary.json``
+    fallback). For every run it extracts the numeric evaluation, metric and flattened degeneracy
+    fields, omitting missing/non-numeric values (never inventing zeros). ``per_arm`` pools by
+    logical group (``_s<digits>`` stripped) with median/min/max per metric and sorted seeds;
+    ``pooled`` sums count metrics, recomputes derivable rates from summed counts, and carries the
+    same metric statistics; ``rows`` is the deterministic sorted per-run audit trail; and
+    ``metric_names`` lists every aggregated metric name.
+    """
+    summaries: list[Mapping[str, Any]] = []
+    for item in arm_summaries:
+        if not isinstance(item, Mapping):
+            continue
+        if _looks_like_matrix_record(item):
+            if item.get("status") != "completed":
+                continue
+            block = _load_record_summary(item, matrix_out)
+            if block is None:
+                continue
+            mapping = dict(block)
+            if not mapping.get("arm"):
+                mapping["arm"] = item.get("arm")
+            summaries.append(mapping)
+        else:
+            summaries.append(item)
+
+    raw_rows: list[tuple[tuple[Any, ...], dict[str, Any], dict[str, Any]]] = []
+    for summary in summaries:
+        arm = str(summary.get("arm") or "")
+        group = _logical_arm_group(arm) or arm
+        seed = summary.get("seed")
+        if seed is None:
+            seed = 0
+        values = _extract_matrix_metrics(summary)
+        row = {"arm": arm, "group": group, "seed": seed, **values}
+        seed_key = (
+            (0, seed) if isinstance(seed, int) and not isinstance(seed, bool) else (1, str(seed))
+        )
+        sort_key = (
+            group,
+            seed_key,
+            arm,
+            json.dumps(values, sort_keys=True, ensure_ascii=False),
+        )
+        raw_rows.append((sort_key, row, values))
+    raw_rows.sort(key=lambda item: item[0])
+    rows = [row for _, row, _ in raw_rows]
+
+    def stats(values: Sequence[Any]) -> dict[str, float]:
+        numbers = [float(value) for value in values]
+        return {
+            "median": round(float(statistics.median(numbers)), 4),
+            "min": float(min(numbers)),
+            "max": float(max(numbers)),
+        }
+
+    metric_names = sorted({name for _, _, values in raw_rows for name in values})
+    per_group_values: dict[str, dict[str, list[Any]]] = {}
+    per_group_seeds: dict[str, set[Any]] = {}
+    per_group_runs: dict[str, int] = {}
+    all_values: dict[str, list[Any]] = {}
+    for _, row, values in raw_rows:
+        group = str(row["group"])
+        per_group_runs[group] = per_group_runs.get(group, 0) + 1
+        per_group_seeds.setdefault(group, set()).add(row["seed"])
+        for name, value in values.items():
+            per_group_values.setdefault(group, {}).setdefault(name, []).append(value)
+            all_values.setdefault(name, []).append(value)
+    per_arm: dict[str, Any] = {}
+    for group in sorted(per_group_runs):
+        group_values = per_group_values.get(group, {})
+        per_arm[group] = {
+            "seeds": sorted(
+                per_group_seeds.get(group, set()),
+                key=lambda seed: (
+                    (0, seed)
+                    if isinstance(seed, int) and not isinstance(seed, bool)
+                    else (1, str(seed))
+                ),
+            ),
+            "runs": per_group_runs[group],
+            "metrics": {name: stats(group_values[name]) for name in sorted(group_values)},
+        }
+
+    pooled: dict[str, Any] = {"runs": len(rows)}
+    for key in _POOLED_COUNT_KEYS:
+        count_values = all_values.get(key)
+        if count_values:
+            pooled[key] = sum(count_values)
+    if "non_wait_turns" in pooled and "turns" in pooled:
+        pooled["non_wait_rate"] = round(pooled["non_wait_turns"] / max(1, pooled["turns"]), 4)
+    if (
+        "verified_task_closures" in pooled
+        and "claims_completed_tasks" in pooled
+        and pooled["claims_completed_tasks"] > 0
+    ):
+        pooled["task_claim_precision"] = round(
+            pooled["verified_task_closures"] / pooled["claims_completed_tasks"], 4
+        )
+    if "degraded" in pooled and "turns" in pooled:
+        pooled["degraded_rate"] = round(pooled["degraded"] / max(1, pooled["turns"]), 4)
+    pooled["metrics"] = {name: stats(all_values[name]) for name in sorted(all_values)}
+    return {
+        "per_arm": per_arm,
+        "pooled": pooled,
+        "rows": rows,
+        "metric_names": metric_names,
+    }
 
 
 async def run_matrix(
@@ -978,11 +1267,126 @@ async def run_matrix(
         records = list(await asyncio.gather(*(bounded(ns, db) for ns, db in entries)))
 
     records.sort(key=lambda record: str(record["arm"]))
+    arm_seeds = {str(namespace.arm): getattr(namespace, "seed", None) for namespace, _ in entries}
+    loaded_summaries: list[dict[str, Any]] = []
+    for record in records:
+        if record.get("status") != "completed":
+            continue
+        block = _load_record_summary(record, output_dir)
+        if block is None:
+            continue
+        loaded_summaries.append(
+            _summary_mapping(
+                block,
+                arm_fallback=str(record.get("arm") or ""),
+                seed_fallback=arm_seeds.get(str(record.get("arm") or "")),
+            )
+        )
     summary: dict[str, Any] = {
         "arms": records,
         "workers": workers,
         "completed": sum(1 for record in records if record["status"] == "completed"),
         "failed": sum(1 for record in records if record["status"] == "failed"),
+        "evaluation": matrix_evaluation_aggregate(loaded_summaries),
+        "degradation": degradation_from_summaries(loaded_summaries),
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "matrix-summary.json").write_text(
+        json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
+    return summary
+
+
+def assemble_matrix(
+    specs: Sequence[Mapping[str, Any]],
+    base_args: argparse.Namespace,
+    *,
+    base_database: str | None = None,
+    matrix_out: Path | str | None = None,
+    retry_attempts: int = 3,
+) -> dict[str, Any]:
+    """D50-T2 pure matrix assembly from already-written per-arm summaries (no provider, no DB).
+
+    Builds the same sorted arm records as ``_execute_arm`` from each spec's existing
+    ``out/summary.json``: a readable JSON object is ``completed`` (with ``incomplete`` derived from
+    its flags/ticks) and a missing/unreadable summary is ``failed``/``incomplete`` with the bounded
+    reason ``summary.json missing or unreadable``. It then writes ``matrix-summary.json`` with the
+    same deterministic ``evaluation``/``degradation`` aggregate helpers as ``run_matrix`` so a
+    matrix run and an assembly over identical summaries produce identical bytes.
+    """
+    del retry_attempts  # accepted for signature parity; assembly never retries a provider run
+    validated = _validate_matrix_specs(list(specs))
+    resolved_base = (
+        base_database or getattr(base_args, "database", None) or get_settings().neo4j_database
+    )
+    entries = _matrix_entries(validated, base_args, base_database=str(resolved_base))
+    output_dir = Path(matrix_out) if matrix_out is not None else Path(str(entries[0][0].out)).parent
+    records: list[dict[str, Any]] = []
+    loaded_summaries: list[dict[str, Any]] = []
+    for namespace, database in entries:
+        arm = str(namespace.arm)
+        out_str = str(namespace.out)
+        summary_path = Path(out_str) / "summary.json"
+        planner = bool(getattr(namespace, "planner", True))
+        block = _read_summary_object(summary_path)
+        if block is None:
+            reason = "summary.json missing or unreadable"
+            records.append(
+                {
+                    "arm": arm,
+                    "out": out_str,
+                    "status": "failed",
+                    "reason": reason,
+                    "database": database,
+                    "incomplete": True,
+                    "incomplete_reason": reason,
+                    "summary": None,
+                    "planner": planner,
+                }
+            )
+            continue
+        relative = os.path.relpath(summary_path.resolve(), output_dir.resolve())
+        summary_ref = Path(relative).as_posix()
+        requested = int(block.get("ticks_requested", getattr(namespace, "ticks", 0)) or 0)
+        completed = int(block.get("ticks_completed", requested) or 0)
+        incomplete = False
+        incomplete_reason: str | None = None
+        if block.get("incomplete") is True or completed < requested:
+            incomplete = True
+            fallback_reason = (
+                f"ticks_completed {completed} < ticks_requested {requested}"
+                if completed < requested
+                else "run marked incomplete without a reason"
+            )
+            incomplete_reason = block.get("incomplete_reason") or fallback_reason
+        records.append(
+            {
+                "arm": arm,
+                "out": out_str,
+                "status": "completed",
+                "reason": None,
+                "database": str(block.get("database") or database),
+                "incomplete": incomplete,
+                "incomplete_reason": incomplete_reason,
+                "summary": summary_ref,
+                "planner": planner,
+            }
+        )
+        loaded_summaries.append(
+            _summary_mapping(
+                block,
+                arm_fallback=arm,
+                seed_fallback=getattr(namespace, "seed", None),
+            )
+        )
+    records.sort(key=lambda record: str(record["arm"]))
+    summary: dict[str, Any] = {
+        "arms": records,
+        "workers": 1,
+        "completed": sum(1 for record in records if record["status"] == "completed"),
+        "failed": sum(1 for record in records if record["status"] == "failed"),
+        "evaluation": matrix_evaluation_aggregate(loaded_summaries),
+        "degradation": degradation_from_summaries(loaded_summaries),
     }
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "matrix-summary.json").write_text(
@@ -1009,16 +1413,23 @@ def _matrix_block(matrix_summary: Mapping[str, Any]) -> dict[str, Any]:
                 "incomplete": bool(raw.get("incomplete", False)),
                 "incomplete_reason": raw.get("incomplete_reason"),
                 "summary": raw.get("summary"),
+                "planner": raw.get("planner"),
             }
         )
     arms.sort(key=lambda arm: str(arm.get("arm") or ""))
     # `workers` stays in matrix-summary.json only: the assembled block is a pure function of the
     # arm records, so a serial and a parallel run of the same arms assemble byte-identically.
-    return {
+    block: dict[str, Any] = {
         "arms": arms,
         "completed": sum(1 for arm in arms if arm["status"] == "completed"),
         "failed": sum(1 for arm in arms if arm["status"] == "failed"),
     }
+    # D50: copy the deterministic aggregate blocks when the matrix summary carries them.
+    if isinstance(matrix_summary.get("evaluation"), Mapping):
+        block["evaluation"] = matrix_summary.get("evaluation")
+    if isinstance(matrix_summary.get("degradation"), Mapping):
+        block["degradation"] = matrix_summary.get("degradation")
+    return block
 
 
 def _restamp_trace(path: Path) -> int:
@@ -1136,6 +1547,7 @@ def _arm_block(
             "ttft_deadline_ms": None,
             "capture_rejections": None,
             "s2": None,
+            "planner": None,
             "dialogue": [],
             "metrics": {},
             "available": False,
@@ -1161,6 +1573,7 @@ def _arm_block(
         "ttft_deadline_ms": block.get("ttft_deadline_ms"),
         "capture_rejections": block.get("capture_rejections"),
         "s2": block.get("s2"),
+        "planner": block.get("planner"),
         "dialogue": block.get("dialogue", []),
         "metrics": block.get("metrics", {}),
     }
@@ -1882,8 +2295,15 @@ def main() -> None:
     parser.add_argument(
         "--matrix",
         default="",
-        help="Run a JSON list of arm specs (each requires 'arm' and 'out'; optional s2, seed, "
-        "ticks, context_tokens, database), merged over the CLI defaults per arm.",
+        help="Run a JSON list of arm specs (each requires 'arm' and 'out'; optional s2, planner, "
+        "seed, ticks, context_tokens, database), merged over the CLI defaults per arm.",
+    )
+    parser.add_argument(
+        "--assemble-matrix",
+        dest="assemble_matrix",
+        default="",
+        help="Build the deterministic matrix-summary.json from specs at PATH and their existing "
+        "per-arm summary.json files (no provider, no database).",
     )
     parser.add_argument(
         "--matrix-out",
@@ -1899,6 +2319,12 @@ def main() -> None:
         help="First-token budget for a remote provider (local default is 1 500).",
     )
     parser.add_argument("--s2", action="store_true", help="Enable the System 2 narrator.")
+    parser.add_argument(
+        "--planner",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable the deterministic daily planner (default: on; --no-planner disables it).",
+    )
     parser.add_argument(
         "--capture-rejections",
         dest="capture_rejections",
@@ -1928,6 +2354,19 @@ def main() -> None:
     if args.assemble:
         _assemble(Path(args.assemble))
         return
+    if args.assemble_matrix:
+        try:
+            specs = _load_matrix(Path(args.assemble_matrix))
+            summary = assemble_matrix(
+                specs,
+                args,
+                base_database=args.database,
+                matrix_out=Path(args.matrix_out) if args.matrix_out else None,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(summary, indent=1, ensure_ascii=False), flush=True)
+        raise SystemExit(0 if summary["failed"] == 0 else 1)
     if args.matrix:
         try:
             code = asyncio.run(_run_matrix_cli(args))

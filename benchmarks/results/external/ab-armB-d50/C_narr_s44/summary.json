@@ -1,0 +1,1586 @@
+{
+ "arm": "C_narr_s44",
+ "commit": "7dfd6a2605691d3b93d03e5f58e8a26567d85e42",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm C_narr_s44 --ticks 80 --seed 44 --capture-rejections --out benchmarks/results/external/ab-armB-d50/C_narr_s44 --database neo4j --no-planner --s2",
+ "timestamp": "2026-12-22T02:46:08.258972+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 44,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "database": "neo4j",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": false,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "committed": [],
+  "rejected": [
+   "E_SCHEMA_TYPE",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_REF_UNKNOWN_AGENT",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED",
+   "E_EVIDENCE_UNRESOLVED"
+  ],
+  "rejection_reasons": {
+   "E_SCHEMA_TYPE": 1,
+   "E_EVIDENCE_UNRESOLVED": 6,
+   "E_REF_UNKNOWN_AGENT": 1
+  },
+  "last_rejection": {
+   "attempt": 1,
+   "error_code": "E_EVIDENCE_UNRESOLVED",
+   "error_detail": "evidence keys are not in the snapshot",
+   "payload_sha256": "70c7ce8aa862cb9590bac7a208bbe5189cb8d1890215e6b2e68531b1c2a554d8",
+   "payload_bytes": 1115,
+   "payload_excerpt": "{\"schema_version\":\"1.0\",\"proposal_id\":\"3c1f0a52-9d7e-4b2a-8e15-6a0f4c7b2d91\",\"session_id\":\"s44\",\"produced_at_tick\":70,\"model_id\":\"narrator-system2-v1\",\"kind\":\"GLOBAL_EVENT\",\"scope\":\"WORLD\",\"agent_id\":null,\"confidence\":0.6,\"summary\":\"Wieczór dnia 4 nad miastem: rynek pustoszeje, stragany zwijane, a karawana kupiecka wciąż nie stanęła. Kael, który właśnie dotarł na rynek, zastaje targ u schyłku dnia — kupcy kończą handel, a wieści o karawanie krążą niepewne. W karczmie wieczór trwa w najlepsze, szynkwas pełen, lecz kupieckiego zgiełku na rynku już nie ma.\",\"evidence_keys\":[\"e_ab:C_narr_s44:69:kael:move\",\"e_ab:C_narr_s44:48:barris:move\",\"e_ab:C_narr_s44:47:barris:speak:0\",\"f_seed_work_marta\",\"l:rynek\"],\"status\":\"PROPOSED\",\"payload\":{\"event_type\":\"AMBIENCE_SHIFT\",\"location_ref\":\"l:rynek\",\"time_of_day\":\"evening\",\"day\":4,\"description\":\"Rynek opustoszały o zmierzchu; stragany zwijane, kupcy rozchodzą się do domów, a karawana kupiecka nie stanęła tego dnia. Targ żyje jeszcze wspomnieniem dnia, ale handel wygasa.\",\"mood_delta\":-0.05,\"tags\":[\"evening\",\"market\",\"caravan_absent\"]}}",
+   "truncated": false,
+   "payload_source": "raw",
+   "finish_reason": null
+  }
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "planner": false,
+ "wall_s": 947.26,
+ "pause_s": 1.5,
+ "metrics": {
+  "turns": 97,
+  "turn_count": 97,
+  "degraded": 37,
+  "degraded_rate": 0.3814,
+  "conflict_retry": 23,
+  "attempts": 139,
+  "repairs": 32,
+  "repair_rate": 0.3299,
+  "repair_rate_all_turns": 0.3299,
+  "multi_attempt_turns": 32,
+  "multi_attempt_rate": 0.3299,
+  "multi_attempt_rate_all_turns": 0.3299,
+  "unclassified_multi_attempt_turns": 1,
+  "schema_repairs": 26,
+  "schema_repair_rate": 0.268,
+  "schema_repair_rate_all_turns": 0.268,
+  "turns_without_transport": 97,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 0,
+  "dropped_key_histogram": {},
+  "hoisted_keys": 17,
+  "hoisted_key_histogram": {
+   "action.rationale": 1,
+   "dialogue": 7,
+   "rationale": 9
+  },
+  "repetitions_blocked": 0,
+  "E_EMPTY_RESPONSE": 1,
+  "truncated": 9,
+  "repair_outcomes": {
+   "E_SCHEMA_TYPE": {
+    "recovered": 16,
+    "recovered_on_attempt_2": 13,
+    "degraded": 10
+   },
+   "E_STALE_SNAPSHOT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 23
+   },
+   "E_TASK_REQUIREMENT_UNMET": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 7
+   },
+   "E_TRUNCATED": {
+    "recovered": 5,
+    "recovered_on_attempt_2": 5,
+    "degraded": 4
+   }
+  },
+  "finish_reason": {
+   "stop": 97
+  },
+  "errors": {
+   "E_SCHEMA_TYPE": 41,
+   "E_STALE_SNAPSHOT": 46,
+   "E_TASK_REQUIREMENT_UNMET": 7,
+   "E_TRUNCATED": 9
+  },
+  "error_details": {
+   "Value error, dialogue requires action SPEAK_TO": 41,
+   "guard=delivery_guard node=t_seed_herbs expected=none actual=unknown": 7,
+   "guard=node_cas node=i_ziola expected=3 actual=3": 46,
+   "provider stopped at max_tokens": 9
+  },
+  "missing_fields": {},
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 0,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 7,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 7
+  },
+  "turn_errors": {
+   "E_EMPTY_RESPONSE": 1,
+   "E_SCHEMA_TYPE": 41,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 7
+  },
+  "stale_snapshot": 23,
+  "actions": {
+   "BEGIN_TASK": 2,
+   "COMPLETE_TASK": 7,
+   "INTERACT_WITH": 26,
+   "MOVE_TO": 5,
+   "PAY_GOLD": 1,
+   "SPEAK_TO": 35,
+   "WAIT": 21
+  },
+  "completed_tasks": 7,
+  "claims_completed_tasks": 7,
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 3,
+    "kto": 1,
+    "powiedz": 4
+   },
+   "questions": 8,
+   "answered_5": 6,
+   "answered_15": 6,
+   "answered_5_ratio": 0.75,
+   "answered_5_wilson_95": [
+    0.4093,
+    0.9285
+   ],
+   "answered_15_ratio": 0.75,
+   "answered_15_wilson_95": [
+    0.4093,
+    0.9285
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 47,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barrisie, karawana miała stanąć na rynku — czy dziś zobaczę resztę moich pieniędzy?"
+    },
+    {
+     "tick": 69,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "powiedz",
+     "dialogue": "Skoro karawana stanęła na rynku, powiedz mi tylko, gdzie stoją wozy kupców — idę z tą wieścią do Kaela."
+    }
+   ],
+   "unanswered_15_examples": [
+    {
+     "tick": 47,
+     "asker": "kael",
+     "addressee": "barris",
+     "marker": "?",
+     "dialogue": "Barrisie, karawana miała stanąć na rynku — czy dziś zobaczę resztę moich pieniędzy?"
+    },
+    {
+     "tick": 69,
+     "asker": "barris",
+     "addressee": "marta",
+     "marker": "powiedz",
+     "dialogue": "Skoro karawana stanęła na rynku, powiedz mi tylko, gdzie stoją wozy kupców — idę z tą wieścią do Kaela."
+    }
+   ],
+   "windows": {
+    "5": {
+     "count": 6,
+     "n": 8,
+     "ratio": 0.75,
+     "wilson_95": [
+      0.4093,
+      0.9285
+     ]
+    },
+    "15": {
+     "count": 6,
+     "n": 8,
+     "ratio": 0.75,
+     "wilson_95": [
+      0.4093,
+      0.9285
+     ]
+    }
+   }
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 7,
+   "claims_n": 97,
+   "verified_task_closures": 0,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 0,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": false,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": false,
+    "item_owner_changes": [],
+    "debt_amounts": {
+     "f_seed_debt": 20
+    },
+    "rejected_task_claims": []
+   },
+   "task_transitions": [
+    {
+     "tick": 10,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 16,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "in_progress",
+    "t_seed_herbs": "in_progress",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "barris",
+    "i_noz": "barris",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 12,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 14,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 15,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 16,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 60,
+     "agent": "marta",
+     "degraded": true
+    },
+    {
+     "tick": 70,
+     "agent": "marta",
+     "degraded": true
+    }
+   ]
+  },
+  "events_kept": 1284,
+  "events_dropped": 11,
+  "context_tokens_mean": 890.6,
+  "context_tokens_max": 1199,
+  "truncated_turns": 43,
+  "ttft_p50_ms": 2624,
+  "ttft_p95_ms": 6212,
+  "tick_duration_ms_mean": 10357.8,
+  "tick_duration_ms_max": 55574,
+  "degeneracy": {
+   "utterances": 35,
+   "distinct_utterances": 35,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.7143,
+   "six_gram_reuse": {
+    "positions": 346,
+    "reused_positions": 12,
+    "reused_ratio": 0.0347,
+    "max_document_frequency": 8,
+    "top": "gdy karawana znów stanie na rynku"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 35,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0989
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 35,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0989
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "mattr_50": 0.9819,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 25,
+     "n": 35,
+     "ratio": 0.7143,
+     "wilson_95": [
+      0.5494,
+      0.8367
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 12,
+     "n": 346,
+     "ratio": 0.0347,
+     "wilson_95": [
+      0.0199,
+      0.0596
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 35,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0989
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 35,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0989
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 35,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0989
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 18,
+     "distinct_utterances": 18,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.8333,
+     "six_gram_reuse": {
+      "positions": 172,
+      "reused_positions": 5,
+      "reused_ratio": 0.0291,
+      "max_document_frequency": 5,
+      "top": "gdy karawana znów stanie na rynku"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9815,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 15,
+       "n": 18,
+       "ratio": 0.8333,
+       "wilson_95": [
+        0.6078,
+        0.9416
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 5,
+       "n": 172,
+       "ratio": 0.0291,
+       "wilson_95": [
+        0.0125,
+        0.0662
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 15,
+     "distinct_utterances": 15,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6667,
+     "six_gram_reuse": {
+      "positions": 164,
+      "reused_positions": 3,
+      "reused_ratio": 0.0183,
+      "max_document_frequency": 3,
+      "top": "gdy karawana znów stanie na rynku"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9866,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 10,
+       "n": 15,
+       "ratio": 0.6667,
+       "wilson_95": [
+        0.4171,
+        0.8482
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 3,
+       "n": 164,
+       "ratio": 0.0183,
+       "wilson_95": [
+        0.0062,
+        0.0524
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      }
+     }
+    },
+    "marta": {
+     "utterances": 2,
+     "distinct_utterances": 2,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 10,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "barrisie kupcy właśnie wyładowują towary z"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.95,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 2,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 10,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 16,
+     "distinct_utterances": 16,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.8125,
+     "six_gram_reuse": {
+      "positions": 152,
+      "reused_positions": 5,
+      "reused_ratio": 0.0329,
+      "max_document_frequency": 5,
+      "top": "gdy karawana znów stanie na rynku"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9844,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 13,
+       "n": 16,
+       "ratio": 0.8125,
+       "wilson_95": [
+        0.5699,
+        0.9341
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 5,
+       "n": 152,
+       "ratio": 0.0329,
+       "wilson_95": [
+        0.0141,
+        0.0747
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ]
+      }
+     }
+    },
+    "barris->marta": {
+     "utterances": 2,
+     "distinct_utterances": 2,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 20,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "czy karawana kupiecka stanęła dziś na"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9583,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 2,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 20,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1611
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 2,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.6576
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 14,
+     "distinct_utterances": 14,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6429,
+     "six_gram_reuse": {
+      "positions": 153,
+      "reused_positions": 3,
+      "reused_ratio": 0.0196,
+      "max_document_frequency": 3,
+      "top": "gdy karawana znów stanie na rynku"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9856,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 9,
+       "n": 14,
+       "ratio": 0.6429,
+       "wilson_95": [
+        0.3876,
+        0.8366
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 3,
+       "n": 153,
+       "ratio": 0.0196,
+       "wilson_95": [
+        0.0067,
+        0.0561
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      }
+     }
+    },
+    "kael->marta": {
+     "utterances": 1,
+     "distinct_utterances": 1,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 11,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "jak tylko załatwię swoje na rynku"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 1.0,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 1,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.2065,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      }
+     }
+    },
+    "marta->barris": {
+     "utterances": 1,
+     "distinct_utterances": 1,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 5,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "barrisie kupcy właśnie wyładowują towary z"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 1.0,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 1,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.2065,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      }
+     }
+    },
+    "marta->kael": {
+     "utterances": 1,
+     "distinct_utterances": 1,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 5,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "kaelu mam zioła na rynek powiedz"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "mattr_50": 0.9,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 1,
+       "n": 1,
+       "ratio": 1.0,
+       "wilson_95": [
+        0.2065,
+        1.0
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 25,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1332
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 31,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1103
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 13,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2281
+       ]
+      }
+     },
+     "marta": {
+      "5": {
+       "count": 0,
+       "n": 0,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 1,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.7935
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0161,
+     0.0568
+    ],
+    "distinct_opener_ratio": [
+     0.4,
+     0.5714
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "evaluation": {
+   "turns": 97,
+   "verified_task_closures": 0,
+   "claims_completed_tasks": 7,
+   "task_claim_precision": 0.0,
+   "non_wait_turns": 76,
+   "non_wait_rate": 0.7835,
+   "move_commits": 5,
+   "arrival_errors": 0,
+   "agents_in_transit_at_horizon": 0,
+   "in_transit_agents": [],
+   "speak_commits": 35,
+   "effect_changes": 0,
+   "stimulus_followups": 34,
+   "thread_count": 5,
+   "longest_thread_ticks": 25,
+   "threads_with_both_speakers": 4,
+   "dialogue_degeneracy": {
+    "six_gram_reuse": {
+     "positions": 346,
+     "reused_positions": 12,
+     "reused_ratio": 0.0347,
+     "max_document_frequency": 8,
+     "top": "gdy karawana znów stanie na rynku"
+    },
+    "distinct_opener_ratio": 0.7143,
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 0,
+     "leakage_ratio": 0.0,
+     "matched": {},
+     "prompt_mandated_time": {
+      "count": 0,
+      "n": 35,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0989
+      ],
+      "matches": 0,
+      "matched": {}
+     },
+     "engine_keys": {
+      "count": 0,
+      "n": 35,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0989
+      ],
+      "matches": 0,
+      "matched": {}
+     }
+    }
+   }
+  }
+ },
+ "evaluation": {
+  "turns": 97,
+  "verified_task_closures": 0,
+  "claims_completed_tasks": 7,
+  "task_claim_precision": 0.0,
+  "non_wait_turns": 76,
+  "non_wait_rate": 0.7835,
+  "move_commits": 5,
+  "arrival_errors": 0,
+  "agents_in_transit_at_horizon": 0,
+  "in_transit_agents": [],
+  "speak_commits": 35,
+  "effect_changes": 0,
+  "stimulus_followups": 34,
+  "thread_count": 5,
+  "longest_thread_ticks": 25,
+  "threads_with_both_speakers": 4,
+  "dialogue_degeneracy": {
+   "six_gram_reuse": {
+    "positions": 346,
+    "reused_positions": 12,
+    "reused_ratio": 0.0347,
+    "max_document_frequency": 8,
+    "top": "gdy karawana znów stanie na rynku"
+   },
+   "distinct_opener_ratio": 0.7143,
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 35,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0989
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 35,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0989
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   }
+  }
+ },
+ "degradation": {
+  "arm": "C_narr_s44",
+  "group": "C_narr",
+  "seed": 44,
+  "turns": 97,
+  "degraded": 37,
+  "degraded_rate": 0.3814,
+  "degraded_reasons": {
+   "E_SCHEMA_TYPE": 7,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 7
+  },
+  "reducible_degraded": 37,
+  "reducible_rate": 0.3814,
+  "reducible_reasons": {
+   "E_SCHEMA_TYPE": 7,
+   "E_STALE_SNAPSHOT": 23,
+   "E_TASK_REQUIREMENT_UNMET": 7
+  },
+  "transport_degraded": 0,
+  "transport_reasons": {},
+  "transport_failures": 0,
+  "transport_causes": {}
+ },
+ "dialogue": [
+  {
+   "tick": 69,
+   "actor": "barris",
+   "target": null,
+   "summary": "Skoro karawana stanęła na rynku, powiedz mi tylko, gdzie stoją wozy kupców — idę z tą wieścią do Kaela.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 69,
+   "actor": "kael",
+   "target": null,
+   "summary": "kael wyrusza z karczma do rynek: karczma -> rynek",
+   "kind": "movement"
+  },
+  {
+   "tick": 70,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris wyrusza z rynek do karczma: rynek -> karczma",
+   "kind": "movement"
+  },
+  {
+   "tick": 71,
+   "actor": "marta",
+   "target": null,
+   "summary": "Kaelu, mam zioła na Rynek — powiedz, gdzie mam je zostawić.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 71,
+   "actor": "kael",
+   "target": null,
+   "summary": "kael przybywa do rynek: karczma -> rynek",
+   "kind": "movement"
+  },
+  {
+   "tick": 72,
+   "actor": "kael",
+   "target": null,
+   "summary": "Zostaw zioła w karczmie u mnie za ladą — wracam tam, jak tylko załatwię swoje na Rynku.",
+   "kind": "dialogue"
+  },
+  {
+   "tick": 72,
+   "actor": "barris",
+   "target": null,
+   "summary": "barris przybywa do karczma: rynek -> karczma",
+   "kind": "movement"
+  },
+  {
+   "tick": 72,
+   "actor": "marta",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection"
+  },
+  {
+   "tick": 73,
+   "actor": "kael",
+   "target": null,
+   "summary": "kael wyrusza z rynek do karczma: rynek -> karczma",
+   "kind": "movement"
+  },
+  {
+   "tick": 73,
+   "actor": "marta",
+   "target": null,
+   "summary": "marta wyrusza z rynek do karczma: rynek -> karczma",
+   "kind": "movement"
+  },
+  {
+   "tick": 75,
+   "actor": "kael",
+   "target": null,
+   "summary": "kael przybywa do karczma: rynek -> karczma",
+   "kind": "movement"
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "marta przybywa do karczma: rynek -> karczma",
+   "kind": "movement"
+  }
+ ],
+ "trace": "benchmarks/results/external/ab-armB-d50/C_narr_s44/trace.jsonl",
+ "usage": {
+  "calls": 172,
+  "attempts": 183,
+  "prompt_tokens": 703957,
+  "completion_tokens": 138196,
+  "total_tokens": 842153,
+  "tokens_reported": true,
+  "wall_s": 947.26
+ },
+ "incomplete": false,
+ "incomplete_reason": null,
+ "degraded": 37,
+ "turns": 97,
+ "degraded_rate": 0.3814,
+ "degraded_reasons": {
+  "E_SCHEMA_TYPE": 7,
+  "E_STALE_SNAPSHOT": 23,
+  "E_TASK_REQUIREMENT_UNMET": 7
+ },
+ "conflict_retry": 23
+}
