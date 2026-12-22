@@ -20,6 +20,7 @@ from socius_engine.graph import (
     load_fixture,
 )
 from socius_engine.graph.maintenance import reset_world
+from socius_engine.graph.provisioning import provision_role_users
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +46,13 @@ async def _reseed(uri: str) -> None:
     async with conn:
         await reset_world(conn.driver)
         await MigrationRunner(conn.driver).apply()
+        await provision_role_users(
+            conn.driver,
+            read_user="socius_ro",
+            read_password="socius_ro",
+            write_user="socius_rw",
+            write_password="socius_rw",
+        )
         await load_fixture(conn.driver, load_world_fixture("demo"))
 
 

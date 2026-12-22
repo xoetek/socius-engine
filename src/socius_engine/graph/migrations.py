@@ -3,22 +3,22 @@
 Files in ``migrations/`` are applied lexically. DDL auto-commits, so each file is a statement
 sequence, not one transaction; ``_Migration`` is recorded only after every statement succeeds
 (A §1.8). Checksums are SHA-256; an already-applied file whose checksum changes is a hard error
-(``test_migrations_immutable``).
+(``tests/unit/test_d37_graph_units.py::test_immutable_migration_error_on_changed_checksum``).
 """
 
 from __future__ import annotations
 
 import hashlib
 import time
-from pathlib import Path
 
 from neo4j import AsyncDriver
 
 from .dialect import Dialect, detect_dialect, translate_statement
+from .resources import migrations_dir
 
 __all__ = ["MIGRATIONS_DIR", "ImmutableMigrationError", "MigrationError", "MigrationRunner"]
 
-MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "migrations"
+MIGRATIONS_DIR = migrations_dir()
 
 
 class MigrationError(RuntimeError):

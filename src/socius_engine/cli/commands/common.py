@@ -9,8 +9,14 @@ from rich.console import Console
 
 from ...config import Settings
 from ...domain import WorldFixture
-from ...graph import MigrationRunner, Neo4jConnection, load_fixture
+from ...graph import (
+    MigrationRunner,
+    Neo4jConnection,
+    load_fixture,
+    provision_role_users,
+)
 from ...graph.maintenance import reset_world, world_is_empty
+from ...graph.resources import demo_fixture_path
 from ...simulation.worldgen import generate_fixture
 
 __all__ = [
@@ -37,7 +43,7 @@ def scenario_path(scenario: str, *, seed: int = 42) -> Path:
     current directory or the repository root).
     """
     if scenario == "demo":
-        path = WORLD_DIR / "demo_v1.json"
+        path = demo_fixture_path()
         if not path.exists():
             raise SystemExit(f"scenario file not found: {path}")
         return path
@@ -105,6 +111,19 @@ async def init_and_seed(
             )
         if not records:
             console.print("[dim]migrations[/] up to date")
+
+        await provision_role_users(
+            conn.driver,
+            read_user=settings.neo4j_read_user,
+            read_password=settings.neo4j_read_password,
+            write_user=settings.neo4j_write_user,
+            write_password=settings.neo4j_write_password,
+            database=settings.neo4j_database,
+        )
+        console.print(
+            "[green]users[/] provisioned "
+            f"reader={settings.neo4j_read_user}, writer={settings.neo4j_write_user}"
+        )
 
         fixture = load_world_fixture(scenario, seed=seed)
         result = await load_fixture(conn.driver, fixture, database=settings.neo4j_database)

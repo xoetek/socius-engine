@@ -1,8 +1,11 @@
 """GraphRepository — typed reads over the ``socius_ro`` session.
 
 There is **no** generic ``execute()``: every method maps to one static ``.cypher`` template and
-returns a typed result (WF_01, INV-07). Retrieval runs on the read-only user; mutation lives only
-in :mod:`socius_engine.graph.writer`.
+returns a typed result (WF_01, INV-07). Product wiring supplies the read-only ``socius_ro``
+connection from :func:`socius_engine.graph.connection.open_role_connections`; mutation lives only
+in :mod:`socius_engine.graph.writer`. Defense in depth: every session this repository opens is
+pinned to ``READ_ACCESS``, so a write fails with ``Neo.ClientError.Statement.AccessMode`` even if
+the repository is handed a write-capable driver.
 """
 
 from __future__ import annotations
@@ -10,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from neo4j import AsyncDriver, AsyncSession
+from neo4j import READ_ACCESS, AsyncDriver, AsyncSession
 
 from ..domain import PREDICATES, RouteEdge
 from .queries import check_query, ego_subgraph_params, read_query
@@ -25,8 +28,8 @@ class GraphRepository:
         self.database = database
 
     def _session(self) -> AsyncSession:
-        """Private: typed readers only. No generic ``execute``/``run`` is exposed (thesis 4.2)."""
-        return self._driver.session(database=self.database)
+        """Private: typed readers only, pinned to ``READ_ACCESS`` (no ``execute``/``run``)."""
+        return self._driver.session(database=self.database, default_access_mode=READ_ACCESS)
 
     # -- helpers ---------------------------------------------------------------
 

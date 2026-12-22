@@ -14,11 +14,14 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
 __all__ = [
+    "ADAPTER_PROTOCOL_VERSION",
     "AbstractEnvironmentAdapter",
     "ActionType",
     "AdapterCapabilities",
     "AdapterError",
     "AdapterNotInitialized",
+    "AdapterProtocolError",
+    "AdapterProtocolVersionMismatch",
     "AgentId",
     "AlreadyInitialized",
     "BaseEnvironmentAdapter",
@@ -34,6 +37,8 @@ __all__ = [
     "WorldCommand",
     "WorldSnapshot",
 ]
+
+ADAPTER_PROTOCOL_VERSION = "1.0"
 
 Tick = int
 AgentId = str
@@ -87,6 +92,7 @@ class AdapterCapabilities:
     supports_async_apply: bool = False
     deterministic_ordering: bool = True
     max_agents: int | None = None
+    protocol_version: str = ADAPTER_PROTOCOL_VERSION
 
 
 class AdapterError(Exception):
@@ -95,6 +101,17 @@ class AdapterError(Exception):
 
 class AdapterNotInitialized(AdapterError):
     pass
+
+
+class AdapterProtocolError(AdapterError):
+    pass
+
+
+class AdapterProtocolVersionMismatch(AdapterProtocolError):
+    def __init__(self, *, expected: str, actual: str) -> None:
+        super().__init__(f"adapter protocol version mismatch: expected {expected}, got {actual}")
+        self.expected = expected
+        self.actual = actual
 
 
 class AlreadyInitialized(AdapterError):

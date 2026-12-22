@@ -14,7 +14,7 @@ from rich.console import Console
 
 from ...config import get_settings
 from ...graph import GraphRepository, Neo4jConnection
-from ...orchestrator.consistency import RULES, ConsistencyChecker
+from ...orchestrator.consistency import RULES, CheckReport, ConsistencyChecker
 
 __all__ = ["consistency_check"]
 
@@ -39,11 +39,11 @@ def consistency_check(
         raise SystemExit(f"trace not found: {trace}")
     settings = get_settings()
 
-    async def _main():
+    async def _main() -> CheckReport:
         conn = Neo4jConnection(
             settings.neo4j_uri,
-            settings.neo4j_user,
-            settings.neo4j_password,
+            settings.neo4j_read_user,
+            settings.neo4j_read_password,
             settings.neo4j_database,
         )
         async with conn:

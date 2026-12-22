@@ -7,6 +7,7 @@ seeded graph and asserts exactly-one-commit / no-lost-update / no-duplicate.
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -45,7 +46,7 @@ def conflict_test(
     )
     settings = get_settings()
 
-    async def _run() -> dict:
+    async def _run() -> dict[str, Any]:
         conn = Neo4jConnection(
             settings.neo4j_uri,
             settings.neo4j_user,

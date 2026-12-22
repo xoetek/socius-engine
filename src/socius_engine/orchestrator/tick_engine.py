@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -39,6 +38,7 @@ from ..domain.day_clock import (
     is_open_planner_task,
     plan_daily_task,
 )
+from ..graph.resources import demo_fixture_path
 from ..graph.snapshot import GraphContext, GraphNode, LockToken
 from ..simulation import (
     BaseEnvironmentAdapter,
@@ -85,7 +85,7 @@ AMBIENT_OFFSET = 2
 MOVE_LEASE_OWNER = "move-worker"
 MOVE_TURN_NAMESPACE = "move"
 
-_DEMO_FIXTURE_PATH = Path(__file__).resolve().parents[3] / "world" / "demo_v1.json"
+_DEMO_FIXTURE_PATH = demo_fixture_path()
 _OPEN_TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
 
 

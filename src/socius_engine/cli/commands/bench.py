@@ -14,17 +14,20 @@ import asyncio
 import json
 import platform
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import typer
 from rich.console import Console
 
-from ...adapters import FullContextBaseline, VectorBaseline
+from ...adapters import BaselineContext, FullContextBaseline, VectorBaseline
 from ...graph.serializer import estimate_tokens
 
 if TYPE_CHECKING:
     from ...config import Settings
+    from ...graph.snapshot import GraphContext
+    from ...inference import InferenceClient, MockInference
 
 __all__ = ["bench", "CONFIGS", "ABLATIONS"]
 
@@ -225,7 +228,7 @@ async def _run_matrix(
     horizons: list[int],
     ablations: list[str],
     out: Path,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     from ... import __version__  # noqa: F401  (ensures the package is importable)
     from ...config import get_settings
     from ...graph import (
@@ -234,6 +237,7 @@ async def _run_matrix(
         MigrationRunner,
         create_async_driver,
         load_fixture,
+        provision_role_users,
     )
     from ...graph.maintenance import reset_world
     from ...graph.writer import Writer
@@ -253,7 +257,7 @@ async def _run_matrix(
     from .common import load_world_fixture
 
     out.mkdir(parents=True, exist_ok=True)
-    rows: list[dict] = []
+    rows: list[dict[str, Any]] = []
     commit, dirty, hardware = _commit(), _dirty(), _hardware()
     # Rejection diagnostics are wired here too (X2-T5.3): the benchmark path must be able to
     # capture the same bounded, redacted evidence as ``socius run``.
@@ -261,152 +265,172 @@ async def _run_matrix(
     budget = settings.max_context_tokens
     model_label = _model_label(provider, settings)
 
-    from testcontainers.neo4j import Neo4jContainer
+    from testcontainers.neo4j import Neo4jContainer  # type: ignore[import-untyped]
 
     with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:
         driver = create_async_driver(container.get_connection_url(), auth=("neo4j", "testpass"))
-        await MigrationRunner(driver).apply()
-
-        plan = _build_plan(scenarios, configs, seeds, horizons, ablations)
-
-        for scenario, config, seed, horizon, ablation in plan:
-            await reset_world(driver)
-            fixture = load_world_fixture(scenario, seed=seed)
-            await load_fixture(driver, fixture)
-            agent_keys = _agents_from_fixture(fixture)
-            agent_ticks = horizon * len(agent_keys)
-
-            repo = GraphRepository(driver)
-            writer = Writer(driver)
-            if provider == "mock":
-                model = ScriptedInference()
-            else:
-                from ...inference import InferenceClient
-
-                s = settings
-                model = InferenceClient(
-                    s.llm_base_url,
-                    s.llm_model_alias,
-                    api_key=s.llm_api_key.get_secret_value() if s.llm_api_key else None,
-                    timeout_ms=s.llm_timeout_ms,
-                    max_retries=s.llm_max_retries,
-                    seed=s.llm_seed,
-                    ttft_deadline_ms=s.ttft_budget_ms,
-                    allow_remote=s.allow_remote,
-                )
-            trace_path = (
-                out
-                / "traces"
-                / f"{config}-{seed}-{horizon}{'-' + ablation if ablation else ''}.jsonl"
-            )
-            trace_path.parent.mkdir(parents=True, exist_ok=True)
-
-            context_builder = ContextBuilder(budget_tokens=budget)
-            renderer = _renderer_for(config, budget=budget)
-            runner = TurnRunner(
-                retriever=GraphRAGRetriever(repo),
-                context_renderer=renderer,
-                inference=model,
-                gatekeeper=TransactionGatekeeper(repo, writer),
-                executor=ActionExecutor(),
-                context_builder=context_builder,
-                session_id=f"bench:{config}",
-                capture_rejections=settings.capture_rejections,
-                rejection_excerpt_chars=settings.rejection_excerpt_chars,
-            )
-            adapter = ScriptedAdapter()
-            await adapter.initialize_world(
-                fixture.model_dump(mode="json", by_alias=True), seed=seed
+        reader_driver = create_async_driver(
+            container.get_connection_url(), auth=("socius_ro", "socius_ro")
+        )
+        writer_driver = create_async_driver(
+            container.get_connection_url(), auth=("socius_rw", "socius_rw")
+        )
+        try:
+            await MigrationRunner(driver).apply()
+            await provision_role_users(
+                driver,
+                read_user="socius_ro",
+                read_password="socius_ro",
+                write_user="socius_rw",
+                write_password="socius_rw",
             )
 
-            queue = EventQueue()
-            for tick in range(horizon):
-                external = await adapter.drain_external_events(tick)
-                seed_actors = [str(e["agent_id"]) for e in external]
-                if not seed_actors:
-                    seed_actors = agent_keys[:1]
-                actors = [actor for actor in dict.fromkeys(seed_actors) if actor in agent_keys]
-                for actor in actors:
-                    from ...domain import ObservationEvent
+            plan = _build_plan(scenarios, configs, seeds, horizons, ablations)
 
-                    queue.ingest(
-                        ObservationEvent(
-                            event_id=__import__("uuid").uuid4(),
-                            session_id="bench",
-                            tick_id=tick,
-                            occurred_at=__import__("datetime").datetime.now(
-                                __import__("datetime").UTC
-                            ),
-                            kind="AGENT_SPEECH",
-                            source="adapter",
-                            actor_id=actor,
-                        )
+            for scenario, config, seed, horizon, ablation in plan:
+                await reset_world(driver)
+                fixture = load_world_fixture(scenario, seed=seed)
+                await load_fixture(driver, fixture)
+                agent_keys = _agents_from_fixture(fixture)
+                agent_ticks = horizon * len(agent_keys)
+
+                repo = GraphRepository(reader_driver)
+                writer = Writer(writer_driver)
+                model: ScriptedInference | InferenceClient
+                if provider == "mock":
+                    model = ScriptedInference()
+                else:
+                    from ...inference import InferenceClient
+
+                    s = settings
+                    model = InferenceClient(
+                        s.llm_base_url,
+                        s.llm_model_alias,
+                        api_key=s.llm_api_key.get_secret_value() if s.llm_api_key else None,
+                        timeout_ms=s.llm_timeout_ms,
+                        max_retries=s.llm_max_retries,
+                        seed=s.llm_seed,
+                        ttft_deadline_ms=s.ttft_budget_ms,
+                        allow_remote=s.allow_remote,
                     )
+                trace_path = (
+                    out
+                    / "traces"
+                    / f"{config}-{seed}-{horizon}{'-' + ablation if ablation else ''}.jsonl"
+                )
+                trace_path.parent.mkdir(parents=True, exist_ok=True)
 
-            batcher = None if ablation == "batching" else BatchCoordinator(model, batch_size=16)
-            trace = TraceWriter(trace_path)
-            engine = TickEngine(
-                adapter=adapter,
-                event_queue=queue,
-                trace=trace,
-                session_seed=seed,
-                agents=agent_keys,
-                session_id=f"bench:{config}",
-                repository=repo,
-                writer=writer,
-                turn_runner=runner,
-                batcher=batcher,
-            )
-            if ablation == "activation":
-                # Real off-switch: every agent is ACTIVE every tick (no selective activation).
-                engine.scheduler.threshold = -1e9
-                engine.scheduler.cognitive_budget = 10_000
-            notes = ""
-            if ablation == "grammar":
-                notes = "unmeasurable with the mock backend (no decoding constraints to disable)"
-            structured = "none" if ablation == "grammar" else "json_schema"
+                context_builder = ContextBuilder(budget_tokens=budget)
+                renderer = _renderer_for(config, budget=budget)
+                runner = TurnRunner(
+                    retriever=GraphRAGRetriever(repo),
+                    context_renderer=renderer,
+                    inference=cast("InferenceClient | MockInference", model),
+                    gatekeeper=TransactionGatekeeper(repo, writer),
+                    executor=ActionExecutor(),
+                    context_builder=context_builder,
+                    session_id=f"bench:{config}",
+                    capture_rejections=settings.capture_rejections,
+                    rejection_excerpt_chars=settings.rejection_excerpt_chars,
+                )
+                adapter = ScriptedAdapter()
+                await adapter.initialize_world(
+                    fixture.model_dump(mode="json", by_alias=True), seed=seed
+                )
 
-            try:
-                reports = await engine.run(0, horizon)
-            finally:
-                trace.close()
+                queue = EventQueue()
+                for tick in range(horizon):
+                    external = await adapter.drain_external_events(tick)
+                    seed_actors = [str(e["agent_id"]) for e in external]
+                    if not seed_actors:
+                        seed_actors = agent_keys[:1]
+                    actors = [actor for actor in dict.fromkeys(seed_actors) if actor in agent_keys]
+                    for actor in actors:
+                        from ...domain import ObservationEvent
 
-            report = await ConsistencyChecker(repo).run(
-                ConsistencyChecker.select_rules(None), trace=trace_path
-            )
-            row = _summary_row(
-                commit=commit,
-                dirty=dirty,
-                scenario=scenario,
-                config=config,
-                ablation=ablation,
-                seed=seed,
-                horizon=horizon,
-                reports=reports,
-                agent_ticks=agent_ticks,
-                batched=batcher is not None,
-                structured_mode=structured,
-                notes=notes,
-                consistency_ok=bool(report.ok),
-                provider=provider,
-                model=model_label,
-                hardware=hardware if provider == "mock" else "remote",
-            )
-            rows.append(row)
-            console.print(
-                f"  {config:8s} seed={seed} ticks={horizon:3d}"
-                f"{' abl=' + ablation if ablation else '':14s} "
-                f"active={row['active_turns']:3d} ctx={row['context_tokens_mean']}"
-            )
+                        queue.ingest(
+                            ObservationEvent(
+                                event_id=__import__("uuid").uuid4(),
+                                session_id="bench",
+                                tick_id=tick,
+                                occurred_at=__import__("datetime").datetime.now(
+                                    __import__("datetime").UTC
+                                ),
+                                kind="AGENT_SPEECH",
+                                source="adapter",
+                                actor_id=actor,
+                            )
+                        )
 
-        await driver.close()
+                batcher = None if ablation == "batching" else BatchCoordinator(model, batch_size=16)
+                trace = TraceWriter(trace_path)
+                engine = TickEngine(
+                    adapter=adapter,
+                    event_queue=queue,
+                    trace=trace,
+                    session_seed=seed,
+                    agents=agent_keys,
+                    session_id=f"bench:{config}",
+                    repository=repo,
+                    writer=writer,
+                    turn_runner=runner,
+                    batcher=batcher,
+                )
+                if ablation == "activation":
+                    # Real off-switch: every agent is ACTIVE every tick (no selective activation).
+                    engine.scheduler.threshold = -1e9
+                    engine.scheduler.cognitive_budget = 10_000
+                notes = ""
+                if ablation == "grammar":
+                    notes = (
+                        "unmeasurable with the mock backend (no decoding constraints to disable)"
+                    )
+                structured = "none" if ablation == "grammar" else "json_schema"
+
+                try:
+                    reports = await engine.run(0, horizon)
+                finally:
+                    trace.close()
+
+                report = await ConsistencyChecker(repo).run(
+                    ConsistencyChecker.select_rules(None), trace=trace_path
+                )
+                row = _summary_row(
+                    commit=commit,
+                    dirty=dirty,
+                    scenario=scenario,
+                    config=config,
+                    ablation=ablation,
+                    seed=seed,
+                    horizon=horizon,
+                    reports=reports,
+                    agent_ticks=agent_ticks,
+                    batched=batcher is not None,
+                    structured_mode=structured,
+                    notes=notes,
+                    consistency_ok=bool(report.ok),
+                    provider=provider,
+                    model=model_label,
+                    hardware=hardware if provider == "mock" else "remote",
+                )
+                rows.append(row)
+                console.print(
+                    f"  {config:8s} seed={seed} ticks={horizon:3d}"
+                    f"{' abl=' + ablation if ablation else '':14s} "
+                    f"active={row['active_turns']:3d} ctx={row['context_tokens_mean']}"
+                )
+
+        finally:
+            await driver.close()
+            await reader_driver.close()
+            await writer_driver.close()
 
     _write_csv(rows, out / "summary.csv")
     (out / "summary.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     return rows
 
 
-def _renderer_for(config: str, *, budget: int):
+def _renderer_for(config: str, *, budget: int) -> Callable[[GraphContext], BaselineContext] | None:
     """Return the context renderer for a configuration (graphrag = None → ContextBuilder)."""
     if config == "vector":
         baseline = VectorBaseline()
@@ -424,7 +448,7 @@ def _csv_cell(value: Any) -> Any:
     return value
 
 
-def _write_csv(rows: list[dict], path: Path) -> None:
+def _write_csv(rows: list[dict[str, Any]], path: Path) -> None:
     import csv
 
     if not rows:

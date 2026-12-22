@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from .adapter import (
+    ADAPTER_PROTOCOL_VERSION,
     AbstractEnvironmentAdapter,
     ActionType,
     AdapterCapabilities,
     AdapterError,
     AdapterNotInitialized,
+    AdapterProtocolError,
+    AdapterProtocolVersionMismatch,
     AgentId,
     AlreadyInitialized,
     BaseEnvironmentAdapter,
@@ -28,11 +31,14 @@ from .scripted import DEFAULT_SCRIPT, DEMO_AGENTS, DEMO_LOCATIONS, ScriptedAdapt
 from .worldgen import generate_fixture
 
 __all__ = [
+    "ADAPTER_PROTOCOL_VERSION",
     "AbstractEnvironmentAdapter",
     "ActionType",
     "AdapterCapabilities",
     "AdapterError",
     "AdapterNotInitialized",
+    "AdapterProtocolError",
+    "AdapterProtocolVersionMismatch",
     "AgentId",
     "AlreadyInitialized",
     "BaseEnvironmentAdapter",

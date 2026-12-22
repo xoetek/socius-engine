@@ -18,9 +18,17 @@ class Settings(BaseSettings):
 
     # Graph
     neo4j_uri: str = "bolt://localhost:7687"
+    # Admin user: migrations, seeding, provisioning (``graph.provisioning.provision_role_users``)
+    # and ``run_admin_query`` only. Runtime reads/writes use the role users below.
     neo4j_user: str = "neo4j"
     neo4j_password: str = "socius"
     neo4j_database: str = "neo4j"
+    # Least-privilege DB role users provisioned by ``graph.provisioning.provision_role_users``:
+    # ``reader`` for ``GraphRepository`` and ``editor`` for ``Writer``.
+    neo4j_read_user: str = "socius_ro"
+    neo4j_read_password: str = "socius_ro"
+    neo4j_write_user: str = "socius_rw"
+    neo4j_write_password: str = "socius_rw"
 
     # Inference (OpenAI-compatible HTTP; System 1 and System 2 are independent roles)
     llm_base_url: str = "http://localhost:8080"

@@ -36,15 +36,21 @@ def _close_stray_event_loop() -> Any:
     yield
 
 
-class _FakeNeo4jConnection:
+class _FakeConnection:
+    def __init__(self) -> None:
+        self.driver = object()
+        self.database = "neo4j"
+
+
+class _FakeRoleConnections:
     """Async context manager with just the attributes ``run.py`` reads for a 0-tick run."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         del args, kwargs
-        self.driver = object()
-        self.database = "neo4j"
+        self.reader = _FakeConnection()
+        self.writer = _FakeConnection()
 
-    async def __aenter__(self) -> _FakeNeo4jConnection:
+    async def __aenter__(self) -> _FakeRoleConnections:
         return self
 
     async def __aexit__(self, *exc: object) -> bool:
@@ -247,7 +253,7 @@ def test_db_and_init_world_forward_options(monkeypatch: pytest.MonkeyPatch) -> N
 def test_run_ticks_zero_exits_cleanly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import socius_engine.cli.commands.run as run_mod
 
-    monkeypatch.setattr(run_mod, "Neo4jConnection", _FakeNeo4jConnection)
+    monkeypatch.setattr(run_mod, "open_role_connections", _FakeRoleConnections)
     monkeypatch.setattr(run_mod, "get_settings", lambda: Settings(_env_file=None))
 
     result = RUNNER.invoke(app, ["run", "--ticks", "0", "--mock", "--out", str(tmp_path)])
@@ -263,7 +269,7 @@ def test_run_rejects_non_positive_batch_size(
 ) -> None:
     import socius_engine.cli.commands.run as run_mod
 
-    monkeypatch.setattr(run_mod, "Neo4jConnection", _FakeNeo4jConnection)
+    monkeypatch.setattr(run_mod, "open_role_connections", _FakeRoleConnections)
     monkeypatch.setattr(run_mod, "get_settings", lambda: Settings(_env_file=None))
 
     result = RUNNER.invoke(
@@ -292,7 +298,7 @@ def test_run_batch_size_wiring(
 ) -> None:
     import socius_engine.cli.commands.run as run_mod
 
-    monkeypatch.setattr(run_mod, "Neo4jConnection", _FakeNeo4jConnection)
+    monkeypatch.setattr(run_mod, "open_role_connections", _FakeRoleConnections)
     monkeypatch.setattr(run_mod, "get_settings", lambda: Settings(_env_file=None))
 
     created_engines: list[dict[str, Any]] = []

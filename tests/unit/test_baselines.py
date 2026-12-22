@@ -72,17 +72,19 @@ def test_hashing_embed_is_deterministic_and_normalised():
 def test_baselines_are_never_imported_by_the_product_path():
     """Baselines must stay benchmark-only (ch. 4.7 claim)."""
     import pathlib
+    import re
 
     root = pathlib.Path(__file__).resolve().parents[2] / "src" / "socius_engine"
+    import_re = re.compile(
+        r"^\s*(?:from\s+socius_engine\.adapters\b|import\s+socius_engine\.adapters\b|"
+        r"from\s+\.\.adapters\b|from\s+\.adapters\b)",
+        re.MULTILINE,
+    )
     offenders = []
     for path in root.rglob("*.py"):
         if "adapters" in path.parts:
             continue
         text = path.read_text(encoding="utf-8")
-        if (
-            "socius_engine.adapters" in text
-            or "from ..adapters" in text
-            or "from .adapters" in text
-        ):
+        if import_re.search(text):
             offenders.append(str(path.relative_to(root)))
     assert offenders == [], offenders

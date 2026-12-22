@@ -63,7 +63,9 @@ INVARIANTS: tuple[Invariant, ...] = (
     Invariant(
         "INV-07",
         "No direct LLM writes (WF_01)",
-        "only graph/writer.py holds socius_rw; retrieval uses socius_ro",
+        "only graph/writer.py holds the socius_rw write connection on the product turn path; "
+        "retrieval uses socius_ro; admin (neo4j_user) is reserved for "
+        "migrations/seeding/maintenance",
         None,
     ),
     Invariant(
