@@ -636,6 +636,14 @@ class Writer:
         }
 
     @staticmethod
+    def _name_hint(raw: dict[str, Any], field: str, fallback: str) -> str:
+        """D73-D2: use an optional display-name hint, else fall back to the raw key."""
+        value = raw.get(field)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        return fallback
+
+    @staticmethod
     def _move_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
         """Validate a D49 departure action (``to_key``, ``travel_ticks`` 1..10, ``path``)."""
         raw = action.params
@@ -668,7 +676,9 @@ class Writer:
                 raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
         summary = raw.get("summary")
         if summary is None:
-            summary = f"{turn.agent_key} wyrusza do {to_key}"
+            agent_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
+            to_label = Writer._name_hint(raw, "to_name", to_key)
+            summary = f"{agent_label} wyrusza do {to_label}"
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {
@@ -696,7 +706,9 @@ class Writer:
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         summary = raw.get("summary")
         if summary is None:
-            summary = f"{turn.agent_key} przybywa do {to_key}"
+            agent_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
+            to_label = Writer._name_hint(raw, "to_name", to_key)
+            summary = f"{agent_label} przybywa do {to_label}"
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {
@@ -730,7 +742,9 @@ class Writer:
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         summary = raw.get("summary")
         if summary is None:
-            summary = f"{turn.agent_key} płaci {amount} grzywien {to_key}"
+            agent_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
+            to_label = Writer._name_hint(raw, "to_name", to_key)
+            summary = f"{agent_label} płaci {amount} grzywien {to_label}"
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {"to_key": to_key, "amount": amount, "summary": summary[:400]}

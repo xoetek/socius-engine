@@ -232,7 +232,7 @@ def test_affordance_items_take_owned_verbs_and_give_co_location() -> None:
     assert built.sections["DOSTĘPNE"] == (
         "PRZEDMIOT i:i_ground|kubek|TAKE",
         "PRZEDMIOT i:i_mine|nóż|DROP,USE,GIVE",
-        "AGENT a:barris|Barris|SPEAK_TO,PAY_GOLD",
+        "AGENT a:barris (Barris)|SPEAK_TO,PAY_GOLD",
     )
     assert "PRZEDMIOT i:i_far" not in built.text
     assert "MOVE_TO" not in "\n".join(built.sections["DOSTĘPNE"])
@@ -272,12 +272,12 @@ def test_affordance_items_take_owned_verbs_and_give_co_location() -> None:
 
 def test_affordance_agents_exclude_self_far_and_gate_pay_gold_on_gold() -> None:
     rich = ContextBuilder(budget_tokens=3200).build(_ctx(kael_gold=14), agent_key="kael")
-    assert rich.sections["DOSTĘPNE"] == ("AGENT a:barris|Barris|SPEAK_TO,PAY_GOLD",)
+    assert rich.sections["DOSTĘPNE"] == ("AGENT a:barris (Barris)|SPEAK_TO,PAY_GOLD",)
     assert "AGENT a:kael" not in "\n".join(rich.sections["DOSTĘPNE"])
     assert "a:marta" not in "\n".join(rich.sections["DOSTĘPNE"])
 
     broke = ContextBuilder(budget_tokens=3200).build(_ctx(kael_gold=0), agent_key="kael")
-    assert broke.sections["DOSTĘPNE"] == ("AGENT a:barris|Barris|SPEAK_TO",)
+    assert broke.sections["DOSTĘPNE"] == ("AGENT a:barris (Barris)|SPEAK_TO",)
 
 
 def test_affordance_tasks_gate_complete_task_on_snapshot_condition() -> None:
@@ -330,7 +330,7 @@ def test_affordance_tasks_gate_complete_task_on_snapshot_condition() -> None:
     ]
     built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael", tasks=tasks)
     assert built.sections["DOSTĘPNE"] == (
-        "AGENT a:barris|Barris|SPEAK_TO,PAY_GOLD",
+        "AGENT a:barris (Barris)|SPEAK_TO,PAY_GOLD",
         "ZADANIE t_met|COMPLETE_TASK",
         "ZADANIE t_open|BEGIN_TASK",
     )
@@ -355,7 +355,7 @@ def test_affordance_tasks_gate_complete_task_on_snapshot_condition() -> None:
         ],
     )
     assert plain.sections["DOSTĘPNE"] == (
-        "AGENT a:barris|Barris|SPEAK_TO,PAY_GOLD",
+        "AGENT a:barris (Barris)|SPEAK_TO,PAY_GOLD",
         "ZADANIE t_open_cond|BEGIN_TASK",
         "ZADANIE t_plain|COMPLETE_TASK",
     )
@@ -395,7 +395,7 @@ def test_context_snapshot_affordances_and_legend() -> None:
     assert first.sections["DOSTĘPNE"] == (
         "PRZEDMIOT i:i_ground|kubek|TAKE",
         "PRZEDMIOT i:i_mine|nóż|DROP,USE,GIVE",
-        "AGENT a:barris|Barris|SPEAK_TO,PAY_GOLD",
+        "AGENT a:barris (Barris)|SPEAK_TO,PAY_GOLD",
         "ZADANIE t_seed_debt|BEGIN_TASK",
     )
     assert "DOSTĘPNE" in first.text

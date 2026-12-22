@@ -274,7 +274,7 @@ async def test_affordances_render_from_the_committed_graph_snapshot(seeded):
         kael_ctx, agent_key="kael", tasks=await repo.open_tasks("kael")
     )
     kael_offers = kael_built.sections["DOSTĘPNE"]
-    assert "AGENT a:barris|Barris|SPEAK_TO,PAY_GOLD" in kael_offers
+    assert "AGENT a:barris (Barris)|SPEAK_TO,PAY_GOLD" in kael_offers
     assert "ZADANIE t_seed_debt|BEGIN_TASK" in kael_offers
     # barris-owned items hidden from kael's snapshot are not offered.
     assert not any(line.startswith("PRZEDMIOT") for line in kael_offers)

@@ -194,7 +194,7 @@ async def test_improvise_writes_only_action_event_with_witnesses_and_visibility(
     props = events[0]["props"]
     assert props["kind"] == "action"
     assert props["visibility"] == "PUBLIC"
-    assert props["summary"] == f"kael: {WHAT}"
+    assert props["summary"] == f"Kael: {WHAT}"
     assert props["actor_key"] == "kael"
     assert props["location_key"] == "karczma"
     assert events[0]["locations"] == ["karczma"]
@@ -234,7 +234,7 @@ async def test_improvise_writes_only_action_event_with_witnesses_and_visibility(
         built = ContextBuilder(budget_tokens=2000).build(ctx, agent_key=witness)
         assert event_key in {node.key for node in ctx.nodes}
         assert any(
-            line.startswith("ZDARZ t=1") and f"kael: {WHAT}" in line
+            line.startswith("ZDARZ t=1") and f"Kael: {WHAT}" in line
             for line in built.sections["ZDARZENIA"]
         )
     dorian_ctx = await repo.ego_subgraph("dorian", 2, depth=2, allowed_visibility=["PUBLIC"])
@@ -285,7 +285,7 @@ class _ImprovPromptInference:
         agent = ""
         for line in text.splitlines():
             if line.startswith("AGENT a:"):
-                agent = line.split("a:", 1)[1].split("|", 1)[0]
+                agent = line.split("a:", 1)[1].split(" ", 1)[0].split("|", 1)[0]
                 break
         self.prompts[(tick, agent)] = text
         if tick == 0 and agent == "kael":

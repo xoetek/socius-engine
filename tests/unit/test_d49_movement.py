@@ -290,8 +290,7 @@ def test_gatekeeper_maps_move_with_route_ticks_and_path():
     assert params["to_key"] == "rynek"
     assert params["travel_ticks"] == 2
     assert params["path"] == ["karczma", "rynek"]
-    assert "kael" in params["summary"]
-    assert "karczma" in params["summary"] and "rynek" in params["summary"]
+    assert params["summary"] == "Kael wyrusza z Karczma do Rynek: Karczma -> Rynek"
 
 
 def test_writer_move_and_arrive_templates_and_params():

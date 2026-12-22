@@ -335,8 +335,8 @@ def test_rendered_mock_prompt_includes_event_and_knows_lines() -> None:
     text = prepared.messages[-1]["content"]
 
     assert prepared.truncated is False
-    assert 'ZDARZ t=0 kael->barris: "Kael wita Barrisa."' in text
-    assert "KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4" in text
+    assert 'ZDARZ t=0 a:kael (Kael) -> a:barris (Barris): "Kael wita Barrisa."' in text
+    assert "KRAW a:kael (Kael)|KNOWS|a:barris (Barris)|trust=0.3|aff=0.4" in text
 
 
 def test_event_line_format_change_moves_mock_context_hash(
@@ -344,8 +344,8 @@ def test_event_line_format_change_moves_mock_context_hash(
 ) -> None:
     base = _base_manifest()
 
-    def changed_event_lines(self: Any, events: Any) -> list[str]:
-        del self
+    def changed_event_lines(self: Any, events: Any, agent_names: Any = None) -> list[str]:
+        del self, agent_names
         return [
             f"EVENT {event.get('key')} {event.get('summary')}"
             for event in sorted(events, key=lambda item: str(item.get("key") or ""))
@@ -375,9 +375,13 @@ def test_edge_line_format_change_moves_mock_context_hash(
     base = _base_manifest()
 
     def changed_edge_line(
-        self: Any, edge: Any, agent_key: Any = None, node_labels: Any = None
+        self: Any,
+        edge: Any,
+        agent_key: Any = None,
+        node_labels: Any = None,
+        agent_names: Any = None,
     ) -> str:
-        del self, agent_key, node_labels
+        del self, agent_key, node_labels, agent_names
         return f"EDGE {edge.source}->{edge.type}->{edge.target}"
 
     monkeypatch.setattr(prompt_manifest.ContextBuilder, "_edge_line", changed_edge_line)

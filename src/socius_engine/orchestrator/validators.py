@@ -616,11 +616,17 @@ class SemanticValidator:
                 else ErrorCode.E_REF_UNKNOWN_NODE
             )
             if node is None:
+                repair_hint = (
+                    "every id must exist in the EGO-SUBGRAPH; use the agent id (a:<key>), "
+                    "not the display name"
+                    if unknown_code is ErrorCode.E_REF_UNKNOWN_AGENT
+                    else "every id must exist in the EGO-SUBGRAPH; never invent ids"
+                )
                 return self._fail(
                     unknown_code,
                     f"/action/{field}",
                     handle,
-                    "every id must exist in the EGO-SUBGRAPH; never invent ids",
+                    repair_hint,
                     attempt=attempt,
                     agent_id=agent_id,
                 )

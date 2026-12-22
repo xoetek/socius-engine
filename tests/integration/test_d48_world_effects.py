@@ -209,7 +209,7 @@ async def test_drop_places_item_closes_owns_writes_trade_event_and_is_witness_vi
     props = events[0]["props"]
     assert props["kind"] == "trade"
     assert props["visibility"] == "PUBLIC"
-    assert props["summary"] == "barris upuszcza i_noz"
+    assert props["summary"] == "Barris upuszcza nóż"
     assert props["actor_key"] == "barris"
     assert events[0]["locations"] == ["karczma"]
     participants = await _rows(
@@ -400,7 +400,7 @@ async def test_use_item_sets_last_used_and_writes_observation_event_only(seeded)
     props = events[0]["props"]
     assert props["kind"] == "observation"
     assert props["visibility"] == "PUBLIC"
-    assert "marta" in props["summary"] and "i_ziola" in props["summary"]
+    assert props["summary"] == "Marta używa zioła"
     assert events[0]["locations"] == ["rynek"]
     assert (
         await _scalar(
@@ -528,7 +528,7 @@ async def test_pay_gold_debits_credits_both_versions_event_and_never_touches_deb
     props = events[0]["props"]
     assert props["kind"] == "trade"
     assert props["visibility"] == "PUBLIC"
-    assert "kael" in props["summary"] and "barris" in props["summary"] and "5" in props["summary"]
+    assert props["summary"] == "Kael płaci 5 grzywien Barris"
     assert events[0]["locations"] == ["karczma"]
     participants = await _rows(
         seeded,

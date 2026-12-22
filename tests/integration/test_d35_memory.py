@@ -311,7 +311,7 @@ class _ByAgentInference:
         self, messages: list[dict[str, str]], *, max_tokens: int | None = None, **_kw: Any
     ) -> InferenceOutcome:
         content = str(messages[-1]["content"])
-        match = re.search(r"^AGENT a:([^|]+)\|", content, re.MULTILINE)
+        match = re.search(r"^AGENT a:([^\s|]+)", content, re.MULTILINE)
         agent = match.group(1) if match else "kael"
         return InferenceOutcome(content=self._responses[agent], attempts=1, finish_reason="stop")
 

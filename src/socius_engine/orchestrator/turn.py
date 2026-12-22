@@ -218,6 +218,9 @@ SYSTEM_PROMPT = (
     "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
     "zgodnym ze schematem AgentDecision. Nie pisz wyjaśnień poza polem rationale. "
     "Używaj wyłącznie identyfikatorów widocznych w kontekście. "
+    "Nazwy w nawiasach obok identyfikatora (np. a:kael (Kael)) to sposób zwracania się do "
+    "postaci w polu dialogue, a w polach identyfikatorów, takich jak target_agent_id, "
+    "nadal podawaj identyfikator (np. a:kael). "
     "Czas wyrażaj wyłącznie w tickach i polach due_tick / due_in_ticks; "
     "nie wymyślaj dni, tygodni ani godzin. "
     "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
@@ -1113,7 +1116,9 @@ class TurnRunner:
                 '[{"kind":"BELIEF|OBSERVATION","predicate":"KNOWS_ABOUT","target_id":"f_...",'
                 '"statement":"...","confidence":0.0,"evidence_event_id":"f_...|e_..."}] '
                 "— evidence_event_id to klucz grafu (f_.../e_...), a nie UUID.\n"
-                "Zasady: używaj wyłącznie identyfikatorów z kontekstu; nie dodawaj pól spoza kontraktu "
+                "Zasady: używaj wyłącznie identyfikatorów z kontekstu; w polu dialogue używaj nazw "
+                "z nawiasów, a w polach identyfikatorów (np. target_agent_id) podawaj identyfikator "
+                "(a:...), nigdy nazwę wyświetlaną; nie dodawaj pól spoza kontraktu "
                 "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open. "
                 "MOVE_TO trwa tyle ticków, ile wynosi czas przejścia, i nie można go przerwać "
                 "ani zmienić celu w trakcie podróży. "

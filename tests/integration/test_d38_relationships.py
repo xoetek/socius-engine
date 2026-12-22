@@ -337,13 +337,13 @@ async def test_s1_prompt_renders_outgoing_knows_props_and_incoming_stays_bare(se
     kael_ctx = await retriever.retrieve("kael", 0, depth=2, allowed_visibility=("PUBLIC",))
     built_kael = builder.build(kael_ctx, agent_key="kael", mode="S1")
     kael_lines = built_kael.text.splitlines()
-    assert "KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4" in kael_lines
+    assert "KRAW a:kael (Kael)|KNOWS|a:barris (Barris)|trust=0.3|aff=0.4" in kael_lines
 
     barris_ctx = await retriever.retrieve("barris", 0, depth=2, allowed_visibility=("PUBLIC",))
     built_barris = builder.build(barris_ctx, agent_key="barris", mode="S1")
     barris_lines = built_barris.text.splitlines()
-    incoming = [line for line in barris_lines if line.startswith("KRAW kael|KNOWS|")]
-    assert incoming == ["KRAW kael|KNOWS|barris"]
+    incoming = [line for line in barris_lines if line.startswith("KRAW a:kael (Kael)|KNOWS|")]
+    assert incoming == ["KRAW a:kael (Kael)|KNOWS|a:barris (Barris)"]
     assert "trust=" not in "\n".join(incoming)
     assert "aff=" not in "\n".join(incoming)
 

@@ -344,7 +344,7 @@ async def test_observation_reaches_involved_agent_prompt_only():
     kael_text = str(kael.messages[-1]["content"])
     assert "Sekretny sygnał dla Kaela" in kael_text
     assert "stara wiadomość" in kael_text
-    assert 'ZDARZ t=0 kael: "Sekretny sygnał dla Kaela"' in kael_text
+    assert 'ZDARZ t=0 a:kael: "Sekretny sygnał dla Kaela"' in kael_text
 
     marta = await runner.prepare("marta", 0, observations=[obs])
     marta_text = str(marta.messages[-1]["content"])
