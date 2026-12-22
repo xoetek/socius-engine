@@ -1,203 +1,164 @@
 # AUDIT_ANSWERS
 
-Gate: D52
-Round: D52-R1
+Gate: D53
+Round: D53-R1
 Status: READY_FOR_AUDIT
 
-Worktree: `.worktrees/d52-affordances-intent`
-Branch: `feature/d52-affordances-intent`
-Implementation commit: `67175fa5adc6d9944bdd85d8a903263035ac7600` (`D52-T1..T3: DOSTĘPNE affordances, structured INTENT resolution/replay and intent metrics`)
-Branch base / `main` at gate open: `08ad95ae2f8449db6e615fcea906a5f04dbcee84` (cleanup-D51; V3 base pre-run commit); `git merge main` before final runs -> `Already up to date.` (`main` = `1d01373603192681575c531b024f302de0910573`, code baseline unchanged since `08ad95a`)
-Evidence commit: the branch tip containing this file, the manifest pair/eligibility, the copied base summary, the treatment summary and the re-stamped mock summaries
+Worktree: `.worktrees/d53-embedding-api`
+Branch: `feature/d53-embedding-api`
+Implementation commit: `0b1a2f6ee322cf6b2b066df223ae145f3cfa4c15` (`D53: embedding API, adapter loading, packaging, worker compose profile and DB role split`)
+Branch base / `main` at gate open and before final runs: `db9a756a469e8ee5d977692152028be3fd26c878`; `git merge main` -> `Already up to date.`
+Evidence/results commit: the branch tip containing this file, the re-stamped mock summaries and the D53 manifest pair
 
 Subagents used (routing table, `agentScope="both"`, `confirmProjectAgents=false`):
-- **impl-graph** — `src/socius_engine/domain/*`, `world/demo_v1.json` (`Intent`/`IntentAction`, `IntentRule`/pure resolver, fixture validation, demo synonym table, digest-excluded report fields, `E_INTENT_UNSUPPORTED`).
-- **impl-orchestrator** — `src/socius_engine/orchestrator/*` (`DOSTĘPNE` rendering/legend, prompt/hint truthfulness, intent resolution through the normal validator/gatekeeper path, replay seam, diagnostics, tick replay hook).
-- **impl-bench** — `benchmarks/harness/{metrics,ab_external}.py` (`intent_*` counters/histograms and matrix aggregation key).
-The lead wrote the D52 unit/integration tests, ran the final validation/DB suites, manifest pair/eligibility, mock re-stamp, provider pair bookkeeping and this evidence file. No built-in `worker` or `tester` was used.
+- **impl-simulation** — `simulation/adapter.py` + `simulation/__init__.py` re-export (`ADAPTER_PROTOCOL_VERSION`, `AdapterCapabilities.protocol_version`, typed protocol errors).
+- **impl-graph** — `graph/resources.py`, `graph/provisioning.py`, `graph/migrations.py`, `graph/connection.py` (`RoleConnections`/`open_role_connections`/`READ_ACCESS`), `graph/__init__.py`, `graph/repository.py`, `graph/maintenance.py`, `domain/invariants.py`.
+- **impl-tooling** — `pyproject.toml`, `LICENSE`, `src/socius_engine/py.typed`, `Makefile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml` typecheck line.
+- **impl-inference** — `config/settings.py` role-user fields (`neo4j_read_user/password`, `neo4j_write_user/password`).
+- **impl-orchestrator** — `api/` package (`__init__`, `adapter_loading`, `engine`, `mock`, `worker`), CLI wiring (`run`, `common`, `consistency`, `conflict_test`, `bench`), `orchestrator/{tick_engine,intent_rules}.py` resource paths.
+The lead reviewed the diff, wrote the D53 unit/integration tests, updated the two pre-existing CLI tests for the role-connection seam, fixed the baseline import guard, ran the manifest pair/eligibility and mock re-stamp, and wrote this evidence file. No built-in `worker` or `tester` was used.
 
 Environment notes (transparent):
-- Runtime: worktree `.venv` (CPython 3.11.17); ruff/mypy/pytest/make audit run from the worktree; `UV_CACHE_DIR=.venv/.cache/uv` on `make audit`.
-- Provider probe before the pair: `curl -sS -m 8 -o /dev/null -w '%{http_code}\n' https://api.deepseek.com/v1/models` -> `401` (reachable).
-- V3 base pre-run was produced by the **architect** at `08ad95a` in `/private/tmp/d52-base` (`B_d52_base`, 80/80 ticks, seed 42, `--s2`, `--capture-rejections`, `dirty=false`, `reset_verified=true`, resolved `DeepSeek-V4.1-Flash`, database `neo4j`). The lead copied only its `summary.json` into `benchmarks/results/external/ab-armB-d52-base/summary.json` and copied the architect's base manifest into `ab-d52-manifests/base.json`; the base trace is not committed (gitignored policy).
-- Treatment arm ran at clean implementation commit `67175fa` on the local `7687` container, database `neo4j`, after the base run finished (no concurrent provider arms), with:
-  `UV_CACHE_DIR=$PWD/.venv/.cache/uv env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python benchmarks/harness/ab_external.py --arm B_d52 --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-d52 --database neo4j`
-  (the harness records the canonical command string `uv run python benchmarks/harness/ab_external.py ...` in `summary.json`).
-- Integration/concurrency tests used the repo's `seeded` fixture with the environment-only `/private/tmp/d70-shim/testcontainers/neo4j.py` shim pointing at the allowed loopback test container `bolt://127.0.0.1:7688` (random testcontainers ports are blocked by the role sandbox); no test/repo file was changed for it. After the mock benchmark wrote to `7688`, the container was cleared once (`MATCH (n) DETACH DELETE n`, remaining 0); all 164 integration and 6 concurrency tests passed on the final tree. (One intermediate integration run saw the un-cleared mock-benchmark leftover `ambient:42`; clearing `7688` and re-running gave 164 passed + 6 passed.)
-- Worktree `make audit` reports the documented TD-010 DOCX checkout-mtime `WARN`; the same content on `main` reports `0 fail, 0 warn, 8 info` (DOCX WARN is the checkout artefact).
+- Runtime: worktree `.venv` (CPython 3.11.17); ruff/mypy/pytest/`make audit` run from the worktree. `make audit` used the worktree `.venv/.cache/uv`; `uv.lock` was updated to record the new `dev` optional extra so `uv run` does not attempt an offline re-lock.
+- Integration/concurrency used the repo's standard `neo4j_container`/`seeded` fixtures with the environment-only `/private/tmp/d70-shim/testcontainers/neo4j.py` shim pointing at the allowed loopback container `bolt://127.0.0.1:7688` (`neo4j`/`testpass`, Neo4j 5.26 Community), as in previous gates. The container was cleared between suites; no repo file was changed for the shim.
+- Worktree `make audit` reports the documented TD-010 DOCX checkout-mtime `WARN`; the same `tools/audit_repo.py` on `main` reports `0 fail, 0 warn, 8 info` (checkout artefact only).
+- `uv.lock`, `.github/workflows/ci.yml`, `src/socius_engine/config/settings.py`, `src/socius_engine/domain/invariants.py`, `src/socius_engine/simulation/__init__.py` and `src/socius_engine/py.typed` are necessary companion edits outside the task's `ImplementerWrite` list; they are disclosed in A10.
 
 ---
 
-## A1 — `DOSTĘPNE` affordance block from the authorised snapshot
+## A1 — `api/` exports + reference host loop + mock-digest parity with `socius run`
 
-**Claim.** `ContextBuilder` renders one new `DOSTĘPNE` section from the same visibility-filtered snapshot (`nodes`/`edges` already filtered by `_admission_map`), never from the fixture list. It is deterministic, one line per offerable slice, and renders nothing (no header/legend) when empty: items `PRZEDMIOT i:<key>|<name>|TAKE` only when unowned and placed at the actor's location, `DROP,USE` when owned (only when the actor has a location) plus `,GIVE` when a co-located agent exists; co-located agents (excluding self) `AGENT a:<key>|<name>|SPEAK_TO,PAY_GOLD` with `PAY_GOLD` only when actor `gold >= 1`; assigned tasks `ZADANIE <key>|BEGIN_TASK` for open tasks and `ZADANIE <key>|COMPLETE_TASK` for in-progress tasks only when the snapshot condition is satisfied (or the task has no condition; unknown/unmet/blocked hide it). Exits remain only in `MIEJSCE`; no per-slice `MOVE_TO` line is added; the legend says `MOVE_TO` uses the listed exits and explains `INTENT`. `IMPROVISE` is not a per-slice affordance.
+**Claim.** `socius_engine.api` is no longer an empty package: it pins a documented `__all__` surface (construct engine, drive `run_tick`/`run`, read `reports`/`commands`/`world_commands`, register/inspect adapters, contract/report types) and documents a reference host-loop example in the package and `api/engine.py` docstrings. `SociusEngine` is a facade over the existing `TickEngine`/`GraphRepository`/`Writer`/gatekeeper/turn pipeline/adapter seam: `create_engine` wires the same reader/writer connections, mock inference (`AgentMockInference` moved to `api/mock.py` with byte-identical behaviour), batcher, optional System 2 and trace path as `socius run`; `_RecordingAdapter` delegates the full adapter protocol and records the exact `WorldCommand`s passed to `apply_actions`. `run_reference_host_loop` drives the engine tick by tick through `SociusEngine.run_tick`. The integration parity test runs `socius run --mock` and `run_reference_host_loop` from the same seeded demo world, seed 42, 11 ticks and batch size 16, and the per-tick `deterministic_digest()`/recorded digests are identical.
 
-**Where.** `src/socius_engine/orchestrator/context_builder.py:34-46` (`SECTION_ORDER`, `AFFORDANCE_LEGEND`), `:191-195` (computed in `build` from authorised `nodes`/`edges`), `:323-327` (budgeted assembly + legend only when non-empty), `:530-603` (`_affordance_lines`). Tests: `tests/unit/test_d52_affordances_intent.py::test_affordance_items_take_owned_verbs_and_give_co_location`, `::test_affordance_agents_exclude_self_far_and_gate_pay_gold_on_gold`, `::test_affordance_tasks_gate_complete_task_on_snapshot_condition`, `::test_affordance_empty_renders_nothing_and_snapshot_is_deterministic`, `::test_context_snapshot_affordances_and_legend`; integration `tests/integration/test_d52_affordances_intent.py::test_affordances_render_from_the_committed_graph_snapshot`.
+**Where.** `src/socius_engine/api/__init__.py:1-115` (documentation + `__all__`), `src/socius_engine/api/engine.py:1-52` (docstring reference loop), `:111-155` (`_RecordingAdapter`), `:181-339` (`SociusEngine` properties/`run_tick`/`run`/`inspect_adapter`/`close`), `:341-506` (`create_engine`), `:509-554` (`seed_world`), `:556+` (`run_reference_host_loop`), `src/socius_engine/api/mock.py:18` (`AgentMockInference`). Tests: `tests/unit/test_d53_api_adapters.py::test_public_api_pins_documented_exports`; integration `tests/integration/test_d53_api_parity.py::test_api_reference_host_loop_matches_socius_run_mock_digest`, `::test_api_drives_run_tick_and_reads_reports_and_world_commands`.
 
 **Command + output.**
 ```
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d52_affordances_intent.py -q -o addopts="" -p no:cacheprovider
-43 passed in 0.09s
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d53_api_adapters.py tests/unit/test_d53_packaging.py -q -o addopts="" -p no:cacheprovider
+15 passed in 0.10s
+$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration/test_d53_api_parity.py tests/integration/test_d53_db_roles.py tests/integration/test_d53_packaging.py -q -o addopts="" -p no:cacheprovider
+5 passed in 4.57s
 ```
-The integration test reads the committed demo graph: Kael's `DOSTĘPNE` has `AGENT a:barris|Barris|SPEAK_TO,PAY_GOLD` and `ZADANIE t_seed_debt|BEGIN_TASK` and no `PRZEDMIOT` for Barris-owned hidden items; Marta's is exactly `PRZEDMIOT i:i_list|list gończy|DROP,USE`, `PRZEDMIOT i:i_ziola|zioła|DROP,USE`, `ZADANIE t_seed_herbs|BEGIN_TASK`.
+The parity test asserts exact equality of all 11 CLI trace `recorded_digest` values with the API reports and the API trace file; the tick-driving test asserts `next_tick`, reports length/order, `engine.commands == tuple(report.commands)` and `engine.world_commands` matching every dispatch (`tick`/`agent_id`/`idempotency_key`), with the final report status `COMMIT`.
 
 ---
 
-## A2 — `INTENT` action schema + hint
+## A2 — Adapter loading (`--adapter module:Class`, entry point group, resolution order) + protocol handshake + typed refusals
 
-**Claim.** `INTENT` is a new member of the `AgentAction` union: `{"type":"INTENT","intent":{"verb":<1..40 non-blank>,"object":<optional ref>,"target":<optional ref>,"quantity":<optional int 1..1000>},"rationale":<...>}`. `Intent` and `IntentAction` are frozen `extra="forbid"`; `quantity` rejects bool/non-int/out-of-range; blank refs/verb reject. `INTENT` is in `KNOWN_ACTION_TYPES`, `_ACTION_FIELDS`, shape inference, envelope coercion and `action_field_names`. The prompt and json_object structured hint explain `DOSTĘPNE` and `INTENT` (typed actions primary, table verbs natural, one action per turn) without adding a second `"rationale":` occurrence or advertising unsupported verbs.
+**Claim.** `simulation/adapter.py` declares `ADAPTER_PROTOCOL_VERSION = "1.0"`, adds `protocol_version` to the existing `AdapterCapabilities` handshake, and defines typed `AdapterProtocolError` / `AdapterProtocolVersionMismatch(expected, actual)` with the message `adapter protocol version mismatch: expected X, got Y`. `api/adapter_loading.py` resolves adapters in the documented order: explicit non-string instance/factory → `module:Class` path (importable without editing `src/`, dotted attribute supported) → in-process registration → entry point group `socius_engine.adapters` → built-ins `scripted`/`null`; unknown/bad-import/bad-class/non-protocol/construction failures raise `AdapterLoadError` with no silent fallback, and a version mismatch raises `AdapterProtocolVersionMismatch`. `socius run --adapter` uses the same loader and exits non-zero with the expected/actual message. `register_adapter`/`unregister_adapter`/`available_adapters`/`inspect_adapter` expose registration and inspection; entry points precede built-ins (tested with an entry point named `scripted`).
 
-**Where.** `src/socius_engine/domain/actions.py:128-176`; `src/socius_engine/orchestrator/turn.py:90-99` (`_ACTION_FIELDS`), `:140` alias, `:160-161` inference, `:206-225` `SYSTEM_PROMPT`, `:846-859` hint; `src/socius_engine/orchestrator/validators.py:148-160` `KNOWN_ACTION_TYPES`.
+**Where.** `src/socius_engine/simulation/adapter.py:41` (`ADAPTER_PROTOCOL_VERSION`), `:95` (`AdapterCapabilities.protocol_version`), `:105-115` (typed protocol errors), `src/socius_engine/api/adapter_loading.py:50` (`ENTRY_POINT_GROUP`), `:60` (`AdapterLoadError`), `:80-97` (registry), `:155-175` (`available_adapters`), `:178-203` (`validate_adapter` handshake), `:300-369` (`_load_adapter_with_info` order/errors), `:371-402` (`load_adapter`/`inspect_adapter`), `src/socius_engine/cli/commands/run.py:16,71-74` (CLI loading/refusal). Tests: `tests/unit/test_d53_api_adapters.py::test_builtin_adapters_resolve_and_inspect`, `::test_protocol_handshake_refuses_mismatch_with_typed_error`, `::test_validate_adapter_rejects_non_protocol_object`, `::test_module_class_path_loads_and_reports_clear_errors`, `::test_in_process_registry_register_inspect_unregister`, `::test_entry_point_group_resolution_precedes_builtins`, `::test_cli_refuses_unknown_and_mismatched_adapter_paths`; integration `tests/integration/test_d53_api_parity.py::test_test_defined_adapter_loads_by_path_and_runs_a_tick`.
 
-**Tests.** `tests/unit/test_d52_affordances_intent.py::test_intent_schema_bounds_and_action_registration`, `::test_prompt_and_hint_explain_affordances_and_intent`, `::test_grammar_validator_accepts_intent_shape_and_unknown_refs_are_not_guessed`; existing `test_d21_prompt_contract.py`, `test_d48_world_effects.py`, `test_d51_improv_conditions.py`, `test_d49_movement.py` still pass.
-
-**Command + output.** Covered by the unit command in A1 (`43 passed`) and final unit/contract/e2e `1157 passed`.
+**Command + output.** Covered by A1 commands (`15 passed`, `5 passed`). The mismatch unit test asserts `.expected == "1.0"`, `.actual == "0.9"` and both values in the message; the CLI test asserts `exit_code != 0` and output contains `expected 1.0` / `got 0.9`; the integration test defines `HostAdapter` in a temporary module outside `src/`, loads it via `module:Class` through both the API and `socius run --adapter` and commits a tick.
 
 ---
 
-## A3 — Per-world synonym table in the fixture + load validation
+## A3 — Existing CLI/digest behaviour unchanged
 
-**Claim.** `WorldFixture.intent_synonyms: list[IntentRule]` is `extra="forbid"` at both levels and validated at load: unique normalized verb, known target action type, known bind/fixed fields and slot tokens (`$object/$target/$quantity`), bind/fixed disjoint, and the target action model can be constructed with placeholder bound slots + fixed values (so missing required fields or wrong fixed types fail load; no dangling binding). `world/demo_v1.json` adds a 16-rule table covering Polish and English demo verbs: `zapłać`/`pay` → `PAY_GOLD` from `$target`/`$quantity`; `daj`/`give` → `INTERACT_WITH GIVE` from `$object` with required `$target`; `weź`/`take`, `upuść`/`drop`, `użyj`/`use` → `INTERACT_WITH` with the matching verb; `idź`/`go` → `MOVE_TO` from `$target`; `zakończ`/`complete` → `COMPLETE_TASK SUCCESS`; `zacznij`/`begin` → `BEGIN_TASK STARTED`.
+**Claim.** No prompt, schema, dispatcher or `TickReport.deterministic_digest()` contract changed. `socius run` still builds the same engine wiring/session id (`run:{seed}`), trace output path and printing; the only runtime changes are adapter resolution through the shared loader and the DB connection split (reader `socius_ro` / writer `socius_rw`). Existing CLI tests remain green (the 0-tick tests now fake `open_role_connections` instead of the removed local `Neo4jConnection` use), the existing D37 serial-vs-batched integration parity test remains green after provisioning the role users, and the new API-vs-CLI 11-tick digest parity test is byte-identical. The baseline import guard was narrowly corrected to match import statements (not the required `socius_engine.adapters` entry-point string) without changing its intent.
 
-**Where.** `src/socius_engine/domain/intent.py:79-135` (`IntentRule` + `_validate_binding`), `:138-141` (`IntentUnsupported`); `src/socius_engine/domain/ontology.py:382-394` (`intent_synonyms`, duplicate-verb validation); `world/demo_v1.json:54-71`.
+**Where.** `src/socius_engine/cli/commands/run.py:71-111` (adapter load + role connections; same engine wiring), `tests/unit/test_d37_cli.py:39-57,250,266,295` (fake role connections), `tests/integration/test_d37_cli_parity.py:44-58,90` (reseed provisions roles). Tests: `tests/unit/test_d37_cli.py`, `tests/unit/test_batching.py`, `tests/integration/test_d37_cli_parity.py`, `tests/integration/test_d53_api_parity.py`.
 
-**Tests.** `tests/unit/test_d52_affordances_intent.py::test_demo_fixture_intent_synonyms_cover_the_demo_verbs`, `::test_fixture_intent_synonym_validation_rejects_malformed_rules` (8 parametrized malformed mutations), `::test_intent_rule_normalizes_verb_and_is_extra_forbid`.
-
-**Command + output.** Covered by the unit command in A1 (`43 passed`); the fixture validation smoke printed 16 rules.
+**Command + output.** Full suites in A9 (`1172 passed`, `169 passed`, `6 passed`); targeted `test_d53_api_parity.py` is in the 5-passed command in A1.
 
 ---
 
-## A4 — Deterministic resolver + repairable `E_INTENT_UNSUPPORTED` + normal validation path
+## A4 — R1 packaging (files, extras, wheel+sdist, wheel data paths, clean-venv quickstart, mypy strict widened)
 
-**Claim.** A pure deterministic resolver in `domain/` matches the exact lowercased/trimmed verb (no stemming/fuzzy/diacritic folding beyond exact table match), binds slots, validates every reference against visible snapshot keys (accepting rendered handles and raw visible keys; prefix label must match when prefixed), rejects unmapped verbs, missing slots, unknown references, and slots a rule cannot bind. `SemanticValidator`/`TurnRunner` resolves `INTENT` before the existing semantic/gatekeeper/writer path (no write on refusal), so resolved actions get the unchanged `E_IN_TRANSIT`, `E_NOT_CO_LOCATED`, `E_GOLD_INSUFFICIENT`, `E_LOCATION_UNREACHABLE`, `E_ALREADY_THERE`, task FSM and `E_TASK_REQUIREMENT_UNMET` refusals. Unresolved intents return repairable `E_INTENT_UNSUPPORTED` at `/action/intent` (no write); an unresolved `IntentAction` reaching the gatekeeper is refused typed as defence-in-depth. Raw intent fields are covered by the leak scan (`/action/intent/<field>`, non-retryable) and in-transit check. One action per turn: only the resolved typed action commits.
+**Claim.** `LICENSE` (MIT, matching `pyproject.toml:7`), `src/socius_engine/py.typed`, project URLs and the documented `dev` optional extra (mirroring the PEP 735 dev group; core dependencies unchanged) are added; `pyproject.toml` force-includes `migrations/` and `world/demo_v1.json` inside the wheel (`socius_engine/migrations`, `socius_engine/world/demo_v1.json`) and restricts the sdist to source/data only (no `.venv`/`.runtime`/traces/benchmarks). Runtime data paths resolve through `importlib.resources` (`graph/resources.py`, used by `graph/migrations.py:21`, `cli/commands/common.py:46`, `orchestrator/tick_engine.py:88`, `orchestrator/intent_rules.py:20`) with a source-checkout fallback. `Makefile:46` and CI `.github/workflows/ci.yml:32` widen `mypy --strict` to the whole `src/socius_engine` package; strict mypy is clean on 87 source files (previously errors in `cli/commands/{bench,consistency,conflict_test}.py` were fixed, not hidden). The integration test builds a wheel+sdist offline, asserts wheel/sdist contents, reduces to a clean venv (locked runtime deps only, no project source), installs the wheel with `--no-deps`, and runs a mock quickstart to committed ticks through both the API and console script; the installed wheel resolves intent rules (16), ambient beats (6), migrations and the demo fixture.
 
-**Where.** `src/socius_engine/domain/intent.py:184-257` (`resolve_intent`); `src/socius_engine/domain/errors.py:101`; `src/socius_engine/orchestrator/validators.py:319-441` (`resolve_intent_decision` — in-transit, leak scan, `E_INTENT_UNSUPPORTED`, task_ref derivation), `:545-575` (`SemanticValidator` intent resolution); `src/socius_engine/orchestrator/turn.py:1253-1290`; `src/socius_engine/orchestrator/gatekeeper.py:152`, `:343-346`.
+**Where.** `LICENSE:1`, `src/socius_engine/py.typed`, `pyproject.toml:17-23` (license/authors/classifiers unchanged), `:44-51` (`dev` extra), `:57-61` (URLs), `:69-88` (wheel force-include + sdist `only-include`), `src/socius_engine/graph/resources.py:1-63`, `src/socius_engine/graph/migrations.py:21`, `src/socius_engine/cli/commands/common.py:19,46`, `src/socius_engine/orchestrator/tick_engine.py:88`, `src/socius_engine/orchestrator/intent_rules.py:20`, `Makefile:46,58`, `.github/workflows/ci.yml:32`, `docs/engineering/API.md`. Tests: `tests/unit/test_d53_packaging.py::test_p1_packaging_files_metadata_and_extras`, `::test_p1_resource_paths_resolve_consistently`, `::test_makefile_typecheck_widened_and_viewer_points_at_trace_viewer`; integration `tests/integration/test_d53_packaging.py::test_wheel_and_sdist_contents_and_clean_venv_quickstart`.
 
-**Tests.** `tests/unit/test_d52_affordances_intent.py::test_resolver_maps_every_demo_rule_deterministically`, `::test_resolver_rejects_unmapped_missing_unknown_and_unbound_fields` (15 parametrized refusals), `::test_resolver_accepts_raw_visible_key_without_prefix`, `::test_semantic_validator_intent_refusals_and_normal_path`, `::test_unresolved_intent_never_maps_to_a_write`, `::test_turn_runner_repairs_unsupported_intent_and_records_diagnostics`; integration `tests/integration/test_d52_affordances_intent.py::test_intent_pay_gold_commits_typed_effect_witness_event_and_replay`, `::test_intent_begin_drop_and_complete_task_with_condition`, `::test_unmapped_intent_degrades_without_write`, `::test_engine_tick_commits_a_typed_intent_action`.
-
-**Command + output.** Unit `43 passed`; integration file `5 passed in 0.50s`; in the integration commit test Kael pays 3 gold (14→11, Barris 3→6) via `INTENT`, witness Event `e_d52:it:1:kael:pay:barris:3` has roles `{kael: actor, barris: target, marta: witness}` at `karczma`; Marta begins, drops `i_ziola` and condition-gated completes `t_seed_herbs` via intents; unmapped intent leaves graph version, counts and gold unchanged.
+**Command + output.** Targeted in A1 (`15 passed` unit/packaging, `5 passed` integration including the wheel test). Wheel check in the integration test asserts `socius_engine/py.typed`, all migrations, `socius_engine/world/demo_v1.json`, Cypher templates (`.../graph/cypher/write/T2_speak.cypher`), `api/engine.py`, MIT license metadata, `Provides-Extra: dev`, Repository URL; sdist contains `src`/`migrations`/`world`/`LICENSE` and no `.venv`/`.runtime`/traces/benchmarks and is <5 MB. `mypy --strict src/socius_engine` -> `Success: no issues found in 87 source files` (A9).
 
 ---
 
-## A5 — Turn records raw intent + resolved action; replay never re-infers; digest neutral
+## A5 — R2 compose profile (worker-only, healthchecks, shutdown, `Makefile:55`, `.env.example`)
 
-**Claim.** On an intent turn `AgentTurnReport.raw_intent` records the raw structured intent and `resolved_action` records `{"type", "rule_id", "params"}` (bound action parameters); both are digest-excluded in `TickReport.deterministic_digest()` (same diagnostic class as `attempted_action_type`), so changing either leaves the digest byte-identical. The committed write/command is the resolved typed action. A recorded-decision replay seam (`TurnRunner.run_recorded` / `run_prepared(recorded_decision=...)`, plus `TickEngine.run_tick(recorded_decisions=...)`) commits the recorded decision through the gatekeeper without inference, validation or resolver calls; unit and integration tests monkeypatch the resolver to raise on replay and still commit / no-op replay. No digest-contract change.
+**Claim.** `docker-compose.yml` adds a worker-only `worker` service under `profiles: ["app"]` (no server, UI or viewer service): it depends on `neo4j` being healthy, runs `socius init-world` then `python -m socius_engine.api.worker` with the role credentials and isolated `UV_PROJECT_ENVIRONMENT`, has a ready-file `healthcheck`, `stop_grace_period: 15s` and `restart: unless-stopped`. `api/worker.py` writes the readiness file atomically after the first committed tick, handles SIGTERM/SIGINT cross-platform to finish the current tick and close the engine cleanly, and removes the readiness file on exit. `Makefile:55` now points `viewer` at the committed `tools/watch_trace.py` (no nonexistent `ui/`), and a `build` target was added. `.env.example` lists every `Settings` field including the four DB role variables (completeness test + `audit_repo` env check both 0 warn). `docker compose --profile app config` renders the worker profile successfully.
 
-**Where.** `src/socius_engine/domain/decision.py:143-146`, `:383-384`; `src/socius_engine/orchestrator/turn.py:873-954` (`run_recorded`/`_commit_recorded`), `:1034-1035`, `:1063-1064`, `:1258-1281` (diagnostics), `:1113-1114`/`:1150-1151`/`:1374-1375`/`:1442-1443`/`:1516-1517`; `src/socius_engine/orchestrator/tick_engine.py:236`, `:322-370`, `:659-674`.
+**Where.** `docker-compose.yml:84-120` (`worker` service, profile `app`, `UV_PROJECT_ENVIRONMENT`, ready-file healthcheck, `stop_grace_period`), `:126` (`uv-cache` volume), `src/socius_engine/api/worker.py:28-183` (atomic ready file, signal handlers, loop, cleanup), `Makefile:55` (`viewer`), `:58` (`build`), `.env.example:1-14` (role variables). Tests: `tests/unit/test_d53_packaging.py::test_p4_compose_app_profile_is_worker_only_with_healthcheck_and_shutdown`, `::test_p4_worker_only_app_profile_has_no_external_server_dependency`, `::test_env_example_completeness_matches_settings`, `tests/unit/test_d53_api_adapters.py::test_worker_writes_ready_file_and_stops_after_max_ticks`.
 
-**Tests.** `tests/unit/test_d52_affordances_intent.py::test_turn_runner_repairs_unsupported_intent_and_records_diagnostics`, `::test_intent_diagnostics_are_digest_excluded`, `::test_replay_commits_recorded_decision_without_calling_resolver`, `::test_tick_engine_recorded_decisions_replay_without_inference`; integration `::test_intent_pay_gold_commits_typed_effect_witness_event_and_replay` (replay with resolver monkeypatched to raise: gold stays 11/6 and Event count stays 1).
-
-**Command + output.** Unit `43 passed`; integration file `5 passed in 0.50s`; `git diff main...HEAD -- src/socius_engine/domain/decision.py` adds only the two digest-excluded report fields and their nested exclude names (asserted by `test_intent_diagnostics_are_digest_excluded`).
-
----
-
-## A6 — Prompt/hint truthfulness + manifest moved
-
-**Claim.** `AFFORDANCE_LEGEND` explains `DOSTĘPNE` lines and says `MOVE_TO` uses `MIEJSCE` exits; `SYSTEM_PROMPT` and the json_object hint explain `DOSTĘPNE`, `INTENT` (use a natural verb from the world synonym table; typed actions stay primary; one action per turn). The prompt-affecting V1 manifest moved on `system_prompt_sha256`, `structured_hint_sha256.json_object`, `action_schema_sha256`, `fixture_sha256` and six `mock_context_sha256` entries (`repeat_turn_0`, `repeat_turn_1`, `repeat_turn_1_repair`, `s2_turn_0`, `turn_0`, `turn_0_repair`); S2 prompt/contract hint/proposal schema and repair hashes did not move.
-
-**Where / artefacts.** `src/socius_engine/orchestrator/context_builder.py:44-46`; `src/socius_engine/orchestrator/turn.py:206-225`, `:846-859`; `benchmarks/results/external/ab-d52-manifests/base.json` (`sha256 2b9aa8aa…2dfff`), `new.json` (`sha256 4cac7b21…2222`), `eligibility.json` (`sha256 b8f575c6…88c9`). Eligibility: `verdict: "pair_required"`, `pair_required: true`, `reasons: ["manifest_hash_changed","measurement_gate","no_prior_activation"]`, `activation_count: 0` (negative result: no prior recorded activation), `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`, `manifest_pair.base_manifest_sha256 = 22af387e…1604`, `new_manifest_sha256 = 71c0f40a…c39a`, `hashes_equal: false`.
-
-**Commands + output.**
+**Command + output.**
 ```
-$ .venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d52-manifests/new.json
-$ .venv/bin/python tools/prompt_manifest.py eligibility --base .../base.json --new .../new.json --activation-count 0 --measurement-gate --out .../eligibility.json
-# output: "verdict": "pair_required", "pair_required": true, reasons as above
+$ docker compose --profile app config >/dev/null
+(exit 0; rendered worker has profiles: app, healthcheck, stop_grace_period: 15s, UV_PROJECT_ENVIRONMENT)
 ```
+Unit tests in A1 (`15 passed`); `make audit` reports no `cli`/`make`/`compose`/`env` warnings.
 
 ---
 
-## A7 — `intent_*` metrics
+## A6 — R3 DB split (`socius_ro`/`socius_rw` provisioning + wiring, four docstrings, `run_admin_query` decision, ro-cannot-write test)
 
-**Claim.** `metrics_from_reports` and `evaluation_from_reports` add `intent_commits` (un-degraded non-ROUTINE turns with a mapped `resolved_action`), `intent_unsupported` split `{repairable, recovered, degraded}` over `E_INTENT_UNSUPPORTED`, and deterministic sorted histograms `intent_resolved_by_action` (`type`) and `intent_resolved_by_rule` (`rule_id`); top-level metrics mirror the evaluation keys exactly. D50 evaluation keys and D51 `improv_*`/`condition_refusal` keep their meaning. `ab_external` adds `intent_commits` to the matrix scalar/pooled keys.
+**Claim.** `graph/provisioning.py:provision_role_users` creates/updates the distinct `socius_ro` and `socius_rw` credentials (idempotent; same-password re-run handled), attempts `GRANT ROLE reader/editor` (Enterprise) and gracefully ignores the unsupported administration command on Neo4j 5.26 Community where RBAC is absent. Product wiring opens `open_role_connections`: reader connection uses `READ_ACCESS` session mode for `GraphRepository` (which also pins its own private `_session()` to `READ_ACCESS`), writer connection uses the `socius_rw` credentials for `Writer`; the admin `neo4j_user` remains the documented path for migrations/seeding/provisioning and `run_admin_query`. The four docstrings were made truthful (`graph/__init__.py:1-6`, `graph/connection.py:1-9`, `graph/repository.py:1-10`, `domain/invariants.py` INV-07), and `run_admin_query` (`graph/maintenance.py:38`) is kept as the single documented admin/maintenance generic-Cypher escape hatch. The integration test provisions twice, connects both roles, proves a reader-session write raises `Neo4jError` with `code == "Neo.ClientError.Statement.AccessMode"`, proves `GraphRepository._session()` on a write driver is also read-only, proves the writer session can write/delete, and proves the admin `run_admin_query` path works. **Honest limitation:** on Neo4j 5.26 Community RBAC `GRANT ROLE` is unsupported, so `socius_ro` cannot write because its product connection/session is `READ_ACCESS`; on Enterprise the reader role grant adds DB-level enforcement.
 
-**Where.** `benchmarks/harness/metrics.py:412-476` (helpers), `:1806-1809` + `:1849-1852` (evaluation), `:2254-2257` (top-level mirror); `benchmarks/harness/ab_external.py:976`, `:1005`.
+**Where.** `src/socius_engine/graph/provisioning.py:1-100`, `src/socius_engine/graph/connection.py:88-140` (`RoleConnections`/`open_role_connections`/`READ_ACCESS`), `src/socius_engine/graph/repository.py:1-10,30-32` (`_session` `READ_ACCESS`), `src/socius_engine/graph/__init__.py:1-6`, `src/socius_engine/graph/maintenance.py:38-62`, `src/socius_engine/domain/invariants.py:64-70`, `src/socius_engine/config/settings.py:21-33` (role fields), `src/socius_engine/cli/commands/common.py:115-125` (provision on init), `src/socius_engine/api/engine.py:341+` and `src/socius_engine/cli/commands/run.py:87-95` (role wiring), `src/socius_engine/cli/commands/consistency.py:40-46` (reader role), `src/socius_engine/cli/commands/bench.py:280-287` (role split in bench). Test: `tests/integration/test_d53_db_roles.py::test_ro_user_cannot_write_and_rw_user_can_against_real_neo4j`.
 
-**Tests.** `tests/unit/test_d52_affordances_intent.py::test_metrics_count_intent_commits_unsupported_and_histograms` (expects `intent_commits 3`, `intent_unsupported {repairable:2, recovered:1, degraded:1}`, action histogram `{MOVE_TO:1, PAY_GOLD:2}`, rule histogram `{idź:1, pay:1, zapłać:1}`; old reports yield zeros/empty maps). Integration `test_intent_pay_gold_commits_typed_effect_witness_event_and_replay` asserts the integration report feeds `intent_commits 1`, `{PAY_GOLD:1}`, `{zapłać:1}`.
-
-**Command + output.** Unit `43 passed`; integration file `5 passed in 0.50s`.
+**Command + output.** Covered by the `5 passed in 4.57s` integration command in A1.
 
 ---
 
-## A8 — Manifest pair + eligibility + V3 base pre-run + recorded provider pair + honest reading
+## A7 — Manifest pair + eligibility (`mock_restamp`) + mock re-stamp at the implementation commit
 
-**V3 base pre-run (architect, recorded).** `benchmarks/results/external/ab-armB-d52-base/summary.json` (`sha256 877ffe47…ab895`), `arm=B_d52_base`, `commit=08ad95ae2f8449db6e615fcea906a5f04dbcee84`, `dirty=false`, `reset_verified=true`, `ticks_completed=80`, `ticks_requested=80`, `incomplete=false`, `seed=42`, `s2.enabled=true`, resolved model `deepseek-flash` -> `DeepSeek-V4.1-Flash`, database `neo4j`. Recorded command: `uv run python benchmarks/harness/ab_external.py --arm B_d52_base --ticks 80 --seed 42 --s2 --capture-rejections --out benchmarks/results/external/ab-armB-d52-base`.
+**Claim.** The V1 prompt-affecting manifest is byte-identical before and after D53 (`hashes_equal: true`, `changed_hashes: []`, `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`), because no prompt/schema/world/dispatch/digest semantics changed. Recorded under `benchmarks/results/external/ab-d53-manifests/{base,new,eligibility}.json`; base and new SHA-256 `4cac7b21e525c33e6b9266d4ef64735b85c34997850fc6b495910cae4da72222` are identical, eligibility SHA-256 `19f1ada3279187eed8e161d7a27178c3f7ff2d7750cf46eea424791424faf8d7` records `verdict: "mock_restamp"`, `pair_required: false`, `reasons: []` with `activation_count: 1` (the gate's deterministic API/adapter activation; no provider activation is claimed or needed — the manifest itself is unchanged). Mock summaries were regenerated at clean implementation commit `0b1a2f6ee322cf6b2b066df223ae145f3cfa4c15` (`dirty=False` for every row): 30/30 main rows and 40/40 ablation rows; compared with the previous `67175fa` summaries, only `commit` (all rows) and `wall_s` (30/40 rows) changed — active turns, context tokens, degraded counts, `consistency_ok`, and all other columns are identical, confirming no behavioural/digest change.
 
-**Treatment arm (implementation commit).** `benchmarks/results/external/ab-armB-d52/summary.json` (`sha256 a73f3959…0de6b`), `arm=B_d52`, `commit=67175fa5adc6d9944bdd85d8a903263035ac7600`, `dirty=false`, `reset_verified=true`, `ticks_completed=80`, `ticks_requested=80`, `incomplete=false`, `seed=42`, `s2.enabled=true`, resolved model `DeepSeek-V4.1-Flash`, database `neo4j`.
-
-| Metric | Base `B_d52_base` (`08ad95a`) | Treatment `B_d52` (`67175fa`) |
-|---|---|---|
-| turns | 113 | 105 |
-| degraded / rate | 30 / 0.2655 | 32 / 0.3048 |
-| degraded_reasons | `E_SCHEMA_TYPE 29`, `E_REPEATED_DIALOGUE 1` | `E_SCHEMA_TYPE 32` |
-| errors histogram | `E_SCHEMA_TYPE 100`, `E_TRUNCATED 18`, `E_REPEATED_DIALOGUE 2`, `E_STALE_SNAPSHOT 1`, `E_TASK_ILLEGAL_TRANSITION 1` | `E_SCHEMA_TYPE 107`, `E_TRUNCATED 12`, `E_REPEATED_DIALOGUE 2` |
-| transport failures / causes | 0 / 0 | 0 / 0 |
-| non-WAIT turns / rate | 73 / 0.6460 | 71 / 0.6762 |
-| verified_task_closures / claims / precision | 1 / 6 / 0.1667 | 1 / 9 / 0.1111 |
-| move_commits / arrival_errors / in-transit at horizon | 4 / 0 / 0 | 8 / 0 / 0 |
-| speak_commits / stimulus_followups | 52 / 52 | 43 / 40 |
-| social threads / longest / both speakers | 9 / 16 / 3 | 9 / 18 / 2 |
-| `effect_changes` (D48/D50) | 0 | 0 |
-| D51 `improv_commits` / `improv_degraded` / `cypher_leak_on_what` | 0 / 0 / 0 | 0 / 0 / 0 |
-| D51 `condition_refusal` | `{repairable:0, recovered:0, degraded:0, commit_guard_degraded:0}` | `{repairable:0, recovered:0, degraded:0, commit_guard_degraded:0}` |
-| D52 `intent_commits` | not emitted by base commit (no `INTENT` action/attempt in base trace) | 0 |
-| D52 `intent_unsupported` | not emitted by base commit (0 intent refusals) | `{repairable:0, recovered:0, degraded:0}` |
-| D52 `intent_resolved_by_action` / `by_rule` | not emitted by base commit | `{}` / `{}` |
-| usage calls / attempts / prompt+completion+total tokens | 218 / 243 / 993,276 + 217,710 = 1,210,986 | 204 / 228 / 1,042,075 + 181,742 = 1,223,817 |
-| conflict_retry (D70 R-a) | 1 | 0 |
-| S2 committed / rejected | 0 / 8 (`E_EVIDENCE_UNRESOLVED 3`, `E_REF_UNKNOWN_AGENT 4`, `E_JSON_PARSE 1`) | 0 / 8 (`E_EVIDENCE_UNRESOLVED 5`, `E_REF_UNKNOWN_AGENT 3`) |
-
-**Honest reading (single seed, single provider).**
-- **Negative activation for D52 (explicit).** In the 80-tick seed-42 treatment sample the model emitted **zero** `INTENT` actions (`intent_commits = 0`, `intent_unsupported` all zeros; action histogram `BEGIN_TASK 9, COMPLETE_TASK 9, INTERACT_WITH 2, MOVE_TO 8, SPEAK_TO 43, WAIT 34`; trace `attempted_action_type` contains no `INTENT`; no rejected attempt mentions `/action/intent`). The prompt/hint/affordance door is open, but this sample does not show the model walking through it; no activation claim is made.
-- Base commit predates the D52 metrics, so base A7 values are **not emitted**; its trace shows no intent action/attempt and no intent refusal (`0`). D50/D51 blocks kept their meaning; `improv_commits=0` in both arms (D51 negative activation continues), `condition_refusal` all zeros in both.
-- Treatment's degraded count rose (30→32; `E_SCHEMA_TYPE` is the only degraded class), turns fell 113→105, moves rose 4→8, closures stayed 1 while claims rose 6→9. Single-seed observability only: no distribution or improvement claim is made; the deterministic unit/integration suite is the D52 mechanism proof.
-- The V1 manifest pair required a pair (`pair_required`, reasons `manifest_hash_changed, measurement_gate, no_prior_activation`); `activation_count=0` is stated explicitly as a negative result.
+**Artefacts / commands.**
+```
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d53-manifests/new.json
+$ .venv/bin/python tools/prompt_manifest.py eligibility --base benchmarks/results/external/ab-d53-manifests/base.json --new benchmarks/results/external/ab-d53-manifests/new.json --activation-count 1 --out benchmarks/results/external/ab-d53-manifests/eligibility.json
+# -> "verdict": "mock_restamp", "pair_required": false, "reasons": [], hashes_equal: true
+$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=$PWD/.venv/.cache/uv .venv/bin/socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
+bench complete 30 runs → benchmarks/results/summary.csv
+$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=$PWD/.venv/.cache/uv .venv/bin/socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations
+bench complete 40 runs → benchmarks/results/ablations/summary.csv
+```
+Row audit: `benchmarks/results/summary.csv` rows 30, commits `{0b1a2f6...}`, dirty `{False}`, changed columns vs `HEAD` `{'commit': 30, 'wall_s': 30}`; `ablations/summary.csv` rows 40, commits `{0b1a2f6...}`, dirty `{False}`, changed columns `{'commit': 40, 'wall_s': 39}`.
 
 ---
 
-## A9 — No regression + mock re-stamp
+## A8 — Honest reading (what this gate does and does not prove; negative/limitation results)
 
-**Claim.** On the final source (implementation commit `67175fa`, `main` merged -> already up to date): `ruff check .` clean, `ruff format --check .` `230 files already formatted`, strict mypy `Success: no issues found in 53 source files`, unit/contract/e2e `1157 passed`, integration `164 passed`, concurrency `6 passed`, `make audit` `0 fail, 1 warn, 6 info` before this evidence commit (warn is the documented TD-010 DOCX checkout-mtime artefact; after this docs/artefacts commit the bench rows become `INFO bench stamped 67175fa…; only docs/artefacts changed since` -> expected `0 fail, 1 warn, 8 info`). Mock scripted summaries were regenerated at clean implementation commit `67175fa` (`dirty=False`).
+**Claim.** D53 proves host embedding and adapter loading deterministically: the public API drives real committed ticks against Neo4j, the reference loop reproduces `socius run --mock` digests exactly, a custom adapter class outside `src/` loads by `module:Class` through both API and CLI, unknown/broken/mismatched adapters are refused with typed errors and non-zero CLI exits, and an installed wheel runs a mock quickstart to committed ticks using its bundled migrations/fixture/Cypher data. It does **not** claim any model-behaviour change: no prompt/schema/digest/dispatch semantics changed and the V1 manifest pair is identical; no provider pair was run and the mock summaries were re-stamped solely at the implementation commit (A7). It also does not claim database-level RBAC enforcement on Neo4j 5.26 Community: `GRANT ROLE` is unsupported there (`UnsupportedAdministrationCommand`), so the `socius_ro` read-only guarantee is enforced by the reader connection/session `READ_ACCESS` mode and distinct credentials (the integration test proves the actual `AccessMode` refusal and that `GraphRepository._session()` is read-only even on a write driver); Enterprise additionally receives reader/editor role grants. P3 conformance-kit packaging is not in this gate (stays after D54). `run_admin_query` deliberately remains the one admin generic-Cypher maintenance path (documented, not on the product turn path), and the admin password/role settings remain required for migrations/seeding/provisioning.
+
+**Where.** A4/A6/A7 evidence above; `src/socius_engine/graph/provisioning.py:1-12,70-100`, `src/socius_engine/graph/connection.py:113-140`, `docs/engineering/API.md` (compose/role/limitation notes).
+
+---
+
+## A9 — No regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail)
+
+**Claim.** On the final tree (implementation commit `0b1a2f6`, `main` merged -> `Already up to date.`): `ruff check .` clean; `ruff format --check .` `241 files already formatted`; `mypy --strict src/socius_engine` `Success: no issues found in 87 source files`; unit/contract/e2e `1172 passed`; integration `169 passed`; concurrency `6 passed`; `make audit` `0 fail, 1 warn` (the documented TD-010 DOCX checkout-mtime WARN; `main` gives `0 fail, 0 warn, 8 info`), with the D53-specific operator-visible INFO rows (worker stub etc.). The mock summaries are stamped `0b1a2f6` (`dirty=False`).
 
 **Commands + output.**
 ```
 $ .venv/bin/ruff check .
 All checks passed!
 $ .venv/bin/ruff format --check .
-230 files already formatted
-$ MYPY_CACHE_DIR=/tmp/d52-final-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
-Success: no issues found in 53 source files
+241 files already formatted
+$ MYPY_CACHE_DIR=/tmp/d53-mypy-final .venv/bin/mypy --strict src/socius_engine
+Success: no issues found in 87 source files
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1157 passed in 4.16s
+1172 passed in 4.16s
 $ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration -q -o addopts="" -p no:cacheprovider
-164 passed in 14.79s
+169 passed in 18.85s
 $ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/concurrency -q -o addopts="" -p no:cacheprovider
-6 passed in 5.56s
+6 passed in 5.58s
 $ UV_CACHE_DIR=$PWD/.venv/.cache/uv make audit
-audit: 0 fail, 1 warn, 6 info
+audit: 0 fail, 1 warn, 7 info   # before committing the re-stamped results; after the final commit the two bench stamps report INFO and it is 0 fail, 1 warn, 9 info
 WARN thesis             DOCX is older than its sources; rebuild it docs/thesis/praca inzynierska Marcin Nisio.docx
 ```
-
-**Mock re-stamp at implementation commit `67175fa` (clean tree, container `7688` via `PYTHONPATH=/private/tmp/d70-shim`):**
-```
-$ PYTHONPATH=/private/tmp/d70-shim .venv/bin/socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
-bench complete 30 runs → benchmarks/results/summary.csv
-$ PYTHONPATH=/private/tmp/d70-shim .venv/bin/socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations
-bench complete 40 runs → benchmarks/results/ablations/summary.csv
-```
-All 30/30 and 40/40 rows are `commit=67175fa5adc6d9944bdd85d8a903263035ac7600`, `dirty=False`. Non-stamp diff vs `main`: only `wall_s`, `context_tokens_mean`, `context_tokens_max` (the new `DOSTĘPNE` block/legend is in the prompt), e.g. main graphrag seed1 50 `1048.7 -> 1148.9`; active turns, activation ratios, calls/tick, degraded totals (0 main matrix, 10 pre-existing activation ablation rows), `consistency_ok` and all other columns are unchanged.
 
 ---
 
 ## A10 — Scope boundary
 
-**Claim.** Only the active gate's declared `ImplementerWrite` areas plus necessary companion test edits changed: `src/socius_engine/domain` (`actions.py`, `decision.py`, `errors.py`, `ontology.py`, `__init__.py`, new `intent.py`), `src/socius_engine/orchestrator` (`context_builder.py`, `gatekeeper.py`, new `intent_rules.py`, `tick_engine.py`, `turn.py`, `validators.py`), `world/demo_v1.json`, `benchmarks/harness/{metrics,ab_external}.py`, `benchmarks/results/**` (mock re-stamp, manifest pair/eligibility, copied base summary, treatment summary), `tests/unit/test_d52_affordances_intent.py`, `tests/integration/test_d52_affordances_intent.py`, and one allowlist line in `tests/unit/test_context_builder.py` for the new `PRZEDMIOT` affordance prefix. No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `README.md`, `docs/thesis/**`, DOCX, `tools/**`, `automation/**`, `simulation/**` or `cli/**` edit; no D53+ work; no new typed effect or EventKind; no D48/D49/D51 semantic change; no digest-contract change (the two new report fields are digest-excluded and `deterministic_digest()` itself is untouched).
+**Claim.** Changed paths are exactly the declared `ImplementerWrite` areas plus disclosed companion edits: `src/socius_engine/api/**` (new public API/engine/mock/worker/loader), `src/socius_engine/cli/**` (run/common/consistency/conflict_test/bench), `src/socius_engine/graph/**` (resources/provisioning/connection/repository/migrations/maintenance/__init__), `src/socius_engine/orchestrator/{tick_engine,intent_rules}.py`, `src/socius_engine/simulation/adapter.py`, `src/socius_engine/config/settings.py` (companion role fields), `src/socius_engine/domain/invariants.py` (mandated INV-07 docstring), `src/socius_engine/simulation/__init__.py` (companion re-exports), `src/socius_engine/py.typed` (new), `pyproject.toml`, `LICENSE`, `uv.lock` (companion metadata for the new `dev` extra), `Makefile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml` (companion mypy scope line), `tests/**` (new D53 tests + updated D37 CLI/parity fakes and baseline import guard), `benchmarks/results/external/ab-d53-manifests/*`, re-stamped `benchmarks/results/{summary.csv,summary.json,ablations/summary.csv,ablations/summary.json}`, `docs/engineering/API.md` (new) and `docs/engineering/AUDIT_ANSWERS.md`. No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, `docs/thesis/**` or DOCX edit; no new prompt/schema/world-behaviour change; no D54+ feature (no ingress record, no failure semantics, no tick budget, no interactive profile/latency probe, no scale mode, no clock change, no multi-client/participant/geometry).
 
-**Where.** `git diff --name-status main...HEAD` (before this evidence commit) lists only those paths; `git diff main...HEAD -- docs/engineering/TASKS.md docs/engineering/BACKLOG.md README.md docs/thesis '*.docx' tools automation src/socius_engine/cli src/socius_engine/simulation` is empty.
+**Where.** `git diff --name-status main...HEAD` (checked before the evidence commit) and the accompanying files listed above.
 
 ---
 
 ## Open questions / residual limitations
 
-- **Zero provider activation for `INTENT`** in the recorded seed-42 single-seed sample: the mechanism is proven deterministically by unit/integration tests; a future measurement gate can use `intent_commits` / `intent_resolved_by_action` / `intent_resolved_by_rule` to detect actual activation.
-- The demo synonym table maps `daj`/`give` to the existing `INTERACT_WITH GIVE` action (which retains D23's deterministic recipient resolution) while requiring a visible `$target` ref; no D23/D48 action shape was changed.
-- The demo fixture table is the default fallback for existing call sites that do not pass explicit `intent_synonyms`; `TurnRunner(intent_synonyms=...)` and `SemanticValidator(intent_rules=...)` accept a per-world table explicitly (used by tests and the benchmark runner path via the demo fixture).
+- Neo4j 5.26 Community has no RBAC (`GRANT ROLE` unsupported); the DB split is enforced by distinct `socius_ro`/`socius_rw` credentials plus `READ_ACCESS` for the reader on Community, with role grants applied on Enterprise. This is stated in `graph/provisioning.py`/`docs/engineering/API.md` and in A6/A8.
+- The `.env.example` and `docs/guides/RUN_GUIDE.md` still describe single-user examples in places outside this gate's write scope (`README.md` is architect-owned and carries the old known-deviation note; architect housekeeping can update the narrative).
+- `uv.lock` was updated for the new `dev` optional extra; `uv run` in an offline sandbox uses the local `.venv/.cache/uv`, as recorded in A9.
