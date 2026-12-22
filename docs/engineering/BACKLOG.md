@@ -264,7 +264,7 @@ per-region clocks; no sub-tick profile — recorded in `TASKS.md` D57-D1..D5.**
 the D51/D52 pairs, the D55 latency probe, the D56 20-agent scale probe) using an independent read-only
 `src-surveyor` reference and two feasibility passes; this roadmap is the result. **Delegated to the
 architect to execute** (owner instruction 2026-12-22). **Order: after cleanup-D61 this roadmap runs
-next (D71 → D77); the post-roadmap queue (D62 → D64 → D68 → D69 → D67, D66 a pointer) resumes after it,
+next (D71 → D77); the post-roadmap queue (D62 → D63 → D64 → D68 → D69 → D67, D66 a pointer) resumes after it,
 unchanged.** One gate + its cleanup per step; **nothing is authorized until the architect promotes
 each gate into `TASKS.md`**.
 
