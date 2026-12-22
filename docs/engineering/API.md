@@ -235,3 +235,164 @@ the tick (`day = tick // ticks_per_day + 1`) and the phase length is `ticks_per_
 horizon/contract hint, ambient cadence and deterministic digests byte-identical. `TickReport`
 carries the clock as an additive digest-excluded observability field, and a saved session's
 `profile.ticks_per_day` makes `rewind` refuse a bundle from a different clock before any reset.
+
+## Multi-client frontends: fan-out, ingress, sessions and bindings (D58)
+
+D58 turns the single host loop into a product surface. The transport is **in-process Python API +
+append-only JSONL + CLI only** (D58-D1): there is no HTTP/WebSocket/SSE server and no new
+dependency; a wire transport is out of scope.
+
+### One writer: session driver lock and session-scoped traces (D58-D2)
+
+`SociusEngine` (and therefore `create_engine`, `run_reference_host_loop` and the headless `worker`)
+and `socius run` take a **session driver lock** anchored to the session trace:
+
+- in-process guard: a module-level registry keyed by the resolved `trace.jsonl.lock` path, guarded
+  by a `threading.Lock` (check-and-set is atomic and never awaits, so two concurrent `asyncio`
+  drivers in one interpreter cannot both win);
+- advisory lock file: `<trace>.lock` next to the trace (`driver_lock_path(trace_path)`), created
+  atomically with `O_CREAT | O_EXCL` and carrying `{pid, host, session_id, token, created_at}`.
+
+A second driver fails fast with the typed `DriverLockError` (a `SessionError` subclass; the CLI
+prints `driver lock error: …` and exits with code 3 before opening roles/DB). `SociusEngine.close()`
+releases the lock (idempotently, only when its own token matches) and `socius run` releases it in a
+`finally`.
+
+**Stale-lock rule (documented contract).** A lock file is stale and reclaimed when its recorded
+host is this host and its recorded PID is no longer alive (`ProcessLookupError` / Windows
+`OpenProcess` probe failure). A lock held by a live PID is never stale regardless of age (a worker
+keeps it for its lifetime). A malformed/empty lock file is reclaimed only after
+`MALFORMED_LOCK_STALE_SECONDS = 300` seconds since its mtime (covers a crash between create and
+write). A lock file recorded on another host is treated as held — shared filesystems across hosts
+are out of scope; the local filesystem is the transport boundary. A lock left behind by a crashed
+process is reclaimed by this rule.
+
+**Session trace paths do not collide.** `session_trace_path(base_dir, scenario=…, seed=…,
+session_id=…)` resolves every session to
+`<base>/<scenario>-<seed>/sessions/<slug>-<sha256[:8]>/trace.jsonl`, so two sessions with the same
+scenario+seed never share a `trace.jsonl` or a driver lock. `create_engine(..., session_id=…)`
+uses this session-scoped default (the `worker` runs as `worker:<seed>` and therefore gets its own
+session-scoped path too). `socius run --session-id …` uses the same scoped path for custom session
+ids but passes `legacy_default=True` for its default `run:<seed>` session, preserving the
+historical `<out>/<scenario>-<seed>/trace.jsonl` layout of `socius run --out` (and the Makefile
+`view`/`replay` paths). `session_id` is validated (`validate_session_id`: non-empty, 1..128 chars,
+no surrounding whitespace) at the API/CLI boundary. The JSONL row format is unchanged.
+
+**`INV-04` is honest.** `graph/cypher/write/L5_seal_tick.cypher` guards the tick cursor with
+`WHERE w.tick <= $tick` and returns the update count; a lagging writer (for example an idempotent
+replayed tick) matches nothing and is a no-op — the world tick can never move backwards.
+`domain/invariants.py` states this exact monotonic-cursor invariant (C4 still checks that no entity
+tick is ahead of the world tick).
+
+### Many readers: cursor-based read-only view (D58-D3)
+
+`TraceView(path, session_id=None)` in `socius_engine.api` is the public read-only view over a
+session's authoritative `trace.jsonl` (bounded/redacted as recorded — no filtered projection, no
+private-visibility layer; D59 owns private visibility):
+
+- `TraceCursor(session_id, tick_id)` is the cursor `(session_id, tick_id)`; the row key is
+  `TickReport.trace_id == "<session>:tick:<n>"`. `tick_id = -1` is the start cursor.
+- `view.read_after(cursor, limit=100) -> TraceViewPage(rows, cursor, has_more, inode, reopened)`
+  returns at most `limit` rows with `tick_id > cursor.tick_id` and advances the returned cursor to
+  the last returned tick (or keeps the input cursor when empty). `row_keys` exposes the row keys.
+  A tuple `(session_id, tick_id)` is accepted as the cursor; a mismatching session, invalid limit
+  or corrupt complete line raises `TraceViewError`.
+- a tick becomes visible only after its **newline-terminated line is flushed**; a partial trailing
+  line is ignored as not-yet-flushed (the trace writer flushes each record).
+- reads are bounded and stream line by line; they never load the whole trace into memory.
+- **no tick path ever awaits a consumer**: the tick engine writes and flushes its line without
+  knowing about readers, so backpressure is structural — a slow, absent or crashed reader cannot
+  stall a tick, and concurrent readers get identical rows.
+- a reader over a rewrite (`rewind` unlinks and recreates the trace) detects the inode change,
+  re-opens the stream (`TraceViewPage.reopened` is true; `reopen_count` increments) and continues
+  from the cursor by `tick_id`.
+- `view.world_state() -> WorldStateSnapshot` reads the latest visible snapshot (`tick`,
+  `graph_version`, `session_id`, `trace_id`) from the trace; an empty/unwritten trace reports
+  `tick = -1`, `graph_version = 0`.
+
+`socius view` now streams instead of reading the whole file: `--from-tick N` shows ticks
+`tick_id >= N` (cursor read) and `--tick N` stops at the matching row. With `--from-tick`,
+`--limit M` is a bounded cursor read (at most M rows, reading stops after M rows); without
+`--from-tick`, `--limit N` keeps the historical "last N ticks" meaning implemented as a bounded
+streaming ring buffer (memory O(N), never a whole-file load). `--limit 0` yields zero rows.
+`--json` emits only the selected rows. `load_trace(path)` remains for callers that want the full
+list and reads line by line.
+
+Reconnect (D58-D6) is simply resuming the same read view at the last cursor; the manifest/`last_tick`
+stay save-from-0 and `rewind` stays a full validated replay from 0 (`socius replay --into-session`
+remains refused; partial replay from a cursor is out of scope).
+
+### Client command ingress: identity, idempotency, receipts, bounds (D58-D4)
+
+`SociusEngine.submit_external_event(event=None, *, summary=None, actor_id=None, target_ids=(),
+location_id=None, client_id=None, idempotency_key=None) -> ExternalEventReceipt` keeps the D55
+behaviour and deterministic digests byte-identical when `client_id`/`idempotency_key` are omitted
+(old callers: canonical payload and `event_id` unchanged; the existing host-event pins stay green).
+`client_id` and `idempotency_key` are submission attributes, never an `Agent`.
+
+Every submission returns a receipt and appends it to the next tick report's
+`TickReport.ingress_outcomes` (digest-excluded diagnostics, like `external_events`). The per-tick
+receipt journal is itself bounded (`DEFAULT_MAX_INGRESS_OUTCOME_JOURNAL = 128`, or four times
+`max_pending_external_events` if larger); receipts beyond the journal bound are counted in
+`TickReport.ingress_outcomes_suppressed` — the receipt is still returned synchronously, so nothing
+is silently dropped:
+
+| status | meaning | reason (`IngressReason`) |
+|---|---|---|
+| `accepted` | queued for the next live tick; `queue_depth` recorded | — |
+| `duplicate` | same `(client_id, idempotency_key)` as an accepted submission: no new event; `event_id`/`tick_id` carry the original identity when known | `duplicate_idempotency_key` |
+| `rejected` | invalid client identity/key (blank, non-string, >128 chars); nothing queued | `invalid_client_id` / `invalid_idempotency_key` |
+| `deferred` | bounded pending queue is full; nothing queued, never a silent drop | `queue_full` |
+
+The pending host queue is bounded by `max_pending_external_events` (default
+`DEFAULT_MAX_PENDING_EXTERNAL_EVENTS = 64`, positive-int validated in `create_engine` /
+`SociusEngine`). Ordering is FIFO in submission order (and therefore per-client FIFO). Accepted
+rows carry `client_id`/`idempotency_key` on `ExternalEventRecord`; `client_id` enters the canonical
+payload hashed into the deterministic `event_id` **only when present** (new callers), while legacy
+rows keep the exact old canonical payload. The D54 id-generation and digest exclusion rules are
+unchanged.
+
+Idempotency is durable across ticks and reconnect: the engine rebuilds its `(client_id, key)`
+ledger from the existing trace on construction, and `rewind` rebuilds it from the whole saved
+bundle (and keeps accepted keys from the pre-rewind ledger, including pending ones), so
+resubmitting the same pair after a reconnect or a rewind is always a `duplicate` and never a second
+action. A submission accepted but never ticked is not yet part of the trace/bundle (it committed no
+action); it lives only in the bounded pending queue and its key is still remembered across a
+same-process rewind.
+
+### Client identity ≠ agent identity; one controlling client per agent (D58-D5)
+
+`SociusEngine.bind_client(client_id, agent_id) -> ClientBinding` records a durable one-to-one
+control binding: one client per agent and one agent per client (`ClientBindingRegistry`).
+Same-pair re-bind is idempotent; conflicts and unknown/invalid ids raise the typed
+`ClientBindingError` (`code`: `client_already_bound`, `agent_already_bound`, `unknown_agent`,
+`invalid_binding`). `unbind(client_id)` releases a binding (no-op for an unbound client);
+`binding_for_client(client_id)` / `client_for_agent(agent_id)` query it; `bindings` returns the
+client-sorted registry.
+
+A client that holds no binding is a **spectator**: it may submit events as a `client_id` but holds
+no agent binding. `client_id` never becomes an `Agent` node and never bypasses S1 → validator →
+gatekeeper: there is no API to puppet an agent, and ingress is still an external observation row.
+Shared-graph collaborative write authority, arbitration and per-client permissions are out of
+scope (D58 is single-writer per session + many readers + explicit per-agent bindings).
+
+Bindings are persisted in the session manifest (`manifest.json: client_bindings`) and validated at
+`rewind` **before any reset**: a bundle with a conflicting (duplicate client/agent) or dangling
+(unknown agent) binding raises `ClientBindingError` and never reaches `reset_world`. A valid rewind
+restores the saved binding registry.
+
+### Atomic session bundles and recovery (D58-D6)
+
+`save_session(directory)` writes every bundle file (`trace.jsonl`, `decisions.jsonl`,
+`external_events.jsonl`, and `manifest.json` last) atomically through a temp file in the same
+directory, `flush` + `fsync`, and `os.replace`, so a concurrent reader never observes a partial
+JSON/JSONL file; a failed write removes its temp file. This is per-file atomicity, not a single
+whole-bundle snapshot: a reader that needs a consistent multi-file view should read/validate the
+bundle through `read_session_bundle` (manifest replaced last, digest chain verified). The manifest
+keeps recording the cursor `last_tick` it already carried. Rewind remains a full validated replay
+from 0 and `socius replay --into-session` remains refused.
+
+**Out of scope (honest reading).** No HTTP/WebSocket/SSE server or new dependency; no D7
+conversation threads; no D59 participant mode/private visibility; no collaborative multi-user
+write authority; no D60 geometry; no authentication beyond in-process trust; no partial replay from
+a cursor; no change to the default profile or digests.

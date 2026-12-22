@@ -9,6 +9,7 @@ world rules before any write.
 from __future__ import annotations
 
 from datetime import datetime
+from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
@@ -30,6 +31,9 @@ __all__ = [
     "BatchResult",
     "DispatchCommand",
     "ExternalEventRecord",
+    "ExternalEventReceipt",
+    "IngressReason",
+    "IngressStatus",
     "ObservationEvent",
     "RelationshipDelta",
     "RoutineRecord",
@@ -319,6 +323,42 @@ class ExternalEventRecord(BaseModel):
     payload_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     payload_bytes: int = Field(default=0, ge=0)
     truncated: bool = False
+    # D58-D4: client ingress identity/idempotency carried into the recorded evidence (additive,
+    # None for legacy adapter rows and legacy host callers; digest-excluded with external_events).
+    client_id: str | None = None
+    idempotency_key: str | None = None
+
+
+IngressStatus = Literal["accepted", "duplicate", "rejected", "deferred"]
+
+
+class IngressReason(StrEnum):
+    """Typed reasons attached to a client-ingress outcome receipt (D58-D4)."""
+
+    DUPLICATE_IDEMPOTENCY_KEY = "duplicate_idempotency_key"
+    QUEUE_FULL = "queue_full"
+    INVALID_CLIENT_ID = "invalid_client_id"
+    INVALID_IDEMPOTENCY_KEY = "invalid_idempotency_key"
+
+
+class ExternalEventReceipt(BaseModel):
+    """D58-D4: the outcome record for one client ``submit_external_event`` submission.
+
+    Returned synchronously by ``SociusEngine.submit_external_event`` and attached to the next
+    tick report as ``TickReport.ingress_outcomes`` (digest-excluded, like all ingress evidence).
+    A ``duplicate`` receipt carries the original event identity when it is known (``event_id`` /
+    ``tick_id``) and never creates a second external event.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: IngressStatus
+    client_id: str | None = None
+    idempotency_key: str | None = None
+    reason: IngressReason | None = None
+    event_id: UUID | None = None
+    tick_id: int | None = Field(default=None, ge=0)
+    queue_depth: int | None = Field(default=None, ge=0)
 
 
 class AdapterFailure(BaseModel):
@@ -357,6 +397,10 @@ class TickReport(BaseModel):
     # D54-R1: adapter-emitted external events recorded at OBSERVE (diagnostics, digest-excluded).
     external_events: tuple[ExternalEventRecord, ...] = ()
     external_events_skipped: int = Field(0, ge=0)
+    # D58-D4: client-ingress outcome receipts since the previous tick (diagnostics, digest-excluded).
+    # The evidence journal is bounded; receipts beyond the bound are counted here (never silent).
+    ingress_outcomes: tuple[ExternalEventReceipt, ...] = ()
+    ingress_outcomes_suppressed: int = Field(0, ge=0)
     # D54-R3: typed adapter call failures per phase (diagnostics, digest-excluded).
     adapter_failures: tuple[AdapterFailure, ...] = ()
     # D56: off-stage routine records for deferred agents this tick. Replay state, NOT
@@ -458,6 +502,9 @@ class TickReport(BaseModel):
                 # D54-R1/R2: recorded external ingress is observability, not replay state.
                 "external_events": True,
                 "external_events_skipped": True,
+                # D58-D4: client-ingress receipts are observability, not replay state.
+                "ingress_outcomes": True,
+                "ingress_outcomes_suppressed": True,
                 # D54-R3/R2: adapter failures are observability, not replay state.
                 "adapter_failures": True,
             },

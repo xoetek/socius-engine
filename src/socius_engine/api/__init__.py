@@ -30,7 +30,14 @@ What is pinned by :data:`__all__`
   :class:`Observation`, :class:`WorldCommand`, :class:`WorldSnapshot`.
 - **Report/decision types**: :class:`TickReport`, :class:`AgentTurnReport`,
   :class:`DispatchCommand`, :class:`AgentDecision`, :class:`ExternalEventRecord`,
-  :class:`AdapterFailure`.
+  :class:`ExternalEventReceipt`, :class:`AdapterFailure`.
+- **Multi-client fan-out, ingress, sessions and bindings (D58)**: :class:`TraceView`,
+  :class:`TraceCursor`, :class:`TraceViewPage`, :class:`WorldStateSnapshot` and
+  :class:`TraceViewError` for the cursor-based read-only view over the session trace JSONL;
+  ``submit_external_event`` receipts (:class:`ExternalEventReceipt`, :class:`IngressReason`) and
+  :data:`DEFAULT_MAX_PENDING_EXTERNAL_EVENTS`; one-writer driver locks (:class:`DriverLock`,
+  :class:`DriverLockError`); client->agent control bindings (:class:`ClientBinding`,
+  :class:`ClientBindingRegistry`, :class:`ClientBindingError`); :func:`session_trace_path`.
 
 Quickstart
 ----------
@@ -62,7 +69,10 @@ from ..domain import (
     AgentDecision,
     AgentTurnReport,
     DispatchCommand,
+    ExternalEventReceipt,
     ExternalEventRecord,
+    IngressReason,
+    IngressStatus,
     TickReport,
 )
 from ..simulation import (
@@ -90,8 +100,28 @@ from .adapter_loading import (
     unregister_adapter,
     validate_adapter,
 )
-from .engine import SociusEngine, create_engine, run_reference_host_loop, seed_world
-from .session import SessionError, SessionIntegrityError
+from .binding import ClientBindingError, ClientBindingRegistry
+from .driver_lock import DriverLock, DriverLockError, driver_lock_path
+from .engine import (
+    DEFAULT_MAX_PENDING_EXTERNAL_EVENTS,
+    SociusEngine,
+    create_engine,
+    run_reference_host_loop,
+    seed_world,
+)
+from .session import (
+    ClientBinding,
+    SessionError,
+    SessionIntegrityError,
+    session_trace_path,
+)
+from .view import (
+    TraceCursor,
+    TraceView,
+    TraceViewError,
+    TraceViewPage,
+    WorldStateSnapshot,
+)
 
 __all__ = [
     "SessionError",
@@ -100,6 +130,22 @@ __all__ = [
     "create_engine",
     "seed_world",
     "run_reference_host_loop",
+    "DEFAULT_MAX_PENDING_EXTERNAL_EVENTS",
+    "TraceCursor",
+    "TraceView",
+    "TraceViewError",
+    "TraceViewPage",
+    "WorldStateSnapshot",
+    "ExternalEventReceipt",
+    "IngressReason",
+    "IngressStatus",
+    "DriverLock",
+    "DriverLockError",
+    "driver_lock_path",
+    "ClientBinding",
+    "ClientBindingError",
+    "ClientBindingRegistry",
+    "session_trace_path",
     "AdapterInfo",
     "AdapterLoadError",
     "ENTRY_POINT_GROUP",

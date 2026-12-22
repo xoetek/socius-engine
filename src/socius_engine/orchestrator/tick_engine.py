@@ -26,6 +26,7 @@ from ..domain import (
     CognitiveState,
     CompleteTask,
     DispatchCommand,
+    ExternalEventReceipt,
     ExternalEventRecord,
     Improvise,
     ObservationEvent,
@@ -339,12 +340,18 @@ class TickEngine:
         recorded_external: Sequence[ExternalEventRecord | Mapping[str, Any]] | None = None,
         recorded_turn_reports: Mapping[str, AgentTurnReport] | None = None,
         host_external: Sequence[Mapping[str, Any]] | None = None,
+        host_ingress_outcomes: Sequence[ExternalEventReceipt] | None = None,
+        host_ingress_outcomes_suppressed: int = 0,
         replay: bool = False,
     ) -> TickReport:
         if isinstance(deadline_ms, bool) or not isinstance(deadline_ms, int) or deadline_ms <= 0:
             raise ValueError("deadline_ms must be a positive int")
+        if host_ingress_outcomes_suppressed < 0:
+            raise ValueError("host_ingress_outcomes_suppressed must be >= 0")
         if replay and host_external:
             raise ValueError("host_external is not allowed in replay mode")
+        if replay and (host_ingress_outcomes or host_ingress_outcomes_suppressed):
+            raise ValueError("host ingress outcomes are not allowed in replay mode")
         if not replay and recorded_external is not None and host_external:
             raise ValueError("cannot combine recorded_external replay with host_external")
         started_at = utc_now()
@@ -665,6 +672,8 @@ class TickEngine:
             arrival_errors=len(self.arrival_errors),
             external_events=records,
             external_events_skipped=skipped,
+            ingress_outcomes=tuple(host_ingress_outcomes or ()),
+            ingress_outcomes_suppressed=host_ingress_outcomes_suppressed,
             adapter_failures=tuple(failures),
             tick_duration_ms=tick_duration_ms,
             commands=tuple(commands),
@@ -806,13 +815,24 @@ class TickEngine:
         location_raw = raw.get("location_id")
         location_text = str(location_raw).strip() if location_raw is not None else ""
         location_id = location_text or None
+        # D58-D4: client ingress identity/idempotency. Adapter rows and legacy host callers have
+        # neither, so their canonical payload (and deterministic event_id) is byte-identical.
+        client_raw = raw.get("client_id")
+        client_text = str(client_raw).strip() if client_raw is not None else ""
+        client_id: str | None = client_text or None
+        key_raw = raw.get("idempotency_key")
+        key_text = str(key_raw).strip() if key_raw is not None else ""
+        idempotency_key: str | None = key_text or None
+        canonical_fields: dict[str, Any] = {
+            "actor_id": actor_id,
+            "location_id": location_id,
+            "summary": summary,
+            "target_ids": list(target_ids),
+        }
+        if client_id is not None:
+            canonical_fields["client_id"] = client_id
         canonical_payload = json.dumps(
-            {
-                "actor_id": actor_id,
-                "location_id": location_id,
-                "summary": summary,
-                "target_ids": list(target_ids),
-            },
+            canonical_fields,
             sort_keys=True,
             ensure_ascii=False,
             separators=(",", ":"),
@@ -833,6 +853,8 @@ class TickEngine:
             payload_sha256=payload_sha256,
             payload_bytes=payload_bytes,
             truncated=truncated,
+            client_id=client_id,
+            idempotency_key=idempotency_key,
         )
         return record, dict(payload)
 
