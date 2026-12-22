@@ -298,8 +298,11 @@ committing `7dfd6a2` and running the matrix in two lanes (two Neo4j containers);
 `D_both_s43`/`D_both_s44` harnesses were killed by the architect once their provider transport died
 with the role sandbox; 8 arms were already valid, 4 were rerun clean by the fresh implementer
 (`686a110`) — Round 101 PASS. V3 base pre-run executed by the architect this gate
-(`/private/tmp/d50-base`, `B_det` config, base manifest committed); 12-arm traces preserved at
-`/private/tmp/d50-traces/` for tick-level review.
+(`/private/tmp/d50-base`, `B_det` config, base manifest committed). One treatment trace (`D_both_s44`)
+was preserved at `/private/tmp/d50-traces/trace.jsonl`; the bulk copy overwrote the other same-named
+per-arm files and the worktree removal took the rest — the 12 committed summaries and
+`matrix-summary.json` are the record (trace retention for external arms remains a D70/BACKLOG
+candidate, not a D50 defect).
 
 **Human approval.** `approvals.mjs merge-approve` record `M-mxy8qsfk-b59a`, `--by human`, note:
 standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D50 Round 101 PASS.
