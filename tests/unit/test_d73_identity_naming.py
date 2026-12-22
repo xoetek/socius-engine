@@ -13,6 +13,7 @@ import pytest
 from socius_engine.domain import (
     AgentDecision,
     CompleteTask,
+    ErrorCode,
     Improvise,
     InteractWith,
     MoveTo,
@@ -181,6 +182,18 @@ async def test_prompt_and_hint_keep_the_id_as_identifier_and_name_for_prose() ->
     hint = await runner._structured_hint()
     assert "target_agent_id" in hint and "nigdy nazwę wyświetlaną" in hint
     assert "a:..." in hint
+
+
+def test_unknown_agent_repair_hint_keeps_id_as_identifier() -> None:
+    validator = SemanticValidator()
+    decision = _decision(
+        PayGold(type="PAY_GOLD", target_agent_id="Barris", amount=1, rationale="płacę")
+    )
+    result = validator.validate(decision, _ctx(), agent_id="kael")
+    assert result.ok is False
+    assert result.report is not None
+    assert result.report.code is ErrorCode.E_REF_UNKNOWN_AGENT
+    assert "use the agent id (a:<key>), not the display name" in result.report.repair_hint
 
 
 # -- D73-T2: engine narrative summaries are Polish, name-based, id-free --------
