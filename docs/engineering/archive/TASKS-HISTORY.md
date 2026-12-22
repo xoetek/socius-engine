@@ -8928,3 +8928,270 @@ $ make audit
 archived (housekeeping, this commit); **D52 opened**.
 
 ---
+
+---
+
+# D52 (active) — Affordances + intent resolution (autonomy roadmap #9)
+
+**Owner direction (2026-12-20):** affordances + intent resolution — the last autonomy-roadmap gate;
+builds on D48 effects, D49 exits, D51 conditions/improv. **Owner decision 2026-12-21 (degradation):**
+affordances gate closure — offer `COMPLETE_TASK` only when its condition is satisfied. **Decisions
+(architect):**
+
+- **A1 — deterministic affordance rendering from world data (`DOSTĘPNE` block).**
+  `context_builder` renders one new section from the same authorised snapshot (never the fixture
+  list), deterministic order, one line per offerable slice, nothing when empty:
+  - items: `PRZEDMIOT i:<key>|<name>|TAKE` only when the item is placed at the actor's location and
+    unowned; `DROP`/`USE` when owned; `GIVE` when owned **and** a co-located agent exists — only
+    verbs whose snapshot preconditions hold;
+  - agents (co-located, excluding self): `AGENT a:<key>|<name>|SPEAK_TO,PAY_GOLD` (`PAY_GOLD` only
+    when the actor's `gold` ≥ 1);
+  - tasks assigned to the actor: `ZADANIE <key>|BEGIN_TASK` for open/startable tasks;
+    **`COMPLETE_TASK` only when the task's condition is satisfied** on the snapshot (D51
+    `evaluate_condition`; tasks without a condition are offered as today) — the enforcement stays
+    D51's repairable precheck + commit-time backstop, the affordance just stops inviting a refusal;
+  - exits stay in `MIEJSCE` (D49) — no duplicated `MOVE_TO` line; the legend says `MOVE_TO` uses
+    the listed exits. `IMPROVISE` is not a per-slice affordance; the D51 hint stays its door.
+- **A2 — `INTENT` action (structured, not free text).** New member of the S1 action union:
+  `{"type": "INTENT", "intent": {"verb": <1..40 chars, non-blank>, "object": <optional ref>,
+  "target": <optional ref>, "quantity": <optional int 1..1000>}, "rationale": <…>}`;
+  `intent` model `extra="forbid"`; references must be keys visible in the actor's context (`i_*`,
+  `a:*`, `l:*`, task keys) — unknown refs are never guessed.
+- **A3 — deterministic per-world synonym table in the fixture.** `WorldFixture.intent_synonyms:
+  list[IntentRule]` (`extra="forbid"`, validated at load: unique verb, known target action type,
+  known parameter slots, no dangling refs); `world/demo_v1.json` gains a small table for the demo
+  verbs (e.g. `zapłać`/`pay` → `PAY_GOLD` from `$target`/`$quantity`; `daj`/`give` →
+  `INTERACT_WITH GIVE` from `$object`/`$target`; `weź`/`take`, `upuść`/`drop`, `użyj`/`use` →
+  `INTERACT_WITH` with the matching verb; `idź`/`go` → `MOVE_TO`; `zakończ`/`complete` →
+  `COMPLETE_TASK SUCCESS`; `zacznij`/`begin` → `BEGIN_TASK STARTED`). Matching is exact on the
+  lowercased/trimmed `verb` (no stemming, no fuzzy match, no synonym search beyond the table);
+  resolution picks the single matching rule deterministically.
+- **A4 — resolution runs through the normal path.** A pure deterministic resolver in `domain/`
+  maps `INTENT` onto the typed action; the resolved action then goes through the **existing**
+  `SemanticValidator`/gatekeeper/writer path (so `E_NOT_CO_LOCATED`, `E_GOLD_INSUFFICIENT`,
+  `E_TASK_REQUIREMENT_UNMET`, `E_LOCATION_UNREACHABLE`, `E_IN_TRANSIT` … apply unchanged and
+  repairably). Unmapped verb, missing required slot, unknown reference, or a table action that
+  cannot bind the provided fields → new repairable **`E_INTENT_UNSUPPORTED`** (pointer
+  `/action/intent`, **no write**). One action per turn — the resolved action commits, no chaining.
+- **A5 — replay records raw intent + resolved action, never re-infers.** The turn records the raw
+  intent and the resolved action (type + rule id / bound params) as **digest-excluded** diagnostics
+  (same class as `attempted_action_type`), and the committed write is the resolved typed action;
+  replay of the tick commits the recorded decision without calling the resolver (unit-pinned by
+  making the resolver raise on replay). No digest-contract change.
+- **A6 — prompt/hint truthfulness.** The context legend and structured hint explain the
+  `DOSTĘPNE` lines and `INTENT` (use `INTENT` when the table verb is natural; the typed actions
+  stay primary; one action per turn). Prompt-affecting → the V1 manifest moves.
+- **A7 — metrics.** `intent_commits`, `intent_unsupported` split repairable vs degraded,
+  `intent_resolved_by_action` histogram, `intent_resolved_by_rule` histogram; D50 evaluation block
+  and D51 improv/condition counters stay unchanged in meaning.
+- **A8 — evidence (prompt-affecting + behaviour → pair mandatory).** V1 manifest pair, **V3 base
+  pre-run** by the architect from `08ad95a` (seed 42, `--s2`), recorded pair base vs treatment
+  (80 ticks, seed 42, `deepseek-flash`, `--s2 --capture-rejections`, `dirty=false`,
+  `reset_verified=true`), mock re-stamp at the implementation commit, D50 evaluation + D51
+  improv/condition + A7 intent metrics on the pair, single-seed caveat; mechanism proof is the
+  deterministic unit/integration suite.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `08ad95a`)
+
+- `orchestrator/context_builder.py`: `SECTION_ORDER = ("AGENT", "RELACJE", "PRAWDA",
+  "PRZEKONANIA", "ZADANIA", "ZDARZENIA")` (`:27`), `_task_lines` (`:502-548`) already renders
+  `warunek: <cond> — SPEŁNIONY/NIESPEŁNIONY` (D51), `_location_line`/`wyjscia` (D49),
+  `_admission_map`/`_authorised` (visibility); `_assemble` order (`:276-299`).
+- `domain/actions.py` (`AgentAction` union, D51 `Improvise`), `domain/conditions.py` (closed
+  `TaskCondition`, `evaluate_condition`, `format_condition`), `domain/ontology.py`
+  (`WorldFixture`, `TaskSeed`), `domain/enums.py` (`EventKind`), `domain/errors.py` (`ErrorCode`).
+- `orchestrator/turn.py` (`SYSTEM_PROMPT`, `_structured_hint`, normalisation), `validators.py`
+  (`KNOWN_ACTION_TYPES`, `_cypher_leak_pointer`, `_cypher_leak` scan, D51 precheck),
+  `gatekeeper.py` (`_base_actions`/`to_validated_actions`), `tick_engine.py`, `executor.py`.
+- `world/demo_v1.json`: agents `kael`/`barris`/`marta`; locations `karczma`/`rynek`; items
+  `i_noz` (weapon, barris), `i_list` (tool, marta), `i_mieszec` (treasure, barris), `i_ziola`
+  (food, marta); tasks `t_seed_debt`/`t_seed_herbs` (`deliver_item: i_ziola`)/`t_seed_roof`.
+
+## D52-T1. Affordance rendering (A1)
+
+`context_builder` `DOSTĘPNE` section from the authorised snapshot (items/agents/tasks slices, rules
+above), deterministic ordering, `COMPLETE_TASK` offered only when the condition is satisfied;
+unit tests for each slice (present/absent cases, unmet condition hides the affordance, occupied
+and co-location cases) + context snapshot test.
+
+## D52-T2. `INTENT` action + synonym table + resolver (A2–A4)
+
+Action model + known type + hint/normalisation; `IntentRule`/`WorldFixture.intent_synonyms` +
+fixture validation + `world/demo_v1.json` table; pure resolver (exact verb match, slot binding,
+`E_INTENT_UNSUPPORTED` on unmapped/missing/unknown) → resolved typed action goes through the
+existing validator/gatekeeper; `E_IN_TRANSIT` and leak scan cover the new fields; unit tests
+(valid resolves per rule, unmapped → `E_INTENT_UNSUPPORTED` no write, unknown ref, missing slot,
+resolved action still validated) + integration test (intent commits the typed effect, witness
+Event, replay).
+
+## D52-T3. Replay + digest + metrics (A5, A7)
+
+Raw intent + resolved action recorded digest-excluded; replay never re-calls the resolver;
+`intent_*` counters in `benchmarks/harness/metrics.py`; unit tests (resolver not called on replay,
+digest neutrality, metric counting).
+
+## D52-T4. Evidence and regression (A6, A8)
+
+Manifest pair + eligibility; V3 base pre-run; recorded pair; D50/D51 metrics + intent metrics;
+mock re-stamp at the implementation commit; lint/format/mypy; unit/contract/e2e;
+integration/concurrency; `make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** affordance block (slices, rules,
+deterministic order, `COMPLETE_TASK` only when satisfied — unit + snapshot evidence); **A2**
+`INTENT` schema + hint; **A3** fixture synonym table + validation + `world/demo_v1.json` delta;
+**A4** resolver + `E_INTENT_UNSUPPORTED` + resolved action through the normal path (unit +
+integration); **A5** replay records raw intent + resolved action, resolver not re-run, digest
+neutral; **A6** prompt/hint truthfulness + manifest moved; **A7** `intent_*` metrics;
+**A8** manifest pair + eligibility + V3 base pre-run + recorded pair with D50/D51/A7 numbers and
+single-seed caveat; **A9** no regression (lint/format/mypy, unit/contract/e2e,
+integration/concurrency, `make audit` 0 fail, mock re-stamp at the implementation commit);
+**A10** scope boundary (only the `ImplementerWrite` areas + necessary companion edits disclosed;
+no `TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no digest-contract change;
+no D53+ work; no new typed effect).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+New typed effects or changed D48/D49/D51 semantics; LLM-based natural-language parsing; fuzzy or
+stemmed verb matching beyond the table; multi-step intents / action chaining; new `EventKind`s;
+D53+ (integration roadmap); D62 conflict diagnostics; a general NLU.
+
+## Definition of done
+
+A1–A10 hold; the `DOSTĘPNE` affordance block renders from world data with `COMPLETE_TASK` gated by
+the condition; `INTENT` resolves deterministically through the per-world table onto the existing
+typed actions, unmapped/unavailable → `E_INTENT_UNSUPPORTED` with no write, replay records raw
+intent + resolved action without re-inference; manifest pair + V3 base pre-run + recorded pair +
+mock re-stamp committed; `make audit` 0 fail; the auditor's PASS is the only thing that closes D52
+(and with it the autonomy roadmap).
+
+---
+
+## D52 acceptance and merge record (architect, Round 106)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 106 (`Gate: D52`), audited commit
+`3b350e9b98de6f18922c4b6dc7de85947d7f0812`, branch tip
+`5891b8048b0d34ccb1166e1bf6f73c3ae9c982b1` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`. First-pass
+PASS.
+
+**What shipped.** Affordances + intent resolution (autonomy roadmap #9 — last autonomy gate):
+- **A1 `DOSTĘPNE` affordance block** (`context_builder.py:34-46,191-195,530-615`): built from the
+  authorised snapshot, deterministic order — items (`TAKE` only unowned at actor location;
+  `DROP,USE` and `GIVE` when owned, `GIVE` only with a co-located agent), agents (co-located,
+  excluding self; `PAY_GOLD` only when `gold >= 1`), assigned tasks (`BEGIN_TASK` for open;
+  **`COMPLETE_TASK` only when the condition evaluates true** or no condition — the owner's
+  affordances-gate-closure rider; enforcement stays D51's precheck + backstop); empty block renders
+  nothing; exits stay in `MIEJSCE`; legend names `MOVE_TO`, exits, `INTENT`.
+- **A2/A3 `INTENT` + per-world table**: `Intent` frozen model `extra="forbid"` (`verb` 1..40
+  non-blank, optional refs, `quantity` 1..1000 int); `IntentAction` in the union; fixture
+  `intent_synonyms` (16 demo Polish/English verbs in `world/demo_v1.json:54-71`, validated at load:
+  duplicate normalized verb, unknown target action, slot/bind checks); `IntentRule` rejects
+  malformed rules (8 mutations).
+- **A4 resolver + `E_INTENT_UNSUPPORTED`** (`domain/intent.py:184-257`): pure exact lower/trimmed
+  verb match, no fuzzy/stemming, visible-key reference resolution; unmapped/missing/unknown/extra
+  slot → repairable `E_INTENT_UNSUPPORTED` (pointer `/action/intent`, no write); the resolved typed
+  action passes the **existing** validator/gatekeeper path; gatekeeper refuses any unresolved
+  `IntentAction` as defence in depth.
+- **A5 replay**: `raw_intent`/`resolved_action` diagnostics on the report, **digest-excluded**
+  (`decision.py:143-146,383-384`); recorded-decision replay commits the resolved typed action
+  without calling the resolver (unit-pinned with the resolver monkeypatched to raise); tick-engine
+  `recorded_decisions` replay no inference/resolver.
+- **A6/A7**: legend/prompt/hint updated (manifest moves: `pair_required: true`, reasons
+  `manifest_hash_changed` + `measurement_gate` + `no_prior_activation`; committed `new.json` sha
+  `4cac7b21…` replayed identical; base manifest = D51's recorded new manifest `2b9aa8aa…`);
+  `intent_commits`, `intent_unsupported` split, `intent_resolved_by_action`/`_by_rule`
+  histograms emitted.
+- **A8 evidence**: **V3 base pre-run** `08ad95a` (architect, seed 42, `--s2`, `dirty=false`,
+  `reset_verified=true`, 80/80): 113 turns, **30 degraded (0.2655)**, `conflict_retry` 1
+  (reasons: schema 29, repeated dialogue 1); treatment `67175fa`: 105 turns, **32 degraded
+  (0.3048)**, closures 1 both arms; mock re-stamp at `67175fa` (all 30 + 40 rows, degraded totals
+  unchanged 0 / 10, only `commit`/`wall_s`/`context_tokens*` CSV columns moved). **Honest negative
+  activation stated**: the treatment sample emitted **zero `INTENT`** (`intent_commits=0`,
+  `intent_unsupported` all zeros) and D51 `improv=0`, `condition_refusal` zeros — mechanism proven
+  by the deterministic suite, not by the single-seed pair.
+
+**Checks (auditor round, clean tree).** `make audit` 0 fail / 1 documented DOCX-mtime WARN; ruff
+check/format clean (230 files); `mypy --strict` clean (53 files); unit/contract/e2e **1157 passed**
+(43 D52); real-Neo4j integration **164 passed**, concurrency **6 passed**; manifest + eligibility
+replayed identical; `check-role-scope.sh implementer main` OK.
+
+**Non-blocking notes (disclosed).** Demo `daj`/`give` rule resolves onto `INTERACT_WITH GIVE`, which
+retains D23's deterministic recipient resolution (no action shape changed); `run_recorded` reports
+leave the diagnostics empty while the original turn records them (replay still commits the recorded
+typed decision without the resolver); zero `INTENT` activation in the single-seed sample (use the
+new keys in a future measurement gate).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxydrvrt-b44b`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D52 Round 106 PASS.
+`merge-gate.sh --require-human-approval feature/d52-affordances-intent` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `735e0f0764601445a0e61dbe4dc36441139b5066`
+(`--no-ff` of `feature/d52-affordances-intent` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d52-affordances-intent^{tree}
+6f4878a70dde171506087b95795418c2e83fade6  (merge tree == branch tree)
+6f4878a70dde171506087b95795418c2e83fade6
+$ git diff --name-only 3b350e9..735e0f0
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `1d01373..735e0f0`.
+
+**Post-merge.** `.worktrees/d52-affordances-intent` removed; branch
+`feature/d52-affordances-intent` deleted; `.worktrees/chore-d52` (branch `chore/d52`) created;
+**cleanup-D52 opened** — the last cleanup of the autonomy roadmap.
+
+---
+
+
+## cleanup-D52 acceptance and merge record (architect, cleanup Round 107)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 107 (`Gate: cleanup-D52`), audited commit
+`dd62983a94c2cb3c465c069b6747d28416faefc6`, branch tip
+`415bab3dd24f3625ccd37cefd2d6e7942ada7765` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — cleanup-D52 (no re-stamp)`,
+`Blockers: none`, `Required remediation: none`.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`1001ef0` + `dd62983`): `TECH_DEBT.md`
+(+**TD-076** unread `IntentDecisionResolution.decision`/`.raw_intent`; +**TD-077** defensive
+`IntentAction` branches after pre-resolution; +**TD-078** unreachable defensive guards in
+`domain/intent.py`; +**TD-079** `_commit_recorded` duplicates the commit path and drops replay
+diagnostics; D52 line-ref refreshes) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark:
+neutral`, `Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`,
+`world/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or
+`BACKLOG.md` change; no cleanup deletion or refactor.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxye2kb9-3b50` (`--gate cleanup-D52`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d52@415bab3dd24f3625ccd37cefd2d6e7942ada7765`;
+`merge-gate.sh --require-human-approval chore/d52` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `38a89300bb8dc66da510c441bc473fe6aae6d556`
+(`--no-ff` of `chore/d52` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d52^{tree}
+065fbd2351c8ed48099ca50316af60b4e17068c1  (merge tree == branch tree)
+065fbd2351c8ed48099ca50316af60b4e17068c1
+$ git diff --name-only dd62983..38a8930
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `3037fa1..38a8930`.
+
+**Post-merge.** `.worktrees/chore-d52` removed; branch `chore/d52` deleted; D52 and cleanup-D52
+archived (housekeeping, this commit); **the autonomy roadmap is complete** (D44–D52 plus D70, each
+feature gate + cleanup merged); **D53 opened** — the first gate of the integration roadmap.
+
+---
