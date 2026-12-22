@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d55
 Branch: chore/d55
 Branch base: aab8dcf (D55 merge aa9a805 + merge record aab8dcf)
-Cleanup commit: 1c926222cd0f5a4c1d4fe13e4bb4acb7f221d3a4
+Cleanup commit: 37f908f9f08ea04ffe54f0664ea4c8a5d070f5aa (remediation of audit Round 115)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -97,7 +97,7 @@ Run in `.worktrees/chore-d55` on the cleanup tree. `.venv/bin` provides Python 3
 | `git merge main` | `Already up to date.` (`rc=0`) |
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
 | `.venv/bin/ruff format --check .` | `252 files already formatted` (`rc=0`) |
-| `MYPY_CACHE_DIR=/tmp/d55c-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 92 source files` (`rc=0`) |
+| `MYPY_CACHE_DIR=/tmp/chore-d55-r115-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 92 source files` (`rc=0`) |
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1222 passed in 4.62s` (`rc=0`) |
 | `make audit` (`tools/audit_repo.py`) | `audit: 0 fail, 1 warn, 9 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 3902983d2bbc60423aed4c1ca5289daff2998c04; only docs/artefacts changed since ...` |
 | `git diff --check` | clean (`rc=0`) |
@@ -201,4 +201,4 @@ CI remains verifier.
 
 ## Handoff
 
-CLEANUP READY — commit 1c926222cd0f5a4c1d4fe13e4bb4acb7f221d3a4 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 37f908f9f08ea04ffe54f0664ea4c8a5d070f5aa (audit Round-115 remediation: docs-only TD-076 reference refresh; evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
