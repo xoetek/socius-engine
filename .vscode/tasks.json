@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d72-manifest-gap"
+      "default": ".worktrees/d73-identity-naming"
     },
     {
       "id": "choreWorktree",
