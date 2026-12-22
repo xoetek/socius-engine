@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d73
 Branch: chore/d73
 Branch base: a5a3c36 (D73 merge 2ebebc0 + merge record d0e6ec5 + archive/index 2030052 + VS Code default a5a3c36)
-Cleanup commit: pending (recorded in the follow-up evidence commit)
+Cleanup commit: d7ab7d21c2778bae081797eb602a744072d8a4f8
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -88,7 +88,7 @@ Run in `.worktrees/chore-d73` after `git merge main` (`Already up to date.`).
 | `.venv/bin/python -m pytest tests/unit/test_d73_identity_naming.py -q -o addopts="" -p no:cacheprovider` | `10 passed in 0.62s` (`rc=0`) |
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1422 passed in 6.97s` (`rc=0`) |
 | `make audit` (pre-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 7cce90d...; only docs/artefacts changed since` |
-| `make audit` (post-commit tree) | recorded in the follow-up evidence commit |
+| `make audit` (post-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 7cce90d...; benchmark-neutral cleanup since (tests/imports/deletions)` |
 
 Environment notes: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
 exports provider keys and `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key`
@@ -121,4 +121,4 @@ file changed (D73's feature audit ran them green, `199 passed`, on the same engi
 
 ## Handoff
 
-CLEANUP READY — commit pending (recorded in the follow-up evidence commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit d7ab7d21c2778bae081797eb602a744072d8a4f8; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
