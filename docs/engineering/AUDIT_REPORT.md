@@ -1,5 +1,172 @@
 # AUDIT_REPORT
 
+Gate: cleanup-D70
+Commit: 2e7966e96fc0321e74a7d99b71a2f49da90a53d1
+Verdict: PASS
+Ready for merge: yes
+Waiver: none
+Benchmark: neutral — cleanup-D70 (no re-stamp)
+
+> Round 100 — independent cleanup audit of **cleanup-D70** (post-merge cleanup of D70,
+> provider-run efficiency) on `chore/d70`. Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D70`, `Worktree: .worktrees/chore-d70`,
+> `Branch: chore/d70`, `Lifecycle: cleanup`), resolved with
+> `automation/workflow/gate-root.sh --status`. All evidence was read and all commands were run in
+> the recorded worktree, never from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this
+> file was written and committed; no `src/**`, `tests/**`, `benchmarks/**`, `world/**`,
+> `automation/**`, `tools/**`, `Makefile`, DOCX, `docs/thesis/**`, `README.md`, `TASKS.md`,
+> `BACKLOG.md`, `TECH_DEBT.md` or `CLEANUP_ANSWERS.md` was edited; nothing was merged or pushed.
+
+---
+
+## 1. Tree audited
+
+| Field | Value |
+|---|---|
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d70` (matches `TASKS.md`) |
+| Branch | `chore/d70` (matches `TASKS.md`) |
+| Audited commit (branch HEAD before this report) | `2e7966e96fc0321e74a7d99b71a2f49da90a53d1` (`chore(D70): record cleanup commit SHA in CLEANUP_ANSWERS`) |
+| Cleanup content commit | `6fb353c55d8eea91ff13e561f14ddd79276535f7` (`chore(D70): cleanup review — mark TD-009 done, refresh D70 line refs, record TD-064/TD-065 candidates`) |
+| Current `main` | `e4ba654ac4aa00499e76feed5d1abd2755b798c5` (`gate: D70 merge record (450f920, Round 99 PASS); open cleanup-D70 (chore/d70)`; contains D70 merge `450f920`) |
+| Worktree state | clean (`git status --porcelain` empty) before and after all audit commands |
+| Contract header | `Gate: D70`, `Lifecycle: cleanup`, `Worktree: .worktrees/chore-d70`, `Branch: chore/d70` |
+| Waiver | none recorded in `TASKS.md` for cleanup-D70 |
+| Benchmark | neutral — cleanup-D70 (no re-stamp; docs-only diff, both bench rows `INFO ... only docs/artefacts changed since`) |
+
+```text
+$ automation/workflow/gate-root.sh --status
+Gate: D70
+Lifecycle: cleanup
+Branch: chore/d70
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d70
+HEAD: 2e7966e
+Contains main: yes
+Clean: yes
+Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d70 (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
+
+$ git -C .worktrees/chore-d70 merge-base --is-ancestor main HEAD
+rc=0
+
+$ git -C .worktrees/chore-d70 diff --name-status main...HEAD
+M	docs/engineering/CLEANUP_ANSWERS.md
+M	docs/engineering/TECH_DEBT.md
+
+$ git -C .worktrees/chore-d70 diff --name-only main...HEAD -- . ':!docs'
+(empty)
+```
+
+---
+
+## 2. Cleanup scope vs. the approved TD register
+
+### 2.1 Map of every changed file/claim to an approved TD item
+
+| Change | Where | Maps to approved TD item | Verdict |
+|---|---|---|---|
+| Mark **TD-009** `done` (TraceWriter now closed in `finally` beside driver/models) | `docs/engineering/TECH_DEBT.md` | Verified pre-D70 (`450f920^1`) closed `trace.close()` only on the happy path before `finally:`; merged D70 (`450f920`) initialises `trace: TraceWriter \| None = None` before the `try` (`benchmarks/harness/ab_external.py:508`) and closes it in `finally` (`:596-597`); exercised by `tests/unit/test_ab_external.py:966::test_matrix_retry_recovers_from_real_run_mid_run_429`; no source edit | PASS |
+| Add **TD-064** (`DEFAULT_CONTEXT_BUDGET = 1200` duplicates production `S1_BUDGET`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified `tools/prompt_manifest.py:60` `DEFAULT_CONTEXT_BUDGET = 1200`, used at `:449,591`; production `S1_BUDGET = 1200` at `src/socius_engine/orchestrator/context_builder.py:23`, used at `:93-98`; no source edit (test ref note in §4) | PASS |
+| Add **TD-065** (`_UsageMeter` explicit pass-through `probe`/`warmup`/`resolve_model_id`/`close`; `candidate`) | `docs/engineering/TECH_DEBT.md` | New register entry; verified class at `benchmarks/harness/ab_external.py:206`, `__getattr__` forwarding `:231-232`, pass-throughs `:249-265`, `probe` reached via the wrapped client capability probe (`src/socius_engine/inference/client.py:250`), while `warmup`/`resolve_model_id`/`close` are only exercised by `tests/unit/test_ab_external.py:1600-1608`; `_run` calls probe/resolve/close on the unwrapped client (`:462,464,469-470,601,603`); no source edit | PASS |
+| Refresh D70-shifted line refs for **TD-003** (`ab_external.py:1414` `_assemble`, constants `:104-105`), **TD-004** (`_restamp_trace`), **TD-007** (`ab_external.py:50` `from metrics import`), **TD-011** (`turn.py:632-655,1075-1102`), **TD-035** (`turn.py:570`, `:567-577`), **TD-040** (`writer.py:340-368`), **TD-047** (`writer.py:663`, tuple `:641-672`, `travel_ticks` `:667`, `path` `:668`, `arrival_tick` `:669`, `arrive_event_key` `:670`, `from_key` `:671`), **TD-052** (`writer.py:398-424`), **TD-061** (`writer.py:668-671`, `_arrive_params` `:557`), **TD-062** (`writer.py:634`, `:627-638`) | `docs/engineering/TECH_DEBT.md` | Existing TD rows, line-reference refresh only; every cited line re-checked in the worktree with `nl -ba`/`rg`: `writer.py:340-368` (`_change_relation_params`), `:398-424` (`_ambient_beat_params`), `:627-638` (`_params`, `"source"` default `:634`), `:641-672` (optional bindings tuple, `task_id` `:663`), `:557` (`_arrive_params`); `turn.py:567-577` (`obs:` key `:570`), `:632-655` (`_repeated_dialogue`), `:1075-1102` (call/record block); `ab_external.py:50,104-105,1414`. Statuses/decisions otherwise unchanged | PASS |
+| Append cleanup-D70 deterministic review record | `docs/engineering/TECH_DEBT.md` (tail) | Register narrative for this cleanup; no code claim | PASS |
+| Replace the stale cleanup-D49 handoff with the cleanup-D70 review, decisions table, READY evidence, remaining candidates and handoff | `docs/engineering/CLEANUP_ANSWERS.md` (whole file) | Cleanup evidence file for this gate; re-checked its reported commands/outputs below | PASS |
+
+TD-id set delta between `main` and the branch: only **TD-064** and **TD-065** added; no TD removed or
+renamed; the only status change is TD-009 `candidate` → `done`. Changed rows are exactly TD-003,
+TD-004, TD-007, TD-009, TD-011, TD-035, TD-040, TD-047, TD-052, TD-061, TD-062 (all mapped) plus the
+two new candidates. No cleanup deletion, refactor or behavioural change was applied; no approval
+question was needed (`node automation/workflow/approvals.mjs pending --gate cleanup-D70 --json` → `[]`).
+
+### 2.2 Behaviour/API/schema/dependency/generated-artefact check
+
+- Diff `main...HEAD` is limited to `docs/engineering/TECH_DEBT.md` and
+  `docs/engineering/CLEANUP_ANSWERS.md`; `git diff --name-only main...HEAD -- . ':!docs'` is empty.
+  No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`,
+  Cypher, schema, public API, dependency (`pyproject.toml`/`uv.lock`), generated artefact,
+  `docs/thesis/**`, DOCX or `README.md` changed. The Python/test/benchmark tree is byte-identical to
+  `main`.
+- Benchmark-neutral: `make audit` reports both bench rows as
+  `INFO ... stamped 4e9d3e9133ac12932b5c187eec3c4090687190af; only docs/artefacts changed since`; no
+  waiver or re-stamp is needed.
+- Scope stayed inside the cleanup gate: no parked D50–D52/D53–D60/D61–D70 work implemented;
+  `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md` and `README.md` were not edited by the cleaner
+  (`check-role-scope.sh cleaner` → `OK (cleaner, base=main)`).
+
+---
+
+## 3. Commands run in the recorded worktree
+
+| Command | Output |
+|---|---|
+| `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
+| `.venv/bin/ruff format --check .` | `221 files already formatted` (`rc=0`) |
+| `MYPY_CACHE_DIR=/tmp/d70-audit-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1055 passed in 3.82s` (`rc=0`) |
+| `make audit` (worktree) | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO ... only docs/artefacts changed since` |
+| `git diff --check main...HEAD` | clean (`rc=0`) |
+| `git status --porcelain` | empty (clean worktree) |
+| `automation/workflow/gate-root.sh --status` | `Gate: D70`, `Lifecycle: cleanup`, `Branch: chore/d70`, `Contains main: yes`, `Clean: yes` |
+| `git merge-base --is-ancestor main HEAD` | `rc=0` |
+| `node automation/workflow/approvals.mjs pending --gate cleanup-D70 --json` | `[]` (no pending approvals) |
+| `bash automation/workflow/check-role-scope.sh cleaner` | `check-role-scope: OK (cleaner, base=main)` (`rc=0`) |
+
+Environment notes: `make audit` from the `main` root fails in the audit sandbox on the `uv` cache
+(`failed to create directory .venv/.cache/uv: Operation not permitted`), so the worktree audit was
+the verified run; the WARN is the documented TD-010 checkout-mtime limitation (matching the recorded
+cleanup-D49/D48/D47 worktree audits). Integration/concurrency were not re-run because no Python,
+test, Cypher or benchmark file changed: the merged D70 feature audit (Round 99) ran the identical
+source tree green against real Neo4j (`152 passed` integration, `6 passed` concurrency) and CI
+remains the verifier. `vulture`/`deptry`/`pip-audit` are not installed in `.venv`; `ruff`, `mypy`,
+`rg` and source reading were used instead.
+
+---
+
+## 4. Non-blocking observations (no gate action required)
+
+- TD-064 cites `tests/unit/test_prompt_manifest.py:110-116` for the `max_context_tokens == 1200` pin;
+  the assertion is actually at `:106` (lines `:110-116` are the `mode`/fixture assertions and the
+  next test def). The substance of TD-064 (the duplicated `1200` default) is verified and unaffected;
+  can be corrected at the next register refresh.
+- TD-065's location range `ab_external.py:249-269` spans the four pass-through methods (`:249-265`)
+  plus the start of `snapshot` (`:267-269`). Cosmetic range precision only; the four methods and
+  their use are verified.
+- The `1 warn` in the worktree `make audit` output is the documented TD-010 DOCX checkout-mtime
+  artefact (fresh-checkout mtime order), not a repo finding.
+
+---
+
+## Verdict
+
+PASS
+
+## Evidence
+
+| Task | Verdict | Evidence |
+|---|---|---|
+| Worktree/branch resolution and cleanliness | PASS | `gate-root.sh --status`: `Gate: D70`, `Lifecycle: cleanup`, branch `chore/d70`, recorded worktree, `Clean: yes`, `Contains main: yes`; `git status --porcelain` empty |
+| Worktree contains current `main` | PASS | `git merge-base --is-ancestor main HEAD` `rc=0`; main `e4ba654`, branch base `e4ba654`, HEAD `2e7966e` |
+| Docs-only diff / no behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change | PASS | `git diff --name-status main...HEAD` = only `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`; non-docs diff empty; bench rows `only docs/artefacts changed since` |
+| Every changed file/symbol maps to an approved TD entry | PASS | §2.1: TD-009 `done` verified against `ab_external.py:508,596-597` and `test_ab_external.py:966`; TD-064 verified `tools/prompt_manifest.py:60,449,591` vs `context_builder.py:23,93-98`; TD-065 verified `ab_external.py:206,231-232,249-265` + `test_ab_external.py:1600-1608`; refreshed rows TD-003/004/007/011/035/040/047/052/061/062 re-checked line-for-line; TD-id set delta only TD-064/TD-065 |
+| No cleanup deletion/refactor or behaviour smuggled in | PASS | `git diff --name-only main...HEAD -- . ':!docs'` empty; cleaner recorded candidates instead of editing source; TD statuses unchanged except TD-009 `done` (resolved by merged D70) |
+| Lint / format / types | PASS | `ruff check .` clean; `ruff format --check .` `221 files already formatted`; strict `mypy` `50 source files` clean |
+| Unit/contract/e2e | PASS | `1055 passed in 3.82s` |
+| Audit gate | PASS | worktree `make audit` `0 fail, 1 warn, 8 info`; WARN = documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO ... only docs/artefacts changed since` |
+| Benchmark neutrality / waiver | PASS | `Benchmark: neutral — cleanup-D70 (no re-stamp)`; `Waiver: none`; both bench rows INFO |
+| Scope stayed inside cleanup gate / no parked work | PASS | Diff only two docs files; `check-role-scope.sh cleaner` `OK`; no D50+ work, `TASKS.md`/`BACKLOG.md`/`README.md`/`AUDIT_ANSWERS.md` untouched |
+| Cleaner evidence file accuracy | PASS | `CLEANUP_ANSWERS.md` status fields match the tree (`6fb353c` content commit, `2e7966e` SHA record, base `e4ba654`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`); reproduced its command outputs (`1055 passed`, `221 files`, `50 source files`, `0 fail, 1 warn, 8 info`) |
+
+## Blockers
+
+None.
+
+## Required remediation for this gate
+
+None. cleanup-D70 is ready for merge (`Ready for merge: yes`); merging/pushing remains the
+architect's action under the recorded owner delegation. The §4 notes are documentation-only and can
+be folded into a later register refresh.
+
+---
+
 Gate: D70
 Commit: fefbb823230d32d534a7fe3dbc80822fd1275f5b
 Verdict: PASS
