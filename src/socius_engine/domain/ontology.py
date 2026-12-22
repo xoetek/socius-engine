@@ -8,6 +8,7 @@ for storage.
 
 from __future__ import annotations
 
+import hashlib
 import heapq
 import re
 from collections.abc import Iterable, Sequence
@@ -38,6 +39,7 @@ __all__ = [
     "WorldSpec",
     "find_route",
     "normalize_key",
+    "player_key_for",
     "route_edges_from_graph_edges",
     "slug",
     "strip_diacritics",
@@ -88,6 +90,25 @@ def slug(name: str) -> str:
 def normalize_key(key: str) -> str:
     """Normalize for lookup only (strip diacritics, lowercase)."""
     return strip_diacritics(key).lower()
+
+
+_SIMPLE_PLAYER_ID_RE = re.compile(r"^[a-z][a-z0-9_.:-]{0,62}$")
+
+
+def player_key_for(client_id: str) -> str:
+    """Deterministic valid graph key for a human player derived from ``client_id``."""
+    if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 128:
+        raise ValueError("client_id must be a non-blank string of at most 128 characters")
+    if _SIMPLE_PLAYER_ID_RE.fullmatch(client_id):
+        candidate = f"player:{client_id}"
+    else:
+        slug = client_id.lower()
+        slug = re.sub(r"[^a-z0-9_.:-]+", "-", slug).strip("-._:")[:48]
+        if not slug or not ("a" <= slug[0] <= "z"):
+            slug = f"p{slug}"
+        digest = hashlib.sha256(client_id.encode("utf-8")).hexdigest()[:8]
+        candidate = f"player:{slug}:{digest}"
+    return validate_key(candidate)
 
 
 def validate_key(key: str) -> str:
@@ -268,7 +289,7 @@ class FactSeed(BaseModel):
     known_by: list[str] = Field(default_factory=list)
     statement: str = Field(min_length=1, max_length=240)
     confidence: float = Field(1.0, ge=0, le=1)
-    visibility: Literal["PUBLIC", "OWNER", "GROUP", "LOCATION", "SECRET"] = "PUBLIC"
+    visibility: Literal["PUBLIC", "OWNER", "GROUP", "LOCATION", "SECRET", "PRIVATE"] = "PUBLIC"
     owner: str | None = None
 
     @field_validator("key")

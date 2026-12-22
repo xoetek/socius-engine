@@ -38,6 +38,11 @@ What is pinned by :data:`__all__`
   :data:`DEFAULT_MAX_PENDING_EXTERNAL_EVENTS`; one-writer driver locks (:class:`DriverLock`,
   :class:`DriverLockError`); client->agent control bindings (:class:`ClientBinding`,
   :class:`ClientBindingRegistry`, :class:`ClientBindingError`); :func:`session_trace_path`.
+- **Participant mode (D59)**: :class:`Player` (a bound client identity, never an Agent),
+  ``SociusEngine.submit_player_message`` (human dialogue Event with a player actor) and
+  ``SociusEngine.submit_player_action`` (possession through the normal validator/gatekeeper),
+  typed :class:`PlayerReceipt` outcomes, opt-in private speech (``private=True``) and the
+  read-only spectator via :class:`TraceView`.
 
 Quickstart
 ----------
@@ -73,6 +78,8 @@ from ..domain import (
     ExternalEventRecord,
     IngressReason,
     IngressStatus,
+    PlayerReceipt,
+    PlayerTurn,
     TickReport,
 )
 from ..simulation import (
@@ -100,7 +107,7 @@ from .adapter_loading import (
     unregister_adapter,
     validate_adapter,
 )
-from .binding import ClientBindingError, ClientBindingRegistry
+from .binding import ClientBindingError, ClientBindingRegistry, Player
 from .driver_lock import DriverLock, DriverLockError, driver_lock_path
 from .engine import (
     DEFAULT_MAX_PENDING_EXTERNAL_EVENTS,
@@ -145,6 +152,9 @@ __all__ = [
     "ClientBinding",
     "ClientBindingError",
     "ClientBindingRegistry",
+    "Player",
+    "PlayerReceipt",
+    "PlayerTurn",
     "session_trace_path",
     "AdapterInfo",
     "AdapterLoadError",

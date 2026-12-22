@@ -554,6 +554,7 @@ class SemanticValidator:
         ctx: GraphContext,
         *,
         agent_id: str,
+        actor_id: str | None = None,
         attempt: int = 1,
         expected_graph_version: int | None = None,
         routes: Sequence[RouteEdge] | None = None,
@@ -595,13 +596,16 @@ class SemanticValidator:
                 agent_id=agent_id,
             )
 
+        # D59-D2: a human dialogue actor is a Player identity, not an Agent; self-target is
+        # checked against the supplied actor when one is given (defaults to the agent itself).
+        actor_key = actor_id if actor_id is not None else agent_id
         for field in self._self_target_fields(decision):
             handle = getattr(decision.action, field, None)
-            if handle is not None and handle in {f"a:{agent_id}", agent_id}:
+            if handle is not None and handle in {f"a:{actor_key}", actor_key}:
                 return self._fail(
                     ErrorCode.E_SELF_TARGET,
                     f"/action/{field}",
-                    f"a:{agent_id}",
+                    f"a:{actor_key}",
                     "an agent cannot target itself",
                     attempt=attempt,
                     agent_id=agent_id,

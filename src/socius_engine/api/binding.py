@@ -10,6 +10,7 @@ gatekeeper.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from .session import ClientBinding, SessionError
 
@@ -20,6 +21,7 @@ __all__ = [
     "E_UNKNOWN_AGENT",
     "ClientBindingError",
     "ClientBindingRegistry",
+    "Player",
     "validate_client_bindings",
 ]
 
@@ -30,6 +32,23 @@ E_INVALID_BINDING = "invalid_binding"
 
 _MAX_CLIENT_ID = 128
 _MAX_AGENT_ID = 80
+
+
+@dataclass(frozen=True)
+class Player:
+    """D59-D1: a human participant identity derived from one D58 client->agent binding.
+
+    ``player_id`` is the bound ``client_id``; the player is bound to exactly one agent and is
+    never an ``:Entity:Agent``. Possession uses the bound agent; human dialogue uses the player
+    identity as the Event actor. A client with no binding is a spectator, not a Player.
+    """
+
+    player_id: str
+    agent_id: str
+
+    @property
+    def client_id(self) -> str:
+        return self.player_id
 
 
 class ClientBindingError(SessionError):
@@ -139,6 +158,21 @@ class ClientBindingRegistry:
     def client_for_agent(self, agent_id: str) -> str | None:
         """The client controlling ``agent_id``, or ``None`` when unbound."""
         return self._by_agent.get(agent_id)
+
+    def player_for_client(self, client_id: str) -> Player | None:
+        """D59-D1: the Player record for a bound client, or ``None`` (spectator/unbound)."""
+        agent_id = self._by_client.get(client_id)
+        if agent_id is None:
+            return None
+        return Player(player_id=client_id, agent_id=agent_id)
+
+    @property
+    def players(self) -> tuple[Player, ...]:
+        """Deterministic (player-sorted) view of all bound human players."""
+        return tuple(
+            Player(player_id=client_id, agent_id=self._by_client[client_id])
+            for client_id in sorted(self._by_client)
+        )
 
     @property
     def bindings(self) -> tuple[ClientBinding, ...]:

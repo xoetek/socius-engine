@@ -46,6 +46,7 @@ class Visibility(_StrEnum):
     GROUP = "GROUP"
     LOCATION = "LOCATION"
     SECRET = "SECRET"
+    PRIVATE = "PRIVATE"
 
 
 class Truth(_StrEnum):
@@ -68,6 +69,8 @@ class AgentStatus(_StrEnum):
 
 class AgentKind(_StrEnum):
     NPC = "npc"
+    # D59-D1: inert/reserved fixture value; D59 human players are not Agents and no live code
+    # gates on this kind.
     PLAYER = "player"
     NARRATOR = "narrator"
 

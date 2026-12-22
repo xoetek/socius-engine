@@ -59,15 +59,21 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, cast
+from uuid import UUID
+
+from pydantic import TypeAdapter, ValidationError
 
 from ..config import Settings, get_settings
 from ..domain import (
+    AgentAction,
     AgentDecision,
     AgentTurnReport,
     DispatchCommand,
     ExternalEventReceipt,
     ExternalEventRecord,
     IngressReason,
+    PlayerReceipt,
+    PlayerTurn,
     SpeakTo,
     TickReport,
     WorldFixture,
@@ -108,11 +114,13 @@ from ..simulation import (
     Tick,
     WorldCommand,
     WorldSnapshot,
+    deterministic_uuid,
 )
 from ..telemetry import TraceWriter
 from .adapter_loading import AdapterInfo, _load_adapter_with_info
 from .binding import (
     ClientBindingRegistry,
+    Player,
     validate_client_bindings,
 )
 from .driver_lock import DriverLock
@@ -335,6 +343,13 @@ class SociusEngine:
         self._pending_external: list[dict[str, Any]] = []
         self._pending_outcomes: list[ExternalEventReceipt] = []
         self._pending_outcomes_suppressed = 0
+        # D59: queued human participant inputs (target_tick, PlayerTurn); never applied mid-tick.
+        self._pending_player: list[tuple[int, PlayerTurn]] = []
+        # D59-R2: synchronous admission reservations held across the validator await
+        # (target_tick, kind, agent_id, decision_id); released in a finally after validation.
+        self._player_reservations: list[tuple[int, str, str, UUID]] = []
+        self._tick_in_flight = False
+        self._in_flight_tick: int | None = None
         self._max_pending_external_events = max_pending_external_events
         self._max_outcome_journal = max(
             DEFAULT_MAX_INGRESS_OUTCOME_JOURNAL, max_pending_external_events * 4
@@ -400,6 +415,408 @@ class SociusEngine:
     def client_for_agent(self, agent_id: str) -> str | None:
         """The client controlling ``agent_id``, or ``None`` (unbound)."""
         return self._bindings.client_for_agent(agent_id)
+
+    def player_for_client(self, client_id: str) -> Player | None:
+        """D59-D1: the bound human Player record for ``client_id``, or ``None`` (spectator)."""
+        return self._bindings.player_for_client(client_id)
+
+    @property
+    def players(self) -> tuple[Player, ...]:
+        """D59-D1: active bound human players (sorted by player/client id)."""
+        return self._bindings.players
+
+    def _player_queue_status(self) -> tuple[int, str]:
+        """Target tick + queue status for a submission arriving now (D59-D6)."""
+        if self._tick_in_flight and self._in_flight_tick is not None:
+            return self._in_flight_tick + 1, "queued"
+        return self.next_tick, "accepted"
+
+    def _player_binding(
+        self,
+        kind: str,
+        client_id: object,
+        *,
+        expected_agent_id: str | None = None,
+    ) -> tuple[str, str, PlayerReceipt | None]:
+        """Validate a player submission's client binding (unbound/wrong agent typed reject)."""
+        raw_id = client_id if isinstance(client_id, str) else str(client_id)
+        if (
+            not isinstance(client_id, str)
+            or not client_id
+            or client_id != client_id.strip()
+            or len(client_id) > 128
+        ):
+            return (
+                raw_id,
+                "",
+                PlayerReceipt(
+                    kind=kind,
+                    player_id=raw_id[:128] or "?",
+                    agent_id="",
+                    status="rejected",
+                    reason="invalid_client_id",
+                ),
+            )
+        bound = self._bindings.binding_for_client(client_id)
+        if bound is None:
+            return (
+                client_id,
+                "",
+                PlayerReceipt(
+                    kind=kind,
+                    player_id=client_id,
+                    agent_id="",
+                    status="rejected",
+                    reason="unbound_client",
+                ),
+            )
+        if expected_agent_id is not None and expected_agent_id != bound:
+            return (
+                client_id,
+                bound,
+                PlayerReceipt(
+                    kind=kind,
+                    player_id=client_id,
+                    agent_id=bound,
+                    status="rejected",
+                    reason="binding_mismatch",
+                ),
+            )
+        return client_id, bound, None
+
+    async def submit_player_message(
+        self,
+        client_id: str,
+        target_agent_id: str,
+        message: object,
+        *,
+        private: bool = False,
+    ) -> PlayerReceipt:
+        """D59-D2: queue a human dialogue event for the next tick (player actor, never an Agent).
+
+        The message is validated now against the bound agent's snapshot through the same
+        Grammar + Semantic validators (typed rejection with the validator code); accepted input
+        is queued and committed at the next tick boundary (never applied mid-tick). ``private``
+        selects ``visibility='PRIVATE'`` with ``owner_id`` = listener and no witness edges.
+        """
+        player_id, agent_id, rejection = self._player_binding("dialogue", client_id)
+        if rejection is not None:
+            return rejection
+        target_tick, queue_status = self._player_queue_status()
+        target_text = target_agent_id if isinstance(target_agent_id, str) else str(target_agent_id)
+        message_text = message if isinstance(message, str) else str(message)
+        plain_target = target_text.strip()
+        decision_id = deterministic_uuid(
+            self.session_id,
+            "player-talk",
+            str(target_tick),
+            player_id,
+            plain_target,
+            "private" if private else "public",
+            message_text,
+            "decision",
+        )
+        context_id = deterministic_uuid(
+            self.session_id,
+            "player-talk",
+            str(target_tick),
+            player_id,
+            plain_target,
+            "private" if private else "public",
+            message_text,
+            "context",
+        )
+        decision_uuid = UUID(decision_id)
+        context_uuid = UUID(context_id)
+        if any(
+            tick == target_tick and turn.kind == "dialogue" and turn.decision_id == decision_uuid
+            for tick, turn in self._pending_player
+        ) or any(
+            res_tick == target_tick and res_kind == "dialogue" and res_decision == decision_uuid
+            for res_tick, res_kind, _res_agent, res_decision in self._player_reservations
+        ):
+            return PlayerReceipt(
+                kind="dialogue",
+                player_id=player_id,
+                agent_id=agent_id,
+                status="rejected",
+                reason="duplicate_pending",
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        if (
+            len(self._pending_player) + len(self._player_reservations)
+            >= self._max_pending_external_events
+        ):
+            return PlayerReceipt(
+                kind="dialogue",
+                player_id=player_id,
+                agent_id=agent_id,
+                status="deferred",
+                reason="queue_full",
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        runner = getattr(self._tick_engine, "turn_runner", None)
+        validator = getattr(runner, "validate_player_dialogue", None)
+        if not callable(validator):
+            return PlayerReceipt(
+                kind="dialogue",
+                player_id=player_id,
+                agent_id=agent_id,
+                status="rejected",
+                reason="validator_unavailable",
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        reservation = (target_tick, "dialogue", agent_id, decision_uuid)
+        self._player_reservations.append(reservation)
+        try:
+            validation = await validator(
+                agent_id=agent_id,
+                tick_id=target_tick,
+                player_id=player_id,
+                target_agent_id=target_text,
+                message=message,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+                private=private,
+            )
+            if validation.decision is None or validation.ctx is None:
+                return PlayerReceipt(
+                    kind="dialogue",
+                    player_id=player_id,
+                    agent_id=agent_id,
+                    status="rejected",
+                    reason=validation.code or "E_SCHEMA_TYPE",
+                    detail=(validation.detail or "")[:400] or None,
+                    target_tick=target_tick,
+                    decision_id=decision_uuid,
+                    context_id=context_uuid,
+                )
+            turn = PlayerTurn(
+                kind="dialogue",
+                player_id=player_id,
+                agent_id=agent_id,
+                action=validation.decision.action,
+                private=private,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+            self._pending_player.append((target_tick, turn))
+            return PlayerReceipt(
+                kind="dialogue",
+                player_id=player_id,
+                agent_id=agent_id,
+                status=queue_status,
+                queued=True,
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        finally:
+            self._player_reservations.remove(reservation)
+
+    async def submit_player_action(
+        self,
+        client_id: str,
+        action: AgentAction | Mapping[str, Any],
+        *,
+        agent_id: str | None = None,
+        private: bool = False,
+    ) -> PlayerReceipt:
+        """D59-D3: queue an ordinary validated agent action for the bound agent (possession).
+
+        The action is validated now through the full SemanticValidator chain (same validator,
+        references, conditions and affordances as the bound agent) and committed at the next tick
+        boundary in place of the agent's own S1 turn under the ``player`` namespace/lease owner.
+        ``private=True`` is accepted only for ``SPEAK_TO`` (D59-D4 private scope).
+        """
+        player_id, bound_agent, rejection = self._player_binding(
+            "action", client_id, expected_agent_id=agent_id
+        )
+        if rejection is not None:
+            return rejection
+        target_tick, queue_status = self._player_queue_status()
+        if not isinstance(action, (dict,)) and not hasattr(action, "model_dump"):
+            return PlayerReceipt(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                status="rejected",
+                reason="E_SCHEMA_TYPE",
+                detail="action must be an AgentAction or mapping",
+                target_tick=target_tick,
+            )
+        action_adapter: Any = TypeAdapter(cast(Any, AgentAction))
+        if isinstance(action, Mapping):
+            try:
+                parsed_action: Any = action_adapter.validate_python(dict(action))
+            except ValidationError as exc:
+                errors = exc.errors()
+                first: Any = errors[0] if errors else {}
+                reason = (
+                    "E_SCHEMA_MISSING_FIELD" if first.get("type") == "missing" else "E_SCHEMA_TYPE"
+                )
+                return PlayerReceipt(
+                    kind="action",
+                    player_id=player_id,
+                    agent_id=bound_agent,
+                    status="rejected",
+                    reason=reason,
+                    detail=str(first.get("msg", "invalid action"))[:400],
+                    target_tick=target_tick,
+                )
+        else:
+            try:
+                parsed_action = action_adapter.validate_python(action)
+            except ValidationError as exc:
+                errors = exc.errors()
+                first = errors[0] if errors else {}
+                return PlayerReceipt(
+                    kind="action",
+                    player_id=player_id,
+                    agent_id=bound_agent,
+                    status="rejected",
+                    reason=(
+                        "E_SCHEMA_MISSING_FIELD"
+                        if first.get("type") == "missing"
+                        else "E_SCHEMA_TYPE"
+                    ),
+                    detail=str(first.get("msg", "invalid action"))[:400],
+                    target_tick=target_tick,
+                )
+        if private and not isinstance(parsed_action, SpeakTo):
+            return PlayerReceipt(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                status="rejected",
+                reason="E_SCHEMA_TYPE",
+                detail="private scope requires SPEAK_TO",
+                target_tick=target_tick,
+            )
+        action_text = json.dumps(
+            parsed_action.model_dump(mode="json"),
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        decision_id = deterministic_uuid(
+            self.session_id,
+            "player",
+            str(target_tick),
+            bound_agent,
+            player_id,
+            "private" if private else "public",
+            action_text,
+            "decision",
+        )
+        context_id = deterministic_uuid(
+            self.session_id,
+            "player",
+            str(target_tick),
+            bound_agent,
+            player_id,
+            "private" if private else "public",
+            action_text,
+            "context",
+        )
+        decision_uuid = UUID(decision_id)
+        context_uuid = UUID(context_id)
+        if any(
+            tick == target_tick and turn.kind == "action" and turn.agent_id == bound_agent
+            for tick, turn in self._pending_player
+        ) or any(
+            res_tick == target_tick and res_kind == "action" and res_agent == bound_agent
+            for res_tick, res_kind, res_agent, _res_decision in self._player_reservations
+        ):
+            return PlayerReceipt(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                status="rejected",
+                reason="pending_conflict",
+                detail="one player action per agent per tick",
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        if (
+            len(self._pending_player) + len(self._player_reservations)
+            >= self._max_pending_external_events
+        ):
+            return PlayerReceipt(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                status="deferred",
+                reason="queue_full",
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        runner = getattr(self._tick_engine, "turn_runner", None)
+        validator = getattr(runner, "validate_player_action", None)
+        if not callable(validator):
+            return PlayerReceipt(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                status="rejected",
+                reason="validator_unavailable",
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        reservation = (target_tick, "action", bound_agent, decision_uuid)
+        self._player_reservations.append(reservation)
+        try:
+            validation = await validator(
+                agent_id=bound_agent,
+                tick_id=target_tick,
+                action=parsed_action,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+                private=private,
+            )
+            if validation.decision is None or validation.ctx is None:
+                return PlayerReceipt(
+                    kind="action",
+                    player_id=player_id,
+                    agent_id=bound_agent,
+                    status="rejected",
+                    reason=validation.code or "E_SCHEMA_TYPE",
+                    detail=(validation.detail or "")[:400] or None,
+                    target_tick=target_tick,
+                    decision_id=decision_uuid,
+                    context_id=context_uuid,
+                )
+            turn = PlayerTurn(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                action=parsed_action,
+                private=private,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+            self._pending_player.append((target_tick, turn))
+            return PlayerReceipt(
+                kind="action",
+                player_id=player_id,
+                agent_id=bound_agent,
+                status=queue_status,
+                queued=True,
+                target_tick=target_tick,
+                decision_id=decision_uuid,
+                context_id=context_uuid,
+            )
+        finally:
+            self._player_reservations.remove(reservation)
 
     @property
     def reports(self) -> tuple[TickReport, ...]:
@@ -614,9 +1031,12 @@ class SociusEngine:
         effective_tick = self.next_tick if tick_id is None else tick_id
         if recorded_external is not None and self._pending_external:
             raise SessionError("cannot replay recorded_external while host events are pending")
+        if recorded_external is not None and self._pending_player:
+            raise SessionError("cannot replay recorded_external while player inputs are pending")
         host_external: list[dict[str, Any]] | None = None
         host_outcomes: list[ExternalEventReceipt] | None = None
         host_outcomes_suppressed = 0
+        drained_players: list[tuple[int, PlayerTurn]] = []
         if not replay and recorded_external is None:
             if self._pending_external:
                 host_external = list(self._pending_external)
@@ -626,6 +1046,19 @@ class SociusEngine:
                 host_outcomes_suppressed = self._pending_outcomes_suppressed
                 self._pending_outcomes.clear()
                 self._pending_outcomes_suppressed = 0
+            due_players = [
+                (target, turn) for target, turn in self._pending_player if target <= effective_tick
+            ]
+            if due_players:
+                due_ids = {id(turn) for _target, turn in due_players}
+                self._pending_player = [
+                    (target, turn)
+                    for target, turn in self._pending_player
+                    if id(turn) not in due_ids
+                ]
+                drained_players = due_players
+        self._tick_in_flight = True
+        self._in_flight_tick = effective_tick
         try:
             report = await self._tick_engine.run_tick(
                 effective_tick,
@@ -636,6 +1069,7 @@ class SociusEngine:
                 host_external=host_external,
                 host_ingress_outcomes=host_outcomes,
                 host_ingress_outcomes_suppressed=host_outcomes_suppressed,
+                player_inputs=tuple(turn for _target, turn in drained_players),
                 replay=replay,
             )
         except BaseException:
@@ -644,7 +1078,14 @@ class SociusEngine:
             if host_outcomes is not None:
                 self._pending_outcomes = [*host_outcomes, *self._pending_outcomes]
             self._pending_outcomes_suppressed += host_outcomes_suppressed
+            if drained_players:
+                self._pending_player = [*drained_players, *self._pending_player]
+            self._tick_in_flight = False
+            self._in_flight_tick = None
             raise
+        finally:
+            self._tick_in_flight = False
+            self._in_flight_tick = None
         self._remember_event_records(report.external_events)
         self._reports.append(report)
         self._commands.extend(report.commands)
@@ -704,6 +1145,9 @@ class SociusEngine:
             tick: dict(entries) for tick, entries in self._tick_engine.tick_degraded_reports.items()
         }
         external = {report.tick_id: tuple(report.external_events) for report in reports}
+        player_turns = {
+            tick: tuple(entries) for tick, entries in self._tick_engine.tick_player_turns.items()
+        }
         path = write_session_bundle(
             Path(directory),
             manifest=manifest,
@@ -711,6 +1155,7 @@ class SociusEngine:
             decisions=decisions,
             degraded_reports=degraded,
             external=external,
+            player_turns=player_turns,
         )
         self._last_session_dir = Path(directory)
         return path
@@ -845,6 +1290,8 @@ class SociusEngine:
         self._pending_external = []
         self._pending_outcomes = []
         self._pending_outcomes_suppressed = 0
+        self._pending_player = []
+        self._player_reservations = []
         # D58-D5/D6: restore the saved binding registry and rebuild the idempotency ledger from
         # the whole saved bundle; accepted keys from the pre-rewind ledger (including pending
         # submissions) stay duplicates after a rewind.
@@ -878,6 +1325,7 @@ class SociusEngine:
                 recorded_decisions=decisions_for_tick,
                 recorded_external=bundle.external.get(replay_tick, ()),
                 recorded_turn_reports=bundle.degraded_reports.get(replay_tick, {}),
+                player_inputs=bundle.player_turns.get(replay_tick, ()),
                 replay=True,
             )
             self._reports.append(report)
