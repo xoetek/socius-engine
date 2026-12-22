@@ -57,3 +57,13 @@ The `.pages` bundle is archival and intentionally **not committed** (see `.gitig
 - 28 tables with consistent column counts (no ragged rows), 62 heading bookmarks with matching TOC references.
 - 5 embedded images with MD5-identical bytes to the originals; drawing extents fit the 15.2 × 19.5 cm text area.
 - Word count: ≈12 400 (body + tables + TOC); original chapters 1–2 preserved (≈4 150 words before additions).
+
+## Source digest (D61-T3)
+
+DOCX_SOURCE_SHA256: 5ff7f0f485e829801b2631e36ab95bd1093be3c0f757f5d1551cc3e432016fe2
+
+The audit freshness check hashes the existing `tools/pages_to_docx.py` plus every
+`docs/thesis/ch*.md` in sorted repo-relative POSIX path order (`relpath + NUL + bytes + NUL`, SHA-256)
+and compares that digest with the recorded value above. A missing or stale digest is a WARN (never a
+FAIL); file mtimes are ignored so checkout timestamp order cannot produce a false warning. Rebuild
+the DOCX and update this digest together whenever the sources or conversion script change.

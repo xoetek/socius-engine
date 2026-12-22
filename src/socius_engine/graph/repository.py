@@ -237,19 +237,6 @@ class GraphRepository:
             )
             return [str(record["agent"]) async for record in result]
 
-    async def neighbours_s2(
-        self, agent_key: str, tick: int, *, fanout: int = 5, sample: int = 3
-    ) -> list[dict[str, Any]]:
-        async with self._session() as session:
-            result = await session.run(
-                read_query("neighbours_s2"),
-                agent_key=agent_key,
-                tick=tick,
-                fanout=fanout,
-                sample=sample,
-            )
-            return [dict(record) async for record in result]
-
     async def activation_signals(self, tick: int) -> list[dict[str, Any]]:
         """Per-agent activation inputs for one tick (M6-T1), one bounded read per agent."""
         query = read_query("agent_keys")

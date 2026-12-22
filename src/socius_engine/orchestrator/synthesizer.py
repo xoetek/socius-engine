@@ -414,8 +414,7 @@ class MemorySynthesizer:
                 allowed_visibility=("PUBLIC",),
                 group_keys=(),
             )
-            if fresh is not None:
-                ctx = fresh
+            ctx = fresh
         except Exception:
             ctx = staged.ctx
 
@@ -511,8 +510,6 @@ def _commit_outcome(result: Any) -> tuple[WriteOutcome | None, bool]:
     if candidate is None:
         candidate = result
     outcome: WriteOutcome | None = candidate if isinstance(candidate, WriteOutcome) else None
-    if outcome is None and isinstance(result, WriteOutcome):
-        outcome = result
     replayed = bool(getattr(candidate, "replayed", False))
     return outcome, replayed
 
@@ -683,4 +680,3 @@ def validated_actions_for(
                 },
             ),
         )
-    raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)

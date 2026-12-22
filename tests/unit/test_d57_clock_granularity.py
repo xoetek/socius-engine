@@ -273,7 +273,6 @@ class _FakeRoles:
     def __init__(self) -> None:
         self.reader = SimpleNamespace(driver=object())
         self.writer = SimpleNamespace(driver=object())
-        self.closed = False
 
     async def __aenter__(self) -> _FakeRoles:
         return self
@@ -282,7 +281,7 @@ class _FakeRoles:
         return None
 
     async def close(self) -> None:
-        self.closed = True
+        return None
 
 
 # --------------------------------------------------------------------------- A1 config + validation

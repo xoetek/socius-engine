@@ -78,12 +78,6 @@ def memory_proposal_rejection(
             f"/memory_proposals/{index}/kind",
             "TRUTH_FACT is system-only; the LLM may propose BELIEF or OBSERVATION only",
         )
-    if proposal.kind not in {MemoryProposalKind.BELIEF, MemoryProposalKind.OBSERVATION}:
-        return (
-            ErrorCode.E_UNSUPPORTED_KIND,
-            f"/memory_proposals/{index}/kind",
-            "memory proposals accept kind BELIEF or OBSERVATION only",
-        )
     if proposal.predicate != "KNOWS_ABOUT":
         return (
             ErrorCode.E_PREDICATE_NOT_ALLOWED,

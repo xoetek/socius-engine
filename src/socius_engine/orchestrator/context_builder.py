@@ -254,15 +254,6 @@ class ContextBuilder:
         return built.with_hash()
 
     @staticmethod
-    def _authorised(ctx: GraphContext, agent_key: str) -> list[GraphNode]:
-        """Defence in depth: never render a node the agent may not see (INV-13).
-
-        Fail closed when the root agent is absent from the slice: the authorised set is empty.
-        """
-        admitted = ContextBuilder._admission_map(ctx, agent_key)
-        return [n for n in ctx.nodes if n.key in admitted]
-
-    @staticmethod
     def _admission_map(ctx: GraphContext, agent_key: str) -> dict[str, _Admission]:
         """Authorised nodes plus why each was admitted (for section split + provenance)."""
         if not any(n.key == agent_key for n in ctx.nodes):

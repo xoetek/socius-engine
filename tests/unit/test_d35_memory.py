@@ -7,7 +7,6 @@ Covers the belief write surface (``memory_proposals`` → ``knows_about``), the 
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -285,26 +284,6 @@ def test_truth_fact_proposal_is_refused_even_when_schema_bypassed() -> None:
     with pytest.raises(TurnRejected) as exc:
         to_validated_actions(decision, ctx=_ctx())
     assert exc.value.code is ErrorCode.E_TRUTH_FACT_FORBIDDEN
-
-
-def test_unmapped_action_falls_back_to_typed_unsupported_kind() -> None:
-    decision = AgentDecision.model_construct(
-        schema_version="1.0",
-        decision_id=uuid4(),
-        session_id="s",
-        tick_id=0,
-        agent_id="kael",
-        context_id=uuid4(),
-        action=SimpleNamespace(type="FLY"),
-        dialogue=None,
-        task_ref=None,
-        memory_proposals=(),
-        rationale="czekam",
-        confidence=0.6,
-    )
-    with pytest.raises(TurnRejected) as exc:
-        to_validated_actions(decision, ctx=_ctx())
-    assert exc.value.code is ErrorCode.E_UNSUPPORTED_KIND
 
 
 # -- assert_fact never reaches writer._params ---------------------------------

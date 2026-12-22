@@ -858,4 +858,50 @@ cp "$tmp/.runtime/TASKS.t3.bak" "$tmp/docs/engineering/TASKS.md"
 rm -f "$tmp/.runtime/TASKS.t3.bak" "$tmp/.runtime/approvals/cleanup-D33.jsonl"
 pass "D33-T3 cleanup merge-gate: cleanup-D33 report/approval OK while TASKS Gate: D33, stale report fails"
 
+# --- D61-T1: cleanup allowance guard -------------------------------------
+cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.d61.bak"
+mkdir -p "$tmp/src"
+awk 'BEGIN { for (i = 1; i <= 50; i++) printf "value_%d = %d\n", i, i }' > "$tmp/src/cleanup.py"
+printf 'line_one = 1\nline_two = 2\nline_three = 3\n' > "$tmp/src/other.py"
+git -C "$tmp" add src/cleanup.py src/other.py
+git -C "$tmp" commit -q -m "D61 cleanup base files"
+cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
+# TASKS
+
+Gate: D61-cleanup
+Worktree: .worktrees/d61
+Branch: feature/d61
+Lifecycle: implementing
+CleanupAllowance: src/cleanup.py -- deletions/dedupe/rename only, <=40 changed lines, revert test per deletion
+EOF
+d61_wt="$tmp/.worktrees/d61"
+git -C "$tmp" worktree add -q -b feature/d61 "$d61_wt" main
+# (1) declared clean deletion: delete 2 lines from the declared cleanup file -> PASS.
+awk 'NR <= 48' "$d61_wt/src/cleanup.py" > "$tmp/.runtime/d61.tmp" && mv "$tmp/.runtime/d61.tmp" "$d61_wt/src/cleanup.py"
+(cd "$d61_wt" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1 || \
+  fail "D61 cleanup guard rejected a declared clean deletion"
+git -C "$d61_wt" checkout -- src/cleanup.py
+# (2) undeclared deletion-only change -> FAIL.
+awk 'NR <= 1' "$d61_wt/src/other.py" > "$tmp/.runtime/d61.tmp" && mv "$tmp/.runtime/d61.tmp" "$d61_wt/src/other.py"
+if (cd "$d61_wt" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1; then
+  fail "D61 cleanup guard accepted an undeclared deletion-only change"
+fi
+git -C "$d61_wt" checkout -- src/other.py
+# (3) adding an executable line to the declared cleanup file -> FAIL.
+printf 'added = 1\n' >> "$d61_wt/src/cleanup.py"
+if (cd "$d61_wt" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1; then
+  fail "D61 cleanup guard accepted an executable added line in a cleanup file"
+fi
+git -C "$d61_wt" checkout -- src/cleanup.py
+# (4) deleting 45 lines from the declared cleanup file (>40 changed lines) -> FAIL.
+awk 'NR <= 5' "$d61_wt/src/cleanup.py" > "$tmp/.runtime/d61.tmp" && mv "$tmp/.runtime/d61.tmp" "$d61_wt/src/cleanup.py"
+if (cd "$d61_wt" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1; then
+  fail "D61 cleanup guard accepted more than 40 changed lines"
+fi
+git -C "$d61_wt" checkout -- src/cleanup.py
+cp "$tmp/.runtime/TASKS.d61.bak" "$tmp/docs/engineering/TASKS.md"
+rm -f "$tmp/.runtime/TASKS.d61.bak" "$tmp/.runtime/d61.tmp"
+git -C "$tmp" worktree remove --force "$d61_wt" 2>/dev/null || true
+pass "D61-T1 cleanup allowance: declared deletion OK; undeclared, executable add, >40 lines rejected"
+
 printf '\nAll workflow script tests passed.\n'

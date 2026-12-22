@@ -348,7 +348,6 @@ def test_missing_root_fails_closed_no_node_lines():
         nodes=nodes,
         edges=(GraphEdge(type="KNOWS", source="other", target="f_secret", props={}),),
     )
-    assert ContextBuilder._authorised(ctx, "kael") == []
     built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael")
     assert built.sections["PRAWDA"] == ()
     assert built.sections["PRZEKONANIA"] == ()

@@ -1,9 +1,10 @@
 """D39 integration: deterministic character dynamics against real Neo4j.
 
-Covers T2 (``T14_character_tick`` template values, version guard and typed parameter refusals),
-T3 (engine-initiated once-per-tick updates for ACTIVE and ASLEEP agents through the gatekeeper,
-committed-command mood bonuses, mood_delta live in activation signals / plan reasons, replay
-no-op) and T4 (repo-backed determinism of agent props and tick digests).
+Covers T1 (seeded fixture traits in the S1 prompt), T2 (``T14_character_tick`` template values,
+version guard and typed parameter refusals), T3 (engine-initiated once-per-tick updates for
+ACTIVE and ASLEEP agents through the gatekeeper, committed-command mood bonuses, mood_delta live
+in activation signals / plan reasons, replay no-op) and T4 (repo-backed determinism of agent
+props and tick digests).
 """
 
 from __future__ import annotations
@@ -196,7 +197,6 @@ async def test_s1_prompt_from_seeded_graph_renders_kael_traits(seeded):
 
 async def test_t14_writes_expected_character_values_and_is_version_guarded(seeded):
     writer = Writer(seeded)
-    repo = GraphRepository(seeded)
     before = await _agent_props(seeded, "kael")
     events_before = await _count(seeded, "MATCH (e:Event) RETURN count(e)")
     facts_before = await _count(seeded, "MATCH (f:Fact) RETURN count(f)")
@@ -311,7 +311,6 @@ async def test_t14_writes_expected_character_values_and_is_version_guarded(seede
     assert exc.value.code is ErrorCode.E_SCHEMA_TYPE
     assert await _agent_props(seeded, "kael") == after
     assert await _graph_version(seeded) == gv_now
-    assert repo is not None
 
 
 # -- T3: engine per-tick path for ACTIVE and ASLEEP agents --------------------

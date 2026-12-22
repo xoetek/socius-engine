@@ -20,12 +20,33 @@ from socius_engine.graph.migrations import (
 from socius_engine.graph.queries import READ_QUERIES, WRITE_QUERIES, write_query
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_SRC = _REPO_ROOT / "src" / "socius_engine" / "graph"
+_SRC_ROOT = _REPO_ROOT / "src" / "socius_engine"
+_SRC = _SRC_ROOT / "graph"
 _REPOSITORY = _SRC / "repository.py"
 _WRITER = _SRC / "writer.py"
 _CHECKS_DIR = _SRC / "cypher" / "checks"
 
 _CYPHER_KEYWORD_RE = re.compile(r"\b(?:MATCH|MERGE|CREATE|SET|WHERE|RETURN|UNWIND|DELETE|DETACH)\b")
+
+# Anchored inline-Cypher query detector: a string literal that starts with a Cypher
+# query keyword and contains a node/relationship pattern. Docstrings and admin DDL
+# fragments (CREATE CONSTRAINT/INDEX/USER) are excluded separately.
+_INLINE_CYPHER_QUERY_RE = re.compile(
+    r"^\s*(?:MATCH|MERGE|CREATE|SET|WHERE|RETURN|UNWIND|DELETE|DETACH)\b\s+[\s\S]*\("
+)
+_ADMIN_DDL_RE = re.compile(r"^\s*CREATE\s+(?:CONSTRAINT|INDEX|USER)\b")
+
+# D61-T4 (TD-044): verified inline-Cypher literal allowances for the whole src tree.
+# Every entry is (maximum literal count, one-line reason); any other file must have zero.
+_INLINE_CYPHER_ALLOWLIST: dict[str, tuple[int, str]] = {
+    "graph/migrations.py": (2, "bootstrap migration metadata read/write, no template registry yet"),
+    "graph/maintenance.py": (2, "admin maintenance reset/count queries"),
+    "graph/seed.py": (18, "bulk world-seeding UNWIND/MERGE statements"),
+    "orchestrator/conflict_suite.py": (
+        5,
+        "concurrency-suite setup/assertion admin queries",
+    ),
+}
 
 
 def _parse(path: Path) -> tuple[str, ast.Module]:
@@ -59,6 +80,120 @@ def test_no_inline_cypher_string_literals(path: Path):
         and _CYPHER_KEYWORD_RE.search(node.value)
     ]
     assert offenders == []
+
+
+def _docstring_node_ids(tree: ast.Module) -> set[int]:
+    ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = node.body
+            if (
+                body
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)
+            ):
+                ids.add(id(body[0].value))
+    return ids
+
+
+def _inline_cypher_literals(tree: ast.Module) -> list[tuple[int, str]]:
+    """Return ``(lineno, text)`` for each inline Cypher query literal in ``tree``.
+
+    Plain string constants (including implicitly concatenated ones) and JoinedStr
+    skeletons are inspected; docstrings and admin DDL fragments are ignored.
+    """
+    docstrings = _docstring_node_ids(tree)
+    joined_fragments: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            for value in node.values:
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    joined_fragments.add(id(value))
+    found: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        text: str | None = None
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in docstrings or id(node) in joined_fragments:
+                continue
+            text = node.value
+        elif isinstance(node, ast.JoinedStr):
+            text = "".join(
+                value.value
+                if isinstance(value, ast.Constant) and isinstance(value.value, str)
+                else "<>"
+                for value in node.values
+            )
+        if text is None or _ADMIN_DDL_RE.search(text):
+            continue
+        if _INLINE_CYPHER_QUERY_RE.search(text):
+            found.append((node.lineno, text))
+    return found
+
+
+def _inline_cypher_offenders(root: Path) -> dict[str, int]:
+    """Count inline Cypher query literals per ``*.py`` file under ``root``."""
+    offenders: dict[str, int] = {}
+    for path in sorted(root.rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=str(path))
+        count = len(_inline_cypher_literals(tree))
+        if count:
+            offenders[path.relative_to(root).as_posix()] = count
+    return offenders
+
+
+def _allowlist_violations(
+    offenders: dict[str, int],
+    allowlist: dict[str, tuple[int, str]] | None = None,
+) -> list[str]:
+    """Return human-readable violations for files outside or above the allow-list."""
+    allowed = _INLINE_CYPHER_ALLOWLIST if allowlist is None else allowlist
+    violations: list[str] = []
+    for rel_path, count in sorted(offenders.items()):
+        if rel_path not in allowed:
+            violations.append(f"unexpected inline Cypher in {rel_path}: {count} literal(s)")
+            continue
+        allowance = allowed[rel_path][0]
+        if count > allowance:
+            violations.append(
+                f"{rel_path}: {count} inline Cypher literal(s) exceeds allow-list allowance "
+                f"{allowance}"
+            )
+    return violations
+
+
+def test_inline_cypher_literals_match_repo_allowlist():
+    offenders = _inline_cypher_offenders(_SRC_ROOT)
+    assert _allowlist_violations(offenders) == []
+    assert offenders == {
+        path: allowance for path, (allowance, _reason) in _INLINE_CYPHER_ALLOWLIST.items()
+    }
+
+
+def _write_inline_cypher_file(root: Path, rel_path: str, count: int) -> None:
+    path = root / rel_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [f'QUERY_{index} = "MATCH (n:Entity) RETURN n.key AS key"' for index in range(count)]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_inline_cypher_allowlist_rejects_new_offender_file(tmp_path: Path):
+    _write_inline_cypher_file(tmp_path, "graph/new_module.py", 1)
+    offenders = _inline_cypher_offenders(tmp_path)
+    assert offenders == {"graph/new_module.py": 1}
+    violations = _allowlist_violations(offenders)
+    assert violations == ["unexpected inline Cypher in graph/new_module.py: 1 literal(s)"]
+
+
+def test_inline_cypher_allowlist_rejects_count_above_allowance(tmp_path: Path):
+    _write_inline_cypher_file(tmp_path, "graph/maintenance.py", 3)
+    offenders = _inline_cypher_offenders(tmp_path)
+    assert offenders == {"graph/maintenance.py": 3}
+    violations = _allowlist_violations(offenders)
+    assert violations == [
+        "graph/maintenance.py: 3 inline Cypher literal(s) exceeds allow-list allowance 2"
+    ]
 
 
 def test_repository_query_names_exist_in_read_registry():

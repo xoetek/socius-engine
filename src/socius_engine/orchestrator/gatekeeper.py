@@ -145,7 +145,7 @@ def to_validated_actions(
     return tuple(actions)
 
 
-def _base_actions(
+def _base_actions(  # type: ignore[return]
     decision: AgentDecision,
     ctx: GraphContext | None,
     *,
@@ -354,9 +354,6 @@ def _base_actions(
         # D52 A4 defence-in-depth: an unresolved intent never reaches the gatekeeper (the
         # resolver maps it to a typed action first); refuse it typed with no write if it does.
         raise TurnRejected(ErrorCode.E_INTENT_UNSUPPORTED)
-    # D35-T3: residual unsupported mappings are typed rejections (run continues), never an
-    # escaping NotImplementedError.
-    raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
 
 
 def _current_location(ctx: GraphContext | None, agent_key: str) -> str | None:

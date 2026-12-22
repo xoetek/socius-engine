@@ -121,13 +121,6 @@ async def _rows(driver: Any, query: str, **params: object) -> list[dict[str, Any
         return [dict(record) async for record in result]
 
 
-async def _scalar(driver: Any, query: str, **params: object) -> Any:
-    async with driver.session() as session:
-        record = await (await session.run(query, **params)).single()
-    assert record is not None, query
-    return record[0]
-
-
 async def _agent_props(driver: Any, agent: str) -> dict[str, Any]:
     rows = await _rows(
         driver,

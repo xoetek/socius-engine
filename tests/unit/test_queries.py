@@ -17,7 +17,7 @@ from socius_engine.graph.queries import (
 
 
 def test_all_query_files_load():
-    assert {"agent_core", "tasks", "recent_events", "neighbours_s2"} <= set(READ_QUERIES)
+    assert {"agent_core", "tasks", "recent_events"} <= set(READ_QUERIES)
     assert "event_participants" in READ_QUERIES
     assert {"ego_vis_d1", "ego_vis_d2", "ego_vis_d3"} <= set(READ_QUERIES)
     assert len(CHECK_QUERIES) == 14

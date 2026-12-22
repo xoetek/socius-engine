@@ -138,8 +138,7 @@ def test_p4_compose_app_profile_is_worker_only_with_healthcheck_and_shutdown() -
     assert "condition: service_healthy" in worker
     assert "UV_PROJECT_ENVIRONMENT" in worker
 
-    for name in ("worker",):
-        assert 'profiles: ["provider"]' not in services[name]
+    assert 'profiles: ["provider"]' not in worker
     for forbidden in ("ui", "server", "api", "viewer"):
         assert forbidden not in services
     assert "ui/" not in compose
