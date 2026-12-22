@@ -378,6 +378,66 @@ async def test_character_pass_commits_only_character_tick_actions(
     assert kinds == {"character_tick"}
 
 
+async def test_character_writes_identical_with_and_without_routine_pass(
+    make_engine: Callable[..., TickEngine],
+) -> None:
+    initial = {
+        "kael": {
+            "mood": 0.6,
+            "energy": 0.8,
+            "social": 0.6,
+            "purpose": 0.4,
+            "version": 3,
+            "updated_tick": 2,
+        },
+        "barris": {
+            "mood": -0.2,
+            "energy": 0.55,
+            "social": 0.5,
+            "purpose": 0.5,
+            "version": 5,
+            "updated_tick": 4,
+        },
+        "marta": {
+            "mood": 0.4,
+            "energy": 0.9,
+            "social": 0.8,
+            "purpose": 0.2,
+            "version": 2,
+            "updated_tick": 1,
+        },
+    }
+
+    async def _writes_for(*, with_routine: bool) -> tuple[Any, list[dict[str, Any]]]:
+        gatekeeper = _SpyGatekeeper()
+        engine = make_engine(
+            scheduler=_PlanScheduler(active=("kael",), deferred=("barris", "marta")),
+            repository=_CharacterRepo(initial),
+            writer=_FakeWriter(),
+            turn_runner=_FakeTurnRunner(gatekeeper),
+        )
+        if not with_routine:
+            engine._routine_records = lambda tick_id, plan: ()  # type: ignore[method-assign]
+        report = await engine.run_tick(0)
+        assert engine.character_errors == []
+        writes = [
+            {
+                "agent_id": call.decision.agent_id,
+                "actions": [action.model_dump(mode="json") for action in call.kwargs["actions"]],
+            }
+            for call in gatekeeper.calls
+        ]
+        return report, sorted(writes, key=lambda item: item["agent_id"])
+
+    with_routine_report, with_routine_writes = await _writes_for(with_routine=True)
+    without_routine_report, without_routine_writes = await _writes_for(with_routine=False)
+
+    assert [record.agent_id for record in with_routine_report.routine] == ["barris", "marta"]
+    assert without_routine_report.routine == ()
+    assert with_routine_writes == without_routine_writes
+    assert [item["agent_id"] for item in with_routine_writes] == list(SORTED_AGENTS)
+
+
 async def test_routine_pass_needs_no_turn_runner_repository_or_writer(
     make_engine: Callable[..., TickEngine],
 ) -> None:
