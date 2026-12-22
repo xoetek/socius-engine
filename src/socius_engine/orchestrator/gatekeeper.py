@@ -25,6 +25,7 @@ from ..domain import (
     Conflict,
     ConflictPolicy,
     ErrorCode,
+    Improvise,
     InteractWith,
     MemoryProposalKind,
     MoveTo,
@@ -147,7 +148,7 @@ def _base_actions(
         ctx is not None
         and _in_transit(ctx, decision.agent_id)
         and (
-            isinstance(action, (MoveTo, PayGold))
+            isinstance(action, (MoveTo, PayGold, Improvise))
             or (isinstance(action, InteractWith) and action.verb in {"DROP", "USE", "GIVE", "TAKE"})
         )
     ):
@@ -193,6 +194,18 @@ def _base_actions(
                 params={
                     "targets": [strip_handle(action.target_agent_id)],
                     "summary": action.dialogue[:400],
+                    "location_key": _current_location(ctx, decision.agent_id),
+                },
+            ),
+        )
+    if isinstance(action, Improvise):
+        # D51 I2: an improvised act writes only an ``action`` Event (no facts/items/tasks/beliefs).
+        return (
+            ValidatedAction(
+                kind="improv",
+                params={
+                    "what": action.what,
+                    "summary": f"{decision.agent_id}: {action.what}"[:400],
                     "location_key": _current_location(ctx, decision.agent_id),
                 },
             ),

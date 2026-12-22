@@ -24,6 +24,7 @@ WriteActionKind = Literal[
     "move",
     "arrive",
     "speak",
+    "improv",
     "knows_about",
     "assert_fact",
     "promote_fact",

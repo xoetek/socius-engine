@@ -104,6 +104,7 @@ class FactStatus(_StrEnum):
 
 class EventKind(_StrEnum):
     DIALOGUE = "dialogue"
+    ACTION = "action"
     AMBIENT = "ambient"
     MOVEMENT = "movement"
     TRADE = "trade"

@@ -16,6 +16,7 @@ from ..domain import (
     BeginTask,
     CompleteTask,
     DispatchCommand,
+    Improvise,
     InteractWith,
     MoveTo,
     PayGold,
@@ -157,6 +158,14 @@ class ActionExecutor:
                 "TRADE",
                 action.target_agent_id,
                 {"amount": action.amount, "rationale": action.rationale},
+            )
+        if isinstance(action, Improvise):
+            # D51 I2: the closed simulation ``ActionType`` set is unchanged; an improvised act
+            # maps onto the neutral observation channel and never mutates world state.
+            return (
+                "OBSERVE",
+                None,
+                {"what": action.what, "rationale": action.rationale},
             )
         if isinstance(action, WaitAction):
             return (

@@ -117,6 +117,7 @@ def _fact_row(f: FactSeed, tick: int) -> dict[str, Any]:
 
 
 def _task_row(t: TaskSeed) -> dict[str, Any]:
+    cond = t.effective_condition()
     return {
         "key": t.key,
         "id": uuid7(),
@@ -130,6 +131,12 @@ def _task_row(t: TaskSeed) -> dict[str, Any]:
         "progress": 0.0,
         "location_key": t.location,
         "deliver_item": t.deliver_item,
+        "condition_kind": cond.kind if cond is not None else None,
+        "condition_agent": cond.agent if cond is not None else None,
+        "condition_item": cond.item if cond is not None else None,
+        "condition_location": cond.location if cond is not None else None,
+        "condition_fact": cond.fact if cond is not None else None,
+        "condition_amount": cond.amount if cond is not None else None,
         "source": "world_init",
         "confidence": 1.0,
         "visibility": "PUBLIC",
@@ -214,6 +221,9 @@ _NODE_TEMPLATES = {
         "n.status = row.status, n.priority = row.priority, n.assignee_key = row.assignee_key, "
         "n.created_by = row.created_by, n.due_tick = row.due_tick, n.progress = row.progress, "
         "n.location_key = row.location_key, n.deliver_item = row.deliver_item, "
+        "n.condition_kind = row.condition_kind, n.condition_agent = row.condition_agent, "
+        "n.condition_item = row.condition_item, n.condition_location = row.condition_location, "
+        "n.condition_fact = row.condition_fact, n.condition_amount = row.condition_amount, "
         "n.source = row.source, n.confidence = row.confidence, "
         "n.visibility = row.visibility, n.schema_version = row.schema_version, "
         "n.created_tick = 0, n.updated_tick = 0, n.version = 1"

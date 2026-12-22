@@ -28,13 +28,14 @@ from ..domain.ontology import validate_key
 from ..simulation import monotonic_ms
 from .queries import read_query, write_query
 
-__all__ = ["TEMPLATE_BY_KIND", "Writer"]
+__all__ = ["CONDITION_TEMPLATE_BY_KIND", "TEMPLATE_BY_KIND", "Writer"]
 
 # write-action kind -> static template file (graph/cypher/write/*.cypher).
 TEMPLATE_BY_KIND: dict[str, str] = {
     "move": "T18_move",
     "arrive": "T19_arrive",
     "speak": "T2_speak",
+    "improv": "T17_improv_event",
     "knows_about": "T13_knows_about",
     "update_task": "T5_update_task",
     "idle": "T9_idle",
@@ -52,11 +53,20 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "ambient_beat": "T16_ambient_beat",
 }
 
+# D51 I5: declarative condition kind -> static read guard template (returns a row when unmet).
+CONDITION_TEMPLATE_BY_KIND: dict[str, str] = {
+    "at": "T22_condition_at",
+    "item_at": "T23_condition_item_at",
+    "item_owned": "T24_condition_item_owned",
+    "debt_amount": "T25_condition_debt_amount",
+}
+
 # Kinds whose template carries an optimistic version guard (empty result => Conflict).
 _VERSION_GUARDED = {
     "move",
     "arrive",
     "speak",
+    "improv",
     "knows_about",
     "update_task",
     "idle",
@@ -77,6 +87,7 @@ _LEASE_GUARDED = {
     "move",
     "arrive",
     "speak",
+    "improv",
     "knows_about",
     "idle",
     "reflect",
@@ -91,6 +102,7 @@ _GUARD_BY_KIND = {
     "move": ("Agent", "agent"),
     "arrive": ("Agent", "agent"),
     "speak": ("Agent", "agent"),
+    "improv": ("Agent", "agent"),
     "knows_about": ("Agent", "agent"),
     "update_task": ("Task", "task_key"),
     "idle": ("Agent", "agent"),
@@ -256,19 +268,22 @@ class Writer:
                     guard="task_settled_guard",
                     node=str(action.params.get("task_key") or ""),
                 )
-            # D48-T3/E5: delivery requirement guard runs only for a SUCCESS closure too, and
-            # returns a row only when the task has deliver_item and it is not at task.location.
-            delivery_guard = await tx.run(
-                read_query("T21_delivery_guard"), task_key=action.params.get("task_key")
-            )
-            if await delivery_guard.single() is not None:
-                raise Conflict(
-                    "task closure requires the delivered item at the task location",
-                    code=ErrorCode.E_TASK_REQUIREMENT_UNMET,
-                    policy=ConflictPolicy.REJECT,
-                    guard="delivery_guard",
-                    node=str(action.params.get("task_key") or ""),
+            # D51 I5: the task's committed condition is the canonical closure guard (legacy
+            # deliver_item/location is compiled to item_at at seed). Each static template
+            # self-filters by condition_kind and returns a row only when the condition is unmet.
+            task_key = action.params.get("task_key")
+            for condition_kind, guard_template in CONDITION_TEMPLATE_BY_KIND.items():
+                condition_guard = await tx.run(
+                    read_query(guard_template), task_key=task_key, tick=turn.tick
                 )
+                if await condition_guard.single() is not None:
+                    raise Conflict(
+                        "task closure requires the task condition to be met",
+                        code=ErrorCode.E_TASK_REQUIREMENT_UNMET,
+                        policy=ConflictPolicy.REJECT,
+                        guard=f"condition_{condition_kind}",
+                        node=str(task_key or ""),
+                    )
         result = await tx.run(write_query(template_name), **params)
         found = False
         record: Any = None
@@ -642,6 +657,7 @@ class Writer:
             "location_key",
             "targets",
             "summary",
+            "what",
             "status",
             "progress",
             "from_status",

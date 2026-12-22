@@ -10,6 +10,7 @@ from .actions import (
     AgentAction,
     BeginTask,
     CompleteTask,
+    Improvise,
     InteractWith,
     MemoryProposal,
     MemoryProposalKind,
@@ -18,6 +19,12 @@ from .actions import (
     SpeakTo,
     TaskActionStatus,
     WaitAction,
+)
+from .conditions import (
+    TaskCondition,
+    condition_from_props,
+    evaluate_condition,
+    format_condition,
 )
 from .decision import (
     SCHEMA_VERSION,
@@ -168,6 +175,7 @@ __all__ = [
     "AgentAction",
     "BeginTask",
     "CompleteTask",
+    "Improvise",
     "InteractWith",
     "MemoryProposal",
     "MemoryProposalKind",
@@ -178,6 +186,11 @@ __all__ = [
     "WaitAction",
     "find_route",
     "route_edges_from_graph_edges",
+    # conditions (D51 I5)
+    "TaskCondition",
+    "condition_from_props",
+    "evaluate_condition",
+    "format_condition",
     # decision
     "SCHEMA_VERSION",
     "ActivationPlan",

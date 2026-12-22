@@ -139,6 +139,8 @@ class AgentTurnReport(BaseModel):
     total_ms: int | None = Field(None, ge=0)
     context_tokens: int = Field(0, ge=0)
     action_type: str | None = None
+    # D51: action type the model attempted before normalisation/degradation (diagnostic only).
+    attempted_action_type: str | None = None
     # Structured-output mode actually used: json_schema | json_object | grammar | none (X1-T3)
     structured_mode: str | None = None
     # Prompt facts (P2-7): hash, truncation, event accounting, transport attempts
@@ -372,6 +374,8 @@ class TickReport(BaseModel):
                         "finish_reason",
                         # D70 R-a: the conflict-retry counter is observability, not replay state.
                         "conflict_retry",
+                        # D51: attempted action type is diagnostics, not replay state.
+                        "attempted_action_type",
                     }
                 },
                 # D34-T3 (option c): S2 runs asynchronously, so its cumulative counters are

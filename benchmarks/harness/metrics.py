@@ -316,6 +316,93 @@ def _turn_error_codes(turn: Any) -> set[str]:
     return codes
 
 
+# D51: the unmet-condition refusal code split by origin. A rejected attempt whose detail carries
+# no ``guard=`` marker comes from the SemanticValidator snapshot precheck (repairable); the
+# commit-time guard appends ``guard=<name>`` and is the race-safe degrading backstop.
+_TASK_REQUIREMENT_UNMET = "E_TASK_REQUIREMENT_UNMET"
+
+
+def _condition_refusal_split(turns: Sequence[Any]) -> dict[str, int]:
+    """D51: split ``E_TASK_REQUIREMENT_UNMET`` refusals into repairable precheck vs commit guard.
+
+    Deterministic and wall-clock free. ``repairable`` counts non-``ROUTINE`` turns carrying at
+    least one rejected attempt with the code whose ``error_detail`` has no ``guard=`` marker (the
+    SemanticValidator precheck); ``recovered`` is the un-degraded subset of those turns.
+    ``degraded`` counts degraded turns whose ``fallback_reason`` or any ``errors`` entry is the
+    code; ``commit_guard_degraded`` counts degraded turns whose rejected attempt names the
+    commit-time guard (``guard=``), the race-safe backstop.
+    """
+    non_routine = [turn for turn in turns if getattr(turn, "action_type", None) != "ROUTINE"]
+    repairable_turns: list[Any] = []
+    commit_guard_degraded = 0
+    for turn in non_routine:
+        attempts = getattr(turn, "rejected_attempts", ()) or ()
+        unmet = [
+            attempt
+            for attempt in attempts
+            if _code(getattr(attempt, "error_code", None)) == _TASK_REQUIREMENT_UNMET
+        ]
+        if any("guard=" not in (getattr(attempt, "error_detail", "") or "") for attempt in unmet):
+            repairable_turns.append(turn)
+        if bool(getattr(turn, "degraded", False)) and any(
+            "guard=" in (getattr(attempt, "error_detail", "") or "") for attempt in unmet
+        ):
+            commit_guard_degraded += 1
+    degraded = [
+        turn
+        for turn in non_routine
+        if bool(getattr(turn, "degraded", False))
+        and (
+            _code(getattr(turn, "fallback_reason", None)) == _TASK_REQUIREMENT_UNMET
+            or any(
+                _code(error) == _TASK_REQUIREMENT_UNMET
+                for error in (getattr(turn, "errors", ()) or ())
+            )
+        )
+    ]
+    return {
+        "repairable": len(repairable_turns),
+        "recovered": sum(
+            1 for turn in repairable_turns if not bool(getattr(turn, "degraded", False))
+        ),
+        "degraded": len(degraded),
+        "commit_guard_degraded": commit_guard_degraded,
+    }
+
+
+def _improv_commits(commands: Sequence[Any]) -> int:
+    """D51: committed ``IMPROVISE`` commands (the action only records an event)."""
+    return sum(
+        1
+        for command in commands
+        if getattr(getattr(command, "action", None), "type", None) == "IMPROVISE"
+    )
+
+
+def _improv_degraded(turns: Sequence[Any]) -> int:
+    """D51: degraded non-``ROUTINE`` turns that attempted or ended on ``IMPROVISE``."""
+    return sum(
+        1
+        for turn in turns
+        if bool(getattr(turn, "degraded", False))
+        and (
+            getattr(turn, "attempted_action_type", None) == "IMPROVISE"
+            or getattr(turn, "action_type", None) == "IMPROVISE"
+        )
+    )
+
+
+def _cypher_leak_on_what(turns: Sequence[Any]) -> int:
+    """D51: ``E_CYPHER_LEAK`` rejected attempts whose detail names the ``what`` field."""
+    return sum(
+        1
+        for turn in turns
+        for attempt in (getattr(turn, "rejected_attempts", ()) or ())
+        if _code(getattr(attempt, "error_code", None)) == "E_CYPHER_LEAK"
+        and "/action/what" in (getattr(attempt, "error_detail", "") or "")
+    )
+
+
 def wilson_interval(successes: int, n: int, *, z: float = WILSON_Z) -> list[float]:
     """Wilson score interval for a binomial proportion, rounded to 4 dp (D25-T1.5).
 
@@ -1574,6 +1661,18 @@ def evaluation_from_reports(
     * **Dialogue degeneracy** is the existing degeneracy block, never recomputed differently:
       ``dialogue_degeneracy`` copies ``six_gram_reuse``, ``distinct_opener_ratio`` and
       ``engine_vocabulary`` (missing/``None`` stays ``None``).
+    * **Improv (D51)**: ``improv_commits`` counts committed ``IMPROVISE`` commands;
+      ``improv_degraded`` counts non-``ROUTINE`` degraded turns whose ``attempted_action_type`` or
+      ``action_type`` is ``IMPROVISE``; ``cypher_leak_on_what`` counts rejected attempts with
+      ``E_CYPHER_LEAK`` whose detail names ``/action/what``.
+    * **Condition refusal (D51)**: ``condition_refusal`` is the split of
+      ``E_TASK_REQUIREMENT_UNMET`` refusals over non-``ROUTINE`` turns.
+      ``repairable`` counts turns carrying a rejected attempt with the code whose ``error_detail``
+      has no ``guard=`` marker (the SemanticValidator snapshot precheck); ``recovered`` is the
+      un-degraded subset of those turns. ``degraded`` counts degraded turns whose
+      ``fallback_reason`` or any ``errors`` entry is the code; ``commit_guard_degraded`` counts
+      degraded turns whose rejected attempt names the commit-time guard (``guard=``), the
+      race-safe backstop that degrades only when the graph moved between snapshot and commit.
     """
     turns = [
         agent
@@ -1616,6 +1715,10 @@ def evaluation_from_reports(
         for command in commands
         if getattr(getattr(command, "action", None), "type", None) == "SPEAK_TO"
     )
+    improv_commits = _improv_commits(commands)
+    improv_degraded = _improv_degraded(turns)
+    cypher_leak_on_what = _cypher_leak_on_what(turns)
+    condition_refusal = _condition_refusal_split(turns)
     arrival_errors = max(
         (int(getattr(report, "arrival_errors", 0) or 0) for report in reports), default=0
     )
@@ -1651,6 +1754,10 @@ def evaluation_from_reports(
         "agents_in_transit_at_horizon": agents_in_transit,
         "in_transit_agents": in_transit_agents,
         "speak_commits": speak_commits,
+        "improv_commits": improv_commits,
+        "improv_degraded": improv_degraded,
+        "cypher_leak_on_what": cypher_leak_on_what,
+        "condition_refusal": condition_refusal,
         "effect_changes": effect_changes,
         "stimulus_followups": stimulus_followups,
         "thread_count": thread_count,
@@ -1960,6 +2067,11 @@ def metrics_from_reports(
     dialogue_classes = _field_rejection_classes(rejected, "dialogue")
     outcome = outcome_from_reports(reports, effects=effects)
     degeneracy = degeneracy_from_reports(reports)
+    # D50-T1 / D51: compute the evaluation block once; the D51 scalar counts are mirrored at the
+    # top level so both blocks always agree.
+    evaluation = evaluation_from_reports(
+        reports, effects=effects, outcome=outcome, degeneracy=degeneracy
+    )
     return {
         "turns": len(turns),
         "turn_count": len(turns),
@@ -2040,6 +2152,11 @@ def metrics_from_reports(
         # summaries and the thesis tables render it; in this block it is a *claim* count, and
         # `outcome` below is where a verified closure is reported.
         "claims_completed_tasks": sum(1 for a in turns if a.action_type == "COMPLETE_TASK"),
+        # D51: improvised acts and the E_CYPHER_LEAK-on-`what` diagnostic (same computation as
+        # the evaluation block below).
+        "improv_commits": evaluation["improv_commits"],
+        "improv_degraded": evaluation["improv_degraded"],
+        "cypher_leak_on_what": evaluation["cypher_leak_on_what"],
         # D25-T3: did a question-shaped committed utterance get a reply inside 5 / 15 ticks?
         "answerhood": answerhood_from_reports(reports),
         # D25-T2: what the engine committed, distinct from what the model claimed.
@@ -2059,7 +2176,5 @@ def metrics_from_reports(
         "degeneracy": degeneracy,
         # D50-T1: deterministic living-simulation evaluation block (additive; reuses outcome and
         # degeneracy above so the existing blocks cannot drift).
-        "evaluation": evaluation_from_reports(
-            reports, effects=effects, outcome=outcome, degeneracy=degeneracy
-        ),
+        "evaluation": evaluation,
     }

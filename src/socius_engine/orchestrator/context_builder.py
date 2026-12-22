@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..domain import condition_from_props, evaluate_condition, format_condition
 from ..domain.day_clock import day_for, phase_for
 from ..domain.ontology import RouteEdge, route_edges_from_graph_edges
 from ..graph.budget import bfs_hops
@@ -132,7 +133,7 @@ class ContextBuilder:
             # Current location + co-located agents: a compact, deterministic line in AGENT so the
             # model never has to infer its position from the generic slice (X2-T5.2/T2.4).
             core.append(self._location_line(agent_key, nodes, edges, ctx.tick))
-        task_lines = self._task_lines(tasks)
+        task_lines = self._task_lines(tasks, ctx)
         # D49-K6: the current location's CONNECTS exits with travel ticks, from the committed
         # route read (never the fixture list; unit callers may pass CONNECTS edges in the slice).
         route_edges = (
@@ -498,7 +499,9 @@ class ContextBuilder:
             return line + (f"|{prov}" if prov else "")
         return f"AGENT a:{node.key}|{p.get('name')}|d={depth}" + (f"|{prov}" if prov else "")
 
-    def _task_lines(self, tasks: Iterable[dict[str, Any]]) -> list[str]:
+    def _task_lines(
+        self, tasks: Iterable[dict[str, Any]], ctx: GraphContext | None = None
+    ) -> list[str]:
         out = [
             "ZASADA: BEGIN_TASK tylko dla zadan ze statusem open; in_progress => kontynuuj, "
             "COMPLETE_TASK albo WAIT (nie zaczynaj ponownie)."
@@ -523,6 +526,25 @@ class ContextBuilder:
                 bits.append(f"due_in_ticks={int(due) - int(self._tick)}")
             status = str(task.get("status", ""))
             bits.append(f"startable={'yes' if status == 'open' else 'no'}")
+            # D51 I6: render the task's declarative condition and its snapshot status only when
+            # the task has an effective condition (rows carry condition_*; legacy deliver_item +
+            # location_key compiles to item_at via condition_from_props). Tasks without one keep
+            # the pre-D51 line byte-identical.
+            condition = condition_from_props(task)
+            if condition is not None:
+                status_value = (
+                    evaluate_condition(condition, nodes=ctx.nodes, edges=ctx.edges, tick=ctx.tick)
+                    if ctx is not None
+                    else None
+                )
+                label = (
+                    "NIESPEŁNIONY"
+                    if status_value is False
+                    else "SPEŁNIONY"
+                    if status_value is True
+                    else "NIEZNANY"
+                )
+                bits.append(f"warunek: {format_condition(condition)} — {label}")
             out.append("|".join(bits))
         return out
 

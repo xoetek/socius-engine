@@ -660,8 +660,9 @@ async def test_delivery_task_success_requires_item_at_location_and_stale_is_stal
 
     # Wrong: i_ziola is still carried by marta, not placed at rynek.
     gv_before = await _graph_version(seeded)
+    # D51 I6: the snapshot precheck is repairable, so all three attempts repeat the refusal.
     refused = await _runner(
-        seeded, [_task("marta", "t_seed_herbs", "COMPLETE_TASK", "SUCCESS")]
+        seeded, [_task("marta", "t_seed_herbs", "COMPLETE_TASK", "SUCCESS")] * 3
     ).run("marta", 1)
     assert refused.report.degraded is True
     assert str(refused.report.fallback_reason).startswith(ErrorCode.E_TASK_REQUIREMENT_UNMET.value)
@@ -738,9 +739,10 @@ async def test_delivery_wrong_location_refuses_and_partial_is_unchanged(seeded):
     )
 
     # Item is placed, but at karczma, not the task's location rynek.
-    wrong = await _runner(seeded, [_task("marta", "t_seed_herbs", "COMPLETE_TASK", "SUCCESS")]).run(
-        "marta", 3
-    )
+    # D51 I6: the snapshot precheck is repairable, so all three attempts repeat the refusal.
+    wrong = await _runner(
+        seeded, [_task("marta", "t_seed_herbs", "COMPLETE_TASK", "SUCCESS")] * 3
+    ).run("marta", 3)
     assert wrong.report.degraded is True
     assert str(wrong.report.fallback_reason).startswith(ErrorCode.E_TASK_REQUIREMENT_UNMET.value)
     assert (
