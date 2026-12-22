@@ -12,15 +12,20 @@ from __future__ import annotations
 import copy
 import hashlib
 import importlib.util
+import inspect
 import json
 import re
 import shutil
 import socket
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+import socius_engine.config.settings as settings_module
+import socius_engine.orchestrator.activation as activation_module
+import socius_engine.orchestrator.gatekeeper as gatekeeper_module
 import socius_engine.orchestrator.synthesizer as synthesizer_module
 import socius_engine.orchestrator.turn as turn_module
 from socius_engine.domain import AgentDecision
@@ -42,7 +47,9 @@ prompt_manifest = _load_tool()
 
 REQUIRED_TOP_LEVEL = {
     "action_schema_sha256",
+    "behaviour_sha256",
     "fixture_sha256",
+    "manifest_version",
     "max_context_tokens",
     "max_decision_tokens",
     "mock_context_sha256",
@@ -67,6 +74,43 @@ def _is_sha256(value: Any) -> bool:
 def _base_manifest(**kwargs: Any) -> dict[str, Any]:
     kwargs.setdefault("fixture_path", FIXTURE)
     return prompt_manifest.build_manifest(**kwargs)
+
+
+def _signature_with_default(func: Any, name: str, new_default: Any) -> inspect.Signature:
+    signature = inspect.signature(func)
+    parameters = [
+        parameter.replace(default=new_default) if parameter.name == name else parameter
+        for parameter in signature.parameters.values()
+    ]
+    return signature.replace(parameters=parameters)
+
+
+def _assert_only_behaviour_hash_moved(base: dict[str, Any], new: dict[str, Any]) -> None:
+    assert new["behaviour_sha256"] != base["behaviour_sha256"]
+    base_hashes = prompt_manifest.manifest_hashes(base)
+    new_hashes = prompt_manifest.manifest_hashes(new)
+    changed = sorted(
+        key
+        for key in set(base_hashes) | set(new_hashes)
+        if base_hashes.get(key) != new_hashes.get(key)
+    )
+    assert changed == ["behaviour_sha256"]
+    assert {k: v for k, v in new.items() if k != "behaviour_sha256"} == {
+        k: v for k, v in base.items() if k != "behaviour_sha256"
+    }
+
+
+def _prepare_mock_turn(tick: int) -> Any:
+    repository = prompt_manifest._StubRepository()
+    runner = turn_module.TurnRunner(
+        retriever=prompt_manifest._StubRetriever(repository),
+        inference=prompt_manifest._CapabilityStub(supports_json_schema=False),
+        gatekeeper=prompt_manifest._StubGatekeeper(),
+        executor=prompt_manifest._StubExecutor(),
+        context_builder=prompt_manifest.ContextBuilder(budget_tokens=1200),
+        session_id=prompt_manifest.MOCK_SESSION,
+    )
+    return prompt_manifest._run_sync(runner.prepare("kael", tick))
 
 
 def test_manifest_contains_every_required_field_and_is_deterministic() -> None:
@@ -109,6 +153,240 @@ def test_manifest_contains_every_required_field_and_is_deterministic() -> None:
     assert first["s2"] is False
     assert first["mode"] == "s1"
     assert first["fixture_sha256"] == hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
+
+
+def test_behaviour_hash_is_sha256_deterministic_and_listed() -> None:
+    first = _base_manifest()
+    second = _base_manifest()
+
+    assert first["manifest_version"] == 2
+    assert _is_sha256(first["behaviour_sha256"])
+    assert first["behaviour_sha256"] == second["behaviour_sha256"]
+    assert prompt_manifest.manifest_hashes(first)["behaviour_sha256"] == first["behaviour_sha256"]
+
+
+@pytest.mark.parametrize(
+    ("attribute", "value"),
+    [
+        ("SIGNAL_WEIGHTS", {**activation_module.SIGNAL_WEIGHTS, "event": 3.5}),
+        ("DEFAULT_THRESHOLD", activation_module.DEFAULT_THRESHOLD + 0.5),
+        ("NEED_WEIGHT", activation_module.NEED_WEIGHT + 0.25),
+    ],
+)
+def test_activation_constant_moves_only_behaviour_hash(
+    monkeypatch: pytest.MonkeyPatch, attribute: str, value: Any
+) -> None:
+    base = _base_manifest()
+    monkeypatch.setattr(activation_module, attribute, value)
+    new = _base_manifest()
+
+    _assert_only_behaviour_hash_moved(base, new)
+
+
+@pytest.mark.parametrize(
+    ("knob", "value"),
+    [("max_silence_ticks", 17), ("cognitive_budget", 111)],
+)
+def test_activation_constructor_default_moves_only_behaviour_hash(
+    monkeypatch: pytest.MonkeyPatch, knob: str, value: int
+) -> None:
+    base = _base_manifest()
+    init = activation_module.ActivationScheduler.__init__
+    monkeypatch.setattr(
+        init,
+        "__signature__",
+        _signature_with_default(init, knob, value),
+        raising=False,
+    )
+    new = _base_manifest()
+
+    _assert_only_behaviour_hash_moved(base, new)
+
+
+@pytest.mark.parametrize(
+    ("knob", "value"),
+    [("every_n_ticks", 7), ("facts_threshold", 33)],
+)
+def test_synthesizer_constructor_default_moves_only_behaviour_hash(
+    monkeypatch: pytest.MonkeyPatch, knob: str, value: int
+) -> None:
+    base = _base_manifest()
+    init = synthesizer_module.MemorySynthesizer.__init__
+    monkeypatch.setattr(
+        init,
+        "__signature__",
+        _signature_with_default(init, knob, value),
+        raising=False,
+    )
+    new = _base_manifest()
+
+    _assert_only_behaviour_hash_moved(base, new)
+
+
+def test_settings_cognitive_budget_default_moves_only_behaviour_hash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = _base_manifest()
+    fields = dict(settings_module.Settings.model_fields)
+    original_default = fields["cognitive_budget"].default
+    fields["cognitive_budget"] = SimpleNamespace(default=int(original_default) + 1)
+    monkeypatch.setattr(settings_module.Settings, "model_fields", fields)
+    new = _base_manifest()
+
+    _assert_only_behaviour_hash_moved(base, new)
+
+
+@pytest.mark.parametrize(("speak", "idle"), [(4, 5), (3, 6)])
+def test_gatekeeper_think_every_change_moves_only_behaviour_hash(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    speak: int,
+    idle: int,
+) -> None:
+    base = _base_manifest()
+    source_path = Path(gatekeeper_module.__file__)
+    source = source_path.read_text(encoding="utf-8")
+    original = 'think_every = 3 if actions and actions[0].kind == "speak" else 5'
+    changed = f'think_every = {speak} if actions and actions[0].kind == "speak" else {idle}'
+    assert source.count(original) == 1
+    copy_path = tmp_path / "gatekeeper.py"
+    copy_path.write_text(source.replace(original, changed), encoding="utf-8")
+    monkeypatch.setattr(gatekeeper_module, "__file__", str(copy_path))
+    new = _base_manifest()
+
+    assert prompt_manifest._gatekeeper_think_every() == {"speak": speak, "idle": idle}
+    _assert_only_behaviour_hash_moved(base, new)
+
+
+def test_gatekeeper_think_every_extraction_failure_is_explicit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    broken = tmp_path / "gatekeeper.py"
+    broken.write_text("def _to_validated_turn():\n    pass\n", encoding="utf-8")
+    monkeypatch.setattr(gatekeeper_module, "__file__", str(broken))
+
+    with pytest.raises(RuntimeError, match="think_every"):
+        prompt_manifest._gatekeeper_think_every()
+
+
+def test_behaviour_only_manifest_diff_requires_pair(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = _base_manifest()
+    monkeypatch.setattr(
+        activation_module, "DEFAULT_THRESHOLD", activation_module.DEFAULT_THRESHOLD + 0.5
+    )
+    new = _base_manifest()
+
+    verdict = prompt_manifest.evaluate_eligibility(base, new, activation_count=5)
+
+    assert verdict["pair_required"] is True
+    assert verdict["verdict"] == "pair_required"
+    assert verdict["changed_hashes"] == ["behaviour_sha256"]
+    assert "manifest_hash_changed" in verdict["reasons"]
+    assert verdict["changed_fields"] == []
+    base_hashes = prompt_manifest.manifest_hashes(base)
+    new_hashes = prompt_manifest.manifest_hashes(new)
+    assert {k: v for k, v in new_hashes.items() if k != "behaviour_sha256"} == {
+        k: v for k, v in base_hashes.items() if k != "behaviour_sha256"
+    }
+
+
+def test_mock_context_has_event_node_and_matching_recent_events_row() -> None:
+    ctx = prompt_manifest._mock_context(0)
+    event_nodes = [node for node in ctx.nodes if node.label == "Event"]
+
+    assert [node.key for node in event_nodes] == [prompt_manifest.MOCK_EVENT_KEY]
+    event_node = event_nodes[0]
+    assert event_node.props == {
+        "kind": "dialogue",
+        "summary": prompt_manifest.MOCK_EVENT_SUMMARY,
+        "tick": 0,
+        "actor_key": "kael",
+        "target_key": "barris",
+        "location_key": "karczma",
+        "visibility": "PUBLIC",
+    }
+    assert any(
+        node.key == "barris" and node.label == "Agent" and node.props.get("name") == "Barris"
+        for node in ctx.nodes
+    )
+    knows = [
+        edge
+        for edge in ctx.edges
+        if edge.type == "KNOWS" and edge.source == "kael" and edge.target == "barris"
+    ]
+    assert len(knows) == 1
+    assert knows[0].props == {"trust": 0.3, "affinity": 0.4}
+
+    rows = prompt_manifest._run_sync(prompt_manifest._StubRepository().recent_events("kael", 0))
+    assert len(rows) == 1
+    assert rows[0] == {
+        "key": event_node.key,
+        "kind": event_node.props["kind"],
+        "tick": event_node.props["tick"],
+        "summary": event_node.props["summary"],
+        "actor_key": event_node.props["actor_key"],
+        "target_key": event_node.props["target_key"],
+        "location_key": event_node.props["location_key"],
+    }
+
+
+def test_rendered_mock_prompt_includes_event_and_knows_lines() -> None:
+    prepared = _prepare_mock_turn(0)
+    text = prepared.messages[-1]["content"]
+
+    assert prepared.truncated is False
+    assert 'ZDARZ t=0 kael->barris: "Kael wita Barrisa."' in text
+    assert "KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4" in text
+
+
+def test_event_line_format_change_moves_mock_context_hash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = _base_manifest()
+
+    def changed_event_lines(self: Any, events: Any) -> list[str]:
+        del self
+        return [
+            f"EVENT {event.get('key')} {event.get('summary')}"
+            for event in sorted(events, key=lambda item: str(item.get("key") or ""))
+        ]
+
+    monkeypatch.setattr(prompt_manifest.ContextBuilder, "_event_lines", changed_event_lines)
+    new = _base_manifest()
+
+    assert new["mock_context_sha256"]["turn_0"] != base["mock_context_sha256"]["turn_0"]
+    base_hashes = prompt_manifest.manifest_hashes(base)
+    new_hashes = prompt_manifest.manifest_hashes(new)
+    changed = sorted(
+        key
+        for key in set(base_hashes) | set(new_hashes)
+        if base_hashes.get(key) != new_hashes.get(key)
+    )
+    assert changed
+    assert all(key.startswith("mock_context_sha256.") for key in changed)
+    verdict = prompt_manifest.evaluate_eligibility(base, new, activation_count=5)
+    assert verdict["pair_required"] is True
+    assert verdict["changed_hashes"] == changed
+
+
+def test_edge_line_format_change_moves_mock_context_hash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = _base_manifest()
+
+    def changed_edge_line(
+        self: Any, edge: Any, agent_key: Any = None, node_labels: Any = None
+    ) -> str:
+        del self, agent_key, node_labels
+        return f"EDGE {edge.source}->{edge.type}->{edge.target}"
+
+    monkeypatch.setattr(prompt_manifest.ContextBuilder, "_edge_line", changed_edge_line)
+    new = _base_manifest()
+
+    assert new["mock_context_sha256"]["turn_0"] != base["mock_context_sha256"]["turn_0"]
+    assert new["behaviour_sha256"] == base["behaviour_sha256"]
+    assert new["action_schema_sha256"] == base["action_schema_sha256"]
+    assert new["system_prompt_sha256"] == base["system_prompt_sha256"]
 
 
 def test_manifest_has_no_timestamp_or_absolute_path() -> None:
