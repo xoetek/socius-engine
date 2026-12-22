@@ -645,7 +645,7 @@ class TickEngine:
             payload_bytes=payload_bytes,
             truncated=truncated,
         )
-        return record, {"summary": summary}
+        return record, dict(payload)
 
     async def _arrival_pass(self, tick_id: int) -> None:
         """D49-K4: commit every due journey arrival through the gatekeeper (idempotent).

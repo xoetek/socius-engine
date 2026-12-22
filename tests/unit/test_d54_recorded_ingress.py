@@ -749,3 +749,66 @@ async def test_replay_with_recorded_ingress_skips_adapter_and_reproduces_digest(
     assert mapped.external_events == live.external_events
     assert mapped.deterministic_digest() == live.deterministic_digest()
     assert empty.external_events == ()
+
+
+async def test_replay_with_long_and_redacted_ingress_reproduces_payload_and_digest(
+    tmp_path: Path,
+) -> None:
+    secret_summary = "Bearer supersecrettoken123456 incident on the north road"
+    long_summary = "x" * (MAX_EXCERPT_CHARS + 36)
+    rows = [
+        {"agent_id": "kael", "summary": long_summary, "target_ids": ["marta"]},
+        {"agent_id": "marta", "summary": secret_summary},
+    ]
+    decision = _decision("kael")
+    live_runner = _ObservingRunner()
+    live_engine = _engine(
+        tmp_path,
+        adapter=_RowAdapter(rows),
+        agents=["kael"],
+        turn_runner=live_runner,
+        name="live-long.jsonl",
+    )
+    try:
+        live = await live_engine.run_tick(
+            0, recorded_decisions={"kael": decision}, deadline_ms=5000
+        )
+    finally:
+        live_engine.trace.close()
+
+    replay_runner = _ObservingRunner()
+    replay_adapter = _ForbiddenDrainAdapter()
+    replay_engine = _engine(
+        tmp_path,
+        adapter=replay_adapter,
+        agents=["kael"],
+        turn_runner=replay_runner,
+        name="replay-long.jsonl",
+    )
+    try:
+        replay = await replay_engine.run_tick(
+            0,
+            recorded_decisions={"kael": decision},
+            recorded_external=live.external_events,
+            deadline_ms=5000,
+        )
+    finally:
+        replay_engine.trace.close()
+
+    assert replay_adapter.drain_calls == 0
+    assert replay.external_events == live.external_events
+    assert replay.deterministic_digest() == live.deterministic_digest()
+    assert live_runner.observed and replay_runner.observed
+    assert [event.payload for event in live_runner.observed[0]] == [
+        event.payload for event in replay_runner.observed[0]
+    ]
+
+    # The live queued payload is the bounded, redacted excerpt stored on the record.
+    live_payloads = [event.payload for event in live_runner.observed[0]]
+    assert live_payloads == [dict(record.payload) for record in live.external_events]
+    long_excerpt = str(live_payloads[0]["summary"])
+    assert len(long_excerpt) <= MAX_EXCERPT_CHARS
+    secret_excerpt = str(live_payloads[1]["summary"])
+    assert len(secret_excerpt) <= MAX_EXCERPT_CHARS
+    assert "supersecrettoken123456" not in secret_excerpt
+    assert "Bearer [REDACTED]" in secret_excerpt
