@@ -21,11 +21,14 @@ from .enums import CognitiveState, JsonValue
 __all__ = [
     "SCHEMA_VERSION",
     "ActivationPlan",
+    "AdapterCallPhase",
+    "AdapterFailure",
     "AgentContext",
     "AgentDecision",
     "AgentTurnReport",
     "BatchResult",
     "DispatchCommand",
+    "ExternalEventRecord",
     "ObservationEvent",
     "RelationshipDelta",
     "Subgraph",
@@ -289,6 +292,44 @@ class DispatchCommand(BaseModel):
     idempotency_key: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+AdapterCallPhase = Literal[
+    "drain_external_events",
+    "get_observations",
+    "apply_actions",
+    "get_world_snapshot",
+    "on_tick_end",
+]
+
+
+class ExternalEventRecord(BaseModel):
+    """D54-R1: an adapter-emitted external event recorded on the tick report."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ordinal: int = Field(ge=0)
+    event_id: UUID
+    tick_id: int = Field(ge=0)
+    occurred_at: datetime
+    actor_id: str | None = None
+    target_ids: tuple[str, ...] = ()
+    location_id: str | None = None
+    payload: dict[str, JsonValue] = Field(default_factory=dict, max_length=32)
+    payload_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    payload_bytes: int = Field(default=0, ge=0)
+    truncated: bool = False
+
+
+class AdapterFailure(BaseModel):
+    """D54-R3: a typed, bounded record of a failed adapter call during a tick."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    phase: AdapterCallPhase
+    error_type: str = Field(min_length=1, max_length=120)
+    reason: str = Field(max_length=400)
+    timeout: bool = False
+
+
 class TickReport(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -309,6 +350,11 @@ class TickReport(BaseModel):
     dispatch_failures: int = 0
     # D49-K4: cumulative count of failed engine arrival commits (diagnostics, digest-excluded).
     arrival_errors: int = 0
+    # D54-R1: adapter-emitted external events recorded at OBSERVE (diagnostics, digest-excluded).
+    external_events: tuple[ExternalEventRecord, ...] = ()
+    external_events_skipped: int = Field(0, ge=0)
+    # D54-R3: typed adapter call failures per phase (diagnostics, digest-excluded).
+    adapter_failures: tuple[AdapterFailure, ...] = ()
     # System 2 (narrator) counters, cumulative for the run (X2-T1)
     system2_calls: int = 0
     system2_committed: int = 0
@@ -399,6 +445,11 @@ class TickReport(BaseModel):
                 "system2_last_committed": True,
                 # D49-K4: arrival failures are observability, not replay state.
                 "arrival_errors": True,
+                # D54-R1/R2: recorded external ingress is observability, not replay state.
+                "external_events": True,
+                "external_events_skipped": True,
+                # D54-R3/R2: adapter failures are observability, not replay state.
+                "adapter_failures": True,
             },
         )
         # Dispatch commands carry a wall-clock ``issued_at`` (audit only); strip it so the digest is

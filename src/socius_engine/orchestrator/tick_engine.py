@@ -7,14 +7,18 @@ M3–M5; the loop structure, RNG and trace format are established and determinis
 
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Iterable, Mapping, Sequence
-from datetime import UTC, datetime
-from typing import Any
-from uuid import UUID, uuid4
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any, TypeVar
+from uuid import UUID
 
 from ..domain import (
+    MAX_EXCERPT_CHARS,
     ActivationPlan,
+    AdapterCallPhase,
+    AdapterFailure,
     AgentDecision,
     AgentTurnReport,
     AmbientBeat,
@@ -22,6 +26,7 @@ from ..domain import (
     CognitiveState,
     CompleteTask,
     DispatchCommand,
+    ExternalEventRecord,
     Improvise,
     ObservationEvent,
     SpeakTo,
@@ -30,6 +35,8 @@ from ..domain import (
     ValidatedAction,
     WaitAction,
     WorldFixture,
+    payload_digest,
+    redact,
 )
 from ..domain.character import character_needs_tick
 from ..domain.day_clock import (
@@ -42,6 +49,7 @@ from ..graph.resources import demo_fixture_path
 from ..graph.snapshot import GraphContext, GraphNode, LockToken
 from ..simulation import (
     BaseEnvironmentAdapter,
+    WorldCommand,
     derive_seed,
     deterministic_uuid,
     make_rng,
@@ -87,6 +95,42 @@ MOVE_TURN_NAMESPACE = "move"
 
 _DEMO_FIXTURE_PATH = demo_fixture_path()
 _OPEN_TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
+
+# D54-R1: deterministic external-ingress timestamps derive from the tick, never the wall clock.
+EXTERNAL_EVENT_EPOCH = datetime(2026, 1, 1, tzinfo=UTC)
+
+T = TypeVar("T")
+
+
+def _tick_occurred_at(tick_id: int) -> datetime:
+    """D54-R1: deterministic ingress timestamp derived from the tick (no wall clock)."""
+    return EXTERNAL_EVENT_EPOCH + timedelta(seconds=tick_id)
+
+
+def _external_payload(summary: str) -> tuple[dict[str, Any], str | None, int, bool]:
+    """D54-R1: bounded, redacted summary payload with the raw digest, size and truncation flag."""
+    if not summary:
+        return {"summary": ""}, None, 0, False
+    digest, size = payload_digest(summary)
+    excerpt = redact(summary[:MAX_EXCERPT_CHARS])
+    return {"summary": excerpt}, digest, size, len(summary) > MAX_EXCERPT_CHARS
+
+
+def _adapter_failure(phase: AdapterCallPhase, exc: BaseException) -> AdapterFailure:
+    """D54-R3: a typed, bounded record for a non-timeout adapter call failure."""
+    error_type = type(exc).__name__ or "Exception"
+    reason = redact(str(exc))[:400] or error_type
+    return AdapterFailure(
+        phase=phase,
+        error_type=error_type[:120],
+        reason=reason,
+        timeout=False,
+    )
+
+
+def _timeout_failure(phase: AdapterCallPhase) -> AdapterFailure:
+    """D54-R4: a typed timeout record for an adapter call that exhausted the tick budget."""
+    return AdapterFailure(phase=phase, error_type="TimeoutError", reason="timeout", timeout=True)
 
 
 def _coerce_ambient_beat_list(raw: object | None) -> tuple[AmbientBeat, ...]:
@@ -234,9 +278,14 @@ class TickEngine:
         *,
         deadline_ms: int = 5000,
         recorded_decisions: Mapping[str, AgentDecision] | None = None,
+        recorded_external: Sequence[ExternalEventRecord | Mapping[str, Any]] | None = None,
     ) -> TickReport:
+        if isinstance(deadline_ms, bool) or not isinstance(deadline_ms, int) or deadline_ms <= 0:
+            raise ValueError("deadline_ms must be a positive int")
         started_at = utc_now()
         t0 = monotonic_ms()
+        tick_deadline_at = t0 + deadline_ms
+        failures: list[AdapterFailure] = []
         rng_seed = derive_seed(self.session_seed, tick_id)
 
         # D47-T2 (D15 option 1): commit a staged System 2 action first, at the tick barrier,
@@ -251,36 +300,26 @@ class TickEngine:
         await self._arrival_pass(tick_id)
 
         # OBSERVE: adapter-emitted external events join the queue before the tick is frozen.
-        try:
-            external = await self.adapter.drain_external_events(tick_id)
-        except Exception:
-            external = ()
-        for raw in external:
-            try:
-                actor_raw = raw.get("agent_id")
-                actor_text = str(actor_raw).strip() if actor_raw is not None else ""
-                actor_id = actor_text or None
-                summary = str(raw.get("summary") or "")
-                target_ids = _normalise_target_ids(raw.get("target_ids"))
-                location_raw = raw.get("location_id")
-                location_text = str(location_raw).strip() if location_raw is not None else ""
-                self.event_queue.ingest(
-                    ObservationEvent(
-                        event_id=uuid4(),
-                        session_id=self.session_id,
-                        tick_id=tick_id,
-                        occurred_at=datetime.now(UTC),
-                        kind="SYSTEM",
-                        source="adapter",
-                        actor_id=actor_id,
-                        target_ids=target_ids,
-                        location_id=location_text or None,
-                        payload={"summary": summary},
-                    )
-                )
-            except Exception:
-                # A malformed adapter row must never abort the tick; keep other valid rows.
-                continue
+        # D54-R1/R3/R4/R5: the drain is bounded by the tick deadline, failures are typed and
+        # recorded, and recorded ingress replays without calling the adapter.
+        external_rows: Sequence[object] = ()
+        if recorded_external is None:
+            ok, drained = await self._adapter_call(
+                "drain_external_events",
+                lambda: self.adapter.drain_external_events(tick_id),
+                deadline_at=tick_deadline_at,
+                failures=failures,
+            )
+            if ok and drained is not None:
+                try:
+                    external_rows = list(drained)
+                except Exception as exc:
+                    failures.append(_adapter_failure("drain_external_events", exc))
+        records, skipped = self._ingest_external_rows(
+            tick_id,
+            external_rows=external_rows,
+            recorded_rows=recorded_external,
+        )
         events = await self.event_queue.freeze(tick_id)
 
         # ACTIVATE (deterministic, no LLM)
@@ -298,7 +337,7 @@ class TickEngine:
         # D44-T4/A5: on a day boundary the deterministic planner commits the day's tasks before
         # batch preparation and the serial turn loop, so the new tasks are visible in prompts.
         if tick_id % TICKS_PER_DAY == 0:
-            await self._daily_plans(tick_id)
+            await self._daily_plans(tick_id, deadline_at=tick_deadline_at, failures=failures)
 
         reports: list[AgentTurnReport] = []
         commands: list[DispatchCommand] = []
@@ -391,14 +430,30 @@ class TickEngine:
         # DISPATCH: hand validated commands to the environment adapter. A failing adapter must not
         # abort the tick (the graph is already committed); it is counted and the tick is degraded.
         dispatch_failures = 0
+        world_commands: list[WorldCommand] = []
         if commands:
             executor = getattr(self.turn_runner, "executor", None)
             if executor is not None:
                 world_commands = [executor.to_world_command(c) for c in commands]
-                try:
-                    await self.adapter.apply_actions(tick_id, world_commands)
-                except Exception:
+                ok, _ = await self._adapter_call(
+                    "apply_actions",
+                    lambda: self.adapter.apply_actions(tick_id, world_commands),
+                    deadline_at=tick_deadline_at,
+                    failures=failures,
+                )
+                if not ok:
                     dispatch_failures = len(world_commands)
+
+        # D54-R3/R4: the previously-uncalled tick-end callback runs after dispatch, bounded by the
+        # tick deadline; a failure is recorded and never aborts the tick.
+        on_tick_end = getattr(self.adapter, "on_tick_end", None)
+        if callable(on_tick_end):
+            await self._adapter_call(
+                "on_tick_end",
+                lambda: on_tick_end(tick_id, committed=world_commands),
+                deadline_at=tick_deadline_at,
+                failures=failures,
+            )
 
         graph_version_after = await self._graph_version()
         tick_duration_ms = monotonic_ms() - t0
@@ -422,6 +477,9 @@ class TickEngine:
             batch_ids=tuple(batch_ids),
             dispatch_failures=dispatch_failures,
             arrival_errors=len(self.arrival_errors),
+            external_events=records,
+            external_events_skipped=skipped,
+            adapter_failures=tuple(failures),
             tick_duration_ms=tick_duration_ms,
             commands=tuple(commands),
             commit_tx_id=None,
@@ -469,6 +527,125 @@ class TickEngine:
         report = report.model_copy(update={"recorded_digest": report.deterministic_digest()})
         self.trace.write(report)
         return report
+
+    async def _adapter_call(
+        self,
+        phase: AdapterCallPhase,
+        call: Callable[[], Awaitable[T]],
+        *,
+        deadline_at: int,
+        failures: list[AdapterFailure],
+    ) -> tuple[bool, T | None]:
+        """D54-R3/R4: await one adapter call under the tick deadline; record typed failures.
+
+        Never raises: a missing budget or a ``TimeoutError`` records a timeout entry, any other
+        exception records a bounded typed entry, and the caller falls back to its graceful path.
+        """
+        remaining_ms = deadline_at - monotonic_ms()
+        if remaining_ms <= 0:
+            failures.append(_timeout_failure(phase))
+            return False, None
+        try:
+            result = await asyncio.wait_for(call(), timeout=remaining_ms / 1000)
+        except TimeoutError:
+            failures.append(_timeout_failure(phase))
+            return False, None
+        except Exception as exc:
+            failures.append(_adapter_failure(phase, exc))
+            return False, None
+        return True, result
+
+    def _ingest_external_rows(
+        self,
+        tick_id: int,
+        *,
+        external_rows: Sequence[object],
+        recorded_rows: Sequence[ExternalEventRecord | Mapping[str, Any]] | None,
+    ) -> tuple[tuple[ExternalEventRecord, ...], int]:
+        """D54-R1/R5: ingest external rows into the queue as deterministic recorded events."""
+        replay = recorded_rows is not None
+        source: Sequence[object] = recorded_rows if recorded_rows is not None else external_rows
+        records: list[ExternalEventRecord] = []
+        skipped = 0
+        for ordinal, item in enumerate(source):
+            try:
+                record, event_payload = self._external_row(tick_id, ordinal, item, replay=replay)
+                self.event_queue.ingest(
+                    ObservationEvent(
+                        event_id=record.event_id,
+                        session_id=self.session_id,
+                        tick_id=tick_id,
+                        occurred_at=record.occurred_at,
+                        kind="SYSTEM",
+                        source="adapter",
+                        actor_id=record.actor_id,
+                        target_ids=record.target_ids,
+                        location_id=record.location_id,
+                        payload=event_payload,
+                    )
+                )
+            except Exception:
+                # A malformed row must never abort the tick; keep other valid rows and count it.
+                skipped += 1
+                continue
+            records.append(record)
+        return tuple(records), skipped
+
+    def _external_row(
+        self, tick_id: int, ordinal: int, item: object, *, replay: bool
+    ) -> tuple[ExternalEventRecord, dict[str, Any]]:
+        """Build the recorded event and its queued payload for one adapter row or replay item."""
+        raw: Mapping[str, Any]
+        if replay:
+            if isinstance(item, ExternalEventRecord):
+                return item, dict(item.payload)
+            if not isinstance(item, Mapping):
+                raise TypeError("recorded external event must be a record or mapping")
+            if "event_id" in item or "occurred_at" in item:
+                record = ExternalEventRecord.model_validate(dict(item))
+                return record, dict(record.payload)
+            raw = item
+        else:
+            if not isinstance(item, Mapping):
+                raise TypeError("external event row must be a mapping")
+            raw = item
+        actor_raw = raw.get("agent_id")
+        actor_text = str(actor_raw).strip() if actor_raw is not None else ""
+        actor_id = actor_text or None
+        summary = str(raw.get("summary") or "")
+        target_ids = _normalise_target_ids(raw.get("target_ids"))
+        location_raw = raw.get("location_id")
+        location_text = str(location_raw).strip() if location_raw is not None else ""
+        location_id = location_text or None
+        canonical_payload = json.dumps(
+            {
+                "actor_id": actor_id,
+                "location_id": location_id,
+                "summary": summary,
+                "target_ids": list(target_ids),
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        event_id = UUID(
+            deterministic_uuid(self.session_id, str(tick_id), str(ordinal), canonical_payload)
+        )
+        payload, payload_sha256, payload_bytes, truncated = _external_payload(summary)
+        record = ExternalEventRecord(
+            ordinal=ordinal,
+            event_id=event_id,
+            tick_id=tick_id,
+            occurred_at=_tick_occurred_at(tick_id),
+            actor_id=actor_id,
+            target_ids=target_ids,
+            location_id=location_id,
+            payload=payload,
+            payload_sha256=payload_sha256,
+            payload_bytes=payload_bytes,
+            truncated=truncated,
+        )
+        return record, {"summary": summary}
 
     async def _arrival_pass(self, tick_id: int) -> None:
         """D49-K4: commit every due journey arrival through the gatekeeper (idempotent).
@@ -1000,7 +1177,13 @@ class TickEngine:
             self.writer,  # type: ignore[arg-type]
         )
 
-    async def _daily_plans(self, tick_id: int) -> None:
+    async def _daily_plans(
+        self,
+        tick_id: int,
+        *,
+        deadline_at: int,
+        failures: list[AdapterFailure],
+    ) -> None:
         """Create the day's deterministic plans in one engine-initiated turn (D44-T4, A5).
 
         Runs only on a day boundary. A harness without a repository/writer, a fake repo without
@@ -1015,7 +1198,7 @@ class TickEngine:
             return
 
         day = day_for(tick_id)
-        fixture_refs = await self._daily_fixture_refs()
+        fixture_refs = await self._daily_fixture_refs(deadline_at=deadline_at, failures=failures)
         actions: list[ValidatedAction] = []
         for agent_key in sorted(self.agents):
             rows = await self._planner_task_rows(tick_id, agent_key)
@@ -1099,24 +1282,35 @@ class TickEngine:
         except Exception as exc:
             self.planner_errors.append(repr(exc))
 
-    async def _daily_fixture_refs(self) -> object:
+    async def _daily_fixture_refs(
+        self,
+        *,
+        deadline_at: int,
+        failures: list[AdapterFailure],
+    ) -> object:
         """Fixture refs for the planner: explicit refs, else agents + adapter snapshot locations."""
         if self.fixture_refs is not None:
             return self.fixture_refs
         locations: list[str] = []
         capabilities = getattr(self.adapter, "capabilities", None)
         if bool(getattr(capabilities, "supports_world_snapshot", False)):
-            try:
-                snapshot = await self.adapter.get_world_snapshot()
-                raw_locations = getattr(snapshot, "locations", None)
-                if isinstance(raw_locations, Mapping):
-                    locations = [str(key) for key in raw_locations]
-                elif isinstance(raw_locations, Iterable) and not isinstance(
-                    raw_locations, (str, bytes)
-                ):
-                    locations = [str(item) for item in raw_locations]
-            except Exception:
-                locations = []
+            ok, snapshot = await self._adapter_call(
+                "get_world_snapshot",
+                self.adapter.get_world_snapshot,
+                deadline_at=deadline_at,
+                failures=failures,
+            )
+            if ok and snapshot is not None:
+                try:
+                    raw_locations = getattr(snapshot, "locations", None)
+                    if isinstance(raw_locations, Mapping):
+                        locations = [str(key) for key in raw_locations]
+                    elif isinstance(raw_locations, Iterable) and not isinstance(
+                        raw_locations, (str, bytes)
+                    ):
+                        locations = [str(item) for item in raw_locations]
+                except Exception:
+                    locations = []
         return {"agents": list(self.agents), "locations": locations}
 
     async def _planner_task_rows(self, tick_id: int, agent_key: str) -> list[Any] | None:

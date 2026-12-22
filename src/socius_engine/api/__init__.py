@@ -22,7 +22,8 @@ What is pinned by :data:`__all__`
   :class:`AbstractEnvironmentAdapter`, :class:`NullAdapter`, :class:`ScriptedAdapter`,
   :class:`Observation`, :class:`WorldCommand`, :class:`WorldSnapshot`.
 - **Report/decision types**: :class:`TickReport`, :class:`AgentTurnReport`,
-  :class:`DispatchCommand`, :class:`AgentDecision`.
+  :class:`DispatchCommand`, :class:`AgentDecision`, :class:`ExternalEventRecord`,
+  :class:`AdapterFailure`.
 
 Quickstart
 ----------
@@ -50,9 +51,11 @@ Quickstart
 from __future__ import annotations
 
 from ..domain import (
+    AdapterFailure,
     AgentDecision,
     AgentTurnReport,
     DispatchCommand,
+    ExternalEventRecord,
     TickReport,
 )
 from ..simulation import (
@@ -112,4 +115,6 @@ __all__ = [
     "AgentTurnReport",
     "DispatchCommand",
     "AgentDecision",
+    "ExternalEventRecord",
+    "AdapterFailure",
 ]

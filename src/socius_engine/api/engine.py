@@ -61,7 +61,13 @@ from pathlib import Path
 from typing import Any, cast
 
 from ..config import Settings, get_settings
-from ..domain import AgentDecision, DispatchCommand, TickReport, WorldFixture
+from ..domain import (
+    AgentDecision,
+    DispatchCommand,
+    ExternalEventRecord,
+    TickReport,
+    WorldFixture,
+)
 from ..graph import (
     GraphRAGRetriever,
     GraphRepository,
@@ -247,13 +253,19 @@ class SociusEngine:
         *,
         deadline_ms: int = 5000,
         recorded_decisions: Mapping[str, AgentDecision] | None = None,
+        recorded_external: Sequence[ExternalEventRecord | Mapping[str, Any]] | None = None,
     ) -> TickReport:
-        """Run one tick (defaulting to ``next_tick``), record it and return its report."""
+        """Run one tick (defaulting to ``next_tick``), record it and return its report.
+
+        ``recorded_external`` replays recorded external ingress without calling the adapter's
+        ``drain_external_events`` (D54-R5); ``None`` keeps the live drain.
+        """
         effective_tick = self.next_tick if tick_id is None else tick_id
         report = await self._tick_engine.run_tick(
             effective_tick,
             deadline_ms=deadline_ms,
             recorded_decisions=recorded_decisions,
+            recorded_external=recorded_external,
         )
         self._reports.append(report)
         self._commands.extend(report.commands)

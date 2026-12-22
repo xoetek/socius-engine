@@ -67,6 +67,10 @@ None of these additions is a behaviour change: they read the committed trace and
 * **Variance honesty** (D25-T6): every ratio carries a Wilson interval, the three headline ratios
   carry a bootstrap over utterances (fixed seed, 1 000 resamples, 5-95 % band), and the derived
   table records that a single `temperature=0` rollout is one sample, not a distribution.
+
+D54-T2/R3 adds tick-level adapter diagnostics read defensively: `external_events` (recorded ingress
+entries), `external_events_skipped` (malformed ingress rows the drain skipped) and `adapter_failures`
+(a histogram by adapter call phase, counting typed `AdapterFailure` records on the tick report).
 """
 
 from __future__ import annotations
@@ -2237,6 +2241,19 @@ def metrics_from_reports(
             for a in degraded
             if _code(a.fallback_reason) == "E_STALE_SNAPSHOT"
             or any(_code(e) == "E_STALE_SNAPSHOT" for e in a.errors)
+        ),
+        # D54-T2/R3: tick-level adapter diagnostics, read defensively so an older report-like
+        # object without the fields still yields zeros and an empty histogram.
+        "external_events": sum(len(getattr(r, "external_events", ()) or ()) for r in reports),
+        "external_events_skipped": sum(
+            int(getattr(r, "external_events_skipped", 0) or 0) for r in reports
+        ),
+        "adapter_failures": _histogram(
+            [
+                str(getattr(failure, "phase", None) or "unknown")
+                for report in reports
+                for failure in (getattr(report, "adapter_failures", ()) or ())
+            ]
         ),
         "actions": _histogram([a.action_type or "UNKNOWN" for a in turns]),
         "completed_tasks": sum(1 for a in turns if a.action_type == "COMPLETE_TASK"),
