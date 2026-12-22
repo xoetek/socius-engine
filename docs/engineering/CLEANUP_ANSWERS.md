@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d61
 Branch: chore/d61
 Branch base: 0a2d276 (D61 merge 5f369ca + merge record 0a2d276)
-Cleanup commit: <filled in follow-up commit>
+Cleanup commit: d5962936001f5becd8f542dd38577bb0f31712ee
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -150,4 +150,4 @@ tree's integration+concurrency suites green (`199 passed`) and CI remains verifi
 
 ## Handoff
 
-CLEANUP READY — commit `<filled in follow-up commit>` (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit d5962936001f5becd8f542dd38577bb0f31712ee; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
