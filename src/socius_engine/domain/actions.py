@@ -8,7 +8,7 @@ templates (``graph/cypher/write``).
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -26,6 +26,8 @@ __all__ = [
     "BeginTask",
     "CompleteTask",
     "Improvise",
+    "Intent",
+    "IntentAction",
     "InteractWith",
     "MemoryProposal",
     "MemoryProposalKind",
@@ -123,8 +125,55 @@ class Improvise(ActionBase):
         return value
 
 
+class Intent(BaseModel):
+    """D52 (A2): structured intent resolved deterministically through the synonym table."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    verb: str = Field(min_length=1, max_length=40)
+    object: NonEmpty | None = None
+    target: NonEmpty | None = None
+    quantity: int | None = Field(None, ge=1, le=1000)
+
+    @field_validator("verb")
+    @classmethod
+    def _verb_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("verb must not be blank")
+        return value
+
+    @field_validator("object", "target")
+    @classmethod
+    def _ref_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("reference must not be blank")
+        return value
+
+    @field_validator("quantity", mode="before")
+    @classmethod
+    def _quantity_not_bool(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("quantity must be an integer in 1..1000")
+        return value
+
+
+class IntentAction(ActionBase):
+    type: Literal["INTENT"]
+    intent: Intent
+
+
 AgentAction = Annotated[
-    MoveTo | SpeakTo | InteractWith | BeginTask | CompleteTask | WaitAction | PayGold | Improvise,
+    MoveTo
+    | SpeakTo
+    | InteractWith
+    | BeginTask
+    | CompleteTask
+    | WaitAction
+    | PayGold
+    | Improvise
+    | IntentAction,
     Field(discriminator="type"),
 ]
 

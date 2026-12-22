@@ -26,6 +26,7 @@ from ..domain import (
     ConflictPolicy,
     ErrorCode,
     Improvise,
+    IntentAction,
     InteractWith,
     MemoryProposalKind,
     MoveTo,
@@ -148,7 +149,7 @@ def _base_actions(
         ctx is not None
         and _in_transit(ctx, decision.agent_id)
         and (
-            isinstance(action, (MoveTo, PayGold, Improvise))
+            isinstance(action, (MoveTo, PayGold, Improvise, IntentAction))
             or (isinstance(action, InteractWith) and action.verb in {"DROP", "USE", "GIVE", "TAKE"})
         )
     ):
@@ -339,6 +340,10 @@ def _base_actions(
                 },
             ),
         )
+    if isinstance(action, IntentAction):
+        # D52 A4 defence-in-depth: an unresolved intent never reaches the gatekeeper (the
+        # resolver maps it to a typed action first); refuse it typed with no write if it does.
+        raise TurnRejected(ErrorCode.E_INTENT_UNSUPPORTED)
     # D35-T3: residual unsupported mappings are typed rejections (run continues), never an
     # escaping NotImplementedError.
     raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)

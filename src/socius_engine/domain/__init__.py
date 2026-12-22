@@ -11,6 +11,8 @@ from .actions import (
     BeginTask,
     CompleteTask,
     Improvise,
+    Intent,
+    IntentAction,
     InteractWith,
     MemoryProposal,
     MemoryProposalKind,
@@ -91,6 +93,7 @@ from .errors import (
     ValidationStage,
 )
 from .ids import uuid7
+from .intent import IntentRule, IntentUnsupported, ResolvedIntent, resolve_intent
 from .invariants import CHECK_BY_INVARIANT, CHECKS, INVARIANTS, Invariant
 from .models import (
     Agent,
@@ -176,6 +179,8 @@ __all__ = [
     "BeginTask",
     "CompleteTask",
     "Improvise",
+    "Intent",
+    "IntentAction",
     "InteractWith",
     "MemoryProposal",
     "MemoryProposalKind",
@@ -191,6 +196,11 @@ __all__ = [
     "condition_from_props",
     "evaluate_condition",
     "format_condition",
+    # intent resolution (D52)
+    "IntentRule",
+    "IntentUnsupported",
+    "ResolvedIntent",
+    "resolve_intent",
     # decision
     "SCHEMA_VERSION",
     "ActivationPlan",

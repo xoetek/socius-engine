@@ -25,6 +25,8 @@ from ..domain import (
     ConflictPolicy,
     ErrorCode,
     Improvise,
+    IntentAction,
+    IntentRule,
     InteractWith,
     MoveTo,
     ObservationEvent,
@@ -32,6 +34,7 @@ from ..domain import (
     RejectedAttempt,
     SpeakTo,
     TurnRejected,
+    ValidationResult,
     WaitAction,
     redact,
     summarise_payload,
@@ -47,11 +50,13 @@ from ..simulation import derive_seed, deterministic_uuid
 from .context_builder import ContextBuilder
 from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper
+from .intent_rules import default_intent_rules
 from .validators import (
     KNOWN_ACTION_TYPES,
     GrammarValidator,
     SemanticValidator,
     _location_of,
+    resolve_intent_decision,
 )
 
 __all__ = [
@@ -90,6 +95,7 @@ _ACTION_FIELDS: dict[str, frozenset[str]] = {
     "WAIT": frozenset(WaitAction.model_fields),
     "PAY_GOLD": frozenset(PayGold.model_fields),
     "IMPROVISE": frozenset(Improvise.model_fields),
+    "INTENT": frozenset(IntentAction.model_fields),
 }
 _DECISION_FIELDS: frozenset[str] = frozenset(AgentDecision.model_fields)
 
@@ -131,6 +137,7 @@ _ALIASES: dict[str, str] = {
     "PAY": "PAY_GOLD",
     "TRANSFER_GOLD": "PAY_GOLD",
     "IMPROVISE": "IMPROVISE",
+    "INTENT": "INTENT",
 }
 
 
@@ -150,6 +157,8 @@ def _infer_action_type(action: Mapping[str, Any]) -> str | None:
         shapes.add("INTERACT_WITH")
     if _action_field_present(action, "what"):
         shapes.add("IMPROVISE")
+    if _action_field_present(action, "intent"):
+        shapes.add("INTENT")
     has_target = any(
         _action_field_present(action, key) for key in ("target_agent_id", *_TARGET_ALIAS_KEYS)
     )
@@ -178,6 +187,7 @@ def _infer_action_type(action: Mapping[str, Any]) -> str | None:
         "dialogue",
         "amount",
         "what",
+        "intent",
         *_DIALOGUE_ALIAS_KEYS,
     }
     # No action fields at all, or ``duration_ticks`` alone, is a WAIT. Unknown stray keys make
@@ -208,6 +218,10 @@ SYSTEM_PROMPT = (
     " Pole dialogue ogranicz do jednego krótkiego zdania i nie powtarzaj własnej wcześniejszej wypowiedzi."
     " Akcja IMPROVISE służy do aktu, którego nie obejmuje żadna z powyższych akcji; zapisuje "
     "wyłącznie zdarzenie w świecie i niczego nie zmienia (pole what: 1..200 znaków)."
+    " Sekcja DOSTĘPNE wymienia akcje dostępne teraz z danych świata (przedmioty, agenci, zadania); "
+    "MOVE_TO korzysta z wyjść wypisanych w MIEJSCE. Akcje typowane pozostają podstawą; INTENT "
+    "służy do naturalnego czasownika z tabeli synonimów świata (np. zapłać, daj, idź), "
+    "jedna akcja na turę."
 )
 
 _REQUIRED_IDENTITY = (
@@ -542,6 +556,7 @@ class TurnRunner:
         depth: int = 2,
         capture_rejections: bool = False,
         rejection_excerpt_chars: int = 0,
+        intent_synonyms: Sequence[IntentRule] | None = None,
     ) -> None:
         self.retriever = retriever
         self.inference = inference
@@ -552,7 +567,8 @@ class TurnRunner:
         # builder. Keeping it a seam means the baselines really produce the prompt.
         self.context_renderer = context_renderer
         self.grammar = grammar or GrammarValidator()
-        self.semantic = semantic or SemanticValidator()
+        self.intent_rules = tuple(intent_synonyms) if intent_synonyms is not None else None
+        self.semantic = semantic or SemanticValidator(intent_rules=self.intent_rules)
         self.session_id = session_id
         self.allowed_visibility = allowed_visibility
         self.session_seed = session_seed
@@ -760,6 +776,9 @@ class TurnRunner:
         elif kind == "IMPROVISE":
             # D51 I1: never invent a ``what`` value; a missing/blank one is rejected downstream.
             coerced["what"] = payload.get("what")
+        elif kind == "INTENT":
+            # D52 A2: the structured intent block is carried verbatim; the resolver validates it.
+            coerced["intent"] = payload.get("intent")
         else:
             coerced["duration_ticks"] = int(payload.get("duration_ticks") or 1)
         payload = dict(payload)
@@ -824,6 +843,8 @@ class TurnRunner:
                 '"outcome":"SUCCESS|PARTIAL|FAILED"}\n'
                 'PAY_GOLD: {"type":"PAY_GOLD","target_agent_id":"a:...","amount":1}\n'
                 'IMPROVISE: {"type":"IMPROVISE","what":"..."}\n'
+                'INTENT: {"type":"INTENT","intent":{"verb":"...","object":"i:...",'
+                '"target":"a:...","quantity":1}}\n'
                 '"memory_proposals" (opcjonalne, max 4; predicate tylko "KNOWS_ABOUT"): '
                 '[{"kind":"BELIEF|OBSERVATION","predicate":"KNOWS_ABOUT","target_id":"f_...",'
                 '"statement":"...","confidence":0.0,"evidence_event_id":"f_...|e_..."}] '
@@ -832,7 +853,9 @@ class TurnRunner:
                 "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open. "
                 "MOVE_TO trwa tyle ticków, ile wynosi czas przejścia, i nie można go przerwać "
                 "ani zmienić celu w trakcie podróży. "
-                "IMPROVISE zapisuje wyłącznie zdarzenie w świecie i niczego nie zmienia."
+                "IMPROVISE zapisuje wyłącznie zdarzenie w świecie i niczego nie zmienia. "
+                "DOSTĘPNE wymienia akcje dostępne teraz; akcje typowane są pierwsze, a INTENT "
+                "używaj tylko z czasownikiem z tabeli synonimów świata; jedna akcja na turę."
             )
         return self._schema_hint
 
@@ -847,16 +870,144 @@ class TurnRunner:
         prepared = await self.prepare(agent_id, tick_id, observations=observations)
         return await self.run_prepared(prepared, prefetched=prefetched)
 
+    async def run_recorded(
+        self,
+        agent_id: str,
+        tick_id: int,
+        *,
+        decision: AgentDecision,
+        observations: Sequence[ObservationEvent] = (),
+    ) -> TurnResult:
+        """Replay seam (D52 A5): commit a recorded decision without inference or resolution."""
+        prepared = await self.prepare(agent_id, tick_id, observations=observations)
+        return await self.run_prepared(prepared, recorded_decision=decision)
+
+    async def _commit_recorded(
+        self,
+        prepared: PreparedTurn,
+        decision: AgentDecision,
+        *,
+        strict_graph_version: bool = True,
+    ) -> TurnResult:
+        """Commit a recorded decision through the normal write path only (no resolver/validators)."""
+        self._rejections = []
+        agent_id = prepared.agent_id
+        ctx = prepared.ctx
+        try:
+            committed = await self.gatekeeper.commit_turn(
+                ctx,
+                decision,
+                strict_graph_version=strict_graph_version,
+                routes=prepared.routes,
+            )
+        except TurnRejected as exc:
+            detail = _conflict_detail(exc)
+            self._record_rejection(1, exc.code.value, detail, None, payload_source="gatekeeper")
+            return TurnResult(
+                report=AgentTurnReport(
+                    agent_id=agent_id,
+                    decision_id=decision.decision_id,
+                    cognitive_state=CognitiveState.ACTIVE,
+                    attempts=1,
+                    degraded=True,
+                    fallback_reason=exc.code.value,
+                    errors=(f"{exc.code.value}:{detail}",),
+                    context_tokens=prepared.context_tokens,
+                    action_type=decision.action.type,
+                    attempted_action_type=decision.action.type,
+                    raw_intent=None,
+                    resolved_action=None,
+                    rejected_attempts=self.rejected_attempts(),
+                    context_truncated=prepared.truncated,
+                    events_kept=prepared.events_kept,
+                    events_dropped=prepared.events_dropped,
+                    inference_attempts=0,
+                    last_error=None,
+                    prompt_hash=prepared.prompt_hash,
+                )
+            )
+
+        dropped_entries: tuple[tuple[int, str], ...] = tuple(
+            getattr(committed, "dropped_proposals", ())
+        )
+        reason_counts: dict[str, int] = {}
+        for _index, reason_code in dropped_entries:
+            reason_counts[reason_code] = reason_counts.get(reason_code, 0) + 1
+        dropped_proposal_reasons = dict(sorted(reason_counts.items()))
+
+        command = None
+        if not committed.outcome.replayed:
+            if isinstance(decision.action, MoveTo):
+                register = getattr(self.executor, "register_move_route", None)
+                if callable(register):
+                    destination = (
+                        decision.action.target_location_id[2:]
+                        if decision.action.target_location_id[:2] == "l:"
+                        else decision.action.target_location_id
+                    )
+                    origin = _location_of(ctx, decision.agent_id)
+                    route = (
+                        find_route(prepared.routes, origin, destination)
+                        if origin is not None
+                        else None
+                    )
+                    if route is not None:
+                        register(
+                            decision.decision_id,
+                            travel_ticks=route.travel_ticks,
+                            path=route.path,
+                        )
+            command = self.executor.to_command(
+                decision,
+                commit_tx_id=committed.outcome.turn_id,
+                graph_version=committed.outcome.graph_version_after,
+            )
+
+        return TurnResult(
+            report=AgentTurnReport(
+                agent_id=agent_id,
+                decision_id=decision.decision_id,
+                cognitive_state=CognitiveState.ACTIVE,
+                attempts=1,
+                degraded=False,
+                errors=(),
+                context_tokens=prepared.context_tokens,
+                action_type=decision.action.type,
+                attempted_action_type=decision.action.type,
+                raw_intent=None,
+                resolved_action=None,
+                rejected_attempts=self.rejected_attempts(),
+                context_truncated=prepared.truncated,
+                events_kept=prepared.events_kept,
+                events_dropped=prepared.events_dropped,
+                inference_attempts=0,
+                last_error=None,
+                prompt_hash=prepared.prompt_hash,
+                dropped_proposals=len(dropped_entries),
+                dropped_proposal_reasons=dropped_proposal_reasons,
+            ),
+            decision=decision,
+            graph_version_after=committed.outcome.graph_version_after,
+            command=command,
+        )
+
     async def run_prepared(
         self,
         prepared: PreparedTurn,
         *,
         prefetched: str | None = None,
         strict_graph_version: bool = True,
+        recorded_decision: AgentDecision | None = None,
         _conflict_retry: int = 0,
         _prior_rejections: tuple[RejectedAttempt, ...] = (),
         _prior_errors: tuple[str, ...] = (),
     ) -> TurnResult:
+        if recorded_decision is not None:
+            return await self._commit_recorded(
+                prepared,
+                recorded_decision,
+                strict_graph_version=strict_graph_version,
+            )
         agent_id = prepared.agent_id
         tick_id = prepared.tick_id
         ctx = prepared.ctx
@@ -879,6 +1030,9 @@ class TurnRunner:
         # D51 I3: the action type the model attempted before normalisation/degradation
         # (diagnostics only; digest-excluded) so failed IMPROVISE attempts are countable.
         last_attempted_action_type: str | None = None
+        # D52 A5: raw intent + resolved action from the accepted/current attempt only.
+        raw_intent_diag: dict[str, Any] | None = None
+        resolved_action_diag: dict[str, Any] | None = None
         decision_budget = MAX_DECISION_TOKENS
         self._rejections = list(_prior_rejections)
         last_error: str | None = None
@@ -906,6 +1060,8 @@ class TurnRunner:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             attempt_number = attempt
             attempts = attempt
+            raw_intent_diag = None
+            resolved_action_diag = None
             try:
                 if attempt == 1 and prefetched is not None:
                     from ..inference import InferenceOutcome
@@ -954,6 +1110,8 @@ class TurnRunner:
                             context_tokens=built_tokens,
                             action_type="WAIT",
                             attempted_action_type=last_attempted_action_type,
+                            raw_intent=raw_intent_diag,
+                            resolved_action=resolved_action_diag,
                             rejected_attempts=self.rejected_attempts(),
                             conflict_retry=conflict_retry,
                             dropped_keys=dropped_keys,
@@ -989,6 +1147,8 @@ class TurnRunner:
                         context_tokens=built_tokens,
                         action_type="WAIT",
                         attempted_action_type=last_attempted_action_type,
+                        raw_intent=raw_intent_diag,
+                        resolved_action=resolved_action_diag,
                         rejected_attempts=self.rejected_attempts(),
                         conflict_retry=conflict_retry,
                         dropped_keys=dropped_keys,
@@ -1093,47 +1253,76 @@ class TurnRunner:
                 text, context_id=context_id, agent_id=agent_id, attempt=attempt_number
             )
             if result.ok and result.decision is not None:
-                semantic = self.semantic.validate(
-                    result.decision,
-                    ctx,
-                    agent_id=agent_id,
-                    attempt=attempt_number,
-                    routes=prepared.routes,
-                )
-                if semantic.ok:
-                    # D20-T4: the repeat-dialogue policy is a pre-commit gate. A degenerate line
-                    # must not reach the event log or memory, but it is a repairable refusal, not
-                    # a degradation: the model gets the normal repair budget to say something new.
-                    repeated = self._repeated_dialogue(payload, agent_id, tick_id)
-                    if repeated is None:
-                        decision = result.decision
-                        last_attempted_action_type = decision.action.type
-                        break
-                    repetitions_blocked += 1
-                    self._record_rejection(
-                        attempt_number,
-                        ErrorCode.E_REPEATED_DIALOGUE.value,
-                        f"repeated dialogue within {_REPEAT_WINDOW_TICKS} ticks: {repeated}",
-                        text,
-                        payload_source="normalised",
+                if isinstance(result.decision.action, IntentAction):
+                    raw = result.decision.action.intent.model_dump(mode="json", exclude_none=True)
+                    raw_intent_diag = dict(raw)
+                    resolved_action_diag = None
+                    rules = (
+                        self.intent_rules
+                        if self.intent_rules is not None
+                        else default_intent_rules()
                     )
-                    last_errors.append(
-                        f"{ErrorCode.E_REPEATED_DIALOGUE.value}: {_REPEAT_REPAIR_HINT}"
+                    resolved_decision, resolution, failure = resolve_intent_decision(
+                        result.decision,
+                        ctx,
+                        rules=rules,
+                        agent_id=agent_id,
+                        attempt=attempt_number,
                     )
-                    if attempt < MAX_ATTEMPTS:
-                        messages = [
-                            *messages[:1],
-                            {
-                                "role": "user",
-                                "content": (
-                                    f"{built_text}\n\nREPAIR ATTEMPT {attempt + 1}/{MAX_ATTEMPTS} — "
-                                    f"code: {ErrorCode.E_REPEATED_DIALOGUE.value} "
-                                    f"pointer: /action/dialogue hint: {_REPEAT_REPAIR_HINT}"
-                                ),
-                            },
-                        ]
-                    continue
-                result = semantic
+                    if failure is not None:
+                        result = failure
+                    else:
+                        assert resolved_decision is not None and resolution is not None
+                        result = ValidationResult.pass_(resolved_decision)
+                        resolved_action_diag = {
+                            "type": resolution.action_type,
+                            "rule_id": resolution.rule_id,
+                            "params": resolution.bound_params,
+                        }
+                if result.ok and result.decision is not None:
+                    semantic = self.semantic.validate(
+                        result.decision,
+                        ctx,
+                        agent_id=agent_id,
+                        attempt=attempt_number,
+                        routes=prepared.routes,
+                        intent_rules=self.intent_rules,
+                    )
+                    if semantic.ok:
+                        # D20-T4: the repeat-dialogue policy is a pre-commit gate. A degenerate
+                        # line must not reach the event log or memory, but it is a repairable
+                        # refusal, not a degradation: the model gets the normal repair budget.
+                        repeated = self._repeated_dialogue(payload, agent_id, tick_id)
+                        if repeated is None:
+                            decision = result.decision
+                            last_attempted_action_type = decision.action.type
+                            break
+                        repetitions_blocked += 1
+                        self._record_rejection(
+                            attempt_number,
+                            ErrorCode.E_REPEATED_DIALOGUE.value,
+                            f"repeated dialogue within {_REPEAT_WINDOW_TICKS} ticks: {repeated}",
+                            text,
+                            payload_source="normalised",
+                        )
+                        last_errors.append(
+                            f"{ErrorCode.E_REPEATED_DIALOGUE.value}: {_REPEAT_REPAIR_HINT}"
+                        )
+                        if attempt < MAX_ATTEMPTS:
+                            messages = [
+                                *messages[:1],
+                                {
+                                    "role": "user",
+                                    "content": (
+                                        f"{built_text}\n\nREPAIR ATTEMPT "
+                                        f"{attempt + 1}/{MAX_ATTEMPTS} — "
+                                        f"code: {ErrorCode.E_REPEATED_DIALOGUE.value} "
+                                        f"pointer: /action/dialogue hint: {_REPEAT_REPAIR_HINT}"
+                                    ),
+                                },
+                            ]
+                        continue
+                    result = semantic
 
             report = result.report
             if report is not None and not already_recorded:
@@ -1182,6 +1371,8 @@ class TurnRunner:
                     structured_mode=last_mode,
                     action_type="WAIT",
                     attempted_action_type=last_attempted_action_type,
+                    raw_intent=raw_intent_diag,
+                    resolved_action=resolved_action_diag,
                     conflict_retry=conflict_retry,
                     dropped_keys=dropped_keys,
                     dropped_key_histogram=dict(sorted(dropped_histogram.items())),
@@ -1248,6 +1439,8 @@ class TurnRunner:
                     last_error=last_error,
                     action_type=decision.action.type,
                     attempted_action_type=decision.action.type,
+                    raw_intent=raw_intent_diag,
+                    resolved_action=resolved_action_diag,
                     rejected_attempts=self.rejected_attempts(),
                     conflict_retry=conflict_retry,
                     events_kept=events_kept,
@@ -1320,6 +1513,8 @@ class TurnRunner:
                 structured_mode=last_mode,
                 action_type=decision.action.type,
                 attempted_action_type=decision.action.type,
+                raw_intent=raw_intent_diag,
+                resolved_action=resolved_action_diag,
                 conflict_retry=conflict_retry,
                 dropped_keys=dropped_keys,
                 dropped_key_histogram=dict(sorted(dropped_histogram.items())),
