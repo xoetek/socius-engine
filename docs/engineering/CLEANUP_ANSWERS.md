@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d50
 Branch: chore/d50
 Branch base: 458b9d2 (D50 merge 8c6950d + merge records ee9c997/458b9d2)
-Cleanup commit: f7fd4f7bfdcd58ed966aa32038922fe241d53895
+Cleanup commit: recorded in follow-up commit
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -20,7 +20,14 @@ based on current `main` (`458b9d2`, which carries the D50 merge record and opens
 `automation/workflow/gate-root.sh --status` reports `Gate: D50`, `Lifecycle: cleanup`, `Branch:
 chore/d50`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d50`, `Contains
 main: yes`, `Clean: yes`; `git merge-base --is-ancestor main HEAD` returns `rc=0` and `git merge
-main` reports `Already up to date.` No test, benchmark, generated artefact, thesis/DOCX, contract
+main` reports `Already up to date.`
+
+**Round-102 remediation:** the cleanup audit FAILed on (1) an unapproved comment-only edit to
+`src/socius_engine/simulation/scripted_inference.py:23-25`, which mapped to no TD entry, and
+(2) inaccurate quoted `make audit` bench-row output. This remediation reverts that `src/` edit to
+`main`, records the stale comment as TD-071 `candidate` for the next code gate (same treatment as
+TD-039/TD-056), and corrects the quoted audit output. The cleanup delta is now
+register/evidence-only. No test, benchmark, generated artefact, thesis/DOCX, contract
 (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_ANSWERS.md` or `AUDIT_REPORT.md` file was edited.
 
 The merged D50 diff (`8c6950d^1..8c6950d`, feature audited Round-101 PASS at `686a110`/`7dfd6a2`)
@@ -38,14 +45,12 @@ implements living-simulation evaluation and dialogue quality:
 
 ## Clarification / architect decisions
 
-One unambiguous stale comment introduced by the D50 recalibration was fixed (comment-only,
-benchmark-neutral). Every ambiguous or behaviour-affecting finding is recorded as `candidate` and
-was **not** deleted or refactored; no approval question was needed because the applied diff does
-not delete or refactor an ambiguous candidate.
+No source edit is applied in this cleanup; the ambiguous/stale findings are recorded as
+`candidate` and were **not** deleted or refactored.
 
 | Candidate | Decision | Rationale |
 |---|---|---|
-| `src/socius_engine/simulation/scripted_inference.py:23-24` | **fixed (stale comment only)** | Comment said the dialogue cycles stay below `DIALOGUE_SIMILARITY_THRESHOLD` `(0.85)`; D50/D21-a set the pinned constant to `0.65` (`turn.py:73`). Updated to `(0.65, D50/D21-a)`, wrapped to keep ruff formatting. No runtime change; `tests/unit/test_scripted_inference.py:62` already uses the imported threshold. |
+| TD-071 `src/socius_engine/simulation/scripted_inference.py:23-24` | **candidate — reverted/not changed** | Round 102 flagged the earlier comment-only edit (`(0.85)` → `(0.65, D50/D21-a)`) as unapproved because it mapped to no TD entry. Reverted to `main`; recorded as TD-071 `candidate` for the next code gate together with TD-056. |
 | TD-066 `_logical_arm_group` / `_arm_group` | **candidate — not deduplicated** | `ab_external.py:1011-1013` duplicates `metrics.py:1695-1697` (same `_s<digits>` regex); sharing one helper crosses the metrics/ab_external boundary (TD-054 class), so defer to a code gate or explicit approval. |
 | TD-067 `_merge_counts` / `_merge_histogram` | **candidate — not removed** | `metrics.py:1776-1778` duplicates the existing `_merge_histogram` (`:296-298`); a `benchmarks/harness` edit is not docs-only and needs a companion `tests/` change to stay benchmark-neutral (TD-013), so defer. |
 | TD-068 `assemble_matrix` `retry_attempts` | **candidate — not removed** | `ab_external.py:1300-1317` accepts an unused parameter (`del retry_attempts`, signature parity with `run_matrix`); no caller passes it. Dropping it is a public helper API simplification needing explicit approval/code gate. |
@@ -56,23 +61,23 @@ not delete or refactor an ambiguous candidate.
 
 ## Removed / changed
 
-- `src/socius_engine/simulation/scripted_inference.py`: updated the stale repeat-gate comment from
-  `(0.85)` to `(0.65, D50/D21-a)` (comment-only; no executable line changed).
-- `docs/engineering/TECH_DEBT.md`: added TD-066–TD-070 candidates, refreshed D50-shifted line
-  references for TD-003, TD-007, TD-009, TD-011, TD-035 and TD-065, and appended the cleanup-D50
-  deterministic review record.
+- `src/socius_engine/simulation/scripted_inference.py`: **reverted to `main`** — the cleanup branch
+  no longer changes any source file (Round-102 remediation 1; stale comment recorded as TD-071).
+- `docs/engineering/TECH_DEBT.md`: added TD-071 candidate; recorded the Round-102 remediation and
+  the corrected `make audit` bench-row evidence; D50-shifted line references for TD-003, TD-007,
+  TD-009, TD-011, TD-035 and TD-065 retained.
 - `docs/engineering/CLEANUP_ANSWERS.md`: replaced the stale cleanup-D70 handoff with this
   cleanup-D50 review and READY evidence.
-- **No test, benchmark, generated artefact, thesis/DOCX, contract, `README.md` or audit file
-  changed.**
+- **No source, test, benchmark, generated artefact, thesis/DOCX, contract, `README.md` or audit
+  file changed.** The cleanup delta is register/evidence-only.
 
 ## Why safe
 
-The only executable-tree change is a comment-only edit in `scripted_inference.py`: it changes no
-Python statement, runtime behaviour, test expectation, schema, public API, dependency, Cypher query
-or benchmark artefact. `tools/audit_repo.py::_benchmark_neutral` skips comment-only `src/` lines and
-`make audit` keeps both bench rows at `INFO ... only docs/artefacts changed since` (mock stamp
-`7dfd6a2605691d3b93d03e5f58e8a26567d85e42` stays valid; no re-stamp or waiver). TD-066–TD-070 are
+The cleanup delta is documentation-only: it changes no Python statement, runtime behaviour, test
+expectation, schema, public API, dependency, Cypher query or benchmark artefact. The only
+previously changed source file (`scripted_inference.py`) is now byte-identical to `main`, so
+`make audit` reports both bench rows at `INFO ... only docs/artefacts changed since` (mock stamp
+`7dfd6a2605691d3b93d03e5f58e8a26567d85e42` stays valid; no re-stamp or waiver). TD-066–TD-071 are
 recorded without touching code; existing tests continue to pin the D50 behaviour they describe.
 
 ## Tests / audit
@@ -86,16 +91,17 @@ mypy.
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
 | `.venv/bin/ruff format --check .` | `223 files already formatted` (`rc=0`) |
 | `MYPY_CACHE_DIR=/tmp/d50-cleaner-mypy .venv/bin/mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference` | `Success: no issues found in 50 source files` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1075 passed in 4.04s` (`rc=0`) |
-| `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 7dfd6a2605691d3b93d03e5f58e8a26567d85e42; only docs/artefacts changed since ...` |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | `1075 passed in ...` (`rc=0`) |
+| `make audit` | `audit: 0 fail, 1 warn, 8 info` (`rc=0`); WARN is the documented TD-010 DOCX checkout-mtime artefact; both bench rows `INFO bench stamped 7dfd6a2605691d3b93d03e5f58e8a26567d85e42; only docs/artefacts changed since benchmarks/results/summary.csv` and `... benchmarks/results/ablations/summary.csv` |
 | `git diff --check` | clean (`rc=0`) |
 
 Environment notes: `vulture`, `deptry` and `pip-audit` are not installed in `.venv` or globally, so
 they were not run; `rg`, AST/source inspection and reading of the merged D50 diff found every new
 production symbol/helper referenced and no dead imports or unused new test helpers beyond the
-recorded TD-070. No Python statement changed, so integration/concurrency were not re-run; the
-Round-101 feature audit ran the same tree's `152 passed` integration and `6 passed` concurrency
-suites green against real Neo4j and CI remains verifier.
+recorded TD-070. No Python statement changed relative to the audited D50 tree (the `src/` delta is
+reverted), so integration/concurrency were not re-run; the Round-101 feature audit ran the same
+tree's `152 passed` integration and `6 passed` concurrency suites green against real Neo4j and CI
+remains verifier.
 
 ## Remaining candidates
 
@@ -178,6 +184,10 @@ suites green against real Neo4j and CI remains verifier.
   `ContextBuilder.S1_BUDGET`; candidate, tooling change deferred.
 - TD-065 — `benchmarks/harness/ab_external.py:226-285` `_UsageMeter` explicit pass-through methods
   beyond production-used `probe`; candidate, interface simplification deferred.
+- TD-071 — `src/socius_engine/simulation/scripted_inference.py:23-24` stale repeat-threshold
+  comment says `(0.85)` while D50/D21-a set `DIALOGUE_SIMILARITY_THRESHOLD = 0.65` (`turn.py:73`);
+  candidate, comment-only `src/` edit deferred to the next code gate with TD-056 (the earlier
+  unapproved edit was reverted per Round 102).
 - TD-066 — `benchmarks/harness/ab_external.py:1011-1013` / `benchmarks/harness/metrics.py:1695-1697`
   `_logical_arm_group` duplicates `_arm_group`; candidate, cross-module helper dedupe deferred.
 - TD-067 — `benchmarks/harness/metrics.py:1776-1778` `_merge_counts` duplicates existing
@@ -191,4 +201,4 @@ suites green against real Neo4j and CI remains verifier.
 
 ## Handoff
 
-CLEANUP READY — commit f7fd4f7bfdcd58ed966aa32038922fe241d53895 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit recorded in follow-up commit; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.

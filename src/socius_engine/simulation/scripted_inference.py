@@ -20,8 +20,7 @@ __all__ = ["ScriptedInference"]
 # Per-agent deterministic dialogue cycles. Index 0 is the line the fixture has always spoken first
 # (tests and tracked excerpts depend on it); the rest are short spoken Polish lines whose
 # ``normalise_dialogue`` forms are pairwise dissimilar well below
-# ``DIALOGUE_SIMILARITY_THRESHOLD`` (0.65, D50/D21-a), so consecutive utterances never trip the
-# repeat gate.
+# ``DIALOGUE_SIMILARITY_THRESHOLD`` (0.85), so consecutive utterances never trip the repeat gate.
 _DIALOGUE_CYCLES: dict[str, tuple[str, ...]] = {
     "kael": (
         "Dobry wieczór.",

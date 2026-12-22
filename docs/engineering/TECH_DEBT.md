@@ -73,6 +73,7 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-068 | `benchmarks/harness/ab_external.py:1300-1317` | `assemble_matrix(..., retry_attempts: int = 3)` accepts an unused parameter and immediately does `del retry_attempts` "accepted for signature parity"; no caller passes it (CLI and tests call without), while `run_matrix`/`_execute_arm` use their own `retry_attempts` | merged D50 diff (`8c6950d`); `rg -n 'retry_attempts' benchmarks/harness/ab_external.py tests/unit/test_d50_evaluation.py`; `assemble_matrix` docstring `:1308-1316`; calls at `:2360` and `tests/unit/test_d50_evaluation.py:673,698,716` | low (public helper API) | **candidate** — not removed: dropping the unused parameter is an interface simplification that needs explicit approval or a future code gate |
 | TD-069 | `benchmarks/harness/metrics.py:882-930,1360-1397` | `scenario_movement` and `_transit_at_horizon` both parse/validate `from`/`to`/`travel_ticks` (bool rejection, int coercion, malformed-entry skip) with duplicated logic, differing only in input shape (`CONNECTS` fixture edges vs the movement descriptor's `connections`) | merged D50 diff (`8c6950d`); `nl -ba benchmarks/harness/metrics.py | sed -n '882,930p;1360,1397p'`; both paths pinned by `tests/unit/test_d50_evaluation.py::test_scenario_movement_reads_fixture_without_touching_scenario_effects` and `::test_evaluation_movement_replay_transit_and_cumulative_arrival_errors` | low (maintenance duplication) | **candidate** — not deduplicated: a shared parser would couple fixture and descriptor shapes; keep as documented duplication or revisit in a future code gate |
 | TD-070 | `tests/unit/test_d50_dialogue.py:136-137` | Test helper `_ctx(root: str = "barris")` contains `other = "kael" if root == "barris" else "barris"`, but every call is `_ctx()` with the default, so the non-`barris` branch is unexercised test-only code | merged D50 diff (`8c6950d`); `rg -n '_ctx\(' tests/unit/test_d50_dialogue.py` finds only `_ctx()` (the runner default); no behavioural effect | none (test-only dead branch) | **candidate** — not removed: test-only cleanup deferred, same treatment as TD-041/TD-050 |
+| TD-071 | `src/socius_engine/simulation/scripted_inference.py:23-24` | Stale comment says the dialogue cycles stay below `DIALOGUE_SIMILARITY_THRESHOLD` `(0.85)`; D50/D21-a set the live `DIALOGUE_SIMILARITY_THRESHOLD = 0.65` (`turn.py:73`) | merged D50 diff (`8c6950d`, feature `7dfd6a2`); `turn.py:73`; `tests/unit/test_scripted_inference.py:62` uses the imported threshold; cleanup-D50 Round 102 audit flagged the direct comment-only edit as unapproved (no TD entry) | none (comment wording only) | **candidate** — not changed in cleanup-D50: reverted the unauthorised comment-only `src/` edit (Round 102 blocker 1); deferred to the next code gate with TD-056 so stale source comments are fixed in one source change |
 
 Rules:
 
@@ -705,17 +706,18 @@ re-stamp and the 12-arm provider/base evidence and manifests. Deterministic revi
 bench rows `only docs/artefacts changed since` -> benchmark-neutral, no re-stamp or waiver),
 `git diff --check` clean. `vulture`/`deptry`/`pip-audit` are not installed in `.venv`; `rg` and
 source/AST inspection found every new D50 production symbol/helper referenced and no dead imports
-or unused new test helpers beyond the recorded TD-070. One unambiguous stale comment introduced by
-the D50 recalibration was fixed (comment-only, benchmark-neutral):
-`src/socius_engine/simulation/scripted_inference.py:23-24` said the dialogue cycles stay below
-`DIALOGUE_SIMILARITY_THRESHOLD` `(0.85)`; it now names the live constant `(0.65, D50/D21-a)` (the
-pinned constant is `turn.py:73`, and `tests/unit/test_scripted_inference.py:62` uses the imported
-threshold). No deletion or refactor of an ambiguous candidate was applied. New in this review:
+or unused new test helpers beyond the recorded TD-070. No source, test or benchmark file was
+changed in this cleanup (the delta is register/evidence-only): cleanup-D50 Round 102 flagged the
+earlier comment-only edit to `src/socius_engine/simulation/scripted_inference.py:23-24` as
+unapproved, so it was reverted and the stale ``DIALOGUE_SIMILARITY_THRESHOLD`` `(0.85)` comment
+was recorded as TD-071 `candidate` for the next code gate (same treatment as TD-039/TD-056). No
+deletion or refactor of an ambiguous candidate was applied. New in this review:
 TD-066 (`_logical_arm_group` duplicates `_arm_group`), TD-067 (`_merge_counts` duplicates
 `_merge_histogram`), TD-068 (`assemble_matrix` unused `retry_attempts` parameter), TD-069
-(`scenario_movement`/`_transit_at_horizon` duplicated CONNECTS parsing) and TD-070
-(`test_d50_dialogue.py::_ctx` dead non-`barris` branch), all `candidate`. D50-shifted line
-references were refreshed for TD-003, TD-007, TD-009, TD-011, TD-035 and TD-065.
+(`scenario_movement`/`_transit_at_horizon` duplicated CONNECTS parsing), TD-070
+(`test_d50_dialogue.py::_ctx` dead non-`barris` branch) and TD-071 (stale repeat-threshold comment),
+all `candidate`. D50-shifted line references were refreshed for TD-003, TD-007, TD-009, TD-011,
+TD-035 and TD-065.
 TD-008/TD-010/TD-014/TD-015/TD-016/TD-022/TD-031/TD-032/TD-033/TD-034/TD-036/TD-037/TD-038/
 TD-040/TD-041/TD-042/TD-043/TD-044/TD-045/TD-046/TD-047/TD-048/TD-049/TD-050/TD-051/TD-052/
 TD-053/TD-054/TD-055/TD-056/TD-057/TD-058/TD-059/TD-060/TD-061/TD-062/TD-063/TD-064/TD-065
