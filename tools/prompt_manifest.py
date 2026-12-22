@@ -26,7 +26,9 @@ The fixture defaults to ``world/demo_v1.json`` under the *current working direct
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
+import inspect
 import json
 import sys
 from collections.abc import Coroutine, Mapping, Sequence
@@ -40,6 +42,9 @@ try:  # runnable from a checkout with the package installed (editable) or via PY
 except ModuleNotFoundError:  # pragma: no cover - direct script invocation from a bare checkout
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import socius_engine.config.settings as settings_module
+import socius_engine.orchestrator.activation as activation_module
+import socius_engine.orchestrator.gatekeeper as gatekeeper_module
 import socius_engine.orchestrator.synthesizer as synthesizer_module
 import socius_engine.orchestrator.turn as turn_module
 from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
@@ -55,11 +60,14 @@ __all__ = [
     "manifest_hashes",
 ]
 
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2
 DEFAULT_TICKS = 1
 DEFAULT_CONTEXT_BUDGET = 1200
 MOCK_AGENT = "kael"
 MOCK_SESSION = "manifest"
+MOCK_EVENT_KEY = "e_manifest_dialogue"
+MOCK_EVENT_SUMMARY = "Kael wita Barrisa."
+MOCK_EVENT_TARGET = "barris"
 
 # Config surface recorded alongside the hashes: a change here also changes the prompt/decision
 # surface a recorded pair covers, so eligibility treats it as a changed field.
@@ -124,6 +132,108 @@ def _sha256_fixture(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _signature_default(func: Any, name: str, *, owner: str) -> Any:
+    """Read a keyword-only constructor default from ``func``'s signature (behaviour knob)."""
+    parameter = inspect.signature(func).parameters.get(name)
+    if parameter is None or parameter.default is inspect.Parameter.empty:
+        raise RuntimeError(f"behaviour knob {owner}.{name} missing or has no default")
+    return parameter.default
+
+
+def _int_literal(node: ast.expr) -> int | None:
+    if (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, int)
+        and not isinstance(node.value, bool)
+    ):
+        return int(node.value)
+    return None
+
+
+def _ifexp_tests_speak(test: ast.expr) -> bool:
+    return any(
+        isinstance(inner, ast.Constant) and inner.value == "speak" for inner in ast.walk(test)
+    )
+
+
+def _gatekeeper_think_every() -> dict[str, int]:
+    """Extract the inline ``think_every`` speak/idle literals from the gatekeeper source."""
+    source_path = getattr(gatekeeper_module, "__file__", None)
+    if not source_path:
+        raise RuntimeError("cannot locate gatekeeper module source for think_every extraction")
+    source = Path(str(source_path)).read_text(encoding="utf-8")
+    try:
+        tree = ast.parse(source, filename=str(source_path))
+    except SyntaxError as exc:  # pragma: no cover - broken source cannot be hashed
+        raise RuntimeError(f"cannot parse gatekeeper source for think_every: {exc}") from exc
+    matches: list[tuple[int, int]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef) or node.name != "_to_validated_turn":
+            continue
+        for statement in node.body:
+            if not (
+                isinstance(statement, ast.Assign)
+                and len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name)
+                and statement.targets[0].id == "think_every"
+            ):
+                continue
+            value = statement.value
+            if not isinstance(value, ast.IfExp) or not _ifexp_tests_speak(value.test):
+                continue
+            speak = _int_literal(value.body)
+            idle = _int_literal(value.orelse)
+            if speak is None or idle is None:
+                raise RuntimeError(
+                    "gatekeeper _to_validated_turn think_every literals must be integers"
+                )
+            matches.append((speak, idle))
+    if len(matches) != 1:
+        raise RuntimeError(
+            "expected exactly one think_every assignment in gatekeeper._to_validated_turn, "
+            f"found {len(matches)}"
+        )
+    speak, idle = matches[0]
+    return {"idle": idle, "speak": speak}
+
+
+def _behaviour_payload() -> dict[str, Any]:
+    """Canonical behaviour-knob payload read from each knob's defining module."""
+    activation_init = activation_module.ActivationScheduler.__init__
+    synthesizer_init = synthesizer_module.MemorySynthesizer.__init__
+    return {
+        "activation": {
+            "DEFAULT_THRESHOLD": activation_module.DEFAULT_THRESHOLD,
+            "NEED_WEIGHT": activation_module.NEED_WEIGHT,
+            "SIGNAL_WEIGHTS": dict(activation_module.SIGNAL_WEIGHTS),
+            "cognitive_budget": _signature_default(
+                activation_init, "cognitive_budget", owner="ActivationScheduler"
+            ),
+            "max_silence_ticks": _signature_default(
+                activation_init, "max_silence_ticks", owner="ActivationScheduler"
+            ),
+        },
+        "gatekeeper": {
+            "think_every": _gatekeeper_think_every(),
+        },
+        "settings": {
+            "cognitive_budget": settings_module.Settings.model_fields["cognitive_budget"].default,
+        },
+        "synthesizer": {
+            "every_n_ticks": _signature_default(
+                synthesizer_init, "every_n_ticks", owner="MemorySynthesizer"
+            ),
+            "facts_threshold": _signature_default(
+                synthesizer_init, "facts_threshold", owner="MemorySynthesizer"
+            ),
+        },
+    }
+
+
+def _behaviour_hash() -> str:
+    return _sha256_text(_canonical_json(_behaviour_payload()))
+
+
 def _run_sync(coro: Coroutine[Any, Any, Any]) -> Any:
     """Drive a coroutine to completion without an event loop.
 
@@ -146,8 +256,11 @@ class _StubRepository:
     async def open_tasks(self, *_args: Any, **_kwargs: Any) -> list[dict[str, Any]]:
         return []
 
-    async def recent_events(self, *_args: Any, **_kwargs: Any) -> list[dict[str, Any]]:
-        return []
+    async def recent_events(
+        self, agent_key: str, tick: int = 0, **_kwargs: Any
+    ) -> list[dict[str, Any]]:
+        del agent_key
+        return [_mock_event_row(tick)]
 
     async def ego_subgraph(self, agent_key: str, tick: int, **_kwargs: Any) -> GraphContext:
         return _mock_context(tick, root_key=agent_key)
@@ -181,9 +294,27 @@ class _StubExecutor:
         )
 
 
+def _mock_agent_location(tick: int) -> str:
+    return "rynek" if tick >= 4 else "karczma"
+
+
+def _mock_event_row(tick: int) -> dict[str, Any]:
+    """The single Event row shared by the mock context node and ``recent_events`` stub."""
+    return {
+        "key": MOCK_EVENT_KEY,
+        "kind": "dialogue",
+        "summary": MOCK_EVENT_SUMMARY,
+        "tick": int(tick),
+        "actor_key": MOCK_AGENT,
+        "target_key": MOCK_EVENT_TARGET,
+        "location_key": _mock_agent_location(tick),
+    }
+
+
 def _mock_context(tick: int = 0, *, root_key: str = MOCK_AGENT) -> GraphContext:
     """A small deterministic in-memory ego slice sufficient for the scripted S1/S2 mock runs."""
-    kael_location = "rynek" if tick >= 4 else "karczma"
+    kael_location = _mock_agent_location(tick)
+    event = _mock_event_row(tick)
     nodes = (
         GraphNode(
             key="kael",
@@ -215,12 +346,31 @@ def _mock_context(tick: int = 0, *, root_key: str = MOCK_AGENT) -> GraphContext:
             label="Task",
             props={"title": "Zbierz zioła", "status": "open"},
         ),
+        GraphNode(
+            key=MOCK_EVENT_KEY,
+            label="Event",
+            props={
+                "kind": event["kind"],
+                "summary": event["summary"],
+                "tick": event["tick"],
+                "actor_key": event["actor_key"],
+                "target_key": event["target_key"],
+                "location_key": event["location_key"],
+                "visibility": "PUBLIC",
+            },
+        ),
     )
     edges = (
         GraphEdge(type="LOCATED_IN", source="kael", target=kael_location, props={}),
         GraphEdge(type="LOCATED_IN", source="barris", target="karczma", props={}),
         GraphEdge(type="LOCATED_IN", source="marta", target="rynek", props={}),
         GraphEdge(type="CONNECTS", source="karczma", target="rynek", props={"travel_ticks": 2}),
+        GraphEdge(
+            type="KNOWS",
+            source="kael",
+            target="barris",
+            props={"trust": 0.3, "affinity": 0.4},
+        ),
     )
     return GraphContext(
         root_key=root_key,
@@ -467,6 +617,7 @@ def build_manifest(
 
     manifest: dict[str, Any] = {
         "action_schema_sha256": _schema_hash(turn_module.AgentDecision),
+        "behaviour_sha256": _behaviour_hash(),
         "fixture_sha256": _sha256_fixture(path),
         "manifest_version": MANIFEST_VERSION,
         "max_context_tokens": int(context_budget),
