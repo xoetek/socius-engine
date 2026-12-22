@@ -9195,3 +9195,258 @@ archived (housekeeping, this commit); **the autonomy roadmap is complete** (D44�
 feature gate + cleanup merged); **D53 opened** — the first gate of the integration roadmap.
 
 ---
+
+---
+
+# D53 (active) — Embedding API and adapter loading (integration roadmap #1)
+
+**Owner direction (2026-12-21):** the engine is a world kernel with vectors — a host must be able to
+attach without editing `src/`. **Owner decision (recommended default, answered here):** API shape —
+**both** Python library entry points and `--adapter module:Class`. **Named riders (before the gate
+opens):** **P1-expanded packaging + wheel data-path fix**, **P4-trimmed worker-only compose
+profile**, **P6a `socius_ro`/`socius_rw` DB user split**.
+
+**Decisions (architect):**
+
+- **D1 — public embedding API in `socius_engine/api/`** (no longer an empty package): documented,
+  pin-able entry points (`__all__`): construct the engine from settings / fixture / an adapter
+  instance, drive the loop tick by tick (`run_tick`), read `TickReport`s and dispatched
+  `WorldCommand`s, and register/inspect an adapter. Existing CLI/digest behaviour stays identical —
+  the API is a facade over the existing `TickEngine`/`GraphRepository`/`Writer`/adapter seam, not a
+  second engine.
+- **D2 — adapter loading + protocol handshake.** Adapter resolution order: explicit
+  `--adapter module:Class` (and the API equivalent) → entry-point group
+  `socius_engine.adapters` → built-in `scripted`/`null`. A **protocol version constant**
+  (`ADAPTER_PROTOCOL_VERSION` in `simulation/adapter.py`) + the existing `AdapterCapabilities`
+  handshake; an adapter declaring a different protocol version is refused with a clear typed error
+  (CLI non-zero exit naming expected vs actual); an unknown/import-failing/incorrect class path is
+  a clear error, never a silent fallback. `--adapter` accepts `module:Class` without editing `src/`.
+- **D3 — reference host loop + parity.** A documented reference host loop (in `api/` + a docstring
+  example) drives N ticks through the API with the scripted adapter; a test proves the mock trace
+  digest for the same seed/ticks equals the `socius run` result (and existing CLI tests stay
+  green). This is the acceptance for "a host can embed the kernel without editing `src/`".
+- **R1 — P1-expanded packaging.** `py.typed`, `LICENSE` (MIT, matching `pyproject.toml:7`), project
+  URLs, a documented extras set (core stays thin — no new runtime dependency), and a wheel + sdist
+  build; **wheel data-path fix**: `migrations/` and `world/demo_v1.json` must resolve from an
+  installed wheel (`importlib.resources` and/or hatch include) — the repo-relative sites are
+  `graph/migrations.py:21`, `cli/commands/common.py:25-26`, `orchestrator/tick_engine.py:81`; keep
+  existing classifiers and the dev group; `py.typed` means **`mypy --strict` is widened to the
+  whole `socius_engine` package** (currently four packages, `pyproject.toml:67`) — fix rather than
+  hide; a clean-venv smoke test installs the wheel and runs a mock quickstart to a committed tick.
+- **R2 — P4-trimmed worker-only compose.** `docker compose --profile app` brings up the worker
+  path only (no server, no built-in UI), with healthchecks and graceful shutdown; fix
+  `Makefile:55` (`ui/` target); `.env.example` completeness is a regression guard, not a fix.
+- **R3 — P6a DB user split.** Provision `socius_ro` (read) and `socius_rw` (write) users
+  (compose init / documented provisioning); `GraphRepository` runs as `socius_ro`, the writer as
+  `socius_rw`; fix the four docstrings that already claim the split (`graph/__init__.py:3`,
+  `graph/connection.py:3-5`, `graph/repository.py:1`, `domain/invariants.py:64`); decide the fate
+  of `run_admin_query`: **keep it as the one documented admin (rw) path** used by
+  migrations/maintenance; a test proves the ro user cannot write (and rw can).
+- **Eligibility (V6) — no provider pair.** No prompt/schema change: the V1 manifest pair must be
+  **identical** (`hashes_equal: true` → `mock_restamp`); no digest/dispatch change. Mock summaries
+  re-stamped at the implementation commit (src changed), manifest pair recorded as the reason no
+  provider pair was run.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `38a8930`)
+
+- `simulation/adapter.py:1-6,196-233` — the environment adapter protocol (`drain_external_events`,
+  `get_observations`, `apply_actions`, `on_tick_end`, `get_world_snapshot`, `AdapterCapabilities`);
+  `tick_engine.py:220-221` — `run()` is a for-loop over public `run_tick()`.
+- `run.py:145-148` hardcodes `adapter in {"scripted", "null"}`; `pyproject.toml` has no entry
+  points, no `py.typed`, no `LICENSE`, no URLs (`pyproject.toml:7` MIT declared); `api/` is empty.
+- Repo-relative data paths: `graph/migrations.py:21`, `cli/commands/common.py:25-26`,
+  `orchestrator/tick_engine.py:81`; packaging ships only `src/socius_engine` (`pyproject.toml:50`).
+- DB session code: `graph/connection.py`, `graph/repository.py`, `graph/writer.py`; the four
+  docstrings claiming `socius_ro`/`socius_rw`; `run_admin_query` in `graph/connection.py`.
+- `docker-compose.yml`, `Makefile:55` (`ui/` target), `.env.example`; `tests/contract/
+  test_adapter_contract.py` is the adapter seed (P3 stays parked for after D54).
+
+## D53-T1. Public `api/` package + reference host loop (D1, D3)
+
+`api` exports (construct engine, drive `run_tick`, read reports/commands, adapter registration),
+documented; reference loop + parity test (mock digest equals `socius run`); existing CLI unchanged.
+
+## D53-T2. Adapter loading + protocol handshake (D2)
+
+`--adapter module:Class` + API equivalent; entry-point group `socius_engine.adapters`; resolution
+order; `ADAPTER_PROTOCOL_VERSION` + capabilities handshake with a typed refusal on mismatch;
+unknown/broken adapter path → clear error; unit + integration tests (a test-defined adapter class
+loads by path and runs a tick; mismatched version refused).
+
+## D53-T3. Packaging rider P1 (R1)
+
+`py.typed`, `LICENSE`, URLs, extras, wheel + sdist build; wheel data-path fix (`importlib.resources`
+/ include) for migrations + fixture; mypy strict widened to the whole package; clean-venv wheel
+quickstart test (mock).
+
+## D53-T4. Compose rider P4 (R2) + DB user split rider P6a (R3)
+
+Worker-only `--profile app` with healthchecks + graceful shutdown; `Makefile:55` fix; `.env.example`
+completeness guard; `socius_ro`/`socius_rw` provisioning + wiring + the four docstrings +
+`run_admin_query` decision; ro-cannot-write / rw-can test.
+
+## D53-T5. Evidence and regression
+
+V1 manifest pair (`hashes_equal: true` → `mock_restamp`); mock re-stamp at the implementation
+commit; lint/format/`mypy --strict`; unit/contract/e2e; integration/concurrency; `make audit` 0 fail.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** `api/` exports + reference host loop +
+mock-digest parity with `socius run`; **A2** adapter loading (`--adapter module:Class`, entry-point
+group, resolution order) + protocol version handshake + typed refusal tests; **A3** existing
+CLI/digest behaviour unchanged; **A4** R1 packaging (files, extras, wheel+sdist built, wheel data
+paths resolved via importlib/resources, clean-venv quickstart, mypy strict widest scope result);
+**A5** R2 compose profile (worker-only, healthchecks, shutdown, `Makefile:55`, `.env.example`);
+**A6** R3 DB split (`socius_ro`/`socius_rw` provisioning + wiring, four docstrings, `run_admin_query`
+decision, ro-cannot-write test); **A7** manifest pair + eligibility (`mock_restamp`) + mock re-stamp
+at the implementation commit; **A8** honest reading (what this gate does and does not prove; any
+negative result); **A9** no regression (lint/format/mypy, unit/contract/e2e, integration/concurrency,
+`make audit` 0 fail); **A10** scope boundary (only `ImplementerWrite` areas + necessary companion
+edits disclosed; no `TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no
+prompt/schema/world-behaviour change; no D54+ feature — no ingress record, no failure semantics,
+no tick budget).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+D54 (recorded ingress, adapter failures, tick budget); D55 (interactive profile, latency probe);
+D56 (scale mode, society metrics, provider scale probe); D57 (clock granularity); D58/D59
+(multi-client, participant); D60 (geometry); a built-in UI or server; P3 conformance kit (after
+D54); P5/P8 (D56); SemVer freeze; new prompt/schema/world behaviour; a second engine.
+
+## Definition of done
+
+A1–A10 hold; an external host constructs the engine, drives ticks, reads reports/commands and loads
+its own adapter by `module:Class` or entry point without editing `src/`; protocol version mismatch
+is refused clearly; the reference loop reproduces the `socius run` mock digest; `py.typed` +
+`LICENSE` + wheel/sdist + wheel data paths + widened mypy strict; worker-only compose profile with
+healthchecks; `socius_ro`/`socius_rw` split wired and test-pinned with the four docstrings truthful;
+manifest pair shows no prompt change and the mock summaries are re-stamped; `make audit` 0 fail; the
+auditor's PASS is the only thing that closes D53.
+
+---
+
+## D53 acceptance and merge record (architect, Round 108)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 108 (`Gate: D53`), audited commit
+`b103bf317b16e0e10b5a4125a379dd3a1a34d486`, branch tip
+`ca6ba66902b9af82c1bc0d79e482e3f7bd7fc318` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`. First-pass
+PASS.
+
+**What shipped.** Embedding API + adapter loading (integration roadmap #1) and its three named
+riders:
+- **D1 `api/`** — documented `__all__` surface (engine construction, `run_tick`, reports/commands/
+  world commands, adapter registration/inspection, protocol types); `api/engine.py` wires the same
+  `TickEngine`/`GraphRepository`/`Writer`/gatekeeper/turn pipeline/adapter seam as `socius run`;
+  `run_reference_host_loop`; integration parity test: 11-tick API trace `recorded_digest` == CLI.
+- **D2 adapter loading** — `--adapter module:Class` + `socius_engine.adapters` entry-point group +
+  built-ins; resolution order explicit → registered → entry point → built-ins (no silent
+  fallback); `ADAPTER_PROTOCOL_VERSION = "1.0"`, `AdapterCapabilities.protocol_version`, typed
+  `AdapterProtocolVersionMismatch(expected, actual)`; CLI exits non-zero on unknown/mismatched.
+- **D3 parity** — plugin adapter class defined outside `src/` loads by path and runs through both
+  API and CLI; existing CLI/digest behaviour unchanged.
+- **R1 (P1-expanded)** — `LICENSE` (MIT), `src/socius_engine/py.typed`, project URLs, `dev` extra
+  (core deps unchanged), wheel force-includes `migrations/` + `world/demo_v1.json`, sdist source/
+  data only, `graph/resources.py` (`importlib.resources` + checkout fallback) used at the four
+  repo-relative sites, `mypy --strict` widened to the whole package (87 files clean); integration
+  test builds wheel+sdist offline, installs the wheel into a clean venv and runs a mock quickstart
+  to committed ticks.
+- **R2 (P4-trimmed)** — `docker-compose.yml` `worker` service under `profiles: ["app"]` (depends on
+  healthy neo4j, role credentials, isolated venv, atomic ready-file healthcheck,
+  `stop_grace_period: 15s`, no server/UI); `api/worker.py` ready-file + SIGTERM/SIGINT; `Makefile:55`
+  `viewer` → `tools/watch_trace.py`; `.env.example` complete (regression test).
+- **R3 (P6a)** — `graph/provisioning.py` idempotently provisions `socius_ro`/`socius_rw` (role grants
+  attempted, gracefully skipped on Community), `open_role_connections` wires repository→ro
+  (`READ_ACCESS`) and writer→rw; four docstrings truthful; `run_admin_query` kept as the one
+  documented admin path; integration test proves ro cannot write / rw can, and `GraphRepository`
+  refuses writes even on a write driver.
+- **V6 evidence** — manifest pair byte-identical (`4cac7b21…`, `hashes_equal: true`, `pair_required:
+  false` → `mock_restamp`, no provider pair); mock summaries re-stamped at `0b1a2f6` (only
+  `commit`/`wall_s` changed vs `main`). **Disclosed limitation:** Neo4j 5.26 Community does not
+  support `GRANT ROLE`; there the ro guarantee is distinct credentials + `READ_ACCESS` session mode
+  (test-pinned), with role grants on Enterprise only.
+
+**Checks (auditor round, clean tree).** ruff/format clean (241 files); `mypy --strict` clean (87
+files); unit/contract/e2e **1172 passed**; real-Neo4j integration **169 passed**, concurrency **6
+passed**; manifest + eligibility replayed identical; `docker compose --profile app config` rc=0
+(only `neo4j` + `worker`); worker SIGTERM smoke → clean exit, ready-file removed; `make audit` 0
+fail / 1 documented DOCX-mtime WARN / 9 info; scope OK.
+
+**Merge environment note.** D53 changes `pyproject.toml`/`uv.lock`; `main`'s pre-existing `.venv`
+needed a one-time re-sync that resolves the build backend (`hatchling`) — in the sandbox the
+bundled `.runtime/cache` satisfies it with `UV_OFFLINE=1 make audit` (`0 fail, 0 warn, 9 info`);
+after that sync bare `make audit` → `0 fail, 0 warn, 9 info`. No source change involved.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyfn49q-fe74`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D53 Round 108 PASS.
+`merge-gate.sh --require-human-approval feature/d53-embedding-api` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `0869471fcc82a43059fe331b06fa3419305e05da`
+(`--no-ff` of `feature/d53-embedding-api` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d53-embedding-api^{tree}
+2252334c8f48f205a34e124d526af037716f144e  (merge tree == branch tree)
+2252334c8f48f205a34e124d526af037716f144e
+$ git diff --name-only b103bf3..0869471
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `db9a756..0869471`.
+
+**Post-merge.** `.worktrees/d53-embedding-api` removed; branch
+`feature/d53-embedding-api` deleted; `.worktrees/chore-d53` (branch `chore/d53`) created;
+**cleanup-D53 opened**.
+
+---
+
+
+## cleanup-D53 acceptance and merge record (architect, cleanup Round 109)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 109 (`Gate: cleanup-D53`), audited commit
+`09311579361283842e9c16c5793e467558fe85d9`, branch tip
+`8c7cf81e7dcbed0bcb2e36be81261366c7ab37ef` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`,
+`Blockers: none`, `Required remediation: none`.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`172cca7` + `0931157`): `TECH_DEBT.md`
+(+**TD-080** dead private `_registered_adapter_names()`; +**TD-081** dead private `_close_all()`;
++**TD-082** `WORLD_DIR` now unused public `__all__` export; +**TD-083** duplicated
+`_read_capabilities`/resolution branches; +**TD-084** duplicated Community-RBAC docstring;
++**TD-085** single-iteration test loop; +**TD-086** `AgentMockInference._agents` retained
+attribute; D53 line-ref refreshes) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark:
+neutral`, `Waiver: none`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`,
+`world/**`, `automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or
+`BACKLOG.md` change; no cleanup deletion or refactor.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxyfxgp8-7ea2` (`--gate cleanup-D53`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d53@8c7cf81e7dcbed0bcb2e36be81261366c7ab37ef`;
+`merge-gate.sh --require-human-approval chore/d53` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `f913a080a797ab6c44e7890336152c0b4afd068d`
+(`--no-ff` of `chore/d53` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d53^{tree}
+c6f91878f706dcefb9deb9998d535e597b8b79e9  (merge tree == branch tree)
+c6f91878f706dcefb9deb9998d535e597b8b79e9
+$ git diff --name-only 0931157..f913a08
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `2a0034f..f913a08`.
+
+**Post-merge.** `.worktrees/chore-d53` removed; branch `chore/d53` deleted; D53 and cleanup-D53
+archived (housekeeping, this commit); **D54 opened**.
+
+---

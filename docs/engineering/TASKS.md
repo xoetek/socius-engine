@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** is the active cleanup gate — the **integration roadmap** (D53 → D60) is under way. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) is the active gate. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner hold (2026-12-21): LIFTED 2026-12-21** — the owner gave the pass ("Alright, so I am going to sleep and you may start doing your job"); the standing delegation below resumes for **D70 → D50 → D51 → D52 → D53–D60 → D61–D64/D68/D69/D67** (plus each cleanup). Recorded while held (owner decision 2026-12-21, under the standing delegation): the D70 brief carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual); the degradation placement names D50 (ceiling on reducible reasons + multi-seed protocol — **no 10 % per-run threshold**: owner dropped that number 2026-12-21), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
 
@@ -71,16 +71,14 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D53
-Worktree: .worktrees/chore-d53
-Branch: chore/d53
+Gate: D54
+Worktree: .worktrees/d54-recorded-ingress
+Branch: feature/d54-recorded-ingress
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d53 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-ImplementerWrite: —
-Merge commit: 0869471
-Closed: 2026-12-22 — D53 accepted and merged (Round 108 PASS); cleanup-D53 now open
-Baseline: main `0869471` (D53 merged; cleanup-D52 `38a8930` merged; D54 is the next gate after cleanup-D53; integration roadmap continues D54 → D60; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
+Evidence root: .worktrees/d54-recorded-ingress (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: src/socius_engine/orchestrator, src/socius_engine/simulation, src/socius_engine/domain, src/socius_engine/api, src/socius_engine/testing, benchmarks/harness, benchmarks/results, tests/, docs/engineering
+Baseline: main `f913a08` (cleanup-D53 `f913a08` merged; D53 `0869471` merged; D54 is the next gate of the integration roadmap; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
 
 ---
 
@@ -88,114 +86,115 @@ Baseline: main `0869471` (D53 merged; cleanup-D52 `38a8930` merged; D54 is the n
 
 ---
 
-# D53 (active) — Embedding API and adapter loading (integration roadmap #1)
+# D54 (active) — Recorded ingress, adapter failures, tick budget (integration roadmap #2)
 
-**Owner direction (2026-12-21):** the engine is a world kernel with vectors — a host must be able to
-attach without editing `src/`. **Owner decision (recommended default, answered here):** API shape —
-**both** Python library entry points and `--adapter module:Class`. **Named riders (before the gate
-opens):** **P1-expanded packaging + wheel data-path fix**, **P4-trimmed worker-only compose
-profile**, **P6a `socius_ro`/`socius_rw` DB user split**.
+**Owner direction (2026-12-21):** *external input is recorded before it is obeyed* — a vector that
+leaves no evidence is not shippable; an external engine cannot corrupt the evidence or hang a tick.
+**Open owner decision, answered here (recommended default):** the digest rule — **external ingress
+is recorded on the report and excluded from `deterministic_digest()`, like diagnostics**.
+**Named rider (from the product-readiness triage folded into D53 + D54 + D64):** **P3-slice** —
+export the adapter conformance runner as `socius_engine.testing` + one minimal adapter skeleton +
+a quickstart snippet using D54's failure semantics (the round-trip schema test stays D64).
 
 **Decisions (architect):**
 
-- **D1 — public embedding API in `socius_engine/api/`** (no longer an empty package): documented,
-  pin-able entry points (`__all__`): construct the engine from settings / fixture / an adapter
-  instance, drive the loop tick by tick (`run_tick`), read `TickReport`s and dispatched
-  `WorldCommand`s, and register/inspect an adapter. Existing CLI/digest behaviour stays identical —
-  the API is a facade over the existing `TickEngine`/`GraphRepository`/`Writer`/adapter seam, not a
-  second engine.
-- **D2 — adapter loading + protocol handshake.** Adapter resolution order: explicit
-  `--adapter module:Class` (and the API equivalent) → entry-point group
-  `socius_engine.adapters` → built-in `scripted`/`null`. A **protocol version constant**
-  (`ADAPTER_PROTOCOL_VERSION` in `simulation/adapter.py`) + the existing `AdapterCapabilities`
-  handshake; an adapter declaring a different protocol version is refused with a clear typed error
-  (CLI non-zero exit naming expected vs actual); an unknown/import-failing/incorrect class path is
-  a clear error, never a silent fallback. `--adapter` accepts `module:Class` without editing `src/`.
-- **D3 — reference host loop + parity.** A documented reference host loop (in `api/` + a docstring
-  example) drives N ticks through the API with the scripted adapter; a test proves the mock trace
-  digest for the same seed/ticks equals the `socius run` result (and existing CLI tests stay
-  green). This is the acceptance for "a host can embed the kernel without editing `src/`".
-- **R1 — P1-expanded packaging.** `py.typed`, `LICENSE` (MIT, matching `pyproject.toml:7`), project
-  URLs, a documented extras set (core stays thin — no new runtime dependency), and a wheel + sdist
-  build; **wheel data-path fix**: `migrations/` and `world/demo_v1.json` must resolve from an
-  installed wheel (`importlib.resources` and/or hatch include) — the repo-relative sites are
-  `graph/migrations.py:21`, `cli/commands/common.py:25-26`, `orchestrator/tick_engine.py:81`; keep
-  existing classifiers and the dev group; `py.typed` means **`mypy --strict` is widened to the
-  whole `socius_engine` package** (currently four packages, `pyproject.toml:67`) — fix rather than
-  hide; a clean-venv smoke test installs the wheel and runs a mock quickstart to a committed tick.
-- **R2 — P4-trimmed worker-only compose.** `docker compose --profile app` brings up the worker
-  path only (no server, no built-in UI), with healthchecks and graceful shutdown; fix
-  `Makefile:55` (`ui/` target); `.env.example` completeness is a regression guard, not a fix.
-- **R3 — P6a DB user split.** Provision `socius_ro` (read) and `socius_rw` (write) users
-  (compose init / documented provisioning); `GraphRepository` runs as `socius_ro`, the writer as
-  `socius_rw`; fix the four docstrings that already claim the split (`graph/__init__.py:3`,
-  `graph/connection.py:3-5`, `graph/repository.py:1`, `domain/invariants.py:64`); decide the fate
-  of `run_admin_query`: **keep it as the one documented admin (rw) path** used by
-  migrations/maintenance; a test proves the ro user cannot write (and rw can).
-- **Eligibility (V6) — no provider pair.** No prompt/schema change: the V1 manifest pair must be
-  **identical** (`hashes_equal: true` → `mock_restamp`); no digest/dispatch change. Mock summaries
-  re-stamped at the implementation commit (src changed), manifest pair recorded as the reason no
-  provider pair was run.
+- **R1 — recorded external ingress.** Every adapter-emitted external event accepted at OBSERVE is
+  recorded on `TickReport` (new digest-excluded field, e.g. `external_events`): deterministic
+  `event_id` = hash of `(session_id, tick_id, ordinal, canonical payload)` (replacing the current
+  `uuid4()`), a deterministic `occurred_at` derived from the tick (no wall clock), the ordinal,
+  and the ingested payload summary (existing excerpt limits). The queue ingests those deterministic
+  ids; the same adapter output produces the same ids/timestamps across runs; a different payload
+  produces a different id. Malformed rows still skip individually, but a skipped row is counted
+  (see R3).
+- **R2 — digest rule (decision recorded above).** `external_events` and `adapter_failures` are
+  **excluded from `TickReport.deterministic_digest()`** (same class as `system2_*`/`arrival_errors`/
+  diagnostics); a unit test pins digest neutrality (altering only the recorded lists does not move
+  the digest) and that existing runs' digests are unchanged. No other digest-contract change.
+- **R3 — adapter failures are typed, never swallowed.** The current silent
+  `except Exception: external = ()` at the OBSERVE drain and any other adapter-call failure
+  (`get_observations`, `apply_actions`, `get_world_snapshot`, `on_tick_end`) become recorded
+  entries in a new `TickReport.adapter_failures` (phase, error class/type, bounded reason message,
+  and a `timeout` reason where R4 applies); the tick still never aborts on an adapter failure
+  (existing graceful fallbacks stay), `dispatch_failures` keeps its meaning, and failures are
+  counted in the metrics block (`adapter_failures` by phase, `external_events` count). `degraded`
+  semantics are unchanged.
+- **R4 — `deadline_ms` enforced on adapter calls.** `run_tick(..., deadline_ms: int = 5000)` bounds
+  the tick's adapter calls: `drain_external_events`, `get_observations`, `apply_actions`,
+  `get_world_snapshot`, `on_tick_end` are awaited under the remaining tick budget
+  (`asyncio.wait_for`); a timeout becomes a typed `adapter_failures` entry (phase, `timeout`) and
+  the tick continues without that call's effect — it never hangs. The budget is wall-clock
+  diagnostics: it is excluded from the digest, and the timeout is recorded so replay sees the
+  same evidence. `deadline_ms` must be rejected/validated for non-positive values. Tests: a hanging
+  adapter returns within the bound with a typed timeout recorded and the tick completing; a
+  non-hanging adapter is unaffected.
+- **R5 — replay with recorded ingress.** `run_tick(..., recorded_external=…)` (and the tick-engine
+  replay path) re-ingests the recorded ingress **without calling the adapter** (proved by a
+  drain that raises on replay); replay of a tick with recorded ingress + recorded decisions
+  reproduces the same digest as the live tick; external events remain part of the evidence in the
+  trace.
+- **R6 — P3-slice (rider).** Export `socius_engine.testing` with an adapter conformance runner
+  (wrapping the existing contract-suite checks), one minimal adapter skeleton, and a quickstart
+  snippet using D54 failure semantics; tests pin that a conforming adapter passes and a broken one
+  fails.
+- **Eligibility (V6) — no provider pair expected.** No prompt/schema change: V1 manifest pair
+  identical (`hashes_equal: true` → `mock_restamp`); if the manifest somehow moves, a pair becomes
+  mandatory and that is a contract change to flag. Mock summaries re-stamped at the
+  implementation commit (src changed).
 
-## Where this gate starts (read from the tree 2026-12-22, `main` @ `38a8930`)
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `f913a08`)
 
-- `simulation/adapter.py:1-6,196-233` — the environment adapter protocol (`drain_external_events`,
-  `get_observations`, `apply_actions`, `on_tick_end`, `get_world_snapshot`, `AdapterCapabilities`);
-  `tick_engine.py:220-221` — `run()` is a for-loop over public `run_tick()`.
-- `run.py:145-148` hardcodes `adapter in {"scripted", "null"}`; `pyproject.toml` has no entry
-  points, no `py.typed`, no `LICENSE`, no URLs (`pyproject.toml:7` MIT declared); `api/` is empty.
-- Repo-relative data paths: `graph/migrations.py:21`, `cli/commands/common.py:25-26`,
-  `orchestrator/tick_engine.py:81`; packaging ships only `src/socius_engine` (`pyproject.toml:50`).
-- DB session code: `graph/connection.py`, `graph/repository.py`, `graph/writer.py`; the four
-  docstrings claiming `socius_ro`/`socius_rw`; `run_admin_query` in `graph/connection.py`.
-- `docker-compose.yml`, `Makefile:55` (`ui/` target), `.env.example`; `tests/contract/
-  test_adapter_contract.py` is the adapter seed (P3 stays parked for after D54).
+- `orchestrator/tick_engine.py:235` `run_tick(tick_id, *, deadline_ms: int = 5000,
+  recorded_decisions=None)` — `deadline_ms` is declared and never used; OBSERVE drain at
+  `:253-257` wraps `drain_external_events` in `except Exception: external = ()` and ingests with
+  `event_id=uuid4()`, `occurred_at=datetime.now(UTC)`; `dispatch_failures` at `:393-403`;
+  `get_world_snapshot` at `:1110`.
+- `domain/decision.py` `TickReport` fields (`:290-330+`) and `deterministic_digest()` exclusion
+  block (`:339-395+`); `adapter_failures`/`external_events` belong beside `arrival_errors`/
+  `system2_*`.
+- `simulation/adapter.py`: `BaseEnvironmentAdapter` protocol, `AdapterCapabilities`,
+  `ADAPTER_PROTOCOL_VERSION`, typed `AdapterError` hierarchy; `api/engine.py` (D53) ticks/reports/
+  `recorded_decisions` replay; `tests/contract/test_adapter_contract.py` is the P3 seed;
+  `benchmarks/harness/metrics.py` aggregates reports into the summary.
 
-## D53-T1. Public `api/` package + reference host loop (D1, D3)
+## D54-T1. Recorded ingress + digest rule (R1, R2)
 
-`api` exports (construct engine, drive `run_tick`, read reports/commands, adapter registration),
-documented; reference loop + parity test (mock digest equals `socius run`); existing CLI unchanged.
+Deterministic id/occurred_at + report field; queue ingestion; replay with recorded ingress (R5);
+digest-exclusion test + existing-digest pin.
 
-## D53-T2. Adapter loading + protocol handshake (D2)
+## D54-T2. Typed adapter failures + metrics (R3)
 
-`--adapter module:Class` + API equivalent; entry-point group `socius_engine.adapters`; resolution
-order; `ADAPTER_PROTOCOL_VERSION` + capabilities handshake with a typed refusal on mismatch;
-unknown/broken adapter path → clear error; unit + integration tests (a test-defined adapter class
-loads by path and runs a tick; mismatched version refused).
+`TickReport.adapter_failures`; every adapter call wrapped with typed failure records; drain
+skip-row accounting; metrics `adapter_failures`/`external_events`; tests (drain exception recorded
+not swallowed; dispatch failure typed; skipped row counted; tick continues; metrics counts).
 
-## D53-T3. Packaging rider P1 (R1)
+## D54-T3. Tick budget (R4)
 
-`py.typed`, `LICENSE`, URLs, extras, wheel + sdist build; wheel data-path fix (`importlib.resources`
-/ include) for migrations + fixture; mypy strict widened to the whole package; clean-venv wheel
-quickstart test (mock).
+`deadline_ms` enforced on the adapter awaits with typed `timeout` failures; hanging-adapter test;
+no-hang guarantee; validation of `deadline_ms`.
 
-## D53-T4. Compose rider P4 (R2) + DB user split rider P6a (R3)
+## D54-T4. P3-slice conformance kit (R6)
 
-Worker-only `--profile app` with healthchecks + graceful shutdown; `Makefile:55` fix; `.env.example`
-completeness guard; `socius_ro`/`socius_rw` provisioning + wiring + the four docstrings +
-`run_admin_query` decision; ro-cannot-write / rw-can test.
+`socius_engine.testing` conformance runner + adapter skeleton + quickstart snippet; tests
+(conforming passes, broken fails).
 
-## D53-T5. Evidence and regression
+## D54-T5. Evidence and regression
 
-V1 manifest pair (`hashes_equal: true` → `mock_restamp`); mock re-stamp at the implementation
-commit; lint/format/`mypy --strict`; unit/contract/e2e; integration/concurrency; `make audit` 0 fail.
+Manifest pair (`mock_restamp`) + mock re-stamp at the implementation commit; lint/format/
+`mypy --strict`; unit/contract/e2e; integration/concurrency; `make audit` 0 fail.
 
 ## Evidence format for this gate
 
-`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** `api/` exports + reference host loop +
-mock-digest parity with `socius run`; **A2** adapter loading (`--adapter module:Class`, entry-point
-group, resolution order) + protocol version handshake + typed refusal tests; **A3** existing
-CLI/digest behaviour unchanged; **A4** R1 packaging (files, extras, wheel+sdist built, wheel data
-paths resolved via importlib/resources, clean-venv quickstart, mypy strict widest scope result);
-**A5** R2 compose profile (worker-only, healthchecks, shutdown, `Makefile:55`, `.env.example`);
-**A6** R3 DB split (`socius_ro`/`socius_rw` provisioning + wiring, four docstrings, `run_admin_query`
-decision, ro-cannot-write test); **A7** manifest pair + eligibility (`mock_restamp`) + mock re-stamp
-at the implementation commit; **A8** honest reading (what this gate does and does not prove; any
-negative result); **A9** no regression (lint/format/mypy, unit/contract/e2e, integration/concurrency,
-`make audit` 0 fail); **A10** scope boundary (only `ImplementerWrite` areas + necessary companion
-edits disclosed; no `TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no
-prompt/schema/world-behaviour change; no D54+ feature — no ingress record, no failure semantics,
-no tick budget).
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** recorded ingress fields +
+deterministic id/occurred_at tests; **A2** digest rule (exclusions, digest-neutrality test, no
+existing-digest change); **A3** typed `adapter_failures` per adapter call + drain skip accounting +
+metrics; **A4** `deadline_ms` enforcement + hanging-adapter test + validation; **A5** replay with
+recorded ingress (adapter not called; same digest); **A6** P3-slice conformance kit + skeleton +
+quickstart test; **A7** manifest pair + eligibility (`mock_restamp`) + mock re-stamp; **A8** honest
+reading (what this gate does/does not prove, any negative result); **A9** no regression
+(lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail); **A10**
+scope boundary (only `ImplementerWrite` areas + necessary companion edits disclosed; no
+`TASKS.md`, `BACKLOG.md`, `README.md`, `docs/thesis/**`, DOCX edit; no prompt/schema change;
+no D55+ feature).
 
 **BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
 retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
@@ -203,97 +202,19 @@ excerpt and commit; do not edit generated artefacts or weaken a check.
 
 ## Out of scope
 
-D54 (recorded ingress, adapter failures, tick budget); D55 (interactive profile, latency probe);
-D56 (scale mode, society metrics, provider scale probe); D57 (clock granularity); D58/D59
-(multi-client, participant); D60 (geometry); a built-in UI or server; P3 conformance kit (after
-D54); P5/P8 (D56); SemVer freeze; new prompt/schema/world behaviour; a second engine.
+D55 (interactive profile, latency probe, save/rewind); D56 (scale mode, society metrics, provider
+scale probe); D57 (clock granularity); D58/D59 (multi-client, participant); D60 (geometry); a wire/
+transport protocol (HTTP/WebSocket); D64's round-trip schema test; changing `degraded` semantics;
+any provider pair (not expected); new prompt/schema/world behaviour.
 
 ## Definition of done
 
-A1–A10 hold; an external host constructs the engine, drives ticks, reads reports/commands and loads
-its own adapter by `module:Class` or entry point without editing `src/`; protocol version mismatch
-is refused clearly; the reference loop reproduces the `socius run` mock digest; `py.typed` +
-`LICENSE` + wheel/sdist + wheel data paths + widened mypy strict; worker-only compose profile with
-healthchecks; `socius_ro`/`socius_rw` split wired and test-pinned with the four docstrings truthful;
-manifest pair shows no prompt change and the mock summaries are re-stamped; `make audit` 0 fail; the
-auditor's PASS is the only thing that closes D53.
-
----
-
-## D53 acceptance and merge record (architect, Round 108)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 108 (`Gate: D53`), audited commit
-`b103bf317b16e0e10b5a4125a379dd3a1a34d486`, branch tip
-`ca6ba66902b9af82c1bc0d79e482e3f7bd7fc318` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`. First-pass
-PASS.
-
-**What shipped.** Embedding API + adapter loading (integration roadmap #1) and its three named
-riders:
-- **D1 `api/`** — documented `__all__` surface (engine construction, `run_tick`, reports/commands/
-  world commands, adapter registration/inspection, protocol types); `api/engine.py` wires the same
-  `TickEngine`/`GraphRepository`/`Writer`/gatekeeper/turn pipeline/adapter seam as `socius run`;
-  `run_reference_host_loop`; integration parity test: 11-tick API trace `recorded_digest` == CLI.
-- **D2 adapter loading** — `--adapter module:Class` + `socius_engine.adapters` entry-point group +
-  built-ins; resolution order explicit → registered → entry point → built-ins (no silent
-  fallback); `ADAPTER_PROTOCOL_VERSION = "1.0"`, `AdapterCapabilities.protocol_version`, typed
-  `AdapterProtocolVersionMismatch(expected, actual)`; CLI exits non-zero on unknown/mismatched.
-- **D3 parity** — plugin adapter class defined outside `src/` loads by path and runs through both
-  API and CLI; existing CLI/digest behaviour unchanged.
-- **R1 (P1-expanded)** — `LICENSE` (MIT), `src/socius_engine/py.typed`, project URLs, `dev` extra
-  (core deps unchanged), wheel force-includes `migrations/` + `world/demo_v1.json`, sdist source/
-  data only, `graph/resources.py` (`importlib.resources` + checkout fallback) used at the four
-  repo-relative sites, `mypy --strict` widened to the whole package (87 files clean); integration
-  test builds wheel+sdist offline, installs the wheel into a clean venv and runs a mock quickstart
-  to committed ticks.
-- **R2 (P4-trimmed)** — `docker-compose.yml` `worker` service under `profiles: ["app"]` (depends on
-  healthy neo4j, role credentials, isolated venv, atomic ready-file healthcheck,
-  `stop_grace_period: 15s`, no server/UI); `api/worker.py` ready-file + SIGTERM/SIGINT; `Makefile:55`
-  `viewer` → `tools/watch_trace.py`; `.env.example` complete (regression test).
-- **R3 (P6a)** — `graph/provisioning.py` idempotently provisions `socius_ro`/`socius_rw` (role grants
-  attempted, gracefully skipped on Community), `open_role_connections` wires repository→ro
-  (`READ_ACCESS`) and writer→rw; four docstrings truthful; `run_admin_query` kept as the one
-  documented admin path; integration test proves ro cannot write / rw can, and `GraphRepository`
-  refuses writes even on a write driver.
-- **V6 evidence** — manifest pair byte-identical (`4cac7b21…`, `hashes_equal: true`, `pair_required:
-  false` → `mock_restamp`, no provider pair); mock summaries re-stamped at `0b1a2f6` (only
-  `commit`/`wall_s` changed vs `main`). **Disclosed limitation:** Neo4j 5.26 Community does not
-  support `GRANT ROLE`; there the ro guarantee is distinct credentials + `READ_ACCESS` session mode
-  (test-pinned), with role grants on Enterprise only.
-
-**Checks (auditor round, clean tree).** ruff/format clean (241 files); `mypy --strict` clean (87
-files); unit/contract/e2e **1172 passed**; real-Neo4j integration **169 passed**, concurrency **6
-passed**; manifest + eligibility replayed identical; `docker compose --profile app config` rc=0
-(only `neo4j` + `worker`); worker SIGTERM smoke → clean exit, ready-file removed; `make audit` 0
-fail / 1 documented DOCX-mtime WARN / 9 info; scope OK.
-
-**Merge environment note.** D53 changes `pyproject.toml`/`uv.lock`; `main`'s pre-existing `.venv`
-needed a one-time re-sync that resolves the build backend (`hatchling`) — in the sandbox the
-bundled `.runtime/cache` satisfies it with `UV_OFFLINE=1 make audit` (`0 fail, 0 warn, 9 info`);
-after that sync bare `make audit` → `0 fail, 0 warn, 9 info`. No source change involved.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxyfn49q-fe74`, `--by human`, note:
-standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D53 Round 108 PASS.
-`merge-gate.sh --require-human-approval feature/d53-embedding-api` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `0869471fcc82a43059fe331b06fa3419305e05da`
-(`--no-ff` of `feature/d53-embedding-api` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d53-embedding-api^{tree}
-2252334c8f48f205a34e124d526af037716f144e  (merge tree == branch tree)
-2252334c8f48f205a34e124d526af037716f144e
-$ git diff --name-only b103bf3..0869471
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 9 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `db9a756..0869471`.
-
-**Post-merge.** `.worktrees/d53-embedding-api` removed; branch
-`feature/d53-embedding-api` deleted; `.worktrees/chore-d53` (branch `chore/d53`) created;
-**cleanup-D53 opened**.
+A1–A10 hold; external ingress is recorded with deterministic ids/occurred_at and replayed without
+the adapter; the digest rule is pinned (excluded, existing digests unchanged); every adapter
+failure is a typed recorded entry (never swallowed) and counted in metrics; `deadline_ms` is
+enforced with a typed timeout that cannot hang a tick; the P3-slice conformance kit is exported
+with a passing conforming and a failing broken adapter; manifest pair identical (mock re-stamped);
+`make audit` 0 fail; the auditor's PASS is the only thing that closes D54.
 
 ---
 
@@ -369,8 +290,9 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D51 | Round 105 | accepted; merged `08ad95a` — docs-only (TD-055 done, TD-072..TD-075 candidates, line refs), benchmark-neutral | archive |
 | D52 affordances + intent resolution (autonomy roadmap #9 — last autonomy gate; owner degradation rider: affordances gate closure) | Round 106 | accepted; merged `735e0f0` — `DOSTĘPNE` affordance block (`TAKE`/`DROP`/`USE`/`GIVE`, `SPEAK_TO`/`PAY_GOLD`, `BEGIN_TASK`, `COMPLETE_TASK` only when the condition is satisfied), structured `INTENT` (verb/object/target/quantity) + fixture `intent_synonyms` table (16 demo verbs) + pure deterministic resolver → existing typed path, `E_INTENT_UNSUPPORTED` repairable no-write, replay records raw intent + resolved action without re-inference (digest-excluded), `intent_*` metrics; pair base 08ad95a → 67175fa: degraded 30/113 (0.2655) → 32/105 (0.3048); `intent_commits=0` (negative activation, stated) | archive |
 | cleanup-D52 | Round 107 | accepted; merged `38a8930` — docs-only (TD-076..TD-079 candidates, line refs), benchmark-neutral | archive |
-| D53 embedding API + adapter loading (integration roadmap #1; riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) | Round 108 | accepted; merged `0869471` — public `api/` surface + reference host loop (mock-digest parity with `socius run`), `--adapter module:Class` + `socius_engine.adapters` entry-point group + `ADAPTER_PROTOCOL_VERSION` handshake with typed refusal, P1 (`py.typed`, `LICENSE`, URLs, `dev` extra, wheel force-include + `importlib.resources` data paths, mypy strict on 87 files, clean-venv wheel quickstart), P4 (worker-only `--profile app`, healthchecks, graceful shutdown, `Makefile:55`), P6a (`socius_ro`/`socius_rw` provisioning + role wiring + 4 docstrings; Communities enforce via `READ_ACCESS` + credentials, disclosed); manifest pair identical → `mock_restamp`, no provider pair; unit/contract/e2e `1172 passed`, integration `169`, concurrency `6` | this file |
-| cleanup-D53 | — | active | this file |
+| D53 embedding API + adapter loading (integration roadmap #1; riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) | Round 108 | accepted; merged `0869471` — public `api/` surface + reference host loop (mock-digest parity with `socius run`), `--adapter module:Class` + `socius_engine.adapters` entry-point group + `ADAPTER_PROTOCOL_VERSION` handshake with typed refusal, P1 (`py.typed`, `LICENSE`, URLs, `dev` extra, wheel force-include + `importlib.resources` data paths, mypy strict on 87 files, clean-venv wheel quickstart), P4 (worker-only `--profile app`, healthchecks, graceful shutdown, `Makefile:55`), P6a (`socius_ro`/`socius_rw` provisioning + role wiring + 4 docstrings; Communities enforce via `READ_ACCESS` + credentials, disclosed); manifest pair identical → `mock_restamp`, no provider pair; unit/contract/e2e `1172 passed`, integration `169`, concurrency `6` | archive |
+| cleanup-D53 | Round 109 | accepted; merged `f913a08` — docs-only (TD-080..TD-086 candidates, line refs), benchmark-neutral | archive |
+| D54 recorded ingress + adapter failures + tick budget (integration roadmap #2; rider P3-slice conformance kit export) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
