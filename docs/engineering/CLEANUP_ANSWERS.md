@@ -9,6 +9,7 @@ Worktree: .worktrees/chore-d73
 Branch: chore/d73
 Branch base: a5a3c36 (D73 merge 2ebebc0 + merge record d0e6ec5 + archive/index 2030052 + VS Code default a5a3c36)
 Cleanup commit: d7ab7d21c2778bae081797eb602a744072d8a4f8
+Remediation commit: pending (audit Round 136 docs-only line-ref refresh; SHA recorded in the follow-up evidence commit)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -49,6 +50,17 @@ worktree (`.runtime` is a symlink outside the sandbox write allowlist; `test -w 
 | TD-148..TD-152 | D73 audit A10 naming/instrument/prompt observations | **candidate** | Outside the enumerated D73 sites / behaviour, metric-definition or prompt changes that need their own gates; none is a safe cleanup deletion. |
 | Existing candidates | prior open rows | **candidate (refs refreshed only)** | Cleanup-D73 provides no new approval for any prior candidate; D73-shifted line references refreshed for affected active rows. |
 
+## Audit Round 136 remediation
+
+The cleanup audit at `fe92968` returned PARTIAL with one docs-only blocker: TD-155 and TD-156 in
+`docs/engineering/TECH_DEBT.md` still carried pre-insertion line references after cleanup-D73 added
+13 lines (`ErrorCode` import + the TD-157 test) above those tests. Refreshed only those two rows:
+TD-155 `tests/unit/test_d73_identity_naming.py:380-388` → `:393-401` with `nl` range
+`202,228p;393,401p` (the cited `test_gatekeeper_summaries_are_polish_and_name_based` block now
+starts at `:202`), and TD-156 `:330-338` → `:343-351` with `nl` range `343,351p`. No source, test,
+benchmark or other register row was changed; `main` remains an ancestor (`git merge main` →
+`Already up to date.`).
+
 ## Removed / changed
 
 - **No production `src/`, benchmark/harness, generated artefact, fixture, script, dependency,
@@ -60,9 +72,10 @@ worktree (`.runtime` is a symlink outside the sandbox write allowlist; `test -w 
 - `docs/engineering/TECH_DEBT.md`: added TD-148..TD-156 (`candidate`) and TD-157 (`done`);
   refreshed D73-shifted line refs for active candidates TD-030, TD-036, TD-045, TD-046, TD-048,
   TD-056, TD-057, TD-060, TD-061, TD-062, TD-063, TD-072, TD-074, TD-076, TD-077, TD-079, TD-086,
-  TD-095, TD-096, TD-103, TD-106, TD-108, TD-139; appended the cleanup-D73 review section.
+  TD-095, TD-096, TD-103, TD-106, TD-108, TD-139; appended the cleanup-D73 review section; audit
+  Round 136 remediation refreshed only the TD-155/TD-156 line refs and `nl` ranges.
 - `docs/engineering/CLEANUP_ANSWERS.md`: replaced the cleanup-D72 handoff with this cleanup-D73
-  review and READY evidence.
+  review and READY evidence, plus the Round 136 remediation note.
 
 ## Why safe
 
@@ -89,6 +102,7 @@ Run in `.worktrees/chore-d73` after `git merge main` (`Already up to date.`).
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1422 passed in 6.97s` (`rc=0`) |
 | `make audit` (pre-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 7cce90d...; only docs/artefacts changed since` |
 | `make audit` (post-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 7cce90d...; benchmark-neutral cleanup since (tests/imports/deletions)` |
+| Round 136 remediation checks (post-refresh, post-merge `main`) | `ruff check .`, `ruff format --check .`, strict `mypy`, `pytest tests/unit tests/contract tests/e2e`, `pytest tests/unit/test_d73_identity_naming.py`, and `make audit` all re-run green; results recorded in the remediation evidence commit |
 
 Environment notes: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
 exports provider keys and `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key`
@@ -121,4 +135,4 @@ file changed (D73's feature audit ran them green, `199 passed`, on the same engi
 
 ## Handoff
 
-CLEANUP READY — commit d7ab7d21c2778bae081797eb602a744072d8a4f8; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit d7ab7d21c2778bae081797eb602a744072d8a4f8 (Round 136 remediation pending evidence SHA update); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
