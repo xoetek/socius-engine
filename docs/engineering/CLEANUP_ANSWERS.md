@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d59
 Branch: chore/d59
 Branch base: f216277 (D59 merge d0a4224 + merge record f216277)
-Cleanup commit: pending
+Cleanup commit: 73027d98c3f9e4d24e8e0c27754f052cdbb95f6b
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -154,4 +154,4 @@ suite green (`197 passed`) and CI remains verifier.
 
 ## Handoff
 
-CLEANUP READY — commit pending (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 73027d98c3f9e4d24e8e0c27754f052cdbb95f6b (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
