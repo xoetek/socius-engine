@@ -25,6 +25,7 @@ __all__ = [
     "AgentAction",
     "BeginTask",
     "CompleteTask",
+    "Improvise",
     "InteractWith",
     "MemoryProposal",
     "MemoryProposalKind",
@@ -108,8 +109,22 @@ class WaitAction(ActionBase):
     duration_ticks: int = Field(1, ge=1, le=10)
 
 
+class Improvise(ActionBase):
+    """D51 (I1): an improvised act; records an action Event and nothing else."""
+
+    type: Literal["IMPROVISE"]
+    what: str = Field(min_length=1, max_length=200)
+
+    @field_validator("what")
+    @classmethod
+    def _what_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("what must not be blank")
+        return value
+
+
 AgentAction = Annotated[
-    MoveTo | SpeakTo | InteractWith | BeginTask | CompleteTask | WaitAction | PayGold,
+    MoveTo | SpeakTo | InteractWith | BeginTask | CompleteTask | WaitAction | PayGold | Improvise,
     Field(discriminator="type"),
 ]
 

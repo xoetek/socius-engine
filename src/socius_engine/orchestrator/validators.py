@@ -18,6 +18,7 @@ from ..domain import (
     BeginTask,
     CompleteTask,
     ErrorCode,
+    Improvise,
     InteractWith,
     MemoryProposal,
     MemoryProposalKind,
@@ -26,6 +27,9 @@ from ..domain import (
     ValidationResult,
     ValidationStage,
     can_transition,
+    condition_from_props,
+    evaluate_condition,
+    format_condition,
 )
 from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
 from ..graph.snapshot import GraphContext, GraphNode
@@ -143,6 +147,7 @@ KNOWN_ACTION_TYPES = frozenset(
         "COMPLETE_TASK",
         "WAIT",
         "PAY_GOLD",
+        "IMPROVISE",
     }
 )
 
@@ -242,9 +247,34 @@ def _item_placement(ctx: GraphContext, item_key: str) -> tuple[set[str], set[str
 
 
 def _decision_text(decision: AgentDecision) -> str:
-    parts = [decision.rationale, decision.dialogue or "", getattr(decision.action, "rationale", "")]
+    parts = [
+        decision.rationale,
+        decision.dialogue or "",
+        getattr(decision.action, "rationale", ""),
+        getattr(decision.action, "what", "") or "",
+    ]
     parts += [p.statement for p in decision.memory_proposals]
     return "\n".join(parts)
+
+
+def _contains_cypher_token(value: object) -> bool:
+    """True when any D41 query-language token occurs in ``value`` (case-insensitive)."""
+    text = str(value or "").upper()
+    return any(token in text for token in CYPHER_TOKENS)
+
+
+def _cypher_leak_pointer(decision: AgentDecision) -> str:
+    """Deterministic JSON pointer naming the first leaking field (D51 I3)."""
+    action = decision.action
+    if _contains_cypher_token(getattr(action, "what", "")):
+        return "/action/what"
+    if _contains_cypher_token(decision.rationale):
+        return "/rationale"
+    if _contains_cypher_token(getattr(action, "rationale", "")):
+        return "/action/rationale"
+    if _contains_cypher_token(getattr(action, "dialogue", "")):
+        return "/action/dialogue"
+    return "/rationale"
 
 
 class GrammarValidator:
@@ -289,7 +319,10 @@ class GrammarValidator:
                 message=f"unknown action type {action_type!r}",
                 json_pointer="/action/type",
                 offending_value=action_type,
-                repair_hint="use one of MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, WAIT",
+                repair_hint=(
+                    "use one of MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
+                    "WAIT, PAY_GOLD, IMPROVISE"
+                ),
                 attempt=attempt,
                 agent_id=agent_id,
             )
@@ -366,7 +399,7 @@ class SemanticValidator:
         # gets a repairable E_IN_TRANSIT for MOVE_TO and every co-location-dependent effect,
         # before any target lookup can turn it into a different refusal.
         if _in_transit(ctx, agent_id) and (
-            isinstance(action, (MoveTo, PayGold))
+            isinstance(action, (MoveTo, PayGold, Improvise))
             or (isinstance(action, InteractWith) and action.verb in {"DROP", "USE", "GIVE", "TAKE"})
         ):
             return self._fail(
@@ -525,10 +558,35 @@ class SemanticValidator:
         if task_result is not None:
             return task_result
 
+        # D51 I6: a snapshot-derivable unmet task condition is a repairable precheck refusal; a
+        # condition the snapshot cannot evaluate passes here and the commit-time guard is the
+        # race-safe backstop. PARTIAL/FAILED closures are never prechecked.
+        if isinstance(action, CompleteTask) and action.outcome == "SUCCESS":
+            task = next(
+                (n for n in ctx.nodes if n.key == strip_task_key(action.task_id)),
+                None,
+            )
+            if task is not None:
+                condition = condition_from_props(task.props)
+                if condition is not None:
+                    status = evaluate_condition(
+                        condition, nodes=ctx.nodes, edges=ctx.edges, tick=ctx.tick
+                    )
+                    if status is False:
+                        return self._fail(
+                            ErrorCode.E_TASK_REQUIREMENT_UNMET,
+                            "/action/task_id",
+                            action.task_id,
+                            f"warunek zadania niespełniony: "
+                            f"{format_condition(condition)} — NIESPEŁNIONY",
+                            attempt=attempt,
+                            agent_id=agent_id,
+                        )
+
         if any(token in _decision_text(decision).upper() for token in CYPHER_TOKENS):
             return self._fail(
                 ErrorCode.E_CYPHER_LEAK,
-                "/rationale",
+                _cypher_leak_pointer(decision),
                 None,
                 "no query-language tokens in any field",
                 retryable=False,

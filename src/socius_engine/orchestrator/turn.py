@@ -24,6 +24,7 @@ from ..domain import (
     CompleteTask,
     ConflictPolicy,
     ErrorCode,
+    Improvise,
     InteractWith,
     MoveTo,
     ObservationEvent,
@@ -46,7 +47,12 @@ from ..simulation import derive_seed, deterministic_uuid
 from .context_builder import ContextBuilder
 from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper
-from .validators import GrammarValidator, SemanticValidator, _location_of
+from .validators import (
+    KNOWN_ACTION_TYPES,
+    GrammarValidator,
+    SemanticValidator,
+    _location_of,
+)
 
 __all__ = [
     "TurnRunner",
@@ -83,6 +89,7 @@ _ACTION_FIELDS: dict[str, frozenset[str]] = {
     "COMPLETE_TASK": frozenset(CompleteTask.model_fields),
     "WAIT": frozenset(WaitAction.model_fields),
     "PAY_GOLD": frozenset(PayGold.model_fields),
+    "IMPROVISE": frozenset(Improvise.model_fields),
 }
 _DECISION_FIELDS: frozenset[str] = frozenset(AgentDecision.model_fields)
 
@@ -123,6 +130,7 @@ _ALIASES: dict[str, str] = {
     "PAY_GOLD": "PAY_GOLD",
     "PAY": "PAY_GOLD",
     "TRANSFER_GOLD": "PAY_GOLD",
+    "IMPROVISE": "IMPROVISE",
 }
 
 
@@ -140,6 +148,8 @@ def _infer_action_type(action: Mapping[str, Any]) -> str | None:
     shapes: set[str] = set()
     if _action_field_present(action, "verb"):
         shapes.add("INTERACT_WITH")
+    if _action_field_present(action, "what"):
+        shapes.add("IMPROVISE")
     has_target = any(
         _action_field_present(action, key) for key in ("target_agent_id", *_TARGET_ALIAS_KEYS)
     )
@@ -167,6 +177,7 @@ def _infer_action_type(action: Mapping[str, Any]) -> str | None:
         "outcome",
         "dialogue",
         "amount",
+        "what",
         *_DIALOGUE_ALIAS_KEYS,
     }
     # No action fields at all, or ``duration_ticks`` alone, is a WAIT. Unknown stray keys make
@@ -195,6 +206,8 @@ SYSTEM_PROMPT = (
     "tyle ticków, ile wynosi czas przejścia, i nie można jej przerwać ani zmienić celu w trakcie; "
     "w drodze nie widzisz nikogo i nie masz tury."
     " Pole dialogue ogranicz do jednego krótkiego zdania i nie powtarzaj własnej wcześniejszej wypowiedzi."
+    " Akcja IMPROVISE służy do aktu, którego nie obejmuje żadna z powyższych akcji; zapisuje "
+    "wyłącznie zdarzenie w świecie i niczego nie zmienia (pole what: 1..200 znaków)."
 )
 
 _REQUIRED_IDENTITY = (
@@ -744,6 +757,9 @@ class TurnRunner:
         elif kind == "PAY_GOLD":
             coerced["target_agent_id"] = target or payload.get("target_agent_id")
             coerced["amount"] = payload.get("amount")
+        elif kind == "IMPROVISE":
+            # D51 I1: never invent a ``what`` value; a missing/blank one is rejected downstream.
+            coerced["what"] = payload.get("what")
         else:
             coerced["duration_ticks"] = int(payload.get("duration_ticks") or 1)
         payload = dict(payload)
@@ -807,6 +823,7 @@ class TurnRunner:
                 'COMPLETE_TASK: {"type":"COMPLETE_TASK","task_id":"t_...",'
                 '"outcome":"SUCCESS|PARTIAL|FAILED"}\n'
                 'PAY_GOLD: {"type":"PAY_GOLD","target_agent_id":"a:...","amount":1}\n'
+                'IMPROVISE: {"type":"IMPROVISE","what":"..."}\n'
                 '"memory_proposals" (opcjonalne, max 4; predicate tylko "KNOWS_ABOUT"): '
                 '[{"kind":"BELIEF|OBSERVATION","predicate":"KNOWS_ABOUT","target_id":"f_...",'
                 '"statement":"...","confidence":0.0,"evidence_event_id":"f_...|e_..."}] '
@@ -814,7 +831,8 @@ class TurnRunner:
                 "Zasady: używaj wyłącznie identyfikatorów z kontekstu; nie dodawaj pól spoza kontraktu "
                 "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open. "
                 "MOVE_TO trwa tyle ticków, ile wynosi czas przejścia, i nie można go przerwać "
-                "ani zmienić celu w trakcie podróży."
+                "ani zmienić celu w trakcie podróży. "
+                "IMPROVISE zapisuje wyłącznie zdarzenie w świecie i niczego nie zmienia."
             )
         return self._schema_hint
 
@@ -858,6 +876,9 @@ class TurnRunner:
         last_inference_attempts = 0
         last_finish_reason: str | None = None
         last_transport_cause: str | None = None
+        # D51 I3: the action type the model attempted before normalisation/degradation
+        # (diagnostics only; digest-excluded) so failed IMPROVISE attempts are countable.
+        last_attempted_action_type: str | None = None
         decision_budget = MAX_DECISION_TOKENS
         self._rejections = list(_prior_rejections)
         last_error: str | None = None
@@ -932,6 +953,7 @@ class TurnRunner:
                             errors=(*last_errors, f"{code}: empty provider response"),
                             context_tokens=built_tokens,
                             action_type="WAIT",
+                            attempted_action_type=last_attempted_action_type,
                             rejected_attempts=self.rejected_attempts(),
                             conflict_retry=conflict_retry,
                             dropped_keys=dropped_keys,
@@ -966,6 +988,7 @@ class TurnRunner:
                         errors=(*last_errors, f"{type(exc).__name__}: {exc}"),
                         context_tokens=built_tokens,
                         action_type="WAIT",
+                        attempted_action_type=last_attempted_action_type,
                         rejected_attempts=self.rejected_attempts(),
                         conflict_retry=conflict_retry,
                         dropped_keys=dropped_keys,
@@ -1063,6 +1086,8 @@ class TurnRunner:
             text = json.dumps(payload, ensure_ascii=False)
             action = payload.get("action")
             action_type = action.get("type") if isinstance(action, dict) else None
+            if isinstance(action_type, str) and action_type in KNOWN_ACTION_TYPES:
+                last_attempted_action_type = action_type
 
             result = self.grammar.validate(
                 text, context_id=context_id, agent_id=agent_id, attempt=attempt_number
@@ -1082,6 +1107,7 @@ class TurnRunner:
                     repeated = self._repeated_dialogue(payload, agent_id, tick_id)
                     if repeated is None:
                         decision = result.decision
+                        last_attempted_action_type = decision.action.type
                         break
                     repetitions_blocked += 1
                     self._record_rejection(
@@ -1155,6 +1181,7 @@ class TurnRunner:
                     ttft_ms=last_ttft_ms,
                     structured_mode=last_mode,
                     action_type="WAIT",
+                    attempted_action_type=last_attempted_action_type,
                     conflict_retry=conflict_retry,
                     dropped_keys=dropped_keys,
                     dropped_key_histogram=dict(sorted(dropped_histogram.items())),
@@ -1220,6 +1247,7 @@ class TurnRunner:
                     inference_attempts=last_inference_attempts,
                     last_error=last_error,
                     action_type=decision.action.type,
+                    attempted_action_type=decision.action.type,
                     rejected_attempts=self.rejected_attempts(),
                     conflict_retry=conflict_retry,
                     events_kept=events_kept,
@@ -1291,6 +1319,7 @@ class TurnRunner:
                 ttft_ms=last_ttft_ms,
                 structured_mode=last_mode,
                 action_type=decision.action.type,
+                attempted_action_type=decision.action.type,
                 conflict_retry=conflict_retry,
                 dropped_keys=dropped_keys,
                 dropped_key_histogram=dict(sorted(dropped_histogram.items())),

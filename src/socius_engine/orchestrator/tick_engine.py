@@ -23,6 +23,7 @@ from ..domain import (
     CognitiveState,
     CompleteTask,
     DispatchCommand,
+    Improvise,
     ObservationEvent,
     SpeakTo,
     TickReport,
@@ -632,56 +633,99 @@ class TickEngine:
     async def _ingest_speech_stimuli(
         self, tick_id: int, commands: Sequence[DispatchCommand]
     ) -> None:
-        """Enqueue one next-tick stimulus per committed ``speak`` command (D46-T1, S1).
+        """Enqueue next-tick stimuli for committed speech and improvised acts (D46-T1, D51 I4).
 
-        Targets are the listeners + witnesses read from the committed Event's ``PARTICIPATED_IN``
-        edges (speaker excluded). A failed read falls back to the named target and records a
-        diagnostic; it never aborts the tick. The deterministic ``event_id`` plus the queue's
-        dedupe make replay of the same tick enqueue once.
+        ``SPEAK_TO`` (D46-T1): one ``AGENT_SPEECH`` stimulus per committed speak command; targets
+        are the listeners + witnesses read from the committed Event's ``PARTICIPATED_IN`` edges
+        (speaker excluded). A failed read falls back to the named target and records a
+        diagnostic.
+
+        ``IMPROVISE`` (D51 I4): one ``OBJECT_INTERACTION`` stimulus per committed ``action`` Event
+        for its co-located witnesses (actor excluded, no named-target fallback). The deterministic
+        ``event_id`` plus the queue's dedupe make replay of the same tick enqueue once. Any other
+        command (MOVE/GIVE/PAY/...) enqueues nothing.
         """
         if self.repository is None:
             return
         for command in commands:
             action = command.action
-            if not isinstance(action, SpeakTo):
-                continue
-            speaker = strip_handle(command.agent_id)
-            named_target = strip_handle(action.target_agent_id)
-            event_key = f"e_{command.commit_tx_id}:speak:0"
-            try:
-                reader = getattr(self.repository, "event_participants", None)
-                if not callable(reader):
-                    raise AttributeError("repository.event_participants is unavailable")
-                participants = list(await reader(event_key, speaker_key=speaker))
-            except Exception as exc:
-                self.stimulus_errors.append(f"{tick_id}: {speaker}: {exc!r}")
-                participants = [named_target] if named_target and named_target != speaker else []
-            targets = tuple(
-                sorted(
-                    {
-                        strip_handle(str(participant))
-                        for participant in participants
-                        if str(participant)
-                        and strip_handle(str(participant))
-                        and strip_handle(str(participant)) != speaker
-                    }
+            if isinstance(action, SpeakTo):
+                speaker = strip_handle(command.agent_id)
+                named_target = strip_handle(action.target_agent_id)
+                event_key = f"e_{command.commit_tx_id}:speak:0"
+                try:
+                    reader = getattr(self.repository, "event_participants", None)
+                    if not callable(reader):
+                        raise AttributeError("repository.event_participants is unavailable")
+                    participants = list(await reader(event_key, speaker_key=speaker))
+                except Exception as exc:
+                    self.stimulus_errors.append(f"{tick_id}: {speaker}: {exc!r}")
+                    participants = (
+                        [named_target] if named_target and named_target != speaker else []
+                    )
+                targets = tuple(
+                    sorted(
+                        {
+                            strip_handle(str(participant))
+                            for participant in participants
+                            if str(participant)
+                            and strip_handle(str(participant))
+                            and strip_handle(str(participant)) != speaker
+                        }
+                    )
                 )
-            )
-            seed = derive_seed(self.session_seed, tick_id, f"stimulus:{event_key}")
-            event_id = UUID(int=(seed << 64) | seed, version=4)
-            self.event_queue.ingest(
-                ObservationEvent(
-                    event_id=event_id,
-                    session_id=self.session_id,
-                    tick_id=tick_id + 1,
-                    occurred_at=utc_now(),
-                    kind="AGENT_SPEECH",
-                    source="adapter",
-                    actor_id=speaker,
-                    target_ids=targets,
-                    payload={"summary": str(action.dialogue or "")[:200]},
+                seed = derive_seed(self.session_seed, tick_id, f"stimulus:{event_key}")
+                event_id = UUID(int=(seed << 64) | seed, version=4)
+                self.event_queue.ingest(
+                    ObservationEvent(
+                        event_id=event_id,
+                        session_id=self.session_id,
+                        tick_id=tick_id + 1,
+                        occurred_at=utc_now(),
+                        kind="AGENT_SPEECH",
+                        source="adapter",
+                        actor_id=speaker,
+                        target_ids=targets,
+                        payload={"summary": str(action.dialogue or "")[:200]},
+                    )
                 )
-            )
+            elif isinstance(action, Improvise):
+                actor = strip_handle(command.agent_id)
+                event_key = f"e_{command.commit_tx_id}:improv"
+                try:
+                    reader = getattr(self.repository, "event_participants", None)
+                    if not callable(reader):
+                        raise AttributeError("repository.event_participants is unavailable")
+                    participants = list(await reader(event_key, speaker_key=actor))
+                except Exception as exc:
+                    self.stimulus_errors.append(f"{tick_id}: {actor}: {exc!r}")
+                    participants = []
+                targets = tuple(
+                    sorted(
+                        {
+                            strip_handle(str(participant))
+                            for participant in participants
+                            if str(participant)
+                            and strip_handle(str(participant))
+                            and strip_handle(str(participant)) != actor
+                        }
+                    )
+                )
+                seed = derive_seed(self.session_seed, tick_id, f"improv:{event_key}")
+                event_id = UUID(int=(seed << 64) | seed, version=4)
+                self.event_queue.ingest(
+                    ObservationEvent(
+                        event_id=event_id,
+                        session_id=self.session_id,
+                        tick_id=tick_id + 1,
+                        occurred_at=utc_now(),
+                        kind="OBJECT_INTERACTION",
+                        source="adapter",
+                        actor_id=actor,
+                        target_ids=targets,
+                        payload={"summary": f"{actor}: {action.what}"[:200]},
+                    )
+                )
 
     async def _ambient_beat(self, tick_id: int) -> None:
         """Commit one deterministic ambient world beat on cadence ``tick % 5 == 2`` (D46-T2).

@@ -497,8 +497,18 @@ def test_d48_templates_are_registered_and_t17_stays_reserved():
         assert name in WRITE_QUERIES, name
     assert "T21_delivery_guard" in READ_QUERIES
     assert "T21_delivery_guard" not in WRITE_QUERIES
-    assert "T17_improv_event" not in WRITE_QUERIES
+    # D51: the previously reserved T17 name is now the improvised-action write template; the
+    # condition guards T22..T25 are read-only.
+    assert "T17_improv_event" in WRITE_QUERIES
     assert "T17_improv_event" not in READ_QUERIES
+    for name in (
+        "T22_condition_at",
+        "T23_condition_item_at",
+        "T24_condition_item_owned",
+        "T25_condition_debt_amount",
+    ):
+        assert name in READ_QUERIES, name
+        assert name not in WRITE_QUERIES, name
 
     for name in ("T18_drop_item", "T19_use_item", "T20_transfer_gold"):
         text = write_query(name)

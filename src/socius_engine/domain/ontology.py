@@ -16,6 +16,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .conditions import TaskCondition
+
 __all__ = [
     "KEY_RE",
     "RESERVED_PREFIXES",
@@ -28,6 +30,7 @@ __all__ = [
     "LocationSeed",
     "Route",
     "RouteEdge",
+    "TaskCondition",
     "TaskSeed",
     "WorldFixture",
     "WorldSpec",
@@ -292,11 +295,20 @@ class TaskSeed(BaseModel):
     created_by: str = "world_init"
     location: str | None = None
     deliver_item: str | None = None
+    # D51 I5: declarative condition; legacy deliver_item/location compile to item_at.
+    condition: TaskCondition | None = None
 
     @field_validator("key")
     @classmethod
     def _key(cls, v: str) -> str:
         return validate_key(v)
+
+    def effective_condition(self) -> TaskCondition | None:
+        if self.condition is not None:
+            return self.condition
+        if self.deliver_item is not None and self.location is not None:
+            return TaskCondition(kind="item_at", item=self.deliver_item, location=self.location)
+        return None
 
 
 class AmbientBeat(BaseModel):
@@ -387,6 +399,8 @@ class WorldFixture(BaseModel):
         # D48-T3/E5: fixture validation at load (never a silent seed). Task location must name
         # an existing Location; deliver_item must name an existing Item and requires Location.
         item_keys = {item.key for item in self.items}
+        agent_keys = {agent.key for agent in self.agents}
+        fact_keys = {fact.key for fact in self.facts}
         for task in self.tasks:
             if task.location is not None and task.location not in location_keys:
                 raise ValueError(
@@ -399,4 +413,42 @@ class WorldFixture(BaseModel):
                     )
                 if task.location is None:
                     raise ValueError(f"task {task.key!r} deliver_item requires a location")
+            # D51 I5: declarative condition references must resolve in the fixture (load-time
+            # ValueError, never a silent seed). Legacy deliver_item compiles to item_at.
+            cond = task.effective_condition()
+            if cond is None:
+                continue
+            if cond.kind == "at":
+                if cond.agent not in agent_keys:
+                    raise ValueError(
+                        f"task {task.key!r} condition agent {cond.agent!r} is not a fixture agent"
+                    )
+                if cond.location not in location_keys:
+                    raise ValueError(
+                        f"task {task.key!r} condition location {cond.location!r} "
+                        "is not a fixture location"
+                    )
+            elif cond.kind == "item_at":
+                if cond.item not in item_keys:
+                    raise ValueError(
+                        f"task {task.key!r} condition item {cond.item!r} is not a fixture item"
+                    )
+                if cond.location not in location_keys:
+                    raise ValueError(
+                        f"task {task.key!r} condition location {cond.location!r} "
+                        "is not a fixture location"
+                    )
+            elif cond.kind == "item_owned":
+                if cond.item not in item_keys:
+                    raise ValueError(
+                        f"task {task.key!r} condition item {cond.item!r} is not a fixture item"
+                    )
+                if cond.agent not in agent_keys:
+                    raise ValueError(
+                        f"task {task.key!r} condition agent {cond.agent!r} is not a fixture agent"
+                    )
+            elif cond.kind == "debt_amount" and cond.fact not in fact_keys:
+                raise ValueError(
+                    f"task {task.key!r} condition fact {cond.fact!r} is not a fixture fact"
+                )
         return self
