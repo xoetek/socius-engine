@@ -77,3 +77,28 @@ stops gracefully on SIGTERM/SIGINT (`stop_grace_period: 15s`).
 path. On Neo4j 5.26 Community the RBAC `GRANT ROLE` statements are unsupported; the reader
 connection's `READ_ACCESS` session mode enforces read-only there, while Enterprise additionally
 gets the `reader`/`editor` role grants.
+
+## Testing kit and D54 recorded ingress
+
+`socius_engine.testing` is the P3-slice kit for external adapter authors. It exports:
+
+- `run_adapter_conformance(adapter_or_factory, *, name=None)` — async runner wrapping the shared
+  adapter contract checks (calls before init, double `initialize_world`, stale tick, ordered
+  `apply_actions` ids, idempotent replay) plus the `BaseEnvironmentAdapter` protocol and
+  `AdapterCapabilities.protocol_version == ADAPTER_PROTOCOL_VERSION` handshake. It constructs the
+  adapter once from an instance, class or zero-arg factory and returns a frozen
+  `ConformanceReport(adapter, checks, failures)` with `passed`/`ok` and `raise_for_status()`
+  (raises `AdapterConformanceError`, an `AdapterError` carrying the failure tuple). Check errors
+  are recorded as `ConformanceFailure(check, message)` instead of propagating.
+- `AdapterSkeleton` — minimal conforming adapter (`supports_world_snapshot=True`,
+  `supports_external_events=True`) to copy; accepts canned `external_events` rows returned by
+  `drain_external_events`.
+- `QUICKSTART_SNIPPET` — compile-checked Python example covering conformance, an engine tick with
+  `run_tick(deadline_ms=...)`, report inspection and replay.
+
+D54 report fields on `TickReport` (all diagnostics, excluded from `deterministic_digest()`):
+`external_events` records adapter-emitted ingress with deterministic `event_id` / `occurred_at`
+plus ordinal and payload summary; `adapter_failures` records typed failed adapter calls by
+`phase`, `error_type`, bounded `reason` and a `timeout` flag (`deadline_ms` bounds adapter awaits
+and a timeout is recorded while the tick still completes). `run_tick(..., recorded_external=...)`
+replays recorded ingress without calling the adapter's `drain_external_events`.

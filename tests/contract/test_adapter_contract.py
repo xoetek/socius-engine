@@ -15,11 +15,16 @@ from socius_engine.simulation import (
     StaleTickError,
     WorldCommand,
 )
+from socius_engine.testing import AdapterSkeleton
 
 
-@pytest.fixture(params=["null", "scripted"])
+@pytest.fixture(params=["null", "scripted", "skeleton"])
 def adapter(request):
-    return NullAdapter() if request.param == "null" else ScriptedAdapter()
+    if request.param == "null":
+        return NullAdapter()
+    if request.param == "skeleton":
+        return AdapterSkeleton()
+    return ScriptedAdapter()
 
 
 @pytest.fixture
