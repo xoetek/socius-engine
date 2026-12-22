@@ -400,6 +400,22 @@ Benchmark: neutral — cleanup-X2 (no re-stamp)
 If the diff adds real executable behaviour, the cleaner stops and batches that work into the next
 code gate for a normal re-stamp. It does not request a waiver.
 
+### Cleanup inside a feature gate (D61-D1)
+
+A feature gate may declare `CleanupAllowance:` in its `TASKS.md` header (a comma-separated path list
+before any prose suffix, plus the limits). The implementer may then neutral-clean only files the gate
+already touches: **deletions/dedupe/rename only**, **no added executable lines**, **≤ 40 changed
+lines**, declared before the gate opens. `automation/workflow/check-role-scope.sh` enforces the
+allowance on the implementer delta (declared paths ∩ gate-touched files, deletion-only, ≤ 40 changed
+lines — fail otherwise). Files matched by the gate's `ImplementerWrite:` paths are normal feature
+writes and are not counted as cleanup allowance.
+
+Each deletion carries a **revert test** in the gate's own suite — an assertion that fails if the
+deleted symbol/guard returns. This is an evidence rule checked by the auditor in `AUDIT_ANSWERS.md`,
+not a diff check. The implementer stays hard-denied `docs/engineering/TECH_DEBT.md`: the gate records
+the `TD id → commit → test` table in its `AUDIT_ANSWERS.md`, and the post-merge **cleanup cleaner**
+flips the resolved rows (see "Cleaner rules").
+
 ## Waivers — external exceptions only
 
 A waiver is reserved for a blocker the project cannot resolve by code or policy:
@@ -723,6 +739,10 @@ not to the cleaner’s guess. Record answers in `TECH_DEBT.md` before editing.
   functions without a human decision;
 - never rewrite `benchmarks/results/**`, `traces/**`, `world/**`, `docs/*.docx`, or the thesis sources;
 - every cleanup PR must state what was removed, why it is safe, and how tests cover it.
+- feature gates may neutral-clean inline under the `CleanupAllowance:` rule above (deletions/dedupe/
+  renames only, ≤ 40 changed lines, one revert test per deletion); the implementer stays denied
+  `TECH_DEBT.md`, so the cleaner flips the resolved `TD id` rows from the implementer's
+  `AUDIT_ANSWERS.md` evidence (row id → commit → revert test) after the gate merges.
 
 ## Provider-run eligibility (V6) and base pre-run (V3) — D70
 
@@ -792,7 +812,9 @@ command + output
 ```
 
 “Implemented” without a test that fails if the code is removed is not accepted. A benchmark number
-without a stamped artifact is not accepted. A PASS without a command is not accepted.
+without a stamped artifact is not accepted. A PASS without a command is not accepted. Every gate's
+evidence states whether the gate's own feature actually fired in the recorded sample, as a count; a
+zero is recorded as a negative result, not a caveat.
 
 ## When to use all four roles
 

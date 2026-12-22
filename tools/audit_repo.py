@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import os
 import re
 import subprocess
@@ -131,18 +132,84 @@ def check_thesis_numbering(report):
             last = key
 
 
+DOCX_NOTES_REL = "docs/thesis/DOCX_NOTES.md"
+DOCX_SOURCE_MARKER = "DOCX_SOURCE_SHA256"
+
+
+def docx_source_digest(root=ROOT):
+    """SHA-256 digest of the DOCX source set, independent of file mtimes.
+
+    The source set is the existing ``tools/pages_to_docx.py`` plus every existing
+    ``docs/thesis/ch*.md``. Candidates are sorted by their repo-relative POSIX path. For each
+    file in that order the hash input is::
+
+        <relpath-as-posix> + b"\\x00" + <file bytes> + b"\\x00"
+
+    Returns the lowercase hex SHA-256 of the concatenation of all entries.
+    """
+    root = str(root)
+    candidates = [os.path.join(root, "tools", "pages_to_docx.py")]
+    thesis_dir = os.path.join(root, "docs", "thesis")
+    if os.path.isdir(thesis_dir):
+        for name in os.listdir(thesis_dir):
+            if name.startswith("ch") and name.endswith(".md"):
+                candidates.append(os.path.join(thesis_dir, name))
+    present = sorted(
+        (os.path.relpath(path, root).replace("\\", "/"), path)
+        for path in candidates
+        if os.path.exists(path)
+    )
+    digest = hashlib.sha256()
+    for rel, path in present:
+        digest.update(rel.encode("utf-8"))
+        digest.update(b"\x00")
+        with open(path, "rb") as fh:
+            digest.update(fh.read())
+        digest.update(b"\x00")
+    return digest.hexdigest()
+
+
+def recorded_docx_source_digest(root=ROOT):
+    """Return the recorded ``DOCX_SOURCE_SHA256`` digest from DOCX_NOTES.md, or None.
+
+    The marker is a line ``DOCX_SOURCE_SHA256: <64 lowercase hex>``; leading/trailing
+    whitespace on the line is accepted.
+    """
+    notes = os.path.join(str(root), "docs", "thesis", "DOCX_NOTES.md")
+    if not os.path.exists(notes):
+        return None
+    marker = re.compile(r"^\s*DOCX_SOURCE_SHA256:\s*([0-9a-f]{64})\s*$")
+    with open(notes, encoding="utf-8") as fh:
+        for line in fh:
+            match = marker.match(line)
+            if match:
+                return match.group(1)
+    return None
+
+
 def check_docx_freshness(report):
     docx = os.path.join(ROOT, "docs", "thesis", "praca inzynierska Marcin Nisio.docx")
     if not os.path.exists(docx):
-        report.warn("thesis", "DOCX deliverable is missing")
+        report.warn("thesis", "DOCX deliverable is missing", relpath(docx))
         return
-    sources = [os.path.join(ROOT, "tools", "pages_to_docx.py")]
-    for name in os.listdir(os.path.join(ROOT, "docs", "thesis")):
-        if name.startswith("ch") and name.endswith(".md"):
-            sources.append(os.path.join(ROOT, "docs", "thesis", name))
-    newest = max(os.path.getmtime(p) for p in sources if os.path.exists(p))
-    if newest > os.path.getmtime(docx):
-        report.warn("thesis", "DOCX is older than its sources; rebuild it", relpath(docx))
+    recorded = recorded_docx_source_digest(ROOT)
+    if recorded is None:
+        report.warn(
+            "thesis",
+            f"DOCX source digest is missing: add a `{DOCX_SOURCE_MARKER}: <64 hex>` line to "
+            f"{DOCX_NOTES_REL}",
+            DOCX_NOTES_REL,
+        )
+        return
+    current = docx_source_digest(ROOT)
+    if recorded != current:
+        report.warn(
+            "thesis",
+            f"DOCX is stale: source digest mismatch (DOCX_NOTES={recorded[:12]}, "
+            f"sources={current[:12]}); sources changed, rebuild the DOCX and update "
+            f"{DOCX_SOURCE_MARKER}",
+            relpath(docx),
+        )
 
 
 def registered_cli_commands():

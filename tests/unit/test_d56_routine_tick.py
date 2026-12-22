@@ -479,7 +479,6 @@ class _FakeRoles:
     def __init__(self) -> None:
         self.reader = SimpleNamespace(driver=object())
         self.writer = SimpleNamespace(driver=object())
-        self.closed = False
 
     async def __aenter__(self) -> _FakeRoles:
         return self
@@ -488,7 +487,7 @@ class _FakeRoles:
         return None
 
     async def close(self) -> None:
-        self.closed = True
+        return None
 
 
 async def test_create_engine_wires_settings_cognitive_budget_into_scheduler(

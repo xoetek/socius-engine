@@ -1649,8 +1649,6 @@ class TickEngine:
         rng = make_rng(derive_seed(self.session_seed, tick_id, "ambient"))
         beat = rng.choice(self.ambient_beats)
         gatekeeper = self._ambient_gatekeeper()
-        if gatekeeper is None:
-            return
         try:
             graph_version = await self._graph_version()
         except Exception as exc:

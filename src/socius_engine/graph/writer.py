@@ -786,7 +786,6 @@ class Writer:
             "due_tick",
             "created_by",
             "description",
-            "task_id",
             "ambient_key",
             "to_expected_version",
             "amount",

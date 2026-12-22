@@ -133,20 +133,17 @@ class _Gate:
         )
 
 
-def _ctx(root: str = "barris") -> GraphContext:
-    other = "kael" if root == "barris" else "barris"
+def _ctx() -> GraphContext:
     return GraphContext(
-        root_key=root,
+        root_key="barris",
         tick=3,
         depth=2,
         graph_version=1,
         nodes=(
             GraphNode(
-                key=root, label="Agent", props={"name": root.title(), "visibility": "PUBLIC"}
+                key="barris", label="Agent", props={"name": "Barris", "visibility": "PUBLIC"}
             ),
-            GraphNode(
-                key=other, label="Agent", props={"name": other.title(), "visibility": "PUBLIC"}
-            ),
+            GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"}),
         ),
         edges=(),
     )

@@ -47,12 +47,29 @@ active_gate="${active_gate%% *}"
 implementer_write_allow="$(read_field_clean "$main_root/docs/engineering/TASKS.md" ImplementerWrite)"
 base_ref="$(git merge-base "$base" HEAD 2>/dev/null || printf '%s' "$base")"
 
-# Gate-declared extra implementer write allowance from TASKS.md (`ImplementerWrite: a, b`).
-implementer_path_allowed() {
-  local file="$1" item
-  [ -n "$implementer_write_allow" ] || return 1
+# Gate-declared cleanup allowance from TASKS.md (`CleanupAllowance: src, tests — deletions only,
+# <=40 changed lines`). Only the comma-separated path list before the first `—`, `--` or `;` is
+# kept; empty / `none` / `—` disables the allowance.
+cleanup_paths_only() {
+  local raw="$1" part
+  part="${raw%%—*}"
+  part="${part%%--*}"
+  part="${part%%;*}"
+  part="${part#"${part%%[![:space:]]*}"}"
+  part="${part%"${part##*[![:space:]]}"}"
+  case "$(printf '%s' "$part" | tr 'A-Z' 'a-z')" in
+    ''|none) printf '' ;;
+    *) printf '%s' "$part" ;;
+  esac
+}
+cleanup_allow="$(cleanup_paths_only "$(read_field_clean "$main_root/docs/engineering/TASKS.md" CleanupAllowance)")"
+
+# Comma-separated repo-relative paths/dirs: exact file or path under that directory.
+path_list_allowed() {
+  local list="$1" file="$2" item
+  [ -n "$list" ] || return 1
   local IFS=','
-  for item in $implementer_write_allow; do
+  for item in $list; do
     item="${item#"${item%%[![:space:]]*}"}"
     item="${item%"${item##*[![:space:]]}"}"
     item="${item%/}"
@@ -63,6 +80,105 @@ implementer_path_allowed() {
   done
   return 1
 }
+
+# Gate-declared extra implementer write allowance from TASKS.md (`ImplementerWrite: a, b`).
+implementer_path_allowed() {
+  path_list_allowed "$implementer_write_allow" "$1"
+}
+
+cleanup_path_allowed() {
+  path_list_allowed "$cleanup_allow" "$1"
+}
+
+# Renames are reported by git as a new path; find the pre-rename path so the cleanup audit
+# measures the actual +/- delta instead of treating the whole file as added lines.
+rename_source_of() {
+  local file="$1" status old new
+  while IFS=$'\t' read -r status old new; do
+    case "$status" in
+      R*)
+        if [ "$new" = "$file" ]; then
+          printf '%s' "$old"
+          return 0
+        fi
+        ;;
+    esac
+  done < <(git diff --name-status -M "$base_ref" -- 2>/dev/null || true)
+  return 1
+}
+
+is_untracked() {
+  git ls-files --others --exclude-standard -- "$1" | grep -q .
+}
+
+# Print "<added> <deleted>" changed lines for a file (untracked files: all lines added).
+cleanup_file_numstat() {
+  local file="$1" rename_from="" add del line
+  if is_untracked "$file"; then
+    add="$(awk 'END { print NR + 0 }' "$file" 2>/dev/null || printf '0')"
+    printf '%s 0\n' "${add:-0}"
+    return 0
+  fi
+  if rename_from="$(rename_source_of "$file")"; then
+    line="$(git diff --numstat -M "$base_ref" -- "$rename_from" "$file" | awk 'NR == 1 { print; exit }')"
+  else
+    line="$(git diff --numstat "$base_ref" -- "$file" | awk 'NR == 1 { print; exit }')"
+  fi
+  add="${line%%$'\t'*}"
+  if [ "$line" = "$add" ]; then
+    printf '0 0\n'
+    return 0
+  fi
+  del="${line#*$'\t'}"
+  del="${del%%$'\t'*}"
+  case "$add" in ''|-*) add=0 ;; esac
+  case "$del" in ''|-*) del=0 ;; esac
+  printf '%s %s\n' "$add" "$del"
+}
+
+# Count added lines that are executable: non-empty and not a comment. Imports count.
+cleanup_executable_added_lines() {
+  local file="$1" rename_from=""
+  if is_untracked "$file"; then
+    awk '
+      {
+        line = $0
+        sub(/^[[:space:]]+/, "", line)
+        if (line == "") next
+        if (line ~ /^#/ || line ~ /^\/\// || line ~ /^\*/ || line ~ /^\/\*/ || line ~ /^--/) next
+        count++
+      }
+      END { print count + 0 }
+    ' "$file"
+    return 0
+  fi
+  if rename_from="$(rename_source_of "$file")"; then
+    git diff --no-color --unified=0 -M "$base_ref" -- "$rename_from" "$file" | awk '
+      /^@@/ { in_hunk = 1; next }
+      in_hunk && substr($0, 1, 1) == "+" {
+        line = substr($0, 2)
+        sub(/^[[:space:]]+/, "", line)
+        if (line == "") next
+        if (line ~ /^#/ || line ~ /^\/\// || line ~ /^\*/ || line ~ /^\/\*/ || line ~ /^--/) next
+        count++
+      }
+      END { print count + 0 }
+    '
+  else
+    git diff --no-color --unified=0 "$base_ref" -- "$file" | awk '
+      /^@@/ { in_hunk = 1; next }
+      in_hunk && substr($0, 1, 1) == "+" {
+        line = substr($0, 2)
+        sub(/^[[:space:]]+/, "", line)
+        if (line == "") next
+        if (line ~ /^#/ || line ~ /^\/\// || line ~ /^\*/ || line ~ /^\/\*/ || line ~ /^--/) next
+        count++
+      }
+      END { print count + 0 }
+    '
+  fi
+}
+
 files="$(
   {
     git diff --name-only "$base_ref" --
@@ -70,7 +186,10 @@ files="$(
   } | sed '/^$/d' | sort -u
 )"
 
+cleanup_limit=40
+cleanup_total_changed=0
 violations=()
+cleanup_violations=()
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   # A main-side commit merged into the branch is not a role change: exclude paths whose current
@@ -124,12 +243,41 @@ while IFS= read -r file; do
   esac
   if [[ "$bad" == 1 ]]; then
     violations+=("$file")
+    continue
+  fi
+  # Cleanup-inside-the-gate allowance (D61-D1): enforced on implementer deltas only, and only
+  # for files the gate did not declare as normal feature writes via ImplementerWrite.
+  if [[ "$role" != "implementer" || -z "$cleanup_allow" ]]; then
+    continue
+  fi
+  if implementer_path_allowed "$file"; then
+    continue
+  fi
+  read -r add_lines del_lines <<< "$(cleanup_file_numstat "$file")"
+  if cleanup_path_allowed "$file"; then
+    exec_added="$(cleanup_executable_added_lines "$file")"
+    if [[ "$exec_added" -gt 0 ]]; then
+      cleanup_violations+=("$file: cleanup allowance permits deletions/dedupe/renames only, but this file adds $exec_added executable line(s)")
+    fi
+    cleanup_total_changed=$((cleanup_total_changed + add_lines + del_lines))
+  elif [[ "$del_lines" -gt 0 && "$add_lines" -eq 0 ]]; then
+    cleanup_violations+=("$file: deletion-only change outside CleanupAllowance (undeclared cleanup)")
   fi
 done <<< "$files"
 
-if [[ ${#violations[@]} -gt 0 ]]; then
-  echo "check-role-scope: $role has out-of-scope changes since $base:" >&2
-  printf '  %s\n' "${violations[@]}" >&2
+if [[ "$cleanup_total_changed" -gt "$cleanup_limit" ]]; then
+  cleanup_violations+=("cleanup allowance exceeded: $cleanup_total_changed changed lines across cleanup files (limit $cleanup_limit)")
+fi
+
+if [[ ${#violations[@]} -gt 0 || ${#cleanup_violations[@]} -gt 0 ]]; then
+  if [[ ${#violations[@]} -gt 0 ]]; then
+    echo "check-role-scope: $role has out-of-scope changes since $base:" >&2
+    printf '  %s\n' "${violations[@]}" >&2
+  fi
+  if [[ ${#cleanup_violations[@]} -gt 0 ]]; then
+    echo "check-role-scope: $role cleanup allowance violations since $base:" >&2
+    printf '  %s\n' "${cleanup_violations[@]}" >&2
+  fi
   exit 1
 fi
 

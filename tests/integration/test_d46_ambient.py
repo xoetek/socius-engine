@@ -101,7 +101,7 @@ async def test_ambient_commits_on_cadence_with_deterministic_pick_no_actor_and_n
     seeded, tmp_path: Path
 ):
     scheduler = _RecordingScheduler()
-    engine, repo = _engine(seeded, tmp_path, beats=BEATS, scheduler=scheduler)
+    engine, _ = _engine(seeded, tmp_path, beats=BEATS, scheduler=scheduler)
     try:
         reports = [await engine.run_tick(tick) for tick in range(6)]
     finally:
@@ -138,7 +138,7 @@ async def test_ambient_commits_on_cadence_with_deterministic_pick_no_actor_and_n
     # Replaying the same tick is a no-op: the ambient key + deterministic turn id replay.
     gv_before = await _scalar(seeded, "MATCH (w:_WorldState {key:'world'}) RETURN w.graph_version")
     audits_before = await _scalar(seeded, "MATCH (t:_TurnAudit) RETURN count(t)")
-    engine2, _repo2 = _engine(seeded, tmp_path, beats=BEATS, name="replay.jsonl")
+    engine2, _ = _engine(seeded, tmp_path, beats=BEATS, name="replay.jsonl")
     try:
         replay = await engine2.run_tick(2)
     finally:
@@ -151,7 +151,6 @@ async def test_ambient_commits_on_cadence_with_deterministic_pick_no_actor_and_n
     )
     assert await _scalar(seeded, "MATCH (t:_TurnAudit) RETURN count(t)") == audits_before
     assert len(await _ambient_events(seeded)) == 1
-    assert await repo.world_state() is not None
 
 
 async def test_empty_ambient_list_emits_nothing(seeded, tmp_path: Path):

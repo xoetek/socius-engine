@@ -155,18 +155,14 @@ class ScriptedAdapter(AbstractEnvironmentAdapter):
     def __init__(self, *, script: Sequence[tuple[int, str, str, str]] = DEFAULT_SCRIPT) -> None:
         super().__init__()
         self._script = tuple(script)
-        self._seed = 0
         self._agents: dict[str, dict[str, Any]] = {}
         self._locations: dict[str, dict[str, Any]] = {}
-        self._event_cursor = 0
         self._tick = 0
 
     # -- contract --------------------------------------------------------------
 
     async def _initialize(self, world: Mapping[str, Any], *, seed: int) -> WorldSnapshot:
-        self._seed = seed
         self._tick = 0
-        self._event_cursor = 0
         locations = _build_locations(world)
         agents = _build_agents(world, locations)
         for agent in agents.values():
@@ -261,10 +257,3 @@ class ScriptedAdapter(AbstractEnvironmentAdapter):
     def _events_for(self, tick: Tick) -> list[tuple[int, str, str]]:
         """Events due exactly at ``tick`` (deterministic, script order)."""
         return [(t, agent, summary) for t, agent, _location, summary in self._script if t == tick]
-
-    def world_fixture_payload(self) -> dict[str, Any]:
-        """Initial-state payload for ``graph/seed.py`` (one seed source for tests and the CLI)."""
-        return {
-            "agents": [dict(a) for a in DEMO_AGENTS.values()],
-            "locations": [dict(location) for location in DEMO_LOCATIONS.values()],
-        }

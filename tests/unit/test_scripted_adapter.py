@@ -173,15 +173,6 @@ async def test_fixture_determinism_with_same_seed():
     assert obs_a == obs_b
 
 
-async def test_world_fixture_payload_stays_compatible():
-    adapter = ScriptedAdapter()
-    payload = adapter.world_fixture_payload()
-    snapshot = await adapter.initialize_world(payload, seed=42)
-    assert set(snapshot.agents) == set(DEMO_AGENTS)
-    assert set(snapshot.locations) == set(DEMO_LOCATIONS)
-    assert snapshot.agents["kael"]["location"] == "karczma"
-
-
 def test_scripted_deadline_events_match_task_due_ticks():
     """P0-3: an event that mentions a deadline must not contradict the task's due_tick."""
     import json
