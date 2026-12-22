@@ -5,7 +5,84 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-22, `main` @ `61e5df9` (D55 + cleanup-D55 merged; D56 focus)
+## Latest survey — 2026-12-22, `main` @ `7a22c83` (D56 + cleanup-D56 merged; D57 focus)
+
+Read-only `src-surveyor` pass focused on **D57** (clock granularity for dual mode). Deep-read every
+clock-touching file; docstring + reference scan elsewhere. No file modified. (Condensed.)
+
+### Key facts
+
+- **The clock is two module constants**: `TICKS_PER_DAY = 20`, `PHASE_LENGTH = 5`,
+  `PHASES = ("rano","poludnie","wieczor","noc")` (`domain/day_clock.py:39-41`); day/phase derived,
+  never stored (`:62-76`: `day_for = t // TICKS_PER_DAY + 1`, `phase_for = PHASES[(t %
+  TICKS_PER_DAY) // PHASE_LENGTH]`); `phase_window` `:79-90` has **no src caller** (tests only).
+- **No config surface exists**: no `Settings` field (`config/settings.py`), no `create_engine`
+  kwarg (`api/engine.py:737-756`), no `--ticks-per-day` (`cli/commands/run.py:44-68`,
+  `bench.py:198-206`), no env var, **no validator** (nothing rejects 0, -1, >20, non-multiple-of-4).
+- **Consumers**: `context_builder.py:149-151` renders `DZIEN {day_for(tick)} | faza={phase_for(tick)}`
+  unconditionally into the core bucket → S1 (`turn.py:640`) and S2 (`synthesizer.py:266` both get it;
+  verified in a mock run); day-boundary planner `tick_engine.py:412-417` (`tick_id % TICKS_PER_DAY
+  == 0`), `_daily_plans` `:1389-1496`, key `daily:<day>:<agent>:<slot>` (`day_clock.py:93-101`), caps
+  `PLANNER_MAX_OPEN=2`, `NARRATOR_MAX_OPEN=1`; `due_tick` = day end `day_clock.py:246`; S2 horizon
+  `synthesizer.py:579` `due_tick > tick + TICKS_PER_DAY` → `E_SCHEMA_TYPE`; D56 society throughput
+  `benchmarks/harness/metrics.py:2032,2054` reads the **module constant**, not a run clock.
+- **What breaks if the constant moves (each verified or read)**:
+  1. `phase_for` `day_clock.py:76` has no bound → `IndexError` at `ticks_per_day > 20` (verified
+     `phase_for(39)` with 40); `< 20` silently collapses phases (verified 10 → only rano/poludnie).
+  2. `synthesizer.py:60` hardcodes `"due_tick":<bieżący tick + 1..20>` in the S2 contract hint
+     (hashed as `s2_contract_hint_sha256`) while the validator uses the constant.
+  3. D56 `society_from_reports` divides by 20 regardless of the run's clock (no clock on
+     `TickReport`); `bench.py:130-140`, `ab_external.py:218`, `latency_probe.py:491` call it.
+  4. Session rewind does not pre-refuse a clock mismatch: `api/engine.py:437-448 _profile_snapshot()`
+     has no clock field and `api/session.py:173-210 prompt_manifest_sha256()` does not cover
+     `TICKS_PER_DAY`; the mismatch surfaces later as a digest error at a boundary tick (`:645-649`).
+  5. Ambient cadence is a separate hardcoded `AMBIENT_CADENCE = 5` / `AMBIENT_OFFSET = 2`
+     (`tick_engine.py:91-92`); docs describe it as `ticks_per_day // 4`.
+  6. Planner RNG `derive_seed(session_seed, day, agent)` (`day_clock.py:221`) → a different day
+     length changes day numbers → archetypes/targets; digest-visible `create_task` commands move at
+     boundary ticks.
+  7. `activation.py:227-228` `task_due` threshold fixed at 3 ticks; `world/demo_v1.json`
+     `due_tick=60` and `worldgen.py:95` `rng.randint(5,200)` are fixture-authored, not day-aligned.
+  8. `turn.py:211-214` system prompt says "nie wymyślaj dni, tygodni ani godzin" while a `DZIEN`
+     line is rendered — pre-existing wording tension, not a D57 regression.
+- **Manifest**: `TICKS_PER_DAY` is not a `prompt_manifest.py` field and not in `CONFIG_FIELDS =
+  ("max_context_tokens","max_decision_tokens","mode","s2","ticks")` (`tools/prompt_manifest.py:66-72`);
+  the field list `:341-360` includes `mock_context_sha256` (message-list hashes) and
+  `s2_contract_hint_sha256`. Verified: a default-preserving config reproduces the committed
+  `ab-d56-manifests/new.json` byte-for-byte; `20→10` at `--ticks 1` moves nothing (`DZIEN 1 |
+  faza=rano` still); `20→4` at `--ticks 6` moves `mock_context_sha256.turn_4/turn_4_repair/turn_5/
+  turn_5_repair` → `pair_required`. A 1-tick manifest is blind to day-length changes (weakness to
+  disclose, not fix here).
+- **Pins** (all fail if the default 20 changes): `tests/unit/test_d44_day_clock.py:30-60,64-97,217`;
+  `tests/unit/test_d44_tick.py:322,396-397,342,417,459`; `tests/unit/test_context_builder.py:536-547`
+  (`DZIEN` table for ticks 0,4,5,19,20,39,40) + `:99,356-360,566-571,625,649`;
+  `tests/integration/test_d44_planner.py:89,166,210,291,308,405-406`;
+  `tests/unit/test_d47_narrator_plans.py:198-214` (S2 horizon); `tests/unit/test_d44_storage.py:59,153,190`;
+  `tests/unit/test_d56_society_metrics.py:36,252-258,328-347,380-385`; `test_prompt_manifest.py`
+  (field set + sensitivity, no literal hash pins); pinned digests in `test_d54_recorded_ingress.py`.
+
+### Dead / unreferenced candidates (noted only)
+
+`day_clock.py:79-90 phase_window` (no src caller), `:104-107 FixtureRefs`, `:117-149
+coerce_fixture_refs`, `:42 DAILY_ARCHETYPES`, `:155 DailyPlan`, `:93 daily_task_key` — internal or
+test-only today.
+
+### D57 planning facts
+
+1. Derived clock only; two free constants (`TICKS_PER_DAY`, `PHASE_LENGTH`) plus `PHASES`.
+2. Zero config plumbing today; nothing validates a day length.
+3. `DZIEN` render is unconditional in **both** S1 and S2 prompts (`context_builder.py:151`).
+4. `phase_for` is unbounded → `IndexError` >20 / phase collapse <20; `PHASE_LENGTH` must derive.
+5. S2 hint literal "1..20" (`synthesizer.py:60`) must format from the clock.
+6. Day-boundary planner, planner keys, `due_tick` end, S2 horizon all keyed on the constant.
+7. Society throughput reads the module constant, not a run clock.
+8. Session profile/`prompt_manifest_sha256` do not carry the clock → rewind cannot pre-refuse.
+9. Ambient cadence is a separate hardcoded 5 (docs say `ticks_per_day // 4`).
+10. Manifest is neutral to a default-preserving clock (verified) and blind at `--ticks 1`.
+
+---
+
+## Previous survey — 2026-12-22, `main` @ `61e5df9` (D55 + cleanup-D55 merged; D56 focus)
 
 Read-only `src-surveyor` pass focused on **D56** (societal scale mode: off-stage routine + society
 metrics + provider scale probe). Files read: all 92 `.py` under `src/socius_engine/**`,

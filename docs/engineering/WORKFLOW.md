@@ -128,6 +128,19 @@ remediation (or cleaner → auditor on a `chore/` branch) from evidence files an
 **stops before merge** for human approval. The roadmap for full architect-only autonomy is in
 [`AUTONOMY_PLAN.md`](AUTONOMY_PLAN.md).
 
+**Role wall-clock timeouts and probe concurrency (architect decision 2026-12-22, after D56).** The
+conductor's per-role wall-clock default is 1800 s. Start feature loops for gates that include a
+recorded provider run (probe or pair) with `gate_control(action="start", timeout=10800)` (3 h);
+ordinary code gates 7200 s; cleanup gates 3600 s. A role killed by the timeout reports **exit 143** —
+its commits survive in the worktree; read the role log for the dangling `tool_execution_start`,
+then resume with a larger timeout instead of re-running blind (D56's first implementer step died at
+1800 s mid-probe and resumed cleanly at 10800 s). Recorded provider probes use the repo default
+`--batch-size 16`, not 4 (D56's `--batch-size 4` spent 45 rounds at 10.4 s/round — 470 s active wall —
+where 16 needs 15 rounds), `--workers` up to 4 for multi-arm matrices (per-arm DB isolation, D70 V4),
+`--pause 0`, and the evidence records `batch_size`, round count, per-round latency and TTFT under
+load. Batch chunking never enters `deterministic_digest()` (`batch_id = f"b{tick}-{len(ordered)}"`,
+results mapped by `request_id`, `orchestrator/batching.py:64-76`), so concurrency is digest-safe.
+
 ### Background conductor and architect conversation
 
 The architect starts and controls the loop through the `gate_control` extension tool (registered by

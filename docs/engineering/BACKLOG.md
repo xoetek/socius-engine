@@ -214,7 +214,7 @@ What is missing, in the order it bites:
 | 2 | **D54 — Recorded ingress, adapter failures, tick budget** (PROMOTED, active — see `TASKS.md`; digest rule decided: ingress recorded, excluded from the digest; rider P3-slice conformance kit) | new; makes external input auditable | external adapter events recorded in the trace with deterministic ids (hash of `session/tick/ordinal/payload`) and a deterministic `occurred_at` (derived from tick, not wall clock); a stated digest rule (external ingress excluded from `deterministic_digest()` like diagnostics, recorded in the report — recommended, or canonicalised into it); adapter exceptions become typed failures in `TickReport` (`adapter_failures`, reason) instead of being swallowed; `deadline_ms` enforced on `drain_external_events`/`apply_actions`/`get_world_snapshot` with a typed timeout | replay/audit shows what the outside world said; an external engine cannot corrupt the evidence or hang a tick |
 | 3 | **D55 — Interactive driver profile (host-paced ticks)** (PROMOTED, active — see `TASKS.md`; interactive policy adopted: repair cap 1 + S2 off the interactive barrier, probe as evidence; D17 rider: 2-seed one-provider probe) | new; D8 prerequisite | a host-controlled loop (pause/step; tick per player action); player input delivered as an external event through the D54 ingress; **first acceptance evidence = a measured single-agent tick latency probe** (p50/p95 of a 1-actor tick, S2 on/off), plus a median-tick metric in the summary block; an interactive tick budget (repair cap 1; S2 off the barrier or throttled on interactive ticks — measured, not assumed); session save/rewind contract (graph snapshot + trace position + replay) | proves the interactive profile is usable and quantifies it instead of guessing 3–6 s |
 | 4 | **D56 — Societal scale mode: off-stage routine + society metrics + provider scale probe** (PROMOTED, active — see `TASKS.md`; decisions D56-D1..D5: 20-agent provider probe / 200+ mock, deterministic engine routine pass, additive society metrics, ≤ 2.5 M-token probe budget, no dead knobs) | **D18** (off-stage routine half), rider **D17** | cheap deterministic off-stage routine so unvisited agents have continuity without a model call (D18 option 4 / routine micro-actions — no prompt change, deterministic through `simulation/rng.py`); society-level aggregate metrics block (turns/tick, task throughput per world-day, trust-graph shape, speech distribution, social-thread survival, active ratio); a **recorded provider-backed scale run** above 3 agents (size, budget, per-role model tier, wall/cost report) | turns “large-scale society” from a mock-path harness capability into an evidenced number |
-| 5 | **D57 — Clock granularity for dual mode** | new | configurable `ticks_per_day` (default 20 preserved) and/or an explicit sub-tick profile for the visible cluster; the clock stays derived, never stored; planner keys, `due_tick` horizons, day/phase rendering and replay identity rules follow; recorded provider pair if day rendering changes the prompt | one global 72-minute tick is the one place the two profiles genuinely conflict |
+| 5 | **D57 — Clock granularity for dual mode** (PROMOTED, active — see `TASKS.md`; decisions D57-D1..D5: configurable `ticks_per_day` default 20, no per-region clocks, no sub-tick profile, derived clock only) | new | configurable `ticks_per_day` (default 20 preserved) and/or an explicit sub-tick profile for the visible cluster; the clock stays derived, never stored; planner keys, `due_tick` horizons, day/phase rendering and replay identity rules follow; recorded provider pair if day rendering changes the prompt | one global 72-minute tick is the one place the two profiles genuinely conflict |
 | 6 | **D58 — Multi-client frontends: fan-out, ingress, sessions** | **D9** (+ **D7** if threads are needed) | one writer with many read-only views (event stream/snapshot cursor); client command ingress with idempotency keys and accepted/rejected/deferred responses; client identity ≠ agent identity; session/agent binding; reconnect + replay from cursor; backpressure so a slow client never stalls a tick | generalises one host loop into a product surface |
 | 7 | **D59 — Participant mode: human as first-class participant** | **D8** (talk to / possess / spectator) | human message enters as a dialogue event with a human actor; possession issues the same typed actions through the normal validator/gatekeeper; private speech visibility; read-only spectator mode; explicit authority model (`Player` bound to an agent, not a special `Agent`) | a human *inside* the world, beyond injecting events |
 | 8 | **D60 — World geometry adapter (optional)** | **D6** | coordinate mapping in the adapter; optional `target_position` on movement; the core stays coordinate-free; line-of-sight only if a host requires it | only when a 3D host asks |
@@ -249,9 +249,10 @@ interactive tick barrier, with the single-actor latency probe (2 seeds, S2 off/o
 tokens) as the evidence — recorded in `TASKS.md` D55-D2/D3.**
 **D56 scale size decided 2026-12-22 at promotion: 20 agents provider-backed (recorded probe, 2 seeds
 42/43, one provider, budget ≤ 2.5 M tokens), 200+ agents mock — recorded in `TASKS.md` D56-D1/D4.**
+**D57 clock decided 2026-12-22 at promotion: configurable `ticks_per_day`, default 20 preserved; no
+per-region clocks; no sub-tick profile — recorded in `TASKS.md` D57-D1..D5.**
 **Other open decisions at their gates
-(recommended defaults in brackets):** D57 clock (**configurable `ticks_per_day`, default 20; no
-per-region clocks**); D59 authority (**human = separate `Player` bound to an agent, not a special
+(recommended defaults in brackets):** D59 authority (**human = separate `Player` bound to an agent, not a special
 `Agent`**); execution start (**after cleanup-D52**, or earlier only on an explicit owner decision).
 
 
@@ -1251,6 +1252,14 @@ deterministic engine rule rather than a model request.
 `ab-summary` comparator declared per the measurement rule.
 
 ## Documentation follow-ups (not product ideas, not ranked)
+
+- **Provider probe concurrency (parked 2026-12-22, D56 observation — no threshold).** D56's recorded
+  20-agent probe ran `--batch-size 4` (45 sequential rounds at 10.4 s/round, 470 s active wall per
+  seed) while the repo default is 16; the next recorded scale measurement should use the default 16
+  or an explicit concurrency sweep, `--workers` up to 4 for multi-arm matrices, and record
+  `batch_size`, round count, per-round latency and TTFT under load. Batch chunking is digest-safe
+  (`batch_id = f"b{tick}-{len(ordered)}"`, results mapped by `request_id`). Not a gate; the policy is
+  now in `WORKFLOW.md` (role timeouts + probe concurrency, 2026-12-22).
 
 - **Workflow nit — `report_is_current` allowlist (parked 2026-12-22, cleanup-D55 observation).**
   `automation/workflow/gate-loop.sh` `report_is_current` (line ~221) accepts a report whose `Commit:`

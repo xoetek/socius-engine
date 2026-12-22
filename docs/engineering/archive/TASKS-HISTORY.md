@@ -9946,3 +9946,300 @@ $ make audit
 archived (housekeeping, this commit); **D56 opened**.
 
 ---
+
+---
+
+# D56 (active) — Societal scale mode: off-stage routine + society metrics + provider scale probe (integration roadmap #4)
+
+**Owner direction (2026-12-21):** the engine runs both as a **societal batch simulation** (large-scale
+behaviour, the individual is a distribution sample) and as an **interactive host-driven simulation**
+(a few visible agents are the product, the rest of the society ticks in the background) — two driver
+profiles over the same kernel. **Promotes D18** (off-stage routine half, option 4) and carries the
+**scale half of the D17 rider**. `main` baseline `61e5df9`.
+
+**Decisions (architect, 2026-12-22 at promotion):**
+
+- **D56-D1 — scale size.** The recorded provider-backed probe runs at **20 agents** (the BACKLOG
+  recorded default); the mock scale harness stays at **200+ agents**. No provider run at 200+ is
+  attempted or claimed in this gate.
+- **D56-D2 — the off-stage routine is a deterministic engine pass, not a model call.** Deferred
+  (non-active) agents get one bounded routine micro-action per tick from a **closed kind set**,
+  chosen by `simulation/rng.py` (`derive_seed(session_seed, tick, agent_key)`); **no prompt or schema
+  change**; **no second write of the D45 character state** (mood/energy/social/purpose are already
+  drifted for every agent in `_character_updates`); the routine record is reported per tick, counted
+  in the society metrics, **covered by `deterministic_digest()`** (not excluded like diagnostics), and
+  replay-identical — no wall clock. Active agents emit no routine record.
+- **D56-D3 — society metrics are additive.** New keys in `metrics_from_reports` (the bench/probe
+  summaries inherit them); existing keys are preserved and historical committed summaries are not
+  retro-edited; the D50 `evaluation` thread block is **reused**, not duplicated.
+- **D56-D4 — provider scale probe shape (D17 scale half).** 20 agents, seeds **42 and 43**, one
+  provider `deepseek-flash` (resolved model id captured), clean tree (`dirty=false`), declared budget
+  **≤ 2,500,000 tokens** with a hard stop rule and honest `budget_ok` / `incomplete` fields. If the
+  guard fires, the implementer records the honest partial result and asks the architect (approval
+  queue) for a size change — it does not silently shrink the probe. Numbers are reported; **no
+  pass/fail threshold** is attached to any of them.
+- **D56-D5 — no dead knobs.** `benchmarks/harness/scale.py --cognitive-budget` (accepted, never
+  applied) is either wired through to the scheduler/tick engine or removed; `Settings.cognitive_budget`
+  is likewise wired or documented as unused. Pick one per knob and pin it with a test.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `61e5df9`)
+
+- `ActivationScheduler.activate` emits only `ACTIVE` / `ASLEEP`
+  (`src/socius_engine/orchestrator/activation.py:143-146`); `CognitiveState.ROUTINE` exists
+  (`domain/enums.py:59`) and `tick_engine._turn` has a ROUTINE branch that no live path reaches
+  (`tick_engine.py:990-1000`); the turn loop iterates `plan.active` only (`tick_engine.py:406,509`),
+  so a deferred agent produces **no report row**.
+- Deferred agents **already** drift deterministically through `_character_updates`
+  (`tick_engine.py:1223-1350`, `domain/character.py:61-118`), receive D46 stimuli
+  (`activation.py:88-90`), get D44 daily plans (`tick_engine.py:417-419`), and are excluded only by
+  in-transit isolation (`activation.py:101`) and the `next_think_tick` cooldown (`:106`);
+  anti-starvation is `max_silence_ticks = 10` + `crc32(agent) % 10` (`:181-184`).
+- `metrics_from_reports` (`benchmarks/harness/metrics.py:2120-2299`) reports tick duration
+  p50/p95/mean/max, `turns`, `degraded`, `degraded_rate`, `conflict_retry`, `actions`, `outcome`,
+  `degeneracy`, `evaluation` — and **no** turns/tick, **no** per-world-day throughput, **no**
+  trust-graph shape, **no** `activation_ratio` (that exists per tick as `TickReport.activation_ratio`,
+  `domain/decision.py:347`, and in ad-hoc rows only). D50 thread keys already exist
+  (`metrics.py:1644-1689,1857-1859`).
+- `benchmarks/harness/scale.py` is mock-only (`--real-provider` raises, `:187-188`), runs 200/1000
+  agent generated fixtures with a different vocabulary; `--cognitive-budget` is dead (`:78,168,181`).
+- `benchmarks/harness/ab_external.py` hardcodes `AGENTS = ("kael","barris","marta")` (`:105`) and
+  `WORLD = world/demo_v1.json` (`:106`), stamps `"scenario": "demo-42"` (`:415`), and has **no**
+  `--scenario` / `--agents` / `--batch-size` / `--budget-tokens`; `--workers` is arm concurrency
+  (`:693-699`); token accounting exists (`_UsageMeter:226-302`) but there is no stop rule.
+- `simulation/worldgen.py:31-99` emits no `CONNECTS` routes, items, facts or ambient beats;
+  `_default_ambient_beats` returns `()` for any non-demo roster (`tick_engine.py:189-190`);
+  `scenarios/generated/scale-42.json` = 200 agents / 20 locations / 399 edges / 10 tasks;
+  `world/demo_v1.json` = 3 agents.
+- Pins to keep green: `tests/unit/test_activation_signals.py:165` (exact signal weights / threshold),
+  `tests/unit/test_d50_evaluation.py:264,819` (metrics / summary key presence),
+  `tests/integration/test_scale_world.py:90` (`activation_ratio < 0.5` at 40 agents),
+  `tests/unit/test_d37_bench.py:176` (no demo-roster fallback), `tests/unit/test_d36_tick.py:185`
+  (ROUTINE branch), `tests/e2e/test_determinism.py` (digest/replay identity),
+  `tests/integration/test_d55_interactive_profile.py` (digest/replay).
+
+## D56-T1. Deterministic off-stage routine (promotes D18 option 4)
+
+- A deferred agent (classified ASLEEP by the scheduler, including transit- and cooldown-excluded
+  agents) gets **exactly one** routine record per tick it was not active: `(tick, agent_key,
+  routine_kind)` with `routine_kind` from a **closed, documented set** (e.g. `rest`, `keep`, `drift`,
+  `tend` — the implementer names them in `domain/`), chosen deterministically from
+  `derive_seed(session_seed, tick, agent_key)`.
+- The routine is **reported** on the tick (`TickReport`, either `agents[]` rows with
+  `action_type="ROUTINE"` — matching the existing unreachable branch — or a dedicated field; the
+  choice is recorded in `AUDIT_ANSWERS.md`) and **counted** in the society metrics.
+- **No prompt/schema change; no provider call; no additional character-state write** (assert in a test
+  that the D45 character writes for a tick are identical with and without the routine pass).
+- **Digest + replay:** the routine record is covered by `deterministic_digest()`; a replay of the same
+  tick sequence is byte-identical; a tampered routine record changes the digest (negative test).
+- **Determinism tests:** same seed + tick + agent → same kind; a different seed → a different
+  distribution over a sample; two runs produce identical routine records.
+
+## D56-T2. Society metrics block
+
+Additive keys in `metrics_from_reports` (so `socius bench`, `scale.py` and the probe summary all
+carry them) under a documented block or flat prefix — the implementer chooses and pins it:
+
+- `turns_per_tick` (turns / ticks; 0-safe on empty reports);
+- `task_throughput_per_world_day` (completed tasks per world-day, day length from
+  `domain/day_clock.TICKS_PER_DAY` — not a new constant);
+- **trust-graph shape** — edges, mean degree, density (or the honest subset the data supports:
+  relationship/KNOWS edges and deltas; say where it is computed if not from reports alone);
+- **speech distribution** — utterances, distinct speakers, by-speaker counts (reuse the `degeneracy`
+  block's speaker data, do not recompute a competing definition);
+- **active / routine ratio** — mean `activation_ratio` and the routine-agent share per tick;
+- **social-thread survival** — **reuse** the D50 `evaluation` keys; do not duplicate them under a
+  second name.
+
+Empty reports yield 0 / empty blocks (no exceptions); existing metric keys and their pinned tests are
+unchanged.
+
+## D56-T3. Scale world fixture + harness honesty
+
+- A deterministic **20-agent fixture** exists in the tree for the recorded probe (generated via
+  `worldgen` or a checked-in scenario, e.g. `scenarios/generated/scale-20.json`) with locations,
+  `CONNECTS` routes, items, and **satisfiable** tasks (the D18 lesson: no unsatisfiable conditions;
+  routes present so `MOVE_TO` is not `E_LOCATION_UNREACHABLE`), and a test that it runs with the
+  mock path and with activation (`activation_ratio < 1.0`, deterministically).
+- `benchmarks/harness/scale.py`: the `--cognitive-budget` knob is wired or removed (D56-D5); its
+  summary reports the society block (or discloses in the evidence why its vocabulary differs, with no
+  silent second definition of the same number).
+- `benchmarks/harness/ab_external.py` gains `--scenario` / fixture path (agent roster derived from the
+  fixture, not hardcoded), `--batch-size` passthrough, and `--budget-tokens` with a **stop rule**
+  (`budget_ok` / `incomplete` reported honestly, same shape as `latency_probe.py:627-634`); the
+  existing flag matrix keeps working and its pinned tests stay green.
+
+## D56-T4. Recorded provider scale probe (rider D17, scale half)
+
+- One clean recorded invocation of `ab_external.py` (command quoted verbatim) at **20 agents**,
+  seeds **42, 43**, one provider `deepseek-flash` with the resolved model id captured, `dirty=false`,
+  budget guard **≤ 2,500,000 tokens** (D56-D4), `--capture-rejections`, default (non-interactive)
+  profile, batch size recorded.
+- The committed summary (under `benchmarks/results/external/…`) records: size (20 agents), ticks per
+  seed, turns, **calls / attempts / tokens used vs the declared budget** (`budget_ok`, `incomplete`),
+  wall seconds and cost, **per-role model tier** (`s1` / `s2` resolved ids), degraded turns and
+  reasons, `activation_ratio`, the society block from T2, and the routine counts per tick from T1.
+- If the budget guard fires before the run completes, the implementer records the honest partial and
+  requests a decision through the approval queue — no silent resize (D56-D4).
+
+## D56-T5. Evidence and regression
+
+- **Manifest pair:** no prompt/schema change is intended (T1–T4 touch no prompt text, schema, repair
+  instruction, budget or dispatch); if any change turns out to be prompt-affecting, **stop and ask**
+  via the approval queue (the cross-cutting rule then requires a recorded provider pair). With an
+  identical manifest the eligibility verdict is `mock_restamp`: base/new manifest pair + eligibility
+  committed under `benchmarks/results/external/ab-d56-manifests/`, and the mock summaries re-stamped
+  at the implementation commit (`dirty=false`). Because deferred agents now emit routine records, the
+  mock rows' metric values are expected to move — the re-stamp diff is recorded honestly (not claimed
+  "only commit/wall_s").
+- `ruff check .`, `ruff format --check .`, `mypy --strict src/socius_engine` clean; unit/contract/e2e,
+  integration and concurrency suites green; `make audit` `0 fail`; `check-role-scope.sh implementer
+  main` OK.
+
+## Evidence format for this gate
+
+`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
+- **A1** off-stage routine: closed kind set, determinism/replay/digest tests, no prompt/schema/character
+  double-write;
+- **A2** society metrics: the new keys with values on a small synthetic report set, empty-report
+  safety, existing keys unchanged, D50 thread reuse;
+- **A3** 20-agent fixture + `scale.py` knob decision + `ab_external` new flags with their tests;
+- **A4** the recorded 20-agent provider probe: command, budget used vs declared, per-role model tier,
+  wall/cost, degraded rate/reasons, activation ratio, society block, routine counts;
+- **A5** manifest pair + eligibility + mock re-stamp diff (what moved and why);
+- **A6** no-regression suite output + the pins listed above;
+- **A7** honest reading: what the scale probe shows and does not (single provider, two seeds, 20 agents
+  only, no 200+ provider claim, any zero activation recorded as a negative result, budget/wall
+  caveats);
+- **A8** scope boundary (`check-role-scope.sh`, docs-only evidence aside);
+- **A9** digest/back-compat: what in `TickReport`/digest changed and why, pinned existing digest tests
+  updated with rationale (a behaviour change is expected here);
+- **A10** tech-debt observations (not fixed in the gate).
+
+## Out of scope
+
+D57 (clock granularity / sub-tick profiles); D58 (multi-client fan-out, wire protocol); D59 (human
+participant mode); D60 (world geometry); a second provider (stays parked in D17); a built-in UI or
+transport; any prompt/schema/repair change; new economy/content systems beyond the fixture the probe
+needs; re-running or editing historical provider arms/summaries; provider runs at 200+ agents;
+changing the default non-interactive profile; new graph write kinds beyond what the routine needs.
+
+## Definition of done
+
+A1–A10 hold; deferred agents emit a deterministic, reported, digest-covered routine record with no
+model call; the society metrics block exists in `metrics_from_reports` and in the committed probe
+summary; the 20-agent fixture is deterministic and task-solvable; the recorded 20-agent provider probe
+(2 seeds, one provider) is committed within its declared 2.5 M-token budget with honest
+`budget_ok`/`incomplete`; manifest identical → `mock_restamp` with the re-stamp diff recorded;
+`make audit` 0 fail; the auditor's PASS is the only thing that closes D56.
+
+---
+
+## D56 acceptance and merge record (architect, Round 118)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 118 (`Gate: D56`), audited commit
+`11e034f71a7d8d994f96a8cce848242f82e273d6`, branch tip
+`c3706ca1bb684227689a2abcc423455b134c7f8b` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**Runner note.** The first implementer step was killed by the 30-minute role wall-clock timeout
+(exit 143) mid-probe; the loop was resumed with `timeout=10800` and completed cleanly. The earlier
+partial trace was discarded by the rerun; the recorded artifacts are the completed ones.
+
+**What shipped.** Integration roadmap #4 + the scale half of D17:
+- **T1 / D2 off-stage routine** — `domain/routine.py` closed set `("rest","keep","drift","tend")`
+  chosen by `derive_seed(session_seed, tick, agent_key)`; one sorted `TickReport.routine` record per
+  deferred agent (active agents emit none; fail-closed defers all); **digest-covered** (not excluded);
+  replay-identical; **no second character-state write** (pinned by
+  `test_character_writes_identical_with_and_without_routine_pass`); no prompt/schema change.
+- **T2 / D3 society metrics** — additive `society` block in `metrics_from_reports`:
+  `turns_per_tick`, `task_throughput_per_world_day` (uses `domain.day_clock.TICKS_PER_DAY`),
+  `trust_graph` (`graph_shape.cypher` + `available:false` when no snapshot),
+  `speech` (reuses `degeneracy.by_speaker`), `activation_routine` (mean ratio, routine per tick,
+  kinds), `social_threads` pointer to D50 `evaluation` (no duplicate values).
+- **T3 / D5 fixture + harness** — `scenarios/scale-20.json` equals
+  `worldgen.generate_fixture(20, seed=42)` byte-for-byte (separate RNG stream; adds `CONNECTS`
+  chain, task-owned items + `item_owned` conditions, facts; satisfiable tasks); `scale.py
+  --cognitive-budget` wired (default 160) and `Settings.cognitive_budget` passed by the API/CLI;
+  `ab_external.py` `--scenario`, `--batch-size`, `--budget-tokens` with stop rule and honest
+  `budget_ok`/`incomplete`.
+- **T4 / D4 recorded probe** — 20 agents, 20 ticks, seeds 42/43, `deepseek-flash` →
+  `DeepSeek-V4.1-Flash` (S1 and S2 same model), `batch_size=4`, `dirty=false`, commit `1f928d6`:
+  turns 169/182, calls 208/208, tokens **1,218,440 / 1,227,380 = 2,445,820 of the declared
+  2,500,000** (`budget_ok=true`, `incomplete=false`), wall 471.2 s / 471.3 s, `cost.usd=null`
+  disclosed, degraded **7 / 4** (4.14% / 2.20%, all `E_SCHEMA_TYPE`), society turns/tick 8.45/9.10,
+  throughput 14/16 per world-day, trust graph 20 nodes / 19 edges / 0 relationship deltas (static —
+  probe ran with S2 on but no committed deltas; disclosed), speech 99/113 utterances, routine
+  231/218 records; **ticks 0–9 had 0 active agents in both arms** (routine-only, ~0.13 s/tick) —
+  disclosed as a negative/limitation.
+- **T5 manifest + re-stamp** — manifest pair byte-identical (`4cac7b21…`), eligibility
+  `mock_restamp` (`activation_count: 2`), mock summaries re-stamped at `1f928d6` (30 + 40 rows,
+  `dirty=false`; only the new `society` column plus `commit`/`wall_s` moved — recorded honestly).
+
+**Checks (auditor round).** ruff check/format clean (260 files); `mypy --strict` clean (93 files);
+unit/contract/e2e **1266 passed**; integration **173**; concurrency **6**; `make audit` 0 fail /
+1 documented DOCX-mtime WARN / 9 info; scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxywah3h-44e5`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D56 Round 118 PASS.
+`merge-gate.sh --require-human-approval feature/d56-societal-scale` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `d02ff1100c298321fd0a0465ebdcaea50d52e414`
+(`--no-ff` of `feature/d56-societal-scale` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d56-societal-scale^{tree}
+a3b3ce9c353122f2af28f3110160b5c7fab5470a  (merge tree == branch tree)
+a3b3ce9c353122f2af28f3110160b5c7fab5470a
+$ git diff --name-only 11e034f..d02ff11
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `9f3dbd1..d02ff11`.
+
+**Post-merge.** `.worktrees/d56-societal-scale` removed; branch `feature/d56-societal-scale` deleted;
+`.worktrees/chore-d56` (branch `chore/d56`) created; **cleanup-D56 opened**.
+
+---
+
+## cleanup-D56 acceptance and merge record (architect, cleanup Round 119)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 119 (`Gate: cleanup-D56`), audited commit
+`d863f6cda72361912094c3cb4efa448f7a20dceb`, branch tip
+`8ddb6f41d21e1e7f218d0f1eac31eba5c07c43fd` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`,
+`Required remediation: none`. Single audit round this time — the report's `Commit:` already pointed
+at the cleaner's SHA-record commit, so the `report_is_current` allowlist did not trip.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`8fb014e`, `d863f6c`): `TECH_DEBT.md`
+(+**TD-095**..**TD-102** candidates, D56-shifted line refs, last-review note) and
+`CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), plus
+`AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md`
+change; the approval queue was unavailable (sandbox `EPERM`), so no deletion/refactor was applied
+and every candidate stays `candidate`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxywhm71-e26a` (`--gate cleanup-D56`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d56@8ddb6f41d21e1e7f218d0f1eac31eba5c07c43fd`;
+`merge-gate.sh --require-human-approval chore/d56` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `7a22c838000ab852d01f03e04e560235e7e4ede5`
+(`--no-ff` of `chore/d56` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d56^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only d863f6c..7a22c83
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `783a2b9..7a22c83`.
+
+**Post-merge.** `.worktrees/chore-d56` removed; branch `chore/d56` deleted; D56 and cleanup-D56
+archived (housekeeping, this commit); **D57 opened**.
+
+---

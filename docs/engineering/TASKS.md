@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** is the active cleanup gate; the **integration roadmap** continues D57 → D60. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** merged `7a22c83` (Round 119 PASS, docs-only, benchmark-neutral; TD-095..TD-102 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D57** (clock granularity for dual mode — integration roadmap #5) is the active gate; the **integration roadmap** continues D57 → D60. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner hold (2026-12-21): LIFTED 2026-12-21** — the owner gave the pass ("Alright, so I am going to sleep and you may start doing your job"); the standing delegation below resumes for **D70 → D50 → D51 → D52 → D53–D60 → D61–D64/D68/D69/D67** (plus each cleanup). Recorded while held (owner decision 2026-12-21, under the standing delegation): the D70 brief carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual); the degradation placement names D50 (ceiling on reducible reasons + multi-seed protocol — **no 10 % per-run threshold**: owner dropped that number 2026-12-21), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
 
@@ -71,275 +71,183 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D56
-Worktree: .worktrees/chore-d56
-Branch: chore/d56
+Gate: D57
+Worktree: .worktrees/d57-clock-granularity
+Branch: feature/d57-clock-granularity
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d56 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-ImplementerWrite: —
-Merge commit: d02ff11
-Closed: 2026-12-22 — D56 accepted and merged (Round 118 PASS); cleanup-D56 now open
-Baseline: main `d02ff11` (D56 merged; cleanup-D55 `61e5df9` merged; D57 is the next gate after cleanup-D56; integration roadmap continues D57 → D60; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
+Evidence root: .worktrees/d57-clock-granularity (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: src/socius_engine/domain, src/socius_engine/orchestrator, src/socius_engine/simulation, src/socius_engine/api, src/socius_engine/cli, src/socius_engine/config, src/socius_engine/graph, benchmarks/harness, benchmarks/results, tests, docs/engineering
+Baseline: main `7a22c83` (cleanup-D56 `7a22c83` merged; D56 `d02ff11` merged; D57 is the next gate of the integration roadmap; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
 
 ---
 
 ---
 
 
+
 ---
 
-# D56 (active) — Societal scale mode: off-stage routine + society metrics + provider scale probe (integration roadmap #4)
+# D57 (active) — Clock granularity for dual mode (integration roadmap #5)
 
-**Owner direction (2026-12-21):** the engine runs both as a **societal batch simulation** (large-scale
-behaviour, the individual is a distribution sample) and as an **interactive host-driven simulation**
-(a few visible agents are the product, the rest of the society ticks in the background) — two driver
-profiles over the same kernel. **Promotes D18** (off-stage routine half, option 4) and carries the
-**scale half of the D17 rider**. `main` baseline `61e5df9`.
+**Owner direction (2026-12-21):** one global 72-minute tick is the one place the two driver profiles
+genuinely conflict — a visible interactive cluster wants finer granularity than a batch society.
+**Recorded default adopted at promotion (BACKLOG):** **configurable `ticks_per_day`, default 20
+preserved; no per-region clocks; no sub-tick profile.**
 
 **Decisions (architect, 2026-12-22 at promotion):**
 
-- **D56-D1 — scale size.** The recorded provider-backed probe runs at **20 agents** (the BACKLOG
-  recorded default); the mock scale harness stays at **200+ agents**. No provider run at 200+ is
-  attempted or claimed in this gate.
-- **D56-D2 — the off-stage routine is a deterministic engine pass, not a model call.** Deferred
-  (non-active) agents get one bounded routine micro-action per tick from a **closed kind set**,
-  chosen by `simulation/rng.py` (`derive_seed(session_seed, tick, agent_key)`); **no prompt or schema
-  change**; **no second write of the D45 character state** (mood/energy/social/purpose are already
-  drifted for every agent in `_character_updates`); the routine record is reported per tick, counted
-  in the society metrics, **covered by `deterministic_digest()`** (not excluded like diagnostics), and
-  replay-identical — no wall clock. Active agents emit no routine record.
-- **D56-D3 — society metrics are additive.** New keys in `metrics_from_reports` (the bench/probe
-  summaries inherit them); existing keys are preserved and historical committed summaries are not
-  retro-edited; the D50 `evaluation` thread block is **reused**, not duplicated.
-- **D56-D4 — provider scale probe shape (D17 scale half).** 20 agents, seeds **42 and 43**, one
-  provider `deepseek-flash` (resolved model id captured), clean tree (`dirty=false`), declared budget
-  **≤ 2,500,000 tokens** with a hard stop rule and honest `budget_ok` / `incomplete` fields. If the
-  guard fires, the implementer records the honest partial result and asks the architect (approval
-  queue) for a size change — it does not silently shrink the probe. Numbers are reported; **no
-  pass/fail threshold** is attached to any of them.
-- **D56-D5 — no dead knobs.** `benchmarks/harness/scale.py --cognitive-budget` (accepted, never
-  applied) is either wired through to the scheduler/tick engine or removed; `Settings.cognitive_budget`
-  is likewise wired or documented as unused. Pick one per knob and pin it with a test.
+- **D57-D1 — config surface.** One integer setting: `Settings.ticks_per_day = 20`
+  (env-configurable), `create_engine(ticks_per_day=None)` (None inherits settings) and
+  `socius run --ticks-per-day`. Validated in **one** place and **fail-closed before any tick runs**:
+  integer, `4 <= ticks_per_day <= 240`, divisible by 4 (the four phases split evenly); bool /
+  non-int / out-of-range / non-multiple-of-4 refused with a clear error. `false`/`true` are not
+  integers here (no bool coercions).
+- **D57-D2 — the clock stays derived; the phases derive from it.** Day and phase are still computed
+  from the tick id (`day = tick // ticks_per_day + 1`, 1-based, unchanged), never stored;
+  `PHASE_LENGTH = ticks_per_day // len(PHASES)`; `phase_for` must be index-safe for every valid
+  `ticks_per_day` (today it raises `IndexError` at `> 20` and silently collapses phases at `< 20`).
+  `phase_window` stays consistent. No per-region clocks, no sub-tick profile.
+- **D57-D3 — every numeric consumer follows the same clock, and the report/session carry it.**
+  Day-boundary planner (`tick_id % ticks_per_day == 0`), planner keys `daily:<day>:<agent>:<slot>`
+  (day numbers from the configured clock), `due_tick` = day end, S2 `due_tick` horizon
+  `tick + ticks_per_day`, ambient cadence derived as `max(1, ticks_per_day // 4)` with the existing
+  offset (default 5 / offset 2 unchanged — the docs claimed `ticks_per_day // 4` while the code
+  hardcoded 5), and D56's `task_throughput_per_world_day` divides by the **run's** day length, not
+  the module constant. `TickReport` gains an additive `ticks_per_day: int = 20` field **excluded
+  from `deterministic_digest()`** (observability, like `stage_ms` / `tick_duration_ms`), so the
+  pinned D54/D55/D56 digests stay **byte-identical at default 20**; the session `profile` snapshot
+  gains `ticks_per_day` and `rewind` refuses a bundle saved under a different clock **before** any
+  world reset (D55 pre-reset validation). A mid-run clock change is still caught by the digest
+  because day boundaries and planner keys move. `task_due` activation threshold (3 ticks) stays
+  fixed — recorded here, not silently day-relative.
+- **D57-D4 — default-preserving and manifest-neutral.** At `ticks_per_day = 20` the rendered
+  `DZIEN {day} | faza={phase}` line, planner keys, due-tick horizons, ambient cadence and mock
+  traces are **byte-identical** to `main`; the S2 contract hint literal
+  (`synthesizer.py:60` `"due_tick":<…+ 1..20>`) becomes a formatted value that renders the same
+  string at 20. The clock is **not** added to `tools/prompt_manifest.py` `CONFIG_FIELDS` (that would
+  move the manifest for the default); non-default values move the manifest only through the
+  rendered `DZIEN` text — the surveyed weakness that a 1-tick manifest does not see a day-length
+  change is **disclosed in A7, not fixed here**. If any prompt text has to change at the default →
+  **stop and ask** through the approval queue (that triggers the provider-pair rule); otherwise the
+  verdict is `mock_restamp` and the mock rows should move only in `commit` / `wall_s` (plus any
+  additive key).
+- **D57-D5 — clock scope.** Changing the clock changes the *reading* of the world, not the kernel:
+  no new phases, no per-region clocks, no sub-tick cadence, no weeks/months, no fixture `calendar`
+  block, no default change. Docs numbers quoting 20 ticks / 72 minutes stay as the default and get
+  a "configurable" note only where the gate touches them.
 
-## Where this gate starts (read from the tree 2026-12-22, `main` @ `61e5df9`)
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `7a22c83`, D57 read-only survey)
 
-- `ActivationScheduler.activate` emits only `ACTIVE` / `ASLEEP`
-  (`src/socius_engine/orchestrator/activation.py:143-146`); `CognitiveState.ROUTINE` exists
-  (`domain/enums.py:59`) and `tick_engine._turn` has a ROUTINE branch that no live path reaches
-  (`tick_engine.py:990-1000`); the turn loop iterates `plan.active` only (`tick_engine.py:406,509`),
-  so a deferred agent produces **no report row**.
-- Deferred agents **already** drift deterministically through `_character_updates`
-  (`tick_engine.py:1223-1350`, `domain/character.py:61-118`), receive D46 stimuli
-  (`activation.py:88-90`), get D44 daily plans (`tick_engine.py:417-419`), and are excluded only by
-  in-transit isolation (`activation.py:101`) and the `next_think_tick` cooldown (`:106`);
-  anti-starvation is `max_silence_ticks = 10` + `crc32(agent) % 10` (`:181-184`).
-- `metrics_from_reports` (`benchmarks/harness/metrics.py:2120-2299`) reports tick duration
-  p50/p95/mean/max, `turns`, `degraded`, `degraded_rate`, `conflict_retry`, `actions`, `outcome`,
-  `degeneracy`, `evaluation` — and **no** turns/tick, **no** per-world-day throughput, **no**
-  trust-graph shape, **no** `activation_ratio` (that exists per tick as `TickReport.activation_ratio`,
-  `domain/decision.py:347`, and in ad-hoc rows only). D50 thread keys already exist
-  (`metrics.py:1644-1689,1857-1859`).
-- `benchmarks/harness/scale.py` is mock-only (`--real-provider` raises, `:187-188`), runs 200/1000
-  agent generated fixtures with a different vocabulary; `--cognitive-budget` is dead (`:78,168,181`).
-- `benchmarks/harness/ab_external.py` hardcodes `AGENTS = ("kael","barris","marta")` (`:105`) and
-  `WORLD = world/demo_v1.json` (`:106`), stamps `"scenario": "demo-42"` (`:415`), and has **no**
-  `--scenario` / `--agents` / `--batch-size` / `--budget-tokens`; `--workers` is arm concurrency
-  (`:693-699`); token accounting exists (`_UsageMeter:226-302`) but there is no stop rule.
-- `simulation/worldgen.py:31-99` emits no `CONNECTS` routes, items, facts or ambient beats;
-  `_default_ambient_beats` returns `()` for any non-demo roster (`tick_engine.py:189-190`);
-  `scenarios/generated/scale-42.json` = 200 agents / 20 locations / 399 edges / 10 tasks;
-  `world/demo_v1.json` = 3 agents.
-- Pins to keep green: `tests/unit/test_activation_signals.py:165` (exact signal weights / threshold),
-  `tests/unit/test_d50_evaluation.py:264,819` (metrics / summary key presence),
-  `tests/integration/test_scale_world.py:90` (`activation_ratio < 0.5` at 40 agents),
-  `tests/unit/test_d37_bench.py:176` (no demo-roster fallback), `tests/unit/test_d36_tick.py:185`
-  (ROUTINE branch), `tests/e2e/test_determinism.py` (digest/replay identity),
-  `tests/integration/test_d55_interactive_profile.py` (digest/replay).
+- The clock is two module constants `TICKS_PER_DAY = 20`, `PHASE_LENGTH = 5` and
+  `PHASES = ("rano","poludnie","wieczor","noc")` (`domain/day_clock.py:39-41`); day/phase are
+  derived, never stored (`:62-76`); **no config surface exists anywhere** (`config/settings.py`,
+  `api/engine.py:737-756`, `cli/commands/run.py:44-68`, `cli/commands/bench.py:198-206`); nothing
+  validates a day length today.
+- Consumers: `context_builder.py:149-151` renders `DZIEN {day_for(tick)} | faza={phase_for(tick)}`
+  unconditionally into the core bucket → both S1 (`turn.py:640`) and S2 (`synthesizer.py:266`);
+  day-boundary planner `tick_engine.py:412-417`; `due_tick` = day end `day_clock.py:246`; S2 horizon
+  `synthesizer.py:579`; D56 throughput `benchmarks/harness/metrics.py:2032,2054` (module constant).
+- Latent failures if the constant moves: `phase_for` indexes `PHASES[(t % TICKS_PER_DAY) //
+  PHASE_LENGTH]` with no bound (`day_clock.py:76`) → `IndexError` for `> 20`, silent phase collapse
+  for `< 20`; `synthesizer.py:60` hardcodes `1..20` in the S2 contract hint; ambient cadence is a
+  separate hardcoded `AMBIENT_CADENCE = 5` / `AMBIENT_OFFSET = 2` (`tick_engine.py:91-92`); planner
+  RNG `derive_seed(session_seed, day, agent)` (`day_clock.py:221`) means a different day length
+  changes day numbers → archetypes/targets; session `profile` has no clock field
+  (`api/engine.py:437-448`) and `prompt_manifest_sha256` does not cover it.
+- Manifest: `TICKS_PER_DAY` is not a `prompt_manifest.py` field (`CONFIG_FIELDS =
+  ("max_context_tokens","max_decision_tokens","mode","s2","ticks")`, `:66-72`); a default-preserving
+  config reproduces the committed `ab-d56-manifests/new.json` byte-for-byte; a changed day length
+  moves `mock_context_sha256` only at ticks where the rendered `DZIEN` text changes (a 1-tick
+  manifest is blind to it — disclosed).
+- Pins to keep green at default 20: `tests/unit/test_d44_day_clock.py:30-60,64-97,217`,
+  `tests/unit/test_d44_tick.py:322,396-397,417,459`, `tests/unit/test_context_builder.py:536-547`
+  (`DZIEN` table), `tests/integration/test_d44_planner.py:89,166,210,291,308,405-406`,
+  `tests/unit/test_d47_narrator_plans.py:198-214`, `tests/unit/test_d44_storage.py:59,153,190`,
+  `tests/unit/test_d56_society_metrics.py:36,252-258,328-347,380-385`, and the pinned digests in
+  `tests/unit/test_d54_recorded_ingress.py`.
 
-## D56-T1. Deterministic off-stage routine (promotes D18 option 4)
+## D57-T1. `ticks_per_day` config + validation
 
-- A deferred agent (classified ASLEEP by the scheduler, including transit- and cooldown-excluded
-  agents) gets **exactly one** routine record per tick it was not active: `(tick, agent_key,
-  routine_kind)` with `routine_kind` from a **closed, documented set** (e.g. `rest`, `keep`, `drift`,
-  `tend` — the implementer names them in `domain/`), chosen deterministically from
-  `derive_seed(session_seed, tick, agent_key)`.
-- The routine is **reported** on the tick (`TickReport`, either `agents[]` rows with
-  `action_type="ROUTINE"` — matching the existing unreachable branch — or a dedicated field; the
-  choice is recorded in `AUDIT_ANSWERS.md`) and **counted** in the society metrics.
-- **No prompt/schema change; no provider call; no additional character-state write** (assert in a test
-  that the D45 character writes for a tick are identical with and without the routine pass).
-- **Digest + replay:** the routine record is covered by `deterministic_digest()`; a replay of the same
-  tick sequence is byte-identical; a tampered routine record changes the digest (negative test).
-- **Determinism tests:** same seed + tick + agent → same kind; a different seed → a different
-  distribution over a sample; two runs produce identical routine records.
+- `Settings.ticks_per_day = 20`; `create_engine(..., ticks_per_day: int | None = None)` (None
+  inherits settings); `socius run --ticks-per-day`; one validator (pydantic or a shared helper used
+  by both) enforcing D57-D1, exercised by tests for: accepted `4, 8, 12, 20, 40, 80, 240`; refused
+  `0, -4, 3, 5, 21, 241, True, "20"` — with a clear message, before any tick runs.
+- `socius bench` keeps its current surface unless it already needs the value; if the society metric
+  reads the report field (T3), the default path stays 20.
 
-## D56-T2. Society metrics block
+## D57-T2. Derived clock parameterised (`domain/day_clock.py`)
 
-Additive keys in `metrics_from_reports` (so `socius bench`, `scale.py` and the probe summary all
-carry them) under a documented block or flat prefix — the implementer chooses and pins it:
+- Day length is a parameter everywhere the module derives day/phase/length (`day_for`, `phase_for`,
+  `phase_window`, `due_tick`/day-end helper, planner `plan_daily_task`): the default 20 stays the
+  module default so existing callers/tests keep working; a `Clock`/explicit-`ticks_per_day`
+  threading is acceptable if it stays pure and deterministic.
+- New tests: for `ticks_per_day ∈ {4, 12, 20, 40}` — day 1-based from tick 0, phase boundaries fill
+  the day exactly (`tick = ticks_per_day - 1` never raises), `phase_window` consistent, planner key
+  `daily:<day>:<agent>:<slot>` from the configured day, `due_tick` = day end; the pinned default
+  tables (`test_d44_day_clock.py`) unchanged.
 
-- `turns_per_tick` (turns / ticks; 0-safe on empty reports);
-- `task_throughput_per_world_day` (completed tasks per world-day, day length from
-  `domain/day_clock.TICKS_PER_DAY` — not a new constant);
-- **trust-graph shape** — edges, mean degree, density (or the honest subset the data supports:
-  relationship/KNOWS edges and deltas; say where it is computed if not from reports alone);
-- **speech distribution** — utterances, distinct speakers, by-speaker counts (reuse the `degeneracy`
-  block's speaker data, do not recompute a competing definition);
-- **active / routine ratio** — mean `activation_ratio` and the routine-agent share per tick;
-- **social-thread survival** — **reuse** the D50 `evaluation` keys; do not duplicate them under a
-  second name.
+## D57-T3. Wire one clock through every consumer; report + session carry it
 
-Empty reports yield 0 / empty blocks (no exceptions); existing metric keys and their pinned tests are
-unchanged.
+- `context_builder` `DZIEN` render (S1 and S2) uses the configured clock; `tick_engine` day
+  boundary uses it; `synthesizer` S2 horizon uses it and the contract hint literal renders from it
+  (byte-identical at 20); `society_from_reports` divides by the report's `ticks_per_day`
+  (default 20 when absent); ambient cadence derived (`max(1, ticks_per_day // 4)`, offset kept) —
+  at default 20 the behaviour is unchanged (5 / 2).
+- `TickReport.ticks_per_day: int = 20` additive and **digest-excluded**; session bundle `profile`
+  gains `ticks_per_day`; `rewind` refuses a mismatching clock in the pre-reset validation with a
+  typed `SessionError`/`SessionIntegrityError` and **no world reset**.
+- Tests: at default 20 the render table, planner keys, horizons and pinned digests are unchanged; at
+  a non-default (e.g. `ticks_per_day = 8` and `40`) a mock run shows: planner fires at
+  `tick % ticks_per_day == 0` only, `due_tick` = day end for the configured day length, S2 accepts
+  `tick + ticks_per_day` and rejects `tick + ticks_per_day + 1`, the rendered line matches the
+  configured phases, `society.turns_per_tick` / `task_throughput_per_world_day` use the configured
+  day length, and a bundle saved at 20 rewound under 8 is refused before any reset.
 
-## D56-T3. Scale world fixture + harness honesty
+## D57-T4. Default-preserving evidence: manifest, re-stamp, suites, honest reading
 
-- A deterministic **20-agent fixture** exists in the tree for the recorded probe (generated via
-  `worldgen` or a checked-in scenario, e.g. `scenarios/generated/scale-20.json`) with locations,
-  `CONNECTS` routes, items, and **satisfiable** tasks (the D18 lesson: no unsatisfiable conditions;
-  routes present so `MOVE_TO` is not `E_LOCATION_UNREACHABLE`), and a test that it runs with the
-  mock path and with activation (`activation_ratio < 1.0`, deterministically).
-- `benchmarks/harness/scale.py`: the `--cognitive-budget` knob is wired or removed (D56-D5); its
-  summary reports the society block (or discloses in the evidence why its vocabulary differs, with no
-  silent second definition of the same number).
-- `benchmarks/harness/ab_external.py` gains `--scenario` / fixture path (agent roster derived from the
-  fixture, not hardcoded), `--batch-size` passthrough, and `--budget-tokens` with a **stop rule**
-  (`budget_ok` / `incomplete` reported honestly, same shape as `latency_probe.py:627-634`); the
-  existing flag matrix keeps working and its pinned tests stay green.
-
-## D56-T4. Recorded provider scale probe (rider D17, scale half)
-
-- One clean recorded invocation of `ab_external.py` (command quoted verbatim) at **20 agents**,
-  seeds **42, 43**, one provider `deepseek-flash` with the resolved model id captured, `dirty=false`,
-  budget guard **≤ 2,500,000 tokens** (D56-D4), `--capture-rejections`, default (non-interactive)
-  profile, batch size recorded.
-- The committed summary (under `benchmarks/results/external/…`) records: size (20 agents), ticks per
-  seed, turns, **calls / attempts / tokens used vs the declared budget** (`budget_ok`, `incomplete`),
-  wall seconds and cost, **per-role model tier** (`s1` / `s2` resolved ids), degraded turns and
-  reasons, `activation_ratio`, the society block from T2, and the routine counts per tick from T1.
-- If the budget guard fires before the run completes, the implementer records the honest partial and
-  requests a decision through the approval queue — no silent resize (D56-D4).
-
-## D56-T5. Evidence and regression
-
-- **Manifest pair:** no prompt/schema change is intended (T1–T4 touch no prompt text, schema, repair
-  instruction, budget or dispatch); if any change turns out to be prompt-affecting, **stop and ask**
-  via the approval queue (the cross-cutting rule then requires a recorded provider pair). With an
-  identical manifest the eligibility verdict is `mock_restamp`: base/new manifest pair + eligibility
-  committed under `benchmarks/results/external/ab-d56-manifests/`, and the mock summaries re-stamped
-  at the implementation commit (`dirty=false`). Because deferred agents now emit routine records, the
-  mock rows' metric values are expected to move — the re-stamp diff is recorded honestly (not claimed
-  "only commit/wall_s").
-- `ruff check .`, `ruff format --check .`, `mypy --strict src/socius_engine` clean; unit/contract/e2e,
-  integration and concurrency suites green; `make audit` `0 fail`; `check-role-scope.sh implementer
-  main` OK.
+- Manifest pair identical at default 20 (`benchmarks/results/external/ab-d57-manifests/base.json` /
+  `new.json`, eligibility → `mock_restamp`); mock summaries re-stamped at the implementation commit
+  (`dirty=false`) — at default 20 the diff should be `commit`/`wall_s` only, and any other moved
+  column is investigated and explained.
+- Full suites: ruff check/format, `mypy --strict src/socius_engine`, unit/contract/e2e,
+  integration, concurrency, `make audit` 0 fail, `check-role-scope.sh implementer main` OK.
+- Honest reading (A7): what is claimed — the clock is configurable, derived, one source of truth,
+  default-preserving, replay-safe; what is **not** claimed — no provider pair (no prompt change at
+  default), no non-default recorded provider run, the 1-tick manifest blindness to day-length
+  changes is disclosed, no claim that a finer tick improves simulation quality.
 
 ## Evidence format for this gate
 
 `AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
-- **A1** off-stage routine: closed kind set, determinism/replay/digest tests, no prompt/schema/character
-  double-write;
-- **A2** society metrics: the new keys with values on a small synthetic report set, empty-report
-  safety, existing keys unchanged, D50 thread reuse;
-- **A3** 20-agent fixture + `scale.py` knob decision + `ab_external` new flags with their tests;
-- **A4** the recorded 20-agent provider probe: command, budget used vs declared, per-role model tier,
-  wall/cost, degraded rate/reasons, activation ratio, society block, routine counts;
-- **A5** manifest pair + eligibility + mock re-stamp diff (what moved and why);
-- **A6** no-regression suite output + the pins listed above;
-- **A7** honest reading: what the scale probe shows and does not (single provider, two seeds, 20 agents
-  only, no 200+ provider claim, any zero activation recorded as a negative result, budget/wall
-  caveats);
-- **A8** scope boundary (`check-role-scope.sh`, docs-only evidence aside);
-- **A9** digest/back-compat: what in `TickReport`/digest changed and why, pinned existing digest tests
-  updated with rationale (a behaviour change is expected here);
+- **A1** config + validation (accepted/refused values, fail-closed before a tick);
+- **A2** parameterised derived clock (default table unchanged; `{4,12,20,40}` behaviour, no
+  `IndexError`, phases fill the day);
+- **A3** consumers wired to one clock (planner boundary/keys, horizons, ambient cadence, `DZIEN`
+  render, society throughput);
+- **A4** `TickReport.ticks_per_day` digest-excluded + session profile refusal before reset (with
+  the negative test);
+- **A5** default-preserving evidence: manifest pair identical → `mock_restamp`, re-stamp diff;
+- **A6** no-regression suite output + the pins list above;
+- **A7** honest reading (what is and is not claimed; manifest blindness disclosed);
+- **A8** scope boundary (`check-role-scope.sh`, no D58+ scope);
+- **A9** digest/back-compat (pinned digests unchanged at 20; why the new field is excluded);
 - **A10** tech-debt observations (not fixed in the gate).
 
 ## Out of scope
 
-D57 (clock granularity / sub-tick profiles); D58 (multi-client fan-out, wire protocol); D59 (human
-participant mode); D60 (world geometry); a second provider (stays parked in D17); a built-in UI or
-transport; any prompt/schema/repair change; new economy/content systems beyond the fixture the probe
-needs; re-running or editing historical provider arms/summaries; provider runs at 200+ agents;
-changing the default non-interactive profile; new graph write kinds beyond what the routine needs.
+Per-region or per-agent clocks; a sub-tick cadence/UI profile; changing the default `ticks_per_day`
+or `PHASE_LENGTH`; weeks/months or a fixture `calendar` block; making `task_due` day-relative;
+adding the clock to the manifest `CONFIG_FIELDS`; provider runs (none needed unless the default
+prompt moves — then stop and ask); D58/D59/D60; new phases or phase names; DOCX rebuild.
 
 ## Definition of done
 
-A1–A10 hold; deferred agents emit a deterministic, reported, digest-covered routine record with no
-model call; the society metrics block exists in `metrics_from_reports` and in the committed probe
-summary; the 20-agent fixture is deterministic and task-solvable; the recorded 20-agent provider probe
-(2 seeds, one provider) is committed within its declared 2.5 M-token budget with honest
-`budget_ok`/`incomplete`; manifest identical → `mock_restamp` with the re-stamp diff recorded;
-`make audit` 0 fail; the auditor's PASS is the only thing that closes D56.
-
----
-
-## D56 acceptance and merge record (architect, Round 118)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 118 (`Gate: D56`), audited commit
-`11e034f71a7d8d994f96a8cce848242f82e273d6`, branch tip
-`c3706ca1bb684227689a2abcc423455b134c7f8b` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
-
-**Runner note.** The first implementer step was killed by the 30-minute role wall-clock timeout
-(exit 143) mid-probe; the loop was resumed with `timeout=10800` and completed cleanly. The earlier
-partial trace was discarded by the rerun; the recorded artifacts are the completed ones.
-
-**What shipped.** Integration roadmap #4 + the scale half of D17:
-- **T1 / D2 off-stage routine** — `domain/routine.py` closed set `("rest","keep","drift","tend")`
-  chosen by `derive_seed(session_seed, tick, agent_key)`; one sorted `TickReport.routine` record per
-  deferred agent (active agents emit none; fail-closed defers all); **digest-covered** (not excluded);
-  replay-identical; **no second character-state write** (pinned by
-  `test_character_writes_identical_with_and_without_routine_pass`); no prompt/schema change.
-- **T2 / D3 society metrics** — additive `society` block in `metrics_from_reports`:
-  `turns_per_tick`, `task_throughput_per_world_day` (uses `domain.day_clock.TICKS_PER_DAY`),
-  `trust_graph` (`graph_shape.cypher` + `available:false` when no snapshot),
-  `speech` (reuses `degeneracy.by_speaker`), `activation_routine` (mean ratio, routine per tick,
-  kinds), `social_threads` pointer to D50 `evaluation` (no duplicate values).
-- **T3 / D5 fixture + harness** — `scenarios/scale-20.json` equals
-  `worldgen.generate_fixture(20, seed=42)` byte-for-byte (separate RNG stream; adds `CONNECTS`
-  chain, task-owned items + `item_owned` conditions, facts; satisfiable tasks); `scale.py
-  --cognitive-budget` wired (default 160) and `Settings.cognitive_budget` passed by the API/CLI;
-  `ab_external.py` `--scenario`, `--batch-size`, `--budget-tokens` with stop rule and honest
-  `budget_ok`/`incomplete`.
-- **T4 / D4 recorded probe** — 20 agents, 20 ticks, seeds 42/43, `deepseek-flash` →
-  `DeepSeek-V4.1-Flash` (S1 and S2 same model), `batch_size=4`, `dirty=false`, commit `1f928d6`:
-  turns 169/182, calls 208/208, tokens **1,218,440 / 1,227,380 = 2,445,820 of the declared
-  2,500,000** (`budget_ok=true`, `incomplete=false`), wall 471.2 s / 471.3 s, `cost.usd=null`
-  disclosed, degraded **7 / 4** (4.14% / 2.20%, all `E_SCHEMA_TYPE`), society turns/tick 8.45/9.10,
-  throughput 14/16 per world-day, trust graph 20 nodes / 19 edges / 0 relationship deltas (static —
-  probe ran with S2 on but no committed deltas; disclosed), speech 99/113 utterances, routine
-  231/218 records; **ticks 0–9 had 0 active agents in both arms** (routine-only, ~0.13 s/tick) —
-  disclosed as a negative/limitation.
-- **T5 manifest + re-stamp** — manifest pair byte-identical (`4cac7b21…`), eligibility
-  `mock_restamp` (`activation_count: 2`), mock summaries re-stamped at `1f928d6` (30 + 40 rows,
-  `dirty=false`; only the new `society` column plus `commit`/`wall_s` moved — recorded honestly).
-
-**Checks (auditor round).** ruff check/format clean (260 files); `mypy --strict` clean (93 files);
-unit/contract/e2e **1266 passed**; integration **173**; concurrency **6**; `make audit` 0 fail /
-1 documented DOCX-mtime WARN / 9 info; scope OK.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxywah3h-44e5`, `--by human`, note:
-standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D56 Round 118 PASS.
-`merge-gate.sh --require-human-approval feature/d56-societal-scale` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `d02ff1100c298321fd0a0465ebdcaea50d52e414`
-(`--no-ff` of `feature/d56-societal-scale` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d56-societal-scale^{tree}
-a3b3ce9c353122f2af28f3110160b5c7fab5470a  (merge tree == branch tree)
-a3b3ce9c353122f2af28f3110160b5c7fab5470a
-$ git diff --name-only 11e034f..d02ff11
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 9 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `9f3dbd1..d02ff11`.
-
-**Post-merge.** `.worktrees/d56-societal-scale` removed; branch `feature/d56-societal-scale` deleted;
-`.worktrees/chore-d56` (branch `chore/d56`) created; **cleanup-D56 opened**.
+A1–A10 hold; `ticks_per_day` is a validated single setting wired through every consumer; the clock
+stays derived with phase length derived from it and no index crash for any valid value; at default
+20 the render, planner keys, horizons, digests and mock traces are unchanged and the manifest pair
+is identical (`mock_restamp`); the report carries the clock and `rewind` refuses a clock mismatch
+before any reset; `make audit` 0 fail; the auditor's PASS is the only thing that closes D57.
 
 ---
 
@@ -421,8 +329,9 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D54 | Round 112 | accepted; merged `399b8ce` — docs-only (TD-087..TD-089 candidates, refs), benchmark-neutral | archive |
 | D55 interactive driver profile (integration roadmap #3: host-paced ticks, latency probe, median/p95 tick metric, save/rewind) | Round 113 | accepted; merged `aa9a805` — host-paced `step()`/`submit_external_event()` through D54 ingress (deterministic id, tick `occurred_at`, digest-excluded), interactive profile default-off (repair cap 1, S2 off interactive barrier, throttle `every_n`), `tick_duration_ms_p50`/`_p95` beside mean/max, `save_session`/`rewind` bundle with pre-reset digest-chain validation + adapter-free replay, recorded probe 80 ticks / 2 seeds / `DeepSeek-V4.1-Flash` 476,330 of 600,000 tokens (p50 4,088–5,495 ms, p95 8,932–10,918 ms; pooled S2-on +2.07% → default S2-off; S2 activation negative, disclosed), manifest pair identical → `mock_restamp`; unit/contract/e2e `1222`, integration `172`, concurrency `6` | archive |
 | cleanup-D55 | Round 117 | accepted; merged `61e5df9` — docs-only, benchmark-neutral after Rounds 115/116 PARTIAL remediated (TD-076 ref refreshed `turn.py:1295-1301`, TD-079 removed from the unchanged row); TD-090..TD-094 candidates | archive |
-| D56 societal scale mode: off-stage routine + society metrics + provider scale probe (integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) | Round 118 | accepted; merged `d02ff11` — deterministic off-stage `TickReport.routine` (closed kinds rest/keep/drift/tend via `derive_seed`, one per deferred agent, digest-covered, replay-identical, no character double-write), additive `society` block (turns/tick, task throughput per world-day, trust-graph shape, speech, activation/routine, D50 threads reused), 20-agent `scenarios/scale-20.json` + worldgen routes/items/facts, dead knobs wired (`--cognitive-budget`, `Settings.cognitive_budget`), `ab_external --scenario/--batch-size/--budget-tokens`; recorded probe 20 agents × 20 ticks × seeds 42/43 / `DeepSeek-V4.1-Flash` 2,445,820 of 2,500,000 tokens, degraded 7/4 (4.1%/2.2%), turns/tick 8.45/9.10, throughput 14/16 per world-day, trust graph static (S2 off, disclosed); manifest identical → `mock_restamp`; unit/contract/e2e `1266`, integration `173`, concurrency `6` | this file |
-| cleanup-D56 | — | active | this file |
+| D56 societal scale mode: off-stage routine + society metrics + provider scale probe (integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) | Round 118 | accepted; merged `d02ff11` — deterministic off-stage `TickReport.routine` (closed kinds rest/keep/drift/tend via `derive_seed`, one per deferred agent, digest-covered, replay-identical, no character double-write), additive `society` block (turns/tick, task throughput per world-day, trust-graph shape, speech, activation/routine, D50 threads reused), 20-agent `scenarios/scale-20.json` + worldgen routes/items/facts, dead knobs wired (`--cognitive-budget`, `Settings.cognitive_budget`), `ab_external --scenario/--batch-size/--budget-tokens`; recorded probe 20 agents × 20 ticks × seeds 42/43 / `DeepSeek-V4.1-Flash` 2,445,820 of 2,500,000 tokens, degraded 7/4 (4.1%/2.2%), turns/tick 8.45/9.10, throughput 14/16 per world-day, trust graph static (S2 off, disclosed); manifest identical → `mock_restamp`; unit/contract/e2e `1266`, integration `173`, concurrency `6` | archive |
+| cleanup-D56 | Round 119 | accepted; merged `7a22c83` — docs-only, benchmark-neutral (TD-095..TD-102 candidates; approval-queue EPERM so no deletion applied) | archive |
+| D57 clock granularity for dual mode (integration roadmap #5) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.
