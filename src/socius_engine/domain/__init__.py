@@ -152,6 +152,7 @@ from .predicates import (
     is_whitelisted,
     normalize_predicate,
 )
+from .routine import ROUTINE_KINDS, RoutineRecord, routine_kind_for
 from .settlement import (
     MONEY_ITEM_KIND,
     SETTLEABLE_TASK_STATUSES,
@@ -204,6 +205,10 @@ __all__ = [
     "IntentUnsupported",
     "ResolvedIntent",
     "resolve_intent",
+    # routine (D56)
+    "ROUTINE_KINDS",
+    "RoutineRecord",
+    "routine_kind_for",
     # decision
     "SCHEMA_VERSION",
     "ActivationPlan",

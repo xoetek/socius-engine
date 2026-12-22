@@ -86,6 +86,7 @@ from ..inference import InferenceClient, MockInference, build_inference
 from ..orchestrator import (
     S2_BUDGET,
     ActionExecutor,
+    ActivationScheduler,
     BatchCoordinator,
     ContextBuilder,
     EventQueue,
@@ -860,6 +861,7 @@ async def create_engine(
             trace=trace,
             session_seed=seed,
             agents=agent_keys,
+            scheduler=ActivationScheduler(cognitive_budget=resolved_settings.cognitive_budget),
             session_id=resolved_session_id,
             repository=repo,
             writer=writer,

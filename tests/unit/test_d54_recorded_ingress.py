@@ -372,8 +372,12 @@ async def test_existing_tick_digest_is_unchanged(tmp_path: Path) -> None:
         report = await engine.run_tick(0)
     finally:
         engine.trace.close()
+    # D56-T1/A9: TickReport gained the deterministic replay field ``routine`` (empty here because
+    # every agent is active in this harness), so the canonical digest moved once. The field is
+    # intentionally digest-covered, not excluded as diagnostics; the D56 negative test pins that
+    # tampering a routine record changes the digest.
     assert report.deterministic_digest() == (
-        "503b6fdce56f89fd5b32e409b4d70b9f461bb012f05c5d2b5d3e41b78271e6e3"
+        "d30982479709772a009ce6d0d94de16a45a6cd160d79ceee41afaf8e9721b9d8"
     )
 
 

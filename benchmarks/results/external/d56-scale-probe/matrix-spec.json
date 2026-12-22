@@ -1,0 +1,20 @@
+[
+ {
+  "arm": "B_d56_s42",
+  "out": "benchmarks/results/external/d56-scale-probe/B_d56_s42",
+  "seed": 42,
+  "ticks": 20,
+  "planner": true,
+  "s2": true,
+  "database": "neo4j"
+ },
+ {
+  "arm": "B_d56_s43",
+  "out": "benchmarks/results/external/d56-scale-probe/B_d56_s43",
+  "seed": 43,
+  "ticks": 20,
+  "planner": true,
+  "s2": true,
+  "database": "neo4j"
+ }
+]

@@ -116,6 +116,30 @@ def _system2_block() -> dict[str, Any]:
     }
 
 
+def _society_block(
+    reports: list[Any], *, trust_graph: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """D56-T2: the shared society metrics block, computed by the harness metric definition.
+
+    ``socius bench`` is a benchmark product command; the metric definition lives in
+    ``benchmarks/harness/metrics.py`` and is imported lazily so the runtime package never depends
+    on the harness at import time. ``trust_graph`` is the optional graph-snapshot shape (nodes /
+    edges) read by the caller after the run; without it the block says ``available: False``.
+    """
+    try:
+        from benchmarks.harness.metrics import metrics_from_reports
+    except ImportError:  # script invocation from a source checkout without the repo root on path
+        import sys
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[4]
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from benchmarks.harness.metrics import metrics_from_reports
+
+    return dict(metrics_from_reports(reports, trust_graph=trust_graph).get("society", {}))
+
+
 def _summary_row(
     *,
     commit: str,
@@ -134,6 +158,7 @@ def _summary_row(
     provider: str,
     model: str,
     hardware: str,
+    trust_graph: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build one result row; ``consistency_ok`` is the caller's real checker result."""
     active = sum(r.cognitive_active for r in reports)
@@ -160,6 +185,9 @@ def _summary_row(
         "notes": notes,
         "consistency_ok": bool(consistency_ok),
         "system2": _system2_block(),
+        # D56-T2: additive society block (turns/tick, throughput, trust-graph shape, speech,
+        # activation/routine, social-thread pointer); shared definition from the harness metrics.
+        "society": _society_block(reports, trust_graph=trust_graph),
         "provider": provider,
         "model": model,
         "hardware": hardware,
@@ -243,6 +271,7 @@ async def _run_matrix(
     from ...graph.writer import Writer
     from ...orchestrator import (
         ActionExecutor,
+        ActivationScheduler,
         BatchCoordinator,
         ConsistencyChecker,
         ContextBuilder,
@@ -370,6 +399,7 @@ async def _run_matrix(
                     trace=trace,
                     session_seed=seed,
                     agents=agent_keys,
+                    scheduler=ActivationScheduler(cognitive_budget=settings.cognitive_budget),
                     session_id=f"bench:{config}",
                     repository=repo,
                     writer=writer,
@@ -395,6 +425,16 @@ async def _run_matrix(
                 report = await ConsistencyChecker(repo).run(
                     ConsistencyChecker.select_rules(None), trace=trace_path
                 )
+                trust_graph: dict[str, Any] | None = None
+                try:
+                    shape = await repo.graph_shape()
+                    trust_graph = {
+                        "nodes": int(shape["nodes"]),
+                        "edges": int(shape["edges"]),
+                        "source": "Neo4j KNOWS graph snapshot at horizon",
+                    }
+                except Exception:
+                    trust_graph = None
                 row = _summary_row(
                     commit=commit,
                     dirty=dirty,
@@ -412,6 +452,7 @@ async def _run_matrix(
                     provider=provider,
                     model=model_label,
                     hardware=hardware if provider == "mock" else "remote",
+                    trust_graph=trust_graph,
                 )
                 rows.append(row)
                 console.print(

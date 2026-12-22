@@ -113,6 +113,18 @@ class GraphRepository:
                 return {"tick": 0, "graph_version": 0, "seed": None}
             return dict(record)
 
+    async def graph_shape(self) -> dict[str, int]:
+        """D56: KNOWN relationship graph shape — agent nodes and active KNOWS edges."""
+        async with self._session() as session:
+            result = await session.run(read_query("graph_shape"))
+            record = await result.single()
+            if record is None:
+                return {"nodes": 0, "edges": 0}
+            return {
+                "nodes": int(record["nodes"] or 0),
+                "edges": int(record["edges"] or 0),
+            }
+
     async def agent_core(self, agent_key: str, *, neighbour_cap: int = 16) -> dict[str, Any]:
         async with self._session() as session:
             result = await session.run(

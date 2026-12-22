@@ -1,110 +1,95 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D55
-Commit: f38cb1ff1e07b9066266e869222c7f00fa30bd3c
+Gate: D56
+Commit: 11e034f71a7d8d994f96a8cce848242f82e273d6
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: neutral — no re-stamp
 
-> Round 117 — independent cleanup audit of **cleanup-D55** (post-merge cleanup of D55,
-> interactive driver profile: host-paced ticks, latency probe, median/p95 tick metric, session
-> save/rewind) on `chore/d55`. Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D55`,
-> `Lifecycle: cleanup`, `Worktree: .worktrees/chore-d55`, `Branch: chore/d55`; the effective gate
-> for a `chore/*` branch is `cleanup-D55`), resolved with `automation/workflow/gate-root.sh
-> --status`. All evidence was read from the recorded worktree; `main`'s copy of `AUDIT_REPORT.md`
-> was not audited. `TASKS.md` records no waiver for this gate.
+> Round 118 — independent feature audit of **D56** (societal scale mode: deterministic off-stage
+> routine, additive society metrics, 20-agent fixture + harness honesty, recorded 20-agent provider
+> scale probe; integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half)
+> on `feature/d56-societal-scale`. Contract read from `main` (`docs/engineering/TASKS.md`: `Gate:
+> D56`, `Lifecycle: feature`, `Worktree: .worktrees/d56-societal-scale`, `Branch:
+> feature/d56-societal-scale`), resolved with `automation/workflow/gate-root.sh --status`. All
+> evidence was read from the recorded worktree; `main`'s older `AUDIT_REPORT.md` was not audited.
+> `TASKS.md` records no waiver for this gate.
 >
-> Audited branch tip / gate-root `HEAD` `f38cb1ff1e07b9066266e869222c7f00fa30bd3c` (cleanup content
-> commit `1c926222cd0f5a4c1d4fe13e4bb4acb7f221d3a4`, evidence-SHA follow-up
-> `64a677e5b3a30cae2db0820c1d7e31c4fb27ed2a`, Round-115 remediation
-> `37f908f9f08ea04ffe54f0664ea4c8a5d070f5aa` + SHA follow-up `41abbc8b319cb3cc60968b0adb810e827b661118`,
-> Round-116 remediation `a109b058f5b47b1c8045413d67d9a803139464fd` + SHA follow-up `f38cb1f`).
-> `main` is `aab8dcf6ff511045ee9072a62dbe7a06b12753e6` (D55 merge record; contains D55 merge
-> `aa9a805`) and is an ancestor of HEAD. Read-only audit: only this report was written and
+> Audited branch tip / gate-root `HEAD` `11e034f71a7d8d994f96a8cce848242f82e273d6`
+> (implementation `4377942deb58d8b84e9a4b0f3a2e3775de3929bc` + regression test
+> `1f928d6f4fab953b8f26f41a929df0d7ee1684c7` + evidence/probe/re-stamp
+> `11e034f71a7d8d994f96a8cce848242f82e273d6`). `main` is
+> `9f3dbd168c087adb5cd9ea4068e21bbe881b5e71` and is an ancestor of HEAD (`git merge main` would
+> be `Already up to date.`; `Contains main: yes`). Read-only audit: only this report was written and
 > committed; no source, tests, benchmarks, world, automation, tools, Makefile, DOCX, README, TASKS,
-> BACKLOG, TECH_DEBT or CLEANUP_ANSWERS was edited; nothing was merged or pushed.
+> BACKLOG, TECH_DEBT or AUDIT_ANSWERS was edited; nothing was merged or pushed.
 
 ---
 
 ## Verdict
 PASS
 
-The cleanup diff is safe — docs-only, benchmark-neutral, no behavioural/API/schema/dependency/
-generated-artefact/thesis/DOCX change. The Round-116 remediation is present and complete:
-`CLEANUP_ANSWERS.md` no longer lists TD-079 in the "unchanged" row (it appears only in the
-refreshed row and the "Removed / changed" list), resolving the sole Round-116 PARTIAL blocker.
-TD-079 in `TECH_DEBT.md` already records the D55 shift (`turn.py:885-992` → `:904-1011`,
-`run_prepared` → `:1420-1563`), and all 21 refreshed references plus the five new candidate rows
-TD-090…TD-094 were checked against the tree. Lint/format, strict mypy, unit/contract/e2e and
-`make audit` are green; the executable tree is byte-identical to `main`'s D55 merge `aa9a805`.
+Every D56 requirement (D56-T1…T5 and decisions D56-D1…D5) is implemented, tested with tests that
+fail if the behaviour is removed, and independently reproduced on the recorded worktree. The
+off-stage routine is deterministic, reported on `TickReport.routine`, covered by the digest,
+replay-identical, prompt/schema-neutral and performs no extra character-state write. The additive
+`society` block exists in `metrics_from_reports` and is carried by `socius bench`, `scale.py` and
+the probe summary. The deterministic 20-agent fixture is present and task-solvable. The recorded
+provider probe is clean (`dirty=false`, 20 agents, seeds 42/43, one provider with resolved model id,
+20 ticks each, 2,445,820 of the declared 2,500,000 tokens, `budget_ok=true`, `incomplete=false`).
+The prompt manifest pair is byte-identical (`mock_restamp`), the mock summaries are re-stamped at
+`1f928d6` (`dirty=false` on all 30 + 40 rows) with only the new `society` column plus `commit`/
+`wall_s` moved, and lint/format/strict mypy/unit-contract-e2e/integration/concurrency/`make audit`/
+scope check are green.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d55` (matches `TASKS.md`) |
-| Branch | `chore/d55` (matches `TASKS.md`) |
-| Audited HEAD | `f38cb1ff1e07b9066266e869222c7f00fa30bd3c` |
-| Cleanup content commit | `1c926222cd0f5a4c1d4fe13e4bb4acb7f221d3a4` |
-| Cleanup remediation commits | `37f908f9f08ea04ffe54f0664ea4c8a5d070f5aa`, `41abbc8b…`, `a109b058…`, `f38cb1f` |
-| `main` | `aab8dcf6ff511045ee9072a62dbe7a06b12753e6` (D55 merge record; contains `aa9a805`), ancestor of HEAD |
-| Worktree state | clean (`git status --porcelain` empty) before and after audit commands |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d56-societal-scale` (matches `TASKS.md`) |
+| Branch | `feature/d56-societal-scale` (matches `TASKS.md`) |
+| Audited HEAD | `11e034f71a7d8d994f96a8cce848242f82e273d6` |
+| Implementation commit | `4377942deb58d8b84e9a4b0f3a2e3775de3929bc` |
+| Test/re-stamp/probe commit | `1f928d6f4fab953b8f26f41a929df0d7ee1684c7` |
+| `main` | `9f3dbd168c087adb5cd9ea4068e21bbe881b5e71`, ancestor of HEAD |
+| Worktree state | clean (`git status --porcelain` empty) before audit commands |
 
 ```text
 $ automation/workflow/gate-root.sh --status
-Gate: D55
-Lifecycle: cleanup
-Branch: chore/d55
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d55
-HEAD: f38cb1f
+Gate: D56
+Lifecycle: feature
+Branch: feature/d56-societal-scale
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d56-societal-scale
+HEAD: 11e034f
 Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d55 (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d56-societal-scale (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
 ```
 
-Branch diff `git diff --name-status main...HEAD` is **docs-only**:
-
-```text
-M	docs/engineering/AUDIT_REPORT.md
-M	docs/engineering/CLEANUP_ANSWERS.md
-M	docs/engineering/TECH_DEBT.md
-```
-
-`AUDIT_REPORT.md` in the branch diff is the prior audit commits (`65d6506`, `0ffc493`, `a18e160`).
-The cleaner's commits touch only `CLEANUP_ANSWERS.md` and `TECH_DEBT.md`; the Round-116
-remediation delta `git diff --name-status 0ffc493..HEAD` remains exactly those two docs files plus
-the prior audit report. No `src/`, `tests/`, `benchmarks/`, `world/`, `automation/`, `tools/`,
-`Makefile`, `pyproject.toml`, `uv.lock`, `docker-compose.yml`, `.env.example`, `docs/thesis/**`,
-DOCX, `README.md`, `TASKS.md`, `BACKLOG.md` or benchmark artefact changed.
-`git diff --quiet main...HEAD -- src tests benchmarks world automation tools Makefile pyproject.toml uv.lock docs/thesis README.md docs/engineering/TASKS.md docs/engineering/BACKLOG.md` exits 0
-(executable tree byte-identical to `main`). `git diff --check main...HEAD` is clean (`rc=0`).
-`bash automation/workflow/check-role-scope.sh cleaner main` reports only
-`docs/engineering/AUDIT_REPORT.md` from the prior audit commits; the cleaner commits themselves
-are in scope.
+`git diff --name-status main...HEAD` has 35 changed paths, all inside the D56 contract:
+`benchmarks/harness/{ab_external,metrics,scale}.py`, `benchmarks/results/{summary.csv,summary.json,ablations/summary.csv,ablations/summary.json}`, the committed manifests/probe summaries (`benchmarks/results/external/ab-d56-manifests/*`, `benchmarks/results/external/d56-scale-probe/*`), `scenarios/scale-20.json`, `src/socius_engine/{domain,orchestrator,graph,simulation}/**`, the disclosed `Settings.cognitive_budget`/`socius bench` wiring companions (`src/socius_engine/api/engine.py:861-864`, `cli/commands/run.py:140-143`, `cli/commands/bench.py:119-140,185-190,399-402,425-455`), `tests/**`, `docs/engineering/{API.md,AUDIT_ANSWERS.md}`, and no `world/**`, `automation/**`, `tools/**`, `Makefile`, DOCX, `README.md`, `docs/thesis/**`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or `AUDIT_REPORT.md` change. `automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. No D57+ feature was implemented early.
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| **Contract / worktree resolution** | PASS | `gate-root.sh --status` → `Gate: D55`, `Lifecycle: cleanup`, `Branch: chore/d55`, recorded worktree, `HEAD: f38cb1f`, `Contains main: yes`, `Clean: yes`. `main` = `aab8dcf`, HEAD = `f38cb1f`, ancestor check clean. No waiver, no `Worktree: none`, no `Lifecycle: merged`. |
-| **Cleanup diff scope — no behavioural/API/schema/dependency/generated-artefact/thesis/DOCX change** | PASS | `git diff --name-status main...HEAD` lists only `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/CLEANUP_ANSWERS.md`, `docs/engineering/TECH_DEBT.md`. Filtered diff over `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, `pyproject.toml`, `uv.lock`, `README.md`, `TASKS.md`, `BACKLOG.md`, `docs/thesis/**`, `*.docx`, `benchmarks/results/**` is empty; executable tree byte-identical to `main`. `git diff --check main...HEAD` rc=0. |
-| **New TD entries TD-090…TD-094 recorded as candidates (nothing deleted/refactored)** | PASS | All five are new `**candidate**` rows with explicit non-deletion/non-refactor rationale and the `EPERM` approval-queue disclosure. `TECH_DEBT.md` row count rises 83 → 88; only TD-090…094 are new; statuses of TD-001…089 unchanged (no status diff vs `main`). Verified against the tree: **TD-090** `api/engine.py:622` always-true `isinstance(self._tick_engine, TickEngine)`, constructor param `:260`, sole assignment `:288`; **TD-091** `benchmarks/harness/latency_probe.py:85-88` `ImportError` fallback, `turn.py:76` constant; **TD-092** `api/session.py:62-65` aliases, `__all__` `:38-41`; **TD-093** `api/engine.py:179-196` vs `tick_engine.py:194-212`; **TD-094** `api/engine.py:777-782` vs `tick_engine.py:238-243`. |
-| **Round-115 remediation (TD-076) applied** | PASS | `TECH_DEBT.md` TD-076 body cites `turn.py:1295-1301` reads `:1298-1300`; verified with `nl -ba` (`resolved_action_diag` block at `:1295-1301`, reads at `:1298-1300`). `CLEANUP_ANSWERS.md` refreshed row and "Removed / changed" list include TD-076; unchanged row excludes it. |
-| **Round-116 remediation (TD-079) applied** | PASS | `CLEANUP_ANSWERS.md` refreshed row lists TD-079 and the unchanged row no longer does (`a109b05` diff removes it and notes the removal in "Removed / changed"). `TECH_DEBT.md` TD-079 records the D55 shift to `turn.py:904-1011` (the two `raw_intent=None`/`resolved_action=None` pairs at `:937-938` and `:996-997`) and `run_prepared` `:1420-1563`; verified with `nl -ba` (`_commit_recorded` at `:904-1011`). |
-| **D55-shifted line references refreshed** | PASS | The 21 rows changed in `TECH_DEBT.md` vs `main` are exactly TD-005, TD-011, TD-031, TD-035, TD-038, TD-039, TD-040, TD-048, TD-051, TD-053, TD-054, TD-058, TD-059, TD-060, TD-062, TD-071, TD-076, TD-079, TD-081, TD-083, TD-089; spot-checked against the tree (TD-005 `tick_engine.py:327-339`; TD-011 `turn.py:1312-1344`; TD-031 `synthesizer.py:484-485`; TD-035 `turn.py:622`; TD-048 `tick_engine.py:97,1519`; TD-051 `tick_engine.py:1157-1158`; TD-053 `synthesizer.py:393-394`; TD-054 `synthesizer.py:340-366`; TD-058 `executor.py:44,50-58,93-95`; TD-059 `tick_engine.py:849-850`; TD-060 `tick_engine.py:954-961`; TD-062 `tick_engine.py:919-930`; TD-071 `turn.py:87`; TD-076 `turn.py:1295-1301`; TD-079 `turn.py:904-1011`; TD-081 `api/engine.py:229-239`; TD-083 `api/engine.py:674-682`; TD-089 `tick_engine.py:775-829`). All match. |
-| **Register/evidence integrity** | PASS | All 66 candidate rows appear in `CLEANUP_ANSWERS.md` "Remaining candidates" (67 bullets; the extra TD-010 bullet is its explanatory note); no candidate missing or extra, no unexpected extra ID. No status change in `TECH_DEBT.md`. `CLEANUP_ANSWERS.md` Status header has `Gate: cleanup-D55`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`, `Cleanup commit: a109b058… (remediation of audit Round 116)`; Handoff records the same SHA. No refreshed/unchanged contradiction remains. |
-| **Tests / lint / typecheck** | PASS | `.venv/bin/ruff check .` → `All checks passed!` (rc=0); `.venv/bin/ruff format --check .` → `252 files already formatted` (rc=0); `MYPY_CACHE_DIR=/tmp/audit-cleanup-d55-r117-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 92 source files` (rc=0); `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1222 passed in 4.61s` (rc=0). `vulture`/`deptry`/`pip-audit` remain unavailable in `.venv` (sandbox blocks pypi, same as prior cleanups). |
-| **`make audit` / benchmark neutrality** | PASS | Worktree `make audit` → `audit: 0 fail, 1 warn, 9 info` (rc=0). WARN is the documented TD-010 DOCX checkout-mtime artefact. Both bench rows report `INFO bench stamped 3902983d2bbc60423aed4c1ca5289daff2998c04; only docs/artefacts changed since benchmarks/results/summary.csv` (and `.../ablations/summary.csv`) → benchmark-neutral, no re-stamp or waiver, matching `CLEANUP_ANSWERS.md`'s `Benchmark: neutral — no re-stamp`. |
-| **Integration / concurrency suites** | PASS (not re-run; docs-only diff) | The branch diff touches no `src/`, `tests/` or `benchmarks/` file, so the executable tree is byte-identical to `main`'s D55 merge `aa9a805`, whose Round-113 feature audit ran integration `172 passed` and concurrency `6 passed` green (`TASKS.md` D55 merge record). Unit/contract/e2e, ruff, mypy and `make audit` were re-run here on the same tree. |
+| **Contract / worktree resolution** | PASS | `gate-root.sh --status` → `Gate: D56`, `Lifecycle: feature`, recorded branch/worktree, `HEAD: 11e034f`, `Contains main: yes`, `Clean: yes`. No waiver, no `Worktree: none`, no `Lifecycle: merged`. `main` (`9f3dbd1`) is an ancestor of HEAD. |
+| **D56-T1 / D56-D2 — deterministic off-stage routine** | PASS | Closed set `ROUTINE_KINDS = ("rest", "keep", "drift", "tend")` and deterministic mapping via `derive_seed(session_seed, tick, agent_key)` in `src/socius_engine/domain/routine.py:18-24,33-34`; validated `RoutineRecord` at `routine.py:37-51`; exported at `domain/__init__.py:155,208-210`. Dedicated `TickReport.routine` field at `domain/decision.py:360-362` (the recorded choice; no `agents[]` duplication) and it is **not** in the digest exclusion set (`decision.py:389-430`), so it is covered. `ActivationScheduler` puts transit/cooldown/ASLEEP/over-budget agents into `plan.deferred` (`orchestrator/activation.py:101-146`) and `fail_closed_plan` defers all (`activation.py:163-181`); `TickEngine._routine_records` emits exactly one sorted record per deferred agent, excluding active (`tick_engine.py:1226-1244`), called at `tick_engine.py:656`, with the character pass unchanged (`tick_engine.py:1246-1360`). Tests: `tests/unit/test_d56_domain.py:32,37,46,61,66,78`; `tests/unit/test_d56_routine_tick.py:211` (one sorted record per deferred), `:227` (active emits none), `:241` (fail-closed), `:255` (same seed/tick identical digest), `:270` (different seed differs), `:293` (tamper/drop changes digest — negative), `:311` (replay reproduces records + digest), `:329` (only `character_tick` writes), `:381` (`test_character_writes_identical_with_and_without_routine_pass` — the added regression test from `1f928d6`; fails if the routine pass writes character state), `:441` (no runner/repository/writer/inference needed — pure engine pass). `test_d54_recorded_ingress.py:375-380` updates the pinned digest with rationale (D56/A9 expected additive replay-field change). All green in the 1266-test run. |
+| **D56-T2 / D56-D3 — additive society metrics** | PASS | `trust_graph_shape` (`benchmarks/harness/metrics.py:1911-1941`), honest unavailable-vs-injected `_trust_graph_block` (`:1944-1984`), `society_from_reports` (`:1987-2118`) and the additive `society` key in `metrics_from_reports` (`:2563-2568`) implement: `turns_per_tick` (`turns/ticks`, 0-safe), `task_throughput_per_world_day` + detail using `domain.day_clock.TICKS_PER_DAY` (imported, not a new constant), `trust_graph` (nodes/edges/mean_degree/density/relationship_deltas/definition, `available:false` without a snapshot), `speech` reusing `degeneracy.by_speaker` (`source: degeneracy.by_speaker`), `activation_routine` (`mean_activation_ratio`, `routine_per_tick`, `routine_records_total`, `routine_agent_share_per_tick`, `routine_kinds`), and `social_threads` as a pointer only (`reused_from: evaluation`, keys list, no duplicated values). Read-only query `src/socius_engine/graph/cypher/read/graph_shape.cypher:1-8`, exposed as `GraphRepository.graph_shape()` (`graph/repository.py:116-126`), injected by `benchmarks/harness/scale.py:162-168`, `benchmarks/harness/ab_external.py:746-760`, and `cli/commands/bench.py:428-437,455`. Tests: `tests/unit/test_d56_society_metrics.py:203,231,309,323,351,375,426` (synthetic values `turns_per_tick==1.025`, throughput `1.0` over 2 world-days, mean activation `0.3125`, routine shares/kinds, speech equals degeneracy, empty reports zeros/empties with D50/D55 keys preserved, no duplicated social-thread keys); `tests/unit/test_d56_bench_society.py:30,63`; `tests/unit/test_d56_domain.py:90`. All green. |
+| **D56-T3 — 20-agent fixture + harness honesty** | PASS | `scenarios/scale-20.json` matches `worldgen.generate_fixture(20, seed=42, cognitive_ratio=0.25, locations=4)` byte-for-byte; worldgen additions use a separate RNG stream (`simulation/worldgen.py:34-38`) so existing draws stay stable, add `CONNECTS` chain (`:100-110`), task-owned items + `item_owned` condition (`:112-126`) and `PRACUJE_W` facts (`:128-141`). Tests: `tests/unit/test_d56_worldgen.py:56` (deterministic), `:63` (connected routes, items/facts, every task condition valid and satisfiable — assignee owns the item), `:99` (file equals generator exactly), `:115` (200-agent pins 200/20/10); `tests/integration/test_d56_scale_mode.py:94` (mock run at 20 agents, 3 COMMIT ticks, `0.0 < activation_ratio < 1.0`, `cognitive_active + deferred_turns == 20`, one sorted routine record per deferred agent, identical digests/routine across two runs). D56-D5 dead knobs are wired, not left dead: `benchmarks/harness/scale.py:92,152,218` passes `--cognitive-budget` (default 160, `:210`) into `ActivationScheduler`; `Settings.cognitive_budget` is passed by `create_engine` (`api/engine.py:864`), `socius run` (`cli/commands/run.py:143`) and `socius bench` (`cli/commands/bench.py:402`), default unchanged 160. `scale.py` keeps legacy keys and adds the shared `society` block, `society_source` and `VOCABULARY_NOTE` (`scale.py:84-95,179,185-187`). `ab_external.py` adds `--scenario` (roster derived from the fixture, not hardcoded: `:150-216,611-614`), `--batch-size` passthrough via `BatchCoordinator` (`:706-709,2495-2503`) and `--budget-tokens` with an after-tick stop rule (`:729-736`) and honest `declared_budget_tokens`/`budget_tokens_used`/`budget_ok`/`incomplete` shaping (`:356-452`); summary adds roster/scenario/batch size/model tiers/cost/society (`:452-590`). Tests: `tests/unit/test_d56_ab_scale.py:62,74,86,132,139,294,307,316` and `tests/unit/test_d56_routine_tick.py:459,494,513`. All green. |
+| **D56-T4 / D56-D4 — recorded 20-agent provider probe** | PASS | Committed under `benchmarks/results/external/d56-scale-probe/`: `matrix-spec.json` (two serial arms `B_d56_s42`/`B_d56_s43`, ticks 20, planner true, s2 true, database `neo4j`), both `summary.json`, `matrix-summary.json` (`completed: 2, failed: 0`). Independently read from the worktree: both arms have 20 agents (`agent_0000`…`agent_0019`), scenario `scale-20-42`/`scale-20-43`, `batch_size=4`, `ticks_completed=20/20`, `seed` 42/43, `commit=1f928d6f4fab953b8f26f41a929df0d7ee1684c7`, `dirty=false`, `reset_verified=true`, `capture_rejections=true`, `planner=true`, provider `deepseek`, endpoint `https://api.deepseek.com`, `model_tiers.s1` and `.s2` both `deepseek-flash` → `{"id":"deepseek-flash","name":"DeepSeek-V4.1-Flash","owned_by":"deepseek"}`. Recorded numbers: seed 42/43 turns 169/182, calls/attempts 208/209 and 208/208, tokens 1,218,440 (prompt 1,065,301 + completion 153,139) / 1,227,380 (1,068,253 + 159,127), total both arms **2,445,820 ≤ 2,500,000** declared (per-arm 1,250,000), `budget_ok=true`, `incomplete=false` in both; wall 471.2 s / 471.27 s; `cost.usd=null` disclosed with token/wall note; degraded 7/4 (`E_SCHEMA_TYPE: 7/4`, pooled 11/351 = 0.0313), `conflict_retry=0`; society `turns_per_tick` 8.45/9.1, throughput 14.0/16.0 (`verified_task_closures` 14/16 over 1.0 world-day, `TICKS_PER_DAY=20`), trust graph nodes 20 / edges 19 / mean_degree 0.95 / density 0.05 / relationship_deltas 0, speech 99/113 utterances across 19 distinct speakers each, activation mean 0.4225/0.455, routine total 231/218 with per-tick arrays and kind histograms; D50 threads reused from `evaluation` (`thread_count` 42/47, longest 9, both 18). SHA-256 independently verified: `B_d56_s42/summary.json` `2e02f455…`, `B_d56_s43/summary.json` `db304e96…` (matching `AUDIT_ANSWERS.md`). `matrix-summary.json` arms both `status: completed`, `incomplete: false`. A7's honest-reading limits (initial 10-tick zero-activation window, static trust graph, non-zero degradation, single provider/two seeds, no 200+ provider claim, budget headroom, null monetary cost, same provider for S1/S2) are consistent with the committed summaries. |
+| **D56-T5 — manifest pair, eligibility, mock re-stamp** | PASS | `benchmarks/results/external/ab-d56-manifests/{base,new}.json` are byte-identical (SHA-256 `4cac7b21e525c33e6b9266d4ef64735b85c34997850fc6b495910cae4da72222`; canonical SHA-256 `71c0f40a246eae8506becf74122d3e061531e6a9ce2cbe6d1a3f91f6c11fc39a`), and a fresh `tools/prompt_manifest.py manifest --s2` from the audited tree byte-matches `new.json` (`MANIFEST_MATCH`). `eligibility.json` (SHA-256 `baafc884…`) reports `hashes_equal: true`, `changed_hashes: []`, `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`, `pair_required: false`, `activation_count: 2`, `verdict: "mock_restamp"`, `reasons: []`. Independent CSV diff vs `main`: `summary.csv` 30 rows and `ablations/summary.csv` 40 rows gain only the `society` column; among pre-existing columns only `commit` (30/30, 40/40 — all `1f928d6…`) and `wall_s` changed; zero rows changed any other pre-existing metric (`active_turns`, `activation_ratio`, `calls_per_tick`, context tokens, `degraded`, `agent_ticks`, `consistency_ok`, …). Same-row check on `summary.json`/`ablations/summary.json`: all 30 + 40 rows `dirty=false` and `commit=1f928d6…`. This matches the honest re-stamp disclosure (not falsely claimed as "only commit/wall_s"). |
+| **D56-T5 / A6 — regression, lint, typecheck, suites, audit** | PASS | Ran independently from the worktree: `UV_CACHE_DIR=$PWD/.venv/.cache/uv make audit` → `audit: 0 fail, 1 warn, 9 info` (rc=0); the single WARN is the documented TD-010 DOCX checkout-mtime artefact `DOCX is older than its sources`, and both bench rows report `INFO bench stamped 1f928d6f4fab953b8f26f41a929df0d7ee1684c7; only docs/artefacts changed since …`. `uv run ruff check .` → `All checks passed!` (rc=0); `uv run ruff format --check .` → `260 files already formatted` (rc=0); `MYPY_CACHE_DIR=/tmp/audit-d56-mypy uv run mypy --strict src/socius_engine` → `Success: no issues found in 93 source files` (rc=0). `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1266 passed in 4.81s` (rc=0). Integration with the environment-only shim (`PYTHONPATH=/private/tmp/d70-shim NEO4J_DATABASE=neo4j UV_CACHE_DIR=/Users/marcinnisio/Repos/socius-engine/.runtime/cache .venv/bin/python -m pytest tests/integration -q -o addopts="" -p no:cacheprovider`) → `173 passed in 22.26s` (rc=0); concurrency same environment → `6 passed in 3.45s` (rc=0). (A first integration attempt on the shared Neo4j failed `test_consistency_check` on a pre-existing leftover ambient node and `test_d53_packaging` only because the worktree-local uv cache lacked offline `hatchling`; rerunning with the shared runtime cache after fixture cleanup gave 173/173 — environment-only, not a tree defect.) Named pins stayed green inside those runs: `test_activation_signals.py`, `test_d50_evaluation.py`, `test_scale_world.py`, `test_d37_bench.py`, `test_d36_tick.py`, `test_determinism.py`, `test_d55_interactive_profile.py`. |
+| **A7 — honest reading** | PASS | The reading matches the committed summaries (single provider, two seeds, 20 agents/20 ticks; zero-activation ticks 0–9 in both arms disclosed; static trust graph; non-zero degradation; no 200+ provider claim; budget total 2,445,820/2,500,000; null USD cost; same S1/S2 provider). No metric carries a pass/fail threshold. |
+| **A8 — scope boundary** | PASS | `check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. Necessary wiring companions (`api/engine.py`, `cli/commands/run.py`, `cli/commands/bench.py`) are disclosed in A8 and required by D56-D5/T2; no forbidden path changed, no D57+ scope, no historical provider summary edited/re-run. |
+| **A9 — digest/back-compat** | PASS | `TickReport` gains one additive replay field `routine` (`domain/decision.py:360-362`), intentionally digest-covered, not excluded; the pinned D54 digest test is updated with rationale (`tests/unit/test_d54_recorded_ingress.py:375-380`), positive/negative digest tests exist, and D54/D55 replay/rewind tests remain green in the 1266 + 173 + 6 suites. No prompt/schema/dispatch change (manifest identical). |
+| **A10 — tech-debt observations** | PASS | A10 records observations only (initial routine-only window, sparse seeded trust graph, `TraceWriter` append pitfall, mock-only `scale.py --real-provider`, probe budget headroom, gitignored traces); none is fixed in-gate and none is claimed as a defect fix. |
 
 ## Blockers
 
-None. The Round-116 PARTIAL blocker (TD-079 listed in both refreshed and unchanged evidence rows)
-is remediated in `a109b05`/`f38cb1f`. No behavioural, API, schema, dependency, generated-artefact,
-thesis or DOCX blocker was found.
+None. No behavioural, API, schema, prompt/dispatch, budget-honesty, benchmark-honesty or scope blocker was found.
 
 ## Required remediation for this gate
 
-None. Cleanup-D55 is ready for merge (docs-only, benchmark-neutral, no re-stamp, no waiver).
+None. D56 is ready for merge. (The architect owns the README milestone/status row and merge record; this audit did not edit `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md` or any source/test/benchmark file.)

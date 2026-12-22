@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .actions import AgentAction, MemoryProposal, NonEmpty
 from .diagnostics import RejectedAttempt
 from .enums import CognitiveState, JsonValue
+from .routine import RoutineRecord
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -31,6 +32,7 @@ __all__ = [
     "ExternalEventRecord",
     "ObservationEvent",
     "RelationshipDelta",
+    "RoutineRecord",
     "Subgraph",
     "SubgraphEdge",
     "SubgraphNode",
@@ -355,6 +357,9 @@ class TickReport(BaseModel):
     external_events_skipped: int = Field(0, ge=0)
     # D54-R3: typed adapter call failures per phase (diagnostics, digest-excluded).
     adapter_failures: tuple[AdapterFailure, ...] = ()
+    # D56: off-stage routine records for deferred agents this tick. Replay state, NOT
+    # digest-excluded: covered by deterministic_digest() (a tampered record changes the digest).
+    routine: tuple[RoutineRecord, ...] = ()
     # System 2 (narrator) counters, cumulative for the run (X2-T1)
     system2_calls: int = 0
     system2_committed: int = 0

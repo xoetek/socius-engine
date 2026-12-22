@@ -64,6 +64,7 @@ try:  # ``python benchmarks/harness/ab_external.py`` puts ``benchmarks/harness/`
         metrics_from_reports,
         scenario_effects,
         scenario_movement,
+        trust_graph_shape,
     )
     from prompt_capture import PromptCapture  # type: ignore[import-not-found]
 except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
@@ -74,6 +75,7 @@ except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
         metrics_from_reports,
         scenario_effects,
         scenario_movement,
+        trust_graph_shape,
     )
     from benchmarks.harness.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
@@ -91,6 +93,7 @@ from socius_engine.graph.writer import Writer
 from socius_engine.inference import build_inference
 from socius_engine.orchestrator import (
     ActionExecutor,
+    BatchCoordinator,
     ContextBuilder,
     EventQueue,
     MemorySynthesizer,
@@ -144,29 +147,77 @@ POSTFIX_TRACE = "benchmarks/evidence/postfix-rationale/trace.jsonl"
 PROMPT_SIDECAR = "prompts.jsonl"
 
 
-def _scenario_effects() -> dict[str, Any]:
-    """D25-T2: the demo scenario's initial effects, read from the tracked world fixture.
+def _resolve_fixture(scenario: str, seed: int) -> Path:
+    """D56-T3: resolve ``--scenario`` (empty = tracked demo, else name or fixture path)."""
+    if not scenario:
+        return WORLD
+    from socius_engine.cli.commands.common import scenario_path
+
+    return scenario_path(scenario, seed=seed)
+
+
+def _scenario_label(scenario: str, fixture_path: Path, seed: int) -> str:
+    """D56-T3: deterministic scenario label recorded in the arm summary."""
+    if scenario in ("", "demo"):
+        return f"demo-{seed}"
+    if scenario == "scale":
+        return f"scale-{seed}"
+    return f"{fixture_path.stem}-{seed}"
+
+
+def _scenario_effects(world_path: Path = WORLD) -> dict[str, Any]:
+    """D25-T2: the scenario's initial effects, read from the tracked world fixture.
 
     D50-T1 attaches the movement descriptor next to the outcome descriptor here (not inside
-    ``scenario_effects``, whose legacy golden output must stay byte-identical).
+    ``scenario_effects``, whose legacy golden output must stay byte-identical). D56-T3: the demo
+    fixture keeps the exact ``DEMO_INTENDED_TASK``/``DEMO_INTENDED_FACT`` pair; another fixture
+    uses that pair when present, else its first task/fact key (or ``""``).
     """
-    world = json.loads(WORLD.read_text(encoding="utf-8"))
+    world = json.loads(world_path.read_text(encoding="utf-8"))
+    task_keys = [
+        str(item["key"])
+        for item in world.get("tasks", [])
+        if isinstance(item, Mapping) and "key" in item
+    ]
+    fact_keys = [
+        str(item["key"])
+        for item in world.get("facts", [])
+        if isinstance(item, Mapping) and "key" in item
+    ]
+    intended_task = (
+        DEMO_INTENDED_TASK
+        if DEMO_INTENDED_TASK in task_keys
+        else (task_keys[0] if task_keys else "")
+    )
+    intended_fact = (
+        DEMO_INTENDED_FACT
+        if DEMO_INTENDED_FACT in fact_keys
+        else (fact_keys[0] if fact_keys else "")
+    )
     effects: dict[str, Any] = scenario_effects(
-        world, intended_task=DEMO_INTENDED_TASK, intended_fact=DEMO_INTENDED_FACT
+        world, intended_task=intended_task, intended_fact=intended_fact
     )
     effects["movement"] = scenario_movement(world)
     return effects
 
 
-def _summary_metrics(reports: list[Any]) -> dict[str, Any]:
+def _summary_metrics(
+    reports: list[Any],
+    *,
+    world_path: Path = WORLD,
+    trust_graph: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """D47-T5: the summary metric block merges degraded-turn codes into ``errors``.
 
     ``metrics_from_reports`` records rejection failures in ``errors`` and turn-level degraded
     codes (e.g. ``E_STALE_SNAPSHOT``) in ``degraded_reasons``. The summary's ``errors`` view is
     the union per code, taking the larger of the two counts so a code present in both views is
-    not double counted.
+    not double counted. D56-T3: effects come from ``world_path`` and the graph snapshot shape is
+    injected via ``trust_graph``.
     """
-    metrics = metrics_from_reports(reports, effects=_scenario_effects())
+    metrics = metrics_from_reports(
+        reports, effects=_scenario_effects(world_path), trust_graph=trust_graph
+    )
     errors = dict(metrics.get("errors", {}))
     for code, count in metrics.get("degraded_reasons", {}).items():
         errors[code] = max(errors.get(code, 0), count)
@@ -302,6 +353,16 @@ class _UsageMeter:
         }
 
 
+def _meters_total_tokens(meters: Sequence[Any]) -> int | None:
+    """Sum the meters' known ``total_tokens`` values; ``None`` when none reported it."""
+    values: list[int] = []
+    for meter in meters:
+        value = meter.snapshot().get("total_tokens")
+        if isinstance(value, int) and not isinstance(value, bool):
+            values.append(value)
+    return sum(values) if values else None
+
+
 def _usage_block(meters: Sequence[_UsageMeter], *, wall_s: float) -> dict[str, Any]:
     """Merge the S1/S2 usage meters into the summary's ``usage`` block (D70 V5)."""
     snapshots = [meter.snapshot() for meter in meters]
@@ -328,15 +389,40 @@ def _summary_shaping(
     metrics: Mapping[str, Any],
     meters: Sequence[_UsageMeter],
     wall_s: float,
+    declared_budget_tokens: int | None = None,
 ) -> dict[str, Any]:
     """D70 V5 additive summary fields: usage, incomplete flag and the degraded-rate block.
 
     A pure function over the recorded reports, the metrics block and the usage meters (no Neo4j,
     no clock), so the additive shape is unit-testable without a live database. ``incomplete`` is
-    derived from the actual report count against the requested tick count.
+    derived from the actual report count against the requested tick count, plus D56-T3's hard
+    token-budget stop rule: when a declared budget is exceeded the run is incomplete and
+    ``budget_ok`` is false.
     """
     ticks_completed = len(reports)
-    incomplete = ticks_completed < ticks_requested
+    usage = _usage_block(meters, wall_s=wall_s)
+    total_tokens = usage["total_tokens"]
+    declared = (
+        declared_budget_tokens
+        if declared_budget_tokens is not None and declared_budget_tokens > 0
+        else None
+    )
+    ticks_incomplete = ticks_completed < ticks_requested
+    budget_exceeded = declared is not None and total_tokens is not None and total_tokens > declared
+    reasons: list[str] = []
+    if ticks_incomplete:
+        reasons.append(f"ticks_completed {ticks_completed} < ticks_requested {ticks_requested}")
+    if budget_exceeded:
+        reasons.append(
+            f"token budget exceeded: total_tokens {total_tokens} > "
+            f"declared_budget_tokens {declared}"
+        )
+    incomplete = ticks_incomplete or budget_exceeded
+    budget_ok = (
+        True
+        if declared is None
+        else (total_tokens is not None and total_tokens <= declared and not incomplete)
+    )
     degraded = int(metrics.get("degraded", 0) or 0)
     turns = int(metrics.get("turns", 0) or 0)
     reported_conflict_retry = sum(
@@ -349,18 +435,17 @@ def _summary_shaping(
         int(metrics["conflict_retry"]) if "conflict_retry" in metrics else reported_conflict_retry
     )
     return {
-        "usage": _usage_block(meters, wall_s=wall_s),
+        "usage": usage,
         "incomplete": incomplete,
-        "incomplete_reason": (
-            f"ticks_completed {ticks_completed} < ticks_requested {ticks_requested}"
-            if incomplete
-            else None
-        ),
+        "incomplete_reason": "; ".join(reasons) if reasons else None,
         "degraded": degraded,
         "turns": turns,
         "degraded_rate": round(degraded / max(1, turns), 4),
         "degraded_reasons": dict(sorted((metrics.get("degraded_reasons") or {}).items())),
         "conflict_retry": conflict_retry,
+        "declared_budget_tokens": declared,
+        "budget_tokens_used": total_tokens,
+        "budget_ok": budget_ok,
     }
 
 
@@ -389,20 +474,38 @@ def _summary_result(
     dirty: bool,
     command: str,
     timestamp: str,
+    agents: Sequence[str] | None = None,
+    scenario: str | None = None,
+    batch_size: int | None = None,
+    declared_budget_tokens: int | None = None,
 ) -> dict[str, Any]:
     """Build one arm's ``summary.json`` object (pure; no Neo4j, no clock).
 
     Existing keys keep their names and meaning; D70 adds only the V5 additive fields
     (``usage``, ``incomplete``/``incomplete_reason``, ``degraded``/``turns``/``degraded_rate``/
-    ``degraded_reasons``/``conflict_retry``) and V4's per-arm ``database``.
+    ``degraded_reasons``/``conflict_retry``) and V4's per-arm ``database``. D56-T3 adds the
+    fixture-derived roster/scenario, batch size, declared budget, model tiers, token cost block
+    and the additive ``society`` block from ``metrics_from_reports``.
     """
+    resolved_agents = list(agents) if agents is not None else list(AGENTS)
+    resolved_scenario = scenario if scenario is not None else "demo-42"
+    resolved_batch_size = (
+        batch_size if batch_size is not None else (getattr(args, "batch_size", 0) or 0)
+    )
+    resolved_declared = (
+        declared_budget_tokens
+        if declared_budget_tokens is not None
+        else getattr(args, "budget_tokens", 0)
+    )
     extras = _summary_shaping(
         reports=reports,
         ticks_requested=args.ticks,
         metrics=metrics,
         meters=meters,
         wall_s=wall,
+        declared_budget_tokens=resolved_declared,
     )
+    usage = extras["usage"]
     return {
         "arm": args.arm,
         "commit": commit,
@@ -412,8 +515,9 @@ def _summary_result(
         "ticks_requested": args.ticks,
         "ticks_completed": len(reports),
         "seed": args.seed,
-        "agents": list(AGENTS),
-        "scenario": "demo-42",
+        "agents": resolved_agents,
+        "scenario": resolved_scenario,
+        "batch_size": resolved_batch_size,
         "database": database,
         "provider": "deepseek" if "deepseek" in settings.llm_base_url else "openai_compatible",
         "endpoint": settings.llm_base_url,
@@ -464,6 +568,25 @@ def _summary_result(
         )["per_arm_seed"][0],
         "dialogue": dialogue,
         "trace": str(trace_path),
+        "model_tiers": {
+            "s1": {"model": caps.model, "resolved": model_resolved},
+            "s2": {
+                "model": s2_caps.model if s2_caps is not None else None,
+                "resolved": s2_resolved,
+            },
+        },
+        "cost": {
+            "unit": "tokens",
+            "prompt_tokens": usage["prompt_tokens"],
+            "completion_tokens": usage["completion_tokens"],
+            "total_tokens": usage["total_tokens"],
+            "wall_s": round(wall, 2),
+            "usd": None,
+            "note": (
+                "provider did not report monetary cost; token usage and wall seconds are recorded"
+            ),
+        },
+        "society": metrics.get("society", {}),
         **extras,
     }
 
@@ -481,6 +604,14 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
     if trace_path.exists() and not args.force:
         raise SystemExit(f"refusing to reuse run directory: {trace_path} already exists")
     out.mkdir(parents=True, exist_ok=True)
+
+    scenario_arg = getattr(args, "scenario", "") or ""
+    fixture_path = _resolve_fixture(scenario_arg, args.seed)
+    fixture = WorldFixture.model_validate(json.loads(fixture_path.read_text(encoding="utf-8")))
+    roster = [agent.key for agent in fixture.agents]
+    scenario_label = _scenario_label(scenario_arg, fixture_path, args.seed)
+    effective_batch_size = int(getattr(args, "batch_size", 0) or 0) or settings.batch_size
+    declared_budget_tokens = int(getattr(args, "budget_tokens", 0) or 0)
 
     s2_model = build_inference(run_settings, role="s2") if args.s2 else None
     model = build_inference(run_settings, role="s1")
@@ -509,7 +640,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
             session_id=f"ab:{args.arm}",
             session_seed=args.seed,
             ticks=args.ticks,
-            agents=AGENTS,
+            agents=roster,
         )
         if capture_prompts
         else None
@@ -531,13 +662,13 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
     meters = [meter for meter in (s1_meter, s2_meter) if meter is not None]
 
     trace: TraceWriter | None = None
+    trust: dict[str, Any] | None = None
     driver = create_async_driver(
         settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password)
     )
     try:
         await reset_world(driver, database=database)
         await MigrationRunner(driver, database=database).apply()
-        fixture = WorldFixture.model_validate(json.loads(WORLD.read_text(encoding="utf-8")))
         await load_fixture(driver, fixture, database=database)
 
         repo = GraphRepository(driver, database=database)
@@ -569,20 +700,28 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
             )
 
         adapter = ScriptedAdapter()
-        await adapter.initialize_world({}, seed=args.seed)
+        await adapter.initialize_world(
+            fixture.model_dump(mode="json", by_alias=True), seed=args.seed
+        )
         trace = TraceWriter(trace_path)
+        batcher = (
+            BatchCoordinator(s1_meter, batch_size=effective_batch_size)
+            if effective_batch_size > 1
+            else None
+        )
         engine = TickEngine(
             adapter=adapter,
             event_queue=EventQueue(),
             trace=trace,
             session_seed=args.seed,
-            agents=list(AGENTS),
+            agents=list(roster),
             session_id=f"ab:{args.arm}",
             repository=repo,
             writer=writer,
             turn_runner=runner,
             synthesizer=synthesizer,
             enable_planner=bool(getattr(args, "planner", True)),
+            batcher=batcher,
         )
 
         started = time.perf_counter()
@@ -591,6 +730,10 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
             if tick:
                 await asyncio.sleep(args.pause)
             reports.append(await engine.run_tick(tick))
+            if declared_budget_tokens > 0:
+                total = _meters_total_tokens(meters)
+                if total is not None and total > declared_budget_tokens:
+                    break
         wall = time.perf_counter() - started
 
         # Let an in-flight narrator finish so its counters are recorded (never awaited by a tick).
@@ -600,8 +743,25 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
                     break
                 await asyncio.sleep(0.25)
 
+        # D56-T3: trust-graph shape from the graph snapshot at the horizon (never fatal).
+        try:
+            shape = await repo.graph_shape()
+            relationship_deltas = sum(
+                1
+                for p in (synthesizer.committed if synthesizer is not None else [])
+                if getattr(p, "kind", None) == "RELATIONSHIP_DELTA"
+            )
+            trust = trust_graph_shape(
+                nodes=int(shape["nodes"]),
+                edges=int(shape["edges"]),
+                relationship_deltas=relationship_deltas,
+                source="Neo4j KNOWS graph snapshot at horizon",
+            )
+        except Exception:
+            trust = None
+
         dialogue = []
-        for agent in AGENTS:
+        for agent in roster:
             for event in await repo.recent_events(agent, args.ticks, window=40, limit=20):
                 dialogue.append(
                     {
@@ -638,7 +798,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
         for p in (synthesizer.committed if synthesizer is not None else [])
     ]
 
-    metrics = _summary_metrics(reports)
+    metrics = _summary_metrics(reports, world_path=fixture_path, trust_graph=trust)
     result = _summary_result(
         args=args,
         settings=settings,
@@ -673,6 +833,10 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
         ),
         command="uv run python " + " ".join(["benchmarks/harness/ab_external.py", *sys.argv[1:]]),
         timestamp=datetime.now(UTC).isoformat(),
+        agents=roster,
+        scenario=scenario_label,
+        batch_size=effective_batch_size,
+        declared_budget_tokens=declared_budget_tokens or None,
     )
     (out / "summary.json").write_text(json.dumps(result, indent=1, ensure_ascii=False), "utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "dialogue"}, indent=1), flush=True)
@@ -843,8 +1007,13 @@ def _matrix_entries(
     base_args: argparse.Namespace,
     *,
     base_database: str,
+    workers: int = 1,
 ) -> list[tuple[argparse.Namespace, str]]:
-    """Merge each spec over the CLI defaults and assign its unique per-arm database."""
+    """Merge each spec over the CLI defaults and assign its unique per-arm database.
+
+    A serial matrix (``workers == 1``) may explicitly share one database across arms (for
+    Community Neo4j that cannot create per-arm databases); concurrent arms must stay unique.
+    """
     entries: list[tuple[argparse.Namespace, str]] = []
     seen: dict[str, str] = {}
     for spec in specs:
@@ -859,7 +1028,7 @@ def _matrix_entries(
             str(explicit) if explicit else arm_database(base_database, namespace.arm, matrix=True)
         )
         namespace.database = database
-        if database in seen and seen[database] != namespace.arm:
+        if database in seen and seen[database] != namespace.arm and workers > 1:
             raise ValueError(
                 f"matrix arms {seen[database]!r} and {namespace.arm!r} both map to database "
                 f"{database!r}; give one an explicit 'database'"
@@ -1245,7 +1414,7 @@ async def run_matrix(
     resolved_base = (
         base_database or getattr(base_args, "database", None) or get_settings().neo4j_database
     )
-    entries = _matrix_entries(specs, base_args, base_database=str(resolved_base))
+    entries = _matrix_entries(specs, base_args, base_database=str(resolved_base), workers=workers)
     output_dir = Path(matrix_out) if matrix_out is not None else Path(str(entries[0][0].out)).parent
     runner = run_one if run_one is not None else _run
 
@@ -2318,6 +2487,27 @@ def main() -> None:
         default="",
         help="Directory for the deterministic matrix-summary.json (default: the parent directory "
         "of the first arm's 'out').",
+    )
+    parser.add_argument(
+        "--scenario",
+        default="",
+        help="Fixture to run: '' (tracked demo), 'demo', 'scale', or a scenario name/fixture JSON "
+        "path resolvable through socius_engine.cli.commands.common.scenario_path.",
+    )
+    parser.add_argument(
+        "--batch-size",
+        dest="batch_size",
+        type=int,
+        default=0,
+        help="S1 batch size passed to BatchCoordinator (0 = settings.batch_size; 1 = serial).",
+    )
+    parser.add_argument(
+        "--budget-tokens",
+        dest="budget_tokens",
+        type=int,
+        default=0,
+        help="Declared token budget (0 = none); the tick loop stops once exceeded and marks the "
+        "summary incomplete/budget_ok=false.",
     )
     parser.add_argument("--pause", type=float, default=1.5, help="Seconds between ticks.")
     parser.add_argument(

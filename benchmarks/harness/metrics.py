@@ -71,6 +71,12 @@ None of these additions is a behaviour change: they read the committed trace and
 D54-T2/R3 adds tick-level adapter diagnostics read defensively: `external_events` (recorded ingress
 entries), `external_events_skipped` (malformed ingress rows the drain skipped) and `adapter_failures`
 (a histogram by adapter call phase, counting typed `AdapterFailure` records on the tick report).
+
+D56-T2 adds an additive `society` block to `metrics_from_reports` (turns per tick, task throughput
+per world-day, trust-graph shape, speech distribution, active/routine ratio). Social threads are
+reused from the D50 `evaluation` block (a pointer only, never duplicated), and the trust-graph shape
+is injected by the harness from a graph snapshot (`trust_graph_shape`) because reports alone carry
+no graph. Existing keys and definitions are unchanged.
 """
 
 from __future__ import annotations
@@ -116,6 +122,8 @@ __all__ = [
     "ratio_block",
     "scenario_effects",
     "scenario_movement",
+    "society_from_reports",
+    "trust_graph_shape",
     "utterances_from_reports",
     "wilson_interval",
 ]
@@ -1863,6 +1871,253 @@ def evaluation_from_reports(
     }
 
 
+# --------------------------------------------------------------------------------------------
+# D56-T2: society block — turns per tick, throughput per world day, trust graph, speech and the
+# active/routine ratio. Social threads stay in the D50 `evaluation` block (pointer only, reused).
+# --------------------------------------------------------------------------------------------
+
+_TRUST_GRAPH_DEFINITION = (
+    "directed active KNOWS edges between agents; "
+    "mean_degree=edges/nodes; density=edges/(nodes*(nodes-1))"
+)
+_TRUST_GRAPH_UNAVAILABLE_NOTE = (
+    "trust-graph shape requires a graph snapshot; the harness computes it from the KNOWS graph "
+    "and injects it via trust_graph"
+)
+_SOCIAL_THREAD_KEYS = ("thread_count", "longest_thread_ticks", "threads_with_both_speakers")
+
+
+def _require_non_negative_int(value: Any, name: str) -> int:
+    """Validate one non-negative integer input of the trust-graph shape (bools rejected)."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a non-negative int, got {value!r}")
+    if not isinstance(value, int):
+        raise ValueError(f"{name} must be a non-negative int, got {value!r}")
+    if value < 0:
+        raise ValueError(f"{name} must be non-negative, got {value!r}")
+    return int(value)
+
+
+def _as_float(value: Any, default: float = 0.0) -> float:
+    """Defensive float conversion for report-like objects (never raises on junk)."""
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def trust_graph_shape(
+    *,
+    nodes: int,
+    edges: int,
+    relationship_deltas: int = 0,
+    source: str = "graph snapshot",
+) -> dict[str, Any]:
+    """D56-T2 deterministic trust-graph shape block, computed from a graph snapshot.
+
+    Pure and wall-clock free. ``nodes`` / ``edges`` are the directed active ``KNOWS`` edges between
+    agents in the harness graph snapshot; ``mean_degree`` is ``round(edges / nodes, 4)`` (``0.0``
+    for no nodes) and ``density`` is ``round(edges / (nodes * (nodes - 1)), 4)`` (``0.0`` when there
+    are fewer than two nodes). ``relationship_deltas`` is the number of recorded relationship
+    deltas (D38), passed through untouched. Negative inputs raise ``ValueError`` instead of being
+    clamped silently.
+    """
+    node_count = _require_non_negative_int(nodes, "nodes")
+    edge_count = _require_non_negative_int(edges, "edges")
+    delta_count = _require_non_negative_int(relationship_deltas, "relationship_deltas")
+    return {
+        "available": True,
+        "source": source,
+        "nodes": node_count,
+        "edges": edge_count,
+        "mean_degree": round(edge_count / node_count, 4) if node_count > 0 else 0.0,
+        "density": round(edge_count / (node_count * (node_count - 1)), 4)
+        if node_count > 1
+        else 0.0,
+        "relationship_deltas": delta_count,
+        "definition": _TRUST_GRAPH_DEFINITION,
+    }
+
+
+def _trust_graph_block(trust_graph: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Normalise a caller-supplied trust-graph shape, or return the honest unavailable block.
+
+    Reports alone carry no graph snapshot, so without ``trust_graph`` the shape is unavailable
+    (zeros, ``available: False``), never an invented graph. A supplied mapping is normalised onto
+    the canonical shape: ``mean_degree`` / ``density`` are recomputed from ``nodes`` / ``edges``
+    (so a partial mapping cannot drift), ``source`` defaults to ``"graph snapshot"``, and an
+    explicit ``available: False`` or ``note`` is preserved.
+    """
+    if trust_graph is None:
+        return {
+            "available": False,
+            "source": "unavailable_from_reports_alone",
+            "nodes": 0,
+            "edges": 0,
+            "mean_degree": 0.0,
+            "density": 0.0,
+            "relationship_deltas": 0,
+            "definition": _TRUST_GRAPH_DEFINITION,
+            "note": _TRUST_GRAPH_UNAVAILABLE_NOTE,
+        }
+    if not isinstance(trust_graph, Mapping):
+        raise TypeError(f"trust_graph must be a mapping, got {type(trust_graph).__name__}")
+    nodes_raw = trust_graph.get("nodes", 0)
+    edges_raw = trust_graph.get("edges", 0)
+    deltas_raw = trust_graph.get("relationship_deltas", 0)
+    source_raw = trust_graph.get("source")
+    source = source_raw if isinstance(source_raw, str) and source_raw else "graph snapshot"
+    block = trust_graph_shape(
+        nodes=0 if nodes_raw is None else nodes_raw,
+        edges=0 if edges_raw is None else edges_raw,
+        relationship_deltas=0 if deltas_raw is None else deltas_raw,
+        source=source,
+    )
+    available_raw = trust_graph.get("available", True)
+    if isinstance(available_raw, bool) and not available_raw:
+        block["available"] = False
+    note_raw = trust_graph.get("note")
+    if isinstance(note_raw, str) and note_raw:
+        block["note"] = note_raw
+    return block
+
+
+def society_from_reports(
+    reports: Sequence[TickReport],
+    *,
+    evaluation: Mapping[str, Any] | None = None,
+    degeneracy: Mapping[str, Any] | None = None,
+    trust_graph: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """D56-T2 deterministic society block computed from reports and injectable descriptors.
+
+    Pure (no wall clock, no provider, no database), additive and defensive (``getattr``) so an
+    older report-like object without the D56 fields still yields zeros/empty blocks instead of
+    failing. Definitions are fixed here so two replays over the same reports are byte-identical:
+
+    * ``turns_per_tick`` — ``round(turns / ticks, 4)`` where ``ticks = len(reports)`` and ``turns``
+      is ``evaluation["turns"]`` when an evaluation mapping is supplied, else the number of
+      non-``ROUTINE`` agent rows across the reports (``0.0`` on empty reports).
+    * ``task_throughput_per_world_day`` — completed tasks per world-day. A world-day is
+      ``TICKS_PER_DAY`` ticks from :mod:`socius_engine.domain.day_clock` (imported lazily here so
+      the harness never re-declares the day length); ``world_days = round(ticks / TICKS_PER_DAY,
+      4)`` and the throughput is ``round(completed_tasks / world_days, 4)`` (``0.0`` when no
+      world-day elapsed). ``completed_tasks`` is ``evaluation["verified_task_closures"]`` when it
+      is numeric (bools rejected), else ``0`` with ``completed_tasks_source ==
+      "unavailable_without_effects_descriptor"``; the raw inputs live under
+      ``task_throughput_detail``.
+    * ``trust_graph`` — the KNOWS-graph shape. Reports alone carry no graph snapshot, so the
+      harness computes the shape from the graph snapshot and injects it via ``trust_graph`` (build
+      it with :func:`trust_graph_shape`); a supplied mapping is normalised onto the canonical
+      shape and returned. Without one the block is an honest unavailable block (``available:
+      False``, ``source: "unavailable_from_reports_alone"``, zeros) — empty reports included.
+    * ``speech`` — utterances, distinct speakers and per-speaker utterance counts reused from the
+      existing ``degeneracy`` block (never a competing definition): ``utterances`` copies
+      ``degeneracy["utterances"]`` and ``by_speaker`` copies each speaker's ``utterances`` count
+      from ``degeneracy["by_speaker"]`` (``source == "degeneracy.by_speaker"``). When
+      ``degeneracy`` is not supplied it is computed with :func:`degeneracy_from_reports`.
+    * ``activation_routine`` — ``mean_activation_ratio`` is the rounded mean of
+      ``TickReport.activation_ratio``; ``routine_per_tick`` is the per-tick length of
+      ``TickReport.routine`` (D56-T1), ``routine_records_total`` their sum; the per-tick routine
+      share is ``routine_count / max(1, cognitive_active + deferred_turns)`` when that denominator
+      is positive and ``0.0`` otherwise, averaged over reports into
+      ``routine_agent_share_per_tick``; ``routine_kinds`` is the sorted histogram of
+      ``RoutineRecord.routine_kind``.
+    * ``social_threads`` — a pointer only: the social-thread survival numbers (``thread_count``,
+      ``longest_thread_ticks``, ``threads_with_both_speakers``) live in the D50 ``evaluation``
+      block and are reused from there, never duplicated under a second name.
+    """
+    from socius_engine.domain.day_clock import TICKS_PER_DAY
+
+    ticks = len(reports)
+    evaluation_block: Mapping[str, Any] = evaluation if isinstance(evaluation, Mapping) else {}
+    turns_value = evaluation_block.get("turns")
+    if isinstance(turns_value, (int, float)) and not isinstance(turns_value, bool):
+        turns = int(turns_value)
+    else:
+        turns = sum(
+            1
+            for report in reports
+            for agent in (getattr(report, "agents", ()) or ())
+            if getattr(agent, "action_type", None) != "ROUTINE"
+        )
+    turns_per_tick = round(turns / ticks, 4) if ticks else 0.0
+
+    verified_raw = evaluation_block.get("verified_task_closures")
+    verified_numeric = isinstance(verified_raw, (int, float)) and not isinstance(verified_raw, bool)
+    completed_tasks = _as_int(verified_raw) if verified_numeric else 0
+    completed_tasks_source = (
+        "verified_task_closures" if verified_numeric else "unavailable_without_effects_descriptor"
+    )
+    ticks_per_world_day = int(TICKS_PER_DAY)
+    world_days = round(ticks / ticks_per_world_day, 4) if ticks else 0.0
+    task_throughput_per_world_day = (
+        round(completed_tasks / world_days, 4) if world_days > 0 else 0.0
+    )
+
+    degeneracy_block: Mapping[str, Any] = (
+        degeneracy if isinstance(degeneracy, Mapping) else degeneracy_from_reports(reports)
+    )
+    by_speaker_raw = degeneracy_block.get("by_speaker")
+    by_speaker: dict[str, int] = {}
+    if isinstance(by_speaker_raw, Mapping):
+        for speaker, stats in sorted(by_speaker_raw.items(), key=lambda item: str(item[0])):
+            stats_map: Mapping[str, Any] = stats if isinstance(stats, Mapping) else {}
+            by_speaker[str(speaker)] = _as_int(stats_map.get("utterances"))
+    speech = {
+        "utterances": _as_int(degeneracy_block.get("utterances")),
+        "by_speaker": by_speaker,
+        "distinct_speakers": len(by_speaker),
+        "source": "degeneracy.by_speaker",
+    }
+
+    activation_ratios: list[float] = []
+    routine_per_tick: list[int] = []
+    routine_kind_values: list[str] = []
+    routine_shares: list[float] = []
+    for report in reports:
+        activation_ratios.append(_as_float(getattr(report, "activation_ratio", 0.0)))
+        routine_records = getattr(report, "routine", ()) or ()
+        routine_count = len(routine_records)
+        routine_per_tick.append(routine_count)
+        denominator = _as_int(getattr(report, "cognitive_active", 0)) + _as_int(
+            getattr(report, "deferred_turns", 0)
+        )
+        routine_shares.append(routine_count / max(1, denominator) if denominator > 0 else 0.0)
+        for record in routine_records:
+            kind = getattr(record, "routine_kind", None)
+            if isinstance(kind, str):
+                routine_kind_values.append(kind)
+    mean_activation_ratio = round(statistics.fmean(activation_ratios), 4) if reports else 0.0
+    routine_agent_share_per_tick = round(statistics.fmean(routine_shares), 4) if reports else 0.0
+
+    return {
+        "turns_per_tick": turns_per_tick,
+        "task_throughput_per_world_day": task_throughput_per_world_day,
+        "task_throughput_detail": {
+            "completed_tasks": completed_tasks,
+            "completed_tasks_source": completed_tasks_source,
+            "world_days": world_days,
+            "ticks_per_world_day": ticks_per_world_day,
+        },
+        "trust_graph": _trust_graph_block(trust_graph),
+        "speech": speech,
+        "activation_routine": {
+            "mean_activation_ratio": mean_activation_ratio,
+            "routine_per_tick": routine_per_tick,
+            "routine_records_total": sum(routine_per_tick),
+            "routine_agent_share_per_tick": routine_agent_share_per_tick,
+            "routine_kinds": _histogram(routine_kind_values),
+        },
+        "social_threads": {
+            "reused_from": "evaluation",
+            "keys": list(_SOCIAL_THREAD_KEYS),
+        },
+    }
+
+
 def _repair_outcomes(turns: Sequence[Any]) -> dict[str, dict[str, int]]:
     """Recovery vs degradation per non-transport rejection class (D20-T5).
 
@@ -2118,13 +2373,20 @@ def assert_deterministic_zero(metrics: Mapping[str, Any]) -> None:
 
 
 def metrics_from_reports(
-    reports: Sequence[TickReport], *, effects: Mapping[str, Any] | None = None
+    reports: Sequence[TickReport],
+    *,
+    effects: Mapping[str, Any] | None = None,
+    trust_graph: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute the per-arm metric block from the tick reports, including degraded-turn reasons.
 
     ``effects`` is the scenario descriptor for D25-T2 (``scenario_effects``); without it the outcome
     block reports the claims only and marks the verified quantities as unavailable. Nothing else in
     the block depends on it.
+
+    D56-T2 adds the additive ``society`` block (see :func:`society_from_reports`); ``trust_graph``
+    is the harness-computed KNOWS-graph shape (``trust_graph_shape``) injected from a graph
+    snapshot. Every pre-D56 key and definition is unchanged.
     """
     turns = [a for r in reports for a in r.agents if a.action_type != "ROUTINE"]
     attempts = [a.attempts for a in turns]
@@ -2296,4 +2558,12 @@ def metrics_from_reports(
         # D50-T1: deterministic living-simulation evaluation block (additive; reuses outcome and
         # degeneracy above so the existing blocks cannot drift).
         "evaluation": evaluation,
+        # D56-T2: additive society block (reuses evaluation/degeneracy above; trust-graph shape is
+        # injected by the harness from a graph snapshot).
+        "society": society_from_reports(
+            reports,
+            evaluation=evaluation,
+            degeneracy=degeneracy,
+            trust_graph=trust_graph,
+        ),
     }
