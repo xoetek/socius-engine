@@ -4,7 +4,7 @@ This file is the active work contract. The **architect** owns it and the **audit
 
 **Evidence format for every task:** claim + `file:line` + test name + the command you ran and its output. "Implemented" without a test that fails if the code is removed is not accepted. One commit per gate that contains the whole gate (code, tests, evidence); the README milestone/status row is written by the architect in housekeeping with the gate's merge record (D33-T5). History is in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md); do not append per-round narrative here.
 
-Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** merged `7a22c83` (Round 119 PASS, docs-only, benchmark-neutral; TD-095..TD-102 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D57** (clock granularity for dual mode — integration roadmap #5) merged `617e030` (Round 120 PASS, audited `a24afc2`, branch tip `30d0976`); **cleanup-D57** merged `640688a` (Round 121 PASS, docs-only, benchmark-neutral; TD-103..TD-109 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D58** (multi-client frontends: fan-out, ingress, sessions — integration roadmap #6, promotes D9; D7 not promoted) merged `644654f` (Round 122 PASS, audited `d2e2147`, branch tip `9008f64`); **cleanup-D58** is the active cleanup gate; the **integration roadmap** continues D59 → D60. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
+Status: **all required gates through D30 accepted; slide-truth roadmap gate 1 (D34) accepted and merged; D41 accepted and merged; cleanup-D41 merged; D36 accepted and merged; cleanup-D36 merged; D35 accepted and merged; cleanup-D35 merged; D38 accepted and merged; cleanup-D38 merged; D39 accepted and merged; cleanup-D39 merged; D37 accepted and merged; cleanup-D37 merged; D43 accepted and merged; cleanup-D43 merged; D44 accepted and merged; cleanup-D44 merged; D45 accepted and merged; cleanup-D45 merged; D46 accepted and merged; cleanup-D46 merged; D47 active (owner pass 2026-12-20).** D30 (D23 agency capability) merged `65791a0` (Round 67 PASS); cleanup-D30 merged `182d207` (Round 68 PASS, docs-only, benchmark-neutral). **D34** (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS, audited `56d1250`, branch tip `37e3620`); **cleanup-D34** merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D41** (decision-contract robustness: fix the measured degradation classes + a recorded provider pair) merged `e3b646e` (Round 71 PASS, audited `1d7d59d`, branch tip `eb12b23`); **cleanup-D41** merged `06bdf2e` (Round 72 PASS, docs-only, benchmark-neutral; TD-032/TD-033 candidates); **D36** (knowledge isolation and tick correctness) merged `6832a01` (Round 73 PASS, audited `687fa06`, branch tip `9af936d`); **cleanup-D36** merged `a02cc5c` (Round 74 PASS, docs-only, benchmark-neutral; TD-034/TD-035/TD-036 candidates); **D35** (subjective memory: belief/perception write surface + witness-scoped speech) merged `cf39936` (Round 75 PASS, audited `7d7497c`, branch tip `0941dda`); **cleanup-D35** merged `df286de` (Round 76 PASS, docs-only, benchmark-neutral; TD-037 candidate, TD-030/TD-033 refreshed); **D38** (relationship dynamics + System 2 long-term memory) merged `ff357ee` (Round 77 PASS, audited `2272eb5`, branch tip `80c251b`); **cleanup-D38** merged `7c1308e` (Round 78 PASS, docs-only, benchmark-neutral; TD-038/TD-039/TD-040 candidates, TD-031/TD-034/TD-036 refreshed); **D39** (character: traits in context + needs/mood/energy dynamics) merged `692998b` (Round 79 PASS, audited `cfb003c`, branch tip `d14c253`); **cleanup-D39** merged `27da65e` (Round 80 PASS, docs-only, benchmark-neutral; TD-041/TD-042 candidates, TD-005/TD-035 refreshed); **D37** (product-CLI parity, batching, loadable `gen-world`, benchmark honesty, test-gap closure, query parity) merged `9ba5de9` (Round 81 PASS, audited `6fb0c7a`, branch tip `2701c66`); **cleanup-D37** merged `6605b8a` (Round 82 PASS, docs-only, benchmark-neutral; TD-043/TD-044 candidates, TD-017 done); **D43** (`memory_proposals` refusals are turn-fatal — owner decision 2026-12-20: promote; architect decisions M1–M6 below) merged `6c1faee` (Round 83 PASS, audited `97c32b5`, branch tip `b8bae56`); **cleanup-D43** merged `853b878` (Round 84 PASS, docs-only, benchmark-neutral; TD-011 done, TD-045/TD-046 candidates); **D44** (day clock + deterministic daily plans — promotes D1) merged `15a9653` (Round 85 PASS, audited `26b67c5`, branch tip `2b046b7`); **cleanup-D44** merged `9231a06` (Round 86 PASS, docs-only, benchmark-neutral; TD-047/TD-048 candidates); **D45** (needs drive behaviour) merged `742cd2f` (Round 87 PASS, audited `08ff892`, branch tip `dc5aa01`); **cleanup-D45** merged `4c81fdf` (Round 88 PASS, docs-only, benchmark-neutral; TD-049 candidate); **D46** (stimulus loop + ambient world) merged `f992262` (Round 89 PASS, audited `d1476a4`, branch tip `c3b4969`); **cleanup-D46** merged `d4838f3` (Round 90 PASS, docs-only, benchmark-neutral; TD-050/TD-051/TD-052 candidates); **D47** (narrator-authored plans + D11/D15 riders + CI cost-hygiene rider) merged `4b95ba7` (Round 91 PASS, audited `3e48d3d`, branch tip `3e48d3d`); **cleanup-D47** merged `b0fb8d5` (Round 93 PASS, docs-only, benchmark-neutral; Round 92 FAIL was the architect's `main` advance mid-audit, remediated by conductor sync + Round 93); **D48** (typed world effects — autonomy roadmap #5, promotes D3/D18 option 3/D4 slice) merged `b61f5b0` (Round 94 PASS, audited `142f332`, branch tip `e072d48`); **cleanup-D48** merged `5115742` (Round 95 PASS, docs-only, benchmark-neutral; TD-055..TD-057 candidates); **D49** (movement realism — autonomy roadmap #6, promotes D5) merged `93a2338` (Round 96 PASS, audited `b4af883`, branch tip `e24f5de`); **cleanup-D49** merged `7cd1801` (Round 97 PASS, docs-only, benchmark-neutral; TD-058..TD-063 candidates); **D70** (provider-run efficiency — V1 prompt-diff classifier, V4 matrix workers, V5 budgets + degraded-rate reporting, V6 eligibility rule, V3 pre-run procedure, riders R-a/R-b) merged `450f920` (Round 99 PASS, audited `fefbb82`, branch tip `d1dca16`); **cleanup-D70** merged `3764132` (Round 100 PASS, docs-only, benchmark-neutral; TD-009 done, TD-064/TD-065 candidates); **D50** (living-simulation evaluation + dialogue quality — promotes D13/D22/D21-a; riders D17 + degradation target) merged `8c6950d` (Round 101 PASS, audited `686a110`, branch tip `c4fa97c`); **cleanup-D50** merged `84caeb5` (Round 103 PASS after Round 102 FAIL on an unapproved `src/` comment edit + stale audit quote, remediated; TD-066..TD-071 candidates); **D51** (improvised acts + declarative task conditions) merged `15078dc` (Round 104 PASS, audited `9a25311`, branch tip `3137bbe`); **cleanup-D51** merged `08ad95a` (Round 105 PASS, docs-only, benchmark-neutral; TD-055 done, TD-072..TD-075 candidates); **D52** (affordances + intent resolution) merged `735e0f0` (Round 106 PASS, audited `3b350e9`, branch tip `5891b80`); **cleanup-D52** merged `38a8930` (Round 107 PASS, docs-only, benchmark-neutral; TD-076..TD-079 candidates); **the autonomy roadmap is complete** (D44–D52 + D70, each with its cleanup); **D53** (embedding API and adapter loading — with riders P1-expanded packaging, P4-trimmed worker-only compose, P6a DB user split) merged `0869471` (Round 108 PASS, audited `b103bf3`, branch tip `ca6ba66`); **cleanup-D53** merged `f913a08` (Round 109 PASS, docs-only, benchmark-neutral; TD-080..TD-086 candidates); **D54** (recorded ingress, adapter failures, tick budget — with rider P3-slice conformance kit) merged `042891a` (Round 111 PASS after Round 110 FAIL remediated, audited `fac50f6`, branch tip `0562ada`); **cleanup-D54** merged `399b8ce` (Round 112 PASS, docs-only, benchmark-neutral; TD-087..TD-089 candidates); **D55** (interactive driver profile — host-paced ticks, latency probe, median/p95 tick metric, save/rewind) merged `aa9a805` (Round 113 PASS, audited `a4158f4`, branch tip `ce8b625`); **cleanup-D55** merged `61e5df9` (Round 117 PASS after Rounds 115/116 PARTIAL remediated, docs-only, benchmark-neutral; TD-090..TD-094 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D56** (societal scale mode: off-stage routine, society metrics, provider scale probe — integration roadmap #4, promotes D18 off-stage routine half, rider D17 scale half) merged `d02ff11` (Round 118 PASS, audited `11e034f`, branch tip `c3706ca`); **cleanup-D56** merged `7a22c83` (Round 119 PASS, docs-only, benchmark-neutral; TD-095..TD-102 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D57** (clock granularity for dual mode — integration roadmap #5) merged `617e030` (Round 120 PASS, audited `a24afc2`, branch tip `30d0976`); **cleanup-D57** merged `640688a` (Round 121 PASS, docs-only, benchmark-neutral; TD-103..TD-109 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D58** (multi-client frontends: fan-out, ingress, sessions — integration roadmap #6, promotes D9; D7 not promoted) merged `644654f` (Round 122 PASS, audited `d2e2147`, branch tip `9008f64`); **cleanup-D58** merged `f643903` (Round 123 PASS, docs-only, benchmark-neutral; TD-110..TD-123 candidates); both archived in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md). **D59** (participant mode: human as first-class participant — integration roadmap #7, promotes D8) is the active gate; the **integration roadmap** continues D59 → D60. Roadmaps so far: D44 ✅, D45 ✅, D46 ✅, D47 ✅, D48 ✅, D49 ✅, D70 ✅, D50 ✅, D51 ✅, D52 ✅, D53 ✅, D54 ✅ (plus cleanups). **Owner direction 2026-12-21:** an **integration roadmap** (external engines, embedding vectors, dual-mode drivers) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Integration roadmap" — ordered gates D53 → D54 → D55 → D56 → D57 → D58 → D59 → D60, **executed after the autonomy roadmap**; nothing in it is authorized until the architect promotes each gate into this file. **Owner decision 2026-12-20:** an **autonomy roadmap** (agents that act on their own, without predefined tasks) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Autonomy roadmap" — ordered gates D44 (day clock + deterministic daily plans, promotes D1) → D45 (needs drive behaviour) → D46 (stimulus loop + ambient world, promotes D36-a/D14) → D47 (narrator-authored plans, promotes D2/D12) → D48 (typed world effects, promotes D3/D18 option 3/D4 slice) → D49 (movement realism, promotes D5) → D50 (living-sim evaluation + dialogue quality, promotes D13/D22/D21-a). **Nothing after D44 is authorized** until the architect promotes each gate into this file. The slide-truth roadmap (D34 → D36 → D35 → D38 → D39 → D37, plus D41) is complete; **the post-roadmap provider check has been executed** (2026-12-20, `B_d37`, clean `main` `81bc09e`, 80/80 ticks, `DeepSeek-V4.1-Flash`, `dirty=False`; artefact `benchmarks/results/external/ab-armB-d37/summary.json` untracked on `main`; numbers and caveats in `BACKLOG.md` § D17; new parked item **D43** for the turn-fatal `memory_proposals` refusals). Post-merge CI on the D30 baseline was run `50533279616` 10/10 green on `aac3206`; post-merge CI for D41 (`e3b646e`), cleanup-D41 (`06bdf2e`) and the D36 opening commits was **green 10/10** (audit, concurrency, integration, lint, shellcheck, typecheck, unit, workflow-scripts macos/ubuntu/windows) — owner-supplied job list on 2026-12-19; the Actions run id was not captured in the architect sandbox. Post-merge CI for D36 (`6832a01`), cleanup-D36 (`a02cc5c`) and the housekeeping commits was also **green** (owner report 2026-12-19: "CI all passed"). Earlier closed gates (M4–M9, X1/X2, D16, D20, D21, D23, D25, D27–D29, D31–D33 and their cleanups) are recorded in [`archive/TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) and the gate-history index below. Round labels for a feature gate are `D<n>-R1`, `D<n>-R2`, … in `AUDIT_ANSWERS.md`; do not reuse the auditor's `Round N` namespace.
 
 **Owner hold (2026-12-21): LIFTED 2026-12-21** — the owner gave the pass ("Alright, so I am going to sleep and you may start doing your job"); the standing delegation below resumes for **D70 → D50 → D51 → D52 → D53–D60 → D61–D64/D68/D69/D67** (plus each cleanup). Recorded while held (owner decision 2026-12-21, under the standing delegation): the D70 brief carries the V5 degraded-rate/per-reason reporting fields and **riders R-a** (in-turn regenerate on `REGENERATE`-class `Conflict` with a fresh snapshot + one capped retry) and **R-b** (rejection detail: guard/node/expected/actual); the degradation placement names D50 (ceiling on reducible reasons + multi-seed protocol — **no 10 % per-run threshold**: owner dropped that number 2026-12-21), D51 (unmet-condition visibility), D52 (affordances gate closure) and D62 (deep `conflicts` truth).
 
@@ -71,16 +71,14 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: D58
-Worktree: .worktrees/chore-d58
-Branch: chore/d58
+Gate: D59
+Worktree: .worktrees/d59-participant-mode
+Branch: feature/d59-participant-mode
 Contract root: main (this file and BACKLOG.md)
-Evidence root: .worktrees/chore-d58 (CLEANUP_ANSWERS.md, TECH_DEBT.md, AUDIT_REPORT.md)
-Lifecycle: cleanup
-ImplementerWrite: —
-Merge commit: 644654f
-Closed: 2026-12-22 — D58 accepted and merged (Round 122 PASS); cleanup-D58 now open
-Baseline: main `644654f` (D58 merged; cleanup-D57 `640688a` merged; D59 is the next gate after cleanup-D58; integration roadmap continues D59 → D60; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
+Evidence root: .worktrees/d59-participant-mode (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
+Lifecycle: feature
+ImplementerWrite: src/socius_engine/api, src/socius_engine/orchestrator, src/socius_engine/domain, src/socius_engine/graph, src/socius_engine/cli, src/socius_engine/telemetry, src/socius_engine/config, src/socius_engine/simulation, benchmarks/harness, benchmarks/results, tests, docs/engineering
+Baseline: main `f643903` (cleanup-D58 `f643903` merged; D58 `644654f` merged; D59 is the next gate of the integration roadmap; post-roadmap queue D61–D64/D68/D69/D67 recorded in `BACKLOG.md` — not authorized)
 
 ---
 
@@ -90,240 +88,203 @@ Baseline: main `644654f` (D58 merged; cleanup-D57 `640688a` merged; D59 is the n
 
 ---
 
-# D58 (active) — Multi-client frontends: fan-out, ingress, sessions (integration roadmap #6)
+# D59 (active) — Participant mode: human as first-class participant (integration roadmap #7)
 
-**Owner direction (2026-12-21):** generalise one host loop into a product surface — one writer with
-many read-only views, client command ingress with identities and receipts, session/agent binding,
-and reconnect from a cursor. **Promotes D9**; **D7 (conversation threads) is NOT promoted** unless
-a D58 requirement turns out to need it (it does not, per the survey: D50's thread metric is
-pair-derived and dialogue is already an `:Event {kind:"dialogue"}`).
+**Owner direction (2026-12-21):** a human *inside* the world, beyond injecting events — talk to an
+agent, possess an agent, speak privately, watch without authority. **Promotes D8**
+(talk to / possess / spectator). **Authority decision (recorded default, adopted): human = a separate
+`Player` bound to an agent, not a special `Agent`.**
 
-**Decisions (architect, 2026-12-22 at promotion — answers to the D9 open questions):**
+**Decisions (architect, 2026-12-22 at promotion — answers to the D8 open questions):**
 
-- **D58-D1 — transport: in-process Python API + append-only JSONL + CLI only.** No HTTP/WebSocket/SSE
-  server, no new dependencies (`test_d53_packaging.py:153-154` keeps fastapi/uvicorn out of the
-  compose profile); the first "frontends" are a Python host and the CLI. A wire transport is out of
-  scope (D58 ships the contract, not a server).
-- **D58-D2 — exactly one writer, enforced.** A session-level driver lock: the *first* driver of a
-  session (`SociusEngine`, `socius run`, `worker`) takes the lock; a second driver on the same
-  session fails fast with a typed error (in-process `asyncio`-safe guard **and** an advisory lock
-  file next to the session trace, stale-lock rule documented). Session trace paths must not collide:
-  two sessions with the same scenario+seed must not write the same `trace.jsonl` (today
-  `traces/<scenario>-<seed>/` — fix the collision, e.g. session-scoped path, without changing the
-  documented trace format). Additionally make `INV-04` real: the `L5_seal_tick` write guard must
-  enforce the tick cursor (`w.tick + 1 = $tick` or the honest equivalent) so a lagging writer cannot
-  move the world cursor backwards — or, if a weaker guard is the real invariant, fix
-  `domain/invariants.py:43-48` to say so; do not leave claim and code disagreeing.
-- **D58-D3 — many readers, no blocking, one cursor.** A public read-only view API over the session's
-  trace JSONL: read events with `tick_id > after_tick` (parameter = **cursor**: `(session_id,
-  tick_id)`; `trace_id = "<session>:tick:<n>"` is the row key), bounded reads, plus a snapshot read
-  (`world_state`: tick, graph_version). Semantics stated in `docs/engineering/API.md`: a tick is
-  visible only once its line is flushed; **no tick path ever awaits a consumer** (backpressure is
-  structural — a slow or absent reader cannot stall a tick); a reader over a rewrite (`rewind`)
-  re-opens the stream (inode change documented). `socius view` gains cursor/bounded reading
-  (`--from-tick`, `--limit`) and stops loading the whole file. The view is the **authoritative
-  session trace** (bounded/redacted as recorded) — no filtered projection, no private-visibility
-  layer (D59 owns that).
-- **D58-D4 — client command ingress: identity, idempotency, receipt, bounds.** `submit_external_event`
-  gains `client_id` and `idempotency_key` (both optional; omitting them keeps today's behaviour and
-  digests byte-identical). Same `(client_id, idempotency_key)` re-submitted → **duplicate**: no new
-  event, the original receipt/outcome is returned. Every submission gets an outcome record —
-  `accepted` / `duplicate` / `rejected` (with a typed reason) / `deferred` (queue full) — returned
-  as a receipt and visible in the tick evidence; the pending host queue is **bounded** with an
-  explicit overflow policy (`deferred`/`rejected`, never silent drop, never unbounded growth);
-  ordering is per-client FIFO in submission order. The D54 deterministic `event_id`
-  (`hash(session, tick, ordinal, canonical payload)`) and digest exclusion stay as recorded;
-  `client_id` enters the canonical payload only for the new callers (old callers unchanged).
-- **D58-D5 — client identity ≠ agent identity; one controlling client per agent.** `client_id` is a
-  submission attribute, never an `Agent`, never a new write surface: the agent still acts through
-  S1 → validator → gatekeeper; a client cannot puppet an agent. A durable **binding registry**
-  (`bind_client(client_id, agent_id)` / `unbind`) enforces **one client per agent and one agent per
-  client**; a binding conflict is a typed refusal; spectators hold no binding; bindings are recorded
-  in the session profile/bundle and validated at `rewind`. Shared-graph multi-user *write authority*
-  (collaborative control, arbitration, per-client permissions) is **out of scope** — D58 is
-  single-writer per session (D2) with many readers (D3) and explicit per-agent control bindings.
-- **D58-D6 — recovery: reconnect from the cursor, safe bundles, no lost/duplicated actions.**
-  Reconnect = resume the read view at `after_tick` (D3). `save_session` writes the bundle
-  **atomically** (temp files + rename) so a concurrent reader never sees a partial
-  `manifest.json`/`trace.jsonl`; the manifest records the cursor (`last_tick`) it already carries.
-  Bundles remain save-from-0 and `rewind` remains a full validated replay from 0 (documented; a
-  partial replay is out of scope); `socius replay --into-session` stays refused (out of scope).
-  An idempotency key survives reconnect: resubmitting the same `(client_id, key)` after a reconnect
-  or a rewind is a `duplicate`, never a second action.
+- **D59-D1 — authority model: `Player` is a record, not an `Agent`.** A player is a `client_id`
+  bound to exactly one agent through the existing D58 `ClientBindingRegistry` (one client per agent,
+  one agent per client). A player is **never** an `:Entity:Agent`, is not an LLM actor, is not a
+  roster agent in prompts, and gets no admin/migration/seed/“god mode” powers. `AgentKind.PLAYER`
+  stays inert or is documented as such (no live code may gate on it). If a human speaker needs a
+  graph node at all (for the dialogue `actor`), the smallest non-Agent node is allowed
+  (e.g. `:Entity:Player` with non-null `visibility`, never `:Agent`); **the choice is recorded in
+  `AUDIT_ANSWERS.md`** and must keep `C12`/invariants green and never surface the player as an
+  agent in retrieval (`ego_vis_*` roots require `:Entity:Agent`).
+- **D59-D2 — talk: a human message is a real dialogue `:Event` with a player actor.** A bound
+  client can send a message to an agent; it is written through the **normal validator → gatekeeper →
+  Writer path** as `:Event {kind:'dialogue'}` with the player as `actor_key` and the target agent as
+  listener (visibility `PUBLIC` by default, witnesses snapshotted exactly like agent speech). It is
+  rendered in the NPC's context as a dialogue line naming the human speaker (same `ZDARZ` line shape)
+  and delivered at the **next tick** (D6). It gets deterministic ids and is digest-covered like any
+  other dialogue command; replay re-commits it. **No agent prompt/schema change is intended** — if a
+  system-prompt sentence is needed the implementer **stops and asks** (pair rule; D59-D7).
+- **D59-D3 — possess: the bound client issues the same typed actions for its bound agent through
+  the same validator/gatekeeper.** A new public API call accepts an ordinary agent action
+  (`SPEAK_TO`, `MOVE_TO`, `BEGIN_TASK`, `COMPLETE_TASK`, `TAKE`, `GIVE`, `WAIT`, … — the existing
+  action union, nothing privileged) for the agent the client is bound to; the binding is enforced
+  (unbound / wrong agent → typed rejection). The action runs through the **full
+  `SemanticValidator` chain → gatekeeper → Writer** with the same templates and guards — **not** the
+  validator-skipping `recorded_decisions` path — under a **distinct turn namespace and lease owner**
+  (so it cannot silently no-op against the agent's own S1 turn); ids (`decision_id`, `context_id`)
+  are deterministic for replay; the command is digest-covered; the receipt is typed
+  (`accepted` / `rejected` with the validator's reason code). **One actor per agent per tick:**
+  a submitted player action **replaces** the bound agent's own S1 turn for that tick (the agent does
+  not also ask the model); if the player submits nothing the agent acts normally. Nothing the model
+  could not do becomes possible: the same validators, conditions and affordances stop a human that
+  would stop an agent.
+- **D59-D4 — private speech: opt-in, witness-suppressed, disclosed trace.** A `SPEAK_TO` (agent or
+  player) may request a **private** scope: the Event is written with `visibility='PRIVATE'` (new
+  enum member; the model guard requires `owner_id`, set to the listener agent), **no witness edges
+  are created**, the next-tick stimulus goes to the listener only, and third-party retrieval cannot
+  reach the Event (participation already gates Events; no witness edge = no access). The **trace
+  remains the authoritative host evidence** (D58-D3): a private line's content is visible in
+  `TickReport.commands[*].action.dialogue` and `socius view` — that is the host/GM trust level
+  (in-process, D58-D1), **disclosed in A7**; a filtered spectator projection is **out of scope**
+  (parked). Human speech is public by default (D2).
+- **D59-D5 — spectator: read-only via the D58 view.** Spectator = an unbound client reading the
+  session trace through `TraceView` / `socius view` (nothing to bind, nothing to possess); no write
+  authority is structural (only `Writer`, reached only inside a driver; the one client write,
+  `submit_external_event`, stays the D54/D58 ingress with receipts). State plainly in the docs what
+  a spectator sees (the full authoritative trace, private content included — D4 disclosure).
+- **D59-D6 — input timing: next tick boundary; no in-flight interrupt.** Human input (talk or
+  possession action) that arrives while a tick is running stays queued and is drained at the **next**
+  tick boundary (the existing freeze semantics); an in-flight S1 turn is never interrupted (inference
+  is not cancellable today). “The NPC is waiting” means deferred/routine or in transit → the input
+  wakes it at the next tick. A submission during a tick is always reported as queued/deferred, never
+  as lost or applied mid-tick.
+- **D59-D7 — no prompt/schema change; manifest-neutral.** No agent prompt text or `AgentDecision`
+  schema change is intended at the default: the human is a dialogue speaker handle and a
+  possession-authored action is an ordinary validated command. Manifest pair identical →
+  `mock_restamp`, mock summaries re-stamped at the implementation commit. If the implementer
+  concludes a prompt sentence is required to explain human speakers → **stop and ask** through the
+  approval queue (the pair rule then applies).
 
-## Where this gate starts (read from the tree 2026-12-22, `main` @ `640688a`, D58 read-only survey)
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `f643903`, D59 read-only survey)
 
-- **One writer seam** `SociusEngine` + `TickEngine` + `Writer`/`Gatekeeper`; `cli/commands/run.py`
-  wires the same graph inline (parity pinned by `tests/integration/test_d53_api_parity.py:64`);
-  `api/worker.py:88-152` drives `run_tick` in a loop. **No driver lock, lease or re-entrancy guard
-  in `api/` or `cli/`** — the only exclusivity is per-agent per-turn (`L1_guard_lease`, `L2`, `V008`
-  turn_key).
-- **Trace** is append-only JSONL, one line per tick, `flush()` per record, no fsync
-  (`telemetry/tracing.py:28-34`); line order = tick order; `TickReport.tick_id` is the only
-  monotonic sequence; `trace_id = "<session>:tick:<n>"`. **No cursor/stream API**: `socius view`
-  reads the whole file (`cli/commands/view.py:24-29`); `replay` has `--from-tick` but is digest
-  verification only (`cli/commands/replay.py:68-79`, `--into-session` refused). Graph-side anchors:
-  `_WorldState {key:'world', tick, graph_version}` (`domain/models.py:225-235`,
-  `repository.world_state()`).
-- **Ingress** exists (D54/D55): `submit_external_event` appends to an **unbounded** list
-  (`api/engine.py:299,338-394`); **no idempotency key, no client identity, no dedup across ticks**
-  (the deterministic `event_id` hashes `session/tick/ordinal/payload`, `tick_engine.py:820-821`), **no
-  accepted/rejected/deferred response** (only totals `external_events`/`external_events_skipped`),
-  no per-row outcome. Outbound `WorldCommand` already carries `idempotency_key`
-  (`domain/decision.py:280-294`, `executor.py`).
-- **No client identity** anywhere; `session_id` is a session label; `domain/models.py:255`
-  `Run`/`_Run` exists only as a constraint (`migrations/V001_constraints.cypher:8`) — inert.
-- **Transport is in-process + CLI + JSONL only** (`pyproject.toml:21-29`); `httpx` only for the
-  outbound inference client.
-- **Latent hazards**: `INV-04` claimed but unenforced (`domain/invariants.py:43-48` vs
-  `graph/cypher/write/L5_seal_tick.cypher:2-3` — bare `SET w.tick = $tick`); session trace path is
-  scenario+seed keyed (`api/engine.py:804-808`) so two sessions collide; `save_session` writes
-  non-atomically (`api/session.py:213-227`); `rewind` unlinks+recreates the trace
-  (`api/engine.py:604-611`); `save_session` refuses non-contiguous-from-0 (`api/engine.py:458-461`);
-  `EventQueue._seen` grows unbounded (`orchestrator/event_queue.py:21-30`).
-- Pins to keep green: `tests/unit/test_d55_interactive_profile.py` (`:426,492,529,613,670,753`),
+- **Speech is Agent-only today**: `T2_speak.cypher:4` `MATCH (a:Entity:Agent {key:$agent_key})`,
+  listeners via `MERGE (t:Entity:Agent …)` (`:14-16`), witnesses = co-located Agents auto-MERGEd
+  (`:27-36`), `visibility='PUBLIC'` hard-coded (`:8-11`); `Visibility` enum has
+  `PUBLIC/OWNER/GROUP/LOCATION/SECRET` — **no `PRIVATE`** (`domain/enums.py:43-48`); a non-Agent
+  actor is refused as `E_REF_UNKNOWN_NODE` (the actor must be an in-slice `:Entity:Agent`), and a
+  bypassed check ends in misleading `E_LEASE_HELD` (`writer.py:186-196`) or phantom-Agent MERGE
+  (`T2:15`, would trip `C12_visibility_null`).
+- **Event access is participation-gated, not visibility-gated**: `ego_vis_d{1,2,3}.cypher:25-30`
+  requires root `PARTICIPATED_IN|PERCEIVED`; `visibility` is never consulted for Events. So
+  `PRIVATE` semantics = **suppress the witness MERGE** (+ leak audit), not an enum change alone.
+  Leak points to audit: `event_participants.cypher:2-5` → next-tick `AGENT_SPEECH` stimulus
+  (`tick_engine.py:1098-1140`); `TickReport.external_events[*].payload.summary`;
+  `TickReport.commands[*].action.dialogue` (digest-covered, `socius view --json`);
+  `context_builder._admission_map:295-315`; `recent_events.cypher:2`.
+- **No human/Player identity in code**: `client_id` is a free string (D58 `api/binding.py:47`);
+  `Source`/`Origin` have no human member (`enums.py:123-137`); `AgentKind.PLAYER` exists but nothing
+  reads `kind` (`seed.py:59,187`); `submit_external_event` does not validate `actor_id` against
+  `_known_agents` (`api/engine.py:520`).
+- **No path for externally authored agent actions**: `run_prepared(prefetched=…)` runs the **full**
+  validator chain on host text (`turn.py:1088-1091`) but nothing in `tick_engine`/`engine` feeds it;
+  `run_tick(recorded_decisions=…)` → `_commit_recorded` **skips the validators** (`turn.py:904-906`)
+  — not acceptable for possession (D3). One turn per agent per tick is pinned by
+  `turn_id = session:tick:agent` (`gatekeeper.py:60-72`) + `G1_replay_check` — distinct namespaces
+  exist for `s2`, `move:<agent>:<tick>`, `world`, `ambient`, `character`; leases by
+  `L1_guard_lease` (`S1_LEASE_OWNER`, `S2_LEASE_OWNER`, `MOVE_LEASE_OWNER`).
+- **D58 surface to reuse**: `ClientBindingRegistry` one-to-one + bundle persistence/validation
+  (`api/binding.py`, `api/session.py`), `submit_external_event` receipts/idempotency/bounded queue,
+  `TraceView`/`TraceCursor` read view, `DriverLock`, `step()`.
+- **Prompt rendering**: `ZDARZ t=<tick> <actor_key>[->target]: "<summary>"` (`context_builder.py:684-701`),
+  observation visibility only `actor_id == agent_id ∨ agent_id in target_ids` (`turn.py:616-618`),
+  agent roster/handles are `a:<key>`; `SYSTEM_PROMPT` (`turn.py:209-228`) and `_agent_line` know no
+  non-agent speaker.
+- **Timing**: host input is drained at the start of the next tick (`api/engine.py:620-626`,
+  `tick_engine.py:399-401,412`); `EventQueue.ingest` rolls late events to `frozen+1`
+  (`event_queue.py:36-37`); inference has no timeout/cancel in `turn.py`.
+- Pins to keep green: `tests/integration/test_d35_witness.py:173,213,243`,
+  `tests/unit/test_d46_stimulus.py:116,154,174,191`, `tests/integration/test_d46_visibility.py:61`,
+  `tests/unit/test_context_builder.py`, `tests/unit/test_serializer.py`,
+  `tests/integration/test_retrieval.py`, `tests/integration/test_consistency_check.py`,
+  `tests/unit/test_d54_recorded_ingress.py` (`:227,336,363,666,758`),
   `tests/integration/test_d55_interactive_profile.py` (`:125,222,261`),
-  `tests/unit/test_d54_recorded_ingress.py` (`:227,294,315,336,539,666,758`),
-  `tests/integration/test_d53_api_parity.py` (`:64,123,188`), `tests/unit/test_d53_api_adapters.py`
-  (`:96,270`), `tests/unit/test_d53_packaging.py:153-154`, `tests/unit/test_replay_view.py`
-  (`:45,51,63,78`), `tests/unit/test_d57_clock_granularity.py:685,697`.
+  `tests/unit/test_d58_multi_client.py` (`:167-285,409,468,510,593,691,712,752,784,828,884`),
+  `tests/integration/test_d58_multi_client.py` (`:97,131,188,298,343`).
 
-## D58-T1. One writer: driver lock + trace-path isolation + `INV-04` honesty
+## D59-T1. `Player` identity + authority boundary
 
-- Session driver lock (D58-D2): first driver wins, second fails fast with a typed error (in-process
-  guard + advisory lock file with a documented stale rule); taken by `SociusEngine`, `socius run`
-  and `worker`; released on `close()`; tested for same-process contention, second-process-style
-  lock file contention, stale-lock recovery and release.
-- Session trace paths are session-scoped (no scenario+seed collision) without changing the JSONL
-  row format.
-- `L5_seal_tick` enforces the tick cursor (or `INV-04` is corrected to the truth) with a test that a
-  lagging writer cannot move the world cursor backwards.
+- A `Player` record derived from the D58 binding (`client_id` = player id, bound to exactly one
+  agent); the human-speaker choice (non-Agent node vs actor key only) implemented, recorded in
+  `AUDIT_ANSWERS.md`, and shown to keep `C12` and every invariant green; no god-mode path, no
+  `:Entity:Agent` for a player, `AgentKind.PLAYER` documented as inert (or unused and removed from
+  any live gate).
 
-## D58-T2. Read-only fan-out view with a cursor
+## D59-T2. Talk: human dialogue event through the normal validator path
 
-- Public read API in `api/` (name fixed by the implementer and documented in
-  `docs/engineering/API.md`): read trace rows with `tick_id > cursor` (bounded `limit`), plus a
-  snapshot read (`world_state`). Cursor = `(session_id, tick_id)`; the row key is `trace_id`.
-- Semantics tested: a tick becomes visible only after its line is flushed; reading is
-  non-blocking and a missing/slow reader cannot stall a tick; concurrent readers get identical rows.
-- `socius view` streams with `--from-tick`/`--limit` (no whole-file load; a large trace is read
-  bounded); existing `test_replay_view.py` behaviour stays green.
+- A bound client sends a message to an agent; it becomes a `:Event {kind:'dialogue'}` with the player
+  actor through the validator → gatekeeper → Writer chain (typed receipt: accepted/rejected with the
+  validator's code), witnessed like agent speech (public default), rendered in the NPC's context as a
+  dialogue line naming the human speaker, delivered at the next tick, deterministic ids, replayable
+  and digest-covered. Tests: accepted path, witness set, prompt rendering, unbound refusal, replay
+  equality, rejected payload (empty/oversize/cypher leak) does not write.
 
-## D58-T3. Client command ingress: identity, idempotency, receipts, bounds
+## D59-T3. Possess: bound client action through the same validator/gatekeeper
 
-- `submit_external_event(..., client_id=None, idempotency_key=None)`; omitting both keeps today's
-  behaviour and digests byte-identical (existing D54/D55 tests unchanged).
-- Duplicate `(client_id, idempotency_key)` → `duplicate` outcome, no second event, same receipt;
-  accepted rows carry `client_id`/key into the recorded evidence; pending queue is bounded with an
-  explicit overflow outcome (`deferred`/`rejected`, typed reason); per-client FIFO order preserved.
-- Outcomes: `accepted` / `duplicate` / `rejected` / `deferred` with typed reasons; tests for each,
-  including overflow and a replay/rewind duplicate check (D6).
+- Public API call for a bound player action (name chosen and documented in `docs/engineering/API.md`):
+  binding enforced, full validator chain (not `recorded_decisions`), distinct turn namespace + lease
+  owner, deterministic ids, typed receipt, replayable/digest-covered; **the player action replaces the
+  bound agent's S1 turn in that tick** and the agent does not also call the model; if no player
+  action is submitted the agent turns normally. Tests: accepted action of several types; validator
+  refusal (co-location / condition / self-target / unknown node) writes nothing and returns the
+  reason; unbound or wrong-agent rejection; one-actor-per-agent-per-tick (no double action, no
+  silent no-op); replay reproduces the tick; an action the agent could not take is refused the same
+  way.
 
-## D58-T4. Client identity ≠ agent identity; session/agent binding
+## D59-T4. Private speech (opt-in, witness-suppressed) + leak audit
 
-- `bind_client(client_id, agent_id)` / `unbind` registry: one client per agent, one agent per
-  client; conflicts are typed refusals; a spectator client holds no binding; `client_id` never
-  becomes an `Agent` and never bypasses the validator/gatekeeper. Bindings are recorded in the
-  session profile/bundle and validated at `rewind` (a bundle with a conflicting/dangling binding is
-  refused before reset).
+- `PRIVATE` visibility (enum + model guard with `owner_id` = listener) and a private scope on
+  speech: no witness edges, stimulus to the listener only, third-party retrieval cannot reach the
+  Event; the disclosure (trace remains authoritative, unfiltered) recorded in `AUDIT_ANSWERS.md` A7
+  and `docs/engineering/API.md`. Tests: private speech leaves no witness edges and no witness
+  stimulus; non-participant slice/prompt never contains the line; public speech unchanged
+  (existing witness pins green); the four leak points audited and each either closed or disclosed
+  as host-trace-only.
 
-## D58-T5. Evidence, manifest, suites
+## D59-T5. Spectator + evidence, manifest, suites
 
-- Manifest pair identical at default (`benchmarks/results/external/ab-d58-manifests/{base,new}.json`,
-  eligibility → `mock_restamp`); mock summaries re-stamped at the implementation commit (`dirty=false`,
-  only `commit`/`wall_s` moved). If any default prompt text changes → stop and ask (pair rule).
-- ruff check/format, `mypy --strict src/socius_engine`, unit/contract/e2e, integration, concurrency,
-  `make audit` 0 fail, `check-role-scope.sh implementer main` OK; the pins above stay green.
+- Spectator documented and tested as an unbound read-only `TraceView` reader (no possession without
+  binding; no write authority).
+- Manifest pair identical (`benchmarks/results/external/ab-d59-manifests/{base,new}.json`,
+  eligibility → `mock_restamp`), mock summaries re-stamped at the implementation commit
+  (`dirty=false`, only `commit`/`wall_s` moved); ruff/mypy/suites/`make audit` 0 fail/scope OK; the
+  pins above stay green.
 
 ## Evidence format for this gate
 
 `AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
-- **A1** driver lock (in-process + file, stale rule, release, typed second-driver refusal),
-  session-scoped trace path, `INV-04` guard (or corrected invariant);
-- **A2** read view: cursor semantics, bounded read, snapshot read, invisible-until-flushed,
-  concurrent readers, `socius view` streaming;
-- **A3** ingress: `client_id`/`idempotency_key`, duplicate across ticks and across reconnect/rewind,
-  bounded queue + overflow outcome, per-client FIFO, receipts, old callers' digests unchanged;
-- **A4** identity/binding: one client per agent, typed conflicts, spectator, profile/bundle
-  persistence + rewind refusal, no bypass of validator/gatekeeper;
-- **A5** default-preserving manifest pair + `mock_restamp` + re-stamp diff;
-- **A6** no-regression suite output + pins;
-- **A7** honest reading: what D58 is (contract + in-process/JSONL surface) and is not (no HTTP/WS
-  server, no D7 threads, no collaborative multi-user authority, no private-visibility projection,
-  no partial replay, `replay --into-session` still refused);
-- **A8** scope boundary (`check-role-scope.sh`, no D59/D60 scope, no new deps);
-- **A9** digest/back-compat (old callers byte-identical; what moved and why);
+- **A1** `Player` identity/authority (record, binding, no Agent node, no god mode, the recorded node
+  choice, invariants);
+- **A2** talk (validator chain, witness set, prompt rendering with the human speaker, next-tick
+  delivery, replay/digest, unbound refusal);
+- **A3** possession (binding enforcement, full validator chain, distinct namespace/lease owner,
+  replaces the S1 turn, deterministic ids, typed receipts, refusal parity with agents, replay);
+- **A4** private speech (`PRIVATE` + `owner_id`, no witness edges, listener-only stimulus, third-party
+  invisibility, leak audit, disclosure of the authoritative trace);
+- **A5** spectator (read-only view, no write path, what is visible disclosed);
+- **A6** default-preserving manifest pair + `mock_restamp` + re-stamp diff;
+- **A7** honest reading (what is claimed and not: no in-flight interrupt, no filtered spectator
+  projection, no prompt change, no god mode, trace authoritative);
+- **A8** scope boundary (`check-role-scope.sh`, no D60 scope, no new deps);
+- **A9** digest/back-compat (existing pins unchanged; what moved and why);
 - **A10** tech-debt observations (not fixed in-gate).
 
 ## Out of scope
 
-HTTP/WebSocket/SSE server or any new dependency; D7 conversation threads; D59 participant mode
-(human as a first-class participant, possession, private speech visibility); collaborative
-multi-user write authority / per-client permissions; D60 geometry; authentication beyond in-process
-trust; `socius replay --into-session`; partial replay from a cursor; new graph write kinds; new
-prompt/schema changes; D57 clock changes; changing the default profile or digests.
+A filtered/redacted spectator projection (parked: the trace is authoritative host evidence); an
+in-flight tick interrupt or cancellable inference; possession of two agents by one client or shared
+control; god mode / admin actions / direct graph writes from a client; HTTP/WS transport or auth
+(D58-D1 stands); D7 conversation threads; D60 geometry; prompt or `AgentDecision` schema changes at
+the default; changing the witness model for agent-to-agent speech; changing the default profile or
+digests.
 
 ## Definition of done
 
-A1–A10 hold; one enforced writer per session with an honest tick-cursor guard; a cursor-based,
-non-blocking read view; client ingress with identity, idempotency, receipts and a bounded queue;
-client identity distinct from agent identity with an explicit one-client-per-agent binding
-registry; atomic session bundles and duplicate-safe behaviour across reconnect/rewind; manifest
-identical (`mock_restamp`) and all suites green; `make audit` 0 fail; the auditor's PASS is the only
-thing that closes D58.
-
----
-
-## D58 acceptance and merge record (architect, Round 122)
-
-**Auditor verdict.** `AUDIT_REPORT.md` Round 122 (`Gate: D58`), audited commit
-`d2e21470da1dd5dd468814735f0f8bed6d9505ea`, branch tip
-`9008f64fc78d835aee8fd806ad7c1a04500171db` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
-`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
-
-**What shipped.** Integration roadmap #6 (promotes D9; D7 not promoted — dialogue/threads needed
-nothing):
-- **T1 / D2 one writer** — `api/driver_lock.py` (`DriverLock`, `DriverLockError`,
-  `driver_lock_path`): in-process guard + advisory lock file with stale-lock rule, held by
-  `SociusEngine`, `socius run` and `worker`; session-scoped trace paths (`session_trace_path`,
-  removing the scenario+seed collision); `L5_seal_tick.cypher` now enforces the tick-cursor guard
-  so `INV-04` is real, not a claim.
-- **T2 / D3 read view** — `api/view.py` (`TraceView`, `TraceCursor`, `TraceViewPage`,
-  `WorldStateSnapshot`, `TraceViewError`): bounded cursor reads over the session trace JSONL
-  (`tick_id > cursor`), snapshot read, a tick visible only after its line is flushed, no tick path
-  awaits a consumer; `socius view --from-tick/--limit` streams instead of loading the whole file.
-- **T3 / D4 ingress** — `submit_external_event(..., client_id=, idempotency_key=)` with typed
-  receipts (`ExternalEventReceipt`, `IngressStatus`, `IngressReason`: accepted / duplicate /
-  rejected / deferred), cross-tick and post-rewind duplicate detection, bounded pending queue
-  (`DEFAULT_MAX_PENDING_EXTERNAL_EVENTS`) with explicit overflow outcome, per-client FIFO; callers
-  that omit the new arguments keep byte-identical digests.
-- **T4 / D5 identity + binding** — `api/binding.py` (`ClientBindingRegistry`, `ClientBinding`,
-  `ClientBindingError`): one client per agent / one agent per client, typed conflicts, spectators
-  unbound, `client_id` never becomes an `Agent`; bindings persisted in the session profile/bundle
-  and validated before a reset at `rewind`.
-- **T5 / manifest + suites** — manifest pair identical (`ab-d58-manifests`, `mock_restamp`), mock
-  re-stamped at `9e542c9` (only `commit`/`wall_s` moved); ruff/mypy/suites/`make audit` green.
-
-**Human approval.** `approvals.mjs merge-approve` record `M-mxz01lb4-dfc3`, `--by human`, note:
-standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D58 Round 122 PASS.
-`merge-gate.sh --require-human-approval feature/d58-multi-client` → `OK`.
-
-**Merge record (no post-merge audit).** Merge commit `644654f6774d63d9b1e823ed3dfb824f176b7749`
-(`--no-ff` of `feature/d58-multi-client` into `main`).
-
-```text
-$ git rev-parse HEAD^{tree} feature/d58-multi-client^{tree}
-# trees identical (checked at merge)
-$ git diff --name-only d2e2147..644654f
-docs/engineering/AUDIT_REPORT.md  # audit artefact only
-$ make audit
-# audit: 0 fail, 0 warn, 9 info
-```
-
-**Push (VERIFIED).** `git push origin main`: `d0f4bec..644654f`.
-
-**Post-merge.** `.worktrees/d58-multi-client` removed; branch `feature/d58-multi-client` deleted;
-`.worktrees/chore-d58` (branch `chore/d58`) created; **cleanup-D58 opened**.
+A1–A10 hold; a `Player` is a bound identity, never an `Agent`; a human can talk and possess through
+the normal validator/gatekeeper/Writer path with typed receipts, deterministic ids and replay; one
+actor per agent per tick; private speech suppresses witnesses and stimulus while the trace stays the
+disclosed authoritative evidence; spectator is read-only via the D58 view; manifest identical
+(`mock_restamp`) and all suites green; `make audit` 0 fail; the auditor's PASS is the only thing that
+closes D59.
 
 ---
 
@@ -409,8 +370,9 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D56 | Round 119 | accepted; merged `7a22c83` — docs-only, benchmark-neutral (TD-095..TD-102 candidates; approval-queue EPERM so no deletion applied) | archive |
 | D57 clock granularity for dual mode (integration roadmap #5) | Round 120 | accepted; merged `617e030` — validated `ticks_per_day` (default 20, `4..240`, multiple of 4, fail-closed) in `Settings` / `create_engine` / `socius run --ticks-per-day`; derived clock parameterised with `PHASE_LENGTH = ticks_per_day // 4` and index-safe `phase_for`; `DZIEN` render, day-boundary planner, S2 horizon + formatted contract hint, ambient cadence `max(1, tpd // 4)` and D56 society throughput all follow one clock; `TickReport.ticks_per_day` additive + digest-excluded (default digests byte-identical); session `profile` carries it and `rewind` refuses a mismatch before reset; default-20 manifest identical → `mock_restamp` (only `commit`/`wall_s` moved); 1-tick manifest blindness disclosed; unit/contract/e2e `1312`, integration+concurrency `183` | archive |
 | cleanup-D57 | Round 121 | accepted; merged `640688a` — docs-only, benchmark-neutral (TD-103..TD-109 candidates; approval-queue EPERM so no deletion applied) | archive |
-| D58 multi-client frontends: fan-out, ingress, sessions (integration roadmap #6, promotes D9; D7 not promoted) | Round 122 | accepted; merged `644654f` — one enforced writer (`DriverLock` in-process + advisory file, session-scoped trace paths, real `INV-04` tick-cursor guard in `L5_seal_tick.cypher`); cursor read view (`TraceView`/`TraceCursor`/`TraceViewPage`/`WorldStateSnapshot`) + streaming `socius view --from-tick/--limit`; ingress `client_id`+`idempotency_key` with typed receipts (`accepted/duplicate/rejected/deferred`), bounded pending queue, per-client FIFO; `ClientBindingRegistry` one client per agent, bundle persistence + pre-reset rewind refusal; atomic session bundles; old callers' digests byte-identical; manifest identical → `mock_restamp` (only `commit`/`wall_s` moved); unit/contract/e2e `1329 passed`, integration+concurrency `188 passed` | this file |
-| cleanup-D58 | — | active | this file |
+| D58 multi-client frontends: fan-out, ingress, sessions (integration roadmap #6, promotes D9; D7 not promoted) | Round 122 | accepted; merged `644654f` — one enforced writer (`DriverLock` in-process + advisory file, session-scoped trace paths, real `INV-04` tick-cursor guard in `L5_seal_tick.cypher`); cursor read view (`TraceView`/`TraceCursor`/`TraceViewPage`/`WorldStateSnapshot`) + streaming `socius view --from-tick/--limit`; ingress `client_id`+`idempotency_key` with typed receipts (`accepted/duplicate/rejected/deferred`), bounded pending queue, per-client FIFO; `ClientBindingRegistry` one client per agent, bundle persistence + pre-reset rewind refusal; atomic session bundles; old callers' digests byte-identical; manifest identical → `mock_restamp` (only `commit`/`wall_s` moved); unit/contract/e2e `1329 passed`, integration+concurrency `188 passed` | archive |
+| cleanup-D58 | Round 123 | accepted; merged `f643903` — docs-only, benchmark-neutral (TD-110..TD-123 candidates; approval-queue EPERM so no deletion applied) | archive |
+| D59 participant mode: human as first-class participant (integration roadmap #7, promotes D8) | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
 disagree, the audit log wins.

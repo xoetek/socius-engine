@@ -10511,3 +10511,282 @@ $ make audit
 archived (housekeeping, this commit); **D58 opened**.
 
 ---
+
+---
+
+# D58 (active) — Multi-client frontends: fan-out, ingress, sessions (integration roadmap #6)
+
+**Owner direction (2026-12-21):** generalise one host loop into a product surface — one writer with
+many read-only views, client command ingress with identities and receipts, session/agent binding,
+and reconnect from a cursor. **Promotes D9**; **D7 (conversation threads) is NOT promoted** unless
+a D58 requirement turns out to need it (it does not, per the survey: D50's thread metric is
+pair-derived and dialogue is already an `:Event {kind:"dialogue"}`).
+
+**Decisions (architect, 2026-12-22 at promotion — answers to the D9 open questions):**
+
+- **D58-D1 — transport: in-process Python API + append-only JSONL + CLI only.** No HTTP/WebSocket/SSE
+  server, no new dependencies (`test_d53_packaging.py:153-154` keeps fastapi/uvicorn out of the
+  compose profile); the first "frontends" are a Python host and the CLI. A wire transport is out of
+  scope (D58 ships the contract, not a server).
+- **D58-D2 — exactly one writer, enforced.** A session-level driver lock: the *first* driver of a
+  session (`SociusEngine`, `socius run`, `worker`) takes the lock; a second driver on the same
+  session fails fast with a typed error (in-process `asyncio`-safe guard **and** an advisory lock
+  file next to the session trace, stale-lock rule documented). Session trace paths must not collide:
+  two sessions with the same scenario+seed must not write the same `trace.jsonl` (today
+  `traces/<scenario>-<seed>/` — fix the collision, e.g. session-scoped path, without changing the
+  documented trace format). Additionally make `INV-04` real: the `L5_seal_tick` write guard must
+  enforce the tick cursor (`w.tick + 1 = $tick` or the honest equivalent) so a lagging writer cannot
+  move the world cursor backwards — or, if a weaker guard is the real invariant, fix
+  `domain/invariants.py:43-48` to say so; do not leave claim and code disagreeing.
+- **D58-D3 — many readers, no blocking, one cursor.** A public read-only view API over the session's
+  trace JSONL: read events with `tick_id > after_tick` (parameter = **cursor**: `(session_id,
+  tick_id)`; `trace_id = "<session>:tick:<n>"` is the row key), bounded reads, plus a snapshot read
+  (`world_state`: tick, graph_version). Semantics stated in `docs/engineering/API.md`: a tick is
+  visible only once its line is flushed; **no tick path ever awaits a consumer** (backpressure is
+  structural — a slow or absent reader cannot stall a tick); a reader over a rewrite (`rewind`)
+  re-opens the stream (inode change documented). `socius view` gains cursor/bounded reading
+  (`--from-tick`, `--limit`) and stops loading the whole file. The view is the **authoritative
+  session trace** (bounded/redacted as recorded) — no filtered projection, no private-visibility
+  layer (D59 owns that).
+- **D58-D4 — client command ingress: identity, idempotency, receipt, bounds.** `submit_external_event`
+  gains `client_id` and `idempotency_key` (both optional; omitting them keeps today's behaviour and
+  digests byte-identical). Same `(client_id, idempotency_key)` re-submitted → **duplicate**: no new
+  event, the original receipt/outcome is returned. Every submission gets an outcome record —
+  `accepted` / `duplicate` / `rejected` (with a typed reason) / `deferred` (queue full) — returned
+  as a receipt and visible in the tick evidence; the pending host queue is **bounded** with an
+  explicit overflow policy (`deferred`/`rejected`, never silent drop, never unbounded growth);
+  ordering is per-client FIFO in submission order. The D54 deterministic `event_id`
+  (`hash(session, tick, ordinal, canonical payload)`) and digest exclusion stay as recorded;
+  `client_id` enters the canonical payload only for the new callers (old callers unchanged).
+- **D58-D5 — client identity ≠ agent identity; one controlling client per agent.** `client_id` is a
+  submission attribute, never an `Agent`, never a new write surface: the agent still acts through
+  S1 → validator → gatekeeper; a client cannot puppet an agent. A durable **binding registry**
+  (`bind_client(client_id, agent_id)` / `unbind`) enforces **one client per agent and one agent per
+  client**; a binding conflict is a typed refusal; spectators hold no binding; bindings are recorded
+  in the session profile/bundle and validated at `rewind`. Shared-graph multi-user *write authority*
+  (collaborative control, arbitration, per-client permissions) is **out of scope** — D58 is
+  single-writer per session (D2) with many readers (D3) and explicit per-agent control bindings.
+- **D58-D6 — recovery: reconnect from the cursor, safe bundles, no lost/duplicated actions.**
+  Reconnect = resume the read view at `after_tick` (D3). `save_session` writes the bundle
+  **atomically** (temp files + rename) so a concurrent reader never sees a partial
+  `manifest.json`/`trace.jsonl`; the manifest records the cursor (`last_tick`) it already carries.
+  Bundles remain save-from-0 and `rewind` remains a full validated replay from 0 (documented; a
+  partial replay is out of scope); `socius replay --into-session` stays refused (out of scope).
+  An idempotency key survives reconnect: resubmitting the same `(client_id, key)` after a reconnect
+  or a rewind is a `duplicate`, never a second action.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `640688a`, D58 read-only survey)
+
+- **One writer seam** `SociusEngine` + `TickEngine` + `Writer`/`Gatekeeper`; `cli/commands/run.py`
+  wires the same graph inline (parity pinned by `tests/integration/test_d53_api_parity.py:64`);
+  `api/worker.py:88-152` drives `run_tick` in a loop. **No driver lock, lease or re-entrancy guard
+  in `api/` or `cli/`** — the only exclusivity is per-agent per-turn (`L1_guard_lease`, `L2`, `V008`
+  turn_key).
+- **Trace** is append-only JSONL, one line per tick, `flush()` per record, no fsync
+  (`telemetry/tracing.py:28-34`); line order = tick order; `TickReport.tick_id` is the only
+  monotonic sequence; `trace_id = "<session>:tick:<n>"`. **No cursor/stream API**: `socius view`
+  reads the whole file (`cli/commands/view.py:24-29`); `replay` has `--from-tick` but is digest
+  verification only (`cli/commands/replay.py:68-79`, `--into-session` refused). Graph-side anchors:
+  `_WorldState {key:'world', tick, graph_version}` (`domain/models.py:225-235`,
+  `repository.world_state()`).
+- **Ingress** exists (D54/D55): `submit_external_event` appends to an **unbounded** list
+  (`api/engine.py:299,338-394`); **no idempotency key, no client identity, no dedup across ticks**
+  (the deterministic `event_id` hashes `session/tick/ordinal/payload`, `tick_engine.py:820-821`), **no
+  accepted/rejected/deferred response** (only totals `external_events`/`external_events_skipped`),
+  no per-row outcome. Outbound `WorldCommand` already carries `idempotency_key`
+  (`domain/decision.py:280-294`, `executor.py`).
+- **No client identity** anywhere; `session_id` is a session label; `domain/models.py:255`
+  `Run`/`_Run` exists only as a constraint (`migrations/V001_constraints.cypher:8`) — inert.
+- **Transport is in-process + CLI + JSONL only** (`pyproject.toml:21-29`); `httpx` only for the
+  outbound inference client.
+- **Latent hazards**: `INV-04` claimed but unenforced (`domain/invariants.py:43-48` vs
+  `graph/cypher/write/L5_seal_tick.cypher:2-3` — bare `SET w.tick = $tick`); session trace path is
+  scenario+seed keyed (`api/engine.py:804-808`) so two sessions collide; `save_session` writes
+  non-atomically (`api/session.py:213-227`); `rewind` unlinks+recreates the trace
+  (`api/engine.py:604-611`); `save_session` refuses non-contiguous-from-0 (`api/engine.py:458-461`);
+  `EventQueue._seen` grows unbounded (`orchestrator/event_queue.py:21-30`).
+- Pins to keep green: `tests/unit/test_d55_interactive_profile.py` (`:426,492,529,613,670,753`),
+  `tests/integration/test_d55_interactive_profile.py` (`:125,222,261`),
+  `tests/unit/test_d54_recorded_ingress.py` (`:227,294,315,336,539,666,758`),
+  `tests/integration/test_d53_api_parity.py` (`:64,123,188`), `tests/unit/test_d53_api_adapters.py`
+  (`:96,270`), `tests/unit/test_d53_packaging.py:153-154`, `tests/unit/test_replay_view.py`
+  (`:45,51,63,78`), `tests/unit/test_d57_clock_granularity.py:685,697`.
+
+## D58-T1. One writer: driver lock + trace-path isolation + `INV-04` honesty
+
+- Session driver lock (D58-D2): first driver wins, second fails fast with a typed error (in-process
+  guard + advisory lock file with a documented stale rule); taken by `SociusEngine`, `socius run`
+  and `worker`; released on `close()`; tested for same-process contention, second-process-style
+  lock file contention, stale-lock recovery and release.
+- Session trace paths are session-scoped (no scenario+seed collision) without changing the JSONL
+  row format.
+- `L5_seal_tick` enforces the tick cursor (or `INV-04` is corrected to the truth) with a test that a
+  lagging writer cannot move the world cursor backwards.
+
+## D58-T2. Read-only fan-out view with a cursor
+
+- Public read API in `api/` (name fixed by the implementer and documented in
+  `docs/engineering/API.md`): read trace rows with `tick_id > cursor` (bounded `limit`), plus a
+  snapshot read (`world_state`). Cursor = `(session_id, tick_id)`; the row key is `trace_id`.
+- Semantics tested: a tick becomes visible only after its line is flushed; reading is
+  non-blocking and a missing/slow reader cannot stall a tick; concurrent readers get identical rows.
+- `socius view` streams with `--from-tick`/`--limit` (no whole-file load; a large trace is read
+  bounded); existing `test_replay_view.py` behaviour stays green.
+
+## D58-T3. Client command ingress: identity, idempotency, receipts, bounds
+
+- `submit_external_event(..., client_id=None, idempotency_key=None)`; omitting both keeps today's
+  behaviour and digests byte-identical (existing D54/D55 tests unchanged).
+- Duplicate `(client_id, idempotency_key)` → `duplicate` outcome, no second event, same receipt;
+  accepted rows carry `client_id`/key into the recorded evidence; pending queue is bounded with an
+  explicit overflow outcome (`deferred`/`rejected`, typed reason); per-client FIFO order preserved.
+- Outcomes: `accepted` / `duplicate` / `rejected` / `deferred` with typed reasons; tests for each,
+  including overflow and a replay/rewind duplicate check (D6).
+
+## D58-T4. Client identity ≠ agent identity; session/agent binding
+
+- `bind_client(client_id, agent_id)` / `unbind` registry: one client per agent, one agent per
+  client; conflicts are typed refusals; a spectator client holds no binding; `client_id` never
+  becomes an `Agent` and never bypasses the validator/gatekeeper. Bindings are recorded in the
+  session profile/bundle and validated at `rewind` (a bundle with a conflicting/dangling binding is
+  refused before reset).
+
+## D58-T5. Evidence, manifest, suites
+
+- Manifest pair identical at default (`benchmarks/results/external/ab-d58-manifests/{base,new}.json`,
+  eligibility → `mock_restamp`); mock summaries re-stamped at the implementation commit (`dirty=false`,
+  only `commit`/`wall_s` moved). If any default prompt text changes → stop and ask (pair rule).
+- ruff check/format, `mypy --strict src/socius_engine`, unit/contract/e2e, integration, concurrency,
+  `make audit` 0 fail, `check-role-scope.sh implementer main` OK; the pins above stay green.
+
+## Evidence format for this gate
+
+`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
+- **A1** driver lock (in-process + file, stale rule, release, typed second-driver refusal),
+  session-scoped trace path, `INV-04` guard (or corrected invariant);
+- **A2** read view: cursor semantics, bounded read, snapshot read, invisible-until-flushed,
+  concurrent readers, `socius view` streaming;
+- **A3** ingress: `client_id`/`idempotency_key`, duplicate across ticks and across reconnect/rewind,
+  bounded queue + overflow outcome, per-client FIFO, receipts, old callers' digests unchanged;
+- **A4** identity/binding: one client per agent, typed conflicts, spectator, profile/bundle
+  persistence + rewind refusal, no bypass of validator/gatekeeper;
+- **A5** default-preserving manifest pair + `mock_restamp` + re-stamp diff;
+- **A6** no-regression suite output + pins;
+- **A7** honest reading: what D58 is (contract + in-process/JSONL surface) and is not (no HTTP/WS
+  server, no D7 threads, no collaborative multi-user authority, no private-visibility projection,
+  no partial replay, `replay --into-session` still refused);
+- **A8** scope boundary (`check-role-scope.sh`, no D59/D60 scope, no new deps);
+- **A9** digest/back-compat (old callers byte-identical; what moved and why);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+HTTP/WebSocket/SSE server or any new dependency; D7 conversation threads; D59 participant mode
+(human as a first-class participant, possession, private speech visibility); collaborative
+multi-user write authority / per-client permissions; D60 geometry; authentication beyond in-process
+trust; `socius replay --into-session`; partial replay from a cursor; new graph write kinds; new
+prompt/schema changes; D57 clock changes; changing the default profile or digests.
+
+## Definition of done
+
+A1–A10 hold; one enforced writer per session with an honest tick-cursor guard; a cursor-based,
+non-blocking read view; client ingress with identity, idempotency, receipts and a bounded queue;
+client identity distinct from agent identity with an explicit one-client-per-agent binding
+registry; atomic session bundles and duplicate-safe behaviour across reconnect/rewind; manifest
+identical (`mock_restamp`) and all suites green; `make audit` 0 fail; the auditor's PASS is the only
+thing that closes D58.
+
+---
+
+## D58 acceptance and merge record (architect, Round 122)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 122 (`Gate: D58`), audited commit
+`d2e21470da1dd5dd468814735f0f8bed6d9505ea`, branch tip
+`9008f64fc78d835aee8fd806ad7c1a04500171db` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**What shipped.** Integration roadmap #6 (promotes D9; D7 not promoted — dialogue/threads needed
+nothing):
+- **T1 / D2 one writer** — `api/driver_lock.py` (`DriverLock`, `DriverLockError`,
+  `driver_lock_path`): in-process guard + advisory lock file with stale-lock rule, held by
+  `SociusEngine`, `socius run` and `worker`; session-scoped trace paths (`session_trace_path`,
+  removing the scenario+seed collision); `L5_seal_tick.cypher` now enforces the tick-cursor guard
+  so `INV-04` is real, not a claim.
+- **T2 / D3 read view** — `api/view.py` (`TraceView`, `TraceCursor`, `TraceViewPage`,
+  `WorldStateSnapshot`, `TraceViewError`): bounded cursor reads over the session trace JSONL
+  (`tick_id > cursor`), snapshot read, a tick visible only after its line is flushed, no tick path
+  awaits a consumer; `socius view --from-tick/--limit` streams instead of loading the whole file.
+- **T3 / D4 ingress** — `submit_external_event(..., client_id=, idempotency_key=)` with typed
+  receipts (`ExternalEventReceipt`, `IngressStatus`, `IngressReason`: accepted / duplicate /
+  rejected / deferred), cross-tick and post-rewind duplicate detection, bounded pending queue
+  (`DEFAULT_MAX_PENDING_EXTERNAL_EVENTS`) with explicit overflow outcome, per-client FIFO; callers
+  that omit the new arguments keep byte-identical digests.
+- **T4 / D5 identity + binding** — `api/binding.py` (`ClientBindingRegistry`, `ClientBinding`,
+  `ClientBindingError`): one client per agent / one agent per client, typed conflicts, spectators
+  unbound, `client_id` never becomes an `Agent`; bindings persisted in the session profile/bundle
+  and validated before a reset at `rewind`.
+- **T5 / manifest + suites** — manifest pair identical (`ab-d58-manifests`, `mock_restamp`), mock
+  re-stamped at `9e542c9` (only `commit`/`wall_s` moved); ruff/mypy/suites/`make audit` green.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz01lb4-dfc3`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D58 Round 122 PASS.
+`merge-gate.sh --require-human-approval feature/d58-multi-client` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `644654f6774d63d9b1e823ed3dfb824f176b7749`
+(`--no-ff` of `feature/d58-multi-client` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d58-multi-client^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only d2e2147..644654f
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `d0f4bec..644654f`.
+
+**Post-merge.** `.worktrees/d58-multi-client` removed; branch `feature/d58-multi-client` deleted;
+`.worktrees/chore-d58` (branch `chore/d58`) created; **cleanup-D58 opened**.
+
+---
+
+## cleanup-D58 acceptance and merge record (architect, cleanup Round 123)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 123 (`Gate: cleanup-D58`), audited commit
+`36d3e64cabe29d82057929cf037ca946a05a160a`, branch tip
+`85efd29807947053ff2d9ab9591eb5a3068e9fb7` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`,
+`Required remediation: none`. Single audit round.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`3d4bdc0`, `36d3e64`): `TECH_DEBT.md`
+(+**TD-110**..**TD-123** candidates, D58-shifted line refs, last-review note) and
+`CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), plus
+`AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md`
+change; the approval queue was unavailable (sandbox `EPERM`), so no deletion/refactor was applied
+and every candidate stays `candidate`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz0lkoi-fef7` (`--gate cleanup-D58`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d58@85efd29807947053ff2d9ab9591eb5a3068e9fb7`;
+`merge-gate.sh --require-human-approval chore/d58` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `f643903d657de7d80c2541f7689e9019faa70673`
+(`--no-ff` of `chore/d58` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d58^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 36d3e64..f643903
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `acda716..f643903`.
+
+**Post-merge.** `.worktrees/chore-d58` removed; branch `chore/d58` deleted; D58 and cleanup-D58
+archived (housekeeping, this commit); **D59 opened**.
+
+---

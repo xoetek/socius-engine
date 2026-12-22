@@ -5,7 +5,78 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-22, `main` @ `640688a` (D57 + cleanup-D57 merged; D58 focus)
+## Latest survey — 2026-12-22, `main` @ `f643903` (D58 + cleanup-D58 merged; D59 focus)
+
+Read-only `src-surveyor` pass focused on **D59** (participant mode: talk to / possess / private
+speech / spectator; promotes D8). No file modified. (Condensed.)
+
+### Key facts
+
+- **Speech is Agent-only**: `T2_speak.cypher:4` `MATCH (a:Entity:Agent {key:$agent_key})`, listeners
+  `MERGE (t:Entity:Agent …)` (`:14-16`), witnesses = co-located Agents auto-MERGEd (`:27-36`),
+  `visibility='PUBLIC'` hard-coded (`:8-11`). `Visibility` = `PUBLIC/OWNER/GROUP/LOCATION/SECRET`
+  (`domain/enums.py:43-48`) — **no PRIVATE**. A non-Agent actor fails the target reference check as
+  `E_REF_UNKNOWN_NODE`; a bypassed check ends in misleading `E_LEASE_HELD` (`writer.py:186-196`) or a
+  phantom `:Agent` MERGE (`T2:15`, would fail `C12_visibility_null`).
+- **Event access is participation-gated, not visibility-gated**: `ego_vis_d{1,2,3}.cypher:25-30`
+  requires root `PARTICIPATED_IN|PERCEIVED`; `visibility` is never consulted for Events. So
+  "private speech" = **suppress the witness MERGE** + leak audit, not an enum value alone.
+  Leak points: `event_participants.cypher:2-5` → next-tick `AGENT_SPEECH` stimulus
+  (`tick_engine.py:1098-1140`); `TickReport.external_events[*].payload.summary`;
+  `TickReport.commands[*].action.dialogue` (digest-covered, `socius view --json`);
+  `context_builder._admission_map:295-315`; `recent_events.cypher:2`.
+- **No human/Player identity in code**: `client_id` is a free string (D58 `api/binding.py:47`);
+  `Source`/`Origin` (`enums.py:123-137`) have no human member; `AgentKind.PLAYER` exists but nothing
+  reads `kind` (`seed.py:59,187`); `submit_external_event` does not validate `actor_id` against
+  `_known_agents` (`api/engine.py:520`).
+- **No path for externally authored agent actions**: `run_prepared(prefetched=…)` runs the full
+  validator chain (`turn.py:1088-1091`) but nothing feeds it from `tick_engine`/`engine`;
+  `run_tick(recorded_decisions=…)` → `_commit_recorded` **skips the validators** (`turn.py:904-906`).
+  One turn per agent per tick pinned by `turn_id = session:tick:agent` (`gatekeeper.py:60-72`) + `G1`
+  replay check; distinct namespaces exist for `s2`, `move:<agent>:<tick>`, `world`, `ambient`,
+  `character`; leases via `L1_guard_lease` (`S1_LEASE_OWNER`, `S2_LEASE_OWNER`, `MOVE_LEASE_OWNER`).
+- **D58 surface to reuse**: `ClientBindingRegistry` 1:1 + bundle persistence (`api/binding.py`,
+  `api/session.py`), `submit_external_event` receipts/idempotency/bounded queue, `TraceView`,
+  `DriverLock`, `step()`.
+- **Prompt rendering**: `ZDARZ t=<tick> <actor_key>[->target]: "<summary>"` (`context_builder.py:684-701`);
+  observation visibility only `actor_id == agent_id ∨ agent_id in target_ids` (`turn.py:616-618`);
+  `SYSTEM_PROMPT` (`turn.py:209-228`) and `_agent_line` know no non-agent speaker.
+- **Timing**: host input drained at the start of the next tick (`api/engine.py:620-626`,
+  `tick_engine.py:399-401,412`); `EventQueue.ingest` rolls late rows to `frozen+1`
+  (`event_queue.py:36-37`); inference has no timeout/cancel in `turn.py` — no in-flight interrupt.
+- **Digest**: `commands` and `routine` are digest-covered (`domain/decision.py:462-465,381-383`);
+  ingress rows/receipts excluded; a human-authored command shifts that tick's digest; live turns
+  mint `uuid4()` `context_id` (`turn.py:645`) — possession needs deterministic ids for replay.
+
+### Tests that pin current behaviour
+
+`tests/integration/test_d35_witness.py:173,213,243`; `tests/unit/test_d46_stimulus.py:116,154,174,191`;
+`tests/integration/test_d46_visibility.py:61`; `tests/unit/test_context_builder.py`;
+`tests/unit/test_serializer.py`; `tests/integration/test_retrieval.py`;
+`tests/integration/test_consistency_check.py`; `tests/unit/test_d54_recorded_ingress.py`
+(`:227,336,363,666,758`); `tests/integration/test_d55_interactive_profile.py` (`:125,222,261`);
+`tests/unit/test_d58_multi_client.py` (`:167-285,409,468,510,593,691,712,752,784,828,884`);
+`tests/integration/test_d58_multi_client.py` (`:97,131,188,298,343`).
+
+### D59 planning facts
+
+1. Speech is Agent-only (actor/ listener / witness all `:Entity:Agent`); no PRIVATE visibility.
+2. Event access is participation-gated — private needs witness suppression, not an enum alone.
+3. No Player identity; `client_id` is a string; `AgentKind.PLAYER` inert.
+4. No external action-authorship path that runs the normal validators; the recorded path skips them.
+5. One turn per agent per tick per namespace; possession needs its own namespace/lease owner + a
+   rule for the agent's own S1 turn.
+6. D58 gives bindings, receipts, idempotency, cursor view and the driver lock to build on.
+7. Human dialogue renders through the existing `ZDARZ` line shape; no prompt change intended.
+8. Input is next-tick-boundary only; no interrupt; inference is not cancellable.
+9. Leak points for private content: witness stimulus, trace external summary, trace command
+   dialogue / `socius view --json`, admission map, `recent_events`.
+10. Digest covers commands/routine — human-authored actions are digest-visible; deterministic ids
+    required for replay.
+
+---
+
+## Previous survey — 2026-12-22, `main` @ `640688a` (D57 + cleanup-D57 merged; D58 focus)
 
 Read-only `src-surveyor` pass focused on **D58** (multi-client frontends: fan-out, ingress, sessions).
 No file modified. (Condensed.)
