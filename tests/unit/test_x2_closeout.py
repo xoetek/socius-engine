@@ -323,7 +323,7 @@ def test_event_line_has_actor_and_target_and_legend():
             }
         ],
     )
-    assert 'ZDARZ t=7 kael->barris: "Oddaj dług."' in built.text
+    assert 'ZDARZ t=7 a:kael (Kael) -> a:barris: "Oddaj dług."' in built.text
     assert "LEGENDA: PRAWDA = fakty obiektywne swiata" in built.text
     assert "LEGENDA: PRZEKONANIA" in built.text
     lines = {

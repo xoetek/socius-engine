@@ -1359,8 +1359,36 @@ class TickEngine:
                     [str(item) for item in raw_path] if isinstance(raw_path, (list, tuple)) else []
                 )
                 moving_from = row.get("from_key") or row.get("moving_from")
-                route_text = " -> ".join(path) if path else to_key
-                summary = f"{agent_key} przybywa do {to_key}: {route_text}"
+                raw_agent_name = row.get("agent_name")
+                agent_label = (
+                    raw_agent_name.strip()
+                    if isinstance(raw_agent_name, str) and raw_agent_name.strip()
+                    else agent_key
+                )
+                raw_to_name = row.get("to_name")
+                to_label = (
+                    raw_to_name.strip()
+                    if isinstance(raw_to_name, str) and raw_to_name.strip()
+                    else to_key
+                )
+                raw_from_name = row.get("from_name")
+                from_label = (
+                    raw_from_name.strip()
+                    if isinstance(raw_from_name, str) and raw_from_name.strip()
+                    else (str(moving_from) if moving_from else "")
+                )
+                raw_path_names = row.get("path_names")
+                path_names = (
+                    [str(item) for item in raw_path_names if item is not None and str(item).strip()]
+                    if isinstance(raw_path_names, (list, tuple))
+                    else []
+                )
+                if path_names:
+                    route_text = " -> ".join(path_names)
+                else:
+                    legs = [leg for leg in (from_label, to_label) if leg]
+                    route_text = " -> ".join(legs) if legs else to_key
+                summary = f"{agent_label} przybywa do {to_label}: {route_text}"
                 namespace = f"{MOVE_TURN_NAMESPACE}:{agent_key}:{scheduled}"
                 graph_version = await self._graph_version()
                 ctx = GraphContext(

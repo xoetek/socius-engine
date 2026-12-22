@@ -186,7 +186,7 @@ async def test_s1_prompt_from_seeded_graph_renders_kael_traits(seeded):
     built = ContextBuilder(budget_tokens=2000).build(ctx, agent_key="kael")
     line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:kael"))
     assert line == (
-        "AGENT a:kael|Kael|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny,podejrzliwy"
+        "AGENT a:kael (Kael)|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny,podejrzliwy"
     )
     again = ContextBuilder(budget_tokens=2000).build(ctx, agent_key="kael")
     assert again.text == built.text and again.prompt_hash == built.prompt_hash

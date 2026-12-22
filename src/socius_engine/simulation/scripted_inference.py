@@ -42,9 +42,10 @@ _DIALOGUE_CYCLES: dict[str, tuple[str, ...]] = {
 class ScriptedInference:
     """Deterministic, context-aware fake model for the evidence run.
 
-    It parses the tick from the rendered context header and the agent from the ``AGENT a:<key>``
-    line, so it returns a decision that is valid *for that agent's slice* — no ordering assumptions,
-    no repaired turns. The action mix is deliberate: speech, a task lifecycle and movement.
+    It parses the tick from the rendered context header and the agent key from the ``AGENT`` line
+    (both ``AGENT a:<key> (<Name>)|...`` and the bare ``AGENT a:<key>|...`` fallback), so it returns
+    a decision that is valid *for that agent's slice* — no ordering assumptions, no repaired turns.
+    The action mix is deliberate: speech, a task lifecycle and movement.
 
     Dialogue cycles deterministically through ``_DIALOGUE_CYCLES`` by that agent's speech count, so
     the fixture is not degenerate by construction: the repeat gate in ``turn.py`` (D20-T4) must not
@@ -74,7 +75,10 @@ class ScriptedInference:
         agent = ""
         for line in text.splitlines():
             if line.startswith("AGENT a:"):
-                agent = line.split("a:", 1)[1].split("|", 1)[0]
+                # D73-T1: the line carries an optional `` (<Name>)`` annotation before the first
+                # field separator; the key always ends at the first space or ``|`` after ``a:``.
+                raw = line.split("a:", 1)[1]
+                agent = raw.split(" ", 1)[0].split("|", 1)[0]
                 break
         action = self._action(agent, tick)
         self.actions.append(str(action.get("type")))

@@ -109,7 +109,7 @@ class _PromptInference:
         agent = ""
         for line in text.splitlines():
             if line.startswith("AGENT a:"):
-                agent = line.split("a:", 1)[1].split("|", 1)[0]
+                agent = line.split("a:", 1)[1].split(" ", 1)[0].split("|", 1)[0]
                 break
         self.prompts[(tick, agent)] = text
         if tick == 0 and agent == "kael":

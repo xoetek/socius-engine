@@ -18,8 +18,9 @@ __all__ = ["AgentMockInference"]
 class AgentMockInference(MockInference):
     """Order-independent deterministic backend for ``socius run --mock``.
 
-    The agent key is parsed from the rendered ``AGENT a:<key>|`` context line (the same
-    convention as ``simulation.scripted_inference.ScriptedInference``), so each agent always gets
+    The agent key is parsed from the rendered ``AGENT a:<key> (<Name>)|`` context line (with the
+    bare ``AGENT a:<key>|`` fallback; the same convention as
+    ``simulation.scripted_inference.ScriptedInference``), so each agent always gets
     the same decision regardless of call order: serial and batched CLI mock runs therefore commit
     identical actions. The action mix keeps the original CLI fixture semantics: even fixture index
     WAITs, odd fixture index SPEAK_TOs the first fixture agent (never itself).
@@ -56,7 +57,10 @@ class AgentMockInference(MockInference):
             content = str(message.get("content", ""))
             for line in content.splitlines():
                 if line.startswith("AGENT a:"):
-                    return line.split("a:", 1)[1].split("|", 1)[0]
+                    # D73-T1: optional `` (<Name>)`` annotation before the first field separator;
+                    # the key ends at the first space or ``|`` after ``a:``.
+                    raw = line.split("a:", 1)[1]
+                    return raw.split(" ", 1)[0].split("|", 1)[0]
         return ""
 
     @staticmethod

@@ -133,7 +133,7 @@ class _RecordingInference:
         agent = ""
         for line in text.splitlines():
             if line.startswith("AGENT a:"):
-                agent = line.split("a:", 1)[1].split("|", 1)[0]
+                agent = line.split("a:", 1)[1].split(" ", 1)[0].split("|", 1)[0]
                 break
         self.calls.append((tick, agent))
         self.prompts[(tick, agent)] = text
@@ -173,7 +173,7 @@ class _BlockingInference:
         agent = ""
         for line in text.splitlines():
             if line.startswith("AGENT a:"):
-                agent = line.split("a:", 1)[1].split("|", 1)[0]
+                agent = line.split("a:", 1)[1].split(" ", 1)[0].split("|", 1)[0]
                 break
         self.entered.set()
         if self.block:
@@ -1069,7 +1069,7 @@ def test_possession_validator_refusals_writes_nothing_and_matches_agent_refusal(
                     assert (
                         await _scalar(
                             conn.driver,
-                            "MATCH (e:Event {summary: 'task SUCCESS'}) RETURN count(e)",
+                            "MATCH (e:Event) WHERE e.kind = 'task_update' AND e.summary CONTAINS 'ukończone pomyślnie' RETURN count(e)",
                         )
                         == 0
                     )

@@ -249,7 +249,7 @@ def test_improvise_maps_to_one_event_only_write_and_executor_command() -> None:
     actions = to_validated_actions(decision, ctx=_ctx())
     assert [action.kind for action in actions] == ["improv"]
     assert actions[0].params["what"] == "śpiewa balladę o długu"
-    assert actions[0].params["summary"] == "kael: śpiewa balladę o długu"
+    assert actions[0].params["summary"] == "Kael: śpiewa balladę o długu"
     assert actions[0].params["location_key"] == "karczma"
 
     command = ActionExecutor().to_command(decision, commit_tx_id="turn-1", graph_version=3)

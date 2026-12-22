@@ -105,6 +105,28 @@ def strip_handle(handle: str) -> str:
     return handle[2:] if handle[:2] in ("a:", "l:", "i:", "t:") else handle
 
 
+def _display_name(ctx: GraphContext | None, key: str, *, fallback: str | None = None) -> str:
+    """D73-D2: resolve a node display name from ``ctx``; strip handles and fall back to key.
+
+    Prefers ``name`` and then ``title`` for Task nodes; returns ``fallback`` (or the stripped
+    key when no fallback is given) when ``ctx`` is None or the node/name is absent.
+    """
+    raw_key = strip_handle(key)
+    if ctx is not None:
+        for node in ctx.nodes:
+            if node.key != raw_key:
+                continue
+            name = node.props.get("name")
+            if isinstance(name, str) and name.strip():
+                return name.strip()
+            if node.label == "Task":
+                title = node.props.get("title")
+                if isinstance(title, str) and title.strip():
+                    return title.strip()
+            break
+    return fallback if fallback is not None else raw_key
+
+
 def to_validated_actions(
     decision: AgentDecision,
     *,
@@ -154,6 +176,7 @@ def _base_actions(  # type: ignore[return]
 ) -> tuple[ValidatedAction, ...]:
     """Map the decision's single action onto its whitelisted write action(s)."""
     action = decision.action
+    actor_name = _display_name(ctx, decision.agent_id)
 
     if (
         ctx is not None
@@ -170,7 +193,7 @@ def _base_actions(  # type: ignore[return]
         if ctx is None:
             path: tuple[str, ...] = (destination,)
             travel_ticks = 1
-            summary = f"{decision.agent_id} wyrusza do {destination}"
+            summary = f"{actor_name} wyrusza do {destination}"
         else:
             origin = _location_of(ctx, decision.agent_id)
             if origin is None:
@@ -185,8 +208,10 @@ def _base_actions(  # type: ignore[return]
                 raise TurnRejected(ErrorCode.E_LOCATION_UNREACHABLE)
             path = route.path
             travel_ticks = route.travel_ticks
-            route_text = " -> ".join(path)
-            summary = f"{decision.agent_id} wyrusza z {origin} do {destination}: {route_text}"
+            origin_name = _display_name(ctx, origin)
+            destination_name = _display_name(ctx, destination)
+            route_text = " -> ".join(_display_name(ctx, step) for step in path)
+            summary = f"{actor_name} wyrusza z {origin_name} do {destination_name}: {route_text}"
         return (
             ValidatedAction(
                 kind="move",
@@ -216,13 +241,13 @@ def _base_actions(  # type: ignore[return]
                 kind="improv",
                 params={
                     "what": action.what,
-                    "summary": f"{decision.agent_id}: {action.what}"[:400],
+                    "summary": f"{actor_name}: {action.what}"[:400],
                     "location_key": _current_location(ctx, decision.agent_id),
                 },
             ),
         )
     if isinstance(action, WaitAction):
-        return (ValidatedAction(kind="idle", params={"summary": "czeka"}),)
+        return (ValidatedAction(kind="idle", params={"summary": f"{actor_name} czeka"}),)
     if isinstance(action, BeginTask):
         return (
             ValidatedAction(kind="task_claim", params={"task_key": strip_handle(action.task_id)}),
@@ -245,13 +270,15 @@ def _base_actions(  # type: ignore[return]
         if recipient is None:
             raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
         item_key = strip_handle(action.target_object_id)
+        item_name = _display_name(ctx, item_key)
+        recipient_name = _display_name(ctx, recipient)
         return (
             ValidatedAction(
                 kind="transfer_item",
                 params={
                     "item_key": item_key,
                     "to_key": recipient,
-                    "summary": f"{decision.agent_id} przekazuje {item_key} do {recipient}",
+                    "summary": f"{actor_name} przekazuje {item_name} do {recipient_name}",
                 },
             ),
             # The settlement predicate re-reads the committed graph; it is a no-op unless this
@@ -261,7 +288,10 @@ def _base_actions(  # type: ignore[return]
                 params={
                     "item_key": item_key,
                     "to_key": recipient,
-                    "summary": f"Rozliczenie długu przez {item_key}",
+                    "summary": (
+                        f"{actor_name} przekazuje {item_name} jako rozliczenie długu "
+                        f"dla {recipient_name}"
+                    ),
                 },
             ),
         )
@@ -279,7 +309,7 @@ def _base_actions(  # type: ignore[return]
                 kind="drop_item",
                 params={
                     "item_key": item_key,
-                    "summary": f"{decision.agent_id} upuszcza {item_key}",
+                    "summary": f"{actor_name} upuszcza {_display_name(ctx, item_key)}",
                 },
             ),
         )
@@ -297,7 +327,7 @@ def _base_actions(  # type: ignore[return]
                 kind="use_item",
                 params={
                     "item_key": item_key,
-                    "summary": f"{decision.agent_id} używa {item_key}",
+                    "summary": f"{actor_name} używa {_display_name(ctx, item_key)}",
                 },
             ),
         )
@@ -328,12 +358,21 @@ def _base_actions(  # type: ignore[return]
                 params={
                     "to_key": to_key,
                     "amount": action.amount,
-                    "summary": f"{decision.agent_id} płaci {action.amount} grzywien {to_key}",
+                    "summary": (
+                        f"{actor_name} płaci {action.amount} grzywien {_display_name(ctx, to_key)}"
+                    ),
                 },
             ),
         )
     if isinstance(action, CompleteTask):
         success = action.outcome == "SUCCESS"
+        outcome_labels = {
+            "SUCCESS": "ukończone pomyślnie",
+            "PARTIAL": "ukończone częściowo",
+            "FAILED": "niepowodzenie",
+        }
+        outcome_label = outcome_labels.get(str(action.outcome), "zakończone")
+        task_title = _display_name(ctx, action.task_id, fallback="bez tytułu")
         return (
             ValidatedAction(
                 kind="update_task",
@@ -346,7 +385,7 @@ def _base_actions(  # type: ignore[return]
                     # D23-T2: only a SUCCESS closure asks the template to verify the settlement
                     # predicate; FAILED/PARTIAL keep the pre-D23 behaviour.
                     "requires_settled": success,
-                    "summary": f"task {action.outcome}",
+                    "summary": f"Zadanie {task_title}: {outcome_label}",
                 },
             ),
         )

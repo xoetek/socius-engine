@@ -8,7 +8,7 @@ Two runs over the same snapshot produce byte-identical text.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -146,6 +146,10 @@ class ContextBuilder:
         self._tick = ctx.tick
         admitted = self._admission_map(ctx, agent_key)
         nodes = [n for n in ctx.nodes if n.key in admitted]
+        # D73-D1: one authorised key->display-name map reused by every agent reference.
+        agent_names: dict[str, Any] = {
+            n.key: n.props.get("name") for n in nodes if n.label == "Agent"
+        }
         authorised_keys = set(admitted)
         # Fail closed on edges too: only edges whose two endpoints are authorised are rendered,
         # used for hop depth, or used for the location line.
@@ -213,17 +217,21 @@ class ContextBuilder:
         merged: dict[str, dict[str, Any]] = {}
         for node in nodes:
             if node.label == "Event":
-                merged[node.key] = {
+                row: dict[str, Any] = {
                     "key": node.key,
                     "kind": node.props.get("kind"),
                     "tick": node.props.get("tick"),
                     "summary": node.props.get("summary"),
                 }
+                for field in ("actor_key", "target_key", "location_key"):
+                    if node.props.get(field) is not None:
+                        row[field] = node.props[field]
+                merged[node.key] = row
         for event in events:
             key = str(event.get("key") or "")
             if key:
                 merged[key] = dict(event)
-        event_lines = self._event_lines(list(merged.values()))
+        event_lines = self._event_lines(list(merged.values()), agent_names)
         sections["ZDARZENIA"] = event_lines
 
         # --- budgeted assembly ---------------------------------------------------
@@ -235,7 +243,7 @@ class ContextBuilder:
             if node.label == "Event" and str(node.props.get("kind") or "") == "ambient"
         }
         edge_lines = [
-            self._edge_line(e, agent_key, node_labels)
+            self._edge_line(e, agent_key, node_labels, agent_names)
             for e in self._sorted_edges(edges)
             if e.source not in ambient_keys and e.target not in ambient_keys
         ]
@@ -408,9 +416,70 @@ class ContextBuilder:
             parts.append(f"via={cls._via_label(admission)}")
         return "|".join(parts)
 
+    @staticmethod
+    def _agent_ref(key: str, name: Any = None) -> str:
+        """D73-D1: render an agent as ``a:<key> (<display name>)`` with a key-only fallback."""
+        raw = str(key).strip()
+        if raw.startswith("a:"):
+            raw = raw[2:]
+        display = name.strip() if isinstance(name, str) else ""
+        if display and display != raw:
+            return f"a:{raw} ({display})"
+        return f"a:{raw}"
+
+    @staticmethod
+    def _lookup_agent_name(key: str, agent_names: Mapping[str, Any] | None) -> Any:
+        if not agent_names:
+            return None
+        raw = str(key).strip()
+        stripped = raw[2:] if raw.startswith("a:") else raw
+        for candidate in (raw, stripped, f"a:{stripped}"):
+            if candidate in agent_names:
+                return agent_names[candidate]
+        return None
+
+    @staticmethod
+    def _lookup_label(key: str, node_labels: Mapping[str, str] | None) -> str | None:
+        if not node_labels:
+            return None
+        raw = str(key).strip()
+        stripped = raw[2:] if raw.startswith("a:") else raw
+        for candidate in (raw, stripped, f"a:{stripped}"):
+            label = node_labels.get(candidate)
+            if label is not None:
+                return label
+        return None
+
+    @classmethod
+    def _event_ref(cls, value: str, agent_names: Mapping[str, Any] | None = None) -> str:
+        raw = str(value).strip()
+        if not raw or raw == "?":
+            return str(value)
+        parts: list[str] = []
+        for token in raw.split(","):
+            item = token.strip()
+            if not item:
+                continue
+            if item == "?":
+                parts.append("?")
+                continue
+            parts.append(cls._agent_ref(item, cls._lookup_agent_name(item, agent_names)))
+        return ",".join(parts)
+
+    @classmethod
+    def _edge_endpoint(
+        cls,
+        key: str,
+        node_labels: Mapping[str, str] | None,
+        agent_names: Mapping[str, Any] | None,
+    ) -> str:
+        if cls._lookup_label(key, node_labels) != "Agent":
+            return key
+        return cls._agent_ref(key, cls._lookup_agent_name(key, agent_names))
+
     def _agent_line(self, node: GraphNode) -> str:
         p = node.props
-        bits = [f"AGENT a:{node.key}", str(p.get("name", "")), str(p.get("role") or "")]
+        bits = [f"AGENT {self._agent_ref(node.key, p.get('name'))}", str(p.get("role") or "")]
         for key in ("mood", "energy", "gold"):
             if p.get(key) is not None:
                 bits.append(
@@ -491,7 +560,14 @@ class ContextBuilder:
                 and open_edge(e)
             }
         )
-        companions = ",".join(f"a:{key}" for key in co_located) or "-"
+        agent_names = {n.key: n.props.get("name") for n in nodes if n.label == "Agent"}
+        companions = (
+            ",".join(
+                self._agent_ref(key, self._lookup_agent_name(key, agent_names))
+                for key in co_located
+            )
+            or "-"
+        )
         return f"LOKALIZACJA l:{location}|wspolobecni={companions}"
 
     def _node_line(
@@ -532,7 +608,9 @@ class ContextBuilder:
                 rendered = ",".join(f"{key}({ticks})" for key, ticks in exits) or "-"
                 line += f"|wyjscia={rendered}"
             return line + (f"|{prov}" if prov else "")
-        return f"AGENT a:{node.key}|{p.get('name')}|d={depth}" + (f"|{prov}" if prov else "")
+        return f"AGENT {self._agent_ref(node.key, p.get('name'))}|d={depth}" + (
+            f"|{prov}" if prov else ""
+        )
 
     def _affordance_lines(
         self,
@@ -601,9 +679,8 @@ class ContextBuilder:
                 lines.append(f"PRZEDMIOT i:{item.key}|{name}|TAKE")
 
         for node in co_located:
-            name = str(node.props.get("name") or node.key)
             agent_verbs = "SPEAK_TO,PAY_GOLD" if has_gold else "SPEAK_TO"
-            lines.append(f"AGENT a:{node.key}|{name}|{agent_verbs}")
+            lines.append(f"AGENT {self._agent_ref(node.key, node.props.get('name'))}|{agent_verbs}")
 
         for task in sorted(tasks, key=lambda row: str(row.get("key") or "")):
             key = str(task.get("key") or "")
@@ -674,7 +751,11 @@ class ContextBuilder:
             out.append("|".join(bits))
         return out
 
-    def _event_lines(self, events: Iterable[dict[str, Any]]) -> list[str]:
+    def _event_lines(
+        self,
+        events: Iterable[dict[str, Any]],
+        agent_names: Mapping[str, str] | None = None,
+    ) -> list[str]:
         """Events as prompt lines, newest first (deterministic tie-break on key)."""
         ordered = sorted(
             events,
@@ -687,9 +768,11 @@ class ContextBuilder:
             if str(event.get("kind") or "") == "ambient":
                 lines.append(f'ZDARZ t={event.get("tick")} swiat: "{summary}"')
                 continue
-            actor = event.get("actor_key") or event.get("actor") or "?"
-            target = event.get("target_key") or event.get("target") or ""
-            arrow = f"{actor}->{target}" if target else str(actor)
+            actor_raw = str(event.get("actor_key") or event.get("actor") or "?")
+            target_raw = str(event.get("target_key") or event.get("target") or "")
+            actor = self._event_ref(actor_raw, agent_names)
+            target = self._event_ref(target_raw, agent_names)
+            arrow = f"{actor} -> {target}" if target else actor
             lines.append(f'ZDARZ t={event.get("tick")} {arrow}: "{summary}"')
         return lines
 
@@ -702,26 +785,20 @@ class ContextBuilder:
         edge: GraphEdge,
         agent_key: str | None = None,
         node_labels: dict[str, str] | None = None,
+        agent_names: Mapping[str, str] | None = None,
     ) -> str:
-        # The bare ``KRAW src|type|target`` line stays byte-identical (raw keys) when the edge
-        # carries no renderable relationship props or is not the asking agent's outgoing KNOWS.
-        bare = f"KRAW {edge.source}|{edge.type}|{edge.target}"
+        # D73-D1: agent endpoints render with the display name beside the handle; non-agent
+        # endpoints keep their raw keys.
+        source = self._edge_endpoint(edge.source, node_labels, agent_names)
+        target = self._edge_endpoint(edge.target, node_labels, agent_names)
+        bare = f"KRAW {source}|{edge.type}|{target}"
         if edge.type != "KNOWS" or agent_key is None or edge.source != agent_key:
             return bare
         trust = edge.props.get("trust")
         affinity = edge.props.get("affinity")
         if trust is None and affinity is None:
             return bare
-        # D38-T5 render contract: an outgoing KNOWS line with props names the target Agent as
-        # ``a:<key>`` (e.g. ``KRAW kael|KNOWS|a:barris|trust=0.3|aff=0.4``).
-        target = edge.target
-        if (
-            node_labels is not None
-            and node_labels.get(edge.target) == "Agent"
-            and not target.startswith("a:")
-        ):
-            target = f"a:{target}"
-        line = f"KRAW {edge.source}|{edge.type}|{target}"
+        line = f"KRAW {source}|{edge.type}|{target}"
         if trust is not None:
             line += f"|trust={_format_relation_value(trust)}"
         if affinity is not None:
