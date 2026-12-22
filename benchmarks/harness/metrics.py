@@ -2072,16 +2072,6 @@ def _social_thread_details(reports: Sequence[TickReport]) -> dict[str, Any]:
     }
 
 
-def _social_threads(reports: Sequence[TickReport]) -> tuple[int, int, int]:
-    """D50 compatible tuple wrapper around :func:`_social_thread_details`."""
-    details = _social_thread_details(reports)
-    return (
-        int(details["thread_count"]),
-        int(details["longest_thread_ticks"]),
-        int(details["threads_with_both_speakers"]),
-    )
-
-
 def _claim_honesty(
     reports: Sequence[TickReport], outcome_block: Mapping[str, Any]
 ) -> dict[str, int]:

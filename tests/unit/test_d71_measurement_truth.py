@@ -547,3 +547,9 @@ def test_matrix_pooling_new_keys_answerhood_and_fairness_aggregation() -> None:
     old_no_eval = ab_external.matrix_evaluation_aggregate([{"arm": "B_old_s42", "seed": 42}])
     assert old_no_eval["answerhood"]["runs"] == 0
     assert old_no_eval["fairness"]["runs"] == 0
+
+
+def test_td_143_dead_social_threads_wrapper_is_gone() -> None:
+    from benchmarks.harness import metrics as metrics_module
+
+    assert not hasattr(metrics_module, "_social_threads")
