@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d60
 Branch: chore/d60
 Branch base: 0e3519e (D60 merge 71ed5ed + merge record 0e3519e)
-Cleanup commit: pending
+Cleanup commit: 68f019920e10077c828f81b669893b24fc0d4c6d
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -144,4 +144,4 @@ re-run; the Round-127 feature audit ran the same tree's integration+concurrency 
 
 ## Handoff
 
-CLEANUP READY — commit pending (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 68f019920e10077c828f81b669893b24fc0d4c6d (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
