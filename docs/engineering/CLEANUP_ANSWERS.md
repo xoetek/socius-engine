@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d56
 Branch: chore/d56
 Branch base: 783a2b9 (D56 merge d02ff11 + merge record 783a2b9)
-Cleanup commit: <pending follow-up commit>
+Cleanup commit: 8fb014e6af0daaa5b51bd2743d261eb89b555a36
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -233,4 +233,4 @@ cleanup edits; left to the feature/architect gates.
 
 ## Handoff
 
-CLEANUP READY — commit <pending follow-up commit>; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 8fb014e6af0daaa5b51bd2743d261eb89b555a36 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
