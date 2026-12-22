@@ -42,11 +42,13 @@ async def run_admin_query(
     *,
     database: str = "neo4j",
 ) -> list[dict[str, Any]]:
-    """Escape hatch for *test/maintenance* Cypher only (never on the product path).
+    """The one documented admin/rw generic-Cypher path (maintenance/tests/migrations).
 
-    The product path has no generic query API: retrieval goes through ``GraphRepository`` typed
-    readers and mutation through ``Writer``. This helper exists so test harnesses do not have to
-    open raw sessions, and it is the single documented exception (thesis 4.2).
+    Never used on the product turn path: retrieval goes through ``GraphRepository`` typed readers
+    (``socius_ro``) and mutation through ``Writer`` (``socius_rw``). This helper exists so test
+    harnesses, maintenance and migrations do not have to open raw sessions, and it is the single
+    documented exception (thesis 4.2). Admin credentials (``neo4j_user``) are also used for
+    migrations, seeding and provisioning.
     """
 
     async def _run(session: AsyncSession) -> list[dict[str, Any]]:

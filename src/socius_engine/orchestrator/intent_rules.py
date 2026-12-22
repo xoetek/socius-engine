@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
-from pathlib import Path
 
 from ..domain import IntentRule
 from ..domain.ontology import WorldFixture
+from ..graph.resources import demo_fixture_path
 
 __all__ = ["default_intent_rules"]
 
-_DEMO_FIXTURE_PATH = Path(__file__).resolve().parents[3] / "world" / "demo_v1.json"
+_DEMO_FIXTURE_PATH = demo_fixture_path()
 
 
 @lru_cache(maxsize=1)

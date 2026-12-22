@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: uv sync --frozen
-      - run: uv run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+      - run: uv run mypy --strict src/socius_engine
 
   unit:
     runs-on: ubuntu-latest

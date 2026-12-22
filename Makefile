@@ -11,7 +11,7 @@ RUFF_CACHE_DIR := $(call cache_dir,$(RUFF_CACHE_DIR),$(CURDIR)/.venv/.cache/ruff
 MYPY_CACHE_DIR := $(call cache_dir,$(MYPY_CACHE_DIR),$(CURDIR)/.venv/.cache/mypy)
 export UV_CACHE_DIR RUFF_CACHE_DIR MYPY_CACHE_DIR
 
-.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox test-prompts lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer preflight audit
+.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox test-prompts lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer build preflight audit
 
 # --- Infrastructure ---
 up:            ; docker compose up -d neo4j
@@ -43,7 +43,7 @@ test-sandbox:  ; if [ -x node_modules/.bin/tsx ]; then node_modules/.bin/tsx aut
 test-prompts:  ; node automation/tests/test-prompt-consistency.mjs
 typecheck-extensions: ; if [ ! -x node_modules/.bin/tsc ]; then npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27; fi && node_modules/.bin/tsc -p automation/tests/tsconfig.types.json
 lint:          ; $(UV) run ruff check . && $(UV) run ruff format --check .
-typecheck:     ; $(UV) run mypy --strict src/socius_engine/domain src/socius_engine/graph src/socius_engine/orchestrator src/socius_engine/inference
+typecheck:     ; $(UV) run mypy --strict src/socius_engine
 
 # --- Benchmarks ---
 # Benchmarks land in M8; until then the scale measurement is the committed artefact.
@@ -51,5 +51,8 @@ bench:         ; $(UV) run socius bench --scenarios demo --configs graphrag,vect
 bench-ablations: ; $(UV) run socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations
 evidence:      ; $(UV) run python benchmarks/harness/evidence.py --ticks 50 --seed 42 --out benchmarks/evidence
 
-# --- Optional reference viewer ---
-viewer:        ; cd ui && npm run dev
+# --- Optional reference viewer (committed text trace viewer; there is no browser UI) ---
+viewer:        ; $(UV) run python tools/watch_trace.py traces/demo-42/trace.jsonl --follow
+
+# --- Packaging ---
+build:         ; $(UV) build
