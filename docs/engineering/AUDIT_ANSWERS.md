@@ -2,12 +2,12 @@
 
 Gate: D71
 Round: D71-R1
-Status: READY_FOR_AUDIT
+Status: BLOCKED
 
 Worktree: `.worktrees/d71-measurement-truth`
 Branch: `feature/d71-measurement-truth`
 Implementation commit: `b58261c911fdbad1a9b4c04c58f35c951f336f99` (`D71: measurement truth instruments, probe protocol v2 plumbing and manifest pair`)
-Branch base: `main` `af893b4` (`gate: default VS Code worktree -> d71-measurement-truth`); `git -C <worktree> merge main` -> `Already up to date.`; branch contains `main`
+Branch base: `main` `af893b4` (`gate: default VS Code worktree -> d71-measurement-truth`); current `main` is `18a088c` (docs-only fix to `docs/engineering/BACKLOG.md`/`TASKS.md`). `git merge main` is **blocked by the implementer sandbox** (see BLOCKED below); the branch does **not** yet contain `main` `18a088c`.
 Probe/restamp/evidence are committed on this branch after the implementation commit; the recorded probe summaries carry `commit = b58261c…`, `dirty = false`, `reset_verified = true`.
 
 Subagents used (all `agentScope="both"`, `confirmProjectAgents=false`, sequential in this worktree — no parallel writers):
@@ -17,6 +17,33 @@ Environment notes:
 - `uv run` needed `UV_CACHE_DIR="$PWD/.venv/.cache/uv"` because the role sandbox exposes the shared `.runtime/cache` read-only (Makefile already falls back per-worktree).
 - Neo4j is 5.26 **Community** (container `socius-d43-neo4j` on 7687). `CREATE DATABASE` is unsupported (`Neo.ClientError.Statement.UnsupportedAdministrationCommand`), so no second per-arm database can be provisioned on the host; per D71-D4 the recorded probe ran **serial** (`--workers 1`, database `neo4j`) with the reason recorded here (`A6`).
 - Integration/concurrency and the mock benchmark re-stamp used the environment-only `/private/tmp/d70-shim` (`PYTHONPATH`) pointing at the host loopback Neo4j `bolt://127.0.0.1:7688` (`neo4j`/`testpass`); no repo file depends on the shim. The 7688 DB was reset before the integration/concurrency run.
+
+---
+
+## BLOCKED — `git merge main` denied by the implementer sandbox (environment-only)
+
+**Exact command and output (worktree clean at `a19a819`):**
+```text
+$ git -C /Users/marcinnisio/Repos/socius-engine/.worktrees/d71-measurement-truth merge main
+error: unable to unlink old 'docs/engineering/BACKLOG.md': Operation not permitted
+error: unable to unlink old 'docs/engineering/TASKS.md': Operation not permitted
+Merge with strategy ort failed.
+(exit code 2)
+```
+
+**Why it is not a conflict / not a code defect.** `main` advanced mid-gate by one docs-only commit (`18a088c docs(BACKLOG,TASKS): restore D63 in the post-roadmap queue order …`), touching **only** `docs/engineering/BACKLOG.md` (1 line) and `docs/engineering/TASKS.md` (1 line). The worktree is clean and `git merge-base --is-ancestor main HEAD` is false only because the merge cannot update those two paths. `.pi/local-sandbox.json` `filesystem.denyWrite` contains `docs/engineering/TASKS.md` and `docs/engineering/BACKLOG.md`; the filesystem itself is owned/writable, so `unlink` on those two paths fails with `Operation not permitted` under Seatbelt. Re-tried in an `impl-tooling` subagent: identical exit 2 and error; it left the worktree clean/unchanged. The diff main would add is exactly:
+```text
+$ git show --stat --oneline 18a088c
+18a088c docs(BACKLOG,TASKS): restore D63 in the post-roadmap queue order (D62 → D63 → D64 → D68 → D69 → D67) — transcription slip in the run-quality roadmap note
+ docs/engineering/BACKLOG.md | 2 +-
+ docs/engineering/TASKS.md   | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+```
+No conflict, no source change, no implementer edit to those architect-owned files was attempted or made.
+
+**Affected files:** `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md` (main's docs-only commit `18a088c`).
+
+**Missing evidence / handoff:** the merge commit containing `main` `18a088c` and the post-merge rerun of suites/audit/scope. All D71 code, tests, manifest pair, recorded probe, mock re-stamp and A1–A10 evidence are implemented and committed on `feature/d71-measurement-truth` (implementation `b58261c`, probe/restamp/evidence `a19a819` plus this BLOCKED update); the final suites/audit/scope commands below were run on this tree before the blocked merge. A blocking approval request was recorded for the architect to run `main_sync` / merge `main` into this branch outside the implementer sandbox, then resume the gate (or decide waive/defer/revert).
 
 ---
 
@@ -204,11 +231,9 @@ No provider prompt pair is claimed for D71; the recorded D71 probe is the measur
 
 ---
 
-## Final suites / commands (after merging current `main`)
+## Final suites / commands (run on this tree; merge of `main` `18a088c` is BLOCKED above)
 
 ```text
-$ git merge main
-Already up to date.
 $ .venv/bin/ruff check . && .venv/bin/ruff format --check .
 All checks passed!
 275 files already formatted
