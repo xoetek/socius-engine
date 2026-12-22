@@ -8371,3 +8371,297 @@ $ make audit
 archived (housekeeping, this commit); **D50 opened**.
 
 ---
+
+---
+
+# D50 (active) — Living-simulation evaluation and dialogue quality (autonomy roadmap #7)
+
+**Owner decision (2026-12-20):** autonomy roadmap #7, under the standing owner delegation; promotes
+**D13** (80-tick evaluation across plan/effect arms), **D22** (dialogue brevity and variety,
+prompt-side), **D21-a** (repeat-gate recalibration); rider **D17** (multi-seed strength); **owner
+decision 2026-12-21 (degradation):** D50 declares the degradation target — a ceiling on *reducible*
+reasons with per-reason breakdown, multi-seed protocol, transport failures tracked separately and
+excluded, deterministic/scripted runs asserting 0 — **no numeric per-run threshold** (the owner
+dropped the 10 % per-run idea; the harness reports the rate, it does not fail a run).
+**Decisions (architect):**
+
+- **M1 — metric suite (D13).** Add a deterministic, no-LLM-judge `evaluation` block to the harness
+  summary (`benchmarks/harness/metrics.py` + `ab_external.py`), computed from reports/commands and
+  the existing `outcome`/`degeneracy` blocks:
+  - task completion: `verified_task_closures` / `claims_completed_tasks` / `task_claim_precision`;
+  - `non_wait_turns` and `non_wait_rate` (`turns` minus `WAIT` action turns);
+  - movement: `move_commits`, `arrival_errors`, agents in transit at horizon (from the committed
+    `moving_to`/`arrival_tick` state);
+  - speech: `speak_commits`;
+  - consequence chains: `effect_changes` (existing verified effect changes: gold transfers, item
+    placement/claim, task closures) plus `stimulus_followups` (a committed `SPEAK_TO` whose
+    next-tick stimulus wakes a different agent — the D46 loop actually firing);
+  - social-thread survival: maximal runs (gap ≤ 5 ticks) of ticks with `SPEAK_TO` between the same
+    pair of agents — `thread_count`, `longest_thread_ticks`, `threads_with_both_speakers`;
+  - dialogue degeneracy stays the existing `degeneracy` block (`six_gram_reuse`,
+    `distinct_opener_ratio`, `engine_vocabulary`).
+  Definitions are deterministic, unit-tested on synthetic reports, and documented in the docstring.
+- **M2 — the four arms (D13) as a 2×2 factorial over existing knobs.** Arms: **`A_none`**
+  (deterministic planner OFF, S2 narrator OFF), **`B_det`** (planner ON, S2 OFF), **`C_narr`**
+  (planner OFF, S2 ON), **`D_both`** (planner ON, S2 ON). World effects and movement are on in
+  every arm (D48/D49 shipped); the effects dimension is *not* re-run — the recorded D47/D48/D49
+  pairs already bracket it and are cited as such. Harness wiring: a `planner` bool in the V4
+  `--matrix` spec (`ab_external.py`, `TickEngine(enable_planner=…)`), single-arm path unchanged.
+- **M3 — multi-seed protocol (D17 rider).** **3 seeds per arm** (`42`, `43`, `44`), 80 ticks, 3
+  agents, `deepseek-flash`, `--s2` per arm flag, `--capture-rejections`, `dirty=false`,
+  `reset_verified=true` → **12 recorded arms**; report per-arm **median and min–max** across seeds
+  plus pooled counts. **Single provider** this gate; the second provider stays parked in D17/D56.
+- **M4 — measurement budget (V5).** Arms 4, seeds 3, ticks 80, agents 3. Concurrency: V4 matrix
+  workers up to **2** where the environment supports per-arm `NEO4J_DATABASE`; otherwise serial
+  with the reason recorded (Neo4j Community has one user DB per container — a per-arm database
+  that does not exist is a recorded incomplete arm, never silently mapped onto `neo4j`). Retry
+  budget: harness `retries` (2) plus V4 transient backoff once; a failed arm after retry is
+  recorded `incomplete` with reason and the matrix continues; no silent re-runs. Stop rule: the
+  matrix is sized up front; no extra seeds are added after the fact.
+- **M5 — D22 dialogue brevity/variety (prompt-side).** One clause in the S1 prompt/structured hint
+  capping `dialogue` to a single sentence and forbidding restating one's own earlier line
+  (no schema-length change; no new field). Prompt-affecting → the V1 manifest moves → pair
+  required (also a measurement gate). Falsifiable prediction (record it, do not blur it):
+  `six_gram_reuse` and truncated turns fall, events kept per turn rises, TTFT falls; if
+  `six_gram_reuse` stays above 10 %, the hypothesis is wrong and the cause is scenario-side —
+  report it as a **negative result**, do not iterate the prompt mid-gate.
+- **M6 — D21-a repeat gate (policy, not prose).** `_REPEAT_WINDOW_TICKS` widened to **18**
+  (`turn.py:69`, from 5; measured gaps are 12–14 ticks) and `DIALOGUE_SIMILARITY_THRESHOLD` to
+  **0.65** (`turn.py:70`, band 0.60–0.70). Tests pin three cases: the older 0.937 pair blocked;
+  `B_d20`'s 0.746 pair blocked; kael's t64/t67/t70 escalation (7 ticks apart, same demand, new
+  tick number) **not** blocked. A blocked line stays a **repairable rejection** costing one repair
+  attempt (the `repetitions_blocked` counter records it) — no LLM-judged prose score, ever.
+- **M7 — degradation target (owner 2026-12-21).** Report per arm × seed and pooled
+  `degraded/turns` + `degraded_reasons` (V5 fields). **Transport failures** (`InferenceClientError`,
+  `E_EMPTY_RESPONSE` transport cause) are listed separately and **excluded** from the target;
+  deterministic/scripted runs assert **0** degraded. No per-run threshold. Rule: an arm whose
+  pooled reducible rate exceeds the recorded D70 treatment baseline (0.2188) by >5 points must
+  name its cause in the evidence (expected for `A_none` if plans cause engagement; still named).
+- **M8 — evidence.** V1 manifest pair (base vs implementation, `pair_required: true`), **V3 base
+  pre-run** (architect pre-runs the base arm from `3764132` at seed 42, `B_det` configuration,
+  records base commit + manifest; implementer copies the summary and runs the 12-arm matrix at the
+  implementation commit), the 12 arm summaries + `matrix-summary.json`, mock re-stamp at the
+  implementation commit, and a written reading of M1–M7 including any negative result.
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `3764132`)
+
+- `benchmarks/harness/metrics.py` has `metrics_from_reports`, `degeneracy_from_reports`,
+  `outcome_from_reports`, `wilson_interval`, `ratio_block` — the `evaluation` block is additive;
+  existing keys stay readable/unchanged in meaning.
+- `ab_external.py`: V4 `--matrix` spec keys are `arm, out, s2, seed, ticks, context_tokens,
+  database` (`_MATRIX_SPEC_KEYS`); `TickEngine(...)` is constructed at `ab_external.py:549` and
+  accepts `enable_planner` (`tick_engine.py:189,212,914-919`); `--s2` toggles the S2 narrator.
+- Repeat gate: `_REPEAT_WINDOW_TICKS = 5` (`turn.py:69`), `DIALOGUE_SIMILARITY_THRESHOLD = 0.85`
+  (`turn.py:70`), `_REPEAT_REPAIR_HINT` (`turn.py:454`), check at `turn.py:632-655` / rejection at
+  `turn.py:1075-1102`; `repetitions_blocked` is already reported per turn and in metrics.
+- Prompt surfaces: `SYSTEM_PROMPT` (`turn.py:181-194`), `_structured_hint` (`turn.py:740-783`); the
+  V1 manifest tool is `tools/prompt_manifest.py` (`manifest`, `eligibility`).
+- V5 summary fields exist (`usage`, `incomplete`, `degraded_rate`, `degraded_reasons`,
+  `conflict_retry`); `outcome`/`degeneracy` blocks exist; `ab_external.py` has `--workers`,
+  `--matrix`, `--assemble`.
+- V3/V6 rules and the evidence format are in `WORKFLOW.md:714-768`.
+
+## D50-T1. Evaluation metric block (M1)
+
+`metrics.py` `evaluation_from_reports` (pure, additive) + summary wiring; unit tests on synthetic
+reports (counts, rates, threads, consequence chains, transit at horizon); existing metrics
+untouched.
+
+## D50-T2. Four-arm matrix wiring + 12-arm budget (M2, M4)
+
+`ab_external.py` matrix `planner` bool + `TickEngine(enable_planner=…)`; matrix spec for the four
+arms; V4 worker budget declared; deterministic sorted assembly; incomplete arms recorded.
+
+## D50-T3. D22 prompt clause + D21-a repeat gate (M5, M6)
+
+Prompt clause (single sentence + no restatement); repeat constants 18 / 0.65 with the three pinned
+unit tests and the repairable-rejection decision; schema untouched.
+
+## D50-T4. Degradation reporting rule (M7)
+
+Per-arm × seed and pooled degraded rate + per-reason; transport separate; deterministic/scripted 0;
+regression-by->5-points explanation rule; no per-run threshold.
+
+## D50-T5. Runs, evidence and reading (M8)
+
+V1 manifest pair + eligibility; V3 base pre-run (`3764132`, seed 42, `B_det` config); 12 recorded
+arms (`A_none`, `B_det`, `C_narr`, `D_both` × seeds 42/43/44) with V5 fields; per-arm median/min–max;
+mock re-stamp at the implementation commit; D22 prediction verdict (including a negative result);
+written reading.
+
+## Evidence format for this gate
+
+`docs/engineering/AUDIT_ANSWERS.md` answers **A1–A10**: **A1** evaluation block (definitions + unit
+tests + emitted fields); **A2** four arms + matrix wiring (`planner` key, `enable_planner`, specs) +
+12 arm summaries/matrix-summary; **A3** D22 clause + manifest hash moved + falsifiable prediction
+verdict (six_gram_reuse, truncated, events kept, TTFT) vs the base pre-run; **A4** D21-a constants +
+three pinned cases + repairable-rejection decision (`repetitions_blocked`); **A5** degradation report
+(per-arm × seed + pooled rate and reasons, transport separate, deterministic/scripted 0, regression
+rule); **A6** manifest pair + eligibility (`pair_required: true` since the prompt moved) + V3 base
+pre-run record (commit, manifest, summary); **A7** per-arm median/min–max table across seeds;
+**A8** honest reading (what the numbers say; a failed D22 prediction is a negative result); **A9**
+regression (lint/format/mypy, unit/contract/e2e, integration/concurrency, `make audit` 0 fail, mock
+re-stamp at the implementation commit); **A10** scope boundary (only
+`benchmarks/harness/{metrics,ab_external}.py`, `benchmarks/results/**`,
+`src/socius_engine/orchestrator/{turn,tick_engine}.py` + necessary companion edits disclosed,
+`tests/**`, `docs/engineering/{AUDIT_ANSWERS}.md`; no `TASKS.md`, `BACKLOG.md`, `README.md`,
+`docs/thesis/**`, DOCX edit; no digest-contract change; no world/fixture behaviour; no D51/D52
+feature).
+
+**BLOCKED clause.** `BLOCKED` only for external causes: the provider unreachable after the harness
+retries, or a policy block (a file outside `ImplementerWrite`). Record the exact command, trace
+excerpt and commit; do not edit generated artefacts or weaken a check.
+
+## Out of scope
+
+D51/D52 features; D56 scale matrix / V2 arm reuse; a second provider/model (stays parked in
+D17/D56); a numeric per-run degradation threshold (owner dropped it); LLM-judged prose scoring;
+D62 conflict diagnostics; scenario/world changes (D23); new actions or fields; the integration
+roadmap (D53–D60) and the post-roadmap queue.
+
+## Definition of done
+
+A1–A10 hold; the evaluation metric block, the four-arm × three-seed matrix, the D22 prompt clause,
+the D21-a repeat gate, the degradation report and the evidence (manifest pair, V3 base pre-run,
+12 arm summaries, mock re-stamp, honest reading with any negative result) are committed; `make
+audit` 0 fail; the auditor's PASS is the only thing that closes D50.
+
+---
+
+## D50 acceptance and merge record (architect, Round 101)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 101 (`Gate: D50`), audited commit
+`686a1101e0793decce42ce1ffa73f479c22677e7`, branch tip
+`c4fa97cb3da6d8dcc6fe34a4f8aa76e6721d09f1` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`. First-pass
+PASS — no FAIL round.
+
+**What shipped.** Living-simulation evaluation + dialogue quality (autonomy roadmap #7; promotes
+D13, D22, D21-a; riders D17 + the owner degradation target):
+- **M1 evaluation block** (`benchmarks/harness/metrics.py` + `ab_external.py`): task completion
+  (`verified_task_closures`, `claims_completed_tasks`, `task_claim_precision`), `non_wait_turns` +
+  rate, movement (`move_commits`, `arrival_errors`, `agents_in_transit_at_horizon`), `speak_commits`,
+  consequence chains (`effect_changes`, `stimulus_followups`), social threads (`thread_count`,
+  `longest_thread_ticks`, `threads_with_both_speakers`); degeneracy kept. Deterministic, no LLM judge.
+- **M2 four arms** as 2×2 (planner × S2): `A_none` (planner off, S2 off), `B_det` (planner on, S2 off),
+  `C_narr` (planner off, S2 on), `D_both` (planner on, S2 on); `--planner/--no-planner` + matrix
+  `planner` key + `TickEngine(enable_planner=…)` wiring; effects/movement on in every arm (the
+  effects dimension cited from D47–D49 history, not re-run).
+- **M3/M4 3 seeds × 4 arms = 12 recorded arms** (seeds 42/43/44, 80 ticks, 3 agents,
+  `deepseek-flash`, `dirty=false`, `reset_verified=true`); `matrix-summary.json` `completed=12,
+  failed=0`, `workers: 1` (Neo4j Community has one user DB per container — arms ran as single-arm
+  commands on exclusive containers in two lanes and were assembled deterministically with
+  `--assemble-matrix`; disclosed, nothing silently mapped onto `neo4j`).
+- **M5 D22 dialogue clause** (`turn.py:197`, one short sentence + no restatement; schema untouched) —
+  **prediction negative, reported honestly**: `six_gram_reuse` fell (base 0.1138 → `B_det_s42` 0.0,
+  pooled `B_det` max 0.0354) but truncated turns rose and decision-level `dialogue` schema
+  rejections (`Value error, dialogue requires action SPEAK_TO`) surged (base 10 attempts →
+  `B_det_s42` 104; seeds 43/44 171/209), pushing every pooled arm above the D70 baseline +5 points.
+- **M6 D21-a repeat gate**: `_REPEAT_WINDOW_TICKS = 18`, `DIALOGUE_SIMILARITY_THRESHOLD = 0.65`
+  (`turn.py:72-73`); three pinned cases (0.937 blocked, 0.746 blocked, kael t64/t67/t70 not
+  blocked); blocked line stays a repairable rejection (`repetitions_blocked` pooled 17: A_none 5,
+  B_det 4, C_narr 1, D_both 7).
+- **M7 degradation report**: per-arm × seed + pooled rate and `degraded_reasons`, transport split
+  (`E_EMPTY_RESPONSE` 2, excluded), deterministic/scripted **0** (mock 30/30 `degraded=0`, ablation
+  diffs 0 vs `main`), no per-run threshold; the >5-point regression rule is applied and explained
+  in the reading.
+- **M8 evidence**: manifest pair replayed (`BASE_MATCH`/`NEW_MATCH`/`ELIG_MATCH`, eligibility
+  `pair_required: true`, reasons `manifest_hash_changed`, `measurement_gate`, `no_prior_activation`,
+  zero activation reported as negative); **V3 base pre-run** `3764132` seed 42 `B_det` config:
+  70 turns, 19 degraded (0.2714), `conflict_retry` 3; mock re-stamp at `7dfd6a2` (0 behavioural
+  diffs vs `main`, `dirty=False`). Pooled evaluation counts: `non_wait_turns=866/0.6006`,
+  `move_commits=35`, `arrival_errors=0`, `agents_in_transit_at_horizon=0`, `speak_commits=446`,
+  `effect_changes=6`, `stimulus_followups=438`, `thread_count=80` (45 with both speakers),
+  `verified_task_closures=2` / `claims_completed_tasks=122` (precision 0.0164).
+
+**Checks (auditor round, clean tree).** `make audit` 0 fail / 1 documented DOCX-mtime WARN; ruff
+check clean, format `223 files already formatted`; `mypy --strict` clean (50 files);
+unit/contract/e2e **1075 passed**; real-Neo4j integration **152 passed** + concurrency **6 passed**;
+`check-role-scope.sh implementer main` OK; DOCX blob identical to `main`.
+
+**Incidents recorded (no waiver).** First implementer run hit its 10 800 s per-role timeout after
+committing `7dfd6a2` and running the matrix in two lanes (two Neo4j containers); the orphaned
+`D_both_s43`/`D_both_s44` harnesses were killed by the architect once their provider transport died
+with the role sandbox; 8 arms were already valid, 4 were rerun clean by the fresh implementer
+(`686a110`) — Round 101 PASS. V3 base pre-run executed by the architect this gate
+(`/private/tmp/d50-base`, `B_det` config, base manifest committed). One treatment trace (`D_both_s44`)
+was preserved at `/private/tmp/d50-traces/trace.jsonl`; the bulk copy overwrote the other same-named
+per-arm files and the worktree removal took the rest — the 12 committed summaries and
+`matrix-summary.json` are the record (trace retention for external arms remains a D70/BACKLOG
+candidate, not a D50 defect).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxy8qsfk-b59a`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D50 Round 101 PASS.
+`merge-gate.sh --require-human-approval feature/d50-living-sim-evaluation` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `8c6950de3ad36441516cf5c0bd949e3f65b0cc87`
+(`--no-ff` of `feature/d50-living-sim-evaluation` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d50-living-sim-evaluation^{tree}
+84e8cca4aaf5a24b97e17c7b5a5e5e5ce7a179e7  (merge tree == branch tree)
+84e8cca4aaf5a24b97e17c7b5a5e5e5ce7a179e7
+$ git diff --name-only 686a110..8c6950d
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `624ca0b..8c6950d`.
+
+**Post-merge.** `.worktrees/d50-living-sim-evaluation` removed; branch
+`feature/d50-living-sim-evaluation` deleted; `.worktrees/chore-d50` (branch `chore/d50`) created;
+**cleanup-D50 opened**.
+
+---
+
+
+## cleanup-D50 acceptance and merge record (architect, cleanup Round 103)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 103 (`Gate: cleanup-D50`), audited commit
+`2a7cfd62e9d8230e93645c15123a44590339001a`, branch tip
+`010a47d9e5786f4e49a25ccc749546f96ba26366` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — cleanup-D50 (no re-stamp)`,
+`Blockers: none`, `Required remediation: none`.
+
+**Remediation history.** Round 102 **FAIL** (cleanup content commit `f7fd4f7`): (1) the cleaner edited
+a comment in `src/socius_engine/simulation/scripted_inference.py` without an approved TD entry
+(stale `DIALOGUE_SIMILARITY_THRESHOLD` 0.85 → 0.65 comment) — cleanup gates are register/evidence-only;
+(2) `CLEANUP_ANSWERS.md`/`TECH_DEBT.md` misquoted `make audit` (`only docs/artefacts changed since`
+vs the real `benchmark-neutral cleanup since (tests/imports/deletions)`). Remediation `122b696`
+reverted the source edit, recorded **TD-071** (stale comment, `candidate`) and corrected the quoted
+output; Round 103 PASS.
+
+**Cleanup scope.** Docs-only, benchmark-neutral final delta (`34cdf6b`..`010a47d`): `TECH_DEBT.md`
+(+**TD-066** duplicated `_logical_arm_group`/`_arm_group`; +**TD-067** duplicated
+`_merge_counts`/`_merge_histogram`; +**TD-068** unused `retry_attempts` in `assemble_matrix`;
++**TD-069** duplicated CONNECTS/`travel_ticks` parsing in `metrics.py`; +**TD-070** dead branch in
+`test_d50_dialogue.py::_ctx`; +**TD-071** stale `scripted_inference.py` repeat-threshold comment;
+line-ref refreshes TD-003/007/009/011/035/065), `CLEANUP_ANSWERS.md`, `AUDIT_REPORT.md`. No
+`src/**`, `tests/**`, `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`,
+thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change in the final delta.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxy8y7l3-cc98` (`--gate cleanup-D50`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d50@010a47d9e5786f4e49a25ccc749546f96ba26366`;
+`merge-gate.sh --require-human-approval chore/d50` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `84caeb5af39d2b7ef553621cfd0cb83c3c82ccb7`
+(`--no-ff` of `chore/d50` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d50^{tree}
+da048b6bee475606b680760a8ec7553b3856ad0f  (merge tree == branch tree)
+da048b6bee475606b680760a8ec7553b3856ad0f
+$ git diff --name-only 2a7cfd6..84caeb5
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 8 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `458b9d2..84caeb5`.
+
+**Post-merge.** `.worktrees/chore-d50` removed; branch `chore/d50` deleted; D50 and cleanup-D50
+archived (housekeeping, this commit); **D51 opened**.
+
+---
