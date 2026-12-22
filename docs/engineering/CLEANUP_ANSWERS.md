@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d55
 Branch: chore/d55
 Branch base: aab8dcf (D55 merge aa9a805 + merge record aab8dcf)
-Cleanup commit: 37f908f9f08ea04ffe54f0664ea4c8a5d070f5aa (remediation of audit Round 115)
+Cleanup commit: a109b058f5b47b1c8045413d67d9a803139464fd (remediation of audit Round 116)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -203,4 +203,4 @@ CI remains verifier.
 
 ## Handoff
 
-CLEANUP READY — commit 37f908f9f08ea04ffe54f0664ea4c8a5d070f5aa (audit Round-115 remediation: docs-only TD-076 reference refresh; evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit a109b058f5b47b1c8045413d67d9a803139464fd (audit Round-116 remediation: docs-only removal of the erroneous TD-079 unchanged-row entry; evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
