@@ -10790,3 +10790,313 @@ $ make audit
 archived (housekeeping, this commit); **D59 opened**.
 
 ---
+
+---
+
+# D59 (active) — Participant mode: human as first-class participant (integration roadmap #7)
+
+**Owner direction (2026-12-21):** a human *inside* the world, beyond injecting events — talk to an
+agent, possess an agent, speak privately, watch without authority. **Promotes D8**
+(talk to / possess / spectator). **Authority decision (recorded default, adopted): human = a separate
+`Player` bound to an agent, not a special `Agent`.**
+
+**Decisions (architect, 2026-12-22 at promotion — answers to the D8 open questions):**
+
+- **D59-D1 — authority model: `Player` is a record, not an `Agent`.** A player is a `client_id`
+  bound to exactly one agent through the existing D58 `ClientBindingRegistry` (one client per agent,
+  one agent per client). A player is **never** an `:Entity:Agent`, is not an LLM actor, is not a
+  roster agent in prompts, and gets no admin/migration/seed/“god mode” powers. `AgentKind.PLAYER`
+  stays inert or is documented as such (no live code may gate on it). If a human speaker needs a
+  graph node at all (for the dialogue `actor`), the smallest non-Agent node is allowed
+  (e.g. `:Entity:Player` with non-null `visibility`, never `:Agent`); **the choice is recorded in
+  `AUDIT_ANSWERS.md`** and must keep `C12`/invariants green and never surface the player as an
+  agent in retrieval (`ego_vis_*` roots require `:Entity:Agent`).
+- **D59-D2 — talk: a human message is a real dialogue `:Event` with a player actor.** A bound
+  client can send a message to an agent; it is written through the **normal validator → gatekeeper →
+  Writer path** as `:Event {kind:'dialogue'}` with the player as `actor_key` and the target agent as
+  listener (visibility `PUBLIC` by default, witnesses snapshotted exactly like agent speech). It is
+  rendered in the NPC's context as a dialogue line naming the human speaker (same `ZDARZ` line shape)
+  and delivered at the **next tick** (D6). It gets deterministic ids and is digest-covered like any
+  other dialogue command; replay re-commits it. **No agent prompt/schema change is intended** — if a
+  system-prompt sentence is needed the implementer **stops and asks** (pair rule; D59-D7).
+- **D59-D3 — possess: the bound client issues the same typed actions for its bound agent through
+  the same validator/gatekeeper.** A new public API call accepts an ordinary agent action
+  (`SPEAK_TO`, `MOVE_TO`, `BEGIN_TASK`, `COMPLETE_TASK`, `TAKE`, `GIVE`, `WAIT`, … — the existing
+  action union, nothing privileged) for the agent the client is bound to; the binding is enforced
+  (unbound / wrong agent → typed rejection). The action runs through the **full
+  `SemanticValidator` chain → gatekeeper → Writer** with the same templates and guards — **not** the
+  validator-skipping `recorded_decisions` path — under a **distinct turn namespace and lease owner**
+  (so it cannot silently no-op against the agent's own S1 turn); ids (`decision_id`, `context_id`)
+  are deterministic for replay; the command is digest-covered; the receipt is typed
+  (`accepted` / `rejected` with the validator's reason code). **One actor per agent per tick:**
+  a submitted player action **replaces** the bound agent's own S1 turn for that tick (the agent does
+  not also ask the model); if the player submits nothing the agent acts normally. Nothing the model
+  could not do becomes possible: the same validators, conditions and affordances stop a human that
+  would stop an agent.
+- **D59-D4 — private speech: opt-in, witness-suppressed, disclosed trace.** A `SPEAK_TO` (agent or
+  player) may request a **private** scope: the Event is written with `visibility='PRIVATE'` (new
+  enum member; the model guard requires `owner_id`, set to the listener agent), **no witness edges
+  are created**, the next-tick stimulus goes to the listener only, and third-party retrieval cannot
+  reach the Event (participation already gates Events; no witness edge = no access). The **trace
+  remains the authoritative host evidence** (D58-D3): a private line's content is visible in
+  `TickReport.commands[*].action.dialogue` and `socius view` — that is the host/GM trust level
+  (in-process, D58-D1), **disclosed in A7**; a filtered spectator projection is **out of scope**
+  (parked). Human speech is public by default (D2).
+- **D59-D5 — spectator: read-only via the D58 view.** Spectator = an unbound client reading the
+  session trace through `TraceView` / `socius view` (nothing to bind, nothing to possess); no write
+  authority is structural (only `Writer`, reached only inside a driver; the one client write,
+  `submit_external_event`, stays the D54/D58 ingress with receipts). State plainly in the docs what
+  a spectator sees (the full authoritative trace, private content included — D4 disclosure).
+- **D59-D6 — input timing: next tick boundary; no in-flight interrupt.** Human input (talk or
+  possession action) that arrives while a tick is running stays queued and is drained at the **next**
+  tick boundary (the existing freeze semantics); an in-flight S1 turn is never interrupted (inference
+  is not cancellable today). “The NPC is waiting” means deferred/routine or in transit → the input
+  wakes it at the next tick. A submission during a tick is always reported as queued/deferred, never
+  as lost or applied mid-tick.
+- **D59-D7 — no prompt/schema change; manifest-neutral.** No agent prompt text or `AgentDecision`
+  schema change is intended at the default: the human is a dialogue speaker handle and a
+  possession-authored action is an ordinary validated command. Manifest pair identical →
+  `mock_restamp`, mock summaries re-stamped at the implementation commit. If the implementer
+  concludes a prompt sentence is required to explain human speakers → **stop and ask** through the
+  approval queue (the pair rule then applies).
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `f643903`, D59 read-only survey)
+
+- **Speech is Agent-only today**: `T2_speak.cypher:4` `MATCH (a:Entity:Agent {key:$agent_key})`,
+  listeners via `MERGE (t:Entity:Agent …)` (`:14-16`), witnesses = co-located Agents auto-MERGEd
+  (`:27-36`), `visibility='PUBLIC'` hard-coded (`:8-11`); `Visibility` enum has
+  `PUBLIC/OWNER/GROUP/LOCATION/SECRET` — **no `PRIVATE`** (`domain/enums.py:43-48`); a non-Agent
+  actor is refused as `E_REF_UNKNOWN_NODE` (the actor must be an in-slice `:Entity:Agent`), and a
+  bypassed check ends in misleading `E_LEASE_HELD` (`writer.py:186-196`) or phantom-Agent MERGE
+  (`T2:15`, would trip `C12_visibility_null`).
+- **Event access is participation-gated, not visibility-gated**: `ego_vis_d{1,2,3}.cypher:25-30`
+  requires root `PARTICIPATED_IN|PERCEIVED`; `visibility` is never consulted for Events. So
+  `PRIVATE` semantics = **suppress the witness MERGE** (+ leak audit), not an enum change alone.
+  Leak points to audit: `event_participants.cypher:2-5` → next-tick `AGENT_SPEECH` stimulus
+  (`tick_engine.py:1098-1140`); `TickReport.external_events[*].payload.summary`;
+  `TickReport.commands[*].action.dialogue` (digest-covered, `socius view --json`);
+  `context_builder._admission_map:295-315`; `recent_events.cypher:2`.
+- **No human/Player identity in code**: `client_id` is a free string (D58 `api/binding.py:47`);
+  `Source`/`Origin` have no human member (`enums.py:123-137`); `AgentKind.PLAYER` exists but nothing
+  reads `kind` (`seed.py:59,187`); `submit_external_event` does not validate `actor_id` against
+  `_known_agents` (`api/engine.py:520`).
+- **No path for externally authored agent actions**: `run_prepared(prefetched=…)` runs the **full**
+  validator chain on host text (`turn.py:1088-1091`) but nothing in `tick_engine`/`engine` feeds it;
+  `run_tick(recorded_decisions=…)` → `_commit_recorded` **skips the validators** (`turn.py:904-906`)
+  — not acceptable for possession (D3). One turn per agent per tick is pinned by
+  `turn_id = session:tick:agent` (`gatekeeper.py:60-72`) + `G1_replay_check` — distinct namespaces
+  exist for `s2`, `move:<agent>:<tick>`, `world`, `ambient`, `character`; leases by
+  `L1_guard_lease` (`S1_LEASE_OWNER`, `S2_LEASE_OWNER`, `MOVE_LEASE_OWNER`).
+- **D58 surface to reuse**: `ClientBindingRegistry` one-to-one + bundle persistence/validation
+  (`api/binding.py`, `api/session.py`), `submit_external_event` receipts/idempotency/bounded queue,
+  `TraceView`/`TraceCursor` read view, `DriverLock`, `step()`.
+- **Prompt rendering**: `ZDARZ t=<tick> <actor_key>[->target]: "<summary>"` (`context_builder.py:684-701`),
+  observation visibility only `actor_id == agent_id ∨ agent_id in target_ids` (`turn.py:616-618`),
+  agent roster/handles are `a:<key>`; `SYSTEM_PROMPT` (`turn.py:209-228`) and `_agent_line` know no
+  non-agent speaker.
+- **Timing**: host input is drained at the start of the next tick (`api/engine.py:620-626`,
+  `tick_engine.py:399-401,412`); `EventQueue.ingest` rolls late events to `frozen+1`
+  (`event_queue.py:36-37`); inference has no timeout/cancel in `turn.py`.
+- Pins to keep green: `tests/integration/test_d35_witness.py:173,213,243`,
+  `tests/unit/test_d46_stimulus.py:116,154,174,191`, `tests/integration/test_d46_visibility.py:61`,
+  `tests/unit/test_context_builder.py`, `tests/unit/test_serializer.py`,
+  `tests/integration/test_retrieval.py`, `tests/integration/test_consistency_check.py`,
+  `tests/unit/test_d54_recorded_ingress.py` (`:227,336,363,666,758`),
+  `tests/integration/test_d55_interactive_profile.py` (`:125,222,261`),
+  `tests/unit/test_d58_multi_client.py` (`:167-285,409,468,510,593,691,712,752,784,828,884`),
+  `tests/integration/test_d58_multi_client.py` (`:97,131,188,298,343`).
+
+## D59-T1. `Player` identity + authority boundary
+
+- A `Player` record derived from the D58 binding (`client_id` = player id, bound to exactly one
+  agent); the human-speaker choice (non-Agent node vs actor key only) implemented, recorded in
+  `AUDIT_ANSWERS.md`, and shown to keep `C12` and every invariant green; no god-mode path, no
+  `:Entity:Agent` for a player, `AgentKind.PLAYER` documented as inert (or unused and removed from
+  any live gate).
+
+## D59-T2. Talk: human dialogue event through the normal validator path
+
+- A bound client sends a message to an agent; it becomes a `:Event {kind:'dialogue'}` with the player
+  actor through the validator → gatekeeper → Writer chain (typed receipt: accepted/rejected with the
+  validator's code), witnessed like agent speech (public default), rendered in the NPC's context as a
+  dialogue line naming the human speaker, delivered at the next tick, deterministic ids, replayable
+  and digest-covered. Tests: accepted path, witness set, prompt rendering, unbound refusal, replay
+  equality, rejected payload (empty/oversize/cypher leak) does not write.
+
+## D59-T3. Possess: bound client action through the same validator/gatekeeper
+
+- Public API call for a bound player action (name chosen and documented in `docs/engineering/API.md`):
+  binding enforced, full validator chain (not `recorded_decisions`), distinct turn namespace + lease
+  owner, deterministic ids, typed receipt, replayable/digest-covered; **the player action replaces the
+  bound agent's S1 turn in that tick** and the agent does not also call the model; if no player
+  action is submitted the agent turns normally. Tests: accepted action of several types; validator
+  refusal (co-location / condition / self-target / unknown node) writes nothing and returns the
+  reason; unbound or wrong-agent rejection; one-actor-per-agent-per-tick (no double action, no
+  silent no-op); replay reproduces the tick; an action the agent could not take is refused the same
+  way.
+
+## D59-T4. Private speech (opt-in, witness-suppressed) + leak audit
+
+- `PRIVATE` visibility (enum + model guard with `owner_id` = listener) and a private scope on
+  speech: no witness edges, stimulus to the listener only, third-party retrieval cannot reach the
+  Event; the disclosure (trace remains authoritative, unfiltered) recorded in `AUDIT_ANSWERS.md` A7
+  and `docs/engineering/API.md`. Tests: private speech leaves no witness edges and no witness
+  stimulus; non-participant slice/prompt never contains the line; public speech unchanged
+  (existing witness pins green); the four leak points audited and each either closed or disclosed
+  as host-trace-only.
+
+## D59-T5. Spectator + evidence, manifest, suites
+
+- Spectator documented and tested as an unbound read-only `TraceView` reader (no possession without
+  binding; no write authority).
+- Manifest pair identical (`benchmarks/results/external/ab-d59-manifests/{base,new}.json`,
+  eligibility → `mock_restamp`), mock summaries re-stamped at the implementation commit
+  (`dirty=false`, only `commit`/`wall_s` moved); ruff/mypy/suites/`make audit` 0 fail/scope OK; the
+  pins above stay green.
+
+## Evidence format for this gate
+
+`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
+- **A1** `Player` identity/authority (record, binding, no Agent node, no god mode, the recorded node
+  choice, invariants);
+- **A2** talk (validator chain, witness set, prompt rendering with the human speaker, next-tick
+  delivery, replay/digest, unbound refusal);
+- **A3** possession (binding enforcement, full validator chain, distinct namespace/lease owner,
+  replaces the S1 turn, deterministic ids, typed receipts, refusal parity with agents, replay);
+- **A4** private speech (`PRIVATE` + `owner_id`, no witness edges, listener-only stimulus, third-party
+  invisibility, leak audit, disclosure of the authoritative trace);
+- **A5** spectator (read-only view, no write path, what is visible disclosed);
+- **A6** default-preserving manifest pair + `mock_restamp` + re-stamp diff;
+- **A7** honest reading (what is claimed and not: no in-flight interrupt, no filtered spectator
+  projection, no prompt change, no god mode, trace authoritative);
+- **A8** scope boundary (`check-role-scope.sh`, no D60 scope, no new deps);
+- **A9** digest/back-compat (existing pins unchanged; what moved and why);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+A filtered/redacted spectator projection (parked: the trace is authoritative host evidence); an
+in-flight tick interrupt or cancellable inference; possession of two agents by one client or shared
+control; god mode / admin actions / direct graph writes from a client; HTTP/WS transport or auth
+(D58-D1 stands); D7 conversation threads; D60 geometry; prompt or `AgentDecision` schema changes at
+the default; changing the witness model for agent-to-agent speech; changing the default profile or
+digests.
+
+## Definition of done
+
+A1–A10 hold; a `Player` is a bound identity, never an `Agent`; a human can talk and possess through
+the normal validator/gatekeeper/Writer path with typed receipts, deterministic ids and replay; one
+actor per agent per tick; private speech suppresses witnesses and stimulus while the trace stays the
+disclosed authoritative evidence; spectator is read-only via the D58 view; manifest identical
+(`mock_restamp`) and all suites green; `make audit` 0 fail; the auditor's PASS is the only thing that
+closes D59.
+
+---
+
+## D59 acceptance and merge record (architect, Round 125 after Round 124 FAIL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 125 (`Gate: D59`), audited commit
+`f6876cab06931850208da6d4f9aa01a1836b0f27`, branch tip
+`ce5b83df7aa3efd75cef58926b8f10eb3fba5823` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`, `Required remediation: none`.
+
+**Round-124 FAIL and remediation.** Three blockers, all in-contract, no scope change: (1) a real
+concurrency race — `submit_player_action` checked `pending_conflict` before an `await` and appended
+after validation, so two concurrent submissions for the same bound agent/tick both returned
+`accepted` while the tick boundary kept only the first and **silently dropped** the second (no
+`player_outcomes`, no command); the same check-before-await pattern sat in the duplicate-dialogue and
+queue-capacity paths; (2) missing T3 possession replay test; (3) the "agent-refusal parity" test only
+exercised player refusals. Remediation `aab4312` (D59-R2) makes player-queue admission atomic across
+the await (reserve before awaiting, roll back on failure), guarantees exactly one `player_outcomes`
+entry per drained `PlayerTurn`, adds the possession replay integration test and a real
+player-vs-agent refusal-parity test (+428/−70 lines, 3 files); re-stamp `fc642f7`, evidence
+`f6876ca`; Round 125 PASS.
+
+**What shipped.** Integration roadmap #7 (promotes D8):
+- **T1 / D1 `Player`** — a bound client identity (`api/binding.py` `Player`), one client per agent,
+  never an `:Entity:Agent`, no god mode; the human-speaker choice recorded in the evidence.
+- **T2 / D2 talk** — `submit_player_message`: a human message becomes a `:Event {kind:'dialogue'}`
+  with the player actor through the validator → gatekeeper → Writer chain, witnessed like agent
+  speech by default, rendered in the NPC's context, delivered at the next tick, deterministic ids,
+  replayable and digest-covered.
+- **T3 / D3 possess** — `submit_player_action`: the bound client's ordinary action runs through the
+  full validator chain (not `recorded_decisions`), in its own turn namespace/lease owner, replaces
+  the bound agent's S1 turn for that tick, typed `PlayerReceipt` outcomes, deterministic ids,
+  replay, atomic admission, one outcome per turn — refused the same way an agent would be.
+- **T4 / D4 private speech** — opt-in `private=True`: `PRIVATE` visibility + `owner_id` = listener,
+  no witness edges, listener-only stimulus, third-party retrieval cannot reach the Event; the trace
+  stays the authoritative host evidence (disclosed; filtered spectator projection parked).
+- **T5 / D5 spectator** — read-only via the D58 `TraceView`; no binding → no possession; no write
+  authority; what is visible disclosed.
+- **D6 timing** — next-tick boundary only, no in-flight interrupt; queued/deferred, never lost.
+- **Manifest** — identical (`ab-d59-manifests`, `mock_restamp`), mock re-stamped at `aab4312`
+  (`dirty=false`, only `commit`/`wall_s` moved). `TickReport.player_outcomes` additive and
+  digest-excluded; existing pinned digests unchanged.
+
+**Checks (auditor round).** ruff check/format clean (269 files); `mypy --strict` clean (96 files);
+unit/contract/e2e **1334 passed**; integration+concurrency **197 passed**; `make audit` 0 fail;
+scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz3gf11-cb61`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D59 Round 125 PASS after
+Round 124 FAIL remediated. `merge-gate.sh --require-human-approval feature/d59-participant-mode` →
+`OK`.
+
+**Merge record (no post-merge audit).** Merge commit `d0a4224cc2e71db8892d5f044abb06edc78393fa`
+(`--no-ff` of `feature/d59-participant-mode` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d59-participant-mode^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only f6876ca..d0a4224
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `e6dfe60..d0a4224`.
+
+**Post-merge.** `.worktrees/d59-participant-mode` removed; branch `feature/d59-participant-mode`
+deleted; `.worktrees/chore-d59` (branch `chore/d59`) created; **cleanup-D59 opened**.
+
+---
+
+## cleanup-D59 acceptance and merge record (architect, cleanup Round 126)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 126 (`Gate: cleanup-D59`), audited commit
+`53a1bcc78e6084f39f3d4efb54e62dcabbe01103`, branch tip
+`191345f6faf612ab1b1ac0f563fec61d65611e4d` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`,
+`Required remediation: none`. Single audit round.
+
+**Cleanup scope.** Docs-only, benchmark-neutral (`73027d9`, `53a1bcc`): `TECH_DEBT.md`
+(+**TD-124**..**TD-134** candidates, D59-shifted line refs, last-review note) and
+`CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), plus
+`AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`,
+`automation/**`, `tools/**`, `Makefile`, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md`
+change; the approval queue was unavailable (sandbox `EPERM`), so no deletion/refactor was applied
+and every candidate stays `candidate`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz3prhk-0316` (`--gate cleanup-D59`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps +
+each cleanup)**, bound to `chore/d59@191345f6faf612ab1b1ac0f563fec61d65611e4d`;
+`merge-gate.sh --require-human-approval chore/d59` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `751a7519587bd0376fe359e3a971925a1c18a840`
+(`--no-ff` of `chore/d59` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d59^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 53a1bcc..751a751
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `f216277..751a751`.
+
+**Post-merge.** `.worktrees/chore-d59` removed; branch `chore/d59` deleted; D59 and cleanup-D59
+archived (housekeeping, this commit); **D60 opened**.
+
+---

@@ -5,7 +5,73 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-22, `main` @ `f643903` (D58 + cleanup-D58 merged; D59 focus)
+## Latest survey — 2026-12-22, `main` @ `751a751` (D59 + cleanup-D59 merged; D60 focus)
+
+Read-only `src-surveyor` pass focused on **D60** (world geometry adapter, optional; promotes D6). No
+file modified. (Condensed.)
+
+### Key facts
+
+- **No geometry exists anywhere**: no `x/y/z`/`position`/`coord*` in `src/`, `migrations/`,
+  `graph/cypher/**`, `world/`, `scenarios/`, `benchmarks/harness/**` or tests; movement is
+  location + ticks (`Location` nodes, `CONNECTS {travel_ticks}` `domain/ontology.py:165-278`,
+  `find_route` `:224-249`, `MoveTo.target_location_id` `domain/actions.py:51-53`, validator
+  `E_LOCATION_UNREACHABLE`/`E_ALREADY_THERE` `orchestrator/validators.py:655-682`, in-transit
+  refusal `:583-598`, `T18_move`/`T19_arrive`, arrival pass `tick_engine.py:1322-1425`).
+- **The extension seam exists**: `WorldCommand.payload` (`simulation/adapter.py:65-76`),
+  `Observation.meta` (`:52-62`), `WorldSnapshot` (`:78-85`), closed `ActionType` incl. `"MOVE"`
+  (`:46-48`); reference adapters ignore unknown payload keys (`simulation/scripted.py:212-224`);
+  `WorldCommand` is not digested (`TickReport` digests `DispatchCommand.action`,
+  `domain/decision.py:288-301,481`).
+- **`AdapterCapabilities` is a frozen dataclass with no extension slot** (`adapter.py:87-95`);
+  `validate_adapter` only checks `protocol_version` (`api/adapter_loading.py:195-201`); only
+  `supports_world_snapshot` is consumed (`tick_engine.py:2006-2007`); conformance checks
+  capabilities (`testing/conformance.py:268-281`).
+- **`get_observations()` has no engine consumer**: adapter calls in `TickEngine` are
+  `drain_external_events` (`:407`), `apply_actions` (`:722`), `on_tick_end` (`:733`),
+  `get_world_snapshot` (`:2010`); `get_observations` is API + conformance only (`api/engine.py:178-181`,
+  `testing/conformance.py:137`) — so there is no adapter→context perception path.
+- **A `MoveTo` coordinate field is not free**: `tools/prompt_manifest.py:469` hashes
+  `AgentDecision.model_json_schema()` → `action_schema_sha256` → `pair_required`
+  (`tests/unit/test_prompt_manifest.py:231-253`); pydantic serialises defaults (proof:
+  `"duration_ticks":1` in checked-in traces), so `payload_hash` → `idempotency_key`
+  (`orchestrator/executor.py:70-78`) → `TickReport.commands` → digest would move for every future
+  `MOVE_TO` tick at default.
+- **Core-purity guards already exist**: `graph/writer.py:638-681` whitelists move params and drops
+  extras; `context_builder.py:173-183` renders exits as `Location.key + travel_ticks`;
+  `WorldFixture` is `extra="forbid"` (`domain/ontology.py:149-162`).
+- **Visibility is witness/location-based only** (`T2_speak`, `T18_move:17-22`, `T19_arrive:26-31`,
+  `ego_vis_d{1,2,3}.cypher`) — no geometric perception.
+- Checked-in traces with `MOVE_TO` no longer replay-verify (measured; `socius replay` is read-only
+  and only used on freshly generated traces).
+
+### Tests that pin current behaviour
+
+`tests/unit/test_d49_movement.py` (`:115-145,156-182,291-305,526-627`),
+`tests/integration/test_d49_movement.py` (`:173,197,379,443,475,527`),
+`tests/unit/test_d48_world_effects.py:473-489`, `tests/unit/test_d53_api_adapters.py:96-270`,
+`tests/contract/test_adapter_contract.py:36-70`, `tests/unit/test_d54_testing_kit.py`,
+`tests/unit/test_scripted_adapter.py`, `tests/unit/test_d54_recorded_ingress.py:379-381` (frozen
+digest), `tests/e2e/test_determinism.py:27-37`, `tests/unit/test_prompt_manifest.py:72-114,231-253`,
+`tests/unit/test_replay_view.py`, `tests/unit/test_ontology.py`, `tests/unit/test_predicates.py`,
+`tests/unit/test_envelope_normalisation.py` (`extra="forbid"`).
+
+### D60 planning facts
+
+1. No geometry in the tree; the seam (`WorldCommand.payload`, `Observation.meta`, `WorldSnapshot`)
+   is open and already tolerates extra keys.
+2. `AdapterCapabilities` has no extension slot; a default-off `supports_coordinates` flag is additive
+   and harmless (not in `TickReport`).
+3. Adding `target_position` to `MoveTo` moves `action_schema_sha256` (provider pair required) and
+   changes the `MOVE_TO` digest at default → D60 must not do it.
+4. Pathing/time stay with the graph; the adapter owns points — `Location.key` authoritative,
+   coordinates adapter-private ephemera.
+5. No line-of-sight and no perception wiring (`get_observations` unconsumed) — park both.
+6. D6 open questions answered in `TASKS.md` D60-D1..D6.
+
+---
+
+## Previous survey — 2026-12-22, `main` @ `f643903` (D58 + cleanup-D58 merged; D59 focus)
 
 Read-only `src-surveyor` pass focused on **D59** (participant mode: talk to / possess / private
 speech / spectator; promotes D8). No file modified. (Condensed.)
