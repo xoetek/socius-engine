@@ -11653,7 +11653,7 @@ archived (housekeeping, this commit); **D71 opened** (run-quality roadmap #1, ow
 # D71 (active) — Measurement truth + probe protocol v2 (run-quality roadmap #1)
 
 **Owner direction (2026-12-22):** improve the next recorded provider runs — the run-quality roadmap
-(D71 → D77) is recorded in [`BACKLOG.md`](BACKLOG.md) § "Run-quality roadmap" and delegated to the
+(D71 → D77) is recorded in [`BACKLOG.md`](../BACKLOG.md) § "Run-quality roadmap" and delegated to the
 architect. **This gate fixes the instruments and records the baseline probe; it changes no prompt, no
 fixture, no behaviour.** The rating of the recorded runs (D50–D56) and the independent surveyor
 reference are summarised in the roadmap section.
