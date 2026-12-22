@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d53
 Branch: chore/d53
 Branch base: 2a0034f (D53 merge 0869471 + merge record 2a0034f)
-Cleanup commit: pending
+Cleanup commit: 172cca7a659a9c5f707b66818d75303ef43a8406
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -177,4 +177,4 @@ suites green against real Neo4j and CI remains verifier.
 
 ## Handoff
 
-CLEANUP READY — commit pending (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 172cca7a659a9c5f707b66818d75303ef43a8406 (evidence SHA recorded in the follow-up commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
