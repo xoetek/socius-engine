@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d54-recorded-ingress"
+      "default": ".worktrees/d55-interactive-profile"
     },
     {
       "id": "choreWorktree",
