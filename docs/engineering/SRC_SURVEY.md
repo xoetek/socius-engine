@@ -5,7 +5,69 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-22, `main` @ `db22a3f` (D60 + cleanup-D60 merged; integration roadmap complete; D61 focus)
+## Latest survey — 2026-12-22, `main` @ `79b43ee` (D61 + cleanup-D61 merged; run-quality roadmap / D71 focus)
+
+Two read-only `src-surveyor` passes: an **external reference** on the recorded provider runs + the
+interaction-quality metrics, then a feasibility pass over the proposed run-quality roadmap. No file
+modified. (Condensed.)
+
+### Metric facts (as measured, `benchmarks/harness/metrics.py`)
+
+- `ENGINE_VOCABULARY` is a 21-literal frozenset matched by exact token equality (`:150-175`, `:658-659`);
+  no id regex exists → `leakage_ratio 0.0` in D56 does not see `agent_0011`, `agenta 0019`,
+  `agent 0008`, `loc_0003`, `item_0002`. `id_leakage` is unmeasured.
+- `answerhood_from_reports` (`:904-981`): a reply is the first committed `SPEAK_TO` from the named
+  addressee within `window` ticks (`:924-944`) — no lexical test, no "reply is itself a question" check,
+  no same-tick replies, questions in the final window are unanswerable by construction (verified
+  mis-counts in D56 s42 `unanswered_examples[4]` and the diag trace tick 11).
+- The summary `dialogue` sample (`ab_external.py:762-779`) is a 12-row **horizon slice of graph events**
+  (`recent_events.cypher`), kinds mixed (`dialogue/movement/task_update/observation/reflection`),
+  `target` always `null` (no `target_key` property on Event nodes — targets are `PARTICIPATED_IN` edges).
+- `society_from_reports` (`:1987-2135`) has no roster, no `agents_silent`, no fairness block; the roster
+  exists in `ab_external.py` (~`:611`) and `scenario_effects` already reads `world["agents"]`.
+- `--system2-every` does not exist in `ab_external.py`; `every_n_ticks=10` is hardcoded (~`:696`); the
+  matrix spec keys are per-arm (`database` pinned in D56 to one DB → legal only at `workers == 1`);
+  nothing in-repo creates a database (`arm_database()` expects a pre-provisioned DB).
+- Manifest blind spots: `_mock_context` has **no Event node** (`_StubRepository.recent_events` → []),
+  and the behaviour knobs (`SIGNAL_WEIGHTS`, `DEFAULT_THRESHOLD`, `max_silence_ticks`,
+  `cognitive_budget`, `every_n_ticks`) are **not** in `CONFIG_FIELDS` → a behaviour-only gate gets
+  `mock_restamp` from V6.
+- A committed `SPEAK_TO` already wakes its named target next tick (D46 stimulus weight 2.0 ≥
+  threshold); `event_priority` is never populated in production → stimulus-priority buys ordering only.
+- S2: `_contract_hint()` returns `""` when `supports_json_schema` is True (the recorded provider), so
+  the S2 contract hint is not sent; the `RELATIONSHIP_DELTA` payload contract is never shown to the
+  model; D56 s43 rejected one proposal with `E_UNSUPPORTED_KIND`.
+- Digest: `AgentTurnReport.prompt_hash` is digest-covered (`decision.py:163`, not excluded), so any
+  prompt/context change moves digests; event `summary` strings are not in `DispatchCommand` but reach
+  prompts via `ZDARZ` (so `prompt_hash` moves).
+
+### Run evidence (numbers read from the summaries; D50 → D56)
+
+D56 vs demo arms: degraded 4.1 %/2.2 % vs 27–78 % (D50 matrix), utterances 99/113 vs 12–57, six-gram
+reuse ≤ 1.4 % vs 3–11 %, task claim precision 0.78/0.89 vs 0.0–0.20 (**world difference**: scale tasks
+are `item_owned`-satisfiable), threads 42/47 (18 two-way) vs 4–10. Weak: opener ratio falls
+mechanically with speech (0.60 → 0.12); answerhood best in D50 (small denominators); demo
+`threads_with_both_speakers` flat (1–7 of 4–10) across D50–D52; `intent_commits` 0 in every recorded
+summary; `improv_commits` 0/2; D55 is a latency probe (no dialogue); D70 summaries predate the
+`evaluation`/`society` blocks and `d70-base` has no `degraded_rate`; D50 seed noise ±0.24 degraded rate.
+
+### D71 planning facts (run-quality roadmap #1)
+
+1. Fix the instruments add-only: `id_leakage` regex on verbatim text (+ S2 summaries), `answerhood` v2,
+   honest `dialogue` sample via a harness-only target query, `society.fairness`, thread/honesty/address
+   extras, `distinct_first_content_token_ratio`; roster via `scenario_effects`.
+2. Pinned shapes to extend, not break: `test_ab_metrics.py:752-809` (degeneracy dict equality),
+   `test_d56_society_metrics.py:268,398` (`society["speech"]` dict).
+3. `--system2-every` + S2 call/skip counters; matrix pooling for the new keys.
+4. Protocol v2 probe: 40 ticks, seeds 42/43 via `--matrix`, `--batch-size 16`, `--pause 0`,
+   `--system2-every 5`, `--workers 2` with two pre-provisioned DBs (or serial + reason), budget
+   ≤ 2.6 M tokens/arm, committed under `benchmarks/results/external/d71-scale-probe/`.
+5. D71 is manifest-neutral (`mock_restamp`); the later behaviour gates depend on fixing the manifest
+   blind spots first (D72).
+
+---
+
+## Previous survey — 2026-12-22, `main` @ `db22a3f` (D60 + cleanup-D60 merged; integration roadmap complete; D61 focus)
 
 Read-only `src-surveyor` pass focused on **D61** (tech-debt wave + cleanup-inside-the-gate policy).
 No file modified. (Condensed.)

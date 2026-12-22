@@ -258,7 +258,64 @@ per-region clocks; no sub-tick profile — recorded in `TASKS.md` D57-D1..D5.**
 
 ---
 
+## Run-quality roadmap (owner direction 2026-12-22) — better recorded provider runs
+
+**Owner direction (2026-12-22).** The architect rated the recorded provider runs (the D50 matrix arms,
+the D51/D52 pairs, the D55 latency probe, the D56 20-agent scale probe) using an independent read-only
+`src-surveyor` reference and two feasibility passes; this roadmap is the result. **Delegated to the
+architect to execute** (owner instruction 2026-12-22). **Order: after cleanup-D61 this roadmap runs
+next (D71 → D77); the post-roadmap queue (D62 → D64 → D68 → D69 → D67, D66 a pointer) resumes after it,
+unchanged.** One gate + its cleanup per step; **nothing is authorized until the architect promotes
+each gate into `TASKS.md`**.
+
+**What the rating found (recorded evidence at `main` @ `79b43ee`).**
+- *Strengths to keep*: grounded, non-degenerate dialogue (D56: 99/113 utterances, 0 verbatim duplicates,
+  six-gram reuse ≤ 1.4 %, MATTR 0.98, 42/47 threads with 18 two-speaker); task honesty 0.78/0.89 in the
+  20-agent world; degradation 4.1 %/2.2 %; the `society` block exists.
+- *Instrument holes*: `leakage_ratio 0.0` is a **mis-report** (exact match on 21 literal words —
+  `agenta 0019`/`agent_0011` invisible); `answerhood` is addressee/tick proximity only, with false
+  positives both ways, last-tick bias and same-tick replies never counted; the summary `dialogue`
+  sample is a 12-row horizon slice of graph events with `target` always null; no fairness
+  (`agents_silent`), thread-resolution, message-level-honesty or address-validity metric; the opener
+  ratio mechanically falls with more speech (single-token opener, Polish vocatives).
+- *Run defects (D56 observations)*: ids leak into speech (`agent_0011`, `agenta 0019`); English/ids
+  in action summaries (`task SUCCESS`, `przybywa do loc_0003`, `Road 2`); `worldgen` recycles the demo
+  first names (Kael/Barris/Marta twice) and names locations in English; 10 silent ticks then 15–20
+  agents awake at once; ~43–58 % of questions answered and almost none late (a `SPEAK_TO` already
+  wakes its target — the gap is model choice/salience); S2 committed one `REFLECTION` per seed and 0
+  relationship deltas (one `E_UNSUPPORTED_KIND` rejection).
+- *Comparability*: D56 vs the demo arms differ in scenario, roster, tick budget, batch size and task
+  satisfiability (`task_claim_precision` 0.89 vs 0.17 is a world difference); D50 seed noise
+  (±0.24 degraded rate) exceeds most arm deltas; D55 is a latency probe, not an interaction arm.
+
+**Ordered gates**
+
+| Order | Gate | Depends | Promotes | What it ships | Pair? |
+|---|---|---|---|---|---|
+| 1 | **D71 — Measurement truth + probe protocol v2** (PROMOTED, active — see `TASKS.md`) | — | new | `id_leakage` regex (`agent_0011`/`agenta 0019`/`loc_*`/`item_*`/handles, spellings inflected and plain), `answerhood` v2 (lexical vs any, reply-is-question, tick distance, horizon disclosure), honest `dialogue` sample (harness-only target query, `sample_selection`), `society.fairness`, thread-resolution / message-level honesty / address-validity extras, roster via `scenario_effects`; `--system2-every`, S2 call/skip counters, matrix pooling; **recorded 40-tick 2-seed 20-agent probe** (`--batch-size 16`, `--pause 0`, `--system2-every 5`, `--workers 2` with two per-arm DBs or serial + recorded reason, budget ≤ 2.6 M/arm) | no prompt change → `mock_restamp`; the probe is the measurement |
+| 2 | **D72 — Manifest gap closure** | — | new | `tools/prompt_manifest.py`: add the behaviour knobs (activation weights/threshold/max-silence/cognitive budget/S2 cadence → e.g. an `activation_sha256` field, `MANIFEST_VERSION` 2) and one Event node + a `recent_events` stub in `_mock_context` so the `ZDARZ`/`KRAW` rendering is fingerprinted — without this a behaviour-only gate wrongly gets `mock_restamp` from V6 | no prompt change; manifest-tooling gate (`--measurement-gate` handling disclosed) |
+| 3 | **D73 — Identity & naming hygiene** | D71, D72 | new | show display names for referenced agents in the context **while keeping each agent id resolvable** (e.g. `AGENT agent_0011 (Barris z Rynku)` — never swap handles blindly or `E_REF_UNKNOWN_AGENT` rises); name-based Polish action summaries in `gatekeeper.py`/`writer.py` (no raw ids, no English `task SUCCESS`); `worldgen` unique first names (20 distinct; RNG draw order preserved via the documented extra-stream salt) + localised location names + regenerate `scenarios/scale-20.json` in the same commit | **pair** (mock_context + fixture) |
+| 4 | **D74 — Question follow-through** | D71, D73 | new | one shared question predicate in `src/` (so instrument and behaviour cannot drift); surface **unanswered directed questions** on the addressee's next turn (a `PYTANIA`/`PYTANIE` context block) + a prompt clause; measure `answered_lexical` before/after. (Stimulus priority rejected: a `SPEAK_TO` already wakes its target, `event_priority` is unpopulated and the weight is already ≥ threshold.) | **pair** |
+| 5 | **D75 — Staggered activation (per-tick active budget)** | D72 | new | reuse `ActivationScheduler(cognitive_budget=N)` (or an explicit `max_active_per_tick`) as a recorded per-tick active cap in `ab_external`/engine so a quiet 20-agent world paces its day instead of 10 silent ticks then all awake; record the knob in the summary; report the activation histogram and `agents_silent` | **pair** (behaviour; D72 makes eligibility honest) |
+| 6 | **D76 — S2 short-horizon social updating** | D72, D73 | new | make the `RELATIONSHIP_DELTA` payload contract visible to `json_schema` providers (S2 context block — the contract hint is **not sent** when `supports_json_schema` is True) + `scope=AGENT` wording; measure relationship deltas or record the negative | **pair** |
+| 7 | **D77 — Verification probe at protocol v2** | D71, D73–D76 | new | the same probe protocol as D71 with everything in (D73–D76); a D71-baseline vs D77-post table (`id_leakage`, `answered_lexical`, `agents_silent`, activation spread, relationship deltas) with the honest reading; closes the roadmap | measurement gate |
+
+**Decisions recorded at drafting (architect, 2026-12-22):**
+- **Instruments before behaviour** (D71 first); no later gate may claim a quality improvement without the D71 metrics.
+- **D72 before any behaviour gate** — V6 returns `mock_restamp` for a behaviour-only gate because the activation knobs and the Event rendering are outside the manifest; fix the classifier before relying on it.
+- **No thresholds**: every quality number is reported; a zero is a negative result (the activation-evidence policy).
+- **`recent_events.cypher` stays untouched** (it is on the S1 prompt path) — a harness-only read query carries the target.
+- **Rejected during the survey**: stimulus priority (the target already wakes); changing the anti-starvation modulus or adding a signal weight (does not address the needs-driven phase transition; breaks pinned weight tables); swapping whole handles for names without keeping the id resolvable; changing `worldgen` RNG draw order.
+- **`--workers 2` needs two pre-provisioned per-arm databases** (nothing in-repo creates one) — else serial with the V6 reason recorded.
+- **Provider-pair policy**: D71, D72 and D77 are measurement/manifest gates (no prompt change); D73–D76 each move the prompt and carry one recorded pair (80 ticks, seed 42 per the cross-cutting rule, with `--batch-size 16` / `--pause 0`).
+
+**Not in this roadmap**: thresholds; a second provider (stays parked in D17/D56); line-of-sight/perception; new actions/effects; the queued post-roadmap work (D62–D67); DOCX.
+
+---
+
 ## Post-roadmap queue (external whole-project review 2026-12-21, architect-triaged)
+
+**Execution note (2026-12-22): the run-quality roadmap (section below) runs next after cleanup-D61; this queue resumes after D77, unchanged.**
 
 **Provenance.** An external agent reviewed the whole project and proposed gates **D61–D67** in an
 untracked file (`docs/engineering/POST_ROADMAP_QUEUE.md`, 2026-12-21, not committed). The architect
@@ -293,7 +350,7 @@ each feature gate followed by its cleanup. One gate at a time into `TASKS.md`.
 
 | Order | Gate | Effort | Behaviour-neutral? | What it ships |
 |---|---|---|---|---|
-| 1 | **D61 — Tech-debt wave + cleanup-inside-the-gate policy** (PROMOTED, active — see `TASKS.md`; verified scope at promotion; includes the feature-activation evidence policy folded from D65) | M | yes (except TD-035 key) | the policy fix (bounded neutral-cleanup allowance per feature gate: only files the gate already touches, ≤40 changed lines, deletions/dedup/rename only, declared in the gate header, each deletion with a revert test) written into `WORKFLOW.md`; delete/decide the cited `TECH_DEBT.md` candidates (TD-031, 033, 037, 038, 047, 051, 053 + test-only TD-034/043/014/015 — re-verify the list at promotion); dedupe TD-040/TD-052/TD-054; finish static-Cypher parity (TD-044) or register the one machine-checked exception list; **TD-035** deterministic adapter-event ids/ordering keys from `(session, tick, ordinal, payload)`; TD-008, TD-009, TD-010b (DOCX freshness by content hash, not mtime). Also carries the **feature-activation evidence policy** folded from the proposal's D65: every gate's evidence states whether its feature actually fired in the recorded sample, and a zero is recorded as a negative result, not a caveat |
+| 1 | **D61 — Tech-debt wave + cleanup-inside-the-gate policy** (DONE — merged `5f369ca`, cleanup `79b43ee`, Round 129/130; verified scope at promotion; includes the feature-activation evidence policy folded from D65) | M | yes (except TD-035 key) | the policy fix (bounded neutral-cleanup allowance per feature gate: only files the gate already touches, ≤40 changed lines, deletions/dedup/rename only, declared in the gate header, each deletion with a revert test) written into `WORKFLOW.md`; delete/decide the cited `TECH_DEBT.md` candidates (TD-031, 033, 037, 038, 047, 051, 053 + test-only TD-034/043/014/015 — re-verify the list at promotion); dedupe TD-040/TD-052/TD-054; finish static-Cypher parity (TD-044) or register the one machine-checked exception list; **TD-035** deterministic adapter-event ids/ordering keys from `(session, tick, ordinal, payload)`; TD-008, TD-009, TD-010b (DOCX freshness by content hash, not mtime). Also carries the **feature-activation evidence policy** folded from the proposal's D65: every gate's evidence states whether its feature actually fired in the recorded sample, and a zero is recorded as a negative result, not a caveat |
 | 2 | **D62 — Tick plumbing truth + prompt/validator consistency** | S | no (adds real failures) | fill `stage_ms`/`conflicts`/`commit_tx_id` from the real commit path; each conflict/refusal names the guard (global `G3` vs per-node CAS), the node and `expected`/`actual` (owner decision 2026-12-21: the deep conflict diagnostics home); thread `expected_graph_version` into `SemanticValidator.validate` so `E_CONTEXT_STALE` is live (or delete both); `T7_item_claim.cypher` sets `Item.owner_id` (and the ownership visibility rule) consistently with T10; missing `INTERACT_WITH` verb → `E_SCHEMA_MISSING_FIELD` (already D48-E11 — verify, do not duplicate); collapse the duplicate `"utterance"` alias path after verification. `on_tick_end` and the adapter tick budget stay in **D54**. Prompt text changed → re-stamp + recorded pair |
 | 3 | **D63 — Contract/telemetry compression + module split** | L | partly (prompt text) | split `turn.py` (prompt assembly / envelope normalisation / validation-repair loop) and `tick_engine.py` phases into cohesive units; one structured diagnostics sub-model on `AgentTurnReport` with digest exclusion by construction, not a hand-edited `exclude` set; replace ticket-coded comments with "why" comments; externalise Polish prompt/domain strings into one module (owner prompt text identical or re-stamped — the thesis pins Polish excerpts); light static gates (mypy on key test helpers, a ratcheted complexity ceiling) |
 | 4 | **D64 — Testing depth** | M | yes | property-based tests for the pure domain (`settlement`, `character`, `day_clock`, `activation`, `normalise_action_envelope`, `deterministic_digest`); cassette/record-replay tests for `InferenceClient` (real SSE, retries sharing one deadline, `finish_reason=length`, empty-response retry, `json_schema`→`json_object`→`none`) against a local stub transport; per-module coverage ratchet on `graph/writer`, `orchestrator/gatekeeper`, `orchestrator/validators`, `graph/budget`+`serializer`; golden trace fixtures (serial vs batched byte-identical digests) and a `TickReport`/`AgentDecision` round-trip schema test; model-based test for gatekeeper conflict paths (lease/version/replay) |

@@ -11366,3 +11366,284 @@ archived (housekeeping, this commit); **integration roadmap (D53 → D60) comple
 (post-roadmap queue item #1).
 
 ---
+
+---
+
+# D61 (active) — Tech-debt wave + cleanup-inside-the-gate policy (post-roadmap queue #1)
+
+**Purpose:** write down and enforce the policy that lets a feature gate neutral-clean dead code
+inline (bounded, declared, revert-tested), land the verified tech-debt wave, and add the universal
+**feature-activation evidence** sentence folded from the proposal's D65. **The verified list at
+promotion is below — two of the BACKLOG's named TDs (TD-009, TD-035) were already resolved by
+earlier gates.**
+
+**Decisions (architect, 2026-12-22 at promotion — verified against the tree @ `db22a3f`):**
+
+- **D61-D1 — cleanup-inside-the-gate allowance (policy + machine check).** A feature gate may
+  declare `CleanupAllowance:` in its `TASKS.md` header: the implementer may then neutral-clean
+  **only files the gate already touches**, **deletions/dedupe/rename only** (no added executable
+  lines), **≤ 40 changed lines**, declared before the gate opens. `automation/workflow/check-role-scope.sh`
+  enforces it on the implementer delta (path ∩ gate-touched files, deletion-only, ≤ 40 lines — fail
+  otherwise); `automation/tests/test-workflow.sh` gains pass/fail cases (declared clean passes;
+  undeclared path fails; a `+` executable line fails; >40 lines fails). `docs/engineering/WORKFLOW.md`
+  states the rule under "Benchmark-neutral cleanup" and cross-references "Cleaner rules"; **each
+  deletion carries a revert test in the gate's suite** (an evidence rule the auditor checks, not
+  diff-checkable). **Who flips the TD rows:** the implementer stays hard-denied `TECH_DEBT.md` (the
+  scope guard enforces main's copy), so the **cleanup-D61 cleaner** flips the resolved rows from the
+  implementer's `AUDIT_ANSWERS.md` evidence (row id → commit → revert test); the feature gate does
+  the deletions and the evidence, the cleanup gate writes the register.
+- **D61-D2 — the verified TD wave.** Landed at promotion (TB = `TECH_DEBT.md`; every row keeps its
+  ID — no deletions, so archive citations stay valid; statuses flip to `done`/`rejected` with
+  evidence):
+  - **already `done`, no work:** TD-009 (D70), TD-035 (D54 deterministic ingress ids/ordering
+    already implemented and pinned).
+  - **delete (verified dead code, ≤3 lines each):** TD-031 (`synthesizer.py:514-515`), TD-033
+    (`gatekeeper.py:359`), TD-037 (`validators.py:81-86`), TD-038 (`synthesizer.py:686`), TD-047
+    (`writer.py:789` unused `task_id` binding), TD-051 (`tick_engine.py:1652-1653`), TD-053
+    (`synthesizer.py:417-418`); plus the 8 dead-**test** items TD-041, TD-042, TD-050, TD-070,
+    TD-085, TD-098, TD-104, TD-135.
+  - **architect decisions on the four decision rows:** **TD-034** — delete
+    `ContextBuilder._authorised` (test-only caller; replace the direct pin with a public-path
+    equivalent or drop it with the reason recorded). **TD-043** — delete
+    `GraphRepository.neighbours_s2` and its registry-test entry (dead read query). **TD-014** —
+    delete `ScriptedAdapter.world_fixture_payload` (dead; fix docstring references) unless a test
+    uses it as an oracle, in which case keep it, fix the docstring and mark the row `rejected` with
+    the reason. **TD-015** — delete the write-only `_seed`/`_event_cursor` fields of
+    `ScriptedAdapter`.
+  - **register-only (no code):** TD-040, TD-052, TD-054 → status `**rejected** — documented
+    two-layer hardening (intentional duplication; a shared helper crosses the S2/writer boundary)`
+    with cross-references.
+  - **deferred:** **TD-008** (the `pytest` dev-dependency bump) — explicitly deferred to **D69**
+    (dependency work is not cleanup work).
+  - **TD-010:** fix the non-conforming status cell; the DOCX half is TD-010b (D3).
+- **D61-D3 — TD-010b: DOCX freshness by content hash, not mtime.** Replace the mtime comparison in
+  `tools/audit_repo.py:134-146` with a sha256 digest of `tools/pages_to_docx.py` + `docs/thesis/ch*.md`
+  recorded in `docs/thesis/DOCX_NOTES.md`; WARN (same severity) when the recorded digest is missing
+  or stale; add the missing unit test for the checker on a tmp tree (same content + different mtime
+  → no WARN; changed content → WARN). No DOCX rebuild in this gate.
+- **D61-D4 — TD-044: the machine-checked inline-Cypher exception list.** Widen the existing AST scan
+  (`tests/unit/test_d37_graph_units.py:52-63`, today only `repository.py`/`writer.py`) to all of
+  `src/socius_engine/**/*.py` with an explicit allow-list of the verified 27 literals: `graph/migrations.py`
+  2, `graph/maintenance.py` 2, `graph/seed.py` 18, `orchestrator/conflict_suite.py` 5 (each with a
+  one-line reason); the test fails when a file exceeds its allowance or a new file adds inline
+  Cypher. Fix the stale `:109` → `:119` reference in the TD-044 row. Migrating the 27 queries to
+  `cypher/**` templates is **out of scope** (a behaviour-risky refactor, not a policy gate).
+- **D61-D5 — feature-activation evidence policy (folded from the proposal's D65).** One sentence in
+  `docs/engineering/WORKFLOW.md` "Evidence format" (mirrored in the `TASKS.md` header evidence
+  sentence): *"Every gate's evidence states whether the gate's own feature actually fired in the
+  recorded sample, as a count; a zero is recorded as a negative result, not a caveat."* The V6
+  provider-run section stays the manifest-pair specialisation.
+- **D61-D6 — no new runtime behaviour, no prompt change.** D61 ships deletions, policy, tooling and
+  tests only: **the D61 feature-activation count is 0 — recorded as a negative result** per the new
+  policy; manifest pair identical → `mock_restamp` only if the audit's stamp rule requires it (the
+  deletions are neutral under `_benchmark_neutral`; if no re-stamp is required, record that with the
+  audit evidence instead of a cosmetic re-stamp).
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `db22a3f`, D61 survey)
+
+- `TECH_DEBT.md` (1197 lines): **132 rows — 110 `candidate`, 18 `done`, 3 `rejected`, 1
+  non-conforming (TD-010)**; rows are retained and status-flipped when resolved (precedent TD-001/002/
+  005/009), so "delete a TD" means *apply the change and flip the Status cell*. The BACKLOG list
+  shrinks: TD-009 and TD-035 are `done`; 11 named rows are open and their cited lines re-verified.
+- **Cleanup policy today**: `WORKFLOW.md:383-401` ("Benchmark-neutral cleanup"), `:713-725` ("Cleaner
+  rules"), `:189-196` decision classes; `check-role-scope.sh:44-114` is **path-only** (implementer
+  denied `TECH_DEBT.md`/`TASKS.md`/`BACKLOG.md`/`AUDIT_REPORT.md`/`README.md`/`*.docx`; benchmark
+  artefacts allowed only when declared in `ImplementerWrite`); **no line-count / gate-touched /
+  deletion-only check exists**; `automation/tests/test-workflow.sh:243-292,715-733` is the only test
+  of the guard; `prepare-worktree-sandbox.py:118-125` reads `ImplementerWrite` only.
+- **TD-044**: registry `graph/queries.py` + `cypher/{read,write,checks}`; guard covers only two files
+  (`tests/unit/test_d37_graph_units.py:52-63`); **27 inline literals** in `graph/migrations.py:62,93`,
+  `graph/maintenance.py:20,27`, `graph/seed.py:184-459` (18), `orchestrator/conflict_suite.py:93,103,
+  119,148,201` (5; TD row's `:109` is stale).
+- **TD-010b**: `tools/audit_repo.py:134-146` compares mtimes only (`WARN "DOCX is older than its
+  sources"`); `docs/thesis/DOCX_NOTES.md` exists as the natural digest host; **no unit test covers
+  `tools/audit_repo.py`**.
+- **Activation evidence**: `WORKFLOW.md:759-765` (V6) mentions `--activation-count` only for the
+  manifest-pair vote; the universal "Evidence format" (`:783-795`) and `TASKS.md:5` have no activation
+  clause; practice exists only in merge records ("`improv_commits=0` (negative activation, stated)").
+- Pins to touch knowingly: `tests/unit/test_queries.py:20` (TD-043 removal), `tests/unit/test_context_builder.py:351`
+  (TD-034 removal), `tests/unit/test_d37_graph_units.py` (TD-044 allow-list), plus the suites.
+
+## D61-T1. Cleanup-inside-the-gate allowance: header field, guard, tests, prose
+
+`CleanupAllowance:` parsed from the active gate header; `check-role-scope.sh` implementer branch
+enforces declared-files ∩ gate-touched, deletion-only (dedupe/rename allowed, no added executable
+lines), ≤ 40 changed lines; `automation/tests/test-workflow.sh` pass/fail cases; `WORKFLOW.md` prose
+(+ "revert test" evidence rule + the cleaner-flips-the-TD-row rule). Note: the guard that runs at
+gate check time is main's copy, so the new `CleanupAllowance` enforcement takes effect for gates
+after D61 — D61 itself carries the header field and the implementation.
+
+## D61-T2. The TD wave (verified list)
+
+The 7 dead-code deletions + 8 dead-test deletions + the four architect decisions (TD-034, TD-043,
+TD-014, TD-015) + the register-only TD-040/052/054 reclassification list + the TD-010 status fix
+item + TD-008 deferred to D69, each with a revert test (an assertion that fails if the symbol
+returns) and a row-by-row evidence table in `AUDIT_ANSWERS.md` (`TD id → commit → test`). **The
+cleanup-D61 cleaner** applies those flips to `TECH_DEBT.md` (the implementer does not edit that
+file); TD-009/TD-035 are noted as already done and need no flip.
+
+## D61-T3. TD-010b content-hash DOCX freshness + its unit test
+
+`tools/audit_repo.py` digest check against `docs/thesis/DOCX_NOTES.md`; deterministic tmp-tree tests
+(mtime-only change → no WARN; content change → WARN; missing digest → WARN); commit the current
+digest so `make audit` stays `0 fail, 0 warn`.
+
+## D61-T4. TD-044 machine-checked exception list
+
+Repo-wide AST inline-Cypher scan with the explicit allow-list (27 literals in 4 files, with reasons);
+stale TD-044 ref fixed; test proves an over-allowance or a new offender fails.
+
+## D61-T5. Activation-evidence policy sentence + evidence
+
+`WORKFLOW.md` "Evidence format" + `TASKS.md` header sentence; D61's own activation count recorded as
+0 (negative result); manifest pair identical → `mock_restamp` only if the stamp rule requires it;
+ruff/mypy/suites/`make audit` 0 fail/scope OK.
+
+## Evidence format for this gate
+
+`AUDIT_ANSWERS.md` answers, each with **claim + `file:line` + test name + command + output**:
+- **A1** allowance policy: header field, guard enforcement (pass/fail cases from `test-workflow.sh`),
+  WORKFLOW prose, the cleaner-flips-the-TD-row rule, revert-test rule;
+- **A2** TD wave: each deletion/decision with its revert test and a `TD id → commit → test` table
+  for the cleanup-D61 cleaner to flip; TD-014 outcome recorded; TD-040/052/054 register-only list;
+  TD-008 deferred; TD-009/TD-035 noted done;
+- **A3** TD-010b: hash check + `DOCX_NOTES.md` digest + the new unit tests;
+- **A4** TD-044: repo-wide scan + allow-list + negative test (new offender fails);
+- **A5** activation-evidence policy sentence + D61's activation count 0 as a negative result;
+- **A6** manifest/stamp status (identical pair; re-stamp only if required) + suites/lint/mypy/audit;
+- **A7** honest reading (no new behaviour, no prompt change, what was NOT cleaned and why);
+- **A8** scope boundary (`check-role-scope.sh`, no D62+ scope, no new deps);
+- **A9** digest/back-compat (no pin moved except the two knowingly touched tests; rationale);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+TD-008 dependency bump (deferred to D69); migrating the 27 inline Cypher literals to templates;
+deduplicating TD-040/TD-052/TD-054 (register-only here); the remaining ~90 TD candidates (40
+refactors + 29 behavioural/API/platform rows — triaged later); new runtime features; prompt/schema
+changes; DOCX rebuild; D62+ queue items; new dependencies.
+
+## Definition of done
+
+A1–A10 hold; `CleanupAllowance:` is enforced by the guard and tested, documented in WORKFLOW; the
+verified TD wave lands with revert tests and the cleanup-D61 cleaner flips the resolved TD rows
+(TD-009/TD-035 noted done, TD-008 deferred); DOCX freshness is content-hashed with a test; the inline-Cypher
+guard is repo-wide with an explicit allow-list; the activation-evidence sentence is in WORKFLOW and
+the TASKS header and D61's own count is 0 (negative result); suites/lint/mypy/`make audit` are green;
+the auditor's PASS is the only thing that closes D61.
+
+---
+
+## D61 acceptance and merge record (architect, Round 129)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 129 (`Gate: D61`), audited commit
+`d82f7a2ef812f5ba9a187e5ef23c8e3ea9d6799b`, branch tip
+`a0cddf3c338b79c29525ef64f6a036d558e9f942` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none` (two non-blocking follow-ups, both handled:
+see below).
+
+**What shipped.** Post-roadmap queue item #1:
+- **T1 / D1 cleanup-inside-the-gate allowance** — `CleanupAllowance:` header field; `check-role-scope.sh`
+  parses the comma-separated path list and enforces on the implementer delta (declared ∩
+  gate-touched, deletions/dedupe/rename only, no added executable lines, ≤ 40 changed lines;
+  undeclared deletion-only changes fail); `automation/tests/test-workflow.sh` gained the four
+  required pass/fail cases (all green); `WORKFLOW.md` states the rule plus the revert-test evidence
+  rule and the cleaner-flips-the-TD-row rule.
+- **T2 / D2 the verified TD wave** — 7 dead-code deletions (TD-031, 033, 037, 038, 047, 051, 053)
+  + 8 dead-test cleanups (TD-041, 042, 050, 070, 085, 098, 104, 135), each with a revert test in
+  `tests/unit/test_d61_tech_debt.py`; architect decisions applied (TD-034 `_authorised` gone,
+  TD-043 `neighbours_s2` + its cypher/registry entry gone, TD-014 `world_fixture_payload` gone,
+  TD-015 write-only `_seed`/`_event_cursor` gone); only two added `src/` lines
+  (`# type: ignore[return]`, `ctx = fresh` equivalent to the deleted always-true guard).
+- **T3 / D3 TD-010b** — `tools/audit_repo.py` hashes `tools/pages_to_docx.py` + `docs/thesis/ch*.md`
+  and compares against `DOCX_SOURCE_SHA256` in `docs/thesis/DOCX_NOTES.md`; WARN on missing/stale
+  digest; **mtime comparison removed**; new `tests/unit/test_audit_repo.py` (4 tests). The DOCX WARN
+  in fresh checkouts is gone (`make audit: 0 fail, 0 warn, 9 info`).
+- **T4 / D4 TD-044** — repo-wide AST inline-Cypher scan with an explicit allow-list of the 27
+  literals in 4 files (migrations 2, maintenance 2, seed 18, conflict_suite 5), each with a reason;
+  negative tests fail on a new offender or an over-allowance.
+- **T5 / D5 activation-evidence policy** — the sentence is in `WORKFLOW.md` "Evidence format" and
+  (mirrored in this commit per the auditor's follow-up) in the `TASKS.md` header evidence sentence:
+  *"Every gate's evidence states whether the gate's own feature actually fired in the recorded
+  sample, as a count; a zero is recorded as a negative result, not a caveat."* **D61's own
+  activation count is 0 — recorded as a negative result** (policy/tooling/deletions only).
+- **Manifest** — identical (`ab-d61-manifests`, `mock_restamp`), mock re-stamped at `32706d3`
+  (`dirty=false`, only `commit`/`wall_s` moved).
+
+**Checks (auditor round).** ruff check/format clean (274 files); `mypy --strict` clean (97 files);
+unit/contract/e2e **1378 passed**; integration+concurrency **199 passed**; workflow-script tests
+green (`automation/tests/test-workflow.sh`); `make audit` 0 fail, 0 warn; scope OK.
+
+**Auditor follow-ups (both closed).** (1) The architect mirrored the activation-evidence sentence
+into the `TASKS.md` header and reconciled the stale `TECH_DEBT.md declarable` / `status flips`
+wording in D61's A1/DoD — done in this commit. (2) The **cleanup-D61 cleaner** flips the resolved
+TD rows from the `AUDIT_ANSWERS.md` A2 table (TD-031/033/037/038/047/051/053, TD-034/043/014/015,
+TD-041/042/050/070/085/098/104/135), fixes TD-010's non-conforming status cell, marks TD-008
+deferred to D69, notes TD-009/TD-035 already done, reclassifies TD-040/052/054 rejected (two-layer
+hardening), and corrects TD-044's stale `:109 → :119` reference.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz6ddsz-93e4`, `--by human`, note:
+standing owner delegation 2026-12-21 (all three roadmaps + each cleanup); D61 Round 129 PASS.
+`merge-gate.sh --require-human-approval feature/d61-tech-debt-wave` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `5f369caad01d40edb4fe93bdb4281f91ad752fa9`
+(`--no-ff` of `feature/d61-tech-debt-wave` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d61-tech-debt-wave^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only d82f7a2..5f369ca
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `2c3e47f..5f369ca`.
+
+**Post-merge.** `.worktrees/d61-tech-debt-wave` removed; branch `feature/d61-tech-debt-wave` deleted;
+`.worktrees/chore-d61` (branch `chore/d61`) created; **cleanup-D61 opened** (TD-register flips).
+
+---
+
+## cleanup-D61 acceptance and merge record (architect, cleanup Round 130)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 130 (`Gate: cleanup-D61`), audited commit
+`a8cc4976002c69681982b2374aa56452530d1855`, branch tip
+`51ec4890ed7fc6087c33ce7e3f39694032d53d8e` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp`, `Blockers: none`.
+Single audit round.
+
+**Cleanup scope (the TD-register flip D61 deferred to the cleaner).** Docs-only, benchmark-neutral
+(`d596293`, `a8cc497`): `TECH_DEBT.md` — **21 D61-resolved rows flipped to `done`** (TD-031/033/037/
+038/047/051/053 the dead-code deletions; TD-034/043/014/015 the architect decisions; TD-041/042/050/
+070/085/098/104/135 the dead-test cleanups), **TD-008 deferred to D69**, **TD-040/052/054 reclassified
+`rejected` — documented two-layer hardening**, TD-010's non-conforming status cell fixed, TD-009/
+TD-035 noted done, TD-044's stale `:109 → :119` reference corrected, plus **TD-139..TD-142** new
+candidates; and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`). No `src/**`,
+`tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`, `automation/**`, `tools/**`, `Makefile`,
+thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxz6q9mv-b45d` (`--gate cleanup-D61`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (all three roadmaps + each
+cleanup)**, bound to `chore/d61@51ec4890ed7fc6087c33ce7e3f39694032d53d8e`;
+`merge-gate.sh --require-human-approval chore/d61` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `79b43eebdcd092b5e7893a958f0747c3d452c14c`
+(`--no-ff` of `chore/d61` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d61^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only a8cc497..79b43ee
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `0a2d276..79b43ee`.
+
+**Post-merge.** `.worktrees/chore-d61` removed; branch `chore/d61` deleted; D61 and cleanup-D61
+archived (housekeeping, this commit); **D71 opened** (run-quality roadmap #1, owner direction
+2026-12-22).
+
+---
