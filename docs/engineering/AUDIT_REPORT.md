@@ -1,87 +1,89 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D59
-Commit: 53a1bcc78e6084f39f3d4efb54e62dcabbe01103
+Gate: D60
+Commit: c2e1845522fa96ee13e578ce06b0f5da2229559b
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
 
-> Round 126 — independent **cleanup audit of D59** on `chore/d59` (post-merge cleanup of D59,
-> participant mode: human as first-class participant; feature audited Round 125 PASS at `f6876ca`,
-> merge `d0a4224`). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D59`,
-> `Lifecycle: cleanup`, `Worktree: .worktrees/chore-d59`, `Branch: chore/d59`), resolved with
+> Round 127 — independent feature audit of **D60** (world geometry adapter, optional — last
+> integration-roadmap gate, promotes D6) on `feature/d60-world-geometry`. Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D60`, `Lifecycle: feature`,
+> `Worktree: .worktrees/d60-world-geometry`, `Branch: feature/d60-world-geometry`), resolved with
 > `automation/workflow/gate-root.sh --status`. All evidence was read from the recorded worktree;
 > `main`'s older `AUDIT_REPORT.md` was not audited. `TASKS.md` records no waiver for this gate.
 >
-> Audited branch HEAD `53a1bcc78e6084f39f3d4efb54e62dcabbe01103` (cleanup commit
-> `73027d98c3f9e4d24e8e0c27754f052cdbb95f6b` + SHA-record follow-up `53a1bcc`). `main` is
-> `f216277684226dc6df5944d47fb6652971c08399`, the merge-base and an ancestor of HEAD. Read-only
-> audit: only this report was written and committed; no source, tests, benchmarks, world, automation,
-> tools, Makefile, DOCX, thesis, README, TASKS, BACKLOG, TECH_DEBT or CLEANUP_ANSWERS was edited;
-> nothing was merged or pushed.
+> Audited branch HEAD `c2e1845522fa96ee13e578ce06b0f5da2229559b`
+> (`509417e` implementation + `83abb8b` mock re-stamp + `c2e1845` audit evidence). `main` is
+> `502419423a36fc9ed4032c825b0345429a03514f`; `TASKS.md` records baseline `751a751` and the branch
+> contains current `main`. Read-only audit: only this report was written and committed; no source,
+> tests, benchmarks, world, automation, tools, Makefile, DOCX, thesis, README, TASKS, BACKLOG,
+> TECH_DEBT or AUDIT_ANSWERS was edited; nothing was merged or pushed.
 
-**Benchmark: neutral — no re-stamp**
+**Benchmark: default-preserving — manifest pair identical → `mock_restamp` (only `commit`/`wall_s` moved)**
 
 ---
 
 ## Verdict
 PASS
 
-The cleanup branch differs from `main` in exactly two cleaner-owned documentation files:
-`docs/engineering/TECH_DEBT.md` and `docs/engineering/CLEANUP_ANSWERS.md`. There is no source,
-test, benchmark, harness, scenario, fixture, dependency, schema, API, generated-artefact, thesis or
-DOCX change, and no behavioural change of any kind. The added candidates TD-124…TD-134 and the
-D59-shifted line-reference refreshes match the actual tree at HEAD. Because the approval queue was
-unavailable (sandbox `EPERM`), the cleaner correctly applied no deletion or refactor and left every
-new candidate `candidate`. `make audit` reports both bench rows as `only docs/artefacts changed
-since` → benchmark-neutral, no waiver or re-stamp. Lint, format, strict mypy, unit/contract/e2e,
-integration/concurrency and scope checks are green from the worktree.
+D60 implements the approved optional, adapter-owned geometry seam without touching the kernel:
+one additive default-off capability flag, a conformance check, one deterministic reference adapter
+with private coordinates, the documented host-supplied `target_position` payload seam, and tests
+proving prompt/digest parity and core purity. The manifest pair is byte-identical, the re-stamp moved
+only `commit`/`wall_s`, all pins and suites are green, and scope stayed inside the gate. The honest
+limits (no core geometry, no model-emitted coordinates, no line-of-sight, `get_observations()`
+unconsumed, historical traces untouched) are stated in the contract and evidence.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d59` (matches `TASKS.md`) |
-| Branch | `chore/d59` (matches `TASKS.md`) |
-| Audited HEAD | `53a1bcc78e6084f39f3d4efb54e62dcabbe01103` |
-| Cleanup commit | `73027d98c3f9e4d24e8e0c27754f052cdbb95f6b` |
-| `main` | `f216277684226dc6df5944d47fb6652971c08399` (merge-base and ancestor of HEAD) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d60-world-geometry` (matches `TASKS.md`) |
+| Branch | `feature/d60-world-geometry` (matches `TASKS.md`) |
+| Audited HEAD | `c2e1845522fa96ee13e578ce06b0f5da2229559b` |
+| Implementation commit | `509417e7c26f2f34ce3c53c1e8aa8d37b91e3fef` |
+| Mock re-stamp commit | `83abb8b1644b6c27a2f16d2960b4fc41e172ee87` |
+| `main` | `502419423a36fc9ed4032c825b0345429a03514f` (ancestor of HEAD) |
+| Recorded baseline | `751a751` (per `TASKS.md`; `main` advanced one `.vscode` default-worktree commit) |
 | Worktree state | clean (`git status --short` empty) before audit commands |
 
 ```text
 $ automation/workflow/gate-root.sh --status
-Gate: D59
-Lifecycle: cleanup
-Branch: chore/d59
-Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d59
-HEAD: 53a1bcc
+Gate: D60
+Lifecycle: feature
+Branch: feature/d60-world-geometry
+Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d60-world-geometry
+HEAD: c2e1845
 Contains main: yes
 Clean: yes
 Contract: /Users/marcinnisio/Repos/socius-engine/docs/engineering/TASKS.md
-Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d59 (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
+Evidence: /Users/marcinnisio/Repos/socius-engine/.worktrees/d60-world-geometry (write AUDIT_ANSWERS/AUDIT_REPORT/CLEANUP_ANSWERS/TECH_DEBT here)
 ```
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| **Contract / worktree resolution** | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D59`, `Lifecycle: cleanup`, `Branch: chore/d59`, recorded worktree, `HEAD: 53a1bcc`, `Contains main: yes`, `Clean: yes`. Not `Worktree: none`, not `Lifecycle: merged`. `git merge-base main HEAD` = `f216277684226dc6df5944d47fb6652971c08399` = `main`. |
-| **Diff is docs/evidence-only** | PASS | `git diff --name-status main...HEAD` → `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md` only. `git diff --stat main...HEAD` → 2 files changed, 195 insertions(+), 134 deletions(-). No `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`, `automation/**`, `tools/**`, `Makefile`, `README.md`, `docs/thesis/**`, DOCX, `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md`, `API.md` or `AUDIT_REPORT.md` change. No symbol/schema/API/dependency/generated-artefact behaviour touched. |
-| **TD mapping / register accuracy** | PASS | The only changes are cleaner-owned register/evidence updates. Added entries TD-124…TD-134 (all `candidate`, no deletion/refactor) correspond to real tree findings verified at the cited lines: TD-124 unused `PlayerReceiptStatus` literal `"duplicate"` at `domain/decision.py:380` and `API.md:486-489` status list; TD125 `_player_binding` duplicate id rules (`api/engine.py:434-485`); TD-126 talk/action admission duplication (`api/engine.py:487-621,623-819`); TD-127 duplicate `ValidationError` mapping + private-`SPEAK_TO` guard (`api/engine.py:654-701`; `tick_engine.py:1077-1102`); TD-128 redundant `_tick_in_flight`/`_in_flight_tick` reset in `except` before `finally` (`api/engine.py:1075-1088`); TD-129 `_player_location` duplicate lookup (`tick_engine.py:853-864`, `_location_of` import `:80` and use `:1147`); TD-130 unused `replay` parameter (`tick_engine.py:1004-1012`); TD-131 `"dialogue dialogue"` docstring typo (`tick_engine.py:883`); TD-132 pending player input not crash-durable (`api/engine.py:346-352,1049-1059`; matches audit A10 #1 and cross-references TD-120); TD-133 two-phase receipt shape (`api/engine.py:487-819`; `tick_engine.py:432-461,878-1002,1004-1172`; matches audit A10 #3); TD-134 minimal `:Entity:Player` metadata (`T23_player_speak.cypher:7-10`; `domain/ontology.py:98-112`; matches audit A10 #2). TD-060 correctly extended to five `_*_gatekeeper` helpers (`tick_engine.py:866-876,1445-1452,1709-1716,1872-1879,2049-2056`). D59-shifted refreshes and updated rows spot-checked against the tree (TD-005, TD-011, TD-030, TD-033, TD-035, TD-040, TD-045, TD-047, TD-048, TD-051, TD-052, TD-054, TD-056, TD-057, TD-059, TD-060, TD-061, TD-062, TD-063, TD-072, TD-074, TD-077, TD-079, TD-081, TD-083, TD-090, TD-093, TD-094, TD-095, TD-103, TD-106, TD-107, TD-110, TD-112, TD-117, TD-120, TD-121, TD-122); all new entries remain `candidate` because the cleaner's approval-queue write was denied (`EPERM`; `.runtime/approvals/cleanup-D59.jsonl` absent), consistent with WORKFLOW (architect-approved deletion decisions). No `approved`→`done` transition claims an unperformed edit. Non-blocking doc nit: TD-059's finding text retains an older `:870-871` inline cite for the early return before the same row's correct D59 note (`:1331-1332`); the current location and finding remain accurate. |
-| **Scope guard** | PASS | `automation/workflow/check-role-scope.sh cleaner main` from the worktree → `check-role-scope: OK (cleaner, base=main)` (rc=0). Cleaner edited only its owned `TECH_DEBT.md` and `CLEANUP_ANSWERS.md`; `TASKS.md`/`BACKLOG.md`/`README.md`/`AUDIT_REPORT.md`/`AUDIT_ANSWERS.md`/`API.md` untouched by the cleaner. No D60+ work, no parked item implemented early. |
-| **Benchmark neutral / audit** | PASS | `make audit` from the worktree → `audit: 0 fail, 1 warn, 9 info` (rc=0). WARN is the documented TD-010 DOCX checkout-mtime artefact (`DOCX is older than its sources`); the same audit tool on `main` (`/Users/marcinnisio/Repos/socius-engine/.venv/bin/python tools/audit_repo.py`) reports `0 fail, 0 warn, 9 info`, confirming the WARN is checkout-mtime-only. Both bench rows report `INFO bench stamped aab43129f86d1ddb3245a68e1d5d9b39b9b8ffcd; only docs/artefacts changed since benchmarks/results/{summary.csv,ablations/summary.csv}` → benchmark-neutral, no re-stamp or waiver. `git diff --check main...HEAD` clean (rc=0). |
-| **Lint / format / typecheck** | PASS | `.venv/bin/ruff check .` → `All checks passed!` (rc=0). `.venv/bin/ruff format --check .` → `269 files already formatted` (rc=0). `MYPY_CACHE_DIR=/tmp/chore-d59-audit-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 96 source files` (rc=0). |
-| **Unit / contract / e2e** | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1334 passed in 9.14s` (rc=0), matching the cleaner's evidence and the Round-125 feature baseline. |
-| **Integration / concurrency** | PASS | Raw invocation is blocked by the sandbox denying testcontainers' Docker reaper socket (`PermissionError`, environment-only — same limitation recorded in `CLEANUP_ANSWERS.md`/Round 123); with the environment-only loopback shim (`PYTHONPATH=/private/tmp/d70-shim`, pointing at the host Neo4j on `bolt://127.0.0.1:7688`), `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider` → `197 passed in 69.00s` (rc=0), including all 9 D59 integration tests. No repo file depends on the shim. |
-| **No approved deletion missed / no unapproved code edit** | PASS | The documented `TECH_DEBT.md` diff contains only candidate-row additions (TD-124…TD-134), line-reference refreshes for D59-shifted rows, the TD-060 update and the cleanup-D59 last-review section; no source, test or benchmark edit was made or claimed. `CLEANUP_ANSWERS.md` accurately states no source/test/benchmark/artefact changed and records `Benchmark: neutral — no re-stamp`, `Waiver: none`, `Verdict: READY`, cleanup commit `73027d9` and branch follow-up `53a1bcc`. |
+| **Contract / worktree resolution** | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D60`, `Lifecycle: feature`, `Branch: feature/d60-world-geometry`, recorded worktree, `HEAD: c2e1845`, `Contains main: yes`, `Clean: yes`. Not `Worktree: none`, not `Lifecycle: merged`. `git merge-base --is-ancestor main HEAD` rc=0. |
+| **Diff / scope boundary (A8)** | PASS | `git diff --name-status main...HEAD` → 15 files: added `src/socius_engine/simulation/coordinates.py`, `tests/unit/test_d60_world_geometry.py`, `tests/integration/test_d60_world_geometry.py`, `benchmarks/results/external/ab-d60-manifests/{base,new,eligibility}.json`; modified `simulation/__init__.py`, `simulation/adapter.py`, `testing/conformance.py`, `docs/engineering/API.md`, `docs/engineering/AUDIT_ANSWERS.md`, `benchmarks/results/{summary,ablations/summary}.{csv,json}`. No `domain/**`, `graph/**`, `orchestrator/**`, `api/**`, prompts, `world/**`, `scenarios/**`, `migrations/**`, `benchmarks/harness/**`, `tools/**`, `automation/**`, `Makefile`, `pyproject.toml`/`uv.lock`, `README.md`, `TASKS.md`, `BACKLOG.md`, thesis or DOCX change. `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)` (rc=0). No D61+ scope or parked item implemented early. |
+| **A1 — capability + conformance** | PASS | `AdapterCapabilities.supports_coordinates: bool = False` added to the frozen dataclass after `protocol_version` (`src/socius_engine/simulation/adapter.py:86-96`); existing fields/defaults unchanged. `CoordinateReferenceAdapter` opts in `True` (`simulation/coordinates.py:72-77`); `ScriptedAdapter`/`NullAdapter`/`AdapterSkeleton` stay default `False`. Conformance runs a new `coordinates` check (`testing/conformance.py:231-266,379-384`): `False` returns immediately; `True` requires callable `location_coordinates`/`location_key_for_position`, `None` for unknown key, and a finite 3-float coordinate mapping back to every `WorldSnapshot` location when snapshot capability is present. Tests: `test_supports_coordinates_defaults_false_and_capabilities_stay_frozen`, `test_conformance_passes_default_and_coordinate_adapters` (Null/Scripted/Skeleton/Coordinate), `test_conformance_rejects_coordinate_capability_without_contract`, `test_conformance_rejects_coordinate_adapter_with_invalid_mapping` (`tests/unit/test_d60_world_geometry.py:67-149`) — 14/14 D60 unit tests pass; these fail if the flag, check, or rejection rules are removed. |
+| **A2 — reference adapter + core purity** | PASS | `CoordinateReferenceAdapter` owns `location_coordinates`/`location_key_for_position`/private `agent_position`, seeds positions privately on `_initialize`, handles `MOVE` with optional `target_position`, ignores unknown payload keys (`simulation/coordinates.py:69-154`); exported from `simulation/__init__.py:29,58-59`. It keeps coordinates only in `_coordinates`/`_positions`; snapshots/reports/trace/graph contain none. Unit tests `test_reference_adapter_maps_locations_bidirectionally_and_privately`, `test_reference_adapter_move_handles_target_position_and_ignores_unknown_keys`, `test_reference_adapter_missing_coordinates_never_block_move_by_key`, `test_reference_adapter_rejects_malformed_constructor_coordinates`, `test_world_fixture_stays_extra_forbid_and_has_no_coordinate_fields`, `test_move_to_and_agent_decision_schemas_have_no_geometry_fields` (`tests/unit/test_d60_world_geometry.py:152-306`). Integration `test_coordinate_adapter_prompt_and_digest_parity_with_scripted_adapter` (`tests/integration/test_d60_world_geometry.py:241-301`) proves identical prompts (`inference.calls`), `deterministic_digest()`, `recorded_digest`, commands and graph state between Scripted and Coordinate adapters over the 3-tick MOVE_TO/in-transit/arrival flow, plus no `position`/`coordinates`/`x`/`y`/`z` graph keys or coordinate tokens in trace/report; `WorldFixture` still rejects `position`/`coordinates` (`extra="forbid"`). |
+| **A3 — optional host `target_position` + graph refusal** | PASS | Host seam is the existing `MOVE` `WorldCommand` (`target_id = l:<location>`) with optional `target_position` in `payload`; adapter validates 3 finite non-bool numbers, stores privately, falls back to mapped location point for absent/malformed values, ignores unknown keys (`simulation/coordinates.py:130-154`). Integration `test_host_supplied_target_position_payload_is_tolerated_and_digest_inert` (`tests/integration/test_d60_world_geometry.py:293-342`) injects `target_position=[77,88,99]` + `host_only_key` via a host executor: prompts, deterministic digests, command ids/decisions/idempotency keys and graph state are identical to the normal run, while the adapter's private `agent_position` is `(77.0, 88.0, 99.0)` and none of these tokens enter trace/report/graph. Unit `test_unreachable_move_to_is_still_refused_when_coordinates_exist` (`tests/unit/test_d60_world_geometry.py:309-350`) confirms a mapped but unconnected `MOVE_TO` still returns `E_LOCATION_UNREACHABLE` from `SemanticValidator` and passes only when a `CONNECTS` route exists — coordinates cannot bypass the graph. |
+| **A4 — D6 answers recorded** | PASS | `docs/engineering/API.md:505-579` records: D1 adapter-owned mapping and core coordinate-free; D2 no `MoveTo`/`AgentDecision` field, host-supplied optional `target_position` payload seam, parked model-schema variant; D3 graph owns topology/time and `Location.key` authoritative / coordinates adapter-private ephemera / graph wins on disagreement; units/precision adapter-defined finite `(x,y,z)`, missing coordinates return `None` and never block movement; D4 no LOS/geometric perception, `get_observations()` unconsumed and perception wiring parked; D6 historical traces untouched. Matches `AUDIT_ANSWERS.md` A1–A10 and `TASKS.md` decisions D60-D1…D6. |
+| **A5 — manifest pair + mock re-stamp** | PASS | `cmp benchmarks/results/external/ab-d60-manifests/base.json .../new.json` → identical, both SHA-256 `4cac7b21e525c33e6b9266d4ef64735b85c34997850fc6b495910cae4da72222`. A fresh audit-generated manifest from the worktree matches `new.json` exactly; recomputed eligibility gives `hashes_equal: true`, `changed_hashes: []`, `changed_fields: []`, `pair_required: false`, `verdict: "mock_restamp"` (checked-in `eligibility.json` SHA-256 `baafc884...` agrees). Parser diff of `benchmarks/results/summary.{csv,json}` (30 rows) and `benchmarks/results/ablations/summary.{csv,json}` (40 rows) against `main`: every moved field is exactly `['commit', 'wall_s']`, all rows commit `509417e7c26f2f34ce3c53c1e8aa8d37b91e3fef`, `dirty=False`; no metric/digest moved. |
+| **A6 — suites, lint, strict mypy, audit** | PASS | `make lint` → `All checks passed!` / `272 files already formatted` (rc=0). `make typecheck` → `Success: no issues found in 97 source files` (rc=0). `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1348 passed in 9.33s` (rc=0). D60 unit file → `14 passed`. With the environment-only loopback shim (`PYTHONPATH=/private/tmp/d70-shim`, host Neo4j `bolt://127.0.0.1:7688`; no repo file depends on it), D60 integration → `2 passed in 1.47s`, and full `tests/integration tests/concurrency` → `199 passed in 74.05s` (rc=0). All pins named in `TASKS.md` are present and part of the green suites (`test_d49_movement` unit+integration, `test_d48_world_effects`, `test_d53_api_adapters`, `test_adapter_contract`, `test_d54_testing_kit`, `test_scripted_adapter`, `test_d54_recorded_ingress`, `test_determinism`, `test_prompt_manifest`, `test_replay_view`, `test_ontology`, `test_predicates`, `test_envelope_normalisation`). `make audit` from the worktree → `audit: 0 fail, 1 warn, 9 info` (rc=0); the WARN is the documented DOCX checkout-mtime artefact (`docs/thesis/...docx older than sources`), and the same `tools/audit_repo.py` on `main` (`/Users/marcinnisio/Repos/socius-engine/.venv/bin/python tools/audit_repo.py`) → `audit: 0 fail, 0 warn, 9 info`, confirming it is checkout-mtime-only. Both bench rows report `only docs/artefacts changed since ...` with the D60 stamp. `git diff --check main...HEAD -- ':!benchmarks/results/summary.csv' ':!benchmarks/results/ablations/summary.csv'` rc=0 (generated CSVs keep the repo's pre-existing CRLF endings). |
+| **A7 — honest reading** | PASS | `AUDIT_ANSWERS.md` A7 and `API.md:572-579` state plainly what D60 is and is not: no core geometry in `domain/**`/graph/prompts/validators/`TickReport`/digest; no model-emitted `target_position` or schema change (parked pending provider pair); no line-of-sight/geometric perception; `get_observations()` remains unconsumed by the engine (parked); route/travel-time/in-transit/arrival semantics unchanged; historical replay-failing traces untouched. Verified against the diff: none of those core paths changed. |
+| **A9 — digest / back-compat** | PASS | No prompt/schema/fixture/budget/domain/graph/validator/orchestrator change; manifest pair identical; frozen D54 digest, determinism, prompt-manifest and replay pins all pass inside the 1348-unit/contract/e2e run. Only additive tree surfaces (`supports_coordinates` default `False`, `simulation/coordinates.py` + exports, conformance `coordinates` check, docs, tests, manifests, benchmark stamps); benchmark movement limited to `commit`/`wall_s`. |
+| **A10 — tech-debt observations** | PASS | `AUDIT_ANSWERS.md` A10 records out-of-gate observations without fixing them: pre-existing `ScriptedAdapter` `MOVE` prefix mismatch (reference adapter tolerates both), duck-typed coordinate contract, parked LOS/model-schema/perception scope, untouched historical traces. No out-of-scope refactor or cleanup slipped into the diff. |
 
 ## Blockers
 
-None. The cleanup delta is register/evidence-only, benchmark-neutral and inside the cleaner's
-owned files; no behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change
-slipped in.
+None. The change is additive, default-off, adapter-owned and inside the D60 contract and scope; the
+core remains demonstrably coordinate-free (identical prompts and digests with and without the
+coordinate adapter), the manifest pair is identical, and the re-stamp moved only `commit`/`wall_s`.
 
 ## Required remediation for this gate
 
-None. Cleanup-D59 is ready for the architect to request merge approval; this report is a verdict,
-not a merge command.
+None. D60 is ready for the architect to request merge approval; this report is a verdict, not a merge
+command. With D60, the final integration-roadmap gate is complete.
