@@ -15701,3 +15701,148 @@ delegation 2026-12-23)**, bound to
 **D83 (test-depth ratchet — state-rating roadmap #5) opened**.
 
 ---
+
+---
+
+# D83 (active) — Test-depth ratchet: writer/serializer coverage — state-rating roadmap #5
+
+**Purpose.** The rating flagged test depth on the two thinnest modules — `graph/writer.py`
+(53.24 % branch) and `graph/serializer.py` (72.69 %) — as the honest weak spot behind
+"tests 8.5". Add **real behavioural tests** for their uncovered branches and **raise the recorded
+ratchet baseline to the new measured value** (never lower). **Tests-only, no `src/` change, no
+provider pair.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D83-D1 — raise the two thin modules with real tests.** `graph/writer.py` (baseline 53.24 %) and
+  `graph/serializer.py` (72.69 %): read the uncovered branches (`make coverage-ratchet` report at
+  `.venv/.cache/coverage/coverage.json`) and cover them with behavioural tests that assert the
+  writer/serializer contract (round-trips, error paths, empty/duplicate/malformed inputs, the
+  budget boundary where it lives in the serializer) — no assertion-free "line coverage" tests, no
+  mocks that bypass the unit under test.
+- **D83-D2 — baselines move to the new measured values.** Update `tests/coverage_baseline.json` for
+  the raised modules to the **new measured** branch percentages (record the exact numbers in the
+  evidence, old -> new); every other baseline (budget 100, gatekeeper 84.76, validators 85.43)
+  must be **>= its recorded value** — the ratchet never goes down. Update `measured_on` and the
+  baseline provenance note; `tests/unit/test_d64_coverage_ratchet.py` stays green;
+  `make coverage-ratchet` (Makefile `:83-96`) is the measured command.
+- **D83-D3 — D81 regression coverage check (no new target).** Confirm the D81 fixes keep their
+  strict regression tests (the un-xfailed activation dedupe test and the serial==batched golden
+  trace test) and that no xfail remains; if a D81 path lacks a direct assertion (e.g.
+  `fail_closed_plan`/`_default_plan` dedupe branches), add one.
+- **D83-D4 — tests-only, behaviour-neutral.** No `src/`, prompt, schema, dependency, benchmark
+  change; manifest unchanged (no pair; zero provider arms recorded as the gate's zero result);
+  `make audit` 0 fail; suites green; lint/format/strict mypy; prompt-consistency; workflow tests;
+  `gate_status --check`; scope guard.
+- **D83-D5 — a bug found is a candidate, not a silent fix.** If a new test uncovers a behaviour
+  defect, record it as a `candidate` with a reproducer in the evidence; do not change `src/`
+  (D83 is tests-only). If the defect blocks a test, write a strict `xfail` citing the candidate.
+- **D83-D6 — no invented targets.** No threshold; the baseline records what the new suite actually
+  measures. Single seed irrelevant (no provider run).
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `eab6a9b`)
+
+- `tests/coverage_baseline.json` — `graph/budget.py` 100.0, `graph/serializer.py` 72.69,
+  `graph/writer.py` 53.24, `orchestrator/gatekeeper.py` 84.76, `orchestrator/validators.py` 85.43
+  (`gate: D64`, `decision: D64-D3`).
+- `Makefile:83-96` — `coverage-ratchet` target: pytest unit/contract/e2e with `--cov-branch` over
+  the five modules -> `.venv/.cache/coverage/coverage.json` -> `tests/coverage_ratchet.py`.
+- `tests/coverage_ratchet.py` — baseline load/validation/compare (`EPSILON` tolerance), CLI.
+- `tests/unit/test_d64_coverage_ratchet.py` — baseline/Makefile/CLI contract tests.
+- `src/socius_engine/graph/writer.py`, `src/socius_engine/graph/serializer.py` — read-only; the
+  uncovered branches in the report are the test targets.
+- D81 regression tests: `tests/unit/test_d64_properties_orchestrator.py` (activation dedupe),
+  `tests/integration/test_d64_golden_trace.py` (serial==batched digest).
+- Pins: `make audit` 0 fail; `tests/unit/test_d64_coverage_ratchet.py`; suite count 1766 passed;
+  prompt-consistency; `gate_status.py --check`; scope guard.
+
+## D83-T1. Tests for `graph/writer.py` (D1)
+
+New behavioural tests raising branch coverage from 53.24 % (record the new measured value).
+
+## D83-T2. Tests for `graph/serializer.py` (D1)
+
+New behavioural tests raising branch coverage from 72.69 % (record the new measured value).
+
+## D83-T3. Baseline update + D81 regression check (D2, D3)
+
+`tests/coverage_baseline.json` updated to the new measured values (none lowered); D81 regression
+tests confirmed/padded; `make coverage-ratchet` green.
+
+## D83-T4. Evidence + suites (D4, D5)
+
+`AUDIT_ANSWERS.md` A1–A7; no `src/` change; no new candidate silently fixed; `make audit` 0 fail;
+lint, typecheck, suites, prompt-consistency, gate_status --check, scope guard green.
+
+## Evidence format for this gate
+
+- **A1** writer: new tests (names, what branch each covers), coverage old -> new;
+- **A2** serializer: new tests, coverage old -> new;
+- **A3** `tests/coverage_baseline.json` diff (old -> new per module, none lowered) +
+  `make coverage-ratchet` output;
+- **A4** D81 regression tests confirmed/added;
+- **A5** tests-only / behaviour-neutral: no `src/` diff, manifest unchanged, zero arms;
+- **A6** suites/lint/typecheck/audit/prompt-consistency/gate_status --check green;
+- **A7** scope boundary + candidates (any bug found, with reproducer).
+
+## Out of scope
+
+Any `src/` change; thresholds/invented coverage targets; a provider pair; second provider (D17);
+D69; D84 (last roadmap gate); new modules in the ratchet (only the two raised here — adding more
+baselines is a separate decision); DOCX/thesis.
+
+## Definition of done
+
+A1–A7 hold; both modules' branch coverage is measurably higher with real behavioural tests; the
+baseline records the new measured values and no baseline is lowered; D81 regression tests are
+strict and green; no `src/`/prompt/schema/dependency change; `make audit` 0 fail and suites green;
+the auditor's PASS is the only thing that closes D83.
+
+
+---
+
+## D83 acceptance and merge record (architect, feature Round 172)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 172 (`Gate: D83`), audited commit
+`f3ffa89dc0a4272f972607e711d668218168a0aa`, branch tip
+`fadd75b670a6250089f84cc46e67e52868a9edc7` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`. Single audit round.
+
+**Scope delivered (5 files + evidence).** Two new behavioural unit files —
+`tests/unit/test_d83_writer_depth.py` (+1437), `tests/unit/test_d83_serializer_depth.py` (+531) —
+plus `tests/coverage_baseline.json`, `tests/unit/test_d64_coverage_ratchet.py` (expected-values
+update only) and `AUDIT_ANSWERS.md`. No `src/`, prompt, schema, dependency, benchmark, world,
+scenario, tooling, `Makefile`, contract, register or README change.
+
+**Coverage (independently re-measured).** `graph/writer.py` **53.2374 -> 100.0** (445/445
+statements, 250/250 branches); `graph/serializer.py` **72.6852 -> 99.5370** (130/130 statements,
+85/86 branches — the single remaining branch is structurally unreachable: `meta.get("via")` false
+at `serializer.py:195`, `belief_meta` is only ever populated with `"via"` at `:85-86`). Baseline
+records the new measured values; no baseline lowered (budget 100, gatekeeper 84.76, validators
+85.43 unchanged); provenance + `measured_on` updated. Tests are behavioural (232 asserts writer,
+37 serializer; 0 assertion-free; the writer fake driver dispatches on the real
+`WRITE_QUERIES`/`READ_QUERIES` texts so query drift fails). D81 regression tests confirmed
+strict; no bug candidates raised; zero provider arms (tests-only).
+
+**Checks.** `make audit` 0 fail / 0 warn / 12 info; lint/format + strict mypy green; suites green;
+`make coverage-ratchet` green; prompt-consistency; workflow tests; `gate_status --check`; scope
+guard.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my061rns-377b` (`--gate D83`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`feature/d83-test-depth@fadd75b670a6250089f84cc46e67e52868a9edc7`;
+`merge-gate.sh --require-human-approval feature/d83-test-depth` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `282ea6b52e45e00a9a86c9d28a20f9df28510cfe`
+(`--no-ff` of `feature/d83-test-depth` into `main`); trees identical (checked at merge);
+`make audit` `0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `6a2168c..282ea6b`.
+
+**Post-merge.** `feature/d83-test-depth` worktree removed; branch deleted; **cleanup-D83** opened
+(register the D83 review, shifted refs, the serializer unreachable-branch note as a candidate;
+`CLEANUP_ANSWERS.md` `Gate: cleanup-D83`, `Verdict: READY`, benchmark-neutral). Next and last:
+**D84 process diet**.
+
+---
