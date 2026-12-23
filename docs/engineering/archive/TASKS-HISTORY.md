@@ -13379,3 +13379,213 @@ $ make audit
 post-roadmap queue resumes).
 
 ---
+
+---
+
+# D62 (active) — Tick plumbing truth + prompt/validator consistency (post-roadmap queue)
+
+**Purpose (post-roadmap queue #2, effort S, behaviour-neutral except added real failures):** the
+external review verified that `TickReport.stage_ms`, `.conflicts`, `.commit_tx_id` are hard-coded
+empty/None, that `E_CONTEXT_STALE` is dead code, and that item ownership is half-represented after
+`TAKE`; also one duplicate `utterance` alias path. Fill the plumbing from the real commit path so
+the report tells the truth, make the validator's stale-context guard live (or delete both halves),
+and make item ownership consistent with `T10`. **No prompt change is intended.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D62-D1 — `stage_ms` / `conflicts` / `commit_tx_id` are real.** Fill `TickReport.stage_ms` (per
+  tick-stage wall ms — stage names disclosed, e.g. observe/activate/turns/commit/dispatch),
+  `conflicts` (counts **by guard** from the real commit path: `G3`/`G4`, `lease`, `node_cas`,
+  `task_settled_guard`, `condition_*`), and `commit_tx_id` (define and disclose what it identifies —
+  the tick's commit/transaction identity; not None on a COMMIT tick). These are **observability**:
+  add `conflicts` and `commit_tx_id` to the `deterministic_digest()` exclude set beside `stage_ms`
+  (declared, with a test that two ticks differing only in these fields share a digest and a replay
+  stays digest-identical; `stage_ms` is already excluded at `domain/decision.py:507`).
+- **D62-D2 — conflicts/refusals carry guard, node, expected, actual end to end.** D70-R-b already
+  carries `guard`/`node`/`expected`/`actual` from the writer `Conflict` through
+  `gatekeeper.commit_turn` into `TurnRejected` (`gatekeeper.py:527-537`; guards at `writer.py:184,
+  203,271,287,320`). Verify the full chain writer → gatekeeper → turn report/rejection diagnostics
+  and close any remaining gap (e.g. a refusal path that drops the tuple, or the aggregates in
+  `conflicts`); test each guard kind names (guard, node, expected, actual) — global `G3`/`G4` vs
+  per-node `node_cas` distinguished. This is the owner-decided home for deep conflict diagnostics
+  (2026-12-21).
+- **D62-D3 — `E_CONTEXT_STALE` live, or delete both halves.** `SemanticValidator.validate(...,
+  expected_graph_version=None)` (`validators.py:553`) checks `ctx.graph_version !=
+  expected_graph_version` (`:785-787`); product callers (`turn.py:810`, …) never pass it. Thread the
+  snapshot's graph version into the call(s) so a stale context is refused with `E_CONTEXT_STALE`
+  (with a test that a mismatched expected version yields the code and a matching one passes), **or**
+  — if in-snapshot validation makes the parameter dead by design — delete the parameter and the
+  check and record why. Pick one; no third state.
+- **D62-D4 — `T7_item_claim` owner consistency.** `T10_transfer_item` sets `owner_key` + `owner_id`
+  + `visibility='OWNER'`; `T7_item_claim.cypher:24-25` sets `owner_id`/`visibility` only when the
+  item is **placed** (`il IS NOT NULL`) — after a `TAKE` of an unplaced item `owner_key` moves while
+  `owner_id`/`visibility` keep stale values, and the seed writes `owner_id` (`graph/seed.py:168-169`).
+  Make every successful claim set `owner_id = $agent_key` and `visibility = 'OWNER'` consistently
+  with T10 (placed and unplaced), with an integration test taking both kinds of item and asserting
+  `owner_key`/`owner_id`/`visibility` agree.
+- **D62-D5 — collapse the duplicate `utterance` alias path.** `turn.py:118` `_DIALOGUE_ALIAS_KEYS =
+  ("message","text","utterance","content")` and `turn.py:1035` separately falls back
+  `payload.get("dialogue") or payload.get("utterance") or payload.get("intent")`. Verify the current
+  behaviour, then keep **one** path (the alias list) and delete the second; a test pins that an
+  `utterance`-aliased dialogue still parses and that `intent` handling is unchanged.
+- **D62-D6 — verify, do not duplicate.** The missing-`INTERACT_WITH`-verb → `E_SCHEMA_MISSING_FIELD`
+  item is D48-E11 (`turn.py:1042`; `SUPPORTED_INTERACT_VERBS = {"TAKE","GIVE","USE","DROP"}`,
+  `validators.py:160`): add the pinning test only if a gap is found. `on_tick_end` and the adapter
+  tick budget stay in D54.
+- **D62-D7 — no prompt change; re-stamp.** None of D62 touches prompt text, schema, the structured
+  hint or the dispatch semantics → the manifest pair must be **identical** (`mock_restamp`, no
+  provider pair). The `src/` behaviour changes (owner consistency, alias collapse, new conflict
+  fields, validator guard) require the mock summaries re-stamped at the implementation commit
+  (`dirty=false`; record what moved — `society`/`policy` fields may move where item ownership
+  changes); if the implementer finds a prompt/hint change is needed, **stop and ask** (then the pair
+  rule applies). Digest: the two new excluded fields change no digest; the ownership/validator
+  changes may move digests for affected ticks — disclosed.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `ac2267d`)
+
+- `domain/decision.py:441-442,482`: `stage_ms: dict[str, int]`, `conflicts: dict[str, int]`,
+  `commit_tx_id: str | None` exist on `TickReport`; `stage_ms` is digest-excluded (`:507`),
+  **`conflicts`/`commit_tx_id` are not excluded today**. `tick_engine.py:756-757,774` hard-codes
+  `stage_ms={}`, `conflicts={}`, `commit_tx_id=None` on every report (nothing fills them; note the
+  turn-level `commit_tx_id=turn_id` at `:982/:1161` is a different field).
+- Guards exist in the writer (`graph/writer.py:184` `"G3"`/`"G4"` strict-graph-version; `:203`
+  `"lease"`; `:271` `"task_settled_guard"`; `:287` `f"condition_{kind}"`; `:320` `"node_cas"`) and
+  are carried to `TurnRejected` in `gatekeeper.py:527-537` (`guard`, `node`, `expected`, `actual`,
+  `holder`); `Conflict` lives in `domain/errors.py:119`.
+- `validators.py:553` `expected_graph_version: int | None = None`, check at `:785-787`
+  (`E_CONTEXT_STALE`, line `:527` in the diagnostics list); `turn.py:810` calls
+  `self.semantic.validate(decision, ctx, agent_id=…, routes=…, intent_rules=…, attempt=1)` without
+  the parameter.
+- `graph/cypher/write/T7_item_claim.cypher:23-25` sets `owner_key`, and `owner_id`/`visibility`
+  only inside `CASE WHEN il IS NOT NULL`; `T10_transfer_item.cypher` writes all three; the seed
+  writes `owner_id` (`graph/seed.py:168-169`).
+- `turn.py:118` `_DIALOGUE_ALIAS_KEYS` and `turn.py:1035` duplicate the `utterance` fallback;
+  `turn.py:1042` documents the D48-E11 missing-verb → `E_SCHEMA_MISSING_FIELD` behaviour;
+  `SUPPORTED_INTERACT_VERBS` at `validators.py:160`.
+- Pins to keep green: `tests/unit/test_d54_recorded_ingress.py` digest pins (a digest change needs
+  its rationale recorded), `tests/unit/test_d48_world_effects.py` (TAKE/GIVE semantics),
+  `tests/unit/test_d70_conflict_retry.py` (guard/expected/actual carry-through),
+  `tests/unit/test_validators.py`, `tests/unit/test_d41_decision_contract.py`,
+  `tests/e2e/test_determinism.py`, `tests/integration/test_consistency_check.py` (C-series incl. the
+  ownership checks), `test_d37_graph_units.py` / `test_queries.py` (static Cypher parity).
+
+## D62-T1. Fill `stage_ms` / `conflicts` / `commit_tx_id` (D1)
+
+Real values from the tick state machine and the commit path; stage names and the `commit_tx_id`
+meaning disclosed; `conflicts`/`commit_tx_id` added to the digest exclude set beside `stage_ms`
+with the digest-equality + replay tests; no `None` on a COMMIT tick.
+
+## D62-T2. Conflict diagnostics end to end (D2)
+
+Guard/node/expected/actual carried into the report/rejection diagnostics for each guard kind
+(`G3`/`G4`, `lease`, `node_cas`, `task_settled_guard`, `condition_*`); tests per kind; `conflicts`
+aggregates keyed by guard agree with the diagnostics.
+
+## D62-T3. `E_CONTEXT_STALE` live (or removed) (D3)
+
+Thread `expected_graph_version` from the snapshot into the validator call(s) and test the stale
+refusal (or delete both halves with the reason recorded); no dead parameter left.
+
+## D62-T4. Ownership consistency + alias collapse + verify-only items (D4–D6)
+
+T7 sets `owner_id`/`visibility='OWNER'` on every successful claim (placed and unplaced) with an
+integration test; one `utterance` alias path with a pinning test; the D48-E11 missing-verb item
+verified (pin only if a gap).
+
+## D62-T5. Manifest, re-stamp, evidence, suites (D7)
+
+Manifest pair identical (`ab-d62-manifests`, `mock_restamp`); mock summaries re-stamped at the
+implementation commit (`dirty=false`, what moved recorded); `AUDIT_ANSWERS.md` A1–A10;
+ruff/mypy/suites/`make audit` 0 fail/scope OK; each promoted behaviour-neutral claim disclosed if
+any digest moved.
+
+## Evidence format for this gate
+
+- **A1** `stage_ms`/`conflicts`/`commit_tx_id` filled (values, stage names, `commit_tx_id` meaning,
+  digest exclusion + digest-equality/replay tests);
+- **A2** conflict tuple end to end per guard kind (+ `conflicts` aggregation agrees);
+- **A3** `E_CONTEXT_STALE` live test — or the deletion with reason;
+- **A4** T7 ownership consistency (placed + unplaced integration test) and the seed comparison;
+- **A5** alias collapse + the `utterance` test; the D48-E11 verification;
+- **A6** manifest pair identical → `mock_restamp` + re-stamp diff (what moved and why);
+- **A7** no-regression suites/lint/mypy/audit + the pins;
+- **A8** honest reading (what became true; what stays out — D63 split, D64 testing depth);
+- **A9** scope boundary (`check-role-scope.sh`, no D63+ scope, no new deps);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+`on_tick_end` and the adapter tick budget (D54); the D63 module split; D64 testing depth; new
+metrics; prompt/schema/hint changes; new Cypher templates beyond what D1–D4 need; thresholds.
+
+## Definition of done
+
+A1–A10 hold; `stage_ms`/`conflicts`/`commit_tx_id` are real and digest-excluded; conflict
+guard/node/expected/actual is carried and tested per guard kind; `E_CONTEXT_STALE` is live or
+removed cleanly; T7 ownership matches T10 for placed and unplaced items; one `utterance` alias path;
+manifest identical (`mock_restamp`) with the re-stamp recorded; suites/lint/mypy/`make audit` green;
+the auditor's PASS is the only thing that closes D62.
+
+---
+
+## D62 acceptance and merge record (architect, Round 148) — post-roadmap queue
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 148 (`Gate: D62`), audited commit
+`4b9e61a5af2a32ad57289367e7847ea26cf17d65`, branch tip
+`3e2c6ee87bcafe3fee66c308b6372e0d5f941008` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark `mock_restamp` — manifest pair byte-identical,
+mock summaries re-stamped at `66cf7ae` (`dirty=false`).
+
+**What shipped:**
+- **T1 / D1 tick plumbing truth** — `TickReport.stage_ms` (five disclosed stages `observe`/`activate`/
+  `turns`/`commit`/`dispatch` with monotonic marks), `conflicts` (guard-sorted counts from the real
+  commit path: `G3`/`G4`, `lease`, `node_cas`, `task_settled_guard`, `condition_*`, engine catches and
+  the S2 barrier delta; reset per tick) and `commit_tx_id` (disclosed deterministic tick commit-group
+  identity `f"{session_id}:tick:{tick_id}:commit"` — not a driver tx id, disclosed) are filled; no
+  `None` on a COMMIT tick; **all three digest-excluded** (`decision.py:518-520`) with equality/replay
+  tests.
+  *Honest correction (recorded):* the contract's D62-D7 sentence "the two new excluded fields change
+  no digest" was literally inaccurate — adding `conflicts`/`commit_tx_id` to the exclude set removes
+  them from the canonical JSON once, so the pinned D54 digest moved once and was updated with the
+  rationale; the implementer followed the explicit D62-D1 exclude-set decision.
+- **T2 / D2 conflict diagnostics end to end** — writer/enforcement conflicts carry
+  `(guard, node, expected, actual[, holder])` through `TurnRejected` into the structured rejected
+  attempt diagnostics for every guard kind, and the per-guard `conflicts` aggregation agrees with the
+  diagnostics; `G7_read_lease` adds an in-tx read only on lease failure.
+- **T3 / D3 `E_CONTEXT_STALE` live** — `expected_graph_version` threaded from the snapshot into the
+  product S1 validator call; a stale context is refused with the code (tested).
+- **T4 / D4–D5 ownership + alias** — `T7_item_claim.cypher` now sets `owner_key`/`owner_id`/
+  `visibility='OWNER'` consistently with `T10` and the seed for **both placed and unplaced** claims
+  (integration tests); the duplicate flat-provider `utterance` fallback is gone while the
+  action-level alias path and `intent` handling remain. D48-E11 (missing `INTERACT_WITH` verb)
+  verified — no duplication.
+- **T5 / D7 manifest + re-stamp** — prompt/schema/hint untouched → manifest pair byte-identical
+  (`ab-d62-manifests`, `mock_restamp`, `activation_count: 2`), mock summaries re-stamped at `66cf7ae`
+  (what moved recorded).
+
+**Checks (auditor round).** ruff check/format clean (287 files); `mypy --strict` clean (98 files);
+unit/contract/e2e **1612 passed**; integration/concurrency **199 passed** (+ targeted D62/pin run 16
+and 212); `make audit` 0 fail; scope OK; 17 files, +1696/−35 (two new test files).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzkr0vu-a30b`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ post-roadmap queue); D62 Round 148 PASS.
+`merge-gate.sh --require-human-approval feature/d62-tick-truth` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `d3d244077d0362e365769050842fbf279bc1e0c2`
+(`--no-ff` of `feature/d62-tick-truth` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d62-tick-truth^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 4b9e61a..d3d2440
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `c966d77..d3d2440`.
+
+**Post-merge.** `.worktrees/d62-tick-truth` removed; branch `feature/d62-tick-truth` deleted;
+`.worktrees/chore-d62` (branch `chore/d62`) created; **cleanup-D62 opened**.
+
+---
