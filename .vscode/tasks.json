@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d75-activation-pacing"
+      "default": ".worktrees/d76-s2-relationship"
     },
     {
       "id": "choreWorktree",
