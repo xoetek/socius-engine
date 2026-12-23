@@ -263,6 +263,7 @@ Tests by name: `test_feed_tick_returns_exact_row_and_rejects_bad_or_conflicting_
 
 ```text
 docs/engineering/AUDIT_ANSWERS.md
+docs/engineering/AUDIT_REPORT.md   # auditor's Round 177 commit c677ddf
 docs/guides/RUN_GUIDE.md
 examples/bridge/server.py
 examples/society/index.html
@@ -277,9 +278,14 @@ docs/engineering/TECH_DEBT.md README.md` → empty. `TECH_DEBT.md` untouched (ca
 No dependency/lockfile change; no external URLs in either page. Manifest unchanged:
 `.venv/bin/python tools/prompt_manifest.py manifest --s2 --out /tmp/d88-r2-manifest.json` → sha256
 `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`. Zero provider arms. The
-owner's untracked screenshot is not in the diff or worktree status. Under D84-D1 there are 0
-qualifying paths (`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` untouched), so
-cleanup-D88 is skip-eligible.
+owner's untracked screenshot is not in the diff or worktree status. Note: `git diff --name-only
+main...HEAD` also lists `docs/engineering/AUDIT_REPORT.md` — that is the auditor's own Round 177
+commit `c677ddf`, not touched by the implementer (the R2 commit `de7ff16` touches only the 4
+files listed under D88-R2). Because of that auditor commit, `bash
+automation/workflow/check-role-scope.sh implementer main` reports only
+`docs/engineering/AUDIT_REPORT.md`; the implementer's own delta is in scope. Under D84-D1 there
+are 0 qualifying paths (`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` untouched),
+so cleanup-D88 is skip-eligible.
 
 ## A7. Green gates (D88 pins)
 
