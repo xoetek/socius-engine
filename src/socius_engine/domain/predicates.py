@@ -7,6 +7,13 @@ truth (ADR-04, A §1.2.8).
 
 from __future__ import annotations
 
+from .prompts_pl import (
+    HOP1_TYPES,
+    MA_DLUG,
+    PREDICATE_DIACRITICS_TO_UPPER,
+    PREDICATES_PL,
+)
+
 __all__ = [
     "DERIVED_PREDICATES",
     "DIRECTIONAL_TYPES",
@@ -28,13 +35,12 @@ __all__ = [
     "normalize_predicate",
 ]
 
-MA_DLUG = "MA_DŁUG"
 PRACUJE_W = "PRACUJE_W"
 LUBI = "LUBI"
 UKRYWA = "UKRYWA"
 ZNA_SIE_Z = "ZNA_SIE_Z"
 
-PREDICATES: tuple[str, ...] = (MA_DLUG, PRACUJE_W, LUBI, UKRYWA, ZNA_SIE_Z)
+PREDICATES: tuple[str, ...] = PREDICATES_PL
 
 # Functional predicates: at most one *active* Fact per (subject, predicate). Writing a new one
 # supersedes the previous active Fact in the same transaction (INV-12).
@@ -49,7 +55,6 @@ DERIVED_PREDICATES: frozenset[str] = frozenset({ZNA_SIE_Z})
 
 # Static traversal maps for the ego-subgraph query (A §1.5(b)). The query text is a static file;
 # these maps are bound as parameters, never interpolated.
-HOP1_TYPES: str = "LOCATED_IN|KNOWS|KNOWS_ABOUT|ASSIGNED_TO|PARTICIPATED_IN|OWNS|MA_DŁUG"
 
 HOP_TYPES_BY_LABEL: dict[str, str] = {
     "Fact": "SUPERSEDES",
@@ -77,28 +82,7 @@ EXPANDABLE_LABELS: frozenset[str] = frozenset(HOP_TYPES_BY_LABEL)
 
 
 # ASCII-stripped, uppercased spelling -> canonical (diacritics preserved).
-_STRIP = str.maketrans(
-    {
-        "ą": "A",
-        "ć": "C",
-        "ę": "E",
-        "ł": "L",
-        "ń": "N",
-        "ó": "O",
-        "ś": "S",
-        "ź": "Z",
-        "ż": "Z",
-        "Ą": "A",
-        "Ć": "C",
-        "Ę": "E",
-        "Ł": "L",
-        "Ń": "N",
-        "Ó": "O",
-        "Ś": "S",
-        "Ź": "Z",
-        "Ż": "Z",
-    }
-)
+_STRIP = str.maketrans(PREDICATE_DIACRITICS_TO_UPPER)
 
 
 def _ascii_upper(predicate: str) -> str:

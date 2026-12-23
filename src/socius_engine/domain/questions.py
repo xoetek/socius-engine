@@ -14,6 +14,8 @@ from __future__ import annotations
 import unicodedata
 from collections.abc import Sequence
 
+from .prompts_pl import QUESTION_PREDICATE_RULE, QUESTION_TOKENS
+
 __all__ = [
     "QUESTION_PREDICATE_RULE",
     "QUESTION_TOKENS",
@@ -21,35 +23,6 @@ __all__ = [
     "normalise_question_tokens",
     "question_marker",
 ]
-
-# D74-D1: a deliberately narrow lexical proxy for "question-shaped", not comprehension. `?` always
-# counts; the rest are interrogative pronouns that are rarely relative-clause markers plus explicit
-# request verbs ("powiedz mi, ile...", "pokaż konkret"). Polish `jak` is deliberately excluded:
-# it is mostly "as/like" here ("jak mówiłem"), while `jaki/jaka/jakie` are unambiguous. Over- and
-# under-counting is disclosed instead of hidden behind a fuzzy classifier.
-QUESTION_TOKENS: frozenset[str] = frozenset(
-    {
-        "czy",
-        "dlaczego",
-        "gdzie",
-        "ile",
-        "jaka",
-        "jakie",
-        "jaki",
-        "kiedy",
-        "kto",
-        "odpowiedz",
-        "podaj",
-        "pokaż",
-        "powiedz",
-        "wyjaśnij",
-    }
-)
-
-# D74-D1: the disclosure string carried beside every question-based metric.
-QUESTION_PREDICATE_RULE: str = (
-    "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)"
-)
 
 
 def normalise_question_tokens(text: str) -> tuple[str, ...]:

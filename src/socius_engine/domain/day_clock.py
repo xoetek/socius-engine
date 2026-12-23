@@ -19,6 +19,12 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from .prompts_pl import (
+    DAILY_TALK_TITLE_TEMPLATE,
+    DAILY_VISIT_TITLE_TEMPLATE,
+    DAY_PHASES,
+)
+
 __all__ = [
     "DAILY_ARCHETYPES",
     "MAX_TICKS_PER_DAY",
@@ -46,7 +52,7 @@ __all__ = [
 ]
 
 TICKS_PER_DAY = 20
-PHASES = ("rano", "poludnie", "wieczor", "noc")
+PHASES = DAY_PHASES
 # D57: phase length is derived from the day length (5 at the default 20).
 PHASE_LENGTH = TICKS_PER_DAY // len(PHASES)
 # D57-D1: one validation contract for the configurable day clock (divisible by len(PHASES)).
@@ -289,12 +295,12 @@ def plan_daily_task(
         if not eligible:
             return None
         target: str | None = rng.choice(eligible)
-        title = f"Porozmawiaj z {target}"
+        title = DAILY_TALK_TITLE_TEMPLATE % {"target": target}
     else:  # visit
         if not refs.locations:
             return None
         target = rng.choice(refs.locations)
-        title = f"Odwiedź {target}"
+        title = DAILY_VISIT_TITLE_TEMPLATE % {"target": target}
 
     return DailyPlan(
         task_key=task_key,

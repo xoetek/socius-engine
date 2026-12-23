@@ -10,6 +10,11 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ..domain.prompts_pl import (
+    MOCK_DIALOGUE_GREETING,
+    MOCK_RATIONALE_GREET,
+    MOCK_RATIONALE_WAIT,
+)
 from ..inference import InferenceOutcome, MockInference
 
 __all__ = ["AgentMockInference"]
@@ -72,8 +77,12 @@ class AgentMockInference(MockInference):
             "tick_id": 0,
             "agent_id": agent,
             "context_id": "00000000-0000-4000-8000-000000000000",
-            "action": {"type": "WAIT", "duration_ticks": 1, "rationale": "obserwuje"},
-            "rationale": "obserwuje",
+            "action": {
+                "type": "WAIT",
+                "duration_ticks": 1,
+                "rationale": MOCK_RATIONALE_WAIT,
+            },
+            "rationale": MOCK_RATIONALE_WAIT,
         }
 
     @classmethod
@@ -89,11 +98,11 @@ class AgentMockInference(MockInference):
                 "action": {
                     "type": "SPEAK_TO",
                     "target_agent_id": f"a:{first}",
-                    "dialogue": "Dobry wieczór.",
-                    "rationale": "wita",
+                    "dialogue": MOCK_DIALOGUE_GREETING,
+                    "rationale": MOCK_RATIONALE_GREET,
                 },
-                "dialogue": "Dobry wieczór.",
-                "rationale": "wita",
+                "dialogue": MOCK_DIALOGUE_GREETING,
+                "rationale": MOCK_RATIONALE_GREET,
             }
         else:
             payload = cls._wait_payload(agent)

@@ -61,6 +61,7 @@ from .diagnostics import (
     DEFAULT_EXCERPT_CHARS,
     MAX_EXCERPT_CHARS,
     RejectedAttempt,
+    TurnDiagnostics,
     payload_digest,
     redact,
     summarise_payload,
@@ -210,21 +211,21 @@ __all__ = [
     "WaitAction",
     "find_route",
     "route_edges_from_graph_edges",
-    # conditions (D51 I5)
+    # condition DSL and evaluation (D51 I5)
     "TaskCondition",
     "condition_from_props",
     "evaluate_condition",
     "format_condition",
-    # intent resolution (D52)
+    # intent resolution for natural-language verbs (D52)
     "IntentRule",
     "IntentUnsupported",
     "ResolvedIntent",
     "resolve_intent",
-    # routine (D56)
+    # off-stage routine records (D56)
     "ROUTINE_KINDS",
     "RoutineRecord",
     "routine_kind_for",
-    # questions (D74-D1)
+    # shared question predicate (D74-D1)
     "QUESTION_PREDICATE_RULE",
     "QUESTION_TOKENS",
     "is_question",
@@ -353,7 +354,7 @@ __all__ = [
     "ZNA_SIE_Z",
     "is_whitelisted",
     "normalize_predicate",
-    # settlement predicate (D23-T2)
+    # settlement predicate for debt transfers (D23-T2)
     "MONEY_ITEM_KIND",
     "SETTLEABLE_TASK_STATUSES",
     "Debt",
@@ -368,6 +369,7 @@ __all__ = [
     "can_transition",
     # diagnostics
     "RejectedAttempt",
+    "TurnDiagnostics",
     "redact",
     "payload_digest",
     "summarise_payload",

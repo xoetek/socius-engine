@@ -373,15 +373,22 @@ def _summary_template_strings(path: Path) -> list[tuple[int, str]]:
 
 
 def test_no_narrative_summary_template_carries_raw_ids_or_english_outcomes() -> None:
+    # The template text lives in the single Polish prompt module after the D63 externalisation;
+    # scan those definitions plus any summary literals still built in the engine modules.
     files = (
         ROOT / "src/socius_engine/orchestrator/gatekeeper.py",
         ROOT / "src/socius_engine/graph/writer.py",
         ROOT / "src/socius_engine/orchestrator/tick_engine.py",
     )
+    from socius_engine.domain.prompts_pl import EVENT_SUMMARY_TEMPLATES
+
     forbidden = re.compile(
         r"(?:^|[^A-Za-z0-9_])(?:loc|item|agent)_|\btask\b|\b(?:SUCCESS|FAILED|PARTIAL)\b"
     )
     checked = 0
+    for name, template in EVENT_SUMMARY_TEMPLATES.items():
+        checked += 1
+        assert forbidden.search(template) is None, f"prompts_pl.{name}: {template!r}"
     for path in files:
         templates = _summary_template_strings(path)
         checked += len(templates)

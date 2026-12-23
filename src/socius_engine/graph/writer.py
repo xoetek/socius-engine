@@ -25,6 +25,7 @@ from ..domain import (
 )
 from ..domain.day_clock import PLANNER_CREATED_BY
 from ..domain.ontology import validate_key
+from ..domain.prompts_pl import EVENT_SUMMARY_TEMPLATES
 from ..simulation import monotonic_ms
 from .queries import read_query, write_query
 
@@ -700,9 +701,12 @@ class Writer:
                 raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
         summary = raw.get("summary")
         if summary is None:
-            agent_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
+            person_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
             to_label = Writer._name_hint(raw, "to_name", to_key)
-            summary = f"{agent_label} wyrusza do {to_label}"
+            summary = EVENT_SUMMARY_TEMPLATES["writer_move"] % {
+                "person_label": person_label,
+                "to_label": to_label,
+            }
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {
@@ -730,9 +734,12 @@ class Writer:
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         summary = raw.get("summary")
         if summary is None:
-            agent_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
+            person_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
             to_label = Writer._name_hint(raw, "to_name", to_key)
-            summary = f"{agent_label} przybywa do {to_label}"
+            summary = EVENT_SUMMARY_TEMPLATES["writer_arrive"] % {
+                "person_label": person_label,
+                "to_label": to_label,
+            }
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {
@@ -766,9 +773,13 @@ class Writer:
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         summary = raw.get("summary")
         if summary is None:
-            agent_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
+            person_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
             to_label = Writer._name_hint(raw, "to_name", to_key)
-            summary = f"{agent_label} płaci {amount} grzywien {to_label}"
+            summary = EVENT_SUMMARY_TEMPLATES["writer_pay_gold"] % {
+                "person_label": person_label,
+                "amount": amount,
+                "to_label": to_label,
+            }
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {"to_key": to_key, "amount": amount, "summary": summary[:400]}

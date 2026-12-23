@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..domain.prompts_pl import MA_DLUG
 from .snapshot import GraphContext, GraphEdge, GraphNode
 
 __all__ = ["LABEL_RANK", "TYPE_RANK", "GraphSerializer", "estimate_tokens"]
@@ -26,7 +27,7 @@ LABEL_RANK: dict[str, int] = {
 TYPE_RANK: dict[str, int] = {
     "LOCATED_IN": 0,
     "KNOWS": 1,
-    "MA_DŁUG": 2,
+    MA_DLUG: 2,
     "REQUIRES": 3,
     "ASSIGNED_TO": 4,
     "KNOWS_ABOUT": 5,

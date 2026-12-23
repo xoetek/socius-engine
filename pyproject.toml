@@ -95,8 +95,14 @@ src = ["src", "tests"]
 exclude = ["tools", "docs", "automation"]  # maintenance scripts + prose/thesis docs are not library code
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "C901"]
 ignore = ["E501", "RUF002", "RUF005", "RUF022"]  # line length + stylistic RUF noise
+
+[tool.ruff.lint.mccabe]
+# Ratcheted complexity ceiling (D63-D5): baseline measured with ruff C901 on the tree
+# 2026-12-23 — max 75 (orchestrator/tick_engine.py TickEngine.run_tick), next highest 36.
+# Lower this value as functions are split; never raise it without an architect decision.
+max-complexity = 75
 
 [tool.ruff.format]
 quote-style = "double"

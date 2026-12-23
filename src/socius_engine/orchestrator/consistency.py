@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..domain.prompts_pl import MA_DLUG
 from ..graph.repository import GraphRepository
 
 __all__ = ["RULES", "CheckReport", "ConsistencyChecker"]
@@ -25,7 +26,7 @@ RULES: dict[str, str] = {
     "C06": "predicate whitelist (INV-06)",
     "C07": "no duplicate open edges (INV-03)",
     "C08": "task assignee matches ASSIGNED_TO (INV-10)",
-    "C09": "MA_DŁUG projection bijection (INV-11)",
+    "C09": f"{MA_DLUG} projection bijection (INV-11)",
     "C10": "no overlapping functional facts (INV-12)",
     "C11": "knowledge is temporally sound (INV-09)",
     "C12": "no visibility leakage / null visibility (INV-13)",
