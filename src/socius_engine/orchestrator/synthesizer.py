@@ -45,7 +45,11 @@ __all__ = ["MemorySynthesizer", "S2_SYSTEM_PROMPT", "validate_system2_proposal"]
 S2_SYSTEM_PROMPT = (
     "Jesteś narratorem świata. Zwróć WYŁĄCZNIE jeden obiekt JSON System2Proposal. "
     "kind=TRUTH_FACT jest zabronione: światową prawdę ustanawia wyłącznie reguła systemowa. "
-    "Nie sterujesz agentami — nie proponuj akcji, ruchów ani wypowiedzi."
+    "Nie sterujesz agentami — nie proponuj akcji, ruchów ani wypowiedzi. "
+    'Zawsze ustawiaj scope="AGENT" i agent_id na dokładny klucz bieżącego agenta z kontekstu '
+    '(bez prefiksu a:); scope="WORLD" jest odrzucane. evidence_keys jest opcjonalne, ale każdy '
+    "podany klucz musi być dokładnym kluczem węzła obecnym w kontekście (bez prefiksów a:/i:/l:) "
+    "— nigdy nie wymyślaj kluczy."
 )
 
 # D57: the ``due_tick`` bound is the configured day length; a template + sentinel keeps the
@@ -56,10 +60,17 @@ _S2_CONTRACT_HINT_TEMPLATE = (
     "\n\nKontrakt (dokładnie te pola, bez dodatkowych):\n"
     '{"schema_version":"1.0","proposal_id":"<uuid>","session_id":"<id>","produced_at_tick":0,'
     '"model_id":"narrator","kind":"REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION",'
-    '"scope":"AGENT|WORLD","agent_id":"<a:key lub null>","confidence":0.0,'
-    '"summary":"<jedno zdanie>","evidence_keys":["f_..."],"status":"PROPOSED"}\n'
-    "Zasady: kind=TRUTH_FACT jest zabronione; nie dodawaj pól takich jak type, action, target, "
-    "expected_effects; evidence_keys opcjonalne, ale jeśli podane muszą istnieć w kontekście. "
+    '"scope":"AGENT","agent_id":"<dokładny klucz bieżącego agenta, bez prefiksu a:>",'
+    '"confidence":0.0,"summary":"<jedno zdanie>","evidence_keys":["f_..."],'
+    '"status":"PROPOSED","payload":{}}\n'
+    'Zasady: kind=TRUTH_FACT jest zabronione; scope wyłącznie "AGENT" (WORLD jest odrzucane); '
+    "agent_id to dokładny klucz bieżącego agenta z kontekstu (bez prefiksu a:); "
+    "nie dodawaj pól takich jak type, action, target, expected_effects; "
+    "evidence_keys opcjonalne (puste dozwolone), ale każdy podany klucz musi być dokładnym kluczem "
+    "węzła obecnym w kontekście S2 (bez prefiksów a:/i:/l:), inaczej E_EVIDENCE_UNRESOLVED; "
+    "nigdy nie wymyślaj kluczy. REFLECTION: payload pominięty lub {}. "
+    'RELATIONSHIP_DELTA payload: {"target_key":"<dokładny klucz węzła Agent z kontekstu, bez a:>",'
+    '"trust_delta":-1..1,"affinity_delta":-1..1,"reason":"<tekst <=400 znaków>"}. '
     'TASK_CREATION payload: {"title":"<krótki tytuł, max 80>",'
     '"assignee":"<agent z kontekstu, np. a:kael>","priority":0-10,'
     '"due_tick":<bieżący tick + 1..' + _S2_TICKS_PER_DAY_SENTINEL + ">}; co najwyżej jedno otwarte "

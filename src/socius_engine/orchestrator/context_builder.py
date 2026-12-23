@@ -34,11 +34,16 @@ __all__ = [
     "QUESTION_WINDOW_TICKS",
     "S1_BUDGET",
     "S2_BUDGET",
+    "S2_CONTRACT_KEY_CAP",
     "SECTION_ORDER",
 ]
 
 S1_BUDGET = 1200
 S2_BUDGET = 3200
+
+# D76-D1: cap on evidence-eligible node keys listed in the S2 contract block (deterministic
+# truncation with a "+N wiecej" note; the keys stay visible on their own lines).
+S2_CONTRACT_KEY_CAP = 80
 
 # D74-D2: unanswered directed questions surface in their own PYTANIA section. The window bounds
 # how stale a question may be and still count as open (ticks); the cap bounds the block to the
@@ -65,6 +70,16 @@ AFFORDANCE_LEGEND = (
 )
 
 _LABEL_RANK = {"Agent": 0, "Location": 1, "Item": 2, "Fact": 3, "Task": 4, "Event": 5}
+
+# D76-D1: label groups in the order the S2 contract block lists evidence-eligible keys.
+_S2_KEY_GROUPS: tuple[tuple[str, str], ...] = (
+    ("Agent", "AGENT"),
+    ("Location", "MIEJSCE"),
+    ("Item", "PRZEDMIOT"),
+    ("Fact", "FAKT"),
+    ("Task", "ZADANIE"),
+    ("Event", "ZDARZENIE"),
+)
 
 
 def _int_or(value: Any, default: int) -> int:
@@ -159,6 +174,7 @@ class ContextBuilder:
         mode: str = "S1",
         routes: Sequence[RouteEdge] | None = None,
     ) -> BuiltContext:
+        s2_mode = mode.upper() == "S2"
         budget = self.budget_for(mode)
         self._tick = ctx.tick
         admitted = self._admission_map(ctx, agent_key)
@@ -189,6 +205,10 @@ class ContextBuilder:
             # Current location + co-located agents: a compact, deterministic line in AGENT so the
             # model never has to infer its position from the generic slice (X2-T5.2/T2.4).
             core.append(self._location_line(agent_key, nodes, edges, ctx.tick))
+        if s2_mode:
+            # D76-D1: the contract hint is empty for json_schema providers, so the S2 payload,
+            # scope and evidence rules travel in the mandatory (never truncated) core.
+            core.extend(self._s2_contract_lines(ctx, agent_key, nodes))
         task_rows = tuple(tasks)
         task_lines = self._task_lines(task_rows, ctx)
         # D49-K6: the current location's CONNECTS exits with travel ticks, from the committed
@@ -262,7 +282,11 @@ class ContextBuilder:
         sections["PYTANIA"] = self._question_lines(
             list(merged.values()), agent_key, agent_names, ctx.tick
         )
-        event_lines = self._event_lines(list(merged.values()), agent_names)
+        if s2_mode:
+            # D76-D1: S2 must show the event node key it is allowed to cite; S1 stays byte-identical.
+            event_lines = self._event_lines(list(merged.values()), agent_names, include_key=True)
+        else:
+            event_lines = self._event_lines(list(merged.values()), agent_names)
         sections["ZDARZENIA"] = event_lines
 
         # --- budgeted assembly ---------------------------------------------------
@@ -909,8 +933,15 @@ class ContextBuilder:
         self,
         events: Iterable[dict[str, Any]],
         agent_names: Mapping[str, str] | None = None,
+        *,
+        include_key: bool = False,
     ) -> list[str]:
-        """Events as prompt lines, newest first (deterministic tie-break on key)."""
+        """Events as prompt lines, newest first (deterministic tie-break on key).
+
+        ``include_key`` is S2-only (D76-D1): the event node key is rendered beside the tick so a
+        proposal can cite it in ``evidence_keys``. With the default ``False`` the S1 line format
+        stays byte-identical to the pre-D76 output.
+        """
         ordered = sorted(
             events,
             key=lambda e: (-int(e.get("tick") or 0), str(e.get("key") or "")),
@@ -918,16 +949,75 @@ class ContextBuilder:
         lines: list[str] = []
         for event in ordered:
             summary = str(event.get("summary") or "").replace("|", " ")
+            key = str(event.get("key") or "")
+            key_bit = f"key={key} " if include_key and key else ""
             # D46-T3: an ambient world beat has no agent actor and renders in the world voice.
             if str(event.get("kind") or "") == "ambient":
-                lines.append(f'ZDARZ t={event.get("tick")} swiat: "{summary}"')
+                lines.append(f'ZDARZ t={event.get("tick")} {key_bit}swiat: "{summary}"')
                 continue
             actor_raw = str(event.get("actor_key") or event.get("actor") or "?")
             target_raw = str(event.get("target_key") or event.get("target") or "")
             actor = self._event_ref(actor_raw, agent_names)
             target = self._event_ref(target_raw, agent_names)
             arrow = f"{actor} -> {target}" if target else actor
-            lines.append(f'ZDARZ t={event.get("tick")} {arrow}: "{summary}"')
+            lines.append(f'ZDARZ t={event.get("tick")} {key_bit}{arrow}: "{summary}"')
+        return lines
+
+    def _s2_contract_lines(
+        self, ctx: GraphContext, agent_key: str, nodes: Sequence[GraphNode]
+    ) -> list[str]:
+        """D76-D1: compact mandatory S2 payload/scope/evidence contract for the context.
+
+        The non-schema ``_contract_hint()`` is empty when the provider supports ``json_schema``,
+        so these lines make the contract provider-visible in the context itself. The payload
+        fields, scope and key rules mirror ``synthesizer.validated_actions_for`` and
+        ``_evidence_resolves`` exactly (no ``a:`` stripping for ``agent_id``/``target_key``).
+        """
+        tick = ctx.tick
+        ticks_per_day = self._ticks_per_day
+        due_low = tick + 1
+        due_high = tick + ticks_per_day
+        lines = [
+            'KONTRAKT S2 (obowiazuje w tej turze; payload tylko wewnatrz klucza "payload"; '
+            "System2Proposal odrzuca nieznane pola najwyzszego poziomu):",
+            "KONTRAKT S2 kind: REFLECTION | RELATIONSHIP_DELTA | TASK_CREATION; "
+            "TRUTH_FACT i akcje agenta (ACTION/SPEAK/MOVE/WAIT/TASK) sa zabronione.",
+            'KONTRAKT S2 scope: wymagane scope="AGENT"; agent_id musi byc dokladnym kluczem '
+            f'wezla biezacego agenta (bez prefiksu "a:"): {agent_key}; scope="WORLD" i '
+            'kind="GLOBAL_EVENT" sa odrzucane (E_UNSUPPORTED_KIND).',
+            'KONTRAKT S2 payload RELATIONSHIP_DELTA: {"target_key":"<dokladny klucz wezla Agent '
+            'z tego kontekstu, BEZ prefiksu a:>","trust_delta":<-1..1 liczba>, '
+            '"affinity_delta":<-1..1 liczba>,"reason":"<tekst <=400 znakow>"}; target_key to '
+            "inny Agent obecny w snapshocie (walidator nie usuwa prefiksu a:).",
+            f'KONTRAKT S2 payload TASK_CREATION: {{"title":"<tekst <=80 znakow>", '
+            '"assignee":"<klucz wezla Agent>","priority":<int 0..10>,"due_tick":'
+            f"<int {due_low}..{due_high}>}}; due_tick w zakresie {due_low}..{due_high} "
+            f"(tick {tick} + 1..{ticks_per_day}); co najwyzej jedno otwarte zadanie narratora "
+            "na assignee.",
+            "KONTRAKT S2 payload REFLECTION: payload pominiety lub {}; liczy sie tylko summary.",
+            "KONTRAKT S2 evidence_keys: opcjonalne (puste dozwolone); kazdy podany klucz musi byc "
+            "dokladnym kluczem wezla obecnego w tym snapshocie S2 (bez prefiksow a:/i:/l:), "
+            "inaczej odrzucenie E_EVIDENCE_UNRESOLVED.",
+            f"KONTRAKT S2 klucze dowodowe w tym kontekscie (biezacy agent key={agent_key}):",
+        ]
+        remaining = S2_CONTRACT_KEY_CAP
+        listed = 0
+        visible = 0
+        for label, group in _S2_KEY_GROUPS:
+            keys = sorted(node.key for node in nodes if node.label == label)
+            visible += len(keys)
+            if remaining <= 0:
+                continue
+            take = keys[:remaining]
+            remaining -= len(take)
+            listed += len(take)
+            if take:
+                lines.append(f"KONTRAKT S2 klucze {group}: " + ", ".join(take))
+        omitted = visible - listed
+        if omitted > 0:
+            lines.append(
+                f"KONTRAKT S2 klucze +{omitted} wiecej (klucze nadal widoczne na swoich liniach)."
+            )
         return lines
 
     @staticmethod
