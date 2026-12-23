@@ -214,3 +214,19 @@ def test_summary_s2_empty_commits_and_no_synthesizer() -> None:
     assert s2["calls"] == 0
     assert s2["skipped"] == 0
     assert s2["barrier_skipped"] == 0
+
+
+def test_summary_s2_unknown_kind_fallback_for_missing_or_empty_kind_entries() -> None:
+    committed: list[dict[str, Any]] = [
+        {"proposal_id": "p1", "kind": "REFLECTION", "tick": 1, "summary": "s1"},
+        {"proposal_id": "p2", "tick": 2, "summary": "missing kind"},
+        {"proposal_id": "p3", "kind": "", "tick": 3, "summary": "empty kind"},
+    ]
+    summary = _summary(s2_committed=committed, synthesizer=None)
+    s2 = summary["s2"]
+
+    assert s2["committed"] == committed
+    assert s2["committed_by_kind"] == {"REFLECTION": 1, "UNKNOWN": 2}
+    assert list(s2["committed_by_kind"]) == ["REFLECTION", "UNKNOWN"]
+    assert s2["committed_count"] == 3
+    assert s2["rejected_count"] == 0
