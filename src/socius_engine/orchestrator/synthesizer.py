@@ -69,6 +69,15 @@ _FORBIDDEN_KINDS = {
 }
 
 
+def _kind_label(value: Any) -> str:
+    """D79-T2: return a non-empty stripped kind label, else ``"UNKNOWN"``."""
+    if isinstance(value, str):
+        label = value.strip()
+        if label:
+            return label
+    return "UNKNOWN"
+
+
 def _normalise_aliases(raw: dict[str, Any]) -> dict[str, Any]:
     """Normalise only unambiguous field aliases; never invent a kind or an action (X2-T2c)."""
     data = dict(raw)
@@ -160,6 +169,8 @@ class MemorySynthesizer:
         self.barrier_skipped = 0
         self._staged: _StagedS2 | None = None
         self.rejection_reasons: dict[str, int] = {}
+        # D79-T2: per-kind counts of every rejected S2 attempt (UNKNOWN when no kind is known).
+        self.rejected_by_kind: dict[str, int] = {}
         # D62-D2: guard-keyed counts of S2 commit conflicts; TickEngine folds the per-tick delta
         # into TickReport.conflicts.
         self.conflict_counts: dict[str, int] = {}
@@ -205,6 +216,7 @@ class MemorySynthesizer:
         self.replayed = 0
         self.commit_outcomes.clear()
         self.rejection_reasons.clear()
+        self.rejected_by_kind.clear()
         self.conflict_counts.clear()
         self.last_rejection = None
         self.last_committed = None
@@ -279,13 +291,16 @@ class MemorySynthesizer:
                 seed=tick,
             )
         except Exception as exc:
-            self._reject(1, type(exc).__name__, str(exc), None)
+            self._reject(1, type(exc).__name__, str(exc), None, kind=None)
             return None
         try:
             raw = json.loads(outcome.content)
         except json.JSONDecodeError:
-            self._reject(1, "E_JSON_PARSE", "proposal is not valid JSON", outcome.content)
+            self._reject(
+                1, "E_JSON_PARSE", "proposal is not valid JSON", outcome.content, kind=None
+            )
             return None
+        raw_kind = raw.get("kind") or raw.get("type")
 
         # Evidence policy: if the model names evidence it must resolve in the snapshot; a model
         # that names none is not backfilled from the snapshot (D36-T4) -> empty evidence, which
@@ -293,12 +308,22 @@ class MemorySynthesizer:
         claimed = tuple(str(k) for k in (raw.get("evidence_keys") or ()))
         if claimed and not self._evidence_resolves(claimed, ctx):
             self._reject(
-                1, "E_EVIDENCE_UNRESOLVED", "evidence keys are not in the snapshot", outcome.content
+                1,
+                "E_EVIDENCE_UNRESOLVED",
+                "evidence keys are not in the snapshot",
+                outcome.content,
+                kind=raw_kind,
             )
             return None
         proposal, error = validate_system2_proposal(raw, evidence_keys=claimed)
         if proposal is None:
-            self._reject(1, error or "E_UNKNOWN", "proposal failed schema/policy", outcome.content)
+            self._reject(
+                1,
+                error or "E_UNKNOWN",
+                "proposal failed schema/policy",
+                outcome.content,
+                kind=raw_kind,
+            )
             return None
 
         # D47-T1: the narrator cap must be counted from the assignee's stored open tasks, so the
@@ -322,7 +347,9 @@ class MemorySynthesizer:
                 ticks_per_day=self.ticks_per_day,
             )
         except TurnRejected as exc:
-            self._reject(1, exc.code.value, f"proposal refused: {proposal.kind}", None)
+            self._reject(
+                1, exc.code.value, f"proposal refused: {proposal.kind}", None, kind=proposal.kind
+            )
             return None
 
         # D47-T2: stage the decision identity + validated actions; the commit happens at the
@@ -357,7 +384,7 @@ class MemorySynthesizer:
         assignee = _strip_agent_handle(raw_assignee)
         reader = getattr(self.repository, "open_tasks", None)
         if not callable(reader):
-            self._reject(1, "E_COMMIT_REJECTED", "open_tasks unavailable", None)
+            self._reject(1, "E_COMMIT_REJECTED", "open_tasks unavailable", None, kind=proposal.kind)
             return None
         try:
             rows = await reader(assignee, statuses=("open", "in_progress", "blocked"), limit=200)
@@ -365,10 +392,12 @@ class MemorySynthesizer:
             try:
                 rows = await reader(assignee)
             except Exception as exc:
-                self._reject(1, "E_COMMIT_REJECTED", f"open_tasks: {exc!r}", None)
+                self._reject(
+                    1, "E_COMMIT_REJECTED", f"open_tasks: {exc!r}", None, kind=proposal.kind
+                )
                 return None
         except Exception as exc:
-            self._reject(1, "E_COMMIT_REJECTED", f"open_tasks: {exc!r}", None)
+            self._reject(1, "E_COMMIT_REJECTED", f"open_tasks: {exc!r}", None, kind=proposal.kind)
             return None
         if rows is None:
             return ()
@@ -420,10 +449,16 @@ class MemorySynthesizer:
             if exc.guard:
                 self.conflict_counts[exc.guard] = self.conflict_counts.get(exc.guard, 0) + 1
             detail = exc.describe() if exc.guard else f"gatekeeper: {exc.code.value}"
-            self._reject(1, exc.code.value, detail, None, conflict=exc)
+            self._reject(1, exc.code.value, detail, None, conflict=exc, kind=proposal.kind)
             return None
         except Exception as exc:
-            self._reject(1, "E_COMMIT_REJECTED", f"gatekeeper: {type(exc).__name__}", None)
+            self._reject(
+                1,
+                "E_COMMIT_REJECTED",
+                f"gatekeeper: {type(exc).__name__}",
+                None,
+                kind=proposal.kind,
+            )
             return None
 
         write_outcome, replayed = _commit_outcome(result)
@@ -452,12 +487,16 @@ class MemorySynthesizer:
         payload: str | None,
         *,
         conflict: TurnRejected | None = None,
+        kind: str | None = None,
     ) -> None:
         """Record why an S2 proposal was refused (X2-T2b), with a redacted excerpt when enabled."""
         # histogram keys must be short codes, not whole validation messages
         symbolic = code.split(":", 1)[0].strip()
         self.rejected.append(symbolic)
         self.rejection_reasons[symbolic] = self.rejection_reasons.get(symbolic, 0) + 1
+        # D79-T2: every rejection is also counted under its kind label (UNKNOWN when unknown).
+        label = _kind_label(kind)
+        self.rejected_by_kind[label] = self.rejected_by_kind.get(label, 0) + 1
         self.last_error = f"{code}: {detail}"
         self.last_rejection = RejectedAttempt(
             attempt=attempt,
