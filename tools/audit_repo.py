@@ -242,6 +242,70 @@ def check_makefile_paths(report):
             report.warn("make", "target references missing path %s (future milestone)" % token, "Makefile")
 
 
+_VARIABLE_ASSIGNMENT = re.compile(
+    r"^\s*(?:export\s+|unexport\s+|override\s+)?[A-Za-z_][A-Za-z0-9_.-]*\s*"
+    r"(?:\?=|\+=|:=|::=|!=|=)"
+)
+_TARGET_NAME = re.compile(r"^[A-Za-z0-9_./-]+$")
+
+
+def makefile_targets(text):
+    """Return declared Makefile target names (ignores recipes, comments, assignments, directives)."""
+    targets = set()
+    for raw in text.splitlines():
+        if raw.startswith("\t"):
+            continue
+        stripped = raw.strip()
+        if not stripped or stripped.startswith(("#", ".")):
+            continue
+        if _VARIABLE_ASSIGNMENT.match(raw):
+            continue
+        if ":" not in raw:
+            continue
+        before = raw.split(":", 1)[0].strip()
+        if not before or "$" in before or "=" in before:
+            continue
+        for token in before.split():
+            if _TARGET_NAME.match(token):
+                targets.add(token)
+    return targets
+
+
+def makefile_phony_targets(text):
+    """Return names listed in .PHONY, supporting backslash-continued declarations."""
+    lines = text.splitlines()
+    phony = set()
+    index = 0
+    while index < len(lines):
+        stripped = lines[index].lstrip()
+        if stripped.startswith(".PHONY:"):
+            content = stripped[len(".PHONY:") :].rstrip()
+            while content.endswith("\\"):
+                content = content[:-1].rstrip()
+                index += 1
+                if index >= len(lines):
+                    break
+                content += " " + lines[index].strip()
+            phony.update(content.split())
+        index += 1
+    return phony
+
+
+def check_makefile_phony(report):
+    makefile = read("Makefile")
+    targets = makefile_targets(makefile)
+    phony = makefile_phony_targets(makefile)
+    missing = sorted(targets - phony)
+    if missing:
+        report.fail(
+            "phony",
+            "Makefile targets missing from .PHONY: %s" % ", ".join(missing),
+            "Makefile",
+        )
+    else:
+        report.info("phony", "%d Makefile targets listed in .PHONY" % len(targets), "Makefile")
+
+
 def check_compose_paths(report):
     text = read("docker-compose.yml")
     optional = ("ui", "infra")
@@ -626,6 +690,7 @@ def main(argv=None):
         check_docx_freshness,
         check_cli_references,
         check_makefile_paths,
+        check_makefile_phony,
         check_compose_paths,
         check_migrations,
         check_env_example,

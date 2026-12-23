@@ -1,3 +1,11 @@
+> **How we run the agent loop — optional for contributors.** This file and the `automation/workflow/`
+> scripts describe the multi-agent architect / implementer / auditor / cleaner loop used to build the
+> thesis; they are **not** required to build, test or run `socius-engine` (see the README local dev
+> loop). The workflow files stay at their current paths because the scripts and `.pi` configuration
+> reference them here. The **human owner is the final authority**: the architect merges and pushes
+> only after explicit human approval via `merge-gate.sh --require-human-approval`, and no other role
+> merges or pushes.
+
 # Workflow — architect, implementer, auditor, cleaner
 
 This is the operating contract for multi-agent work on `socius-engine`. The active product contract is
