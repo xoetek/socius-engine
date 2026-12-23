@@ -12647,3 +12647,198 @@ $ make audit
 **D75 opened** (run-quality roadmap #5).
 
 ---
+
+---
+
+# D75 (active) — Staggered activation: per-tick active budget (run-quality roadmap #5)
+
+**Purpose (owner direction 2026-12-22):** the D56 20-agent probe slept 10 ticks (routine only) and
+then woke 15–20 agents every tick — a phase transition, not a pacing. The cap that exists
+(`cognitive_budget`, default 160) never bites at 20 agents, and `ab_external` never passed a
+scheduler at all. Make the per-tick active set **bounded and recorded** so a quiet world paces its
+day instead of stampeding; keep every knob visible to the manifest (D72). **Behaviour gate →
+recorded pair.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D75-D1 — one per-tick active budget, owned by the engine setting.** Make the per-tick active
+  budget a real, documented setting — either reuse `Settings.cognitive_budget` / the
+  `ActivationScheduler` budget as the per-tick active cap with a default that bites at 20 agents,
+  or add an explicit `Settings.max_active_per_tick` — with a validated default (e.g. a small
+  per-tick cap such as 6–8 at 20 agents, or `max(1, ceil(N·f))`; the implementer picks, records
+  the value, and states why). `benchmarks/harness/ab_external.py` must pass the scheduler/setting
+  (today it never passes one, so the probe ran the 160 default), and the summary records the knob
+  and the per-tick activation counts. `socius bench`'s `activation` ablation keeps its deliberate
+  over-budget behaviour (`10_000`).
+- **D75-D2 — pacing, not silence.** The cap governs the **active** set after the need-driven wake;
+  ticks 0–9 stay routine-only at ~0.1–0.2 s / 0 tokens (that is the D56 routine doing its job), and
+  the capped active set is priority-ordered deterministically (existing `activate` sort: forced
+  first, score desc, key) so which N of 20 wake first is reproducible; agents over the cap become
+  deferred and emit their `RoutineRecord` (D56). Anti-starvation deadlines and the signal weights
+  are **not** changed (`test_activation_signals.py:165-174` stays green).
+- **D75-D3 — the manifest sees it.** The default constant moves → `behaviour_sha256` (D72 hashes
+  the activation `cognitive_budget`/threshold/weights/max-silence knobs) must move → V6 reports
+  `pair_required` naming the hash; the prompt text itself is unchanged (`system_prompt_sha256`,
+  `mock_context_sha256` unchanged). If a new `max_active_per_tick` setting is added instead of
+  reusing `cognitive_budget`, **add it to D72's `behaviour_sha256` inputs** and pin that with a
+  test — a behaviour knob the manifest cannot see is exactly what D72 closed.
+- **D75-D4 — recorded pair.** 80-tick pair on the D74 protocol (`scale-20-42`, seed 42,
+  `--batch-size 16`, `--pause 0`, `--system2-every 5`, declared budget with the stop rule;
+  base = the D74 treatment arm `6935980`'s state — `ab-armB-d74` (same `src`/harness — verify the
+  `git diff` is empty, D74's own base-reuse precedent) or a fresh base arm, recorded; treatment at
+  the implementation commit; `deepseek-flash`, resolved model id, `dirty=false`). Report: the
+  per-tick active-count histogram (the main outcome: no tick with 15–20 active if the cap is 6–8),
+  `routine_per_tick`, `agents_silent`, tick duration p50/p95, turns/tokens, degraded rate,
+  closures/claims, `id_leakage`, `answered_lexical@5` (D74's gains must not collapse), activation
+  count — numbers, no thresholds.
+- **D75-D5 — no thresholds; negatives recorded.** A regression (e.g. more silent agents, fewer
+  closures, D74's answerhood dropping) is recorded as a negative result, not hidden.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `6935980`, surveyor reference)
+
+- `orchestrator/activation.py`: anti-starvation `deadline = max_silence_ticks(10) + crc32(agent)%10`
+  (`:181-184`, `max_silence_ticks` `:70`); `cognitive_budget` default **160** (`:69`) — the cap at
+  `:118-137` sorts forced-first / score-desc / key and only bites above the budget; needs-driven
+  wake (`:249-262`, `NEED_WEIGHT = 1.0`) is why nothing crosses the threshold until ~tick 10.
+- `TickEngine` defaults to `ActivationScheduler()` with no argument (`tick_engine.py:270`);
+  `ab_external.py` never passes a scheduler (`:718-729`) — the D56/D71 probes ran the inert 160
+  default. `socius bench` passes `_scheduler` (raising the budget to 10,000 for the `activation`
+  ablation), `scale.py` passes one, `create_engine`/`socius run` pass `Settings.cognitive_budget`.
+- Over-budget agents become deferred and emit a `RoutineRecord` (D56, `tick_engine.py:1716-1734`).
+- Pins: `tests/unit/test_activation_signals.py:165-174` (weights/threshold), `:105-150`
+  (`cognitive_budget=3/1`), `tests/unit/test_d56_routine_tick.py:459-513` (budget cap +
+  `Settings.cognitive_budget == 160`), `tests/unit/test_d36_tick.py:157-169` (deadline formula),
+  `tests/unit/test_d56_ab_scale.py:307-313` (scale `_scheduler` source pin), D72's
+  `behaviour_sha256` tests (`test_prompt_manifest.py:158-261`).
+- D74 pair baseline: `ab-armB-d74` — 982 turns, 61 degraded (6.21 %), 7,696,154 tokens,
+  `answered_lexical@5` 69.5 %, `id_leakage` 9.31 %, activation per tick unpaced (15–20 after wake
+  in the D56/D71 arms).
+
+## D75-T1. The budget setting + harness wiring (D1/D2)
+
+The per-tick active cap (reusing `cognitive_budget` or a new validated `max_active_per_tick`),
+default that bites at 20 agents, `ab_external` passes it and records it (summary + matrix spec),
+deterministic ordering preserved (`activat` sort), deferred agents still emit routine records,
+`bench` ablation semantics intact; unit tests for cap behaviour (N active, N deferred, priority
+order, re-run identical), settings validation, and the benchmark wiring.
+
+## D75-T2. Manifest visibility (D3)
+
+The default moves `behaviour_sha256` (or the new knob is hashed into it and pinned); prompt hashes
+unchanged; `pair_required` names the changed hash; tests.
+
+## D75-T3. Recorded pair + pacing metrics (D4/D5)
+
+The 80-tick pair; the per-tick active histogram/`routine_per_tick`/`agents_silent`/duration p50-p95,
+turns/tokens, degraded, closures/claims, `id_leakage`, `answered_lexical@5`, activation count,
+negatives disclosed.
+
+## D75-T4. Evidence + suites
+
+`AUDIT_ANSWERS.md` A1–A9; ruff/mypy/suites/`make audit` 0 fail/scope OK.
+
+## Evidence format for this gate
+
+- **A1** the budget setting/knob (+ default, validation, ordering determinism, deferred routine);
+- **A2** `ab_external` wiring + summary recording; `bench` ablation intact;
+- **A3** manifest: `behaviour_sha256` moved (and the new knob hashed), prompt hashes unchanged,
+  `pair_required`;
+- **A4** the recorded pair: commands/budget/flags/dirty, the per-tick active histogram and the
+  metric tables base → treatment, activation count, negatives;
+- **A5** no-regression suites/lint/mypy/audit + the pins;
+- **A6** honest reading (single seed, one provider; what a cap does and does not fix — ticks 0–9
+  stay routine-only; a cap trades burst for pacing; no thresholds);
+- **A7** scope boundary (`check-role-scope.sh`, no D76+ scope, no new deps);
+- **A8** digest/back-compat (prompt unchanged; digests change because the active set changes —
+  disclosed; historical arms untouched);
+- **A9** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Changing `SIGNAL_WEIGHTS`, `DEFAULT_THRESHOLD`, `NEED_WEIGHT` or the anti-starvation formula;
+forcing a wake during ticks 0–9 (needs-driven wake stays); D76 S2 contract; D77 probe; thresholds;
+a second provider; changing `bench`'s ablation budget; a time-based/real-time scheduler.
+
+## Definition of done
+
+A1–A9 hold; one documented, validated per-tick active budget visible in the manifest, wired
+through `ab_external` and recorded in the summary; deterministic capped activation with deferred
+routine records; the recorded 80-tick pair with the per-tick histogram and metric tables, activation
+count and negatives; suites/lint/mypy/`make audit` green; the auditor's PASS is the only thing that
+closes D75.
+
+---
+
+## D75 acceptance and merge record (architect, Round 140) — run-quality roadmap #5
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 140 (`Gate: D75`), audited commit
+`42a84f0eb10ac2ceefed5be5ddcd58d2539549ea`, branch tip
+`b085feab08febe3541f40108c48059194a3cb4a2` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`.
+
+**What shipped:**
+- **T1 / D1–D2 per-tick active budget** — `Settings.cognitive_budget` and
+  `ActivationScheduler.cognitive_budget` now default to **8** (validated `>= 1`, bool/non-int
+  rejected), the deterministic forced-first / score-desc / agent-key order is unchanged, over-cap
+  agents are deferred with `budget_capped(...)` reasons and still emit deterministic D56
+  `RoutineRecord`s; signals/threshold/need weight/anti-starvation untouched.
+- **Harness wiring** — `ab_external.py` resolves and passes the scheduler, exposes
+  `--cognitive-budget`, accepts `cognitive_budget` in matrix specs, and records an additive
+  `activation_scheduler` block (knob, per-tick active list, histogram, max, ticks at cap);
+  `socius bench`'s activation ablation keeps 10,000.
+- **T2 / D3 manifest** — the pair moves **only `behaviour_sha256`**
+  (`pair_required`, `changed_hashes == ["behaviour_sha256"]`), prompt/mock hashes byte-identical —
+  D72's classifier catching exactly the behaviour-only change it was built for.
+- **T3 / D4 recorded 80-tick pair** — treatment `ab-armB-d75` (`7557b40`, `dirty=false`,
+  `DeepSeek-V4.1-Flash`, 80/80 ticks, 12 M budget / **3,925,699** used, `--cognitive-budget 8`),
+  baseline `ab-armB-d74` (same `src`/harness verified by `git diff`):
+
+| metric | base (`ab-armB-d74`) | treatment (`ab-armB-d75`) |
+|---|---|---|
+| active-per-tick histogram | 0:10, 5..20 spread up to **20** (40 ticks with 15–20 active) | 0:10, 3–8 only, **60/80 ticks at cap 8** |
+| max active / ticks > 8 | 20 / 65 | **8 / 0** |
+| `mean_activation_ratio` | 0.6138 | **0.3331** |
+| routine records | 618 | 1067 |
+| turns | 982 | **533** |
+| tokens | 7,696,154 | **3,925,699** (halved) |
+| degraded | 61 (6.21 %) | **12 (2.25 %)** |
+| tick p50 / mean / p95 ms | 18,729 / 19,153 / 40,625 | **9,546 / 11,492 / 28,619** |
+| closures / claims / precision | 43 / 55 / 0.78 | 35 / 49 / 0.71 |
+| `answered_lexical@5` / `answered_any@5` | 69.5 % / 78.9 % | 65.3 % / 71.2 % (down) |
+| `id_leakage` | 9.31 % | 14.86 % (up) |
+| `agents_silent` | 0 | 0 |
+| **feature firing** | — | **60/80 ticks at cap; activation count 60** |
+
+**Honest reading (A4/A6, recorded):** the pacing works — max active 20 → 8, 65 ticks above the cap
+→ 0, mean activation ratio 0.61 → 0.33, tokens **halved**, degraded rate **6.2 % → 2.3 %**, tick
+p95 40.6 s → 28.6 s. Negatives disclosed (6 of 19 outcomes): fewer turns mean fewer closures
+(43 → 35), lower claims precision (0.78 → 0.71), `answered_lexical@5` down 4.2 pt, `id_leakage`
+up (9.3 % → 14.9 %), `claims_completed_tasks` down. Ticks 0–9 remain routine-only (10 ticks,
+0 tokens) — the cap paces the awake phase, it does not change the needs-driven wake. No thresholds.
+
+**Checks (auditor round).** ruff check/format clean (282 files); `mypy --strict` clean (98 files);
+unit/contract/e2e **1565 passed**; integration+concurrency **199 passed**; `make audit` 0 fail;
+scope OK; mock re-stamp at `7557b40` (only `commit`/`wall_s` moved — 3-agent demo is below cap 8).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzgr147-0d4e`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D75 Round
+140 PASS. `merge-gate.sh --require-human-approval feature/d75-activation-pacing` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `b5388256b0f0d76e5871b3f9cd98c38e8250fdd4`
+(`--no-ff` of `feature/d75-activation-pacing` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d75-activation-pacing^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 42a84f0..b538825
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `1879c81..b538825`.
+
+**Post-merge.** `.worktrees/d75-activation-pacing` removed; branch `feature/d75-activation-pacing`
+deleted; `.worktrees/chore-d75` (branch `chore/d75`) created; **cleanup-D75 opened**.
+
+---
