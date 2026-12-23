@@ -257,6 +257,57 @@ def test_check_links_runs_dead_reference_check(
     assert "tools/does_not_exist.py" in dead[0][2]
 
 
+def test_check_links_ignores_quoted_inline_code_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_docs(
+        tmp_path,
+        monkeypatch,
+        {"README.md": ("Quoted links are text: `[x](missing.md)` and ``[y](also_missing.md)``.\n")},
+    )
+    report = audit_repo.Report()
+    audit_repo.check_links(report)
+    assert [item for item in report.items if item[0] == audit_repo.FAIL] == []
+
+
+def test_check_links_ignores_fenced_block_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_docs(
+        tmp_path,
+        monkeypatch,
+        {
+            "README.md": (
+                "Example:\n\n"
+                "```markdown\n"
+                "[broken](missing.md)\n"
+                "```\n\n"
+                "~~~text\n"
+                "[also broken](missing2.md)\n"
+                "~~~\n"
+            )
+        },
+    )
+    report = audit_repo.Report()
+    audit_repo.check_links(report)
+    assert [item for item in report.items if item[0] == audit_repo.FAIL] == []
+
+
+def test_check_links_bare_broken_relative_link_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_docs(tmp_path, monkeypatch, {"README.md": "A [broken](missing.md) link.\n"})
+    report = audit_repo.Report()
+    audit_repo.check_links(report)
+    fails = [item for item in report.items if item[0] == audit_repo.FAIL]
+    assert len(fails) == 1
+    level, code, message, path = fails[0]
+    assert level == audit_repo.FAIL
+    assert code == "link"
+    assert "missing.md" in message
+    assert path == "README.md"
+
+
 def test_repo_check_links_has_no_dead_reference_fail() -> None:
     report = audit_repo.Report()
     audit_repo.check_links(report)
@@ -300,6 +351,17 @@ def test_parse_gate_index_and_derive_rows_exclude_active_and_held() -> None:
     assert [row.gate for row in closed] == ["M4 inference client", "D9 sample gate", "D75 budget"]
     assert [row.verdict_round for row in closed] == ["Round 10", "Round 20", "Round 140"]
     assert closed[1].outcome == "accepted; merged `abc1234` | notes"
+
+
+def test_is_closed_excludes_current_d69_dash_verdict_deferred_row() -> None:
+    d69 = gate_status.GateRow(
+        "D69 anti-regrowth static gates",
+        "—",
+        "**CLOSED — deferred (not scheduled)**: needs PyPI network outside the sandbox",
+    )
+    assert gate_status.is_closed(d69) is False
+    # The same outcome with a recorded verdict round is closed: the dash verdict excludes D69.
+    assert gate_status.is_closed(gate_status.GateRow(d69.gate, "Round 161", d69.outcome)) is True
 
 
 def test_render_block_escapes_pipes_and_round_trips() -> None:
@@ -412,6 +474,13 @@ def test_audit_gate_status_stale_block_fails_naming_gate(
     assert code == "gate-status"
     assert "D75 budget" in message
     assert path == "README.md"
+
+
+def test_derive_rows_from_root_reads_tasks_index(tmp_path: Path) -> None:
+    root = _write_gate_root(tmp_path, "# Project\n")
+    rows = gate_status.derive_rows_from_root(str(root))
+    assert [row.gate for row in rows] == ["M4 inference client", "D9 sample gate", "D75 budget"]
+    assert [row.verdict_round for row in rows] == ["Round 10", "Round 20", "Round 140"]
 
 
 def test_gate_status_cli_print_check_write(

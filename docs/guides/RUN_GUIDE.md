@@ -2,7 +2,7 @@
 
 This is the practical, copy-paste guide. No GUI: the output is the CLI, the trace, the graph and the reports.
 
-> Working-tree note: the DeepSeek/remote-provider wiring (`X1`) is currently **uncommitted**. Running from this working tree uses it. Running from the `v1.0-thesis` tag runs the local/mock path only.
+> Note: the DeepSeek/remote-provider wiring (`X1`) shipped and is archived in the gate history. The local/mock path is selected with `--mock`; a real provider runs when configured in `.env` (see §3/§6).
 
 ## 0. Prerequisites
 

@@ -129,7 +129,8 @@ def is_closed(row: GateRow) -> bool:
 
     Both checks are required: D67's verdict round is ``—`` and its outcome is ``active``;
     D69's verdict round is ``—`` and its outcome is
-    ``**HELD — owner decision needed** (...)``.
+    ``**CLOSED — deferred (not scheduled)** (...)``, so it is excluded because its verdict
+    round is empty/dash.
     """
     verdict = _strip_markdown(row.verdict_round)
     if verdict in _EMPTY_VERDICT:
@@ -341,7 +342,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     tasks_path = os.path.join(root, "docs", "engineering", "TASKS.md")
     readme_path = os.path.join(root, "README.md")
     try:
-        rows = derive_rows(_read(tasks_path))
+        rows = derive_rows_from_root(root)
     except OSError as exc:
         print("gate-status: cannot read %s: %s" % (tasks_path, exc), file=sys.stderr)
         return 2

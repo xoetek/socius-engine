@@ -904,4 +904,44 @@ rm -f "$tmp/.runtime/TASKS.d61.bak" "$tmp/.runtime/d61.tmp"
 git -C "$tmp" worktree remove --force "$d61_wt" 2>/dev/null || true
 pass "D61-T1 cleanup allowance: declared deletion OK; undeclared, executable add, >40 lines rejected"
 
+# --- D78-D7: report_is_current allows CLEANUP_ANSWERS.md delta --------
+git worktree add -q -b chore/t15 "$tmp/.worktrees/chore-t15" main
+t15_wt="$tmp/.worktrees/chore-t15"
+mkdir -p "$t15_wt/src"
+printf 'base\n' > "$t15_wt/src/base.txt"
+git -C "$t15_wt" add src/base.txt
+git -C "$t15_wt" commit -q -m "D7 base"
+t15_base="$(git -C "$t15_wt" rev-parse HEAD)"
+cat > "$t15_wt/docs/engineering/AUDIT_REPORT.md" <<EOF
+# Audit report
+
+Gate: cleanup-T15
+Commit: $t15_base
+Verdict: PASS
+Ready for merge: yes
+EOF
+git -C "$t15_wt" add docs/engineering/AUDIT_REPORT.md
+git -C "$t15_wt" commit -q -m "D7 cleanup audit"
+cat > "$t15_wt/docs/engineering/CLEANUP_ANSWERS.md" <<'EOF'
+# Cleanup answers
+
+Gate: cleanup-T15
+Verdict: READY
+EOF
+git -C "$t15_wt" add docs/engineering/CLEANUP_ANSWERS.md
+git -C "$t15_wt" commit -q -m "D7 cleanup answers sha record"
+d7_current="$($tmp/automation/workflow/gate-loop.sh --worktree "$t15_wt" --gate T15 --dry-run --no-notify 2>&1)"
+printf '%s' "$d7_current" | grep -q "merge-ready" || \
+  fail "D78-D7: CLEANUP_ANSWERS-only post-report delta should stay current: $d7_current"
+printf 'substantive\n' > "$t15_wt/src/substantive.txt"
+git -C "$t15_wt" add src/substantive.txt
+git -C "$t15_wt" commit -q -m "D7 substantive change after report"
+d7_stale="$($tmp/automation/workflow/gate-loop.sh --worktree "$t15_wt" --gate T15 --dry-run --no-notify 2>&1)"
+if printf '%s' "$d7_stale" | grep -q "merge-ready"; then
+  fail "D78-D7: substantive post-report delta should make the report stale: $d7_stale"
+fi
+printf '%s' "$d7_stale" | grep -q "dry-run would run role=" || \
+  fail "D78-D7: stale report should fall through to a role run: $d7_stale"
+pass "D78-D7 report_is_current allows CLEANUP_ANSWERS.md delta, rejects substantive delta"
+
 printf '\nAll workflow script tests passed.\n'
