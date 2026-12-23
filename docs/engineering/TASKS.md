@@ -209,6 +209,32 @@ cleanup-skip eligible per D84-D1.**
 ## D88-a-T3. Rewind control in both views (D4)
 ## D88-a-T4. Tests (D6) + `RUN_GUIDE.md` §12 (D5)
 
+## D88-a-T5. Replay-mode playback defects (owner report 2026-12-23)
+
+Owner, **replay mode only** (not the live provider run), on the D87/D88 views:
+
+1. **"replays crash the example when the degradation occurs"** — replaying a trace that contains a
+   degraded tick/agent raises in the page (or bridge). Root cause both layers: the bridge `/api/*`
+   endpoints served a degraded trace fine in the architect's check (trace
+   `/tmp/socius-demo/scale-20-42-20261223-164115/trace.jsonl`, degraded agent turns at ticks
+   10–13), so expect the throw in `town2d`/`society` JS (or a field a degraded turn carries);
+   reproduce with a degraded trace and record the exact exception + `file:line`.
+2. **"you can't go next tick unless you stop the replay"** — while playback is running, `Next ▶`
+   (and Prev/First/Last/slider) does not advance; stepping must work during playback (pause
+   playback and seek, or keep the buttons live while playing).
+3. **"once you do you cannot go past the tick you stopped at"** — after pausing/stopping playback
+   at tick N, `Next`/`Last`/the slider cannot reach ticks `> N`; the scrub horizon must stay the
+   full loaded trace (`0..maxTick`, `maxTick` = last tick) regardless of where playback stopped.
+
+Requirements: root-cause all three with `file:line` in `AUDIT_ANSWERS.md`; fix in **both** views
+(same shared logic, if extracted) and/or the bridge; add regression coverage that fails before the
+fix — a deterministic test of the failing path (e.g. a node-driven test of the extracted
+playback/scrub functions with a stub DOM/fetch, wired into pytest so `make test-fast` runs it, or
+an equivalent exact-path test; if a JS harness is infeasible say why and cover the bridge path,
+but the JS defect must be named by `file:line` and guarded); keep D87–D89 tests green. Seeking to
+any tick `0..maxTick` must work in any play state; playback reaching `maxTick` stops; `Play` at
+`maxTick` restarts from `minTick` (existing behaviour).
+
 ## Evidence format for this gate
 
 - **A1** bridge rewind diff (`file:line`): control action, validation, save/rewind calls, state
@@ -221,7 +247,9 @@ cleanup-skip eligible per D84-D1.**
   `scenarios/`, `Makefile`; manifest unchanged; zero provider arms;
 - **A7** green: `make audit` 0 fail, `make test-fast`, `make lint`, `make typecheck`,
   `make test-prompts`, `preflight.sh`;
-- **A8** candidates section for the architect's housekeeping fold.
+- **A8** candidates section for the architect's housekeeping fold;
+- **A9** replay-mode defect fixes (owner report): the three symptoms with root cause
+  `file:line`, the diff, and the regression test(s) that fail before the fix.
 
 ## Out of scope
 
