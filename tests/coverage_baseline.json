@@ -2,6 +2,7 @@
   "gate": "D64",
   "decision": "D64-D3",
   "description": "Per-module branch-coverage ratchet baseline (pytest-cov --cov-branch); ratchet at the recorded value, no invented higher target.",
+  "provenance": "Initial baseline recorded under D64-D3; D83 (test-depth ratchet, 2026-12-23) re-measured graph/writer.py 53.23741007194245 -> 100.0 and graph/serializer.py 72.68518518518519 -> 99.53703703703704 with behavioural tests. Other module baselines are unchanged and none was lowered.",
   "measured_on": "2026-12-23",
   "suite": "pytest tests/unit tests/contract tests/e2e",
   "coverage": {
@@ -10,8 +11,8 @@
   },
   "modules": {
     "src/socius_engine/graph/budget.py": 100.0,
-    "src/socius_engine/graph/serializer.py": 72.68518518518519,
-    "src/socius_engine/graph/writer.py": 53.23741007194245,
+    "src/socius_engine/graph/serializer.py": 99.53703703703704,
+    "src/socius_engine/graph/writer.py": 100.0,
     "src/socius_engine/orchestrator/gatekeeper.py": 84.7560975609756,
     "src/socius_engine/orchestrator/validators.py": 85.4251012145749
   }
