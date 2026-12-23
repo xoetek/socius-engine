@@ -135,7 +135,7 @@ from there (what if Kael had answered differently?). Engine support exists (D55
 a session bundle on stop, validate the digest chain, reset the world and resume — a behaviour
 change beyond playback, hence parked for an explicit owner decision.
 
-### D86-a — docs & claims truth pass (candidate, docs-only, cleanup-skip eligible)
+### D86-a — docs & claims truth pass — PROMOTED (active, see TASKS.md)
 
 Fix the verified stale statements so the headline documents match the tree: README:102-103 (ro/rw
 role split is implemented, not M5 future work), README:42 (scale numbers vs `benchmarks/scale.json`
