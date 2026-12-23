@@ -1,57 +1,43 @@
 # AUDIT_REPORT
 
 Gate: D88
-Commit: ff8643fc7d0bf4508dc39c766fcbe03b2a20603c
-Verdict: FAIL
-Ready for merge: no
+Commit: 8a1655dddbc7943b67e36e096f8ba77abf137ead
+Verdict: PASS
+Ready for merge: yes
 Waiver: none
 Benchmark: neutral — no re-stamp (examples/docs/tests-only; manifest unchanged, zero provider arms)
 
-> Round 177 — independent feature audit of **D88** (demo playback controls + legibility pass,
-> `examples/`-only). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D88`,
-> `Worktree: .worktrees/d88-playback`, `Branch: feature/d88-playback`,
+> Round 178 — independent feature audit of **D88** (demo playback controls + legibility pass,
+> `examples/`-only), following Round 177 FAIL. Contract read from `main` (`docs/engineering/TASKS.md`:
+> `Gate: D88`, `Worktree: .worktrees/d88-playback`, `Branch: feature/d88-playback`,
 > `Lifecycle: implementing`, `ImplementerWrite: —`, no `Waiver:` header), resolved with
 > `automation/workflow/gate-root.sh --status --require-clean --require-main` → `Gate: D88`,
 > `Lifecycle: implementing`, `Branch: feature/d88-playback`, `Worktree:
-> /Users/marcinnisio/Repos/socius-engine/.worktrees/d88-playback`, `HEAD: ff8643f`,
-> `Contains main: yes`, `Clean: yes` (rc=0). All evidence was read and all commands were run
-> from this worktree, not from `main`'s older `AUDIT_REPORT.md`. Feature evidence is
-> `docs/engineering/AUDIT_ANSWERS.md` (`Gate: D88`, `Round: D88-R1`, `Status: READY_FOR_AUDIT`).
-> Read-only audit: only this report was written and committed on `feature/d88-playback`; no
-> source, test, benchmark, world, automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
-> `CLEANUP_ANSWERS.md`, `README.md`, DOCX or thesis file was edited; nothing was merged or pushed.
+> /Users/marcinnisio/Repos/socius-engine/.worktrees/d88-playback`, `HEAD: 8a1655d`,
+> `Contains main: yes`, `Clean: yes` (rc=0). All evidence was read and all commands were run from
+> this worktree, not from `main`'s older `AUDIT_REPORT.md`. Feature evidence is
+> `docs/engineering/AUDIT_ANSWERS.md` (`Gate: D88`, `Round: D88-R2`, `Status: READY_FOR_AUDIT`).
+> The two Round 177 blockers (graph-at-tick task counts not as-of N; graph-at-tick transit not
+> temporal; stubbed graph test) were remediated in `de7ff16` and independently re-verified below
+> with in-memory fake-driver reproductions over the real bridge queries. Read-only audit: only this
+> report was written and committed on `feature/d88-playback`; no source, test, benchmark, world,
+> automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md`, `README.md`,
+> DOCX or thesis file was edited; nothing was merged or pushed.
 
 ---
 
 ## Verdict
-FAIL
+PASS
 
-Most of D88 is implemented and green in the worktree: live pause/resume/step/stop state machine
-and health fields, `feed?tick`, fixture-derived world-at-tick approximation, transport bars and
-scrub in both views, town legibility (3-bubble cap, conversation panel, rooms/labels/zoom/transit),
-society hover/labels, tests, docs, scope boundary, lint/typecheck/audit/tests. However the
-**graph-at-tick** path — the default when Neo4j is reachable, including live and graph-backed
-replay — does **not** satisfy D88-D3/D5 in two testable ways:
-
-1. **`/api/society?tick=N` in graph-at-tick mode returns current/final task counts for every N**
-   (`examples/bridge/server.py:552`, `:610-616`, `:945`, `:988`). `_graph_snapshot_at` runs
-   `_TASKS_QUERY` (`:124-128`), which has no tick predicate and ignores the trace; the
-   fixture-derived path does derive counts from `BEGIN_TASK`/`COMPLETE_TASK` rows up to N
-   (`:271-326`, `:442`). D88-D3 requires `/api/society?tick=N` to use tasks as above/as of N, and
-   A2 claims “as-of task counts”; `RUN_GUIDE.md:277-278` promises “task counts as of N”.
-2. **Graph-at-tick transit is not temporal** (`examples/bridge/server.py:106-109`, `:567-581`).
-   It reads the current agent node fields `moving_from`/`moving_to`/`arrival_tick`/`travel_ticks`
-   without a departure lower bound or history. Those fields are written by `T18_move.cypher:13-15`
-   and cleared by `T19_arrive.cypher:18`. For an agent that has already arrived, a historical tick
-   inside the journey returns `location_key: null, transit: null` (agent drops to unplaced strip)
-   instead of in-transit with progress; conversely a currently moving agent queried before its
-   departure tick is marked in transit. D88-D5 requires in-transit agents shown on the route with
-   progress when the world-at-tick source can place them (graph-at-tick or fixture-derived).
-
-Both defects are in the normal graph-reachable path and are invisible to the current graph test
-because `test_world_at_tick_graph_source_label_is_graph_at_tick`
-(`tests/unit/test_d88_playback.py:497`) monkey-patches `_graph_snapshot_at` instead of exercising
-it. The gate is therefore not ready for merge.
+D88 satisfies its contract (D88-D1..D88-D9). The live control state machine, `feed?tick`, world and
+society at tick for both sources (incl. the remediated graph-at-tick tasks and temporal transit),
+both transport bars and scrub-in-both-views, the town legibility pass (3-bubble top lane,
+conversation panel, labelled rooms/grid agents/collision-avoiding labels, zoom/pan, in-transit
+route placement), the society legibility pass (hover highlight + collision-avoiding labels), the
+tests, `RUN_GUIDE.md` §12, scope boundary and green gates all hold in the worktree. Gate feature
+firing in this audit sample: **12/12 D88 tests passed**, **21/21 D87 tests passed** (1 named
+environment skip), control actions `pause/step/resume/stop` fired, scrub-at-tick and graph-at-tick
+tasks/transit fired, **0 provider arms** (negative result per D88-D1). No blockers remain.
 
 ## Tree audited
 
@@ -59,72 +45,38 @@ it. The gate is therefore not ready for merge.
 |---|---|
 | Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d88-playback` (matches `TASKS.md`) |
 | Branch | `feature/d88-playback` |
-| HEAD (audited) | `ff8643fc7d0bf4508dc39c766fcbe03b2a20603c` (`feat(D88): demo playback controls + legibility pass …`) |
-| `main` | `3776991f0a0536010e2a63561d02c893326bf528` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0; branch merged `main` at `3776991`) |
+| HEAD (audited) | `8a1655dddbc7943b67e36e096f8ba77abf137ead` (`docs(D88): note auditor report commit in scope evidence (R2)`; code fix `de7ff16`) |
+| `main` | `3776991f0a0536010e2a63561d02c893326bf528` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
 | Worktree status | clean at audit start and after all checks (`git status --porcelain` empty) |
-| Branch diff vs `main` | 7 files, +4,471/−889: `docs/engineering/AUDIT_ANSWERS.md`, `docs/guides/RUN_GUIDE.md`, `examples/bridge/server.py`, `examples/society/index.html`, `examples/town2d/index.html`, `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py` |
+| Branch diff vs `main` | 8 files, +4,471/−888: `docs/engineering/AUDIT_ANSWERS.md`, `docs/engineering/AUDIT_REPORT.md` (prior Round 177 commit `c677ddf`), `docs/guides/RUN_GUIDE.md`, `examples/bridge/server.py`, `examples/society/index.html`, `examples/town2d/index.html`, `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py` |
 | Forbidden-path diff | `src/**`, `benchmarks/**`, `world/**`, `migrations/**`, `scenarios/**`, `Makefile`, `pyproject.toml`, `uv.lock`, `docs/thesis/**`, `README.md`, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/TECH_DEBT.md` → empty |
-| Scope guard | `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)` (rc=0); `git diff --check` clean (rc=0) |
+| Scope guard | `bash automation/workflow/check-role-scope.sh implementer main` reports only `docs/engineering/AUDIT_REPORT.md` (the auditor's own Round 177 commit `c677ddf`), not an implementer edit; `git diff --check` clean (rc=0) |
 | Waiver | none |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Contract / worktree resolution | PASS | `automation/workflow/gate-root.sh --status --require-clean --require-main` → `Gate: D88`, `Lifecycle: implementing`, `Branch: feature/d88-playback`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d88-playback`, `HEAD: ff8643f`, `Contains main: yes`, `Clean: yes` (rc=0). Contract read from `main`; evidence read from the worktree. |
-| A1 / D88-D2 live control surface | PASS | `examples/bridge/server.py`: loop-owned state fields/`begin_loop`/`_control_event`/`control_state`/`is_stopped` (`:750-825`), health keeps D87 fields and adds `{running, paused, stopped, ticks_completed, ticks_requested}` (`:852-863`), `POST /api/control` validation/replay refusal (`:1042-1099`, handler `:1234-1281`), `_apply_control` (`:1009-1040`) signals the asyncio loop via `run_coroutine_threadsafe`/`_run_on_loop` and `stop` keeps the server up (`:1553-1585`). Tests `test_live_control_pause_step_resume_stop_and_health_fields`, `test_pause_takes_effect_after_in_flight_tick_completes`, `test_control_in_replay_returns_409_replay_mode` pass (see A5). |
-| A2 / D88-D3 feed?tick + fixture-derived world/society | PASS (fixture/replay subset) | `GET /api/feed?tick=N` exact row / 404 `tick_not_found` / 400 invalid / 400 with `after` (`examples/bridge/server.py:1169-1207`, `feed_at :869-876`). Fixture fallback `_fixture_snapshot_at_tick` (`:381-443`) replays `MOVE_TO` with `travel_ticks` (in transit at t+1, destination from t+2), labels `world_source: "fixture-derived"`, `world_approximation: true` with trust disclosure (`:654-677`); `_task_counts_from_feed` (`:271-326`) slices `BEGIN_TASK`/`COMPLETE_TASK`; `society(tick)` slices activation/speech/S2 (`:944-985`). Tests `test_feed_tick_returns_exact_row_and_rejects_bad_or_conflicting_query`, `test_world_at_tick_fixture_fallback_move_transit_and_arrival`, `test_society_at_tick_slices_trust_activation_speech_s2_and_tasks` pass. Graph-at-tick defects below. |
-| A2 / D88-D3 graph-at-tick tasks as of N | **FAIL** | `_graph_snapshot_at` runs `_TASKS_QUERY` (`examples/bridge/server.py:552`; query `:124-128` has no `$tick`), builds current task counts (`:610-616`), and `society(tick)` returns `dict(snapshot["tasks"])` (`:945`, `:988`). Independent in-memory fake-driver reproduction (no DB/network) with trace `BEGIN_TASK task_0000` at tick 1 and `COMPLETE_TASK SUCCESS` at tick 2, and graph tasks `{open:4, done:1}`: `society(0)`, `society(1)`, `society(2)` all returned `{'open': 4, 'in_progress': 0, 'blocked': 0, 'done': 1, 'failed': 0, 'cancelled': 0, 'total': 5}` with `world_source: graph-at-tick`, `world_approximation: false`; task queries were all `MATCH (t:Entity:Task)` with `{}` parameters. Expected as-of counts: tick 0 open 5 / done 0; tick 1 open 4 / in_progress 1; tick 2 open 4 / done 1 (matches fixture-derived test and `RUN_GUIDE.md:277-278` “uses the task counts as of N”). Existing graph test stubs `_graph_snapshot_at` at `tests/unit/test_d88_playback.py:497`, hiding this. |
-| A2 / D88-D5 graph-at-tick transit | **FAIL** | `_AGENTS_AT_TICK_QUERY` returns current agent fields `a.moving_from`, `a.moving_to`, `a.arrival_tick`, `a.travel_ticks` (`examples/bridge/server.py:106-109`), and `_graph_snapshot_at` derives transit from them with only `tick < arrival` (`:567-581`), no departure lower bound and no history. Graph writes set these fields on move (`src/socius_engine/graph/cypher/write/T18_move.cypher:13-15`) and clear them on arrival (`T19_arrive.cypher:18`). Independent in-memory fake-driver reproduction for an already-arrived agent whose historical `LOCATED_IN` is absent at tick 3 (departed 2, arrived 4) returned `world(3)["agents"][0] = {key: agent_0000, location_key: null, transit: null}` with `world_source: graph-at-tick`, `world_approximation: false`; expected transit progress 0.5 on the route. Town then places the agent in the unplaced strip (`examples/town2d/index.html:1520-1545`), not on the route. A currently-in-transit agent queried for a tick before its departure also gets a `transit` object with progress clamped to 0. Existing graph test stubs the method (`:497`), so no test exercises real transit-at-tick. |
-| A3 / D88-D5 town legibility | PASS | `examples/town2d/index.html`: `MAX_MAP_BUBBLES = 3` (`:494`), `mapBubbleEntries` caps at 3 (`:1235-1271`), fixed top bubble lane outside clipped plot with per-line ≤40/≤3 lines/ellipsis (`:1587-1628`, `:1927-2005`); conversation panel with thoughts style (`.conv-entry.thought :288`), filters (`:450-454`), auto-scroll/pause-on-hover/unread, click select (`:1286-1356`, `:2433-2510`); rooms + agent grid (`:1412-1568`), `AGENT_SIZE = 16` (`:497`), collision-avoiding short labels (`:1630-1728`), selected ring/dimming (`:1797-1915`); zoom/pan/fit + wheel (`:2210-2258`); transit drawn on route with progress (`:1461-1477`, `:1808-1845`); thoughts excluded from map bubbles (`:1240-1271`). |
-| A3 / D88-D6 society legibility | PASS | `examples/society/index.html`: same transport/as-of bar and scrub logic (`:289-323`, `:622-880`); trust graph hover highlight/neighbor dim with stronger incident edges (`:1009-1160`, `:1480-1525`); short labels with collision-avoidance placement (`:434-443`, `:952-1007`, `:1139-1160`); tooltip full node info (`:1166-1188`). |
-| A4 / D88-D4 transport + scrub both views | PASS | Both pages contain `#transportBar`, `#modeBadge` (LIVE/PAUSED/STOPPED/REPLAY), `#asOfTick`, live `data-control` pause/resume/step/stop, replay controls First/Prev/tick input+slider/Next/Last/play-pause and 0.5×/1×/2×/4× speeds (`examples/town2d/index.html:402-431`, `examples/society/index.html:289-317`). Live POST `/api/control` (`town2d :1124-1170`, `society :840-880`); scrub requests `/api/feed?tick=`, `/api/world?tick=`, `/api/society?tick=` and never steps engine (`town2d :1042-1080`, `society :751-785`); Stop enters scrub after waiting for `running:false` (`town2d :994-1040`, `society :702-748`). |
-| A5 / D88-D7 tests | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d87_demo_bridge.py tests/unit/test_d88_playback.py -q -o addopts="" -p no:cacheprovider -rs` → `30 passed, 1 skipped in 0.84s` (skip = named environment loopback-bind denial `tests/unit/test_d87_demo_bridge.py:705`). New module has 9 tests including `test_feed_tick_returns_exact_row_and_rejects_bad_or_conflicting_query`, `test_world_at_tick_fixture_fallback_move_transit_and_arrival`, `test_society_at_tick_slices_trust_activation_speech_s2_and_tasks`, `test_world_at_tick_graph_source_label_is_graph_at_tick`, `test_live_control_pause_step_resume_stop_and_health_fields`, `test_pause_takes_effect_after_in_flight_tick_completes`, `test_control_in_replay_returns_409_replay_mode`, `test_html_transport_markers_legibility_markers_and_no_external_urls`, `test_html_inline_scripts_pass_node_check`. Full fast suite: `1980 passed, 1 skipped in 9.34s`. Test gap: graph snapshot test stubs `_graph_snapshot_at` (`:497`), so neither graph task slicing nor graph transit-at-tick is tested. |
-| A6 / D88-D1 scope proof | PASS | `git diff --name-only main...HEAD` = the 7 allowed files above; forbidden-path diff count 0; `docs/engineering/TECH_DEBT.md` untouched; no dependency/lockfile change; no `http://`/`https://`/`cdn` in either page; manifest `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python tools/prompt_manifest.py manifest --s2 --out /tmp/d88-audit-manifest.json` → sha256 `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3` unchanged; zero provider arms; owner screenshot not in diff/worktree; 0 qualifying paths so cleanup-D88 is skip-eligible per D84-D1. |
-| A7 / green gates | PASS | `make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0; `dead-ref 1552 …`, `gate-status … 121 closed gates`); `make lint` → `All checks passed!`, `326 files already formatted`; `make typecheck` → `Success: no issues found in 115 source files` and `Success: no issues found in 2 source files`; `make test-prompts` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)`; `bash automation/workflow/preflight.sh` → `preflight: 0 fail, 1 warn` (pre-existing headless sandbox network-denial warning). Integration/concurrency not run: diff is examples/docs/tests-only with no `src/`, graph, migration or fixture change (D87 pattern). |
-| A8 / D88-D8 docs + candidates | PASS | `docs/guides/RUN_GUIDE.md` §12 adds playback controls, as-of semantics, fixture-derived approximation/`world_approximation`, Stop-scrub, replay mode and updated JSON contract (`:243-340`). `AUDIT_ANSWERS.md` A8 lists four TD candidates + D88-a parked (not implemented). Note: `RUN_GUIDE.md:277-278` “task counts as of N” is contradicted by the graph-at-tick blocker above; the doc statement is correct as contract, the backend must match it. |
+| Contract / worktree resolution | PASS | `automation/workflow/gate-root.sh --status --require-clean --require-main` → `Gate: D88`, `Lifecycle: implementing`, `Branch: feature/d88-playback`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d88-playback`, `HEAD: 8a1655d`, `Contains main: yes`, `Clean: yes` (rc=0). Contract read from `main`; evidence read from the worktree. |
+| A1 / D88-D2 live control surface | PASS | `examples/bridge/server.py`: loop-owned state `begin_loop` (`:953`), `_control_event` (`:963`), `control_state` (`:968`), `is_stopped` (`:978`); `health` keeps D87 fields and adds `{running, paused, stopped, ticks_completed, ticks_requested}` (`:1010-1018`); `control` rejects replay `409 replay_mode` (`:1200-1216`), invalid action `400 bad_action` (`:1209-1214`); `_apply_control` runs on the asyncio loop via `asyncio.run_coroutine_threadsafe`/`_run_on_loop` (`:1155-1198`, `:1216`) and enforces `409 not_paused` (`:1180-1185`) and post-stop `409 stopped` (`:1170-1176`); `run_stepping_loop` (`:1584-1647`) awaits `asyncio.Event` while paused (no busy-wait), consumes one budget per `step`, and exits after the in-flight tick on `stop`; `_run_live_async` (`:1650-1731`) keeps the HTTP server up after Stop; `do_POST` (`:1394-1416`), `say` (`:1218-1243`) and `act` (`:1245-1270`) refuse post-stop with `409 stopped`. Tests `test_live_control_pause_step_resume_stop_and_health_fields`, `test_pause_takes_effect_after_in_flight_tick_completes`, `test_control_in_replay_returns_409_replay_mode` pass (see A5). Fired counts: pause 1, step 1, resume 1, stop 1; `not_paused`/`bad_action`/`replay_mode`/`stopped` refusals exercised. |
+| A2 / D88-D3 feed?tick + fixture-derived world/society | PASS | `GET /api/feed?tick=N` branch (`:1327-1365`) rejects `tick`+`after` (400), invalid/negative tick (400), returns `{row}` for exactly N via `feed_at` (`:1027-1033`), `404 tick_not_found` when absent (`:1349`); `after`/`limit` cursor path unchanged. `?tick=N` validation on `/api/world` and `/api/society` (`:1366-1382`); omitted tick keeps D87 shape/`world_source` (`world` `:1070-1095`, `society` `:1097-1150`). Fixture fallback `_fixture_snapshot_at_tick` (`:548-577`) + `_trace_movement_at_tick` (`:389-452`) replays `MOVE_TO` at tick with `travel_ticks` (in transit at t+1, destination from t+2), labels `world_source: "fixture-derived"`, `world_approximation: true` with `world_approximation_detail` disclosing fixture-trust; `_task_counts_from_feed` (`:279-330`) slices `BEGIN_TASK`/`COMPLETE_TASK`; `society(tick)` slices trust, activation, speech and S2 timeline to `<= N` (`:1097-1150`). Tests `test_feed_tick_returns_exact_row_and_rejects_bad_or_conflicting_query`, `test_world_at_tick_fixture_fallback_move_transit_and_arrival`, `test_society_at_tick_slices_trust_activation_speech_s2_and_tasks` pass. |
+| A2 / D88-D3 graph-at-tick tasks as of N (Round 177 blocker 1) | **PASS (fixed)** | `_graph_snapshot_at` no longer runs `_TASKS_QUERY` (`examples/bridge/server.py:673-794`; `_TASKS_QUERY` `:132-136` remains only in the non-tick `_graph_snapshot` `:606-671`); `get_at` (`:811-843`) sets `snapshot["tasks"] = _task_counts_from_feed(self._fixture, reports, tick)` (`:826`) for both sources. Independent in-memory fake-driver probe (no DB/network, real bridge queries, trace `BEGIN_TASK t:task_0000` at tick 1 / `COMPLETE_TASK SUCCESS` at tick 2, graph tasks `{open:4, done:1}`): `world(0/1/2)` and `society(0/1/2)` → `world_source: "graph-at-tick"`, `world_approximation: false`, tasks **open 5 / open 4 + in_progress 1 / open 4 + done 1** (`total: 5`); `$tick` supplied to `_AGENTS_AT_TICK_QUERY`/`_KNOWS_AT_TICK_QUERY`; no `_TASKS_QUERY` issued for tick requests; omitted-tick `world()`/`society()` still `world_source: "graph"` with current graph tasks `{open:4, done:1}` and does issue `_TASKS_QUERY`. Also temporal `KNOWS` probe: trust `0.1` at tick 0 → `0.9` at tick 2 across the `valid_from_tick`/`valid_to_tick` boundary. Tests `test_graph_at_tick_society_tasks_are_as_of_tick` (`tests/unit/test_d88_playback.py:624`), `test_world_at_tick_graph_source_label_is_graph_at_tick` (`:594`) drive the real queries over `_FakeGraphDriver` (`:351`) and fail on removal of the fix. |
+| A2 / D88-D5 graph-at-tick temporal transit (Round 177 blocker 2) | **PASS (fixed)** | New read-only `_AGENT_LOCATION_HISTORY_QUERY` (`examples/bridge/server.py:121-130`) returns temporal `LOCATED_IN` edges run in the same session (`:697`); `_journey_windows_by_agent` (`:455-511`) derives windows from consecutive edges (`departure = prev.to_tick`, `arrival = next.from_tick`), `_current_journey_window` (`:514-537`) adds `departure = arrival_tick - travel_ticks` only when moving with `travel_ticks > 0`, `_window_at_tick` (`:540-545`) requires `departure <= tick < arrival`, and `_graph_snapshot_at` (`:725-754`) emits `transit` only when the as-of location is `None`; a shared trace `MOVE_TO` replay fills transit when graph history lacks an edge (`:761-777`), still `graph-at-tick`. Independent fake-driver probe (real queries, no DB/network): already-arrived agent (history `loc_a 0..2`, `loc_b 4..None`, moving fields cleared) → tick 0/1 `loc_a`, transit null; tick 2 in transit progress `0.0`; tick 3 in transit progress `0.5` (`from loc_a to loc_b, departure 2, arrival 4`); tick 4 `loc_b`, transit null. Currently-moving agent (`arrival 6, travel 2`) → ticks 0–3 `loc_a` no transit; tick 4 transit progress `0.0`; tick 5 progress `0.5`; not marked in transit before departure. Trace fallback probe (history only destination edge at 4, trace `MOVE_TO` at tick 2 `travel 2`) → tick 1 no transit, tick 2 progress `0.0`, tick 3 progress `0.5`, tick 4 `loc_0001` no transit. Fixture probe unchanged (transit at t+1, destination at t+2). Tests `test_graph_at_tick_transit_is_temporal` (`:674`), `test_graph_at_tick_transit_falls_back_to_trace_move_history` (`:746`). Disclosed pre-existing `src/` quirk (`T19_arrive` `ON MATCH` does not refresh `valid_from_tick` on a revisited `LOCATED_IN`) is outside D88's `examples/` boundary and carried as an A8 TD candidate, not a gate blocker. |
+| A3 / D88-D5 town 2D legibility | PASS | `examples/town2d/index.html`: `MAX_MAP_BUBBLES = 3` (`:494`), `BUBBLE_MAX_LINE_CHARS = 40`/`BUBBLE_MAX_LINES = 3` (`:495-496`), `AGENT_SIZE = 16` (`:497`); `mapBubbleEntries` caps at 3 and never includes thoughts (`:1240-1271`); fixed top bubble lane (`drawBubbleLane` `:1927-2005`, `laneHeight`/`plotRect` `:1361-1373`) drawn after the clipped/zoomed plot (`:2024-2083`), boxes side by side, ≤3 lines/≤40 chars/ellipsis (`fitBubbleLines` `:1587-1628`) — cannot overlap rooms, agents or labels; conversation panel (`#conversationPanel` `:448-461`) chronological with tick / speaker → target / full text, italic thought style (`.conv-entry.thought` `:288-289`), filter chips (`:450-454`), auto-scroll + pause-on-hover + unread counter (`:1286-1356`, `:2435-2478`), click a line selects the actor (`:2454-2466`); rooms bounded/labelled outlines+title+region (`computeMapModel` `:1412-1568`, `drawRooms` `:1766-1795`), non-overlapping grid slots with padding (`gridSlots` `:1392-1414`), collision-avoiding always-on short first-word labels (`shortName` `:583-588`, `placeAgentLabels` `:1630-1694`) vs room title band, agent squares and prior labels, full name in hover tooltip (`:2122-2160`), selected ring + others dimmed (`:1849-1861`, `:1908-1922`); zoom/pan/fit buttons `:434-439` + wheel/pan handlers (`:2167-2258`); transit agents placed on route with progress bar (`:1461-1477`, `:1808-1845`); D87 say/act, details, S2 ticker, degraded marker preserved. |
+| A3 / D88-D6 society legibility | PASS | `examples/society/index.html`: same transport bar `#transportBar`/`#modeBadge`/`#asOfTick` (`:289-317`) and scrub `/api/feed?tick=` `/api/world?tick=` `/api/society?tick=` (`:759-785`); hover highlight via `state.hoverNode` (`:413`, mousemove `:1485-1515`) dims unrelated nodes/edges and restrokes incident edges thicker/brighter (`drawTrustGraph` `:1009-1160`); short first-word labels with collision-avoiding placement (`shortNodeLabel` `:434-441`, `placeGraphLabels` `:952-1007`) and tooltip full name/key/role (`:1166-1188`); readable edge opacity/weight scaling (`:1060-1092`); stats, task bar, speech chart, activation and S2 timeline render as-of tick (`:1333-1455`). |
+| A4 / D88-D4 transport bar + scrub both views | PASS | Both pages: live `⏸ Pause` / `▶ Resume` / `⏭ Step` / `⏹ Stop` (`town2d:406-409`, `society:293-296`), replay/stopped `⏮ First` / `◀ Prev` / tick field + slider / `Next ▶` / `Last ⏭` / play-pause / `0.5×`/`1×`/`2×`/`4×` speed (`town2d:411-430`, `society:298-317`); badge `LIVE | PAUSED | STOPPED | REPLAY` (`town2d:882-894`, `society:590-601`); live controls POST `/api/control` guarded to live mode; scrub fetches `?tick=N` on feed+world+society (`town2d:1042-1080`, `society:751-785`), playback timer advances viewed tick at selected speed without stepping the engine (`town2d:1086-1122`, `society:790-817`); on `stopped` the pages wait until `running: false`, load the trace by cursor paging and enter scrub mode without reload (`town2d:994-1040`, `society:702-748`). |
+| A5 / D88-D7 tests | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d87_demo_bridge.py tests/unit/test_d88_playback.py -q -o addopts="" -p no:cacheprovider -rs` → **33 passed, 1 skipped in 0.85s**; skip is the named environment-limited loopback bind (`tests/unit/test_d87_demo_bridge.py:705`). `tests/unit/test_d88_playback.py` collects 12 tests: `test_feed_tick_returns_exact_row_and_rejects_bad_or_conflicting_query`, `test_world_at_tick_fixture_fallback_move_transit_and_arrival`, `test_society_at_tick_slices_trust_activation_speech_s2_and_tasks`, `test_world_at_tick_graph_source_label_is_graph_at_tick`, `test_graph_at_tick_society_tasks_are_as_of_tick`, `test_graph_at_tick_transit_is_temporal`, `test_graph_at_tick_transit_falls_back_to_trace_move_history`, `test_live_control_pause_step_resume_stop_and_health_fields`, `test_pause_takes_effect_after_in_flight_tick_completes`, `test_control_in_replay_returns_409_replay_mode`, `test_html_transport_markers_legibility_markers_and_no_external_urls`, `test_html_inline_scripts_pass_node_check`. No DB/network/LLM; the graph tests use the in-memory `_FakeGraphDriver` over the real query strings (no monkey-patch stub) and would fail if the as-of tasks or temporal transit were removed. Independent `node --check` on both extracted inline scripts → OK. Full fast suite (keys unset): **1983 passed, 1 skipped in 9.26s** (rc=0). |
+| A6 / D88-D1 scope proof / manifest / zero arms | PASS | `git diff --name-only main...HEAD` = the 8 allowed files above; forbidden-path diff (`src benchmarks world migrations scenarios Makefile pyproject.toml uv.lock docs/thesis docs/engineering/TASKS.md docs/engineering/BACKLOG.md docs/engineering/TECH_DEBT.md README.md`) → empty; no dependency/lockfile change; no `http://`/`https://`/`cdn` in either page; owner screenshot not tracked/in the diff; `TECH_DEBT.md` untouched. Independent manifest: `.venv/bin/python tools/prompt_manifest.py manifest --s2 --out /tmp/d88-audit-r178-manifest.json` → sha256 `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3` (unchanged). Zero provider arms. 0 qualifying paths (`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` untouched) → cleanup-D88 is skip-eligible per D84-D1. |
+| A7 / green gates | PASS | `make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0); `make lint` → `All checks passed! / 326 files already formatted` (rc=0); `make typecheck` → `Success: no issues found in 115 source files / 2 source files` (rc=0); `make test-prompts` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` (rc=0); `bash automation/workflow/preflight.sh` → `preflight: 0 fail, 1 warn` (`WARN 19 headless sandbox network denial(s) recorded in .runtime/sandbox-denials.jsonl`, pre-existing; rc=0); fast suite → `1983 passed, 1 skipped` with provider keys unset (rc=0). Environment note: literal `make test-fast` in this sandbox fails only at the pre-existing `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key` because `LLM_API_KEY`/`LLM_SYSTEM2_API_KEY` are exported into the process environment (same as prior rounds); the pinned run unsets them. Integration/concurrency not re-run: the diff touches no engine, `src/`, migration, fixture, schema or benchmark file. |
+| A8 / D88-D8 docs + candidates | PASS | `docs/guides/RUN_GUIDE.md` §12 `### Playback controls and legibility` (`:243-260`), `### As-of-tick semantics and the fixture-derived approximation` (`:262-295`: graph-at-tick temporal transit + trace fallback, feed-derived task counts for both sources, omitted-tick = current graph tasks, `world_approximation` disclosure), `### Replay mode` (`:297-307`), bridge JSON contract (`:309-326`), known limits (`:328-350`). Candidates handed off in `AUDIT_ANSWERS.md` A8 (scrub client-side trace load, fixture approximation limits, duplicated transport JS, live-loop post-stop lifetime, feed-derived graph-at-tick tasks, `T19_arrive` revisit quirk, parked D88-a); `TECH_DEBT.md` untouched for the architect fold. |
+| D88-D9 out of scope / parked scope | PASS | No `src/`, no new dependency/CDN/auth, no thesis/DOCX change; live rewind-and-continue (`D88-a`) not implemented (no `save_session`/`rewind` in `examples/` or the D88 tests); D87 behaviour preserved (health fields added as required by D88-D2; world shape unchanged on omitted tick). |
 
 ## Blockers
-
-1. **Graph-at-tick `/api/society?tick=N` tasks are not as-of N** — `examples/bridge/server.py:552`
-   (`_TASKS_QUERY`, `:124-128`), `:610-616`, `:945`, `:988`. For every historical `N`, the response
-   returns the current graph task counts; feed-derived counts are only used in fixture fallback
-   (`:442`). Independent reproduction returned final `{open:4, done:1}` at ticks 0, 1 and 2. This
-   violates D88-D3 (“`/api/society?tick=N` … tasks as above”), the definition of done, and
-   A2/RUN_GUIDE's “task counts as of N” claim.
-
-2. **Graph-at-tick in-transit state is not temporal** — `examples/bridge/server.py:106-109`,
-   `:567-581`. Transit is derived from current agent-node movement fields that `T18_move` sets and
-   `T19_arrive` clears, with no departure lower bound. Independent reproduction for an
-   already-arrived agent at a historical mid-journey tick returned `location_key: null`,
-   `transit: null` under `world_source: "graph-at-tick"` instead of the agent on the route with
-   progress; a currently moving agent queried before departure is wrongly shown in transit. This
-   violates D88-D5 (“In-transit agents shown on the route with progress when the world-at-tick
-   source can place them (graph-at-tick or fixture-derived), rather than teleporting”).
-
-3. **Test gap hides both defects** — `tests/unit/test_d88_playback.py:450-508` replaces
-   `_graph_snapshot_at` with a monkey-patched snapshot and never exercises the real graph-at-tick
-   queries or multi-tick graph task/transit behaviour.
+None.
 
 ## Required remediation for this gate
-
-1. Make graph-at-tick task counts genuinely as-of `N` in `/api/society?tick=N`: derive them from
-   the trace's `BEGIN_TASK`/`COMPLETE_TASK` rows up to `N` (`_task_counts_from_feed`, as the
-   contract describes under “tasks as above”), or otherwise query a genuinely temporal task
-   history; do not return current `_TASKS_QUERY` counts for historical ticks.
-2. Make graph-at-tick transit as-of `N`: reconstruct historical journeys (e.g., from movement
-   events / departure-arrival tick ranges) or otherwise ensure `transit` is present only when
-   `departure_tick <= N < arrival_tick` and absent before departure/after arrival; do not use
-   current `moving_*` fields without temporal bounds.
-3. Add tests that exercise the real graph-at-tick path (fake driver or equivalent, no DB) across
-   multiple ticks: (a) task counts change from open → in_progress → done at ticks 0/1/2 in
-   `society?tick=N`, (b) an agent in transit at a historical tick (including after the graph
-   currently shows it arrived) is reported on the route with correct progress, and not reported
-   in transit before departure. Keep the existing fixture-derived and D87 tests green.
-4. Re-run `make test-fast`, `make audit`, `make lint`, `make typecheck`, `make test-prompts`,
-   `preflight.sh`, then request a fresh audit round.
-
-Only `docs/engineering/AUDIT_REPORT.md` was written and committed on `feature/d88-playback`; no
-source, test, benchmark, world, automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
-`AUDIT_ANSWERS.md`, `README.md`, DOCX or thesis file was edited by the auditor, and nothing was
-merged or pushed.
+None — PASS, ready for merge. Handoff notes for the architect (not remediation): fold the A8 TD
+candidates into `TECH_DEBT.md`, write the README milestone/status row in housekeeping, and skip
+cleanup-D88 per D84-D1 (0 qualifying paths). The `T19_arrive` revisited-`LOCATED_IN` `valid_from_tick`
+quirk is a pre-existing `src/` issue outside D88's boundary; a future graph-temporal gate should fix
+the write.
