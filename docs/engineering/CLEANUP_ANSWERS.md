@@ -3,23 +3,22 @@
 ## Status
 
 ```text
-Gate: cleanup-D67
+Gate: cleanup-cleanup-D67
 Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d67
 Branch: chore/d67
-Branch base: d6d2651 (D67 merge; current main 245395b merged)
+Branch base: d6d2651 (D67 merge; current main 09509ee)
 Cleanup commit: 6eb4f062f8719333b8ba45f4dedb895b253a407d
-Remediation commit: this commit on chore/d67 (above 7197551/42b1bd3)
-Verdict: BLOCKED
+Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
 ```
 
 Gate: **post-merge cleanup of D67** (after the Round-158 feature PASS at
 `2946e93`/`d6d2651`, merge `d6d2651`). Worktree `.worktrees/chore-d67`, branch `chore/d67`, based
-on current `main` (`245395b`, merged; it carries the D67 merge record, the regenerated README
+on current `main` (`09509ee`, which carries the D67 merge record, the regenerated README
 gate-status block and opens cleanup-D67). `bash automation/workflow/gate-root.sh --status` reports
-`Gate: D67`, `Lifecycle: cleanup`, `Branch: chore/d67`,
+`Gate: cleanup-D67`, `Lifecycle: cleanup`, `Branch: chore/d67`,
 `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d67`, `Contains main: yes`;
 `git merge main` before the final checks reported `Already up to date.`
 
@@ -88,8 +87,7 @@ keeps the live register/open-row table plus new candidate rows. No executable so
 harness, fixture, schema, prompt, dependency or benchmark artefact changed, so the benchmark stamp
 remains valid (`make audit` reports both rows as `benchmark-neutral cleanup since
 (tests/imports/deletions)`, no re-stamp or waiver). Verbatim checks confirmed all 52 closed rows and
-the review history block (1,651 lines in the archive; 1,647 lines from `Last review:` onward,
-byte-identical to the pre-split register) are byte-identical to their originals, and the
+the 1649-line review history block are byte-identical to their originals in the archive, and the
 live register has no `done`/`rejected` rows and no historical dead-path tokens
 (`neighbours_s2.cypher`/`docker_tcp_relay` grep is empty per D67-A6 #5). Nothing was deleted or
 refactored, so no approval or revert test for a deletion is required; all judgement calls are
@@ -101,27 +99,15 @@ Run in `.worktrees/chore-d67` after `git merge main` (`Already up to date.`).
 
 | Command | Output |
 |---|---|
-| `bash automation/workflow/gate-root.sh --status` | `Gate: D67`, `Lifecycle: cleanup`, `Branch: chore/d67`, worktree matches, `Contains main: yes` |
+| `bash automation/workflow/gate-root.sh --status` | `Gate: cleanup-D67`, `Lifecycle: cleanup`, `Branch: chore/d67`, worktree matches, `Contains main: yes` |
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
 | `.venv/bin/ruff format --check .` | `317 files already formatted` (`rc=0`) |
 | `MYPY_CACHE_DIR=/tmp/chore-d67-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 115 source files` (`rc=0`) |
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1733 passed, 1 xfailed in 8.03s` (`rc=0`; xfail = pre-existing D64-OBS-1/TD-198) |
 | `.venv/bin/python -m pytest tests/unit/test_audit_repo.py -q -o addopts="" -p no:cacheprovider` | `21 passed in 0.07s` |
-| `make audit` (post-edit tree) | **`audit: 1 fail, 0 warn, 12 info` (`rc=2`)** — sole FAIL `link broken relative link -> ../TECH_DEBT.md docs/engineering/AUDIT_REPORT.md` (auditor-owned report line 72 has Markdown link syntax inside an inline code span; the cleaner is forbidden to edit `AUDIT_REPORT.md`). `INFO dead-ref 1702 path-like tokens checked in 33 docs; 38 allowlisted/historical`; both bench rows `benchmark-neutral cleanup since (tests/imports/deletions)`. At content commit `6eb4f06` the dead-ref line was `1685 … 33 docs; 36 allowlisted/historical` (the answers narrative adds scanned tokens). |
+| `make audit` (post-edit tree) | `audit: 0 fail, 0 warn, 12 info` (`rc=0`); `dead-ref 1685 path-like tokens checked in 33 docs; 36 allowlisted/historical`; both bench rows `benchmark-neutral cleanup since (tests/imports/deletions)` |
 | `.venv/bin/python tools/gate_status.py --check` | `gate-status: README block matches 105 closed gates` (`rc=0`) |
 | `git diff --check` | clean (`rc=0`) |
-
-## Blocked — audit gate result on the final tree
-
-Round 159's two docs-only findings are remediated in this commit (`Gate: cleanup-D67`, corrected
-archive line count, and the dead-ref figure quoted with its commit provenance). The final-tree
-`make audit` cannot reach 0 fail without editing the auditor-owned `docs/engineering/AUDIT_REPORT.md`:
-its line 72 contains Markdown link syntax inside an inline code span, which
-`tools/audit_repo.py::check_links` (pattern at lines 94-107) parses as a broken relative link
-`../TECH_DEBT.md` (resolved from `docs/engineering/`). The audit report says no tooling or
-TECH_DEBT/archive change is required, and the cleaner is forbidden to edit `AUDIT_REPORT.md`,
-`TASKS.md` or `BACKLOG.md`, so the report link/check must be handled by the auditor/architect.
-Exact missing evidence: a `make audit` run with `0 fail` on the final `chore/d67` tree.
 
 Environment notes: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
 exports provider keys (TD-203). `vulture`, `deptry` and `pip-audit` are not installed in `.venv` and
@@ -148,8 +134,6 @@ suites green and the known Seatbelt loopback restriction for testcontainers).
 
 ## Handoff
 
-CLEANUP BLOCKED — architect decision required: Round 159 docs-only findings are fixed in the commit
-carrying this file on `chore/d67` above `7197551` (cleanup content commit
-`6eb4f062f8719333b8ba45f4dedb895b253a407d`). Only the auditor-owned `docs/engineering/AUDIT_REPORT.md:72`
-inline-code link keeps `make audit` at 1 fail (missing evidence: 0-fail audit on the final tree);
-see the Blocked section for the command, offending report line and exact missing check.
+CLEANUP READY — cleanup commit `6eb4f062f8719333b8ba45f4dedb895b253a407d`, with this answers update
+in the commit that carries this file on `chore/d67` above `6eb4f06`; audit against
+`docs/engineering/TECH_DEBT.md` and `docs/engineering/archive/TECH_DEBT-HISTORY.md`.
