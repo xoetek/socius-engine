@@ -13853,3 +13853,44 @@ $ UV_CACHE_DIR=.runtime/cache UV_OFFLINE=1 make audit
 deleted; `.worktrees/chore-d63` (branch `chore/d63`) created; **cleanup-D63 opened**.
 
 ---
+
+---
+
+
+---
+
+## cleanup-D63 acceptance and merge record (architect, cleanup Round 153 after Round 152 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 153 (`Gate: cleanup-D63`), audited commit
+`b92589c55c7e0c794784d9ed389fb8bf3fdd94f6`, branch tip
+`8bc9c5865f7e418c83a78c909c47db79047e1152` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral.
+
+**Round-152 PARTIAL and remediation.** The big D63 refactor left three stale/out-of-range register
+refs: TD-127's prose still cited pre-split `tick_engine.py:1138-1163` (now `tick_player.py:294-319`),
+TD-133 ran past `tick_player.py`'s 420 lines (`:421 → :420`), TD-173 past `synthesizer.py`'s 684
+(`:667-694 → :668-684`, `:570-619 → :570-628`). `b92589c` refreshed them (docs-only);
+Round 153 PASS. Register: TD-190..TD-197 candidates, D63-shifted refs refreshed, cleanup-D63 review
+section.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzmrdv6-2c0a` (`--gate cleanup-D63`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ post-roadmap queue)**,
+bound to `chore/d63@8bc9c5865f7e418c83a78c909c47db79047e1152`;
+`merge-gate.sh --require-human-approval chore/d63` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `d75fc3d31d75720406cdcf2188faaa9dd0e71ef1`
+(`--no-ff` of `chore/d63` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d63^{tree}
+# trees identical (checked at merge)
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `758b0dc..d75fc3d`.
+
+**Post-merge.** `.worktrees/chore-d63` removed; branch `chore/d63` deleted; cleanup-D63 merged;
+**D64 opened** (post-roadmap queue #4 — testing depth).
+
+---
