@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import copy
+import inspect
 import json
 import math
 import re
@@ -58,6 +59,7 @@ from socius_engine.api import (
 )
 from socius_engine.config import Settings, get_settings
 from socius_engine.domain import TickReport, WorldFixture
+from socius_engine.inference import build_inference
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES_DIR = REPO_ROOT / "examples"
@@ -77,6 +79,101 @@ GRAPH_CONNECT_TIMEOUT_SECONDS = 1.0
 WORLD_CACHE_TTL_SECONDS = 0.5
 
 TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
+TOKENS_COUNTED_SCOPE = "s1"
+
+
+def _process_rss_mb() -> float | None:
+    """Process resident set size in MiB, or ``None`` when the platform cannot report it.
+
+    Reads ``/proc/self/statm`` on Linux (current RSS); falls back to stdlib ``resource``
+    (``ru_maxrss`` is bytes on macOS and KiB on Linux; peak rather than current where no
+    ``/proc`` exists).
+    """
+    try:
+        with open("/proc/self/statm", encoding="utf-8") as handle:
+            fields = handle.read().split()
+        if len(fields) >= 2:
+            pages = int(fields[1])
+            page_size = 4096
+            try:
+                import os
+
+                page_size = int(os.sysconf("SC_PAGE_SIZE"))
+            except (AttributeError, ValueError, OSError):
+                pass
+            return round(pages * page_size / (1024 * 1024), 2)
+    except (OSError, ValueError):
+        pass
+    try:
+        import resource
+    except ImportError:
+        return None
+    try:
+        rss = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    except (AttributeError, OSError, ValueError):
+        return None
+    if sys.platform == "darwin":
+        rss /= 1024 * 1024
+    else:
+        rss /= 1024
+    return round(rss, 2)
+
+
+class _TokenCounter:
+    """Thread-safe counter of provider-reported usage (prompt + completion tokens)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._total = 0
+
+    def add(self, amount: int) -> None:
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+            return
+        with self._lock:
+            self._total += amount
+
+    @property
+    def total(self) -> int:
+        with self._lock:
+            return self._total
+
+
+def _reported_tokens(outcome: Any) -> int:
+    """Prompt + completion tokens from one inference outcome (``total_tokens`` fallback)."""
+
+    def as_int(value: Any) -> int | None:
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+    prompt = as_int(getattr(outcome, "prompt_tokens", None))
+    completion = as_int(getattr(outcome, "completion_tokens", None))
+    if prompt is not None or completion is not None:
+        return (prompt or 0) + (completion or 0)
+    total = as_int(getattr(outcome, "total_tokens", None))
+    return total or 0
+
+
+class _CountingInference:
+    """S1 inference proxy that forwards calls and records reported token usage (D89)."""
+
+    def __init__(self, delegate: Any, counter: _TokenCounter) -> None:
+        self._delegate = delegate
+        self._counter = counter
+
+    async def generate(self, messages: Any, **kwargs: Any) -> Any:
+        outcome = await self._delegate.generate(messages, **kwargs)
+        self._counter.add(_reported_tokens(outcome))
+        return outcome
+
+    async def close(self) -> None:
+        closer = getattr(self._delegate, "close", None)
+        if callable(closer):
+            result = closer()
+            if inspect.isawaitable(result):
+                await result
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._delegate, name)
+
 
 # Demo-side read-only Cypher (D87-D3; the D61 inline-Cypher scan covers src/socius_engine only).
 _LOCATIONS_QUERY = """
@@ -918,15 +1015,26 @@ class DemoBridge:
         graph_enabled: bool = True,
         player: str = DEFAULT_PLAYER,
         agent: str = DEFAULT_AGENT,
+        max_wall_minutes: float = 0.0,
+        max_tokens: int = 0,
+        token_counter: _TokenCounter | None = None,
     ) -> None:
         if mode not in ("live", "replay"):
             raise ValueError("mode must be 'live' or 'replay'")
+        if max_wall_minutes < 0:
+            raise ValueError("max_wall_minutes must be >= 0 (0 = unlimited)")
+        if max_tokens < 0:
+            raise ValueError("max_tokens must be >= 0 (0 = unlimited)")
         self.mode = mode
         self.trace_path = Path(trace_path)
         self.session_id = session_id
         self.settings = settings
         self.player = player
         self.agent = agent
+        self._max_wall_minutes = float(max_wall_minutes)
+        self._max_tokens = int(max_tokens)
+        self._token_counter = token_counter or _TokenCounter()
+        self._started_monotonic = time.monotonic()
         self._fixture = fixture
         self._agent_names = {item.key: item.name for item in fixture.agents}
         self._view = TraceView(self.trace_path, session_id=session_id)
@@ -944,6 +1052,7 @@ class DemoBridge:
         self._ticks_completed = 0
         self._ticks_requested = 0
         self._step_budget = 0
+        self._stopped_reason: str | None = "replay" if mode == "replay" else None
         self._wake: asyncio.Event | None = None
 
     def attach_engine(self, engine: SociusEngine, loop: asyncio.AbstractEventLoop) -> None:
@@ -979,6 +1088,43 @@ class DemoBridge:
         with self._control_lock:
             return self._stopped
 
+    def stopped_reason(self) -> str | None:
+        with self._control_lock:
+            return self._stopped_reason
+
+    def _mark_stopped(self, reason: str) -> None:
+        """Stop through the D88 stop path with a typed reason (first reason wins)."""
+        with self._control_lock:
+            self._stopped = True
+            if self._stopped_reason is None:
+                self._stopped_reason = reason
+        self._control_event().set()
+
+    @property
+    def max_wall_minutes(self) -> float:
+        return self._max_wall_minutes
+
+    @property
+    def max_tokens(self) -> int:
+        return self._max_tokens
+
+    @property
+    def token_counter(self) -> _TokenCounter:
+        return self._token_counter
+
+    @property
+    def ticks_per_day(self) -> int:
+        engine_tpd = getattr(self._engine, "ticks_per_day", None)
+        if isinstance(engine_tpd, int) and not isinstance(engine_tpd, bool) and engine_tpd > 0:
+            return engine_tpd
+        return int(self.settings.ticks_per_day)
+
+    def _trace_bytes(self) -> int:
+        try:
+            return int(self.trace_path.stat().st_size)
+        except OSError:
+            return 0
+
     def close(self) -> None:
         with self._view_lock:
             self._view.close()
@@ -1008,13 +1154,29 @@ class DemoBridge:
     # -- endpoint handlers --------------------------------------------------
 
     def health(self) -> dict[str, Any]:
+        tick = self._current_tick()
+        ticks_per_day = self.ticks_per_day
+        world_day = tick // ticks_per_day + 1 if tick >= 0 else 0
         payload: dict[str, Any] = {
             "ok": True,
             "mode": self.mode,
-            "tick": self._current_tick(),
+            "tick": tick,
             "session_id": self.session_id,
         }
         payload.update(self.control_state())
+        payload.update(
+            {
+                "uptime_s": round(max(0.0, time.monotonic() - self._started_monotonic), 3),
+                "world_day": world_day,
+                "trace_bytes": self._trace_bytes(),
+                "rss_mb": _process_rss_mb(),
+                "tokens": self._token_counter.total,
+                "stopped_reason": self.stopped_reason(),
+                "max_wall_minutes": self._max_wall_minutes,
+                "max_tokens": self._max_tokens,
+                "tokens_counted_scope": TOKENS_COUNTED_SCOPE,
+            }
+        )
         return payload
 
     def feed(self, after: int, limit: int) -> dict[str, Any]:
@@ -1194,6 +1356,8 @@ class DemoBridge:
         elif action == "stop":
             with self._control_lock:
                 self._stopped = True
+                if self._stopped_reason is None:
+                    self._stopped_reason = "user_stop"
             self._control_event().set()
         return 200, {"ok": True, "state": self.control_state()}
 
@@ -1498,7 +1662,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--ticks",
         type=int,
         default=0,
-        help="Stop after N live ticks (0 = run until interrupted).",
+        help="Stop after N live ticks (0 = run until stopped or a guard fires).",
+    )
+    parser.add_argument(
+        "--max-wall-minutes",
+        type=float,
+        default=0.0,
+        help="Wall-clock guard in minutes from the first step (0 = unlimited; covers S1+S2).",
+    )
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=0,
+        help=(
+            "S1 token guard: stop once reported prompt+completion tokens reach N "
+            "(0 = unlimited; S2 usage is excluded, see /api/health)."
+        ),
     )
     parser.add_argument(
         "--tick-pause",
@@ -1588,18 +1767,34 @@ async def run_stepping_loop(
     deadline_ms: int = DEFAULT_DEADLINE_MS,
     tick_pause: float = 0.0,
     max_ticks: int = 0,
+    max_wall_minutes: float | None = None,
+    max_tokens: int | None = None,
 ) -> int:
     """D88-D2 live stepping loop; the asyncio loop owns pause/step/stop state.
 
     ``pause`` takes effect after the in-flight ``engine.step`` returns; while paused the loop
     waits on an ``asyncio.Event`` (no busy-wait), ``step`` runs exactly one tick and returns to
-    paused, ``resume`` clears the pause, and ``stop`` exits after the in-flight tick. The HTTP
-    server is deliberately left running by this function (the caller keeps serving the trace).
+    paused, ``resume`` clears the pause, and ``stop`` exits after the in-flight tick. D89 guards
+    (``max_wall_minutes`` measured from the first step and ``max_tokens`` over S1 reported usage)
+    stop through the same path with a typed ``stopped_reason``; reaching ``max_ticks`` records
+    ``"ticks"``. The HTTP server is deliberately left running by this function (the caller keeps
+    serving the trace).
     """
+    resolved_wall_minutes = (
+        bridge.max_wall_minutes if max_wall_minutes is None else float(max_wall_minutes)
+    )
+    resolved_max_tokens = bridge.max_tokens if max_tokens is None else int(max_tokens)
+    if resolved_wall_minutes < 0:
+        raise ValueError("max_wall_minutes must be >= 0 (0 = unlimited)")
+    if resolved_max_tokens < 0:
+        raise ValueError("max_tokens must be >= 0 (0 = unlimited)")
+    wall_limit_s = resolved_wall_minutes * 60.0 if resolved_wall_minutes > 0 else 0.0
+    token_limit = resolved_max_tokens
     loop = asyncio.get_running_loop()
     bridge.begin_loop(loop)
     event = bridge._control_event()
     completed = 0
+    first_step_started: float | None = None
     try:
         while True:
             while True:
@@ -1609,6 +1804,16 @@ async def run_stepping_loop(
                     budget = bridge._step_budget
                 if stopped:
                     return completed
+                if (
+                    wall_limit_s
+                    and first_step_started is not None
+                    and time.monotonic() - first_step_started >= wall_limit_s
+                ):
+                    bridge._mark_stopped("max_wall_minutes")
+                    return completed
+                if token_limit and bridge.token_counter.total >= token_limit:
+                    bridge._mark_stopped("max_tokens")
+                    return completed
                 if paused and budget <= 0:
                     event.clear()
                     with bridge._control_lock:
@@ -1617,18 +1822,39 @@ async def run_stepping_loop(
                         budget = bridge._step_budget
                     if stopped or not paused or budget > 0:
                         continue
-                    await event.wait()
+                    if wall_limit_s and first_step_started is not None:
+                        remaining = wall_limit_s - (time.monotonic() - first_step_started)
+                        if remaining <= 0:
+                            bridge._mark_stopped("max_wall_minutes")
+                            return completed
+                        with suppress(asyncio.TimeoutError):
+                            await asyncio.wait_for(event.wait(), timeout=remaining)
+                    else:
+                        await event.wait()
                     continue
                 break
             with bridge._control_lock:
                 if bridge._paused and bridge._step_budget > 0:
                     bridge._step_budget -= 1
                 bridge._ticks_requested += 1
+            if first_step_started is None:
+                first_step_started = time.monotonic()
             await engine.step(deadline_ms=int(deadline_ms))
             with bridge._control_lock:
                 bridge._ticks_completed += 1
             completed += 1
+            if (
+                wall_limit_s
+                and first_step_started is not None
+                and time.monotonic() - first_step_started >= wall_limit_s
+            ):
+                bridge._mark_stopped("max_wall_minutes")
+                return completed
+            if token_limit and bridge.token_counter.total >= token_limit:
+                bridge._mark_stopped("max_tokens")
+                return completed
             if max_ticks and completed >= max_ticks:
+                bridge._mark_stopped("ticks")
                 return completed
             with bridge._control_lock:
                 stopped = bridge._stopped
@@ -1648,6 +1874,10 @@ async def run_stepping_loop(
 
 
 async def _run_live_async(args: argparse.Namespace) -> int:
+    if float(args.max_wall_minutes) < 0:
+        raise ValueError("--max-wall-minutes must be >= 0 (0 = unlimited)")
+    if int(args.max_tokens) < 0:
+        raise ValueError("--max-tokens must be >= 0 (0 = unlimited)")
     settings = get_settings()
     fixture = load_fixture(args.scenario)
     agent_keys = [agent.key for agent in fixture.agents]
@@ -1670,6 +1900,14 @@ async def _run_live_async(args: argparse.Namespace) -> int:
         probe_lock.release()
 
     await seed_world(settings=settings, fixture=fixture, seed=args.seed, reset=True)
+    token_counter = _TokenCounter()
+    # D89-D2: --max-tokens counts S1 reported usage through the create_engine(inference=...)
+    # override; System 2 builds its own client inside create_engine (excluded, disclosed in
+    # /api/health as tokens_counted_scope="s1"). Mock inference reports no usage, so the guard
+    # stays at 0 there.
+    inference_override: Any | None = None
+    if not args.mock:
+        inference_override = _CountingInference(build_inference(settings, role="s1"), token_counter)
     engine = await create_engine(
         settings=settings,
         fixture=fixture,
@@ -1677,6 +1915,7 @@ async def _run_live_async(args: argparse.Namespace) -> int:
         session_id=session_id,
         scenario=scenario_label,
         trace_path=trace_path,
+        inference=inference_override,
         mock=bool(args.mock),
         system2_enabled=True,
         system2_every=max(1, int(args.system2_every)),
@@ -1690,6 +1929,9 @@ async def _run_live_async(args: argparse.Namespace) -> int:
         settings=settings,
         player=args.player,
         agent=args.agent,
+        max_wall_minutes=float(args.max_wall_minutes),
+        max_tokens=int(args.max_tokens),
+        token_counter=token_counter,
     )
     server: _BridgeHTTPServer | None = None
     try:
@@ -1714,6 +1956,8 @@ async def _run_live_async(args: argparse.Namespace) -> int:
                 deadline_ms=int(args.deadline_ms),
                 tick_pause=float(args.tick_pause),
                 max_ticks=int(args.ticks),
+                max_wall_minutes=float(args.max_wall_minutes),
+                max_tokens=int(args.max_tokens),
             )
             if bridge.is_stopped():
                 # D88-D2: stop exits the stepping loop but keeps the HTTP server up serving the

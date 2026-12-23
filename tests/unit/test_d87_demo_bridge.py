@@ -361,7 +361,7 @@ def _get_json(client: _Http, path: str) -> tuple[int, Any]:
 def test_health_reports_replay_mode_and_tick(replay: _ReplayServer) -> None:
     status, payload = _get_json(replay.http, "/api/health")
     assert status == 200
-    assert payload == {
+    base = {
         "ok": True,
         "mode": "replay",
         "tick": 2,
@@ -372,6 +372,28 @@ def test_health_reports_replay_mode_and_tick(replay: _ReplayServer) -> None:
         "ticks_completed": 0,
         "ticks_requested": 0,
     }
+    for key, value in base.items():
+        assert payload[key] == value
+    assert set(payload) == set(base) | {
+        "uptime_s",
+        "world_day",
+        "trace_bytes",
+        "rss_mb",
+        "tokens",
+        "stopped_reason",
+        "max_wall_minutes",
+        "max_tokens",
+        "tokens_counted_scope",
+    }
+    assert payload["world_day"] == 1
+    assert payload["trace_bytes"] == replay.bridge.trace_path.stat().st_size
+    assert payload["tokens"] == 0
+    assert payload["stopped_reason"] == "replay"
+    assert payload["max_wall_minutes"] == 0.0
+    assert payload["max_tokens"] == 0
+    assert payload["tokens_counted_scope"] == "s1"
+    assert isinstance(payload["uptime_s"], (int, float)) and payload["uptime_s"] >= 0
+    assert payload["rss_mb"] is None or isinstance(payload["rss_mb"], (int, float))
 
 
 def test_feed_cursor_paging_and_row_shape(replay: _ReplayServer) -> None:
@@ -717,7 +739,7 @@ def test_cli_defaults_deadline_120000_and_localhost_contract(tmp_path: Path) -> 
                     response = conn.getresponse()
                     data = json.loads(response.read().decode("utf-8"))
                     assert response.status == 200
-                    assert data == {
+                    for key, value in {
                         "ok": True,
                         "mode": "replay",
                         "tick": 2,
@@ -727,7 +749,17 @@ def test_cli_defaults_deadline_120000_and_localhost_contract(tmp_path: Path) -> 
                         "stopped": False,
                         "ticks_completed": 0,
                         "ticks_requested": 0,
-                    }
+                    }.items():
+                        assert data[key] == value
+                    assert data["world_day"] == 1
+                    assert data["trace_bytes"] > 0
+                    assert data["tokens"] == 0
+                    assert data["stopped_reason"] == "replay"
+                    assert data["max_wall_minutes"] == 0.0
+                    assert data["max_tokens"] == 0
+                    assert data["tokens_counted_scope"] == "s1"
+                    assert isinstance(data["uptime_s"], (int, float))
+                    assert data["rss_mb"] is None or isinstance(data["rss_mb"], (int, float))
                 finally:
                     conn.close()
             finally:
@@ -925,7 +957,8 @@ def test_empty_replay_trace_reports_start_cursor(tmp_path: Path) -> None:
         client = _Http(demo_bridge)
         status, content_type, health = client.get("/api/health")
         assert status == 200 and content_type.startswith("application/json")
-        assert json.loads(health.decode("utf-8")) == {
+        payload = json.loads(health.decode("utf-8"))
+        for key, value in {
             "ok": True,
             "mode": "replay",
             "tick": -1,
@@ -935,7 +968,17 @@ def test_empty_replay_trace_reports_start_cursor(tmp_path: Path) -> None:
             "stopped": False,
             "ticks_completed": 0,
             "ticks_requested": 0,
-        }
+        }.items():
+            assert payload[key] == value
+        assert payload["world_day"] == 0
+        assert payload["trace_bytes"] == 0
+        assert payload["tokens"] == 0
+        assert payload["stopped_reason"] == "replay"
+        assert payload["max_wall_minutes"] == 0.0
+        assert payload["max_tokens"] == 0
+        assert payload["tokens_counted_scope"] == "s1"
+        assert isinstance(payload["uptime_s"], (int, float))
+        assert payload["rss_mb"] is None or isinstance(payload["rss_mb"], (int, float))
         status, _, feed = client.get("/api/feed?after=-1")
         assert status == 200
         assert json.loads(feed.decode("utf-8")) == {"cursor": -1, "rows": []}
