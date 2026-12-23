@@ -13631,3 +13631,225 @@ $ make audit
 **D63 opened** (post-roadmap queue #3 — the L-size split).
 
 ---
+
+---
+
+# D63 (active) — Contract/telemetry compression + module split (post-roadmap queue)
+
+**Purpose (post-roadmap queue #3, effort L):** the two heat sinks — `turn.py` (**1,846 lines**) and
+`tick_engine.py` (**2,205 lines**) — get split into cohesive units; `AgentTurnReport`'s ~18
+hand-listed diagnostics fields become **one structured diagnostics sub-model whose digest exclusion
+is by construction**; bare ticket-coded comments in the touched files become "why" comments; the
+Polish prompt/domain strings are externalised into one module with **byte-identical rendered
+prompts**; and two light static gates land (mypy on the key test helpers; a ratcheted complexity
+ceiling). **Behaviour-neutral: identical prompts, identical digests, identical public API.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D63-D1 — split `turn.py` and `tick_engine.py` into cohesive modules, facade intact.**
+  `turn.py`: prompt assembly (context-facing turn prep), envelope normalisation
+  (`normalise_decision_payload`, `normalise_action_envelope`, `action_field_names`,
+  `normalise_dialogue`, the alias/rename helpers) and the validation-repair loop
+  (`_repair_instruction`, `_conflict_repair_note`, `transport_cause_text`, `_is_repeat` …) land in
+  cohesive modules; **`socius_engine.orchestrator.turn` stays the import surface** (re-export every
+  name tests and callers import today; no test-import churn for its own sake). `tick_engine.py`: the
+  tick phases (`_adapter_call`, `_ingest_external_rows`/`_external_row`, `_arrival_pass`/
+  `_due_arrivals`, `_commit_system2_barrier`, `_turn`, `_ingest_speech_stimuli`, `_ambient_beat`,
+  `_routine_records`, `_character_updates`, `_daily_plans`/`_daily_fixture_refs`/`_planner_task_rows`,
+  `_signals`/`_graph_version`, `_process_player_dialogues`/`_run_player_action_turn`,
+  `_note_conflict`, `_system2_runs_on_tick`, `reset_for_replay`, module helpers) land in cohesive
+  modules; **`TickEngine` keeps its name, attributes and method surface** (tests and `api/` call
+  them). No behaviour change, no new public API beyond re-exports.
+- **D63-D2 — one structured diagnostics sub-model, digest-excluded by construction.** Gather the
+  hand-listed diagnostics fields on `AgentTurnReport` (`rejected_attempts`, `dropped_keys`,
+  `dropped_key_histogram`, `hoisted_keys`, `hoisted_key_histogram`, `repetitions_blocked`,
+  `aliased_key_histogram`, `inferred_type_histogram`, `unwrapped_action_wrapper`, `tone_unknown`,
+  `dropped_proposals`, `dropped_proposal_reasons`, `transport_cause`, `finish_reason`,
+  `conflict_retry`, `attempted_action_type`, `raw_intent`, `resolved_action`) into one pydantic
+  sub-model (e.g. `TurnDiagnostics`) attached as a single field. **Digest exclusion is by
+  construction**: `deterministic_digest()` excludes the sub-model as one unit (a single top-level
+  exclusion, not a hand-maintained nested name list), so a new diagnostics field is excluded
+  automatically — a test proves that; the existing digest pins stay byte-identical. **Serialized
+  shape stays flat** (the flat diagnostics keys `metrics.py`/trace readers read via `model_dump()`)
+  via a flattening/alias compatibility layer — or, if the implementer chooses a nested shape, every
+  consumer is updated in-gate and the schema change is disclosed (prefer flat).
+- **D63-D3 — "why" comments in the touched files.** Every comment in the files this gate touches
+  that is **only** a ticket reference (e.g. `# D48-T2/E3`, `# X2-T5`) states its reason (the ticket
+  id may stay as provenance appended to a reason). A small test guards against bare-ticket-only
+  comments in the touched modules; count before/after for the touched files is recorded (no
+  repo-wide sweep is required unless it is cheap and clean).
+- **D63-D4 — externalise Polish prompt/domain strings into one module** (e.g.
+  `domain/prompts_pl.py`): system prompts, hints, repair texts, domain vocabulary (predicates,
+  question tokens, day phases, routine kinds, gatekeeper/writer summary templates, …). **Rendered
+  prompt text and every event summary stay byte-identical** (the thesis pins Polish excerpts;
+  `system_prompt_sha256`, `structured_hint_sha256`, `s2_*`, `mock_context_sha256.*` all unchanged);
+  fixture data (`worldgen.py`, `scripted*.py`) moves only if its bytes stay identical.
+- **D63-D5 — two light static gates.** (a) `mypy` on the key test helpers: pick the shared helper
+  modules (e.g. `tests/conftest.py` plus the most-imported helpers) and type-check them (strict
+  where feasible, disclosed) via `[tool.mypy]`/a `make typecheck` target, without loosening the
+  `src` strict run; (b) a **ratcheted complexity ceiling**: measure the current maximum function
+  complexity (ruff `C901` mccabe or an equivalent AST check), set the ceiling at today's value and
+  record the baseline, fail any function above it (per-file ignores only with a reason); wire it
+  into `make lint`/`pyproject.toml` (and CI if it runs `make lint`). No existing lint/type rule may
+  be weakened.
+- **D63-D6 — behaviour-neutral: no prompt change, no digest change.** Manifest pair identical
+  (`ab-d63-manifests`, `mock_restamp`, no provider pair — the rendered prompts are byte-identical);
+  digests byte-identical (pin tests unchanged); mock summaries re-stamped at the implementation
+  commit (`dirty=false`; a refactor may move `wall_s`/`commit`; any functional metric change is
+  investigated and disclosed).
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `5a99720`)
+
+- `orchestrator/turn.py` **1,846 lines**: top-level `normalise_decision_payload`,
+  `normalise_action_envelope`, `action_field_names`, `normalise_dialogue`, `_repair_instruction`,
+  `_conflict_repair_note`, `_is_repeat`, `transport_cause_text`, `_parse_failure_detail`,
+  `_conflict_detail`, plus the `TurnRunner`/player-validation classes; 34 Polish-char lines.
+- `orchestrator/tick_engine.py` **2,205 lines**: `TickEngine` with ~35 methods across the phases
+  listed above, plus 8 module-level helpers (`_tick_occurred_at`, `_external_payload`,
+  `_adapter_failure`, `_timeout_failure`, `_coerce_ambient_beat_list`, `_fixture_ambient_beats`,
+  `_default_ambient_beats`, `_normalise_target_ids`).
+- `domain/decision.py` `AgentTurnReport` carries ~36 fields, ~18 of them diagnostics (listed in
+  D2); `deterministic_digest()`'s exclude dict carries a hand-listed nested `__all__` set (D34-T3,
+  D41, D43, D51, D52, D62 entries) — the hand-maintained list D2 replaces by construction; D62
+  added `stage_ms`/`conflicts`/`commit_tx_id` as top-level exclusions.
+- **286 ticket-coded comment lines** in `src/socius_engine` (grep `# … (Dnn|T+n|M+n|X2|E+n)`);
+  **19 files / 202 lines carry Polish characters** (top: `worldgen.py` 59, `turn.py` 34,
+  `predicates.py` 21, `synthesizer.py` 19, `ontology.py` 18, `scripted_inference.py` 12,
+  `context_builder.py` 9, `gatekeeper.py` 8).
+- Static gates today: `[tool.ruff]` target py311, line-length 100 (no complexity rule);
+  `[tool.mypy] strict = true` over `src` (98 files; tests not type-checked);
+  `make lint` / `make typecheck` / `make audit` in the `Makefile`.
+- Pins to keep byte-identical: digest pins (`test_d54_recorded_ingress.py`,
+  `test_d57_clock_granularity.py`, `test_d62_tick_truth.py`, `tests/e2e/test_determinism.py`),
+  prompt/manifest pins (`test_prompt_manifest.py`), `test_context_builder.py`, `test_d38_render.py`,
+  D73 summary-string pins (`test_d73_identity_naming.py`), `test_synthesizer.py`,
+  `test_d41_decision_contract.py`, `test_envelope_normalisation.py`, `test_d55_*`, `test_d56_*`,
+  `tests/unit/test_queries.py` / `test_d37_graph_units.py` (static Cypher parity).
+
+## D63-T1. The split (D1)
+
+`turn.py` and `tick_engine.py` split into cohesive modules with the public import surface and
+`TickEngine` method surface preserved (facades/re-exports); no behaviour change — the full suites
+prove it; the evidence names every new module and its responsibility.
+
+## D63-T2. Diagnostics sub-model with exclusion by construction (D2)
+
+`TurnDiagnostics` sub-model; one digestion exclusion; a field added to the model is excluded
+automatically (test); digest pins byte-identical; serialized report shape flat (or the nested choice
+disclosed with consumers updated); `metrics.py` reads the diagnostics unchanged.
+
+## D63-T3. Polish strings module + "why" comments (D3–D4)
+
+The strings module with byte-identical rendered prompts (manifest hashes identical; tests); the
+ticket-comment sweep in the touched files with before/after counts and the bare-ticket guard test.
+
+## D63-T4. Static gates (D5)
+
+mypy on the key test helpers; the complexity ceiling measured, recorded, enforced in `make lint`
+(ratchet, no weakened rule).
+
+## D63-T5. Evidence, manifest, re-stamp, suites (D6)
+
+Manifest pair identical → `mock_restamp`; mock re-stamp at the implementation commit (`dirty=false`,
+what moved recorded); `AUDIT_ANSWERS.md` A1–A10; ruff/mypy/suites/`make audit` 0 fail/scope OK.
+
+## Evidence format for this gate
+
+- **A1** the module split (module map, preserved import surface, `TickEngine` surface) + suites;
+- **A2** `TurnDiagnostics` + exclusion by construction (the added-field test) + byte-identical
+  digest pins + serialized shape decision;
+- **A3** the Polish strings module + byte-identical prompt/manifest hashes + fixture-bytes note;
+- **A4** the "why" comments sweep (counts before/after, the bare-ticket guard);
+- **A5** static gates: mypy on the test helpers; complexity baseline + ceiling + enforcement;
+- **A6** manifest pair identical → `mock_restamp` + re-stamp diff;
+- **A7** no-regression suites/lint/mypy/audit + the pins;
+- **A8** honest reading (what moved; what deliberately did not — behaviour, prompts, digests, API);
+- **A9** scope boundary (`check-role-scope.sh`, no D64+ scope, no new deps);
+- **A10** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Behaviour changes; prompt/schema/hint text changes; new metrics or features; thresholds; the D64
+testing-depth work (property tests, cassettes, coverage ratchet); D68/D69/D67; changing fixture
+bytes; a repo-wide ticket-comment sweep beyond the touched files (unless cheap and clean); new
+dependencies.
+
+## Definition of done
+
+A1–A10 hold; `turn.py` and `tick_engine.py` are cohesive module sets behind their unchanged public
+surfaces; one `TurnDiagnostics` sub-model excluded from the digest by construction with
+byte-identical digest pins; the Polish strings module renders byte-identical prompts; ticket-coded
+comments in the touched files state their reasons; the two static gates are wired and green; the
+manifest is identical (`mock_restamp`) and the mock re-stamp recorded; suites/lint/mypy/`make audit`
+green; the auditor's PASS is the only thing that closes D63.
+
+---
+
+## D63 acceptance and merge record (architect, Round 151) — post-roadmap queue
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 151 (`Gate: D63`), audited commit
+`563c422411b5535f7272fc15a4a1e74a9b32cc93`, branch tip
+`dac0c3a72290030f2d3716eca06c1e11b7fa67cc` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark `mock_restamp` at implementation commit
+`33ddb0f` (manifest pair identical, no provider pair).
+
+**Approval queue.** One sandbox request from `impl-tooling` (`proxy:pypi.org:443`,
+`A-sbx-mxzlee9r-9f4b`) parked the loop at `awaiting-approval` after the implementer had finished;
+answered **deny** (pypi.org stays outside the role allowlist; no dependency added, offline cache is
+the supported path), resumed → auditor.
+
+**What shipped (52 files, +4,784/−3,086; behaviour-neutral):**
+- **T1 / D1 module split behind unchanged surfaces** — `turn.py` → `prompt_assembly.py`,
+  `turn_envelope.py`, `turn_repair.py`, `turn_player.py`, `turn_models.py`, `turn_constants.py`;
+  `tick_engine.py` → `tick_turns.py`, `tick_ingress.py`, `tick_arrivals.py`, `tick_player.py`,
+  `tick_world.py`, `tick_prompts.py`, `tick_lifecycle.py`, `tick_base.py`, `tick_helpers.py`,
+  `tick_constants.py`; `turn.py`/`tick_engine.py` remain the import surfaces (re-exports,
+  `TickEngine` name/attributes/methods preserved).
+- **T2 / D2 `TurnDiagnostics` sub-model, digest exclusion by construction** —
+  `domain/diagnostics.py:118-156` (the 18 diagnostics fields) attached as one `diagnostics` field
+  (`decision.py:175`); legacy flat kwargs/properties/`model_copy` compatibility layer
+  (`:177-230`); `model_dump` stays **flat** (legacy keys preserved); the digest excludes the
+  sub-model as one unit — a newly added diagnostics field is excluded automatically (test);
+  digest pins byte-identical.
+- **T3 / D3–D4 Polish strings module + "why" comments** — `domain/prompts_pl.py` (405 lines: S1/S2
+  prompts, hints, repair texts, legends/templates, predicate/question/day-phase/routine vocabulary,
+  summary templates); rendered prompts and summaries **byte-identical** (manifest hashes
+  unchanged); bare-ticket-only comment guard in `tests/helpers.py:30-53` +
+  `test_touched_modules_have_no_ticket_only_comments` over the 37 touched modules with before/after
+  counts.
+- **T4 / D5 static gates** — `make typecheck` adds `mypy --strict --follow-imports=silent
+  tests/conftest.py tests/helpers.py` (src strict run unchanged, `pyproject.toml` `exclude` for
+  tests unchanged; `tests/helpers.py` new shared helper); **ratcheted complexity ceiling** measured,
+  recorded and enforced in `make lint` (no existing rule weakened).
+- **T5 / D6 manifest + re-stamp** — `ab-d63-manifests` identical (`d2281d67…`, `mock_restamp`,
+  `hashes_equal true`, no changed hashes); mock summaries re-stamped at `33ddb0f` (`dirty=false`;
+  old→new diff only `commit`/`wall_s`).
+
+**Checks (auditor round).** ruff clean; `mypy --strict` clean; unit/contract/e2e **1641 passed**;
+integration/concurrency **199 passed** (+ targeted 212); `make audit` 0 fail (in the worktree with
+the shared cache — in the architect sandbox the default cache lacks `hatchling` for the changed
+`pyproject.toml` rebuild; `UV_CACHE_DIR=.runtime/cache UV_OFFLINE=1 make audit` → 0 fail, an
+environment artefact only); scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzmch2f-056c`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ post-roadmap queue); D63 Round 151 PASS.
+`merge-gate.sh --require-human-approval feature/d63-contract-split` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `370d191f18229eda40d1ab1f0bbc579aa76f0c69`
+(`--no-ff` of `feature/d63-contract-split` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d63-contract-split^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 563c422..370d191
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ UV_CACHE_DIR=.runtime/cache UV_OFFLINE=1 make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `d21a89e..370d191`.
+
+**Post-merge.** `.worktrees/d63-contract-split` removed; branch `feature/d63-contract-split`
+deleted; `.worktrees/chore-d63` (branch `chore/d63`) created; **cleanup-D63 opened**.
+
+---
