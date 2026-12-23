@@ -12,7 +12,13 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..domain import condition_from_props, evaluate_condition, format_condition
+from ..domain import (
+    condition_from_props,
+    evaluate_condition,
+    format_condition,
+    normalise_question_tokens,
+    question_marker,
+)
 from ..domain.day_clock import TICKS_PER_DAY, day_for, phase_for, validate_ticks_per_day
 from ..domain.ontology import RouteEdge, route_edges_from_graph_edges
 from ..graph.budget import bfs_hops
@@ -23,6 +29,9 @@ __all__ = [
     "AFFORDANCE_LEGEND",
     "BuiltContext",
     "ContextBuilder",
+    "QUESTION_MAX_ITEMS",
+    "QUESTION_MAX_TEXT_CHARS",
+    "QUESTION_WINDOW_TICKS",
     "S1_BUDGET",
     "S2_BUDGET",
     "SECTION_ORDER",
@@ -31,8 +40,16 @@ __all__ = [
 S1_BUDGET = 1200
 S2_BUDGET = 3200
 
+# D74-D2: unanswered directed questions surface in their own PYTANIA section. The window bounds
+# how stale a question may be and still count as open (ticks); the cap bounds the block to the
+# newest few; the text cap keeps one summary from crowding the budget. Disclosed, deterministic.
+QUESTION_WINDOW_TICKS = 20
+QUESTION_MAX_ITEMS = 3
+QUESTION_MAX_TEXT_CHARS = 200
+
 SECTION_ORDER = (
     "AGENT",
+    "PYTANIA",
     "RELACJE",
     "PRAWDA",
     "PRZEKONANIA",
@@ -223,14 +240,28 @@ class ContextBuilder:
                     "tick": node.props.get("tick"),
                     "summary": node.props.get("summary"),
                 }
-                for field in ("actor_key", "target_key", "location_key"):
+                for field in (
+                    "actor_key",
+                    "target_key",
+                    "location_key",
+                    "visibility",
+                    "owner_id",
+                ):
                     if node.props.get(field) is not None:
                         row[field] = node.props[field]
                 merged[node.key] = row
         for event in events:
             key = str(event.get("key") or "")
             if key:
-                merged[key] = dict(event)
+                # D74-D2: merge rather than replace so a caller row (recent_events/observation)
+                # overriding a summary never drops the Event node's visibility/owner metadata.
+                row = dict(merged.get(key, {}))
+                row.update(dict(event))
+                merged[key] = row
+        # D74-D2: directed open questions go in their own section before the generic event log.
+        sections["PYTANIA"] = self._question_lines(
+            list(merged.values()), agent_key, agent_names, ctx.tick
+        )
         event_lines = self._event_lines(list(merged.values()), agent_names)
         sections["ZDARZENIA"] = event_lines
 
@@ -337,7 +368,15 @@ class ContextBuilder:
             "PRAWDA": "LEGENDA: PRAWDA = fakty obiektywne swiata",
             "PRZEKONANIA": "LEGENDA: PRZEKONANIA = to, co agent wie lub przypuszcza (moze byc falszywe)",
         }
-        for name in ("ZADANIA", "DOSTĘPNE", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZDARZENIA"):
+        for name in (
+            "PYTANIA",
+            "ZADANIA",
+            "DOSTĘPNE",
+            "RELACJE",
+            "PRAWDA",
+            "PRZEKONANIA",
+            "ZDARZENIA",
+        ):
             if kept[name]:
                 continue
             block = sections.get(name, [])
@@ -750,6 +789,121 @@ class ContextBuilder:
                 bits.append(f"warunek: {format_condition(condition)} — {label}")
             out.append("|".join(bits))
         return out
+
+    @staticmethod
+    def _strip_agent_handle(value: Any) -> str:
+        raw = str(value or "").strip()
+        return raw[2:] if raw.startswith("a:") else raw
+
+    @classmethod
+    def _row_targets(cls, row: Mapping[str, Any]) -> tuple[str, ...]:
+        """Addressee targets from ``target_key``/``target`` (comma string) and/or ``targets``."""
+        raw_items: list[Any] = []
+        raw_text = row.get("target_key")
+        if raw_text is None:
+            raw_text = row.get("target")
+        if isinstance(raw_text, str):
+            raw_items.extend(raw_text.split(","))
+        elif raw_text is not None:
+            raw_items.append(raw_text)
+        sequence = row.get("targets")
+        if isinstance(sequence, (list, tuple, set, frozenset)):
+            raw_items.extend(sequence)
+        targets: list[str] = []
+        for item in raw_items:
+            key = cls._strip_agent_handle(item)
+            if key and key != "?" and key not in targets:
+                targets.append(key)
+        return tuple(targets)
+
+    @classmethod
+    def _speech_row(cls, row: Mapping[str, Any]) -> tuple[str, tuple[str, ...], str] | None:
+        """Parse a speech row into ``(actor_key, targets, summary)`` or ``None``."""
+        kind = str(row.get("kind") or "").casefold()
+        if kind not in {"agent_speech", "dialogue"}:
+            return None
+        summary = str(row.get("summary") or "")
+        if not summary.strip():
+            return None
+        actor_raw = row.get("actor_key")
+        if actor_raw is None:
+            actor_raw = row.get("actor")
+        actor = cls._strip_agent_handle(actor_raw)
+        if not actor:
+            return None
+        return actor, cls._row_targets(row), summary
+
+    def _question_lines(
+        self,
+        events: Sequence[dict[str, Any]],
+        agent_key: str,
+        agent_names: Mapping[str, Any] | None,
+        tick: int,
+    ) -> list[str]:
+        """D74-D2: open questions addressed to this agent, newest first, bounded.
+
+        A row is a *candidate* question when it is a speech row (``agent_speech``/``dialogue``)
+        with non-empty summary, addressed to this agent (agent in targets, actor is not the
+        agent), question-shaped under the shared lexical predicate (``question_marker``), inside
+        the ``QUESTION_WINDOW_TICKS`` window, and visible (visibility PUBLIC or LOCATION, never
+        ``private`` — a PRIVATE line never surfaces here, D59).
+
+        **Open predicate (disclosed):** a question is open iff there is NO speech row in the
+        visible ``events`` list whose actor is this agent, whose targets include the asker, and
+        whose tick is strictly greater than the question tick. Reply rows are not visibility
+        filtered (only candidates are); a reply row without target info does not count. The
+        engine never forces a reply — this only tells the agent what is still unanswered.
+        """
+        me = self._strip_agent_handle(agent_key)
+        speech: list[tuple[int, str, str, tuple[str, ...], str, dict[str, Any]]] = []
+        for row in events:
+            parsed = self._speech_row(row)
+            if parsed is None:
+                continue
+            actor, targets, summary = parsed
+            row_tick = _int_or(row.get("tick"), 0)
+            speech.append((row_tick, str(row.get("key") or ""), actor, targets, summary, row))
+
+        candidates: list[tuple[int, str, str, tuple[str, ...], str]] = []
+        for row_tick, key, actor, targets, summary, row in speech:
+            if actor == me or me not in targets:
+                continue
+            visibility = str(row.get("visibility") or "PUBLIC").upper()
+            if visibility not in {"PUBLIC", "LOCATION"}:
+                continue
+            if row.get("private"):
+                continue
+            if question_marker(summary) is None:
+                continue
+            if row_tick < tick - QUESTION_WINDOW_TICKS:
+                continue
+            candidates.append((row_tick, key, actor, targets, summary))
+
+        candidates.sort(key=lambda item: (-item[0], item[1], item[2], item[4]))
+        seen: set[tuple[str, str]] = set()
+        unique: list[tuple[int, str, str, tuple[str, ...], str]] = []
+        for candidate in candidates:
+            row_tick, _key, actor, _targets, summary = candidate
+            token = (actor, " ".join(normalise_question_tokens(summary)))
+            if token in seen:
+                continue
+            seen.add(token)
+            unique.append(candidate)
+
+        lines: list[str] = []
+        for row_tick, _key, actor, _targets, summary in unique:
+            answered = any(
+                reply_actor == me and actor in reply_targets and reply_tick > row_tick
+                for reply_tick, _rkey, reply_actor, reply_targets, _rsummary, _row in speech
+            )
+            if answered:
+                continue
+            asker_ref = self._agent_ref(actor, self._lookup_agent_name(actor, agent_names))
+            text = summary.replace("|", " ")[:QUESTION_MAX_TEXT_CHARS]
+            lines.append(f'PYTANIE od {asker_ref} (czeka na odpowiedź): "{text}"')
+            if len(lines) >= QUESTION_MAX_ITEMS:
+                break
+        return lines
 
     def _event_lines(
         self,

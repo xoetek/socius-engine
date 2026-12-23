@@ -68,6 +68,10 @@ MOCK_SESSION = "manifest"
 MOCK_EVENT_KEY = "e_manifest_dialogue"
 MOCK_EVENT_SUMMARY = "Kael wita Barrisa."
 MOCK_EVENT_TARGET = "barris"
+MOCK_QUESTION_KEY = "e_manifest_question"
+MOCK_QUESTION_SUMMARY = "Kael, czy oddasz dług?"
+MOCK_QUESTION_ASKER = "barris"
+MOCK_QUESTION_TARGET = MOCK_AGENT
 
 # Config surface recorded alongside the hashes: a change here also changes the prompt/decision
 # surface a recorded pair covers, so eligibility treats it as a changed field.
@@ -260,7 +264,7 @@ class _StubRepository:
         self, agent_key: str, tick: int = 0, **_kwargs: Any
     ) -> list[dict[str, Any]]:
         del agent_key
-        return [_mock_event_row(tick)]
+        return [_mock_event_row(tick), _mock_question_row(tick)]
 
     async def ego_subgraph(self, agent_key: str, tick: int, **_kwargs: Any) -> GraphContext:
         return _mock_context(tick, root_key=agent_key)
@@ -299,7 +303,7 @@ def _mock_agent_location(tick: int) -> str:
 
 
 def _mock_event_row(tick: int) -> dict[str, Any]:
-    """The single Event row shared by the mock context node and ``recent_events`` stub."""
+    """The greeting Event row shared by the mock context node and ``recent_events`` stub."""
     return {
         "key": MOCK_EVENT_KEY,
         "kind": "dialogue",
@@ -311,10 +315,28 @@ def _mock_event_row(tick: int) -> dict[str, Any]:
     }
 
 
+def _mock_question_row(tick: int) -> dict[str, Any]:
+    """D74-D3: an unanswered question addressed to the root, driving the PYTANIA block.
+
+    Both mock events share the same tick, so no later reply row exists and the question stays
+    open (``answered=false``) for the root agent's rendered context.
+    """
+    return {
+        "key": MOCK_QUESTION_KEY,
+        "kind": "dialogue",
+        "summary": MOCK_QUESTION_SUMMARY,
+        "tick": int(tick),
+        "actor_key": MOCK_QUESTION_ASKER,
+        "target_key": MOCK_QUESTION_TARGET,
+        "location_key": _mock_agent_location(tick),
+    }
+
+
 def _mock_context(tick: int = 0, *, root_key: str = MOCK_AGENT) -> GraphContext:
     """A small deterministic in-memory ego slice sufficient for the scripted S1/S2 mock runs."""
     kael_location = _mock_agent_location(tick)
     event = _mock_event_row(tick)
+    question = _mock_question_row(tick)
     nodes = (
         GraphNode(
             key="kael",
@@ -356,6 +378,19 @@ def _mock_context(tick: int = 0, *, root_key: str = MOCK_AGENT) -> GraphContext:
                 "actor_key": event["actor_key"],
                 "target_key": event["target_key"],
                 "location_key": event["location_key"],
+                "visibility": "PUBLIC",
+            },
+        ),
+        GraphNode(
+            key=MOCK_QUESTION_KEY,
+            label="Event",
+            props={
+                "kind": question["kind"],
+                "summary": question["summary"],
+                "tick": question["tick"],
+                "actor_key": question["actor_key"],
+                "target_key": question["target_key"],
+                "location_key": question["location_key"],
                 "visibility": "PUBLIC",
             },
         ),

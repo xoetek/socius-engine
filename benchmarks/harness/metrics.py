@@ -93,6 +93,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from socius_engine.domain.questions import QUESTION_PREDICATE_RULE, question_marker
+
 if TYPE_CHECKING:  # pragma: no cover - typing only, keeps the module import-light
     from socius_engine.domain import TickReport
 
@@ -197,30 +199,10 @@ ADJACENCY_WINDOWS = (5, 15)
 # D25-T3: the reply window for answerhood. 5 is the primary figure, 15 the secondary one.
 REPLY_WINDOWS = (5, 15)
 
-# D25-T3: a deliberately narrow lexical proxy for "question-shaped", not comprehension. `?` always
-# counts; the rest are interrogative pronouns that are rarely relative-clause markers plus explicit
-# request verbs ("powiedz mi, ile...", "pokaż konkret"). Polish `jak` is deliberately excluded:
-# it is mostly "as/like" here ("jak mówiłem"), while `jaki/jaka/jakie` are unambiguous. Over- and
-# under-counting is disclosed as `question_markers` instead of hidden behind a fuzzy classifier;
-# D25-T7 is the instrument that can actually see relevance.
-QUESTION_TOKENS = frozenset(
-    {
-        "czy",
-        "dlaczego",
-        "gdzie",
-        "ile",
-        "jaka",
-        "jakie",
-        "jaki",
-        "kiedy",
-        "kto",
-        "odpowiedz",
-        "podaj",
-        "pokaż",
-        "powiedz",
-        "wyjaśnij",
-    }
-)
+# D25-T3/D74-D1: question-shaped detection is the shared product predicate
+# (`socius_engine.domain.questions`), never a second local copy. Over- and under-counting is
+# disclosed in the `question_predicate` key instead of hidden behind a fuzzy classifier; D25-T7 is
+# the instrument that can actually see relevance.
 
 # D71-T1: id leakage is a regex over the VERBATIM utterance/S2 text, not the normalised tokens.
 # It catches agent/agenta IDs with an optional separator, location/item/task keys and the
@@ -1121,13 +1103,12 @@ def degeneracy_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
 
 
 def _question_marker(utterance: Utterance) -> str | None:
-    """The marker that makes this line question-shaped, or ``None`` (never a semantic judgement)."""
-    if "?" in utterance.text:
-        return "?"
-    for token in utterance.tokens:
-        if token in QUESTION_TOKENS:
-            return token
-    return None
+    """The marker that makes this line question-shaped, or ``None`` (never a semantic judgement).
+
+    Thin wrapper over the shared product predicate (D74-D1) so the instrument and the product
+    context builder cannot drift.
+    """
+    return question_marker(utterance.text, tokens=utterance.tokens)
 
 
 def _content_features(text: str) -> set[str]:
@@ -1249,7 +1230,7 @@ def answerhood_from_reports(reports: Sequence[TickReport]) -> dict[str, Any]:
 
     primary, secondary = REPLY_WINDOWS
     return {
-        "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+        "question_predicate": QUESTION_PREDICATE_RULE,
         "question_markers": dict(
             sorted(
                 {

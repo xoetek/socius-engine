@@ -1,381 +1,406 @@
 # AUDIT_ANSWERS
 
-Gate: D73
-Round: D73-R1
+Gate: D74
+Round: D74-R1
 Status: READY_FOR_AUDIT
 
-> **D73 identity & naming hygiene (run-quality roadmap #3).** Worktree
-> `.worktrees/d73-identity-naming`, branch `feature/d73-identity-naming`.
-> Implementation commit: `7cce90dfeed8944f62a4a5efa13ef95c5a91de67`
-> (`D73-T1..T3: identity & naming hygiene (names beside keys, Polish name-based summaries,
-> worldgen unique names and Polish locations)`).
-> Branch base code baseline: `main` `122cee4f533817165523b7b08ec88525fe5b1090`
-> (gate-open docs commit `2161c00` is docs/worktree metadata only; branch contains `main`,
-> `git merge main` -> `Already up to date.`).
-> Evidence commit: the branch tip containing this file, the manifest pair/eligibility, the copied
-> base summary, the treatment summary and the re-stamped mock benchmark summaries.
+> **D74 question follow-through (run-quality roadmap #4).** Worktree
+> `.worktrees/d74-question-followthrough`, branch `feature/d74-question-followthrough`.
+> Implementation commit: `12e4358ae82053e28b4647297c4db21eff22e226`
+> (`D74-T1..T3: shared question predicate, PYTANIA block, prompt clause, manifest mock question`).
+> Branch base: `main` `944036c` (contract docs / gate-open commit; code baseline `7944e64`
+> cleanup-D73 merge; `git merge main` -> `Already up to date.`).
+> Evidence commit: the branch tip containing this file, the pair summary, the manifest
+> eligibility file and the re-stamped mock benchmark summaries.
 >
-> Subagents used (routing table, `agentScope="both"`, `confirmProjectAgents=false`, sequential in
-> this same worktree — no parallel writers):
-> - **impl-simulation** — `simulation/worldgen.py` (unique Polish first names, Polish location
->   names), `simulation/scripted_inference.py` (named/bare `AGENT` parser), regenerated
->   `scenarios/scale-20.json`, added D73 tests in `tests/unit/test_d56_worldgen.py`.
-> - **impl-graph** — `graph/writer.py` fallback summary names + key fallback,
->   `graph/cypher/read/arrivals.cypher` additive display-name fields.
-> - **impl-orchestrator** — `orchestrator/context_builder.py` six render sites,
->   `orchestrator/gatekeeper.py` Polish/name summaries, `orchestrator/tick_engine.py` arrival
->   summary, `orchestrator/turn.py` prompt/hint clause, `orchestrator/validators.py` id-not-name
->   repair hint, `api/mock.py` parser compatibility.
-> The lead implementer wrote/updated the tests, ran all suites/DB verification, manifest
-> pair/eligibility, provider pair bookkeeping, mock re-stamp and this evidence file. No built-in
-> `worker` or `tester` was used.
+> **Subagents used** (routing table, `agentScope="both"`, `confirmProjectAgents=false`,
+> sequential in this same worktree — no parallel writers; no built-in `worker`/`tester`):
+> - **impl-graph** — `src/socius_engine/domain/questions.py` + domain `__init__` export +
+>   `tests/unit/test_d74_questions.py`.
+> - **impl-bench** — `benchmarks/harness/metrics.py` shared-predicate import + parity test
+>   `tests/unit/test_d74_predicate_parity.py`.
+> - **impl-orchestrator** — `orchestrator/context_builder.py` `PYTANIA` block,
+>   `orchestrator/turn.py` prompt clause, `tests/unit/test_d74_question_followthrough.py`,
+>   `test_context_builder.py` prefix allowlist.
+> - **impl-tooling** — `tools/prompt_manifest.py` mock question Event row + `_mock_context`
+>   update, `tests/unit/test_prompt_manifest.py` updates.
+> The lead implementer reviewed the diff, ran the integration/concurrency suites, the recorded
+> provider arm, the manifest pair/eligibility, the mock re-stamp and this evidence file.
 >
-> Environment notes: `uv` cache was read-only in the role sandbox, so commands used
-> `UV_CACHE_DIR=/tmp/uv-cache-d73` (or the worktree-local cache) with the existing `.venv`.
-> Integration/concurrency and the mock benchmark re-stamp used the environment-only
-> `/private/tmp/d70-shim` testcontainers shim pointing at the allowed loopback test container
-> `bolt://127.0.0.1:7688` (`neo4j`/`testpass`); no repo file depends on the shim. Provider pair
-> arms ran concurrently on separate Neo4j containers/databases (base `7687`, treatment `7688`,
-> database `neo4j` each) after the declared-budget stop rule was fixed at 12,000,000 tokens/arm.
+> Environment notes: `uv` cache was read-only in subagent/role shells, so unit/lint commands used
+> the worktree `.venv` binaries; the recorded provider treatment arm ran on the loopback Neo4j
+> test container (`bolt://localhost:7688`, `neo4j`/`testpass`, database `neo4j`), and
+> integration/concurrency used the environment-only `/private/tmp/d70-shim` testcontainers shim
+> pointing at that same container **after** the provider run finished (no concurrent DB use).
+> `UV_CACHE_DIR=/Users/marcinnisio/Repos/socius-engine/.runtime/cache` was used for the offline
+> wheel/sdist packaging test and the mock benchmark re-stamp.
 
-## A1 — Names beside keys in all six context render sites (+ key still present, fallback)
+## A1 — One shared question predicate in `src/` (+ parity test)
 
-**Claim.** Every rendered agent reference in the S1/S2 context shows the display name beside the
-resolvable key as `a:<key> (<display name>)`; the key stays present and is still the identifier the
-model must echo. All six sites are covered:
-1. core roster `AGENT` line — `context_builder.py:480-` (`AGENT a:kael (Kael)|szynkarz|...`; no
-   separate duplicate name field);
-2. `LOKALIZACJA` `wspolobecni` — `context_builder.py:563-569`
-   (`wspolobecni=a:barris (Barris)`, comma-joined, names from the authorised node slice);
-3. `_node_line` Agent branch — `context_builder.py:573-611`
-   (`AGENT a:barris (Barris)|d=1|...`);
-4. `DOSTĘPNE` agent offers — `context_builder.py:615-` (line `:684`,
-   `AGENT a:barris (Barris)|SPEAK_TO,PAY_GOLD`);
-5. `ZDARZENIA` event lines — `context_builder.py:754-780`
-   (`ZDARZ t=0 a:kael (Kael) -> a:barris (Barris): "..."`; multi-target comma list; ambient
-   `swiat` line unchanged; Event-node merge now copies `actor_key`/`target_key`/`location_key` at
-   `:220-230`);
-6. `KRAW` edge lines — `context_builder.py:783-806` (outgoing props and bare/incoming agent edges
-   render both agent endpoints with names; non-agent endpoints keep raw keys, e.g.
-   `KRAW a:kael (Kael)|KNOWS|f_pub`).
-The shared helper is `_agent_ref` at `context_builder.py:420-429`; missing/blank/non-string names
-fall back to `a:<key>` (never raise). Prompt clarification keeps the id as identifier:
-`SYSTEM_PROMPT` `turn.py:221-224`, json_object structured hint `turn.py:1119-1122`, and the
-`E_REF_UNKNOWN_AGENT` repair hint `validators.py:619-622` says use the agent id `(a:<key>)`, not
-the display name. `simulation/scripted_inference.py:77-80` and `api/mock.py:59-63` still extract
-the raw key from both named and bare `AGENT` lines.
+**Claim.** The question predicate now lives once in product code:
+`src/socius_engine/domain/questions.py:30-52` defines the disclosed 14-token
+`QUESTION_TOKENS` set (`?` plus `czy`, `dlaczego`, `gdzie`, `ile`, `jaka`, `jakie`, `jaki`,
+`kiedy`, `kto`, `odpowiedz`, `podaj`, `pokaż`, `powiedz`, `wyjaśnij`; Polish `jak` deliberately
+excluded), `QUESTION_PREDICATE_RULE` (`:50-52`),
+`normalise_question_tokens` (`:55-65`), `question_marker` (`:68-83`) and `is_question` (`:86-88`).
+Re-exported from `src/socius_engine/domain/__init__.py:163-169,227-232`.
+`benchmarks/harness/metrics.py:96` imports `QUESTION_PREDICATE_RULE` and `question_marker`; the
+local token copy is gone; `_question_marker` delegates at `:1105-1111` and the metric emits the
+shared rule at `:1233`. Behaviour is byte-identical for old summaries.
 
-**Where / tests.** `tests/unit/test_d73_identity_naming.py:109`
-(`test_context_renders_names_beside_keys_in_all_six_sites` asserts each line, the key substring,
-and `resolve_handle("a:barris")`), `:137`
-(`test_missing_names_fall_back_to_keys_and_never_crash`), `:149`
-(`test_model_echoing_id_still_resolves_even_with_name_in_context` asserts `a:barris` still maps to
-`to_key="barris"`), `:162`
-(`test_prompt_and_hint_keep_the_id_as_identifier_and_name_for_prose`). Existing pinned-string
-tests updated: `test_context_builder.py`, `test_d38_render.py`, `test_d52_affordances_intent.py`,
-`test_prompt_manifest.py`, `test_x2_closeout.py`, `test_d36_tick.py`, and integration
-`test_d38_relationships.py`, `test_d39_character.py`, `test_d52_affordances_intent.py`,
-`test_d35_memory.py`, `test_d46_stimulus.py`, `test_d51_improv_conditions.py`,
-`test_d59_participant.py`.
+**Tests.** `tests/unit/test_d74_questions.py:16` (exact disclosed token set), `:41` (`?` wins),
+`:68` / `:92` (token table + marker identity), `:96` (`jak` excluded: "jak mówiłem" -> None,
+"Jak się masz?" -> "?"), `:126` (non-string -> None).
+`tests/unit/test_d74_predicate_parity.py:71` (metrics has no local `QUESTION_TOKENS` copy;
+source imports the product module), `:79` / `:105` (token-table parity product vs metric),
+`:121` / `:127` / `:136` / `:142` (`?`, `jak`, non-question, punctuation/case parity), `:196`
+(`answerhood_from_reports` counts a `kto` utterance and ignores `jak mówiłem wcześniej`).
 
 **Command + output.**
 ```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d73_identity_naming.py tests/unit/test_context_builder.py tests/unit/test_d38_render.py tests/unit/test_d52_affordances_intent.py tests/unit/test_prompt_manifest.py -q -o addopts="" -p no:cacheprovider
-# covered in the final 1421-test run below (9 D73 unit tests included)
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1421 passed in 6.19s
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d74_questions.py tests/unit/test_d74_predicate_parity.py tests/unit/test_d71_measurement_truth.py tests/unit/test_d25_measurement.py tests/unit/test_ab_metrics.py -q -o addopts="" -p no:cacheprovider
+124 passed in 0.50s
+$ .venv/bin/ruff check src/socius_engine/domain/questions.py src/socius_engine/domain/__init__.py benchmarks/harness/metrics.py tests/unit/test_d74_questions.py tests/unit/test_d74_predicate_parity.py
+All checks passed!
 ```
 
-## A2 — Engine narrative summaries name-based, Polish, no raw ids / no English outcomes
+## A2 — Directed open questions (`PYTANIA`) + prompt clause + private/replied tests
 
-**Claim.** Enumerated engine summary sites now render Polish, name-based text resolved from `ctx`
-(handles stripped; fallback to key only when `ctx`/name is absent and disclosed):
-- `gatekeeper.py` helper `_display_name` `:108-127`; summaries: move `:196,:214` (route names
-  `Karczma -> Rynek`), improv `:244`, wait `:250` (`Kael czeka`), GIVE `:281`, settle debt `:291`
-  (`Kael przekazuje nóż jako rozliczenie długu dla Barris`), DROP `:312`, USE `:330`, PAY_GOLD
-  `:361` (`Kael płaci 5 grzywien Barris`), COMPLETE_TASK `:369-388` (`Zadanie Zbierz zioła:
-  ukończone pomyślnie` / `ukończone częściowo` / `niepowodzenie`, missing title fallback
-  `bez tytułu`).
-- `graph/writer.py` fallback summaries `_name_hint` `:639-648`, `_move_params` `:679-681`,
-  `_arrive_params` `:709-711`, `_transfer_gold_params` `:745-747`: use optional `agent_name`/
-  `to_name` action-param hints when present, else the raw keys (the disclosed writer fallback;
-  production gatekeeper/arrival paths always supply the resolved summary).
-- `graph/cypher/read/arrivals.cypher:1-31` adds additive `agent_name`, `to_name`, `from_name`,
-  `path_names`; `tick_engine.py:1363-1391` renders
-  `Kael przybywa do Rynek: Karczma -> Rynek` from those fields (stub/key fallback when absent).
+**Claim.** `ContextBuilder` renders a dedicated `PYTANIA` section
+(`context_builder.py:52` in `SECTION_ORDER`, assembled right after mandatory `AGENT` at
+`:372-379`, built at `:262-264`). A speech row is `kind` `agent_speech`/`dialogue` (casefolded)
+with non-empty summary (`_speech_row` `:820-834`); targets are parsed from
+`target_key`/`target` (comma list) and/or `targets`, with `a:` handles stripped (`_row_targets`
+`:799-817`). A candidate question is addressed to this agent (`me in targets` and `actor != me`),
+question-shaped under the shared `question_marker`, within the disclosed bound, and visible:
+`QUESTION_WINDOW_TICKS = 20`, `QUESTION_MAX_ITEMS = 3`, `QUESTION_MAX_TEXT_CHARS = 200`
+(`:46-48`); only visibility `PUBLIC`/`LOCATION` and not `private` rows qualify (`:871-875`).
+Event-node merge now carries `visibility`/`owner_id` and merges caller rows field-wise
+(`:243-260`) so a `recent_events`/observation override cannot strip a PRIVATE event's visibility;
+a PRIVATE line never surfaces in `PYTANIA` (D59). **Open predicate (disclosed):** a question is
+open iff no speech row in the visible events has actor == this agent, targets include the asker,
+and tick strictly greater than the question tick (`:851-855,893-900`); the engine never forces a
+reply. Newest-first deterministic order, dedupe by `(actor, normalised summary)`, cap 3
+(`:882-905`). Line format: `PYTANIE od {agent_ref} (czeka na odpowiedź): "{summary}"` (`:901-903`,
+D73 name-beside-key `a:<key> (<name>)` with key fallback).
 
-**Tests.** `tests/unit/test_d73_identity_naming.py:189`
-(`test_gatekeeper_summaries_are_polish_and_name_based` pins all summaries and asserts no
-`loc_`/`item_`/`agent_`/`task`/`SUCCESS`/`FAILED`/`PARTIAL` tokens), `:277`
-(`test_writer_fallback_summaries_use_name_hints_with_key_fallback`), `:330`
-(`test_arrival_pass_summary_uses_graph_names` pins the additive read fields), `:362`
-(`test_no_narrative_summary_template_carries_raw_ids_or_english_outcomes` — an AST scan of
-summary assignments/dict values in `gatekeeper.py`, `writer.py`, `tick_engine.py`; checks >=8
-templates). Real-Neo4j pins: `tests/integration/test_d49_movement.py:197`
-(`test_full_departure_arrival_flow_command_once_and_replay_noop` asserts exact departure
-`Kael wyrusza z Karczma do Rynek: Karczma -> Rynek` at `:253` and arrival
-`Kael przybywa do Rynek: Karczma -> Rynek` at `:299`), `tests/integration/test_d48_world_effects.py`
-(`Barris upuszcza nóż` `:212`, `Marta używa zioła` `:403`, `Kael płaci 5 grzywien Barris` `:531`).
+`turn.py:221-226` defines `QUESTION_ANSWER_CLAUSE` (Polish: in section `PYTANIA`, a question
+addressed to you -> answer this turn with `SPEAK_TO` to the asker, not another question) and
+appends it to `SYSTEM_PROMPT` at `:248`; the existing D22 dialogue clause stays intact.
 
-**Command + output.** Included in the final unit `1421 passed` and integration `199 passed` runs
-below; targeted integration file `tests/integration/test_d49_movement.py -q` -> `6 passed in 1.35s`.
+**Known limitation (disclosed, not a silent claim).** D46's `AGENT_SPEECH` stimulus collapses
+named listener + co-located witnesses into `target_ids`, so a visible `AGENT_SPEECH` row's target
+list contains every participant and this block treats `me in targets` as "addressed to this
+agent"; the named listener is not distinguished without changing the D46 stimulus shape (out of
+scope). Committed `dialogue` Event rows / mock rows carry an explicit `target_key` and are
+matched exactly.
 
-## A3 — Worldgen unique first names + Polish locations + RNG order + scale-20 regeneration
-
-**Claim.** `simulation/worldgen.py`: `_FIRST` `:28-231` holds 200 distinct Polish first names;
-`_first_name` `:285-289` indexes them and appends a deterministic numeric suffix beyond the pool
-(unique at 210+ too); `_LOCATION_NAMES` `:233-283` holds per-kind Polish location name pools and
-`_location_name` `:292-298` indexes them (unique at scale 20/200, no `Tavern/Market/Road/Room`
-tokens); generated locations use `_location_name(i)` `:319` and agents use first+surname `:338`;
-generated facts interpolate `loc["name"]` so they follow. No new `rng`/`extra_rng` draws were
-added (`_EXTRA_STREAM_SALT` comment documents this); RNG-derived values are unchanged.
-`scenarios/scale-20.json` was mechanically regenerated in the same commit (byte parity pinned);
-`world/demo_v1.json` is byte-identical (`sha256 28268c89…b755…` unchanged vs `main`).
-
-**Tests.** `tests/unit/test_d56_worldgen.py:133`
-(`test_d73_first_names_unique_at_scale_20_and_200`), `:145` (210 beyond pool), `:152` (Polish and
-unique location names), `:168` (facts name generated locations), `:182`
-(`test_d73_rng_draw_order_preserved` pins exact pre-change RNG-derived values at 20 and 200),
-`:208` (parser dual-format); existing `:99` `test_scale_20_file_matches_generator_exactly` and
-`:115` `test_scale_200_count_pins` stay green.
-
-**Artefact hashes.** `scenarios/scale-20.json` old
-`428ae0bd5515497c6e9345d1d54dfb3f4f70dd0e8324d2be575e45c3f33e1c29` -> new
-`59a6b2df25747b053470875079ece89473d62865725296bf446aef8067287eda`; `world/demo_v1.json`
-unchanged `28268c8945fea78e61ad09e6f39ea3196df2f8e76ec0722e2c6eea29b7154855` (`main` equal).
+**Tests.** `tests/unit/test_d74_question_followthrough.py:83` (directed AGENT_SPEECH renders
+`PYTANIA` + exact line), `:93` (dialogue Event node path), `:111` (comma/`a:` targets), `:122`
+(key fallback), `:143` (statement does not render), `:150` / `:157` (other addressee / own question
+suppressed), `:164` / `:177` (PRIVATE row, private flag, PRIVATE Event node never in `PYTANIA`;
+owner still sees it in ZDARZENIA only), `:201` / `:214` (reply to asker closes question),
+`:227` / `:239` / `:251` (reply to another / untargeted / same tick does not close),
+`:266` (newest 3 cap + old drop), `:287` (window boundary inclusive), `:297` dedupe, `:306`
+text cap/pipe sanitisation, `:318` `SECTION_ORDER`, `:333` byte-identical no-question pin,
+`:364` prompt clause pinned, `:412` `TurnRunner.prepare` observation path (targeted agent only).
+Existing pins kept green: `test_context_builder.py` (its prefix allowlist gained `PYTANIE`),
+`test_prompt_fixes.py`, `test_d46_stimulus.py`, `test_d73_identity_naming.py`, `test_d36_tick.py`.
 
 **Command + output.**
 ```text
-$ .venv/bin/python -m pytest tests/unit/test_d56_worldgen.py -q -o addopts="" -p no:cacheprovider
-10 passed in 0.08s
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d74_question_followthrough.py tests/unit/test_context_builder.py tests/unit/test_prompt_fixes.py tests/unit/test_d73_identity_naming.py tests/unit/test_d36_tick.py tests/unit/test_d46_ambient.py -q -o addopts="" -p no:cacheprovider
+106 passed in 0.15s
 ```
 
-## A4 — Recorded 80-tick pair, D71 metrics, activation count, negative results
+## A3 — Manifest `pair_required`, changed hashes, mock row, `behaviour_sha256` unchanged
 
-**V3 base pre-run (implementer, recorded).** Ran by the implementer (not the architect) in a
-separate local checkout `/private/tmp/d73-base` cloned from the repo and checked out at code
-baseline `122cee4f533817165523b7b08ec88525fe5b1090` (clean status; `.env` copied; no worktree
-created). Base output: `benchmarks/results/external/ab-armB-d73-base/summary.json` (copied from
-the checkout; sha256 `155d8c03a104ba100ab3635ee9732729bd6ea5efe2782d5c9f92a4f83bb247e1`).
-**Treatment arm** ran at clean implementation commit `7cce90dfeed8944f62a4a5efa13ef95c5a91de67`
-(`dirty=false`, no tracked source changes) in this worktree:
+**Claim.** `tools/prompt_manifest.py` adds a mock question Event row:
+constants `MOCK_QUESTION_KEY`/`MOCK_QUESTION_SUMMARY`/`MOCK_QUESTION_ASKER`/`MOCK_QUESTION_TARGET`
+at `:71-74`, row builder `_mock_question_row` at `:318-332` (dialogue, from `barris` to root
+`kael`, same tick as the greeting so no later reply -> open), Event node at `:384-396`,
+`_StubRepository.recent_events` returns both rows at `:263-267`. `PYTANIA` therefore renders in
+the mock prompt and both the prompt clause and the event-derived block move the manifest.
+
+Manifest pair (both `--s2 --ticks 1 --context-budget 1200 --fixture world/demo_v1.json`):
+- `benchmarks/results/external/ab-d74-manifests/base.json` sha256
+  `77fab7af5a227ecc6ece3b82e802c18721f9b6855e412b90304e39e985797832` (matches D73 `new.json`
+  baseline; generated from the branch-base code tree).
+- `benchmarks/results/external/ab-d74-manifests/new.json` sha256
+  `5cf01d56f1a4d1de8e8122786a6fedb75a1fcf8e93cab62f062769769a3b43d8`.
+- `benchmarks/results/external/ab-d74-manifests/eligibility.json` sha256
+  `007a9e09407533b443d0e4730749f30ca420d3c6aaa5868ccd8c1fff8e21cc9b`.
+
+Eligibility (`--activation-count 7`, the D74-D5 activation count, `--measurement-gate` not set;
+the pair is required by the moved prompt/context hash): `pair_required: true`,
+`verdict: "pair_required"`, `reasons: ["manifest_hash_changed"]`, `changed_fields: []`,
+`digest_changed: false`, `dispatch_changed: false`, `manifest_pair.hashes_equal: false`, base
+content hash `61864f41…74e6b`, new content hash `dab08b1c…6e727`. Changed hashes (7):
+`system_prompt_sha256` and all six `mock_context_sha256.{turn_0, turn_0_repair, repeat_turn_0,
+repeat_turn_1, repeat_turn_1_repair, s2_turn_0}`. **`behaviour_sha256` is unchanged**
+(`f2551d4cdc63069ba92a7ae168eb98d49d429afac761d6dbff2c7b9a5bb75bac`), as are
+`action_schema_sha256`, `fixture_sha256`, `structured_hint_sha256`, S2 prompt/contract/proposal
+and repair-text hashes.
+
+**Tests.** `tests/unit/test_prompt_manifest.py:293` (two mock Event nodes + matching two
+`recent_events` rows exact), `:349` (rendered mock prompt contains `PYTANIA` + exact
+`PYTANIE od a:barris (Barris) …`), `:360` (monkeypatching the question row to a statement removes
+`PYTANIA` and moves `mock_context_sha256["turn_0"]`; eligibility remains `pair_required`); all
+existing manifest movement/determinism/eligibility tests stay green.
+
+**Command + output.**
+```text
+$ .venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d74-manifests/new.json
+$ .venv/bin/python tools/prompt_manifest.py eligibility --base .../base.json --new .../new.json --activation-count 7 --out .../eligibility.json
+# {"activation_count": 7, "changed_hashes": ["mock_context_sha256.repeat_turn_0", ..., "system_prompt_sha256"], "pair_required": true, "verdict": "pair_required"}
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_prompt_manifest.py tests/unit/test_d74_question_followthrough.py -q -o addopts="" -p no:cacheprovider
+57 passed in 0.97s
+```
+
+## A4 — Recorded 80-tick pair, D71 metric tables, activation count, negative results
+
+**Baseline.** Per D74-D4, the fresh baseline is the D73 treatment arm
 `benchmarks/results/external/ab-armB-d73/summary.json` (sha256
-`8f631cde41d5d87873731a02f3b7d364c46814d74958ff7646f9ed8a2caf75a0`).
-Both used `scenario=scale-20-42` (the moved fixture), `seed=42`, `deepseek-flash` resolved to
-`{"id":"deepseek-flash","name":"DeepSeek-V4.1-Flash","owned_by":"deepseek"}`, `--s2
---system2-every 5 --batch-size 16 --pause 0 --capture-rejections --budget-tokens 12000000
---database neo4j`, `ticks_requested=80`, `ticks_completed=80`, `incomplete=false`,
-`budget_ok=true`, `reset_verified=true`, `dirty=false`. Actual invocations (summary records the
-canonical `uv run python benchmarks/harness/ab_external.py ...` string):
-```bash
-# base (checkout at 122cee4, Neo4j 7687 database neo4j)
-cd /private/tmp/d73-base && PYTHONPATH=/private/tmp/d73-base/src:/private/tmp/d73-base \
-  NEO4J_URI=bolt://localhost:7687 NEO4J_USER=neo4j NEO4J_PASSWORD=sociusengine NEO4J_DATABASE=neo4j \
-  $WORKTREE/.venv/bin/python benchmarks/harness/ab_external.py --arm B_d73_base --ticks 80 --seed 42 \
-  --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 \
-  --budget-tokens 12000000 --capture-rejections \
-  --out benchmarks/results/external/ab-armB-d73-base --database neo4j
+`8f631cde41d5d87873731a02f3b7d364c46814d74958ff7646f9ed8a2caf75a0`; commit `7cce90d`, recorded
+in D73-R1, 80/80 ticks). That commit and the branch-base merge `7944e64` have identical engine and
+harness code: `git diff --name-only 7cce90d 7944e64 -- src benchmarks/harness` is empty (only
+docs/tests/manifests/bench artefacts changed in cleanup-D73). So no second base provider spend was
+needed; the D73 treatment numbers are the before column and match the contract's stated baseline
+(questions 335, `answered_any@5` 52.2 %, `answered_lexical@5` 42.7 %).
 
-# treatment (implementation commit 7cce90d, Neo4j 7688 database neo4j)
-cd $WORKTREE && NEO4J_URI=bolt://localhost:7688 NEO4J_USER=neo4j NEO4J_PASSWORD=testpass NEO4J_DATABASE=neo4j \
-  .venv/bin/python benchmarks/harness/ab_external.py --arm B_d73 --ticks 80 --seed 42 \
-  --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 \
-  --budget-tokens 12000000 --capture-rejections \
-  --out benchmarks/results/external/ab-armB-d73 --database neo4j
-```
-The arms ran concurrently on two separate Neo4j containers/databases (host 7687 `neo4j` and test
-container 7688 `neo4j`; Neo4j 5.26 Community cannot create a second database, so separate
-containers were used). A first base attempt was killed by the command wall-clock timeout at tick
-57 (no summary written); its directory was removed and the fresh complete run above produced the
-only committed summary. Traces are gitignored and not committed.
-
-| Field | Base `B_d73_base` (`122cee4`) | Treatment `B_d73` (`7cce90d`) |
-|---|---|---|
-| ticks completed/requested | 80 / 80 | 80 / 80 |
-| incomplete / budget_ok | false / true | false / true |
-| declared budget / used tokens | 12,000,000 / 7,557,121 | 12,000,000 / 7,022,169 |
-| usage calls / attempts | 1231 / 1237 | 1153 / 1153 |
-| prompt / completion tokens | 6,460,208 / 1,096,913 | 6,159,752 / 862,417 |
-| wall_s | 1981.23 | 1459.41 |
-| turns / degraded / rate | 916 / 54 / 0.0590 | 903 / 40 / 0.0443 |
-| degraded_reasons | `E_SCHEMA_TYPE 50, E_CYPHER_LEAK 1, E_REPEATED_DIALOGUE 1, E_TRUNCATED 1, E_UNKNOWN_ACTION 1` | `E_SCHEMA_TYPE 37, E_REF_UNKNOWN_AGENT 1, E_REPEATED_DIALOGUE 1, E_TRUNCATED 1` |
-| conflict_retry | 2 | 1 |
-| `id_leakage` (utterances) | 71/576 = 0.1233 (81 matches: `agent_id` 80, `location_id` 1) | 101/630 = 0.1603 (102 matches: `agent_id` 102) |
-| `id_leakage.s2_summaries` | 1/2 = 0.5 (1 match `agentami 0011`) | 1/1 = 1.0 (1 match `agent 0011`) |
-| `name_match_ratio` | 522/576 = 0.9062 | 561/630 = 0.8905 |
-| `unresolvable_address_ratio` | 0.0 (0/576) | 0.0 (0/630) |
-| `distinct_first_content_token_ratio` | 0.3941 | 0.3794 |
-| claims / claims precision | 56 / 48/56 = 0.8571 | 54 / 45/54 = 0.8333 |
-| verified_task_closures | 48 | 45 |
-| speak_commits / move_commits / improv_commits | 576 / 113 / 3 | 630 / 97 / 0 |
-| S2 calls / skipped | 15 / 143 | 15 / 144 |
-
-**Activation count (D73-D5, count not adjective).** Over the six D71 outcomes named in D73-D4
-(`id_leakage`, `name_match_ratio`, `unresolvable_address_ratio`,
-`distinct_first_content_token_ratio`, degraded rate, claims precision), **1/6 moved in the
-intended direction**: degraded rate fell 0.0590 -> 0.0443 (54 -> 40 degraded turns). **Negative
-result / regression, stated explicitly:** the primary naming metric `id_leakage` rose 0.1233 ->
-0.1603 (71/576 -> 101/630) and `id_leakage.s2_summaries` rose 0.5 -> 1.0 (1/2 -> 1/1);
-`name_match_ratio` fell 0.9062 -> 0.8905; `distinct_first_content_token_ratio` fell 0.3941 ->
-0.3794; `unresolvable_address_ratio` stayed at 0.0; claims precision fell 0.8571 -> 0.8333. If
-restricted to the naming-specific D71 outcomes only, activation count is **0/4** (negative). No
-threshold is claimed; single seed, single provider, one 80-tick run per arm.
-
-## A5 — Manifest pair + `pair_required` verdict + `behaviour_sha256` unchanged
-
-**Claim.** `tools/prompt_manifest.py` was not edited. Manifest pair generated at base
-`122cee4` (base checkout) and at implementation commit `7cce90d` (worktree), both with
-`--s2 --ticks 1 --context-budget 1200 --fixture world/demo_v1.json` (defaults in the tool):
-- `benchmarks/results/external/ab-d73-manifests/base.json` sha256
-  `afc77448f7588fe64ce2569eff923d2a1893c04c863fe6f45a8cf55f38edd6d7`
-- `benchmarks/results/external/ab-d73-manifests/new.json` sha256
-  `77fab7af5a227ecc6ece3b82e802c18721f9b6855e412b90304e39e985797832`
-- `benchmarks/results/external/ab-d73-manifests/eligibility.json` sha256
-  `fa2fc2f8bc6f8f33fef8b68aecfd88d6090105f89090562a8aad7c795d1fbe18`
-
-Eligibility verdict (`--activation-count 1`, `--measurement-gate` not set because the pair is
-required by the moved manifest hash, not a measurement gate): `pair_required: true`,
-`verdict: "pair_required"`, `reasons: ["manifest_hash_changed"]`, `activation_count: 1`,
-`measurement_gate: false`, `digest_changed: false`, `dispatch_changed: false`,
-`changed_fields: []`, `manifest_pair.hashes_equal: false`, base content hash
-`4faddfc84c4320c0b09c5a0cf1e449bb167cd5931ebe820e717c117c2416d8ea`, new content hash
-`61864f41ce6b6157db38b723ffdba4da5d9b33d322661bb46dff58ce61074e6b`. Changed hashes:
-`mock_context_sha256.{repeat_turn_0, repeat_turn_1, repeat_turn_1_repair, s2_turn_0, turn_0,
-turn_0_repair}`, `structured_hint_sha256.json_object`, `system_prompt_sha256`.
-**`behaviour_sha256` is unchanged** (`f2551d4cdc63069ba92a7ae168eb98d49d429afac761d6dbff2c7b9a5bb75bac`),
-`fixture_sha256` is unchanged (`28268c89…4855`, `world/demo_v1.json` untouched), and S2 prompt /
-contract-hint / proposal-schema / repair-text hashes are unchanged.
-
-**Command + output.**
+**Treatment arm (implemented at clean commit `12e4358`).** Output
+`benchmarks/results/external/ab-armB-d74/summary.json` (sha256
+`4f8422d100d861268e167567f81cb6e31e52f6ec267a0961d0070ea0ae06c48c`, `commit=12e4358…`,
+`dirty=false`, `reset_verified=true`). Canonical command recorded in the summary:
 ```text
-$ .venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d73-manifests/new.json
-$ .venv/bin/python tools/prompt_manifest.py eligibility --base .../base.json --new .../new.json \
-    --activation-count 1 --out .../eligibility.json
-# {"activation_count": 1, "changed_hashes": [...8 keys...], "manifest_pair": {"hashes_equal": false, ...},
-#  "pair_required": true, "reasons": ["manifest_hash_changed"], "verdict": "pair_required"}
+uv run python benchmarks/harness/ab_external.py --arm B_d74 --ticks 80 --seed 42 \
+  --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 \
+  --budget-tokens 12000000 --capture-rejections \
+  --out benchmarks/results/external/ab-armB-d74 --database neo4j
 ```
+Actually invoked in the worktree with `NEO4J_URI=bolt://localhost:7688 NEO4J_USER=neo4j
+NEO4J_PASSWORD=testpass NEO4J_DATABASE=neo4j` and `.venv/bin/python`. Scenario label
+`scale-20-42`; model `deepseek-flash` resolved to `{"id":"deepseek-flash","name":
+"DeepSeek-V4.1-Flash","owned_by":"deepseek"}`; `ticks_requested=80`, `ticks_completed=80`,
+`incomplete=false`, `budget_ok=true`; traces are gitignored and not committed.
 
-## A6 — No-regression suites / lint / mypy / audit + updated pinned-string tests
+| Field | Base `ab-armB-d73` (`7cce90d`, code = `7944e64`) | Treatment `ab-armB-d74` (`12e4358`) |
+|---|---|---|
+| ticks completed / requested | 80 / 80 | 80 / 80 |
+| incomplete / budget_ok | false / true | false / true |
+| declared budget / used tokens | 12,000,000 / 7,022,169 | 12,000,000 / 7,696,154 |
+| usage calls / attempts | 1153 / 1153 | 1273 / 1275 |
+| prompt / completion tokens | 6,159,752 / 862,417 | 6,861,527 / 834,627 |
+| wall_s | 1459.41 | 1532.42 |
+| turns / degraded / rate | 903 / 40 / 0.0443 | 982 / 61 / 0.0621 |
+| degraded_reasons | `E_SCHEMA_TYPE 37, E_REF_UNKNOWN_AGENT 1, E_REPEATED_DIALOGUE 1, E_TRUNCATED 1` | `E_SCHEMA_TYPE 60, E_CYPHER_LEAK 1` |
+| conflict_retry | 1 | 4 |
+| S2 calls / skipped / barrier_skipped | 15 / 144 / 79 | 14 / 140 / 74 |
+| S2 rejection_reasons | `E_EVIDENCE_UNRESOLVED 13, E_REF_UNKNOWN_AGENT 1` | `E_EVIDENCE_UNRESOLVED 8` |
 
-**Claim.** On the final tree after `git merge main` (`Already up to date.`): ruff check/format,
-strict mypy (97 files), unit/contract/e2e (1421), integration+concurrency (199) and
-`tools/audit_repo.py` (`make audit` equivalent) are green; the two thesis-link FAILs and DOCX WARN
-described by the role notes do not occur in this worktree (`0 fail, 0 warn`; see audit output
-below). All old pinned raw-handle strings across unit and integration tests were updated for the
-new name-beside-key format, and D73 adds the new pins in `test_d73_identity_naming.py` and
-`test_d56_worldgen.py`. Mock scripted benchmark summaries were regenerated at clean
-implementation commit `7cce90d` (`dirty=False`): all 30/30 and 40/40 rows carry
-`commit=7cce90dfeed8944f62a4a5efa13ef95c5a91de67`; diff vs `main` moved only `commit`, `wall_s`,
-`context_tokens_mean`, `context_tokens_max` (the names-beside-key context is slightly larger);
-degraded totals remain 0 (matrix) and 10 (pre-existing activation ablation rows).
+**D71 answerhood table (numbers, no thresholds).**
+
+| Metric | Base `ab-armB-d73` | Treatment `ab-armB-d74` |
+|---|---|---|
+| questions | 335 | 190 |
+| question_markers | `? 221, powiedz 52, czy 21, kto 14, gdzie 11, ile 5, pokaż 5, podaj 4, jaka 1, odpowiedz 1` | `? 92, powiedz 43, gdzie 19, kto 17, czy 10, ile 3, pokaż 3, podaj 2, kiedy 1` |
+| `answered_any@5` | 175/335 = 0.5224, Wilson [0.4689, 0.5753] | 150/190 = 0.7895, Wilson [0.7261, 0.8414] |
+| `answered_any@15` | 195/335 = 0.5821, [0.5286, 0.6337] | 154/190 = 0.8105, [0.7489, 0.8599] |
+| `answered_lexical@5` | 143/335 = 0.4269, [0.3750, 0.4804] | 132/190 = 0.6947, [0.6259, 0.7558] |
+| `answered_lexical@15` | 151/335 = 0.4507, [0.3983, 0.5043] | 137/190 = 0.7211, [0.6534, 0.7800] |
+| `reply_was_question@5` (count / ratio) | 46 / 0.1373 [0.1045, 0.1783] | 28 / 0.1474 [0.1040, 0.2047] |
+| `reply_was_question@15` (count / ratio) | 53 / 0.1582 [0.1230, 0.2011] | 29 / 0.1526 [0.1084, 0.2106] |
+| `answered_5` / `answered_15` (legacy keys) | 175 / 195 | 150 / 154 |
+| `tick_distance@5` | `1:120, 2:28, 3:10, 4:11, 5:6` | `1:138, 2:8, 3:3, 4:1` |
+| `tick_distance@15` | `1:120, 2:28, 3:10, 4:11, 5:6, 6:6, 7:3, 8:3, 9:1, 11:2, 12:1, 13:1, 14:1, 15:2` | `1:138, 2:8, 3:3, 4:1, 9:1, 13:2, 15:1` |
+| `same_tick_replies@5` | 71 | 51 |
+| `questions_in_horizon_window@5` / `@15` | 34 / 83 | 14 / 46 |
+| `answerable_questions@5` / `@15` | 301 / 252 | 176 / 144 |
+
+**Other D71 tables (still reported).**
+
+| Metric | Base | Treatment |
+|---|---|---|
+| `id_leakage` (utterances) | 101/630 = 0.1603 (102 matches, all `agent_id`) | 62/666 = 0.0931 (62 matches, all `agent_id`) |
+| `id_leakage.s2_summaries` | 1/1 = 1.0 | 2/6 = 0.3333 (`agenta 0019` 1, handle `i:item_0000` 1) |
+| `name_match_ratio` / `unresolvable_address_ratio` | 0.8905 / 0.0 | 0.8979 / 0.0 |
+| `distinct_first_content_token_ratio` | 0.3794 | 0.4069 |
+| `six_gram_reuse.reused_ratio` | 0.0247 | 0.0322 |
+| claims / claims precision | 54 / 0.8333 | 55 / 0.7818 |
+| verified_task_closures | 45 | 43 |
+| actions | `SPEAK_TO 630, MOVE_TO 97, INTERACT_WITH 1, BEGIN_TASK 57, COMPLETE_TASK 54, PAY_GOLD 3, WAIT 61` | `SPEAK_TO 666, MOVE_TO 88, INTERACT_WITH 1, BEGIN_TASK 57, COMPLETE_TASK 55, PAY_GOLD 4, IMPROVISE 6, WAIT 105` |
+| effect_changes | 1 | 1 |
+
+**Feature firing in the recorded sample (count).** From the treatment trace, 190 committed
+`SPEAK_TO` dialogues match the shared predicate (same as the 190 answerhood questions), and 181
+of their named targets had a turn at the next tick; the block is deterministic, so those 181 are
+a lower bound on rendered `PYTANIE` lines (co-located witnesses in the D46 target list can add
+more). The block is therefore populated in the recorded sample, not a zero activation.
+
+**Activation count (D74-D5, count not adjective).** Fixed outcome set = the eight D71 answerhood
+directional outcomes plus degraded rate, each with its intended direction:
+
+| Outcome | Intended | Base -> Treatment | Moved |
+|---|---|---|---|
+| `answered_any@5` ratio | up | 0.5224 -> 0.7895 | yes |
+| `answered_any@15` ratio | up | 0.5821 -> 0.8105 | yes |
+| `answered_lexical@5` ratio | up | 0.4269 -> 0.6947 | yes |
+| `answered_lexical@15` ratio | up | 0.4507 -> 0.7211 | yes |
+| `reply_was_question@5` count | down | 46 -> 28 | yes |
+| `reply_was_question@15` count | down | 53 -> 29 | yes |
+| `reply_was_question_ratio@5` | down | 0.1373 -> 0.1474 | **no (up)** |
+| `reply_was_question_ratio@15` | down | 0.1582 -> 0.1526 | yes |
+| degraded rate | down | 0.0443 -> 0.0621 | **no (up)** |
+
+**Activation count = 7 / 9 moved in the intended direction.** Negative results/regressions are
+stated, not hidden: `reply_was_question_ratio@5` rose slightly (count fell 46 -> 28 only because
+total questions fell 335 -> 190), degraded rate rose 4.43 % -> 6.21 % (61/982 turns;
+`E_SCHEMA_TYPE` 60), total questions fell 43.3 %, `six_gram_reuse` rose 0.0247 -> 0.0322, and
+claims precision fell 0.8333 -> 0.7818 (45 -> 43 verified closures). Positive off-target shifts:
+`id_leakage` fell 0.1603 -> 0.0931, `name_match_ratio` rose 0.8905 -> 0.8979, S2 summary leakage
+count 1/1 -> 2/6. No threshold is claimed; single seed, one provider, one 80-tick run per arm.
+
+## A5 — No-regression suites, lint, mypy, audit, mock re-stamp and pins
+
+**Claim.** After `git merge main` (`Already up to date.`), the final tree is green:
+unit/contract/e2e `1527 passed`; integration/concurrency `199 passed`; ruff check + format clean;
+mypy strict 98 files clean; `make audit` 0 fail / 0 warn. Mock scripted benchmarks were re-stamped
+at clean implementation commit `12e4358` (`dirty=false`) with the environment-only testcontainers
+shim: `benchmarks/results/summary.csv` 30/30 rows, `benchmarks/results/ablations/summary.csv`
+40/40 rows, all stamped `12e4358ae82053e28b4647297c4db21eff22e226`; diff vs `main` moved only
+`commit` and `wall_s` (context tokens/behaviour byte-identical; the scripted demo has no
+question-shaped event rows, so the new block did not fire there). Degraded totals remain 0
+(matrix) and 10 (pre-existing activation ablation rows).
 
 **Commands + output.**
 ```text
 $ git merge main
 Already up to date.
-$ .venv/bin/ruff check .
-All checks passed!
-$ .venv/bin/ruff format --check .
-276 files already formatted
-$ MYPY_CACHE_DIR=/tmp/d73-final-mypy .venv/bin/mypy --strict src/socius_engine
-Success: no issues found in 97 source files
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1421 passed in 6.19s
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/private/tmp/d70-shim UV_CACHE_DIR=$PWD/.venv/.cache/uv \
+1527 passed in 6.78s
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/private/tmp/d70-shim \
+    UV_CACHE_DIR=/Users/marcinnisio/Repos/socius-engine/.runtime/cache \
     .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider
-199 passed in 31.61s
+199 passed in 32.55s
+$ .venv/bin/ruff check . && .venv/bin/ruff format --check .
+All checks passed!
+280 files already formatted
+$ MYPY_CACHE_DIR=/tmp/d74-final-mypy .venv/bin/mypy --strict src/socius_engine
+Success: no issues found in 98 source files
 $ .venv/bin/python tools/audit_repo.py
-audit: 0 fail, 0 warn, 7 info
+audit: 0 fail, 0 warn, 7 info   # pre-evidence-commit; post-evidence-commit make audit -> 0 fail, 0 warn, 9 info (bench rows only docs/artefacts changed since 12e4358)
 ```
-(Pre-evidence-commit audit: `HEAD` is the implementation commit stamped in both mock CSVs.
-After this evidence commit the two bench rows become `INFO bench stamped 7cce90d…; only
-docs/artefacts changed since` -> expected `0 fail, 0 warn, 9 info`; no waiver/re-stamp edit.)
+Updated pins kept green: `test_d46_stimulus.py` (stimulus shape untouched),
+`test_context_builder.py`, `test_prompt_fixes.py` (event recency/events_kept),
+`test_ab_metrics.py` / `test_d25_measurement.py` / `test_d71_measurement_truth.py`,
+`test_prompt_manifest.py`, D73 render pins (`test_d73_identity_naming.py`), and the mock
+`test_prompt_manifest.py` row assertions updated honestly for the added question Event.
 
-## A7 — Honest reading (what improved, what did not; single seed/provider; instrument limits)
+## A6 — Honest reading (proxy, proximity vs lexical gap, single seed/provider, no thresholds)
 
-- **Mechanism is proven deterministically, not by the pair.** The six render sites, key
-  resolvability, missing-name fallback, prompt/hint id contract, name-based Polish gatekeeper/
-  writer/arrival summaries and the AST guard are pinned by unit/integration tests that fail if the
-  code is removed (`A1`, `A2`). Worldgen uniqueness/localisation/RNG order and `scale-20.json`
-  byte parity are pinned by `test_d56_worldgen.py` (`A3`).
-- **Recorded pair is a negative result for the primary naming metrics.** In this single seed-42,
-  80-tick, `DeepSeek-V4.1-Flash` sample the model still wrote raw `agent_*` keys in dialogue:
-  `id_leakage` went **up** 0.1233 -> 0.1603 (71/576 -> 101/630; all 102 matches are `agent_id`
-  forms, e.g. `agenta 0010`, `agenta 0015`, `agent_0011`), and the single S2 summary in each arm
-  both leaked an agent id (base 1/2 summaries, treatment 1/1). `name_match_ratio` fell 0.9062 ->
-  0.8905; `distinct_first_content_token_ratio` fell 0.3941 -> 0.3794; `unresolvable_address_ratio`
-  stayed 0.0 in both arms; claims precision fell 0.8571 -> 0.8333 (56 -> 54 claims, 48 -> 45
-  verified closures). Only degraded rate moved in the intended direction (0.0590 -> 0.0443,
-  54/916 -> 40/903 turns; reasons changed from `E_SCHEMA_TYPE 50 + 4 other` to `E_SCHEMA_TYPE 37 +
-  3 other`). Deactivation/regression is recorded as a negative result, not a caveat; no threshold
-  or improvement claim is made.
-- **D71 instrument scope.** `id_leakage` scans verbatim dialogue utterances and committed S2
-  summaries only; it does **not** scan engine event summaries (`ZDARZ` text is in the context, not
-  dialogue), so it cannot show the D73-T2 engine-summary fix fired. That fix is proven by the
-  deterministic tests and the real-Neo4j d49/d48 assertions; the pair is observability of speech
-  behaviour with the new names/fixture, not a measure of engine-summary leakage.
-- **Fixture + names changed, so the two arms are not prompt-identical by design.** The roster's
-  names and the four location names differ (old repeated first names/English locations vs new 20
-  distinct Polish first names/Polish locations); model behaviour is stochastic and one seed/one
-  provider/one run per arm cannot separate signal from sampling noise. The pair satisfies the
-  V6 `pair_required` obligation for a prompt+fixture move, and carries no distribution claim;
-  the deterministic suite is the acceptance proof.
+- **Mechanism proof is deterministic, not the pair.** The shared predicate, `PYTANIA` block
+  (including private/replied/window/cap/negative cases), prompt clause, mock question row and
+  manifest movement are pinned by unit tests that fail if the code is removed (`A1`–`A3`,
+  `test_d74_question_followthrough.py`, `test_d74_predicate_parity.py`,
+  `test_prompt_manifest.py`). No engine forces a reply; the model chooses.
+- **The recorded pair moved answerhood in the intended direction on the primary metrics.**
+  Proximity replies `answered_any@5` 52.24 % -> 78.95 %, lexical-overlap replies
+  `answered_lexical@5` 42.69 % -> 69.47 % (`@15` 45.07 % -> 72.11 %), and the count of replies
+  that are themselves questions fell 46 -> 28 (`@15` 53 -> 29). The lexical figure is a disclosed
+  token/bigram-overlap proxy, **not comprehension**; proximity replies include non-answers, which
+  is why the proximity-vs-lexical gap (18.4 points base, 9.5 points treatment) is reported beside
+  it rather than collapsed.
+- **The denominator moved.** Total question-shaped utterances fell 335 -> 190 (-43.3 %), so raw
+  counts are not directly comparable and `reply_was_question_ratio@5` rose slightly (0.1373 ->
+  0.1474) while its absolute count fell; fewer questions is a side effect, not a separately
+  claimed win. `tick_distance@5` shifted to same/next-tick replies (138 at distance 1) and
+  horizon-window questions fell 34 -> 14 (mostly a denominator effect).
+- **Negative results recorded.** Degraded rate rose 4.43 % -> 6.21 % (40 -> 61 turns, 60 of them
+  `E_SCHEMA_TYPE`, i.e. no new refusal class), claims precision fell 0.8333 -> 0.7818, verified
+  closures 45 -> 43, six-gram reuse rose 0.0247 -> 0.0322, conflict_retry 1 -> 4. `id_leakage`
+  improved (0.1603 -> 0.0931) and `name_match_ratio` improved (0.8905 -> 0.8979), but neither is
+  the gate's target and both remain single-sample observations.
+- **Sample scope.** One seed (42), one provider/model (`DeepSeek-V4.1-Flash`), one 80-tick run
+  per arm, 20 agents; the treatment arm is one stochastic sample, not a distribution. No numeric
+  threshold or cherry-picked seed is used; both arms ran the same `scale-20-42` protocol, batch
+  16, pause 0, S2 every 5, declared 12 M token budget with budget stop rule.
 
-## A8 — Scope boundary
+## A7 — Scope boundary
 
-**Claim.** Changes stay within the active gate's `ImplementerWrite` areas and necessary companion
-test/parser edits: `src/socius_engine/orchestrator/**` (context_builder, gatekeeper, tick_engine,
-turn, validators), `src/socius_engine/graph/**` (writer, arrivals.cypher),
-`src/socius_engine/simulation/**` (worldgen, scripted_inference), `scenarios/scale-20.json`,
-`benchmarks/results/**` (mock re-stamp CSVs/JSON, provider pair summaries, manifest pair),
-`tests/**`, and `docs/engineering/AUDIT_ANSWERS.md`. `src/socius_engine/api/mock.py` is a necessary
-3-line parser-compatibility companion (`AGENT a:<key> (<name>)` extraction, same rule as
-`simulation/scripted_inference.py`) because the API mock parses the context line; disclosed here
-as a cross-domain companion change. No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`,
-`TECH_DEBT.md`, `README.md`, `world/**` (demo untouched), `docs/thesis/**`, DOCX, `tools/**`,
-`automation/**`, `pyproject.toml`, `uv.lock` or `Makefile` change; no new dependencies; no D74+
-scope; no new action/effect/schema; no digest/dispatch semantics change.
+**Claim.** Changes stay strictly inside `ImplementerWrite: src/socius_engine/domain,
+src/socius_engine/orchestrator, benchmarks/harness, benchmarks/results, tests, docs/engineering,
+tools`: `src/socius_engine/domain/questions.py` + `__init__.py`,
+`src/socius_engine/orchestrator/context_builder.py` + `turn.py`,
+`benchmarks/harness/metrics.py`, `tools/prompt_manifest.py`, new/updated unit tests,
+`benchmarks/results/external/ab-d74-manifests/*`, the treatment summary
+`benchmarks/results/external/ab-armB-d74/summary.json`, the two re-stamped mock summary
+CSV/JSON pairs, and this `docs/engineering/AUDIT_ANSWERS.md`. No `TASKS.md`, `BACKLOG.md`,
+`AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, `world/**`, `scenarios/**`, `docs/thesis/**`,
+DOCX, `automation/**`, `Makefile`, `pyproject.toml` or `uv.lock` change; no new dependencies; no
+D75+ scope; no D46 stimulus/weights change; no `event_priority`; no new action/schema/digest or
+dispatch semantics. Historical provider arms/traces and `ab-armB-d73` are untouched.
 
 **Command + output.**
 ```text
 $ bash automation/workflow/check-role-scope.sh implementer main
-check-role-scope: OK (implementer, base=main)
+check-role-scope: OK (implementer, base=main)   # before final evidence commit; no forbidden path touched
 $ git diff --name-only main...HEAD -- docs/engineering/TASKS.md docs/engineering/BACKLOG.md \
-    docs/engineering/AUDIT_REPORT.md docs/engineering/TECH_DEBT.md README.md world docs/thesis .pi \
-    pyproject.toml uv.lock Makefile tools automation
+    docs/engineering/AUDIT_REPORT.md docs/engineering/TECH_DEBT.md README.md world scenarios \
+    docs/thesis .pi pyproject.toml uv.lock Makefile automation
 (no output)
+$ git diff --check main...HEAD -- . ':(exclude)benchmarks/results/summary.csv' ':(exclude)benchmarks/results/ablations/summary.csv'
+(clean; the two generator-written benchmark CSVs keep their existing CRLF row endings — the same format as on main)
 ```
 
-## A9 — Digest / back-compat (what moved, what did not)
+## A8 — Digest / back-compat (what moved, what did not)
 
-**Claim.** Prompt-affecting hashes moved by design: `system_prompt_sha256`,
-`structured_hint_sha256.json_object`, and all six `mock_context_sha256` entries (name-beside-key
-rendering changes `AGENT`/`LOKALIZACJA`/`DOSTĘPNE`/`ZDARZ`/`KRAW` context lines). `behaviour_sha256`
-(D72) is unchanged; `fixture_sha256` (`world/demo_v1.json`) is unchanged; S2 prompt/contract
-hint/proposal schema and repair-text hashes are unchanged. `action_schema_sha256` is unchanged
-(no schema change). `deterministic_digest()`/dispatch semantics are untouched; existing digest
-tests and the D71/D72 manifest tests remain green. Historical provider arms, traces and
-`world/demo_v1.json` were not modified; `scenarios/scale-20.json` is regenerated from the new
-worldgen in the implementation commit. `scenarios/scale-20.json` and `world/demo_v1.json` hashes
-are recorded in A3. The legacy `write`/`arrivals` row fields are additive only (`agent_name`,
-`to_name`, `from_name`, `path_names`); existing fields and order are unchanged.
+**Claim.** The prompt-affecting manifest hashes moved by design: `system_prompt_sha256` (prompt
+clause) and all six `mock_context_sha256.*` entries (question Event row + `PYTANIA` block +
+clause in the mock messages). `behaviour_sha256` (D72) is unchanged; `action_schema_sha256`,
+`fixture_sha256`, `structured_hint_sha256` (both entries), S2 prompt/contract-hint/proposal-schema
+and repair-text hashes are unchanged. No action/schema/model field changed, and
+`deterministic_digest()`/dispatch semantics are untouched; digest tests stay green. Per-context
+`prompt_hash` moves only where the new `PYTANIA` section renders (plus the prompt text is not part
+of `prompt_hash`); contexts with no open questions are byte-identical (pinned at
+`test_d74_question_followthrough.py:333`). The recorded pair's `prompt_tokens` rose
+6,159,752 -> 6,861,527, consistent with the prompt clause + question block and the higher turn
+count (903 -> 982). Historical arms, traces, `world/demo_v1.json` and `scenarios/scale-20.json`
+were not modified; the recorded baseline `ab-armB-d73/summary.json` is unchanged.
 
-## A10 — Tech-debt observations (not fixed in-gate)
+## A9 — Tech-debt observations (not fixed in-gate)
 
-1. **`tick_engine.py:1657` improv stimulus payload** still formats its summary as
-   `f"{actor}: {action.what}"` using the internal actor key. It is a stimulus payload outside the
-   D73-D2 enumerated narrative-summary sites (and the recorded pair had 0 `IMPROVISE` commits in
-   treatment); a follow-up could resolve the actor display name there too.
-2. **`domain/day_clock.py:292,297`** deterministic planner task titles interpolate fixture target
-   keys (`Porozmawiaj z agent_0011`, `Odwiedź loc_0003` when refs are agent/location keys); this
-   can surface raw keys in `ZADANIE` lines. Not a D73 narrative-summary site; candidate for a
-   naming follow-up without moving planner RNG order.
-3. **`worldgen.py`** now carries a manually maintained 200-name pool and simple `do <name>`
-   phrasing without Polish case declension (`do Rynek`); comprehensible/name-based but a future
-   linguistic polish could add locative forms and a generated-pool strategy.
-4. **`id_leakage` instrument** measures dialogue + S2 summaries, not engine event summaries; if
-   engine-summary id leakage should become a measured metric, add a separate instrument key in a
-   later measurement gate rather than changing the D71 definition mid-roadmap.
-5. **Treatment recorded sample still leaks ids in model speech** (negative result in A4/A7); the
-   prompt asks for names in prose but does not forbid ids (and the model may echo keys by habit),
-   so prompt/hint iteration or later roadmap gates (not D73) should be based on their own pairs.
+1. **Witness addressing approximation.** D46's `AGENT_SPEECH` observation payload carries only
+   the collapsed listener+witness `target_ids`, so a co-located witness whose `me in targets`
+   matches sees a `PYTANIE` line for a question nominally addressed to someone else. Fixing this
+   requires distinguishing the named listener in the D46 stimulus/participant read (explicitly
+   out of D74 scope; disclosed in A2). Committed Event rows with an explicit `target_key` are
+   exact.
+2. **Persistence across turns in production.** The prompt-path `recent_events` graph row has no
+   `target_key` (graph schema/write path cannot be changed in this gate), so an unanswered
+   question re-surfaces as `PYTANIA` on the addressee's immediate next turn via the
+   `AGENT_SPEECH` stimulus row, but not necessarily on later turns if no reply occurs; the open
+   predicate and 20-tick window are exact whenever visible rows retain target metadata (mock and
+   tests). A future graph/read-path change could carry the named listener key.
+3. **Lexical proxy ceiling.** `question_marker` is disclosed lexical detection (`?` or a token),
+   not comprehension; `answered_lexical` is token/bigram overlap, not semantic answer quality.
+   D25-T7 blind review remains the only relevance instrument. `questions` fell 43 % in the
+   treatment arm, so future analyses should keep reporting both count and denominator.
+4. **Prompt clause breadth.** The clause asks for a `SPEAK_TO` answer to `PYTANIA` but does not
+   force it; if later pairs show schema-degradation drift (`E_SCHEMA_TYPE` rose 37 -> 60 here),
+   a future gate should inspect whether the extra clause/longer context is the cause before
+   adding thresholds.
+
+## A10 — Commands / artefacts index
+
+- Provider treatment summary: `benchmarks/results/external/ab-armB-d74/summary.json`
+  (`4f8422d1…6c48c`, `commit=12e4358`, `dirty=false`, 80/80 ticks, budget 12,000,000 /
+  7,696,154 tokens, resolved `DeepSeek-V4.1-Flash`); baseline
+  `benchmarks/results/external/ab-armB-d73/summary.json` (`8f631cde…f75a0`).
+- Manifest pair: `benchmarks/results/external/ab-d74-manifests/{base,new,eligibility}.json`
+  (hashes in A3).
+- Mock re-stamp: `benchmarks/results/{summary.csv,summary.json}` (30 rows) and
+  `benchmarks/results/ablations/{summary.csv,summary.json}` (40 rows), all `commit=12e4358`,
+  `dirty=false`.
+- Suites: unit/contract/e2e `1527 passed`; integration/concurrency `199 passed`; ruff
+  check/format clean; mypy strict `98 source files` clean; `make audit` `0 fail, 0 warn` (bench
+  rows info after evidence commit).

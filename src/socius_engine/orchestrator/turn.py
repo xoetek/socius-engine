@@ -73,6 +73,7 @@ __all__ = [
     "MAX_ATTEMPTS",
     "DIALOGUE_SIMILARITY_THRESHOLD",
     "SYSTEM_PROMPT",
+    "QUESTION_ANSWER_CLAUSE",
     "action_field_names",
     "normalise_action_envelope",
     "normalise_decision_payload",
@@ -214,6 +215,15 @@ def _infer_action_type(action: Mapping[str, Any]) -> str | None:
     return next(iter(shapes))
 
 
+# D74-D2: the PYTANIA section tells the agent which directed questions are still open; this
+# clause asks it to answer them with SPEAK_TO instead of stacking another question. Appended to
+# SYSTEM_PROMPT verbatim; the D22 clause above stays untouched.
+QUESTION_ANSWER_CLAUSE = (
+    " Jeśli w sekcji PYTANIA widzisz pytanie skierowane do ciebie (PYTANIE od ...), "
+    "odpowiedz na nie w tej turze akcją SPEAK_TO do pytającego; nie odpowiadaj na nie kolejnym "
+    "pytaniem."
+)
+
 SYSTEM_PROMPT = (
     "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
     "zgodnym ze schematem AgentDecision. Nie pisz wyjaśnień poza polem rationale. "
@@ -235,7 +245,7 @@ SYSTEM_PROMPT = (
     " Sekcja DOSTĘPNE wymienia akcje dostępne teraz z danych świata (przedmioty, agenci, zadania); "
     "MOVE_TO korzysta z wyjść wypisanych w MIEJSCE. Akcje typowane pozostają podstawą; INTENT "
     "służy do naturalnego czasownika z tabeli synonimów świata (np. zapłać, daj, idź), "
-    "jedna akcja na turę."
+    "jedna akcja na turę." + QUESTION_ANSWER_CLAUSE
 )
 
 _REQUIRED_IDENTITY = (

@@ -628,6 +628,7 @@ def test_every_rendered_line_prefix_is_allowlisted():
         "LOKALIZACJA",
         "ZASADA:",
         "ZADANIE",
+        "PYTANIE",
         "ZDARZ",
         "FAKT",
         "ITEM",

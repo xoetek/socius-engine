@@ -294,14 +294,26 @@ def test_mock_context_has_event_node_and_matching_recent_events_row() -> None:
     ctx = prompt_manifest._mock_context(0)
     event_nodes = [node for node in ctx.nodes if node.label == "Event"]
 
-    assert [node.key for node in event_nodes] == [prompt_manifest.MOCK_EVENT_KEY]
-    event_node = event_nodes[0]
+    assert [node.key for node in event_nodes] == [
+        prompt_manifest.MOCK_EVENT_KEY,
+        prompt_manifest.MOCK_QUESTION_KEY,
+    ]
+    event_node, question_node = event_nodes
     assert event_node.props == {
         "kind": "dialogue",
         "summary": prompt_manifest.MOCK_EVENT_SUMMARY,
         "tick": 0,
         "actor_key": "kael",
         "target_key": "barris",
+        "location_key": "karczma",
+        "visibility": "PUBLIC",
+    }
+    assert question_node.props == {
+        "kind": "dialogue",
+        "summary": prompt_manifest.MOCK_QUESTION_SUMMARY,
+        "tick": 0,
+        "actor_key": "barris",
+        "target_key": "kael",
         "location_key": "karczma",
         "visibility": "PUBLIC",
     }
@@ -318,16 +330,20 @@ def test_mock_context_has_event_node_and_matching_recent_events_row() -> None:
     assert knows[0].props == {"trust": 0.3, "affinity": 0.4}
 
     rows = prompt_manifest._run_sync(prompt_manifest._StubRepository().recent_events("kael", 0))
-    assert len(rows) == 1
-    assert rows[0] == {
-        "key": event_node.key,
-        "kind": event_node.props["kind"],
-        "tick": event_node.props["tick"],
-        "summary": event_node.props["summary"],
-        "actor_key": event_node.props["actor_key"],
-        "target_key": event_node.props["target_key"],
-        "location_key": event_node.props["location_key"],
-    }
+    assert len(rows) == 2
+    for row, node in ((rows[0], event_node), (rows[1], question_node)):
+        assert row == {
+            "key": node.key,
+            "kind": node.props["kind"],
+            "tick": node.props["tick"],
+            "summary": node.props["summary"],
+            "actor_key": node.props["actor_key"],
+            "target_key": node.props["target_key"],
+            "location_key": node.props["location_key"],
+        }
+    assert rows[1]["summary"] == "Kael, czy oddasz dług?"
+    assert rows[1]["actor_key"] == "barris"
+    assert rows[1]["target_key"] == "kael"
 
 
 def test_rendered_mock_prompt_includes_event_and_knows_lines() -> None:
@@ -337,6 +353,35 @@ def test_rendered_mock_prompt_includes_event_and_knows_lines() -> None:
     assert prepared.truncated is False
     assert 'ZDARZ t=0 a:kael (Kael) -> a:barris (Barris): "Kael wita Barrisa."' in text
     assert "KRAW a:kael (Kael)|KNOWS|a:barris (Barris)|trust=0.3|aff=0.4" in text
+    assert "PYTANIA" in text.splitlines()
+    assert 'PYTANIE od a:barris (Barris) (czeka na odpowiedź): "Kael, czy oddasz dług?"' in text
+
+
+def test_mock_question_row_drives_pytania_and_mock_context_hash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = _base_manifest()
+    base_text = _prepare_mock_turn(0).messages[-1]["content"]
+    assert "PYTANIA" in base_text.splitlines()
+    assert "PYTANIE od a:barris (Barris)" in base_text
+
+    original_row = prompt_manifest._mock_question_row
+
+    def statement_row(tick: int) -> dict[str, Any]:
+        row = original_row(tick)
+        row["summary"] = "Kael oddaje dług."
+        return row
+
+    monkeypatch.setattr(prompt_manifest, "_mock_question_row", statement_row)
+    new = _base_manifest()
+    new_text = _prepare_mock_turn(0).messages[-1]["content"]
+
+    assert "PYTANIA" not in new_text.splitlines()
+    assert "PYTANIE od" not in new_text
+    assert new["mock_context_sha256"]["turn_0"] != base["mock_context_sha256"]["turn_0"]
+    verdict = prompt_manifest.evaluate_eligibility(base, new, activation_count=5)
+    assert verdict["pair_required"] is True
+    assert "mock_context_sha256.turn_0" in verdict["changed_hashes"]
 
 
 def test_event_line_format_change_moves_mock_context_hash(
