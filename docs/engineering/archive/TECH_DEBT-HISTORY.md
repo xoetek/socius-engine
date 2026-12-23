@@ -1790,3 +1790,72 @@ Register work done in this review:
 - No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
   `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D78
   provides no new approval for any prior candidate.
+
+---
+
+Last review: **cleanup of merged D79** on `chore/d79` (post-merge cleanup after the Round-164
+feature PASS at `7a4c02b`/`2759021`, merge `2759021`; current `main` at gate HEAD `8c14404`, `git
+merge main` reported `Already up to date.`). The merged D79 diff (`2759021^1..2759021`, 17 files) is
+the S2 social-update contract: per-kind semantics and evidence-key wording in
+`src/socius_engine/domain/prompts_pl.py` (`S2_SYSTEM_PROMPT`, `S2_CONTEXT_*_RULE`/templates),
+per-kind `rejected_by_kind` diagnostics in `src/socius_engine/orchestrator/synthesizer.py`
+(`_kind_label`, `MemorySynthesizer.rejected_by_kind`, `_reject(..., kind=...)`) and the additive
+`ab_external._summary_result` `s2.rejected_by_kind` map, plus the S2-hash pin update, the two new
+D79 test modules, the D79 manifest pair/base/treatment summaries and the D79 evidence. No `world/`,
+migration, dependency/lockfile, thesis or DOCX change.
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` ->
+`Gate: D79`, `Lifecycle: cleanup`, `Branch: chore/d79`, worktree matches, `Contains main: yes`,
+`Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` ->
+`319 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d79-mypy .venv/bin/mypy --strict
+src/socius_engine` -> `Success: no issues found in 115 source files`; `env -u LLM_API_KEY -u
+LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
+-p no:cacheprovider` -> `1756 passed, 1 xfailed in 10.53s` (pre-existing strict D64-OBS-1/TD-198);
+`make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1623 path-like tokens checked in 33 docs;
+26 allowlisted/historical` at the cleanup-D79 register tree — text-sensitive as live docs change; both
+bench rows `stamped 139e1dbd...; only docs/artefacts changed since`).
+`vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they were
+not run; `rg` plus source inspection of every D79-added symbol was used instead. All D79 production
+additions are live (`_kind_label` fails from `_reject`; `rejected_by_kind` is written in `_reject`
+and reset in `reset_for_replay`, read by `ab_external._summary_result`, and pinned by the D79 tests),
+and every D79 test helper/import is used; no dead D79 imports, unused private helpers, stale
+D79-introduced comments or dead D79 tests were found. The approval-queue write is unavailable in this
+worktree (`test -w .runtime/approvals` -> not writable; `approvals.mjs pending` -> none pending for
+D79), so no ambiguous deletion/refactor was made; the two new judgements are recorded as `candidate`.
+
+Register work done in this review:
+
+- No new closure: merged D79 resolved no existing TD row. The live table stays open-only and now has
+  **152 `candidate` rows** (unique IDs; the archive keeps its 59 closed rows).
+- New `candidate` rows (not changed): **TD-216** `synthesizer.py:297-308` — `MemorySynthesizer.run`
+  calls `.get` on `raw = json.loads(outcome.content)` without checking `raw` is a JSON object, so a
+  valid non-object JSON reply raises `AttributeError`, escapes `run()` and records no rejection or
+  `rejected_by_kind` count (pre-existing on the evidence line; D79 adds the `raw_kind` call);
+  **TD-217** `synthesizer.py:72-79,81-90,303` — D79 `raw_kind = raw.get("kind") or raw.get("type")`
+  duplicates `_normalise_aliases`'s `type` -> `kind` alias handling, so rejection labels and
+  validated proposals can drift. Both are source/behaviour changes for the next code gate or explicit
+  architect approval.
+- Refreshed D79-shifted refs in active candidate rows (the only active candidates whose cited line
+  numbers moved): **TD-065** `ab_external.py:760-768,954-961` -> `:769-777,963-970`; **TD-066**
+  `ab_external.py:1431-1433` -> `:1440-1442` (use `:1769` -> `:1778`); **TD-068**
+  `ab_external.py:1939-1956` -> `:1948-1965` (docstring `:1947-1956` -> `:1956-1965`, call `:3043` ->
+  `:3052`); **TD-097** `ab_external.py:889-904` -> `:898-913`; **TD-154**
+  `prompts_pl.py:298-303` -> `:307-312`; **TD-161** `prompts_pl.py:270-288` -> `:279-297`;
+  **TD-163** `synthesizer.py:525-527` -> `:564-566`; **TD-167** `ab_external.py:1271,1970` ->
+  `:1280,1979`; **TD-168** `ab_external.py:617-634` -> `:625-642`; **TD-169**
+  `ab_external.py:554-564` -> `:554-565`; **TD-172** `prompts_pl.py:188-198` -> `:195-206`,
+  `synthesizer.py:497-500,525-527,543-558,598,646` ->
+  `:536-539,564-566,582-597,637,685` (`_strip_agent_handle` `:598` -> `:637`); **TD-173**
+  `synthesizer.py:570-628,668-684` -> `:609-667,707-723`; **TD-176** `prompts_pl.py:99-107,110-129`
+  -> `:99-111,114-133` (`a:kael` example `:126` -> `:130`) and noted that D79 widens the
+  hand-maintained prompt/context surface; **TD-177** `prompts_pl.py:172-179` -> `:176-183`;
+  **TD-179** `ab_external.py:534,684-685,778,3017` -> `:534,693-694,787,3026`; **TD-180**
+  `ab_external.py:387-458,718-720` -> `:387-458,727-729`; **TD-181** `ab_external.py:967` ->
+  `:976`; **TD-190** `prompts_pl.py:305` -> `:314`; **TD-196** `prompts_pl.py:132-134` ->
+  `:136-138`, `synthesizer.py:140` -> `:149`. TD-152's top-level prompt refs (`:25-28,67-70`) and
+  TD-162's `:15-19,42` did not move (both before the first D79 insertion at old `:103`).
+- Moved the cleanup-D78 review block verbatim from the live register to
+  `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended this cleanup-D79 review section.
+- No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
+  `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D79
+  provides no new approval for any prior candidate.
