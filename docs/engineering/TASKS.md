@@ -112,8 +112,8 @@ This gate demonstrates the rule on itself: its own cleanup is skipped.**
 - **D84-D2 — `check_dead_references` skips the evidence registers.** `tools/audit_repo.py:250`
   `check_dead_references` scans the live docs; add `docs/engineering/AUDIT_REPORT.md` and
   `docs/engineering/AUDIT_ANSWERS.md` to the skip set (they quote commands/outputs and legitimately
-  carry synthetic or abbreviated path tokens; the D78 post-merge repair `src/substantive.txt` and
-  the D80 post-merge repair `src/.../prompts_pl.py` are the evidence). Tests in
+  carry synthetic or abbreviated path tokens; the D78 post-merge repair (a synthetic path token) and
+  the D80 post-merge repair an abbreviated path token are the evidence). Tests in
   `tests/unit/test_audit_repo.py`: a path-like token in `AUDIT_REPORT.md`/`AUDIT_ANSWERS.md` is
   skipped; one in a normal doc still FAILs; a real dead path in a non-register doc still FAILs;
   `make audit` 0 fail with the skip.
@@ -147,8 +147,8 @@ This gate demonstrates the rule on itself: its own cleanup is skipped.**
 - `docs/engineering/WORKFLOW.md` — cleanup-gate section + the V6/benchmark/ImplementerWrite
   sections where the three policy lines belong.
 - `tests/unit/test_audit_repo.py` — the existing dead-ref tests to extend.
-- Evidence of the friction: D78 merge record (`src/substantive.txt` in `AUDIT_REPORT.md`),
-  D80 merge record (`src/.../prompts_pl.py`), cleanup-D67 lesson (header slug), D81 lesson
+- Evidence of the friction: D78 merge record (a synthetic path token in `AUDIT_REPORT.md`),
+  D80 merge record (an abbreviated path token), cleanup-D67 lesson (header slug), D81 lesson
   (`ImplementerWrite` + `benchmarks/results`), D84's own diff (docs/tools/tests only).
 - Pins: `make audit` 0 fail; `tests/unit/test_audit_repo.py`; `automation/tests/test-workflow.sh`;
   prompt-consistency; `gate_status.py --check`; scope guard; suites 1766+.
