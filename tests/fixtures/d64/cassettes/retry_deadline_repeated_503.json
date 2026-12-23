@@ -1,0 +1,96 @@
+{
+  "name": "retry_deadline_repeated_503",
+  "description": "Repeated HTTP 503 attempts; with a clock advancing 250 ms per read the shared overall deadline stops after 3 attempts.",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [
+    100,
+    300
+  ],
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "overloaded"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "overloaded"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "overloaded"
+      }
+    }
+  ]
+}

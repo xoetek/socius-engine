@@ -1,0 +1,94 @@
+{
+  "name": "retry_503_then_success",
+  "description": "First attempt HTTP 503, second attempt SSE success; base backoff sleep 100 ms.",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [
+    100
+  ],
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "overloaded"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "recovered"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}
