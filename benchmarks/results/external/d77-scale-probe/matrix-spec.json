@@ -1,0 +1,24 @@
+[
+ {
+  "arm": "B_d77_s42",
+  "out": "benchmarks/results/external/d77-scale-probe/B_d77_s42",
+  "seed": 42,
+  "ticks": 40,
+  "planner": true,
+  "s2": true,
+  "system2_every": 5,
+  "cognitive_budget": 8,
+  "database": "neo4j"
+ },
+ {
+  "arm": "B_d77_s43",
+  "out": "benchmarks/results/external/d77-scale-probe/B_d77_s43",
+  "seed": 43,
+  "ticks": 40,
+  "planner": true,
+  "s2": true,
+  "system2_every": 5,
+  "cognitive_budget": 8,
+  "database": "neo4j"
+ }
+]
