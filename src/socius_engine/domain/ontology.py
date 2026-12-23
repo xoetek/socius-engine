@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .conditions import TaskCondition
 from .intent import IntentRule
+from .prompts_pl import POLISH_DIACRITICS_ASCII
 
 __all__ = [
     "KEY_RE",
@@ -51,28 +52,7 @@ RESERVED_PREFIXES: tuple[str, ...] = ("f_", "t_", "e_", "i_", "x_")
 
 KEY_RE = re.compile(r"^[a-z][a-z0-9_.:-]{2,80}$")
 
-_PL_ASCII = str.maketrans(
-    {
-        "ą": "a",
-        "ć": "c",
-        "ę": "e",
-        "ł": "l",
-        "ń": "n",
-        "ó": "o",
-        "ś": "s",
-        "ź": "z",
-        "ż": "z",
-        "Ą": "A",
-        "Ć": "C",
-        "Ę": "E",
-        "Ł": "L",
-        "Ń": "N",
-        "Ó": "O",
-        "Ś": "S",
-        "Ź": "Z",
-        "Ż": "Z",
-    }
-)
+_PL_ASCII = str.maketrans(POLISH_DIACRITICS_ASCII)
 
 
 def strip_diacritics(value: str) -> str:

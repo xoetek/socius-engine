@@ -37,6 +37,7 @@ from ..domain import (
 )
 from ..domain import intent as intent_module
 from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
+from ..domain.prompts_pl import VALIDATOR_TASK_CONDITION_UNMET_TEMPLATE
 from ..graph.snapshot import GraphContext, GraphNode
 from .intent_rules import default_intent_rules
 
@@ -765,8 +766,8 @@ class SemanticValidator:
                             ErrorCode.E_TASK_REQUIREMENT_UNMET,
                             "/action/task_id",
                             action.task_id,
-                            f"warunek zadania niespełniony: "
-                            f"{format_condition(condition)} — NIESPEŁNIONY",
+                            VALIDATOR_TASK_CONDITION_UNMET_TEMPLATE
+                            % {"condition": format_condition(condition)},
                             attempt=attempt,
                             agent_id=agent_id,
                         )

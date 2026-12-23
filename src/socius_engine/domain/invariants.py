@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from .prompts_pl import MA_DLUG
+
 __all__ = ["CHECKS", "CHECK_BY_INVARIANT", "INVARIANTS", "Invariant"]
 
 
@@ -90,7 +92,7 @@ INVARIANTS: tuple[Invariant, ...] = (
     ),
     Invariant(
         "INV-11",
-        "Projection bijection: open MA_DŁUG edge iff active debt Fact",
+        f"Projection bijection: open {MA_DLUG} edge iff active debt Fact",
         "Fact and edge written in the same tx",
         "C9",
     ),

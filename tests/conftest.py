@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -30,15 +32,15 @@ WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
 
 
 @pytest.fixture(scope="session")
-def neo4j_container():
-    from testcontainers.neo4j import Neo4jContainer  # lazy: unit runs don't need Docker
+def neo4j_container() -> Iterator[Any]:
+    from testcontainers.neo4j import Neo4jContainer  # type: ignore[import-untyped]  # lazy: unit runs don't need Docker
 
     with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:
         yield container
 
 
 @pytest_asyncio.fixture
-async def seeded(neo4j_container):
+async def seeded(neo4j_container: Any) -> AsyncIterator[Any]:
     driver = create_async_driver(neo4j_container.get_connection_url(), auth=("neo4j", "testpass"))
     try:
         await MigrationRunner(driver).apply()

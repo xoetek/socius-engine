@@ -8,15 +8,24 @@ world rules before any write.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializationInfo,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from .actions import AgentAction, MemoryProposal, NonEmpty
-from .diagnostics import RejectedAttempt
+from .diagnostics import TURN_DIAGNOSTIC_FIELDS, RejectedAttempt, TurnDiagnostics
 from .enums import CognitiveState, JsonValue
 from .routine import RoutineRecord
 
@@ -44,6 +53,7 @@ __all__ = [
     "Subgraph",
     "SubgraphEdge",
     "SubgraphNode",
+    "TurnDiagnostics",
     "System2Proposal",
     "System2Reflection",
     "TaskProposal",
@@ -152,51 +162,145 @@ class AgentTurnReport(BaseModel):
     total_ms: int | None = Field(None, ge=0)
     context_tokens: int = Field(0, ge=0)
     action_type: str | None = None
-    # D51: action type the model attempted before normalisation/degradation (diagnostic only).
-    attempted_action_type: str | None = None
-    # D52: raw intent and resolved action are diagnostics, digest-excluded like attempted_action_type.
-    raw_intent: dict[str, JsonValue] | None = None
-    resolved_action: dict[str, JsonValue] | None = None
-    # Structured-output mode actually used: json_schema | json_object | grammar | none (X1-T3)
+    # Structured-output mode actually used: json_schema | json_object | grammar | none.
     structured_mode: str | None = None
-    # Prompt facts (P2-7): hash, truncation, event accounting, transport attempts
+    # Prompt facts: hash, truncation, event accounting, transport attempts.
     prompt_hash: str | None = None
-    # bounded, redacted diagnostics for each failed attempt (X2-T2b); not replay state
-    rejected_attempts: tuple[RejectedAttempt, ...] = ()
     context_truncated: bool = False
     events_kept: int = 0
     events_dropped: int = 0
     inference_attempts: int = 0
     last_error: str | None = None
-    # D16-T1/T3: envelope normalisation telemetry. Diagnostics, not replay state: excluded from
-    # ``TickReport.deterministic_digest()`` like the other rejection diagnostics.
-    dropped_keys: int = Field(0, ge=0)
-    dropped_key_histogram: dict[str, int] = Field(default_factory=dict)
-    # D20-T1: values relocated by the normaliser (action -> decision and decision -> action),
-    # counted separately from dropped keys. Diagnostics, excluded from the digest as well.
-    hoisted_keys: int = Field(0, ge=0)
-    hoisted_key_histogram: dict[str, int] = Field(default_factory=dict)
-    # D20-T4: how many times the repeat-dialogue policy blocked this turn's proposal.
-    repetitions_blocked: int = Field(0, ge=0)
-    # D41-T1: documented action aliases renamed onto canonical keys ("action.<alias>-><field>").
-    aliased_key_histogram: dict[str, int] = Field(default_factory=dict)
-    # D41-T2: action types inferred from the present fields when the discriminator was absent.
-    inferred_type_histogram: dict[str, int] = Field(default_factory=dict)
-    # D41-T3: single-key action wrappers unwrapped (histogram keyed by the action type).
-    unwrapped_action_wrapper: dict[str, int] = Field(default_factory=dict)
-    # D41-T4: unknown SPEAK_TO tones coerced to "neutral" (presentational only).
-    tone_unknown: int = Field(0, ge=0)
-    # D43: invalid memory_proposals dropped at mapping time. Diagnostics, excluded from the digest
-    # like the other reject telemetry.
-    dropped_proposals: int = Field(0, ge=0)
-    dropped_proposal_reasons: dict[str, int] = Field(default_factory=dict)
-    # D16-T2.1: transport cause class + bounded, redacted message (timeout vs 429 vs 5xx).
-    transport_cause: str | None = Field(None, max_length=400)
-    # D16-T4: provider stop reason of the last accepted/failed attempt (``stop`` / ``length``).
-    finish_reason: str | None = Field(None, max_length=40)
-    # D70 R-a: number of in-turn regenerations after a REGENERATE-class commit conflict (0 or 1).
-    # Diagnostic, digest-excluded like the other rejection telemetry.
-    conflict_retry: int = Field(0, ge=0)
+    # One observability sub-model attached as a single field; excluded from the digest as a unit.
+    diagnostics: TurnDiagnostics = Field(default_factory=TurnDiagnostics)
+
+    def __init__(self, **data: Any) -> None:
+        # The flat diagnostic compatibility layer accepts legacy keyword arguments; the
+        # before-validator below packs them into ``diagnostics`` and Pydantic validates the rest.
+        super().__init__(**data)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _pack_flat_diagnostics(cls, data: Any) -> Any:
+        """Accept the legacy flat diagnostic kwargs and pack them into ``diagnostics``."""
+        if not isinstance(data, Mapping):
+            return data
+        flat = {name: data[name] for name in TURN_DIAGNOSTIC_FIELDS if name in data}
+        if not flat:
+            return data
+        packed = dict(data)
+        for name in flat:
+            packed.pop(name)
+        existing = packed.get("diagnostics")
+        if isinstance(existing, TurnDiagnostics):
+            base = existing.model_dump()
+        elif isinstance(existing, Mapping):
+            base = dict(existing)
+        elif existing is None:
+            base = {}
+        else:  # let pydantic report the type error for a malformed nested value
+            return packed
+        base.update(flat)
+        packed["diagnostics"] = base
+        return packed
+
+    @model_serializer(mode="wrap")
+    def _flatten_diagnostics(
+        self, handler: SerializerFunctionWrapHandler, info: SerializationInfo
+    ) -> dict[str, Any]:
+        """Keep the serialized report flat: diagnostic keys live at the top level."""
+        data: Any = handler(self)
+        if not isinstance(data, dict):
+            return {}
+        nested = data.pop("diagnostics", None)
+        if isinstance(nested, dict):
+            data.update(nested)
+        return data
+
+    def model_copy(
+        self, *, update: Mapping[str, Any] | None = None, deep: bool = False
+    ) -> AgentTurnReport:
+        """Support flat diagnostic keys in ``model_copy(update=...)`` (compat surface)."""
+        if update:
+            flat = {name: update[name] for name in TURN_DIAGNOSTIC_FIELDS if name in update}
+            if flat:
+                rest = {k: v for k, v in update.items() if k not in flat}
+                rest["diagnostics"] = self.diagnostics.model_copy(update=flat, deep=deep)
+                update = rest
+        return super().model_copy(update=update, deep=deep)
+
+    # Read-only compatibility properties: callers/tests keep reading report.<diagnostic>.
+    @property
+    def attempted_action_type(self) -> str | None:
+        return self.diagnostics.attempted_action_type
+
+    @property
+    def raw_intent(self) -> dict[str, JsonValue] | None:
+        return self.diagnostics.raw_intent
+
+    @property
+    def resolved_action(self) -> dict[str, JsonValue] | None:
+        return self.diagnostics.resolved_action
+
+    @property
+    def rejected_attempts(self) -> tuple[RejectedAttempt, ...]:
+        return self.diagnostics.rejected_attempts
+
+    @property
+    def dropped_keys(self) -> int:
+        return self.diagnostics.dropped_keys
+
+    @property
+    def dropped_key_histogram(self) -> dict[str, int]:
+        return self.diagnostics.dropped_key_histogram
+
+    @property
+    def hoisted_keys(self) -> int:
+        return self.diagnostics.hoisted_keys
+
+    @property
+    def hoisted_key_histogram(self) -> dict[str, int]:
+        return self.diagnostics.hoisted_key_histogram
+
+    @property
+    def repetitions_blocked(self) -> int:
+        return self.diagnostics.repetitions_blocked
+
+    @property
+    def aliased_key_histogram(self) -> dict[str, int]:
+        return self.diagnostics.aliased_key_histogram
+
+    @property
+    def inferred_type_histogram(self) -> dict[str, int]:
+        return self.diagnostics.inferred_type_histogram
+
+    @property
+    def unwrapped_action_wrapper(self) -> dict[str, int]:
+        return self.diagnostics.unwrapped_action_wrapper
+
+    @property
+    def tone_unknown(self) -> int:
+        return self.diagnostics.tone_unknown
+
+    @property
+    def dropped_proposals(self) -> int:
+        return self.diagnostics.dropped_proposals
+
+    @property
+    def dropped_proposal_reasons(self) -> dict[str, int]:
+        return self.diagnostics.dropped_proposal_reasons
+
+    @property
+    def transport_cause(self) -> str | None:
+        return self.diagnostics.transport_cause
+
+    @property
+    def finish_reason(self) -> str | None:
+        return self.diagnostics.finish_reason
+
+    @property
+    def conflict_retry(self) -> int:
+        return self.diagnostics.conflict_retry
 
 
 class ActivationPlan(BaseModel):
@@ -513,46 +617,16 @@ class TickReport(BaseModel):
                 "finished_at": True,
                 "trace_id": True,
                 "tick_duration_ms": True,
-                # D62-D1: stage timings, guard conflict counts and the deterministic commit-group
-                # identity are observability, digest-excluded like stage_ms.
+                # Stage timings, guard conflict counts and the deterministic commit-group identity.
                 "stage_ms": True,
                 "conflicts": True,
                 "commit_tx_id": True,
-                # D57: observability, like stage_ms; day boundaries/planner keys still move the
-                # digest.
+                # Observability, like stage_ms; day boundaries/planner keys still move the digest.
                 "ticks_per_day": True,
                 "recorded_digest": True,
-                # diagnostics are observability, not replay state (X2-T2b). ``rejected_attempts``
-                # is nested under ``agents[]``, so it needs the nested ``__all__`` form; a
-                # top-level-only exclude silently left it in the digest (X2-T5 remediation).
-                # D16: envelope-normalisation telemetry is diagnostics too.
-                "agents": {
-                    "__all__": {
-                        "rejected_attempts",
-                        "dropped_keys",
-                        "dropped_key_histogram",
-                        "hoisted_keys",
-                        "hoisted_key_histogram",
-                        "repetitions_blocked",
-                        # D41: shape-repair telemetry is diagnostics too.
-                        "aliased_key_histogram",
-                        "inferred_type_histogram",
-                        "unwrapped_action_wrapper",
-                        "tone_unknown",
-                        # D43: dropped memory proposals are diagnostics too.
-                        "dropped_proposals",
-                        "dropped_proposal_reasons",
-                        "transport_cause",
-                        "finish_reason",
-                        # D70 R-a: the conflict-retry counter is observability, not replay state.
-                        "conflict_retry",
-                        # D51: attempted action type is diagnostics, not replay state.
-                        "attempted_action_type",
-                        # D52: raw intent + resolved action are diagnostics, not replay state.
-                        "raw_intent",
-                        "resolved_action",
-                    }
-                },
+                # The diagnostics sub-model is excluded as one unit: any field added to
+                # TurnDiagnostics is excluded automatically (no hand-maintained nested name list).
+                "agents": {"__all__": {"diagnostics"}},
                 # D34-T3 (option c): S2 runs asynchronously, so its cumulative counters are
                 # report observability, not replay state; excluding them keeps the digest
                 # independent of S2 task completion timing.

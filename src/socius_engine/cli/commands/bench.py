@@ -22,6 +22,7 @@ import typer
 from rich.console import Console
 
 from ...adapters import BaselineContext, FullContextBaseline, VectorBaseline
+from ...domain.prompts_pl import BENCH_VECTOR_QUERY
 from ...graph.serializer import estimate_tokens
 
 if TYPE_CHECKING:
@@ -475,7 +476,7 @@ def _renderer_for(config: str, *, budget: int) -> Callable[[GraphContext], Basel
     """Return the context renderer for a configuration (graphrag = None → ContextBuilder)."""
     if config == "vector":
         baseline = VectorBaseline()
-        return lambda ctx: baseline.build(ctx, query="dług obowiązek praca", budget=budget)
+        return lambda ctx: baseline.build(ctx, query=BENCH_VECTOR_QUERY, budget=budget)
     if config == "full":
         full = FullContextBaseline()
         return lambda ctx: full.build(ctx, budget=budget)

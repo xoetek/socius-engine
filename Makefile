@@ -43,7 +43,7 @@ test-sandbox:  ; if [ -x node_modules/.bin/tsx ]; then node_modules/.bin/tsx aut
 test-prompts:  ; node automation/tests/test-prompt-consistency.mjs
 typecheck-extensions: ; if [ ! -x node_modules/.bin/tsc ]; then npm install --no-save --no-package-lock --no-audit --no-fund typescript@7.1.2 @types/node@26.6.12 typebox@1.3.27; fi && node_modules/.bin/tsc -p automation/tests/tsconfig.types.json
 lint:          ; $(UV) run ruff check . && $(UV) run ruff format --check .
-typecheck:     ; $(UV) run mypy --strict src/socius_engine
+typecheck:     ; $(UV) run mypy --strict src/socius_engine && $(UV) run mypy --strict --follow-imports=silent tests/conftest.py tests/helpers.py
 
 # --- Benchmarks ---
 # Benchmarks land in M8; until then the scale measurement is the committed artefact.

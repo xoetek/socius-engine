@@ -1,76 +1,106 @@
-"""Turn pipeline: retrieve → context → infer → validate (+repair) → commit → dispatch (M5-T1).
+"""Turn pipeline: retrieve → context → infer → validate (+repair) → commit → dispatch.
 
 One ``ACTIVE`` agent turn, in the tick's deterministic order. The LLM output is only a proposal:
 it is normalised for identity fields, validated by ``GrammarValidator`` + ``SemanticValidator``,
 and committed through ``TransactionGatekeeper``. On exhausted retries the turn degrades to a
 deterministic ``WAIT`` with **no graph write**.
+
+The public import surface stays here; cohesive helpers live in ``turn_envelope`` (envelope
+normalisation), ``prompt_assembly`` (message/repair text assembly), ``turn_repair`` (failure
+diagnostics), ``turn_player`` (human participant validation) and ``turn_models`` (containers).
 """
 
 from __future__ import annotations
 
 import json
-import unicodedata
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
-from difflib import SequenceMatcher
+from dataclasses import replace
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from ..domain import (
     AgentDecision,
     AgentTurnReport,
-    BeginTask,
     CognitiveState,
-    CompleteTask,
     ConflictPolicy,
     ErrorCode,
-    Improvise,
     IntentAction,
     IntentRule,
-    InteractWith,
     MoveTo,
     ObservationEvent,
-    PayGold,
     RejectedAttempt,
-    SpeakTo,
     TurnRejected,
     ValidationResult,
-    WaitAction,
-    redact,
     summarise_payload,
 )
-from ..domain.ontology import (
-    RouteEdge,
-    find_route,
-    player_key_for,
-    route_edges_from_graph_edges,
-)
+from ..domain.ontology import find_route, route_edges_from_graph_edges
 from ..graph.retriever import GraphRAGRetriever
-from ..graph.snapshot import GraphContext, GraphNode
+from ..graph.snapshot import GraphContext
 from ..inference.capabilities import CapabilityError
 from ..inference.client import InferenceClient
-from ..inference.errors import InferenceClientError, RetryableError
+from ..inference.errors import InferenceClientError
 from ..inference.mock import MockInference
-from ..simulation import derive_seed, deterministic_uuid
+from ..simulation import derive_seed
 from .context_builder import ContextBuilder
 from .executor import ActionExecutor
 from .gatekeeper import TransactionGatekeeper
 from .intent_rules import default_intent_rules
+from .prompt_assembly import (
+    QUESTION_ANSWER_CLAUSE,
+    REPEAT_REPAIR_HINT,
+    STRUCTURED_HINT_TEXT,
+    SYSTEM_PROMPT,
+    build_turn_messages,
+    conflict_retry_messages,
+    repeat_repair_prompt,
+)
+from .turn_constants import (
+    DIALOGUE_SIMILARITY_THRESHOLD,
+    INTERACTIVE_MAX_ATTEMPTS,
+    MAX_ATTEMPTS,
+    MAX_DECISION_TOKENS,
+    REPEAT_WINDOW_TICKS,
+    TRANSPORT_CAUSE_CHARS,
+)
+from .turn_envelope import (
+    _is_repeat,
+    action_field_names,
+    coerce_action_shape,
+    normalise_action_envelope,
+    normalise_decision_payload,
+    normalise_dialogue,
+)
+from .turn_models import PlayerValidation, PreparedTurn, TurnResult
+from .turn_player import TurnPlayerMixin
+from .turn_repair import (
+    EMPTY_RESPONSE_DETAIL_TEMPLATE,
+    EMPTY_RESPONSE_RETRY_TEMPLATE,
+    _conflict_detail,
+    _conflict_repair_note,
+    _is_empty_response,
+    _parse_failure_detail,
+    _repair_instruction,
+    transport_cause_text,
+)
 from .validators import (
     KNOWN_ACTION_TYPES,
     GrammarValidator,
     SemanticValidator,
-    _in_transit,
     _location_of,
     resolve_intent_decision,
-    strip_task_key,
 )
 
 __all__ = [
     "PlayerValidation",
+    "_REPEAT_REPAIR_HINT",
+    "_REPEAT_WINDOW_TICKS",
+    "_repair_instruction",
+    "PreparedTurn",
+    "TurnResult",
     "TurnRunner",
     "INTERACTIVE_MAX_ATTEMPTS",
     "MAX_ATTEMPTS",
+    "MAX_DECISION_TOKENS",
     "DIALOGUE_SIMILARITY_THRESHOLD",
     "SYSTEM_PROMPT",
     "QUESTION_ANSWER_CLAUSE",
@@ -80,504 +110,14 @@ __all__ = [
     "normalise_dialogue",
 ]
 
-MAX_ATTEMPTS = 3  # 1 attempt + 2 repairs
-# D55: interactive profile = 1 initial + 1 repair (non-interactive keeps MAX_ATTEMPTS = 3).
-INTERACTIVE_MAX_ATTEMPTS = 2
-MAX_DECISION_TOKENS = 1600  # JSON modes can return empty/truncated content without a budget
-_TRANSPORT_CAUSE_CHARS = 200  # bounded cause message (redacted before truncation)
+# Compatibility names re-exported on the facade; tests and session manifest callers patch these
+# module globals, so the turn loop reads the module-level names (not the helper module globals).
+_REPEAT_WINDOW_TICKS = REPEAT_WINDOW_TICKS
+_REPEAT_REPAIR_HINT = REPEAT_REPAIR_HINT
+_TRANSPORT_CAUSE_CHARS = TRANSPORT_CAUSE_CHARS
 
-# D20-T4 / D50 (D21-a): repeat-dialogue policy. The window and the similarity threshold are
-# constants in code, so the policy is deterministic and test-pinned; a near-duplicate of the
-# agent's own last utterance inside the window is a loop, not a decision. D50 widened the window
-# from 5 to 18 ticks (measured repeat gaps are 12-14 ticks) and lowered the similarity threshold
-# from 0.85 to 0.65 (measured band 0.60-0.70): a restated demand with a new tick number stays
-# below the threshold and passes, a near-verbatim re-send inside the window is blocked.
-_REPEAT_WINDOW_TICKS = 18
-DIALOGUE_SIMILARITY_THRESHOLD = 0.65
 
-# D16-T1: the closed envelope of each concrete action model. Keeping only these keys inside
-# ``action`` is what removes ``tone`` on WAIT / ``target_id`` on WAIT etc. before validation;
-# dropping is not mapping, so no value is ever relocated on a guess.
-_ACTION_FIELDS: dict[str, frozenset[str]] = {
-    "MOVE_TO": frozenset(MoveTo.model_fields),
-    "SPEAK_TO": frozenset(SpeakTo.model_fields),
-    "INTERACT_WITH": frozenset(InteractWith.model_fields),
-    "BEGIN_TASK": frozenset(BeginTask.model_fields),
-    "COMPLETE_TASK": frozenset(CompleteTask.model_fields),
-    "WAIT": frozenset(WaitAction.model_fields),
-    "PAY_GOLD": frozenset(PayGold.model_fields),
-    "IMPROVISE": frozenset(Improvise.model_fields),
-    "INTENT": frozenset(IntentAction.model_fields),
-}
-_DECISION_FIELDS: frozenset[str] = frozenset(AgentDecision.model_fields)
-
-# D41-T1: documented provider spellings inside a typed action. Renaming is mechanical and
-# value-preserving: a canonical key that is already present is never overwritten, and conflicting
-# aliases are left for the validator instead of being resolved by guessing.
-_TARGET_ALIAS_KEYS: tuple[str, ...] = ("target", "target_id")
-_DIALOGUE_ALIAS_KEYS: tuple[str, ...] = ("message", "text", "utterance", "content")
-_TARGET_FIELD_BY_TYPE: dict[str, str] = {
-    "SPEAK_TO": "target_agent_id",
-    "INTERACT_WITH": "target_object_id",
-    "MOVE_TO": "target_location_id",
-    "BEGIN_TASK": "task_id",
-    "COMPLETE_TASK": "task_id",
-    "PAY_GOLD": "target_agent_id",
-}
-# D41-T4: the five canonical values of ``SpeakTo.tone``; anything else is presentational noise.
-_SPEAK_TONES: frozenset[str] = frozenset({"neutral", "warm", "cold", "hostile", "pleading"})
-
-# Provider/model spellings of the closed action set (mechanical rename only).
-_ALIASES: dict[str, str] = {
-    "MOVE": "MOVE_TO",
-    "MOVE_TO": "MOVE_TO",
-    "MOVE_TO_LOCATION": "MOVE_TO",
-    "SPEAK": "SPEAK_TO",
-    "SPEAK_TO": "SPEAK_TO",
-    "TALK": "SPEAK_TO",
-    "SAY": "SPEAK_TO",
-    "INTERACT": "INTERACT_WITH",
-    "INTERACT_WITH": "INTERACT_WITH",
-    "BEGIN_TASK": "BEGIN_TASK",
-    "START_TASK": "BEGIN_TASK",
-    "COMPLETE_TASK": "COMPLETE_TASK",
-    "FINISH_TASK": "COMPLETE_TASK",
-    "WAIT": "WAIT",
-    "IDLE": "WAIT",
-    "OBSERVE": "WAIT",
-    "PAY_GOLD": "PAY_GOLD",
-    "PAY": "PAY_GOLD",
-    "TRANSFER_GOLD": "PAY_GOLD",
-    "IMPROVISE": "IMPROVISE",
-    "INTENT": "INTENT",
-}
-
-
-def _action_field_present(action: Mapping[str, Any], key: str) -> bool:
-    """A key counts as present for D41-T2 shape inference unless it is missing or JSON null."""
-    return key in action and action[key] is not None
-
-
-def _infer_action_type(action: Mapping[str, Any]) -> str | None:
-    """Infer a missing action ``type`` only when exactly one shape matches (D41-T2).
-
-    Shapes are read from the present fields alone; two matching shapes, or none, return ``None``
-    so the payload keeps its ``E_UNKNOWN_ACTION`` rejection instead of a guessed intent.
-    """
-    shapes: set[str] = set()
-    if _action_field_present(action, "verb"):
-        shapes.add("INTERACT_WITH")
-    if _action_field_present(action, "what"):
-        shapes.add("IMPROVISE")
-    if _action_field_present(action, "intent"):
-        shapes.add("INTENT")
-    has_target = any(
-        _action_field_present(action, key) for key in ("target_agent_id", *_TARGET_ALIAS_KEYS)
-    )
-    has_dialogue = any(
-        _action_field_present(action, key) for key in ("dialogue", *_DIALOGUE_ALIAS_KEYS)
-    )
-    if has_target and has_dialogue:
-        shapes.add("SPEAK_TO")
-    if _action_field_present(action, "task_id") and _action_field_present(action, "outcome"):
-        shapes.add("COMPLETE_TASK")
-    elif _action_field_present(action, "task_id"):
-        shapes.add("BEGIN_TASK")
-    if _action_field_present(action, "target_location_id"):
-        shapes.add("MOVE_TO")
-    if _action_field_present(action, "amount") and _action_field_present(action, "target_agent_id"):
-        shapes.add("PAY_GOLD")
-    discriminating = {
-        "verb",
-        "target",
-        "target_id",
-        "target_agent_id",
-        "target_object_id",
-        "target_location_id",
-        "task_id",
-        "outcome",
-        "dialogue",
-        "amount",
-        "what",
-        "intent",
-        *_DIALOGUE_ALIAS_KEYS,
-    }
-    # No action fields at all, or ``duration_ticks`` alone, is a WAIT. Unknown stray keys make
-    # the shape undetermined instead of silently becoming a WAIT.
-    if not any(_action_field_present(action, key) for key in discriminating) and set(action) <= {
-        "type",
-        "rationale",
-        "duration_ticks",
-    }:
-        shapes.add("WAIT")
-    if len(shapes) != 1:
-        return None
-    return next(iter(shapes))
-
-
-# D74-D2: the PYTANIA section tells the agent which directed questions are still open; this
-# clause asks it to answer them with SPEAK_TO instead of stacking another question. Appended to
-# SYSTEM_PROMPT verbatim; the D22 clause above stays untouched.
-QUESTION_ANSWER_CLAUSE = (
-    " Jeśli w sekcji PYTANIA widzisz pytanie skierowane do ciebie (PYTANIE od ...), "
-    "odpowiedz na nie w tej turze akcją SPEAK_TO do pytającego; nie odpowiadaj na nie kolejnym "
-    "pytaniem."
-)
-
-SYSTEM_PROMPT = (
-    "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
-    "zgodnym ze schematem AgentDecision. Nie pisz wyjaśnień poza polem rationale. "
-    "Używaj wyłącznie identyfikatorów widocznych w kontekście. "
-    "Nazwy w nawiasach obok identyfikatora (np. a:kael (Kael)) to sposób zwracania się do "
-    "postaci w polu dialogue, a w polach identyfikatorów, takich jak target_agent_id, "
-    "nadal podawaj identyfikator (np. a:kael). "
-    "Czas wyrażaj wyłącznie w tickach i polach due_tick / due_in_ticks; "
-    "nie wymyślaj dni, tygodni ani godzin. "
-    "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
-    "PAY_GOLD i WAIT; akcją INTERACT_WITH możesz wziąć (TAKE), użyć (USE) lub upuścić (DROP) "
-    "przedmiot, a trzymane przedmioty możesz przekazać współobecnemu agentowi akcją INTERACT_WITH "
-    "z verb GIVE; PAY_GOLD przekazuje złoto współobecnemu agentowi. MOVE_TO jest podróżą: trwa "
-    "tyle ticków, ile wynosi czas przejścia, i nie można jej przerwać ani zmienić celu w trakcie; "
-    "w drodze nie widzisz nikogo i nie masz tury."
-    " Pole dialogue ogranicz do jednego krótkiego zdania i nie powtarzaj własnej wcześniejszej wypowiedzi."
-    " Akcja IMPROVISE służy do aktu, którego nie obejmuje żadna z powyższych akcji; zapisuje "
-    "wyłącznie zdarzenie w świecie i niczego nie zmienia (pole what: 1..200 znaków)."
-    " Sekcja DOSTĘPNE wymienia akcje dostępne teraz z danych świata (przedmioty, agenci, zadania); "
-    "MOVE_TO korzysta z wyjść wypisanych w MIEJSCE. Akcje typowane pozostają podstawą; INTENT "
-    "służy do naturalnego czasownika z tabeli synonimów świata (np. zapłać, daj, idź), "
-    "jedna akcja na turę." + QUESTION_ANSWER_CLAUSE
-)
-
-_REQUIRED_IDENTITY = (
-    "schema_version",
-    "decision_id",
-    "session_id",
-    "tick_id",
-    "agent_id",
-    "context_id",
-)
-
-
-def normalise_decision_payload(
-    raw: dict[str, Any], *, session_id: str, tick_id: int, agent_id: str, context_id: UUID
-) -> dict[str, Any]:
-    """Fill identity fields the orchestrator owns; the model's action/rationale stay authoritative.
-
-    A model cannot know its own decision id, and echoing the context id is error-prone; these are
-    metadata, not decisions, so the pipeline supplies them rather than trusting the model.
-    """
-    data = dict(raw)
-    # Identity is server-owned: the model must not mint UUIDs, ids or tick numbers (X2-T2.1).
-    data["schema_version"] = "1.0"
-    data["decision_id"] = deterministic_uuid(session_id, str(tick_id), agent_id)
-    data["session_id"] = session_id
-    data["tick_id"] = tick_id
-    data["agent_id"] = agent_id
-    data["context_id"] = str(context_id)
-    return data
-
-
-def _non_empty_text(value: object) -> bool:
-    """A value that exists and can be hoisted: a non-blank string (never fabricated)."""
-    return isinstance(value, str) and bool(value.strip())
-
-
-def _rename_action_aliases(
-    action: Mapping[str, Any], action_type: str, *, aliased: dict[str, int] | None = None
-) -> dict[str, Any]:
-    """Rename documented aliases onto canonical action keys (D41-T1); never mutates the input.
-
-    A present canonical key is never overwritten, and two aliases for the same canonical key with
-    different values are left untouched for the validator (no guessing). ``aliased`` accumulates
-    ``"action.<alias>-><canonical>"`` counts when supplied.
-    """
-    renamed = dict(action)
-    pairs: list[tuple[str, tuple[str, ...]]] = []
-    target_field = _TARGET_FIELD_BY_TYPE.get(action_type)
-    if target_field is not None:
-        pairs.append((target_field, _TARGET_ALIAS_KEYS))
-    if action_type == "SPEAK_TO":
-        pairs.append(("dialogue", _DIALOGUE_ALIAS_KEYS))
-    for canonical, alias_keys in pairs:
-        if canonical in renamed:
-            continue  # never overwrite a present canonical value
-        present = [key for key in alias_keys if key in renamed]
-        if not present:
-            continue
-        first_value = renamed[present[0]]
-        if any(renamed[key] != first_value for key in present[1:]):
-            continue  # conflicting aliases: leave them for the validator
-        renamed[canonical] = first_value
-        for key in present:
-            del renamed[key]
-            if aliased is not None:
-                name = f"action.{key}->{canonical}"
-                aliased[name] = aliased.get(name, 0) + 1
-    return renamed
-
-
-def normalise_action_envelope(
-    payload: dict[str, Any],
-    *,
-    hoisted: dict[str, int] | None = None,
-    aliased: dict[str, int] | None = None,
-    counters: dict[str, int] | None = None,
-) -> tuple[dict[str, Any], dict[str, int]]:
-    """Drop unknown envelope keys, rename aliases and hoist a present required string.
-
-    Pure and deterministic: the input is never mutated and a **new** dict is returned. Four rules,
-    all value-preserving:
-
-    1. keep only the fields of ``AgentDecision`` at the decision level and only the fields of the
-       concrete action model inside ``action`` (a payload whose action type is not one of the six
-       known literals is left untouched, so the validators still report ``E_UNKNOWN_ACTION``);
-    1b. **alias rename** (D41-T1): inside a typed action, documented aliases are renamed onto the
-       canonical field (``target``/``target_id`` → the type's target field; ``message``/``text``/
-       ``utterance``/``content`` → ``dialogue`` on ``SPEAK_TO``). A present canonical value is
-       never overwritten; conflicting aliases are left to the validator;
-    2. **action → decision** (D20-T1): if the decision-level ``rationale`` is absent/empty and
-       ``action.<TYPE>.rationale`` is a non-empty string, copy it up; the same for ``dialogue`` on
-       ``SPEAK_TO``. This is the class D16 measured as the residual: the model put its reason in
-       the action and omitted the required decision-level field;
-    3. **decision → action** (D16-T1): if ``action.rationale`` is absent/empty and the decision
-       level carries a non-empty ``rationale``, move that value in (same for ``action.dialogue``).
-
-    ``tone`` (D41-T4) is presentational: an unknown value on ``SPEAK_TO`` is coerced to
-    ``"neutral"`` and counted in ``counters["tone_unknown"]`` when an accumulator is supplied. A
-    stray ``tone`` on a non-``SPEAK_TO`` action is still dropped as an unknown key.
-
-    One pass, idempotent, and never overwriting a present value: a field missing at **both** levels
-    stays missing so the validator still rejects it (no content is ever invented).
-
-    ``hoisted`` is an optional accumulator: when passed, each relocation increments the key of the
-    field that received the value (``"rationale"`` / ``"dialogue"`` for action → decision,
-    ``"action.rationale"`` / ``"action.dialogue"`` for decision → action). ``aliased`` accumulates
-    ``"action.<alias>-><canonical>"`` counts for D41-T1 renames. The payload itself is never
-    touched through either dict.
-
-    Returns the cleaned payload and a histogram of dropped keys: the bare field name at the
-    decision level (``"target"``) and ``"action.<name>"`` inside the action (``"action.tone"``).
-    """
-    histogram: dict[str, int] = {}
-    cleaned: dict[str, Any] = {}
-    for key, value in payload.items():
-        if key in _DECISION_FIELDS:
-            cleaned[key] = value
-        else:
-            histogram[key] = histogram.get(key, 0) + 1
-
-    action = payload.get("action")
-    if isinstance(action, dict):
-        raw_type = action.get("type")
-        fields = _ACTION_FIELDS.get(raw_type) if isinstance(raw_type, str) else None
-        if fields is not None:
-            working = _rename_action_aliases(action, str(raw_type), aliased=aliased)
-            kept: dict[str, Any] = {}
-            for key, value in working.items():
-                if not isinstance(key, str):  # JSON object keys are always strings
-                    continue
-                if key in fields:
-                    kept[key] = value
-                else:
-                    name = f"action.{key}"
-                    histogram[name] = histogram.get(name, 0) + 1
-            # D41-T4: unknown tone is presentational noise, coerced to neutral and counted rather
-            # than failing the turn. Canonical values and the absent default are untouched.
-            if (
-                kept.get("type") == "SPEAK_TO"
-                and "tone" in kept
-                and kept["tone"] not in _SPEAK_TONES
-            ):
-                kept["tone"] = "neutral"
-                if counters is not None:
-                    counters["tone_unknown"] = counters.get("tone_unknown", 0) + 1
-            # D20-T1: action -> decision, before the reverse hoist so a single pass is enough.
-            for field in ("rationale", "dialogue"):
-                if field == "dialogue" and kept.get("type") != "SPEAK_TO":
-                    continue
-                if not _non_empty_text(cleaned.get(field)) and _non_empty_text(kept.get(field)):
-                    cleaned[field] = kept[field]
-                    if hoisted is not None:
-                        hoisted[field] = hoisted.get(field, 0) + 1
-            # D16-T1: decision -> action, never overwriting a value the action already carries.
-            if not _non_empty_text(kept.get("rationale")) and _non_empty_text(
-                cleaned.get("rationale")
-            ):
-                kept["rationale"] = cleaned["rationale"]
-                if hoisted is not None:
-                    hoisted["action.rationale"] = hoisted.get("action.rationale", 0) + 1
-            if (
-                kept.get("type") == "SPEAK_TO"
-                and not _non_empty_text(kept.get("dialogue"))
-                and _non_empty_text(cleaned.get("dialogue"))
-            ):
-                kept["dialogue"] = cleaned["dialogue"]
-                if hoisted is not None:
-                    hoisted["action.dialogue"] = hoisted.get("action.dialogue", 0) + 1
-            cleaned["action"] = kept
-    return cleaned, dict(sorted(histogram.items()))
-
-
-def action_field_names(action_type: str | None) -> tuple[str, ...]:
-    """The requested action type's field list, read from the models that generate the schema.
-
-    Used by the repair message (D20-T3) so the second attempt has a target. Deriving it from
-    ``model_fields`` keeps it correct when a model changes; nothing here is hand-written.
-    """
-    fields = _ACTION_FIELDS.get(action_type or "")
-    return tuple(sorted(fields)) if fields is not None else ()
-
-
-def normalise_dialogue(text: str) -> str:
-    """Casefold, strip punctuation and collapse whitespace (D20-T4).
-
-    ``"Barris, dość"`` and ``"barris dość!"`` are one phrase: the repeat policy compares the
-    normalised form, so spelling a line differently does not make it new.
-    """
-    without_punctuation = "".join(
-        " " if unicodedata.category(char).startswith("P") else char for char in text.casefold()
-    )
-    return " ".join(without_punctuation.split())
-
-
-def _is_repeat(previous: str, current: str) -> bool:
-    """A normalised exact repeat or a near-duplicate above the pinned similarity threshold."""
-    if not previous or not current:
-        return False
-    if previous == current:
-        return True
-    return SequenceMatcher(None, previous, current).ratio() >= DIALOGUE_SIMILARITY_THRESHOLD
-
-
-def transport_cause_text(exc: BaseException) -> str:
-    """``<CauseClass>: <bounded redacted message>`` for the trace (D16-T2.1).
-
-    ``InferenceClientError`` carries the last provider-side failure in ``cause``; without one the
-    exception itself is the cause (``CapabilityError``). Timeout vs 429 vs 5xx must be
-    distinguishable from the trace alone, so the message is redacted and truncated.
-    """
-    cause = getattr(exc, "cause", None)
-    if not isinstance(cause, BaseException):
-        cause = exc
-    name = type(cause).__name__
-    message = redact(str(cause)).strip()[:_TRANSPORT_CAUSE_CHARS]
-    return f"{name}: {message}" if message else name
-
-
-def _is_empty_response(exc: BaseException) -> bool:
-    """True when the provider produced no content at all (D20-T2).
-
-    The client retries an empty stream internally and then raises ``InferenceClientError`` with
-    ``cause=RetryableError("empty response")``; that cause is a budget/latency symptom, not a
-    network failure, so the turn gives it one larger-budget retry before naming it.
-    """
-    cause = getattr(exc, "cause", None)
-    return isinstance(cause, RetryableError) and "empty response" in str(cause).lower()
-
-
-def _parse_failure_detail(exc: json.JSONDecodeError, outcome: object) -> str:
-    """``<json error> (finish_reason=…, completion_tokens=…)`` for an ``E_JSON_PARSE`` record.
-
-    D20-T2: a cut payload must be attributable from the trace alone. ``length`` means the provider
-    stopped at the token budget; ``stop``/absent with broken JSON is a model formatting failure.
-    Neither value is invented when the provider did not report it.
-    """
-    reason = getattr(outcome, "finish_reason", None) or "none"
-    tokens = getattr(outcome, "completion_tokens", None)
-    tokens_text = str(tokens) if tokens is not None else "unknown"
-    return f"{exc} (finish_reason={reason}, completion_tokens={tokens_text})"
-
-
-def _conflict_detail(exc: TurnRejected) -> str:
-    """D70 R-b (D62-D2): the rejection detail carried from the commit ``Conflict``.
-
-    Names the guard that fired, the node key and expected/actual so the rejection record is
-    actionable instead of a generic "gatekeeper rejected the turn". Delegates to
-    :meth:`TurnRejected.describe` so turn and engine/S2 refusal paths share one format.
-    """
-    return exc.describe()
-
-
-def _conflict_repair_note(detail: str) -> str:
-    """D70 R-a: the repair note appended to a regenerated turn after a REGENERATE conflict."""
-    return (
-        f"REPAIR — commit refused ({detail}); the world changed since the snapshot. "
-        "Re-read the refreshed context and decide again."
-    )
-
-
-def _repair_instruction(
-    attempt: int,
-    report: object,
-    action_type: str | None,
-    max_attempts: int = MAX_ATTEMPTS,
-) -> str:
-    """The repair message: error code, offending JSON pointer and the action's field list (D20-T3).
-
-    The pointer and the field names are what the second attempt needs to aim at; the field list
-    comes from the action model itself (``action_field_names``), never from a hand-written copy.
-    ``max_attempts`` defaults to ``MAX_ATTEMPTS`` so the default repair text is byte-identical
-    (D55 interactive passes the smaller interactive cap).
-    """
-    code = getattr(getattr(report, "code", None), "value", "unknown")
-    pointer = getattr(report, "json_pointer", "") or "/"
-    hint = getattr(report, "repair_hint", "")
-    parts = [
-        f"REPAIR ATTEMPT {attempt + 1}/{max_attempts} — ",
-        f"code: {code} pointer: {pointer} hint: {hint}",
-    ]
-    fields = action_field_names(action_type)
-    if fields:
-        parts.append(f"fields of {action_type}: {', '.join(fields)}")
-    return " ".join(parts)
-
-
-_REPEAT_REPAIR_HINT = "you already said this — say something new or act"
-
-
-@dataclass
-class PreparedTurn:
-    """Everything needed to ask the model, without having asked it yet (enables batching)."""
-
-    agent_id: str
-    tick_id: int
-    context_id: UUID
-    ctx: GraphContext
-    context_tokens: int
-    messages: tuple[Mapping[str, str], ...]
-    prompt_hash: str = ""
-    truncated: bool = False
-    events_kept: int = 0
-    events_dropped: int = 0
-    routes: tuple[RouteEdge, ...] = ()
-    # D70 R-a: observations are replayed into a fresh-snapshot regeneration of the same turn.
-    observations: tuple[ObservationEvent, ...] = ()
-    # D62-D3: graph version the snapshot was read at; passed to SemanticValidator.validate so a
-    # stale prepared snapshot (ctx.graph_version differs) is refused with E_CONTEXT_STALE.
-    expected_graph_version: int | None = None
-
-
-@dataclass
-class TurnResult:
-    report: AgentTurnReport
-    decision: AgentDecision | None = None
-    graph_version_after: int | None = None
-    command: object | None = None  # DispatchCommand
-
-
-@dataclass(frozen=True)
-class PlayerValidation:
-    """D59-D2/D3: outcome of validating a human participant submission (no write yet)."""
-
-    decision: AgentDecision | None
-    ctx: GraphContext | None
-    routes: tuple[RouteEdge, ...] = ()
-    code: str | None = None
-    detail: str | None = None
-    dialogue: str | None = None
-
-
-class TurnRunner:
+class TurnRunner(TurnPlayerMixin):
     def __init__(
         self,
         *,
@@ -682,237 +222,7 @@ class TurnRunner:
             routes=routes,
             observations=tuple(observations),
             expected_graph_version=ctx.graph_version,
-            messages=(
-                {"role": "system", "content": SYSTEM_PROMPT + hint},
-                {"role": "user", "content": built.text},
-            ),
-        )
-
-    async def _player_context(
-        self, agent_id: str, tick_id: int
-    ) -> tuple[GraphContext, tuple[RouteEdge, ...]]:
-        """D59: retrieve the bound agent snapshot + routes for a human turn validation/commit."""
-        ctx = await self.retriever.retrieve(
-            agent_id, tick_id, depth=self.depth, allowed_visibility=self.allowed_visibility
-        )
-        repository = getattr(self.retriever, "repository", None)
-        routes_reader = getattr(repository, "routes", None)
-        if callable(routes_reader):
-            routes = tuple(await routes_reader())
-        else:
-            routes = route_edges_from_graph_edges(ctx.edges)
-        return ctx, routes
-
-    def _player_action_payload(
-        self,
-        action: Any,
-        *,
-        tick_id: int,
-        agent_id: str,
-        decision_id: UUID,
-        context_id: UUID,
-        ctx: GraphContext,
-    ) -> dict[str, Any]:
-        raw = action.model_dump(mode="json")
-        payload: dict[str, Any] = {
-            "schema_version": "1.0",
-            "decision_id": str(decision_id),
-            "session_id": self.session_id,
-            "tick_id": tick_id,
-            "agent_id": agent_id,
-            "context_id": str(context_id),
-            "action": raw,
-            "rationale": str(getattr(action, "rationale", "") or "player action"),
-        }
-        action_type = getattr(action, "type", None)
-        if action_type in {"BEGIN_TASK", "COMPLETE_TASK"}:
-            task_key = strip_task_key(str(raw.get("task_id") or ""))
-            node = next((n for n in ctx.nodes if n.key == task_key), None)
-            payload["task_ref"] = {
-                "task_id": task_key,
-                "title": str(node.props.get("title") or "zadanie")
-                if node is not None
-                else "zadanie",
-                "status": str(node.props.get("status") or "open") if node is not None else "open",
-            }
-        if action_type == "SPEAK_TO":
-            payload["dialogue"] = raw.get("dialogue")
-        return payload
-
-    async def validate_player_action(
-        self,
-        *,
-        agent_id: str,
-        tick_id: int,
-        action: Any,
-        decision_id: UUID,
-        context_id: UUID,
-        private: bool = False,
-    ) -> PlayerValidation:
-        """D59-D3: full Grammar + Semantic validation of a possession action (no inference/write).
-
-        A player action is an ordinary agent action for the bound agent: it goes through the same
-        validator chain, references, conditions and affordances as System 1.
-        """
-        del private  # private only affects a valid SpeakTo mapping at commit time
-        ctx, routes = await self._player_context(agent_id, tick_id)
-        if _in_transit(ctx, agent_id):
-            return PlayerValidation(
-                decision=None,
-                ctx=ctx,
-                routes=routes,
-                code=ErrorCode.E_IN_TRANSIT.value,
-                detail="agent is in transit and has no turn",
-            )
-        payload = self._player_action_payload(
-            action,
-            tick_id=tick_id,
-            agent_id=agent_id,
-            decision_id=decision_id,
-            context_id=context_id,
-            ctx=ctx,
-        )
-        text = json.dumps(payload, ensure_ascii=False)
-        grammar = self.grammar.validate(text, context_id=context_id, agent_id=agent_id, attempt=1)
-        if not grammar.ok or grammar.decision is None:
-            report = grammar.report
-            return PlayerValidation(
-                decision=None,
-                ctx=ctx,
-                routes=routes,
-                code=report.code.value if report is not None else ErrorCode.E_SCHEMA_TYPE.value,
-                detail=report.message if report is not None else None,
-            )
-        decision = grammar.decision
-        if isinstance(decision.action, IntentAction):
-            rules = self.intent_rules if self.intent_rules is not None else default_intent_rules()
-            resolved_decision, _resolution, failure = resolve_intent_decision(
-                decision, ctx, rules=rules, agent_id=agent_id, attempt=1
-            )
-            if failure is not None:
-                report = failure.report
-                return PlayerValidation(
-                    decision=None,
-                    ctx=ctx,
-                    routes=routes,
-                    code=(
-                        report.code.value
-                        if report is not None
-                        else ErrorCode.E_INTENT_UNSUPPORTED.value
-                    ),
-                    detail=report.message if report is not None else None,
-                )
-            assert resolved_decision is not None
-            decision = resolved_decision
-        semantic = self.semantic.validate(
-            decision,
-            ctx,
-            agent_id=agent_id,
-            routes=routes,
-            intent_rules=self.intent_rules,
-            attempt=1,
-            expected_graph_version=ctx.graph_version,
-        )
-        if not semantic.ok or semantic.decision is None:
-            report = semantic.report
-            return PlayerValidation(
-                decision=None,
-                ctx=ctx,
-                routes=routes,
-                code=report.code.value if report is not None else ErrorCode.E_SCHEMA_TYPE.value,
-                detail=report.message if report is not None else None,
-            )
-        return PlayerValidation(decision=semantic.decision, ctx=ctx, routes=routes)
-
-    async def validate_player_dialogue(
-        self,
-        *,
-        agent_id: str,
-        tick_id: int,
-        player_id: str,
-        target_agent_id: str,
-        message: object,
-        decision_id: UUID,
-        context_id: UUID,
-        private: bool = False,
-    ) -> PlayerValidation:
-        """D59-D2: validate a human dialogue event through Grammar + Semantic validators.
-
-        The human actor is the player identity (never an Agent); the bound agent supplies the
-        location/witness anchor. No inference is called and nothing is written here.
-        """
-        del private  # scope is applied by the write action, not the validator
-        ctx, routes = await self._player_context(agent_id, tick_id)
-        player_key = player_key_for(player_id)
-        target = target_agent_id if isinstance(target_agent_id, str) else ""
-        target = target.strip()
-        plain = target[2:] if target.startswith("a:") else target
-        normalized = f"a:{plain}" if plain else target
-        # A human may address any existing Agent even when it is outside the bound agent's
-        # retrieval slice; validate existence through the graph read and add it to the
-        # validation snapshot only (witness/location still follow the bound agent).
-        if plain and not any(node.key == plain and node.label == "Agent" for node in ctx.nodes):
-            repository = getattr(self.retriever, "repository", None)
-            agent_reader = getattr(repository, "agent_core", None)
-            if callable(agent_reader):
-                try:
-                    core = await agent_reader(plain)
-                except Exception:
-                    core = None
-                props = core.get("agent") if isinstance(core, Mapping) else None
-                if isinstance(props, Mapping):
-                    extra = GraphNode(key=plain, label="Agent", props=dict(props))
-                    ctx = ctx.model_copy(update={"nodes": (*ctx.nodes, extra)})
-        payload = {
-            "schema_version": "1.0",
-            "decision_id": str(decision_id),
-            "session_id": self.session_id,
-            "tick_id": tick_id,
-            "agent_id": player_key,
-            "context_id": str(context_id),
-            "action": {
-                "type": "SPEAK_TO",
-                "target_agent_id": normalized,
-                "dialogue": message,
-                "rationale": "player message",
-            },
-            "dialogue": message,
-            "rationale": "player message",
-        }
-        text = json.dumps(payload, ensure_ascii=False)
-        grammar = self.grammar.validate(text, context_id=context_id, agent_id=player_key, attempt=1)
-        if not grammar.ok or grammar.decision is None:
-            report = grammar.report
-            return PlayerValidation(
-                decision=None,
-                ctx=ctx,
-                routes=routes,
-                code=report.code.value if report is not None else ErrorCode.E_SCHEMA_TYPE.value,
-                detail=report.message if report is not None else None,
-            )
-        semantic = self.semantic.validate(
-            grammar.decision,
-            ctx,
-            agent_id=agent_id,
-            actor_id=player_key,
-            routes=routes,
-            intent_rules=self.intent_rules,
-            attempt=1,
-            expected_graph_version=ctx.graph_version,
-        )
-        if not semantic.ok or semantic.decision is None:
-            report = semantic.report
-            return PlayerValidation(
-                decision=None,
-                ctx=ctx,
-                routes=routes,
-                code=report.code.value if report is not None else ErrorCode.E_SCHEMA_TYPE.value,
-                detail=report.message if report is not None else None,
-            )
-        action = semantic.decision.action
-        dialogue = str(getattr(action, "dialogue", "") or "")[:400]
-        return PlayerValidation(
-            decision=semantic.decision, ctx=ctx, routes=routes, dialogue=dialogue
+            messages=build_turn_messages(SYSTEM_PROMPT, hint, built.text),
         )
 
     def _record_rejection(
@@ -980,93 +290,8 @@ class TurnRunner:
         inferred: dict[str, int] | None = None,
         unwrapped: dict[str, int] | None = None,
     ) -> dict[str, Any]:
-        """Map provider-specific key names onto the decision contract (no invented intent).
-
-        Measured with deepseek-flash: the model sometimes emits
-        ``{"agent":"a:kael","type":"SPEAK","action":"INTERACT","target":"a:barris",…}`` instead of
-        ``{"action":{"type":"SPEAK_TO",…}}``. Renaming is mechanical; missing *values* are still
-        rejected by the validators.
-
-        D41-T3 unwraps a single-key action wrapper (``{"SPEAK_TO": {...}}``). D41-T2 infers a
-        missing action ``type`` only when exactly one action shape is determined by the present
-        fields; ambiguous or empty-of-known-shapes payloads are left for ``E_UNKNOWN_ACTION``.
-        """
-        action = payload.get("action")
-        # D41-T3: bounded wrapper unwrap — exactly one known action key holding an object.
-        if isinstance(action, dict) and not action.get("type") and len(action) == 1:
-            key, value = next(iter(action.items()))
-            if isinstance(key, str) and key in _ACTION_FIELDS and isinstance(value, dict):
-                lifted = dict(value)
-                lifted["type"] = key
-                if unwrapped is not None:
-                    unwrapped[key] = unwrapped.get(key, 0) + 1
-                payload = dict(payload)
-                payload["action"] = lifted
-                action = lifted
-        if isinstance(action, dict) and action.get("type"):
-            return payload
-        # D41-T2: unambiguous action-type inference when the action dict has no `type`.
-        if isinstance(action, dict):
-            inferred_type = _infer_action_type(action)
-            if inferred_type is not None:
-                coerced_action = dict(action)
-                coerced_action["type"] = inferred_type
-                if inferred is not None:
-                    inferred[inferred_type] = inferred.get(inferred_type, 0) + 1
-                payload = dict(payload)
-                payload["action"] = coerced_action
-                return payload
-        raw_type = payload.get("type") if isinstance(payload.get("type"), str) else None
-        # ``type`` may be a wrapper ("action"); fall back to the value carried in ``action``.
-        probe = _ALIASES.get(str(raw_type).upper()) if raw_type else None
-        if probe is None and isinstance(action, str):
-            raw_type, probe = action, _ALIASES.get(action.upper())
-        if raw_type is None or probe is None:
-            return payload
-
-        kind = probe
-
-        target = payload.get("target") or payload.get("target_id")
-        coerced: dict[str, Any] = {
-            "type": kind,
-            "rationale": payload.get("rationale") or payload.get("reason") or "decyzja",
-        }
-        if kind == "MOVE_TO":
-            coerced["target_location_id"] = (
-                target or payload.get("location") or payload.get("location_id")
-            )
-        elif kind == "SPEAK_TO":
-            coerced["target_agent_id"] = target or payload.get("target_agent_id")
-            # D62-D5: keep one canonical alias path here (dialogue/intent); the action-level
-            # ``utterance`` alias is handled by _DIALOGUE_ALIAS_KEYS in normalise_action_envelope.
-            coerced["dialogue"] = payload.get("dialogue") or payload.get("intent") or ""
-        elif kind == "INTERACT_WITH":
-            coerced["target_object_id"] = (
-                target or payload.get("object") or payload.get("object_id")
-            )
-            # D48-E11: never invent a verb. A missing/empty verb stays missing so the grammar
-            # validator rejects it as E_SCHEMA_MISSING_FIELD instead of silently performing USE.
-            raw_verb = payload.get("verb")
-            if raw_verb is not None and not (isinstance(raw_verb, str) and not raw_verb.strip()):
-                coerced["verb"] = str(raw_verb).strip().upper()
-        elif kind in {"BEGIN_TASK", "COMPLETE_TASK"}:
-            coerced["task_id"] = target or payload.get("task_id")
-            if kind == "COMPLETE_TASK":
-                coerced["outcome"] = str(payload.get("outcome") or "SUCCESS").upper()
-        elif kind == "PAY_GOLD":
-            coerced["target_agent_id"] = target or payload.get("target_agent_id")
-            coerced["amount"] = payload.get("amount")
-        elif kind == "IMPROVISE":
-            # D51 I1: never invent a ``what`` value; a missing/blank one is rejected downstream.
-            coerced["what"] = payload.get("what")
-        elif kind == "INTENT":
-            # D52 A2: the structured intent block is carried verbatim; the resolver validates it.
-            coerced["intent"] = payload.get("intent")
-        else:
-            coerced["duration_ticks"] = int(payload.get("duration_ticks") or 1)
-        payload = dict(payload)
-        payload["action"] = {k: v for k, v in coerced.items() if v not in (None, "")}
-        return payload
+        """Delegate envelope shape coercion to the cohesive envelope module."""
+        return coerce_action_shape(payload, inferred=inferred, unwrapped=unwrapped)
 
     @staticmethod
     def _fill_task_ref(payload: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
@@ -1108,40 +333,8 @@ class TurnRunner:
         except Exception:
             return ""
         if not getattr(caps, "supports_json_schema", False):
-            # A compact example + the closed set of action shapes beats a 2 kB JSON schema for small
-            # models: without it they invent their own keys (measured with deepseek-flash).
-            self._schema_hint = (
-                "\n\nOdpowiedz JEDNYM obiektem JSON, bez dodatkowych pól. Kontrakt:\n"
-                '{"schema_version":"1.0","decision_id":"<uuid>","session_id":"<id>","tick_id":0,'
-                '"agent_id":"<twoj klucz>","context_id":"<id>","action":<AKCJA>,"rationale":"<powod>"}\n'
-                "Dozwolone AKCJE (dokładnie jeden kształt, bez innych pól):\n"
-                'WAIT: {"type":"WAIT","duration_ticks":1}\n'
-                'MOVE_TO: {"type":"MOVE_TO","target_location_id":"l:..."}\n'
-                'SPEAK_TO: {"type":"SPEAK_TO","target_agent_id":"a:...","dialogue":"...",'
-                '"tone":"neutral|warm|cold|hostile|pleading"}\n'
-                'INTERACT_WITH: {"type":"INTERACT_WITH","target_object_id":"i:...",'
-                '"verb":"TAKE|GIVE|USE|DROP"}\n'
-                'BEGIN_TASK: {"type":"BEGIN_TASK","task_id":"t_..."}\n'
-                'COMPLETE_TASK: {"type":"COMPLETE_TASK","task_id":"t_...",'
-                '"outcome":"SUCCESS|PARTIAL|FAILED"}\n'
-                'PAY_GOLD: {"type":"PAY_GOLD","target_agent_id":"a:...","amount":1}\n'
-                'IMPROVISE: {"type":"IMPROVISE","what":"..."}\n'
-                'INTENT: {"type":"INTENT","intent":{"verb":"...","object":"i:...",'
-                '"target":"a:...","quantity":1}}\n'
-                '"memory_proposals" (opcjonalne, max 4; predicate tylko "KNOWS_ABOUT"): '
-                '[{"kind":"BELIEF|OBSERVATION","predicate":"KNOWS_ABOUT","target_id":"f_...",'
-                '"statement":"...","confidence":0.0,"evidence_event_id":"f_...|e_..."}] '
-                "— evidence_event_id to klucz grafu (f_.../e_...), a nie UUID.\n"
-                "Zasady: używaj wyłącznie identyfikatorów z kontekstu; w polu dialogue używaj nazw "
-                "z nawiasów, a w polach identyfikatorów (np. target_agent_id) podawaj identyfikator "
-                "(a:...), nigdy nazwę wyświetlaną; nie dodawaj pól spoza kontraktu "
-                "(np. tone przy WAIT); BEGIN_TASK tylko dla zadań ze statusem open. "
-                "MOVE_TO trwa tyle ticków, ile wynosi czas przejścia, i nie można go przerwać "
-                "ani zmienić celu w trakcie podróży. "
-                "IMPROVISE zapisuje wyłącznie zdarzenie w świecie i niczego nie zmienia. "
-                "DOSTĘPNE wymienia akcje dostępne teraz; akcje typowane są pierwsze, a INTENT "
-                "używaj tylko z czasownikiem z tabeli synonimów świata; jedna akcja na turę."
-            )
+            # A compact example with the closed action shapes beats a 2 kB schema for small models.
+            self._schema_hint = STRUCTURED_HINT_TEXT
         return self._schema_hint
 
     async def run(
@@ -1378,15 +571,15 @@ class TurnRunner:
                     empty_retry_used = True
                     decision_budget = min(decision_budget * 2, MAX_DECISION_TOKENS * 3)
                     last_errors.append(
-                        f"{ErrorCode.E_EMPTY_RESPONSE}: empty response, retrying at "
-                        f"{decision_budget} tokens"
+                        f"{ErrorCode.E_EMPTY_RESPONSE}: "
+                        f"{EMPTY_RESPONSE_RETRY_TEMPLATE % {'decision_budget': decision_budget}}"
                     )
                     continue
                 if _is_empty_response(exc):
                     # Still empty after the larger-budget retry: name it instead of reporting a
                     # generic InferenceClientError, and degrade once (D20-T2).
                     code = ErrorCode.E_EMPTY_RESPONSE.value
-                    detail = f"empty response (retried at {decision_budget} tokens)"
+                    detail = EMPTY_RESPONSE_DETAIL_TEMPLATE % {"decision_budget": decision_budget}
                     self._record_rejection(attempt_number, code, detail, None)
                     return TurnResult(
                         report=AgentTurnReport(
@@ -1612,10 +805,8 @@ class TurnRunner:
                                 {
                                     "role": "user",
                                     "content": (
-                                        f"{built_text}\n\nREPAIR ATTEMPT "
-                                        f"{attempt + 1}/{max_attempts} — "
-                                        f"code: {ErrorCode.E_REPEATED_DIALOGUE.value} "
-                                        f"pointer: /action/dialogue hint: {_REPEAT_REPAIR_HINT}"
+                                        f"{built_text}\n\n"
+                                        f"{repeat_repair_prompt(attempt, max_attempts, _REPEAT_REPAIR_HINT)}"
                                     ),
                                 },
                             ]
@@ -1723,10 +914,7 @@ class TurnRunner:
                     self._last_said[agent_id] = prior_last_said
                 fresh = await self.prepare(agent_id, tick_id, observations=prepared.observations)
                 note = _conflict_repair_note(detail)
-                retry_messages = (
-                    fresh.messages[0],
-                    {"role": "user", "content": f"{fresh.messages[-1]['content']}\n\n{note}"},
-                )
+                retry_messages = conflict_retry_messages(fresh.messages, note)
                 return await self.run_prepared(
                     replace(fresh, messages=retry_messages),
                     strict_graph_version=strict_graph_version,

@@ -16,8 +16,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .enums import JsonValue
+
 __all__ = [
     "RejectedAttempt",
+    "TurnDiagnostics",
     "redact",
     "payload_digest",
     "summarise_payload",
@@ -110,3 +113,44 @@ class RejectedAttempt(BaseModel):
     expected: int | str | None = None
     actual: int | str | None = None
     holder: str | None = Field(default=None, max_length=400)
+
+
+class TurnDiagnostics(BaseModel):
+    """Observability-only telemetry attached to one :class:`AgentTurnReport`.
+
+    Every field here is diagnostic (never replay state). ``TickReport.deterministic_digest()``
+    excludes this whole sub-model through the single ``diagnostics`` field, so any field added
+    here is excluded by construction without touching the digest exclude list.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    # Action type the model attempted before normalisation/degradation (diagnostic only).
+    attempted_action_type: str | None = None
+    # Raw structured intent and the resolved typed action from the accepted attempt.
+    raw_intent: dict[str, JsonValue] | None = None
+    resolved_action: dict[str, JsonValue] | None = None
+    # Bounded, redacted diagnostics for each failed attempt; not replay state.
+    rejected_attempts: tuple[RejectedAttempt, ...] = ()
+    # Envelope normalisation telemetry (dropped keys, hoists, repairs).
+    dropped_keys: int = Field(0, ge=0)
+    dropped_key_histogram: dict[str, int] = Field(default_factory=dict)
+    hoisted_keys: int = Field(0, ge=0)
+    hoisted_key_histogram: dict[str, int] = Field(default_factory=dict)
+    repetitions_blocked: int = Field(0, ge=0)
+    aliased_key_histogram: dict[str, int] = Field(default_factory=dict)
+    inferred_type_histogram: dict[str, int] = Field(default_factory=dict)
+    unwrapped_action_wrapper: dict[str, int] = Field(default_factory=dict)
+    tone_unknown: int = Field(0, ge=0)
+    # Invalid memory_proposals dropped at mapping time.
+    dropped_proposals: int = Field(0, ge=0)
+    dropped_proposal_reasons: dict[str, int] = Field(default_factory=dict)
+    # Transport cause class + bounded redacted message (timeout vs 429 vs 5xx).
+    transport_cause: str | None = Field(None, max_length=400)
+    # Provider stop reason of the last accepted/failed attempt (``stop`` / ``length``).
+    finish_reason: str | None = Field(None, max_length=40)
+    # In-turn regenerations after a REGENERATE-class commit conflict (0 or 1).
+    conflict_retry: int = Field(0, ge=0)
+
+
+TURN_DIAGNOSTIC_FIELDS: tuple[str, ...] = tuple(TurnDiagnostics.model_fields)

@@ -21,6 +21,34 @@ from ..domain import (
 )
 from ..domain.day_clock import TICKS_PER_DAY, day_for, phase_for, validate_ticks_per_day
 from ..domain.ontology import RouteEdge, route_edges_from_graph_edges
+from ..domain.prompts_pl import (
+    AFFORDANCE_LEGEND,
+    CONTEXT_SECTION_ORDER,
+    DAY_HEADER_TEMPLATE,
+    LEGEND_PRAWDA,
+    LEGEND_PRZEKONANIA,
+    LOCATION_LINE_TEMPLATE,
+    LOCATION_MISSING_LINE,
+    QUESTION_LINE_TEMPLATE,
+    S2_CONTEXT_EVIDENCE_RULE,
+    S2_CONTEXT_HEADER,
+    S2_CONTEXT_KEY_GROUPS,
+    S2_CONTEXT_KEYS_GROUP_TEMPLATE,
+    S2_CONTEXT_KEYS_HEADER_TEMPLATE,
+    S2_CONTEXT_KEYS_OMITTED_TEMPLATE,
+    S2_CONTEXT_KINDS_RULE,
+    S2_CONTEXT_REFLECTION_RULE,
+    S2_CONTEXT_RELATIONSHIP_TEMPLATE,
+    S2_CONTEXT_SCOPE_TEMPLATE,
+    S2_CONTEXT_TASK_TEMPLATE,
+    SECTION_DOSTEPNE,
+    TASK_CONDITION_LABEL_MET,
+    TASK_CONDITION_LABEL_UNKNOWN,
+    TASK_CONDITION_LABEL_UNMET,
+    TASK_CONDITION_TEMPLATE,
+    TASK_RULE_LINE,
+    WORLD_EVENT_LINE_TEMPLATE,
+)
 from ..graph.budget import bfs_hops
 from ..graph.serializer import estimate_tokens
 from ..graph.snapshot import GraphContext, GraphEdge, GraphNode
@@ -52,34 +80,12 @@ QUESTION_WINDOW_TICKS = 20
 QUESTION_MAX_ITEMS = 3
 QUESTION_MAX_TEXT_CHARS = 200
 
-SECTION_ORDER = (
-    "AGENT",
-    "PYTANIA",
-    "RELACJE",
-    "PRAWDA",
-    "PRZEKONANIA",
-    "ZADANIA",
-    "DOSTĘPNE",
-    "ZDARZENIA",
-)
-
-AFFORDANCE_LEGEND = (
-    "LEGENDA: DOSTĘPNE = akcje oferowane teraz z danych swiata (PRZEDMIOT/AGENT/ZADANIE); "
-    "MOVE_TO korzysta z wyjsc w MIEJSCE; INTENT sluzy do czasownika z tabeli synonimow "
-    "(akcje typowane sa pierwsze, jedna akcja na ture)"
-)
+SECTION_ORDER = CONTEXT_SECTION_ORDER
 
 _LABEL_RANK = {"Agent": 0, "Location": 1, "Item": 2, "Fact": 3, "Task": 4, "Event": 5}
 
 # D76-D1: label groups in the order the S2 contract block lists evidence-eligible keys.
-_S2_KEY_GROUPS: tuple[tuple[str, str], ...] = (
-    ("Agent", "AGENT"),
-    ("Location", "MIEJSCE"),
-    ("Item", "PRZEDMIOT"),
-    ("Fact", "FAKT"),
-    ("Task", "ZADANIE"),
-    ("Event", "ZDARZENIE"),
-)
+_S2_KEY_GROUPS: tuple[tuple[str, str], ...] = S2_CONTEXT_KEY_GROUPS
 
 
 def _int_or(value: Any, default: int) -> int:
@@ -197,8 +203,11 @@ class ContextBuilder:
         # D44-T1: the day/phase header is a mandatory core line (never budget-truncated) and
         # always renders right after the SIM header, even when the root agent is absent.
         core: list[str] = [
-            f"DZIEN {day_for(ctx.tick, ticks_per_day=self._ticks_per_day)} | "
-            f"faza={phase_for(ctx.tick, ticks_per_day=self._ticks_per_day)}"
+            DAY_HEADER_TEMPLATE
+            % {
+                "day": day_for(ctx.tick, ticks_per_day=self._ticks_per_day),
+                "phase": phase_for(ctx.tick, ticks_per_day=self._ticks_per_day),
+            }
         ]
         if agent is not None:
             core.append(self._agent_line(agent))
@@ -245,7 +254,7 @@ class ContextBuilder:
         sections["ZADANIA"] = task_lines
         # D52 A1: affordances come from the same authorised snapshot (nodes/edges already filtered
         # by ``admitted``), never from the fixture list; deterministic order, empty renders nothing.
-        sections["DOSTĘPNE"] = self._affordance_lines(
+        sections[SECTION_DOSTEPNE] = self._affordance_lines(
             agent_key, nodes, edges, task_rows, ctx.tick, agent
         )
         # Newest events first. Merge the Event nodes from the retrieved slice with the events handed
@@ -388,14 +397,14 @@ class ContextBuilder:
 
         # 2. remaining sections in fixed order; RELACJE ring-1 before PRAWDA/facts.
         legends = {
-            "DOSTĘPNE": AFFORDANCE_LEGEND,
-            "PRAWDA": "LEGENDA: PRAWDA = fakty obiektywne swiata",
-            "PRZEKONANIA": "LEGENDA: PRZEKONANIA = to, co agent wie lub przypuszcza (moze byc falszywe)",
+            SECTION_DOSTEPNE: AFFORDANCE_LEGEND,
+            "PRAWDA": LEGEND_PRAWDA,
+            "PRZEKONANIA": LEGEND_PRZEKONANIA,
         }
         for name in (
             "PYTANIA",
             "ZADANIA",
-            "DOSTĘPNE",
+            SECTION_DOSTEPNE,
             "RELACJE",
             "PRAWDA",
             "PRZEKONANIA",
@@ -610,7 +619,7 @@ class ContextBuilder:
 
         at = sorted(e.target for e in edges if e.source == agent_key and open_edge(e))
         if not at:
-            return "LOKALIZACJA l:?|wspolobecni=-"
+            return LOCATION_MISSING_LINE
         location = at[0]
         agent_keys = {n.key for n in nodes if n.label == "Agent"}
         co_located = sorted(
@@ -631,7 +640,10 @@ class ContextBuilder:
             )
             or "-"
         )
-        return f"LOKALIZACJA l:{location}|wspolobecni={companions}"
+        return LOCATION_LINE_TEMPLATE % {
+            "location": location,
+            "companions": companions,
+        }
 
     def _node_line(
         self,
@@ -768,10 +780,7 @@ class ContextBuilder:
     def _task_lines(
         self, tasks: Iterable[dict[str, Any]], ctx: GraphContext | None = None
     ) -> list[str]:
-        out = [
-            "ZASADA: BEGIN_TASK tylko dla zadan ze statusem open; in_progress => kontynuuj, "
-            "COMPLETE_TASK albo WAIT (nie zaczynaj ponownie)."
-        ]
+        out = [TASK_RULE_LINE]
         for task in tasks:
             bits = [
                 f"ZADANIE {task.get('key')}",
@@ -804,13 +813,16 @@ class ContextBuilder:
                     else None
                 )
                 label = (
-                    "NIESPEŁNIONY"
+                    TASK_CONDITION_LABEL_UNMET
                     if status_value is False
-                    else "SPEŁNIONY"
+                    else TASK_CONDITION_LABEL_MET
                     if status_value is True
-                    else "NIEZNANY"
+                    else TASK_CONDITION_LABEL_UNKNOWN
                 )
-                bits.append(f"warunek: {format_condition(condition)} — {label}")
+                bits.append(
+                    TASK_CONDITION_TEMPLATE
+                    % {"condition": format_condition(condition), "label": label}
+                )
             out.append("|".join(bits))
         return out
 
@@ -924,7 +936,7 @@ class ContextBuilder:
                 continue
             asker_ref = self._agent_ref(actor, self._lookup_agent_name(actor, agent_names))
             text = summary.replace("|", " ")[:QUESTION_MAX_TEXT_CHARS]
-            lines.append(f'PYTANIE od {asker_ref} (czeka na odpowiedź): "{text}"')
+            lines.append(QUESTION_LINE_TEMPLATE % {"asker_ref": asker_ref, "text": text})
             if len(lines) >= QUESTION_MAX_ITEMS:
                 break
         return lines
@@ -953,7 +965,14 @@ class ContextBuilder:
             key_bit = f"key={key} " if include_key and key else ""
             # D46-T3: an ambient world beat has no agent actor and renders in the world voice.
             if str(event.get("kind") or "") == "ambient":
-                lines.append(f'ZDARZ t={event.get("tick")} {key_bit}swiat: "{summary}"')
+                lines.append(
+                    WORLD_EVENT_LINE_TEMPLATE
+                    % {
+                        "tick": event.get("tick"),
+                        "key_bit": key_bit,
+                        "summary": summary,
+                    }
+                )
                 continue
             actor_raw = str(event.get("actor_key") or event.get("actor") or "?")
             target_raw = str(event.get("target_key") or event.get("target") or "")
@@ -978,27 +997,20 @@ class ContextBuilder:
         due_low = tick + 1
         due_high = tick + ticks_per_day
         lines = [
-            'KONTRAKT S2 (obowiazuje w tej turze; payload tylko wewnatrz klucza "payload"; '
-            "System2Proposal odrzuca nieznane pola najwyzszego poziomu):",
-            "KONTRAKT S2 kind: REFLECTION | RELATIONSHIP_DELTA | TASK_CREATION; "
-            "TRUTH_FACT i akcje agenta (ACTION/SPEAK/MOVE/WAIT/TASK) sa zabronione.",
-            'KONTRAKT S2 scope: wymagane scope="AGENT"; agent_id musi byc dokladnym kluczem '
-            f'wezla biezacego agenta (bez prefiksu "a:"): {agent_key}; scope="WORLD" i '
-            'kind="GLOBAL_EVENT" sa odrzucane (E_UNSUPPORTED_KIND).',
-            'KONTRAKT S2 payload RELATIONSHIP_DELTA: {"target_key":"<dokladny klucz wezla Agent '
-            'z tego kontekstu, BEZ prefiksu a:>","trust_delta":<-1..1 liczba>, '
-            '"affinity_delta":<-1..1 liczba>,"reason":"<tekst <=400 znakow>"}; target_key to '
-            "inny Agent obecny w snapshocie (walidator nie usuwa prefiksu a:).",
-            f'KONTRAKT S2 payload TASK_CREATION: {{"title":"<tekst <=80 znakow>", '
-            '"assignee":"<klucz wezla Agent>","priority":<int 0..10>,"due_tick":'
-            f"<int {due_low}..{due_high}>}}; due_tick w zakresie {due_low}..{due_high} "
-            f"(tick {tick} + 1..{ticks_per_day}); co najwyzej jedno otwarte zadanie narratora "
-            "na assignee.",
-            "KONTRAKT S2 payload REFLECTION: payload pominiety lub {}; liczy sie tylko summary.",
-            "KONTRAKT S2 evidence_keys: opcjonalne (puste dozwolone); kazdy podany klucz musi byc "
-            "dokladnym kluczem wezla obecnego w tym snapshocie S2 (bez prefiksow a:/i:/l:), "
-            "inaczej odrzucenie E_EVIDENCE_UNRESOLVED.",
-            f"KONTRAKT S2 klucze dowodowe w tym kontekscie (biezacy agent key={agent_key}):",
+            S2_CONTEXT_HEADER,
+            S2_CONTEXT_KINDS_RULE,
+            S2_CONTEXT_SCOPE_TEMPLATE % {"agent_key": agent_key},
+            S2_CONTEXT_RELATIONSHIP_TEMPLATE,
+            S2_CONTEXT_TASK_TEMPLATE
+            % {
+                "due_low": due_low,
+                "due_high": due_high,
+                "tick": tick,
+                "ticks_per_day": ticks_per_day,
+            },
+            S2_CONTEXT_REFLECTION_RULE,
+            S2_CONTEXT_EVIDENCE_RULE,
+            S2_CONTEXT_KEYS_HEADER_TEMPLATE % {"agent_key": agent_key},
         ]
         remaining = S2_CONTRACT_KEY_CAP
         listed = 0
@@ -1012,12 +1024,12 @@ class ContextBuilder:
             remaining -= len(take)
             listed += len(take)
             if take:
-                lines.append(f"KONTRAKT S2 klucze {group}: " + ", ".join(take))
+                lines.append(
+                    S2_CONTEXT_KEYS_GROUP_TEMPLATE % {"group": group, "keys": ", ".join(take)}
+                )
         omitted = visible - listed
         if omitted > 0:
-            lines.append(
-                f"KONTRAKT S2 klucze +{omitted} wiecej (klucze nadal widoczne na swoich liniach)."
-            )
+            lines.append(S2_CONTEXT_KEYS_OMITTED_TEMPLATE % {"omitted": omitted})
         return lines
 
     @staticmethod

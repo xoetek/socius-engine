@@ -12,13 +12,13 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .actions import NonEmpty
+from .prompts_pl import ROUTINE_KINDS
 
 __all__ = ["ROUTINE_KINDS", "RoutineRecord", "routine_kind_for"]
 
 # Closed, documented routine-kind set (D56-T1). Order is fixed and part of the deterministic
 # mapping: ``derive_seed(...) % len(ROUTINE_KINDS)`` indexes this tuple, so reordering or
 # extending it changes every replay's routine records.
-ROUTINE_KINDS: tuple[str, ...] = ("rest", "keep", "drift", "tend")
 
 
 def routine_kind_for(session_seed: int, tick: int, agent_key: str) -> str:

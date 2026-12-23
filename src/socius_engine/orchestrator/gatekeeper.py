@@ -40,6 +40,13 @@ from ..domain import (
     resolve_give_recipient,
 )
 from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
+from ..domain.prompts_pl import (
+    DEFAULT_TASK_TITLE,
+    EVENT_SUMMARY_TEMPLATES,
+    MA_DLUG,
+    TASK_OUTCOME_DEFAULT_LABEL,
+    TASK_OUTCOME_LABELS,
+)
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..graph.writer import Writer
@@ -193,7 +200,10 @@ def _base_actions(  # type: ignore[return]
         if ctx is None:
             path: tuple[str, ...] = (destination,)
             travel_ticks = 1
-            summary = f"{actor_name} wyrusza do {destination}"
+            summary = EVENT_SUMMARY_TEMPLATES["move_depart"] % {
+                "actor_name": actor_name,
+                "destination": destination,
+            }
         else:
             origin = _location_of(ctx, decision.agent_id)
             if origin is None:
@@ -211,7 +221,12 @@ def _base_actions(  # type: ignore[return]
             origin_name = _display_name(ctx, origin)
             destination_name = _display_name(ctx, destination)
             route_text = " -> ".join(_display_name(ctx, step) for step in path)
-            summary = f"{actor_name} wyrusza z {origin_name} do {destination_name}: {route_text}"
+            summary = EVENT_SUMMARY_TEMPLATES["move_depart_route"] % {
+                "actor_name": actor_name,
+                "origin_name": origin_name,
+                "destination_name": destination_name,
+                "route_text": route_text,
+            }
         return (
             ValidatedAction(
                 kind="move",
@@ -241,13 +256,21 @@ def _base_actions(  # type: ignore[return]
                 kind="improv",
                 params={
                     "what": action.what,
-                    "summary": f"{actor_name}: {action.what}"[:400],
+                    "summary": (
+                        EVENT_SUMMARY_TEMPLATES["improv"]
+                        % {"actor_name": actor_name, "what": action.what}
+                    )[:400],
                     "location_key": _current_location(ctx, decision.agent_id),
                 },
             ),
         )
     if isinstance(action, WaitAction):
-        return (ValidatedAction(kind="idle", params={"summary": f"{actor_name} czeka"}),)
+        return (
+            ValidatedAction(
+                kind="idle",
+                params={"summary": EVENT_SUMMARY_TEMPLATES["wait"] % {"actor_name": actor_name}},
+            ),
+        )
     if isinstance(action, BeginTask):
         return (
             ValidatedAction(kind="task_claim", params={"task_key": strip_handle(action.task_id)}),
@@ -270,7 +293,7 @@ def _base_actions(  # type: ignore[return]
         if recipient is None:
             raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
         item_key = strip_handle(action.target_object_id)
-        item_name = _display_name(ctx, item_key)
+        object_name = _display_name(ctx, item_key)
         recipient_name = _display_name(ctx, recipient)
         return (
             ValidatedAction(
@@ -278,7 +301,12 @@ def _base_actions(  # type: ignore[return]
                 params={
                     "item_key": item_key,
                     "to_key": recipient,
-                    "summary": f"{actor_name} przekazuje {item_name} do {recipient_name}",
+                    "summary": EVENT_SUMMARY_TEMPLATES["give_transfer"]
+                    % {
+                        "actor_name": actor_name,
+                        "object_name": object_name,
+                        "recipient_name": recipient_name,
+                    },
                 },
             ),
             # The settlement predicate re-reads the committed graph; it is a no-op unless this
@@ -288,10 +316,12 @@ def _base_actions(  # type: ignore[return]
                 params={
                     "item_key": item_key,
                     "to_key": recipient,
-                    "summary": (
-                        f"{actor_name} przekazuje {item_name} jako rozliczenie długu "
-                        f"dla {recipient_name}"
-                    ),
+                    "summary": EVENT_SUMMARY_TEMPLATES["give_settle_debt"]
+                    % {
+                        "actor_name": actor_name,
+                        "object_name": object_name,
+                        "recipient_name": recipient_name,
+                    },
                 },
             ),
         )
@@ -309,7 +339,8 @@ def _base_actions(  # type: ignore[return]
                 kind="drop_item",
                 params={
                     "item_key": item_key,
-                    "summary": f"{actor_name} upuszcza {_display_name(ctx, item_key)}",
+                    "summary": EVENT_SUMMARY_TEMPLATES["drop"]
+                    % {"actor_name": actor_name, "object_name": _display_name(ctx, item_key)},
                 },
             ),
         )
@@ -327,7 +358,8 @@ def _base_actions(  # type: ignore[return]
                 kind="use_item",
                 params={
                     "item_key": item_key,
-                    "summary": f"{actor_name} używa {_display_name(ctx, item_key)}",
+                    "summary": EVENT_SUMMARY_TEMPLATES["use"]
+                    % {"actor_name": actor_name, "object_name": _display_name(ctx, item_key)},
                 },
             ),
         )
@@ -358,21 +390,19 @@ def _base_actions(  # type: ignore[return]
                 params={
                     "to_key": to_key,
                     "amount": action.amount,
-                    "summary": (
-                        f"{actor_name} płaci {action.amount} grzywien {_display_name(ctx, to_key)}"
-                    ),
+                    "summary": EVENT_SUMMARY_TEMPLATES["pay_gold"]
+                    % {
+                        "actor_name": actor_name,
+                        "amount": action.amount,
+                        "to_label": _display_name(ctx, to_key),
+                    },
                 },
             ),
         )
     if isinstance(action, CompleteTask):
         success = action.outcome == "SUCCESS"
-        outcome_labels = {
-            "SUCCESS": "ukończone pomyślnie",
-            "PARTIAL": "ukończone częściowo",
-            "FAILED": "niepowodzenie",
-        }
-        outcome_label = outcome_labels.get(str(action.outcome), "zakończone")
-        task_title = _display_name(ctx, action.task_id, fallback="bez tytułu")
+        outcome_label = TASK_OUTCOME_LABELS.get(str(action.outcome), TASK_OUTCOME_DEFAULT_LABEL)
+        task_title = _display_name(ctx, action.task_id, fallback=DEFAULT_TASK_TITLE)
         return (
             ValidatedAction(
                 kind="update_task",
@@ -385,7 +415,8 @@ def _base_actions(  # type: ignore[return]
                     # D23-T2: only a SUCCESS closure asks the template to verify the settlement
                     # predicate; FAILED/PARTIAL keep the pre-D23 behaviour.
                     "requires_settled": success,
-                    "summary": f"Zadanie {task_title}: {outcome_label}",
+                    "summary": EVENT_SUMMARY_TEMPLATES["task_complete"]
+                    % {"task_title": task_title, "outcome_label": outcome_label},
                 },
             ),
         )
@@ -429,7 +460,7 @@ def _give_recipient(ctx: GraphContext | None, actor: str) -> str | None:
     creditors: set[str] = set()
     for node in ctx.nodes:
         props = node.props
-        if node.label != "Fact" or props.get("predicate") != "MA_DŁUG":
+        if node.label != "Fact" or props.get("predicate") != MA_DLUG:
             continue
         if props.get("subject_key") != actor or props.get("status") not in (None, "active"):
             continue
