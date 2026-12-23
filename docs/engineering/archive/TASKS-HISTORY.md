@@ -15216,3 +15216,38 @@ delegation 2026-12-23)**, bound to
 `Verdict: READY`, benchmark-neutral). Next: **D81 determinism truth**.
 
 ---
+
+
+---
+
+## cleanup-D80 acceptance and merge record (architect, cleanup Round 167)
+
+**Auditor verdict.** Round 167 (`Gate: cleanup-D80`), audited commit
+`6c01876f25fc3dac97cac705364127587d320d1d`, branch tip
+`64c5b0eed5f2be22ee1bdd56cdde06988fb755738` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive-only). Single
+audit round.
+
+**Cleanup scope.** Three files: `docs/engineering/TECH_DEBT.md` (four new candidates
+TD-218..TD-221; D80-shifted refs refreshed in 16 existing candidates; TD-149 recorded narrowing;
+live table open-only), `docs/engineering/archive/TECH_DEBT-HISTORY.md` (superseded cleanup-D79
+review block moved verbatim), `docs/engineering/CLEANUP_ANSWERS.md` (`Gate: cleanup-D80`,
+`Verdict: READY`). No `src/`, tests, tools, `benchmarks/`, `world/`, `scenarios/`, dependency,
+migration, README, contract, thesis or DOCX change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my0397sd-4560` (`--gate cleanup-D80`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`chore/d80@64c5b0eed5f2be22ee1bdd56cdde06988fb755738`;
+`merge-gate.sh --require-human-approval chore/d80` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `a30d967f382d28b309bb4d77d1afad284d7c35d5`
+(`--no-ff` of `chore/d80` into `main`); trees identical (checked at merge); `make audit`
+`0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `16207a1..a30d967`.
+
+**Post-merge.** `.worktrees/chore-d80` removed; branch `chore/d80` deleted; D80 + cleanup-D80 closed;
+**D81 (determinism truth — state-rating roadmap #3) opened**.
+
+---
