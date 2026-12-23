@@ -378,8 +378,10 @@ async def test_existing_tick_digest_is_unchanged(tmp_path: Path) -> None:
     # tampering a routine record changes the digest.
     # D62: conflicts/commit_tx_id are now digest-excluded (observability like stage_ms), which
     # removes those two keys from the canonical JSON; recomputed pin.
+    # D81-D2: batch_ids is now digest-excluded (batch-scheduling observability), removing that key
+    # from the canonical JSON; recomputed pin (old 21fdb41d… -> new 103dc460…).
     assert report.deterministic_digest() == (
-        "21fdb41df7ef4e6addf7a8ddca9058e6da0ee2442e1f654dcbc261a7842739c1"
+        "103dc4600e8bec588e7d7e0b3b30b94196188f36e077a3f3f5aed345f139ad60"
     )
 
 

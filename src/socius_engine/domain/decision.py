@@ -652,6 +652,8 @@ class TickReport(BaseModel):
                 "player_outcomes": True,
                 # D54-R3/R2: adapter failures are observability, not replay state.
                 "adapter_failures": True,
+                # D81-D2: batch block ids are batch-scheduling observability, not replay state.
+                "batch_ids": True,
             },
         )
         # Dispatch commands carry a wall-clock ``issued_at`` (audit only); strip it so the digest is

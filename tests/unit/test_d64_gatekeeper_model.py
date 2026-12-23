@@ -38,7 +38,6 @@ from socius_engine.domain import (
 from socius_engine.graph.snapshot import GraphContext, LockToken
 from socius_engine.orchestrator.gatekeeper import TransactionGatekeeper
 
-SESSION = "d64"
 CONTEXT_ID = "00000000-0000-4000-8000-000000000001"
 AGENTS = ("kael", "barris")
 DEFAULT_OWNER = "worker-0"

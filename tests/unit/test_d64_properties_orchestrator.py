@@ -5,9 +5,9 @@ properties over ``orchestrator/activation.py`` and ``orchestrator/turn_envelope.
 ``normalise_action_envelope``. Every property names the invariant it proves in its docstring.
 No network, no I/O, no wall clock.
 
-Agent keys are graph keys (the caller's agent set is distinct keys); the duplicate-input
-behaviour of ``activate`` is a separate finding reported with the gate (a duplicate list produces
-duplicate entries in ``active``/``deferred`` because the scheduler iterates ``sorted(agents)``).
+Agent keys are graph keys (the caller's agent set is distinct keys). Duplicate input keys are
+deduplicated sorted-then-unique (D81-D1): ``active``/``deferred``/``state``/``reasons`` and
+``stats.total`` carry one entry per distinct key (pinned by INV-ACT-6).
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ import zlib
 from datetime import UTC, datetime
 from typing import Any
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -767,21 +766,15 @@ def test_envelope_drops_non_string_action_key_without_counting() -> None:
     assert histogram == {"action.junk": 1}
 
 
-# --------------------------------------------------------------------------- known findings
+# --------------------------------------------------------------- duplicate-input regression
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "D64-OBS-1: ActivationScheduler.activate does not deduplicate duplicate agent keys; "
-        "recorded in AUDIT_ANSWERS A9 tech-debt observations, requires a src decision"
-    ),
-)
 def test_activation_duplicate_agent_keys_are_deduplicated() -> None:
-    """INV-ACT-6 (D64-OBS-1): duplicate agent keys in the ``agents`` input are deduplicated, so
-    ``activate(["a", "a"], ...)`` wakes ``a`` once (``active == ("a",)``) rather than once per
-    duplicate entry. Known finding D64-OBS-1: ``activate`` iterates ``sorted(agents)`` without
-    deduplicating and currently returns ``("a", "a")``; fixing it needs a src decision."""
+    """INV-ACT-6 (D81-D1): duplicate agent keys in the ``agents`` input are deduplicated
+    sorted-then-unique, so ``activate(["a", "a"], ...)`` wakes ``a`` once (``active == ("a",)``)
+    rather than once per duplicate entry: active/deferred/state/reasons carry one entry per
+    distinct key and ``stats.total`` counts distinct keys only. The no-telemetry default plan and
+    the fail-closed plan apply the same dedupe."""
     scheduler = ActivationScheduler(cognitive_budget=4)
     event = ObservationEvent(
         event_id="00000000-0000-4000-8000-000000000001",
@@ -795,3 +788,28 @@ def test_activation_duplicate_agent_keys_are_deduplicated() -> None:
     )
     plan = scheduler.activate(["a", "a"], None, [event], 0, {"a": AgentSignals()})
     assert plan.active == ("a",)
+    assert plan.deferred == ()
+    assert list(plan.state) == ["a"]
+    assert plan.state["a"] is CognitiveState.ACTIVE
+    assert list(plan.reasons) == ["a"]
+    assert plan.stats["total"] == 1
+    assert plan.stats["active"] == 1
+    assert plan.stats["deferred"] == 0
+    assert plan.stats["ratio_ppm"] == 1_000_000
+
+    default_plan = scheduler.activate(["b", "a", "b", "a"], None, [], 0, None)
+    assert default_plan.active == ("a", "b")
+    assert default_plan.deferred == ()
+    assert list(default_plan.state) == ["a", "b"]
+    assert list(default_plan.reasons) == ["a", "b"]
+    assert default_plan.stats["total"] == 2
+    assert default_plan.stats["ratio_ppm"] == 1_000_000
+
+    fail_closed = scheduler.fail_closed_plan(["b", "a", "b", "a"])
+    assert fail_closed.active == ()
+    assert fail_closed.deferred == ("a", "b")
+    assert list(fail_closed.state) == ["a", "b"]
+    assert list(fail_closed.reasons) == ["a", "b"]
+    assert fail_closed.stats["total"] == 2
+    assert fail_closed.stats["deferred"] == 2
+    assert fail_closed.stats["ratio_ppm"] == 0
