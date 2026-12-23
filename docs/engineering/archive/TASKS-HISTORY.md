@@ -13091,3 +13091,46 @@ $ make audit
 deleted; `.worktrees/chore-d76` (branch `chore/d76`) created; **cleanup-D76 opened**.
 
 ---
+
+---
+
+
+---
+
+## cleanup-D76 acceptance and merge record (architect, cleanup Round 143 → 144)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 144 (`Gate: cleanup-D76`), anchored at commit
+`0b2fc6dfa83d01292e88d3b46bbdc47effcd53ff`, branch tip
+`e246a766d3cd71c4bb63538aa5e29109b2150fe1` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral. Round 143 PASSed on the content commit;
+the loop then re-ran the auditor once because the cleaner's SHA-record commit touched
+`CLEANUP_ANSWERS.md` (the parked `report_is_current` allowlist nit — same as cleanup-D55); Round 144
+anchored at `0b2fc6d` and the loop went `merge-ready`.
+
+**Cleanup scope.** Tests/register-only, benchmark-neutral (`7df14b5`, `0b2fc6d`): additive S2
+`UNKNOWN`-kind fallback test (TD-178) in `tests/unit/test_d76_ab_s2_diagnostics.py`, `TECH_DEBT.md`
+(+**TD-172**..**TD-178** candidates/one rejected, D76-shifted refs) and `CLEANUP_ANSWERS.md`
+(`Verdict: READY`, `Benchmark: neutral`), plus `AUDIT_REPORT.md`. No `src/**`, `benchmarks/harness/**`,
+generated artefact, fixture, dependency, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzilh5e-0ac7` (`--gate cleanup-D76`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ owner direction
+2026-12-22 run-quality roadmap)**, bound to `chore/d76@e246a766d3cd71c4bb63538aa5e29109b2150fe1`;
+`merge-gate.sh --require-human-approval chore/d76` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `c74b68afc6e4a0284c61e38cbb43dff262f528a1`
+(`--no-ff` of `chore/d76` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d76^{tree}
+# trees identical (checked at merge)
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `06d6fbd..c74b68a`.
+
+**Post-merge.** `.worktrees/chore-d76` removed; branch `chore/d76` deleted; cleanup-D76 merged;
+**D77 opened** (run-quality roadmap #7 — the verification probe; closes the roadmap).
+
+---
