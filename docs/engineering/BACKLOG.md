@@ -91,7 +91,7 @@ Owner decisions 2026-12-23: stop/pause the live sim and scrub replays back/forwa
 and fix the town 2D density shown in the owner's screenshot (40-bubble pile-up, colliding labels,
 rooms swallowed — D88-D5/D6). Promoted as **D88** in `TASKS.md`; examples-only, no `src/` change.
 
-### D89 — indefinite runs, demo-only (parked until D88 closes; NOT authorized)
+### D89 — indefinite runs, demo-only — PROMOTED (active, see TASKS.md)
 
 **Owner decision 2026-12-23: scope indefinite runs to the demo only — no `src/` change.**
 Unlimited runs are a host-loop property: the engine has no tick ceiling; the bridge already has
