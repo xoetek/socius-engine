@@ -1,31 +1,28 @@
 # AUDIT_REPORT
 
-Gate: D74
-Commit: e39e4f371610115d1a0c8e86c6ff944baa613e17
+Gate: cleanup-D74
+Commit: 4dcee9d9380a4fb5f03b136a1987e2926ecdf802
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
 
-> Round 138 — independent **feature audit of D74** (question follow-through, run-quality roadmap
-> #4). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D74`,
-> `Worktree: .worktrees/d74-question-followthrough`,
-> `Branch: feature/d74-question-followthrough`, `Lifecycle: feature`), resolved with
-> `automation/workflow/gate-root.sh --status` → `Gate: D74`, `Lifecycle: feature`,
-> `Branch: feature/d74-question-followthrough`, `Worktree:
-> /Users/marcinnisio/Repos/socius-engine/.worktrees/d74-question-followthrough`, `HEAD: e39e4f3`,
-> `Contains main: yes`, `Clean: yes`. All evidence was read from the recorded worktree; `main`'s
-> older `AUDIT_REPORT.md` was not audited or reused. `TASKS.md` records no waiver for this gate.
-> `docs/engineering/AUDIT_ANSWERS.md` is at `Gate: D74`, `Round: D74-R1`,
-> `Status: READY_FOR_AUDIT`.
+> Round 139 — independent **cleanup audit of D74** (post-merge cleanup of question follow-through,
+> run-quality roadmap #4). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D74`,
+> `Worktree: .worktrees/chore-d74`, `Branch: chore/d74`, `Lifecycle: cleanup`), resolved with
+> `automation/workflow/gate-root.sh --status` → `Gate: D74`, `Lifecycle: cleanup`,
+> `Branch: chore/d74`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d74`,
+> `HEAD: 4dcee9d`, `Contains main: yes`, `Clean: yes`. All evidence was read from the recorded
+> worktree; `main`'s older `AUDIT_REPORT.md` was not audited or reused. `TASKS.md` records no waiver
+> for this gate. `docs/engineering/CLEANUP_ANSWERS.md` is at `Gate: cleanup-D74`,
+> `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`.
 >
-> Audited branch HEAD `e39e4f371610115d1a0c8e86c6ff944baa613e17`:
-> implementation commit `12e4358ae82053e28b4647297c4db21eff22e226` (D74-T1..T3: shared question
-> predicate, `PYTANIA` block, prompt clause, manifest mock question), evidence/artefact commit
-> `0ae2a6c` (recorded pair, eligibility, mock re-stamp, D74-R1 evidence), evidence note commit
-> `e39e4f3`. `main` is `944036cf989d6b8810b489f5c1c0adfaa3035a0d` (D74 contract/gate-open commit;
-> code baseline `7944e64` cleanup-D73 merge); `git merge-base main HEAD` = `944036c` (contains
-> `main`). Read-only audit: only this report was written and committed; no source, tests,
-> benchmarks/harness, scenarios, world, automation, tools, Makefile, DOCX, thesis, README, TASKS,
+> Audited branch HEAD `4dcee9d9380a4fb5f03b136a1987e2926ecdf802`: cleanup commit
+> `22e7f1a5d07dc40ced89bed22a0f677316eb5957` (additive D74 tests + TD register/evidence) plus
+> evidence commit `4dcee9d` (records the cleanup SHA in `CLEANUP_ANSWERS.md`). `main` is
+> `ffc65690c00fd119c65750c875f18ce6cfe4de21` (D74 merge `6935980`, merge record `5a0039a`,
+> VS Code default `e310f0d`, archive/index `ffc6569`); `git merge-base main HEAD` = `ffc6569`
+> (contains `main`). Read-only audit: only this report was written and committed; no source,
+> tests, benchmarks, scenarios, world, automation, tools, Makefile, DOCX, thesis, README, TASKS,
 > BACKLOG, TECH_DEBT, CLEANUP_ANSWERS or AUDIT_ANSWERS was edited; nothing was merged or pushed.
 
 ---
@@ -33,40 +30,44 @@ Waiver: none
 ## Verdict
 PASS
 
-D74 meets the contract: one shared product-side question predicate is used by both the context
-builder and `metrics.py` (no second token copy), unanswered directed questions are rendered in a
-bounded `PYTANIA` block with a pinned prompt clause, PRIVATE lines never surface there, answered
-questions close via the disclosed reply predicate, the manifest pair is `pair_required` with the
-prompt/context hashes named and `behaviour_sha256` unchanged, and the recorded 80-tick pair is
-committed honestly with before/after tables, activation count, feature-firing count and negative
-results. Scope stayed inside `TASKS.md`; deterministic checks, suites and `make audit` are green.
+The cleanup diff is safe, in-scope and benchmark-neutral: only three files differ from `main` —
+`docs/engineering/CLEANUP_ANSWERS.md`, `docs/engineering/TECH_DEBT.md`, and
+`tests/unit/test_d74_question_followthrough.py` (+46/-0); this auditor-owned report is the fourth
+file after this audit commit. No `src/`, benchmark/harness, generated artefact, fixture, dependency,
+thesis or DOCX file changed; `git diff --check main...HEAD` is clean. The only executable-tree change
+is three additive unit tests (`TD-158`) pinning existing D74-D2 behaviour: Event-node
+visibility/owner metadata surviving a caller-row summary override, `_row_targets`
+`target`/`targets` fallbacks, and LOCATION-visibility eligibility for `PYTANIA`. The remaining
+changes are docs/register only: new candidate rows TD-159..TD-164 and D74-shifted line-reference
+refreshes for existing candidates. All deterministic checks are green from the worktree, and
+`make audit` reports 0 fail / 0 warn with both benchmark rows accepted as benchmark-neutral cleanup.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d74-question-followthrough` (matches `TASKS.md`) |
-| Branch | `feature/d74-question-followthrough` |
-| HEAD (audited) | `e39e4f371610115d1a0c8e86c6ff944baa613e17` |
-| `main` | `944036cf989d6b8810b489f5c1c0adfaa3035a0d` (contains main; merge-base `944036c`) |
-| Worktree status | clean at audit start (`git status --porcelain=v1` empty); contains `main`; `gate-root.sh --require-clean --require-main` → rc 0 |
-| Diff vs `main` | 20 files: `src/socius_engine/domain/{__init__.py,questions.py}`, `src/socius_engine/orchestrator/{context_builder.py,turn.py}`, `benchmarks/harness/metrics.py`, `tools/prompt_manifest.py`, 4 test files, 3 manifest JSONs, treatment pair summary, re-stamped mock summary JSONs/CSVs, `docs/engineering/AUDIT_ANSWERS.md`; no out-of-scope path |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d74` (matches `TASKS.md`) |
+| Branch | `chore/d74` |
+| HEAD (audited) | `4dcee9d9380a4fb5f03b136a1987e2926ecdf802` |
+| `main` | `ffc65690c00fd119c65750c875f18ce6cfe4de21` (contains main; merge-base `ffc6569`) |
+| Worktree status | clean at audit start (`git status --porcelain=v1` empty); contains `main`; `gate-root.sh --status` → `Contains main: yes`, `Clean: yes` |
+| Diff vs `main` | 3 files: `docs/engineering/CLEANUP_ANSWERS.md`, `docs/engineering/TECH_DEBT.md`, `tests/unit/test_d74_question_followthrough.py` (+46/-0); no out-of-scope path |
 | Waiver | none (`TASKS.md` has no `Waiver:` header) |
+| Benchmark | neutral — cleanup-D74 (no re-stamp) |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D74`, `Lifecycle: feature`, `Branch: feature/d74-question-followthrough`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d74-question-followthrough`, `HEAD: e39e4f3`, `Contains main: yes`, `Clean: yes`. `bash automation/workflow/gate-root.sh --require-clean --require-main` → rc 0. `git merge-base main HEAD` → `944036cf989d6b8810b489f5c1c0adfaa3035a0d`. |
-| D74-T1 / A1 shared question predicate | PASS | `src/socius_engine/domain/questions.py:30-52` defines the disclosed 14-token `QUESTION_TOKENS` set (`?` plus `czy`, `dlaczego`, `gdzie`, `ile`, `jaka`, `jakie`, `jaki`, `kiedy`, `kto`, `odpowiedz`, `podaj`, `pokaż`, `powiedz`, `wyjaśnij`; Polish `jak` excluded), `QUESTION_PREDICATE_RULE`, `normalise_question_tokens`, `question_marker`, `is_question`; re-exported from `src/socius_engine/domain/__init__.py:163-169,227-232`. `benchmarks/harness/metrics.py:96` imports `QUESTION_PREDICATE_RULE`/`question_marker`; the local `QUESTION_TOKENS` copy is gone (verified by `rg -n 'QUESTION_TOKENS'` — only the product module, re-export, tests and docs), `_question_marker` delegates at `:1105-1111`, and `answerhood_from_reports` emits the shared rule at `:1233`. Parity tests: `tests/unit/test_d74_questions.py` (11 tests incl. `jak` exclusion, punctuation/case, non-string, supplied-tokens) and `tests/unit/test_d74_predicate_parity.py` (8 tests incl. no local token copy, token-table parity, `?` precedence, `jak` excluded both paths, `answerhood_from_reports` uses shared predicate). Focused run: `207 passed in 1.08s` (D74 tests + manifest + D46/D73/prompt/context/metrics pins). |
-| D74-T2 / A2 `PYTANIA` block, prompt clause, private/replied tests | PASS | `context_builder.py:43-48` discloses bounds `QUESTION_WINDOW_TICKS = 20`, `QUESTION_MAX_ITEMS = 3`, `QUESTION_MAX_TEXT_CHARS = 200`; `SECTION_ORDER` places `PYTANIA` immediately after `AGENT` (`:49-59`, assembled at `:372-379`); block built at `:262-264` from visible events merged field-wise (`:240-260`, preserving Event-node `visibility`/`owner_id`) by `_question_lines`/`_speech_row`/`_row_targets`/`_strip_agent_handle` (`:796-905`). Candidates are `agent_speech`/`dialogue` rows with non-empty summary, `me in targets`, `actor != me`, question-shaped under the shared predicate, within the 20-tick window, visibility `PUBLIC`/`LOCATION` and not `private`; replies close when a later visible speech row from `me` targets the asker (strictly greater tick, disclosed). `turn.py:221-226` defines `QUESTION_ANSWER_CLAUSE`, appended verbatim to `SYSTEM_PROMPT` at `:248`; D22 clause intact. Tests in `tests/unit/test_d74_question_followthrough.py` (21 tests): directed question renders exact `PYTANIE od a:barris (Barris) (czeka na odpowiedź): "Kiedy oddasz dług?"`; dialogue Event-node path; comma/`a:` targets; name-key fallback; statement/other-addressee/own-question negative cases; PRIVATE row, `private=True` and PRIVATE Event node never in `PYTANIA` (owner still sees it only in `ZDARZENIA`); reply-to-asker and dialogue reply close; wrong-target/untargeted/same-tick replies do not close; newest-3 cap, inclusive window boundary, dedupe, 200-char cap/pipe sanitisation, `SECTION_ORDER`, byte-identical no-question context + `prompt_hash` pin, prompt-clause pin, and `TurnRunner.prepare` observation path for targeted agent only. Disclosed limitations in A2/A9 (D46 collapsed witness targets; graph `recent_events` has no `target_key`; lexical proxy) are honest and stay within the contract's explicit out-of-scope boundary (no D46 stimulus shape/weights change, no graph/schema change). |
-| D74-T3 / A3 manifest `pair_required` and hashes | PASS | `tools/prompt_manifest.py:71-74,263-267,318-332,384-396` adds the mock question Event row (`barris` → `kael`, `"Kael, czy oddasz dług?"`, tick 0, same tick so open) to both `_mock_context` and `_StubRepository.recent_events`. Verified `benchmarks/results/external/ab-d74-manifests/base.json` is byte-identical to `main:benchmarks/results/external/ab-d73-manifests/new.json` (sha256 `77fab7af…97b832`), `new.json` sha256 `5cf01d56…b43d8`, `eligibility.json` sha256 `007a9e09…1cc9b`1. Re-read `eligibility.json`: `pair_required: true`, `verdict: "pair_required"`, `reasons: ["manifest_hash_changed"]`, `activation_count: 7`, `measurement_gate: false`, `digest_changed: false`, `dispatch_changed: false`, `manifest_pair.hashes_equal: false`; changed hashes are `system_prompt_sha256` and all six `mock_context_sha256.*` entries. `behaviour_sha256` is unchanged (`f2551d4cdc63069ba92a7ae168eb98d49d429afac761d6dbff2c7b9a5bb75bac`) together with `action_schema_sha256`, `fixture_sha256`, `structured_hint_sha256`, S2 and repair hashes. Manifest tests in `tests/unit/test_prompt_manifest.py:293-383` pin the two Event nodes/rows, rendered `PYTANIA` line, and that mutating the question to a statement removes the block and moves `mock_context_sha256["turn_0"]` while eligibility stays `pair_required`; full manifest test file passed in the 207-test focused run. |
-| D74-T4 / A4 recorded 80-tick pair, tables, activation count, negatives | PASS | Verified `benchmarks/results/external/ab-armB-d74/summary.json` (sha256 `4f8422d1…06c48c`, matches A4): `commit=12e4358ae82053e28b4647297c4db21eff22e226`, `dirty=false`, `reset_verified=true`, `ticks_completed=80/80`, `incomplete=false`, `budget_ok=true`, scenario `scale-20-42`, seed 42, `batch_size=16`, `pause_s=0.0`, `system2.every_n_ticks=5`, declared budget 12,000,000 / used 7,696,154, model `deepseek-flash` resolved `{"id":"deepseek-flash","name":"DeepSeek-V4.1-Flash","owned_by":"deepseek"}`, 982 turns / 61 degraded (0.0621; `E_SCHEMA_TYPE 60`, `E_CYPHER_LEAK 1`), S2 calls 14 / committed 6 / rejected 8 `E_EVIDENCE_UNRESOLVED`. Baseline `benchmarks/results/external/ab-armB-d73/summary.json` (sha256 `8f631cde…2caf75a0`) is untouched vs `main`, `dirty=false`, same protocol, and `git diff --name-only 7cce90d 7944e64 -- src benchmarks/harness` is empty, so using the D73 treatment arm as the fresh baseline is contract-compliant. Re-read summary metric tables match A4 exactly: questions 335 → 190; `answered_any@5` 0.5224 → 0.7895, `@15` 0.5821 → 0.8105; `answered_lexical@5` 0.4269 → 0.6947, `@15` 0.4507 → 0.7211; `reply_was_question@5` 46 → 28, `@15` 53 → 29; `reply_was_question_ratio@5` 0.1373 → 0.1474 (regression, disclosed), `@15` 0.1582 → 0.1526; `tick_distance@5` 120/28/10/11/6 → 138/8/3/1; horizon-window@5 34 → 14; `id_leakage` 101/630 = 0.1603 → 62/666 = 0.0931; name match 0.8905 → 0.8979; claims precision 0.8333 → 0.7818; verified closures 45 → 43; action counts match A4. Independently counted from the treatment trace (`trace.jsonl`, gitignored): 666 committed `SPEAK_TO` utterances, 190 question-shaped under the shared predicate, 181 of their named targets had a turn at the next tick — feature-firing count matches A4's 190/181 (not a zero activation). A4/D74-D5 activation count is transparently fixed at 7/9 intended-direction outcomes, with the two negative outcomes (`reply_was_question_ratio@5` up, degraded rate 4.43% → 6.21%) and other regressions stated; no thresholds, no cherry-picked seed. |
-| A5 suites, lint, typecheck, `make audit`, mock re-stamp | PASS | Run from the worktree: `make audit` → `audit: 0 fail, 0 warn, 9 info` (exit 0; both bench rows `stamped 12e4358…; only docs/artefacts changed`). `make lint` → `All checks passed!` / `280 files already formatted`. `make typecheck` → `Success: no issues found in 98 source files`. `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1527 passed in 6.28s`. Focused D74+pin run → `207 passed in 1.08s`. Mock re-stamp verified: both `benchmarks/results/summary.csv`/`.json` (30 rows) and `ablations/summary.csv`/`.json` (40 rows) are stamped `12e4358ae82053e28b4647297c4db21eff22e226`, `dirty=False`, and against `main` only `commit` and `wall_s` changed in every row (no context/behaviour change). Default integration/concurrency run in the sandbox hits the pre-existing testcontainers Docker-Reaper socket block (`PermissionError: [Errno 1] Operation not permitted`, `tests/conftest.py:36`, 198 errors) — environment-only networking, not a repo finding; re-run with the existing environment-only local-Neo4j shim (`PYTHONPATH=/private/tmp/d70-shim`, pointing at `bolt://127.0.0.1:7688`) → `199 passed in 29.99s`. |
-| A6 honest reading | PASS | `AUDIT_ANSWERS.md` A6 states mechanism proof is deterministic and unit-pinned, the recorded pair is one stochastic sample (seed 42, one provider/model, one 80-tick run per arm), `answered_lexical` is a token/bigram proxy not comprehension, proximity vs lexical gap is reported rather than collapsed, the question denominator fell 335 → 190 (−43.3%), raw counts are not directly comparable, and negative results/regressions are named; no thresholds or cherry-picked seed are claimed. Matches the committed summaries. |
-| A7 scope boundary | PASS | `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. `git diff --name-only main...HEAD` matches the declared paths in `TASKS.md` `ImplementerWrite` (`src/socius_engine/domain`, `src/socius_engine/orchestrator`, `benchmarks/harness`, `benchmarks/results`, `tests`, `docs/engineering`, `tools`); `git diff --name-only main...HEAD -- docs/engineering/TASKS.md docs/engineering/BACKLOG.md docs/engineering/AUDIT_REPORT.md docs/engineering/TECH_DEBT.md README.md world scenarios docs/thesis .pi pyproject.toml uv.lock Makefile automation` is empty (rc 0), and `git diff --check main...HEAD` excluding the two generator-written CRLF benchmark CSVs is clean. No new dependencies, no D75+ activation/S2 scope, no D46 stimulus/weight change, no `event_priority`, no private-visibility projection change, no historical arm/manifest/DOCX/thesis edit. |
-| A8 digest/back-compat | PASS | Prompt-affecting manifest hashes moved as disclosed (system prompt clause + all six mock contexts from the mock question row/`PYTANIA` block) while `behaviour_sha256`, action schema, fixture, structured hints, S2 prompt/contract/proposal and repair hashes are unchanged. No action/schema/model field or dispatch semantics changed; `deterministic_digest()` logic is untouched. `BuiltContext.prompt_hash` is `sha256(self.text)`, so contexts without open questions remain byte-identical and keep the pinned hash (`test_context_without_questions_is_byte_identical_pin`, `942461b9…295b58`); contexts that render `PYTANIA` move their prompt hash by design. Historical arms/traces/`ab-armB-d73`/`ab-d73-manifests` are untouched. Digest/replay unit+contract+e2e suites passed in `1527 passed`. |
-| A9 tech-debt observations | PASS | A9 records four in-gate-unfixed observations with file/line context and rationale: D46 collapsed witness addressing (out of scope per `TASKS.md`), graph `recent_events` lacking `target_key` limiting persistence beyond the next-turn stimulus (graph/write-path change outside D74), lexical proxy ceiling (`questions` denominator fell 43%), and prompt-clause breadth / `E_SCHEMA_TYPE` 37 → 60 drift. No out-of-scope fix was slipped into the branch. |
+| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D74`, `Lifecycle: cleanup`, `Branch: chore/d74`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d74`, `HEAD: 4dcee9d`, `Contains main: yes`, `Clean: yes`. `git rev-parse HEAD main` → `4dcee9d9380a4fb5f03b136a1987e2926ecdf802` / `ffc65690c00fd119c65750c875f18ce6cfe4de21`; `git merge-base main HEAD` → `ffc6569`. |
+| Diff scope and forbidden paths | PASS | `git diff --name-status main...HEAD` → `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`, `M tests/unit/test_d74_question_followthrough.py`; `git diff --numstat main...HEAD` → 83/73, 76/18, 46/0 respectively. No `src/`, `benchmarks/`, `world/`, `scenarios/`, `docs/thesis`, `.docx`, `pyproject.toml`, `uv.lock`, `Makefile`, `automation/`, `tools/`, `README.md`, `TASKS.md`, `BACKLOG.md`, or `AUDIT_ANSWERS.md` change; no generated artefact/fixture/API/schema/dependency change. `git diff --check main...HEAD` → clean (rc 0). |
+| TD-158 additive tests map to approved cleanup scope (tests for existing behaviour) | PASS | `tests/unit/test_d74_question_followthrough.py` adds only three tests (`git diff main...HEAD -- tests/... | grep '^+def '`): `test_targets_sequence_and_single_target_alias_render` (`:122-129`), `test_location_visibility_is_eligible_for_pytania` (`:132-135`), `test_private_event_node_metadata_survives_caller_row_override` (`:214-241`). They exercise existing D74-D2 code in `src/socius_engine/orchestrator/context_builder.py:253-260` (merge caller row over Event node instead of replacing it), `:799-817` (`_row_targets` `target_key`/`target`/`targets` parsing), and `:871-873` (`PUBLIC`/`LOCATION` visibility eligibility). The metadata test fails if the merge at `context_builder.py:258-260` is reverted to replacement: the override row lacks `visibility`/`owner_id`, so a replaced PRIVATE question would default to PUBLIC and render in `PYTANIA`. No production source/API/schema/prompt change; `CLEANUP_ANSWERS.md` TD-158 marked `done` with revert-by-deleting-tests note. |
+| TD register mapping (new rows + refreshed refs) | PASS | Diff of `docs/engineering/TECH_DEBT.md` vs `main`: adds TD-158 (`done`) and TD-159..TD-164 (`candidate`); no existing row removed, no existing status/decision changed. Existing-row edits are line-ref/D74-shift refreshes only for active candidate rows TD-036, TD-064, TD-066, TD-067, TD-069, TD-071, TD-076, TD-079, TD-091, TD-097, TD-108, TD-144, TD-145, TD-146, TD-147, TD-151, TD-152, TD-153, plus the appended cleanup-D74 review section. Spot-checked refreshed refs on HEAD: TD-036 `context_builder.py:315-316`; TD-064 `prompt_manifest.py:65,634,777` and `context_builder.py:40,147-150`; TD-066/067/069/144/145/151/161 `metrics.py` ranges; TD-071 `turn.py:96`; TD-076 `turn.py:1557-1561`; TD-079 `turn.py:1164-1271,1680-1815`; TD-108/146/147 `prompt_manifest.py` ranges; TD-152/162 `turn.py` prompt ranges; TD-153 `context_builder.py:246`; new TD-159 `context_builder.py:869`/`turn.py:651-661`; TD-160 `repository.py:217-228`/`context_builder.py:799-817`; TD-163 `context_builder.py:793-796`/`synthesizer.py:523-525`; TD-164 `context_builder.py:865-894`. New rows describe existing D74 observations and no source edit was made for them. |
+| Additive-test execution and behaviour pin | PASS | `.venv/bin/python -m pytest tests/unit/test_d74_question_followthrough.py -q -o addopts="" -p no:cacheprovider` → `25 passed in 0.07s` (21 test functions on `main` → 24 at HEAD, +3 tests). Full suites pass (`1530 passed`). |
+| Deterministic checks from the worktree | PASS | `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `280 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d74-audit-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 98 source files`; `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1530 passed in 6.12s`. |
+| `make audit` and benchmark neutrality | PASS | `make audit` from `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d74` → `audit: 0 fail, 0 warn, 9 info` (exit 0); both bench rows `stamped 12e4358ae82053e28b4647297c4db21eff22e226; benchmark-neutral cleanup since (tests/imports/deletions)`. `tools/audit_repo.py::_benchmark_neutral` classifies the tests+docs delta as neutral (additive tests only + docs/register). No re-stamp or waiver needed. |
+| Integration/concurrency | PASS (environment-limited) | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider` → `1 passed, 198 errors in 27.57s`; every error is testcontainers' Docker Reaper socket blocked by the sandbox (`PermissionError: [Errno 1] Operation not permitted`, `tests/conftest.py:36`). Environment-only networking limitation, not a repo finding: this cleanup changes no engine/source file, and D74's feature audit ran the same suite green (`199 passed`) on identical engine code. |
+| Cleaner evidence/approval-path honesty | PASS | `CLEANUP_ANSWERS.md` accurately describes the 3-file branch delta, the three additive tests, the TD register changes, and the D74-shifted ref collapses; `Cleanup commit: 22e7f1a5d07dc40ced89bed22a0f677316eb5957` matches commit `22e7f1a`; HEAD `4dcee9d` only updates that evidence SHA. The diff is benchmark-neutral with no source/behaviour change, so no `CLEANUP_ANSWERS.md` waiver is required. `.runtime/approvals` is not writable in the sandbox, consistent with the recorded “approval queue unavailable, no ambiguous deletion/refactor performed”; all judgement-call observations are recorded as `candidate`. |
 
 ## Blockers
 
@@ -74,13 +75,6 @@ None.
 
 ## Required remediation for this gate
 
-None. The implementation, manifests, recorded pair, mock re-stamp and evidence satisfy D74-T1..T4
-and A1–A9; scope and deterministic checks are green, and the integration/concurrency default-sandbox
-failure is environment-only (verified green with the local-Neo4j environment shim). The branch is
-ready for the architect to request merge approval. The README milestone/status row remains
-architect-owned and was not edited.
-
----
-
-1 The eligibility file body was re-read; its on-disk sha256 matches A3's cited value
-`007a9e09407533b443d0e4730749f30ca420d3c6aaa5868ccd8c1fff8e21cc9b`.
+None. The additive TD-158 tests and benchmark-neutral classification are accepted, the TD register
+updates map to the D74 diff, and the branch is ready for the architect to request merge approval.
+The README milestone/status row remains architect-owned and was not edited.
