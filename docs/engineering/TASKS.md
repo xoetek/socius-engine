@@ -119,7 +119,7 @@ where it is.**
 - **D68-D4 — `.PHONY` completeness.** Fix the missing `logs` entry (`.PHONY` line 14 today) and add
   every new target; add a small check (a test or a `tools/audit_repo.py` INFO/FAIL) that every
   `Makefile` target appears in `.PHONY` so this cannot regress.
-- **D68-D5 — docs.** README: a concise **local dev loop** block (`cp .env.example .env` →
+- **D68-D5 — docs (amended by triage, see below: the README block is architect-owned).** README: a concise **local dev loop** block (`cp .env.example .env` →
   `make bootstrap` → `make doctor` → `make test-fast` → `make test-full` → `make audit`) beside the
   existing quick start, saying plainly what needs Docker and what does not (the harness-free mock
   loop is already documented at `README.md:128-135` — link it, do not duplicate it).
@@ -133,6 +133,26 @@ where it is.**
   `.PHONY` check as INFO or a test); suites green; the new targets are tried for real (a
   `test-fast` run with no Docker/Neo4j in the evidence, a `doctor` run both OK and with a
   deliberately missing prerequisite showing the MISSING line, a `bootstrap` idempotent re-run).
+
+
+### D68 scope-violation triage (architect, 2026-12-23) — contract/ownership mismatch, content adopted
+
+- **What fired.** `check-role-scope.sh implementer a794182` flagged **`README.md`** after the
+  implementer's first run (commit `8fb9de7`): the guard hard-denies `README.md` to the implementer
+  (architect-owned), while this contract's D68-D5 *asked the implementer* for the README dev-loop
+  block. The violation is a contract/ownership mismatch authored here, not a role overreach — the
+  rest of `8fb9de7` (Makefile, `tools/doctor.py`, `tools/audit_repo.py`, tests,
+  `docs/engineering/WORKFLOW.md`, `AUDIT_ANSWERS.md`) is inside `ImplementerWrite`.
+- **Decision: adopt the content, move the ownership.** The architect applies the same README block
+  on `main` (README is the architect's write surface); the feature branch takes `main`'s `README.md`
+  so its effective diff vs `main` carries no README change; **D68-D5 amended** — the README dev-loop
+  block is architect-owned (on `main`), the implementer keeps the `WORKFLOW.md` banner, the
+  `Makefile`/`tools`/`tests` work and its `AUDIT_ANSWERS.md` evidence. No waiver, no source/test
+  change, no re-run of the implementer needed — the evidence (`Status: READY_FOR_AUDIT`) stands and
+  the auditor re-verifies the branch.
+- **Lesson (architect):** `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_REPORT.md`
+  are hard-denied to the implementer regardless of `ImplementerWrite:` — a gate contract must not
+  assign them to the implementer; the architect writes them in housekeeping.
 
 ## Where this gate starts (read from the tree 2026-12-23, `main` @ `363e7bf`)
 
