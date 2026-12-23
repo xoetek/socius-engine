@@ -37,6 +37,7 @@ import time
 from collections import deque
 from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
@@ -115,6 +116,13 @@ WHERE coalesce(r.valid_from_tick, 0) <= $tick
   AND (r.valid_to_tick IS NULL OR r.valid_to_tick > $tick)
 RETURN a.key AS from_key, b.key AS to_key, r.trust AS trust, r.affinity AS affinity
 ORDER BY from_key, to_key
+"""
+# D88-D3: temporal LOCATED_IN history for in-transit windows (read-only, demo-side).
+_AGENT_LOCATION_HISTORY_QUERY = """
+MATCH (a:Entity:Agent)-[loc:LOCATED_IN]->(l:Entity:Location)
+RETURN a.key AS agent_key, l.key AS location_key,
+       coalesce(loc.valid_from_tick, 0) AS from_tick, loc.valid_to_tick AS to_tick
+ORDER BY agent_key, from_tick, to_tick
 """
 _ROUTES_QUERY = """
 MATCH (a:Entity:Location)-[r:CONNECTS]->(b:Entity:Location)
@@ -378,25 +386,32 @@ def _fixture_snapshot(fixture: WorldFixture) -> dict[str, Any]:
     }
 
 
-def _fixture_snapshot_at_tick(
-    fixture: WorldFixture, reports: list[TickReport], tick: int
-) -> dict[str, Any]:
-    """Fixture-derived approximation of the world as of ``tick`` (no graph reachable).
+def _trace_movement_at_tick(
+    fixture: WorldFixture,
+    reports: list[TickReport],
+    tick: int,
+    travel_by_pair: dict[tuple[str, str], int],
+    *,
+    initial_location: dict[str, str | None] | None = None,
+) -> tuple[dict[str, str | None], dict[str, dict[str, Any]]]:
+    """Replay MOVE_TO commands up to ``tick``: ``(location_by_agent, transit_by_agent)``.
 
-    Starts from the fixture LOCATED_IN/KNOWS values and replays each MOVE_TO command at its tick
-    using the route's ``travel_ticks`` (``arrival_tick = tick + travel_ticks``; in transit
-    between). Task counts come from BEGIN_TASK/COMPLETE_TASK rows up to ``tick``. Trust stays at
-    fixture values because System 2 deltas are not in the trace.
+    Each MOVE_TO at tick t departs at t and arrives at ``t + travel_ticks`` (route lookup from
+    ``travel_by_pair``); the agent is in transit while ``departure <= tick < arrival``. When
+    ``initial_location`` is None the starting locations are the fixture LOCATED_IN values.
     """
-    snapshot = _fixture_snapshot(fixture)
-    travel_by_pair: dict[tuple[str, str], int] = {}
-    for route in snapshot["routes"]:
-        left, right, travel = route["from"], route["to"], int(route["travel_ticks"])
-        travel_by_pair[(left, right)] = travel
-        travel_by_pair[(right, left)] = travel
-    current_location: dict[str, str | None] = {
-        agent["key"]: agent["location_key"] for agent in snapshot["agents"]
-    }
+    if initial_location is None:
+        located: dict[str, str] = {}
+        for edge in sorted(
+            (edge for edge in fixture.edges if edge.type == "LOCATED_IN"),
+            key=lambda item: (item.since_tick, item.from_key, item.to),
+        ):
+            located[edge.from_key] = edge.to
+        current_location: dict[str, str | None] = {
+            agent.key: located.get(agent.key) for agent in fixture.agents
+        }
+    else:
+        current_location = dict(initial_location)
     transit_by_agent: dict[str, dict[str, Any]] = {}
     for report in sorted(reports, key=lambda item: item.tick_id):
         if report.tick_id > tick:
@@ -434,6 +449,124 @@ def _fixture_snapshot_at_tick(
                     "progress": round((tick - departure) / duration, 4),
                 }
                 current_location[agent_key] = None
+    return current_location, transit_by_agent
+
+
+def _journey_windows_by_agent(
+    history_rows: list[Any],
+) -> dict[str, list[dict[str, Any]]]:
+    """Per-agent journey windows from temporal ``LOCATED_IN`` history rows (D88-D3).
+
+    For two consecutive edges of the same agent ordered by ``from_tick``, the previous edge's
+    ``to_tick`` is the departure D and the next edge's ``from_tick`` is the arrival A; ``A > D``
+    yields a window ``D .. A``. Malformed rows (missing keys, non-int ticks) are skipped.
+    """
+    edges_by_agent: dict[str, list[tuple[int | None, int | None, str]]] = {}
+    for row in history_rows:
+        try:
+            agent_key = row["agent_key"]
+            location_key = row["location_key"]
+            from_tick = row["from_tick"]
+            to_tick = row["to_tick"]
+        except (KeyError, IndexError, TypeError):
+            continue
+        if agent_key is None or location_key is None:
+            continue
+        if from_tick is not None and (
+            isinstance(from_tick, bool) or not isinstance(from_tick, int)
+        ):
+            continue
+        if to_tick is not None and (isinstance(to_tick, bool) or not isinstance(to_tick, int)):
+            continue
+        edges_by_agent.setdefault(str(agent_key), []).append(
+            (from_tick, to_tick, str(location_key))
+        )
+    windows_by_agent: dict[str, list[dict[str, Any]]] = {}
+    for agent_key, edges in edges_by_agent.items():
+        ordered = sorted(
+            edges,
+            key=lambda item: (
+                item[0] is None,
+                item[0] if item[0] is not None else 0,
+                item[1] is None,
+                item[1] if item[1] is not None else 0,
+            ),
+        )
+        windows: list[dict[str, Any]] = []
+        for previous, following in pairwise(ordered):
+            departure = previous[1]
+            arrival = following[0]
+            if departure is None or arrival is None or arrival <= departure:
+                continue
+            windows.append(
+                {
+                    "from": previous[2],
+                    "to": following[2],
+                    "departure_tick": departure,
+                    "arrival_tick": arrival,
+                    "travel_ticks": arrival - departure,
+                }
+            )
+        windows_by_agent[agent_key] = windows
+    return windows_by_agent
+
+
+def _current_journey_window(row: Any) -> dict[str, Any] | None:
+    """Current-journey window from an agent row's moving fields (only when moving, travel > 0)."""
+    try:
+        moving_from = row["moving_from"]
+        moving_to = row["moving_to"]
+        arrival_raw = row["arrival_tick"]
+    except (KeyError, IndexError, TypeError):
+        return None
+    if not moving_to or arrival_raw is None:
+        return None
+    try:
+        arrival = int(arrival_raw)
+        travel = int(row["travel_ticks"] or 0)
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+    if travel <= 0:
+        return None
+    return {
+        "from": moving_from,
+        "to": str(moving_to),
+        "departure_tick": arrival - travel,
+        "arrival_tick": arrival,
+        "travel_ticks": travel,
+    }
+
+
+def _window_at_tick(windows: list[dict[str, Any]], tick: int) -> dict[str, Any] | None:
+    """First journey window containing ``tick`` (``departure_tick <= tick < arrival_tick``)."""
+    for window in windows:
+        if window["departure_tick"] <= tick < window["arrival_tick"]:
+            return window
+    return None
+
+
+def _fixture_snapshot_at_tick(
+    fixture: WorldFixture, reports: list[TickReport], tick: int
+) -> dict[str, Any]:
+    """Fixture-derived approximation of the world as of ``tick`` (no graph reachable).
+
+    Starts from the fixture LOCATED_IN/KNOWS values and replays each MOVE_TO command at its tick
+    using the route's ``travel_ticks`` (``arrival_tick = tick + travel_ticks``; in transit
+    between). Task counts come from BEGIN_TASK/COMPLETE_TASK rows up to ``tick``. Trust stays at
+    fixture values because System 2 deltas are not in the trace.
+    """
+    snapshot = _fixture_snapshot(fixture)
+    travel_by_pair: dict[tuple[str, str], int] = {}
+    for route in snapshot["routes"]:
+        left, right, travel = route["from"], route["to"], int(route["travel_ticks"])
+        travel_by_pair[(left, right)] = travel
+        travel_by_pair[(right, left)] = travel
+    initial_location: dict[str, str | None] = {
+        agent["key"]: agent["location_key"] for agent in snapshot["agents"]
+    }
+    current_location, transit_by_agent = _trace_movement_at_tick(
+        fixture, reports, tick, travel_by_pair, initial_location=initial_location
+    )
     for agent in snapshot["agents"]:
         key = agent["key"]
         transit = transit_by_agent.get(key)
@@ -537,7 +670,19 @@ class _WorldProvider:
             "tasks": tasks,
         }
 
-    def _graph_snapshot_at(self, tick: int) -> dict[str, Any] | None:
+    def _graph_snapshot_at(
+        self, tick: int, reports: list[TickReport] | None = None
+    ) -> dict[str, Any] | None:
+        """Graph state as of ``tick`` (D88-D3): temporal LOCATED_IN/KNOWS + temporal transit.
+
+        ``LOCATED_IN``/``KNOWS`` come from the temporal queries. In-transit state is derived
+        from the temporal ``LOCATED_IN`` history (previous edge ``valid_to_tick`` = departure D,
+        next edge ``valid_from_tick`` = arrival A) plus the agent row's current journey fields
+        (``departure = arrival_tick - travel_ticks`` only when moving and ``travel_ticks > 0``).
+        When ``reports`` is given, a MOVE_TO trace replay fills transit for agents whose graph
+        location is None and for which no graph window matched. Task counts are not read here;
+        the caller fills them from the trace feed up to ``tick``.
+        """
         driver = self._driver
         if driver is None:
             return None
@@ -549,7 +694,7 @@ class _WorldProvider:
             agent_rows = list(session.run(_AGENTS_AT_TICK_QUERY, tick=tick))
             knows_rows = list(session.run(_KNOWS_AT_TICK_QUERY, tick=tick))
             route_rows = list(session.run(_ROUTES_QUERY))
-            task_rows = list(session.run(_TASKS_QUERY))
+            history_rows = list(session.run(_AGENT_LOCATION_HISTORY_QUERY))
         locations = [
             {
                 "key": str(row["key"]),
@@ -561,36 +706,6 @@ class _WorldProvider:
         ]
         if not locations or not agent_rows:
             return None
-        agents: list[dict[str, Any]] = []
-        for row in agent_rows:
-            transit = None
-            moving_to = row["moving_to"]
-            arrival = row["arrival_tick"]
-            if moving_to and arrival is not None and tick < int(arrival):
-                travel = int(row["travel_ticks"] or 0)
-                if travel <= 0:
-                    travel = max(1, int(arrival) - tick)
-                departure = int(arrival) - travel
-                transit = {
-                    "from": row["moving_from"],
-                    "to": str(moving_to),
-                    "departure_tick": departure,
-                    "arrival_tick": int(arrival),
-                    "travel_ticks": travel,
-                    "progress": round(max(0.0, min(1.0, (tick - departure) / max(1, travel))), 4),
-                }
-            agents.append(
-                {
-                    "key": str(row["key"]),
-                    "name": str(row["name"]) if row["name"] is not None else str(row["key"]),
-                    "role": row["role"],
-                    "location_key": row["location_key"],
-                    "mood": float(row["mood"]) if row["mood"] is not None else 0.0,
-                    "energy": float(row["energy"]) if row["energy"] is not None else 0.0,
-                    "gold": int(row["gold"]) if row["gold"] is not None else 0,
-                    "transit": transit,
-                }
-            )
         knows = [
             {
                 "from": str(row["from_key"]),
@@ -607,19 +722,61 @@ class _WorldProvider:
                 if row["travel_ticks"] is not None
             ]
         )
-        tasks = _empty_task_counts()
-        for row in task_rows:
-            status = str(row["status"]) if row["status"] is not None else "open"
-            count = int(row["total"] or 0)
-            if status in tasks:
-                tasks[status] += count
-            tasks["total"] += count
+        windows_by_agent = _journey_windows_by_agent(history_rows)
+        agents: list[dict[str, Any]] = []
+        for row in agent_rows:
+            key = str(row["key"])
+            location_key = row["location_key"]
+            windows = list(windows_by_agent.get(key, ()))
+            current_window = _current_journey_window(row)
+            if current_window is not None:
+                windows.append(current_window)
+            transit = None
+            if location_key is None:
+                window = _window_at_tick(windows, tick)
+                if window is not None:
+                    departure = int(window["departure_tick"])
+                    arrival = int(window["arrival_tick"])
+                    travel = max(1, int(window["travel_ticks"]))
+                    transit = {
+                        "from": window["from"],
+                        "to": window["to"],
+                        "departure_tick": departure,
+                        "arrival_tick": arrival,
+                        "travel_ticks": int(window["travel_ticks"]),
+                        "progress": round(max(0.0, min(1.0, (tick - departure) / travel)), 4),
+                    }
+            agents.append(
+                {
+                    "key": key,
+                    "name": str(row["name"]) if row["name"] is not None else key,
+                    "role": row["role"],
+                    "location_key": location_key,
+                    "mood": float(row["mood"]) if row["mood"] is not None else 0.0,
+                    "energy": float(row["energy"]) if row["energy"] is not None else 0.0,
+                    "gold": int(row["gold"]) if row["gold"] is not None else 0,
+                    "transit": transit,
+                }
+            )
+        if reports is not None:
+            travel_by_pair: dict[tuple[str, str], int] = {}
+            for route in routes:
+                left, right, travel = route["from"], route["to"], int(route["travel_ticks"])
+                travel_by_pair[(left, right)] = travel
+                travel_by_pair[(right, left)] = travel
+            _locations, trace_transit = _trace_movement_at_tick(
+                self._fixture, reports, tick, travel_by_pair
+            )
+            for agent in agents:
+                if agent["location_key"] is None and agent["transit"] is None:
+                    fallback = trace_transit.get(agent["key"])
+                    if fallback is not None:
+                        agent["transit"] = dict(fallback)
         return {
             "locations": locations,
             "routes": routes,
             "agents": agents,
             "knows": knows,
-            "tasks": tasks,
         }
 
     def get(self, tick: int) -> dict[str, Any]:
@@ -658,7 +815,7 @@ class _WorldProvider:
         approximation = True
         if self._driver is not None:
             try:
-                snapshot = self._graph_snapshot_at(tick)
+                snapshot = self._graph_snapshot_at(tick, reports)
             except Exception:
                 snapshot = None
             if snapshot is not None:
@@ -666,6 +823,7 @@ class _WorldProvider:
                 approximation = False
         if snapshot is None:
             snapshot = _fixture_snapshot_at_tick(self._fixture, reports, tick)
+        snapshot["tasks"] = _task_counts_from_feed(self._fixture, reports, tick)
         snapshot["world_source"] = source
         snapshot["tick"] = tick
         snapshot["world_approximation"] = approximation

@@ -316,6 +316,150 @@ def _start_replay(tmp_path: Path, *, graph_enabled: bool = False) -> _Replay:
     return _Replay(_Http(demo_bridge), demo_bridge)
 
 
+class _FakeGraphSession:
+    def __init__(self, graph: _FakeGraphDriver) -> None:
+        self._graph = graph
+
+    def __enter__(self) -> _FakeGraphSession:
+        return self
+
+    def __exit__(self, *exc: Any) -> bool:
+        del exc
+        return False
+
+    def run(self, query: str, **params: Any) -> list[dict[str, Any]]:
+        return self._graph.rows(query, params)
+
+
+def _graph_agent(key: str, **overrides: Any) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "key": key,
+        "name": f"Name {key}",
+        "role": "rola",
+        "mood": 0.0,
+        "energy": 1.0,
+        "gold": 0,
+        "moving_from": None,
+        "moving_to": None,
+        "arrival_tick": None,
+        "travel_ticks": None,
+    }
+    row.update(overrides)
+    return row
+
+
+class _FakeGraphDriver:
+    """In-memory stand-in for the Neo4j driver over the read-only bridge queries (no DB)."""
+
+    def __init__(
+        self,
+        *,
+        locations: list[dict[str, Any]],
+        agents: list[dict[str, Any]],
+        location_edges: list[dict[str, Any]],
+        knows: list[dict[str, Any]] | None = None,
+        routes: list[dict[str, Any]] | None = None,
+        tasks: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self.locations = locations
+        self.agents = agents
+        self.location_edges = location_edges
+        self.knows = knows or []
+        self.routes = routes or []
+        self.tasks = tasks or []
+        self.queries: list[tuple[str, dict[str, Any]]] = []
+
+    def session(self, **kwargs: Any) -> _FakeGraphSession:
+        del kwargs
+        return _FakeGraphSession(self)
+
+    def close(self) -> None:
+        return None
+
+    def _location_at(self, agent_key: str, tick: int) -> str | None:
+        for edge in self.location_edges:
+            if edge["agent_key"] != agent_key:
+                continue
+            if edge["from_tick"] <= tick and (edge["to_tick"] is None or edge["to_tick"] > tick):
+                return str(edge["location_key"])
+        return None
+
+    def _open_location(self, agent_key: str) -> str | None:
+        for edge in self.location_edges:
+            if edge["agent_key"] == agent_key and edge["to_tick"] is None:
+                return str(edge["location_key"])
+        return None
+
+    def _knows_rows(self, tick: int | None = None) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        for edge in self.knows:
+            if tick is not None:
+                from_tick = int(edge.get("from_tick") or 0)
+                to_tick = edge.get("to_tick")
+                if from_tick > tick or (to_tick is not None and int(to_tick) <= tick):
+                    continue
+            rows.append(
+                {
+                    "from_key": edge["from_key"],
+                    "to_key": edge["to_key"],
+                    "trust": edge.get("trust"),
+                    "affinity": edge.get("affinity"),
+                }
+            )
+        return rows
+
+    def rows(self, query: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+        self.queries.append((query, dict(params)))
+        if query == bridge._LOCATIONS_QUERY:
+            return [dict(location) for location in self.locations]
+        if query == bridge._ROUTES_QUERY:
+            return [
+                {
+                    "from_key": route["from"],
+                    "to_key": route["to"],
+                    "travel_ticks": route["travel_ticks"],
+                }
+                for route in self.routes
+            ]
+        if query == bridge._TASKS_QUERY:
+            return [dict(task) for task in self.tasks]
+        if query == bridge._AGENTS_QUERY:
+            return [
+                {**agent, "location_key": self._open_location(agent["key"])}
+                for agent in self.agents
+            ]
+        if query == bridge._KNOWS_QUERY:
+            return self._knows_rows()
+        if query == bridge._AGENTS_AT_TICK_QUERY:
+            tick = int(params["tick"])
+            return [
+                {**agent, "location_key": self._location_at(agent["key"], tick)}
+                for agent in self.agents
+            ]
+        if query == bridge._KNOWS_AT_TICK_QUERY:
+            return self._knows_rows(int(params["tick"]))
+        if query == bridge._AGENT_LOCATION_HISTORY_QUERY:
+            return [dict(edge) for edge in self.location_edges]
+        raise AssertionError(f"unexpected bridge query: {query!r}")
+
+
+def _replay_with_graph(
+    tmp_path: Path, graph: _FakeGraphDriver, *, reports: list[TickReport] | None = None
+) -> _Replay:
+    trace_path = _write_trace(tmp_path, reports)
+    fixture = bridge.load_fixture(bridge.DEFAULT_SCENARIO)
+    demo_bridge = bridge.DemoBridge(
+        mode="replay",
+        trace_path=trace_path,
+        session_id=SESSION_ID,
+        fixture=fixture,
+        settings=_settings(),
+        graph_enabled=False,
+    )
+    demo_bridge._world._driver = graph
+    return _Replay(_Http(demo_bridge), demo_bridge)
+
+
 @pytest.fixture
 def replay(tmp_path: Path) -> Any:
     started = _start_replay(tmp_path)
@@ -448,64 +592,207 @@ def test_society_at_tick_slices_trust_activation_speech_s2_and_tasks(replay: _Re
 
 
 def test_world_at_tick_graph_source_label_is_graph_at_tick(tmp_path: Path) -> None:
-    fixture = bridge.load_fixture(bridge.DEFAULT_SCENARIO)
-    demo_bridge = bridge.DemoBridge(
-        mode="replay",
-        trace_path=_write_trace(tmp_path),
-        session_id=SESSION_ID,
-        fixture=fixture,
-        settings=_settings(),
-        graph_enabled=True,
-    )
-    snapshot = {
-        "locations": [
+    graph = _FakeGraphDriver(
+        locations=[
             {"key": "loc_a", "name": "A", "kind": "room", "region": None},
             {"key": "loc_b", "name": "B", "kind": "room", "region": None},
         ],
-        "routes": [{"from": "loc_a", "to": "loc_b", "travel_ticks": 3}],
-        "agents": [
-            {
-                "key": "agent_0000",
-                "name": "Kael z Karczmy",
-                "role": "szynkarz",
-                "location_key": None,
-                "mood": 0.2,
-                "energy": 0.8,
-                "gold": 5,
-                "transit": {
-                    "from": "loc_a",
-                    "to": "loc_b",
-                    "departure_tick": 1,
-                    "arrival_tick": 4,
-                    "travel_ticks": 3,
-                    "progress": 0.3333,
-                },
-            }
+        agents=[_graph_agent("agent_0000", mood=0.2, energy=0.8, gold=5)],
+        location_edges=[
+            {"agent_key": "agent_0000", "location_key": "loc_b", "from_tick": 0, "to_tick": None}
         ],
-        "knows": [{"from": "agent_0000", "to": "agent_0001", "trust": 0.4, "affinity": 0.3}],
-        "tasks": {
-            "open": 2,
-            "in_progress": 1,
-            "blocked": 0,
-            "done": 1,
-            "failed": 0,
-            "cancelled": 0,
-            "total": 4,
-        },
-    }
+        knows=[{"from_key": "agent_0000", "to_key": "agent_0001", "trust": 0.4, "affinity": 0.3}],
+        routes=[{"from": "loc_a", "to": "loc_b", "travel_ticks": 3}],
+        tasks=[{"status": "open", "total": 2}, {"status": "done", "total": 1}],
+    )
+    started = _replay_with_graph(tmp_path, graph)
     try:
-        demo_bridge._world._graph_snapshot_at = lambda tick: snapshot  # type: ignore[method-assign]
-        world = demo_bridge.world(2)
+        status, world = started.http.get_json("/api/world?tick=2")
+        assert status == 200
         assert world["world_source"] == "graph-at-tick"
         assert world["world_approximation"] is False
         assert world["tick"] == 2
-        assert world["agents"][0]["transit"]["progress"] == 0.3333
+        assert world["agents"][0]["location_key"] == "loc_b"
         assert "world_approximation_detail" not in world
-        society = demo_bridge.society(2)
+        status, society = started.http.get_json("/api/society?tick=2")
+        assert status == 200
         assert society["trust"] == {"edges": 1, "density": 0.0, "mean_degree": 1.0}
-        assert society["tasks"] == snapshot["tasks"]
     finally:
-        demo_bridge.close()
+        started.close()
+
+
+def test_graph_at_tick_society_tasks_are_as_of_tick(tmp_path: Path) -> None:
+    graph = _FakeGraphDriver(
+        locations=[
+            {"key": "loc_0000", "name": "Rynek", "kind": "room", "region": None},
+            {"key": "loc_0001", "name": "Karczma", "kind": "room", "region": None},
+        ],
+        agents=[_graph_agent("agent_0000")],
+        location_edges=[
+            {"agent_key": "agent_0000", "location_key": "loc_0000", "from_tick": 0, "to_tick": None}
+        ],
+        tasks=[{"status": "open", "total": 4}, {"status": "done", "total": 1}],
+    )
+    started = _replay_with_graph(tmp_path, graph)
+    try:
+        expected = {
+            0: {"open": 5, "in_progress": 0, "done": 0},
+            1: {"open": 4, "in_progress": 1, "done": 0},
+            2: {"open": 4, "in_progress": 0, "done": 1},
+        }
+        for tick, counts in expected.items():
+            status, world = started.http.get_json(f"/api/world?tick={tick}")
+            assert status == 200
+            assert world["world_source"] == "graph-at-tick"
+            assert world["world_approximation"] is False
+            status, society = started.http.get_json(f"/api/society?tick={tick}")
+            assert status == 200
+            tasks = society["tasks"]
+            assert tasks["open"] == counts["open"], tick
+            assert tasks["in_progress"] == counts["in_progress"], tick
+            assert tasks["done"] == counts["done"], tick
+            assert tasks["total"] == 5, tick
+        # The real graph-at-tick path ran (not the fixture fallback) and did not read current tasks.
+        at_tick_queries = sum(
+            1 for query, _ in graph.queries if query == bridge._AGENTS_AT_TICK_QUERY
+        )
+        assert at_tick_queries == 6  # /api/world + /api/society for ticks 0, 1, 2
+        assert any(query == bridge._AGENT_LOCATION_HISTORY_QUERY for query, _ in graph.queries)
+        assert all(query != bridge._TASKS_QUERY for query, _ in graph.queries)
+
+        # Omitting tick keeps today's behaviour: current graph task counts.
+        status, latest = started.http.get_json("/api/society")
+        assert status == 200
+        assert latest["tasks"]["open"] == 4
+        assert latest["tasks"]["done"] == 1
+        assert latest["tasks"]["total"] == 5
+        assert any(query == bridge._TASKS_QUERY for query, _ in graph.queries)
+    finally:
+        started.close()
+
+
+def test_graph_at_tick_transit_is_temporal(tmp_path: Path) -> None:
+    graph = _FakeGraphDriver(
+        locations=[
+            {"key": "loc_a", "name": "A", "kind": "room", "region": None},
+            {"key": "loc_b", "name": "B", "kind": "room", "region": None},
+        ],
+        agents=[
+            _graph_agent("agent_0000"),  # already arrived: T19_arrive cleared moving_* fields
+            _graph_agent(
+                "agent_0001",
+                moving_from="loc_a",
+                moving_to="loc_b",
+                arrival_tick=6,
+                travel_ticks=2,  # departed at tick 4
+            ),
+        ],
+        location_edges=[
+            {"agent_key": "agent_0000", "location_key": "loc_a", "from_tick": 0, "to_tick": 2},
+            {"agent_key": "agent_0000", "location_key": "loc_b", "from_tick": 4, "to_tick": None},
+            {"agent_key": "agent_0001", "location_key": "loc_a", "from_tick": 0, "to_tick": 4},
+        ],
+    )
+    started = _replay_with_graph(tmp_path, graph)
+    try:
+
+        def agent_at(tick: int, key: str) -> dict[str, Any]:
+            status, world = started.http.get_json(f"/api/world?tick={tick}")
+            assert status == 200
+            assert world["world_source"] == "graph-at-tick"
+            assert world["world_approximation"] is False
+            return dict(next(item for item in world["agents"] if item["key"] == key))
+
+        # Already-arrived agent (graph currently shows it at loc_b) at a historical mid-journey tick.
+        mid = agent_at(3, "agent_0000")
+        assert mid["location_key"] is None
+        assert mid["transit"] == {
+            "from": "loc_a",
+            "to": "loc_b",
+            "departure_tick": 2,
+            "arrival_tick": 4,
+            "travel_ticks": 2,
+            "progress": 0.5,
+        }
+        assert agent_at(2, "agent_0000")["transit"]["progress"] == 0.0
+        # Before departure and after arrival the agent is placed, never in transit.
+        at_origin = agent_at(1, "agent_0000")
+        assert at_origin["location_key"] == "loc_a"
+        assert at_origin["transit"] is None
+        arrived = agent_at(4, "agent_0000")
+        assert arrived["location_key"] == "loc_b"
+        assert arrived["transit"] is None
+
+        # A currently moving agent is NOT in transit before its departure tick (tick 4)...
+        before = agent_at(3, "agent_0001")
+        assert before["location_key"] == "loc_a"
+        assert before["transit"] is None
+        earlier = agent_at(0, "agent_0001")
+        assert earlier["location_key"] == "loc_a"
+        assert earlier["transit"] is None
+        # ...and is on the route with progress inside the journey window.
+        moving = agent_at(5, "agent_0001")
+        assert moving["location_key"] is None
+        assert moving["transit"]["from"] == "loc_a"
+        assert moving["transit"]["to"] == "loc_b"
+        assert moving["transit"]["departure_tick"] == 4
+        assert moving["transit"]["arrival_tick"] == 6
+        assert moving["transit"]["progress"] == 0.5
+        assert agent_at(4, "agent_0001")["transit"]["progress"] == 0.0
+    finally:
+        started.close()
+
+
+def test_graph_at_tick_transit_falls_back_to_trace_move_history(tmp_path: Path) -> None:
+    move = MoveTo(
+        type="MOVE_TO",
+        rationale="idzie do Karczmy",
+        target_location_id="l:loc_0001",
+    )
+    reports = [
+        _report(0),
+        _report(1),
+        _report(2, commands=(_command(2, "agent_0000", move, index=1),)),
+        _report(3),
+        _report(4),
+    ]
+    graph = _FakeGraphDriver(
+        locations=[
+            {"key": "loc_0000", "name": "Rynek", "kind": "room", "region": None},
+            {"key": "loc_0001", "name": "Karczma", "kind": "room", "region": None},
+        ],
+        agents=[_graph_agent("agent_0000")],
+        # Only the destination edge is present in the graph history (origin edge absent).
+        location_edges=[
+            {"agent_key": "agent_0000", "location_key": "loc_0001", "from_tick": 4, "to_tick": None}
+        ],
+        routes=[{"from": "loc_0000", "to": "loc_0001", "travel_ticks": 2}],
+    )
+    started = _replay_with_graph(tmp_path, graph, reports=reports)
+    try:
+
+        def agent_at(tick: int) -> dict[str, Any]:
+            status, world = started.http.get_json(f"/api/world?tick={tick}")
+            assert status == 200
+            assert world["world_source"] == "graph-at-tick"
+            return dict(next(item for item in world["agents"] if item["key"] == "agent_0000"))
+
+        before = agent_at(1)
+        assert before["location_key"] is None
+        assert before["transit"] is None  # not in transit before the MOVE_TO at tick 2
+        departed = agent_at(2)
+        assert departed["transit"]["departure_tick"] == 2
+        assert departed["transit"]["arrival_tick"] == 4
+        assert departed["transit"]["progress"] == 0.0
+        mid = agent_at(3)
+        assert mid["transit"]["from"] == "loc_0000"
+        assert mid["transit"]["to"] == "loc_0001"
+        assert mid["transit"]["progress"] == 0.5
+        arrived = agent_at(4)
+        assert arrived["location_key"] == "loc_0001"
+        assert arrived["transit"] is None
+    finally:
+        started.close()
 
 
 # -- live control endpoint + loop state machine -------------------------------

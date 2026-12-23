@@ -267,13 +267,21 @@ the existing `world_source` (`graph` or `fixture`). With `?tick=N`:
 
 - when the graph is reachable, `LOCATED_IN` and `KNOWS` are queried temporally
   (`coalesce(valid_from_tick, 0) <= N AND (valid_to_tick IS NULL OR valid_to_tick > N)`) and the
-  response is labelled `world_source: "graph-at-tick"` (exact);
+  response is labelled `world_source: "graph-at-tick"` (exact). In-transit state is temporal too:
+  an agent is returned in `transit` only when it has no `LOCATED_IN` at `N` and
+  `departure_tick <= N < arrival_tick`, reconstructed from the temporal `LOCATED_IN` history
+  (previous edge's `valid_to_tick` = departure, next edge's `valid_from_tick` = arrival) plus the
+  current journey window (`departure = arrival_tick - travel_ticks`, only when moving); a trace
+  `MOVE_TO` replay fills transit when the graph history lacks an edge, still labelled
+  `graph-at-tick`;
 - when no graph is reachable (`--replay` on a bare trace), the response is labelled
   `world_source: "fixture-derived"` with `world_approximation: true` and a disclosure
   `world_approximation_detail`: fixture `LOCATED_IN`/`KNOWS` plus each `MOVE_TO` command replayed at
   its tick using the route's `travel_ticks` (`arrival_tick = tick + travel_ticks`, in transit
-  between with `transit` progress), and task counts derived from `BEGIN_TASK`/`COMPLETE_TASK` rows
-  up to `N`. **Trust stays at fixture values** because System 2 deltas are not in the trace.
+  between with `transit` progress). **Trust stays at fixture values** because System 2 deltas are
+  not in the trace;
+- task counts are derived from the trace's `BEGIN_TASK`/`COMPLETE_TASK` rows up to `N` for **both**
+  sources (omitting `tick` keeps the current graph task counts);
 - `/api/society?tick=N` uses the same trust source rule, slices `activation`, speech counts and the
   S2 timeline to ticks `<= N`, and uses the task counts as of `N`.
 
@@ -337,7 +345,9 @@ GET  /, /town2d/, /society/           static views
   plus replayed `MOVE_TO` commands and `travel_ticks`, tasks from the feed, and trust **stays at
   fixture values** (System 2 relationship deltas are not in the trace). Graph-at-tick is exact for
   `LOCATED_IN`/`KNOWS` and labelled `world_source: "graph-at-tick"`. In-transit agents are placed
-  on the route with progress when the as-of source supplies transit state.
+  on the route with progress only for `departure_tick <= N < arrival_tick`: graph-at-tick
+  reconstructs the journey window from temporal `LOCATED_IN` history and the current journey
+  fields (with a trace `MOVE_TO` fallback), fixture-derived replays `MOVE_TO` commands.
 
 ## Troubleshooting
 
