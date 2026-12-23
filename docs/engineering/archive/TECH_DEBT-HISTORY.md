@@ -60,6 +60,9 @@ Back-link: [`../TECH_DEBT.md`](../TECH_DEBT.md) (live register).
 | TD-171 | `benchmarks/harness/ab_external.py:608-625` | Ten post-wake ticks in the D75 recorded pair stayed below the cap (3–7 active) because of existing cooldown/transit/asleep state; the cap only bounds the upper end and is not a second scheduler (audit Round 140 A9 #3) | `benchmarks/results/external/ab-armB-d75/summary.json`; `docs/engineering/AUDIT_REPORT.md` A4/A9 | none (expected pacing behaviour) | **rejected** — expected deterministic pacing, not a defect; no cleanup edit |
 | TD-175 | `benchmarks/results/external/ab-armB-d75/summary.json` | D76-A9 #4: the reused D75 baseline summary has no `committed_by_kind`/`committed_count`/`rejected_count`; A5 derives its per-kind count from `s2.committed` and leaves the historical artefact untouched | merged D76 diff (`32ec76b`); `docs/engineering/AUDIT_ANSWERS.md` A5/A9 #4; policy: generated artefacts are not cleanup targets | none (historical artefact; derived value recorded) | **rejected** — historical benchmark artefact is intentionally not edited or re-run by policy; not a defect |
 | TD-178 | `tests/unit/test_d76_ab_s2_diagnostics.py` | `_summary_result`'s D76 `committed_by_kind` fallback assigns `"UNKNOWN"` to entries with a missing/empty `kind` (`benchmarks/harness/ab_external.py:601-606`), but the D76 unit tests exercised only well-formed `kind` values (the non-`Mapping` arm of the same ternary is defensive-only: `s2_texts` at `:585` already assumes mappings) | merged D76 diff (`32ec76b`); `benchmarks/harness/ab_external.py:585,601-606`; `tests/unit/test_d76_ab_s2_diagnostics.py` | none (tests only) | **done** — added additive test `tests/unit/test_d76_ab_s2_diagnostics.py::test_summary_s2_unknown_kind_fallback_for_missing_or_empty_kind_entries` (missing kind, empty kind -> `UNKNOWN`, sorted with `REFLECTION`); revert by deleting that test |
+| TD-198 | `src/socius_engine/orchestrator/activation.py:113,141-174,209-228` | D64-OBS-1: `ActivationScheduler.activate` does not deduplicate duplicate agent keys — `for agent in sorted(agents)` (`:113`) and `_default_plan` (`:209-214`) iterate the raw sequence, so `activate(["a", "a"], None, [event], 0, {"a": AgentSignals()})` returns `active == ("a", "a")` (and duplicate `state`/`reasons`/`stats.total`), while callers treat agent keys as a distinct set; the D64 property test pins the expected dedup as a strict xfail | merged D64 diff (`72886b0`, merge `4d82709`); `tests/unit/test_d64_properties_orchestrator.py:773-798` (`test_activation_duplicate_agent_keys_are_deduplicated`, strict xfail citing D64-OBS-1); `nl -ba src/socius_engine/orchestrator/activation.py | sed -n '108,176p;202,229p'`; `AUDIT_REPORT.md` Round 154 follow-up / `AUDIT_ANSWERS.md` A9 | low–medium (behavioural input-validation edge; may change activation output and benchmark digests, so it needs a src decision + gate/re-stamp) | **done** — resolved by merged D81 (merge `563ebb2`, implementation `e0b6c08`): `ActivationScheduler.activate`, `fail_closed_plan` and `_default_plan` deduplicate sorted-then-unique (`ordered = sorted(set(agents))`), so `active`/`deferred`/`state`/`reasons` carry one entry per distinct key and `stats.total`/`ratio_ppm` count distinct keys; pinned by un-xfailed `tests/unit/test_d64_properties_orchestrator.py::test_activation_duplicate_agent_keys_are_deduplicated` (INV-ACT-6) |
+| TD-199 | `src/socius_engine/domain/decision.py:588,604-663`, `src/socius_engine/orchestrator/tick_engine.py:389,446,511-522,648` | D64-OBS-2: `TickReport.batch_ids` is covered by the deterministic digest (`decision.py` exclude set `:615-655` does not exclude `batch_ids`), so the serial (batch-size 1) and batched (batch-size 16) paths differ at tick 10 — serial digest `c9f1e6a1…`, batched `e8f65dbb…` — even though decisions and commands are identical; `batch_ids` is batch-scheduling observability like `stage_ms`, not replay state | merged D64 diff (`72886b0`); `tests/fixtures/d64/golden_trace_demo.json`; `tests/integration/test_d64_golden_trace.py:231-248` (`test_golden_trace_serial_and_batched_digests_are_identical`, strict xfail citing D64-OBS-2); `rg -n 'batch_ids' src/socius_engine`; Round 154 follow-up / `AUDIT_ANSWERS.md` A9 | medium (digest-contract/pinned-digest change; affects `TickReport.deterministic_digest()` and recorded digests, so needs a digest decision + gate/re-stamp) | **done** — resolved by merged D81 (merge `563ebb2`, implementation `e0b6c08`, audit Round 168 PASS): `TickReport.deterministic_digest()` excludes `batch_ids` (`decision.py:655-656`) so serial and batched digests are identical on all 11 golden ticks; pinned by un-xfailed `tests/integration/test_d64_golden_trace.py::test_golden_trace_serial_and_batched_digests_are_identical`, `tests/unit/test_d64_properties_domain.py::test_digest_ignores_wall_clock_trace_and_tick_observability`, and the recomputed D54 pin `tests/unit/test_d54_recorded_ingress.py::test_existing_tick_digest_is_unchanged` (`21fdb41d… -> 103dc460…`); mock re-stamp `13b0c4a`, V6 `mock_restamp` |
+| TD-200 | `tests/unit/test_d64_gatekeeper_model.py:41`; `tests/unit/test_d64_properties_orchestrator.py:776-777`; `tests/integration/test_d64_golden_trace.py:234-236` | D64 test-only leftovers: module-level `SESSION = "d64"` in `test_d64_gatekeeper_model.py:41` has no reader (every `_decision(...)` call passes a session literal and `_ctx` does not use it); the two strict xfail reasons cite only `AUDIT_ANSWERS` A9 and not the new tracked rows TD-198/TD-199 | merged D64 diff (`72886b0`); AST/rg scan of all nine D64 Python files (`SESSION` refs=1: its definition only); `rg -n 'AUDIT_ANSWERS|SESSION' tests/unit/test_d64_gatekeeper_model.py tests/unit/test_d64_properties_orchestrator.py tests/integration/test_d64_golden_trace.py`; `ruff check`/`ruff format --check` clean | none (dead test constant + test-docstring wording only; deletion/edit is benchmark-neutral per TD-013) | **done** — resolved by merged D81 (merge `563ebb2`, implementation `e0b6c08`): `SESSION = "d64"` deleted from `tests/unit/test_d64_gatekeeper_model.py`, both strict xfail markers/reasons removed, `xfail=0`/`D64-OBS=0` across the nine D64 Python files (the integration `SESSION` stays and is used); no revert test needed for test-only leftovers |
 | TD-204 | `README.md:19-28` | D67-A9 #1: the root README milestone/status row is stale — it still says "planned (M6–M8) — batching, activation heuristics, consistency checker, CLI/adapter, benchmarks", lists `bench` as M8 and the scripted/procedural adapters as planned, although those gates shipped and were archived | D67 audit `docs/engineering/AUDIT_ANSWERS.md` A9 #1; `sed -n '19,28p' README.md`; root `README.md` is architect-owned | low (stale public status wording only; no runtime effect) | **done** — resolved at main `fd3cb14` (architect README housekeeping): `README.md:18-27` now reads `implemented (M6–M8)`, `bench`/ablations implemented (M8) and adapters implemented (M7); verified by D78-T6 and marked `done` in cleanup-D78 (no cleaner edit to `README.md`) |
 | TD-205 | `docs/guides/RUN_GUIDE.md:5` | D67-A9 #2: the working-tree note still says the DeepSeek/remote-provider wiring (`X1`) is "currently **uncommitted**" and contrasts with the `v1.0-thesis` tag, although X1 is long archived | D67 audit `docs/engineering/AUDIT_ANSWERS.md` A9 #2; `sed -n '1,8p' docs/guides/RUN_GUIDE.md` | low (stale guide note; no runtime effect) | **done** — resolved by merged D78 (merge `6175754`, implementation `446d857`, audit Round 161 PASS at `27bd241`; D78-D4): `docs/guides/RUN_GUIDE.md:5` now states X1 shipped and is archived in the gate history, `--mock` selects the local/mock path and a real provider runs when configured in `.env` (see §3/§6); no cleaner edit needed |
 | TD-210 | `tools/gate_status.py:326-328` | D67-introduced dead public helper: `derive_rows_from_root(root)` has no caller anywhere in `tools/`, `tests/`, `automation/` or docs (the CLI uses `derive_rows(_read(tasks_path))` directly) | D67 diff adds `tools/gate_status.py:326`; `rg -n 'derive_rows_from_root' .` finds only the definition; `tools/gate_status.py:337-352` CLI path | low (unused 3-line tooling helper; benchmark-neutral) | **done** — resolved by merged D78 (merge `6175754`, implementation `446d857`, D78-D2): the helper is **wired** into the CLI (`tools/gate_status.py:345` calls `derive_rows_from_root(root)` and keeps the `OSError` -> rc=2 handler naming `tasks_path`) rather than removed; pinned by `tests/unit/test_audit_repo.py::test_derive_rows_from_root_reads_tasks_index` and the existing gate-status CLI tests |
@@ -1858,4 +1861,83 @@ Register work done in this review:
   `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended this cleanup-D79 review section.
 - No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
   `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D79
+  provides no new approval for any prior candidate.
+
+---
+
+Last review: **cleanup of merged D80** on `chore/d80` (post-merge cleanup after the Round-166
+feature PASS at `1adc2c8`, merge `b940f79`; current `main` at gate HEAD `16207a1`, `git merge main`
+reported up to date). The merged D80 diff (`b940f79^1..b940f79`, 22 files) is the speech id-leakage
+root-cause fix: display-name planner refs/titles in `src/socius_engine/domain/day_clock.py`
+(`FixtureRefs.agent_names`/`location_names`, `coerce_fixture_refs`, name-based `DailyPlan.title`,
+raw-key `DailyPlan.target`), snapshot display names in
+`src/socius_engine/orchestrator/tick_world.py` (`_snapshot_entry_name`, `_planner_ref`,
+`_daily_fixture_refs`), authorised FAKT subject/object names in
+`src/socius_engine/orchestrator/context_builder.py` (`display_names`, `_display_ref`), the
+`tools/prompt_manifest.py` public Fact mock node, 7 updated/new test files, the D80 manifest
+pair/base/treatment summaries and the D80 evidence. No dependency/lockfile, migration, `world/`,
+thesis/DOCX, prompt-template/S2-contract/Cypher or contract (`TASKS.md`/`BACKLOG.md`/`README.md`)
+change.
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` ->
+`Gate: D80`, `Lifecycle: cleanup`, `Branch: chore/d80`, worktree matches, `Contains main: yes`,
+`Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` ->
+`320 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d80-mypy .venv/bin/mypy --strict
+src/socius_engine` -> `Success: no issues found in 115 source files`; `env -u LLM_API_KEY -u
+LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
+-p no:cacheprovider` -> `1765 passed, 1 xfailed in 10.45s` (pre-existing strict D64-OBS-1/TD-198);
+`make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1632 path-like tokens checked in 33 docs;
+26 allowlisted/historical` at this register tree — text-sensitive as live docs change; both bench
+rows `stamped c1c13f1e...; only docs/artefacts changed since`). `vulture`/`deptry`/`pip-audit` are
+not installed in `.venv` and the sandbox blocks pypi, so they were not run; `rg` plus source
+inspection of every D80-added symbol was used instead. All D80 production additions are live
+(`_clean_name`/`_extract_ref`/`_normalise_names` feed `coerce_fixture_refs` and `plan_daily_task`;
+`_snapshot_entry_name`/`_planner_ref` feed `_daily_fixture_refs`; `display_names`/`_display_ref`
+feed the FAKT `s=`/`o=` rendering; the manifest Fact node is exercised by two new tests), and every
+D80 test helper/import is used; no dead D80 imports, unused private helpers, stale D80-introduced
+comments or dead D80 tests were found. The approval-queue write is unavailable in this worktree
+(`test -w .runtime/approvals` -> not writable; a blocking `request` failed `EPERM` on
+`.runtime/approvals/D80.jsonl`; `approvals.mjs pending` -> none pending for D80), so no ambiguous
+deletion/refactor was made; the four new judgements are recorded as `candidate`.
+
+Register work done in this review:
+
+- No new closure: merged D80 resolved no existing TD row (it narrows TD-149 to the unnamed-ref
+  fallback). The live table stays open-only and now has **156 `candidate` rows** (unique IDs; the
+  archive keeps its 59 closed rows).
+- New `candidate` rows (not changed): **TD-218** `conditions.py:89-97` /
+  `context_builder.py:838-855` — D80-A5/A8 residual condition-DSL raw keys
+  (`item_owned(item_0000, agent_0000)`) embedded in `ZADANIE` lines; **TD-219**
+  `benchmarks/harness/metrics.py:210-221` — `ID_LEAKAGE_RE` counts structured `daily:...agent_...`
+  keys and handles if copied into speech (D80-A8 residual #2); **TD-220** `day_clock.py:202-238` —
+  D80 `_normalise_refs` / `_normalise_names` duplicate the key -> set-of-names collapse loop;
+  **TD-221** `context_builder.py:189-200,660-675` — D80 `display_names` duplicates the D73
+  `agent_names` extraction, and `_display_ref` adds a third handle/key normaliser beside
+  `_agent_ref` / `_strip_agent_handle`. All are source/measurement changes for a future code gate
+  or explicit architect approval.
+- Refreshed D80-shifted refs in active candidate rows (the only active candidates whose cited line
+  numbers moved): **TD-036** `context_builder.py:348-349` -> `:359-360`; **TD-048**
+  `tick_world.py:40,433` -> `:40,474`, `day_clock.py:70,333` -> `:70,387`; **TD-060**
+  `tick_world.py:447-454` -> `:488-495` (`sed` `'123,130p;268,275p;447,454p'` ->
+  `'123,130p;268,275p;488,495p'`); **TD-064** `tools/prompt_manifest.py:65,634,777` ->
+  `:65,648,791`; **TD-108** `context_builder.py:205-211` -> `:214-220`; **TD-147**
+  `tools/prompt_manifest.py:636` -> `:650` (`sed` `636p` -> `650p`); **TD-149**
+  `day_clock.py:298,303` -> `:351,357` (`sed` `'292,306p'` -> `'345,360p'`) and noted the D80
+  named-title fix leaving only the unnamed-ref fallback; **TD-153** `context_builder.py:275` ->
+  `:286` (`sed` `'263,282p;944,983p'` -> `'274,293p;974,1013p'`); **TD-159**
+  `context_builder.py:905` -> `:935` (`sed` `'903,907p'` -> `'933,937p'`); **TD-160**
+  `context_builder.py:835-853` -> `:865-883` (`sed` same); **TD-163** `context_builder.py:829-832`
+  -> `:859-862` (`sed` same); **TD-164** `context_builder.py:901-930` -> `:931-960` (`sed`
+  `'893,942p'` -> `'923,972p'`, `_targets` `:922,:930` -> `:952,:960`); **TD-172**
+  `context_builder.py:492-500` -> `:503-511`; **TD-176** `context_builder.py:985-1033` ->
+  `:1015-1063`; **TD-192** `context_builder.py:944-983` -> `:974-1013` (`sed` same); **TD-197**
+  `tests/unit/test_prompt_manifest.py:586` -> `:624`. Unchanged D80-file refs (before the
+  insertions): TD-048 `day_clock.py:70` / `test_d44_tick.py:342`, TD-064 `context_builder.py:69,
+  168-171` / `test_prompt_manifest.py:150`, TD-103/TD-106 `tick_world.py:57-60`, TD-108
+  `prompt_manifest.py:64,78`, TD-146 `prompt_manifest.py:204-235` / test `:190-192,226-238`,
+  TD-177 `context_builder.py:85,88`.
+- Moved the cleanup-D79 review block verbatim from the live register to
+  `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended this cleanup-D80 review section.
+- No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
+  `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D80
   provides no new approval for any prior candidate.
