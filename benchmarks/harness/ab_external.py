@@ -557,7 +557,10 @@ def _summary_result(
     (``usage``, ``incomplete``/``incomplete_reason``, ``degraded``/``turns``/``degraded_rate``/
     ``degraded_reasons``/``conflict_retry``) and V4's per-arm ``database``. D56-T3 adds the
     fixture-derived roster/scenario, batch size, declared budget, model tiers, token cost block
-    and the additive ``society`` block from ``metrics_from_reports``.
+    and the additive ``society`` block from ``metrics_from_reports``. D76 adds only the additive
+    S2 diagnostics inside ``s2`` (``committed_by_kind``, ``committed_count``, ``rejected_count``)
+    alongside the existing ``calls``/``skipped``/``barrier_skipped``/``committed``/``rejected``/
+    ``rejection_reasons`` fields.
     """
     resolved_agents = list(agents) if agents is not None else list(AGENTS)
     resolved_scenario = scenario if scenario is not None else "demo-42"
@@ -595,6 +598,12 @@ def _summary_result(
         if synthesizer is not None
         else 0
     )
+    s2_rejected = list(getattr(synthesizer, "rejected", [])) if synthesizer is not None else []
+    kind_counts: dict[str, int] = {}
+    for item in s2_committed:
+        kind = str(item.get("kind") or "UNKNOWN") if isinstance(item, Mapping) else "UNKNOWN"
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+    committed_by_kind = {kind: kind_counts[kind] for kind in sorted(kind_counts)}
     selection = (
         dict(dialogue_selection)
         if isinstance(dialogue_selection, Mapping)
@@ -656,9 +665,10 @@ def _summary_result(
             "skipped": s2_skipped,
             "barrier_skipped": s2_barrier_skipped,
             "committed": s2_committed,
-            "rejected": list(getattr(synthesizer, "rejected", []))
-            if synthesizer is not None
-            else [],
+            "committed_by_kind": committed_by_kind,
+            "committed_count": len(s2_committed),
+            "rejected": s2_rejected,
+            "rejected_count": len(s2_rejected),
             "rejection_reasons": dict(getattr(synthesizer, "rejection_reasons", {}))
             if synthesizer is not None
             else {},
