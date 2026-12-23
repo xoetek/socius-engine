@@ -127,7 +127,7 @@ doc (`seed/create/step/run/say/act/event/feed/world/control/close`) + tests with
 variant later would satisfy WF_05. `examples/bridge/server.py` is a demo contract — not a product
 API. Scope touches `src/` (or a new package) if promoted → normal code gate with cleanup.
 
-### D88-a — live rewind-and-continue (parked; NOT authorized)
+### D88-a — live rewind-and-continue — PROMOTED (active, see TASKS.md)
 
 After pausing/stopping a live run, rewind the session to an earlier tick and continue stepping
 from there (what if Kael had answered differently?). Engine support exists (D55
