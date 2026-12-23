@@ -438,7 +438,12 @@ class TickReport(BaseModel):
     graph_version_before: int
     graph_version_after: int | None = None
     agents: tuple[AgentTurnReport, ...] = ()
+    # D62-D1: per-tick-stage wall-clock milliseconds for the stages
+    # observe/activate/turns/commit/dispatch. Observability, excluded from the digest.
     stage_ms: dict[str, int] = Field(default_factory=dict)
+    # D62-D1/D2: commit-conflict counts keyed by the guard that fired on the real commit path
+    # (G3/G4, lease, node_cas, task_settled_guard, condition_*, ...). Observability, excluded
+    # from the digest.
     conflicts: dict[str, int] = Field(default_factory=dict)
     cognitive_active: int = 0
     deferred_turns: int = 0
@@ -479,6 +484,10 @@ class TickReport(BaseModel):
     batch_ids: tuple[str, ...] = ()
     tick_duration_ms: int = 0
     commands: tuple[DispatchCommand, ...] = ()
+    # D62-D1: deterministic identity of this tick's commit group/barrier:
+    # ``<session_id>:tick:<tick_id>:commit``. It is NOT a driver-assigned Neo4j transaction id;
+    # it is present on every COMMIT tick and stable across replay. Observability, excluded from
+    # the digest.
     commit_tx_id: str | None = None
     failure: str | None = None
     trace_id: str
@@ -504,7 +513,11 @@ class TickReport(BaseModel):
                 "finished_at": True,
                 "trace_id": True,
                 "tick_duration_ms": True,
+                # D62-D1: stage timings, guard conflict counts and the deterministic commit-group
+                # identity are observability, digest-excluded like stage_ms.
                 "stage_ms": True,
+                "conflicts": True,
+                "commit_tx_id": True,
                 # D57: observability, like stage_ms; day boundaries/planner keys still move the
                 # digest.
                 "ticks_per_day": True,

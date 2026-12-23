@@ -34,6 +34,7 @@ from ..domain import (
     ObservationEvent,
     PlayerReceipt,
     PlayerTurn,
+    RejectedAttempt,
     RoutineRecord,
     SpeakTo,
     TickReport,
@@ -299,6 +300,8 @@ class TickEngine:
         self.stimulus_errors: list[str] = []
         self.ambient_errors: list[str] = []
         self.arrival_errors: list[str] = []
+        # D62-D2: guard-keyed commit-conflict counts for the current tick (reset per run_tick).
+        self._tick_conflicts: dict[str, int] = {}
         # D55 session bundle state: per-tick decisions/degraded reports + cached fixture refs.
         self.tick_decisions: dict[int, dict[str, AgentDecision]] = {}
         self.tick_degraded_reports: dict[int, dict[str, AgentTurnReport]] = {}
@@ -310,6 +313,11 @@ class TickEngine:
         self._replay_turn_reports_override: Mapping[str, AgentTurnReport] | None = None
         self._replay_batch_ids_override: Sequence[str] | None = None
         self._replay_batch_partial_override: int = 0
+
+    def _note_conflict(self, exc: TurnRejected) -> None:
+        """D62-D2: count one engine-initiated commit conflict by the guard that fired."""
+        if exc.guard:
+            self._tick_conflicts[exc.guard] = self._tick_conflicts.get(exc.guard, 0) + 1
 
     def _system2_runs_on_tick(self, tick_id: int) -> bool:
         """D55: interactive defaults S2 off the tick barrier; optional every-N throttle."""
@@ -329,6 +337,7 @@ class TickEngine:
         self.stimulus_errors.clear()
         self.ambient_errors.clear()
         self.arrival_errors.clear()
+        self._tick_conflicts = {}
         self.system2_calls = 0
         self.system2_committed = 0
         self.system2_replayed = 0
@@ -371,11 +380,36 @@ class TickEngine:
             raise ValueError("host ingress outcomes are not allowed in replay mode")
         if not replay and recorded_external is not None and host_external:
             raise ValueError("cannot combine recorded_external replay with host_external")
+        # D62-D1/D2: per-tick conflict counts start empty; new values are folded in from the S2
+        # barrier delta, engine-initiated catch paths and the assembled turn reports.
+        self._tick_conflicts = {}
         started_at = utc_now()
         t0 = monotonic_ms()
         tick_deadline_at = t0 + deadline_ms
         failures: list[AdapterFailure] = []
         rng_seed = derive_seed(self.session_seed, tick_id)
+        # D62-D1: stage boundaries disclosed for ``TickReport.stage_ms``. Every stage is always
+        # present on a COMMIT report, with non-negative integer milliseconds:
+        #   observe  - S2 barrier, arrival pass, adapter drain/ingest/freeze, player input
+        #              collection and dialogue commits;
+        #   activate - signals, scheduler plan, forced augmentation, turn order, graph_version_before;
+        #   turns    - day-boundary planner, player-action turns, batch/serial S1 turns, stimulus ingest;
+        #   commit   - character updates, ambient beat, writer.seal_tick;
+        #   dispatch - adapter apply_actions, on_tick_end, graph_version_after.
+        stage_ms: dict[str, int] = {
+            "observe": 0,
+            "activate": 0,
+            "turns": 0,
+            "commit": 0,
+            "dispatch": 0,
+        }
+        stage_mark = t0
+
+        def _mark_stage(name: str) -> None:
+            nonlocal stage_mark
+            now = monotonic_ms()
+            stage_ms[name] = max(0, now - stage_mark)
+            stage_mark = now
 
         # D47-T2 (D15 option 1): commit a staged System 2 action first, at the tick barrier,
         # before the day planner and the turn loop. No S2 commit can interleave with an S1
@@ -385,8 +419,18 @@ class TickEngine:
         system2_active = (
             self.synthesizer is not None and not replay and self._system2_runs_on_tick(tick_id)
         )
+        # D62-D2: snapshot the cumulative S2 conflict counts before the barrier so only this
+        # tick's delta is merged into the tick report.
+        s2_conflicts_before: dict[str, int] = {}
+        if self.synthesizer is not None:
+            s2_conflicts_before = dict(getattr(self.synthesizer, "conflict_counts", {}) or {})
         if system2_active:
             await self._commit_system2_barrier()
+            s2_conflict_counts = getattr(self.synthesizer, "conflict_counts", {}) or {}
+            for guard, total in s2_conflict_counts.items():
+                delta = int(total) - int(s2_conflicts_before.get(guard, 0))
+                if delta > 0:
+                    self._tick_conflicts[guard] = self._tick_conflicts.get(guard, 0) + delta
 
         # D49-K4: deterministic arrival pass after the S2 barrier and before OBSERVE. Arriving
         # agents get their LOCATED_IN before activation, so they can act at their arrival tick.
@@ -460,6 +504,8 @@ class TickEngine:
                 )
             )
 
+        _mark_stage("observe")
+
         # ACTIVATE (deterministic, no LLM)
         signals = await self._signals(tick_id)
         if signals is None:
@@ -481,6 +527,7 @@ class TickEngine:
         turn_order = sorted(plan.active, key=lambda agent: rand_key(rng_seed, agent))
 
         graph_version_before = await self._graph_version()
+        _mark_stage("activate")
         # D44-T4/A5: on a day boundary the deterministic planner commits the day's tasks before
         # batch preparation and the serial turn loop, so the new tasks are visible in prompts.
         if tick_id % self.ticks_per_day == 0:
@@ -688,6 +735,14 @@ class TickEngine:
             if p_command is not None:
                 commands.append(p_command)
             player_outcomes.append(p_receipt)
+        # D62-D2: turn reports are the single home of turn-level conflict diagnostics; count
+        # each structured RejectedAttempt once by guard (engine catch paths never re-count them).
+        for turn_report in reports:
+            for rejected in turn_report.rejected_attempts:
+                if rejected.guard:
+                    self._tick_conflicts[rejected.guard] = (
+                        self._tick_conflicts.get(rejected.guard, 0) + 1
+                    )
         self.tick_decisions[tick_id] = dict(tick_decisions)
         self.tick_degraded_reports[tick_id] = dict(tick_degraded)
         self.tick_player_turns[tick_id] = player_inputs_tuple
@@ -695,6 +750,7 @@ class TickEngine:
         # D46-T1: committed SPEAK_TO re-enters the event queue for the next tick (target +
         # witnesses read from the committed Event's PARTICIPATED_IN edges).
         await self._ingest_speech_stimuli(tick_id, commands)
+        _mark_stage("turns")
 
         # D39-T3: engine-initiated character dynamics for every agent (ACTIVE and ASLEEP) once
         # per tick, through the gatekeeper — never a direct write and never per-turn.
@@ -706,6 +762,7 @@ class TickEngine:
         # COMMIT: seal the tick cursor (the tick barrier) before anything leaves the core.
         if self.writer is not None:
             await self.writer.seal_tick(tick_id)  # type: ignore[attr-defined]
+        _mark_stage("commit")
 
         # DISPATCH: hand validated commands to the environment adapter. A failing adapter must not
         # abort the tick (the graph is already committed); it is counted and the tick is degraded.
@@ -740,6 +797,7 @@ class TickEngine:
                 )
 
         graph_version_after = await self._graph_version()
+        _mark_stage("dispatch")
         tick_duration_ms = monotonic_ms() - t0
         degraded = any(r.degraded for r in reports) or dispatch_failures > 0
 
@@ -753,8 +811,8 @@ class TickEngine:
             graph_version_before=graph_version_before,
             graph_version_after=graph_version_after,
             agents=tuple(reports),
-            stage_ms={},
-            conflicts={},
+            stage_ms=stage_ms,
+            conflicts=dict(sorted(self._tick_conflicts.items())),
             cognitive_active=len(turn_order),
             deferred_turns=len(plan.deferred),
             activation_ratio=round(len(turn_order) / max(1, len(self.agents)), 4),
@@ -771,7 +829,8 @@ class TickEngine:
             adapter_failures=tuple(failures),
             tick_duration_ms=tick_duration_ms,
             commands=tuple(commands),
-            commit_tx_id=None,
+            # D62-D1: deterministic tick commit-group identity (not a driver-assigned Neo4j tx id).
+            commit_tx_id=f"{self.session_id}:tick:{tick_id}:commit",
             failure=None,
             trace_id=f"{self.session_id}:tick:{tick_id}",
             started_at=started_at,
@@ -960,6 +1019,8 @@ class TickEngine:
                     lease_owner=PLAYER_LEASE_OWNER,
                 )
             except TurnRejected as exc:
+                self._note_conflict(exc)
+                detail = f"{exc.message} {exc.describe()}" if exc.guard else exc.message
                 outcomes.append(
                     PlayerReceipt(
                         kind="dialogue",
@@ -967,7 +1028,7 @@ class TickEngine:
                         agent_id=record.agent_id,
                         status="rejected",
                         reason=exc.code.value,
-                        detail=exc.message[:400],
+                        detail=detail[:400],
                         target_tick=tick_id,
                         decision_id=record.decision_id,
                         context_id=record.context_id,
@@ -1112,13 +1173,15 @@ class TickEngine:
             )
         except TurnRejected as exc:
             code = exc.code.value
+            conflict_detail = exc.describe()
+            receipt_detail = f"{exc.message} {conflict_detail}" if exc.guard else exc.message
             receipt = PlayerReceipt(
                 kind="action",
                 player_id=record.player_id,
                 agent_id=record.agent_id,
                 status="rejected",
                 reason=code,
-                detail=exc.message[:400],
+                detail=receipt_detail[:400],
                 target_tick=tick_id,
                 decision_id=record.decision_id,
                 context_id=record.context_id,
@@ -1130,10 +1193,23 @@ class TickEngine:
                 attempts=1,
                 degraded=True,
                 fallback_reason=code,
-                errors=(f"{code}:{exc.message}",),
+                errors=(f"{code}:{conflict_detail}",),
                 action_type=decision.action.type,
                 attempted_action_type=record.action.type,
                 inference_attempts=0,
+                # D62-D2: structured conflict diagnostics; the report scan counts it once.
+                rejected_attempts=(
+                    RejectedAttempt(
+                        attempt=1,
+                        error_code=code,
+                        error_detail=conflict_detail[:400],
+                        guard=exc.guard,
+                        node=exc.node,
+                        expected=exc.expected,
+                        actual=exc.actual,
+                        holder=exc.holder,
+                    ),
+                ),
             )
             return report, None, receipt
         turn_id = committed.outcome.turn_id
@@ -1456,7 +1532,9 @@ class TickEngine:
                     lease_owner=MOVE_LEASE_OWNER,
                 )
             except TurnRejected as exc:
-                self.arrival_errors.append(f"{tick_id}: {agent_key}: {exc.code.value}")
+                self._note_conflict(exc)
+                detail = f" {exc.describe()}" if exc.guard else ""
+                self.arrival_errors.append(f"{tick_id}: {agent_key}: {exc.code.value}{detail}")
             except Exception as exc:
                 self.arrival_errors.append(f"{tick_id}: {agent_key}: {exc!r}")
 
@@ -1728,7 +1806,9 @@ class TickEngine:
                 lease_owner=AMBIENT_LEASE_OWNER,
             )
         except TurnRejected as exc:
-            self.ambient_errors.append(f"{tick_id}: {exc.code.value}")
+            self._note_conflict(exc)
+            detail = f" {exc.describe()}" if exc.guard else ""
+            self.ambient_errors.append(f"{tick_id}: {exc.code.value}{detail}")
         except Exception as exc:
             self.ambient_errors.append(f"{tick_id}: {exc!r}")
 
@@ -1893,7 +1973,9 @@ class TickEngine:
                     lease_owner=CHARACTER_LEASE_OWNER,
                 )
             except TurnRejected as exc:
-                self.character_errors.append(f"{agent_key}: {exc.code.value}")
+                self._note_conflict(exc)
+                detail = f" {exc.describe()}" if exc.guard else ""
+                self.character_errors.append(f"{agent_key}: {exc.code.value}{detail}")
 
     def _character_gatekeeper(self) -> Any:
         runner_gatekeeper = getattr(self.turn_runner, "gatekeeper", None)
@@ -2009,7 +2091,9 @@ class TickEngine:
                 lease_owner=PLANNER_LEASE_OWNER,
             )
         except TurnRejected as exc:
-            self.planner_errors.append(f"{tick_id}: {exc.code.value}")
+            self._note_conflict(exc)
+            detail = f" {exc.describe()}" if exc.guard else ""
+            self.planner_errors.append(f"{tick_id}: {exc.code.value}{detail}")
         except Exception as exc:
             self.planner_errors.append(repr(exc))
 

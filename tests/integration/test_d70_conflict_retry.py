@@ -105,6 +105,11 @@ async def test_two_agent_contention_is_regenerated_into_one_commit(seeded) -> No
     assert "node=graph_version" in detail
     assert "expected=0" in detail
     assert "actual=1" in detail
+    # D62-D2: the same tuple is structured on the rejection diagnostics for aggregation.
+    assert conflicts[0].guard == "G3"
+    assert conflicts[0].node == "graph_version"
+    assert conflicts[0].expected == 0
+    assert conflicts[0].actual == 1
     # No double write: one audit row for barris, one Event, graph_version bumped twice in total.
     assert await _scalar(seeded, "MATCH (a:_TurnAudit {agent_key:'barris'}) RETURN count(a)") == 1
     assert await _scalar(seeded, "MATCH (a:_TurnAudit) RETURN count(a)") == 2
@@ -147,6 +152,10 @@ async def test_retry_exhausted_degrades_once(seeded) -> None:
     assert "expected=1" in conflicts[1].error_detail
     assert "actual=1" in conflicts[0].error_detail
     assert "actual=2" in conflicts[1].error_detail
+    assert [(c.guard, c.node, c.expected, c.actual) for c in conflicts] == [
+        ("G3", "graph_version", 0, 1),
+        ("G3", "graph_version", 1, 2),
+    ]
     # barris wrote nothing; kael and marta each wrote once.
     assert await _scalar(seeded, "MATCH (a:_TurnAudit {agent_key:'barris'}) RETURN count(a)") == 0
     assert await _scalar(seeded, "MATCH (a:_TurnAudit) RETURN count(a)") == 2

@@ -186,6 +186,18 @@ class TurnRejected(SociusError):
             },
         )
 
+    def describe(self) -> str:
+        """D62-D2: the D70 R-b conflict detail string (guard/node/expected/actual[/holder])."""
+        parts = [
+            f"guard={self.guard or 'unknown'}",
+            f"node={self.node or 'graph'}",
+            f"expected={self.expected if self.expected is not None else 'none'}",
+            f"actual={self.actual if self.actual is not None else 'unknown'}",
+        ]
+        if self.holder:
+            parts.append(f"holder={self.holder}")
+        return " ".join(parts)
+
 
 class ValidationRejected(SociusError):
     stage = ValidationStage.SEMANTIC

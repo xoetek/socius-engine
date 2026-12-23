@@ -489,20 +489,13 @@ def _parse_failure_detail(exc: json.JSONDecodeError, outcome: object) -> str:
 
 
 def _conflict_detail(exc: TurnRejected) -> str:
-    """D70 R-b: the rejection detail carried from the commit ``Conflict`` (diagnostic only).
+    """D70 R-b (D62-D2): the rejection detail carried from the commit ``Conflict``.
 
     Names the guard that fired, the node key and expected/actual so the rejection record is
-    actionable instead of a generic "gatekeeper rejected the turn".
+    actionable instead of a generic "gatekeeper rejected the turn". Delegates to
+    :meth:`TurnRejected.describe` so turn and engine/S2 refusal paths share one format.
     """
-    parts = [
-        f"guard={exc.guard or 'unknown'}",
-        f"node={exc.node or 'graph'}",
-        f"expected={exc.expected if exc.expected is not None else 'none'}",
-        f"actual={exc.actual if exc.actual is not None else 'unknown'}",
-    ]
-    if exc.holder:
-        parts.append(f"holder={exc.holder}")
-    return " ".join(parts)
+    return exc.describe()
 
 
 def _conflict_repair_note(detail: str) -> str:
@@ -559,6 +552,9 @@ class PreparedTurn:
     routes: tuple[RouteEdge, ...] = ()
     # D70 R-a: observations are replayed into a fresh-snapshot regeneration of the same turn.
     observations: tuple[ObservationEvent, ...] = ()
+    # D62-D3: graph version the snapshot was read at; passed to SemanticValidator.validate so a
+    # stale prepared snapshot (ctx.graph_version differs) is refused with E_CONTEXT_STALE.
+    expected_graph_version: int | None = None
 
 
 @dataclass
@@ -685,6 +681,7 @@ class TurnRunner:
             events_dropped=built.events_dropped,
             routes=routes,
             observations=tuple(observations),
+            expected_graph_version=ctx.graph_version,
             messages=(
                 {"role": "system", "content": SYSTEM_PROMPT + hint},
                 {"role": "user", "content": built.text},
@@ -814,6 +811,7 @@ class TurnRunner:
             routes=routes,
             intent_rules=self.intent_rules,
             attempt=1,
+            expected_graph_version=ctx.graph_version,
         )
         if not semantic.ok or semantic.decision is None:
             report = semantic.report
@@ -900,6 +898,7 @@ class TurnRunner:
             routes=routes,
             intent_rules=self.intent_rules,
             attempt=1,
+            expected_graph_version=ctx.graph_version,
         )
         if not semantic.ok or semantic.decision is None:
             report = semantic.report
@@ -924,6 +923,7 @@ class TurnRunner:
         payload: str | None,
         *,
         payload_source: str = "raw",
+        conflict: TurnRejected | None = None,
     ) -> None:
         """Record one failed attempt with a hash always and an excerpt only when opted in."""
         self._rejections.append(
@@ -932,6 +932,12 @@ class TurnRunner:
                 error_code=code,
                 error_detail=detail[:400],
                 payload_source=payload_source,
+                # D62-D2: carry the structured conflict tuple alongside the detail string.
+                guard=conflict.guard if conflict is not None else None,
+                node=conflict.node if conflict is not None else None,
+                expected=conflict.expected if conflict is not None else None,
+                actual=conflict.actual if conflict is not None else None,
+                holder=conflict.holder if conflict is not None else None,
                 **summarise_payload(payload, excerpt_chars=self.rejection_excerpt_chars),
             )
         )
@@ -1031,9 +1037,9 @@ class TurnRunner:
             )
         elif kind == "SPEAK_TO":
             coerced["target_agent_id"] = target or payload.get("target_agent_id")
-            coerced["dialogue"] = (
-                payload.get("dialogue") or payload.get("utterance") or payload.get("intent") or ""
-            )
+            # D62-D5: keep one canonical alias path here (dialogue/intent); the action-level
+            # ``utterance`` alias is handled by _DIALOGUE_ALIAS_KEYS in normalise_action_envelope.
+            coerced["dialogue"] = payload.get("dialogue") or payload.get("intent") or ""
         elif kind == "INTERACT_WITH":
             coerced["target_object_id"] = (
                 target or payload.get("object") or payload.get("object_id")
@@ -1181,7 +1187,14 @@ class TurnRunner:
             )
         except TurnRejected as exc:
             detail = _conflict_detail(exc)
-            self._record_rejection(1, exc.code.value, detail, None, payload_source="gatekeeper")
+            self._record_rejection(
+                1,
+                exc.code.value,
+                detail,
+                None,
+                payload_source="gatekeeper",
+                conflict=exc,
+            )
             return TurnResult(
                 report=AgentTurnReport(
                     agent_id=agent_id,
@@ -1567,6 +1580,11 @@ class TurnRunner:
                         attempt=attempt_number,
                         routes=prepared.routes,
                         intent_rules=self.intent_rules,
+                        expected_graph_version=(
+                            prepared.expected_graph_version
+                            if prepared.expected_graph_version is not None
+                            else ctx.graph_version
+                        ),
                     )
                     if semantic.ok:
                         # D20-T4: the repeat-dialogue policy is a pre-commit gate. A degenerate
@@ -1687,7 +1705,12 @@ class TurnRunner:
         except TurnRejected as exc:
             detail = _conflict_detail(exc)
             self._record_rejection(
-                attempts, exc.code.value, detail, None, payload_source="gatekeeper"
+                attempts,
+                exc.code.value,
+                detail,
+                None,
+                payload_source="gatekeeper",
+                conflict=exc,
             )
             # D70 R-a: one in-turn regeneration on a REGENERATE-class refusal (stale snapshot).
             # No commit happened (the tx rolled back), so the deterministic turn key is still
