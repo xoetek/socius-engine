@@ -313,6 +313,75 @@ each gate into `TASKS.md`**.
 
 ---
 
+## State-rating follow-up roadmap (architect, 2026-12-23) — from 8.0 toward a harder number
+
+**Owner instruction (2026-12-23).** "Back to the previous rating you gave, compile everything you
+deem needed into its own roadmap, you are allowed to execute all of those under delegation."
+Recorded. This roadmap is the architect's answer to the 2026-12-23 rating (see below) and is
+**delegated to the architect to execute**: one gate + its cleanup per step; nothing is authorized
+until the architect promotes each gate into `TASKS.md`.
+
+**What the rating found (recorded evidence at `main` @ `76b02bb`, 107 closed gates, 160 rounds).**
+Overall **8.0/10** — architecture 8.5, tests 8.5, workflow 8.5, docs 8.5, **run quality 6.5**,
+**tech-debt hygiene 7.0**. The three gaps, in order of consequence:
+
+1. **Agent behaviour is the ceiling, not the infrastructure.** After D71–D77: tokens/tick −41 %,
+   `name_match_ratio` 0.877 → 0.937, `answered_lexical@5` 39.3 → 52.2 %, `max_active` 20 → 8,
+   S2 commits 5 → 11 — but **speech `id_leakage` is worse** pooled 19.1 → 26.0 % (all `agent_id`;
+   s42 19.9 → 16.2, s43 18.1 → 34.3), **`RELATIONSHIP_DELTA` is 0** (the model picks `REFLECTION`
+   even with the open contract), closures 49 → 42 and precision 0.84 → 0.72 (the pacing cost),
+   `six_gram_reuse` 1.1 → 2.7 %, degraded 3.5 %. Only one provider (DeepSeek); D17 parked.
+2. **The deferred-to-code-gate register.** 156 live `candidate` rows, **108 of them "deferred to a
+   future code gate"** because docs-only cleanups cannot touch `src/` — individually trivial
+   (comments/docstrings, unused params, dead private helpers, documented duplications),
+   collectively an IOU pile that only grows.
+3. **Process weight.** Every gate pays implementer → auditor → cleanup → auditor; docs/tooling-only
+   gates (`D68` 13 min, `D78` ~10 min feature + a full cleanup) carry a cleanup cycle whose only
+   real work is a handful of register flips. The `check_links`/dead-ref scanners tripping on quoted
+   text in evidence registers cost two extra audit rounds tonight (TD-214 fixed in D78; the
+   `check_dead_refs` twin is still open).
+
+Also recorded and **not** fixed by this roadmap: test depth on two thin modules (`graph/writer.py`
+53.24 % branch, `graph/serializer.py` 72.69 %), two strict-xfailed **real findings** from D64
+(D64-OBS-1 duplicate agent keys in activation; D64-OBS-2 serial-vs-batched digest divergence) —
+gates D83 and D81 below; and the dependency/network gaps (D69 closed-deferred, pytest 9 bump,
+pre-commit mypy package pin, D17 second provider).
+
+**Ordered gates**
+
+| Order | Gate | Depends | Promotes | What it ships | Pair? |
+|---|---|---|---|---|---|
+| 1 | **D79 — S2 social-update contract (relationship deltas)** | D72, D73, D76 | **existing** (D76 follow-ups D76-D1..D5, recorded in `archive/TASKS-HISTORY.md` § D76) | Put the S2 payload + evidence contract **in the S2 context**, provider-visible for `json_schema` providers: allowed kinds and their exact `payload` fields (`RELATIONSHIP_DELTA`: `{"target_key": "a:<agent>", "trust_delta": -1..1, "affinity_delta": -1..1, "reason": "<≤400>"}`, `TASK_CREATION`, `REFLECTION`), `scope: "AGENT"` + `agent_id` rule (the `E_UNSUPPORTED_KIND` cause), the `evidence_keys` rule (keys must be nodes visible in this context — list them or show the event key beside the `ZDARZ` line in S2 mode); a short `S2_SYSTEM_PROMPT` clause mirrors scope/evidence; per-kind S2 committed/rejected diagnostics; manifest moves (`mock_context_sha256.s2_turn_0` and/or `s2_system_prompt_sha256` → `pair_required`, `behaviour_sha256` unchanged); one recorded 80-tick pair on the D75 protocol. **Outcome question: does `RELATIONSHIP_DELTA` commit and do `relationship_deltas` / trust edges move from 0?** | **yes** (`pair_required`) |
+| 2 | **D80 — Speech id leakage: stop ids in prose** | D71, D73, D74 | new | Root-cause the D77 regression from the recorded arms (all `agent_id` in speech: self-reference, quoted context, or handle echo?), then the minimal prompt/context change that makes agents name people instead of ids — a speech-style clause ("refer to people by name, never by id/handle") and, if the leak is a rendering artifact, the context lines that still show the raw id where speech copies it. Metrics: `id_leakage` speech (and S2 summaries), `name_match_ratio`, `answered_*@5`, `six_gram_reuse`, the standard tables. **Negative allowed and recorded.** | **yes** |
+| 3 | **D81 — Determinism truth: close D64-OBS-1 and D64-OBS-2** | D54, D62, D64 | new | **TD-198:** dedupe agent keys in `ActivationScheduler.activate` (`activation.py:113,209-228` — `["a","a"]` must give `active == ("a",)` and one state/reasons/total entry). **TD-199:** `TickReport.batch_ids` is batch-scheduling observability like `stage_ms`, not replay state → pull it out of the deterministic digest (serial vs batched digests become identical at tick 10); the pinned D54 digest moves **once**, recorded with old → new like D62 recorded `conflicts`/`commit_tx_id`. **TD-200:** delete the unused `SESSION = "d64"`, point the two strict xfails at the TD rows, then **un-xfail both** (remove the `xfail` markers once the fixes land). Golden trace round-trip stays; coverage ratchet baselines updated only upward. Manifest: `mock_restamp` (no prompt change, no provider pair) — disclose the digest-contract change. | no (`mock_restamp`) |
+| 4 | **D82 — Source-hygiene sweep (the deferred-to-code-gate register)** | D61, D63, D82 itself | new | The gate the register has been promising. Read every live TD row whose status says "future code gate" (108 at `main` @ `76b02bb`), classify each **fix-now / keep-with-reason / needs-behaviour-gate**, and implement the fix-now set: `#`-comment corrections and **pure deletions/renames** in `src/` that `tools/audit_repo.py::_benchmark_neutral` accepts (added executable lines are `#` comments or imports only — docstring rewrites are **not** neutral, so they either stay with a recorded "needs a re-stamp" reason or are paired with a declared re-stamp decision); the architect's standing decisions unlock the private, test-unpinned "notremoved/notdeleted" rows (delete them), while documented duplications are **kept** and the row records that decision. Deliverable: a triage table (row → decision → what changed) in the evidence plus the edited register; the count of `candidate` rows left with an unresolved "future code gate" reason drops materially and no row is dropped silently. | no (`mock_restamp` if `src/` digest moves; neutral if only `#` comments/deletions) |
+| 5 | **D83 — Test-depth ratchet: writer/serializer coverage** | D64, D81 | new | Raise the branch coverage of the two thinnest modules with real behavioural tests: `graph/writer.py` (53.24 %) and `graph/serializer.py` (72.69 %), plus the D81 fixes' regression tests; update `tests/coverage_baseline.json` to the **new measured** values (ratchet: never lower, no invented target — the baseline records what the suite actually measures). No `src/` behaviour change unless a test uncovers a bug (then a recorded candidate, not a silent fix). | no (tests only) |
+| 6 | **D84 — Process diet: docs/tooling-only gates skip the separate cleanup gate** | D68, D78 | policy | Record in `WORKFLOW.md` + the `TASKS.md` header guidance: when the merged gate diff contains no `src/`, `tests/`, `benchmarks/`, `world/` change (docs/tools/automation only), the architect folds the register updates (TD flips + new candidates) into the housekeeping commit and **no cleanup worktree/loop is opened**; `src/`-touching gates keep the full cleaner → auditor cleanup. Also fix the `check_dead_refs` twin of TD-214: skip the evidence registers (`AUDIT_REPORT.md`, `AUDIT_ANSWERS.md`) or require the auditor to avoid path-like synthetic tokens — pick one and test it (D78's post-merge repair is the evidence: a synthetic path token failed `make audit` on `main` after a green audit on the branch). Demonstrate on D84 itself (its own cleanup skipped). | no |
+
+**Decisions recorded at drafting (architect, 2026-12-23):**
+- **Behaviour before housekeeping**: D79 and D80 first (the two real run-quality negatives), then
+  correctness (D81), then the register (D82), then coverage (D83), then the process diet (D84).
+- **One feature per pair**: D79 (S2 context) and D80 (S1 speech rendering) are separate prompt
+  changes with separate pairs so attribution stays clean.
+- **No thresholds** — every quality number is reported, a zero is a negative result
+  (feature-activation-evidence policy). No prompt-tuning loops on the metric.
+- **Provider-pair protocol**: 80 ticks, seed 42, `--batch-size 16`, `--pause 0`,
+  `deepseek-flash`, resolved model id, `dirty=false`, declared budget with the stop rule, base arm
+  = the previous recorded arm of the same protocol when the `src`/harness diff is empty for the
+  non-prompt path (verify and record), `--workers 1` serial unless two provisioned databases exist
+  (current host Neo4j Community: serial, reason recorded).
+- **The architect cannot widen the network allowlist**: D69 (`vulture`/`deptry`/`pip-audit`),
+  the pytest 9 dependency bump and the pre-commit mypy package pin stay closed-deferred until the
+  owner widens `.pi/local-sandbox.json` or installs the tools into the shared cache.
+- **Nothing is promoted silently**: each gate is written into `TASKS.md` with decisions, tasks,
+  evidence format and explicit out-of-scope before its loop starts.
+
+**Not in this roadmap**: thresholds; a second provider (D17 — needs an API key/network); D69 and
+other dependency/network work; line-of-sight/perception; new actions/effects; the historical doc
+remaps TD-206/207/208; the TD-209 loader refactor; DOCX/thesis.
+
+---
+
 ## Post-roadmap queue (external whole-project review 2026-12-21, architect-triaged)
 
 **Execution note (2026-12-22): the run-quality roadmap (section below) runs next after cleanup-D61; this queue resumes after D77, unchanged.**

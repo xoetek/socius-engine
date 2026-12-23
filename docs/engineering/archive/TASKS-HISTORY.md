@@ -14815,3 +14815,38 @@ evidence (same class as TD-214's evidence-register false positives).
 review). **D69 remains closed-deferred.**
 
 ---
+
+
+---
+
+## cleanup-D78 acceptance and merge record (architect, cleanup Round 163)
+
+**Auditor verdict.** Round 162 **PARTIAL** (docs-only: the cleanup-review narrative in
+`TECH_DEBT.md` quoted a stale dead-ref figure `1645/48`; correct at the tree is `1636/44`),
+remediated in `55a80d40e5583892dd4377a0add9734c55bea05b`; Round 163 **PASS**
+(`Gate: cleanup-D78`, audited `55a80d4`, branch tip `324579d896baa68ffef0b10eaa416657c33d33af`),
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register-only).
+
+**Cleanup scope.** TD-204/205/210/211/212/213/214 marked `**done**` and moved to
+`archive/TECH_DEBT-HISTORY.md` (59 closed rows: 52 prior + 7 new; live table 150 open `candidate`
+rows), D78-shifted refs refreshed (TD-142/TD-206/TD-209), TD-215 registered (evidence-register
+path-token dead-ref nit), D78 review recorded. No `src/`, test, tool, benchmark, dependency, DOCX or
+thesis change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzvu29d-5c50` (`--gate cleanup-D78`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ delegated post-queue
+call 2026-12-23)**, bound to `chore/d78@324579d896baa68ffef0b10eaa416657c33d33af`;
+`merge-gate.sh --require-human-approval chore/d78` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `b27687cac608a36e1cbf3306ecb20ba920f771b2`
+(`--no-ff` of `chore/d78` into `main`); trees identical (checked at merge); `make audit`
+`0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `5431ffb..b27687c`.
+
+**Post-merge.** `.worktrees/chore-d78` removed; branch `chore/d78` deleted; **D78 + cleanup-D78
+closed**; the **state-rating follow-up roadmap (D79 -> D84)** registered in `BACKLOG.md`; **D79
+opened**. Note: the `report_is_current` allowlist fix from D78-D7 was exercised on this cleanup —
+the Round-162 PARTIAL routed to `run-cleanup-remediate` (not a re-audit loop).
+
+---
