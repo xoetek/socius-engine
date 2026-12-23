@@ -71,7 +71,7 @@ deterministyczny replay". Optional **D40** in `BACKLOG.md` if proper event sourc
 
 ---
 
-Gate: cleanup-D67
+Gate: D67
 Worktree: .worktrees/chore-d67
 Branch: chore/d67
 Contract root: main (this file and BACKLOG.md)
