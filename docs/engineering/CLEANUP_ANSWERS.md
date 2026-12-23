@@ -9,6 +9,7 @@ Worktree: .worktrees/chore-d78
 Branch: chore/d78
 Branch base: 6175754 (D78 merge; current main 5431ffb)
 Cleanup commit: 0e2c16824e2e7fe124fdbca133df88b4bd845863
+Remediation commit: a01d322 (cleanup-gate Round-162 finding: dead-ref figure in review narrative)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -29,6 +30,29 @@ doc anchor/`SECURITY.md`/`RUN_GUIDE.md` updates, `automation/workflow/gate-loop.
 `report_is_current` allowlist, additive `automation/tests/test-workflow.sh` and
 `tests/unit/test_audit_repo.py` tests, and the D78 evidence. No `src/`, prompt, schema, migration,
 world, benchmark, dependency, manifest, thesis or DOCX change exists.
+
+## Remediation (cleanup gate, Round 162)
+
+The independent cleanup audit (`AUDIT_REPORT.md`, Round 162) returned `PARTIAL` on a single
+**docs-only evidence-accuracy finding**: the cleanup-D78 review narrative in
+`docs/engineering/TECH_DEBT.md` quoted the `make audit` dead-ref output as `1645 path-like tokens
+checked in 33 docs; 48 allowlisted/historical`, a figure that reproduces on neither `main`
+(`1645 … 44`) nor the audited HEAD `8415ef3` (`1636 … 44`). Every substantive cleanup item — the
+seven row closures, verbatim archive moves, ref refreshes, TD-215 registration and the live
+open-only register invariant — was accepted as-is; the audit required no `src/`, test, tool,
+benchmark, archive-row, candidate-row or generated-artefact change.
+
+Remediation (commit `a01d322`, docs-only):
+
+- Corrected that sentence in the cleanup-D78 review narrative to the audited-HEAD figures
+  (`1636 path-like tokens checked in 33 docs; 44 allowlisted/historical` at `8415ef3`) and recorded
+  that the dead-ref count is text-sensitive — it re-measures as live docs change (each live-doc edit
+  shifts the token total: `1631 … 41` at `2007f89`, which adds the Round-162 report text). The
+  review narrative therefore anchors the quoted figures to those commits instead of asserting a
+  moving tree total; `make audit` itself stays `0 fail, 0 warn` on every tree checked.
+- Nothing else changed: no new cleanup scope, no gate check weakened, no generated artefact touched,
+  and `TASKS.md`, `BACKLOG.md` and `AUDIT_REPORT.md` are untouched by the cleaner.
+- `git merge main` re-run before the checks: `Already up to date.` (`main` = `5431ffb`).
 
 ## Clarification / decisions
 
@@ -70,8 +94,12 @@ cleanup-D78, and all judgement calls are recorded as `candidate` or resolved by 
   `## Closed rows (moved verbatim from the live register)` and appended the former live D67 review
   block verbatim under `## Cleanup review history (archived verbatim)` (verified byte-identical
   substring of `HEAD:docs/engineering/TECH_DEBT.md`).
+- `docs/engineering/TECH_DEBT.md` (`a01d322`, remediation): corrected the quoted `make audit`
+  dead-ref figure in the cleanup-D78 review narrative from the non-reproducing
+  `1645 … 48` to the audited-HEAD `1636 path-like tokens checked in 33 docs; 44
+  allowlisted/historical` (with the text-sensitive re-measure noted). Docs-only.
 - `docs/engineering/CLEANUP_ANSWERS.md`: replaced the cleanup-D67 handoff with this cleanup-D78
-  review and READY evidence.
+  review and READY evidence (and the Round-162 remediation record).
 
 ## Why safe
 
@@ -99,8 +127,9 @@ Run in `.worktrees/chore-d78` after `git merge main` (`Already up to date.`).
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1738 passed, 1 xfailed in 10.52s` (`rc=0`; xfail = pre-existing strict D64-OBS-1/TD-198) |
 | `.venv/bin/python -m pytest tests/unit/test_audit_repo.py -q -o addopts="" -p no:cacheprovider` | `26 passed in 0.16s` |
 | `bash automation/tests/test-workflow.sh` | `PASS  D78-D7 report_is_current allows CLEANUP_ANSWERS.md delta, rejects substantive delta` / `All workflow script tests passed.` (`rc=0`) |
-| `make audit` (final tree) | `audit: 0 fail, 0 warn, 12 info` (`rc=0`); `dead-ref 1636 path-like tokens checked in 33 docs; 44 allowlisted/historical`; `gate-status README gate-status block matches 107 closed gates`; both bench rows `benchmark-neutral cleanup since (tests/imports/deletions)` |
+| `make audit` (final tree) | `audit: 0 fail, 0 warn, 12 info` (`rc=0`); `dead-ref` 0 fail, 41 allowlisted/historical, token total text-sensitive (commit-anchored: `1636 … 44` at `8415ef3`, `1631 … 41` at `2007f89`; not asserted as a tree total in the register narrative); `gate-status README gate-status block matches 107 closed gates`; both bench rows `benchmark-neutral cleanup since (tests/imports/deletions)` |
 | `.venv/bin/python tools/gate_status.py --check` | `gate-status: README block matches 107 closed gates` (`rc=0`) |
+| `bash automation/workflow/check-role-scope.sh cleaner main` | `docs/engineering/AUDIT_REPORT.md` only (auditor-owned report written by the audit round); cleaner-touched files are `docs/engineering/TECH_DEBT.md` and `docs/engineering/CLEANUP_ANSWERS.md`, both cleaner-allowed |
 | `git diff --check` | clean (`rc=0`) |
 | `automation/workflow/preflight.sh` (from `main`) | `preflight: 0 fail, 2 warn` (`rc=0`; warn = feature worktree had uncommitted changes before commit, historical sandbox denials) |
 
@@ -124,7 +153,7 @@ green). The approval-queue write is denied (`Operation not permitted`).
 
 ## Handoff
 
-CLEANUP READY — cleanup commit `0e2c16824e2e7fe124fdbca133df88b4bd845863`, with this answers update
-in the commit that carries this file on `chore/d78` above `0e2c168`; audit against
-`docs/engineering/TECH_DEBT.md`, `docs/engineering/archive/TECH_DEBT-HISTORY.md` and
-`docs/engineering/CLEANUP_ANSWERS.md`.
+CLEANUP READY — cleanup commit `0e2c16824e2e7fe124fdbca133df88b4bd845863`, Round-162 remediation
+commit `a01d322`, with this answers update in the commit that carries this file on `chore/d78` above
+`a01d322`; audit against `docs/engineering/TECH_DEBT.md`,
+`docs/engineering/archive/TECH_DEBT-HISTORY.md` and `docs/engineering/CLEANUP_ANSWERS.md`.
