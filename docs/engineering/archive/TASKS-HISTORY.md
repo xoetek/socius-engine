@@ -14311,3 +14311,42 @@ $ make audit
 `.worktrees/chore-d68` (branch `chore/d68`) created; **cleanup-D68 opened**.
 
 ---
+
+---
+
+
+---
+
+## cleanup-D68 acceptance and merge record (architect, cleanup Round 157)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 157 (`Gate: cleanup-D68`), audited commit
+`92a6ffa3ee40fb2b0622ba1e5dfb04c4ef523175`, branch tip
+`61fdd9c0b59b30fa07cbbf349fe71e389012951e` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral. Single audit round.
+
+**Cleanup scope.** Additive `doctor` branch tests (+303 lines in `tests/unit/test_d68_local_loop.py`),
+D68 review registered, D68-shifted refs, candidates recorded; `CLEANUP_ANSWERS.md`
+(`Verdict: READY`, `Benchmark: neutral`), plus `AUDIT_REPORT.md`. No `src/**`, harness, artefact,
+fixture, dependency, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzopcoz-4aae` (`--gate cleanup-D68`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ post-roadmap queue)**,
+bound to `chore/d68@61fdd9c0b59b30fa07cbbf349fe71e389012951e`;
+`merge-gate.sh --require-human-approval chore/d68` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `13fd733ec334c36c2352d949323d848b04d0e44a`
+(`--no-ff` of `chore/d68` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d68^{tree}
+# trees identical (checked at merge)
+$ make audit
+# audit: 0 fail, 0 warn, 10 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `31c1fe0..13fd733`.
+
+**Post-merge.** `.worktrees/chore-d68` removed; branch `chore/d68` deleted; cleanup-D68 merged;
+**D67 opened** (final queued gate; D69 held — see the hold note).
+
+---
