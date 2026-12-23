@@ -15251,3 +15251,212 @@ delegation 2026-12-23)**, bound to
 **D81 (determinism truth — state-rating roadmap #3) opened**.
 
 ---
+
+---
+
+# D81 (active) — Determinism truth: close D64-OBS-1 and D64-OBS-2 — state-rating roadmap #3
+
+**Purpose.** Two real findings from D64 were pinned as strict xfails and parked in the register:
+**TD-198** (`ActivationScheduler.activate` does not deduplicate duplicate agent keys — `activate(["a",
+"a"], ...)` returns `active == ("a", "a")`) and **TD-199** (`TickReport.batch_ids` is covered by the
+deterministic digest, so the serial batch-size-1 and batched batch-size-16 paths produce different
+digests at tick 10 on identical decisions/commands). Fix both, close the test leftovers (TD-200), and
+**un-xfail both strict xfails**. **The digest contract moves once** — record old -> new and every
+pin it touches. No provider pair expected.
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D81-D1 — TD-198: dedupe agent keys in `ActivationScheduler.activate`.** The agent input is a set
+  of distinct keys: dedupe deterministically (sort then unique, or first-occurrence after sorting —
+  pick and document) so `active`, `state`, `reasons` and `stats.total` carry **one entry per key**
+  and duplicate signals are not double-counted (`activation.py:113`, `:141-174`, `:209-228`).
+  `activate(["a", "a"], None, [event], 0, {"a": AgentSignals()})` -> `active == ("a",)`,
+  `stats.total == 1`. Un-xfail `test_activation_duplicate_agent_keys_are_deduplicated`
+  (`tests/unit/test_d64_properties_orchestrator.py:773-798`) and keep it as the strict regression
+  test; keep the property tests green.
+- **D81-D2 — TD-199: `batch_ids` is observability, not replay state.** Add `batch_ids` to the
+  `deterministic_digest()` exclude set (`decision.py:615-655`; it sits beside `stage_ms`,
+  `tick_duration_ms`, `conflicts`, `commit_tx_id`), so serial (`--batch-size 1`) and batched
+  (`batch-size 16`) runs produce **identical digests** (currently tick 10: serial `c9f1e6a1…` vs
+  batched `e8f65dbb…`). `rg -n "batch_ids" src tests tools` first: any place that digests or replays
+  `batch_ids` must be consistent with the exclude (do not silently change other digests). The
+  digest of recorded ticks **moves once**: record old -> new for every pinned digest the tests or
+  docs carry (D54 pinned digest in `tests/unit/test_d54_recorded_ingress.py`, golden-trace fixture
+  `tests/fixtures/d64/golden_trace_demo.json`, D62 tick-truth pins, other `deterministic_digest`
+  pins found by `rg -n "deterministic_digest" tests`), exactly as D62 recorded the `conflicts` /
+  `commit_tx_id` digest move. The golden-trace round-trip and the replay verification path stay;
+  un-xfail `test_golden_trace_serial_and_batched_digests_are_identical`
+  (`tests/integration/test_d64_golden_trace.py:231-248`) and update its module docstring (`:6`).
+- **D81-D3 — TD-200: D64 test leftovers.** Delete the unused module-level `SESSION = "d64"`
+  (`tests/unit/test_d64_gatekeeper_model.py:41`); remove the two xfail markers with their reasons
+  (D81-D1/D2); sweep for other D64 leftovers (`rg` on the nine D64 files, record what was found).
+- **D81-D4 — manifest / V6 classification (record the result honestly).** No prompt/manifest hash
+  should move; run `tools/prompt_manifest.py` (V6) and record what it returns: `mock_restamp` when
+  only mock digests move, `pair_required` if a behaviour hash moves (then a pair is required before
+  merge). Re-stamp the mock fixtures per policy; no threshold, no prompt change.
+- **D81-D5 — digest move disclosure.** Record in the evidence and the merge record: old -> new for
+  the pinned digest(s), why (`batch_ids` is batch-scheduling observability), and that the change is
+  the recorded correction of the digest contract (the same class as D62-D2's disclosure).
+- **D81-D6 — behaviour-neutral otherwise.** Only the two fixes + test leftovers; no prompt/schema/
+  dependency change; `make audit` 0 fail; lint/format/strict mypy; Docker-free suites; coverage
+  ratchet; prompt-consistency; `tools/gate_status.py --check`; scope guard; no provider run
+  (zero arms recorded as a zero result, not a caveat).
+- **D81-D7 — candidates.** Anything else found stays a registered `candidate` (no silent scope
+  creep).
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `a30d967`)
+
+- `src/socius_engine/orchestrator/activation.py:113` (`for agent in sorted(agents)`),
+  `:141-174`, `:209-228` (`_default_plan` iterates the raw sequence) — TD-198.
+- `src/socius_engine/domain/decision.py:588` (`batch_ids: tuple[str, ...] = ()`); the exclude set
+  is `:615-655`; `:586` marks the neighbouring diagnostics comment ("not replay state").
+- `tests/unit/test_d64_properties_orchestrator.py:773-798` strict xfail
+  `test_activation_duplicate_agent_keys_are_deduplicated`;
+  `tests/integration/test_d64_golden_trace.py:231-248` strict xfail
+  `test_golden_trace_serial_and_batched_digests_are_identical` (tick 10; `:6` docstring names it);
+  `tests/fixtures/d64/golden_trace_demo.json`;
+  `tests/unit/test_d64_gatekeeper_model.py:41` `SESSION = "d64"`.
+- Digest pins: `tests/unit/test_d54_recorded_ingress.py` (D54), `tests/unit/test_d62_tick_truth.py`,
+  `tests/unit/test_d56_society_metrics.py`, `tests/unit/test_d43_memory_proposals.py`,
+  `tests/unit/test_d57_clock_granularity.py`, `tests/unit/test_replay_view.py`,
+  `tests/unit/test_d37_cli.py` — `rg -n "deterministic_digest" tests` for the full list.
+- Pins: `make audit` 0 fail; `tests/coverage_baseline.json`; prompt-consistency; workflow tests;
+  scope guard.
+
+## D81-T1. TD-198 activation dedupe (D1)
+
+Deduped, deterministic activation output (+ state/reasons/total), test un-xfailed and property
+tests green.
+
+## D81-T2. TD-199 digest contract (D2, D5)
+
+`batch_ids` excluded from `deterministic_digest()`; serial and batched digests match at tick 10;
+all pinned digests updated and the old -> new move recorded; golden-trace un-xfailed; D62/D54 pins
+consistent.
+
+## D81-T3. TD-200 leftovers + V6 (D3, D4)
+
+`SESSION` deleted, xfail reasons gone, D64 sweep recorded, V6 classification recorded
+(`mock_restamp` or `pair_required`).
+
+## D81-T4. Evidence + suites (D6)
+
+`AUDIT_ANSWERS.md` A1–A8; no prompt/schema/dependency change; `make audit` 0 fail; lint, typecheck,
+Docker-free suites, coverage ratchet, prompt-consistency, `gate_status --check` green.
+
+## Evidence format for this gate
+
+- **A1** TD-198: the diff, the un-xfailed test, the duplicate-keys output, property tests;
+- **A2** TD-199: the `batch_ids` exclude diff, serial == batched digest at tick 10, the un-xfailed
+  golden-trace test, `rg batch_ids` review;
+- **A3** the pinned-digest move table (old -> new per pin) + the reason;
+- **A4** TD-200 leftovers + the D64 sweep;
+- **A5** V6 manifest classification + any re-stamp;
+- **A6** behaviour-neutral + no-regression suites/lint/typecheck/audit/prompt-consistency/gate-status;
+- **A7** scope boundary + candidates.
+
+## Out of scope
+
+Thresholds; a provider pair (unless V6 returns `pair_required`, then record it and stop for the
+architect); second provider (D17); D69; D82–D84; prompt/schema changes; new actions/effects;
+DOCX/thesis.
+
+## Definition of done
+
+A1–A7 hold; duplicate keys dedupe; `batch_ids` is out of the digest and serial == batched at tick
+10; every pinned digest is updated and the old -> new move recorded; both strict xfails un-xfailed;
+TD-200 cleared; V6 classification recorded; no prompt change; `make audit` 0 fail and suites green;
+the auditor's PASS is the only thing that closes D81.
+
+
+## D81 blocked-handoff triage (architect, 2026-12-23)
+
+**Handoff.** `AUDIT_ANSWERS.md` on `feature/d81-determinism` (commit
+`e0b6c08`) reported `Status: BLOCKED`: the D81 `ImplementerWrite:` header omitted
+`benchmarks/results`, so the implementer could not re-stamp the mock benchmark summaries required by
+D81-D4/D6. Commit range under review: `efba44d..e0b6c08` (implementation commit `e0b6c08`: TD-198
+activation dedupe, TD-199 `batch_ids` digest exclude, TD-200 leftovers, D54/golden-trace pins and
+the two un-xfailed D64 tests — 9 files, no behaviour outside the two fixes).
+
+**Diagnosis.** Architect contract error, not an implementer failure. D81 edits `src/` (adds
+executable lines), so `tools/audit_repo.py::_benchmark_neutral` is false and the bench-stamp rule
+requires the mock summaries to be re-stamped at the implementation commit (2 `FAIL bench` rows:
+`benchmarks/results/summary.{csv,json}` and `ablations/summary.{csv,json}`); `check-role-scope.sh`
+denies `benchmarks/results/*` for the implementer unless `ImplementerWrite:` declares it (all prior
+src-changing gates D62/D63/D80 declared it). The approval queue was unwritable from the worktree
+(`EPERM`, D30-R1 class) as expected.
+
+**Decision: resolve, not a waiver.** Amend the header on `main` to
+`ImplementerWrite: src, tests, tools, benchmarks/results, docs, docs/engineering`; the stale
+`BLOCKED` handoff file is restored to `main`'s copy on the branch (content preserved in history at
+`e0b6c08`) so the conductor re-runs the implementer, which keeps `e0b6c08`'s code, re-stamps the
+four mock summaries, commits `benchmarks/results/external/ab-d81-manifests/{base,new,eligibility}.json`
+(V6 `mock_restamp`, hashes equal), reruns `make audit` to 0 fail and rewrites `AUDIT_ANSWERS.md`
+with `Status: READY_FOR_AUDIT`.
+
+**Missing evidence to produce.** The re-stamped mock summaries at the final commit, the committed
+manifest pair, the post-commit `make audit` 0-fail output, the `READY_FOR_AUDIT` handoff.
+**Void condition.** If the re-run changes anything beyond the D81 fix scope plus the declared
+benchmark re-stamp files (`benchmarks/results/summary.*`, `ablations/summary.*`, `ab-d81-manifests/*`),
+or if the checks fail, this triage is void and the auditor treats the handoff as FAIL.
+
+**LESSON (write-scope header).** Any gate whose diff adds executable lines to `src/` must declare
+`benchmarks/results` in `ImplementerWrite:` — otherwise the bench-stamp rule blocks it. Recorded
+for the D82–D84 contracts.
+
+
+---
+
+## D81 acceptance and merge record (architect, feature Round 168)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 168 (`Gate: D81`), audited commit
+`0d31f69fe05817833f9186bceb0c7fa48d327795`, branch tip
+`2942845dfb3248c7fb2704620b6c8ba8ce0b5f24` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark: mock re-stamp at `13b0c4a` (V6 `mock_restamp`:
+manifest pair identical, `pair_required: false`; mock summaries re-stamped, all non-stamp fields
+identical; zero provider arms recorded as the gate's explicit zero result).
+
+**Blocked-handoff triage first (architect).** The implementer reported BLOCKED at `e0b6c08`: the
+D81 `ImplementerWrite:` header omitted `benchmarks/results`, and the `src/` diff adds executable
+lines, so `_benchmark_neutral` is false and the bench-stamp rule requires the four mock summary
+files re-stamped. Triage `TASKS.md` commit `093eeb0`: header amended to
+`ImplementerWrite: src, tests, tools, benchmarks/results, docs, docs/engineering`, the stale
+`BLOCKED` handoff restored on the branch so the conductor re-ran the implementer; **LESSON**
+recorded (any gate adding executable `src/` lines must declare `benchmarks/results`).
+
+**Scope delivered (17 files, +753/-571).** `src/socius_engine/orchestrator/activation.py` —
+`activate`/`fail_closed_plan`/`_default_plan` dedupe via sorted-then-unique (`sorted(set(agents))`),
+one entry in `active`/`deferred`/`state`/`reasons` and one count in `stats.total`/`ratio_ppm`
+(TD-198); `src/socius_engine/domain/decision.py` — `batch_ids` added to the `deterministic_digest()`
+exclude set beside the other observability fields, so serial (`--batch-size 1`) and batched
+(`--batch-size 16`) golden traces are digest-identical on all 11 ticks incl. tick 10 (TD-199);
+TD-200 leftovers removed (unused `SESSION = "d64"` deleted, no `xfail`/`D64-OBS` remains); the two
+D64 strict xfails **un-xfailed** and kept as regression tests; pinned digests moved **once** and
+disclosed: D54 ingress pin `21fdb41d...` -> `103dc460...`, D64 golden fixture (tick-10 serial
+`c9f1e6a1...` vs batched `e8f65dbb...` -> serial == batched on all 11 ticks); mock summaries +
+`ab-d81-manifests/{base,new,eligibility}.json` committed (V6 `mock_restamp`).
+
+**Checks.** `make audit` 0 fail / 0 warn / 12 info; lint/format + strict mypy green; Docker-free
+`1766 passed, 0 xfailed`; integration 209 passed; concurrency 6 passed; coverage ratchet,
+prompt-consistency, workflow tests, `gate_status --check`, scope guard green. Non-blocking
+candidate already recorded: `tick_engine.py:521` replay-fallback comment still says "the digest
+covers `batch_ids`" (prose only; left outside the triaged implementation commit -> D82).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my0466gv-3aa1` (`--gate D81`), approved
+by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap delegation
+2026-12-23)**, bound to
+`feature/d81-determinism@2942845dfb3248c7fb2704620b6c8ba8ce0b5f24`;
+`merge-gate.sh --require-human-approval feature/d81-determinism` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `563ebb2c7962c59a8f635031fc0de5e29a2f9149`
+(`--no-ff` of `feature/d81-determinism` into `main`); trees identical (checked at merge);
+`make audit` `0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `093eeb0..563ebb2`.
+
+**Post-merge.** `feature/d81-determinism` worktree removed; branch deleted; **cleanup-D81** opened
+(register the D81 review, shifted refs, candidates; `CLEANUP_ANSWERS.md` `Gate: cleanup-D81`,
+`Verdict: READY`, benchmark-neutral — the mock re-stamp is already on `main`). Next: **D82
+source-hygiene sweep**.
+
+---
