@@ -1,77 +1,92 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D80
-Commit: 6c01876f25fc3dac97cac705364127587d320d1d
+Gate: D81
+Commit: 0d31f69fe05817833f9186bceb0c7fa48d327795
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: neutral — no re-stamp (docs/register/archive only: no `src/`, `tests/`, tooling, benchmark, dependency, generated-artefact, thesis or DOCX change)
+Benchmark: mock re-stamp at 13b0c4abd0455bc5db944a2edf4d78cd40a43301 (V6 `mock_restamp`: manifest pair identical, `pair_required: false`; mock summaries re-stamped, all non-stamp fields identical)
 
-> Round 167 — independent **cleanup audit of D80** on `chore/d80` (post-merge cleanup after the
-> Round-166 feature PASS at `1adc2c8`, merge `b940f79`). Contract read from `main`
-> (`docs/engineering/TASKS.md`: `Gate: D80`, `Worktree: .worktrees/chore-d80`,
-> `Branch: chore/d80`, `Lifecycle: cleanup`,
-> `Baseline: main b940f79`, no `Waiver:` header), resolved with
-> `automation/workflow/gate-root.sh --status` → `Gate: D80`, `Lifecycle: cleanup`,
-> `Branch: chore/d80`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d80`,
+> Round 168 — independent feature audit of **D81** (determinism truth: TD-198 activation
+> duplicate-key dedupe, TD-199 `batch_ids` out of `deterministic_digest()`, TD-200 D64 test
+> leftovers, both D64 strict xfails un-xfailed). Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D81`, `Worktree: .worktrees/d81-determinism`,
+> `Branch: feature/d81-determinism`, `Lifecycle: feature`, `Baseline: main a30d967`; header
+> amended on `main` at `093eeb0` to declare `benchmarks/results`, no `Waiver:` header),
+> resolved with `automation/workflow/gate-root.sh --status --require-clean --require-main` →
+> `Gate: D81`, `Lifecycle: feature`, `Branch: feature/d81-determinism`, `Worktree:
+> /Users/marcinnisio/Repos/socius-engine/.worktrees/d81-determinism`, `HEAD: 0d31f69`,
 > `Contains main: yes`, `Clean: yes`. All evidence was read and all commands were run from this
-> worktree (`main` at `16207a1`); `main`'s older `AUDIT_REPORT.md` was not reused. Read-only audit:
-> only this report was written and committed on `chore/d80`; no source, test, benchmark, world,
-> automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md`, `README.md`,
+> worktree, not from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this report was
+> written and committed on `feature/d81-determinism`; no source, test, benchmark, world,
+> automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_ANSWERS.md`, `README.md`,
 > DOCX or thesis file was edited; nothing was merged or pushed.
 >
-> `docs/engineering/CLEANUP_ANSWERS.md` is at `Gate: cleanup-D80`, `Verdict: READY`,
-> `Benchmark: neutral — no re-stamp (docs/register/archive only)`, `Waiver: none`, recording
-> cleanup commit `52820e7` with the answers update in the commit that carries the file
-> (`6c01876`).
+> `docs/engineering/AUDIT_ANSWERS.md` is at `Gate: D81`, `Round: D81-R2`,
+> `Status: READY_FOR_AUDIT`, recording implementation commit `e0b6c08` (kept unchanged from
+> blocked D81-R1 per the architect triage), mock re-stamp + V6 manifest commit `7c2287e`, and
+> evidence commit `0d31f69` (branch tip). The D81-R1 `BLOCKED` handoff was an architect contract
+> error (missing `benchmarks/results` in `ImplementerWrite:`), fixed on `main` at `093eeb0`; the
+> re-run did not use a waiver and changed nothing beyond the D81 fix scope plus the declared
+> benchmark re-stamp / manifest files.
 
 ---
 
 ## Verdict
 PASS
 
-The cleanup-D80 branch is a pure docs/register/archive change. `git diff main...HEAD` touches
-exactly three files — `docs/engineering/TECH_DEBT.md`, `docs/engineering/archive/TECH_DEBT-HISTORY.md`
-and `docs/engineering/CLEANUP_ANSWERS.md` — all cleaner-allowed, with no `src/`, `tests/`,
-`tools/`, `benchmarks/`, `world/`, `scenarios/`, dependency/lockfile, migration, generated
-artefact, thesis or DOCX path in the diff. Every changed register line maps to an approved TD
-row: four new `candidate` rows (TD-218..TD-221) that describe source/measurement maintenance
-items without changing them, refreshed D80-shifted line references in 16 existing `candidate`
-rows (independently verified against the pre-D80 source at `b940f79^1`), the recorded D80
-narrowing of TD-149, and the verbatim move of the superseded cleanup-D79 review block to the
-skip-listed archive. No behaviour, API, schema, prompt, dependency, artefact or benchmark value
-changed; no prior candidate was closed or newly approved. Lint, strict mypy, the Docker-free
-unit/contract/e2e suite and `make audit` are green from the worktree, with both bench rows
-stamped "only docs/artefacts changed since". No blockers.
+Both D64 strict xfails are genuinely closed. `ActivationScheduler.activate`,
+`fail_closed_plan` and `_default_plan` now apply a documented sorted-then-unique
+(`sorted(set(agents))`) dedupe, so duplicate input keys produce one entry in
+`active`/`deferred`/`state`/`reasons` and one count in `stats.total` /
+`stats.ratio_ppm`. `TickReport.batch_ids` is added to the `deterministic_digest()`
+exclude set beside the other observability fields, so the serial (`--batch-size 1`)
+and batched (`--batch-size 16`) golden traces are digest-identical on all 11 ticks
+including tick 10 (where batched records `["b10-1"]` and serial `[]`). Every pinned
+digest moved exactly once and is disclosed (old -> new table below); the only literal
+digest pins in the tree are the D64 golden fixture and the D54 ingress pin, both
+updated. TD-200 leftovers are removed (`SESSION = "d64"` deleted from the unit
+gatekeeper test; no `xfail`, `D64-OBS` or stale `SESSION` remains; the integration
+module's used `SESSION` stays). Prompt manifest is unchanged and byte-identical to
+the tool's regenerated output (`mock_restamp`, no provider arm — zero arms recorded
+as the gate's explicit zero result, not a caveat). `make audit` is `0 fail, 0 warn,
+12 info`; lint/format, strict mypy, unit/contract/e2e (1766 passed, 0 xfailed),
+integration (209 passed), concurrency (6 passed), coverage ratchet, prompt
+consistency, workflow tests, `gate_status --check` and role-scope guard are all
+green. No blockers. One non-blocking prose candidate is already recorded: the replay
+fallback comment at `src/socius_engine/orchestrator/tick_engine.py:521` still says
+"the digest covers `batch_ids`"; it has no code/digest effect and was intentionally
+left outside the triaged implementation commit.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d80` (matches `TASKS.md`) |
-| Branch | `chore/d80` |
-| HEAD (audited) | `6c01876f25fc3dac97cac705364127587d320d1d` (`cleanup(D80): record CLEANUP_ANSWERS READY`) |
-| Cleanup commit | `52820e711979430174b6a86d3e63302ddb86f02d` (`refresh D80-shifted refs, register TD-218..TD-221, archive D79 review`) |
-| Base (`main`) | `16207a1` (`Contains main: yes`; D80 merge `b940f79` is an ancestor) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d81-determinism` (matches `TASKS.md`) |
+| Branch | `feature/d81-determinism` |
+| HEAD (audited) | `0d31f69fe05817833f9186bceb0c7fa48d327795` (`D81: record AUDIT_ANSWERS D81-R2 READY_FOR_AUDIT`) |
+| Implementation commit | `e0b6c085c2d0cb4a18cfa37e38d37dd822991cb2` (`D81-T1/T2/T3: activation dedupe, batch_ids out of digest, un-xfail D64 tests`) |
+| Re-stamp / manifest commit | `7c2287e` (`D81: re-stamp mock benchmark summaries and commit V6 manifest pair (mock_restamp)`) |
+| Benchmark stamp commit | `13b0c4abd0455bc5db944a2edf4d78cd40a43301` (`Merge branch 'main' into feature/d81-determinism (conductor sync)`; ancestor of HEAD) |
+| Base (`main`) | `093eeb0a7b0734584de4d8844bca2d2a38bed89c` (`Contains main: yes`; baseline `a30d967` is an ancestor) |
 | Worktree status | clean at audit start (`git status --porcelain` empty) |
-| Branch diff vs `main` | 3 files, docs only: `TECH_DEBT.md`, `archive/TECH_DEBT-HISTORY.md`, `CLEANUP_ANSWERS.md` (+245/−148) |
-| Forbidden-path diff | `src/`, `tests/`, `benchmarks/`, `world/`, `scenarios/`, `automation/`, `tools/`, `Makefile`, `pyproject.toml`, `uv.lock`, `README.md`, `TASKS.md`, `BACKLOG.md`, `docs/thesis`, `docs/*.docx` → empty |
-| Waiver | none (`TASKS.md` has no `Waiver:` header for D80) |
-| Benchmark | neutral — no re-stamp (`make audit`: both bench rows `stamped c1c13f1e…; only docs/artefacts changed since`) |
+| Branch diff vs `main` | 16 files: 2 `src/`, 5 test modules, 1 fixture, 4 benchmark summaries, 3 V6 manifest files, `AUDIT_ANSWERS.md` |
+| Forbidden / sensitive-path diff | `prompts`, `pyproject.toml`, `uv.lock`, `world`, `scenarios`, `docs/thesis`, `docs/*.docx`, `tools/`, `automation/`, `Makefile`, `TASKS.md`, `BACKLOG.md`, `README.md` → empty |
+| Waiver | none |
+| Benchmark | mock re-stamp at `13b0c4a…`; V6 `mock_restamp` (`pair_required: false`); no provider run (zero arms) |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Contract / worktree resolution | PASS | `bash automation/workflow/gate-root.sh --status --require-clean --require-main` → `Gate: D80`, `Lifecycle: cleanup`, `Branch: chore/d80`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d80`, `HEAD: 6c01876`, `Contains main: yes`, `Clean: yes`. Contract read from `main`; all evidence read from the worktree. `bash automation/workflow/check-role-scope.sh cleaner main` → `check-role-scope: OK (cleaner, base=main)`. |
-| Diff scope — docs/register-only, no behavioural change | PASS | `git diff main...HEAD --name-status` → `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`, `M docs/engineering/archive/TECH_DEBT-HISTORY.md`. Cleanup commits: `52820e7` (`TECH_DEBT.md` + `TECH_DEBT-HISTORY.md` only), `6c01876` (`CLEANUP_ANSWERS.md` only). `git diff main...HEAD --check` clean (`rc=0`). No executable/source/test/tooling/benchmark/fixture/schema/prompt/dependency/generated-artefact/thesis/DOCX path touched; the `src/`/`benchmarks/`/`tests/` strings in the `CLEANUP_ANSWERS.md` diff are prose describing the already-merged D80 feature diff. |
-| Every changed register line maps to an approved TD row | PASS | Live table `docs/engineering/TECH_DEBT.md`: 152 rows on `main` → 156 on HEAD; added IDs exactly `TD-218, TD-219, TD-220, TD-221`; removed IDs none. All 156 rows carry `**candidate**` status (0 `done`/`rejected`); IDs unique. `TD-149` is the only row whose status cell text changed, and it still reads `**candidate**` with the recorded D80 narrowing (`shown = dict(refs.*_names).get(target, target)`), matching `day_clock.py:351,357`. |
-| New candidate rows TD-218..TD-221 accurate | PASS | All four are well-formed 6-column rows matching the header `ID \| Path / area \| Finding \| Evidence \| Risk \| Status` (`conditions.py:89-97` renders `item_owned(item_0000, agent_0000)`; `context_builder.py:838-855` embeds `format_condition`; `metrics.py:210-221` `ID_LEAKAGE_RE` matches `agent…\d{2,}` / `a\|l\|i\|t:` handles; `day_clock.py:202-238` `_normalise_refs`/`_normalise_names` duplicate the key→set-of-names `min` collapse; `context_builder.py:189-200,660-675` `display_names`/`_display_ref` duplicate D73 `agent_names` and `_agent_ref`/`_strip_agent_handle`). Each is left `candidate` — no source/behaviour/measurement change made, and the approval-queue write is recorded as denied (`EPERM` on `.runtime/approvals/D80.jsonl`). |
-| Refreshed D80-shifted refs verified | PASS | Content-equality test of old range in `b940f79^1` vs new range in HEAD across all 16 refreshed rows: TD-036, TD-048 (tick_world, day_clock), TD-060, TD-064, TD-108, TD-147, TD-153, TD-159, TD-160, TD-163, TD-164, TD-172, TD-176, TD-192, TD-197 all byte-identical. TD-149 differs only because the row correctly records D80's `target`→`shown` title change (intentional narrowing, not closed). Spot-checked directly in-tree: `context_builder.py:359-360,503-511,859-862,974-1013,1015-1063`, `tick_world.py:40,474,488-495`, `prompt_manifest.py:65,648-650,791`, `day_clock.py:70,351,357,387`. |
-| Register hygiene / archive move | PASS | Live table is open-only (156 unique `candidate` IDs; 0 `done`/`rejected`). Archive closed rows = 59 (51 `**done**` + 8 `**rejected**`), matching the recorded "59" invariant. The cleanup-D79 review block (5694 bytes, from `main:docs/engineering/TECH_DEBT.md`) is a byte-identical substring of `docs/engineering/archive/TECH_DEBT-HISTORY.md` and is absent from the new live `TECH_DEBT.md`. Column-count parse noise for pre-existing rows (unescaped `\|`/code-span pipes) exists identically on `main`; the four new rows are clean. |
-| Benchmark neutrality | PASS | No `benchmarks/` or `src/` change; `make audit` reports `audit: 0 fail, 0 warn, 12 info`, both bench rows `stamped c1c13f1ec49b2b8106d46837f2f73788c9ef9223; only docs/artefacts changed since`, and README gate-status block matches 111 closed gates. Correctly recorded as `Benchmark: neutral — no re-stamp`; no re-stamp required. |
-| Deterministic checks from worktree | PASS | `.venv/bin/ruff check .` → `All checks passed!` (`rc=0`); `.venv/bin/ruff format --check .` → `320 files already formatted` (`rc=0`); `MYPY_CACHE_DIR=/tmp/audit-d80-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 115 source files` (`rc=0`); `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1765 passed, 1 xfailed in 8.30s` (`rc=0`, pre-existing strict D64-OBS-1/TD-198 xfail); `make audit` → `audit: 0 fail, 0 warn, 12 info` (`rc=0`), dead-ref `1657 path-like tokens checked in 33 docs; 26 allowlisted/historical`. Integration/concurrency were not re-run because no engine/source/fixture/migration file changed (matching the cleaner's rationale; the D80 Round-166 feature audit recorded them, with the documented testcontainers sandbox skip). |
-| Scope / parked ideas | PASS | Cleanup stayed inside the approved TD register and archive: no D81 (determinism truth) or other parked-idea work was started, no prior candidate was closed or newly approved, and the only edits are register refs/rows, the verbatim archive move and the handoff file. |
+| Contract / worktree resolution | PASS | `bash automation/workflow/gate-root.sh --status --require-clean --require-main` → `Gate: D81`, `Lifecycle: feature`, `Branch: feature/d81-determinism`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d81-determinism`, `HEAD: 0d31f69`, `Contains main: yes`, `Clean: yes` (`rc=0`). `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. |
+| D81-T1 / A1 — TD-198 activation dedupe | PASS | `src/socius_engine/orchestrator/activation.py:15-18` documented sorted-then-unique contract; `:113-115` `ordered = sorted(set(agents))` in `activate`; `:167-181` state/stats over `ordered`; `:194-206` dedupe in `fail_closed_plan`; `:219-240` dedupe in `_default_plan`. Un-xfailed strict regression `test_activation_duplicate_agent_keys_are_deduplicated` (`tests/unit/test_d64_properties_orchestrator.py:772-815`) asserts `active == ("a",)`, `deferred == ()`, one-entry state/reasons, `stats.total == 1`, plus duplicate-key default and fail-closed plans; the removed dedupe would fail it (`("a", "a")`, total 2). Independent direct check returned `active= ('a',) total= 1 state= ['a'] reasons= ['a']`, `default active= ('a', 'b') total= 2`, `failclosed deferred= ('a', 'b') total= 2`. Full unit/contract/e2e suite green including all activation property tests. |
+| D81-T2 / A2 — TD-199 `batch_ids` digest exclude | PASS | `src/socius_engine/domain/decision.py:588` field retained for observability/replay; `:655-656` `"batch_ids": True` added to `deterministic_digest()` exclude beside `stage_ms`/`conflicts`/`commit_tx_id`. Property exclusion regression `tests/unit/test_d64_properties_domain.py:756-792` mutates `batch_ids` and asserts the digest is unchanged; removing the exclusion would fail it. Golden-trace un-xfail `tests/integration/test_d64_golden_trace.py:231-242` asserts `serial_digests == batched_digests` and tick-10 `batch_ids` `["b10-1"]` batched vs `[]` serial; module docstring `:6-8` and INV-GOLDEN-1 `:190-211` updated. Independent `rg -n "batch_ids" src tests tools benchmarks/harness`: only tick-engine recording/replay override, API replay override, CLI view display, scale observability counter, and tests — no remaining digest/replay dependency on `batch_ids`; the stale prose comment at `tick_engine.py:521` is recorded candidate A7 #1 (non-blocking). |
+| D81-T2 / A3 — pinned-digest move table (old -> new) | PASS | Fixture diff and `main` comparison verified: old golden ticks 0–9 serial==batched and tick-10 serial `c9f1e6a1…` != batched `e8f65dbb…`; new fixture is serial==batched on all 11 ticks. D54 pin changed `21fdb41d…` -> `103dc460…` (`tests/unit/test_d54_recorded_ingress.py:381-385`, old value confirmed on `main`). All values match the implementer's table: ticks 0–9 `d77fa718→ae861a21`, `d5ccc886→279406b6`, `a04d37e8→2a683cf4`, `8ad013ce→420fba7c`, `86e12b3b→fecc9354`, `628c4163→1dd16e8a`, `92e57f65→1fe90b75`, `68e49185→81a575ec`, `d9dc51c3→6d4d5c4b`, `dcb9c4c2→561bcccb`; tick 10 both `c9f1e6a1`/`e8f65dbb` -> `f66463bd`; D54 `21fdb41d` -> `103dc460`. `rg` found no other literal `deterministic_digest` pins; all relational pins in D43/D54/D56/D57/D62/replay-view and the full suites stay green. Reason: `batch_ids` is batch-scheduling observability, not replay state (same digest-contract correction class as D62's `conflicts`/`commit_tx_id` disclosure). |
+| D81-T3 / A4 — TD-200 leftovers + D64 sweep | PASS | `tests/unit/test_d64_gatekeeper_model.py` `SESSION = "d64"` deleted; zero `SESSION` occurrences remain there. Both strict xfail markers/reasons removed; `rg -n 'xfail' tests` returns nothing. Nine-file D64 sweep independently repeated: `xfail=0`, `D64-OBS=0` in all nine Python files; `SESSION` appears only in `tests/integration/test_d64_gatekeeper_model_integration.py` (4 used references at `:31,36,95,349`). No other D64 leftovers found. |
+| D81-T3 / A5 — V6 manifest classification + re-stamp | PASS | `benchmarks/results/external/ab-d81-manifests/{base,new}.json` are byte-identical, both sha256 `d2c2f51f…`; `base.json` is byte-identical to `ab-d80-manifests/new.json`. Independent regeneration with `.venv/bin/python tools/prompt_manifest.py manifest --s2 --out /tmp/d81-audit-new.json` produced bytes identical to committed `new.json` (`generated == committed bytes: True`), canonical pair sha256 `24544d88…`, behaviour sha256 `268b0d62…` unchanged. Independent `tools/prompt_manifest.py eligibility --base … --new … --activation-count 2` output equals committed `eligibility.json`: `changed_hashes: []`, `changed_fields: []`, `manifest_pair.hashes_equal: true`, `pair_required: false`, `verdict: "mock_restamp"`. All four mock summaries (30 + 40 rows) are stamped `13b0c4a…`, `dirty=False`; row-by-row diff vs `main` shows only `commit` and `wall_s` changed (`non-stamp diffs: 0`). No provider arm ran (zero recorded as the gate's explicit zero result). |
+| D81-T4 / A6 — behaviour-neutral + suites/lint/typecheck/audit | PASS | From worktree: `make audit` → `audit: 0 fail, 0 warn, 12 info` (`rc=0`), both bench rows `stamped 13b0c4a…; only docs/artefacts changed since`. `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `320 files already formatted`. `mypy --strict src/socius_engine` → `Success: no issues found in 115 source files`; `mypy --strict --follow-imports=silent tests/conftest.py tests/helpers.py` → `Success: no issues found in 2 source files`. `pytest tests/unit tests/contract tests/e2e -q -o addopts=""` → `1766 passed in 8.43s` (0 xfailed). `pytest tests/integration -q` (local allowlisted Neo4j 5.26 on `bolt://localhost:7688` via temporary `/tmp` testcontainers stand-in, no repo change) → `209 passed in 29.89s`. `pytest tests/concurrency -q` → `6 passed in 4.79s`. `make coverage-ratchet` → `PASS: all 5 modules at or above recorded baseline`. `node automation/tests/test-prompt-consistency.mjs` → PASS (13/13/13). `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.` `.venv/bin/python tools/gate_status.py --check` → `gate-status: README block matches 112 closed gates`. |
+| D81-T4 / A7 — scope boundary + candidates | PASS | `git diff --name-status main...HEAD` matches exactly the declared scope: `src/socius_engine/domain/decision.py`, `src/socius_engine/orchestrator/activation.py`; `tests/unit/test_d64_properties_orchestrator.py`, `test_d64_properties_domain.py`, `test_d64_gatekeeper_model.py`, `test_d54_recorded_ingress.py`, `tests/integration/test_d64_golden_trace.py`, `tests/fixtures/d64/golden_trace_demo.json`; four benchmark summaries; `benchmarks/results/external/ab-d81-manifests/{base,new,eligibility}.json`; `docs/engineering/AUDIT_ANSWERS.md`. No prompt/schema/dependency/world/thesis/DOCX change. Recorded candidates (tick-engine stale comment, property strategy not generating duplicate keys, no other D64 leftovers) are appropriately left as candidates, not silent scope creep; no D82–D84 or other parked work started. |
 
 ## Blockers
 
@@ -79,7 +94,9 @@ None.
 
 ## Required remediation for this gate
 
-None. Cleanup-D80 is ready for the architect to request merge approval. Only
-`docs/engineering/AUDIT_REPORT.md` was written and committed on `chore/d80`. `README.md`,
-`TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md` and `AUDIT_ANSWERS.md` were not
-edited by the auditor.
+None. D81 is ready for the architect to request merge approval. Only
+`docs/engineering/AUDIT_REPORT.md` was written and committed on `feature/d81-determinism`;
+`README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_ANSWERS.md` and all source/test/
+benchmark files were not edited by the auditor. The recorded digest move is the two-line
+contract correction in `TickReport.deterministic_digest()` (`batch_ids` removed from the canonical
+JSON) and must be carried into the merge record as D81-D5 requires.
