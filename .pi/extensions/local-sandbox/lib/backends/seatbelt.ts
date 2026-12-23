@@ -96,9 +96,8 @@ export function buildSeatbeltProfile(policy: SandboxPolicy, network: "allow" | "
 		}
 	}
 	// Self-protection, emitted last so these denials win over any allowWrite that covers them.
-	// The extensions directory is kernel-only: pi's own write/edit tools stay able to maintain
-	// extension source, which is loaded at startup rather than at command time.
-	for (const p of [...policy.guardPaths, join(policy.agentDir, "extensions")])
+	// guardPaths covers profile/policy files plus the agent bin, state files and extensions.
+	for (const p of policy.guardPaths)
 		for (const node of sbplNode(p)) lines.push(`(deny file-write* ${node})`);
 	return `${lines.join("\n")}\n`;
 }

@@ -25,8 +25,10 @@
  *     same policy and blocked.
  *
  * Self-protection (not configurable): the generated profiles, both policy files,
- * and the extensions directory are write-denied inside the kernel sandbox, so a
- * sandboxed command cannot rewrite the rules it is about to obey.
+ * the agent-level files/directories (bin, settings.json, models-store.json,
+ * trust.json, extensions/) are write-denied inside the kernel sandbox and in the
+ * tool policy, so a sandboxed command or write/edit tool cannot rewrite the rules
+ * or agent installation it is about to obey.
  *
  * Config (merged; project wins over global; project found by walking up):
  *   ~/.pi/agent/extensions/local-sandbox.json
@@ -143,7 +145,7 @@ const DEFAULTS: Config = {
 			".env.local",
 			"**/.env.local",
 		],
-		allowWrite: [".", DEFAULT_TMP, "~/.pi/agent"],
+		allowWrite: [".", DEFAULT_TMP],
 		denyWrite: [".env", ".env.*", "*.pem", "*.key", "~/.pi/agent/auth.json"],
 		allowWriteAll: false,
 	},
@@ -178,7 +180,15 @@ function globalConfigPath(): string {
  * hostile project config must not be able to switch this off.
  */
 function guardPaths(profileDir: string, projectConfigPath: string | null, agentDir = getAgentDir()): string[] {
-	const paths = [profileDir, join(agentDir, "extensions", CONFIG_NAME)];
+	const paths = [
+		profileDir,
+		join(agentDir, "extensions", CONFIG_NAME),
+		join(agentDir, "bin"),
+		join(agentDir, "settings.json"),
+		join(agentDir, "models-store.json"),
+		join(agentDir, "trust.json"),
+		join(agentDir, "extensions"),
+	];
 	if (projectConfigPath) paths.push(projectConfigPath);
 	return paths;
 }
@@ -865,7 +875,7 @@ export default function (pi: ExtensionAPI) {
 					`write allowed: ${cfg.filesystem.allowWriteAll ? "(everything)" : cfg.filesystem.allowWrite.join(", ") || "(nothing)"}`,
 					`always writable: temp dir (${realPath(tmpdir())})`,
 					`write denied: ${cfg.filesystem.denyWrite.join(", ") || "(none)"}`,
-					`guardrails write-protected: ${guardPaths(dir, projectConfigPath).join(", ")} (+ ${join(getAgentDir(), "extensions")} for shell commands)`,
+					`guardrails write-protected: ${guardPaths(dir, projectConfigPath).join(", ")}`,
 					`env stripped: ${cfg.envDeny.join(", ") || "(none)"}`,
 					`env allowed (not stripped): ${cfg.envAllow.join(", ") || "(none)"}`,
 					`warnings: ${warnings.join("; ") || "(none)"}`,

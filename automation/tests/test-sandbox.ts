@@ -348,6 +348,57 @@ await test("policy: config -> SandboxPolicy -> Seatbelt profile resolves ~ and s
 	}
 });
 
+await test("sandbox: default policy omits ~/.pi/agent allowWrite and guards agent files (tool layer)", () => {
+	const root = realPath(mkdtempSync(join(tmpdir(), "socius-d85-policy-")));
+	try {
+		const { cfg } = loadConfig(root, { globalConfigPath: null });
+		assert.equal(cfg.filesystem.allowWrite.includes("~/.pi/agent"), false, "default allowWrite must not include ~/.pi/agent");
+		assert.ok(cfg.filesystem.allowWrite.includes("."), "default allowWrite keeps the working directory");
+		const agentDir = join(root, "agent");
+		const profileDir = join(agentDir, "sandbox");
+		mkdirSync(profileDir, { recursive: true });
+		mkdirSync(join(agentDir, "bin"), { recursive: true });
+		mkdirSync(join(agentDir, "extensions"), { recursive: true });
+		const guardedTargets: Array<[string, string]> = [
+			["bin/pi", "original-pi\n"],
+			["settings.json", "original-settings\n"],
+			["models-store.json", "original-models\n"],
+			["trust.json", "original-trust\n"],
+			["extensions/foo.ts", "// original-extension\n"],
+		];
+		for (const [rel, content] of guardedTargets) writeFileSync(join(agentDir, rel), content);
+		const policy = buildSandboxPolicy(cfg, { cwd: root, agentDir, profileDir, projectConfigPath: null });
+		const expectedGuards = [
+			join(agentDir, "bin"),
+			join(agentDir, "settings.json"),
+			join(agentDir, "models-store.json"),
+			join(agentDir, "trust.json"),
+			join(agentDir, "extensions"),
+		];
+		for (const guard of expectedGuards) {
+			assert.ok(policy.guardPaths.includes(guard), `guardPaths missing ${guard}`);
+		}
+		// Mirror refresh(): guardPaths are appended to layer-2 denyWrite. Use a permissive
+		// allowWrite that includes the agent dir to prove guardPaths still block.
+		const allowWrite = [root, agentDir];
+		const denyWrite = [...cfg.filesystem.denyWrite, ...policy.guardPaths];
+		const blockedByToolLayer = (target: string): boolean => {
+			const abs = realPath(expand(target, root));
+			if (matchesReal(abs, denyWrite, root)) return true;
+			if (!cfg.filesystem.allowWriteAll && !matchesReal(abs, allowWrite, root)) return true;
+			return false;
+		};
+		for (const rel of guardedTargets.map(([target]) => target)) {
+			assert.equal(blockedByToolLayer(join(agentDir, rel)), true, `expected tool-layer write block: ${rel}`);
+		}
+		const normal = join(root, "worktree-file.txt");
+		writeFileSync(normal, "ok\n");
+		assert.equal(blockedByToolLayer(normal), false, "normal worktree file must remain writable");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 await test("seatbelt: unix-socket allowlist connects allowlisted and denies non-allowlisted (macOS kernel probe)", async () => {
 	if (process.platform !== "darwin") return "requires macOS";
 	if (!existsSync("/usr/bin/sandbox-exec")) return "sandbox-exec missing";
@@ -771,6 +822,46 @@ await test("backend: macOS Seatbelt enforces filesystem and proxy policy", async
 		await new Promise<void>((resolve) => allowed.server.close(() => resolve()));
 		await new Promise<void>((resolve) => blocked.server.close(() => resolve()));
 		rmSync(netRoot, { recursive: true, force: true });
+	}
+});
+
+await test("backend: guard paths deny agent-level writes (macOS Seatbelt / Linux bubblewrap)", async () => {
+	if (process.platform !== "darwin" && process.platform !== "linux") return "requires macOS or Linux";
+	if (process.platform === "linux" && !whichSync("bwrap")) return "bwrap not available";
+	const root = realPath(mkdtempSync(join(tmpdir(), "socius-d85-guard-root-")));
+	const agentDir = realPath(mkdtempSync(join(tmpdir(), "socius-d85-guard-agent-")));
+	const backend = process.platform === "darwin" ? new SeatbeltBackend() : new BubblewrapBackend();
+	const guardTargets: Array<[string, string]> = [
+		["bin/pi", "original-pi\n"],
+		["settings.json", "original-settings\n"],
+		["models-store.json", "original-models\n"],
+		["trust.json", "original-trust\n"],
+		["extensions/foo.ts", "// original-extension\n"],
+	];
+	try {
+		mkdirSync(join(agentDir, "bin"), { recursive: true });
+		mkdirSync(join(agentDir, "extensions"), { recursive: true });
+		for (const [rel, content] of guardTargets) writeFileSync(join(agentDir, rel), content);
+		const { cfg } = loadConfig(root, { globalConfigPath: null });
+		cfg.filesystem.allowWrite = [root, agentDir];
+		const profileDir = join(agentDir, "sandbox");
+		const policy = buildSandboxPolicy(cfg, { cwd: root, agentDir, profileDir, projectConfigPath: null });
+		const prepared = backend.prepare(policy, ["allow"]);
+		assert.equal(prepared.ok, true, prepared.warnings.join("; "));
+		const shellQuote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+		const ok = runBackend(backend, policy, `printf ok > ${shellQuote(join(root, "allowed.txt"))}`);
+		assert.equal(ok.status, 0, ok.stderr);
+		assert.equal(readFileSync(join(root, "allowed.txt"), "utf8"), "ok");
+		for (const [rel, original] of guardTargets) {
+			const target = join(agentDir, rel);
+			const denied = runBackend(backend, policy, `printf hacked > ${shellQuote(target)}`);
+			assert.notEqual(denied.status, 0, `write to guarded path must be denied: ${rel}\n${denied.stderr}`);
+			assert.equal(readFileSync(target, "utf8"), original, `guarded file changed: ${rel}`);
+		}
+	} finally {
+		backend.dispose();
+		rmSync(root, { recursive: true, force: true });
+		rmSync(agentDir, { recursive: true, force: true });
 	}
 });
 

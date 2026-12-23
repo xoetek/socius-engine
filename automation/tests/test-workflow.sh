@@ -33,7 +33,7 @@ git config user.email "workflow-test@example.com"
 git config user.name "workflow test"
 mkdir -p automation/workflow automation/runtime automation/tests docs/engineering .pi/prompts .pi/roles .runtime
 
-for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh gate-state.mjs gate-supervisor.mjs merge-gate.sh worktree.sh sandbox-config.mjs; do
+for f in _common.sh approvals.mjs notify.mjs check-role-scope.sh gate-loop.sh gate-state.mjs gate-supervisor.mjs merge-gate.sh worktree.sh sandbox-config.mjs gate-key.mjs; do
   cp "$repo_root/automation/workflow/$f" "$tmp/automation/workflow/$f"
 done
 cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
@@ -205,6 +205,8 @@ if (role === "implementer" && deny.includes("docs/engineering/AUDIT_ANSWERS.md")
 if (role === "auditor" && deny.includes("docs/engineering/AUDIT_REPORT.md")) process.exit(1);
 if (role === "cleaner" && deny.includes("docs/engineering/TECH_DEBT.md")) process.exit(1);
 if (role === "implementer" && !(deny.includes("world") && deny.includes("benchmarks/results"))) process.exit(1);
+if ((role === "implementer" || role === "cleaner" || role === "auditor") && !(deny.includes("automation") && deny.includes(".pi"))) process.exit(1);
+if (allow.includes("~/.pi/agent")) process.exit(1);
 if (allow.length < 2) process.exit(1);
 if (policy.requireKernelSandbox !== true) process.exit(1);
 if (net.mode !== "proxy") process.exit(1);
@@ -943,5 +945,303 @@ fi
 printf '%s' "$d7_stale" | grep -q "dry-run would run role=" || \
   fail "D78-D7: stale report should fall through to a role run: $d7_stale"
 pass "D78-D7 report_is_current allows CLEANUP_ANSWERS.md delta, rejects substantive delta"
+
+# --- D85: sandbox-config template excludes ~/.pi/agent from allowWrite ----
+d85_cfg_out="$(cd "$tmp" && node "$tmp/automation/workflow/sandbox-config.mjs" --allow-host extra.example.com)"
+node -e '
+const cfg = JSON.parse(process.argv[1]);
+const allow = cfg.filesystem.allowWrite || [];
+if (allow.includes("~/.pi/agent")) process.exit(1);
+if (!allow.includes(".") || !allow.includes("/tmp")) process.exit(2);
+' "$d85_cfg_out" || fail "D85 sandbox-config allowWrite must not include ~/.pi/agent"
+pass "D85 sandbox-config allowWrite excludes ~/.pi/agent"
+
+# --- D85: WorkflowWrite policies + role scope + merge-gate refusal --------
+d85_scope_wt="$tmp/.worktrees/d85scope"
+git worktree add -q -b feature/d85scope "$d85_scope_wt" main
+cp "$tmp/docs/engineering/TASKS.md" "$tmp/.runtime/TASKS.d85.bak"
+restore_d85_tasks() { cp "$tmp/.runtime/TASKS.d85.bak" "$tmp/docs/engineering/TASKS.md"; }
+set_d85_workflow_write() {
+  awk -v extra="$1" 'BEGIN { done = 0 } /^Gate:/ && !done { print; if (extra != "") print extra; done = 1; next } { print }' \
+    "$tmp/.runtime/TASKS.d85.bak" > "$tmp/docs/engineering/TASKS.md"
+}
+d85_policy="$d85_scope_wt/.pi/local-sandbox.json"
+
+if [[ -n "$py_bin" ]]; then
+  set_d85_workflow_write "WorkflowWrite: automation, .pi"
+  for role in implementer cleaner auditor; do
+    "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$d85_scope_wt" "$role" >/dev/null || fail "D85 WorkflowWrite policy generation failed for $role"
+    node -e '
+const fs = require("fs");
+const [file, role] = process.argv.slice(1);
+const deny = JSON.parse(fs.readFileSync(file, "utf8")).filesystem.denyWrite || [];
+if (role === "implementer" || role === "cleaner") {
+  if (deny.includes("automation") || deny.includes(".pi")) process.exit(1);
+} else if (role === "auditor") {
+  if (!deny.includes("automation") || !deny.includes(".pi")) process.exit(2);
+}
+' "$d85_policy" "$role" || fail "D85 WorkflowWrite policy wrong for $role"
+    rm -f "$d85_policy"
+  done
+  set_d85_workflow_write "WorkflowWrite: automation"
+  for role in implementer cleaner; do
+    "$py_bin" "$repo_root/automation/workflow/prepare-worktree-sandbox.py" "$d85_scope_wt" "$role" >/dev/null || fail "D85 partial WorkflowWrite policy generation failed for $role"
+    node -e '
+const fs = require("fs");
+const deny = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).filesystem.denyWrite || [];
+if (deny.includes("automation")) process.exit(1);
+if (!deny.includes(".pi")) process.exit(2);
+' "$d85_policy" || fail "D85 partial WorkflowWrite policy should still deny .pi for $role"
+    rm -f "$d85_policy"
+  done
+  restore_d85_tasks
+  pass "D85 WorkflowWrite policy exception: implementer/cleaner allowed automation+.pi, auditor still denied; partial header keeps .pi denied"
+fi
+
+create_d85_scope_probes() {
+  mkdir -p "$d85_scope_wt/automation/workflow" "$d85_scope_wt/.pi"
+  printf 'probe\n' > "$d85_scope_wt/automation/workflow/d85-probe.txt"
+  printf 'probe\n' > "$d85_scope_wt/.pi/d85-probe.txt"
+}
+remove_d85_scope_probes() {
+  rm -f "$d85_scope_wt/automation/workflow/d85-probe.txt" "$d85_scope_wt/.pi/d85-probe.txt"
+}
+
+# No WorkflowWrite header: implementer and cleaner are rejected for automation/.pi edits.
+create_d85_scope_probes
+restore_d85_tasks
+if (cd "$d85_scope_wt" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1; then
+  remove_d85_scope_probes
+  fail "D85 scope: implementer must be denied automation/.pi without WorkflowWrite"
+fi
+if (cd "$d85_scope_wt" && "$tmp/automation/workflow/check-role-scope.sh" cleaner main) >/dev/null 2>&1; then
+  remove_d85_scope_probes
+  fail "D85 scope: cleaner must be denied automation/.pi without WorkflowWrite"
+fi
+remove_d85_scope_probes
+restore_d85_tasks
+
+# Full WorkflowWrite header: implementer and cleaner may edit automation/.pi.
+create_d85_scope_probes
+set_d85_workflow_write "WorkflowWrite: automation, .pi"
+(cd "$d85_scope_wt" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1 || {
+  remove_d85_scope_probes
+  restore_d85_tasks
+  fail "D85 scope: implementer should be allowed automation/.pi with WorkflowWrite"
+}
+(cd "$d85_scope_wt" && "$tmp/automation/workflow/check-role-scope.sh" cleaner main) >/dev/null 2>&1 || {
+  remove_d85_scope_probes
+  restore_d85_tasks
+  fail "D85 scope: cleaner should be allowed automation/.pi with WorkflowWrite"
+}
+if (cd "$d85_scope_wt" && "$tmp/automation/workflow/check-role-scope.sh" auditor main) >/dev/null 2>&1; then
+  remove_d85_scope_probes
+  restore_d85_tasks
+  fail "D85 scope: auditor must stay denied .pi even with WorkflowWrite"
+fi
+remove_d85_scope_probes
+restore_d85_tasks
+
+# Partial header: .pi remains rejected.
+create_d85_scope_probes
+set_d85_workflow_write "WorkflowWrite: automation"
+if (cd "$d85_scope_wt" && "$tmp/automation/workflow/check-role-scope.sh" implementer main) >/dev/null 2>&1; then
+  remove_d85_scope_probes
+  restore_d85_tasks
+  fail "D85 scope: implementer must still be denied .pi with only automation declared"
+fi
+if (cd "$d85_scope_wt" && "$tmp/automation/workflow/check-role-scope.sh" cleaner main) >/dev/null 2>&1; then
+  remove_d85_scope_probes
+  restore_d85_tasks
+  fail "D85 scope: cleaner must still be denied .pi with only automation declared"
+fi
+remove_d85_scope_probes
+restore_d85_tasks
+pass "D85 role scope: automation/.pi denied without WorkflowWrite, allowed with it, .pi still denied with partial header"
+
+# merge-gate refuses branch deltas touching automation/.pi unless WorkflowWrite covers them.
+d85_mg_wt="$tmp/.worktrees/d85mg"
+git worktree add -q -b feature/d85mg "$d85_mg_wt" main
+mkdir -p "$d85_mg_wt/automation/workflow" "$d85_mg_wt/.pi"
+printf 'mg automation\n' > "$d85_mg_wt/automation/workflow/d85-mg.txt"
+printf 'mg pi\n' > "$d85_mg_wt/.pi/d85-mg.txt"
+git -C "$d85_mg_wt" add automation/workflow/d85-mg.txt .pi/d85-mg.txt
+git -C "$d85_mg_wt" commit -q -m "D85 workflow branch delta"
+d85_mg_commit="$(git -C "$d85_mg_wt" rev-parse HEAD)"
+cat > "$d85_mg_wt/docs/engineering/AUDIT_REPORT.md" <<EOF
+# Audit report
+
+Gate: D85MG
+Commit: $d85_mg_commit
+Verdict: PASS
+Ready for merge: yes
+EOF
+git -C "$d85_mg_wt" add docs/engineering/AUDIT_REPORT.md
+git -C "$d85_mg_wt" commit -q -m "D85 merge-gate audit report"
+
+set_d85_mg_tasks() {
+  {
+    printf '# TASKS\n\nGate: D85MG\nWorktree: .worktrees/d85mg\nBranch: feature/d85mg\nLifecycle: implementing\n'
+    if [[ -n "${1:-}" ]]; then printf '%s\n' "$1"; fi
+  } > "$tmp/docs/engineering/TASKS.md"
+}
+
+set_d85_mg_tasks ""
+if "$tmp/automation/workflow/merge-gate.sh" feature/d85mg >"$tmp/.runtime/d85-mg.out" 2>&1; then
+  restore_d85_tasks
+  fail "D85 merge-gate: branch touching automation/.pi without WorkflowWrite should fail"
+fi
+grep -q "WorkflowWrite" "$tmp/.runtime/d85-mg.out" || {
+  restore_d85_tasks
+  fail "D85 merge-gate: refusal message did not mention WorkflowWrite: $(cat "$tmp/.runtime/d85-mg.out")"
+}
+set_d85_mg_tasks "WorkflowWrite: automation"
+if "$tmp/automation/workflow/merge-gate.sh" feature/d85mg >"$tmp/.runtime/d85-mg.out" 2>&1; then
+  restore_d85_tasks
+  fail "D85 merge-gate: partial WorkflowWrite should fail for .pi delta"
+fi
+grep -q "WorkflowWrite" "$tmp/.runtime/d85-mg.out" || {
+  restore_d85_tasks
+  fail "D85 merge-gate: partial refusal message did not mention WorkflowWrite: $(cat "$tmp/.runtime/d85-mg.out")"
+}
+set_d85_mg_tasks "WorkflowWrite: automation, .pi"
+d85_mg_ok="$("$tmp/automation/workflow/merge-gate.sh" feature/d85mg 2>&1)" || {
+  restore_d85_tasks
+  fail "D85 merge-gate: full WorkflowWrite should pass: $d85_mg_ok"
+}
+printf '%s' "$d85_mg_ok" | grep -q "OK for feature/d85mg" || {
+  restore_d85_tasks
+  fail "D85 merge-gate: unexpected pass output: $d85_mg_ok"
+}
+restore_d85_tasks
+rm -f "$tmp/.runtime/d85-mg.out"
+pass "D85 merge-gate refuses undeclared automation/.pi branch delta and passes with WorkflowWrite"
+
+# --- D85: approvals.mjs answer requires explicit --by ----------------------
+d85_by_id="$(node "$tmp/automation/workflow/approvals.mjs" request --gate D85BY --role cleaner --question "By test?")"
+if env -u PI_ROLE node "$tmp/automation/workflow/approvals.mjs" answer --gate D85BY --id "$d85_by_id" --decision keep >/dev/null 2>&1; then
+  fail "D85 approvals: answer without --by or PI_ROLE should fail"
+fi
+if node "$tmp/automation/workflow/approvals.mjs" answer --gate D85BY --id "$d85_by_id" --decision keep --by cleaner >/dev/null 2>&1; then
+  fail "D85 approvals: --by cleaner should fail"
+fi
+env PI_ROLE=architect node "$tmp/automation/workflow/approvals.mjs" answer --gate D85BY --id "$d85_by_id" --decision keep --note "role env" >/dev/null || \
+  fail "D85 approvals: PI_ROLE=architect should succeed"
+rm -f "$tmp/.runtime/approvals/D85BY.jsonl"
+pass "D85 approvals answer: missing --by fails, non-architect fails, PI_ROLE=architect succeeds"
+
+# --- D85: persisted remediation rounds/steps cap across resume ------------
+d85_cap_wt="$tmp/.worktrees/d85cap"
+git worktree add -q -b feature/d85cap "$d85_cap_wt" main
+: > "$tmp/.runtime/fake-role-log"
+set +e
+d85_cap_out1="$(FAKE_AUDIT_VERDICT=FAIL "$tmp/automation/workflow/gate-loop.sh" --worktree "$d85_cap_wt" --gate D85CAP --max-rounds 1 --max-steps 3 --timeout 5 --no-notify 2>&1)"
+d85_cap_rc1=$?
+set -e
+[[ "$d85_cap_rc1" == "1" ]] || fail "D85 cap: first run should stop at max-steps (rc=$d85_cap_rc1): $d85_cap_out1"
+node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (s.remediation_rounds !== 1 || s.steps !== 3) process.exit(1);
+' "$tmp/.runtime/gate-loop/D85CAP-feature/status.json" || fail "D85 cap: first run did not persist remediation_rounds=1 steps=3: $(cat "$tmp/.runtime/gate-loop/D85CAP-feature/status.json" 2>/dev/null)"
+set +e
+d85_cap_out2="$(FAKE_AUDIT_VERDICT=FAIL "$tmp/automation/workflow/gate-loop.sh" --worktree "$d85_cap_wt" --gate D85CAP --max-rounds 1 --timeout 5 --no-notify 2>&1)"
+d85_cap_rc2=$?
+set -e
+[[ "$d85_cap_rc2" == "1" ]] || fail "D85 cap: resume should stop at max-rounds (rc=$d85_cap_rc2): $d85_cap_out2"
+node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (s.status !== "max-rounds" || s.remediation_rounds !== 1) process.exit(1);
+' "$tmp/.runtime/gate-loop/D85CAP-feature/status.json" || fail "D85 cap: resume did not stop at max-rounds with remediation_rounds=1: $(cat "$tmp/.runtime/gate-loop/D85CAP-feature/status.json" 2>/dev/null)"
+[[ "$(grep -c '^implementer/implement$' "$tmp/.runtime/fake-role-log" || true)" == "1" ]] || fail "D85 cap: expected one implementer/implement run: $(cat "$tmp/.runtime/fake-role-log")"
+[[ "$(grep -c '^implementer/remediate$' "$tmp/.runtime/fake-role-log" || true)" == "1" ]] || fail "D85 cap: resume ran another remediation: $(cat "$tmp/.runtime/fake-role-log")"
+pass "D85 persisted remediation cap: remediation_rounds/steps survive resume and --max-rounds trips without another remediation"
+
+# gate-state set --reset clears counters unless passed explicitly; --exit-code maps to exitCode.
+d85_gs_dir="$tmp/.runtime/gate-state-d85"
+node "$tmp/automation/workflow/gate-state.mjs" set --state-dir "$d85_gs_dir" --gate G1 --status running --remediation-rounds 2 --steps 4 --exit-code 7 || fail "D85 gate-state set counters failed"
+node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (s.remediation_rounds !== 2 || s.steps !== 4 || s.exitCode !== 7) process.exit(1);
+' "$d85_gs_dir/status.json" || fail "D85 gate-state did not persist counters/exitCode"
+node "$tmp/automation/workflow/gate-state.mjs" set --state-dir "$d85_gs_dir" --reset --gate G1 --status starting || fail "D85 gate-state reset failed"
+node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if ("remediation_rounds" in s || "steps" in s) process.exit(1);
+' "$d85_gs_dir/status.json" || fail "D85 gate-state --reset did not clear counters"
+node "$tmp/automation/workflow/gate-state.mjs" set --state-dir "$d85_gs_dir" --reset --gate G1 --status starting --remediation-rounds 1 --steps 3 || fail "D85 gate-state reset with counters failed"
+node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (s.remediation_rounds !== 1 || s.steps !== 3) process.exit(1);
+' "$d85_gs_dir/status.json" || fail "D85 gate-state --reset should keep explicitly passed counters"
+node "$tmp/automation/workflow/gate-state.mjs" set --state-dir "$d85_gs_dir" --gate G1 --remediation_rounds 5 || fail "D85 gate-state snake alias failed"
+node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (s.remediation_rounds !== 5) process.exit(1);
+' "$d85_gs_dir/status.json" || fail "D85 gate-state snake alias not persisted"
+pass "D85 gate-state: persists counters/exitCode, --reset clears counters (explicit values kept), snake alias works"
+
+# A new gate id starts counters at zero even in a reused state dir.
+d85_new_wt="$tmp/.worktrees/d85new"
+git worktree add -q -b feature/d85new "$d85_new_wt" main
+mkdir -p "$tmp/.runtime/gate-loop/D85NEW-feature"
+printf '{"gate":"OLDGATE","remediation_rounds":5,"steps":9}\n' > "$tmp/.runtime/gate-loop/D85NEW-feature/status.json"
+"$tmp/automation/workflow/gate-loop.sh" --worktree "$d85_new_wt" --gate D85NEW --dry-run --no-notify >/dev/null 2>&1 || fail "D85 new gate dry-run failed"
+node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (s.gate !== "D85NEW" || s.remediation_rounds !== 0 || s.steps !== 0) process.exit(1);
+' "$tmp/.runtime/gate-loop/D85NEW-feature/status.json" || fail "D85 new gate id did not start counters at 0: $(cat "$tmp/.runtime/gate-loop/D85NEW-feature/status.json")"
+pass "D85 new gate id starts persisted counters at 0"
+
+# --- D85: shared gate-key sanitiser + real worktree phase -----------------
+d85_space_wt="$tmp/.worktrees/d85space"
+git worktree add -q -b feature/d85space "$d85_space_wt" main
+cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
+# TASKS
+
+Gate: G 9(x)
+Worktree: .worktrees/d85space
+Branch: feature/d85space
+Lifecycle: implementing
+EOF
+d85_space_out="$("$tmp/automation/workflow/gate-loop.sh" --worktree "$d85_space_wt" --dry-run --no-notify 2>&1)" || fail "D85 space gate dry-run failed: $d85_space_out"
+printf '%s' "$d85_space_out" | grep -q "dry-run would run role=implementer" || fail "D85 space gate dry-run unexpected output: $d85_space_out"
+[[ -f "$tmp/.runtime/gate-loop/G_9_x_-feature/status.json" ]] || fail "D85 space gate did not write G_9_x_-feature state dir"
+d85_space_status="$(node "$tmp/automation/workflow/gate-supervisor.mjs" status --json)"
+node -e '
+const data = JSON.parse(process.argv[1]);
+const norm = (p) => p.replace(/\\/g, "/");
+if (!norm(data.stateDir).endsWith("/.runtime/gate-loop/G_9_x_-feature")) process.exit(1);
+if (!data.status || data.status.gate !== "G 9(x)") process.exit(2);
+' "$d85_space_status" || fail "D85 space gate supervisor resolved another state dir: $d85_space_status"
+restore_d85_tasks
+pass "D85 gate-key: gate id G 9(x) maps to the same G_9_x_-feature state dir in loop and supervisor"
+
+# Stale Branch: header must not change the supervisor phase when the real worktree branch is known.
+cat > "$tmp/docs/engineering/TASKS.md" <<'EOF'
+# TASKS
+
+Gate: T10
+Worktree: .worktrees/chore-t10
+Branch: feature/stale
+Lifecycle: cleanup
+EOF
+d85_stale_status="$(node "$tmp/automation/workflow/gate-supervisor.mjs" status --gate T10 --json)"
+node -e '
+const data = JSON.parse(process.argv[1]);
+const norm = (p) => p.replace(/\\/g, "/");
+if (!norm(data.stateDir).endsWith("/.runtime/gate-loop/T10-cleanup")) process.exit(1);
+' "$d85_stale_status" || fail "D85 stale Branch header changed supervisor phase: $d85_stale_status"
+d85_stale_events="$(node "$tmp/automation/workflow/gate-supervisor.mjs" events --gate T10 --json)"
+printf '%s' "$d85_stale_events" | grep -q '"role":"cleaner"' || fail "D85 stale Branch header events did not resolve cleanup state dir"
+restore_d85_tasks
+rm -f "$tmp/.runtime/TASKS.d85.bak"
+pass "D85 real phase: stale Branch: header does not change the phase when the worktree branch is chore/*"
 
 printf '\nAll workflow script tests passed.\n'

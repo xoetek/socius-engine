@@ -22,6 +22,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { sanitizeGate } from "./gate-key.mjs";
 
 const TERMINAL = new Set([
 	"merge-ready",
@@ -71,8 +72,16 @@ function readTasksBranch(root) {
 	return line.replace(/^Branch:\s*/, "").trim();
 }
 
-function sanitizeGate(gate) {
-	return String(gate || "no-gate").replace(/[^\w.-]+/g, "_");
+function readTasksWorktree(root) {
+	const tasks = join(root, "docs", "engineering", "TASKS.md");
+	if (!existsSync(tasks)) return "";
+	const line = readFileSync(tasks, "utf8")
+		.split(/\r?\n/)
+		.find((entry) => entry.startsWith("Worktree:"));
+	if (!line) return "";
+	const raw = line.replace(/^Worktree:\s*/, "").trim();
+	if (!raw || /^(none|—|-)$/i.test(raw)) return "";
+	return isAbsolute(raw) ? raw : resolve(root, raw);
 }
 
 function gateFromOpts(root, opts) {
@@ -99,8 +108,10 @@ function worktreeBranch(worktree) {
 
 function phaseFromOpts(root, opts) {
 	if (opts && (opts.phase === "feature" || opts.phase === "cleanup")) return opts.phase;
-	const branch = opts && opts.worktree ? worktreeBranch(opts.worktree) : readTasksBranch(root);
-	return phaseForBranch(branch);
+	const worktree = (opts && opts.worktree) || readTasksWorktree(root);
+	const actualBranch = worktree ? worktreeBranch(worktree) : "";
+	if (actualBranch) return phaseForBranch(actualBranch);
+	return phaseForBranch(readTasksBranch(root));
 }
 
 function stateDir(root, gate, phase, fallback = false) {
