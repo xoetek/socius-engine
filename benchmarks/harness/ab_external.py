@@ -37,6 +37,11 @@ and pooled rates with transport causes excluded from the reducible target; repor
 enforced) aggregates computed from the completed arm summaries. ``--assemble-matrix PATH`` builds
 the same deterministic matrix summary from already-written per-arm ``summary.json`` files without
 running a provider or database.
+
+D75-T1: ``--cognitive-budget N`` passes ``ActivationScheduler(cognitive_budget=N)`` into
+``TickEngine`` (``0`` = ``Settings.cognitive_budget``, default 8 — the per-tick active-agent cap);
+the summary records the knob and the per-tick active counts/histogram, and ``--matrix`` specs
+accept ``cognitive_budget`` (int >= 1) merged over the CLI default.
 """
 
 from __future__ import annotations
@@ -89,7 +94,7 @@ except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
     )
     from benchmarks.harness.prompt_capture import PromptCapture  # type: ignore[no-redef]
 
-from socius_engine.config import get_settings
+from socius_engine.config import Settings, get_settings
 from socius_engine.domain import WorldFixture, redact
 from socius_engine.graph import (
     GraphRAGRetriever,
@@ -103,6 +108,7 @@ from socius_engine.graph.writer import Writer
 from socius_engine.inference import build_inference
 from socius_engine.orchestrator import (
     ActionExecutor,
+    ActivationScheduler,
     BatchCoordinator,
     ContextBuilder,
     EventQueue,
@@ -463,6 +469,29 @@ def _summary_shaping(
     }
 
 
+def _resolved_cognitive_budget(args: Any, settings: Any = None) -> int:
+    """D75-T1: resolve the per-tick active budget (CLI > Settings > Settings default).
+
+    ``args.cognitive_budget`` wins when positive; ``0``/absent falls back to
+    ``settings.cognitive_budget`` when it is a valid positive int, else to
+    ``Settings.model_fields["cognitive_budget"].default``. A negative requested value is a caller
+    error and raises ``ValueError``; bools and non-int values are ignored as invalid.
+    """
+    requested = getattr(args, "cognitive_budget", 0)
+    if isinstance(requested, bool) or not isinstance(requested, int):
+        requested = 0
+    if requested < 0:
+        raise ValueError(
+            f"--cognitive-budget must be >= 0 (0 = Settings.cognitive_budget), got {requested}"
+        )
+    if requested > 0:
+        return requested
+    candidate = getattr(settings, "cognitive_budget", None)
+    if isinstance(candidate, int) and not isinstance(candidate, bool) and candidate >= 1:
+        return candidate
+    return int(Settings.model_fields["cognitive_budget"].default)
+
+
 DIALOGUE_SAMPLE_WINDOW = 40
 DIALOGUE_SAMPLE_LIMIT_PER_AGENT = 20
 DIALOGUE_SAMPLE_CAP = 12
@@ -520,6 +549,7 @@ def _summary_result(
     declared_budget_tokens: int | None = None,
     dialogue_selection: Mapping[str, Any] | None = None,
     dialogue_speech_only: Sequence[Mapping[str, Any]] | None = None,
+    cognitive_budget: int | None = None,
 ) -> dict[str, Any]:
     """Build one arm's ``summary.json`` object (pure; no Neo4j, no clock).
 
@@ -570,6 +600,29 @@ def _summary_result(
         if isinstance(dialogue_selection, Mapping)
         else _dialogue_sample_descriptor()
     )
+    resolved_cognitive_budget = (
+        cognitive_budget
+        if cognitive_budget is not None
+        else _resolved_cognitive_budget(args, settings)
+    )
+    per_tick_active = [int(getattr(report, "cognitive_active", 0) or 0) for report in reports]
+    histogram_counts: dict[int, int] = {}
+    for active_count in per_tick_active:
+        histogram_counts[active_count] = histogram_counts.get(active_count, 0) + 1
+    activation_scheduler = {
+        "setting": "Settings.cognitive_budget",
+        "cognitive_budget": resolved_cognitive_budget,
+        "ticks": len(per_tick_active),
+        "per_tick_active": per_tick_active,
+        "active_histogram": {
+            str(active_count): histogram_counts[active_count]
+            for active_count in sorted(histogram_counts)
+        },
+        "max_active_observed": max(per_tick_active, default=0),
+        "ticks_at_cap": sum(
+            1 for active_count in per_tick_active if active_count >= resolved_cognitive_budget
+        ),
+    }
     return {
         "arm": args.arm,
         "commit": commit,
@@ -629,6 +682,7 @@ def _summary_result(
         "timeout_ms": settings.llm_timeout_ms,
         "reset_verified": reset_verified,
         "planner": bool(getattr(args, "planner", True)),
+        "activation_scheduler": activation_scheduler,
         "wall_s": round(wall, 2),
         "pause_s": args.pause,
         "metrics": metrics,
@@ -667,6 +721,7 @@ def _summary_result(
 
 async def _run(args: argparse.Namespace, database: str | None = None) -> int:
     settings = get_settings()
+    cognitive_budget = _resolved_cognitive_budget(args, settings)
     # D70 V4: single-arm mode uses the base database unchanged; matrix mode passes the per-arm
     # database explicitly, so this never mutates the global environment.
     database = database or getattr(args, "database", None) or settings.neo4j_database
@@ -799,6 +854,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
             synthesizer=synthesizer,
             enable_planner=bool(getattr(args, "planner", True)),
             batcher=batcher,
+            scheduler=ActivationScheduler(cognitive_budget=cognitive_budget),
         )
 
         started = time.perf_counter()
@@ -951,6 +1007,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
         declared_budget_tokens=declared_budget_tokens or None,
         dialogue_selection=_dialogue_sample_descriptor(),
         dialogue_speech_only=dialogue_speech_only,
+        cognitive_budget=cognitive_budget,
     )
     (out / "summary.json").write_text(json.dumps(result, indent=1, ensure_ascii=False), "utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "dialogue"}, indent=1), flush=True)
@@ -973,6 +1030,7 @@ _MATRIX_SPEC_KEYS = frozenset(
         "ticks",
         "context_tokens",
         "system2_every",
+        "cognitive_budget",
         "database",
     }
 )
@@ -1108,6 +1166,11 @@ def _validate_matrix_specs(loaded: Any) -> list[dict[str, Any]]:
                 if key == "system2_every" and value < 1:
                     raise ValueError(f"--matrix spec {arm!r}: 'system2_every' must be >= 1")
                 spec[key] = value
+        if "cognitive_budget" in raw:
+            budget = raw["cognitive_budget"]
+            if not isinstance(budget, int) or isinstance(budget, bool) or budget < 1:
+                raise ValueError(f"--matrix spec {arm!r}: 'cognitive_budget' must be an int >= 1")
+            spec["cognitive_budget"] = budget
         if "database" in raw and raw["database"] is not None:
             database = raw["database"]
             if not isinstance(database, str) or not database.strip():
@@ -1146,7 +1209,15 @@ def _matrix_entries(
         namespace = argparse.Namespace(**vars(base_args))
         namespace.arm = str(spec["arm"])
         namespace.out = str(spec["out"])
-        for key in ("s2", "planner", "seed", "ticks", "context_tokens", "system2_every"):
+        for key in (
+            "s2",
+            "planner",
+            "seed",
+            "ticks",
+            "context_tokens",
+            "system2_every",
+            "cognitive_budget",
+        ):
             if key in spec:
                 setattr(namespace, key, spec[key])
         explicit = spec.get("database")
@@ -1187,6 +1258,7 @@ async def _execute_arm(
     out_str = str(namespace.out)
     out_dir = Path(out_str)
     summary_path = out_dir / "summary.json"
+    cognitive_budget = _resolved_cognitive_budget(namespace)
     # A whole-arm transient retry re-runs ``_run``, whose guard refuses a pre-existing trace.jsonl.
     # Snapshot which per-arm artefacts existed before attempt 1: only files created by a failed
     # attempt are removed, so pre-existing outputs (and the serial reuse guard) are never bypassed.
@@ -1236,6 +1308,7 @@ async def _execute_arm(
             "incomplete_reason": incomplete_reason,
             "summary": summary_ref,
             "planner": bool(getattr(namespace, "planner", True)),
+            "cognitive_budget": cognitive_budget,
         }
     except (Exception, SystemExit) as exc:
         reason = _bounded_reason(exc)
@@ -1249,6 +1322,7 @@ async def _execute_arm(
             "incomplete_reason": reason,
             "summary": None,
             "planner": bool(getattr(namespace, "planner", True)),
+            "cognitive_budget": cognitive_budget,
         }
 
 
@@ -1883,6 +1957,7 @@ def assemble_matrix(
         out_str = str(namespace.out)
         summary_path = Path(out_str) / "summary.json"
         planner = bool(getattr(namespace, "planner", True))
+        cognitive_budget = _resolved_cognitive_budget(namespace)
         block = _read_summary_object(summary_path)
         if block is None:
             reason = "summary.json missing or unreadable"
@@ -1897,6 +1972,7 @@ def assemble_matrix(
                     "incomplete_reason": reason,
                     "summary": None,
                     "planner": planner,
+                    "cognitive_budget": cognitive_budget,
                 }
             )
             continue
@@ -1925,6 +2001,7 @@ def assemble_matrix(
                 "incomplete_reason": incomplete_reason,
                 "summary": summary_ref,
                 "planner": planner,
+                "cognitive_budget": cognitive_budget,
             }
         )
         loaded_summaries.append(
@@ -2851,8 +2928,8 @@ def main() -> None:
         "--matrix",
         default="",
         help="Run a JSON list of arm specs (each requires 'arm' and 'out'; optional s2, planner, "
-        "seed, ticks, context_tokens, system2_every, database), merged over the CLI defaults per "
-        "arm.",
+        "seed, ticks, context_tokens, system2_every, cognitive_budget, database), merged over "
+        "the CLI defaults per arm.",
     )
     parser.add_argument(
         "--assemble-matrix",
@@ -2887,6 +2964,14 @@ def main() -> None:
         default=0,
         help="Declared token budget (0 = none); the tick loop stops once exceeded and marks the "
         "summary incomplete/budget_ok=false.",
+    )
+    parser.add_argument(
+        "--cognitive-budget",
+        dest="cognitive_budget",
+        type=int,
+        default=0,
+        help="Per-tick active-agent cap passed to ActivationScheduler (0 = "
+        "Settings.cognitive_budget, default 8; must be >= 0).",
     )
     parser.add_argument("--pause", type=float, default=1.5, help="Seconds between ticks.")
     parser.add_argument(
@@ -2933,6 +3018,8 @@ def main() -> None:
         parser.error(str(exc))
     if args.system2_every < 1:
         parser.error("--system2-every must be >= 1")
+    if args.cognitive_budget < 0:
+        parser.error("--cognitive-budget must be >= 0 (0 = Settings.cognitive_budget)")
     if args.restamp:
         changed = _restamp_trace(Path(args.restamp))
         print(f"restamped {changed} records in {args.restamp}")

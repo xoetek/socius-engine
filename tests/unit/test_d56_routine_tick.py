@@ -509,5 +509,6 @@ async def test_create_engine_wires_settings_cognitive_budget_into_scheduler(
         await engine.close()
 
 
-def test_cognitive_budget_default_stays_160() -> None:
-    assert Settings.model_fields["cognitive_budget"].default == 160
+def test_cognitive_budget_default_is_8() -> None:
+    # D75-D1: the per-tick active cap moved 160 -> 8 (160 never bit at 20 agents).
+    assert Settings.model_fields["cognitive_budget"].default == 8

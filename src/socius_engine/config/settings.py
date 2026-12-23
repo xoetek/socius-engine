@@ -147,11 +147,14 @@ class Settings(BaseSettings):
             return None
         return value
 
-    # Budgets — single source of truth: thesis ch.3 (S1 context 1200 / S2 3200, 160 calls/tick).
+    # Budgets — context budget from thesis ch.3 (S1 context 1200 / S2 3200).
     max_context_tokens: int = 1200
     max_queue_wait_ms: int = 8000
     batch_size: int = Field(16, ge=1)
-    cognitive_budget: int = Field(160, ge=1)  # max LLM calls per tick (village profile)
+    # D75-D1: per-tick active-agent cap (max active turns per tick). Default 8, evaluated at a
+    # 20-agent world (the old 160 "village profile" never bit there, so 15-20 agents woke every
+    # tick). Validated >= 1.
+    cognitive_budget: int = Field(8, ge=1)
     ttft_budget_ms: int = 1500
     consistency_interval: int = 10
 
