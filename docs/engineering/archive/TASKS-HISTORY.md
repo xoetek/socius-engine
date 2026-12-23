@@ -14078,3 +14078,44 @@ $ make audit  # with the shared uv cache
 findings).
 
 ---
+
+---
+
+
+---
+
+## cleanup-D64 acceptance and merge record (architect, cleanup Round 155)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 155 (`Gate: cleanup-D64`), audited commit
+`74b1524222e2d49e8908cf31abcc7819750ccdeb`, branch tip
+`90c5d883b455c56130b3651ae22439fd0d6a63ea` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral. Single audit round.
+
+**Cleanup scope.** Docs/register-only (`def576c`, `74b1524`): `TECH_DEBT.md` — D64 review section,
+D64-shifted refs, and the two D64 findings registered as **TD-198 / TD-199 / TD-200**
+(`D64-OBS-1` activation duplicate keys, `D64-OBS-2` serial-vs-batched digest divergence via
+`batch_ids`, plus the `node_cas` diagnostic-`actual` note); `CLEANUP_ANSWERS.md`
+(`Verdict: READY`, `Benchmark: neutral`), plus `AUDIT_REPORT.md`. No `src/**`, `tests/**`,
+`benchmarks/**`, fixture, dependency, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzo1qi1-6627` (`--gate cleanup-D64`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ post-roadmap queue)**,
+bound to `chore/d64@90c5d883b455c56130b3651ae22439fd0d6a63ea`;
+`merge-gate.sh --require-human-approval chore/d64` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `363e7bfa61d92d40675333bc247636ba7e23da09`
+(`--no-ff` of `chore/d64` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d64^{tree}
+# trees identical (checked at merge)
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `688a7ad..363e7bf`.
+
+**Post-merge.** `.worktrees/chore-d64` removed; branch `chore/d64` deleted; cleanup-D64 merged;
+**D68 opened** (post-roadmap queue — human-first local loop).
+
+---
