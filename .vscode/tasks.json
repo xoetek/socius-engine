@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d87-demos"
+      "default": ".worktrees/d88-playback"
     },
     {
       "id": "choreWorktree",
