@@ -9,6 +9,7 @@ Worktree: .worktrees/chore-d62
 Branch: chore/d62
 Branch base: e040295 (main; D62 merge d3d2440 + merge record 4c71783 + VS Code default e040295)
 Cleanup commit: 4f6a1ab9adbc274cac2fa3a47cd435f2c4c4cb38
+Audit remediation: Round 149 PARTIAL finding fixed (TD-182 line reference)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -30,6 +31,11 @@ claims, removal of the duplicate flat `utterance` fallback, two new D62 test mod
 (`tests/unit/test_d62_tick_truth.py`, `tests/integration/test_d62_writer_truth.py`), the D62
 manifest pair/eligibility and mock re-stamped summaries. No contract, thesis, world, scenario,
 dependency, `README.md`, `TASKS.md`, `BACKLOG.md` or `AUDIT_ANSWERS.md` change exists.
+
+Remediation of the Round-149 cleanup audit (PARTIAL): the single finding was the stale TD-182
+primary line reference, `tests/unit/test_d62_tick_truth.py:626` → `:623` (`repo = _Repo(graph_version=2)`
+is at HEAD `:623`; the comment/assert range `:642-643` was already correct). Only
+`docs/engineering/TECH_DEBT.md` and this file changed; docs/register-only and benchmark-neutral.
 
 ## Clarification / decisions
 
@@ -63,8 +69,11 @@ stays `candidate`, and no deletion or refactor was made.
   TD-172, TD-173, TD-176; added candidate rows TD-182 (dead test local/assert), TD-183 (unreachable
   `None` fallback), TD-184 (live one-line wrapper), TD-185..TD-189 (D62-A10 #1–#5); mapped
   D62-A10 #6 to no new row; appended the cleanup-D62 review section.
+- `docs/engineering/TECH_DEBT.md` (Round-149 remediation): TD-182 primary line reference corrected
+  from `tests/unit/test_d62_tick_truth.py:626` to `:623` (comment/assert range `:642-643`
+  unchanged); TD-182 remains `candidate`.
 - `docs/engineering/CLEANUP_ANSWERS.md`: replaced the cleanup-D77 handoff with this cleanup-D62
-  review and READY evidence.
+  review and READY evidence; added the Round-149 remediation record.
 
 ## Why safe
 
@@ -87,6 +96,7 @@ Run in `.worktrees/chore-d62` after `git merge main` (`Already up to date.`).
 | `MYPY_CACHE_DIR=/tmp/chore-d62-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 98 source files` (`rc=0`) |
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1612 passed in 6.38s` (`rc=0`) |
 | `make audit` (post-edit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 66cf7ae...; only docs/artefacts changed since` |
+| Round-149 remediation re-run: `.venv/bin/ruff check .`; `.venv/bin/ruff format --check .`; `MYPY_CACHE_DIR=/tmp/chore-d62-remediation-mypy .venv/bin/mypy --strict src/socius_engine`; unit/contract/e2e pytest; `make audit` | `All checks passed!`; `287 files already formatted`; `Success: no issues found in 98 source files`; `1612 passed in 6.35s`; `audit: 0 fail, 0 warn, 9 info` (rc=0) |
 
 Environment notes: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
 exports provider keys and `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key`
@@ -97,7 +107,8 @@ D62 Round-148 feature audit ran them green: `212 passed`).
 
 ## Remaining candidates
 
-- New in cleanup-D62 (`candidate`, not changed): TD-182 (dead test local/assert, C-1 deferred),
+- New in cleanup-D62 (`candidate`, not changed): TD-182 (dead test local/assert, C-1 deferred;
+  Round-149 line reference corrected to `:623`),
   TD-183 (unreachable `expected_graph_version` fallback), TD-184 (live one-line `_conflict_detail`
   wrapper), TD-185 (commit_tx_id semantics), TD-186 (conflicts taxonomy excludes precheck
   refusals), TD-187 (`expected`/`actual` type bound), TD-188 (`G7_read_lease` extra in-tx read),
