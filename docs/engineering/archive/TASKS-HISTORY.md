@@ -15014,3 +15014,38 @@ cleanup-D79`, `Verdict: READY`, benchmark-neutral — the pair artefacts are alr
 `main`).
 
 ---
+
+
+---
+
+## cleanup-D79 acceptance and merge record (architect, cleanup Round 165)
+
+**Auditor verdict.** Round 165 (`Gate: cleanup-D79`), audited commit
+`52f8863e987914efef9d182406680624a0620c53`, branch tip
+`860a58242dc3f3ef83bc049cc49f6491deb556c8` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive-only). Single
+audit round.
+
+**Cleanup scope.** Three files: `docs/engineering/TECH_DEBT.md` (two new candidates TD-216/TD-217
+with reproducible evidence; 19 active candidate rows' D79-shifted refs refreshed; live table 152
+`candidate` rows), `docs/engineering/archive/TECH_DEBT-HISTORY.md` (D78 review block archived
+byte-identically; 59 closed rows), `docs/engineering/CLEANUP_ANSWERS.md` (`Gate: cleanup-D79`,
+`Verdict: READY`). No `src/`, tests, tools, benchmark artefacts, dependency, README, contract,
+thesis or DOCX change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzzgn01-b4a3` (`--gate cleanup-D79`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`chore/d79@860a58242dc3f3ef83bc049cc49f6491deb556c8`;
+`merge-gate.sh --require-human-approval chore/d79` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `1651e2b638d46896ee9ced0d8d0345ba219f4870`
+(`--no-ff` of `chore/d79` into `main`); trees identical (checked at merge); `make audit`
+`0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `8c14404..1651e2b`.
+
+**Post-merge.** `.worktrees/chore-d79` removed; branch `chore/d79` deleted; D79 + cleanup-D79 closed;
+**D80 (speech id leakage — state-rating roadmap #2) opened**.
+
+---
