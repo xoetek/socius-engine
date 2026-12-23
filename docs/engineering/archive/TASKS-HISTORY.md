@@ -12842,3 +12842,45 @@ $ make audit
 deleted; `.worktrees/chore-d75` (branch `chore/d75`) created; **cleanup-D75 opened**.
 
 ---
+
+---
+
+
+---
+
+## cleanup-D75 acceptance and merge record (architect, cleanup Round 141)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 141 (`Gate: cleanup-D75`), audited commit
+`d1355b56b8b3c2d656cec8d06d64178741d54bec`, branch tip
+`592dbbbae180fefdd4ba566583c3d83b51d8da97` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral. Single audit round.
+
+**Cleanup scope.** Tests/register-only, benchmark-neutral (`1bf71ee`, `d1355b5`): additive pacing
+fallback test in `tests/unit/test_d75_ab_pacing.py` (+10), `TECH_DEBT.md` (+**TD-165**..**TD-171**
+candidates, D75-shifted refs) and `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`),
+plus `AUDIT_REPORT.md`. No `src/**`, `benchmarks/harness/**`, generated artefact, fixture,
+dependency, thesis/DOCX, `README.md`, `TASKS.md` or `BACKLOG.md` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzgz53d-6587` (`--gate cleanup-D75`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ owner direction
+2026-12-22 run-quality roadmap)**, bound to `chore/d75@592dbbbae180fefdd4ba566583c3d83b51d8da97`;
+`merge-gate.sh --require-human-approval chore/d75` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `56074fd925b31be9b82ada556b7e55afec2006c1`
+(`--no-ff` of `chore/d75` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d75^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only d1355b5..56074fd
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `80760e9..56074fd`.
+
+**Post-merge.** `.worktrees/chore-d75` removed; branch `chore/d75` deleted; cleanup-D75 merged;
+**D76 opened** (run-quality roadmap #6).
+
+---
