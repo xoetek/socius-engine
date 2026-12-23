@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d64-testing-depth"
+      "default": ".worktrees/d68-local-loop"
     },
     {
       "id": "choreWorktree",
