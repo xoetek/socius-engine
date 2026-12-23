@@ -1,0 +1,100 @@
+{
+  "name": "stream_sse_length_usage",
+  "description": "SSE stream with multiple content deltas, a tail-only usage frame, finish_reason=length and [DONE].",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [],
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "continue the decision"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true,
+          "max_tokens": 128
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant",
+                    "content": "{\"action\":"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "\"WAIT\",\"reason\":\""
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "truncated"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "length"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 21,
+                "completion_tokens": 17,
+                "total_tokens": 38
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "name": "negotiate_grammar",
+  "description": "llama.cpp grammar path: a supported grammar is forwarded as a top-level grammar field (no response_format).",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [],
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "say wait"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_exact": {
+          "grammar": "root ::= \"WAIT\""
+        },
+        "json_absent": [
+          "response_format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "WAIT"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}

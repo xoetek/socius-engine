@@ -1,0 +1,189 @@
+{
+  "name": "probe_llama_cpp_all_modes",
+  "description": "GET /health 200 -> llama_cpp, then json_schema, json_object and grammar canaries all return the exact canary content.",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [],
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "json": {
+          "status": "ok"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Return JSON with exactly one key \"canary\" set to \"ok\"."
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true,
+          "seed": 42,
+          "max_tokens": 32
+        },
+        "json_exact": {
+          "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+              "name": "decision",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "canary": {
+                    "type": "string",
+                    "const": "ok"
+                  }
+                },
+                "required": [
+                  "canary"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        },
+        "json_absent": [
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "{\"canary\":\"ok\"}"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Return JSON with exactly one key \"canary\" set to \"ok\"."
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true,
+          "seed": 42,
+          "max_tokens": 32
+        },
+        "json_exact": {
+          "response_format": {
+            "type": "json_object"
+          }
+        },
+        "json_absent": [
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "{\"canary\":\"ok\"}"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Return the JSON literal {\"canary\":\"ok\"} and nothing else."
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true,
+          "seed": 42,
+          "max_tokens": 32
+        },
+        "json_exact": {
+          "grammar": "root ::= \"{\\\"canary\\\":\\\"ok\\\"}\""
+        },
+        "json_absent": [
+          "response_format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "{\"canary\":\"ok\"}"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}

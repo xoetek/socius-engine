@@ -11,7 +11,7 @@ RUFF_CACHE_DIR := $(call cache_dir,$(RUFF_CACHE_DIR),$(CURDIR)/.venv/.cache/ruff
 MYPY_CACHE_DIR := $(call cache_dir,$(MYPY_CACHE_DIR),$(CURDIR)/.venv/.cache/mypy)
 export UV_CACHE_DIR RUFF_CACHE_DIR MYPY_CACHE_DIR
 
-.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox test-prompts lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer build preflight audit
+.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox test-prompts coverage-ratchet lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer build preflight audit
 
 # --- Infrastructure ---
 up:            ; docker compose up -d neo4j
@@ -38,6 +38,20 @@ preflight:     ; automation/workflow/preflight.sh
 audit:         ; $(UV) run python tools/audit_repo.py
 test:          ; $(UV) run pytest tests/unit tests/integration tests/contract -q
 test-race:     ; $(UV) run pytest tests/concurrency -q --repeat 20
+coverage-ratchet:
+	@mkdir -p .venv/.cache/coverage
+	COVERAGE_FILE=.venv/.cache/coverage/.coverage $(UV) run pytest tests/unit tests/contract tests/e2e -q \
+		--cov=socius_engine.graph.writer \
+		--cov=socius_engine.orchestrator.gatekeeper \
+		--cov=socius_engine.orchestrator.validators \
+		--cov=socius_engine.graph.budget \
+		--cov=socius_engine.graph.serializer \
+		--cov-branch \
+		--cov-report=json:.venv/.cache/coverage/coverage.json \
+		--cov-report=
+	$(UV) run python tests/coverage_ratchet.py \
+		--coverage-json .venv/.cache/coverage/coverage.json \
+		--baseline tests/coverage_baseline.json
 test-workflow: ; bash automation/tests/test-workflow.sh
 test-sandbox:  ; if [ -x node_modules/.bin/tsx ]; then node_modules/.bin/tsx automation/tests/test-sandbox.ts; else npx --yes tsx automation/tests/test-sandbox.ts; fi
 test-prompts:  ; node automation/tests/test-prompt-consistency.mjs

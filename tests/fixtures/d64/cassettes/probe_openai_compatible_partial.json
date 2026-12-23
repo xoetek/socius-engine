@@ -1,0 +1,157 @@
+{
+  "name": "probe_openai_compatible_partial",
+  "description": "Health 404 then GET /v1/models 200 -> openai_compatible; json_schema canary returns wrong content (false), json_object returns valid JSON (true); no grammar canary is recorded or sent.",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [],
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health"
+      },
+      "response": {
+        "status": 404,
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "json": {
+          "data": [
+            {
+              "id": "sys1",
+              "name": "Sys One",
+              "owned_by": "test"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Return JSON with exactly one key \"canary\" set to \"ok\"."
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true,
+          "seed": 42,
+          "max_tokens": 32
+        },
+        "json_exact": {
+          "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+              "name": "decision",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "canary": {
+                    "type": "string",
+                    "const": "ok"
+                  }
+                },
+                "required": [
+                  "canary"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        },
+        "json_absent": [
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "{\"canary\":\"nope\"}"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Return JSON with exactly one key \"canary\" set to \"ok\"."
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true,
+          "seed": 42,
+          "max_tokens": 32
+        },
+        "json_exact": {
+          "response_format": {
+            "type": "json_object"
+          }
+        },
+        "json_absent": [
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "{\"canary\":\"ok\"}"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "name": "negotiate_json_schema",
+  "description": "json_schema is supported (and json_object too): the caller schema wins and is forwarded verbatim.",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [],
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "decide"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true,
+          "max_tokens": 64
+        },
+        "json_exact": {
+          "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+              "name": "decision",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              "strict": true
+            }
+          }
+        },
+        "json_absent": [
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "{\"action\":\"WAIT\"}"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}

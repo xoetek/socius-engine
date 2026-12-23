@@ -1,0 +1,41 @@
+{
+  "name": "empty_response_exhausted",
+  "description": "A single 200 SSE stream with only [DONE]; with max_retries=0 the named RetryableError cause surfaces.",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [],
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "name": "retry_transport_errors_then_success",
+  "description": "Recorded ConnectError then ReadTimeout, then an SSE success; attempts 3 with sleeps 100 ms and 300 ms.",
+  "base_url": "http://localhost:8080",
+  "model": "sys1",
+  "expected_sleeps_ms": [
+    100,
+    300
+  ],
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "error": "ConnectError",
+        "error_message": "connection refused"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "error": "ReadTimeout",
+        "error_message": "read timed out"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "json": {
+          "model": "sys1",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "temperature": 0.0,
+          "stream": true
+        },
+        "json_absent": [
+          "response_format",
+          "grammar"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "sse": [
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "recovered after transport errors"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ]
+}

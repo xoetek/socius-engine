@@ -1,0 +1,105 @@
+{
+  "name": "resolve_model_id_matches",
+  "description": "Four GET /v1/models responses replayed in order for alias deepseek-flash: exact id, prefix/derived id, name-contains, fallback first entry.",
+  "base_url": "http://localhost:8080",
+  "model": "deepseek-flash",
+  "expected_sleeps_ms": [],
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "json": {
+          "data": [
+            {
+              "id": "deepseek-chat-v3",
+              "name": "DeepSeek V3"
+            },
+            {
+              "id": "deepseek-flash",
+              "name": "DeepSeek Flash",
+              "owned_by": "vendor"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "json": {
+          "data": [
+            {
+              "id": "deepseek-chat-v3",
+              "name": "DeepSeek V3"
+            },
+            {
+              "id": "deepseek-flash-0715",
+              "name": "DeepSeek Flash 0715",
+              "owned_by": "vendor"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "json": {
+          "data": [
+            {
+              "id": "ds-v3-0701",
+              "name": "DeepSeek V3 0701"
+            },
+            {
+              "id": "ds-0715",
+              "name": "DeepSeek-Flash (renamed 0715)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "json": [
+          {
+            "id": "some-other-model",
+            "name": null,
+            "owned_by": 7
+          },
+          {
+            "id": "another-model"
+          }
+        ]
+      }
+    }
+  ]
+}
