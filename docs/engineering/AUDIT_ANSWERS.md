@@ -1,328 +1,209 @@
-Gate: D77
-Round: D77-R2
+# AUDIT_ANSWERS
+
+Gate: D62
+Round: D62-R1
 Status: READY_FOR_AUDIT
 
-> **D77 — Verification probe at protocol v2 (run-quality roadmap #7, measurement gate).**
-> Worktree `.worktrees/d77-verification-probe`, branch `feature/d77-verification-probe`.
-> Branch base/`main` at run time: `b44019fde125c7545373d2cfcc1fa76cc9561592`
-> (`git merge main` → `Already up to date.`; code baseline `c74b68a` = cleanup-D76).
-> The two provider arms ran on that clean tree (`dirty=false`, recorded commit
-> `b44019f...`); this evidence commit contains the recorded post arms, an additive artefact-shape
-> test, and this file. No `src/`, prompt, harness, world, scenario, contract, DOCX or baseline arm
-> was edited.
->
-> **Subagents used:** none. D77 is measurement-only; the recorded provider run and the pure
-> replay/prefix analysis ran in the parent session against the host loopback Neo4j/provider, and
-> no source-domain edit was required (no built-in `worker`/`tester` dispatched).
->
-> Environment note: `source automation/runtime/use-runtime.sh`; shared `.runtime/cache` is
-> read-only in the role sandbox, so the run used
-> `UV_CACHE_DIR="$PWD/.venv/.cache/uv" uv run --no-sync python benchmarks/harness/ab_external.py ...`.
-> The harness writes its own command string (`ab_external.py:1012`) as `uv run python ...` with the
-> same arguments; that string is preserved in both summaries. Provider: `deepseek-flash` resolved
-> to `DeepSeek-V4.1-Flash`; Neo4j `bolt://localhost:7687`, database `neo4j`, serial use (no
-> concurrent run). The gitignored per-arm `trace.jsonl` files are not committed.
+Worktree: `.worktrees/d62-tick-truth`
+Branch: `feature/d62-tick-truth`
+Implementation commit: `66cf7ae1fafa5dfeaceca14638468b25eca357d6` (`D62: tick plumbing truth, conflict diagnostics, E_CONTEXT_STALE live, T7 ownership`)
+Mock re-stamp commit: `cc1b5a69ea325a16d04b98322ea45b480be2c1bb` (`D62: mock re-stamp at implementation commit (manifest pair identical -> mock_restamp)`)
+Branch base: `main` `c966d775b3fda0a2c195b03d0b98e138e6d7250d`; `git merge main` before the final test runs -> `Already up to date.`; branch contains `main`
+Evidence commit: the branch tip containing this file
 
-**D77-R2 remediation (Round 145 blocker 1):** corrected only the 36-tick-matched S2 `skipped` cell
-in A2 from `126` to `123`, with its trace derivation; no code, harness, prompt, summary, trace,
-test, baseline or other evidence changed. Subagents used in this round: none (a single evidence
-cell correction in implementer-owned `AUDIT_ANSWERS.md`; no domain edit). Trace recheck from the
-committed gitignored `trace.jsonl` files: `B_d77_s42` tick 35 `system2_skipped=62` (full 69),
-`B_d77_s43` tick 35 `system2_skipped=61` (full 68) → tick-35 sum **123**, full sum 137 − last-4-tick
-increments 14 = **123**. Re-run in this round: `make lint` → `All checks passed!` / `285 files
-already formatted`; `make typecheck` → `Success: no issues found in 98 source files`; targeted
-`pytest` (`test_d77_probe_artifacts.py`, `test_d71_measurement_truth.py`,
-`test_d76_ab_s2_diagnostics.py`, `test_d75_activation_pacing.py`) → `33 passed in 0.27s`;
-`pytest tests/unit tests/contract tests/e2e` → `1591 passed in 6.29s`; `make audit` →
-`audit: 0 fail, 0 warn, 9 info`.
+Subagents used (all `agentScope="both"`, `confirmProjectAgents=false`, sequential in this worktree — no parallel writers):
+- `impl-graph` — `src/socius_engine/graph/writer.py`, `graph/cypher/write/{T7_item_claim,T20_transfer_gold,G7_read_lease}.cypher`, `tests/integration/test_d62_writer_truth.py`
+- `impl-orchestrator` — `src/socius_engine/domain/{decision,diagnostics,errors}.py`, `src/socius_engine/orchestrator/{turn,tick_engine,synthesizer}.py`, `tests/unit/test_d62_tick_truth.py`, `tests/unit/test_d54_recorded_ingress.py` digest pin
+- Lead implementer (this session) reviewed the diff, fixed one missing `)` in a test Cypher query in `tests/integration/test_d62_writer_truth.py`, added structured-field assertions to `tests/integration/test_d70_conflict_retry.py:108-112,155-158`, ran the integration/concurrency suites in the parent session, generated the manifest pair, re-stamped the mock summaries and wrote this evidence. No built-in `worker`/`tester` was dispatched.
 
-## A1 — Post arms (D77-T1 / D1), flags, budget, model, horizon, serial reason; untouched baseline
+Environment notes:
+- Unit/lint/mypy used `source automation/runtime/use-runtime.sh; export UV_CACHE_DIR="$PWD/.venv/.cache/uv"` (shared `.runtime/cache` is read-only in the role sandbox).
+- Integration/concurrency and the mock re-stamp used the environment-only `/private/tmp/d70-shim` (`PYTHONPATH`) pointing at the host loopback Neo4j on `bolt://127.0.0.1:7688` (`neo4j`/`testpass`); no repo file depends on the shim. The shared loopback DB was reset once after the mock benchmark and before the final integration/concurrency run.
+- Integration was run with `.venv/bin/python -m pytest` so `test_d53_packaging` could copy the read-only shared uv cache (it contains `hatchling`) instead of a local `.venv` cache that lacks the build backend. `make audit` reports `0 fail, 0 warn, 9 info`; no waiver requested.
 
-**Command actually run** (identical arguments to the recorded `command` field, with `--no-sync`
-and the per-worktree cache override only):
+---
 
-```bash
-source automation/runtime/use-runtime.sh
-UV_CACHE_DIR="$PWD/.venv/.cache/uv" uv run --no-sync python benchmarks/harness/ab_external.py \
-  --matrix benchmarks/results/external/d77-scale-probe/matrix-spec.json \
-  --scenario scenarios/scale-20.json --batch-size 16 --budget-tokens 2600000 \
-  --system2-every 5 --cognitive-budget 8 --capture-rejections --pause 0 --workers 1 \
-  --database neo4j --matrix-out benchmarks/results/external/d77-scale-probe
-```
+## A1 — `stage_ms` / `conflicts` / `commit_tx_id` are real and digest-excluded (D62-D1 / T1)
 
-Matrix spec: `benchmarks/results/external/d77-scale-probe/matrix-spec.json`
-(`B_d77_s42`, `B_d77_s43`; 20-agent `scenarios/scale-20.json`, seeds 42/43, 40 ticks, `planner=true`,
-`s2=true`, `system2_every=5`, `cognitive_budget=8`, `database=neo4j`). This matches `TASKS.md:101-109`
-(D77-D1): `--batch-size 16`, `--pause 0`, `--system2-every 5`, `--cognitive-budget 8`, declared
-budget ≤ 2.6 M/arm, serial `--workers 1`. Serial reason recorded: host Neo4j 5.26 Community cannot
-`CREATE DATABASE`; the harness explicitly permits a serial matrix to share one database
-(`benchmarks/harness/ab_external.py:1211-1215`), so both seeds ran one after the other on `neo4j`.
+**Claim.** Every `COMMIT` `TickReport` now carries real per-stage wall milliseconds, real guard-keyed conflict counts and a non-`None` deterministic tick commit identity.
 
-| Arm | Ticks | `incomplete` / `budget_ok` | Tokens used / declared | `dirty` | Commit | Model resolved | Wall |
-|---|---|---|---|---|---|---|---|
-| `B_d77_s42` | **40/40** | false / true | 1,666,493 / 2,600,000 | false | `b44019f...` | `deepseek-flash` → `DeepSeek-V4.1-Flash` | 450.24 s |
-| `B_d77_s43` | **40/40** | false / true | 1,808,482 / 2,600,000 | false | `b44019f...` | `deepseek-flash` → `DeepSeek-V4.1-Flash` | 566.16 s |
+**Where.**
+- `src/socius_engine/domain/decision.py:441-447,486-491,516-520` — field documentation and digest exclusions (`stage_ms`, `conflicts`, `commit_tx_id` excluded beside each other).
+- `src/socius_engine/orchestrator/tick_engine.py:399-411` — five disclosed stages: `observe` (S2 barrier, arrival pass, adapter drain/ingest/freeze, player input + dialogue commits), `activate` (signals/plan/forced/turn order/`graph_version_before`), `turns` (day planner, player-action turns, batch/serial S1 turns, stimulus ingest), `commit` (character updates, ambient beat, `writer.seal_tick`), `dispatch` (adapter `apply_actions`, `on_tick_end`, `graph_version_after`); marks at `:507,530,753,765,800`.
+- `src/socius_engine/orchestrator/tick_engine.py:317-320,382-383,424-433,740-746,815` — `self._tick_conflicts` reset per tick; guard counts from turn `RejectedAttempt.guard` diagnostics, engine-initiated catches and the S2 barrier delta; sorted dict written to `TickReport.conflicts`.
+- `src/socius_engine/orchestrator/tick_engine.py:829-834` — `commit_tx_id=f"{self.session_id}:tick:{tick_id}:commit"`.
 
-Matrix summary `benchmarks/results/external/d77-scale-probe/matrix-summary.json`:
-`workers=1`, `completed=2`, `failed=0`, both arms `status="completed"`, `incomplete=false`,
-`cognitive_budget=8`. Both arms ran with D75 pacing (D75 default 8): the D71 cap-160 burst is gone,
-and both 40-tick arms fit under the 2.6 M cap (`budget_ok=true`).
+**Meaning disclosed.** `commit_tx_id` is the deterministic identity of the tick's commit group/barrier (`<session_id>:tick:<tick_id>:commit`), not a driver-assigned Neo4j transaction id (Neo4j does not expose one through this API). It is present on every `COMMIT` tick and identical across replay.
 
-Committed post-arm artefact hashes (SHA-256, working tree):
+**Tests + commands.**
+- `tests/unit/test_d62_tick_truth.py:250` `test_clean_tick_reports_all_stage_ms_conflicts_and_commit_tx_id` — exact 5 stage keys, non-negative ints, `conflicts == {}`, `commit_tx_id == "d62:1:tick:3:commit"`, identical across two engines.
+- `tests/unit/test_d62_tick_truth.py:273` `test_replay_tick_digest_equals_live_tick_digest` — live vs replay digest and `commit_tx_id` equal.
+- `tests/unit/test_d62_tick_truth.py:295` `test_stage_ms_conflicts_and_commit_tx_id_are_digest_excluded` — reports differing only in these three fields share `deterministic_digest()`; a covered change differs.
 
 ```text
-0644760ac692e7560ed74201aecfeea6144a9b39f8e8c9a2f4315d7f6525dc5f  benchmarks/results/external/d77-scale-probe/matrix-spec.json
-cd28ec182061c049687533e049ec0df01924c3bb258e6d9f3cf731ff378d917e  benchmarks/results/external/d77-scale-probe/matrix-summary.json
-38a3fe9b1e64edd573e653d394e1dfc7df1a3aaea0a685207c6712cfdf54a869  benchmarks/results/external/d77-scale-probe/B_d77_s42/summary.json
-3f55fbd66ae0cd2ea63dbc2cf5c8978ae47c4dc93fbafe9df96c6596ede10c5f  benchmarks/results/external/d77-scale-probe/B_d77_s43/summary.json
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run --no-sync pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
+1612 passed
 ```
 
-**Baseline arms reused untouched (D77-D2).** `git diff --name-only main -- benchmarks/results/external/d71-scale-probe`
-is empty, and the additive test `tests/unit/test_d77_probe_artifacts.py:37`
-(`test_d71_baseline_arms_are_untouched`, lines 21-26 pin hashes) fails if any baseline byte moves:
+**Digest pin moved once (disclosed).** Adding `conflicts` and `commit_tx_id` to the exclude set removes those keys from the canonical JSON, so every default digest changes once. The only hard-coded pin was updated with rationale at `tests/unit/test_d54_recorded_ingress.py:379-382` (`d3098247…` -> `21fdb41df7ef4e6addf7a8ddca9058e6da0ee2442e1f654dcbc261a7842739c1`). The contract's D62-D7 phrase "the two new excluded fields change no digest" is inaccurate for that reason; the behaviour follows the explicit D62-D1 instruction and all comparative replay/determinism tests stay green.
+
+## A2 — conflict/refusal tuple (guard, node, expected, actual) end to end, per guard kind (D62-D2 / T2)
+
+**Claim.** Writer `Conflict` now supplies `guard`/`node`/`expected`/`actual` (and holder where applicable) for every guard kind; `TurnRejected` carries them; `RejectedAttempt` records them structurally beside the D70 R-b `error_detail` string; engine/S2 refusal paths no longer drop the tuple; `TickReport.conflicts` aggregates agree with the structured diagnostics.
+
+**Where.**
+- `src/socius_engine/domain/diagnostics.py:108-112` — `RejectedAttempt.guard/node/expected/actual/holder` (digest-excluded with `rejected_attempts`).
+- `src/socius_engine/domain/errors.py:189-200` — `TurnRejected.describe()` is the single D70 R-b detail formatter.
+- `src/socius_engine/orchestrator/turn.py:489-498,918-941,1187-1197,1705-1714` — `_conflict_detail` delegates to `describe()`; `_record_rejection(conflict=exc)` fills the structured fields in both gatekeeper catch paths; REGENERATE retry preserves prior structured records.
+- `src/socius_engine/orchestrator/tick_engine.py:1022,1173-1203,1535-1537,1809-1811,1976-1978,2094-2096` — engine-initiated catches keep the detail and count the guard; player-action rejection report carries a structured `RejectedAttempt`.
+- `src/socius_engine/orchestrator/synthesizer.py:193-195,238,445-453,477-501` — S2 guard conflicts keep structured detail and per-guard counts merged as a per-tick delta by `TickEngine` (`tick_engine.py:424-433`).
+- `src/socius_engine/graph/writer.py:179-186` (`G3`/`G4`, `node=graph_version`, expected/actual gv), `:199-213` (`lease`, now reads `G7_read_lease` for the real holder: `expected=lease_owner`, `actual=current_holder`, `holder=current_holder`), `:276-282` (`task_settled_guard`, `expected=settled`, `actual=unsettled`), `:294-300` (`condition_*`, `expected=met`, `actual=unmet`), `:315-333` (`node_cas`, `expected`/`actual` node versions), `:342-371` (item/gold `colocation` and `gold_balance`).
+- `src/socius_engine/graph/cypher/write/G7_read_lease.cypher:1-3` — static in-tx lease read; `T20_transfer_gold.cypher:39` returns `from.gold AS gold` for `gold_balance` actual.
+
+**Tests + commands.**
+- Per guard kind against real Neo4j: `tests/integration/test_d62_writer_truth.py:306` (G3/G4), `:349` (lease), `:375` (node_cas), `:404` (task_settled_guard), `:434` (parameterized all four `condition_at/item_at/item_owned/debt_amount`), `:458` (item colocation), `:508` (gold colocation + balance); Gatekeeper wrapping to `TurnRejected` at `:580` (G3) and `:598` (node_cas).
+- Turn-report structured carry + retry: `tests/unit/test_d62_tick_truth.py:497` parameterized all guard kinds, `:536` `test_turn_rejection_carries_structured_conflict_for_each_guard`, `:574` `test_regenerate_retry_keeps_first_conflict_with_structured_fields`; real TurnRunner report assertions added at `tests/integration/test_d70_conflict_retry.py:108-112,155-158`.
+- Aggregation agrees with diagnostics: `tests/unit/test_d62_tick_truth.py:319` (`test_report_rejection_guards_roll_up_into_tick_conflicts`), `:382` (`test_engine_initiated_conflict_is_counted_once_with_report_conflicts`), `:470` (`test_s2_conflict_counts_merge_as_per_tick_delta`).
 
 ```text
-30ea9e656e9a14d2e3a9422b9b36f4ef054f04a9cbb2336696b8b1a3148aaa77  benchmarks/results/external/d71-scale-probe/matrix-spec.json
-cb7c58f5f329a456cf3ff4b1d8691a5d89fb01eb6afa393bd65a438f228cadcf  benchmarks/results/external/d71-scale-probe/matrix-summary.json
-9c923d42728a16e0bfce4e030883c0106e39823b6b90a283ec4a1bb491a0d068  benchmarks/results/external/d71-scale-probe/B_d71_s42/summary.json
-fe77326397a6bf0fd5fd6ccc954b758ea0fcf953e54ee090e195736cd59fcc22  benchmarks/results/external/d71-scale-probe/B_d71_s43/summary.json
+$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration/test_d62_writer_truth.py -q -o addopts="" -p no:cacheprovider
+13 passed
+$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider
+212 passed
 ```
 
-Baseline flags: both D71 arms `ticks_completed=36` / `ticks_requested=40`, `incomplete=true`,
-`budget_ok=false`, `dirty=false`, commit `b58261c...`, `DeepSeek-V4.1-Flash` (asserted in the same
-test). No D71–D76 arm was re-run or edited.
+## A3 — `E_CONTEXT_STALE` is live (D62-D3 / T3)
 
-## A2 — D71 baseline → D77 post close-out table (D77-T2 / D2–D3)
+**Claim.** The semantic validator's stale-graph guard is now exercised by product call sites: the snapshot's graph version is carried on `PreparedTurn` and threaded into `SemanticValidator.validate` for S1 and both player validation paths, so a mismatched expected version yields `E_CONTEXT_STALE` and a matching one passes.
 
-**36-tick-matched method.** D71 arms stopped at 36 ticks, D77 arms completed 40. For tick-sensitive
-metrics, the D77 first-36-tick values were recomputed from the committed run's gitignored
-`trace.jsonl` through the same harness metric functions (`metrics_from_reports` at
-`benchmarks/harness/metrics.py:2977`, using the same `_scenario_effects` descriptor); the
-reconstruction was first validated against the committed full-40 summary and matched every checked
-metric/evaluation/degeneracy/answerhood/society value exactly. Provider token usage is an arm total
-only (no per-tick token series exists), so tokens are compared as **tokens per tick** (the D71
-per-tick rate option in D77-D2). S2 `committed` uses the summary's `produced_at_tick` list; the
-trace's cumulative `system2_committed` at tick 35 is 4 (s42) / 5 (s43) because a tick-35 proposal
-lands a tick later (disclosed as an observation in A8). S2 `skipped` at 36-tick match is the trace's
-cumulative `system2_skipped` at tick 35: 62 (s42) + 61 (s43) = **123**, which also equals the full
-40-tick total 137 (69 + 68) minus the last-4-tick increments (7 + 7 = 14). This corrects the
-D77-R1 cell that read `126` (Round 145 blocker).
+**Where.** `src/socius_engine/orchestrator/turn.py:557` (`PreparedTurn.expected_graph_version`), `:684` (set from `ctx.graph_version` in `prepare`), `:1583-1587` (S1 `run_prepared` passes it), `:814` (`validate_player_action`), `:901` (`validate_player_dialogue`); existing check at `src/socius_engine/orchestrator/validators.py:786-794`.
 
-Values are `seed 42 / seed 43` and `pooled` where a pooled ratio is honest.
+**Tests + commands.**
+- `tests/unit/test_d62_tick_truth.py:613` `test_semantic_validator_refuses_stale_context_version` (mismatch -> `E_CONTEXT_STALE`, match -> ok).
+- `tests/unit/test_d62_tick_truth.py:647` `test_turn_runner_refuses_stale_prepared_snapshot_with_context_stale` (product `TurnRunner` path via `replace(prepared, expected_graph_version=ctx.graph_version+1)` degrades with `E_CONTEXT_STALE`).
+- `tests/unit/test_d62_tick_truth.py:668` `test_player_validation_passes_matching_expected_graph_version`.
+- Full unit/contract/e2e suite: `1612 passed` (see A1).
 
-| Metric | D71 baseline (36/40 ticks) | D77 post (40/40 ticks) | D77 36-tick matched |
-|---|---|---|---|
-| **Turns** | 358 / 332; **690** | 210 / 239; **449** | 178 / 207; **385** |
-| **Tokens** (`usage.total_tokens`; per-tick) | 2,609,584 / 2,696,017; **5,305,601** (**73,689/tick**) | 1,666,493 / 1,808,482; **3,474,975** (**43,437/tick**) | arm-total usage only → per-tick **43,437/tick** vs **73,689/tick** (−41.1 %) |
-| **Closures / claims** (`verified_task_closures` / `claims_completed_tasks`; precision) | 24/29, 25/29; **49/58** (0.8448) | 21/27, 21/31; **42/58** (0.7241) | 17/21, 20/27; **37/48** (0.7708) |
-| **Degraded** (all `E_SCHEMA_TYPE`) | 9/358, 18/332; **27/690 = 3.91 %** | 8/210, 8/239; **16/449 = 3.56 %** | 7/178, 5/207; **12/385 = 3.12 %** |
-| **`id_leakage` speech** (`utterances_with_id/scanned`; matches) | 46/231, 35/193; **81/424 = 19.10 %** (matches 85) | 19/117, 47/137; **66/254 = 25.98 %** (matches 80) | 10/97, 40/119; **50/216 = 23.15 %** (matches 60) |
-| **`id_leakage` S2 summaries** (`with_id/scanned`) | 0/1, 4/4; **4/5** | 0/5, 1/6; **1/11** | same produced-tick split: **1/11** |
-| **`name_match_ratio`** (`named_matches/addresses_checked`) | 0.9004 (208/231), 0.8497 (164/193); **372/424 = 0.8774** | 0.9487 (111/117), 0.9270 (127/137); **238/254 = 0.9370** | 0.9485 (92/97), 0.9160 (109/119); **201/216 = 0.9306** |
-| **`answered_lexical@5`** | 43/82, 29/101; **72/183 = 39.34 %** | 17/39, 30/51; **47/90 = 52.22 %** | 15/34, 28/48; **43/82 = 52.44 %** |
-| **`answered_any@5`** | 49/82, 36/101; **85/183 = 46.45 %** | 21/39, 33/51; **54/90 = 60.00 %** | 19/34, 31/48; **50/82 = 60.98 %** |
-| **Questions** (`answerhood.questions`) | 82 / 101; **183** | 39 / 51; **90** | 34 / 48; **82** |
-| **`reply_was_question@5`** | 8 / 7; **15** | 4 / 9; **13** | 4 / 9; **13** |
-| **`tick_distance@5`** | `{1:77, 2:4, 3:2, 4:2}` | `{1:50, 2:1, 3:1, 4:1, 5:1}` | `{1:46, 2:1, 3:1, 4:1, 5:1}` |
-| **`questions_in_horizon_window@5` / `answerable@5`** | 21/18; **39 / 144** | 6/4; **10 / 80** | 6/5; **11 / 71** |
-| **`distinct_opener_ratio`** | 0.2165 / 0.2228 (avg 0.2197) | 0.3504 / 0.3796 (avg 0.3650) | 0.4124 / 0.4202 (avg 0.4163) |
-| **`six_gram_reuse`** (`reused_ratio`) | 0.0155 / 0.0059 (avg 0.0107) | 0.0234 / 0.0296 (avg 0.0265) | 0.0184 / 0.0272 (avg 0.0228) |
-| **`agents_silent` / fairness** | 0/0; utterances 231/193; share max 0.0996/0.1192, min 0.0216/0.0155; entropy 0.9731/0.9519 | 0/0; utterances 117/137; share max 0.1197/0.1241, min 0.0171/0.0146; entropy 0.9493/0.9545 | 0/0; utterances 97/119; share max 0.1443/0.1261, min 0.0103/0.0168; entropy 0.9273/0.9534 |
-| **Per-tick active** (`max_active`; `ticks_at_cap`; mean ratio) | max **20/20**; cap 160 → 0/0; mean ratio **0.4972 / 0.4611** (avg 0.4791) | max **8/8**; cap 8 → **22/29 (51/80)**; mean ratio **0.2625 / 0.2988** (avg 0.2807) | max 8/8; cap 8 → **18/25 (43/72)**; mean ratio 0.2472 / 0.2875 (avg 0.2673) |
-| **Active histogram** | s42 `{0:10, 7:3, 8:3, 9:3, 10:1, 14:1, 15:1, 16:5, 17:3, 18:2, 20:4}`; s43 `{0:10, 6:2, 7:4, 8:2, 10:1, 12:3, 14:1, 15:6, 16:2, 17:1, 18:1, 19:1, 20:2}` | s42 `{0:10, 3:3, 4:2, 5:2, 7:1, 8:22}`; s43 `{0:10, 7:1, 8:29}` | s42 `{0:10, 3:3, 4:2, 5:2, 7:1, 8:18}`; s43 `{0:10, 7:1, 8:25}` |
-| **S2 calls / committed / skipped** | 6/6 = **12** calls; **5** committed (1+4); 127 skipped | 6/6 = **12** calls; **11** committed (5+6); 137 skipped | 5+5 = **10** calls (running at tick 35); **11** committed by produced tick; **123** skipped (s42 62 + s43 61 at tick 35; = 137 − 14) |
-| **S2 committed by kind** | `REFLECTION` **5** (1+4) | `REFLECTION` **10** (5+5), `TASK_CREATION` **1** (0+1), `RELATIONSHIP_DELTA` **0** | `REFLECTION` **10**, `TASK_CREATION` **1**, `RELATIONSHIP_DELTA` **0** |
-| **S2 rejected reasons** | `E_EVIDENCE_UNRESOLVED` **5**, `E_SCHEMA_TYPE` **1** (6 total) | `E_EVIDENCE_UNRESOLVED` **1** (s42 only; s43 0), 1 total | 1 (`E_EVIDENCE_UNRESOLVED` at s42 tick 26; s43 0) |
-| **`relationship_deltas` / trust-graph edges** | **0 / 0**; edges 19 / 19 | **0 / 0**; edges 19 / 19 | **0 / 0** |
-| **Threads** (`count`; `longest`; `both`; `with_commit`) | 82/83 (165); 20/11; 41/31 (72); 26/25 (51) | 54/59 (113); 9/12; 23/27 (50); 22/20 (42) | 43/52 (95); 8/12; 21/25 (46); 14/19 (33) |
-| **Speak / move / improv commits** | 231/193 (424) / 34/49 (83) / 8/0 (8) | 117/137 (254) / 23/20 (43) / 1/2 (3) | 97/119 (216) / 19/17 (36) / 1/2 (3) |
+## A4 — T7 ownership consistency + seed comparison (D62-D4 / T4)
 
-Citations: field definitions live in `benchmarks/harness/metrics.py:651` (`id_leakage_from_texts`),
-`:1053` (`degeneracy_from_reports`), `:1133` (`answerhood_from_reports`), `:2174`
-(`evaluation_from_reports`), `:2573` (`society_from_reports`), `:2977` (`metrics_from_reports`);
-activation/S2 summary blocks in `benchmarks/harness/ab_external.py:602-634`; budget/incomplete flags
-in `:405-469`; `dirty`/command in `:1000-1012`.
+**Claim.** Every successful `T7_item_claim` now sets `owner_key`, `owner_id = $agent_key` and `visibility = 'OWNER'` for placed and unplaced items alike, matching `T10_transfer_item` and the seed. `T18_drop_item` continues to clear all three to `NULL`/`PUBLIC`.
 
-## A3 — Feature-firing column for D73–D76 (counts; zero = negative result)
+**Where.** `src/socius_engine/graph/cypher/write/T7_item_claim.cypher:23-30` (unconditional `owner_key`, `owner_id`, `visibility='OWNER'`; placed-item `LOCATED_IN` close unchanged); comparison sites `T10_transfer_item.cypher:18` and `graph/seed.py:168-178` (`owner_key`/`owner_id` = owner, `visibility = OWNER` if owned else `PUBLIC`).
 
-D77's own activation count (per D77-D5, features that fired) = **4 of 4 roadmap features have a
-non-zero firing count**, with D76's `RELATIONSHIP_DELTA` sub-feature at **0** (negative).
-
-| Feature | Fires? | Count in the recorded D77 sample (s42 / s43 / pooled) |
-|---|---|---|
-| **D73** names beside keys | **yes** | Named target addresses (`named_matches/addresses_checked`): **111/117**, **127/137**, **238/254 (93.7 %)**. Prompt bodies were not captured (`capture_prompts=false`), so the committed artefacts expose the D73 address-validity/naming count, not a raw rendered-name occurrence count (A8). |
-| **D74** question follow-through | **yes** | Questions **21+33 = 54/90** answered any@5, **17+30 = 47/90** answered lexical@5; `reply_was_question@5` **13**; `tick_distance@5` `{1:50, 2:1, 3:1, 4:1, 5:1}` (all 54 have a distance, 50 at 1 tick). |
-| **D75** staggered activation | **yes** | Active cap 8 hit on **22/40** (s42) + **29/40** (s43) = **51/80 ticks at cap**; `max_active=8/8`; active histogram above. |
-| **D76** S2 short-horizon social updating | **yes (partial; negative sub-feature)** | S2 committed **5/6 = 11** proposals across **2 kinds**: `REFLECTION` **10**, `TASK_CREATION` **1**; `RELATIONSHIP_DELTA` **0** (negative); S2 rejected **1** (`E_EVIDENCE_UNRESOLVED`, s42). S2 calls 12. |
-
-## A4 — Negatives, regressions, and the uncapped-baseline confound
-
-1. **`RELATIONSHIP_DELTA` remains 0** — both baseline (0/0) and post (0/0), `relationship_deltas=0`
-   on both seeds. D76's negative persists as expected; the new S2 commits were `REFLECTION` (10) and
-   one `TASK_CREATION` (the first non-`REFLECTION` S2 commit in the probe), not relationship deltas.
-2. **`id_leakage` in speech is worse pooled** — 81/424 = 19.10 % → 66/254 = 25.98 % at full horizon
-   (50/216 = 23.15 % at 36-tick match; matches 85 → 80). Seed 42 improved 19.91 % → 16.24 %
-   (matches 48 → 19), but seed 43 regressed 18.13 % → 34.31 % (matches 37 → 61). Every speech leak
-   is `agent_id` (e.g. `agenta_0008`, `agent_0012`); D73's names did not remove id strings from
-   speech. S2 id leakage improved sharply: 4/5 → 1/11 S2 summaries leak (the remaining one is
-   `item_0000` in s43).
-3. **Pacing tradeoff (D75) is real and visible** — 36-tick-matched turns fell 690 → 385 (−44.2 %),
-   speak commits 424 → 216, verified closures 49 → 37 (−24.5 %), claims 58 → 48,
-   `task_claim_precision` 0.8448 → 0.7708 (full 40-tick: 42 closures / 58 claims, precision 0.7241);
-   throughput per world-day 13.33/13.89 → 10.5/10.5. Tokens per tick fell 73,689 → 43,437 (−41.1 %),
-   and total tokens fell 5.31 M (36 ticks) → 3.47 M (40 ticks). Degraded rate was slightly lower
-   pooled (3.91 % → 3.56 % full; 3.12 % 36-tick matched; all `E_SCHEMA_TYPE`), but seed 42 was
-   higher than its baseline (2.51 % → 3.81 %).
-4. **Question follow-through moved up as a ratio, not as raw count** — answered lexical@5
-   39.34 % → 52.22 % pooled (36-matched 52.44 %; +13.1 pp), answered any@5 46.45 % → 60.00 %
-   (36-matched 60.98 %). Raw answered questions fell (lexical 72 → 47; any 85 → 54; questions
-   183 → 90) because pacing reduced total turns. `distinct_opener_ratio` rose (0.2197 → 0.3650 avg),
-   `six_gram_reuse` also rose (0.0107 → 0.0265 avg) — a mixed dialogue-quality signal.
-5. **Fairness held** — `agents_silent=0` on every arm/seed; speech entropy 0.9731/0.9519 →
-   0.9493/0.9545; max share 0.0996/0.1192 → 0.1197/0.1241 (slightly less even, no silent agent).
-6. **Confound disclosed (D77-D4).** The D71 baseline ran the old uncapped activation budget (160:
-   15–20 active per tick after 10 routine-only ticks), while D77 runs the cap-8 scheduler (D75).
-   The pooled delta therefore confounds D75's pacing with D73/D74/D76; it cannot attribute the
-   deltas to individual features. Also: two seeds (42/43), one provider (`DeepSeek-V4.1-Flash`),
-   one world (`scale-20`), 40 ticks = 2 world-days (baseline 36 ticks = 1.8 world-days);
-   `answered_lexical` is a disclosed lexical proxy, not comprehension; D71's old summary has no
-   `activation_scheduler` block, so baseline active counts are derived as `20 - routine_per_tick`
-   (consistent with D77 trace where `cognitive_active + routine_count == 20` on every tick).
-
-## A5 — Honest reading + roadmap close-out + open threads (D77-T3 / D4)
-
-**What moved.** The D74 question-follow-through ratio is higher on both seeds and in both pooled
-views (36-tick matched `answered_lexical@5` +13.1 pp, `answered_any@5` +14.5 pp) — an observed
-association under the new tree, not a causal claim because the pacing cap is also in. D75 pacing
-held under the old protocol: max active 20 → 8, tokens/tick −41 %, tokens/task lower and both
-40-tick arms fit the 2.6 M cap; no silent agents and no new degradation class. D73 naming raised
-`name_match_ratio` 0.877 → 0.937 pooled. D76's S2 contract raised commits 5 → 11 and cut S2
-rejections 6 → 1, with one non-reflection `TASK_CREATION` commit; S2 summary id leakage fell
-4/5 → 1/11. Progress on `answered_*`, fairness, pacing and S2 commits is real in this sample.
-
-**What did not move / regressed.** `RELATIONSHIP_DELTA` stayed 0 (negative persists). Speech
-`id_leakage` worsened pooled (seed 43 drove it; seed 42 improved) despite names beside keys — D73's
-naming hypothesis is not enough. Pacing cut raw turns/closures/claims (closures 37 vs 49 at
-36-tick match; precision 0.771 vs 0.845) and throughput per world-day (13.3/13.9 → 10.5);
-`six_gram_reuse` rose. These are tradeoffs to keep visible, not hidden by the token win.
-
-**What the roadmap proved and did not prove.** The roadmap built truthful instruments (D71),
-closed the manifest blind spot (D72), and tested four behaviour changes end-to-end (D73 naming,
-D74 question follow-through, D75 pacing, D76 S2 contract) on recorded provider pairs; D77 is the
-two-seed, 40-tick verification that the signs mostly carry over: D74 and D75 hold, D73/D76
-negatives persist. It did **not** prove causality between features and the pooled deltas (uncapped
-baseline + confound), nor a threshold/distribution claim: two seeds, one provider, one world, two
-world-days, lexical question proxy, no second provider. The D77 close-out therefore claims
-observed movement and explicitly names the confounded and negative results.
-
-**Open threads for the future** (already anchored in architect-owned `BACKLOG.md`; this implementer
-did not edit `BACKLOG.md` per the role rules — the architect's housekeeping should add/refresh the
-D77 close-out entry):
-- **S2 kind choice** — the model still picks `REFLECTION` even with the contract visible;
-  `RELATIONSHIP_DELTA` 0 in D76 and D77 (anchor: `BACKLOG.md:300`, D76 negative).
-- **Id leakage persisting in speech** despite names beside keys (anchor: `BACKLOG.md:297`, D73
-  negative; D77 confirms pooled 19.1 % → 26.0 %).
-- **D17 second provider still parked** (`BACKLOG.md:312`, `BACKLOG.md:1128-1130`).
-- D77 itself remains a measurement gate: the post arms and the 36-tick-matched analysis are
-  evidence, not a new product behaviour; the post-roadmap queue (D62 → D63 → D64 → D68 → D69 →
-  D67) resumes in architect housekeeping.
-
-## A6 — No `src/`/harness change, manifest untouched, suites/lint/mypy/audit, historical arms untouched
-
-- **Diff scope (D77-D5):** only `benchmarks/results/external/d77-scale-probe/{matrix-spec.json,
-  matrix-summary.json,B_d77_s42/summary.json,B_d77_s43/summary.json}`,
-  `tests/unit/test_d77_probe_artifacts.py` and `docs/engineering/AUDIT_ANSWERS.md`. No `src/`,
-  `benchmarks/harness/`, `world/`, `scenarios/`, `docs/thesis/`, DOCX, `TASKS.md`, `BACKLOG.md`,
-  `AUDIT_REPORT.md`, `README.md`, or baseline arm edit; traces stay gitignored and uncommitted.
-  `git diff --name-only main...HEAD -- src benchmarks/harness world scenarios docs/thesis` is empty.
-- **Manifest audit:** `tools/prompt_manifest.py manifest --s2 --out /tmp/d77-manifest.json`
-  produced bytes identical to the current tree's recorded D76 manifest
-  `benchmarks/results/external/ab-d76-manifests/new.json` (both SHA-256
-  `d2281d675ed23a31de81e041e6d42cece3ea1dacd043f4b9568a11e40399c130`). Eligibility against that
-  base with `--activation-count 4 --measurement-gate`:
-
-```json
-{"activation_count": 4, "changed_fields": [], "changed_hashes": [],
- "digest_changed": false, "dispatch_changed": false,
- "manifest_pair": {"base_manifest_sha256": "c346fe6a...", "hashes_equal": true,
-                   "new_manifest_sha256": "c346fe6a..."},
- "measurement_gate": true, "pair_required": true, "reasons": ["measurement_gate"],
- "verdict": "pair_required"}
-```
-
-  The only reason is the gate's `measurement_gate` flag; no prompt/behaviour/digest/dispatch hash
-  moved, so no mock re-stamp is required (no `src/`/harness change; D77's recorded pair is the D71
-  baseline vs D77 post arms). The D71–D76 prompt pairs remain the prompt evidence.
-- **Historical arms untouched:** `git diff --name-only main -- benchmarks/results/external/d71-scale-probe`
-  → empty; baseline hashes pinned by `tests/unit/test_d77_probe_artifacts.py:37`.
-- **Additive test:** `tests/unit/test_d77_probe_artifacts.py` (4 tests: baseline hashes/flags,
-  matrix spec, post-arm flags/budget/dirty/model, matrix summary serial aggregation).
-- **Commands + outputs (from this worktree, clean-branch tree with the new test/artefacts):**
+**Test + command.** `tests/integration/test_d62_writer_truth.py:223` `test_d4_claim_sets_owner_identity_for_placed_and_unplaced_items`: seeded `i_noz` has `owner_key=owner_id=barris, visibility=OWNER`; after drop + `TAKE` by kael all three are `kael`/`kael`/`OWNER`; a created unplaced `i_loose` claimed via `Writer` becomes `marta`/`marta`/`OWNER`; `C07`, `C08`, `C12` return `[]`.
 
 ```text
+$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration/test_d62_writer_truth.py -q -o addopts="" -p no:cacheprovider
+13 passed
+```
+
+## A5 — single `utterance` alias path + D48-E11 verification (D62-D5/D6 / T4)
+
+**Claim.** The duplicate flat-shape `utterance` fallback was removed from `_coerce_action_shape`; the action-level `_DIALOGUE_ALIAS_KEYS` path is now the single `utterance` path. `intent` handling is unchanged in both the flat SPEAK shape and the D52 `INTENT` action. D48-E11's missing-`INTERACT_WITH`-verb -> `E_SCHEMA_MISSING_FIELD` behaviour was verified as already pinned; no new production change or duplicate test was needed.
+
+**Where.** `src/socius_engine/orchestrator/turn.py:1039-1042` (flat SPEAK keeps `dialogue` and `intent`, drops `utterance`); alias list unchanged at `:118,300`; E11 code unchanged at `turn.py:1045-1049` and `validators.py:486-500`; `SUPPORTED_INTERACT_VERBS = {"TAKE","GIVE","USE","DROP"}` at `validators.py:160`.
+
+**Tests + commands.**
+- `tests/unit/test_d62_tick_truth.py:716` `test_action_level_utterance_alias_still_parses_as_speak_to_dialogue` (`aliased_key_histogram == {"action.utterance->dialogue": 1}`).
+- `tests/unit/test_d62_tick_truth.py:741` `test_flat_provider_speak_to_keeps_intent_fallback_but_drops_utterance_path` (flat `intent` still becomes dialogue; duplicate flat `utterance` fallback is gone).
+- Existing alias matrix `tests/unit/test_d41_decision_contract.py:189-206` stays green; V6 pin `tests/unit/test_prompt_fixes.py:191-203` (`intent` flat coercion) stays green.
+- D48-E11 verification: `tests/unit/test_d48_world_effects.py:176` `test_missing_or_empty_verb_is_never_invented_and_rejected_as_missing_field` and `:235` `test_missing_verb_payload_degrades_without_performing_use` stay green in the `1612 passed` suite; no gap found.
+
+## A6 — manifest pair identical -> `mock_restamp` + re-stamp diff (D62-D7 / T5)
+
+**Claim.** No prompt text, schema, structured hint, repair text, fixture, budget or mode changed. The V1 (`MANIFEST_VERSION = 2`) `--s2` manifest pair is byte-identical; eligibility is `mock_restamp` with `pair_required: false`, no provider pair run. Mock summaries were re-stamped at the clean implementation commit `66cf7ae` with `dirty=false`; the parse-level diff against the previous stamp moved only `commit` and `wall_s` (30 rows `summary.json` + 40 rows `ablations/summary.json`), and no `society` block row changed.
+
+**Artifacts.**
+- `benchmarks/results/external/ab-d62-manifests/base.json` sha256 `d2281d675ed23a31de81e041e6d42cece3ea1dacd043f4b9568a11e40399c130`
+- `benchmarks/results/external/ab-d62-manifests/new.json` sha256 `d2281d675ed23a31de81e041e6d42cece3ea1dacd043f4b9568a11e40399c130` (identical)
+- `benchmarks/results/external/ab-d62-manifests/eligibility.json` sha256 `df9d24105aba42f61bf04c743fa15394ea3d173e585e1557cc9c6ac48fba697f`; canonical manifest pair hash `c346fe6af531899a5f2ad734d970af4b63283d095d6c6365f7a84acac20a0cb0`; `activation_count: 2` (the unchanged prompt surface's prior recorded activation count, same basis as D61/D71/D72), `changed_hashes: []`, `changed_fields: []`, `reasons: []`, `verdict: "mock_restamp"`.
+- Re-stamp commit `cc1b5a6`; all 30 + 40 summary rows `commit=66cf7ae1fafa5dfeaceca14638468b25eca357d6`, `dirty=False`.
+
+**Activation evidence.** V6 eligibility uses `activation_count: 2` for the unchanged prompt surface. D62's own feature activation in a recorded provider sample is **0 (negative / not applicable)** — no provider sample was run because the manifest pair is identical. In the deterministic suites, `stage_ms`/`conflicts`/`commit_tx_id` fire on every `COMMIT` tick (`tests/unit/test_d62_tick_truth.py:250`), and each guard/tuple fires in the per-kind tests in A2.
+
+```text
+$ uv run --no-sync python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d62-manifests/new.json
+$ cmp base.json new.json && echo IDENTICAL
+IDENTICAL
+$ uv run --no-sync python tools/prompt_manifest.py eligibility --base .../base.json --new .../new.json --activation-count 2 --out .../eligibility.json
+# verdict "mock_restamp"; hashes_equal true; changed_hashes []; pair_required false
+
+$ PYTHONPATH=/private/tmp/d70-shim .venv/bin/socius bench --scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results
+bench complete 30 runs → benchmarks/results/summary.csv
+$ PYTHONPATH=/private/tmp/d70-shim .venv/bin/socius bench --scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations
+bench complete 40 runs → benchmarks/results/ablations/summary.csv
+# parse diff old -> new: moved top-level fields ['commit','wall_s'] in both files; society nested changed rows: 0
+```
+
+## A7 — no-regression suites / lint / mypy / audit + pins (D62-T5)
+
+**Commands + outputs (all at clean re-stamp commit `cc1b5a6`, after `git merge main` -> Already up to date).**
+
+```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run --no-sync pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
+1612 passed in 7.09s
+
+$ PYTHONPATH=/private/tmp/d70-shim env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider
+212 passed in 31.39s
+
 $ make lint
 All checks passed!
-285 files already formatted
+287 files already formatted
+
 $ make typecheck
 Success: no issues found in 98 source files
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run --no-sync python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1591 passed in 6.31s
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY uv run --no-sync python -m pytest \
-    tests/unit/test_d77_probe_artifacts.py tests/unit/test_d71_measurement_truth.py \
-    tests/unit/test_d76_ab_s2_diagnostics.py tests/unit/test_d75_activation_pacing.py \
-    -q -o addopts="" -p no:cacheprovider
-33 passed in 0.28s
+
 $ make audit
 audit: 0 fail, 0 warn, 9 info
-INFO bench stamped 6daf7cce97953845dcefe3204a7a114a7aa37138; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/summary.csv
-INFO bench stamped 6daf7cce97953845dcefe3204a7a114a7aa37138; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/ablations/summary.csv
+INFO bench              stamped 66cf7ae1fafa5dfeaceca14638468b25eca357d6; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench              stamped 66cf7ae1fafa5dfeaceca14638468b25eca357d6; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
 ```
 
-  `make audit` is 0 fail / 0 warn (the DOCX freshness check now uses the D61 digest and the thesis
-  link rows are clean in this worktree); both summary rows remain `benchmark-neutral cleanup since
-  (tests/imports/deletions)` at the existing `6daf7cc` stamp (no `src/`/harness change, no re-stamp
-  needed). Integration/concurrency were not re-run because the engine/harness code is byte-identical
-  to the audited D76 baseline; the unit/contract/e2e suite includes the new artefact checks.
+**Pins checked/kept green:** `tests/unit/test_d54_recorded_ingress.py` (digest pin updated once with rationale), `tests/unit/test_d48_world_effects.py` (TAKE/GIVE/E11), `tests/unit/test_d70_conflict_retry.py` + `tests/integration/test_d70_conflict_retry.py` (guard/expected/actual carry-through plus new structured fields), `tests/unit/test_validators.py`, `tests/unit/test_d41_decision_contract.py`, `tests/e2e/test_determinism.py`, `tests/integration/test_consistency_check.py` (C-series/ownership in new D4 test), `tests/unit/test_d37_graph_units.py`, `tests/unit/test_queries.py` (static Cypher parity, including new `G7_read_lease` in `WRITE_QUERIES`). No prompt-manifest hash moved.
 
-## A7 — Scope boundary (`check-role-scope.sh`)
+## A8 — honest reading (what became true; what stays out)
+
+**Became true.** `TickReport.stage_ms`, `.conflicts` and `.commit_tx_id` are real on `COMMIT` ticks and digest-excluded; conflict/rejection diagnostics carry a structured `(guard, node, expected, actual[, holder])` tuple alongside the D70 detail string for every guard kind (G3/G4, lease, node_cas, task_settled_guard, condition_*, plus colocation/gold_balance), and engine/S2/player refusal paths stop dropping it; `E_CONTEXT_STALE` is reachable on product validation calls; T7 item ownership agrees with T10 and the seed for placed and unplaced claims; the duplicate flat `utterance` path is gone while the action-level alias path and `intent` fallback remain. No prompt/schema/hint/dispatch change occurred (manifest pair identical).
+
+**Stays out (per contract).** `on_tick_end` and adapter tick budget remain in D54's already-merged behaviour; D63's module split / structured-diagnostics-by-construction refactor; D64 property/cassette/coverage depth; new metrics, thresholds, prompt edits, new Cypher beyond what D1-D4 needed (only the static `G7_read_lease` read and one extra `T20` return column were added), and any D63+ scope. Historical recorded traces were not rewritten; the digest pin move is caused solely by the required exclude-set change and is disclosed in A1.
+
+## A9 — scope boundary (D62-T5)
+
+**Claim.** All changes stay inside the D62 `ImplementerWrite` paths and the active gate; no `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, `world/**`, thesis/DOCX, workflow/tool/Makefile/dependency change occurred; no D63+ work, no new dependency, no benchmark artefact outside the allowed manifests/re-stamp.
 
 ```text
+$ git diff --name-only main...HEAD
+benchmarks/results/ablations/summary.csv
+benchmarks/results/ablations/summary.json
+benchmarks/results/external/ab-d62-manifests/base.json
+benchmarks/results/external/ab-d62-manifests/eligibility.json
+benchmarks/results/external/ab-d62-manifests/new.json
+benchmarks/results/summary.csv
+benchmarks/results/summary.json
+src/socius_engine/domain/decision.py
+src/socius_engine/domain/diagnostics.py
+src/socius_engine/domain/errors.py
+src/socius_engine/graph/cypher/write/G7_read_lease.cypher
+src/socius_engine/graph/cypher/write/T20_transfer_gold.cypher
+src/socius_engine/graph/cypher/write/T7_item_claim.cypher
+src/socius_engine/graph/writer.py
+src/socius_engine/orchestrator/synthesizer.py
+src/socius_engine/orchestrator/tick_engine.py
+src/socius_engine/orchestrator/turn.py
+tests/integration/test_d62_writer_truth.py
+tests/integration/test_d70_conflict_retry.py
+tests/unit/test_d54_recorded_ingress.py
+tests/unit/test_d62_tick_truth.py
+
 $ bash automation/workflow/check-role-scope.sh implementer main
 check-role-scope: OK (implementer, base=main)
-$ git merge main
-Already up to date.
-$ git diff --name-only main...HEAD
-benchmarks/results/external/d77-scale-probe/B_d77_s42/summary.json
-benchmarks/results/external/d77-scale-probe/B_d77_s43/summary.json
-benchmarks/results/external/d77-scale-probe/matrix-spec.json
-benchmarks/results/external/d77-scale-probe/matrix-summary.json
-docs/engineering/AUDIT_ANSWERS.md
-tests/unit/test_d77_probe_artifacts.py
 ```
 
-Nothing outside the D77 `ImplementerWrite` paths (`benchmarks/results`, `tests`,
-`docs/engineering`) and the allowed D77-D5 evidence/test scope was touched; no parked item or
-post-roadmap queue work was started. In D77-R2 the only working-tree change before commit is
-`docs/engineering/AUDIT_ANSWERS.md` (11 insertions, 3 deletions); `check-role-scope.sh implementer
-main` now reports only `docs/engineering/AUDIT_REPORT.md`, which is the auditor's Round 145
-commit already on the branch, not an implementer edit.
+## A10 — tech-debt observations (not fixed in-gate)
 
-## A8 — Tech-debt observations (not fixed in this gate)
-
-1. **Prompt-capture gap for rendered-name firing** — `capture_prompts` is false on the protocol-v2
-   arms, so D73's "names rendered" cannot be counted directly from committed artefacts; A3 uses
-   the recorded `named_matches/addresses_checked` address-validity instrument as its firing count.
-   A future probe could enable the gitignored prompt sidecar or emit a rendered-name counter (TD
-   candidate, not changed here).
-2. **Token usage is arm-total only** — `usage` has no per-tick series in trace/summary, so the
-   36-tick-matched token comparison must use per-tick rates (`73,689` vs `43,437` tokens/tick).
-   A per-tick usage accumulator would make prefix-matched token totals exact (TD candidate).
-3. **S2 async commit tick vs running counter** — `s2.committed[].tick` is `produced_at_tick`, while
-   the trace's cumulative `system2_committed` at tick 35 is 4/5 versus 5/6 produced-tick entries
-   because a tick-35 proposal commits after a tick boundary. Prefix slicing by stored tick includes
-   that proposal; future instruments should make the S2 commit horizon explicit (TD candidate).
-4. **Historical baseline lacks additive counters (confirmed TD-175 policy)** — the D71 summaries
-   predate `activation_scheduler`/`committed_by_kind`; D77 derives baseline active counts from
-   `society.activation_routine.routine_per_tick` (validated against D77 trace `cognitive_active +
-   routine == 20`) and does not edit the pinned baseline. TD-166's stale `COGNITIVE_BUDGET=160`
-   examples were avoided by passing `--cognitive-budget 8` explicitly (no fix in D77).
+1. `commit_tx_id` is a deterministic tick commit-group/barrier identity, not a database-assigned Neo4j transaction id (none is exposed by the driver path). If a future consumer needs a true per-transaction id, it needs an explicit DB-side token/ledger — out of D62 scope.
+2. `conflicts` counts commit-path guard refusals (writer `Conflict` -> `TurnRejected` -> structured `RejectedAttempt`, engine/S2 caught conflicts). Semantic precheck refusals that never reach commit (e.g. `COMPLETE_TASK` unmet condition before the commit-time backstop) remain repairable rejection diagnostics without a guard and are not counted in `conflicts`; the commit-time backstop is counted. A future unified conflict/refusal taxonomy belongs to D63's diagnostics consolidation.
+3. `RejectedAttempt.expected`/`actual` are bounded to `int | str | None`; a future guard that reports floats or structured values would need the type widened (deliberately minimal here).
+4. `G7_read_lease` adds one in-tx read only on the lease-failure path; extending `L1_guard_lease` itself to return the blocking holder would avoid the extra template but would change the write guard's semantics, so it was left separate.
+5. `stage_ms` boundaries place the S2 barrier/arrival/player-dialogue commits in `observe` and the day planner/player actions in `turns` (documented in `tick_engine.py:391-398`); finer per-phase timing can ride the D63 telemetry compression.
+6. The D62-D7 sentence "the two new excluded fields change no digest" is not literally true: removing `conflicts`/`commit_tx_id` from `model_dump()` changes the canonical JSON digest once. The pin was updated with rationale (`tests/unit/test_d54_recorded_ingress.py:379-382`); no other recorded digest pin was affected.
