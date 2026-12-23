@@ -14119,3 +14119,195 @@ $ make audit
 **D68 opened** (post-roadmap queue — human-first local loop).
 
 ---
+
+---
+
+# D68 (active) — Human-first local loop (post-roadmap queue)
+
+**Purpose (post-roadmap queue, trimmed M4):** make the repo pleasant to pick up locally — one
+`make bootstrap`, a `make doctor` that **names** missing prerequisites, a no-Docker `make test-fast`
+(the real gap: today `make test` pulls in Neo4j integration tests), a `make test-full`, the missing
+`.PHONY` entry, a README dev-loop block and an optional-for-contributors banner on `WORKFLOW.md`.
+**Tooling/docs only, behaviour-neutral; no `src/` change, no prompt change; `WORKFLOW.md` stays
+where it is.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D68-D1 — `make bootstrap`.** One idempotent local setup target: sync the bundled runtime/venv
+  (`uv sync --frozen`), copy `.env.example` → `.env` only when absent (never overwrite an existing
+  `.env`), and print the next steps (`make doctor`, `make test-fast`). Must work offline from the
+  bundled runtime where the cache allows, and must not commit secrets. It may call `doctor` at the
+  end (non-fatal).
+- **D68-D2 — `make doctor` names what is missing.** A small check (e.g. `tools/doctor.py`) printing
+  one line per prerequisite — runtime/uv, venv synced, `.env` present with the required keys,
+  Neo4j reachable (marked optional: not needed for `test-fast` or the mock loop), Docker (optional
+  likewise), node toolchain if extension tests are wanted, git worktree state — each **OK / MISSING
+  with the concrete fix**, exit non-zero only on a **required** missing item. No network needed to
+  report; never prints secret values.
+- **D68-D3 — `make test-fast` and `make test-full`.** `test-fast` runs the Docker-free suites
+  (`tests/unit`, `tests/contract`, and `tests/e2e` if it is Docker-free — verify and document) — it
+  must pass on a clean checkout with **no Docker and no Neo4j**; `test-full` runs the full set
+  (`unit`, `contract`, `e2e`, `integration`, `concurrency`, plus the workflow/sandbox/prompt script
+  tests where runnable) and documents its prerequisites (Docker/Neo4j). Existing `make test` stays
+  unchanged; the `coverage-ratchet`, `lint`, `typecheck`, `audit` targets stay unchanged.
+- **D68-D4 — `.PHONY` completeness.** Fix the missing `logs` entry (`.PHONY` line 14 today) and add
+  every new target; add a small check (a test or a `tools/audit_repo.py` INFO/FAIL) that every
+  `Makefile` target appears in `.PHONY` so this cannot regress.
+- **D68-D5 — docs (amended by triage, see below: the README block is architect-owned).** README: a concise **local dev loop** block (`cp .env.example .env` →
+  `make bootstrap` → `make doctor` → `make test-fast` → `make test-full` → `make audit`) beside the
+  existing quick start, saying plainly what needs Docker and what does not (the harness-free mock
+  loop is already documented at `README.md:128-135` — link it, do not duplicate it).
+  `WORKFLOW.md`: an **"how we run the agent loop — optional for contributors"** banner at the top;
+  **the file stays in place** (10 workflow scripts/19 `.pi` paths hard-code `docs/engineering/WORKFLOW.md`)
+  and the merge authority / human-approval rule stay stated. The command table (13
+  templates/assignments/rows) and the prompt-consistency test must stay green — banner only, no
+  table edits.
+- **D68-D6 — behaviour-neutral.** No `src/` change, no prompt/schema change → manifest untouched,
+  no re-stamp, no provider pair. `make audit` 0 fail (docs links valid; `make audit` may gain the
+  `.PHONY` check as INFO or a test); suites green; the new targets are tried for real (a
+  `test-fast` run with no Docker/Neo4j in the evidence, a `doctor` run both OK and with a
+  deliberately missing prerequisite showing the MISSING line, a `bootstrap` idempotent re-run).
+
+
+### D68 scope-violation triage (architect, 2026-12-23) — contract/ownership mismatch, content adopted
+
+- **What fired.** `check-role-scope.sh implementer a794182` flagged **`README.md`** after the
+  implementer's first run (commit `8fb9de7`): the guard hard-denies `README.md` to the implementer
+  (architect-owned), while this contract's D68-D5 *asked the implementer* for the README dev-loop
+  block. The violation is a contract/ownership mismatch authored here, not a role overreach — the
+  rest of `8fb9de7` (Makefile, `tools/doctor.py`, `tools/audit_repo.py`, tests,
+  `docs/engineering/WORKFLOW.md`, `AUDIT_ANSWERS.md`) is inside `ImplementerWrite`.
+- **Decision: adopt the content, move the ownership.** The architect applies the same README block
+  on `main` (README is the architect's write surface); the feature branch takes `main`'s `README.md`
+  so its effective diff vs `main` carries no README change; **D68-D5 amended** — the README dev-loop
+  block is architect-owned (on `main`), the implementer keeps the `WORKFLOW.md` banner, the
+  `Makefile`/`tools`/`tests` work and its `AUDIT_ANSWERS.md` evidence. No waiver, no source/test
+  change, no re-run of the implementer needed — the evidence (`Status: READY_FOR_AUDIT`) stands and
+  the auditor re-verifies the branch.
+- **Lesson (architect):** `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_REPORT.md`
+  are hard-denied to the implementer regardless of `ImplementerWrite:` — a gate contract must not
+  assign them to the implementer; the architect writes them in housekeeping.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `363e7bf`)
+
+- `Makefile`: `.PHONY` at line 14 lists targets but **omits `logs`** (`logs:` at line 20); targets
+  today: `up`, `up-provider`, `down`, `logs`, `init*`, `gen-world`, `run*`, `conflict-test`, `view`,
+  `replay`, `consistency`, `preflight`, `audit`, `test` (`tests/unit tests/integration tests/contract`
+  — integration needs Neo4j), `test-race`, `coverage-ratchet`, `test-workflow`, `test-sandbox`,
+  `test-prompts`, `lint`, `typecheck`, `typecheck-extensions`, `bench*`, `evidence`, `viewer`,
+  `build`; **no `bootstrap`, `doctor`, `test-fast`, `test-full`**.
+- README quick start (`README.md:121-135`): `cp .env.example .env`, `make up`, `make init-world`,
+  `make run`; the harness-free mock loop is documented at `:128-135`.
+- `WORKFLOW.md` is referenced by `automation/workflow/check-role-scope.sh`, the workflow scripts and
+  `.pi` paths — **must not move**; `automation/tests/test-prompt-consistency.mjs` parses its command
+  table (preflight reports 13 templates / 13 assignments / 13 rows).
+- `.env.example` exists as the config template; the bundled runtime lives under `.runtime/`.
+
+## D68-T1. `bootstrap` + `doctor` (D1–D2)
+
+The two targets + `tools/doctor.py`; idempotent re-run; never prints secret values; `doctor` names
+each missing item with its fix and exits non-zero only on a required miss.
+
+## D68-T2. `test-fast` / `test-full` + `.PHONY` (D3–D4)
+
+Docker-free `test-fast` (proved with no Docker/Neo4j), documented `test-full`, existing targets
+unchanged; `.PHONY` complete + the regression check.
+
+## D68-T3. Docs (D5)
+
+README dev-loop block; `WORKFLOW.md` banner only (file in place, tables intact, merge authority
+stated); links valid.
+
+## D68-T4. Evidence + suites (D6)
+
+`AUDIT_ANSWERS.md` A1–A9; behaviour-neutral (no `src/`/prompt change, manifest untouched); `make
+audit` 0 fail; suites green; real runs of `doctor` (OK and MISSING), `bootstrap` (twice), `test-fast`.
+
+## Evidence format for this gate
+
+- **A1** `bootstrap` (idempotent re-run, `.env` not overwritten, next steps);
+- **A2** `doctor` (per-item lines, a deliberately missing prereq showing MISSING + fix, exit code
+  rules, no secret values printed);
+- **A3** `test-fast` (run with no Docker/Neo4j) + `test-full` (prerequisites documented) + existing
+  targets unchanged;
+- **A4** `.PHONY` fix + the completeness check (and its own test);
+- **A5** README dev-loop block + WORKFLOW banner (tables intact, file not moved, prompt-consistency
+  test green);
+- **A6** behaviour-neutral: no `src/`/prompt change, manifest untouched;
+- **A7** no-regression `make audit`/lint/typecheck/suites + the pins;
+- **A8** scope boundary (`check-role-scope.sh`, no D69+ scope, no new deps);
+- **A9** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Moving `WORKFLOW.md` or any docs path; new CI jobs (that is D69/D67); new dependencies (node/npm
+installs beyond the documented optional extension toolchain); changing `make test`/`audit`/`lint`
+behaviour; container image changes; D69/D67.
+
+## Definition of done
+
+A1–A9 hold; `make bootstrap`, `make doctor`, `make test-fast`, `make test-full` exist and behave as
+specified; `test-fast` passes without Docker/Neo4j; `doctor` names missing prerequisites; `.PHONY`
+is complete with a regression check; the README block and the WORKFLOW banner are in (file not
+moved, tables intact); no `src/`/prompt change; `make audit` 0 fail and suites green; the auditor's
+PASS is the only thing that closes D68.
+
+---
+
+## D68 acceptance and merge record (architect, Round 156) — post-roadmap queue
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 156 (`Gate: D68`), audited commit
+`72366f17a54015fa57c23a0675f9c1fd826801be`, branch tip
+`c483f2947bdb9082e5ef5fde232b66ae21fd36e6` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (no `src/`, prompt, schema, migration,
+world, benchmark, dependency, manifest, thesis/DOCX or README change on the branch).
+
+**Scope-violation triage (recorded in the contract).** The first implementer run was stopped by
+`check-role-scope.sh` for editing **`README.md`** — a contract bug (D68-D5 asked the implementer
+for the README dev-loop block; `README.md` is architect-owned and hard-denied). Resolved by
+**adopting the content on `main`** (`22fb631`, architect) and amending D68-D5; the branch merged
+main cleanly and its effective diff carries no README change. No waiver, no source/test change.
+
+**What shipped (7 files, +1,000/−157; tooling/docs only):**
+- **T1 / D1–D2** — `Makefile` `bootstrap` + `tools/doctor.py` (513 lines): one `OK`/`MISSING` line
+  per prerequisite with a `fix:` on every MISSING (uv/runtime required, venv sync required, `.env`
+  8 required keys names-only, Neo4j optional/non-local probe skipped, Docker optional, Node/npm
+  optional, git worktree required); exit non-zero only on a missing **required** item; no secret
+  values printed.
+- **T2 / D3–D4** — `make test-fast` (`tests/unit tests/contract tests/e2e`; verified Docker-free:
+  ran with `DOCKER_HOST=unix:///tmp/d68-missing-docker.sock NEO4J_URI=bolt://127.0.0.1:1` → exit 0,
+  **1711 passed, 1 xfailed** [pre-existing D64-OBS-1]); `make test-full` documented; `.PHONY`
+  completed (incl. the missing `logs`) + a completeness check in `tools/audit_repo.py` and its test
+  (`tests/unit/test_audit_repo.py`, `test_d68_local_loop.py`).
+- **T3 / D5** — README local-dev-loop block on `main` (`README.md:154-183`, architect-owned):
+  `cp .env.example .env` → `make bootstrap` → `make doctor` → `make test-fast` → `make test-full` →
+  `make audit`, the Docker/Neo4j split stated, links to Quick start and `RUN_GUIDE.md` §6;
+  `WORKFLOW.md:1-7` optional-for-contributors banner (file in place, tables intact — the
+  prompt-consistency check still passes 13/13/13, merge authority + human approval stated).
+- **T4 / D6** — behaviour-neutral: no `src/`/prompt change, manifest untouched → no re-stamp.
+
+**Checks (auditor round).** `make audit` 0 fail; lint/typecheck green; **1711 passed** Docker-free
+(unit+contract+e2e), integration/concurrency green; scope OK (`check-role-scope.sh implementer main`).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzojq7j-ad03`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ post-roadmap queue); D68 Round 156 PASS.
+`merge-gate.sh --require-human-approval feature/d68-local-loop` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `52497df380d0a9d00b27341ed49d83de33901bd7`
+(`--no-ff` of `feature/d68-local-loop` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d68-local-loop^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 72366f1..52497df
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 10 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `22fb631..52497df`.
+
+**Post-merge.** `.worktrees/d68-local-loop` removed; branch `feature/d68-local-loop` deleted;
+`.worktrees/chore-d68` (branch `chore/d68`) created; **cleanup-D68 opened**.
+
+---
