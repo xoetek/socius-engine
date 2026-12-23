@@ -85,6 +85,20 @@ The barebones rule is respected by keeping **everything in `examples/`** as read
 the D58 trace cursor + read-only graph reads, one stdlib host bridge, no new deps, no `src/`
 change. Promoted as **D87** in `TASKS.md` on 2026-12-23 (D87-D1..D9). Not a thesis deliverable.
 
+### D88 — demo playback controls + legibility pass — PROMOTED (active, see TASKS.md)
+
+Owner decisions 2026-12-23: stop/pause the live sim and scrub replays back/forward (D88-D2..D4),
+and fix the town 2D density shown in the owner's screenshot (40-bubble pile-up, colliding labels,
+rooms swallowed — D88-D5/D6). Promoted as **D88** in `TASKS.md`; examples-only, no `src/` change.
+
+### D88-a — live rewind-and-continue (parked; NOT authorized)
+
+After pausing/stopping a live run, rewind the session to an earlier tick and continue stepping
+from there (what if Kael had answered differently?). Engine support exists (D55
+`SociusEngine.rewind(tick, session_dir=...)` + `save_session`), but the bridge would have to save
+a session bundle on stop, validate the digest chain, reset the world and resume — a behaviour
+change beyond playback, hence parked for an explicit owner decision.
+
 ### D86-a — docs & claims truth pass (candidate, docs-only, cleanup-skip eligible)
 
 Fix the verified stale statements so the headline documents match the tree: README:102-103 (ro/rw
