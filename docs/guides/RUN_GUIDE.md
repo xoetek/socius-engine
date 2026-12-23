@@ -235,10 +235,65 @@ keeps its `DriverLock`, so a second live bridge on the same trace path fails), r
 `engine.step(deadline_ms=120000)` (default; TD-240 — the 5 s engine default degrades live ticks),
 sleeps `--tick-pause` between ticks (default 1.0 s, `0` = no pause) and binds one participant
 client (`--player alice --agent agent_0000`, D59). The `--system2-every` cadence defaults to 10;
-`--interactive` opts into the D55 interactive profile; `--ticks N` stops after N ticks (0 = until
-interrupted). In the town view, click an agent for its stats, last action, last **thought**
-(`rationale`) and recent dialogue; the input talks to the selected agent (`POST /api/say`) and the
-WAIT button submits a `WAIT` action (`POST /api/act`).
+`--interactive` opts into the D55 interactive profile; `--ticks N` stops after N ticks (0 = run
+until stopped or a guard fires — see below). In the town view, click an agent for its stats, last
+action, last **thought** (`rationale`) and recent dialogue; the input talks to the selected agent
+(`POST /api/say`) and the WAIT button submits a `WAIT` action (`POST /api/act`).
+
+### Run until you stop (indefinite mode)
+
+`--ticks 0` is the default: the live loop runs until you press **⏹ Stop**
+(`POST /api/control {"action": "stop"}`) or a guard fires. The engine has no tick ceiling; this is
+a host-loop demo mode (`examples/`-only). Two optional guards (both default `0` = unlimited) bound
+a long or unattended run:
+
+```text
+--max-wall-minutes <float>   wall-clock guard measured from the first step (covers S1 and S2)
+--max-tokens <int>           stop once reported S1 usage (prompt + completion tokens) reaches N
+```
+
+- `--max-wall-minutes` starts counting at the first `engine.step()`, not at process start, and
+  covers the whole tick (System 1 and System 2); when it expires the loop stops through the same
+  path as **Stop** (the HTTP server stays up serving the recorded trace) and `/api/health` reports
+  `stopped_reason: "max_wall_minutes"`.
+- `--max-tokens` sums provider-reported usage per S1 call (`prompt_tokens + completion_tokens`,
+  falling back to `total_tokens` only when both are absent) through the
+  `create_engine(inference=...)` override. System 2 builds its own client inside `create_engine`, so
+  **S2 usage is excluded**; `/api/health` discloses this as `tokens_counted_scope: "s1"` and this
+  guide repeats it. A clean S1+S2 count would require a `src/` change (out of scope). Mock inference
+  reports no usage, so the counter stays at `0` in `--mock` mode and this guard only bites with a
+  real provider. At the threshold the loop stops via the **Stop** path with
+  `stopped_reason: "max_tokens"`.
+- Reaching `--ticks N` stops the same way with `stopped_reason: "ticks"`; a user **Stop** records
+  `"user_stop"` (the first reason wins). In replay mode `stopped_reason` is `"replay"`.
+
+`GET /api/health` keeps the D88 fields (`ok, mode, tick, session_id, running, paused, stopped,
+ticks_completed, ticks_requested`) and adds:
+
+```text
+uptime_s              seconds since the bridge started (float)
+world_day             engine day numbering, tick // ticks_per_day + 1 (0 when tick < 0)
+trace_bytes           current trace.jsonl size in bytes (0 when absent)
+rss_mb                process RSS in MiB (sysfs/statm or stdlib resource; null if unavailable)
+tokens                reported S1 tokens counted so far (0 in replay / mock)
+stopped_reason        null | "user_stop" | "max_wall_minutes" | "max_tokens" | "ticks" | "replay"
+max_wall_minutes      configured guard (0 = unlimited)
+max_tokens            configured guard (0 = unlimited)
+tokens_counted_scope  "s1" (System 2 usage is not counted)
+```
+
+**How long can it run?** A bounded mock soak at `scenarios/scale-20.json` (seed 42, 420 ticks,
+`--tick-pause 0`, `--ticks 420`, no provider cost) completed in **102.1 s** (0.24 s/tick; 410/420
+ticks at the active cap 8, 10 ticks with 0 active, max routine 20/tick, 410 degraded ticks with
+`E_REF_UNKNOWN_NODE` from the mock `SPEAK_TO` target on this scenario), crossing days 1 → 21
+(`ticks_per_day` 20) with 45 open tasks at the end (fixture tasks + planner cap 2/agent). RSS grew
+**78.7 → 114.7 MiB** (+36.0 MiB, ≈0.086 MiB/tick) and the trace grew **0 → 7,546,520 bytes**
+(≈18 KB/tick; ~65 MB/hour at one tick per second). Growth is linear: the engine keeps every tick
+in memory (`SociusEngine._reports`, `TickEngine.tick_decisions` / `tick_degraded_reports` /
+`tick_player_turns`) with no retention policy because `save_session`/`rewind` needs tick 0, and the
+trace is append-only with no rotation; tasks accumulate up to the planner's 2-open-per-agent cap but
+their history keeps growing. Practical ceiling for a demo: hours are fine (watch `rss_mb` and
+`trace_bytes` in `/api/health`), and for unattended runs set `--max-wall-minutes` / `--max-tokens`.
 
 ### Playback controls and legibility
 
@@ -310,7 +365,9 @@ back/forward to any tick.
 
 ```text
 GET  /api/health                       {ok, mode, tick, session_id, running, paused, stopped,
-                                       ticks_completed, ticks_requested}
+                                       ticks_completed, ticks_requested, uptime_s, world_day,
+                                       trace_bytes, rss_mb, tokens, stopped_reason,
+                                       max_wall_minutes, max_tokens, tokens_counted_scope}
 GET  /api/feed?after=-1&limit=100      {cursor, rows: [{tick, status, degraded, ticks_per_day,
                                        active, deferred, duration_ms, agents, commands, s2,
                                        conflicts}]}                  (invalid -> 400)
@@ -329,6 +386,8 @@ GET  /, /town2d/, /society/           static views
 
 - The demos are read-only consumers, not a thesis deliverable; the core stays headless and
   `socius view --tui` remains accepted-and-discarded.
+- Indefinite demo runs keep per-tick state and the trace in memory/on disk without retention
+  (disclosed above); `--max-tokens` counts S1 usage only (`tokens_counted_scope: "s1"`).
 - No auth and localhost bind only (`127.0.0.1`); do not expose the port.
 - The location layout is a deterministic **demo-side** function of the route graph (BFS order from
   the lexicographically first location on a square grid); no coordinates come from the engine or

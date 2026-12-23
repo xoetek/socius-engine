@@ -910,7 +910,18 @@ def test_live_control_pause_step_resume_stop_and_health_fields(tmp_path: Path) -
             "stopped",
             "ticks_completed",
             "ticks_requested",
+            "uptime_s",
+            "world_day",
+            "trace_bytes",
+            "rss_mb",
+            "tokens",
+            "stopped_reason",
+            "max_wall_minutes",
+            "max_tokens",
+            "tokens_counted_scope",
         }
+        assert initial["stopped_reason"] is None
+        assert initial["tokens_counted_scope"] == "s1"
         assert initial["stopped"] is False
         assert initial["paused"] is False
         assert initial["ticks_requested"] >= initial["ticks_completed"]
