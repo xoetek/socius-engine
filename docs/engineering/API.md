@@ -34,6 +34,15 @@ exposes `run_tick`/`run`, `reports` (`TickReport`), `commands` (`DispatchCommand
 documented reference host loop is `run_reference_host_loop(ticks=...)`; it drives the same ticks
 tick by tick through `SociusEngine`.
 
+`AgentTurnReport` (`domain/decision.py:151-303`) is the frozen per-agent report for one turn inside
+a `TickReport`: `agent_id`, `decision_id`, `cognitive_state`, `attempts`, `degraded` /
+`fallback_reason`, `errors`, `ttft_ms` / `total_ms`, `context_tokens`, `action_type`,
+`structured_mode`, `prompt_hash`, truncation and event accounting (`context_truncated`,
+`events_kept`, `events_dropped`), `inference_attempts`, `last_error` and a nested
+`diagnostics: TurnDiagnostics`. The legacy flat diagnostic keyword arguments are still accepted and
+packed into `diagnostics` by a before-validator, `model_copy(update=...)` accepts them too, and
+serialization flattens `diagnostics` back to top-level keys.
+
 ## Adapters
 
 `simulation/adapter.py` defines `ADAPTER_PROTOCOL_VERSION = "1.0"`; an adapter declares its
@@ -54,6 +63,33 @@ An unknown, unimportable, unconstructible or protocol-incompatible adapter is a 
 `AdapterLoadError`/`AdapterProtocolVersionMismatch`; there is no silent fallback. `socius run
 --adapter module:Class` uses the same loader. `inspect_adapter(...)` returns `AdapterInfo`
 (name, source, protocol version, capabilities); `available_adapters()` lists resolvable names.
+
+`ENTRY_POINT_GROUP` (`api/adapter_loading.py:50`) is the entry-point group name
+`"socius_engine.adapters"`: `available_adapters()` includes every entry-point name in this group,
+and `load_adapter()` / `inspect_adapter()` (for a string spec) resolve the named entry point from
+it (step 4 of the order above). `unregister_adapter` (`api/adapter_loading.py:91-93`) has the
+signature `unregister_adapter(name) -> bool`, removes a name previously registered with
+`register_adapter` and returns whether a registration was removed
+(`_REGISTRY.pop(name, None) is not None`); an unknown name is a no-op returning `False`.
+`validate_adapter` (`api/adapter_loading.py:173-195`) has the signature
+`validate_adapter(adapter, *, name="<adapter>") -> BaseEnvironmentAdapter` and validates an adapter
+instance: a class rather than an instance, an object that does not satisfy the runtime-checkable
+`BaseEnvironmentAdapter` protocol, or an adapter whose `capabilities` cannot be read or is not an
+`AdapterCapabilities` instance (`_read_capabilities`, `api/adapter_loading.py:160-170`) raises
+`AdapterLoadError`, and `capabilities.protocol_version` must equal `ADAPTER_PROTOCOL_VERSION` or
+`AdapterProtocolVersionMismatch` is raised; it returns the validated adapter.
+
+`AbstractEnvironmentAdapter` (`simulation/adapter.py:171-259`) is the ABC implementing the shared
+adapter contract once over abstract `capabilities`, `_initialize`, `_get_observations`,
+`_apply_commands` and `_get_snapshot`: the idempotency ledger keyed by
+`WorldCommand.idempotency_key` (a repeated key returns the earlier command id and is never
+forwarded), the tick monotonicity guard (`StaleTickError` when `tick <= last applied tick`), the
+initialization guard (`AdapterNotInitialized` before `initialize_world`, `AlreadyInitialized` on a
+second init) and default no-ops for `on_tick_end`, `drain_external_events` and `close`. The built-in
+`NullAdapter` (`simulation/adapter.py:262`) and `ScriptedAdapter` (`simulation/scripted.py:146`)
+subclass it. `AdapterProtocolError` (`simulation/adapter.py:107-108`) is the base class for adapter
+protocol errors; `AdapterProtocolVersionMismatch` (`simulation/adapter.py:111-116`) subclasses it
+and carries the expected and actual protocol versions.
 
 ## Packaging
 
@@ -103,6 +139,11 @@ plus ordinal and payload summary; `adapter_failures` records typed failed adapte
 `phase`, `error_type`, bounded `reason` and a `timeout` flag (`deadline_ms` bounds adapter awaits
 and a timeout is recorded while the tick still completes). `run_tick(..., recorded_external=...)`
 replays recorded ingress without calling the adapter's `drain_external_events`.
+
+`AdapterFailure` (`domain/decision.py:472-480`) is the frozen record of one failed adapter call:
+`phase` (`AdapterCallPhase`), `error_type`, a bounded `reason` (≤ 400 chars) and a `timeout` flag.
+Instances are attached to `TickReport.adapter_failures` and, like all ingress evidence, are
+digest-excluded (D54).
 
 ## Interactive driver profile and session save/rewind (D55)
 
@@ -275,6 +316,17 @@ prints `driver lock error: …` and exits with code 3 before opening roles/DB). 
 releases the lock (idempotently, only when its own token matches) and `socius run` releases it in a
 `finally`.
 
+`DriverLock` (`api/driver_lock.py:150-244`) is the object that holds the lock and enforces **one
+writer per session trace**: `DriverLock.acquire(trace_path, *, session_id=...)`
+(`api/driver_lock.py:167-168`) checks the in-process registry under a thread guard, then creates the
+advisory `<trace>.lock` file atomically with `O_CREAT | O_EXCL` (reclaiming a stale lock per the rule
+below, up to 5 attempts) carrying `{pid, host, session_id, token, created_at}`; a second live writer
+raises `DriverLockError` (`api/driver_lock.py:58-64`, a `SessionError` subclass carrying `lock_path`
+and `session_id`). `release()` (`api/driver_lock.py:225-238`) is idempotent and removes the lock
+file only when its own token matches; `__enter__`/`__exit__` (`api/driver_lock.py:240-244`) release
+on context exit. `driver_lock_path(trace_path)` (`api/driver_lock.py:67-70`) returns the `<trace>.lock`
+path.
+
 **Stale-lock rule (documented contract).** A lock file is stale and reclaimed when its recorded
 host is this host and its recorded PID is no longer alive (`ProcessLookupError` / Windows
 `OpenProcess` probe failure). A lock held by a live PID is never stale regardless of age (a worker
@@ -360,6 +412,13 @@ is silently dropped:
 | `duplicate` | same `(client_id, idempotency_key)` as an accepted submission: no new event; `event_id`/`tick_id` carry the original identity when known | `duplicate_idempotency_key` |
 | `rejected` | invalid client identity/key (blank, non-string, >128 chars); nothing queued | `invalid_client_id` / `invalid_idempotency_key` |
 | `deferred` | bounded pending queue is full; nothing queued, never a silent drop | `queue_full` |
+
+The receipt's `status` field is typed as `IngressStatus` (`domain/decision.py:440`), the literal
+union `"accepted" | "duplicate" | "rejected" | "deferred"` matching the table rows.
+`ExternalEventReceipt` (`domain/decision.py:452-469`) is the frozen record returned by every
+submission, carrying `status`, the echoed `client_id` / `idempotency_key`, an optional
+`IngressReason`, the original `event_id` / `tick_id` for duplicates and the `queue_depth` at
+acceptance.
 
 The pending host queue is bounded by `max_pending_external_events` (default
 `DEFAULT_MAX_PENDING_EXTERNAL_EVENTS = 64`, positive-int validated in `create_engine` /

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 1.0 (aligned with the finalised scope) |
-| **Status** | Core milestones M0–M9 accepted; post-submission X2 in progress. Claim-by-claim code/plan/thesis gap: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) |
+| **Status** | Core milestones M0–M9 accepted; post-submission gates are recorded in [`DECISIONS.md`](DECISIONS.md) and the README gate-status block. Claim-by-claim code/plan/thesis gap: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) |
 | **Sources** | `docs/engineering/archive/HISTORY.md` (5-phase roadmap), thesis draft `docs/thesis/praca inzynierska Marcin Nisio.pages` (ch. 1–2), Gemini session `docs/thesis/Architektura agentów oparta na bazie grafowej - Google Gemini.pdf` (scope decisions, 22/10/2026) |
 | **Deliverable** | `socius-engine`: headless multi-agent orchestration core with a graph SSoT, GraphRAG context injection and hybrid inference, plus CLI, reference adapter and evaluation harness. The **orchestration/commit/replay** path is deterministic; agent decisions are model-sampled (see §3.1 principle 2) |
 
@@ -35,7 +35,7 @@ The thesis claim becomes testable: *a deterministic gatekeeper over an LPG SSoT 
 `socius-engine` is a **headless core**, not an application:
 
 - **Python library** (`socius_engine`) — deterministic orchestrator, graph repository, GraphRAG retrieval, validation, inference **client** (no embedded engine), consistency checker.
-- **`socius` CLI** — `init-world`, `gen-world`, `run`, `replay`, `conflict-test`, `consistency-check`, `bench`, `view` (TUI).
+- **`socius` CLI** — `init-world`, `gen-world`, `run`, `replay`, `conflict-test`, `consistency-check`, `bench`, `view` (read-only text trace renderer; `--tui` accepted and discarded).
 - **Reference environment adapter** — a scripted zero-player village (3 agents / 2 locations for the demo; procedural up to 1 000 for scale tests) and a `NullAdapter` for tests. The adapter is deterministic; runs driven by a real model are not.
 - **Optional thin viewer** (stretch only) — read-only trace/graph viewer consuming the WebSocket/trace stream; **not** a thesis deliverable.
 
@@ -383,7 +383,7 @@ Schedule assumes one developer, ~20 h/week, 10 weeks. Detail, per-file deliverab
 | 5 | **M4 Inference + TTFT** | client, GBNF grammar, mock backend, warm-up, VRAM measurement | p95 TTFT ≤ 1 500 ms; peak VRAM recorded | ch. 4.5, Fig. TTFT CDF |
 | 6 | **M5 Turn cycle + System 2** | context budget, task FSM, belief proposals, narrator reflection, contradiction review | 20-tick real-model run; context ≤ budget every turn | ch. 4.6, Fig. context growth |
 | 7 | **M6 Scale** | `gen-world`, routines, activation scheduler, batching, scale profile | 1 000 agents × 100 passes unattended ≤ 30 min; degraded < 5 % | ch. 4.7, Tab. throughput/capacity |
-| 8 | **M7 Reference env + evidence** | `ScriptedAdapter`, demo/stress/heldout scenarios, `socius` CLI, trace viewer (TUI) | identical checksum × 3 runs; replay verifies | ch. 5.4 reproducibility |
+| 8 | **M7 Reference env + evidence** | `ScriptedAdapter`, demo/stress/heldout scenarios, `socius` CLI, read-only text trace renderer (socius view; --tui accepted and discarded) | identical checksum × 3 runs; replay verifies | ch. 5.4 reproducibility |
 | 9 | **M8 Consistency + benchmark** | 12 checker rules, vector/full baselines, 30-run matrix + ablations, cost model | matrix unattended; summary CSV + figures | ch. 5 tables 5.4–5.6 |
 | 10 | **M9 Hardening + delivery** | CI, docs, offline rehearsal, optional web viewer (only if slack) | CI green, coverage ≥ 60 % (≥ 80 % core), offline run | ch. 5.5–5.6, appendix |
 
