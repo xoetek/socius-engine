@@ -65,20 +65,21 @@ An unknown, unimportable, unconstructible or protocol-incompatible adapter is a 
 (name, source, protocol version, capabilities); `available_adapters()` lists resolvable names.
 
 `ENTRY_POINT_GROUP` (`api/adapter_loading.py:50`) is the entry-point group name
-`"socius_engine.adapters"`; `available_adapters()`, `inspect_adapter()` and `load_adapter()`
-resolve the named entry point from this group (step 4 of the order above). `unregister_adapter`
-(`api/adapter_loading.py:91-93`) has the signature `unregister_adapter(name) -> bool`, removes a name
-previously registered with `register_adapter` and returns `True` only when it existed
+`"socius_engine.adapters"`: `available_adapters()` includes every entry-point name in this group,
+and `load_adapter()` / `inspect_adapter()` (for a string spec) resolve the named entry point from
+it (step 4 of the order above). `unregister_adapter` (`api/adapter_loading.py:91-93`) has the
+signature `unregister_adapter(name) -> bool`, removes a name previously registered with
+`register_adapter` and returns whether a registration was removed
 (`_REGISTRY.pop(name, None) is not None`); an unknown name is a no-op returning `False`.
-`validate_adapter` (`api/adapter_loading.py:173-198`) has the signature
+`validate_adapter` (`api/adapter_loading.py:173-195`) has the signature
 `validate_adapter(adapter, *, name="<adapter>") -> BaseEnvironmentAdapter` and validates an adapter
 instance: a class rather than an instance, an object that does not satisfy the runtime-checkable
-`BaseEnvironmentAdapter` protocol, or an adapter whose `capabilities` is not an
-`AdapterCapabilities` instance raises `AdapterLoadError`, and `capabilities.protocol_version` must
-equal `ADAPTER_PROTOCOL_VERSION` or `AdapterProtocolVersionMismatch` is raised; it returns the
-validated adapter.
+`BaseEnvironmentAdapter` protocol, or an adapter whose `capabilities` cannot be read or is not an
+`AdapterCapabilities` instance (`_read_capabilities`, `api/adapter_loading.py:160-170`) raises
+`AdapterLoadError`, and `capabilities.protocol_version` must equal `ADAPTER_PROTOCOL_VERSION` or
+`AdapterProtocolVersionMismatch` is raised; it returns the validated adapter.
 
-`AbstractEnvironmentAdapter` (`simulation/adapter.py:171-260`) is the ABC implementing the shared
+`AbstractEnvironmentAdapter` (`simulation/adapter.py:171-259`) is the ABC implementing the shared
 adapter contract once over abstract `capabilities`, `_initialize`, `_get_observations`,
 `_apply_commands` and `_get_snapshot`: the idempotency ledger keyed by
 `WorldCommand.idempotency_key` (a repeated key returns the earlier command id and is never
@@ -87,7 +88,7 @@ initialization guard (`AdapterNotInitialized` before `initialize_world`, `Alread
 second init) and default no-ops for `on_tick_end`, `drain_external_events` and `close`. The built-in
 `NullAdapter` (`simulation/adapter.py:262`) and `ScriptedAdapter` (`simulation/scripted.py:146`)
 subclass it. `AdapterProtocolError` (`simulation/adapter.py:107-108`) is the base class for adapter
-protocol errors; `AdapterProtocolVersionMismatch` (`simulation/adapter.py:110-116`) subclasses it
+protocol errors; `AdapterProtocolVersionMismatch` (`simulation/adapter.py:111-116`) subclasses it
 and carries the expected and actual protocol versions.
 
 ## Packaging
@@ -315,13 +316,16 @@ prints `driver lock error: …` and exits with code 3 before opening roles/DB). 
 releases the lock (idempotently, only when its own token matches) and `socius run` releases it in a
 `finally`.
 
-`DriverLock` (`api/driver_lock.py:150-244`) is the object that holds this lock:
-`DriverLock.acquire(trace_path, *, session_id=...)` (`api/driver_lock.py:167-168`) checks the
-in-process registry and creates the advisory `<trace>.lock` file, raising `DriverLockError`
-(`api/driver_lock.py:58-66`, a `SessionError` subclass carrying `lock_path` and `session_id`) when a
-live driver already holds the lock; `release()` (`api/driver_lock.py:225`) is idempotent and removes
-the lock file only when its own token matches; `__enter__`/`__exit__` (`api/driver_lock.py:240-244`)
-release on context exit. `driver_lock_path(trace_path)` returns the `<trace>.lock` path.
+`DriverLock` (`api/driver_lock.py:150-244`) is the object that holds the lock and enforces **one
+writer per session trace**: `DriverLock.acquire(trace_path, *, session_id=...)`
+(`api/driver_lock.py:167-168`) checks the in-process registry under a thread guard, then creates the
+advisory `<trace>.lock` file atomically with `O_CREAT | O_EXCL` (reclaiming a stale lock per the rule
+below, up to 5 attempts) carrying `{pid, host, session_id, token, created_at}`; a second live writer
+raises `DriverLockError` (`api/driver_lock.py:58-64`, a `SessionError` subclass carrying `lock_path`
+and `session_id`). `release()` (`api/driver_lock.py:225-238`) is idempotent and removes the lock
+file only when its own token matches; `__enter__`/`__exit__` (`api/driver_lock.py:240-244`) release
+on context exit. `driver_lock_path(trace_path)` (`api/driver_lock.py:67-70`) returns the `<trace>.lock`
+path.
 
 **Stale-lock rule (documented contract).** A lock file is stale and reclaimed when its recorded
 host is this host and its recorded PID is no longer alive (`ProcessLookupError` / Windows
