@@ -1,25 +1,25 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D83
-Commit: 361dc246feb1b8eddff24732f8a43bad9bd1bd24
+Gate: D84
+Commit: d62ecda990db606f47f4a0d44f3c6569457c0888
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: neutral — no re-stamp (docs/register/archive only)
+Benchmark: neutral — no re-stamp (docs/tools/tests-only; manifest identical, zero provider arms)
 
-> Round 173 — independent cleanup audit of **cleanup-D83** (post-merge cleanup of D83, merge
-> `282ea6b`, Round 172 PASS). Contract read from `main` (`docs/engineering/TASKS.md`:
-> `Gate: D83`, `Worktree: .worktrees/chore-d83`, `Branch: chore/d83`, `Lifecycle: cleanup`,
-> `ImplementerWrite: —`, `Baseline: main 282ea6b`, no `Waiver:` header), resolved with
-> `automation/workflow/gate-root.sh --status` → `Gate: D83`, `Lifecycle: cleanup`,
-> `Branch: chore/d83`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d83`,
-> `HEAD: 361dc24`, `Contains main: yes`, `Clean: yes`. All evidence was read and all commands were
-> run from this worktree, not from `main`'s older `AUDIT_REPORT.md`. Cleanup evidence is
-> `docs/engineering/CLEANUP_ANSWERS.md` (`Gate: cleanup-D83`, `Verdict: READY`,
-> `Benchmark: neutral — no re-stamp (docs/register/archive only)`, `Waiver: none`);
-> `AUDIT_ANSWERS.md` is the earlier merged D83 feature evidence and was not used as cleanup
-> evidence. Read-only audit: only this report was written and committed on `chore/d83`; no source,
-> test, benchmark, world, automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
+> Round 174 — independent feature audit of **D84** (process diet: docs/tooling-only cleanup-skip
+> policy + `check_dead_references` evidence-register skip + two policy lessons). Contract read from
+> `main` (`docs/engineering/TASKS.md`: `Gate: D84`, `Worktree: .worktrees/d84-process-diet`,
+> `Branch: feature/d84-process-diet`, `Lifecycle: feature`,
+> `ImplementerWrite: tools, tests, docs, docs/engineering`, no `Waiver:` header), resolved with
+> `automation/workflow/gate-root.sh --status` → `Gate: D84`, `Lifecycle: feature`,
+> `Branch: feature/d84-process-diet`, `Worktree:
+> /Users/marcinnisio/Repos/socius-engine/.worktrees/d84-process-diet`, `HEAD: d62ecda`,
+> `Contains main: yes`, `Clean: yes`. All evidence was read and all commands were run from this
+> worktree, not from `main`'s older `AUDIT_REPORT.md`. Feature evidence is
+> `docs/engineering/AUDIT_ANSWERS.md` (`Gate: D84`, `Round: D84-R1`, `Status: READY_FOR_AUDIT`).
+> Read-only audit: only this report was written and committed on `feature/d84-process-diet`; no
+> source, test, benchmark, world, automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
 > `CLEANUP_ANSWERS.md`, `README.md`, DOCX or thesis file was edited; nothing was merged or pushed.
 
 ---
@@ -27,79 +27,51 @@ Benchmark: neutral — no re-stamp (docs/register/archive only)
 ## Verdict
 PASS
 
-cleanup-D83 is a pure docs/register/archive cleanup. `git diff --name-status main...HEAD` touches
-exactly three cleaner-allowed files — `docs/engineering/TECH_DEBT.md` (+38/−115),
-`docs/engineering/archive/TECH_DEBT-HISTORY.md` (+126/−0) and `docs/engineering/CLEANUP_ANSWERS.md`
-(+67/−79) — across two commits: the cleanup commit
-`ed8756085546069c3f566f54ad4732e40a8318a3` and the answers commit `361dc24` (branch tip audited
-here). No `src/`, `tests/`, `benchmarks/`, `world/`, `scenarios/`, `automation/`, `tools/`,
-`Makefile`, dependency/lockfile, prompt, schema, fixture, generated-artefact, thesis or DOCX file
-changed.
+D84 is complete within its declared docs/tools/tests-only scope. The branch diff is exactly four
+files — `docs/engineering/AUDIT_ANSWERS.md`, `docs/engineering/WORKFLOW.md`,
+`tests/unit/test_audit_repo.py`, `tools/audit_repo.py` — in one commit (`d62ecda`). It contains no
+`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`, `automation/`, `Makefile`,
+dependency/lockfile, prompt, schema, fixture, thesis or DOCX change. Under the new D84-D1 rule this
+is a **docs/tooling-only gate**, so cleanup-D84 is skipped and the architect folds the register
+updates and the recorded `TASKS.md` header-guidance copy into housekeeping.
 
-Every change maps to the approved cleanup-D83 scope in `TASKS.md` ("register the D83 review, shifted
-refs, candidates; `CLEANUP_ANSWERS.md` `Gate: cleanup-D83`, `Verdict: READY`, benchmark-neutral;
-next and last gate D84 process diet"):
+The gate's own features fired in the audited sample:
 
-- `docs/engineering/TECH_DEBT.md`: the merged D83 review section (`Last review: **cleanup of merged
-  D83**`) is appended to the live register; the two D83-named open rows — **TD-122** (worker default
-  trace-path regression pin) and **TD-223** (`_AGENTS` duplicate-key Hypothesis strategy) — each gain
-  a single `D83 note: not addressed by D83 (writer/serializer branch-depth ratchet) — remains
-  candidate for a future test/code gate.` clause and stay `**candidate**`; no row closed, no row
-  promoted, no new row added; shifted refs **none** (D83 changed no `src/` file and no active
-  candidate cites the new test modules).
-- `docs/engineering/archive/TECH_DEBT-HISTORY.md`: the superseded cleanup-D82 review block moved
-  verbatim from the live register (byte-identical to `main:docs/engineering/TECH_DEBT.md`'s block,
-  appended after a `---` separator; the archive prefix is byte-identical to `main`'s archive).
-- `docs/engineering/CLEANUP_ANSWERS.md`: records the cleanup-D83 evidence: `Gate: cleanup-D83`,
-  `Verdict: READY`, `Benchmark: neutral — no re-stamp (docs/register/archive only)`,
-  `Waiver: none`, cleanup commit `ed87560`, contract quote, decisions table, commands, and the
-  approval-queue limitation; no new candidate approval was granted.
-- Register counts verified independently: live table **134 rows**, **134 unique IDs**, all
-  `**candidate**`, **0** `done`/`rejected`; archive **83** closed rows (unchanged); only TD-122 and
-  TD-223 were edited among live rows (plus the review narrative).
-
-D83 was a tests-only test-depth ratchet (`6a2168c..282ea6b`, 6 files: two new behavioural test
-modules, `tests/coverage_baseline.json`, one expected-value update in
-`tests/unit/test_d64_coverage_ratchet.py`, and feature evidence) with zero `src/` change and zero
-provider arms; the review narrative's facts were re-verified against the merged tree (coverage
-`graph/writer.py` 53.23741007194245 → 100.0, `graph/serializer.py` 72.68518518518519 →
-99.53703703703704; 49 writer test functions / 167 parametrised cases + 11 serializer functions /
-13 cases = 180 collected; three private-helper imports `_clean`/`_fmt`/`_handle`; no worker-path or
-`_AGENTS` mention in the new test modules).
-
-No behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change slipped in. The
-benchmark stamp remains valid (`make audit`: 0 fail, 0 warn, both bench rows `stamped
-f2abae18fafcfbd6e56c732921fa407bd3252024; benchmark-neutral cleanup since`). Lint, format, strict
-mypy, Docker-free unit/contract/e2e (`1946 passed`) and `git diff --check` are green.
+- **Dead-ref evidence-register skip: 2 registers skipped** (`docs/engineering/AUDIT_REPORT.md` and
+  `docs/engineering/AUDIT_ANSWERS.md` excluded from the scan; `make audit` reports `1491 path-like
+  tokens checked in 31 docs`, vs 33 if both registers were scanned; 0 fail, 0 warn).
+- **Cleanup-skip eligibility: 0 qualifying paths touched** — the branch diff has 0 files under
+  `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`.
+- **Provider arms: 0** (negative result by D84-D5 — docs/tools/tests-only gate, no provider pair;
+  prompt manifest unchanged byte-for-byte).
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d83` (matches `TASKS.md`) |
-| Branch | `chore/d83` |
-| HEAD (audited) | `361dc246feb1b8eddff24732f8a43bad9bd1bd24` (`cleanup(D83): CLEANUP_ANSWERS READY evidence`) |
-| Cleanup commit | `ed8756085546069c3f566f54ad4732e40a8318a3` (`cleanup(D83): record D83 review, D83 notes on TD-122/TD-223, archive cleanup-D82 review`) |
-| Main at audit | `7798c93016c430d3250e3499ad17f53a12c99e70` (D83 merge `282ea6b` + housekeeping; `Contains main: yes`) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d84-process-diet` (matches `TASKS.md`) |
+| Branch | `feature/d84-process-diet` |
+| HEAD (audited) | `d62ecda990db606f47f4a0d44f3c6569457c0888` (`feat(D84): process diet — cleanup-skip policy + dead-ref evidence-register skip`) |
+| Main at audit | `6422247287b28ce791f8d53b67471004edd32557` (`Contains main: yes`; branch parent is main) |
 | Worktree status | clean at audit start and after all checks (`git status --porcelain` empty) |
-| Branch diff vs `main` | 3 files, +231/−194 |
-| Forbidden / sensitive-path diff | `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`, `automation/**`, `tools/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `docs/thesis/**`, DOCX, prompts, `pyproject.toml`, `uv.lock` → empty |
+| Branch diff vs `main` | 4 files, +299/−87 |
+| Forbidden / sensitive-path diff | `src/**`, `benchmarks/**`, `world/**`, `migrations/**`, `scenarios/**`, `automation/**`, `Makefile`, `README.md`, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/TECH_DEBT.md`, `docs/thesis/**`, DOCX, prompts, `pyproject.toml`, `uv.lock` → empty |
 | Waiver | none |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Contract / worktree resolution | PASS | `automation/workflow/gate-root.sh --status` (from `main` root) → `Gate: D83`, `Lifecycle: cleanup`, `Branch: chore/d83`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d83`, `HEAD: 361dc24`, `Contains main: yes`, `Clean: yes`. `git rev-parse HEAD main` → `361dc246feb1b8eddff24732f8a43bad9bd1bd24`, `7798c93016c430d3250e3499ad17f53a12c99e70`. Contract from `main` names the cleanup scope: register the D83 review, shifted refs, candidates; READY; benchmark-neutral. `bash automation/workflow/check-role-scope.sh cleaner main` → `check-role-scope: OK (cleaner, base=main)`. `node automation/workflow/approvals.mjs pending --gate cleanup-D83 --json` → `[]` (no pending architect approvals). `git diff --check main...HEAD` → clean (`rc=0`). |
-| Scope: changed files map to approved cleanup | PASS | `git diff --name-status main...HEAD` → `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`, `M docs/engineering/archive/TECH_DEBT-HISTORY.md` only. `git diff --name-only main...HEAD \| grep -E '^(src/\|tests/\|benchmarks/\|world/\|scenarios/\|automation/\|tools/\|Makefile\|README\.md\|docs/engineering/TASKS\.md\|docs/engineering/BACKLOG\.md\|docs/thesis/\|.*\.docx\|pyproject\.toml\|uv\.lock\|prompts/)'` → empty. No generated artefact, dependency, schema, prompt, thesis or DOCX change. Both commits (`ed87560`, `361dc24`) touch only these files. |
-| D83 review registered | PASS | `git diff main...HEAD -- docs/engineering/TECH_DEBT.md` shows the live register's cleanup-D82 block replaced by the `Last review: **cleanup of merged D83**` section; its facts re-verified against the merged tree: merge `282ea6b` / audit `fadd75b` / feature PASS at `f3ffa89` (Round 172 report header in the worktree), main at gate HEAD `7798c93`, merged D83 diff `6a2168c..282ea6b` = 6 files (`git diff --name-status 6a2168c..282ea6b`: `AUDIT_ANSWERS.md`, `AUDIT_REPORT.md`, `tests/coverage_baseline.json`, `tests/unit/test_d64_coverage_ratchet.py`, `test_d83_serializer_depth.py`, `test_d83_writer_depth.py`), baseline values `graph/writer.py` 100.0 / `graph/serializer.py` 99.53703703703704 (`tests/coverage_baseline.json:16-17`), collected D83 tests = 180 (`--collect-only`: 167 writer parametrised + 13 serializer; function counts 49/11 via grep), private-helper import line `tests/unit/test_d83_serializer_depth.py:14`. No `src/` in the merged D83 diff, so "no D83-introduced dead source" holds. |
-| TD-122 / TD-223 notes + candidates unchanged | PASS | `git diff main...HEAD -- docs/engineering/TECH_DEBT.md` shows exactly one appended clause on TD-122 (line 69) and one on TD-223 (line 147): `D83 note: not addressed by D83 (writer/serializer branch-depth ratchet) — remains candidate for a future test/code gate.` Both stay `**candidate**`; no other live row changed. `rg -n 'worker:\|trace.jsonl\|_AGENTS' tests/unit/test_d83_writer_depth.py tests/unit/test_d83_serializer_depth.py` → no matches (`rc=1`), confirming D83 did not address either row. |
-| Shifted refs: none | PASS | D83 changed no `src/` file (`git diff --name-status 6a2168c..282ea6b` shows tests/docs only). `rg -n 'test_d83_writer_depth\|test_d83_serializer_depth' docs/engineering/TECH_DEBT.md` → only the new cleanup-D83 review narrative (`:163`), no active candidate row cites the new files; `rg -n 'test_d64_coverage_ratchet\|coverage_baseline\.json' docs/engineering/TECH_DEBT.md` → only the review narrative (`:164-165,198`). No refresh required. |
-| Register counts + archive move | PASS | Independent parse: live `TECH_DEBT.md` TD rows = **134**, unique IDs = **134** (0 duplicates), `**candidate**` = 134, `**done**`/`**rejected**` = 0. `archive/TECH_DEBT-HISTORY.md` TD rows = **83**. Archive prefix (`main` archive, minus trailing newline) is preserved verbatim; the appended block equals `main:docs/engineering/TECH_DEBT.md`'s cleanup-D82 review block character-for-character (10,942 chars, 123 lines); `archive` contains the D82 review exactly once and no D83 review; the live register contains the D83 review and no D82 review. |
-| `CLEANUP_ANSWERS.md` evidence accuracy | PASS | Header block: `Gate: cleanup-D83`, `Lifecycle: cleanup (TASKS.md)`, `Worktree: .worktrees/chore-d83`, `Branch: chore/d83`, `Branch base: 7798c93`, `Cleanup commit: ed8756085546069c3f566f54ad4732e40a8318a3` (matches `ed87560`), `Verdict: READY`, `Benchmark: neutral — no re-stamp (docs/register/archive only)`, `Waiver: none`. Contract quote matches `TASKS.md` D83 header. Decisions table maps every change to the approved scope (review registered, TD-122/TD-223 notes, no new candidates, no shifted refs, 134/83 counts). `test -w .runtime/approvals` → rc=1 (not writable), consistent with the recorded approval-queue limitation. No new candidate approval granted; no `AUDIT_ANSWERS.md` used as cleanup evidence. |
-| Lint / format / typecheck | PASS | `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `322 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d83-mypy-audit .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 115 source files` (all rc=0). |
-| Tests | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` (from worktree) → `1946 passed in 8.56s` (0 xfailed). Integration/concurrency were not re-run: the diff touches no engine, source, migration or fixture file; merged D83 Round 172 recorded integration/concurrency `215 passed`. |
-| `make audit` / benchmark neutrality | PASS | `make audit` (from worktree) → `audit: 0 fail, 0 warn, 12 info` (rc=0); both bench rows `stamped f2abae18fafcfbd6e56c732921fa407bd3252024; benchmark-neutral cleanup since (tests/imports/deletions)`; dead-ref `1542 path-like tokens checked in 33 docs; 26 allowlisted/historical`; gate-status `README gate-status block matches 117 closed gates`. Matches the figures recorded in `CLEANUP_ANSWERS.md` and the cleanup-D83 review block. No benchmark re-stamp required or present. |
+| Contract / worktree resolution | PASS | `automation/workflow/gate-root.sh --status` (from main root) → `Gate: D84`, `Lifecycle: feature`, `Branch: feature/d84-process-diet`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d84-process-diet`, `HEAD: d62ecda`, `Contains main: yes`, `Clean: yes`. `git rev-parse HEAD main` → `d62ecda990db606f47f4a0d44f3c6569457c0888`, `6422247287b28ce791f8d53b67471004edd32557`; `git merge-base --is-ancestor main HEAD` rc=0. `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. `git diff --check` → clean (rc=0). |
+| D84-T1 policy (D84-D1, D84-D3) | PASS | `docs/engineering/WORKFLOW.md:429-438` states the docs/tooling-only cleanup-skip rule (no `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` in the merged diff → architect folds register updates into housekeeping, no cleanup worktree/loop; those paths keep the full `cleaner -> auditor` cleanup) and the honest trade-off at `:436-437` (clean-room second look on a small docs/tool diff traded for one full cycle; `src/` gates keep it). Lifecycle step 6 cross-references the exception at `:334-337`. Cleanup gate header-slug lesson is at `:440-442` (`Gate: <slug>` + `Lifecycle: cleanup`, never `Gate: cleanup-<slug>`; cost: wasted auditor run / stopped loop at cleanup-D67). `ImplementerWrite` lesson is at `:444-447` (a gate adding executable `src/` lines must declare `benchmarks/results` in `ImplementerWrite:`; cost: BLOCKED handoff at D81). `TASKS.md` is architect-owned and hard-denied to the implementer; the WORKFLOW section records at `:437-438` that the TASKS header guidance carries the same rule and is written at housekeeping, and `AUDIT_ANSWERS.md` A7 hands that copy to the architect (non-blocking housekeeping item, see notes). |
+| D84-T2 `check_dead_references` register skip (D84-D2) | PASS | `tools/audit_repo.py:222-225` defines exact-file `DEAD_REF_SKIP_FILES = ("docs/engineering/AUDIT_REPORT.md", "docs/engineering/AUDIT_ANSWERS.md")` (explicitly exact-file, not a prefix, comment cites D78/D80 and D84-D2). `check_dead_references` skips it at `tools/audit_repo.py:269` (`if rel.startswith(DEAD_REF_SKIP_PREFIXES) or rel in DEAD_REF_SKIP_FILES: continue`), docstring updated at `:256-262`; archive/architecture prefix skip, placeholder and allowlist rules unchanged. Four new tests at `tests/unit/test_audit_repo.py:241-317`: registers skipped (0 fail, INFO 0 tokens / 0 docs), dead paths in normal docs (`WORKFLOW.md`, `README.md`) still FAIL with both registers present, similarly-prefixed `AUDIT_REPORT_EXTRA.md` / `AUDIT_ANSWERS_EXTRA.md` still FAIL (exact-file proof), and the exact constants are pinned. Independent run: `pytest tests/unit/test_audit_repo.py -q -o addopts=""` → `30 passed in 0.16s`. `make audit` → `audit: 0 fail, 0 warn, 12 info`; `INFO dead-ref 1491 path-like tokens checked in 31 docs; 26 allowlisted/historical`. Independent markdown check: 41 total markdown files, both registers present and skipped, archive/architecture prefixes skipped, **31 scanned** (33 without the skip). |
+| D84-T3 demonstration + evidence (D84-D4/D5/D6) | PASS | `AUDIT_ANSWERS.md` carries A1–A7 with file:line references, commands and outputs, the firing count (2 registers skipped, 0 provider arms, cleanup-skip eligible), and the candidates/housekeeping handoff (D84-C1 `tools/` ruff scope, D84-C2 whole-file register exemption; no TD edits, `TECH_DEBT.md` untouched). The branch diff touches exactly `AUDIT_ANSWERS.md`, `WORKFLOW.md`, `tests/unit/test_audit_repo.py`, `tools/audit_repo.py`; no `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` (A3 independently re-run below); zero provider arms by diff and manifest. |
+| Scope proof / cleanup-skip eligibility | PASS | `git diff --name-status main...HEAD` → `M docs/engineering/AUDIT_ANSWERS.md`, `M docs/engineering/WORKFLOW.md`, `M tests/unit/test_audit_repo.py`, `M tools/audit_repo.py` only. `git diff --name-only main...HEAD -- src benchmarks world migrations scenarios automation Makefile pyproject.toml uv.lock prompts docs/thesis` → empty. `git diff --name-only main...HEAD \| grep -E '^(src/\|benchmarks/\|world/\|migrations/\|scenarios/)'` → empty (rc=1). No generated artefact, dependency, schema, prompt, benchmark, Makefile, thesis or DOCX change. |
+| Behaviour-neutral / manifest / zero arms | PASS | No `src/`, prompt, schema, dependency, benchmark or Makefile change (scope proof). `tests/coverage_baseline.json` unchanged; coverage ratchet green. Independently generated manifest with `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python tools/prompt_manifest.py manifest --s2 --out /tmp/d84-audit-manifest-s2.json` → sha256 `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`, byte-identical (`cmp` rc=0) to both `/tmp/d84-base-manifest.json` and `/tmp/d84-new-manifest.json`; `eligibility --activation-count 0` → `changed_hashes: []`, `changed_fields: []`, `manifest_pair.hashes_equal: true`, `reasons: ["no_prior_activation"]` (zero provider arms; no re-stamp). Bench rows remain `stamped f2abae18fafcfbd6e56c732921fa407bd3252024; benchmark-neutral cleanup since`. |
+| `make audit` | PASS | `UV_CACHE_DIR="$PWD/.venv/.cache/uv" make audit` (from worktree) → `audit: 0 fail, 0 warn, 12 info` (rc=0), including dead-ref 31 docs and gate-status `README gate-status block matches 118 closed gates`. |
+| Lint / format / typecheck | PASS | `make lint` → `All checks passed!` and `322 files already formatted` (rc=0). `make typecheck` → `Success: no issues found in 115 source files` and `Success: no issues found in 2 source files` (rc=0). |
+| Tests | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` (from worktree) → `1950 passed in 8.68s` (0 xfailed; above the 1766+ pin). Audit-repo subset `30 passed in 0.16s`. Integration/concurrency not re-run: the diff touches no engine, source, migration, fixture or benchmark file (D84-D5 requires the Docker-free suites). |
+| Workflow / prompt / gate-status / coverage / scope | PASS | `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.` (rc=0). `node automation/tests/test-prompt-consistency.mjs` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` (rc=0). `.venv/bin/python tools/gate_status.py --check` → `gate-status: README block matches 118 closed gates` (rc=0). `make coverage-ratchet` → all 5 modules `PASS` (budget 100.0, serializer 99.53703703703704, writer 100.0, gatekeeper 87.5, validators 85.4251012145749), `PASS: all 5 modules at or above recorded baseline` (rc=0). `check-role-scope.sh implementer main` OK (rc=0). |
 
 ## Blockers
 
@@ -107,20 +79,30 @@ None.
 
 Non-blocking notes (no action required for this gate):
 
-- `CLEANUP_ANSWERS.md` records the deterministic suite as `1946 passed in 8.57s` and the review block
-  in `TECH_DEBT.md` as `11.23s`; the audit run measured `1946 passed in 8.56s`. Test count matches
-  exactly; elapsed time is environment noise. The dead-ref token count is text-sensitive and may
-  shift once this report is rewritten (0 fail, 0 warn either way).
-- The approval-queue write limitation (`test -w .runtime/approvals` → not writable) is
-  environment-only and documented; cleanup-D83 proposed no deletion or refactor and granted no new
-  candidate approval.
-- D83's two new test modules import three private serializer helpers (`_clean`, `_fmt`, `_handle`);
-  the merged Round 172 audit already classified this as an acceptable depth-ratchet choice, and the
-  cleaner correctly recorded it as not a new cleanup candidate.
+- **Architect housekeeping (already handed off in A7):** `TASKS.md` is architect-owned and
+  hard-denied to the implementer, so the D84-T1 "TASKS header guidance" copy is not in this branch.
+  The implementer recorded the policy in `WORKFLOW.md:429-447` and the handoff in
+  `AUDIT_ANSWERS.md` A7; the architect should fold that header guidance together with the D84
+  register updates into the post-merge housekeeping commit, and record `Lifecycle: merged` with the
+  cleanup-D84 skip (D84-D4). This is the intended D84-D1/D4 flow, not an implementer scope miss.
+- **Evidence prose nit:** `AUDIT_ANSWERS.md:10` says the final `git merge main --no-edit` is
+  "recorded in A7", but A7 only lists candidates/housekeeping. The branch nevertheless contains
+  `main` (`6422247` is the branch parent and `git merge-base --is-ancestor main HEAD` rc=0), so the
+  claim is true; only the cross-reference is imprecise.
+- **Recorded candidates (not approved here):** D84-C1 — `tools/` is excluded from ruff
+  (`pyproject.toml:95`: `exclude = ["tools", "docs", "automation"]`) and `tools/audit_repo.py`
+  already carries 46 pre-existing ruff findings on `main` (verified identical count on the main
+  copy); D84-C2 — the evidence-register skip is a whole-file exemption, so genuinely stale repo
+  paths quoted in the two registers will no longer be flagged (accepted for D84-D2; optional future
+  refinement).
+- **D84-D6 respected:** the implementer did not edit `TECH_DEBT.md`; new candidates stay in
+  `AUDIT_ANSWERS.md` for the architect's housekeeping fold.
 
 ## Required remediation for this gate
 
-None. cleanup-D83 is ready for the architect to request merge approval. Only
-`docs/engineering/AUDIT_REPORT.md` was written and committed on `chore/d83`; `TECH_DEBT.md`,
-`archive/TECH_DEBT-HISTORY.md`, `CLEANUP_ANSWERS.md`, `TASKS.md`, `BACKLOG.md`, `README.md` and
-all source/test/tool/benchmark/world/thesis/DOCX files were not edited by the auditor.
+None. D84 is ready for the architect to request merge approval. Only
+`docs/engineering/AUDIT_REPORT.md` was written and committed on `feature/d84-process-diet`;
+`TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `README.md`, `AUDIT_ANSWERS.md` and all source, test,
+tool, benchmark, world, thesis and DOCX files were not edited by the auditor. Per D84-D1/D4, after
+merge the architect records the D84 **cleanup skip** in housekeeping and opens no cleanup-D84
+worktree or loop.
