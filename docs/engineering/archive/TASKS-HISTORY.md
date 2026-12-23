@@ -13589,3 +13589,45 @@ $ make audit
 `.worktrees/chore-d62` (branch `chore/d62`) created; **cleanup-D62 opened**.
 
 ---
+
+---
+
+
+---
+
+## cleanup-D62 acceptance and merge record (architect, cleanup Round 150 after Round 149 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 150 (`Gate: cleanup-D62`), audited commit
+`bf98db5100547cc0e84b76536b35336382acd58f`, branch tip
+`1a760bccb338b4e2bd16be86eae55e2c6476a5b7` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral.
+
+**Round-149 PARTIAL and remediation.** Docs/register-only, benchmark-neutral; the new register row
+**TD-182** cited `tests/unit/test_d62_tick_truth.py:626` for `repo = _Repo(graph_version=2)` while
+HEAD has it at `:623` (`:626` is `tick=0`). `cccf423` refreshed the ref to `:623,642-643`,
+`bf98db5` recorded the SHA; Round 150 PASS. Register: 27 refreshed refs, TD-182..TD-189 candidates,
+cleanup-D62 review section. *(First cleaner pass at 03:30Z left the stale D77 `CLEANUP_ANSWERS.md`
+in place and reported READY off it; the conductor's `Gate: cleanup-D62` check caught it and
+re-ran the cleaner — the second pass wrote the real evidence.)*
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzl3ev9-ad82` (`--gate cleanup-D62`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ post-roadmap queue)**,
+bound to `chore/d62@1a760bccb338b4e2bd16be86eae55e2c6476a5b7`;
+`merge-gate.sh --require-human-approval chore/d62` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `5a99720cfd24ee384a1f96f00b3d31e0b472948d`
+(`--no-ff` of `chore/d62` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d62^{tree}
+# trees identical (checked at merge)
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `e040295..5a99720`.
+
+**Post-merge.** `.worktrees/chore-d62` removed; branch `chore/d62` deleted; cleanup-D62 merged;
+**D63 opened** (post-roadmap queue #3 — the L-size split).
+
+---
