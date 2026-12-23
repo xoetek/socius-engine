@@ -560,7 +560,8 @@ def _summary_result(
     and the additive ``society`` block from ``metrics_from_reports``. D76 adds only the additive
     S2 diagnostics inside ``s2`` (``committed_by_kind``, ``committed_count``, ``rejected_count``)
     alongside the existing ``calls``/``skipped``/``barrier_skipped``/``committed``/``rejected``/
-    ``rejection_reasons`` fields.
+    ``rejection_reasons`` fields. D79 adds only the additive ``rejected_by_kind`` per-kind
+    rejected counts alongside the D76 diagnostics; no existing key or meaning changes.
     """
     resolved_agents = list(agents) if agents is not None else list(AGENTS)
     resolved_scenario = scenario if scenario is not None else "demo-42"
@@ -604,6 +605,13 @@ def _summary_result(
         kind = str(item.get("kind") or "UNKNOWN") if isinstance(item, Mapping) else "UNKNOWN"
         kind_counts[kind] = kind_counts.get(kind, 0) + 1
     committed_by_kind = {kind: kind_counts[kind] for kind in sorted(kind_counts)}
+    raw_rejected_by_kind = (
+        getattr(synthesizer, "rejected_by_kind", {}) if synthesizer is not None else {}
+    )
+    rejected_counts = {
+        str(kind): int(count or 0) for kind, count in (raw_rejected_by_kind or {}).items()
+    }
+    rejected_by_kind = {kind: rejected_counts[kind] for kind in sorted(rejected_counts)}
     selection = (
         dict(dialogue_selection)
         if isinstance(dialogue_selection, Mapping)
@@ -667,6 +675,7 @@ def _summary_result(
             "committed": s2_committed,
             "committed_by_kind": committed_by_kind,
             "committed_count": len(s2_committed),
+            "rejected_by_kind": rejected_by_kind,
             "rejected": s2_rejected,
             "rejected_count": len(s2_rejected),
             "rejection_reasons": dict(getattr(synthesizer, "rejection_reasons", {}))

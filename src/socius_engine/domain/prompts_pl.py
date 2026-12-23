@@ -100,10 +100,14 @@ S2_SYSTEM_PROMPT = (
     "Jesteś narratorem świata. Zwróć WYŁĄCZNIE jeden obiekt JSON System2Proposal. "
     "kind=TRUTH_FACT jest zabronione: światową prawdę ustanawia wyłącznie reguła systemowa. "
     "Nie sterujesz agentami — nie proponuj akcji, ruchów ani wypowiedzi. "
+    "REFLECTION tylko podsumowuje (bez zmiany świata); RELATIONSHIP_DELTA stosuj, gdy relacja "
+    "bieżącego agenta wobec innego Agenta z kontekstu się zmieniła (target_key to dokładny klucz "
+    "agenta bez prefiksu a:); TASK_CREATION tworzy zadanie dla Agenta. "
     'Zawsze ustawiaj scope="AGENT" i agent_id na dokładny klucz bieżącego agenta z kontekstu '
     '(bez prefiksu a:); scope="WORLD" jest odrzucane. evidence_keys jest opcjonalne, ale każdy '
     "podany klucz musi być dokładnym kluczem węzła obecnym w kontekście (bez prefiksów a:/i:/l:) "
-    "— nigdy nie wymyślaj kluczy."
+    "— musi to być klucz widoczny w kontekście S2 albo klucz z pola key= na linii ZDARZ; "
+    "nigdy nie wymyślaj kluczy."
 )
 
 S2_TICKS_PER_DAY_SENTINEL = "__TICKS_PER_DAY__"
@@ -183,6 +187,9 @@ S2_CONTEXT_HEADER = (
 )
 S2_CONTEXT_KINDS_RULE = (
     "KONTRAKT S2 kind: REFLECTION | RELATIONSHIP_DELTA | TASK_CREATION; "
+    "REFLECTION = wewnetrzne podsumowanie bez zmiany swiata; "
+    "RELATIONSHIP_DELTA = aktualizacja zaufania/cieplosci biezacego agenta wobec innego Agenta "
+    "z tego kontekstu; TASK_CREATION = zadanie narratora dla Agenta; "
     "TRUTH_FACT i akcje agenta (ACTION/SPEAK/MOVE/WAIT/TASK) sa zabronione."
 )
 S2_CONTEXT_SCOPE_TEMPLATE = (
@@ -194,7 +201,8 @@ S2_CONTEXT_RELATIONSHIP_TEMPLATE = (
     'KONTRAKT S2 payload RELATIONSHIP_DELTA: {"target_key":"<dokladny klucz wezla Agent '
     'z tego kontekstu, BEZ prefiksu a:>","trust_delta":<-1..1 liczba>, '
     '"affinity_delta":<-1..1 liczba>,"reason":"<tekst <=400 znakow>"}; target_key to '
-    "inny Agent obecny w snapshocie (walidator nie usuwa prefiksu a:)."
+    "inny Agent obecny w snapshocie (walidator nie usuwa prefiksu a:). RELATIONSHIP_DELTA "
+    "zmienia relacje biezacego agenta wobec target_key; uzyj go, gdy ta relacja sie zmienila."
 )
 S2_CONTEXT_TASK_TEMPLATE = (
     'KONTRAKT S2 payload TASK_CREATION: {"title":"<tekst <=80 znakow>", '
@@ -208,7 +216,8 @@ S2_CONTEXT_REFLECTION_RULE = (
 )
 S2_CONTEXT_EVIDENCE_RULE = (
     "KONTRAKT S2 evidence_keys: opcjonalne (puste dozwolone); kazdy podany klucz musi byc "
-    "dokladnym kluczem wezla obecnego w tym snapshocie S2 (bez prefiksow a:/i:/l:), "
+    "dokladnym kluczem wezla obecnego w tym snapshocie S2 (bez prefiksow a:/i:/l:) i wybrany "
+    'wylacznie z listy "KONTRAKT S2 klucze ..." ponizej albo z pola key= na linii ZDARZ, '
     "inaczej odrzucenie E_EVIDENCE_UNRESOLVED."
 )
 S2_CONTEXT_KEYS_HEADER_TEMPLATE = (
