@@ -160,6 +160,13 @@ from .predicates import (
     is_whitelisted,
     normalize_predicate,
 )
+from .questions import (
+    QUESTION_PREDICATE_RULE,
+    QUESTION_TOKENS,
+    is_question,
+    normalise_question_tokens,
+    question_marker,
+)
 from .routine import ROUTINE_KINDS, RoutineRecord, routine_kind_for
 from .settlement import (
     MONEY_ITEM_KIND,
@@ -217,6 +224,12 @@ __all__ = [
     "ROUTINE_KINDS",
     "RoutineRecord",
     "routine_kind_for",
+    # questions (D74-D1)
+    "QUESTION_PREDICATE_RULE",
+    "QUESTION_TOKENS",
+    "is_question",
+    "normalise_question_tokens",
+    "question_marker",
     # decision
     "SCHEMA_VERSION",
     "ActivationPlan",
