@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d88a-rewind"
+      "default": ".worktrees/d86a-docs-truth"
     },
     {
       "id": "choreWorktree",
