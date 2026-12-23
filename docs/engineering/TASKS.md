@@ -31,6 +31,18 @@ auditor FAIL/PARTIAL needing a scope change, a `BLOCKED` handoff needing a waive
 merge conflict, a new owner decision not covered by the recorded defaults, or missing evidence.
 The three roadmaps execute strictly in order; nothing outside them is authorized.
 
+**Owner standing delegation — demo + docs + CI sequence (2026-12-23):** the owner granted the
+architect standing permission to run **D89 → D88-a → D86-a → D86-b** autonomously to completion, in
+that order, to their docs/tooling-only scope: promote each gate into this file (D89 is demo-only
+indefinite runs; D88-a is live rewind-and-continue — live pause/step/stop was already delivered by
+D88-D2; D86-a is the docs & claims truth pass; D86-b is CI enforcement), run implementer → auditor
+→ remediation via the conductor, record the human merge approval citing this delegation, run
+`merge-gate.sh --require-human-approval`, merge/push `main`, fold the cleanup-skip register
+updates per D84-D1, and open the next gate. **Stop and wait for the owner** on anything
+unexpected: an auditor FAIL/PARTIAL needing a scope change, a `BLOCKED` handoff needing a
+waiver/defer/revert, a merge conflict, a new owner decision not covered above, or missing evidence.
+**D90 (host transport) stays parked**; nothing outside this sequence is authorized.
+
 **Policy — process diet (D84, 2026-12-23; folded by the architect at housekeeping):**
 
 - **Cleanup-skip for docs/tooling-only gates.** A gate whose merged diff touches **no** `src/`,
