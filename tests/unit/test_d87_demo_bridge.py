@@ -361,7 +361,17 @@ def _get_json(client: _Http, path: str) -> tuple[int, Any]:
 def test_health_reports_replay_mode_and_tick(replay: _ReplayServer) -> None:
     status, payload = _get_json(replay.http, "/api/health")
     assert status == 200
-    assert payload == {"ok": True, "mode": "replay", "tick": 2, "session_id": SESSION_ID}
+    assert payload == {
+        "ok": True,
+        "mode": "replay",
+        "tick": 2,
+        "session_id": SESSION_ID,
+        "running": False,
+        "paused": False,
+        "stopped": False,
+        "ticks_completed": 0,
+        "ticks_requested": 0,
+    }
 
 
 def test_feed_cursor_paging_and_row_shape(replay: _ReplayServer) -> None:
@@ -712,6 +722,11 @@ def test_cli_defaults_deadline_120000_and_localhost_contract(tmp_path: Path) -> 
                         "mode": "replay",
                         "tick": 2,
                         "session_id": SESSION_ID,
+                        "running": False,
+                        "paused": False,
+                        "stopped": False,
+                        "ticks_completed": 0,
+                        "ticks_requested": 0,
                     }
                 finally:
                     conn.close()
@@ -915,6 +930,11 @@ def test_empty_replay_trace_reports_start_cursor(tmp_path: Path) -> None:
             "mode": "replay",
             "tick": -1,
             "session_id": "replay",
+            "running": False,
+            "paused": False,
+            "stopped": False,
+            "ticks_completed": 0,
+            "ticks_requested": 0,
         }
         status, _, feed = client.get("/api/feed?after=-1")
         assert status == 200

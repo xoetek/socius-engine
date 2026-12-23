@@ -97,6 +97,25 @@ WHERE r.valid_to_tick IS NULL
 RETURN a.key AS from_key, b.key AS to_key, r.trust AS trust, r.affinity AS affinity
 ORDER BY from_key, to_key
 """
+# D88-D3: temporal queries for world-at-tick (graph-at-tick is exact for LOCATED_IN/KNOWS).
+_AGENTS_AT_TICK_QUERY = """
+MATCH (a:Entity:Agent)
+OPTIONAL MATCH (a)-[loc:LOCATED_IN]->(l:Entity:Location)
+WHERE coalesce(loc.valid_from_tick, 0) <= $tick
+  AND (loc.valid_to_tick IS NULL OR loc.valid_to_tick > $tick)
+RETURN a.key AS key, a.name AS name, a.role AS role, l.key AS location_key,
+       a.mood AS mood, a.energy AS energy, a.gold AS gold,
+       a.moving_from AS moving_from, a.moving_to AS moving_to,
+       a.arrival_tick AS arrival_tick, a.travel_ticks AS travel_ticks
+ORDER BY a.key
+"""
+_KNOWS_AT_TICK_QUERY = """
+MATCH (a:Entity:Agent)-[r:KNOWS]->(b:Entity:Agent)
+WHERE coalesce(r.valid_from_tick, 0) <= $tick
+  AND (r.valid_to_tick IS NULL OR r.valid_to_tick > $tick)
+RETURN a.key AS from_key, b.key AS to_key, r.trust AS trust, r.affinity AS affinity
+ORDER BY from_key, to_key
+"""
 _ROUTES_QUERY = """
 MATCH (a:Entity:Location)-[r:CONNECTS]->(b:Entity:Location)
 RETURN a.key AS from_key, b.key AS to_key, r.travel_ticks AS travel_ticks
@@ -249,6 +268,59 @@ def _empty_task_counts() -> dict[str, int]:
     return counts
 
 
+def _task_counts_from_feed(
+    fixture: WorldFixture, reports: list[TickReport], tick: int
+) -> dict[str, int]:
+    """Fixture-derived task counts by replaying BEGIN_TASK/COMPLETE_TASK rows up to ``tick``."""
+    statuses: dict[str, str] = {task.key: "open" for task in fixture.tasks}
+    for report in sorted(reports, key=lambda item: item.tick_id):
+        if report.tick_id > tick:
+            continue
+        for command in report.commands:
+            action = command.action
+            payload = (
+                action.model_dump(mode="json") if hasattr(action, "model_dump") else dict(action)
+            )
+            action_type = str(payload.get("type") or "")
+            if action_type not in ("BEGIN_TASK", "COMPLETE_TASK"):
+                continue
+            raw_task = payload.get("task_id") or payload.get("target")
+            if raw_task is None:
+                continue
+            task_key = _strip_handle(str(raw_task))
+            if task_key not in statuses:
+                statuses[task_key] = "open"
+            status = str(payload.get("status") or "")
+            if action_type == "BEGIN_TASK":
+                if status == "BLOCKED":
+                    statuses[task_key] = "blocked"
+                elif status in ("COMPLETED", "FAILED", "ABANDONED"):
+                    statuses[task_key] = {
+                        "COMPLETED": "done",
+                        "FAILED": "failed",
+                        "ABANDONED": "cancelled",
+                    }.get(status, "in_progress")
+                else:
+                    statuses[task_key] = "in_progress"
+            else:
+                outcome = str(payload.get("outcome") or "SUCCESS")
+                if status == "ABANDONED":
+                    statuses[task_key] = "cancelled"
+                elif status == "BLOCKED":
+                    statuses[task_key] = "blocked"
+                elif status == "FAILED" or outcome == "FAILED":
+                    statuses[task_key] = "failed"
+                else:
+                    statuses[task_key] = "done"
+    counts = _empty_task_counts()
+    for status in statuses.values():
+        if status not in counts:
+            status = "open"
+        counts[status] += 1
+        counts["total"] += 1
+    return counts
+
+
 def _fixture_snapshot(fixture: WorldFixture) -> dict[str, Any]:
     locations = [
         {
@@ -304,6 +376,71 @@ def _fixture_snapshot(fixture: WorldFixture) -> dict[str, Any]:
         "knows": knows,
         "tasks": tasks,
     }
+
+
+def _fixture_snapshot_at_tick(
+    fixture: WorldFixture, reports: list[TickReport], tick: int
+) -> dict[str, Any]:
+    """Fixture-derived approximation of the world as of ``tick`` (no graph reachable).
+
+    Starts from the fixture LOCATED_IN/KNOWS values and replays each MOVE_TO command at its tick
+    using the route's ``travel_ticks`` (``arrival_tick = tick + travel_ticks``; in transit
+    between). Task counts come from BEGIN_TASK/COMPLETE_TASK rows up to ``tick``. Trust stays at
+    fixture values because System 2 deltas are not in the trace.
+    """
+    snapshot = _fixture_snapshot(fixture)
+    travel_by_pair: dict[tuple[str, str], int] = {}
+    for route in snapshot["routes"]:
+        left, right, travel = route["from"], route["to"], int(route["travel_ticks"])
+        travel_by_pair[(left, right)] = travel
+        travel_by_pair[(right, left)] = travel
+    current_location: dict[str, str | None] = {
+        agent["key"]: agent["location_key"] for agent in snapshot["agents"]
+    }
+    transit_by_agent: dict[str, dict[str, Any]] = {}
+    for report in sorted(reports, key=lambda item: item.tick_id):
+        if report.tick_id > tick:
+            continue
+        for command in report.commands:
+            action = command.action
+            payload = (
+                action.model_dump(mode="json") if hasattr(action, "model_dump") else dict(action)
+            )
+            if str(payload.get("type") or "") != "MOVE_TO":
+                continue
+            target_raw = payload.get("target_location_id") or payload.get("target")
+            if target_raw is None:
+                continue
+            agent_key = _strip_handle(getattr(command, "agent_id", ""))
+            target_key = _strip_handle(str(target_raw))
+            existing = transit_by_agent.get(agent_key)
+            origin = current_location.get(agent_key)
+            if origin is None and existing is not None:
+                origin = existing["to"]
+            departure = int(report.tick_id)
+            travel_ticks = int(travel_by_pair.get((str(origin), target_key), 0)) if origin else 0
+            arrival = departure + max(0, travel_ticks)
+            if arrival <= tick:
+                current_location[agent_key] = target_key
+                transit_by_agent.pop(agent_key, None)
+            elif departure <= tick < arrival:
+                duration = max(1, arrival - departure)
+                transit_by_agent[agent_key] = {
+                    "from": origin,
+                    "to": target_key,
+                    "departure_tick": departure,
+                    "arrival_tick": arrival,
+                    "travel_ticks": travel_ticks,
+                    "progress": round((tick - departure) / duration, 4),
+                }
+                current_location[agent_key] = None
+    for agent in snapshot["agents"]:
+        key = agent["key"]
+        transit = transit_by_agent.get(key)
+        agent["location_key"] = current_location.get(key)
+        agent["transit"] = dict(transit) if transit is not None else None
+    snapshot["tasks"] = _task_counts_from_feed(fixture, reports, tick)
+    return snapshot
 
 
 class _WorldProvider:
@@ -400,6 +537,91 @@ class _WorldProvider:
             "tasks": tasks,
         }
 
+    def _graph_snapshot_at(self, tick: int) -> dict[str, Any] | None:
+        driver = self._driver
+        if driver is None:
+            return None
+        with driver.session(
+            database=self._settings.neo4j_database,
+            default_access_mode=READ_ACCESS,
+        ) as session:
+            location_rows = list(session.run(_LOCATIONS_QUERY))
+            agent_rows = list(session.run(_AGENTS_AT_TICK_QUERY, tick=tick))
+            knows_rows = list(session.run(_KNOWS_AT_TICK_QUERY, tick=tick))
+            route_rows = list(session.run(_ROUTES_QUERY))
+            task_rows = list(session.run(_TASKS_QUERY))
+        locations = [
+            {
+                "key": str(row["key"]),
+                "name": str(row["name"]) if row["name"] is not None else str(row["key"]),
+                "kind": str(row["kind"]) if row["kind"] is not None else "room",
+                "region": row["region"],
+            }
+            for row in location_rows
+        ]
+        if not locations or not agent_rows:
+            return None
+        agents: list[dict[str, Any]] = []
+        for row in agent_rows:
+            transit = None
+            moving_to = row["moving_to"]
+            arrival = row["arrival_tick"]
+            if moving_to and arrival is not None and tick < int(arrival):
+                travel = int(row["travel_ticks"] or 0)
+                if travel <= 0:
+                    travel = max(1, int(arrival) - tick)
+                departure = int(arrival) - travel
+                transit = {
+                    "from": row["moving_from"],
+                    "to": str(moving_to),
+                    "departure_tick": departure,
+                    "arrival_tick": int(arrival),
+                    "travel_ticks": travel,
+                    "progress": round(max(0.0, min(1.0, (tick - departure) / max(1, travel))), 4),
+                }
+            agents.append(
+                {
+                    "key": str(row["key"]),
+                    "name": str(row["name"]) if row["name"] is not None else str(row["key"]),
+                    "role": row["role"],
+                    "location_key": row["location_key"],
+                    "mood": float(row["mood"]) if row["mood"] is not None else 0.0,
+                    "energy": float(row["energy"]) if row["energy"] is not None else 0.0,
+                    "gold": int(row["gold"]) if row["gold"] is not None else 0,
+                    "transit": transit,
+                }
+            )
+        knows = [
+            {
+                "from": str(row["from_key"]),
+                "to": str(row["to_key"]),
+                "trust": float(row["trust"]) if row["trust"] is not None else 0.0,
+                "affinity": float(row["affinity"]) if row["affinity"] is not None else 0.5,
+            }
+            for row in knows_rows
+        ]
+        routes = _canonical_routes(
+            [
+                (str(row["from_key"]), str(row["to_key"]), int(row["travel_ticks"]))
+                for row in route_rows
+                if row["travel_ticks"] is not None
+            ]
+        )
+        tasks = _empty_task_counts()
+        for row in task_rows:
+            status = str(row["status"]) if row["status"] is not None else "open"
+            count = int(row["total"] or 0)
+            if status in tasks:
+                tasks[status] += count
+            tasks["total"] += count
+        return {
+            "locations": locations,
+            "routes": routes,
+            "agents": agents,
+            "knows": knows,
+            "tasks": tasks,
+        }
+
     def get(self, tick: int) -> dict[str, Any]:
         now = time.monotonic()
         with self._lock:
@@ -427,6 +649,36 @@ class _WorldProvider:
         with self._lock:
             self._cache = copy.deepcopy(snapshot)
             self._cache_at = time.monotonic()
+        return snapshot
+
+    def get_at(self, tick: int, reports: list[TickReport]) -> dict[str, Any]:
+        """World as of ``tick``: exact ``graph-at-tick`` or labelled ``fixture-derived``."""
+        snapshot: dict[str, Any] | None = None
+        source = "fixture-derived"
+        approximation = True
+        if self._driver is not None:
+            try:
+                snapshot = self._graph_snapshot_at(tick)
+            except Exception:
+                snapshot = None
+            if snapshot is not None:
+                source = "graph-at-tick"
+                approximation = False
+        if snapshot is None:
+            snapshot = _fixture_snapshot_at_tick(self._fixture, reports, tick)
+        snapshot["world_source"] = source
+        snapshot["tick"] = tick
+        snapshot["world_approximation"] = approximation
+        if approximation:
+            snapshot["world_approximation_detail"] = (
+                "fixture LOCATED_IN/KNOWS + MOVE_TO commands (arrival_tick = tick + "
+                "travel_ticks); tasks from BEGIN_TASK/COMPLETE_TASK rows; trust stays at "
+                "fixture values because System 2 deltas are not in the trace"
+            )
+        snapshot["layout"] = layout_for(
+            [location["key"] for location in snapshot["locations"]],
+            snapshot["routes"],
+        )
         return snapshot
 
 
@@ -526,10 +778,48 @@ class DemoBridge:
         )
         self._engine: SociusEngine | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
+        # D88-D2 live control state (owned by the asyncio loop; HTTP threads signal it).
+        self._control_lock = threading.Lock()
+        self._running = False
+        self._paused = False
+        self._stopped = False
+        self._ticks_completed = 0
+        self._ticks_requested = 0
+        self._step_budget = 0
+        self._wake: asyncio.Event | None = None
 
     def attach_engine(self, engine: SociusEngine, loop: asyncio.AbstractEventLoop) -> None:
         self._engine = engine
         self._loop = loop
+
+    def begin_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+        """Initialise the live control state on the loop thread (called by the stepping loop)."""
+        self._loop = loop
+        self._wake = asyncio.Event()
+        with self._control_lock:
+            self._running = True
+            self._paused = False
+            self._stopped = False
+            self._step_budget = 0
+
+    def _control_event(self) -> asyncio.Event:
+        if self._wake is None:
+            self._wake = asyncio.Event()
+        return self._wake
+
+    def control_state(self) -> dict[str, Any]:
+        with self._control_lock:
+            return {
+                "running": self._running,
+                "paused": self._paused,
+                "stopped": self._stopped,
+                "ticks_completed": self._ticks_completed,
+                "ticks_requested": self._ticks_requested,
+            }
+
+    def is_stopped(self) -> bool:
+        with self._control_lock:
+            return self._stopped
 
     def close(self) -> None:
         with self._view_lock:
@@ -560,12 +850,14 @@ class DemoBridge:
     # -- endpoint handlers --------------------------------------------------
 
     def health(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "ok": True,
             "mode": self.mode,
             "tick": self._current_tick(),
             "session_id": self.session_id,
         }
+        payload.update(self.control_state())
+        return payload
 
     def feed(self, after: int, limit: int) -> dict[str, Any]:
         page = self._read_page(after, limit)
@@ -573,6 +865,14 @@ class DemoBridge:
             "cursor": int(page.cursor.tick_id),
             "rows": [self._feed_row(report) for report in page.rows],
         }
+
+    def feed_at(self, tick: int) -> dict[str, Any] | None:
+        """D88-D3 random access: the feed row for exactly ``tick`` (None if absent)."""
+        with self._view_lock:
+            page = self._view.read_after(TraceCursor(self.session_id, tick - 1), limit=1)
+        if not page.rows or int(page.rows[0].tick_id) != tick:
+            return None
+        return {"row": self._feed_row(page.rows[0])}
 
     def _feed_row(self, report: TickReport) -> dict[str, Any]:
         agents = []
@@ -609,9 +909,20 @@ class DemoBridge:
             "conflicts": dict(report.conflicts),
         }
 
-    def world(self) -> dict[str, Any]:
-        snapshot = self._world.get(self._current_tick())
-        return {
+    def world(self, tick: int | None = None) -> dict[str, Any]:
+        if tick is None:
+            snapshot = self._world.get(self._current_tick())
+            return {
+                "world_source": snapshot["world_source"],
+                "tick": snapshot["tick"],
+                "locations": snapshot["locations"],
+                "routes": snapshot["routes"],
+                "agents": snapshot["agents"],
+                "knows": snapshot["knows"],
+                "layout": snapshot["layout"],
+            }
+        snapshot = self._world.get_at(tick, self._all_reports())
+        payload: dict[str, Any] = {
             "world_source": snapshot["world_source"],
             "tick": snapshot["tick"],
             "locations": snapshot["locations"],
@@ -619,11 +930,20 @@ class DemoBridge:
             "agents": snapshot["agents"],
             "knows": snapshot["knows"],
             "layout": snapshot["layout"],
+            "world_approximation": snapshot["world_approximation"],
         }
+        if "world_approximation_detail" in snapshot:
+            payload["world_approximation_detail"] = snapshot["world_approximation_detail"]
+        return payload
 
-    def society(self) -> dict[str, Any]:
-        snapshot = self._world.get(self._current_tick())
-        reports = self._all_reports()
+    def society(self, tick: int | None = None) -> dict[str, Any]:
+        if tick is None:
+            snapshot = self._world.get(self._current_tick())
+            reports = self._all_reports()
+        else:
+            reports = self._all_reports()
+            snapshot = self._world.get_at(tick, reports)
+            reports = [report for report in reports if int(report.tick_id) <= tick]
         knows = snapshot["knows"]
         node_count = len(snapshot["agents"])
         edge_count = len(knows)
@@ -679,11 +999,74 @@ class DemoBridge:
         future = asyncio.run_coroutine_threadsafe(coro, loop)
         return future.result(timeout=30.0)
 
+    def _run_on_loop(self, coro: Any) -> Any:
+        loop = self._loop
+        if loop is None:
+            raise RuntimeError("engine not ready")
+        future = asyncio.run_coroutine_threadsafe(coro, loop)
+        return future.result(timeout=30.0)
+
+    async def _apply_control(self, action: str) -> tuple[int, dict[str, Any]]:
+        """Apply one control action on the asyncio loop thread (loop owns the state machine)."""
+        with self._control_lock:
+            stopped = self._stopped
+        if stopped and action != "stop":
+            return 409, {
+                "error": "stopped",
+                "detail": "live run has stopped; scrub the recorded trace instead",
+            }
+        if action == "pause":
+            with self._control_lock:
+                self._paused = True
+            self._control_event().set()
+        elif action == "resume":
+            with self._control_lock:
+                self._paused = False
+                self._step_budget = 0
+            self._control_event().set()
+        elif action == "step":
+            with self._control_lock:
+                if not self._paused:
+                    return 409, {
+                        "error": "not_paused",
+                        "detail": "step is only valid while paused",
+                    }
+                self._step_budget = 1
+            self._control_event().set()
+        elif action == "stop":
+            with self._control_lock:
+                self._stopped = True
+            self._control_event().set()
+        return 200, {"ok": True, "state": self.control_state()}
+
+    def control(self, payload: Any) -> tuple[int, dict[str, Any]]:
+        if self.mode == "replay":
+            return 409, {
+                "error": "replay_mode",
+                "detail": "POST endpoints are disabled in replay mode",
+            }
+        if not isinstance(payload, dict):
+            return 400, {"error": "bad_request", "detail": "body must be a JSON object"}
+        action = payload.get("action")
+        if not isinstance(action, str) or action not in ("pause", "resume", "step", "stop"):
+            return 400, {
+                "error": "bad_action",
+                "detail": "action must be one of pause, resume, step, stop",
+            }
+        if self._loop is None:
+            raise RuntimeError("engine not ready")
+        return self._run_on_loop(self._apply_control(action))
+
     def say(self, payload: Any) -> tuple[int, dict[str, Any]]:
         if self.mode == "replay":
             return 409, {
                 "error": "replay_mode",
                 "detail": "POST endpoints are disabled in replay mode",
+            }
+        if self.is_stopped():
+            return 409, {
+                "error": "stopped",
+                "detail": "live run has stopped; POST endpoints are disabled",
             }
         if not isinstance(payload, dict):
             return 400, {"error": "bad_request", "detail": "body must be a JSON object"}
@@ -706,6 +1089,11 @@ class DemoBridge:
             return 409, {
                 "error": "replay_mode",
                 "detail": "POST endpoints are disabled in replay mode",
+            }
+        if self.is_stopped():
+            return 409, {
+                "error": "stopped",
+                "detail": "live run has stopped; POST endpoints are disabled",
             }
         if not isinstance(payload, dict):
             return 400, {"error": "bad_request", "detail": "body must be a JSON object"}
@@ -779,6 +1167,32 @@ class _BridgeHandler(BaseHTTPRequestHandler):
                 self._send_json(200, bridge.health())
                 return
             if path == "/api/feed":
+                if "tick" in query and "after" in query:
+                    self._send_json(
+                        400,
+                        {
+                            "error": "bad_request",
+                            "detail": "tick and after are mutually exclusive",
+                        },
+                    )
+                    return
+                if "tick" in query:
+                    try:
+                        tick = _int_query_param(query, "tick", 0)
+                        if tick < 0:
+                            raise ValueError("tick must be >= 0")
+                    except ValueError as exc:
+                        self._send_json(400, {"error": "bad_request", "detail": str(exc)})
+                        return
+                    payload = bridge.feed_at(tick)
+                    if payload is None:
+                        self._send_json(
+                            404,
+                            {"error": "tick_not_found", "detail": f"no feed row for tick {tick}"},
+                        )
+                        return
+                    self._send_json(200, payload)
+                    return
                 try:
                     after = _int_query_param(query, "after", -1)
                     limit = _int_query_param(query, "limit", MAX_FEED_LIMIT)
@@ -791,11 +1205,20 @@ class _BridgeHandler(BaseHTTPRequestHandler):
                     return
                 self._send_json(200, bridge.feed(after, limit))
                 return
-            if path == "/api/world":
-                self._send_json(200, bridge.world())
-                return
-            if path == "/api/society":
-                self._send_json(200, bridge.society())
+            if path in ("/api/world", "/api/society"):
+                tick: int | None = None
+                if "tick" in query:
+                    try:
+                        tick = _int_query_param(query, "tick", 0)
+                        if tick < 0:
+                            raise ValueError("tick must be >= 0")
+                    except ValueError as exc:
+                        self._send_json(400, {"error": "bad_request", "detail": str(exc)})
+                        return
+                if path == "/api/world":
+                    self._send_json(200, bridge.world(tick))
+                else:
+                    self._send_json(200, bridge.society(tick))
                 return
             if path == "/":
                 self._send_bytes(200, ROOT_HTML.encode("utf-8"), "text/html; charset=utf-8")
@@ -814,7 +1237,7 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         bridge = self._bridge
-        if path not in ("/api/say", "/api/act"):
+        if path not in ("/api/say", "/api/act", "/api/control"):
             if path in ("/api/health", "/api/feed", "/api/world", "/api/society", "/"):
                 self._send_json(405, {"error": "method_not_allowed", "path": path})
             else:
@@ -824,6 +1247,12 @@ class _BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(
                 409,
                 {"error": "replay_mode", "detail": "POST endpoints are disabled in replay mode"},
+            )
+            return
+        if path in ("/api/say", "/api/act") and bridge.is_stopped():
+            self._send_json(
+                409,
+                {"error": "stopped", "detail": "live run has stopped; POST endpoints are disabled"},
             )
             return
         try:
@@ -844,8 +1273,10 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         try:
             if path == "/api/say":
                 status, body = bridge.say(payload)
-            else:
+            elif path == "/api/act":
                 status, body = bridge.act(payload)
+            else:
+                status, body = bridge.control(payload)
         except RuntimeError as exc:
             self._send_json(503, {"error": "engine_not_ready", "detail": str(exc)})
             return
@@ -992,6 +1423,72 @@ def _scenario_label(scenario: str) -> str:
     return Path(scenario).stem
 
 
+async def run_stepping_loop(
+    engine: Any,
+    bridge: DemoBridge,
+    *,
+    deadline_ms: int = DEFAULT_DEADLINE_MS,
+    tick_pause: float = 0.0,
+    max_ticks: int = 0,
+) -> int:
+    """D88-D2 live stepping loop; the asyncio loop owns pause/step/stop state.
+
+    ``pause`` takes effect after the in-flight ``engine.step`` returns; while paused the loop
+    waits on an ``asyncio.Event`` (no busy-wait), ``step`` runs exactly one tick and returns to
+    paused, ``resume`` clears the pause, and ``stop`` exits after the in-flight tick. The HTTP
+    server is deliberately left running by this function (the caller keeps serving the trace).
+    """
+    loop = asyncio.get_running_loop()
+    bridge.begin_loop(loop)
+    event = bridge._control_event()
+    completed = 0
+    try:
+        while True:
+            while True:
+                with bridge._control_lock:
+                    stopped = bridge._stopped
+                    paused = bridge._paused
+                    budget = bridge._step_budget
+                if stopped:
+                    return completed
+                if paused and budget <= 0:
+                    event.clear()
+                    with bridge._control_lock:
+                        stopped = bridge._stopped
+                        paused = bridge._paused
+                        budget = bridge._step_budget
+                    if stopped or not paused or budget > 0:
+                        continue
+                    await event.wait()
+                    continue
+                break
+            with bridge._control_lock:
+                if bridge._paused and bridge._step_budget > 0:
+                    bridge._step_budget -= 1
+                bridge._ticks_requested += 1
+            await engine.step(deadline_ms=int(deadline_ms))
+            with bridge._control_lock:
+                bridge._ticks_completed += 1
+            completed += 1
+            if max_ticks and completed >= max_ticks:
+                return completed
+            with bridge._control_lock:
+                stopped = bridge._stopped
+                paused = bridge._paused
+            if stopped:
+                return completed
+            if tick_pause > 0 and not paused:
+                event.clear()
+                with bridge._control_lock:
+                    skip_sleep = bridge._paused or bridge._stopped
+                if not skip_sleep:
+                    with suppress(asyncio.TimeoutError):
+                        await asyncio.wait_for(event.wait(), timeout=float(tick_pause))
+    finally:
+        with bridge._control_lock:
+            bridge._running = False
+
+
 async def _run_live_async(args: argparse.Namespace) -> int:
     settings = get_settings()
     fixture = load_fixture(args.scenario)
@@ -1053,14 +1550,21 @@ async def _run_live_async(args: argparse.Namespace) -> int:
                 f"trace={trace_path}  session={session_id}  player={args.player}->{args.agent}",
                 flush=True,
             )
-            completed = 0
-            while True:
-                await engine.step(deadline_ms=int(args.deadline_ms))
-                completed += 1
-                if args.ticks and completed >= args.ticks:
-                    break
-                if args.tick_pause > 0:
-                    await asyncio.sleep(float(args.tick_pause))
+            await run_stepping_loop(
+                engine,
+                bridge,
+                deadline_ms=int(args.deadline_ms),
+                tick_pause=float(args.tick_pause),
+                max_ticks=int(args.ticks),
+            )
+            if bridge.is_stopped():
+                # D88-D2: stop exits the stepping loop but keeps the HTTP server up serving the
+                # recorded trace (feed/world/society/health) until the process is interrupted.
+                print(
+                    "socius demo bridge: stopped; serving recorded trace (Ctrl-C to exit)",
+                    flush=True,
+                )
+                await asyncio.Event().wait()
     finally:
         if server is not None:
             server.shutdown()

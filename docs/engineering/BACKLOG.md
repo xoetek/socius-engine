@@ -91,6 +91,29 @@ Owner decisions 2026-12-23: stop/pause the live sim and scrub replays back/forwa
 and fix the town 2D density shown in the owner's screenshot (40-bubble pile-up, colliding labels,
 rooms swallowed — D88-D5/D6). Promoted as **D88** in `TASKS.md`; examples-only, no `src/` change.
 
+### D89 — indefinite runs, demo-only (parked until D88 closes; NOT authorized)
+
+**Owner decision 2026-12-23: scope indefinite runs to the demo only — no `src/` change.**
+Unlimited runs are a host-loop property: the engine has no tick ceiling; the bridge already has
+`--ticks 0` = run until interrupted (`examples/bridge/server.py:909-912`) and D88 adds the graceful
+stop. So D89 is an **examples/tests/docs-only gate (cleanup-skip eligible)**:
+
+- bridge: `--max-wall-minutes` guard (covers S1+S2) and optional `--max-tokens` via the
+  `create_engine(inference=…)` override (S1 only — S2 builds its own client: disclose or rely on
+  wall-time) → stop through the D88 control path with `stopped_reason`; `/api/health` shows uptime,
+  tick + world day, trace bytes, RSS, token counter;
+- soak proof in `tests/` (mock, no DB/LLM): 400+ ticks past day rollover (day 20+), task
+  accumulation, measured retention, digest stability;
+- `RUN_GUIDE.md` §12: "run until you stop", practical limits, measured numbers.
+
+**Not in scope (deliberately, `src/`):** the engine keeps every tick in memory (`SociusEngine._reports`
+at `api/engine.py:328,1077`; `tick_decisions` / `tick_degraded_reports` / `tick_player_turns` at
+`orchestrator/tick_engine.py:172-175,574-576`) with no retention policy — needed by
+`save_session`/`rewind` from tick 0. Estimate from the live trace: ≈6 MB trace/hour and very roughly
+10–25 MB RAM/hour at budget 8; the soak measures it. If the measured growth justifies a retention
+policy, that is a separate `src/` code gate (TD candidate), decided by numbers — **not** part of
+D89. The CLI (`socius run --ticks 0` = unlimited) is likewise out of scope.
+
 ### D88-a — live rewind-and-continue (parked; NOT authorized)
 
 After pausing/stopping a live run, rewind the session to an earlier tick and continue stepping
