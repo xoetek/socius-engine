@@ -14525,3 +14525,132 @@ cleanup-D67 opened (cleaner owns the `TECH_DEBT.md` live/archive split). **D69 r
 (owner decision: PyPI access for `vulture`/`deptry`/`pip-audit`).
 
 ---
+
+---
+
+# cleanup-D67 (active) — post-D67 hygiene and `TECH_DEBT.md` live/archive split
+
+**Contract (D67-D7 / A6, from `docs/engineering/AUDIT_ANSWERS.md` A6 in the D67 branch).**
+
+- **T1.** Create `docs/engineering/archive/TECH_DEBT-HISTORY.md` with header
+  `# TECH_DEBT history (archived)`, a provenance note ("moved verbatim out of
+  `docs/engineering/TECH_DEBT.md` in cleanup-D67; historical records, do not edit; the authoritative
+  verdict log is `AUDIT_REPORT.md` / `archive/TASKS-HISTORY.md`") and a back-link to
+  `../TECH_DEBT.md`; move every `done` and `rejected` row **verbatim, never deleted**, keeping the
+  same six columns; keep the live `TECH_DEBT.md` table to the open `candidate` rows; add a pointer
+  to the archive. Row counts measured in the D67 worktree: 197 rows — 145 `candidate`, 44 `done`,
+  8 `rejected` (52 closed rows to archive); re-count before moving.
+- **T2.** Record the D67 review (`CLEANUP_ANSWERS.md`: `Verdict: READY`, `Gate: cleanup-D67`,
+  base `d6d2651`, benchmark-neutral — no re-stamp), any D67-shifted refs, and candidates; no
+  `src/`/docs contract file (`TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md` beyond the
+  split above, `README.md`) edits beyond what the workflow allows; `TECH_DEBT.md` plus the archive
+  are both in the cleaner's write set.
+- **T3.** `make audit` 0 fail (the dead-ref check will validate the moved rows and the new pointer;
+  `docs/engineering/archive/TECH_DEBT-HISTORY.md` is already allowlisted in
+  `tools/audit_repo.py:118`); `tools/gate_status.py --check` rc=0 (the README block must not drift
+  from the index); Docker-free suites green.
+
+**Out of scope.** Any `src/`/prompt change; D69 (held); rewriting or deleting closed TECH_DEBT rows
+(verbatim move only); the historical banners (deferred-with-reason).
+
+---
+
+
+## cleanup-D67 blocked-handoff triage (architect, 2026-12-23)
+
+**Handoff.** `CLEANUP_ANSWERS.md` on `chore/d67` (remediation commit
+`c352ae2`, parent sync `7197551`) reported `Verdict: BLOCKED` after fixing the two Round-159
+docs-only findings (header now `Gate: cleanup-D67`; corrected figures). The sole reason: `make audit`
+in the worktree is **1 fail** — `FAIL link broken relative link -> ../TECH_DEBT.md
+docs/engineering/AUDIT_REPORT.md` (line 72). The cleaner correctly refused to edit the
+auditor-owned report. Commit range under review: `42b1bd3..c352ae2`.
+
+**Diagnosis.** A `check_links` false positive, not a dead link. `AUDIT_REPORT.md:72` quotes the
+archive's back-link inside an inline code span (`` `Back-link: [../TECH_DEBT.md] (../TECH_DEBT.md)` `` (quoted here de-linked),
+quoting `docs/engineering/archive/TECH_DEBT-HISTORY.md:5`). The archive back-link is valid relative
+to `archive/` (`archive/../TECH_DEBT.md` = `docs/engineering/TECH_DEBT.md`); `tools/audit_repo.py:93`
+`check_links` matches `[..](..)` on raw text without skipping inline code/fenced blocks.
+
+**Decision: resolve, not a waiver.** Benchmark-neutral cleanup is accepted by policy and needs no
+waiver; this is docs/tooling friction the architect clears.
+
+**Resolution (architect, on `chore/d67`).**
+- Minimal docs edit to the auditor's Round-159 report: reword the quoted back-link on
+  `AUDIT_REPORT.md:72` so it is not a bare markdown link (quoted text only), everything else
+  verbatim. The auditor's next round re-audits and regenerates `AUDIT_REPORT.md` at the new tip.
+- Restore the pre-blocked `CLEANUP_ANSWERS.md` (content at `42b1bd3`, preserved in history) so the
+  conductor re-runs the cleaner (cleanup-D29 precedent); the cleaner re-verifies on the 0-fail tree
+  and rewrites `CLEANUP_ANSWERS.md` with `Verdict: READY`.
+- **TD-214 candidate** (cleaner to register in its D67 review): `check_links` matches markdown-link
+  syntax inside inline code spans/fenced blocks; fix in a follow-up tooling gate (skip code spans
+  and fenced blocks before the link regex, + tests).
+- **Auditor guidance for the next round:** quote markdown-link syntax in evidence without forming a
+  live link (e.g. put a space in the sequence, or describe it in words).
+
+**Missing evidence to produce.** The synced-tree `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Gate:
+cleanup-D67`) and the auditor's cleanup PASS with `make audit` 0 fail.
+**Void condition.** If the re-run tree changes anything beyond `docs/engineering/{AUDIT_REPORT,
+CLEANUP_ANSWERS}.md` plus the synced `main` contract files, or if the re-run checks fail, this
+triage is void and the auditor treats the handoff as FAIL.
+
+
+---
+
+## cleanup-D67 acceptance and merge record (architect, cleanup Round 160)
+
+**Auditor verdict.** Round 160 (`Gate: cleanup-D67`), audited commit
+`7ac54fbb778c1a195078a5583543718200f47670`, branch tip
+`32d510f9c82d586bd7af6a8ccb2c45f213bc4156` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral. Round 159 was PARTIAL on docs-only
+`CLEANUP_ANSWERS.md` evidence defects (header `cleanup-cleanup-D67`, two non-reproducing figures);
+remediated in `7ac54fb` (`Gate: cleanup-D67`, corrected figures, TD-214 registered).
+
+**Cleanup scope (docs/register-only).** `docs/engineering/TECH_DEBT.md` live register reduced to
+the open `candidate` rows (145 candidates) with the 52 closed rows (44 `done`, 8 `rejected`) moved
+**verbatim, never deleted** to `docs/engineering/archive/TECH_DEBT-HISTORY.md` (+ header,
+provenance note, `../TECH_DEBT.md` back-link); 10 new candidates TD-204..TD-213; historical
+cleanup-review log moved byte-identical (136,341 bytes); TD-214 (`check_links` matches markdown
+link syntax inside inline code spans/fenced blocks) registered. No `src/`, test, tool, benchmark,
+artefact, dependency, thesis/DOCX, `README.md` or contract change.
+
+**Blocked-handoff triage (architect).** The cleaner reported BLOCKED at `c352ae2`: the Round-159
+auditor's report quoted the archive back-link inside an inline code span, and `check_links`
+(which does not skip code spans) resolved it from `docs/engineering/` -> FAIL. Decision: resolve,
+not waiver. Architect de-linked the quoted back-link in `AUDIT_REPORT.md:72`, restored the
+pre-blocked `CLEANUP_ANSWERS.md` (`b8bfa60`) so the conductor re-ran the cleaner, and recorded the
+triage on `main` (`54082fe`, `31cd07c` — the architect's own note tripped the same false positive
+once; TD-214).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzpp6ss-ce92` (`--gate cleanup-D67`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ post-roadmap queue)**,
+bound to `chore/d67@32d510f9c82d586bd7af6a8ccb2c45f213bc4156`; `merge-gate.sh
+--require-human-approval chore/d67` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `8e7bc952265bc8a4a0c14baecae1c686877d2a07`
+(`--no-ff` of `chore/d67` into `main`); trees identical (checked at merge);
+
+```text
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+$ python3 tools/gate_status.py --check
+# gate-status: README block matches <N> closed gates
+$ bash automation/workflow/preflight.sh
+# preflight: 0 fail, 1 warn
+```
+
+**Push (VERIFIED).** `git push origin main`: `31cd07c..8e7bc95`.
+
+**Post-merge.** `.worktrees/chore-d67` and branch `chore/d67` **retained as historical evidence**
+(`Lifecycle: merged`); `TASKS.md` header set to `Gate: D67 (merged)`.
+
+**LESSON (conductor gate slug).** The cleanup gate header must be `Gate: <slug>` + `Lifecycle:
+cleanup` (e.g. `Gate: D67`), never `Gate: cleanup-<slug>`: the conductor's cleanup rules match
+`cleanup-$gate*`, so `Gate: cleanup-D67` makes `$gate` = `cleanup-D67` and the evidence/report
+gate headers then have to read `cleanup-cleanup-D67`. Cost: one wasted auditor re-run plus a
+stopped loop (05:41Z-05:46Z).
+
+**Roadmap status.** Post-roadmap queue **D61 -> D62 -> D63 -> D64 -> D68 -> D67 complete**; D66 is
+a pointer only. **D69 (anti-regrowth static gates) remains HELD** pending the owner's decision on
+PyPI access for `vulture`/`deptry`/`pip-audit` (see `BACKLOG.md` § "Post-roadmap queue").
+
+---
