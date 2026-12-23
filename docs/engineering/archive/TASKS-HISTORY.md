@@ -15460,3 +15460,41 @@ by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating
 source-hygiene sweep**.
 
 ---
+
+
+---
+
+## cleanup-D81 acceptance and merge record (architect, cleanup Round 169)
+
+**Auditor verdict.** Round 169 (`Gate: cleanup-D81`), audited commit
+`240b3a3960f480dee0ad9e57d8071b50366b8143`, branch tip
+`134610b014123d1637164e753313e7c9fd50e4db` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive-only). Single
+audit round.
+
+**Cleanup scope.** Three files: `docs/engineering/TECH_DEBT.md`, `docs/engineering/archive/
+TECH_DEBT-HISTORY.md`, `docs/engineering/CLEANUP_ANSWERS.md`. Closed **TD-198, TD-199, TD-200**
+(D81's fixes) with their original text preserved and D81 evidence added, moved to the archive;
+registered **TD-222** (`tick_engine.py:521` stale replay comment still says the digest covers
+`batch_ids`) and **TD-223** (`_AGENTS` Hypothesis strategy is unique-only, so property tests never
+generate duplicate keys); refreshed the four D81-shifted candidate refs. No `src/`, tests, tools,
+benchmark artefacts, dependency, README, contract, thesis or DOCX change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my04diif-3ba7` (`--gate cleanup-D81`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`chore/d81@134610b014123d1637164e753313e7c9fd50e4db`;
+`merge-gate.sh --require-human-approval chore/d81` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `77e92bf9f00af758aacb6209234327e46405a1f9`
+(`--no-ff` of `chore/d81` into `main`); trees identical (checked at merge); `make audit`
+`0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `08a3148..77e92bf`.
+
+**Post-merge.** `.worktrees/chore-d81` removed; branch `chore/d81` deleted; D81 + cleanup-D81 closed;
+`WORKFLOW.md` gained the **pair-artefact trace rule** (commit both arms' `trace.jsonl`; D80's
+treatment trace was lost with the worktree); **D82 (source-hygiene sweep — state-rating roadmap #4)
+opened**.
+
+---

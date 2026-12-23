@@ -791,6 +791,15 @@ mandatory — both arms' summaries with the V5 `usage`/`incomplete`/`degraded_ra
 `conflict_retry` fields. A single-seed, single-provider pair is observability, not a distribution;
 the deterministic mechanism tests remain the proof.
 
+**Pair artefacts: commit both arms' `trace.jsonl`.** `benchmarks/results/external/*/*` is
+gitignored, so the harness's per-tick `trace.jsonl` (one JSON row per tick: `agents`, `commands`,
+`stage_ms`, `system2_*`, `batch_ids`, `recorded_digest`) must be **force-added** next to
+`summary.json` for **both** arms of a recorded pair/probe (`git add -f
+benchmarks/results/external/<arm>/trace.jsonl`, ~1.2 MB per 80-tick arm); if an arm's trace is
+deliberately left out (size, or a scratch base run outside the repo), the gate evidence states the
+reason and the path where the trace lived. The worktree is removed after the merge — an
+uncommitted trace is gone. (D80's treatment trace was lost this way; D82 records the rule.)
+
 **Base pre-run procedure (V3).** While the implementer works, the architect **pre-runs the base
 arm** from the branch-base commit on the host, in a separate checkout of that commit (not the
 feature worktree) and on a separate `NEO4J_DATABASE`:
