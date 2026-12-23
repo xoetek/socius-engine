@@ -13338,3 +13338,44 @@ deleted; `.worktrees/chore-d77` (branch `chore/d77`) created; **cleanup-D77 open
 D69 → D67) resumes next after cleanup-D77.
 
 ---
+
+---
+
+
+---
+
+## cleanup-D77 acceptance and merge record (architect, cleanup Round 147)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 147 (`Gate: cleanup-D77`), audited commit
+`0e00642a7648c71aa9d43a13779d3d2eafcd8bc8`, branch tip
+`9ac3ddf32a942bd4e93bde92d59f4f31ace3ed9c` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral. Single audit round.
+
+**Cleanup scope.** Docs/register-only, benchmark-neutral (`e397daa`, `0e00642`): `TECH_DEBT.md`
+(+**TD-179**..**TD-181** candidates from D77-A8, D77-A8 #4 mapped to existing TD-175/TD-166,
+cleanup-D77 review section), `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Benchmark: neutral`), plus
+`AUDIT_REPORT.md`. No `src/**`, `tests/**`, `benchmarks/**`, world/scenario/fixture, thesis/DOCX,
+`README.md`, `TASKS.md` or `BACKLOG.md` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzjqg3x-3578` (`--gate cleanup-D77`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ owner direction
+2026-12-22 run-quality roadmap)**, bound to `chore/d77@9ac3ddf32a942bd4e93bde92d59f4f31ace3ed9c`;
+`merge-gate.sh --require-human-approval chore/d77` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `ac2267d632863433286aaa1a891a3aff0fa82c0a`
+(`--no-ff` of `chore/d77` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d77^{tree}
+# trees identical (checked at merge)
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `96262d1..ac2267d`.
+
+**Post-merge.** `.worktrees/chore-d77` removed; branch `chore/d77` deleted; cleanup-D77 merged —
+**the run-quality roadmap (D71 → D77, each gate + cleanup) is complete**; **D62 opened** (the
+post-roadmap queue resumes).
+
+---
