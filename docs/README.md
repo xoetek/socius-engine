@@ -26,6 +26,7 @@ Start here:
 - **What did the audit say?** [`engineering/AUDIT_REPORT.md`](engineering/AUDIT_REPORT.md)
 - **What did the implementer answer?** [`engineering/AUDIT_ANSWERS.md`](engineering/AUDIT_ANSWERS.md)
 - **How to run it?** [`guides/RUN_GUIDE.md`](guides/RUN_GUIDE.md)
+- **Programmatic API?** [`engineering/API.md`](engineering/API.md) — the embedding API reference (`socius_engine.api`, 52 pinned names; the package docstring in `src/socius_engine/api/__init__.py` is the live index)
 
 Do not add a second `TODO.md`, `NOTES.md` or `AUDIT_*.md`. Update the owner file named in
 [`engineering/WORKFLOW.md`](engineering/WORKFLOW.md).

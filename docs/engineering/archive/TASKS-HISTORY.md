@@ -16526,3 +16526,226 @@ the D61 scan covers `src/socius_engine` only), **TD-243** (cumulative
 `examples/bridge/server.py:658-665` and RUN_GUIDE §12).
 
 ---
+
+---
+
+# D88 — Demo playback controls + legibility pass (`examples/`-only)
+
+**Purpose.** Two owner asks on top of D87 (2026-12-23): (1) **playback controls** — stop/pause the
+live simulation, and go back and forward through a replay at any tick; (2) **legibility** — the
+town 2D view is too dense to read: the owner's screenshot shows ~10 large speech bubbles piled on
+top of each other (the bubble list keeps 40), clipped/ghosted text, agent labels colliding with
+each other and with room titles (`Alfred z Bramy` / `Iwan z Bramy` / `Izba Gościnna`), 3 of 4
+room zones swallowed by bubbles, and agents jammed 4-to-a-cell. Same boundary as D87: **`examples/`
+only, no `src/` change, no new dependency, no CDN**; docs/tooling/tests-only → cleanup-skip
+eligible per D84-D1.
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D88-D1 — boundary.** Edits under `examples/` (bridge + both views), a new unit test module
+  (`test_d88_playback.py` under `tests/unit/`; extending the D87 bridge test is fine if the D87
+  count stays green), `docs/guides/RUN_GUIDE.md` §12, `AUDIT_ANSWERS.md`. No `src/`,
+  `benchmarks/`, `world/`, `migrations/`, `scenarios/`, `Makefile`, dependency or lockfile change;
+  no external URLs in the pages; `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md` are
+  architect-owned. The owner's screenshot (untracked at the repo root) is **not** part of the diff
+  and must not be committed.
+- **D88-D2 — live control surface (thread-safe).** `POST /api/control` with
+  `{"action": "pause" | "resume" | "step" | "stop"}` → 200 `{ok, state}`; invalid action → 400
+  `bad_action`; `step` while not paused → 409 `not_paused`; in replay mode → 409 `replay_mode`.
+  Semantics: `pause` takes effect **after the in-flight tick completes** (a tick is never aborted
+  mid-commit); while paused the loop waits; `step` runs **exactly one** tick and returns to
+  paused; `resume` clears the pause; `stop` finishes the current tick and exits the stepping loop
+  while the **HTTP server stays up** serving the recorded trace (feed/world/society/health);
+  after stop `/api/say` and `/api/act` return 409 `stopped`. The HTTP handler thread signals the
+  asyncio loop via `loop.call_soon_threadsafe` — the loop owns the state machine (no busy-wait).
+  `GET /api/health` keeps its fields and adds `{running, paused, stopped, ticks_completed,
+  ticks_requested}`.
+- **D88-D3 — replay scrub and world-at-tick.** Random access over the trace:
+  - `GET /api/feed?tick=N` → `{row: <same feed-row shape>}` for exactly tick N; unknown tick → 404
+    `tick_not_found`; invalid → 400; `tick` together with `after` → 400. Existing `after`/`limit`
+    cursor behaviour unchanged.
+  - `GET /api/world?tick=N` and `GET /api/society?tick=N` → state **as of tick N**; omitting `tick`
+    keeps today's behaviour (latest visible world, same `world_source`). Sources, labelled:
+    - graph reachable → temporal query `coalesce(valid_from_tick, 0) <= N AND (valid_to_tick IS NULL
+      OR valid_to_tick > N)` for `LOCATED_IN` and `KNOWS` → `world_source: "graph-at-tick"` (exact);
+    - no graph (`--replay` on a bare trace) → `world_source: "fixture-derived"` **with
+      `world_approximation: true`**: fixture `LOCATED_IN`/`KNOWS` plus each `MOVE_TO` command at its
+      tick using the route's `travel_ticks` (`arrival_tick = tick + travel_ticks`; in transit
+      between); task counts derived from the feed's `BEGIN_TASK`/`COMPLETE_TASK` rows up to N;
+      trust stays at fixture values (S2 deltas are not in the trace — disclose).
+  - Live mode accepts `?tick=N` too (graph-at-tick; before stop, omitted = current).
+  - `/api/society?tick=N`: trust edges as of N (same source rule), `activation.active_per_tick`,
+    speech counts and the S2 timeline sliced to `<= N`, tasks as above.
+- **D88-D4 — transport bar in both views.** Live: `⏸ Pause` / `▶ Resume` / `⏭ Step` / `⏹ Stop`;
+  replay or stopped: `⏮ First` / `◀ Prev` / tick field + slider / `Next ▶` / `Last ⏭` and
+  `play/pause` at 0.5×/1×/2×/4× tick speed; an explicit badge `LIVE | PAUSED | STOPPED | REPLAY`.
+  Scrubbing renders the town and society **as of the viewed tick** (`?tick=N` on feed + world +
+  society) and **never steps the engine**. After Stop the same page keeps working in scrub mode
+  over the trace the live run just wrote — no restart.
+- **D88-D5 — legibility: town 2D (fixes the 2026-12-23 screenshot).**
+  - **Bubbles never accumulate.** At most **3** speech bubbles on the map at once, scoped to the
+    viewed tick (or the selected agent); each bubble ≤ ~40 chars/line, ≤ 3 lines, ellipsis, full
+    text in the panel; collision-avoiding placement that never overlaps another bubble, an agent
+    label or a room title (a fixed bubble lane at the top of the canvas or per-room side lane is
+    acceptable).
+  - **Conversation panel is the reading surface** (right side, chat-style, chronological): tick,
+    `speaker → target`, full text; **thoughts** (`rationale`) in a distinct style (italic/dim) and
+    never as map bubbles; filter chips (all / selected agent / dialogue only / thoughts only);
+    auto-scroll with pause-on-hover; unread counter; clicking a line selects the actor.
+  - **Rooms are visible and labelled**: four bounded room zones (outline + title + region) never
+    covered by bubbles or agents; agents placed on a non-overlapping grid **inside** the zone with
+    padding (no 4-squares-in-a-cell jam); square ≥ 14 px; always-on **short-name** label (first
+    word) with collision avoidance, full name on hover; selected agent = ring + others dimmed.
+  - **Zoom/pan + fit** (`+`/`−`/`fit`, wheel), readable dark-theme contrast, minimum font size.
+  - **In-transit agents** shown on the route with progress when the world-at-tick source can place
+    them (graph-at-tick or fixture-derived), rather than teleporting.
+- **D88-D6 — legibility: society view.** Same transport bar and as-of-tick label; trust-graph
+  hover highlights a node and its edges, short labels with collision avoidance, readable
+  edge opacity/weight, no overlapping text.
+- **D88-D7 — tests (`test_d88_playback.py` under `tests/unit/`), no DB, no network, no LLM.**
+  Fake engine with a step counter driving the live loop: pause → no further step; `step` → exactly
+  one; `step` while running → 409; resume → continues; stop → loop exits while `/api/health` still
+  answers with `stopped: true` and `/api/say` → 409 `stopped`; invalid control → 400; control in
+  replay → 409. `GET /api/feed?tick=N` exact row / 404 unknown / 400 invalid / 400 with `after`.
+  `world?tick=N` + `society?tick=N` in fixture-derived fallback: a `MOVE_TO` at tick t with
+  `travel_ticks=2` is in transit at t+1 and at the destination from t+2; `world_approximation:
+  true`; `world_source: "fixture-derived"`. HTML: transport markers present, town bubble cap
+  constant ≤ 3, no external URLs, `node --check` on extracted scripts.
+- **D88-D8 — docs + register discipline.** `RUN_GUIDE.md` §12: controls, as-of-tick semantics, the
+  fixture-derived approximation and `world_approximation` label, and the scrubbing behaviour after
+  Stop. Candidates → `AUDIT_ANSWERS.md`; `TECH_DEBT.md` untouched (architect fold).
+- **D88-D9 — out of scope.** Any `src/` change; **live rewind-and-continue** (D55
+  `save_session`/`rewind` + resume — parked as `D88-a` in `BACKLOG.md`); new deps/CDN/auth; thesis
+  claims; non-additive changes to the D87 contract.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `79d2414`)
+
+- `examples/bridge/server.py`: live loop `:995-1080` (`while True: await engine.step(...)` — no
+  control), `_WorldProvider` `:309-430` (graph snapshot, no tick parameter), `DemoBridge`
+  `health/feed/world/society` `:562-680`, handler `:772-855`, demo-side Cypher `:74-104`.
+- `examples/town2d/index.html`: bubbles state `:399-404` (push + cap 40), layout `:442` — the
+  screenshot failures above; `examples/society/index.html` for the second view.
+- `tests/unit/test_d87_demo_bridge.py` — the in-process handler + fake engine pattern to reuse.
+- Graph is temporal: `T18_move.cypher:14-15` (`arrival_tick = $tick + $travel_ticks`),
+  `T19_arrive.cypher:9-14` (opens the new `LOCATED_IN`), `T8_change_relation.cypher:7-12`
+  (`valid_from_tick`/`valid_to_tick` on `KNOWS`); `ego_vis_d1.cypher:9-10` shows the temporal
+  predicate.
+- The trace carries **no per-agent location** (verified: `agents[]` keys) — positions come from
+  the graph (exact at tick N) or fixture + `MOVE_TO` (approximation, labelled).
+- Pins: `make audit` 0 fail; `make test-fast` (unit+contract+e2e; the D87 bridge tests stay
+  green); `make lint`; `make typecheck`; `make test-prompts`; `preflight.sh`.
+
+## D88-T1. Bridge: control + scrub + world-at-tick (D2, D3)
+## D88-T2. Both views: transport bar + scrub rendering (D4, D6)
+## D88-T3. Town 2D legibility pass (D5) — bubble cap, panel, rooms, labels, zoom, transit
+## D88-T4. Society legibility pass (D6)
+## D88-T5. Tests (D7) + RUN_GUIDE §12 (D8)
+
+## Evidence format for this gate
+
+- **A1** control endpoint + loop state machine diff (`file:line`) and the health fields;
+- **A2** feed?tick / world?tick / society?tick diff + the two source labels + the approximation
+  disclosure;
+- **A3** town 2D legibility diff mapped to the screenshot failures (bubble cap, panel, rooms,
+  labels, zoom, transit) and society diff;
+- **A4** transport bar + scrub-in-both-views diff;
+- **A5** test outputs (`make test-fast` count; the new cases by name; no DB/network/LLM);
+- **A6** scope proof: diff touches no `src/`, `benchmarks/`, `world/`, `migrations/`,
+  `scenarios/`, `Makefile`; manifest unchanged; zero provider arms; the owner's screenshot not
+  committed;
+- **A7** green: `make audit` 0 fail, `make test-fast`, `make lint`, `make typecheck`,
+  `make test-prompts`, `preflight.sh`;
+- **A8** candidates section for the architect's housekeeping fold.
+
+## Out of scope
+
+Any `src/` change; live rewind-and-continue (`D88-a` parked); new dependencies, CDN or external
+assets; auth; thesis claims; DOCX; a second source of society metrics.
+
+## Definition of done
+
+A1–A8 hold; live pause/resume/step/stop works and Stop leaves the bridge serving the recorded
+trace; replay (and post-stop) scrubs back and forward with world/society as of the viewed tick
+(graph-at-tick or the labelled fixture-derived fallback); the town view is readable with 20 agents
+and 8 concurrent speakers (≤ 3 bubbles, panel-first, labelled rooms, no label collisions);
+`society` gets the same transport + hover/label fixes; tests pass without DB/network/LLM; the
+diff is examples/tests/docs-only; the auditor's PASS closes D88.
+
+---
+
+## D88 acceptance and merge record (architect, feature Round 178 — cleanup SKIPPED per D84-D1)
+
+**Opened.** Owner decisions 2026-12-23: (1) stop/pause the live sim and go back/forward in replay;
+(2) fix the town-2D density shown in the owner's screenshot (40-bubble pile-up, colliding labels,
+swallowed rooms, 4-squares-per-cell). Contract commit `f0f5979` (TASKS + BACKLOG incl. D88-a parked),
+worktree `.worktrees/d88-playback` (branch `feature/d88-playback`), `.vscode/tasks.json` default
+`249010e`. The owner's screenshot sat untracked at the repo root during the gate, was excluded from
+the diff, and was deleted on the owner's instruction. `3776991` parked D89 (indefinite runs,
+demo-only) in BACKLOG while the implementer was running.
+
+**Implementer.** `ff8643f feat(D88): demo playback controls + legibility pass (live pause/step/stop,
+replay scrub, world-at-tick)`; Round 177 audit FAIL -> `de7ff16 fix(D88): graph-at-tick as-of tasks +
+temporal transit; real graph tests (R2)`; `8a1655d docs(D88): note auditor report commit in scope
+evidence (R2)`. `AUDIT_ANSWERS.md` Round D88-R2 READY_FOR_AUDIT.
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 178 (`Gate: D88`), audited commit
+`8a1655dddbc7943b67e36e096f8ba77abf137ead`, branch tip
+`a1a9854a243e64b07dcd9c9ad3051a76b4a83e6a` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (examples/docs/tests-only; manifest
+unchanged, zero provider arms).
+
+**Round 177 FAIL (remediated).** Three blockers, all in-scope: graph-at-tick `/api/society?tick=N`
+returned current graph task counts (reproduced `{open:4, done:1}` at ticks 0/1/2); graph-at-tick
+transit used current `moving_*` node fields with no temporal bounds (an arrived agent showed
+`location_key: null, transit: null` at a historical mid-journey tick); the test monkey-patched
+`_graph_snapshot_at` so the real graph path was never exercised. Remediation `de7ff16`: task counts
+from `_task_counts_from_feed` for both sources; `_AGENT_LOCATION_HISTORY_QUERY` +
+`_journey_windows_by_agent` derive transit from consecutive temporal `LOCATED_IN` edges; real
+fake-driver tests added; the auditor independently re-verified.
+
+**Scope delivered.** `examples/bridge/server.py` (control state machine, `feed?tick=N`,
+`world?tick=N`, `society?tick=N`, temporal graph reads, feed-derived tasks),
+`examples/town2d/index.html` (`MAX_MAP_BUBBLES = 3`, top bubble lane, conversation panel, thoughts
+never on the map, labelled rooms, 16 px agents grid, short-name labels, zoom/pan, transit),
+`examples/society/index.html` (transport + hover/labels), `test_d88_playback.py` under `tests/unit/`
+(12 tests), `test_d87_demo_bridge.py` updated, `docs/guides/RUN_GUIDE.md` §12 controls + as-of-tick
+semantics, `AUDIT_ANSWERS.md`. 33 tests passed / 1 named environment skip; `make audit` 0 fail;
+lint/typecheck/test-prompts/preflight green.
+
+**Merge approval.** Human approval in chat ("y", 2026-12-23); `approvals.mjs merge-approve --branch
+feature/d88-playback --commit a1a9854a243e64b07dcd9c9ad3051a76b4a83e6a --by human --note "explicit
+human approval in chat (y)"` (id `M-my0dn1aw-1f2d`); `merge-gate.sh --require-human-approval
+feature/d88-playback` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `d422c4a7592d683b4777ce7432d83d2110281f9c` (`--no-ff` of
+`feature/d88-playback` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d88-playback^{tree}
+e97f719d1739c870fcd8c353f684ed8e5e7c9c02  (merge tree == branch tree)
+$ git diff --name-only 8a1655d..a1a9854
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+151
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `79d2414..d422c4a`.
+
+**Post-merge.** Feature worktree `.worktrees/d88-playback` + branch `feature/d88-playback` retained
+as historical evidence (`Lifecycle: merged`); **no cleanup-D88** (D84-D1, 0 qualifying paths); board:
+122 closed gates, no active gate.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** README status blurb +
+`docs/README.md` + `docs/engineering/README.md` + `README.md` now link `docs/engineering/API.md`
+(previously referenced only from `REPO_MAP.md`); gate-status block regenerated (122 closed gates);
+candidates folded: **TD-244** (demo scrub loads the full trace client-side — bounded range endpoint
+if traces grow), **TD-245** (fixture-derived approximation limits: `world_approximation_detail`),
+**TD-246** (transport/scrub JS duplicated across the two single-file views), **TD-247** (live-loop
+Stop keeps the engine context open while serving — no real process/KeyboardInterrupt shutdown
+test), **TD-248** (graph-at-tick task counts are feed-derived, not graph-temporal), **TD-249**
+(`T19_arrive` does not refresh `valid_from_tick` on a revisited `LOCATED_IN` edge — pre-existing
+`src/` quirk outside D88's boundary; fix in a graph-temporal gate).
+
+---

@@ -9,6 +9,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architect | Master design, requirements, decisions and milestone history |
 | [`DECISIONS.md`](DECISIONS.md) | Architect / roles at gate close | Shared decision log: one line per shipped gate + ADR-lite records (does not duplicate `ARCHITECTURE.md` §1.4/§3.8) |
 | [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
+| [`API.md`](API.md) | Architect | Reference for the public embedding API (`socius_engine.api`): construction, tick driving, adapters, testing kit, interactive profile, sessions/rewind, multi-client, participant, coordinates |
 | [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules; role prompts in `.pi/roles/` |
 | [`SRC_SURVEY.md`](SRC_SURVEY.md) | Architect | Latest read-only whole-`src` survey from `src-surveyor`; planning input, not an authorization |
 | [`AUTONOMY_PLAN.md`](AUTONOMY_PLAN.md) | Architect | Roadmap for architect-only interaction: headless roles, conductor, approvals, platform sandbox/notifications |
