@@ -77,7 +77,7 @@ Branch: feature/d81-determinism
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d81-determinism (AUDIT_ANSWERS.md, AUDIT_REPORT.md, CLEANUP_ANSWERS.md, TECH_DEBT.md)
 Lifecycle: feature
-ImplementerWrite: src, tests, tools, docs, docs/engineering
+ImplementerWrite: src, tests, tools, benchmarks/results, docs, docs/engineering
 Baseline: main `a30d967` (cleanup-D80 merged `a30d967`, Round 167 PASS; D81 — state-rating follow-up roadmap #3: determinism truth — TD-198 activation dedupe + TD-199 batch_ids out of the digest + TD-200 test leftovers; no provider pair expected; D69 closed-deferred)
 
 ---
@@ -201,6 +201,43 @@ A1–A7 hold; duplicate keys dedupe; `batch_ids` is out of the digest and serial
 10; every pinned digest is updated and the old -> new move recorded; both strict xfails un-xfailed;
 TD-200 cleared; V6 classification recorded; no prompt change; `make audit` 0 fail and suites green;
 the auditor's PASS is the only thing that closes D81.
+
+
+## D81 blocked-handoff triage (architect, 2026-12-23)
+
+**Handoff.** `AUDIT_ANSWERS.md` on `feature/d81-determinism` (commit
+`e0b6c08`) reported `Status: BLOCKED`: the D81 `ImplementerWrite:` header omitted
+`benchmarks/results`, so the implementer could not re-stamp the mock benchmark summaries required by
+D81-D4/D6. Commit range under review: `efba44d..e0b6c08` (implementation commit `e0b6c08`: TD-198
+activation dedupe, TD-199 `batch_ids` digest exclude, TD-200 leftovers, D54/golden-trace pins and
+the two un-xfailed D64 tests — 9 files, no behaviour outside the two fixes).
+
+**Diagnosis.** Architect contract error, not an implementer failure. D81 edits `src/` (adds
+executable lines), so `tools/audit_repo.py::_benchmark_neutral` is false and the bench-stamp rule
+requires the mock summaries to be re-stamped at the implementation commit (2 `FAIL bench` rows:
+`benchmarks/results/summary.{csv,json}` and `ablations/summary.{csv,json}`); `check-role-scope.sh`
+denies `benchmarks/results/*` for the implementer unless `ImplementerWrite:` declares it (all prior
+src-changing gates D62/D63/D80 declared it). The approval queue was unwritable from the worktree
+(`EPERM`, D30-R1 class) as expected.
+
+**Decision: resolve, not a waiver.** Amend the header on `main` to
+`ImplementerWrite: src, tests, tools, benchmarks/results, docs, docs/engineering`; the stale
+`BLOCKED` handoff file is restored to `main`'s copy on the branch (content preserved in history at
+`e0b6c08`) so the conductor re-runs the implementer, which keeps `e0b6c08`'s code, re-stamps the
+four mock summaries, commits `benchmarks/results/external/ab-d81-manifests/{base,new,eligibility}.json`
+(V6 `mock_restamp`, hashes equal), reruns `make audit` to 0 fail and rewrites `AUDIT_ANSWERS.md`
+with `Status: READY_FOR_AUDIT`.
+
+**Missing evidence to produce.** The re-stamped mock summaries at the final commit, the committed
+manifest pair, the post-commit `make audit` 0-fail output, the `READY_FOR_AUDIT` handoff.
+**Void condition.** If the re-run changes anything beyond the D81 fix scope plus the declared
+benchmark re-stamp files (`benchmarks/results/summary.*`, `ablations/summary.*`, `ab-d81-manifests/*`),
+or if the checks fail, this triage is void and the auditor treats the handoff as FAIL.
+
+**LESSON (write-scope header).** Any gate whose diff adds executable lines to `src/` must declare
+`benchmarks/results` in `ImplementerWrite:` — otherwise the bench-stamp rule blocks it. Recorded
+for the D82–D84 contracts.
+
 
 ---
 
