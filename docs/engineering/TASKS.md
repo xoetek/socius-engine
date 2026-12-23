@@ -90,7 +90,7 @@ Baseline: main `6935980` (D74 merged; cleanup-D73 `7944e64` merged; D75 is the n
 
 ---
 
-# D75 (active) — Staggered activation: per-tick active budget (run-quality roadmap #5)
+# D75 (next — opens when cleanup-D74 merges) — Staggered activation: per-tick active budget (run-quality roadmap #5)
 
 **Purpose (owner direction 2026-12-22):** the D56 20-agent probe slept 10 ticks (routine only) and
 then woke 15–20 agents every tick — a phase transition, not a pacing. The cap that exists
@@ -305,7 +305,7 @@ D28/cleanup-D28, D27/cleanup-D27, D23, D25, D21, D20, D16, the X2/X1 gates, M9�
 | cleanup-D72 | Round 134 | accepted; merged `122cee4` — register/evidence-only, benchmark-neutral (TD-146/TD-147 candidates) | archive |
 | D73 identity & naming hygiene (run-quality roadmap #3) | Round 135 | accepted; merged `2ebebc0` — names beside resolvable keys in all six context render sites, Polish name-based id-free narrative summaries, worldgen 200 unique Polish first names + localised locations (RNG order preserved, `scale-20.json` regenerated, `demo_v1.json` untouched); recorded 80-tick pair (`scale-20-42`, 80/80 ticks, batch 16, pause 0, s2 every 5, 7.56M→7.02M tokens, `DeepSeek-V4.1-Flash`, `dirty=false`): degraded **5.90 % → 4.43 %**, **`id_leakage` 12.33 % → 16.03 % (WORSE — negative naming result recorded)**, `name_match_ratio` 0.9062 → 0.8905, closures 48/56 → 45/54, activation count 1; manifest `pair_required` (8 changed hashes), `behaviour_sha256` unchanged; unit/contract/e2e `1421 passed`, integration+concurrency `199 passed` | archive |
 | cleanup-D73 | Round 137 | accepted; merged `7944e64` — Round 136 PARTIAL remediated (TD-155/156 refs), additive TD-157 repair-hint test, TD-148..TD-157 candidates, benchmark-neutral | archive |
-| D74 question follow-through (run-quality roadmap #4) | Round 138 | accepted; merged `6935980` — shared question predicate (`domain/questions.py`), bounded `PYTANIA` block for unanswered directed questions + pinned prompt clause, PRIVATE never surfaced, reply-predicate closure; manifest `pair_required` (7 hashes), `behaviour_sha256` unchanged; recorded 80-tick pair: questions 335→190, `answered_any@5` 52.2 %→79.0 %, `answered_lexical@5` 42.7 %→69.5 %, `tick_distance@5` replies at 1 (138), `id_leakage` 16.03 %→9.31 %, degraded 4.43 %→6.21 % (disclosed), closures 45/54→43/55, activation count 7; unit/contract/e2e `1527 passed`, integration+concurrency `199 passed` | this file |
+| D74 question follow-through (run-quality roadmap #4) | Round 138 | accepted; merged `6935980` — shared question predicate (`domain/questions.py`), bounded `PYTANIA` block for unanswered directed questions + pinned prompt clause, PRIVATE never surfaced, reply-predicate closure; manifest `pair_required` (7 hashes), `behaviour_sha256` unchanged; recorded 80-tick pair: questions 335→190, `answered_any@5` 52.2 %→79.0 %, `answered_lexical@5` 42.7 %→69.5 %, `tick_distance@5` replies at 1 (138), `id_leakage` 16.03 %→9.31 %, degraded 4.43 %→6.21 % (disclosed), closures 45/54→43/55, activation count 7; unit/contract/e2e `1527 passed`, integration+concurrency `199 passed` | archive |
 | cleanup-D74 | — | active | this file |
 
 Round numbers are not contiguous and the archive is not a substitute for `AUDIT_REPORT.md`; when they
