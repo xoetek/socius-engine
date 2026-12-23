@@ -145,6 +145,8 @@ Closed rows (`done`/`rejected`) and the historical cleanup-review log are archiv
 | TD-220 | `src/socius_engine/domain/day_clock.py:202-238` | D80 added `_normalise_refs` and `_normalise_names`, which duplicate the same key -> set-of-names collapse (`names_by_key`, per-key `set`, lexicographic `min` selection) differing only in input shape (raw refs vs explicit `(key, name)` pairs), so name-dedup semantics live in two loops | merged D80 diff (`c1c13f1`, merge `b940f79`); `nl -ba src/socius_engine/domain/day_clock.py \| sed -n '202,238p'`; `tests/unit/test_d44_day_clock.py::test_coerce_fixture_refs_extracts_display_names_and_preserves_them` pins the shared behaviour | low (maintenance duplication; extracting one collapse helper is a source refactor) | **candidate** — not refactored in cleanup-D80: source refactor outside docs/register-only cleanup; approval-queue write denied (`EPERM` on `.runtime/approvals/D80.jsonl`); revisit in a future code gate; D82 triage: **keep** (D82-D3) — `day_clock` duplicate name-collapse helper refactor deferred. |
 | TD-221 | `src/socius_engine/orchestrator/context_builder.py:189-200,663-678` | D80's `display_names` map duplicates the D73 `agent_names` extraction over the same authorised `nodes` (both read `props.get("name")`; only normalization/scope differs), and `_display_ref` adds a third handle/key normaliser (`a:`/`l:`/`i:` stripping) beside `_agent_ref` (`:506-514`) and `_strip_agent_handle` (`:863-865`), so key -> name/ref rules live in multiple helpers | merged D80 diff (`c1c13f1`, merge `b940f79`); `nl -ba src/socius_engine/orchestrator/context_builder.py \| sed -n '187,201p;506,515p;662,679p;862,866p'`; `tests/unit/test_d80_speech_naming.py` and `tests/unit/test_prompt_manifest.py` pin both FAKT/display-name paths | low (maintenance duplication; consolidating is a source refactor) | **candidate** — not consolidated in cleanup-D80: source refactor outside docs/register-only cleanup and the approval-queue write was denied (`EPERM` on `.runtime/approvals/D80.jsonl`); revisit in a future code gate; D82 triage: **keep** (D82-D3) — context_builder display-name/ref normaliser consolidation is prompt-adjacent refactor; deferred. |
 | TD-223 | `tests/unit/test_d64_properties_orchestrator.py:38,160,191,240,291,345` | D81 audit A7 #2: the `_AGENTS` Hypothesis strategy uses `unique=True`, so the property tests never generate duplicate agent keys; the duplicate-key contract is pinned only by the dedicated INV-ACT-6 regression rather than the property generator | merged D81 audit Round 168 A7 #2; `rg -n '_AGENTS' tests/unit/test_d64_properties_orchestrator.py`; `tests/unit/test_d64_properties_orchestrator.py:38,772-815` | none (test-depth only; no production effect) | **candidate** — not changed in cleanup-D81: extending the property generator to duplicate keys is a test-depth change for a future test/code gate (audit names D83) or explicit approval; approval-queue write failed (`EPERM` on `.runtime/approvals/D81.jsonl`); D82 triage: **keep** (D82-D3) — property-strategy duplicate-key test depth belongs to D83; D83 note: not addressed by D83 (writer/serializer branch-depth ratchet) — remains candidate for a future test/code gate. |
+| TD-224 | `pyproject.toml:95` (`tools/` lint scope) | D84-C1: `tools/` is excluded from the ruff config and `tools/audit_repo.py` carries ~46 pre-existing ruff findings plus format drift (a per-file ruff invocation fails on the baseline too); D84 added zero new findings and did not reformat the 970-line maintenance script | D84 `AUDIT_ANSWERS.md` A7 (D84-C1); `pyproject.toml` ruff exclude; per-file ruff output | low (dev tooling only) | **candidate** — not changed: bringing `tools/` into lint scope is a future tooling cleanup gate (one large reformat diff) |
+| TD-225 | `tools/audit_repo.py:250` (`check_dead_references`) | D84-C2: the D84 skip is a whole-document exemption for `docs/engineering/AUDIT_REPORT.md` and `AUDIT_ANSWERS.md` — genuinely stale repo paths quoted in those registers will no longer be flagged | D84 diff (`tools/audit_repo.py`, `tests/unit/test_audit_repo.py`); `make audit` INFO `1491 path-like tokens checked in 31 docs` | low (evidence registers only) | **candidate** — accepted for D84-D2 (the registers legitimately quote synthetic/abbreviated outputs); optional future refinement: scan only prose outside code spans/fenced output, or allowlist synthetic tokens instead of the whole file |
 
 Rules:
 
@@ -202,3 +204,20 @@ Register work done in this review:
 - No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
   `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D83
   provides no new approval for any prior candidate.
+
+## D84 review (architect fold — cleanup skipped per D84-D1, 2026-12-23)
+
+D84 is the first docs/tooling-only gate closed without a cleanup cycle: the merged diff touches
+`docs/engineering/WORKFLOW.md`, `tools/audit_repo.py`, `tests/unit/test_audit_repo.py` and the
+evidence — 0 files under `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`. The
+architect folded the register work into the housekeeping commit instead of opening a cleanup
+worktree/loop:
+
+- **New candidates (2):** **TD-224** (`tools/` excluded from ruff; `tools/audit_repo.py` carries
+  pre-existing findings/format drift — D84-C1) and **TD-225** (`check_dead_references` skips the
+  two evidence registers as whole documents — D84-C2, accepted, optional refinement recorded).
+- **Closed rows:** none (D84 fixed no TD row); live table is open-only at **136 `candidate`
+  rows**; closed archive unchanged.
+- **Shifted refs:** none (`src/` untouched).
+- No `src/`, test-other-than-D84, benchmark, dependency, thesis or DOCX change; D84 provides no
+  new approval for any prior candidate.

@@ -15880,3 +15880,164 @@ delegation 2026-12-23)**, bound to
 **D84 (process diet — the last roadmap gate) opened**.
 
 ---
+
+---
+
+# D84 (active) — Process diet: docs/tooling-only gates skip the cleanup cycle — state-rating roadmap #6 (last)
+
+**Purpose.** The rating named process weight as the third gap: every gate pays implementer ->
+auditor -> cleanup -> auditor, and docs/tooling-only gates (`D68` 13 min, `D78`, `D81` cleanup
+10 min) carry a whole cleanup cycle whose only real work is a handful of register flips. D84 makes
+the **docs/tooling-only gates skip the separate cleanup cycle**, fixes the **`check_dead_references`
+evidence-register false positive** that bit D78 and D80 after merge, and writes the two recorded
+lessons into policy. **Docs/tools/tests-only, no `src/`/prompt/schema change, zero provider arms.
+This gate demonstrates the rule on itself: its own cleanup is skipped.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D84-D1 — the cleanup-skip rule (policy).** Record in `docs/engineering/WORKFLOW.md` (near the
+  cleanup-gate section) and in the `TASKS.md` header guidance: a gate whose **merged diff contains
+  no `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` change** (docs, tools, tests,
+  automation are allowed) is a **docs/tooling-only gate** — after the auditor's PASS and the merge,
+  the **architect folds the register updates** (TD flips, shifted refs, new candidates) into the
+  housekeeping commit and **no cleanup worktree/loop is opened**. A gate touching `src/`,
+  `benchmarks/`, `world/`, `migrations/` or `scenarios/` keeps the full `cleaner -> auditor`
+  cleanup. State the trade-off honestly (the clean-room second look on a small tool/docs diff is
+  traded for one full cycle; `src/` gates keep it).
+- **D84-D2 — `check_dead_references` skips the evidence registers.** `tools/audit_repo.py:250`
+  `check_dead_references` scans the live docs; add `docs/engineering/AUDIT_REPORT.md` and
+  `docs/engineering/AUDIT_ANSWERS.md` to the skip set (they quote commands/outputs and legitimately
+  carry synthetic or abbreviated path tokens; the D78 post-merge repair (a synthetic path token) and
+  the D80 post-merge repair an abbreviated path token are the evidence). Tests in
+  `tests/unit/test_audit_repo.py`: a path-like token in `AUDIT_REPORT.md`/`AUDIT_ANSWERS.md` is
+  skipped; one in a normal doc still FAILs; a real dead path in a non-register doc still FAILs;
+  `make audit` 0 fail with the skip.
+- **D84-D3 — the two lessons become policy** (same WORKFLOW.md section, 3-4 lines each):
+  - **cleanup gate header slug**: `Gate: <slug>` + `Lifecycle: cleanup`, never `Gate: cleanup-<slug>`
+    — the conductor matches `cleanup-$gate*`, so a doubled prefix makes it expect
+    `cleanup-cleanup-<slug>` (cost: one wasted auditor run + a stopped loop at cleanup-D67).
+  - **`ImplementerWrite` for `src`-adding gates**: a gate whose diff adds executable `src/` lines
+    must declare `benchmarks/results` in `ImplementerWrite:` (the bench-stamp rule fails otherwise;
+    cost: a BLOCKED handoff at D81).
+- **D84-D4 — demonstrate the rule on D84 itself.** D84's merged diff touches `tools/`,
+  `tests/`, `docs/` only (no `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`), so
+  after the merge the **architect** records D84's register updates (review/notes/candidates) in the
+  housekeeping commit and **does not open a cleanup-D84 worktree or loop**; `TASKS.md` records
+  `Lifecycle: merged` and the skip. The auditor's verdict report is the closing evidence.
+- **D84-D5 — docs/tools/tests-only, behaviour-neutral.** No `src/`, prompt, schema, dependency,
+  benchmark or Makefile change; manifest unchanged; **zero provider arms** (the gate's zero
+  result); `make audit` 0 fail; lint/format/strict mypy; Docker-free suites; workflow tests
+  (`automation/tests/test-workflow.sh`); prompt-consistency; `gate_status.py --check`; coverage
+  ratchet; scope guard.
+- **D84-D6 — register discipline.** The implementer does **not** edit `docs/engineering/TECH_DEBT.md`
+  (hard-denied); any new candidate (incl. the evidence-register fix's own review note) goes into the
+  `AUDIT_ANSWERS.md` candidates section for the architect's housekeeping fold. Nothing new is
+  promoted silently.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `d36036f`)
+
+- `tools/audit_repo.py:250` `check_dead_references` (D67-D5/TD-027) — scans `markdown_files()`,
+  skips `DEAD_REF_SKIP_PREFIXES` (`docs/engineering/archive/`, `docs/engineering/architecture/`),
+  does **not** skip `docs/engineering/AUDIT_REPORT.md` / `AUDIT_ANSWERS.md`.
+- `docs/engineering/WORKFLOW.md` — cleanup-gate section + the V6/benchmark/ImplementerWrite
+  sections where the three policy lines belong.
+- `tests/unit/test_audit_repo.py` — the existing dead-ref tests to extend.
+- Evidence of the friction: D78 merge record (a synthetic path token in `AUDIT_REPORT.md`),
+  D80 merge record (an abbreviated path token), cleanup-D67 lesson (header slug), D81 lesson
+  (`ImplementerWrite` + `benchmarks/results`), D84's own diff (docs/tools/tests only).
+- Pins: `make audit` 0 fail; `tests/unit/test_audit_repo.py`; `automation/tests/test-workflow.sh`;
+  prompt-consistency; `gate_status.py --check`; scope guard; suites 1766+.
+
+## D84-T1. The policy (D1, D3)
+
+WORKFLOW.md + TASKS header guidance carry: the docs/tooling-only cleanup-skip rule, the cleanup
+header slug lesson, the `ImplementerWrite` `benchmarks/results` lesson.
+
+## D84-T2. `check_dead_references` evidence-register skip (D2)
+
+The skip + tests (register skipped, normal doc still FAILs on a dead path, `make audit` 0 fail).
+
+## D84-T3. Demonstration + evidence (D4, D5, D6)
+
+`AUDIT_ANSWERS.md` A1–A7; the diff stays docs/tools/tests-only (no `src/`, `benchmarks/`,
+`world/`); zero provider arms; the candidates section; the post-merge housekeeping folds the
+register and skips the cleanup (recorded there, not in this gate).
+
+## Evidence format for this gate
+
+- **A1** the WORKFLOW.md policy diff (cleanup-skip rule, slug lesson, `ImplementerWrite` lesson);
+- **A2** the `check_dead_references` diff + tests + `make audit` 0 fail;
+- **A3** the diff scope proof: `git diff --name-only main...HEAD` touches no `src/`, `benchmarks/`,
+  `world/`, `migrations/`, `scenarios/` (this is what makes the gate cleanup-skip eligible);
+- **A4** behaviour-neutral: manifest unchanged, zero arms, no prompt/schema/dependency/Makefile
+  change;
+- **A5** suites/lint/typecheck/audit/workflow tests/prompt-consistency/gate_status --check/
+  coverage ratchet green;
+- **A6** scope boundary + candidates for the architect's housekeeping fold.
+
+## Out of scope
+
+Any `src/` change; a provider pair; second provider (D17); D69; changing the auditor/implementer
+loop or `gate_loop.sh`'s state machine; the `AUDIT_REPORT.md`/`AUDIT_ANSWERS.md` content itself;
+DOCX/thesis.
+
+## Definition of done
+
+A1–A6 hold; the cleanup-skip rule and the two lessons are policy in `WORKFLOW.md`; the dead-ref
+check skips the evidence registers with tests and `make audit` 0 fail; the gate's diff is
+docs/tools/tests-only; no provider arms; suites green; the auditor's PASS is the only thing that
+closes D84 — and its cleanup is skipped by the rule it records.
+
+
+---
+
+## D84 acceptance and merge record (architect, feature Round 174 — cleanup SKIPPED per D84-D1)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 174 (`Gate: D84`), audited commit
+`d62ecda990db606f47f4a0d44f3c6569457c0888`, branch tip
+`12c1daa38664337db003ad2f840a0bb61665426e` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/tools/tests-only; manifest
+identical, zero provider arms). Single audit round.
+
+**Scope delivered (4 gate files + evidence).** `docs/engineering/WORKFLOW.md` (+22: the
+cleanup-skip rule, the cleanup-header-slug lesson, the `ImplementerWrite`/`benchmarks/results`
+lesson), `tools/audit_repo.py` (+14: `check_dead_references` skips
+`docs/engineering/AUDIT_REPORT.md` + `AUDIT_ANSWERS.md`), `tests/unit/test_audit_repo.py` (+79
+additive tests), `AUDIT_ANSWERS.md`. No `src/`, `benchmarks/`, `world/`, `migrations/`,
+`scenarios/`, `automation/`, `Makefile`, dependency, prompt, schema, thesis or DOCX change.
+Gate features fired: 2 registers skipped (dead-ref `1491 path-like tokens checked in 31 docs` vs 33
+if both scanned); cleanup-skip eligibility = **0 qualifying paths touched**; provider arms 0.
+
+**Cleanup SKIPPED — the rule demonstrated on the gate that wrote it.** `git diff --name-only`
+across the D84 delta: 0 files under `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` ->
+docs/tooling-only gate -> per D84-D1 no cleanup worktree/loop was opened; the architect folded the
+register updates (D84 review rows TD-224/TD-225 below), the `TASKS.md` header guidance and the
+README/roadmap status into this housekeeping commit.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my06dqhr-157d` (`--gate D84`), approved
+by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap delegation
+2026-12-23)**, bound to
+`feature/d84-process-diet@12c1daa38664337db003ad2f840a0bb61665426e`;
+`merge-gate.sh --require-human-approval feature/d84-process-diet` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `dcbef502d60327689c871beb25082ad09f1e3fae`
+(`--no-ff` of `feature/d84-process-diet` into `main`); trees identical (checked at merge);
+`make audit` `0 fail, 0 warn, 12 info` on `main` (`INFO dead-ref 1491 path-like tokens checked in
+31 docs; 25 allowlisted/historical`).
+
+**Push (VERIFIED).** `git push origin main`: `6422247..dcbef50`.
+
+**Post-merge.** Feature worktree `.worktrees/d84-process-diet` + branch `feature/d84-process-diet`
+retained as historical evidence (`Lifecycle: merged`); **no cleanup-D84**; **state-rating roadmap
+D79 -> D84 complete**; board: 119 closed gates, no active gate, **D69 closed-deferred**.
+
+**Pre-open snag (the D84-D2 bug, fourth occurrence).** The D84 contract draft in `TASKS.md`
+quoted the two offending path tokens as evidence and tripped `check_dead_references` on `main`
+(4 FAIL, preflight 1 fail); reworded in `6422247` before the gate started — a live demonstration of
+why D84-D2 exists.
+
+**Candidates folded by the architect (now TD-224, TD-225 in `TECH_DEBT.md`).** D84-C1: `tools/` is
+excluded from the ruff config and `tools/audit_repo.py` carries pre-existing findings; D84-C2 the
+evidence-register skip is a whole-document exemption (accepted; optional refinement later).
+
+---
