@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import importlib.util
 import os
 import re
 import subprocess
@@ -93,7 +94,8 @@ def relpath(path):
 def check_links(report):
     pattern = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
     for path in markdown_files():
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
         for target in pattern.findall(text):
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
@@ -103,6 +105,124 @@ def check_links(report):
             resolved = os.path.normpath(os.path.join(os.path.dirname(path), clean))
             if not os.path.exists(resolved):
                 report.fail("link", "broken relative link -> %s" % target, relpath(path))
+    check_dead_references(report)
+
+
+# --------------------------------------------------------------------------- TD-027 dead refs
+#
+# `check_dead_references` (D67-D5, TD-027) flags path-like tokens in the live docs that do not
+# resolve to an existing file. Historical mentions of deliberately deleted files stay
+# allowlisted here so the registers (README/TECH_DEBT/BACKLOG) keep their provenance instead of
+# having the history erased. Add a token only with a short reason; never weaken the
+# wildcard/placeholder/extension filters to silence a real dead reference.
+DEAD_REF_ALLOWLIST: dict[str, str] = {
+    "tools/docker_tcp_relay.py": "deleted in D31; historical mention in README/TECH_DEBT/BACKLOG",
+    "src/socius_engine/graph/cypher/read/neighbours_s2.cypher": (
+        "deleted in D61 (TD-043); historical row in TECH_DEBT.md (cleaner archives it)"
+    ),
+    "docs/engineering/archive/TECH_DEBT-HISTORY.md": "created by cleanup-D67 cleaner (D67-D7)",
+    "docs/engineering/POST_ROADMAP_QUEUE.md": (
+        "untracked external proposal, never committed (statement in BACKLOG.md)"
+    ),
+    "docs/TRACEABILITY.md": "rejected proposal (M5 triage), deliberately not created",
+    "automation/runtime/warm-cache.sh": "proposed helper (TD-022 suggestion), not built",
+    "tools/gate_loop.py": "plan-of-record helper superseded by automation/workflow/gate-loop.sh",
+    # plan-of-record target paths in docs/engineering/ARCHITECTURE.md §2.4/§3.3 (milestone spec)
+    "tests/integration/test_gatekeeper.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "tests/contract/test_context.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "tests/contract/test_decision_schema.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "tests/integration/test_queries.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "tests/e2e/test_api.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "tests/property/test_visibility.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "tests/scale/test_throughput.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "tests/e2e/test_replay.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "benchmarks/harness/ttft.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+    "benchmarks/harness/vram.py": "plan-of-record target path in ARCHITECTURE.md (milestone spec)",
+}
+
+# Gitignored/generated and untracked-artefact directories: paths under them never exist in a
+# clean checkout, so they are skipped by prefix.
+DEAD_REF_ALLOWED_PREFIXES: dict[str, str] = {
+    "scenarios/generated/": "gitignored generated scenario artefacts (make gen-world)",
+    "benchmarks/results/external/": "untracked host-local provider-run artefacts (never committed)",
+}
+
+# Historical records and the A-D design appendices (a target layout, not the tree).
+DEAD_REF_SKIP_PREFIXES = (
+    "docs/engineering/archive/",
+    "docs/engineering/architecture/",
+)
+
+_DEAD_REF_PATTERN = re.compile(
+    r"(?<![\w./-])((?:src|tests|tools|automation|docs|benchmarks|migrations|world|scenarios|"
+    r"\.pi|\.github)/[A-Za-z0-9_./-]+)"
+)
+_DEAD_REF_EXTENSIONS = (
+    ".py",
+    ".md",
+    ".cypher",
+    ".json",
+    ".sh",
+    ".mjs",
+    ".ts",
+    ".yml",
+    ".yaml",
+    ".toml",
+    ".txt",
+    ".cfg",
+    ".ini",
+    ".lock",
+    ".docx",
+    ".env",
+    ".example",
+)
+_DEAD_REF_PLACEHOLDER_CHARS = "*<>{}…$?"
+
+
+def check_dead_references(report):
+    """TD-027: flag live docs that name a repo path which does not exist.
+
+    Scans the same markdown set as ``check_links`` (``markdown_files()``) except the
+    historical archive and the A-D architecture appendices. Path-like tokens are
+    repo-root-relative; wildcards/placeholders, tokens without a known file extension and
+    paths under the generated/untracked prefix allowlist are skipped. Exact historical
+    tokens live in ``DEAD_REF_ALLOWLIST``.
+    """
+    checked = 0
+    allowlisted = 0
+    docs = 0
+    for path in markdown_files():
+        rel = relpath(path).replace(os.sep, "/")
+        if rel.startswith(DEAD_REF_SKIP_PREFIXES):
+            continue
+        docs += 1
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        for match in _DEAD_REF_PATTERN.finditer(text):
+            token = match.group(1)
+            checked += 1
+            after = text[match.end() : match.end() + 1]
+            if after and after in _DEAD_REF_PLACEHOLDER_CHARS:
+                continue
+            if any(char in token for char in _DEAD_REF_PLACEHOLDER_CHARS):
+                continue
+            if not token.endswith(_DEAD_REF_EXTENSIONS):
+                continue
+            if os.path.exists(os.path.join(ROOT, token)):
+                continue
+            if token in DEAD_REF_ALLOWLIST:
+                allowlisted += 1
+                continue
+            if token.startswith(tuple(DEAD_REF_ALLOWED_PREFIXES)):
+                allowlisted += 1
+                continue
+            report.fail("dead-ref", "doc references a missing path -> %s" % token, rel)
+    report.info(
+        "dead-ref",
+        "%d path-like tokens checked in %d docs; %d allowlisted/historical"
+        % (checked, docs, allowlisted),
+        "",
+    )
 
 
 def check_thesis_numbering(report):
@@ -560,6 +680,54 @@ def check_ci(report):
             report.fail("ci", "uv.lock is git-ignored but required by CI", ".gitignore")
 
 
+def _load_gate_status_module():
+    """Load the sibling ``tools/gate_status.py`` at call time.
+
+    Resolved from this script's directory (not ``ROOT``) so tests that monkeypatch ``ROOT``
+    to a temp tree still exercise the real generator/checker against the temp content files.
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate_status.py")
+    spec = importlib.util.spec_from_file_location("socius_gate_status", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load %s" % path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_gate_status(report):
+    """D67-D6: README gate-status block must match the closed gates in the TASKS.md index.
+
+    ``README.md`` is architect-owned, so a missing generated block is the declared INFO
+    baseline (the architect regenerates it in housekeeping with
+    ``python tools/gate_status.py --write``). Once the block exists, drift from the
+    gate-history index is a FAIL.
+    """
+    if not exists("docs/engineering/TASKS.md") or not exists("README.md"):
+        return
+    gate_status = _load_gate_status_module()
+    rows = gate_status.derive_rows(read("docs/engineering/TASKS.md"))
+    readme = read("README.md")
+    if not gate_status.has_block(readme):
+        report.info(
+            "gate-status",
+            "README has no generated gate-status block yet; %d closed gates derived from "
+            "TASKS.md (run `python tools/gate_status.py --write` in housekeeping)" % len(rows),
+            "README.md",
+        )
+        return
+    problems = gate_status.check_readme(readme, rows)
+    if not problems:
+        report.info(
+            "gate-status",
+            "README gate-status block matches %d closed gates" % len(rows),
+            "README.md",
+        )
+        return
+    report.fail("gate-status", "; ".join(problems), "README.md")
+
+
 MILESTONES = {
     0: ["pyproject.toml", "src/socius_engine/domain/models.py", "migrations/V001_constraints.cypher"],
     1: [
@@ -700,6 +868,7 @@ def main(argv=None):
         check_bench_artifacts,
         check_ci,
         check_milestones,
+        check_gate_status,
         check_stubs,
         check_secrets,
         check_git,

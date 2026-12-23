@@ -305,6 +305,9 @@ The core requires only `neo4j` plus a provider URL. `docker compose up -d neo4j`
 | ADR-09 | Selective activation + batching | 1 000-agent simulation feasible on one host |
 | ADR-10 | No fine-tuning in v1 | Schedule and evidence focus on orchestration; LoRA documented as optimisation/future work |
 
+Post-ADR decision log (one line per shipped gate) and ADR-lite records for the load-bearing choices the
+ADR table does not spell out: [`DECISIONS.md`](DECISIONS.md). Scope decisions D1–D12 are in §1.4 above.
+
 ---
 
 ## 4. Concurrency, consistency and scale (cross-cutting)
