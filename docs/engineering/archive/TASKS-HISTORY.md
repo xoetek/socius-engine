@@ -13894,3 +13894,187 @@ $ make audit
 **D64 opened** (post-roadmap queue #4 — testing depth).
 
 ---
+
+---
+
+# D64 (active) — Testing depth (post-roadmap queue)
+
+**Purpose (post-roadmap queue #4, effort M, behaviour-neutral):** deepen the suite where it is
+thin — property-based tests for the pure domain, cassette/record-replay tests for `InferenceClient`
+against a local stub transport, a per-module coverage ratchet on five load-bearing modules, golden
+trace fixtures (serial vs batched digest identity) + a report/decision round-trip schema test, and
+a model-based gatekeeper conflict test. **Test-only: no production behaviour change, no prompt
+change.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D64-D1 — property-based tests for the pure domain.** Using `hypothesis` (already a dev
+  dependency — verify) over `domain/settlement.py`, `domain/character.py`, `domain/day_clock.py`,
+  `orchestrator/activation.py`, `normalise_action_envelope` and `deterministic_digest`. Each
+  property names the invariant it proves — e.g. day_clock total & monotonic day/phase for every
+  valid `ticks_per_day`; character state bounded; activation deterministic with the capped
+  forced-first/score/key ordering; envelope normalisation idempotent; digest invariant to
+  diagnostics/wall-clock fields and sensitive to covered changes. Deterministic (derandomized or
+  profile-pinned), bounded examples, no network, fast.
+- **D64-D2 — cassette / record-replay tests for `InferenceClient`.** Against a **local stub
+  transport** (httpx MockTransport or equivalent; `inference/client.py` 555 lines): real SSE
+  streaming parse, retries sharing one overall deadline, `finish_reason=length`, empty-response
+  retry, the `json_schema → json_object → none` negotiation, the canary probes and
+  `resolve_model_id`. Cassettes live under `tests/` as deterministic fixtures; no network in tests.
+- **D64-D3 — per-module coverage ratchet.** Measure today's coverage (`pytest-cov` is a dev dep) for
+  `graph/writer.py`, `orchestrator/gatekeeper.py`, `orchestrator/validators.py`, `graph/budget.py`,
+  `graph/serializer.py`, record the baseline per module in the evidence, and add a `make` target +
+  check that fails when a module drops **below its recorded baseline** (ratchet at today's value —
+  no invented higher target). Wire into `Makefile`; do not weaken `make audit`/`make lint`.
+- **D64-D4 — golden trace fixtures + round-trip schema test.** A small deterministic mock run
+  asserting serial vs batched runs are digest-identical (verify/extend the existing D37 parity) with
+  a committed golden fixture, plus a `TickReport`/`AgentDecision` round-trip
+  `model_validate(model_dump())` test including the D63 `TurnDiagnostics` sub-model.
+- **D64-D5 — model-based gatekeeper conflict test.** Random operation sequences (hypothesis
+  `RuleBasedStateMachine` or an equivalent deterministic model) over the gatekeeper's conflict
+  paths — lease conflict, version/CAS conflict (`node_cas`, `G3`/`G4`), replay/idempotency —
+  asserting: no lost writes; replay returns `replayed=True`; conflicts name
+  `(guard, node, expected, actual)` (D62's tuple); against a pure/fake repository where feasible and
+  the real one where integrational.
+- **D64-D6 — behaviour-neutral.** No `src/` production change is intended. If a property or model
+  test finds a real bug: record it (a new `BACKLOG.md`/TD entry) and keep the failing case as a
+  documented `xfail` citing that entry — do **not** silently change behaviour in a testing gate; a
+  fix needs its own decision/re-stamp. Manifest pair identical → `mock_restamp` (no re-stamp unless
+  `src` moves); suites green; the new tests must not be flaky (repeat runs).
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `d75fc3d`)
+
+- `pyproject.toml` `[dependency-groups] dev` (`:29-40`) and `[project.optional-dependencies] dev`
+  already list `pytest-cov>=5,<6` and `hypothesis>=6.100,<7` — no new dependency needed.
+- `inference/client.py` (555 lines): `InferenceClient.generate` (`:94`), `_negotiate` (`:120`),
+  `probe` (`:144`), `warmup` (`:160`), `resolve_model_id` (`:197`), `_canary_json_schema` (`:305`),
+  `_canary_json_object` (`:327`), `_canary_grammar` (`:349`), `_raw_generate` (`:370`), `_backoff`
+  (`:431`), `_stream_once` (`:435`) — all httpx/SSE paths a local stub transport can drive.
+- `Makefile` targets today: `test` (`pytest tests/unit tests/integration tests/contract`), `test-race`
+  (`tests/concurrency --repeat 20`), `test-workflow`, `audit`, `lint`, `typecheck` — **no coverage
+  target**.
+- D63's `TurnDiagnostics` sub-model (flat `model_dump`, digest-excluded by construction) and the
+  pure domain modules (`settlement`, `character`, `day_clock`, `activation`, `turn_envelope`'s
+  `normalise_action_envelope`, `deterministic_digest`) are the property targets; D62's conflict
+  tuple `(guard, node, expected, actual[, holder])` and D70's conflict retry are the model-test
+  targets.
+
+## D64-T1. Property tests (D1)
+
+Hypothesis properties with named invariants for the six targets; deterministic/derandomized; fast.
+
+## D64-T2. Client cassette tests (D2)
+
+Local stub transport + deterministic cassettes covering the streaming, retry/deadline, truncation,
+empty-response, negotiation and canary paths; no network.
+
+## D64-T3. Coverage ratchet (D3)
+
+Baseline numbers per module recorded; a `make` target/check failing below baseline; wired into the
+Makefile without weakening audit/lint.
+
+## D64-T4. Golden fixtures + round-trip + gatekeeper model (D4–D5)
+
+Serial-vs-batched digest-identical golden fixture; report/decision/diagnostics round-trip; model
+test over lease/CAS/replay conflicts with the named invariants.
+
+## D64-T5. Evidence + suites (D6)
+
+`AUDIT_ANSWERS.md` A1–A9; no `src/` change (or the recorded finding/xfail route); manifest
+identical (`mock_restamp`, no provider pair); suites green incl. repeat runs for flakiness; `make
+audit` 0 fail.
+
+## Evidence format for this gate
+
+- **A1** property tests: invariants named per target + the command and pass output;
+- **A2** cassette tests: stub transport, cassettes, the covered protocol paths, no network;
+- **A3** coverage ratchet: baseline table per module, the target/check, a demonstration that a drop
+  fails and the baseline passes;
+- **A4** golden fixture + round-trip schema test;
+- **A5** model-based gatekeeper conflict test: operations, invariants, the conflict tuple;
+- **A6** behaviour-neutral: no `src/` change (or the recorded finding + xfail) + manifest identical;
+- **A7** no-regression suites/lint/mypy/audit + flakiness repeat; + the pins;
+- **A8** scope boundary (`check-role-scope.sh`, no D68+ scope, no new deps);
+- **A9** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Production behaviour changes (a found bug is recorded, not fixed here); prompt/schema edits; new
+dependencies; coverage targets above today's baseline; performance/benchmark work; D68/D69/D67.
+
+## Definition of done
+
+A1–A9 hold; the property tests, client cassettes, coverage ratchet (baseline recorded, enforced),
+golden fixture + round-trip, and the gatekeeper model test are all in and green; no production
+behaviour or prompt changed; manifest identical; suites/lint/mypy/`make audit` green; the auditor's
+PASS is the only thing that closes D64.
+
+---
+
+## D64 acceptance and merge record (architect, Round 154) — post-roadmap queue
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 154 (`Gate: D64`), audited commit
+`72886b0ef1c3c31f171686b999dc99a3080b7375`, branch tip
+`86c3ae1d459461aea3d39603299dc6d0b1a57339` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (no `src/` change, no re-stamp).
+
+**What shipped (test-only; 27 files, +6,687/−123):**
+- **T1 / D1 property tests** — deterministic derandomized Hypothesis suites with named invariants for
+  all six targets (`test_d64_properties_domain.py` 993 lines, `test_d64_properties_orchestrator.py`
+  797).
+- **T2 / D2 client cassettes** — 14 committed JSON cassettes driving the real `InferenceClient`
+  through `httpx.MockTransport` only (loopback loader enforcement, injected clock/sleep, strict
+  request matching): SSE stream + tail usage + `finish_reason=length`, retries/backoff/shared
+  deadline/transport errors, empty-response retry/exhaustion, `json_schema → json_object → none` +
+  grammar negotiation, the three canaries, `resolve_model_id` (`test_d64_client_cassettes.py` 872).
+- **T3 / D3 coverage ratchet** — baseline measured with `--cov-branch` and recorded verbatim
+  (`tests/coverage_baseline.json`): `graph/budget.py` **100.0**, `graph/serializer.py` 72.69,
+  `graph/writer.py` 53.24, `orchestrator/gatekeeper.py` 84.76, `orchestrator/validators.py` 85.43;
+  checker `tests/coverage_ratchet.py` + `make coverage-ratchet` (`Makefile:41-54`), a demonstrated
+  drop fails, and the model tests raised gatekeeper coverage to 87.5 with the **baseline kept at
+  the pre-gate value** (no invented target).
+- **T4 / D4 golden fixture + round-trip** — `tests/fixtures/d64/golden_trace_demo.json` +
+  `test_d64_golden_trace.py`; `test_d64_schema_roundtrip.py` (391) for `TickReport` /
+  `AgentTurnReport` / `TurnDiagnostics` / `AgentDecision`.
+- **T5 / D5 gatekeeper model test** — `test_d64_gatekeeper_model.py` (1,101) +
+  `test_d64_gatekeeper_model_integration.py` (353): lease, `node_cas`/`G3`/`G4`, replay; no lost
+  writes, `replayed=True`, conflict tuple `(guard, node, expected, actual)`.
+
+**Two real discrepancies found and recorded (D64-D6 route — strict `xfail`, no `src/` change):**
+- **D64-OBS-1** — `ActivationScheduler.activate` (`activation.py:113`) does not deduplicate duplicate
+  agent keys (found by the INV-ACT-1 property case).
+- **D64-OBS-2** — **serial vs batched `TickReport.deterministic_digest()` diverge** at tick 10
+  because `TickReport.batch_ids` is in the digest and the batched path appends deterministic batch
+  ids (`domain/decision.py:588`, exclude set ~`:604`): serial `c9f1e6a1…` vs batched
+  `e8f65dbb…`. The serial-vs-batched golden test is a documented `xfail` citing it — a real
+  inconsistency with the D37 batch-digest parity claim, now pinned by a test.
+- Note (not a defect): a `node_cas` refusal's diagnostic `actual` may show the in-transaction
+  incremented version (G6 read-node-version runs after the increment-then-verify SET).
+
+**Checks (auditor round).** `make lint` clean (316 files); `make typecheck` clean (115 + 2 files);
+unit/contract/e2e **1702 passed, 1 xfailed**; integration+concurrency **214 passed, 1 xfailed**;
+D64 files repeated (`--count=3`) green + xfail; `make audit` 0 fail; scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxznvasz-24ef`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ post-roadmap queue); D64 Round 154 PASS.
+`merge-gate.sh --require-human-approval feature/d64-testing-depth` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `4d82709aa00acd1ddad877c65e11d1702f757db0`
+(`--no-ff` of `feature/d64-testing-depth` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d64-testing-depth^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 72886b0..4d82709
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit  # with the shared uv cache
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `71e0f55..4d82709`.
+
+**Post-merge.** `.worktrees/d64-testing-depth` removed; branch `feature/d64-testing-depth` deleted;
+`.worktrees/chore-d64` (branch `chore/d64`) created; **cleanup-D64 opened** (registers the two
+findings).
+
+---
