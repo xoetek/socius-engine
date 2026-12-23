@@ -114,6 +114,19 @@ at `api/engine.py:328,1077`; `tick_decisions` / `tick_degraded_reports` / `tick_
 policy, that is a separate `src/` code gate (TD candidate), decided by numbers — **not** part of
 D89. The CLI (`socius run --ticks 0` = unlimited) is likewise out of scope.
 
+### D90 — host transport for non-Python clients (candidate; NOT authorized)
+
+Owner question 2026-12-23 ("use the engine in a .NET project?"). Fact in the tree: the engine ships
+no wire transport (`API.md:258-260` — in-process Python API + JSONL + CLI only); `ARCHITECTURE.md:100`
+already lists `WF_05 | Integracja API | REST or WebSocket | Should`. A non-Python host would talk to
+a **Python host process** wrapping `socius_engine.api`: options were (A) HTTP/JSON host, (B) stdio
+JSON-lines host (simplest embed, stdlib-only, no auth — process boundary is the trust boundary),
+(C) read-only .NET over Neo4j + trace, (D) pythonnet (not recommended). **Open question for the
+owner: stdio-first or HTTP-first?** Recommended first step: a stdio JSON-lines host with a schema
+doc (`seed/create/step/run/say/act/event/feed/world/control/close`) + tests without DB/LLM; an HTTP
+variant later would satisfy WF_05. `examples/bridge/server.py` is a demo contract — not a product
+API. Scope touches `src/` (or a new package) if promoted → normal code gate with cleanup.
+
 ### D88-a — live rewind-and-continue (parked; NOT authorized)
 
 After pausing/stopping a live run, rewind the session to an earlier tick and continue stepping
