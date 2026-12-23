@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d62
 Branch: chore/d62
 Branch base: e040295 (main; D62 merge d3d2440 + merge record 4c71783 + VS Code default e040295)
-Cleanup commit: pending (recorded in the follow-up SHA commit)
+Cleanup commit: 4f6a1ab9adbc274cac2fa3a47cd435f2c4c4cb38
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -120,4 +120,4 @@ D62 Round-148 feature audit ran them green: `212 passed`).
 
 ## Handoff
 
-CLEANUP READY — commit pending the follow-up SHA commit; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 4f6a1ab9adbc274cac2fa3a47cd435f2c4c4cb38; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
