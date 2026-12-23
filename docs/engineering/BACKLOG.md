@@ -2,7 +2,7 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D41 — decision-contract robustness** (promoted 2026-12-19 by owner decision: D41 runs before the rest of the slide-truth roadmap, which follows in order D36 → D35 → D38 → D39 → D37). **D34**
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D85 — workflow trust hardening + loop robustness** (promoted by the owner 2026-12-23 from the external workflow-harness review; option D85-D1 = honest label, not a signature). **D34**
 (System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS) and **cleanup-D34**
 merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both are archived in
 `archive/TASKS-HISTORY.md`. **D30** (D23 agency
@@ -29,6 +29,42 @@ degeneracy) were added on **2026-10-23** from a read-only measurement of the tra
 here is authorized now, and nothing here may be used to expand X2.
 
 ---
+
+## Workflow trust hardening — external workflow-harness review (2026-12-23) — D85 promoted; leftovers parked
+
+**Provenance.** An external review of the autonomy harness (pasted by the owner 2026-12-23) reported
+7 High/Med findings; the architect verified each against `main` @ `b8f87ad` and dispatched the
+read-only `src-surveyor` for an independent rating (scope extended to `automation/workflow/**`,
+`.pi/` and the sandbox policy). Verdicts: **#6 High** (sandbox `allowWrite` includes `~/.pi/agent` —
+`bin/pi` sits on PATH — and the implementer may edit `automation/**`), **#2 Med** (the "human" merge
+approval is a self-declaration written by the architect agent; `.runtime/` is not in any sandboxed
+role's allowWrite), **#4 Med** (remediation counters not persisted), **#3 Low** (`--by` defaults to
+`architect`), **#5 Low** (supervisor/loop derive the state dir differently — latent), **#1
+refuted** (fixed by `b8f87ad`). **D85 is promoted into `TASKS.md`** (owner: "Alright, we'll go with
+D85" + "#2 will be label"). The items below stay parked.
+
+### D85-a — signed human approval (parked; policy decision) — NOT authorized
+
+Owner decision 2026-12-23: **D85 ships the honest label, not a signature**. If the owner ever wants
+real authentication: the human runs `approvals.mjs merge-approve` in their own shell, or the record
+is signed with a key outside every `allowWrite` root, and a `make merge` wrapper always passes
+`--require-human-approval`. That ends autonomous merges under the standing delegation — a policy
+decision, not a code fix.
+
+### D85-b — undelivered review items: 6 low-severity robustness/consistency issues + design suggestions (parked) — NOT authorized
+
+The paste carried only the 7 High/Med findings; the "6 low-severity robustness/consistency issues
+and design suggestions (config manifest, decoupling from socius-engine, trust-model docs)" were
+never delivered verbatim — re-request them before planning. Surveyor notes on the three named
+themes (2026-12-23): (a) **no workflow config manifest** — the same path/role lists are duplicated
+in `automation/workflow/preflight.sh` (`required_files`), `prepare-worktree-sandbox.py`
+(`ROLE_DENY_WRITE`), `check-role-scope.sh` (role cases), `sandbox-config.mjs`
+(denyRead/allowWrite/denyWrite) and `merge-gate.sh`/`preflight.sh` (`workflow_re`) — drift there is
+how the D85-D3 gap survived; (b) **engine coupling not decoupled** — hard-coded Neo4j ports
+`[7687, 7474, 7688]` (`prepare-worktree-sandbox.py`, `sandbox-config.mjs`), `NEO4J_DATABASE`
+isolation in `_common.sh`/`role.sh`, `PI_CONTRACT_ROOT` → `docs/engineering/TASKS.md`; (c) **no
+workflow trust model** — D85-D1 writes the paragraph; the sandbox threat model already lives in
+`.pi/extensions/local-sandbox/README.md` and `AUTONOMY_PLAN.md`.
 
 ## Slide-truth roadmap (owner decision, 2026-12-19) — TOP PRIORITY
 
