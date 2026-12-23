@@ -348,8 +348,8 @@ $ git diff --name-only main...HEAD -- docs/engineering/TASKS.md docs/engineering
     docs/engineering/AUDIT_REPORT.md docs/engineering/TECH_DEBT.md README.md world scenarios \
     docs/thesis .pi pyproject.toml uv.lock Makefile automation
 (no output)
-$ git diff --check
-(clean)
+$ git diff --check main...HEAD -- . ':(exclude)benchmarks/results/summary.csv' ':(exclude)benchmarks/results/ablations/summary.csv'
+(clean; the two generator-written benchmark CSVs keep their existing CRLF row endings — the same format as on main)
 ```
 
 ## A8 — Digest / back-compat (what moved, what did not)
