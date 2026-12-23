@@ -14350,3 +14350,178 @@ $ make audit
 **D67 opened** (final queued gate; D69 held — see the hold note).
 
 ---
+
+---
+
+# D67 (active) — Docs and process diet (post-roadmap queue — final queued gate)
+
+**Purpose (post-roadmap queue, M1/M2/M3/M6/M8 folded):** make the docs tell the truth to a
+newcomer — an onboarding guide, a contributor surface, three cookbooks, a decision log with
+ADR-lite records, a refreshed hand-written repo map, the TD-027 dead-reference check wired into
+`make audit`, a README status row generated from one data source, and the `TECH_DEBT.md`
+live/archive split. **Docs/tooling only, behaviour-neutral; no `src/`/prompt change; no new
+dependency.**
+
+**D69 HOLD (architect, 2026-12-23) — owner decision needed.** `vulture`, `deptry` and `pip-audit`
+are absent from the tree (`pyproject.toml`/`uv.lock`, the venv) and from every uv cache; adding them
+requires PyPI access (and `pip-audit` needs its advisory DB at run time). The standing minimal-host
+policy denies `pypi.org` to the role sandboxes, and a one-time network exception is a **new owner
+decision** — not taken silently here. D67 (unblocked, docs-only) therefore runs first in the
+queue. Awaiting the owner: (a) a one-time PyPI window for `uv add --dev vulture deptry pip-audit`,
+(b) a host-side install of the three tools into the shared cache, or (c) defer/close D69.
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D67-D1 — `docs/ONBOARDING.md`.** The layered view (from `ARCHITECTURE.md` — the actual layer
+  names), the **first file to read**, how a tick flows (observe → activate → turns → commit →
+  dispatch, with the real `file:line` anchors after D63's split), how to run the fast suites
+  (`make bootstrap`, `make doctor`, `make test-fast` from D68), and a short "good first change" list
+  (M8). Links from README/ARCHITECTURE are architect-owned and applied in housekeeping.
+- **D67-D2 — contributor surface.** `docs/CONTRIBUTING.md` (one evidence-format paragraph, the
+  role/ownership boundaries, the local `make` loop, where tests/evidence go) and `docs/SECURITY.md`
+  (how to report, scope, "no secrets in the repo" — the `check_secrets` audit — a contact
+  placeholder). **No `CODEOWNERS`.** README links by the architect.
+- **D67-D3 — cookbooks + repo map.** Three short how-to pages (≤ ~1 page each, real `file:line`
+  anchors): adding an **action + Cypher template + validator + gatekeeper mapping**; adding a
+  **predicate/edge + a consistency check**; adding a **context section within the budget**. Plus
+  refresh the **hand-written** `docs/REPO_MAP.md` to the post-D63 module layout (the generated map is
+  deferred).
+- **D67-D4 — decision log + ADR-lite.** `docs/engineering/DECISIONS.md`: one line per load-bearing
+  decision or gate (`D-number → date → one-line outcome`) plus ~10 half-page ADR-lite records for
+  the choices the tree actually shows (the digest-exclusion rule, the single write path/gatekeeper,
+  deterministic RNG/clock, record-before-obey, V6 manifest eligibility, the driver profiles and the
+  role boundaries — pick the load-bearing ones, no `docs/adr/` tree). Link from
+  `docs/engineering/ARCHITECTURE.md`; do not duplicate it.
+- **D67-D5 — TD-027 dead-reference check.** Wire the dead-reference check into
+  `tools/audit_repo.py::check_links` (a tracked doc naming a missing path — see `BACKLOG.md` §
+  D27-era `TD-027`, `:1849`), with tests in `tests/unit/test_audit_repo.py`; `make audit` 0 fail with
+  the new check (or a declared INFO baseline). **No wholesale docs move**; the "historical" banners
+  on the live registers (`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`) are architect/cleaner-owned and
+  applied in housekeeping.
+- **D67-D6 — README status row from one data source.** A small generator/checker (e.g.
+  `tools/gate_status.py` or an `audit_repo` check) that derives **one row per closed gate** from
+  `docs/engineering/TASKS.md`'s gate-history index (+ archive) and writes/validates the README
+  milestone rows. **`README.md` is architect-owned** — the implementer builds the tool + tests; the
+  architect regenerates the README in housekeeping and the check keeps it honest.
+- **D67-D7 — `TECH_DEBT.md` live/archive split.** The live register keeps the **open** candidates;
+  closed (`done`/`rejected`) rows move to `docs/engineering/archive/TECH_DEBT-HISTORY.md` —
+  **archived, never deleted** — performed by the **cleanup-D67 cleaner** (`TECH_DEBT.md` is
+  hard-denied to the implementer; format/split recorded in the evidence).
+- **D67-D8 — behaviour-neutral.** No `src/`/prompt/schema change; manifest untouched; `make audit`/
+  lint/typecheck/suites green; every link in the touched docs resolves under `check_links`.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `13fd733`)
+
+- `docs/`: `README.md`, `REPO_MAP.md` (hand-written, stale since D31 — refresh), `engineering/`
+  (`ARCHITECTURE.md`, `AUTOMATION_PLAN.md`, `API.md`, `PROMPT_FIXES.md`, `PROMPT…`, `SRC_SURVEY.md`,
+  `WORKFLOW.md`, `POST_ROADMAP_QUEUE.md`, `TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`, `architecture/`,
+  `archive/`), `guides/`, `thesis/`; **no `ONBOARDING.md`**, **no `CONTRIBUTING.md`**, **no
+  `SECURITY.md`**, **no `DECISIONS.md`**, **no cookbooks**.
+- `tools/audit_repo.py::check_links` (`:93-106`) resolves relative markdown links only — **no
+  dead-reference check** (TD-027 lives in `BACKLOG.md` § D27-era `:1849`, not in `TECH_DEBT.md`);
+  `tools/audit_repo.py` has 22 `check_*` functions (incl. `check_makefile_phony` from D68, `:294`).
+- README status table: `README.md` rows hand-written per gate (D53…D68) — the data source is the
+  gate-history index in `TASKS.md` (+ archive).
+- `docs/engineering/TECH_DEBT.md` is ~1,300 lines mixing open `candidate` rows and closed
+  `done`/`rejected` rows (cleaner-owned).
+- Pins to keep green: `make audit` (incl. `check_links`, `check_makefile_phony`,
+  `check_milestones`), `tests/unit/test_audit_repo.py`, `tests/unit/test_d68_local_loop.py`, the
+  prompt-consistency test (WORKFLOW tables), scope guard.
+
+## D67-T1. Onboarding + contributor surface (D1–D2)
+
+`docs/ONBOARDING.md`, `docs/CONTRIBUTING.md`, `docs/SECURITY.md` — accurate against the post-D63
+tree (file:line anchors), links valid.
+
+## D67-T2. Cookbooks + repo map (D3)
+
+The three cookbooks + refreshed `docs/REPO_MAP.md` (module names after the D63 split).
+
+## D67-T3. Decision log + ADR-lite (D4)
+
+`docs/engineering/DECISIONS.md` (one line per decision/gate + ~10 half-page records), linked from
+`ARCHITECTURE.md`.
+
+## D67-T4. Checks (D5–D6)
+
+The TD-027 dead-reference check in `tools/audit_repo.py::check_links` (+ tests); the README-status
+generator/checker (+ tests) — the architect regenerates README in housekeeping; the TECH_DEBT split
+is the cleaner's task (format recorded).
+
+## D67-T5. Evidence + suites (D8)
+
+`AUDIT_ANSWERS.md` A1–A9; no `src/`/prompt change; `make audit` 0 fail; suites/lint/typecheck green;
+scope OK.
+
+## Evidence format for this gate
+
+- **A1** ONBOARDING + CONTRIBUTING + SECURITY (content, anchors, links);
+- **A2** the three cookbooks + refreshed REPO_MAP;
+- **A3** DECISIONS.md (log + records, ARCHITECTURE link);
+- **A4** TD-027 check: the code, the test, a demonstrated hit (a dead ref fails) and `make audit`
+  green;
+- **A5** the README-status generator/checker (+ tests; the architect-side README regeneration noted
+  as housekeeping);
+- **A6** TECH_DEBT split note for the cleaner;
+- **A7** behaviour-neutral + no-regression suites/lint/typecheck/audit;
+- **A8** scope boundary (`check-role-scope.sh`, no `src/`/prompt change, no new deps);
+- **A9** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+D69 (held); moving `WORKFLOW.md` or any register; `src/`/prompt/schema changes; a generated module
+map; a `docs/adr/` tree; `CODEOWNERS`; new dependencies; the historical banners (architect/cleaner).
+
+## Definition of done
+
+A1–A9 hold; the onboarding, contributor surface, cookbooks, decision log and refreshed repo map
+exist with valid links and real anchors; the dead-reference check and the README-status checker are
+wired and tested; `make audit` 0 fail and suites green; no `src/`/prompt change; the auditor's PASS
+is the only thing that closes D67 — with it the post-roadmap queue is complete except the held D69.
+
+
+---
+
+## D67 merge record (architect, 2026-12-23 — feature round 158)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 158 (`Gate: D67`), audited commit
+`2946e930b0a49d60c2a289a2c44e19430564fdab`, branch tip
+`2761b0554ff832cba6be6e7f3955913b6ed8ad2f` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral. Single audit round.
+
+**Scope delivered (16 files, +1,873/−215).** `docs/ONBOARDING.md`, `docs/CONTRIBUTING.md`,
+`docs/SECURITY.md`, three cookbooks (`docs/cookbooks/ADD_AN_ACTION.md`,
+`ADD_CONTEXT_SECTION.md`, `ADD_PREDICATE_OR_EDGE.md`), refreshed `docs/REPO_MAP.md`,
+`docs/engineering/DECISIONS.md` (log + ~10 ADR-lite records), link edits in `docs/README.md`,
+`docs/engineering/README.md`, `docs/engineering/ARCHITECTURE.md`, `tools/audit_repo.py` (+dead-ref
+check wired into `check_links`, `check_gate_status`), new `tools/gate_status.py` (README
+gate-status block generator/checker), 13 additive tests in `tests/unit/test_audit_repo.py`,
+`AUDIT_ANSWERS.md` (A1–A9). No `src/`, prompt, schema, world, benchmark, dependency, DOCX, thesis
+or root `README.md` change; no `CODEOWNERS` or `docs/adr/` tree.
+
+**Evidence highlights.** Dead-ref check demonstrated firing (1 FAIL on a scratch doc → 0 after
+removal); gate-status check: missing block = declared INFO baseline (README is architect-owned),
+stale block = FAIL naming the drifted gate; `make audit` `0 fail, 0 warn, 12 info`; lint/format +
+strict mypy green; Docker-free suites `1733 passed, 1 xfailed` (pre-existing D64-OBS-1).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzp88xj-e875` (`--gate D67`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ post-roadmap queue)**,
+bound to `feature/d67-docs-diet@2761b0554ff832cba6be6e7f3955913b6ed8ad2f`;
+`merge-gate.sh --require-human-approval feature/d67-docs-diet` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `d6d2651609d8a166cc7132d204dcd44bc8c3100e`
+(`--no-ff` of `feature/d67-docs-diet` into `main`); trees identical (checked at merge).
+
+**Architect housekeeping (same day).** Root `README.md` gate-status block regenerated with
+`python3 tools/gate_status.py --write` (104 closed gates at first write; re-run after this commit
+→ 105) and `--check` rc=0; hand-written in-progress D67 row replaced by the generated block;
+`make audit` `0 fail, 0 warn, 12 info` after the README write. **Deferred-with-reason:** the
+"historical" banners on the live registers (D67-D5) are cosmetic — the gate-history index + archive
+pointers already carry the live/archive split, and `TECH_DEBT.md` is the cleaner's to edit in
+cleanup-D67 (the live/archive split per D67-D7/A6 is the pending task).
+
+**Post-merge.** `.worktrees/d67-docs-diet` removed; branch `feature/d67-docs-diet` deleted;
+cleanup-D67 opened (cleaner owns the `TECH_DEBT.md` live/archive split). **D69 remains HELD**
+(owner decision: PyPI access for `vulture`/`deptry`/`pip-audit`).
+
+---
