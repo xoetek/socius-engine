@@ -13134,3 +13134,207 @@ $ make audit
 **D77 opened** (run-quality roadmap #7 — the verification probe; closes the roadmap).
 
 ---
+
+---
+
+# D77 (active) — Verification probe at protocol v2 (run-quality roadmap #7 — closes the roadmap)
+
+**Purpose (owner direction 2026-12-22):** the roadmap's closing measurement. Re-run the **D71
+protocol** with everything from D73–D76 in the tree and compare against the D71 baseline arms in one
+honest table: which changes moved the run-quality numbers, which did not (D76's relationship-delta
+negative is expected to persist), and what stays open for the future. **Measurement gate — no
+product code change, no prompt change.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D77-D1 — protocol (the D71 protocol, unchanged):** 20 agents on `scenarios/scale-20.json`, seeds
+  **42 and 43**, **40 ticks** each via `--matrix`, `--batch-size 16`, `--pause 0`,
+  `--system2-every 5`, `--cognitive-budget 8` (D75's default), declared budget **≤ 2.6 M tokens per
+  arm** with the stop rule, serial `--workers 1` (host Neo4j 5.26 Community cannot `CREATE DATABASE`
+  — reason recorded per D71-D4/V6), `deepseek-flash` with the resolved model id, `dirty=false`,
+  post arms committed under `benchmarks/results/external/d77-scale-probe/` (matrix spec, both
+  summaries, matrix summary; traces gitignored). With D75's pacing a 40-tick arm should fit the
+  2.6 M cap (D71's arms stopped at 36/40 because the cap-160 burst burned 2.6 M in 36 ticks);
+  report the used tokens and `budget_ok`/`incomplete` honestly either way.
+- **D77-D2 — the baseline is the D71 arms (reused, not re-run):** `d71-scale-probe/B_d71_s42` /
+  `B_d71_s43` (commit `b58261c`, 36/40 ticks each, 2.6 M cap hit) — verify the summaries are
+  untouched and cite their hashes. Because the baseline arms are 36/40 ticks and the post arms
+  target 40/40, the comparison discloses the horizon difference and, where a metric is
+  tick-sensitive (turns, tokens, closures, thread counts), also reports **36-tick-matched** values
+  (the D77 arms' first 36 ticks or the D71 arms' per-tick rates) so the delta is not a horizon
+  artefact.
+- **D77-D3 — the roadmap close-out table (the deliverable).** One table, D71 baseline → D77 post
+  (both seeds, pooled where honest): `id_leakage` (D73), `answered_lexical@5` / `answered_any@5` /
+  `reply_was_question` / `tick_distance` (D74), per-tick active histogram / `max_active` /
+  `ticks_at_cap` / `mean_activation_ratio` (D75), S2 calls / committed / committed by kind /
+  rejected reasons / `relationship_deltas` (D76), `agents_silent` / fairness, degraded rate, turns,
+  tokens, closures/claims, `distinct_opener_ratio`/`six_gram_reuse`, `name_match_ratio`. Plus the
+  **feature-firing column**: for each of D73–D76, did its feature fire in this sample (a count:
+  names rendered / questions answered / ticks at cap / S2 kinds), a zero being a negative result.
+- **D77-D4 — honest reading + roadmap close-out.** What moved, what did not, what regressed; the
+  standing caveats (two seeds, one provider, one world, 40 ticks = 2 world-days; `answered_lexical`
+  is a proxy; the D71 baseline ran the old uncapped activation so the comparison confounds D75's
+  cap with the rest — disclose the confound rather than over-claim); the open threads the roadmap
+  leaves for the future (recorded in `BACKLOG.md`: **S2 kind choice** — the model picks
+  `REFLECTION` even with the contract visible; **id leakage persisting in speech** despite names
+  beside keys; D17's second provider still parked).
+- **D77-D5 — no code/prompt change in D77 itself.** The only diff is `benchmarks/results/**`
+  (the post arms), `docs/engineering/AUDIT_ANSWERS.md` and possibly a tests-only assertion that
+  the committed summaries exist/shape-check (if added, additive); manifest pair identical
+  (`mock_restamp` not needed — no `src/`/harness change; record the audit result); the D71–D76
+  features' own pairs stay the prompt evidence. D77's own activation count = the number of
+  roadmap features that fired in the sample (per D3).
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `c74b68a`)
+
+- Baseline arms: `benchmarks/results/external/d71-scale-probe/{matrix-spec.json,B_d71_s42/summary.json,
+  B_d71_s43/summary.json,matrix-summary.json}` — 20 agents, 40 ticks requested, **36 completed**
+  each, 2.6 M cap hit, serial, `batch_size 16`, `pause 0`, `system2_every 5`, commit `b58261c`,
+  `dirty=false`, `DeepSeek-V4.1-Flash`. D71's honest numbers: `id_leakage` 19.9 % / 18.1 % of
+  utterances (46/231, 35/193), S2 summaries leaking 4/4 in seed 43; 10 routine-only ticks then
+  15–20 active per tick; S2 committed 1 REFLECTION / seed, 0 relationship deltas; degraded 4.14 % /
+  2.20 %.
+- The D73–D76 pairs give the per-gate deltas on the 80-tick single-seed protocol (D73 names:
+  `id_leakage` 12.3 % → 16.0 %; D74 questions: `answered_lexical@5` 42.7 % → 69.5 %; D75 pacing:
+  max active 20 → 8, tokens halved; D76 S2: commits 5/15 → 14/14, relationship deltas 0) — D77 is
+  the **two-seed 40-tick** verification of all four together against the D71 arms.
+- Tools: `benchmarks/harness/ab_external.py --matrix` (per-arm `seed`/`ticks`/`database`,
+  `--cognitive-budget`, `--system2-every`, `--budget-tokens`, `--batch-size`, `--pause`, `--workers`);
+  the D71 matrix spec is the template; the harness already records every D71–D76 metric block in the
+  summary (`id_leakage`, `answerhood` v2, `society.fairness`, `activation_scheduler`, `s2.*` + per-kind
+  diagnostics, `society.trust_graph`).
+- Pins: the committed D71 arms and D73–D76 arms stay untouched; no `src/`/harness change → the
+  manifest is unchanged (no `pair_required` for D77); `make audit` 0 fail.
+
+## D77-T1. The post arms (D1)
+
+The matrix spec + command + declared budget; both arms recorded, committed under
+`benchmarks/results/external/d77-scale-probe/`; `dirty=false`, resolved model id, budget flags
+honest; serial reason recorded.
+
+## D77-T2. The close-out table + feature-firing column (D2–D3)
+
+The D71-baseline vs D77-post table (36-tick-matched where tick-sensitive), the feature-firing
+column for D73–D76, the negatives (relationship deltas 0, any id-leakage persistence, any
+regression), the confound disclosure (uncapped baseline).
+
+## D77-T3. Honest reading + roadmap close-out (D4)
+
+What moved/held/regressed; what the roadmap proved and what it did not; the open threads recorded
+in `BACKLOG.md`; the roadmap marked complete in the index/README at housekeeping.
+
+## D77-T4. Evidence + suites
+
+`AUDIT_ANSWERS.md` A1–A8; `make audit` 0 fail; scope OK; no `src/`/harness change.
+
+## Evidence format for this gate
+
+- **A1** the post arms (commands, budget, flags, `dirty=false`, model, horizon, serial reason) and
+  the untouched baseline arms (hashes);
+- **A2** the D71 vs D77 table (pooled per seed and 36-tick-matched where tick-sensitive);
+- **A3** the feature-firing column for D73–D76 (counts; zeros as negative results);
+- **A4** negatives and regressions disclosed; the confound (D71 arms ran the uncapped 160 budget);
+- **A5** honest reading + roadmap close-out + open threads in `BACKLOG.md`;
+- **A6** no `src/`/harness change → manifest untouched; suites/lint/mypy/audit; historical arms
+  untouched;
+- **A7** scope boundary (`check-role-scope.sh`);
+- **A8** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Any product code, prompt, harness or fixture change; new seeds beyond 42/43; a second provider;
+`RELATIONSHIP_DELTA` forcing or prompt-tuning for it (D76's negative stands); thresholds; re-running
+or editing the D71–D76 arms; the post-roadmap queue D62+.
+
+## Definition of done
+
+A1–A8 hold; the two 40-tick post arms are committed with honest budget/model flags; the D71-baseline
+vs D77-post table with the feature-firing column and the disclosed confounds/negatives; the honest
+reading and roadmap close-out recorded; suites/`make audit` green; the auditor's PASS is the only
+thing that closes D77 — and with it the **run-quality roadmap**.
+
+---
+
+## D77 acceptance and merge record (architect, Round 146 after Round 145 PARTIAL) — run-quality roadmap complete
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 146 (`Gate: D77`), audited commit
+`7a829c6140c45862f4af79384acebab1603fba02`, branch tip
+`6a067df5dfd1d651a1079f8f6629c54cd546b075` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark: measurement gate — manifest identical to D76
+(no re-stamp).
+
+**Round-145 PARTIAL and remediation.** Every substantive number reproduced from the committed
+summaries/traces; one evidence cell was wrong — the 36-tick-matched S2 `skipped` count read `126`,
+the trace gives **`123`** (s42 62 + s43 61 at tick 35; 137 − 14). `7a829c6` corrected the cell with
+its derivation (23 lines of evidence text only); Round 146 PASS.
+
+**What shipped (measurement only — no `src/`/harness/prompt change):**
+- **T1 / D1 post arms** — `benchmarks/results/external/d77-scale-probe/`: 20 agents, `scale-20.json`,
+  seeds 42/43, **40/40 ticks** each, `--batch-size 16`, `--pause 0`, `--system2-every 5`,
+  `--cognitive-budget 8`, 2.6 M/arm declared, **1,666,493 / 1,808,482** used, serial (`workers 1`,
+  Community reason), `DeepSeek-V4.1-Flash`, `dirty=false`; D71 baseline arms byte-untouched.
+- **T2 / D2–D3 the close-out table (D71 baseline → D77 post; 36-tick-matched where tick-sensitive):**
+
+| metric | D71 baseline (36/40) | D77 post (40/40) | 36-tick matched |
+|---|---|---|---|
+| turns | 690 | 449 | 385 |
+| tokens / tick | 73,689 | **43,437 (−41.1 %)** | — |
+| degraded | 3.91 % | 3.56 % | 3.12 % |
+| `id_leakage` speech | 19.10 % (81/424) | **25.98 % (66/254)** — worse | 23.15 % |
+| `id_leakage` S2 summaries | 4/5 | **1/11** | 1/11 |
+| `name_match_ratio` | 0.8774 | **0.9370** | 0.9306 |
+| `answered_lexical@5` | 39.34 % | **52.22 %** | 52.44 % |
+| `answered_any@5` | 46.45 % | **60.00 %** | 60.98 % |
+| `reply_was_question@5` | 15 | 13 | 13 |
+| `distinct_opener_ratio` (avg) | 0.2197 | **0.3650** | 0.4163 |
+| `six_gram_reuse` (avg) | 0.0107 | 0.0265 | 0.0228 |
+| `agents_silent` | 0 | 0 | 0 |
+| active max / ticks at cap / mean ratio | 20 / 0 / 0.4791 | **8 / 51 of 80 / 0.2807** | 8 / 43 of 72 / 0.2673 |
+| closures / claims (precision) | 49 / 58 (0.8448) | 42 / 58 (0.7241) | 37 / 48 (0.7708) |
+| S2 calls / committed / kinds | 12 / 5 `REFLECTION` | 12 / **11** (`REFLECTION` 10, `TASK_CREATION` 1, `RELATIONSHIP_DELTA` 0) | — |
+| S2 rejected | 6 (5 `E_EVIDENCE_UNRESOLVED`, 1 `E_SCHEMA_TYPE`) | **1** (`E_EVIDENCE_UNRESOLVED`) | 1 |
+| `relationship_deltas` / trust edges | 0 / 19 | **0 / 19 (negative)** | 0 / 19 |
+| threads (count/longest/both) | 165 / 20/11 / 72 | 113 / 9/12 / 50 | 95 / 8/12 / 46 |
+
+- **T3 / D3 feature-firing (D77's activation count = 4 of 4 features fired; D76's relationship
+  sub-feature 0):** D73 names — `name_match_ratio` 93.7 % (238/254) yes; D74 questions — 47/90
+  lexical, 54/90 any, 50 of 54 replies at distance 1, yes; D75 pacing — 51/80 ticks at cap 8,
+  `max_active` 8, yes; D76 S2 — 11 commits across 2 kinds (`TASK_CREATION` is the first
+  non-reflection S2 commit recorded), `RELATIONSHIP_DELTA` 0 — partial, negative sub-feature.
+- **T4 / D4 honest reading (recorded):** what moved — tokens/tick −41 %, name validity +6 pt,
+  lexical answerhood +12.9 pt, opener diversity +0.15, S2 commits 5 → 11 and S2 id leakage 4/5 →
+  1/11, pacing (max active 20 → 8); what did not — **speech id leakage is worse pooled (19.1 % →
+  26.0 %; s42 improved 19.9 → 16.2, s43 regressed 18.1 → 34.3 — all `agent_id`)**, D73's names did
+  not stop ids in prose; **`RELATIONSHIP_DELTA` still 0**; pacing costs turns (−44 %) and closures
+  (49 → 42) while precision fell 0.84 → 0.72; `six_gram_reuse` rose (1.1 % → 2.7 %). Confound
+  disclosed: the D71 baseline ran the uncapped 160 budget, so D75's cap is mixed into every
+  post-row. Open threads left in `BACKLOG.md`: S2 kind choice, persistent speech id leakage, the
+  D17 second provider.
+
+**Checks (auditor round).** `make audit` 0 fail; suites/lint/mypy green (from the worktree; the
+measurement gate adds only benchmark artefacts + an additive artefact test); scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzjmxb9-09b8`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D77 Round
+146 PASS. `merge-gate.sh --require-human-approval feature/d77-verification-probe` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `9355b9eeee9e0509652a7320a629f6caf954c8e0`
+(`--no-ff` of `feature/d77-verification-probe` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d77-verification-probe^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only 7a829c6..9355b9e
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `b44019f..9355b9e`.
+
+**Post-merge.** `.worktrees/d77-verification-probe` removed; branch `feature/d77-verification-probe`
+deleted; `.worktrees/chore-d77` (branch `chore/d77`) created; **cleanup-D77 opened**. With D77 the
+**run-quality roadmap (D71 → D77) is complete**; the post-roadmap queue (D62 → D63 → D64 → D68 →
+D69 → D67) resumes next after cleanup-D77.
+
+---
