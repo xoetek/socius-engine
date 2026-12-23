@@ -66,6 +66,47 @@ isolation in `_common.sh`/`role.sh`, `PI_CONTRACT_ROOT` → `docs/engineering/TA
 workflow trust model** — D85-D1 writes the paragraph; the sandbox threat model already lives in
 `.pi/extensions/local-sandbox/README.md` and `AUTONOMY_PLAN.md`.
 
+## Engine state evaluation (2026-12-23) — candidate gates parked; NOT authorized
+
+**Provenance.** Two read-only `src-surveyor` passes on `main` @ `93f4635` (whole-`src` inventory +
+claim-vs-tree evaluation), spot-checked by the architect; full detail in
+[`SRC_SURVEY.md`](SRC_SURVEY.md) § "Latest survey — 2026-12-23". Verdict: the engine's headline
+claims hold in the tree (determinism, isolation, S2 dispatch, adapters/API/participant/geometry/
+scale/clock, recorded probe numbers all reconcile with the artefacts); the gaps are **process and
+truth-in-docs**, not behaviour. Code/doc candidates are registered as TD-229..TD-238. Nothing below
+is authorized — the owner names the next gate.
+
+### D86-a — docs & claims truth pass (candidate, docs-only, cleanup-skip eligible)
+
+Fix the verified stale statements so the headline documents match the tree: README:102-103 (ro/rw
+role split is implemented, not M5 future work), README:42 (scale numbers vs `benchmarks/scale.json`
+1000-agent row: `wall_s 252.73`, `active_ratio 0.0982`), README:40/132 point-in-time text,
+`docs/engineering/ARCHITECTURE.md:6` status and `:31` `view` (TUI) wording, README:151 viewer-profile
+services, the "replay/mock profile" phrase (no `replay` profile exists); decide `socius replay
+--into-session` (implement on `TickEngine(replay=True)` or drop the flag — TD-229); document the 8
+undocumented `api.__all__` names (TD-236); fix the stale module docstrings (TD-237) and annotate
+`part3-inference-ft.md:412` as a plan, not implemented (TD-232). Docs/tests-only; no `src/`
+behaviour change beyond removing a dead CLI flag; one recorded verification pass.
+
+### D86-b — CI enforcement (candidate; needs an owner decision on the trigger)
+
+`.github/workflows/ci.yml:3-4` is `workflow_dispatch` only (never on push/PR) and the unit job
+(`:42`) runs `tests/unit` only: `tests/contract` (15), `tests/e2e` (3) and `make coverage-ratchet`
+run in no CI job, while README/Makefile advertise `test-fast` as the Docker-free gate. Decide: add
+`tests/contract` + `tests/e2e` + `make coverage-ratchet` to CI, and either restore a push/PR
+trigger or document explicitly why CI is dispatch-only next to the "all CI jobs green" claims.
+Touches `.github/workflows/**` + docs (workflow files; no `src/`).
+
+### Parked with the evaluation (not authorized)
+
+- **TD-230** (`orchestrator/conflict_suite.py` inline Cypher + direct `Writer` calls — the only
+  non-`graph/` allow-listed module): architecture-exception hygiene; code gate if wanted.
+- **TD-231/232/233/234/235/237** (dormant retriever/serializer surface, grammar helpers, dead
+  domain/telemetry surface, unread Settings/budget fields, `SECRET` visibility note, docstring
+  sweep): a future source-hygiene wave like D82.
+- **D17 second provider** (needs an API key/network); **D69** (PyPI/advisory-DB network);
+  **D85-a** signed human approval (policy); **D85-b** config manifest + engine decoupling.
+
 ## Slide-truth roadmap (owner decision, 2026-12-19) — TOP PRIORITY
 
 The owner asked that the claims made on the project slides ("czym ma być / po co / jak działa") become

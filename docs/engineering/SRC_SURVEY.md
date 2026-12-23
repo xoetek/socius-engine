@@ -5,7 +5,93 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-22, `main` @ `79b43ee` (D61 + cleanup-D61 merged; run-quality roadmap / D71 focus)
+## Latest survey — 2026-12-23, `main` @ `93f4635` (D85 merged; whole-src + claim-evaluation passes)
+
+Two read-only `src-surveyor` passes on current `main`: (1) whole-`src` inventory/wiring/dead-code,
+(2) an evaluation pass — is the claimed state TRUE in the tree (README / ARCHITECTURE / recorded
+probe outcomes). No file modified. Delta since the previous survey (`79b43ee`): `src/` 53 files
+changed, +4,973/−2,731 (20 added, 33 modified) — a decomposition (`tick_engine.py` 2,300+ → 708
+lines into 6 mixins + helpers; `turn.py` 1,972 → 1,034 into 5 `turn_*` modules), new
+`domain/prompts_pl.py` (414 lines, one Polish surface), `domain/questions.py`, new behaviour from
+D62/D63/D71/D73/D74/D75/D76/D79/D80/D81 — verified in code, not only commit text. (Condensed.)
+
+### Inventory facts
+
+- **115 `.py`, 24,980 lines, 11 packages** (`orchestrator/` 30 files/9,005 lines, `domain/` 22/4,691,
+  `api/` 9/3,801, `graph/` 15/2,872, `cli/` 13/1,452); 66 `.cypher` in `graph/cypher/`, 8
+  migrations; 165 test modules (1,530 test functions; collected suites: unit 1,932 · contract 15 ·
+  e2e 3 = 1,950, integration 209, concurrency 6).
+- **No TODO/FIXME/XXX in `src/**`; no `raise NotImplementedError`** — the only stub is a CLI flag:
+  `cli/commands/replay.py:68-79` advertises `--into-session` and raises `SystemExit(... not
+  implemented)`; no test references it.
+- **Public API complete**: 52 `api.__all__` names all resolve and are exercised (4 by indirect
+  tests only: `TraceViewPage`, `WorldStateSnapshot`, `IngressStatus`,
+  `DEFAULT_MAX_PENDING_EXTERNAL_EVENTS`); 8 of 52 are undocumented in `docs/engineering/API.md`
+  (`IngressStatus`, `ENTRY_POINT_GROUP`, `unregister_adapter`, `validate_adapter`,
+  `AdapterProtocolError`, `AbstractEnvironmentAdapter`, `AgentTurnReport`, `AdapterFailure`).
+- **Architecture rules**: gatekeeper-only writes hold on the turn path; **exceptions**:
+  `orchestrator/conflict_suite.py` has 5 inline Cypher literals (`:93-201`, allow-listed) and 7
+  direct `Writer.commit_turn` calls (race harness) — the only non-`graph/` module in the Cypher
+  allow-list; `graph/seed.py` (18), `migrations.py` (2), `maintenance.py` (2) hold in-package
+  literals.
+- **Dead / dormant candidates**: `graph/retriever.py:55,58` `render`/`render_with_budget` (zero
+  callers → `GraphSerializer` off the product prompt path; `context_builder` imports only
+  `estimate_tokens`), `inference/grammar.py:11,15` (tests + `__init__` only; `part3-inference-ft.md:412`
+  describes a dynamic handle-closure grammar that exists nowhere under `inference/`),
+  `domain/ontology.py:70` `normalize_key`, `domain/decision.py:130,688` `TaskProposal`/
+  `System2Reflection`, `domain/models.py` (type/doc surface), `telemetry/timing.py` (pure
+  re-export), 5 unread `Settings` fields (`max_queue_wait_ms`, `consistency_interval`, `run_seed`,
+  `log_level`, `api_cors_origins`) + `graph/budget.py:31` `Budget.max_tokens` unread,
+  `domain/day_clock.py:127` `phase_window` (tests only).
+- **Visibility gap**: `Visibility.SECRET` (`domain/enums.py:48`) is allowed in the ontology but has
+  no branch in `context_builder._admission_map:340-393` (admitted only via a belief edge or never;
+  appears intentional, undocumented).
+- **Degradation-grade**: `api.create_engine` always opens Neo4j role connections
+  (`api/engine.py:1496-1508`) — no graph-less API mode; only the low-level `TickEngine` runs with
+  `repository=None`.
+
+### Claim-vs-tree evaluation (spot-checked by the architect)
+
+TRUE with file:line evidence: determinism surface (`domain/decision.py:604-663`, `batch_ids`
+excluded), D81 serial == batched (`tests/integration/test_d64_golden_trace.py:190-241`, both D64
+xfails closed), knowledge isolation (fail-closed renderer, belief provenance, `LOCATION` scope,
+witness-scoped speech, `PRIVATE`), S2 per-kind dispatch + counters + digest independence,
+D79 `RELATIONSHIP_DELTA` 1 → 4 (both `summary.json` artefacts), adapters/API/multi-client/
+participant/geometry/scale/clock (D53–D60) wired and tested. Recorded probe numbers re-checked
+against `benchmarks/results/external/*/summary.json` and `matrix-summary.json` — match (D71, D73,
+D74, D75, D76, D77 lex@5, D79, D80).
+
+PARTIAL / stale:
+
+- **CI is manual-only and skips two suites**: `.github/workflows/ci.yml:3-4` (`workflow_dispatch`
+  only, never on push/PR); the unit job runs `pytest tests/unit --cov-fail-under=60` (`:42`), so
+  `tests/contract` (15), `tests/e2e` (3) and `make coverage-ratchet` run in **no** CI job
+  (integration + concurrency jobs exist at `:53,63`).
+- **Replay-from-decision-log is API-only**: `socius replay` verifies digests read-only
+  (`cli/commands/replay.py:36-60`) and `--into-session` raises; only `SociusEngine.rewind`
+  (`api/engine.py:1294-1326`) re-runs from recorded decisions. README's "byte-identical replay only
+  in the replay/mock profile" names a `replay` profile that does not exist (`config/settings.py:165`).
+- **README/ARCHITECTURE drift** (verified): README:102-103 "single `neo4j` admin user … future work
+  (M5)" vs implemented `socius_ro`/`socius_rw` split (`config/settings.py:108-118`,
+  `graph/provisioning.py:1`); README:42 "245 s @ 10.9 % ACTIVE" vs `benchmarks/scale.json` 1000-agent
+  row `wall_s 252.73`, `active_ratio 0.0982`; README:132 "deterministic WAIT turns until the
+  inference client lands" and README:40 "31 unit tests" (point-in-time text);
+  `docs/engineering/ARCHITECTURE.md:6` "post-submission X2 in progress" (120 gates later) and
+  `:31` "`view` (TUI)" vs `cli/commands/view.py:146-149` (`--tui` accepted and discarded);
+  README:151 viewer-profile `api`/`ui` services do not exist in `docker-compose.yml` (services:
+  `neo4j`, `llama-cpp`, `llama-cpp-s2`, `worker`).
+- **Coverage ratchet local-only**: `tests/coverage_baseline.json` covers 5 modules (`graph/{budget,
+  serializer,writer}.py`, `orchestrator/{gatekeeper,validators}.py`); enforced only by
+  `Makefile:76-84`, not CI.
+- **Working tree**: untracked `benchmarks/results/external/ab-armB-d37/` (the D37 post-roadmap pair,
+  recorded as untracked on main by owner/architect decision — not a survey finding).
+- **Single-seed / single-provider evidence base** (already disclosed in every gate row): D71–D80
+  numbers are 1 seed × 1 provider (`DeepSeek-V4.1-Flash`), 36–80 ticks, 20-agent scenario.
+
+Triage: see `BACKLOG.md` § "Engine state evaluation (2026-12-23)" for the two candidate gates and
+`TECH_DEBT.md` TD-229..TD-238 for the registered code/doc candidates. Nothing here is authorized.
+
+## Previous survey — 2026-12-22, `main` @ `79b43ee` (D61 + cleanup-D61 merged; run-quality roadmap / D71 focus)
 
 Two read-only `src-surveyor` passes: an **external reference** on the recorded provider runs + the
 interaction-quality metrics, then a feasibility pass over the proposed run-quality roadmap. No file
