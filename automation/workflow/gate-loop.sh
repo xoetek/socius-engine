@@ -114,12 +114,18 @@ if [[ -z "$gate" ]]; then
   gate="$(read_field "$root/docs/engineering/TASKS.md" Gate)"
 fi
 gate="${gate% (merged)}"
-gate="${gate// /-}"
 if [[ -z "$gate" ]]; then
   echo "gate-loop: no active gate in TASKS.md" >&2
   exit 2
 fi
-gate_key="$(printf '%s' "$gate" | tr -c 'A-Za-z0-9_.-' '_')"
+gate_key=""
+if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/gate-key.mjs" ]]; then
+  gate_key="$(node "$root/automation/workflow/gate-key.mjs" "$gate" 2>/dev/null || true)"
+fi
+if [[ -z "$gate_key" ]]; then
+  gate_key="$(printf '%s' "$gate" | sed -E 's/[^A-Za-z0-9_.-]+/_/g')"
+  [[ -n "$gate_key" ]] || gate_key="no-gate"
+fi
 
 if [[ -z "$workdir" ]]; then
   workdir="$("$root/automation/workflow/gate-root.sh")" || exit 2
@@ -159,12 +165,41 @@ fi
 
 write_state() {
   [[ ${#state_cmd[@]} -gt 0 ]] || return 0
-  "${state_cmd[@]}" set --state-dir "$state_dir" "$@" >/dev/null 2>&1 || true
+  "${state_cmd[@]}" set --state-dir "$state_dir" \
+    --remediation-rounds "$remediation_rounds" --steps "$steps" "$@" >/dev/null 2>&1 || true
 }
 
 emit_event() {
   [[ ${#state_cmd[@]} -gt 0 ]] || return 0
   "${state_cmd[@]}" event --state-dir "$state_dir" "$@" >/dev/null 2>&1 || true
+}
+
+# Persisted counters survive a restart for the same gate id; a new gate starts at zero.
+load_persisted_counters() {
+  local status_file="$state_dir/status.json" loaded="0 0"
+  if [[ -f "$status_file" ]] && command -v node >/dev/null 2>&1; then
+    loaded="$(node -e '
+const fs = require("fs");
+const [file, gate] = process.argv.slice(1);
+try {
+  const state = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (String(state.gate || "") !== gate) {
+    process.stdout.write("0 0\n");
+  } else {
+    const num = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    };
+    process.stdout.write(num(state.remediation_rounds) + " " + num(state.steps) + "\n");
+  }
+} catch {
+  process.stdout.write("0 0\n");
+}
+' "$status_file" "$gate" 2>/dev/null || printf '0 0\n')"
+  fi
+  read -r remediation_rounds steps <<< "$loaded" || { remediation_rounds=0; steps=0; }
+  case "$remediation_rounds" in ''|*[!0-9]*) remediation_rounds=0 ;; esac
+  case "$steps" in ''|*[!0-9]*) steps=0 ;; esac
 }
 
 check_control() {
@@ -362,6 +397,7 @@ next_action() {
 
 remediation_rounds=0
 steps=0
+load_persisted_counters
 
 if [[ "$subcommand" == "status" ]]; then
   print_status
@@ -417,7 +453,7 @@ while true; do
       if [[ ${#approvals_cmd[@]} -gt 0 ]]; then
         pending_text="$("${approvals_cmd[@]}" pending --gate "$gate" 2>/dev/null || true)"
         printf '%s\n' "$pending_text"
-        echo "gate-loop: answer with: automation/workflow/approvals.mjs answer --gate $gate --id <id> --decision <decision>"
+        echo "gate-loop: answer with: automation/workflow/approvals.mjs answer --gate $gate --id <id> --decision <decision> --by architect"
       fi
       write_state --status awaiting-approval --phase awaiting-approval --action awaiting-approval --role "" --command "" \
         --message "pending architect approval"

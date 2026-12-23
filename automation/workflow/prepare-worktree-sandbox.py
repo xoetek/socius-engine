@@ -8,6 +8,9 @@ Role-specific denyWrite rules put the contract/evidence files and generated
 artefacts off-limits at the kernel layer as a second line of defence behind
 check-role-scope.sh. The active gate may declare extra implementer write paths
 with a machine-readable `ImplementerWrite: path1, path2` header in TASKS.md.
+The active gate may separately declare workflow-script write paths with a
+`WorkflowWrite: path1, path2` header; implementer and cleaner roles get that
+exception (the auditor does not).
 
 Network policy is fail-closed proxy mode: loopback is limited to the configured
 container/Neo4j ports, Unix-domain sockets are limited to an explicit allowlist
@@ -45,12 +48,15 @@ ROLE_DENY_WRITE: dict[str, list[str]] = {
         "benchmarks/results",
         "benchmarks/evidence",
         "world",
+        "automation",
+        ".pi",
     ],
     "auditor": [
         "src",
         "tests",
         "tools",
         "automation",
+        ".pi",
         "world",
         "benchmarks",
         "docs/engineering/TASKS.md",
@@ -74,6 +80,8 @@ ROLE_DENY_WRITE: dict[str, list[str]] = {
         "benchmarks/evidence",
         "world",
         "traces",
+        "automation",
+        ".pi",
     ],
 }
 
@@ -120,6 +128,12 @@ def implementer_write_allow(main_root: Path, role: str) -> list[str]:
     if role != "implementer":
         return []
     raw = tasks_field(main_root, "ImplementerWrite")
+    return [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
+
+
+def workflow_write_allow(main_root: Path) -> list[str]:
+    """Gate-declared extra implementer/cleaner workflow write paths (`WorkflowWrite:` header)."""
+    raw = tasks_field(main_root, "WorkflowWrite")
     return [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
 
 
@@ -254,12 +268,18 @@ filesystem: dict[str, object] = {
         str(workdir),
         str(gitdir),
         "/tmp",
-        "~/.pi/agent",
     ]
 }
 deny_write = list(ROLE_DENY_WRITE.get(role, [])) if role else []
 if role:
-    deny_write = filter_deny_write(deny_write, implementer_write_allow(main_root, role), workdir)
+    workflow_allow = workflow_write_allow(main_root)
+    if role == "implementer":
+        write_allow = implementer_write_allow(main_root, role) + workflow_allow
+    elif role == "cleaner":
+        write_allow = workflow_allow
+    else:
+        write_allow = []
+    deny_write = filter_deny_write(deny_write, write_allow, workdir)
 if deny_write:
     filesystem["denyWrite"] = deny_write
 

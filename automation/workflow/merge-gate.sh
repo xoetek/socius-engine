@@ -81,6 +81,28 @@ if [[ -n "$effective_gate" ]]; then
   esac
 fi
 
+# Gate-declared workflow-script allowance from TASKS.md (`WorkflowWrite: automation, .pi`).
+# A branch delta touching automation/** or .pi/** fails unless each path is covered.
+workflow_write_allow="$(read_field_clean docs/engineering/TASKS.md WorkflowWrite)"
+case "$workflow_write_allow" in
+  ''|'-'|'—') workflow_write_allow="" ;;
+esac
+workflow_path_allowed() {
+  local list="$1" file="$2" item
+  [ -n "$list" ] || return 1
+  local IFS=','
+  for item in $list; do
+    item="${item#"${item%%[![:space:]]*}"}"
+    item="${item%"${item##*[![:space:]]}"}"
+    item="${item%/}"
+    [ -n "$item" ] || continue
+    case "$file" in
+      "$item"|"$item"/*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 # Do not authorize a merge while a role decision is still waiting on the architect.
 if command -v node >/dev/null 2>&1 && [[ -f "$root/automation/workflow/approvals.mjs" ]]; then
   pending_count="$(node "$root/automation/workflow/approvals.mjs" pending --gate "$approval_gate" --json 2>/dev/null | grep -c '"id"' || true)"
@@ -129,6 +151,22 @@ fi
 
 if git merge-base --is-ancestor "$branch" main; then
   echo "merge-gate: $branch is already merged into main" >&2
+  exit 1
+fi
+
+# Refuse branch-only changes to the workflow harness unless the active gate header declares
+# them in WorkflowWrite:. Uses merge-base..branch whether or not the branch contains main.
+branch_base="$(git merge-base main "$branch")"
+workflow_bad=()
+while IFS= read -r workflow_path; do
+  [ -n "$workflow_path" ] || continue
+  if ! workflow_path_allowed "$workflow_write_allow" "$workflow_path"; then
+    workflow_bad+=("$workflow_path")
+  fi
+done < <(git diff --name-only "$branch_base".."$branch" -- automation .pi)
+if [[ ${#workflow_bad[@]} -gt 0 ]]; then
+  echo "merge-gate: $branch changes workflow files not covered by TASKS.md WorkflowWrite: header:" >&2
+  printf '  %s\n' "${workflow_bad[@]}" >&2
   exit 1
 fi
 

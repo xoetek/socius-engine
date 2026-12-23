@@ -9,7 +9,8 @@
  * Usage:
  *   automation/workflow/approvals.mjs request --role cleaner --question "Delete helper?" \
  *       [--options "yes,no"] [--default no] [--blocking] [--context "..."] [--id A-1]
- *   automation/workflow/approvals.mjs answer --id A-1 --decision "no" [--note "..."] [--by architect]
+ *   automation/workflow/approvals.mjs answer --id A-1 --decision "no" --by architect [--note "..."]
+ *       (--by is required unless PI_ROLE=architect; non-architect roles are refused)
  *   automation/workflow/approvals.mjs list [--gate D23] [--status pending|answered|all] [--json]
  *   automation/workflow/approvals.mjs pending [--gate D23] [--json]
  *   automation/workflow/approvals.mjs get --id A-1 [--json]
@@ -214,7 +215,8 @@ function main() {
 		const decision = opts.decision || "";
 		if (!id) fail("answer needs --id");
 		if (!decision) fail("answer needs --decision");
-		const by = opts.by || process.env.PI_ROLE || "architect";
+		const by = opts.by || process.env.PI_ROLE;
+		if (!by) fail("answer requires --by architect (or PI_ROLE=architect)");
 		if (by !== "architect") fail(`only the architect may answer approvals (got --by ${by})`);
 		const record = fold(readEvents(file)).find((entry) => entry.id === id);
 		if (!record) fail(`unknown approval id: ${id}`, 1);

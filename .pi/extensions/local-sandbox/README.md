@@ -68,17 +68,21 @@ if it still exists from a previous version, delete it once every pi session has 
 
 ## Self-protection (not configurable)
 
-A sandboxed command that can edit the policy it is about to load governs the *next* command.
-So the kernel sandbox always protects these paths last, after every allow:
+A sandboxed command or tool that can edit the policy it is about to load, or the agent files a
+later command runs, governs the *next* command. So the sandbox always protects these paths last,
+after every allow:
 
 - `<agentDir>/sandbox/` — generated profiles, sockets
 - `~/.pi/agent/extensions/local-sandbox.json` and the nearest project `local-sandbox.json` — the policies
-- `~/.pi/agent/extensions/` — the extension source (shell commands only)
+- `<agentDir>/bin/` — the installed pi binary and wrappers
+- `<agentDir>/settings.json`, `<agentDir>/models-store.json`, `<agentDir>/trust.json` — agent-level state
+- `<agentDir>/extensions/` — the extension source
 
-The first two are also added to the layer-2 `denyWrite` list, so `write`/`edit` refuse them too.
-Deliberately **not** configurable: a hostile project config must not be able to switch this off.
-pi's own `write`/`edit` tools can still edit extension `.ts` source, because that is loaded at
-startup rather than at command time — it is a next-session vector, not a current one.
+Every protected path is added to the layer-2 `denyWrite` list as well as the kernel policy, so
+both shell commands and pi's `write`/`edit` tools refuse to modify them, even if a permissive
+user policy re-adds `~/.pi/agent` to `allowWrite`. Deliberately **not** configurable: a hostile
+project config must not be able to switch this off. New sessions still write their own generated
+profiles under `<agentDir>/sandbox/` outside the sandbox.
 
 ## Config reference
 
@@ -98,7 +102,7 @@ startup rather than at command time — it is a next-session vector, not a curre
   },
   "filesystem": {
     "denyRead":   ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gcloud", "~/.docker/config.json", "~/.pi/agent/auth.json", ".env", "**/.env", "**/*.local.env"],
-    "allowWrite": [".", "/tmp", "~/.pi/agent"],   // directory prefixes
+    "allowWrite": [".", "/tmp"],                  // directory prefixes (agent files stay protected)
     "denyWrite":  [".env", ".env.*", "*.pem", "*.key", "~/.pi/agent/auth.json"],
     "allowWriteAll": false      // true = no write restriction at all
   },

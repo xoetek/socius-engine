@@ -188,7 +188,7 @@ const config = {
 			".env.local",
 			"**/.env.local",
 		],
-		allowWrite: [".", "/tmp", "~/.pi/agent"],
+		allowWrite: [".", "/tmp"],
 		denyWrite: [".env", ".env.*", "*.pem", "*.key", "~/.pi/agent/auth.json"],
 		allowWriteAll: false,
 	},

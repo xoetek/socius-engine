@@ -1,210 +1,285 @@
 # AUDIT_ANSWERS
 
-Gate: D84
-Round: D84-R1
+Gate: D85
+Round: D85-R1
 Status: READY_FOR_AUDIT
 
-Implementer gate: D84 (process diet — docs/tooling-only gates skip the cleanup cycle, dead-ref
-evidence-register skip, two policy lessons).
-Branch: `feature/d84-process-diet` (worktree `.worktrees/d84-process-diet`).
-Baseline: `main` `6422247`; `git merge main --no-edit` before the final test/commit (recorded in A7).
-Subagents used: `impl-tooling` (authored `tools/audit_repo.py` and `tests/unit/test_audit_repo.py`
-only). The lead authored the `WORKFLOW.md` policy section, reviewed the diff, ran all verification
-and evidence commands, and wrote this file.
+Implementer gate: D85 (workflow trust hardening + loop robustness — external workflow-harness review
+triage). Branch: `feature/d85-workflow-trust` (worktree `.worktrees/d85-workflow-trust`).
+Baseline: `main` `b8f87ad` / branch parent `3879576` (`git merge main --no-edit` before the final
+test/commit → `Already up to date.`).
+Subagents used: `impl-tooling` (`agentScope="both"`, one dispatch; authored the workflow/sandbox/
+test changes listed below). The lead authored the `WORKFLOW.md` trust-model/header text and the
+small `seatbelt.ts`/`bubblewrap.ts` comment/guardPaths alignment, reviewed the whole diff, ran all
+verification commands, and wrote this file.
 
-Gate feature fired count: **dead-ref evidence-register skip fired for 2 registers** (both
-`docs/engineering/AUDIT_REPORT.md` and `docs/engineering/AUDIT_ANSWERS.md` excluded from the scan:
-`docs` counted 33 → 31 in `make audit`, 0 fail); **D84 is cleanup-skip eligible**: its diff has
-**0 files** under `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` (A3), so the
-architect skips the cleanup-D84 cycle and folds the register updates into housekeeping. Provider
-arms: **0** (negative result — docs/tools/tests-only gate per D84-D5, no provider pair).
+Gate feature firing counts (recorded sample; zero is a negative result):
+- **D2 policy/negative guard: 5/5 agent-level targets blocked** (`bin/pi`, `settings.json`,
+  `models-store.json`, `trust.json`, `extensions/foo.ts`), including under a permissive
+  `allowWrite` that re-adds the agent dir; tool-layer test PASS + structural Seatbelt policy check
+  PASS; the kernel-enforced negative probe is committed for host/CI execution (nested-Seatbelt
+  environment-blocked here, see Environment-limited commands).
+- **D3 WorkflowWrite enforcement fired**: sandbox policy cases for 3 roles (implementer/cleaner
+  allowed with full header, auditor still denied; partial header keeps `.pi` denied); scope check
+  denied 2 roles without the header, allowed 2 with it, denied auditor; merge-gate refused 2
+  undeclared/partial deltas and passed 1 covered branch.
+- **D4 persisted cap fired**: `remediation_rounds=1, steps=3` persisted in `status.json`; resume
+  with `--max-rounds 1` stopped at `max-rounds` without a second remediation (1 case).
+- **D5 shared key/phase fired**: gate id `G 9(x)` maps to `G_9_x_-feature` on both sides (1 case);
+  stale `Branch:` header still resolves `T10-cleanup` from the real `chore/*` worktree (1 case).
+- **D6 explicit `--by` fired**: missing `--by` refused (1), `--by cleaner` refused (1),
+  `PI_ROLE=architect` accepted (1) — 3 cases.
+- **Provider arms: 0** (negative result per D85-D7 — harness/docs/tools/tests-only, no provider pair;
+  manifest unchanged, no `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`, `tests/`
+  change).
 
-## A1. Policy diff (D84-D1, D84-D3)
+## A1. D2 — Sandbox `~/.pi/agent` write surface
 
-`docs/engineering/WORKFLOW.md`:
+Diff:
+- `automation/workflow/prepare-worktree-sandbox.py:266-272` — role policy `allowWrite` is now
+  `[workdir, gitdir, "/tmp"]` (removed `~/.pi/agent`).
+- `automation/workflow/sandbox-config.mjs:191` — default template `allowWrite: [".", "/tmp"]`.
+- `docs/guides/local-sandbox.example.json:37-40` — example `allowWrite` is `[".", "/tmp"]`.
+- `.pi/extensions/local-sandbox/index.ts:148` — `DEFAULTS.filesystem.allowWrite` is `[".", DEFAULT_TMP]`.
+- `.pi/extensions/local-sandbox/index.ts:182-194` — `guardPaths` now protects `profileDir`,
+  `extensions/local-sandbox.json`, `bin`, `settings.json`, `models-store.json`, `trust.json`,
+  `extensions/` and the project policy; `refresh()` appends these to layer-2 `denyWrite` and the
+  kernel backends emit them last after every allow.
+- `.pi/extensions/local-sandbox/index.ts:761-775` — unchanged `write`/`edit` tool_call gate uses
+  `denyWrite` then `allowWrite`, so the new guard paths block tool writes as well as shell writes.
+- `.pi/extensions/local-sandbox/lib/backends/seatbelt.ts:98-101` and
+  `.pi/extensions/local-sandbox/lib/backends/bubblewrap.ts:192-194` — emit `policy.guardPaths` last
+  (the old kernel-only duplicate of `extensions/` was removed; `guardPaths` now owns it).
+- `.pi/extensions/local-sandbox/README.md:69-85` — self-protection list/allowWrite example updated.
 
-- **Cleanup-skip rule + trade-off**: new section `### Docs/tooling-only gates skip the cleanup cycle (D84-D1/D3)`
-  at `docs/engineering/WORKFLOW.md:429-438`: a gate whose merged diff contains no `src/`,
-  `benchmarks/`, `world/`, `migrations/`, or `scenarios/` change is docs/tooling-only; after
-  auditor PASS + merge the architect folds register updates into housekeeping and opens no cleanup
-  worktree/loop; a gate touching those paths keeps the full `cleaner -> auditor` cleanup. The
-  trade-off is stated explicitly at `:436-437` (clean-room second look on a small docs/tool diff
-  traded for one full cycle; `src/` gates keep it). The worktree-lifecycle step 6 carries the
-  matching exception cross-reference at `:334-337`.
-- **Cleanup gate header slug lesson**: `docs/engineering/WORKFLOW.md:440-442` — `Gate: <slug>` +
-  `Lifecycle: cleanup`, never `Gate: cleanup-<slug>`, because the conductor matches `cleanup-$gate*`
-  and would expect `cleanup-cleanup-<slug>` (cost: one wasted auditor run + stopped loop at
-  cleanup-D67).
-- **`ImplementerWrite` for `src`-adding gates lesson**: `docs/engineering/WORKFLOW.md:444-447` — a
-  gate adding executable `src/` lines must declare `benchmarks/results` in its `ImplementerWrite:`
-  header so the mock re-stamp is allowed (cost: a BLOCKED handoff at D81).
-- **TASKS header guidance**: `TASKS.md` is architect-owned and hard-denied to the implementer; the
-  WORKFLOW section records that the `TASKS.md` header guidance carries the same rule and is written
-  by the architect at housekeeping (`docs/engineering/WORKFLOW.md:437-438`). Housekeeping handoff
-  recorded in A7.
+Tests:
+- `automation/tests/test-sandbox.ts:351` `sandbox: default policy omits ~/.pi/agent allowWrite and
+  guards agent files (tool layer)` — checks default allowWrite, all 5 guardPaths, tool-layer block
+  for all 5 target files under a permissive `allowWrite`, and a normal worktree write allowed.
+- `automation/tests/test-sandbox.ts:828` `backend: guard paths deny agent-level writes (macOS
+  Seatbelt / Linux bubblewrap)` — kernel negative probe for all 5 targets with original contents
+  unchanged and a normal root write allowed (committed for host/CI; nested-Seatbelt skip below).
+- `automation/tests/test-workflow.sh` `D85 sandbox-config allowWrite excludes ~/.pi/agent` and the
+  role policy assertions (`automation/tests/test-workflow.sh:208-210`).
 
-Command / evidence: `git diff -- docs/engineering/WORKFLOW.md` (diff shown in A3's changed-file
-list; `nl -ba` line numbers above) and `make audit` 0 fail (A5).
-
-## A2. `check_dead_references` evidence-register skip (D84-D2)
-
-`tools/audit_repo.py`:
-
-- Exact-file skip tuple `DEAD_REF_SKIP_FILES = ("docs/engineering/AUDIT_REPORT.md",
-  "docs/engineering/AUDIT_ANSWERS.md")` at `tools/audit_repo.py:219-225` (comment records the
-  D78/D80 friction and why it is exact-file, not a prefix).
-- Skip applied in `check_dead_references` at `tools/audit_repo.py:253-270`:
-  `if rel.startswith(DEAD_REF_SKIP_PREFIXES) or rel in DEAD_REF_SKIP_FILES: continue`
-  (`:269`), docstring updated at `:256-262`; existing archive/architecture skips and
-  allowlist/placeholder rules unchanged.
-
-Tests in `tests/unit/test_audit_repo.py`:
-
-- `test_dead_reference_skips_evidence_registers` (`tests/unit/test_audit_repo.py:241`) — dead
-  synthetic/abbreviated tokens in both registers are skipped (0 FAIL; INFO message pins 0 docs
-  scanned for the register-only tree).
-- `test_dead_reference_still_fails_in_normal_docs_with_registers_present`
-  (`tests/unit/test_audit_repo.py:267`) — with both registers present, dead paths in
-  `docs/engineering/WORKFLOW.md` and `README.md` still FAIL.
-- `test_dead_reference_fails_in_similarly_prefixed_non_register_doc`
-  (`tests/unit/test_audit_repo.py:288`) — `AUDIT_REPORT_EXTRA.md` / `AUDIT_ANSWERS_EXTRA.md` still
-  FAIL, proving the skip is exact-file and not a prefix.
-- `test_dead_reference_skip_files_are_exact_paths` (`tests/unit/test_audit_repo.py:309`) — pins the
-  exact skip constants.
-
-Commands / outputs:
-
+Command + output (temporary standalone policy/Seatbelt-profile structural check, no repo edit):
 ```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_audit_repo.py -q -o addopts="" -p no:cacheprovider
-30 passed in 0.16s
+$ node --experimental-transform-types /tmp/d85-policy-check.mjs
+PASS  D85 sandbox policy: ~/.pi/agent removed from allowWrite; guardPaths block bin/settings/models/trust/extensions even under permissive allowWrite; Seatbelt profile denies them after allow
+```
+The tool-layer test also passed in the partial `test-sandbox.ts` run below before the pre-existing
+loopback-bind environment failure.
 
-$ UV_CACHE_DIR="$PWD/.venv/.cache/uv" make audit
-audit: 0 fail, 0 warn, 12 info
-INFO dead-ref           1491 path-like tokens checked in 31 docs; 26 allowlisted/historical
-INFO bench              stamped f2abae18fafcfbd6e56c732921fa407bd3252024; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/summary.csv
-INFO bench              stamped f2abae18fafcfbd6e56c732921fa407bd3252024; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/ablations/summary.csv
-INFO gate-status        README gate-status block matches 118 closed gates README.md
+## A2. D3 — Enforcement-script deny + `WorkflowWrite:` header
+
+Diff:
+- `automation/workflow/prepare-worktree-sandbox.py:37-86` — implementer and cleaner deny lists add
+  `automation` and `.pi`; auditor adds `.pi` (already denied `automation`).
+- `automation/workflow/prepare-worktree-sandbox.py:134-137,273-282` — new `workflow_write_allow()`
+  reads `WorkflowWrite:` from main's `TASKS.md` with the same comma-separated semantics as
+  `ImplementerWrite:`; implementer gets `ImplementerWrite` + `WorkflowWrite`, cleaner gets
+  `WorkflowWrite`, auditor gets neither.
+- `automation/workflow/check-role-scope.sh:48,90-93,220-232,245-255` — reads `WorkflowWrite:` from
+  main's `TASKS.md`; implementer and cleaner deny `automation/*`/`.pi/*` unless
+  `workflow_path_allowed`; auditor remains limited to `AUDIT_REPORT.md` (so `.pi` denied).
+- `automation/workflow/merge-gate.sh:84-104,157-171` — reads `WorkflowWrite:` from main's `TASKS.md`
+  (empty/`-`/`—` means none), computes `merge-base(main, branch)..branch`, and refuses any branch
+  delta touching `automation/**` or `.pi/**` not covered by each declared path; runs regardless of
+  whether the branch contains main.
+- `docs/engineering/WORKFLOW.md:388-395,465-468,762-769` — documents the `WorkflowWrite:` header,
+  semantics, which roles honour it, and merge-gate enforcement. The `TASKS.md` header guidance copy
+  is architect-owned (the implementer must not edit `TASKS.md`); handed off to the architect for the
+  housekeeping fold — same pattern as D84.
+
+Tests (`automation/tests/test-workflow.sh`):
+- `D85 WorkflowWrite policy exception: implementer/cleaner allowed automation+.pi, auditor still
+  denied; partial header keeps .pi denied` (`:959-999`).
+- `D85 role scope: automation/.pi denied without WorkflowWrite, allowed with it, .pi still denied
+  with partial header` (`:1001-1060`) including auditor still denied.
+- `D85 merge-gate refuses undeclared automation/.pi branch delta and passes with WorkflowWrite`
+  (`:1062-1118`) — no header fails, `WorkflowWrite: automation` fails for `.pi`, full
+  `WorkflowWrite: automation, .pi` passes.
+
+Command + output (selected from `bash automation/tests/test-workflow.sh`):
+```text
+PASS  D85 WorkflowWrite policy exception: implementer/cleaner allowed automation+.pi, auditor still denied; partial header keeps .pi denied
+PASS  D85 role scope: automation/.pi denied without WorkflowWrite, allowed with it, .pi still denied with partial header
+PASS  D85 merge-gate refuses undeclared automation/.pi branch delta and passes with WorkflowWrite
+All workflow script tests passed.
 ```
 
-(The before-skip audit scanned both registers — 33 docs; with the exact-file skip both are excluded,
-31 docs, 0 fail.)
+## A3. D4 — Persisted remediation cap
 
-## A3. Diff scope proof (cleanup-skip eligibility)
+Diff:
+- `automation/workflow/gate-state.mjs:85-101` — persists numeric `remediation_rounds` and `steps`
+  (flags `--remediation-rounds`/`--remediation_rounds`, `--steps`; also maps `--exit-code` to
+  `exitCode`); `--reset` clears them unless explicitly passed.
+- `automation/workflow/gate-loop.sh:166-170` — `write_state` always forwards the current counters.
+- `automation/workflow/gate-loop.sh:177-203,398-400` — `load_persisted_counters` reads
+  `status.json` only when its `gate` matches the current gate id; a new gate id starts at 0.
+- `automation/workflow/gate-loop.sh:495,498` — increments before each `run-remediate` /
+  `run-cleanup-remediate`; `steps` increments after each role step as before; counters are written
+  on every state update.
+- `automation/workflow/gate-loop.sh:430-435` — startup `--reset` clears other state but preserves
+  the loaded counters via `write_state`; direct `gate-state set --reset` clears them.
 
-Changed files on the branch (the whole gate; docs/tools/tests only):
+Tests (`automation/tests/test-workflow.sh`):
+- `D85 persisted remediation cap: remediation_rounds/steps survive resume and --max-rounds trips
+  without another remediation` (`:1130-1159`) — asserts persisted `status.json`
+  `remediation_rounds=1, steps=3`, then resume with `--max-rounds 1` ends at `status=max-rounds`
+  with still one `implementer/remediate` run (no restart from zero).
+- `D85 gate-state: persists counters/exitCode, --reset clears counters (explicit values kept), snake
+  alias works` (`:1161-1186`).
+- `D85 new gate id starts persisted counters at 0` (`:1188-1202`).
 
+Command + output:
 ```text
-$ git diff --name-status main...HEAD
-M	docs/engineering/AUDIT_ANSWERS.md
-M	docs/engineering/WORKFLOW.md
-M	tests/unit/test_audit_repo.py
-M	tools/audit_repo.py
-
-$ git diff --name-only main...HEAD -- src benchmarks world migrations scenarios automation Makefile pyproject.toml uv.lock prompts docs/thesis
-(empty)
-
-$ git diff --name-only main...HEAD | grep -E '^(src/|benchmarks/|world/|migrations/|scenarios/)'
-(empty; rc=1)
+PASS  D85 persisted remediation cap: remediation_rounds/steps survive resume and --max-rounds trips without another remediation
+PASS  D85 gate-state: persists counters/exitCode, --reset clears counters (explicit values kept), snake alias works
+PASS  D85 new gate id starts persisted counters at 0
 ```
 
-No `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`, `automation/`, `Makefile`,
-dependency, prompt/schema, thesis or DOCX change. The branch diff is eligibly docs/tooling-only
-under the D84-D1 rule; cleanup-D84 is skipped.
+## A4. D5 — Shared state-dir derivation + real phase
 
-## A4. Behaviour-neutral / manifest unchanged / zero provider arms
+Diff:
+- `automation/workflow/gate-key.mjs:11-13,23-38` (new) — single exported `sanitizeGate` plus direct
+  CLI invocation.
+- `automation/workflow/gate-supervisor.mjs:25,117-120` — imports the shared `sanitizeGate` for state,
+  approvals and log paths.
+- `automation/workflow/gate-loop.sh:121-128` — computes `gate_key` through `gate-key.mjs` (POSIX
+  `sed -E` fallback only if node/the helper is unavailable) and no longer rewrites spaces to
+  hyphens before keying.
+- `automation/workflow/gate-supervisor.mjs:75-85,109-115` — reads `Worktree:` from `TASKS.md` when
+  no `--worktree` is given and derives the phase from the worktree's actual `HEAD` branch before
+  falling back to `Branch:`.
 
-- No `src/`/prompt/schema/dependency/benchmark/Makefile change (`git diff --name-only main...HEAD --
-  src benchmarks world migrations scenarios automation Makefile pyproject.toml uv.lock prompts` is
-  empty; A3). `tests/coverage_baseline.json` unchanged and `make coverage-ratchet` green (A5).
-- Prompt manifest pair (V1) generated at baseline `main` and at the implementation tree:
-  - base `/tmp/d84-base-manifest.json` sha256
-    `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`
-  - new `/tmp/d84-new-manifest.json` sha256
-    `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`
-  - `prompt_manifest.py eligibility --activation-count 0` → `manifest_pair.hashes_equal: true`,
-    `changed_hashes: []`, `changed_fields: []`, `verdict: "pair_required"`, `reasons:
-    ["no_prior_activation"]`. Recorded as the negative activation result (0 prior activations) and
-    by D84-D5 this docs/tools/tests-only gate runs **zero provider arms** (out of scope by gate
-    contract); the manifest itself is byte-identical, so no prompt-affecting surface moved.
-- Benchmark rows remain stamped `f2abae18fafcfbd6e56c732921fa407bd3252024` with `benchmark-neutral
-  cleanup since` (`make audit`, A2); no re-stamp, no new artefact.
+Tests (`automation/tests/test-workflow.sh`):
+- `D85 gate-key: gate id G 9(x) maps to the same G_9_x_-feature state dir in loop and supervisor`
+  (`:1204-1224`).
+- `D85 real phase: stale Branch: header does not change the phase when the worktree branch is
+  chore/*` (`:1226-1246`).
 
-## A5. Suites / lint / typecheck / audit / workflow / prompts / status / coverage / scope
-
+Command + output:
 ```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1950 passed in 8.76s
+PASS  D85 gate-key: gate id G 9(x) maps to the same G_9_x_-feature state dir in loop and supervisor
+PASS  D85 real phase: stale Branch: header does not change the phase when the worktree branch is chore/*
+```
 
-$ .venv/bin/ruff check . && .venv/bin/ruff format --check .
-All checks passed!
-322 files already formatted
+## A5. D6 — `approvals.mjs answer` requires explicit `--by`
 
-$ MYPY_CACHE_DIR=/tmp/d84-mypy .venv/bin/mypy --strict src/socius_engine
-Success: no issues found in 115 source files
-$ MYPY_CACHE_DIR=/tmp/d84-mypy .venv/bin/mypy --strict --follow-imports=silent tests/conftest.py tests/helpers.py
-Success: no issues found in 2 source files
+Diff:
+- `automation/workflow/approvals.mjs:218-220` — `const by = opts.by || process.env.PI_ROLE; if (!by)
+  fail(...)`; non-architect still refused; usage comment updated at `:12-13`.
+- Call sites pass `--by architect`: `.pi/prompts/approvals.md:15`, `.pi/prompts/run-gate.md:44`,
+  `.pi/roles/architect.md:47` (prose :88-89), `docs/engineering/WORKFLOW.md:194,197`, and the
+  conductor hint `automation/workflow/gate-loop.sh:456`.
 
-$ UV_CACHE_DIR="$PWD/.venv/.cache/uv" make audit
-audit: 0 fail, 0 warn, 12 info
+Tests (`automation/tests/test-workflow.sh:1120-1129`):
+- `D85 approvals answer: missing --by fails, non-architect fails, PI_ROLE=architect succeeds`.
 
+Command + output:
+```text
+PASS  D85 approvals answer: missing --by fails, non-architect fails, PI_ROLE=architect succeeds
+```
+
+## A6. D1 — Trust-model paragraph
+
+`docs/engineering/WORKFLOW.md:208-213` states: merge approval is a record written by the trusted
+architect agent under explicit owner instruction or recorded standing delegation; `--by human` is a
+self-declaration, not authentication; nothing technical blocks a bare `git merge` and
+`merge-gate.sh --require-human-approval` (run by the conductor) is the only enforcement; the harness
+assumes cooperative LLM roles and the sandbox is defence in depth, not a jail; signed approval is
+parked in `BACKLOG.md` § D85-a.
+
+## A7. Scope proof (D7, D8)
+
+- `git diff --name-only main...HEAD` (after the branch commit) touches only `.pi/`, `automation/`,
+  `docs/engineering/WORKFLOW.md`, `docs/engineering/AUDIT_ANSWERS.md`,
+  `docs/guides/local-sandbox.example.json`; 0 files under `src/`, `benchmarks/`, `world/`,
+  `migrations/`, `scenarios/`, Python `tests/`, `Makefile`, `pyproject.toml`, `uv.lock`,
+  `docs/thesis`, DOCX, schema or dependencies.
+- Manifest unchanged: no engine prompt/schema/fixture/`src/` change; prompt manifest inputs
+  untouched. Zero provider arms.
+- D85 cleanup-skip eligible per D84-D1 (no qualifying path touched), so no cleanup cycle is opened
+  after PASS+merge.
+- `TECH_DEBT.md` untouched (D85-D8); candidates/housekeeping are handed off below.
+
+## A8. Commands and outputs
+
+Green commands run from the worktree (after merging `main` and before the branch commit):
+```text
 $ bash automation/tests/test-workflow.sh
+... all existing PASS lines ...
+PASS  D85 sandbox-config allowWrite excludes ~/.pi/agent
+PASS  D85 WorkflowWrite policy exception: implementer/cleaner allowed automation+.pi, auditor still denied; partial header keeps .pi denied
+PASS  D85 role scope: automation/.pi denied without WorkflowWrite, allowed with it, .pi still denied with partial header
+PASS  D85 merge-gate refuses undeclared automation/.pi branch delta and passes with WorkflowWrite
+PASS  D85 approvals answer: missing --by fails, non-architect fails, PI_ROLE=architect succeeds
+PASS  D85 persisted remediation cap: remediation_rounds/steps survive resume and --max-rounds trips without another remediation
+PASS  D85 gate-state: persists counters/exitCode, --reset clears counters (explicit values kept), snake alias works
+PASS  D85 new gate id starts persisted counters at 0
+PASS  D85 gate-key: gate id G 9(x) maps to the same G_9_x_-feature state dir in loop and supervisor
+PASS  D85 real phase: stale Branch: header does not change the phase when the worktree branch is chore/*
 All workflow script tests passed.
 
 $ node automation/tests/test-prompt-consistency.mjs
 PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
 
-$ .venv/bin/python tools/gate_status.py --check
-gate-status: README block matches 118 closed gates
+$ make audit
+audit: 0 fail, 0 warn, 12 info
+INFO dead-ref           1512 path-like tokens checked in 31 docs; 26 allowlisted/historical
+INFO gate-status        README gate-status block matches 119 closed gates README.md
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR="$PWD/.venv/.cache/uv" make coverage-ratchet
-PASS: all 5 modules at or above recorded baseline
+$ make lint
+All checks passed!
+323 files already formatted
 
-$ bash automation/workflow/check-role-scope.sh implementer main
-check-role-scope: OK (implementer, base=main)
+$ make typecheck
+Success: no issues found in 115 source files
+Success: no issues found in 2 source files
 
-$ git diff --check
-(clean, rc=0)
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
+1950 passed in 8.35s
+
+$ bash automation/workflow/preflight.sh
+preflight: 0 fail, 2 warn
 ```
 
-Note (environment, not a code finding): `tools/` is deliberately excluded from the repo ruff scope
-(`pyproject.toml:95`), so a literal per-file
-`uv run ruff check tools/audit_repo.py tests/unit/test_audit_repo.py` exits 1 on the baseline's 46
-pre-existing findings in that script; project-scope `ruff check .` / `ruff format --check .` are
-green and the D84 diff adds zero ruff findings (recorded as candidate D84-C1 in A7).
+Environment-limited commands (named skips, not code failures; see WORKFLOW § "CI-only verifications"):
+- **`make test-sandbox`** — the worktree has no `node_modules` (shared `.runtime/node-toolchain` is
+  absent) and npm registry access is denied in the role sandbox:
+  ```text
+  $ make test-sandbox
+  npx --yes tsx automation/tests/test-sandbox.ts
+  npm error code E403
+  npm error 403 403 Forbidden - GET https://registry.npmjs.org/tsx
+  ```
+  Running the same suite directly with the host node (`node --experimental-transform-types
+  automation/tests/test-sandbox.ts`, with a temporary symlink only to the Pi install `node_modules`
+  for `typebox` and removed afterwards) passes the new tool-layer test
+  `PASS  sandbox: default policy omits ~/.pi/agent allowWrite and guards agent files (tool layer)`
+  and then stops at the pre-existing proxy loopback-bind test:
+  `Error: listen EPERM: operation not permitted 127.0.0.1` (agent bash runs in proxy-mode
+  Seatbelt). The nested-Seatbelt kernel probe is likewise environment-blocked inside the role
+  sandbox; the new backend guard test is committed and runs on host/CI, and its policy/profile
+  structure was independently verified by the temporary structural check in A1.
+- **`make typecheck-extensions`** — same missing offline npm toolchain / registry denial:
+  ```text
+  $ make typecheck-extensions
+  npm error code E403
+  npm error 403 403 Forbidden - GET https://registry.npmjs.org/@types%2fnode
+  ```
+  `automation/tests/test-sandbox.ts` was additionally parsed and executed by Node 22
+  `--experimental-transform-types` (syntax/type stripping) up to the environment-bound proxy test;
+  the committed strict `tsc` run is CI/host-verified once `typescript/@types/node/typebox` are
+  installed by the CI step.
 
-## A6. Scope boundary
+## Housekeeping handoff (architect, cleanup skipped per D84-D1)
 
-- Gate: D84 only. Edited paths: `docs/engineering/WORKFLOW.md`,
-  `tools/audit_repo.py`, `tests/unit/test_audit_repo.py`,
-  `docs/engineering/AUDIT_ANSWERS.md`. Nothing else.
-- Hard-owned files untouched: `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`,
-  `README.md`, benchmark artefacts, `world/**`, DOCX/thesis. No `src/` change, no provider run,
-  no gate-loop state-machine change, no deletion/cleanup-allowance change.
-- Cross-domain: `tools/` + its unit tests were authored by `impl-tooling`; the lead authored the
-  workflow policy and evidence. No subagent touched outside its domain.
-
-## A7. Candidates + housekeeping handoff (for the architect's fold)
-
-The implementer did not edit `TECH_DEBT.md` (hard-denied); the post-merge housekeeping fold should
-record D84's register updates and skip the cleanup-D84 worktree/loop per D84-D1/D4:
-
-- **Housekeeping — `TASKS.md` header guidance**: fold the D84-D1/D3 rules (cleanup-skip eligibility,
-  cleanup header slug `Gate: <slug>` + `Lifecycle: cleanup`, `ImplementerWrite:` must include
-  `benchmarks/results` for `src`-adding gates) into the `TASKS.md` header guidance, as required by
-  D84-D1/T1; the implementer could not edit `TASKS.md` and recorded the policy copy in
-  `docs/engineering/WORKFLOW.md:429-447`.
-- **Housekeeping — D84 register updates**: record the D84 review/candidates below; `TASKS.md`
-  records `Lifecycle: merged` with the cleanup skip. No cleanup-D84 worktree/loop.
-- **D84-C1 (candidate, tooling)**: `tools/` is excluded from the ruff config
-  (`pyproject.toml:95`), and `tools/audit_repo.py` carries 46 pre-existing ruff findings and format
-  drift; per-file ruff invocation therefore fails on the baseline too. D84 added zero new findings
-  and did not reformat the 970-line maintenance script (out of scope / would be an unrelated large
-  diff). Candidate for a future tooling cleanup gate if `tools/` is brought into lint scope.
-- **D84-C2 (candidate / review note on the fix itself)**: skipping the two evidence registers is an
-  exact-file but whole-document exemption: genuinely stale repo paths quoted in
-  `AUDIT_REPORT.md`/`AUDIT_ANSWERS.md` will no longer be flagged. This is accepted for D84-D2
-  because the registers legitimately quote synthetic/abbreviated commands and outputs (D78/D80
-  repairs); a optional future refinement is to scan only prose outside code spans/fenced output or
-  allowlist only synthetic tokens rather than the whole file.
-- **Open question / architecture note**: none blocking. The `TASKS.md` header-guidance copy remains
-  the architect's housekeeping item (A1/A7); everything else in D84 is complete in this branch.
+- **TASKS.md header guidance (D85-D3):** `TASKS.md` is architect-owned and hard-denied to the
+  implementer, so the matching `WorkflowWrite:` header-guidance line was not added to `TASKS.md`.
+  `WORKFLOW.md:388-395,465-468` records the rule and the same note pattern as D84; the architect
+  should fold the `WorkflowWrite:` header guidance into the housekeeping commit.
+- **Candidate (non-blocking, D85-D8):** `.runtime/node-toolchain` is absent on this host, so
+  `make test-sandbox` and `make typecheck-extensions` need a networked host/CI warm as documented
+  by `worktree.sh`; not a code defect.

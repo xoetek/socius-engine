@@ -24,7 +24,7 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, rmSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { errorCode, expand, hasGlob, literalPaths, pruneSessionFiles, realPath, whichSync } from "../policy.ts";
 import type {
@@ -190,7 +190,7 @@ export class BubblewrapBackend implements SandboxBackend {
 		}
 
 		// Self-protection, last so it wins over any allowWrite that covers these paths.
-		for (const p of [...policy.guardPaths, join(policy.agentDir, "extensions")])
+		for (const p of policy.guardPaths)
 			if (existsSync(p)) args.push("--ro-bind-try", p, p);
 
 		return { args, placeholders };

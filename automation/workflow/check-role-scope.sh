@@ -45,6 +45,7 @@ active_gate="$(read_field "$main_root/docs/engineering/TASKS.md" Gate)"
 active_gate="${active_gate% (merged)}"
 active_gate="${active_gate%% *}"
 implementer_write_allow="$(read_field_clean "$main_root/docs/engineering/TASKS.md" ImplementerWrite)"
+workflow_write_allow="$(read_field_clean "$main_root/docs/engineering/TASKS.md" WorkflowWrite)"
 base_ref="$(git merge-base "$base" HEAD 2>/dev/null || printf '%s' "$base")"
 
 # Gate-declared cleanup allowance from TASKS.md (`CleanupAllowance: src, tests — deletions only,
@@ -84,6 +85,11 @@ path_list_allowed() {
 # Gate-declared extra implementer write allowance from TASKS.md (`ImplementerWrite: a, b`).
 implementer_path_allowed() {
   path_list_allowed "$implementer_write_allow" "$1"
+}
+
+# Gate-declared workflow-script allowance from TASKS.md (`WorkflowWrite: automation, .pi`).
+workflow_path_allowed() {
+  path_list_allowed "$workflow_write_allow" "$1"
 }
 
 cleanup_path_allowed() {
@@ -211,6 +217,8 @@ while IFS= read -r file; do
       # Never edit the contract/evidence files, README or DOCX. Benchmark artefacts and world
       # fixtures are denied unless the active gate's TASKS.md header declares them in
       # `ImplementerWrite:` (e.g. D23 world/demo_v1.json, benchmarks/results; D27 benchmarks/results).
+      # Workflow scripts (automation/.pi) are denied unless the active gate declares the path in
+      # `WorkflowWrite:`.
       case "$file" in
         docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/TECH_DEBT.md|README.md)
           bad=1 ;;
@@ -218,6 +226,9 @@ while IFS= read -r file; do
           bad=1 ;;
         benchmarks/results/*|benchmarks/evidence/*|world/*)
           if ! implementer_path_allowed "$file"; then bad=1; fi
+          ;;
+        automation/*|.pi/*)
+          if ! workflow_path_allowed "$file"; then bad=1; fi
           ;;
       esac
       ;;
@@ -231,6 +242,7 @@ while IFS= read -r file; do
     cleaner)
       # Cleaner never edits the contract or the implementer/auditor evidence files,
       # README, benchmark artefacts, traces, world fixtures, thesis sources or the DOCX.
+      # Workflow scripts (automation/.pi) are denied unless `WorkflowWrite:` declares the path.
       case "$file" in
         docs/engineering/TASKS.md|docs/engineering/BACKLOG.md|docs/engineering/AUDIT_REPORT.md|docs/engineering/AUDIT_ANSWERS.md|README.md)
           bad=1 ;;
@@ -238,6 +250,9 @@ while IFS= read -r file; do
           bad=1 ;;
         docs/thesis/*|docs/*.docx)
           bad=1 ;;
+        automation/*|.pi/*)
+          if ! workflow_path_allowed "$file"; then bad=1; fi
+          ;;
       esac
       ;;
   esac

@@ -41,7 +41,7 @@ When the loop stops or wakes you:
   and push. After merging the feature gate, create the chore worktree and start the cleanup loop in the
   background.
 - **awaiting-approval**: show `node automation/workflow/approvals.mjs pending`, answer architect-level requests
-  yourself with `node automation/workflow/approvals.mjs answer --id <id> --decision <...>`, and escalate anything
+  yourself with `node automation/workflow/approvals.mjs answer --id <id> --decision <...> --by architect`, and escalate anything
   human-only (final merge/push, force-push, conflict resolution, out-of-gate scope). Then resume:
   ```text
   gate_control(action="resume")

@@ -191,10 +191,10 @@ Non-architect roles never ask the human directly. They record requests in the ga
 node automation/workflow/approvals.mjs request --role cleaner --blocking \
   --question "Delete this helper?" --options "keep,delete,defer" --default "defer"
 node automation/workflow/approvals.mjs pending
-node automation/workflow/approvals.mjs answer --id <id> --decision "keep" --note "public contract"
+node automation/workflow/approvals.mjs answer --id <id> --decision "keep" --by architect --note "public contract"
 ```
 
-Only the architect answers (`answer` rejects any `--by` other than `architect`). Decision classes:
+Only the architect answers: `--by architect` is required (or `PI_ROLE=architect`); a missing `--by` and any non-architect value are refused. Decision classes:
 
 | Class | Examples | Who decides |
 |---|---|---|
@@ -204,6 +204,13 @@ Only the architect answers (`answer` rejects any `--by` other than `architect`).
 
 The conductor pauses with `awaiting-approval` when the queue has pending requests and reports
 `merge-ready` at PASS; it never merges or pushes itself.
+
+**Trust model (D85-D1).** The merge approval is a record, not a signature. It is written by the
+trusted architect agent under an explicit owner instruction or a recorded standing delegation;
+`merge-approve --by human` is a self-declaration, not authentication. Nothing technical blocks a
+bare `git merge`; `merge-gate.sh --require-human-approval`, run by the conductor before a merge, is
+the only enforcement. The harness assumes cooperative LLM roles, and the sandbox is defence in
+depth, not a jail. Signed approval is parked in `BACKLOG.md` § D85-a.
 
 ### Role notifications
 
@@ -378,6 +385,15 @@ Lifecycle: planned | implementing | audit-requested | accepted | cleanup | clean
 contract from `main`. The two `root` lines are documentation for the roles — keep them consistent with
 `Worktree:`, but do not rely on a script reading them.
 
+Optional gate headers read from main's `TASKS.md` use comma-separated repo-relative paths; an entry
+covers that exact file or any path under that directory. `ImplementerWrite: path1, path2` grants the
+implementer extra write paths (for example `benchmarks/results`). `WorkflowWrite: path1, path2` is the
+gate-level exception for `automation/**` and `.pi/**`: the sandbox policy and
+`automation/workflow/check-role-scope.sh` honour it for the implementer and cleaner (never the
+auditor), and `automation/workflow/merge-gate.sh` refuses any branch delta under `automation/**` or
+`.pi/**` unless each changed path is covered. (The `TASKS.md` header guidance carries the same rule;
+`TASKS.md` is architect-owned and written at housekeeping, never by the implementer.)
+
 Only the **architect** (or the human owner) changes `Lifecycle`, and only at boundaries. It may be
 stale while an implementer or cleaner is working; that is not a failure. The authoritative execution
 state is in the role evidence file:
@@ -445,6 +461,11 @@ the same rule; `TASKS.md` is architect-owned and written at housekeeping, never 
 declare `benchmarks/results` in its `ImplementerWrite:` header (comma-separated, alongside the other
 allowed paths): the mock re-stamp writes under `benchmarks/results/**`, and the bench-stamp rule
 otherwise fails the gate (cost: a BLOCKED handoff at D81).
+
+**`WorkflowWrite` for workflow-harness gates.** A gate whose diff touches `automation/**` or
+`.pi/**` must declare those paths in its `WorkflowWrite:` header (for example
+`WorkflowWrite: automation, .pi`); otherwise `check-role-scope.sh` rejects the implementer/cleaner
+delta, the sandbox denies the writes, and `merge-gate.sh` refuses the branch delta.
 
 ## Waivers — external exceptions only
 
@@ -743,7 +764,9 @@ Rules:
    `TASKS.md` declares the extra implementer write paths: `ImplementerWrite: benchmarks/results`
    (comma-separated, repo-relative; currently D27 declares `benchmarks/results`; D23 used
    `world/demo_v1.json, benchmarks/results`). The generated sandbox policy and `check-role-scope.sh`
-   both read this header; contract/evidence files and DOCX remain forbidden regardless.
+   both read this header; contract/evidence files and DOCX remain forbidden regardless. The same
+   applies to workflow paths under `automation/**` and `.pi/**`, which require an explicit
+   `WorkflowWrite:` header (for the implementer and cleaner; the auditor remains denied).
 3. A domain subagent that needs a cross-domain change reports it to the implementer; it does not
    “helpfully” edit another domain.
 4. The implementer is responsible for the final diff, test run and commit. Subagent output is not a

@@ -10,7 +10,8 @@
  * Usage:
  *   gate-state.mjs set --state-dir DIR [--reset] [--gate G] [--status S]
  *       [--phase P] [--action A] [--role R] [--command C] [--message M]
- *       [--pid N] [--exit-code N] [--worktree W] [--branch B] [--log L]
+ *       [--pid N] [--exit-code N] [--exitCode N] [--remediation-rounds N]
+ *       [--remediation_rounds N] [--steps N] [--worktree W] [--branch B] [--log L]
  *   gate-state.mjs event --state-dir DIR --type TYPE [--gate G] [--role R]
  *       [--command C] [--message M] [--status S]
  */
@@ -81,8 +82,21 @@ function setStatus(opts) {
 	for (const field of fields) {
 		if (opts[field] !== undefined) next[field] = opts[field];
 	}
-	for (const field of ["pid", "exitCode"]) {
-		const n = numeric(opts[field]);
+	const numericFields = [
+		["pid", ["pid"]],
+		["exitCode", ["exitCode", "exit-code"]],
+		["remediation_rounds", ["remediation_rounds", "remediation-rounds"]],
+		["steps", ["steps"]],
+	];
+	for (const [field, keys] of numericFields) {
+		let raw;
+		for (const key of keys) {
+			if (opts[key] !== undefined) {
+				raw = opts[key];
+				break;
+			}
+		}
+		const n = numeric(raw);
 		if (n !== undefined) next[field] = n;
 	}
 	if (!next.startedAt) next.startedAt = opts["started-at"] || now;

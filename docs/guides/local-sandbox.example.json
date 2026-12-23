@@ -36,8 +36,7 @@
     ],
     "allowWrite": [
       ".",
-      "/tmp",
-      "~/.pi/agent"
+      "/tmp"
     ],
     "denyWrite": [
       ".env",
