@@ -1,88 +1,79 @@
 # AUDIT_REPORT
 
-Gate: D76
-Commit: cdb07cb92a02d67c8a0137dcb5943895f2192852
+Gate: cleanup-D76
+Commit: 0b2fc6dfa83d01292e88d3b46bbdc47effcd53ff
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
+Benchmark: neutral — no re-stamp
 
-> Round 142 — independent **feature audit of D76** (S2 short-horizon social updating, run-quality
-> roadmap #6). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D76`,
-> `Lifecycle: feature`, `Worktree: .worktrees/d76-s2-relationship`,
-> `Branch: feature/d76-s2-relationship`), resolved with
-> `automation/workflow/gate-root.sh --status` → `Gate: D76`, `Lifecycle: feature`,
-> `Branch: feature/d76-s2-relationship`,
-> `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d76-s2-relationship`,
-> `HEAD: cdb07cb`, `Contains main: yes`, `Clean: yes`. All claims were read from and re-tested in
-> the recorded worktree; `main`'s older `AUDIT_REPORT.md` was not reused. `TASKS.md` records no
-> waiver for D76.
+> Round 144 — independent **cleanup audit of D76** (post-merge cleanup after the Round-142 feature
+> PASS at `cdb07cb`, implementation `6daf7cc`, merge `32ec76b`). Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D76`, `Lifecycle: cleanup`,
+> `Worktree: .worktrees/chore-d76`, `Branch: chore/d76`), resolved with
+> `automation/workflow/gate-root.sh --status` → `Gate: D76`, `Lifecycle: cleanup`,
+> `Branch: chore/d76`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d76`,
+> `HEAD: 762d4ac`, `Contains main: yes`, `Clean: yes`. All evidence was read from and re-tested in
+> the recorded worktree; `main`'s older `AUDIT_REPORT.md` (the Round-142 feature report) was not
+> reused. `TASKS.md` records no waiver for cleanup-D76. Read-only audit: only this report was
+> written and committed; no source, tests (other than the cleaner's already-committed additive
+> test), `TECH_DEBT.md`, `CLEANUP_ANSWERS.md`, `TASKS.md`, `BACKLOG.md`, `README.md`,
+> `AUDIT_ANSWERS.md`, benchmark, generated artefact, thesis/DOCX, workflow, tool or Makefile was
+> edited; nothing was merged or pushed.
 >
-> Audited branch HEAD `cdb07cb92a02d67c8a0137dcb5943895f2192852` = implementation commit
-> `6daf7cce97953845dcefe3204a7a114a7aa37138` (`D76-T1/T2`) + evidence/artefact commit `cdb07cb`
-> (`D76-T3/T4`). Branch base is current `main` `8fe8eae` (contains main, clean at audit start).
-> Read-only audit: only this report was written and committed; no `src/**`, `tests/**`,
-> `benchmarks/**`, `world/**`, `automation/**`, `tools/**`, `Makefile`, DOCX, `README.md`,
-> `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_ANSWERS.md` or `CLEANUP_ANSWERS.md` was edited;
-> nothing was merged or pushed.
+> Report-anchor note: the worktree already contained a prior Round-143 audit-report commit
+> (`762d4ac`) whose header anchored `Commit: 7df14b5...`. That anchor failed `merge-gate` because
+> the later cleaner commit `0b2fc6d` touched `docs/engineering/CLEANUP_ANSWERS.md`, which is not
+> in the post-audit metadata allow-list. This re-audit anchors the report at `0b2fc6d` (the
+> substantive cleanup tip: tests + TD register + README-free evidence, before the audit report
+> itself), so the post-audit delta is only `docs/engineering/AUDIT_REPORT.md`.
 
 ---
 
 ## Verdict
 PASS
 
-D76 implements the S2 payload/scope/evidence contract in the S2 **context** (not just the
-non-schema hint), mirrored by an `S2_SYSTEM_PROMPT` clause, so `json_schema` providers receive it in
-the user message. The summary reports additive per-kind S2 diagnostics. The manifest pair is
-`pair_required` with exactly the three S2 hashes moved and `behaviour_sha256` unchanged. The
-recorded 80-tick pair is honest: the gate's intended outcome (committed `RELATIONSHIP_DELTA`) is
-**0** — a recorded negative, allowed by D76-D5 — while the contract-visibility effect fired
-(`E_EVIDENCE_UNRESOLVED` 9 → 0; S2 commits 5/15 → 14/14, all `REFLECTION`). No thresholds, no
-validation-bound relaxation, no forced proposals, no S2-cadence change, and no D77+ scope. Suites,
-lint, strict mypy and `make audit` are green from the worktree.
+cleanup-D76 is tests/register/evidence-only and maps entirely to the approved cleanup scope in
+`TECH_DEBT.md` and the evidence in `CLEANUP_ANSWERS.md`:
+
+- one additive unit test pinning the existing D76 `committed_by_kind` `UNKNOWN` fallback (TD-178);
+- new register rows TD-172/TD-173/TD-174/TD-176/TD-177 (`candidate`) and TD-175 (`rejected`), all
+  drawn from the D76 feature audit's non-blocking observations;
+- D76-shifted line-reference refreshes for active candidate rows;
+- `CLEANUP_ANSWERS.md` updated from the cleanup-D75 handoff to cleanup-D76.
+
+There is no behavioural, API, schema, prompt, dependency, fixture, generated-artefact, thesis or
+DOCX change. The existing D76 mock stamp at `6daf7cc` remains valid as benchmark-neutral, and
+`make audit` confirms both bench rows are `benchmark-neutral cleanup since (tests/imports/deletions)`.
+The worktree is clean, contains `main`, and all applicable deterministic checks are green from the
+worktree.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d76-s2-relationship` (matches `TASKS.md`) |
-| Branch | `feature/d76-s2-relationship` |
-| HEAD (audited) | `cdb07cb92a02d67c8a0137dcb5943895f2192852` |
-| Implementation commit | `6daf7cce97953845dcefe3204a7a114a7aa37138` |
-| `main` | `8fe8eae` (`Contains main: yes`, `Clean: yes`) |
-| Diff vs `main` | 15 files: 2 source, 1 harness, 2 (3) test files, 6 benchmark artefact files, `AUDIT_ANSWERS.md` |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d76` (matches `TASKS.md`) |
+| Branch | `chore/d76` |
+| Cleanup commit (`CLEANUP_ANSWERS.md`) | `7df14b5ab21a08b4e9c40f01a54d21cd392da272` |
+| Branch tip at audit start | `762d4ac` (prior Round-143 report commit; substantive cleanup tip `0b2fc6d`) |
+| Audited commit (header anchor) | `0b2fc6dfa83d01292e88d3b46bbdc47effcd53ff` |
+| `main` | `06d6fbd` (`Contains main: yes`, `Clean: yes`) |
+| Cleaner delta vs `main` (`main...0b2fc6d`) | 3 files: `docs/engineering/CLEANUP_ANSWERS.md`, `docs/engineering/TECH_DEBT.md`, `tests/unit/test_d76_ab_s2_diagnostics.py` |
+| Full branch diff vs `main` (`main...762d4ac`) | 4 files: the three above plus `docs/engineering/AUDIT_REPORT.md` (audit artefact only) |
 | Waiver | none (`TASKS.md` has no `Waiver:` header for D76) |
+| Benchmark | neutral — no re-stamp |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D76`, `Lifecycle: feature`, `Branch: feature/d76-s2-relationship`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d76-s2-relationship`, `HEAD: cdb07cb`, `Contains main: yes`, `Clean: yes`. `git status --porcelain=v1` → empty. Evidence read from this worktree; `main`'s copy of `AUDIT_REPORT.md` not used. |
-| A1 — S2 context contract block + prompt clause, provider-visible to `json_schema` | PASS | `ContextBuilder.build(..., mode="S2")` appends a never-truncated core block via `_s2_contract_lines` (`src/socius_engine/orchestrator/context_builder.py:208-211,966-1021`), covering allowed kinds, `scope="AGENT"` + exact `agent_id`, `E_UNSUPPORTED_KIND`, `payload` wrapper, `RELATIONSHIP_DELTA` fields (`target_key`, `trust_delta`, `affinity_delta`, `reason`), `TASK_CREATION` fields with concrete `due_tick` horizon, `REFLECTION`, `evidence_keys` rule and the grouped visible-key listing. `S2_SYSTEM_PROMPT` gains the scope/evidence clause (`synthesizer.py:45-53`); the non-schema hint also documents the relationship payload/scope/evidence (`synthesizer.py:59-77`). Tests: `test_d76_s2_contract.py:153,184,399` and `:254` (`_CapturingMockInference` with `supports_json_schema=True` sees the block in the **user** message, no contract hint in the system message, `_contract_hint() == ""`). S1 remains byte-identical (`:209`). |
-| A2 — `evidence_keys` basis | PASS | `_evidence_resolves` still requires every cited key to be in `{n.key for n in ctx.nodes}` (`synthesizer.py:495-498`) and rejects otherwise with `E_EVIDENCE_UNRESOLVED` (`:309-312`). The S2 block lists the exact admitted node keys grouped as `AGENT`/`MIEJSCE`/`PRZEDMIOT`/`FAKT`/`ZADANIE`/`ZDARZENIE` (`context_builder.py:1001-1021`) and S2 event lines now carry `key=<node key>` (`:285-288,937-963`), with keys capped deterministically at `S2_CONTRACT_KEY_CAP=80` plus `+N wiecej` while rendered lines keep keys. Tests: `test_d76_s2_contract.py:302` (named `e_1`/`f_1` resolve), `:334` (`ghost_key`/`a:barris` still unresolved), `:362` (validation boundary for `RELATIONSHIP_DELTA`). |
-| A3 — S2 diagnostics | PASS | `benchmarks/harness/ab_external.py` adds additive `s2.committed_by_kind` (sorted kind→count), `committed_count`, and `rejected_count` while preserving `calls`, `skipped`, `barrier_skipped`, `committed`, `rejected`, `rejection_reasons`, `last_rejection`, `id_leakage` (`:598-607,665-673`). Tests: `test_d76_ab_s2_diagnostics.py:158` (2 REFLECTION + 1 RELATIONSHIP_DELTA committed, 3 rejections, existing keys preserved) and `:203` (empty/no synthesizer). Baseline recorded in `AUDIT_ANSWERS.md` A3 matches the committed D74/D75 arms. |
-| A4 — manifest `pair_required`, changed hashes, `behaviour_sha256` unchanged | PASS | Re-read `ab-d76-manifests/{base,new,eligibility}.json`: file SHA-256s match the recorded `dedab6cd…`, `d2281d67…`, `ecc2d631…`; canonical manifest hashes match `eligibility.json` (`base b58cd0de…`, `new c346fe6a…`). `verdict="pair_required"`, `pair_required=true`, `changed_hashes=["mock_context_sha256.s2_turn_0","s2_contract_hint_sha256","s2_system_prompt_sha256"]`, `changed_fields=[]`, `digest_changed=false`, `dispatch_changed=false`, `activation_count=0`. `behaviour_sha256` is identical in base/new (`268b0d62…`); `system_prompt_sha256`, S1 mock contexts and schema hashes are unchanged. `base.json` hashes equal the D75 `new.json`. |
-| A5 — recorded 80-tick pair (honest negative) | PASS | Re-read `benchmarks/results/external/ab-armB-d76/summary.json`: `commit=6daf7cc…`, `dirty=false`, `reset_verified=true`, `ticks_completed=80/80`, `incomplete=false`, `budget_ok=true` (12,000,000 declared / 3,818,626 used), resolved `DeepSeek-V4.1-Flash`, `capabilities.json_schema=true`, command matches the D75 protocol (`scale-20`, seed 42, `--s2 --system2-every 5 --batch-size 16 --pause 0 --cognitive-budget 8`). S2: `calls=14, skipped=132, barrier_skipped=66, committed_count=14, committed_by_kind={"REFLECTION":14}, rejected_count=0, rejection_reasons={}`. Committed `RELATIONSHIP_DELTA` = **0** and `society.trust_graph.relationship_deltas` = **0** (nodes 20, edges 19) — **negative result, disclosed** under D76-D5 (model chose `REFLECTION` on every call; no proposal reached validation). Base `ab-armB-d75` verified as `commit=7557b40…`, `dirty=false`, 15 calls / 5 committed / 10 rejected (`E_EVIDENCE_UNRESOLVED 9`, `E_REF_UNKNOWN_AGENT 1`), `relationship_deltas=0`. Standard metric values in `AUDIT_ANSWERS.md` A5 were spot-checked against both summaries and match: turns/degraded 533/12 vs 517/8, tokens 3,925,699 vs 3,818,626, closures 35/49 vs 40/52, `answered_lexical@5` 77/118=0.6525 vs 72/114=0.6316, S1 `id_leakage` 48/323 vs 39/322, S2 `id_leakage` 1/5 vs 9/14, actions `IMPROVISE` 7 vs 0, activation max 8 with `ticks_at_cap` 60 vs 55. Negatives are recorded, not hidden. |
-| A6 — no-regression suites/lint/mypy/audit/pins/re-stamp | PASS | From the worktree: `make audit` → `audit: 0 fail, 0 warn, 9 info` (both bench rows `stamped 6daf7cc…; only docs/artefacts changed`). `make lint` → `All checks passed!`, `284 files already formatted`. `make typecheck` → `Success: no issues found in 98 source files`. Unit/contract/e2e: `1586 passed in 6.30s`. Integration/concurrency: `199 passed in 30.56s` (with loopback Neo4j 7688 + `/private/tmp/d70-shim`; note: the worktree-local UV cache lacks the cached `hatchling` wheel for the offline packaging test, so the packaging test fails only under that cache — re-running with the shared `.runtime/cache` passes it (`1 passed`), and the full suite then reports `199 passed`; environment-only, not a repo finding). Targeted D76/pin suites: `185 passed in 0.43s`. Mock re-stamp diff vs `main` independently computed: `benchmarks/results/summary.json` 60 diffs and `ablations/summary.json` 80 diffs, only leaf keys `commit` and `wall_s` changed. |
-| A7 — honest reading | PASS | `AUDIT_ANSWERS.md` states single seed (42), one provider/model (`DeepSeek-V4.1-Flash`), one 80-tick run per arm; distinguishes the deterministic mechanism proof (context block, S2 event key, json_schema visibility, evidence-key basis, diagnostics) from the provider observability run; discloses the negative relationship-delta outcome and its reason (model kind choice, not a rejection), plus regressions (`answered_lexical@5/@15` down, S2 summary `id_leakage` up, `improv_commits` 7→0). No threshold or validation-bound relaxation is claimed. |
-| A8 — scope boundary | PASS | `git diff --name-status main...HEAD` contains only `benchmarks/harness/ab_external.py`, `benchmarks/results/**` (summary/ablations re-stamp + `ab-armB-d76` + `ab-d76-manifests`), `docs/engineering/AUDIT_ANSWERS.md`, `src/socius_engine/orchestrator/{context_builder,synthesizer}.py`, `tests/unit/test_d57_clock_granularity.py`, `tests/unit/test_d76_{s2_contract,ab_s2_diagnostics}.py` — all inside `ImplementerWrite`. `git diff --name-only main...HEAD -- docs/engineering/TASKS.md docs/engineering/BACKLOG.md docs/engineering/AUDIT_REPORT.md docs/engineering/TECH_DEBT.md README.md world scenarios docs/thesis .pi pyproject.toml uv.lock Makefile automation .env.example` → empty. `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. No new dependency, no S2 cadence/validation-bound/evidence-rule change, no forced proposals, no trust-graph metric change, no D77+ scope. Historical `ab-armB-d75` untouched. |
-| A9 — tech-debt observations | PASS | Observations recorded in `AUDIT_ANSWERS.md` A9 (handle/exact-key asymmetry, free-form `payload` not schema-enforced, S2 summary id leakage, base summary predating additive counters, D76 line-ref drift) are observations only and were not fixed in-gate. |
-
-## Non-blocking observations
-
-- **Contract illustration vs validator (`a:<agent>`):** `TASKS.md` D76-D1 illustrates
-  `RELATIONSHIP_DELTA.target_key` as `"a:<agent>"`, but the live validator compares `target_key` and
-  `agent_id` against exact agent node keys without stripping `a:` (`synthesizer.py:543-558,641-645`).
-  The implementer disclosed this, documented the truthful bare-key form in the context/prompt/hint,
-  and pinned both sides (`test_d76_s2_contract.py:362`) without changing validation (explicitly
-  out of scope). Verified accurate; not a blocker.
-- **Generated CSV CRLF:** `git diff --check main...HEAD` reports trailing whitespace on the changed
-  `benchmarks/results/**/summary.csv` rows because the generated CSVs use CRLF on both `main` and
-  the branch (31/41 CR bytes respectively, unchanged); the generated artefact format predates D76
-  and no other whitespace errors are present.
-- **Negative outcome is the expected gate result, not a defect:** D76-D5 explicitly permits a zero
-  relationship-delta count if the rejection diagnostics are recorded. Here the diagnostic is
-  `rejected_count=0` with `committed_by_kind={"REFLECTION":14}`: the model never proposed a
-  `RELATIONSHIP_DELTA`, so no validation refusal occurred.
+| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D76`, `Lifecycle: cleanup`, `Branch: chore/d76`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d76`, `HEAD: 762d4ac`, `Contains main: yes`, `Clean: yes`. `git status --porcelain=v1` → empty at audit start; evidence read from this worktree, not `main`. |
+| C1 — every changed file maps to approved TD cleanup scope | PASS | `git diff --name-status main...0b2fc6d` → `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`, `M tests/unit/test_d76_ab_s2_diagnostics.py`. `TECH_DEBT.md` diff changes only: new rows TD-172..TD-178 (all traceable to the D76 feature audit A5/A9 observations), and line-ref refreshes in active candidate rows TD-036, TD-064, TD-065, TD-066, TD-068, TD-097, TD-108, TD-153, TD-159, TD-160, TD-163, TD-164, TD-167, TD-168, TD-169, each marked `D76-shifted`; plus the appended cleanup-D76 review section. `CLEANUP_ANSWERS.md` diff replaces the cleanup-D75 handoff with the cleanup-D76 review/decisions/evidence. No unrelated TD row was altered. Refreshed refs spot-checked against the tree: TD-036 `context_builder.py:339-340`; TD-064 `context_builder.py:41`; TD-065 `ab_external.py:297-373`; TD-066 `ab_external.py:1431-1433`; TD-068 `ab_external.py:1939-1956`; TD-097 `ab_external.py:889-904`; TD-108 `context_builder.py:196-202`; TD-153 `:266`; TD-159 `:893`; TD-160 `:823-841`; TD-163 `:817-820` / `synthesizer.py:534-536`; TD-164 `:889-918`; TD-167 `ab_external.py:1271,1970`; TD-168 `:617-634`; TD-169 `:554-564`; all match. New TD refs match `context_builder.py:72,75-84,483-491,966-1021`, `synthesizer.py:45-53,59-78,506-509,534-536,552-567,607,655`, `domain/decision.py:596`, `ab_external.py:585,601-606`. |
+| C2 — no behavioural/API/schema/dependency/generated/thesis/DOCX change | PASS | The only executable-tree change is the additive test `tests/unit/test_d76_ab_s2_diagnostics.py::test_summary_s2_unknown_kind_fallback_for_missing_or_empty_kind_entries` (16 added lines, no production code). `git diff --name-only main...HEAD -- src benchmarks world scenarios docs/thesis '*.docx' '*.pdf' automation tools Makefile pyproject.toml uv.lock .env.example docs/engineering/TASKS.md docs/engineering/BACKLOG.md README.md docs/engineering/AUDIT_ANSWERS.md` → empty. `git diff --check main...HEAD` → clean (`rc=0`). No dependency, schema, prompt, fixture, manifest or generated artefact changed; benchmark-neutral. |
+| C3 — TD-178 additive test is real and targeted | PASS | The test builds three `committed` entries (`REFLECTION`, missing `kind`, empty `kind`) through the existing `_summary(...)` harness and asserts `committed_by_kind == {"REFLECTION": 1, "UNKNOWN": 2}`, insertion order `["REFLECTION", "UNKNOWN"]`, `committed_count == 3`, `rejected_count == 0`. It pins the live fallback `kind = str(item.get("kind") or "UNKNOWN")` and `sorted(kind_counts)` at `benchmarks/harness/ab_external.py:602-606`; removing the fallback would map missing/empty kinds to non-`UNKNOWN` keys and fail the assertion. Targeted suite: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d76_ab_s2_diagnostics.py tests/unit/test_d76_s2_contract.py tests/unit/test_d57_clock_granularity.py -q -o addopts="" -p no:cacheprovider` → `63 passed in 0.18s`. |
+| C4 — register decisions honest and within cleanup scope | PASS | New rows TD-172 (`a:` handle vs exact-key validation asymmetry), TD-173 (free-form `payload` schema), TD-174 (S2 summary id leakage negative), TD-176 (duplicated S2 contract prose), TD-177 (`_S2_KEY_GROUPS` / `_LABEL_RANK` duplication) are recorded `candidate` and unchanged; TD-175 (historical baseline artefact without additive counters) is `rejected` with policy rationale; TD-178 is `done` via the additive test with a delete-the-test revert. No `src/`, prompt, schema, validation or behavioural item was implemented in cleanup; every judgement call is deferred with rationale. Approval-queue write is unavailable in this worktree (`.runtime/approvals` not writable), consistent with the recorded evidence. |
+| C5 — deterministic suites/lint/mypy/audit from worktree | PASS | From `.worktrees/chore-d76`: `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `284 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d76-audit-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 98 source files`; `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1587 passed in 6.28s`; `make audit` → `audit: 0 fail, 0 warn, 9 info` (both bench rows `stamped 6daf7cc...; benchmark-neutral cleanup since (tests/imports/deletions)`). Integration/concurrency were attempted but are not applicable to this tests/register-only delta; the sandbox blocked testcontainers' Ryuk/Neo4j loopback connection with `PermissionError: [Errno 1] Operation not permitted` (`1 passed, 198 errors`), an environment-only artefact of the role sandbox, not a source finding; the D76 feature audit already ran them green (`199 passed`) on the same engine code. |
+| C6 — scope boundary / no parked work implemented early | PASS | No D77+ feature, no source behaviour change, no contract (`TASKS.md`/`BACKLOG.md`), `README.md`, `AUDIT_ANSWERS.md`, `API.md`, thesis/DOCX or benchmark artefact edit. Cleanup stayed strictly inside the approved TD register/evidence/test-only delta; nothing outside cleanup-D76 was touched. |
 
 ## Blockers
 
@@ -90,8 +81,9 @@ None.
 
 ## Required remediation for this gate
 
-None. D76-T1–T4 and A1–A9 hold, the S2 contract is provider-visible to `json_schema` providers via
-the context, diagnostics and manifest are correct, the recorded pair is honest with its negative
-result disclosed, and suites/lint/mypy/`make audit` are green from the recorded worktree.
-`Ready for merge: yes` means the architect may request human approval and run `merge-gate.sh`; the
-README milestone/status row remains architect-owned and was not edited.
+None. cleanup-D76 is register/evidence plus one additive test (TD-178); every changed file maps to
+the approved cleanup scope, no behavioural/API/schema/dependency/generated/thesis/DOCX change occurred,
+the worktree is clean and contains `main`, and ruff, format, strict mypy, unit/contract/e2e and
+`make audit` are green from the worktree. `Ready for merge: yes` means the architect may request
+approval and run `merge-gate.sh`; the README milestone/status row remains architect-owned and was
+not edited.
