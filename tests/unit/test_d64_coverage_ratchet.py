@@ -23,8 +23,8 @@ MODULES = (
 
 EXPECTED_BASELINE = {
     "src/socius_engine/graph/budget.py": 100.0,
-    "src/socius_engine/graph/serializer.py": 72.68518518518519,
-    "src/socius_engine/graph/writer.py": 53.23741007194245,
+    "src/socius_engine/graph/serializer.py": 99.53703703703704,
+    "src/socius_engine/graph/writer.py": 100.0,
     "src/socius_engine/orchestrator/gatekeeper.py": 84.7560975609756,
     "src/socius_engine/orchestrator/validators.py": 85.4251012145749,
 }
