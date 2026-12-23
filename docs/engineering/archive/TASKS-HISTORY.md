@@ -14654,3 +14654,164 @@ a pointer only. **D69 (anti-regrowth static gates) remains HELD** pending the ow
 PyPI access for `vulture`/`deptry`/`pip-audit` (see `BACKLOG.md` § "Post-roadmap queue").
 
 ---
+
+---
+
+# D78 (active) — Post-queue hygiene broom (TD-204..TD-214 + workflow nit)
+
+**Purpose.** Burn down the parked D67/cleanup-D67 candidates that are offline-doable: the
+`check_links` code-span false positive that cost two audit rounds tonight (TD-214), the small doc
+stale-spots, and the `report_is_current` allowlist nit. **Tools/docs/tests/automation-only, no
+`src/`/prompt/schema/dependency change; no provider run (benchmark-neutral).**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D78-D1 — TD-214, `check_links` code-span fix (headline).** `tools/audit_repo.py::check_links`
+  must ignore links inside fenced code blocks (``` ... ```) and inline code spans (`...`) before
+  matching the relative-link regex: a quoted `[x](README.md)` inside backticks is text, a bare
+  one is still a FAIL. Tests in `tests/unit/test_audit_repo.py`: quoted link no longer fails; a
+  fenced block is ignored; a real broken relative link still FAILs; the existing `check_links`
+  tests stay green. `make audit` 0 fail.
+- **D78-D2 — TD-210, `tools/gate_status.py::derive_rows_from_root`.** Wire it into the CLI/tests or
+  remove it (implementer's call; record which and why). Update the `is_closed` docstring so it no
+  longer describes D69's index row as `HELD` (it now reads `CLOSED — deferred`).
+- **D78-D3 — TD-211, doc line anchors.** Refresh the `tools/audit_repo.py` line numbers cited in
+  `docs/CONTRIBUTING.md:77`, `docs/SECURITY.md:57` and `docs/engineering/DECISIONS.md:237` to the
+  actual definitions on the final tree.
+- **D78-D4 — TD-205, `docs/guides/RUN_GUIDE.md:5`.** Drop the stale "X1 is currently
+  **uncommitted**" working-tree note (X1 is long archived) and reword to what is true.
+- **D78-D5 — TD-212, `docs/SECURITY.md:10` placeholder.** Architect decision: the reporting
+  mechanism is the repository's private GitHub security advisory on `xoetek/socius-engine` (sole
+  maintainer) — remove the `[maintainer contact — placeholder]` text; no personal contact needed.
+- **D78-D6 — TD-213, `DEAD_REF_ALLOWLIST`.** Prune/reword `tools/audit_repo.py:118-143`: drop the
+  now-obsolete `archive/TECH_DEBT-HISTORY.md` entry; keep the two deleted-path entries only if the
+  historical citations still need them, with the reason stated. Dead-ref check stays 0 fail.
+- **D78-D7 — workflow nit, `report_is_current` allowlist.** `automation/workflow/gate-loop.sh:245`
+  allows only `README.md` and `AUDIT_REPORT|TASKS|BACKLOG.md` in the post-report delta; add
+  `docs/engineering/CLEANUP_ANSWERS.md` so the cleaner's SHA-record commit does not force a
+  redundant audit round (cleanup-D62/63/73 pattern). Cover it in `automation/tests/test-workflow.sh`
+  (report whose only delta is `CLEANUP_ANSWERS.md` stays current; a substantive delta does not).
+- **D78-D8 — TD-204 (README) is architect-done at gate open.** The stale "planned (M6–M8)" lines in
+  `README.md` ("What this is") were corrected on `main` when this gate opened; the cleanup-D78
+  cleaner marks TD-204 `done` in the live register.
+- **D78-D9 — behaviour-neutral.** No `src/`, prompt, schema, dependency, manifest or world change; no
+  provider run (zero arms recorded as a zero result, not a caveat); `make audit` 0 fail; ruff +
+  format + strict mypy; Docker-free suites `1733 passed, 1 xfailed` (pre-existing D64-OBS-1);
+  `automation/tests/test-workflow.sh` green; prompt-consistency green; scope guard.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `b84118c`)
+
+- `tools/audit_repo.py::check_links` (`:93-108`) matches `[..](..)` on raw text, no code-span /
+  fenced-block skipping (TD-214; it failed on `AUDIT_REPORT.md:72` and on the architect's triage
+  note at `54082fe`, fixed ad hoc in `31cd07c`).
+- `tools/gate_status.py:326-328` — `derive_rows_from_root(root)`, no caller (TD-210); `is_closed`
+  docstring `:127-132` still cites D69's `HELD` row.
+- `DEAD_REF_ALLOWLIST` `tools/audit_repo.py:118-143` (TD-213); doc anchors `CONTRIBUTING.md:77`,
+  `SECURITY.md:57`, `DECISIONS.md:237` cite `tools/audit_repo.py:816`/`:555` (actual `:809`/`:548`
+  at cleanup-D67 — re-measure on the final tree).
+- `docs/guides/RUN_GUIDE.md:5` (TD-205); `docs/SECURITY.md:10` placeholder (TD-212).
+- `automation/workflow/gate-loop.sh:245` — the allowlist regex; `automation/tests/test-workflow.sh`
+  is the workflow-script test entry point.
+- README "What this is" lines 19–28 corrected on `main` when this gate opened (TD-204).
+- Pins: `make audit` 0 fail, `tests/unit/test_audit_repo.py`, `automation/tests/test-workflow.sh`,
+  `node automation/tests/test-prompt-consistency.mjs`.
+
+## D78-T1. `check_links` code-span fix (D1)
+
+`tools/audit_repo.py::check_links` skips fenced blocks and inline code spans; tests prove quoted
+links pass and bare dead links still fail.
+
+## D78-T2. `gate_status` hygiene (D2)
+
+`derive_rows_from_root` wired or removed; `is_closed` docstring current.
+
+## D78-T3. Doc stale-spots (D3–D5)
+
+Line anchors refreshed; `RUN_GUIDE.md:5` corrected; `SECURITY.md:10` placeholder replaced with the
+advisory-only reporting mechanism.
+
+## D78-T4. Allowlist prune (D6)
+
+`DEAD_REF_ALLOWLIST` pruned/reworded with reasons; dead-ref check 0 fail.
+
+## D78-T5. `report_is_current` allowlist (D7)
+
+`automation/workflow/gate-loop.sh` allows a `CLEANUP_ANSWERS.md`-only delta; workflow test covers
+both directions.
+
+## D78-T6. Evidence + suites (D9)
+
+`AUDIT_ANSWERS.md` A1–A8; no `src/`/prompt change; `make audit` 0 fail; suites/lint/typecheck/
+workflow tests/prompt-consistency green; scope guard.
+
+## Evidence format for this gate
+
+- **A1** TD-214: the code, the tests, a demonstrated hit (bare dead link FAILs, quoted link passes,
+  fenced block ignored) and `make audit` 0 fail;
+- **A2** TD-210 decision (wired or removed) + `gate_status.py --check` rc=0 and its tests;
+- **A3** TD-211/205/212 doc edits with the re-measured line numbers;
+- **A4** TD-213 allowlist diff + dead-ref 0 fail + the reason for every remaining entry;
+- **A5** D7: the `gate-loop.sh` diff + workflow-test output (current vs stale);
+- **A6** TD-204 README note (architect commit at gate open) for the cleaner to mark `done`;
+- **A7** behaviour-neutral + no-regression suites/lint/typecheck/audit/workflow/prompt-consistency;
+- **A8** scope boundary (`check-role-scope.sh`, no `src/`/prompt change, no new deps) + candidates.
+
+## Out of scope
+
+D69 (`vulture`/`deptry`/`pip-audit` — closed-deferred); TD-206/TD-207/TD-208 historical doc remaps;
+TD-209 loader refactor; `docs/thesis`/DOCX; benchmark artefacts/world fixtures; the persistent open
+threads (S2 kind choice, speech id leakage, batch concurrency, D17 second provider, D73
+firing-count proxy).
+
+## Definition of done
+
+A1–A8 hold; TD-205/210/211/212/213/214 resolved or explicitly re-triaged with reasons; the
+code-span false positive is gone; the allowlist nit is fixed and tested; `make audit` 0 fail and
+suites green; no `src/`/prompt change; the auditor's PASS is the only thing that closes D78.
+
+
+---
+
+## D78 acceptance and merge record (architect, feature Round 161)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 161 (`Gate: D78`), audited commit
+`446d85706c2fdafc74a784241e08daef804872a5`, branch tip
+`27bd241044ac40f537522d49802bc74d234251b5` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (zero provider arms recorded as a zero
+result). Single audit round.
+
+**Scope delivered (11 files, +416/−262).** `tools/audit_repo.py` (`check_links` skips fenced
+blocks and inline code spans — TD-214; `DEAD_REF_ALLOWLIST` pruned/reworded — TD-213),
+`tools/gate_status.py` (`derive_rows_from_root` wired/removed — TD-210; `is_closed` docstring),
+`docs/CONTRIBUTING.md` / `docs/SECURITY.md` / `docs/engineering/DECISIONS.md` line anchors (TD-211),
+`docs/SECURITY.md` placeholder replaced with the private-advisory reporting mechanism (TD-212),
+`docs/guides/RUN_GUIDE.md:5` X1 note (TD-205), `automation/workflow/gate-loop.sh:245`
+`report_is_current` allowlist now includes `docs/engineering/CLEANUP_ANSWERS.md` (D78-D7) plus a
+`automation/tests/test-workflow.sh` case, `tests/unit/test_audit_repo.py` (+69 additive tests),
+`AUDIT_ANSWERS.md` A1–A8. No `src/`, prompt, schema, world, benchmark, dependency, DOCX or thesis
+change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzveb3m-2fb8` (`--gate D78`), approved
+by **human** under the **standing owner delegation of 2026-12-21 (+ delegated post-queue call
+2026-12-23)**, bound to `feature/d78-hygiene-broom@27bd241044ac40f537522d49802bc74d234251b5`;
+`merge-gate.sh --require-human-approval feature/d78-hygiene-broom` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `6175754b8d935c1508ef8e39877f9fc6af9af1d9`
+(`--no-ff` of `feature/d78-hygiene-broom` into `main`); trees identical (checked at merge).
+
+**Post-merge audit repair (architect, docs-only).** `make audit` on `main` after the merge showed
+**1 fail**: the D78 auditor's own report contained the synthetic path token `src/substantive.txt`
+(grep-style evidence in the T5 row) which the dead-ref check flags; the auditor ran audit before
+committing its report, so the branch was green and the report text was not. Architect neutralised
+the token (`src/<other>.txt`, docs-only, no verdict text changed) in the same housekeeping commit;
+`make audit` 0 fail / 0 warn / 12 info. Candidate for the cleaner: `check_dead_refs` could skip
+`AUDIT_REPORT.md`/`AUDIT_ANSWERS.md` or the auditor could avoid path-like synthetic tokens in
+evidence (same class as TD-214's evidence-register false positives).
+
+**Push (VERIFIED).** `git push origin main`: `17d5c3b..6175754` (housekeeping commit follows).
+
+**Post-merge.** `feature/d78-hygiene-broom` worktree removed; branch deleted; cleanup-D78 opened
+(cleaner marks TD-204/205/210/211/212/213/214 `done` in the live register and records the D78
+review). **D69 remains closed-deferred.**
+
+---

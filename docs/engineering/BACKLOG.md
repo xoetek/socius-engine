@@ -358,6 +358,8 @@ each feature gate followed by its cleanup. One gate at a time into `TASKS.md`.
 | 6 | **D67 — Docs and process diet** — **DONE, merged `d6d2651` (Round 158 PASS); cleanup-D67 merged `8e7bc95` (Round 160 PASS — `TECH_DEBT` live/archive split, TD-214)** | S | yes | README status row generated from one data source (or written from it at housekeeping) one line per closed gate; keep TASKS capped to the active gate + index (already the archive-on-next-gate policy — verify, don't duplicate); collapse `TECH_DEBT.md` to a small live table with closed entries **archived, never deleted**; keep a one-paragraph decision log (D-number → date → one-line outcome); add `docs/ONBOARDING.md` (the six layers, first file to read, how a tick flows, how to run the fast suites) |
 
 **Third-roadmap order with the maintainability track folded in (below):** D61 → D62 → D63 → D64 →
+**D78 (post-queue hygiene broom) — DONE, merged `6175754` (Round 161 PASS)**: TD-214 `check_links` code-span/fenced-block fix, TD-205/210/211/212/213, `report_is_current` allowlist + workflow test.
+
 **D68** (human-first local loop) → **D69** (anti-regrowth static gates) → D67 (docs/process diet +
 ADR-lite, cookbooks, CONTRIBUTING/SECURITY, TD-027 dead-reference check); D66 is a pointer only.
 
