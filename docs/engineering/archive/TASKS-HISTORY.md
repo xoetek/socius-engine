@@ -12412,3 +12412,196 @@ $ make audit
 **D74 opened** (run-quality roadmap #4).
 
 ---
+
+---
+
+# D74 (active) — Question follow-through (run-quality roadmap #4)
+
+**Purpose (owner direction 2026-12-22):** a committed `SPEAK_TO` already wakes its named target next
+tick (the D46 stimulus, weight 2.0 ≥ threshold), yet the D73 pair shows only ~51–52 % of questions
+get a proximity "reply" and ~43–44 % a lexical one, with 28–46 replies that are themselves
+questions. The gap is **salience, not plumbing**: mark questions owed an answer and tell the model
+to answer them. **Prompt gate → recorded pair.**
+
+**Decisions (architect, 2026-12-22 at promotion):**
+
+- **D74-D1 — one shared question predicate in `src/`.** Define the question predicate (`?` or a
+  token in the disclosed question-token set) in product code (e.g. `domain/predicates.py` or a
+  small `domain/questions.py`), and have `benchmarks/harness/metrics.py` import/use it (no second
+  copy) so instrument and behaviour cannot drift. The token list is disclosed; Polish `jak` stays
+  excluded unless the gate records why.
+- **D74-D2 — surface unanswered directed questions on the addressee's next turn.** In
+  `orchestrator/turn.py` (where `event_rows` are built) / `context_builder.py`, questions in the
+  agent's visible `AGENT_SPEECH` rows addressed **to this agent** are marked and rendered as a
+  dedicated `PYTANIA`/`PYTANIE od <name> (czeka na odpowiedź): "…"` block; a prompt clause in
+  `SYSTEM_PROMPT` (or the structured hint) tells the model to answer questions directed at it.
+  The block is bounded (window/last-N — the implementer chooses and discloses) and cannot surface a
+  private/`PRIVATE` line (D59). A question is "open" until the addressee has a committed `SPEAK_TO`
+  back to the asker after it (predicate disclosed) — no engine can force a reply; the model chooses.
+- **D74-D3 — manifest sees it.** The prompt/context changes → `pair_required` (`system_prompt_sha256`
+  and/or `mock_context_sha256`); if the block is event-derived, add a question row (an Event with
+  `dialogue` = a question, addressed to the recipient) to D72's `_mock_context` so
+  `mock_context_sha256` moves too; `behaviour_sha256` unchanged. Update the D72 manifest tests as
+  needed.
+- **D74-D4 — recorded pair.** 80-tick pair on the same protocol as D73 (`scale-20-42`, seed 42,
+  `--batch-size 16`, `--pause 0`, `--system2-every 5`, declared budget with the stop rule; base at
+  the branch base `7944e64`, treatment at the implementation commit; `deepseek-flash`, resolved
+  model id, `dirty=false`). The D73 treatment arm is the fresh baseline (`ab-armB-d73`: questions
+  335, `answered_any@5` 52.2 %, `answered_lexical@5` 42.7 %, `answered_lexical@15` 45.1 %,
+  `reply_was_question@5` 46, `questions_in_horizon_window@5` 34). Report the same D71 metric tables
+  before/after — numbers, no thresholds.
+- **D74-D5 — no thresholds; activation count recorded.** Activation count = the number of D71
+  outcomes that moved in the intended direction (e.g. `answered_lexical@5` up, `reply_was_question`
+  down); a zero or regression is recorded as a negative result. Do not tune the prompt for the
+  metric (no thresholds, no cherry-picked seed).
+
+## Where this gate starts (read from the tree 2026-12-22, `main` @ `7944e64`, surveyor reference)
+
+- **A `SPEAK_TO` already wakes its target**: `tick_engine.py:695-698` → `_ingest_speech_stimuli`
+  (`:1536-1596`) enqueues one `AGENT_SPEECH` `ObservationEvent` per committed speech for
+  listeners+witnesses at `tick+1`; `activation.py:85-88` `event_agents = actors ∪ targets`, weight
+  2.0 ≥ `DEFAULT_THRESHOLD` 1.0 (`:219-224`); the target sees the line via `turn.py:634-653` →
+  `context_builder._event_lines` (now via `_event_ref`, around `:754`). The stimulus mechanism is
+  complete; nothing marks a question as owed an answer.
+- **`event_priority` is never populated** (`activation.py:49`; `_signals()` builds from graph rows
+  only, `tick_engine.py:2056-2087`) and `ObservationEvent.priority` only orders the `EventQueue`
+  (`event_queue.py:14,41-46`) — a "priority stimulus" would buy ordering only (rejected).
+- **Metrics**: `answerhood_from_reports` (`metrics.py:1152` after D71) computes `answered_any`
+  (proximity), `answered_lexical` (stopword-stripped token/bigram overlap), `reply_was_question`,
+  `tick_distance`, `questions_in_horizon_window`; the predicate is `_question_marker` /
+  `QUESTION_TOKENS` (`metrics.py:196-215, 894-901`) — currently harness-side only.
+- Pins to keep green: `tests/unit/test_d46_stimulus.py:116,141,154,174,191` (stimulus shape),
+  `tests/unit/test_context_builder.py`, `tests/unit/test_prompt_fixes.py:31-70` (event rendering
+  order/`events_kept`), `tests/unit/test_ab_metrics.py` (answerhood), `test_prompt_manifest.py`
+  (manifest movement), D73's render pins.
+- D73 pair baseline (`ab-armB-d73`, 80 ticks scale-20, 80/80 complete): questions 335;
+  `answered_any@5` 175/335 = 52.2 % (Wilson 0.469–0.575); `answered_lexical@5` 143/335 = 42.7 %
+  (0.375–0.480); `answered_lexical@15` 151/335 = 45.1 %; `reply_was_question@5` 46, `@15` 53;
+  `questions_in_horizon_window@5` 34, `@15` 83; degraded 4.43 %.
+- Manifest: `system_prompt_sha256` and `mock_context_sha256.*` move; `behaviour_sha256` unchanged.
+
+## D74-T1. Shared question predicate (D1)
+
+Define it in `src/`, reuse it in `metrics.py` (no second copy); unit test: predicate parity between
+the product helper and the metric path on a token table (`?`, `czy`, `gdzie`, `kto`, …; `jak` excluded).
+
+## D74-T2. Open-questions block + prompt clause (D2)
+
+The `PYTANIA`/`PYTANIE …` context block for question-shaped `AGENT_SPEECH` rows addressed to this
+agent (bounded window, disclosed); a prompt clause in `SYSTEM_PROMPT` (or the hint) to answer; no
+leak of `PRIVATE` lines; tests for: a question directed at the agent renders in the block; a
+statement does not; a private line does not; an answerable question disappears from the block after
+the agent replied; the prompt clause text is pinned.
+
+## D74-T3. Manifest + recorded pair (D3/D4)
+
+`pair_required` manifest pair with the changed hashes named (and the mock question row if
+event-derived); the 80-tick pair on the D73 protocol; the D71 metric tables (answerhood primary:
+`answered_any`, `answered_lexical`, `reply_was_question`, `tick_distance`, horizon;
+`id_leakage`/`name_match` still reported), degraded, closures/claims, tokens, activation count.
+
+## D74-T4. Evidence + suites
+
+`AUDIT_ANSWERS.md` A1–A10; ruff/mypy/suites/`make audit` 0 fail/scope OK.
+
+## Evidence format for this gate
+
+- **A1** shared question predicate (+ parity test);
+- **A2** the open-questions block and the prompt clause (+ the negative/private/replied tests);
+- **A3** manifest `pair_required` + the changed hashes (+ mock row if added) + `behaviour_sha256`
+  unchanged;
+- **A4** the recorded pair: commands, budget/flags/dirty, the metric tables base → treatment,
+  activation count, any negative results;
+- **A5** no-regression suites/lint/mypy/audit and the pins;
+- **A6** honest reading (answered_lexical is a proxy; proximity vs lexical gap; single seed/one
+  provider; no thresholds);
+- **A7** scope boundary (`check-role-scope.sh`, no D75+ scope, no new deps);
+- **A8** digest/back-compat (prompt_hash/digests move because the prompt moved — disclosed;
+  historical arms untouched);
+- **A9** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Forcing a reply in the engine; changing the D46 stimulus shape/weights; `event_priority`;
+D75 activation; D76 S2 contract; thresholds; a second provider; changing the question-token list
+to chase the metric; private-visibility projection.
+
+## Definition of done
+
+A1–A9 hold; one shared question predicate; open directed questions surfaced in the context with a
+prompt clause, private lines never surfaced; manifest `pair_required` with the changed hashes named;
+the recorded 80-tick pair with the before/after tables and activation count committed honestly;
+suites/lint/mypy/`make audit` green; the auditor's PASS is the only thing that closes D74.
+
+---
+
+## D74 acceptance and merge record (architect, Round 138) — run-quality roadmap #4
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 138 (`Gate: D74`), audited commit
+`e39e4f371610115d1a0c8e86c6ff944baa613e17`, branch tip
+`ed56d0c9f5f434f692b1847104026b556d68784b` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`.
+
+**What shipped:**
+- **T1 / D1 shared question predicate** — `src/socius_engine/domain/questions.py` (disclosed
+  14-token `QUESTION_TOKENS`, `?` plus the Polish question words; `jak` excluded): used by both
+  `context_builder` and `metrics.py` (no second copy; 215-line parity test).
+- **T2 / D2 open-questions block + prompt clause** — unanswered directed questions are rendered in
+  a bounded `PYTANIA`/`PYTANIE od <name> (czeka na odpowiedź): "…"` block; a pinned `SYSTEM_PROMPT`
+  clause tells the model to answer questions directed at it; `PRIVATE` lines never surface there;
+  a question closes via the disclosed reply predicate once the addressee speaks back to the asker;
+  no engine-forced reply.
+- **T3 / D3 manifest** — `pair_required` (7 changed hashes: six `mock_context_sha256.*` —
+  including a question Event row added to D72's `_mock_context` — plus `system_prompt_sha256`);
+  `behaviour_sha256` unchanged; mock re-stamped at `12e4358` (only `commit`/`wall_s` moved).
+- **T4 / D4 recorded 80-tick pair** — `ab-armB-d74` (`scale-20-42`, seed 42, 80/80 ticks, batch 16,
+  pause 0, s2 every 5, 12 M budget / **7,696,154** used, `DeepSeek-V4.1-Flash`, `dirty=false`,
+  982 turns / 61 degraded = 6.21 %; S2 calls 14 / committed 6 / rejected 8 `E_EVIDENCE_UNRESOLVED`);
+  baseline `ab-armB-d73` (same protocol; `src`/harness unchanged between `7cce90d` and `7944e64`):
+
+| metric | base (`ab-armB-d73`) | treatment (`ab-armB-d74`) |
+|---|---|---|
+| questions asked | 335 | 190 |
+| `answered_any@5` / `@15` | 52.2 % / 58.2 % | **79.0 % / 81.1 %** |
+| **`answered_lexical@5` / `@15`** | **42.7 % / 45.1 %** | **69.5 % / 72.1 %** |
+| `reply_was_question@5` | 46 (13.7 %) | 28 (**14.7 % — ratio regression, disclosed**) |
+| `tick_distance@5` (1..5) | 120 / 28 / 10 / 11 / 6 | **138 / 8 / 3 / 1** — replies at distance 1 |
+| utterances | 630 | 666 |
+| `id_leakage` | 16.03 % | **9.31 %** |
+| closures / claims | 45 / 54 | 43 / 55 |
+| degraded | 4.43 % | 6.21 % |
+| **activation count** | — | **7** |
+
+**Honest reading (A6, recorded):** the mechanism works — lexical answerhood jumped +27 points,
+proximity +27, replies now overwhelmingly at distance 1, the question count fell (fewer rhetorical
+questions), and id leakage nearly halved. Disclosed regressions: `reply_was_question_ratio` up
+slightly (13.7 %→14.7 %), degraded rate up (4.43 %→6.21 %), closures 45→43. Single seed, one
+provider, no thresholds; `answered_lexical` is a proxy.
+
+**Checks (auditor round).** ruff check/format clean (280 files); `mypy --strict` clean (98 files);
+unit/contract/e2e **1527 passed**; integration+concurrency **199 passed** (shim; the sandbox
+Docker-Reaper block is environment-only); `make audit` 0 fail; scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzf5vvm-8a09`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D74 Round
+138 PASS. `merge-gate.sh --require-human-approval feature/d74-question-followthrough` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `6935980eccccac20e5b2b100605fc040a77b0bf9`
+(`--no-ff` of `feature/d74-question-followthrough` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d74-question-followthrough^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only e39e4f3..6935980
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `944036c..6935980`.
+
+**Post-merge.** `.worktrees/d74-question-followthrough` removed; branch
+`feature/d74-question-followthrough` deleted; `.worktrees/chore-d74` (branch `chore/d74`) created;
+**cleanup-D74 opened**.
+
+---
