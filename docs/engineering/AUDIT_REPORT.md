@@ -1,76 +1,81 @@
 # AUDIT_REPORT
 
-Gate: D67
-Commit: 2946e930b0a49d60c2a289a2c44e19430564fdab
+Gate: cleanup-D67
+Commit: 7ac54fbb778c1a195078a5583543718200f47670
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: neutral — no re-stamp (docs/tooling-only; no `src/`, prompt, schema, world, benchmark or manifest change)
+Benchmark: neutral — no re-stamp (docs/register-only; no `src/`, `tests/`, prompt, schema, world, benchmark, dependency, manifest, DOCX or thesis change)
 
-> Round 158 — independent feature-gate audit of **D67** (docs and process diet — the final queued
-> gate). Contract read from `docs/engineering/TASKS.md` (`Gate: D67`, `Worktree: .worktrees/d67-docs-diet`,
-> `Branch: feature/d67-docs-diet`, `Lifecycle: feature`, `ImplementerWrite: tools, tests, docs, docs/engineering`,
-> no `Waiver:` header), resolved with `automation/workflow/gate-root.sh --status` →
-> `Gate: D67`, `Lifecycle: feature`, `Branch: feature/d67-docs-diet`,
-> `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d67-docs-diet`, `HEAD: 2946e93`,
-> `Contains main: yes`, `Clean: yes`. All evidence was read and all commands were re-run from the
-> recorded worktree; `main`'s older `AUDIT_REPORT.md` was not reused. Read-only audit: only this
-> report was written and committed on `feature/d67-docs-diet`; no source, test, tool, Makefile, DOCX,
-> thesis, README, TASKS, BACKLOG, TECH_DEBT or AUDIT_ANSWERS file was edited; nothing was merged or
-> pushed.
+> Round 160 — independent **cleanup audit of D67** on `chore/d67` (post-merge cleanup after the
+> Round-158 feature PASS at `2946e93`, merge `d6d2651`). Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: cleanup-D67`, `Worktree: .worktrees/chore-d67`,
+> `Branch: chore/d67`, `Lifecycle: cleanup`, `Baseline: main d6d2651`, no `Waiver:` header),
+> resolved with `automation/workflow/gate-root.sh --status` → `Gate: cleanup-D67`,
+> `Lifecycle: cleanup`, `Branch: chore/d67`, `Worktree: …/.worktrees/chore-d67`, `HEAD: 7ac54fb`,
+> `Contains main: yes`, `Clean: yes`; `--require-clean --require-main` rc=0. All evidence was read
+> and all commands re-run from the recorded worktree; `main`'s older `AUDIT_REPORT.md` was not
+> reused. Read-only audit: only this report was written and committed on `chore/d67`; no source,
+> test, benchmark, world, automation, tool, Makefile, DOCX, thesis, README, TASKS, BACKLOG,
+> TECH_DEBT, CLEANUP_ANSWERS or AUDIT_ANSWERS file was edited; nothing was merged or pushed.
 
 ---
 
 ## Verdict
 PASS
 
-D67 is a docs/tooling gate with no runtime sampling: **no provider run and 0 recorded-sample arms**
-(recorded as a zero result, not a caveat). The branch diff vs `main` (`bca9352`) is 15 files
-(+1,815/−169): the new onboarding/contributing/security docs, three cookbooks, refreshed
-`docs/REPO_MAP.md`, `docs/engineering/DECISIONS.md`, link edits in `docs/README.md`,
-`docs/engineering/README.md` and `docs/engineering/ARCHITECTURE.md`, `tools/audit_repo.py`
-(+dead-ref and gate-status checks), the new `tools/gate_status.py`, 13 additive tests in
-`tests/unit/test_audit_repo.py`, and `docs/engineering/AUDIT_ANSWERS.md` (D67-R1 evidence). There is
-**no `src/`, prompt, schema, migration, world, benchmark, dependency/lockfile, manifest, DOCX,
-thesis or root `README.md` change**, no generated artefact, and no `CODEOWNERS`/`docs/adr/` tree.
-Both new audit checks were independently demonstrated to fire (dead-ref: 1 FAIL on a scratch doc,
-then 0 FAIL after removal; gate-status: stale cell fails naming the drifted gate, missing block is
-the declared INFO baseline because `README.md` is architect-owned). `make audit` is
-`0 fail, 0 warn, 12 info`, lint/format and strict mypy are green, and the Docker-free suites are
-`1733 passed, 1 xfailed` (pre-existing D64-OBS-1). Integration/concurrency were attempted and are
-blocked by the role sandbox loopback restriction to the testcontainers reaper (`PermissionError:
-Operation not permitted`), not by any change in this diff (no runtime/DB file changed; same known
-sandbox restriction recorded in the cleanup-D68 audit).
+The single approved cleanup action (D67-D7/A6, `TASKS.md` cleanup-D67 T1) is **verified correct**:
+all 52 closed rows (`44 done`, `8 rejected`) were moved **verbatim and in the original ID order**
+into the new skip-listed `docs/engineering/archive/TECH_DEBT-HISTORY.md` (header, provenance note,
+back-link and six columns exactly as specified), all 145 prior live `candidate` rows remain
+unchanged except the two declared D67-shifted refreshes TD-142/TD-193, eleven new `candidate` rows
+TD-204..TD-214 were added (TD-214 registered per the architect's cleanup-D67 blocked-handoff
+triage), and the 1,647-line historical cleanup-review log was moved byte-identical. No `src/`,
+test, tool, harness, benchmark, generated artefact, dependency, thesis/DOCX, root `README.md` or
+contract file changed.
+
+The Round-159 PARTIAL blockers are **resolved and verified** in the current evidence:
+`docs/engineering/CLEANUP_ANSWERS.md:6` now records the required `Gate: cleanup-D67`; the quoted
+`make audit` figure at line 113 (`audit: 0 fail, 0 warn, 12 info`; `dead-ref 1712 path-like tokens
+checked in 33 docs; 38 allowlisted/historical`) reproduces exactly at the audited HEAD `7ac54fb`;
+and the line-84/94 review-history figure (`1,651` lines for the archived section, `1,647` lines
+from `Last review:` onward) matches the archive. The TD-214 candidate is registered
+(`docs/engineering/TECH_DEBT.md:169`). Ruff, format, strict mypy, the Docker-free suites,
+`make audit` and `tools/gate_status.py --check` are green from the worktree.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d67-docs-diet` (matches `TASKS.md`) |
-| Branch | `feature/d67-docs-diet` |
-| HEAD (audited) | `2946e930b0a49d60c2a289a2c44e19430564fdab` (`D67: docs and process diet (...)`) |
-| `main` | `bca935217341fe9135c56e4374c5ee0e969e4e0e` (`Contains main: yes`; merge-base = `main`) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d67` (matches `TASKS.md`) |
+| Branch | `chore/d67` |
+| HEAD (audited) | `7ac54fbb778c1a195078a5583543718200f47670` (`cleanup-D67: remediate Round-159 docs-only findings; register TD-214`; cleanup content commit `6eb4f062f8719333b8ba45f4dedb895b253a407d`) |
+| `main` | `31cd07c8eff94ae6125b60e341767523b5c93a5a` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
 | Worktree status | clean at audit start and end (`git status --porcelain` empty) |
-| Branch diff vs `main` | 15 files: 6 docs added, 4 docs refreshed (+1 line in ARCHITECTURE, +8 in docs/README, +1 row in engineering/README, REPO_MAP), `tools/audit_repo.py`, `tools/gate_status.py` (new), `tests/unit/test_audit_repo.py`, `docs/engineering/AUDIT_ANSWERS.md` |
-| Scope guard | `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)` |
-| Waiver | none |
-| Benchmark | neutral — no re-stamp; `make audit` reports both bench rows `benchmark-neutral cleanup since (tests/imports/deletions)`; manifest untouched |
+| Branch diff vs `main` | 5 files: `M docs/engineering/AUDIT_REPORT.md` (auditor-owned Round 159 report, replaced by this Round 160 report), `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/README.md`, `M docs/engineering/TECH_DEBT.md`, `A docs/engineering/archive/TECH_DEBT-HISTORY.md` |
+| Cleaner delta mapping | Cleaner commits touch only `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`, `docs/engineering/README.md` and `archive/TECH_DEBT-HISTORY.md`; all map to D67-D7/A6 and cleanup-D67 T1/T2. `AUDIT_REPORT.md` is auditor/architect-owned evidence, not a cleaner edit. |
+| Waiver | none (`TASKS.md` has no `Waiver:` header for cleanup-D67) |
+| Benchmark | neutral — no re-stamp; `make audit` reports both bench rows `benchmark-neutral cleanup since (tests/imports/deletions)` |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status` → `Gate: D67`, `Lifecycle: feature`, `Branch: feature/d67-docs-diet`, `Worktree: …/.worktrees/d67-docs-diet`, `HEAD: 2946e93`, `Contains main: yes`, `Clean: yes`; `git merge-base --is-ancestor main HEAD` rc=0; `git diff main...HEAD` inspected directly in that worktree. |
-| D67-T1 onboarding + contributor surface (A1) | PASS | `docs/ONBOARDING.md` (130 lines) has the layered view matching `ARCHITECTURE.md` §3.2/§3.3, first files to read, the observe→activate→turns→commit→dispatch tick flow with post-D63 anchors (`tick_engine.py:186,183,218,627`, `writer.py:122,131`, `gatekeeper.py:476,494`, `decision.py:604`, `WORKFLOW.md:755` all spot-checked to exist and match), the D68 fast-suite loop and six good-first-change items. `docs/CONTRIBUTING.md` (82 lines) carries the evidence-format paragraph (`<gate>-R<n>`, zero is a negative result), role/ownership table, local `make` loop, where tests/evidence go, tree hygiene (`check_secrets`) and explicitly says no `CODEOWNERS`. `docs/SECURITY.md` (67 lines) covers reporting with a marked `[maintainer contact — placeholder]`, scope, vulnerability criteria, no-secrets rule and disclosure. `test -e CODEOWNERS` → absent. `check_links` validates every relative link in `docs/**` (0 FAIL). |
-| D67-T2 cookbooks + repo map (A2) | PASS | `docs/cookbooks/ADD_AN_ACTION.md` (86 lines), `ADD_PREDICATE_OR_EDGE.md` (73), `ADD_CONTEXT_SECTION.md` (83): within ~1 page each, real anchor chains through domain/writer/queries/validators/gatekeeper/prompts/context/budget/tests and the finish line (tests + `make test-fast`/`test-full`/`audit`). `docs/REPO_MAP.md` (79 lines) reflects the post-D63 layout: `tick_*`/`turn_*`/`prompt_assembly.py`, `domain/prompts_pl.py`, `graph/cypher/{read,write,checks}`, `api/`, `adapters/`, `testing/`, tools incl. `gate_status.py`; 116 path-like tokens in the touched docs are resolved or allowlisted by the dead-ref check. |
-| D67-T3 decision log + ADR-lite (A3) | PASS | `docs/engineering/DECISIONS.md` (255 lines): chronological gate log from M4 through D68 plus D67 in-progress and D69 held (merge shas/dates spot-checked against `git log`); ten half-page ADR-lite records (digest exclusion, single write path/gatekeeper, deterministic RNG/derived clock, record-before-obey, V6 manifest eligibility, driver profiles, truth/belief split, role boundaries/conductor, benchmark-neutral cleanup, evidence/activation policy) with real anchors (`decision.py:604`, `gatekeeper.py:476`, `writer.py:122`, `WORKFLOW.md:755`, `ARCHITECTURE.md:293` verified). Linked from `docs/engineering/ARCHITECTURE.md:308-309` without duplicating §1.4/§3.8; also from `docs/README.md` and `docs/engineering/README.md`. No `docs/adr/` tree. |
-| D67-T4 TD-027 dead-reference check (A4) | PASS | `tools/audit_repo.py:108` invokes `check_dead_references` from `check_links`; implementation at `:182` fails with `report.fail("dead-ref", …)`, skips wildcard/placeholder/no-extension tokens, archive/A–D appendices and an explicit reasoned allowlist/prefix list (`:118,:145,:151`). Five new tests cover missing/existing path, placeholders/history/allowlist, check_links wiring and the real repo (`tests/unit/test_audit_repo.py:187-270`). Independent demonstration: a scratch doc under `docs/` naming a nonexistent `tools/<name>.py` token → `audit: 1 fail`, `FAIL dead-ref doc references a missing path -> … docs/<scratch>`, rc=1; after removing it → `audit: 0 fail, 0 warn, 12 info`, rc=0. Live `make audit` line: `INFO dead-ref 1979 path-like tokens checked in 32 docs; 41 allowlisted/historical`. |
-| D67-T4 README-status generator/checker (A5) | PASS | `tools/gate_status.py` parses the `TASKS.md` gate-history index (`parse_gate_index:89`), excludes active/held rows (`is_closed:122`), derives 104 closed rows (`derive_rows:147`), renders a marker-delimited 3-column table with escaped pipes (`render_block:161`), checks missing/extra/stale/out-of-order rows (`check_readme:222`) and writes/checks via `--print/--write/--check/--root`. `tools/audit_repo.py:699` wires `check_gate_status` into `make audit`: missing block = declared INFO baseline (README architect-owned; housekeeping `python tools/gate_status.py --write`), matching = INFO, drift = FAIL. Eight new tests (`tests/unit/test_audit_repo.py:285-474`) plus `test_repo_gate_status_check_is_green`. Independent temp-root demo: `--check` rc=1 before write; `--write` → `wrote README gate-status block (104 closed gates)`; `--check` rc=0 `matches 104 closed gates`; tampering one `TASKS.md` outcome cell → rc=1 naming `M4 inference client (API-only) is stale`. Real README untouched (architect-owned; housekeeping step recorded). |
-| D67-T4 TECH_DEBT split note (A6) | PASS | Not performed by the implementer (hard-denied; `TECH_DEBT.md` is unchanged in the diff). `AUDIT_ANSWERS.md` A6 records the format for the cleanup-D67 cleaner: create `docs/engineering/archive/TECH_DEBT-HISTORY.md`, move all 52 closed rows verbatim (44 `done`, 8 `rejected`) keeping the six columns and IDs, keep 145 open `candidate` rows live, add the pointer/back-link, and the archive path is already allowlisted in `tools/audit_repo.py:118`. Chosen as the documented D67-D7 handoff; no action required in this gate. |
-| D67-T5 behaviour-neutral + suites/lint/typecheck (A7) | PASS | `git diff --name-only main...HEAD -- src pyproject.toml uv.lock world migrations benchmarks docs/thesis` → empty; no manifest/DOCX/dependency change. `make lint` → `All checks passed!`, `317 files already formatted`. `make typecheck` → `Success: no issues found in 115 source files` + `Success: no issues found in 2 source files`. `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast` rc=0; equivalent explicit run `1733 passed, 1 xfailed in 8.37s` (the single xfail is pre-existing D64-OBS-1/TD-198, unchanged). Targeted `pytest tests/unit/test_audit_repo.py tests/unit/test_d68_local_loop.py` → `35 passed in 0.08s`. `node automation/tests/test-prompt-consistency.mjs` → `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)`. `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.`. Integration/concurrency: attempted, blocked at container reaper loopback (`PermissionError: [Errno 1] Operation not permitted`, 213 setup errors, 0 test failures); no runtime/DB/migration file changed in the diff, so these suites are not affected (documented environment limitation, matching cleanup-D68). |
-| D67-T5 `make audit` | PASS | `make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0), including the new `INFO dead-ref` (1979 tokens/32 docs, 41 allowlisted/historical) and `INFO gate-status` (104 closed gates derived; README block pending architect housekeeping). `git diff --check main...HEAD` clean. |
-| D67-T5 scope boundary (A8) | PASS | `check-role-scope.sh implementer main` → `OK`. Changed paths are all inside `docs/`, `docs/engineering/`, `tools/`, `tests/unit/test_audit_repo.py` (15 files listed in `git diff --name-status`). Root `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_REPORT.md`, thesis/DOCX, `src/`, `world/`, benchmarks, dependencies and `.env` untouched/untracked. Parked D69 not started. |
-| D67-T5 tech-debt observations (A9) | PASS | A9 records ten out-of-scope observations as candidates/notes (stale root README and `docs/guides/RUN_GUIDE.md` wording, ARCHITECTURE plan-of-record paths allowlisted, A–D appendix pre-V migration names, etc.); none were acted on inside D67, consistent with the scope boundary. These are documentation-only follow-ups for housekeeping/future gates, not D67 blockers. |
+| Contract/worktree resolution | PASS | `automation/workflow/gate-root.sh --status --require-clean --require-main` → `Gate: cleanup-D67`, `Lifecycle: cleanup`, `Branch: chore/d67`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d67`, `HEAD: 7ac54fb`, `Contains main: yes`, `Clean: yes` (rc=0). Contract T1–T3 read from `main`; evidence read from the worktree. |
+| Changed-file / approved-TD mapping | PASS | `git diff --name-status main...HEAD` = only the five engineering-doc files above. `git diff --name-only main...HEAD` over `src`, `tests`, `benchmarks`, `world`, `automation`, `tools`, `Makefile`, root `README.md`, `docs/thesis`, `docs/*.docx`, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_ANSWERS.md`, `pyproject.toml`, `uv.lock` → empty. Every cleaner change maps to D67-D7/A6 (`TASKS.md` cleanup-D67 T1/T2 + D67 `AUDIT_ANSWERS.md` A6): archive creation, live-register split, archive registration in `docs/engineering/README.md` (A6 #4), and evidence. No behavioural, API, schema, dependency, generated-artefact, thesis or DOCX change. |
+| T1 — archive header, provenance, back-link, six columns | PASS | `docs/engineering/archive/TECH_DEBT-HISTORY.md:1` `# TECH_DEBT history (archived)`; `:3` provenance note ("…moved verbatim out of `docs/engineering/TECH_DEBT.md` in cleanup-D67; historical records, do not edit; the authoritative verdict log is `AUDIT_REPORT.md` / `archive/TASKS-HISTORY.md`"); `:5` a back-link pointing to `../TECH_DEBT.md` (resolves to the live register from the archive directory; valid relative target); table header `| ID | Path / area | Finding | Evidence | Risk | Status |` at `:9`; live register keeps the identical six columns at `docs/engineering/TECH_DEBT.md:13` and the one-line archive pointer at `:11`. |
+| T1 — closed rows moved verbatim, never deleted, same order | PASS | Scripted row comparison of `git show main:docs/engineering/TECH_DEBT.md` vs the two worktree files: main = 197 rows (145 `candidate`, 44 `done`, 8 `rejected`); archive = 52 rows (44 `done`, 8 `rejected`); live = 156 rows (all `candidate`: 145 prior + 11 new TD-204..TD-214). Closed rows missing from archive: none; closed rows differing from `main` byte-for-byte: none; closed rows still in the live table: none; closed-row ID order identical (`TD-001`…`TD-178`). No closed row was rewritten or deleted. |
+| T1 — live table keeps the 145 open rows + declared refreshes/new rows | PASS | Candidate rows missing from live vs `main`: none. Changed prior candidates: only **TD-142** (`tools/audit_repo.py:139-213` → `:259-333`, `sed` range `135,215p` → `255,335p`; `:259` is `def docx_source_digest`) and **TD-193** (adds `tools/gate_status.py`, 380 lines, matching `wc -l`). New live rows: `TD-204`..`TD-214`, all `candidate`, IDs fresh (main max was TD-203), no row status flipped to `done`/`rejected`/`approved`. Live `rg -n 'neighbours_s2.cypher\|docker_tcp_relay' docs/engineering/TECH_DEBT.md` → no hits (rc=1, per A6 #5). |
+| Historical cleanup-review log verbatim | PASS | `git show main:docs/engineering/TECH_DEBT.md` tail from `Last review:` (1,647 lines, 136,402 bytes) is a byte-identical substring of `docs/engineering/archive/TECH_DEBT-HISTORY.md` under the `Cleanup review history (archived verbatim)` heading (`archive[tail:] == main_tail` → True); the archived section from that heading through EOF is 1,651 lines, matching the corrected `CLEANUP_ANSWERS.md:84,94` wording. Live register holds only the new cleanup-D67 review. |
+| T2 — CLEANUP_ANSWERS status, header and figures | PASS | `docs/engineering/CLEANUP_ANSWERS.md:6` `Gate: cleanup-D67` (Round-159 header defect fixed); `:10` base `d6d2651` / current main `31cd07c`; `:11` cleanup content commit `6eb4f06`; `:12` `Verdict: READY`; `:13` `Benchmark: neutral — no re-stamp`; `:14` `Waiver: none`. Quoted outputs reproduce at `7ac54fb`: `make audit` → `audit: 0 fail, 0 warn, 12 info` and `dead-ref 1712 path-like tokens checked in 33 docs; 38 allowlisted/historical`; review-history block 1,651 lines (1,647 from `Last review:`). |
+| T2 — D67 review, candidates and TD-214 registration | PASS | Cleanup-D67 review present in `docs/engineering/TECH_DEBT.md` (header/owner/status-values block, archive pointer, Rules, new review section); TD-142/TD-193 refreshed; new `candidate` rows TD-204..TD-213 unchanged from Round 159 plus TD-214 at `docs/engineering/TECH_DEBT.md:169` (matches the `TASKS.md` blocked-handoff triage). Spot-checked anchors resolve at HEAD: TD-214 `tools/audit_repo.py:94-108` (`check_links`), TD-210 `tools/gate_status.py:326-328` (`derive_rows_from_root`, definition only plus register/answers), TD-211 anchors `:809`/`:548`, TD-142 `:259-333`, TD-193 `tools/gate_status.py` 380 lines / `tools/doctor.py` 513 lines. All judgement calls remain `candidate`. |
+| T2 — no unauthorized edits beyond the allowed scope | PASS | Only `docs/engineering/CLEANUP_ANSWERS.md`, `docs/engineering/README.md` (archive registration row), `docs/engineering/TECH_DEBT.md` (split + candidates + review), `docs/engineering/archive/TECH_DEBT-HISTORY.md` (new), and the auditor-owned `docs/engineering/AUDIT_REPORT.md` differ from `main`. No `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md`, root `README.md`, `src/`, test, tool, benchmark or generated file changed by the cleaner. |
+| T3 — `make audit` | PASS | `make audit` from the worktree → `audit: 0 fail, 0 warn, 12 info` (rc=0); both bench rows `stamped 33ddb0fa1200a33d3c92e3137dfbf3b0da257a50; benchmark-neutral cleanup since (tests/imports/deletions)`; `INFO dead-ref 1712 path-like tokens checked in 33 docs; 38 allowlisted/historical`; `INFO gate-status README gate-status block matches 105 closed gates README.md`. The new pointer and moved rows validate under the dead-ref check. |
+| T3 — `gate_status.py --check` | PASS | `.venv/bin/python tools/gate_status.py --check` → `gate-status: README block matches 105 closed gates` (rc=0). |
+| T3 — lint / format / strict mypy | PASS | `.venv/bin/ruff check .` → `All checks passed!` (rc=0); `.venv/bin/ruff format --check .` → `317 files already formatted` (rc=0); `MYPY_CACHE_DIR=/tmp/chore-d67-mypy-audit2 .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 115 source files` (rc=0). |
+| T3 — Docker-free suites | PASS | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1733 passed, 1 xfailed in 8.11s` (rc=0; the xfail is the pre-existing strict D64-OBS-1/TD-198). `.venv/bin/python -m pytest tests/unit/test_audit_repo.py -q -o addopts="" -p no:cacheprovider` → `21 passed in 0.07s` (rc=0). Integration/concurrency were not re-run: the diff changes no `src/`, test, migration or fixture file, so the D67 Round-158 integration/concurrency results stand. `git diff --check` → clean (rc=0). |
+| Benchmark neutrality | PASS | No `src/`, `tests/`, `benchmarks/`, manifest or generated artefact change; `make audit` classifies both bench rows as `benchmark-neutral cleanup since (tests/imports/deletions)`; no re-stamp, no waiver. |
+| Out-of-scope / parked ideas | PASS | No D69 work (held), no historical-banner edits, no row rewrites/deletions, no source/test/tooling change; the only doc-file registration is the allowed `docs/engineering/README.md` archive row (A6 #4). Allowlist cleanup is correctly left as candidate TD-213 rather than edited. |
 
 ## Blockers
 
@@ -78,11 +83,5 @@ None.
 
 ## Required remediation for this gate
 
-None. D67 meets A1–A9: onboarding, contributor surface, cookbooks, refreshed repo map and
-`DECISIONS.md` exist with valid links and verified anchors; the TD-027 dead-reference check and the
-README gate-status generator/checker are implemented, tested and wired into `make audit` with a
-demonstrated failure hit; `make audit` is 0 fail; lint/typecheck and the applicable suites are green;
-no `src/`/prompt/schema/dependency/README change slipped in. The architect may request human
-approval to merge `feature/d67-docs-diet`. Housekeeping remains architect-owned: regenerate the
-root `README.md` gate-status block with `python tools/gate_status.py --write`, and hand the
-`TECH_DEBT.md` live/archive split (format in A6) to the cleanup-D67 cleaner.
+None. Cleanup-D67 is ready for the architect's human-approval merge step. The root `README.md`
+milestone/status row remains architect-owned and was not edited by the auditor.

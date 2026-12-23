@@ -18,7 +18,7 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | [`CLEANUP_ANSWERS.md`](CLEANUP_ANSWERS.md) | Cleaner | Cleanup scope, TD mapping, tests and commit SHA |
 | [`TECH_DEBT.md`](TECH_DEBT.md) | Cleaner | Cleanup candidates; not a feature backlog |
 | [`PROMPT_FIXES.md`](PROMPT_FIXES.md) | Implementer | Prompt/context defect log and fixes |
-| [`archive/`](archive/) | — | Historical questions, the original roadmap, and [`TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) (accepted gate text); not active |
+| [`archive/`](archive/) | — | Historical questions, the original roadmap, [`TASKS-HISTORY.md`](archive/TASKS-HISTORY.md) (accepted gate text) and [`TECH_DEBT-HISTORY.md`](archive/TECH_DEBT-HISTORY.md) (closed debt rows and cleanup review history); not active |
 
 Rules:
 
