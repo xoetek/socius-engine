@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d77
 Branch: chore/d77
 Branch base: 96262d1 (D77 merge 9355b9e + merge record 6f37cee + VS Code default 96262d1)
-Cleanup commit: pending (recorded in the follow-up SHA commit)
+Cleanup commit: e397daafc28b01de16dde2dfc9084252be00111d
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -112,4 +112,4 @@ measurement-only with no engine diff; its feature audit ran the offline suites g
 
 ## Handoff
 
-CLEANUP READY — commit pending the follow-up SHA commit; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit e397daafc28b01de16dde2dfc9084252be00111d; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
