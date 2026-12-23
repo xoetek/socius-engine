@@ -16929,3 +16929,236 @@ on 410/420 soak ticks; pre-existing mock/fixture interaction), **TD-253** (`--ti
 D88 stop path with `stopped_reason: "ticks"` — deliberate additive change, documented).
 
 ---
+
+---
+
+# D88-a — Live rewind-and-continue for the demo (`examples/`-only)
+
+**Purpose.** Owner ask 2026-12-23: after pausing/stopping a live demo run, **rewind the session to
+an earlier tick and continue stepping from there** (what if Kael had answered differently?).
+Live pause/step/stop was already delivered by **D88** (D88-D2) — D88-a is the rewind half. The
+engine support exists since D55: `SociusEngine.save_session(directory)` writes a portable bundle
+(`manifest.json` + `trace.jsonl` + `decisions.jsonl` + `external_events.jsonl`) and
+`await engine.rewind(tick, session_dir=directory, deadline_ms=...)` validates the digest chain,
+resets the world through admin, replays `0..tick` from the recorded decisions (no adapter calls),
+rewrites the trace and returns the target `TickReport`; `step()` continues at `tick + 1`. **D88-a
+wires that into the demo bridge and both views — `examples/` only, no `src/` change,
+cleanup-skip eligible per D84-D1.**
+
+**Decisions (architect, 2026-12-23 at promotion under delegation):**
+
+- **D88-a-D1 — boundary.** Edits under `examples/` (bridge + both views), `test_d88a_rewind.py`
+  under `tests/unit/` (or extend D89/D88 tests if they stay green), `docs/guides/RUN_GUIDE.md`
+  §12, `AUDIT_ANSWERS.md`. No `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`,
+  `Makefile`, dependency or lockfile change; no external URLs; `TASKS.md`/`BACKLOG.md`/
+  `TECH_DEBT.md`/`README.md` architect-owned; cleanup-skip per D84-D1.
+- **D88-a-D2 — control surface.** `POST /api/control {"action": "rewind", "tick": N}` in **live
+  mode only**:
+  - invalid/missing/non-integer `tick` → 400 `bad_tick`; `tick < 0` or `tick >= ticks_completed`
+    → 409 `tick_out_of_range`; replay mode → 409 `replay_mode` (rewind is a live-session control);
+  - allowed from `running`, `paused` **and** `stopped` (the D88 loop keeps the engine context
+    open after Stop): the bridge first waits for the in-flight tick (if any) and pauses the loop;
+  - saves the session bundle into the bridge's demo dir (e.g.
+    `/tmp/socius-demo/<stem>-<seed>-<ts>/session/`; refreshed on every rewind), then calls
+    `save_session(dir)` + `await engine.rewind(N, session_dir=dir)` on the engine loop
+    (`asyncio.run_coroutine_threadsafe`, as `say`/`act` already do);
+  - **after a successful rewind the bridge is `paused` at tick N** (`ticks_completed = N + 1`,
+    `stopped = false`, `stopped_reason = null` cleared) so the user can inspect, send participant
+    input, then `resume`/`step` to continue from `N + 1`; `health` gains `rewind_count` (and keeps
+    every D88/D89 field); the response is `{ok, state}` with the new tick/state.
+  - `say`/`act` keep working while paused (queued for the next tick) — existing D88 semantics.
+  - engine failures (e.g. `SessionIntegrityError`/`SessionError`) → 409 `rewind_failed` with the
+    typed message; the bridge must not leave the loop in a broken state (state machine returns to
+    a usable paused/stopped state).
+- **D88-a-D3 — trace rewrite is visible and safe.** `rewind` unlinks and recreates the trace; the
+  bridge's `TraceView` reopens on the inode change (D58 `TraceViewPage.reopened`) — verify the
+  feed endpoint continues to serve the **rewritten** trace from tick 0..N (no stale cached rows
+  past N; the `after`/`tick` paths must not return rows beyond the rewound horizon). The views
+  drop cached rows `> N` on rewind.
+- **D88-a-D4 — views.** Both pages' live transport gains a **rewind control** (`⏪` + tick
+  input/slider, enabled in live mode incl. after Stop; disabled/hidden in replay): on confirm it
+  POSTs `rewind`, resets the local view to tick N, refreshes `world?tick=N`/`society?tick=N`,
+  shows `PAUSED (rewound to N)` in the badge and the health tick/day; scrubbing/play in the
+  paused/stopped state still works (D88-D4). Replay mode keeps today's behaviour (no rewind).
+- **D88-a-D5 — docs + disclosure.** `RUN_GUIDE.md` §12: "Rewind and continue (live)" — the
+  control call, semantics (paused at N, resume continues at N+1, says/acts queued for N+1), the
+  bundle directory, and the limits: rewind is a full validated replay from tick 0 (time grows with
+  N), it needs the same prompt manifest (same running session), the D55 rewind runs with **zero
+  adapter calls** (the scripted adapter's state is reset by the reset/replay path — state the
+  documented D55 caveat), and it is live-mode only.
+- **D88-a-D6 — tests (`test_d88a_rewind.py` under `tests/unit/`), no DB, no network, no LLM.**
+  Fake engine exposing `save_session`/`rewind`/`step`/`bind_client`/`submit_player_*`:
+  - rewind from `running` → waits/pauses, `save_session` called with a directory, `rewind(N,
+    session_dir=...)` called once with the right tick, state `paused`, `ticks_completed = N+1`,
+    `rewind_count` increments;
+  - resume/step after rewind calls `step` and continues at `N+1` (fake tick counter);
+  - rewind from `stopped` works and leaves the bridge paused; rewind from `paused` works;
+  - `tick` invalid (`-1`, `>= ticks_completed`, non-int, missing) → 400/409 typed; replay mode →
+    409 `replay_mode`; a failing `rewind` (fake raises `SessionError`/`SessionIntegrityError`) →
+    409 `rewind_failed` and the bridge stays usable (health still answers);
+  - trace rewrite: feed `?after=`/`?tick=` after a simulated rewrite (new file/inode with rows
+    0..N only) never returns rows past N and the `TraceView` reopen path is exercised (or an
+    equivalent in-process assertion);
+  - HTML: rewind control markers present in both pages, no external URLs, `node --check` on the
+    extracted scripts; D87/D88/D89 tests stay green.
+- **D88-a-D7 — register discipline.** `TECH_DEBT.md` untouched; candidates → `AUDIT_ANSWERS.md`.
+- **D88-a-D8 — out of scope.** Any `src/` change; rewinding a bundle across a process restart
+  (replay from a saved bundle stays `--replay`); D90 (parked); indefinite-run changes (D89 done);
+  deps/CDN/auth; thesis claims.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `f0cfac5`)
+
+- Engine support (D55, do not change): `api/engine.py:1096` `save_session(directory)` and
+  `:1150` `rewind(tick, *, session_dir=None, deadline_ms=5000)`; `API.md` §"Interactive driver
+  profile and session save/rewind (D55)" (`:107-190`) — validation before reset, replay with no
+  adapter calls, trace rewritten, `step()` continues at `tick + 1`; `SessionError`/
+  `SessionIntegrityError` exported from `socius_engine.api`.
+- Bridge (D88/D89 state to extend): `examples/bridge/server.py` — control state machine
+  (`begin_loop:1062`, `_control_event:1072`, `control_state:1077`, `is_stopped:1087`, `control:1364`),
+  `_run_on_engine` (runs coroutines on the engine loop), `_run_live_async` (loop awaits an Event
+  after Stop so the server keeps serving), `health` (D89 fields incl. `uptime_s`, `world_day`,
+  `trace_bytes`, `rss_mb`, `tokens`, `stopped_reason`), `TraceView` feed paths.
+- Views: `examples/town2d/index.html`, `examples/society/index.html` (D88 transport bar + scrub;
+  D89 none) — add the rewind control and the row-cache reset.
+- Tests to keep green: `test_d87_demo_bridge.py`, `test_d88_playback.py`, `test_d89_indefinite.py`
+  (40 passed / 1 named skip at D89).
+- Pins: `make audit` 0 fail; `make test-fast`; `make lint`; `make typecheck`; `make test-prompts`;
+  `bash automation/workflow/preflight.sh`.
+
+## D88-a-T1. Bridge rewind control + state (D2, D3)
+## D88-a-T2. Trace-rewrite safety in the feed (D3)
+## D88-a-T3. Rewind control in both views (D4)
+## D88-a-T4. Tests (D6) + `RUN_GUIDE.md` §12 (D5)
+
+## D88-a-T5. Replay-mode playback defects (owner report 2026-12-23)
+
+Owner, **replay mode only** (not the live provider run), on the D87/D88 views:
+
+1. **"replays crash the example when the degradation occurs"** — replaying a trace that contains a
+   degraded tick/agent raises in the page (or bridge). Root cause both layers: the bridge `/api/*`
+   endpoints served a degraded trace fine in the architect's check (trace
+   `/tmp/socius-demo/scale-20-42-20261223-164115/trace.jsonl`, degraded agent turns at ticks
+   10–13), so expect the throw in `town2d`/`society` JS (or a field a degraded turn carries);
+   reproduce with a degraded trace and record the exact exception + `file:line`.
+2. **"you can't go next tick unless you stop the replay"** — while playback is running, `Next ▶`
+   (and Prev/First/Last/slider) does not advance; stepping must work during playback (pause
+   playback and seek, or keep the buttons live while playing).
+3. **"once you do you cannot go past the tick you stopped at"** — after pausing/stopping playback
+   at tick N, `Next`/`Last`/the slider cannot reach ticks `> N`; the scrub horizon must stay the
+   full loaded trace (`0..maxTick`, `maxTick` = last tick) regardless of where playback stopped.
+
+Requirements: root-cause all three with `file:line` in `AUDIT_ANSWERS.md`; fix in **both** views
+(same shared logic, if extracted) and/or the bridge; add regression coverage that fails before the
+fix — a deterministic test of the failing path (e.g. a node-driven test of the extracted
+playback/scrub functions with a stub DOM/fetch, wired into pytest so `make test-fast` runs it, or
+an equivalent exact-path test; if a JS harness is infeasible say why and cover the bridge path,
+but the JS defect must be named by `file:line` and guarded); keep D87–D89 tests green. Seeking to
+any tick `0..maxTick` must work in any play state; playback reaching `maxTick` stops; `Play` at
+`maxTick` restarts from `minTick` (existing behaviour).
+
+## Evidence format for this gate
+
+- **A1** bridge rewind diff (`file:line`): control action, validation, save/rewind calls, state
+  transitions, `rewind_count`, error mapping;
+- **A2** trace-rewrite evidence: feed behaviour after rewind, `TraceView` reopen, no rows past N;
+- **A3** both views' rewind-control diff + cache reset + `PAUSED (rewound to N)` badge;
+- **A4** test names + `make test-fast` output (no DB/network/LLM; D87/D88/D89 tests green);
+- **A5** `RUN_GUIDE.md` §12 diff (semantics + limits);
+- **A6** scope proof: diff touches no `src/`, `benchmarks/`, `world/`, `migrations/`,
+  `scenarios/`, `Makefile`; manifest unchanged; zero provider arms;
+- **A7** green: `make audit` 0 fail, `make test-fast`, `make lint`, `make typecheck`,
+  `make test-prompts`, `preflight.sh`;
+- **A8** candidates section for the architect's housekeeping fold;
+- **A9** replay-mode defect fixes (owner report): the three symptoms with root cause
+  `file:line`, the diff, and the regression test(s) that fail before the fix.
+
+## Out of scope
+
+Any `src/` change; rewind across process restarts; D90 (parked); indefinite-run changes; new
+dependencies; auth; thesis claims; non-additive changes to the D87/D88/D89 contracts.
+
+## Definition of done
+
+A1–A8 hold; `POST /api/control {"action": "rewind", "tick": N}` rewinds a live run via
+`save_session` + `engine.rewind` and leaves the bridge paused at N with `resume`/`step`
+continuing at N+1; the feed serves the rewritten trace and never rows past N; both views expose
+the rewind control and reset their caches; unit tests pass without DB/network/LLM and D87–D89 stay
+green; RUN_GUIDE §12 documents it; the diff is examples/tests/docs-only; the auditor's PASS
+closes D88-a.
+
+---
+
+## D88-a acceptance and merge record (architect, feature Round D88-a-R1 — cleanup SKIPPED per D84-D1; merged under owner delegation 2026-12-23)
+
+**Opened.** Owner delegation 2026-12-23 (sequence D89 -> D88-a -> D86-a -> D86-b; D90 parked):
+"Lets run D89, then D88-a with live pause if it was not already done, then D86-a, then D86-b."
+Live pause/step/stop was already delivered by D88-D2, so D88-a is the rewind half. Contract commit
+`ff2ceff` (TASKS + BACKLOG), worktree `.worktrees/d88a-rewind` (branch `feature/d88a-rewind`),
+`.vscode/tasks.json` default `e9c3ffc`. Mid-gate amendment `77bf3f6` added **D88-a-T5** (owner
+report 2026-12-23: replay-mode crash on degraded ticks; Next blocked during playback; cannot go
+past the tick playback stopped at) + A9 evidence — the conductor synced main before the auditor
+step so the audit covered T5.
+
+**Implementer.** `7a1faf7 feat(D88-a): live rewind-and-continue for the demo + replay playback
+fixes (T5)`; `AUDIT_ANSWERS.md` Round D88a-R1 READY_FOR_AUDIT.
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D88-a-R1 (`Gate: D88-a`), audited commit
+`7a1faf7232731db02a663cc47df821234b1b4a82`, branch tip
+`d6849979134ca4de4c2c66a80cf19bb15b87995a` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (examples/docs/tests-only; manifest
+unchanged, zero provider arms).
+
+**Scope delivered.** `examples/bridge/server.py` (`rewind` control action: live-only, tick
+validation 400/409, pause in-flight tick, `save_session` into `<trace dir>/session/`, `engine.rewind`
+on the engine loop, paused at N, `rewind_count`, `rewind_failed` mapping, feed serves the rewritten
+trace, restart-loop lifecycle after Stop); `examples/town2d/index.html` + `examples/society/index.html`
+(`⏪` rewind control with tick input/slider, `dropRowsAfter`, `PAUSED (rewound to N)` badge, refetch
+at N; T5 fixes: `collectTrustGraph` null guards + `town2d` degraded-turn normalisation/guards,
+`scheduleScrubTick` state fix, explicit `horizonMinTick`/`horizonMaxTick`); `test_d88a_rewind.py`
+under `tests/unit/` (9 cases incl. a node stub-DOM/fetch harness over degraded traces that fails
+before the fix); `docs/guides/RUN_GUIDE.md` §12 "Rewind and continue (live)"; `AUDIT_ANSWERS.md`.
+
+**Recorded findings (non-blocking, auditor + implementer).** T5 symptom 1 (degraded-replay crash)
+could **not** be reproduced on any of the seven archived `/tmp/socius-demo/*/trace.jsonl` traces
+(base bridge served every request, base JS produced zero errors) — the reproducible JS crash that
+was fixed is a synthetic null/non-object `world.agents`/`world.knows` defensive path in
+`collectTrustGraph`; if the owner's crash recurs in a real browser, capture the console stack and
+reopen. T5 symptom 3's horizon was already full-trace on base; the failing-before-fix path is the
+slider/rapid-seek stale-`viewedTick` defect. Evidence nit: A9 says "7 test functions", the file has
+8 (9 cases incl. one parametrization).
+
+**Merge approval (standing delegation).** Recorded `approvals.mjs merge-approve --branch
+feature/d88a-rewind --commit d6849979134ca4de4c2c66a80cf19bb15b87995a --by human --note "standing
+owner delegation 2026-12-23 (D89 -> D88-a -> D86-a -> D86-b sequence)"` (id `M-my0ezomj-1ec8`);
+`merge-gate.sh --require-human-approval feature/d88a-rewind` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `cd14667f432cee3f0b84c2bf58789462be0cef9d` (`--no-ff` of
+`feature/d88a-rewind` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d88a-rewind^{tree}
+e0f6adfa18a96d2df288e9e5b70c6c8d154d4224  (merge tree == branch tree)
+$ git diff --name-only 7a1faf7..d684997
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+151
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `f0cfac5..cd14667`.
+
+**Post-merge.** Feature worktree `.worktrees/d88a-rewind` + branch `feature/d88a-rewind` retained
+as historical evidence (`Lifecycle: merged`); **no cleanup-D88-a** (D84-D1, 0 qualifying paths);
+board: 124 closed gates. Next gate in the delegation sequence: **D86-a**.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** README status blurb + gate-status
+block (124 closed gates); candidates folded: **TD-254** (full-replay rewind latency — D55 rewind
+replays 0..N with no checkpoint; a `src/` snapshot gate if large-N rewinds need sub-second
+latency), **TD-255** (single rewind bundle slot — `<trace dir>/session/` refreshed per rewind, no
+branching "what-if" bundles), **TD-256** (restarted loop lifecycle status after Stop+rewind — only
+the latest restart task tracked, second Stop silent); **TD-246** updated (the T5 fix had to be
+applied to both views — duplicating the transport/scrub logic raises drift risk); custom-adapter
+rewind caveat stays documented in `RUN_GUIDE.md` (no TD row).
+
+---
