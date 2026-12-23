@@ -11,7 +11,30 @@ RUFF_CACHE_DIR := $(call cache_dir,$(RUFF_CACHE_DIR),$(CURDIR)/.venv/.cache/ruff
 MYPY_CACHE_DIR := $(call cache_dir,$(MYPY_CACHE_DIR),$(CURDIR)/.venv/.cache/mypy)
 export UV_CACHE_DIR RUFF_CACHE_DIR MYPY_CACHE_DIR
 
-.PHONY: up up-provider down init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox test-prompts coverage-ratchet lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer build preflight audit
+.PHONY: up up-provider down logs init init-world gen-world run run-scale conflict-test view replay test test-race test-workflow test-sandbox test-prompts coverage-ratchet lint typecheck typecheck-extensions consistency bench bench-ablations bench-scale evidence viewer build preflight audit bootstrap doctor test-fast test-full
+
+# --- Local dev loop ---
+# `make bootstrap` is idempotent: syncs the bundled runtime/venv (offline first where the local
+# cache allows), creates .env from .env.example only when absent (never overwrites an existing
+# .env, never echoes its values) and prints the next steps.
+bootstrap:
+	@echo "== bootstrap: syncing runtime/venv (offline first, then online fallback) =="
+	$(UV) sync --frozen --offline || $(UV) sync --frozen
+	@if [ ! -f .env ]; then \
+		cp .env.example .env; \
+		chmod 600 .env 2>/dev/null || true; \
+		echo "bootstrap: created .env from .env.example (gitignored; never commit secrets)"; \
+	else \
+		echo "bootstrap: .env already exists — left unchanged"; \
+	fi
+	@echo "Next steps:"
+	@echo "  make doctor"
+	@echo "  make test-fast"
+	@$(MAKE) --no-print-directory doctor || true
+
+# `make doctor` names what is missing; it still reports a missing .venv because it falls back to
+# uv/system python when .venv/bin/python is absent.
+doctor:        ; @if [ -x .venv/bin/python ]; then .venv/bin/python tools/doctor.py; elif [ -x "$(UV)" ]; then "$(UV)" run --no-project python tools/doctor.py; else python3 tools/doctor.py; fi
 
 # --- Infrastructure ---
 up:            ; docker compose up -d neo4j
@@ -37,6 +60,25 @@ consistency:   ; $(UV) run socius consistency-check --run benchmarks/evidence/ru
 preflight:     ; automation/workflow/preflight.sh
 audit:         ; $(UV) run python tools/audit_repo.py
 test:          ; $(UV) run pytest tests/unit tests/integration tests/contract -q
+# `make test-fast` is Docker-free: tests/e2e uses the NullAdapter only (no Neo4j/testcontainers).
+test-fast:     ; $(UV) run pytest tests/unit tests/contract tests/e2e -q
+# `make test-full` prerequisites: Docker (testcontainers Neo4j) for tests/integration and
+# tests/concurrency; Node 22 + npm for the workflow/prompt/sandbox script tests.
+test-full:
+	@echo "== test-full: prerequisites — Docker (Neo4j testcontainers) for integration+concurrency, Node 22 for script tests =="
+	$(UV) run pytest tests/unit tests/contract tests/e2e -q
+	$(UV) run pytest tests/integration -q
+	$(UV) run pytest tests/concurrency -q
+	@echo "== workflow script tests (bash automation/tests/test-workflow.sh) =="
+	bash automation/tests/test-workflow.sh
+	@echo "== prompt consistency tests (node automation/tests/test-prompt-consistency.mjs) =="
+	node automation/tests/test-prompt-consistency.mjs
+	@echo "== sandbox extension tests (automation/tests/test-sandbox.ts) =="
+	@if [ -x node_modules/.bin/tsx ]; then \
+		node_modules/.bin/tsx automation/tests/test-sandbox.ts; \
+	else \
+		echo "SKIP test-sandbox.ts: local tsx not installed (run make typecheck-extensions or npm install first)"; \
+	fi
 test-race:     ; $(UV) run pytest tests/concurrency -q --repeat 20
 coverage-ratchet:
 	@mkdir -p .venv/.cache/coverage

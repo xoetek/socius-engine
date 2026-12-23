@@ -101,3 +101,65 @@ def test_docx_freshness_warns_on_missing_docx(
     assert code == "thesis"
     assert "missing" in message
     assert path == DOCX_REL.as_posix()
+
+
+# --------------------------------------------------------------------------- D68 .PHONY check
+
+
+def _write_makefile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, content: str) -> None:
+    (tmp_path / "Makefile").write_text(content, encoding="utf-8")
+    monkeypatch.setattr(audit_repo, "ROOT", str(tmp_path))
+
+
+def test_makefile_phony_fails_when_target_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_makefile(
+        tmp_path,
+        monkeypatch,
+        ".PHONY: up \\\n\tlogs\n\n"
+        "# comment: not-a-target\n"
+        "UV := uv\n"
+        "URL = https://example.invalid/x\n"
+        "up: ; @true\n"
+        "logs: ; @true\n"
+        "rogue: ; @true\n"
+        "\t@echo 'recipe: not-a-target'\n",
+    )
+    report = audit_repo.Report()
+    audit_repo.check_makefile_phony(report)
+    fails = [item for item in report.items if item[0] == audit_repo.FAIL]
+    assert len(fails) == 1
+    level, code, message, path = fails[0]
+    assert level == audit_repo.FAIL
+    assert code == "phony"
+    assert "rogue" in message
+    assert "up" not in message.replace("rogue", "")
+    assert path == "Makefile"
+
+
+def test_makefile_phony_passes_on_complete_makefile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_makefile(
+        tmp_path,
+        monkeypatch,
+        ".PHONY: up logs \\\n\tgo extra\n\n"
+        "UV := uv\n"
+        "up: ; @true\n"
+        "logs: ; @true\n"
+        "go:\n\t@true\n"
+        "extra: ; @true\n",
+    )
+    report = audit_repo.Report()
+    audit_repo.check_makefile_phony(report)
+    assert [item for item in report.items if item[0] == audit_repo.FAIL] == []
+    infos = [item for item in report.items if item[0] == audit_repo.INFO and item[1] == "phony"]
+    assert len(infos) == 1
+    assert "4" in infos[0][2]
+
+
+def test_repo_makefile_phony_is_complete() -> None:
+    report = audit_repo.Report()
+    audit_repo.check_makefile_phony(report)
+    assert [item for item in report.items if item[0] == audit_repo.FAIL] == []

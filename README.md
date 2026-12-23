@@ -151,14 +151,36 @@ make up-provider
 The `api`/`ui` services are in the `viewer` profile and are optional (they are not implemented
 yet).
 
-## Development
+## Local development loop
+
+From the repo root (the bundled `.runtime/` uv + CPython works offline where the cache allows; no
+system Python is needed):
 
 ```bash
-uv sync                       # install dependencies
-make test                     # unit + integration + contract
-make test-race                # concurrency suite x20
-make lint && make typecheck   # static gates
+cp .env.example .env     # once; `make bootstrap` also does this when .env is absent
+make bootstrap           # uv sync --frozen + .env (never overwrites an existing .env)
+make doctor              # OK / MISSING per prerequisite, each MISSING line carries its fix
+make test-fast           # Docker-free: tests/unit + tests/contract + tests/e2e
+make test-full           # full suites + workflow/prompt/sandbox script tests
+make audit               # docs, links, env/CLI and benchmark-provenance checks
 ```
+
+What needs Docker and what does not:
+
+- **No Docker, no Neo4j, no model provider:** `make bootstrap`, `make doctor`, `make test-fast`,
+  `make lint`, `make typecheck`, `make audit`.
+- **Docker/Neo4j required:** `make test-full` (its `tests/integration` and `tests/concurrency`
+  suites start a throwaway Neo4j through testcontainers), the legacy `make test` and `make test-race`,
+  and the quick-start `make up` / `make init-world` / `make run`.
+- **Node 22:** required for `make test-full`'s workflow/prompt script tests (`make test-workflow`,
+  `make test-prompts`); `make test-sandbox` also needs the extension TypeScript dependencies (installed
+  on demand or by `make typecheck-extensions`).
+
+`make doctor` marks Neo4j and Docker optional because neither is needed for `make test-fast` or the
+model-free mock loop. The existing run loop is documented in the [Quick start](#quick-start) and
+[`docs/guides/RUN_GUIDE.md` §6](docs/guides/RUN_GUIDE.md#6-run-the-simulation) — not repeated here.
+`make test` stays the legacy unit + integration + contract target; static gates are
+`make lint && make typecheck`.
 
 ## Layout
 
