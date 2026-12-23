@@ -115,6 +115,45 @@ Baseline: main `d6d2651` (D67 merged `d6d2651`, Round 158 PASS; cleanup-D67 open
 
 ---
 
+
+## cleanup-D67 blocked-handoff triage (architect, 2026-12-23)
+
+**Handoff.** `CLEANUP_ANSWERS.md` on `chore/d67` (remediation commit
+`c352ae2`, parent sync `7197551`) reported `Verdict: BLOCKED` after fixing the two Round-159
+docs-only findings (header now `Gate: cleanup-D67`; corrected figures). The sole reason: `make audit`
+in the worktree is **1 fail** — `FAIL link broken relative link -> ../TECH_DEBT.md
+docs/engineering/AUDIT_REPORT.md` (line 72). The cleaner correctly refused to edit the
+auditor-owned report. Commit range under review: `42b1bd3..c352ae2`.
+
+**Diagnosis.** A `check_links` false positive, not a dead link. `AUDIT_REPORT.md:72` quotes the
+archive's back-link inside an inline code span (`` `Back-link: [../TECH_DEBT.md](../TECH_DEBT.md)` ``,
+quoting `docs/engineering/archive/TECH_DEBT-HISTORY.md:5`). The archive back-link is valid relative
+to `archive/` (`archive/../TECH_DEBT.md` = `docs/engineering/TECH_DEBT.md`); `tools/audit_repo.py:93`
+`check_links` matches `[..](..)` on raw text without skipping inline code/fenced blocks.
+
+**Decision: resolve, not a waiver.** Benchmark-neutral cleanup is accepted by policy and needs no
+waiver; this is docs/tooling friction the architect clears.
+
+**Resolution (architect, on `chore/d67`).**
+- Minimal docs edit to the auditor's Round-159 report: reword the quoted back-link on
+  `AUDIT_REPORT.md:72` so it is not a bare markdown link (quoted text only), everything else
+  verbatim. The auditor's next round re-audits and regenerates `AUDIT_REPORT.md` at the new tip.
+- Restore the pre-blocked `CLEANUP_ANSWERS.md` (content at `42b1bd3`, preserved in history) so the
+  conductor re-runs the cleaner (cleanup-D29 precedent); the cleaner re-verifies on the 0-fail tree
+  and rewrites `CLEANUP_ANSWERS.md` with `Verdict: READY`.
+- **TD-214 candidate** (cleaner to register in its D67 review): `check_links` matches markdown-link
+  syntax inside inline code spans/fenced blocks; fix in a follow-up tooling gate (skip code spans
+  and fenced blocks before the link regex, + tests).
+- **Auditor guidance for the next round:** quote markdown-link syntax in evidence without forming a
+  live link (e.g. put a space in the sequence, or describe it in words).
+
+**Missing evidence to produce.** The synced-tree `CLEANUP_ANSWERS.md` (`Verdict: READY`, `Gate:
+cleanup-D67`) and the auditor's cleanup PASS with `make audit` 0 fail.
+**Void condition.** If the re-run tree changes anything beyond `docs/engineering/{AUDIT_REPORT,
+CLEANUP_ANSWERS}.md` plus the synced `main` contract files, or if the re-run checks fail, this
+triage is void and the auditor treats the handoff as FAIL.
+
+
 ---
 
 ## Gate history index
