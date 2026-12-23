@@ -76,6 +76,15 @@ scale/clock, recorded probe numbers all reconcile with the artefacts); the gaps 
 truth-in-docs**, not behaviour. Code/doc candidates are registered as TD-229..TD-238. Nothing below
 is authorized — the owner names the next gate.
 
+### D87 — two read-only demos (town 2D + society view) — PROMOTED (active, see TASKS.md)
+
+Owner decision 2026-12-23 (after seeing the live run via `/tmp/api_demo.py`): two demos to feel the
+engine — an interactive realtime 2D town (agents as simple squares; actions, dialogue and the
+per-command `rationale` as “thoughts”) and a society view (trust, tasks, speech, activation, S2).
+The barebones rule is respected by keeping **everything in `examples/`** as read-only consumers of
+the D58 trace cursor + read-only graph reads, one stdlib host bridge, no new deps, no `src/`
+change. Promoted as **D87** in `TASKS.md` on 2026-12-23 (D87-D1..D9). Not a thesis deliverable.
+
 ### D86-a — docs & claims truth pass (candidate, docs-only, cleanup-skip eligible)
 
 Fix the verified stale statements so the headline documents match the tree: README:102-103 (ro/rw
