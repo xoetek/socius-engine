@@ -206,6 +206,79 @@ make lint
 make typecheck
 ```
 
+## 12. Optional read-only demos (town 2D + society view)
+
+Two optional demos under `examples/` let you *feel* a live or recorded run without adding a
+frontend to the core. They are **read-only consumers** of the D58 trace cursor and read-only
+graph reads, fed by one small stdlib HTTP bridge — **not a thesis deliverable**. Nothing in
+`src/` changes, no extra dependency is needed, and the bridge binds `127.0.0.1` only (no
+authentication; local demo). Traces and session output stay under `/tmp/socius-demo` (or
+`--out`), never in the repo.
+
+### Live mode (default)
+
+Requires Neo4j (`make up`); add `--mock` for the deterministic mock backend or omit it to use the
+configured provider:
+
+```bash
+uv run python examples/bridge/server.py --scenario scenarios/scale-20.json --seed 42 --mock --ticks 20 --tick-pause 0.5
+```
+
+```text
+http://127.0.0.1:8765/          landing page
+http://127.0.0.1:8765/town2d/   interactive 2D town (agents as squares, actions/dialogue/thoughts)
+http://127.0.0.1:8765/society/  society view (trust, tasks, speech, activation, S2)
+```
+
+Live mode seeds the world (`seed_world(reset=True)`), creates one engine session (the session
+keeps its `DriverLock`, so a second live bridge on the same trace path fails), runs
+`engine.step(deadline_ms=120000)` (default; TD-240 — the 5 s engine default degrades live ticks),
+sleeps `--tick-pause` between ticks (default 1.0 s, `0` = no pause) and binds one participant
+client (`--player alice --agent agent_0000`, D59). The `--system2-every` cadence defaults to 10;
+`--interactive` opts into the D55 interactive profile; `--ticks N` stops after N ticks (0 = until
+interrupted). In the town view, click an agent for its stats, last action, last **thought**
+(`rationale`) and recent dialogue; the input talks to the selected agent (`POST /api/say`) and the
+WAIT button submits a `WAIT` action (`POST /api/act`).
+
+### Replay mode (no engine, no LLM, no seed)
+
+```bash
+uv run python examples/bridge/server.py --replay traces/demo-42/trace.jsonl
+```
+
+Replay feeds the views from the public `TraceView` cursor API. World/society data come from the
+graph when reachable, otherwise from the fixture and are labelled `world_source: "fixture"`.
+`POST /api/say` and `POST /api/act` refuse with `409 {"error": "replay_mode"}`.
+
+### Bridge contract (JSON)
+
+```text
+GET  /api/health                       {ok, mode, tick, session_id}
+GET  /api/feed?after=-1&limit=100      {cursor, rows: [{tick, status, degraded, ticks_per_day,
+                                       active, deferred, duration_ms, agents, commands, s2,
+                                       conflicts}]}                  (invalid -> 400)
+GET  /api/world                        {world_source, tick, locations, routes, agents, knows, layout}
+GET  /api/society                      {trust, tasks, speech, activation, s2}
+POST /api/say                          {"target": "agent_0001", "message": "..."} -> PlayerReceipt
+POST /api/act                          {"action": {...}} -> PlayerReceipt (rationale filled if absent)
+GET  /, /town2d/, /society/           static views
+```
+
+### Known limits
+
+- The demos are read-only consumers, not a thesis deliverable; the core stays headless and
+  `socius view --tui` remains accepted-and-discarded.
+- No auth and localhost bind only (`127.0.0.1`); do not expose the port.
+- The location layout is a deterministic **demo-side** function of the route graph (BFS order from
+  the lexicographically first location on a square grid); no coordinates come from the engine or
+  fixtures.
+- The society numbers are **demo-local approximations**, not the harness metrics (the bridge does
+  not import `benchmarks/harness/metrics.py`): trust shape uses the same edge/mean-degree/density
+  formulas over the current world snapshot; task counts come from the graph or the fixture;
+  speech and activation/routine are read from the trace rows; the S2 timeline is derived from
+  changes in the cumulative `system2_last_committed` string (at most one entry per tick). The
+  town view's feed still renders when `/api/world` fails.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -221,6 +294,8 @@ make typecheck
 
 ## What is not available yet
 
-- No web UI; use `socius view` / Neo4j Browser.
+- No built-in web UI in the core CLI; `socius view --tui` remains accepted-and-discarded. Optional
+  read-only demos live under `examples/` (§12); use `socius view` / Neo4j Browser for trace/graph
+  inspection.
 - No runtime agent spawning; agents come from the seeded world.
 - No local TTFT/VRAM verification: WN_01/WN_02 remain unverified; DeepSeek gives a remote datapoint only.

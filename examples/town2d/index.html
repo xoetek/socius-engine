@@ -1,0 +1,1194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOCIUS Town 2D</title>
+<style>
+  :root {
+    --bg: #0d1219;
+    --panel: #141b26;
+    --panel-2: #1b2433;
+    --line: #2a3649;
+    --text: #e7eef5;
+    --muted: #8fa0b3;
+    --accent: #4aa3ff;
+    --active: #2ecc71;
+    --routine: #f1c40f;
+    --asleep: #6b7c93;
+    --danger: #ff4d4f;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.55rem 0.85rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .pill b { color: var(--text); font-weight: 600; }
+  .pill.ok { border-color: rgba(46, 204, 113, 0.5); color: #9be7bf; }
+  .pill.warn { border-color: rgba(255, 77, 79, 0.6); color: #ffb3b4; }
+  .pill.amber { border-color: rgba(241, 196, 15, 0.55); color: #f7dd8a; }
+  #s2Ticker { flex: 1 1 220px; min-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+  #s2Ticker .val { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #statusBanner {
+    flex: 0 0 auto;
+    display: none;
+    padding: 0.35rem 0.85rem;
+    background: rgba(255, 77, 79, 0.16);
+    border-bottom: 1px solid rgba(255, 77, 79, 0.5);
+    color: #ffc9ca;
+    font-size: 0.82rem;
+  }
+  #statusBanner.show { display: block; }
+  main {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
+  }
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: radial-gradient(circle at 50% 40%, #121b27 0%, #0b1017 75%);
+  }
+  #townCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  aside {
+    flex: 0 0 320px;
+    max-width: 42vw;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    min-height: 0;
+    overflow-y: auto;
+  }
+  aside section {
+    padding: 0.7rem 0.85rem;
+    border-bottom: 1px solid var(--line);
+  }
+  aside h2 {
+    margin: 0 0 0.45rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .kv {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: 0.2rem 0.5rem;
+    font-size: 0.82rem;
+  }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-word; }
+  .thought {
+    margin: 0.35rem 0 0;
+    padding: 0.5rem 0.6rem;
+    border-left: 3px solid var(--accent);
+    background: var(--panel-2);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #d7e6f7;
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .dialogue-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+  }
+  .dialogue-list li {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.32rem 0.45rem;
+    word-break: break-word;
+  }
+  .dialogue-list li .tick { color: var(--muted); font-size: 0.7rem; margin-right: 0.35rem; }
+  .empty { color: var(--muted); font-size: 0.8rem; }
+  .agent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    max-height: 190px;
+    overflow-y: auto;
+  }
+  .agent-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0.35rem;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    width: 100%;
+  }
+  .agent-row:hover { background: var(--panel-2); }
+  .agent-row.selected { border-color: var(--accent); background: var(--panel-2); }
+  .dot { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
+  .agent-row .key { color: var(--muted); margin-left: auto; font-size: 0.7rem; }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .controls .target-line { font-size: 0.78rem; color: var(--muted); }
+  .controls .row { display: flex; gap: 0.4rem; }
+  input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.42rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 0.82rem;
+  }
+  input[type="text"]:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  button {
+    padding: 0.42rem 0.7rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 0.8rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #1f5f9e; border-color: #2f7dc7; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #receipt {
+    margin-top: 0.45rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: #0f151f;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 160px;
+    overflow-y: auto;
+    display: none;
+  }
+  #receipt.show { display: block; }
+  #receipt.ok { border-color: rgba(46, 204, 113, 0.5); }
+  #receipt.err { border-color: rgba(255, 77, 79, 0.6); }
+  @media (max-width: 760px) {
+    body { overflow: auto; }
+    main { flex-direction: column; }
+    #stage { min-height: 60vh; }
+    aside { flex: 0 0 auto; max-width: none; border-left: none; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>SOCIUS Town 2D</h1>
+  <span class="pill">tick <b id="tickVal">–</b></span>
+  <span class="pill">mode <b id="modeVal">–</b></span>
+  <span class="pill">active <b id="activeVal">–</b></span>
+  <span class="pill">deferred <b id="deferredVal">–</b></span>
+  <span class="pill" id="degradedPill">health <b id="degradedVal">–</b></span>
+  <span class="pill" id="s2Ticker">S2 <span class="val" id="s2Val">–</span></span>
+</header>
+<div id="statusBanner"></div>
+<main>
+  <div id="stage">
+    <canvas id="townCanvas"></canvas>
+  </div>
+  <aside>
+    <section>
+      <h2>Selected agent</h2>
+      <div id="agentDetails"><p class="empty">Click an agent square to inspect it.</p></div>
+    </section>
+    <section>
+      <h2>Talk / act</h2>
+      <div class="controls">
+        <div class="target-line">Target: <b id="targetVal">none</b></div>
+        <div class="row">
+          <input type="text" id="sayInput" placeholder="Message to selected agent…" autocomplete="off">
+          <button class="primary" id="sayBtn">Say</button>
+        </div>
+        <div class="row">
+          <button id="waitBtn">WAIT (player act)</button>
+        </div>
+        <div id="receipt"></div>
+      </div>
+    </section>
+    <section>
+      <h2>Agents</h2>
+      <div class="agent-list" id="agentList"></div>
+    </section>
+  </aside>
+</main>
+<script>
+(function () {
+  "use strict";
+
+  var TOWN_COLORS = {
+    ACTIVE: "#2ecc71",
+    ROUTINE: "#f1c40f",
+    ASLEEP: "#6b7c93",
+    UNKNOWN: "#3aa0ff"
+  };
+  var BUBBLE_MS = 5500;
+  var MOVE_ARROW_MS = 3000;
+
+  var canvas = document.getElementById("townCanvas");
+  var ctx = canvas.getContext("2d");
+  var dpr = Math.max(1, window.devicePixelRatio || 1);
+  var viewW = 800;
+  var viewH = 600;
+
+  var state = {
+    world: null,
+    worldError: "",
+    worldPrevLoc: new Map(),
+    layout: {},
+    locationsByKey: new Map(),
+    agents: new Map(),
+    names: new Map(),
+    row: null,
+    tick: 0,
+    cursor: -1,
+    feedBusy: false,
+    feedError: "",
+    health: { ok: false, mode: "?", tick: 0, session_id: "" },
+    healthError: "",
+    bubbles: [],
+    moves: [],
+    rendered: new Map(),
+    hit: new Map(),
+    selected: null
+  };
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function stripHandle(value) {
+    var text = value == null ? "" : String(value);
+    if (text.length > 2 && /^[alit]:/.test(text)) return text.slice(2);
+    return text;
+  }
+
+  function cognitiveColor(cs) {
+    var key = String(cs || "UNKNOWN").toUpperCase();
+    return TOWN_COLORS[key] || TOWN_COLORS.UNKNOWN;
+  }
+
+  function ensureAgent(key) {
+    var clean = stripHandle(key);
+    if (!state.agents.has(clean)) {
+      state.agents.set(clean, {
+        key: clean,
+        name: state.names.get(clean) || clean,
+        action_type: null,
+        cognitive_state: "UNKNOWN",
+        degraded: false,
+        fallback_reason: null,
+        attempts: null,
+        ttft_ms: null,
+        context_tokens: null,
+        rationale: "",
+        lastRationaleTick: null,
+        lastType: null,
+        lastDialogue: "",
+        dialogues: [],
+        lastTick: null
+      });
+    }
+    return state.agents.get(clean);
+  }
+
+  // -- feed handling --------------------------------------------------------
+
+  function applyRow(row) {
+    if (!row) return;
+    state.row = row;
+    if (typeof row.tick === "number") state.tick = row.tick;
+    var agents = Array.isArray(row.agents) ? row.agents : [];
+    for (var i = 0; i < agents.length; i++) {
+      var a = agents[i];
+      var key = stripHandle(a.key);
+      var info = ensureAgent(key);
+      if (a.name) {
+        info.name = a.name;
+        state.names.set(key, a.name);
+      }
+      info.action_type = a.action_type;
+      info.cognitive_state = a.cognitive_state || "UNKNOWN";
+      info.degraded = !!a.degraded;
+      info.fallback_reason = a.fallback_reason;
+      info.attempts = a.attempts;
+      info.ttft_ms = a.ttft_ms;
+      info.context_tokens = a.context_tokens;
+      info.lastTick = row.tick;
+    }
+    var commands = Array.isArray(row.commands) ? row.commands : [];
+    for (var j = 0; j < commands.length; j++) {
+      var cmd = commands[j];
+      if (!cmd || !cmd.agent) continue;
+      var ckey = stripHandle(cmd.agent);
+      var cinfo = ensureAgent(ckey);
+      if (cmd.type) {
+        cinfo.lastType = cmd.type;
+        cinfo.action_type = cmd.type;
+      }
+      if (cmd.rationale != null) {
+        cinfo.rationale = cmd.rationale;
+        cinfo.lastRationaleTick = row.tick;
+      }
+      if (cmd.dialogue) {
+        cinfo.lastDialogue = cmd.dialogue;
+        cinfo.dialogues.push({ tick: row.tick, text: cmd.dialogue, target: cmd.target || null });
+        if (cinfo.dialogues.length > 10) cinfo.dialogues.shift();
+        state.bubbles.push({
+          agent: ckey,
+          text: cmd.dialogue,
+          until: performance.now() + BUBBLE_MS
+        });
+        if (state.bubbles.length > 40) state.bubbles.shift();
+      }
+    }
+  }
+
+  async function pollFeed() {
+    if (state.feedBusy) return;
+    state.feedBusy = true;
+    try {
+      for (var guard = 0; guard < 50; guard++) {
+        var before = state.cursor;
+        var res = await fetch("/api/feed?after=" + encodeURIComponent(state.cursor) + "&limit=100");
+        if (!res.ok) throw new Error("feed HTTP " + res.status);
+        var data = await res.json();
+        var rows = Array.isArray(data.rows) ? data.rows : [];
+        for (var i = 0; i < rows.length; i++) applyRow(rows[i]);
+        if (rows.length) {
+          var lastTick = rows[rows.length - 1].tick;
+          state.cursor = typeof data.cursor === "number"
+            ? Math.max(data.cursor, lastTick)
+            : lastTick;
+        }
+        if (rows.length < 100) break;
+        if (state.cursor <= before) break;
+      }
+      state.feedError = "";
+    } catch (err) {
+      state.feedError = String(err && err.message ? err.message : err);
+    } finally {
+      state.feedBusy = false;
+      updateUI();
+    }
+  }
+
+  // -- world handling -------------------------------------------------------
+
+  function indexWorld(world) {
+    var locs = new Map();
+    var layout = world.layout || {};
+    var locations = Array.isArray(world.locations) ? world.locations : [];
+    for (var i = 0; i < locations.length; i++) {
+      var loc = locations[i];
+      var pos = layout[loc.key] || { x: 0.5, y: 0.5 };
+      locs.set(loc.key, {
+        key: loc.key,
+        name: loc.name || loc.key,
+        kind: loc.kind || "",
+        region: loc.region || "",
+        nx: Number(pos.x),
+        ny: Number(pos.y)
+      });
+    }
+    state.locationsByKey = locs;
+    state.layout = layout;
+  }
+
+  async function pollWorld() {
+    try {
+      var res = await fetch("/api/world");
+      if (!res.ok) throw new Error("world HTTP " + res.status);
+      var data = await res.json();
+      var nextLoc = new Map();
+      var agents = Array.isArray(data.agents) ? data.agents : [];
+      for (var i = 0; i < agents.length; i++) {
+        var a = agents[i];
+        var key = stripHandle(a.key);
+        nextLoc.set(key, a.location_key || null);
+        if (a.name) state.names.set(key, a.name);
+        ensureAgent(key).name = state.names.get(key) || key;
+      }
+      // Detect location changes between world polls -> movement arrows.
+      if (state.world && state.worldPrevLoc.size) {
+        state.worldPrevLoc.forEach(function (oldLoc, key) {
+          var newLoc = nextLoc.get(key);
+          if (oldLoc && newLoc && oldLoc !== newLoc) {
+            state.moves.push({
+              agent: key,
+              from: oldLoc,
+              to: newLoc,
+              at: performance.now()
+            });
+            if (state.moves.length > 30) state.moves.shift();
+          }
+        });
+      }
+      state.worldPrevLoc = nextLoc;
+      state.world = data;
+      state.worldError = "";
+      indexWorld(data);
+      // Make sure every world agent exists in the agent map.
+      for (var j = 0; j < agents.length; j++) {
+        var wkey = stripHandle(agents[j].key);
+        var info = ensureAgent(wkey);
+        if (agents[j].name) info.name = agents[j].name;
+      }
+    } catch (err) {
+      state.worldError = String(err && err.message ? err.message : err);
+    }
+    updateUI();
+  }
+
+  async function pollHealth() {
+    try {
+      var res = await fetch("/api/health");
+      if (!res.ok) throw new Error("health HTTP " + res.status);
+      var data = await res.json();
+      state.health = data;
+      state.healthError = "";
+      if (typeof data.tick === "number" && data.tick > state.tick) state.tick = data.tick;
+    } catch (err) {
+      state.healthError = String(err && err.message ? err.message : err);
+    }
+    updateUI();
+  }
+
+  // -- rendering ------------------------------------------------------------
+
+  function resizeCanvas() {
+    var rect = canvas.getBoundingClientRect();
+    viewW = Math.max(320, Math.floor(rect.width));
+    viewH = Math.max(240, Math.floor(rect.height));
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function layoutPoint(nx, ny) {
+    var pad = Math.max(56, Math.min(viewW, viewH) * 0.13);
+    var x = pad + nx * (viewW - pad * 2);
+    var y = pad + ny * (viewH - pad * 2);
+    return { x: x, y: y };
+  }
+
+  function slotOffset(index, count) {
+    if (count <= 1) return { dx: 0, dy: 0 };
+    var perRing = 8;
+    var ring = Math.floor(index / perRing);
+    var idx = index % perRing;
+    var inRing = Math.min(perRing, count - ring * perRing);
+    var radius = 44 + ring * 27;
+    var angle = -Math.PI / 2 + ((idx + 0.5) * 2 * Math.PI) / inRing + ring * 0.45;
+    return { dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius };
+  }
+
+  function computeTargetPositions() {
+    var targets = new Map();
+    var world = state.world;
+    if (world && Array.isArray(world.agents)) {
+      var groups = new Map();
+      for (var i = 0; i < world.agents.length; i++) {
+        var a = world.agents[i];
+        var key = stripHandle(a.key);
+        var locKey = a.location_key || "__unplaced__";
+        if (!groups.has(locKey)) groups.set(locKey, []);
+        groups.get(locKey).push(key);
+      }
+      var locs = state.locationsByKey;
+      groups.forEach(function (keys, locKey) {
+        keys.sort();
+        var loc = locs.get(locKey);
+        var center = loc
+          ? layoutPoint(loc.nx, loc.ny)
+          : layoutPoint(0.5, 0.78);
+        for (var k = 0; k < keys.length; k++) {
+          var off = slotOffset(k, keys.length);
+          targets.set(keys[k], { x: center.x + off.dx, y: center.y + off.dy });
+        }
+      });
+    } else {
+      // Feed-only fallback: deterministic grid of known agents.
+      var allKeys = Array.from(state.agents.keys()).sort();
+      var cols = Math.max(1, Math.ceil(Math.sqrt(allKeys.length || 1)));
+      var rows = Math.max(1, Math.ceil((allKeys.length || 1) / cols));
+      var left = 70;
+      var top = 80;
+      var gw = Math.max(1, viewW - left * 2);
+      var gh = Math.max(1, viewH - top - 50);
+      for (var n = 0; n < allKeys.length; n++) {
+        var col = n % cols;
+        var row = Math.floor(n / cols);
+        targets.set(allKeys[n], {
+          x: left + ((col + 0.5) / cols) * gw,
+          y: top + ((row + 0.5) / rows) * gh
+        });
+      }
+    }
+    // Agents present in feed but missing from world -> place near bottom.
+    state.agents.forEach(function (_info, key) {
+      if (!targets.has(key)) {
+        var fallback = layoutPoint(0.5, 0.9);
+        targets.set(key, { x: fallback.x + (targets.size % 7) * 22, y: fallback.y });
+      }
+    });
+    return targets;
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    var radius = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + radius, y);
+    c.arcTo(x + w, y, x + w, y + h, radius);
+    c.arcTo(x + w, y + h, x, y + h, radius);
+    c.arcTo(x, y + h, x, y, radius);
+    c.arcTo(x, y, x + w, y, radius);
+    c.closePath();
+  }
+
+  function wrapLines(text, maxWidth) {
+    var words = String(text).split(/\s+/);
+    var lines = [];
+    var current = "";
+    for (var i = 0; i < words.length; i++) {
+      var candidate = current ? current + " " + words[i] : words[i];
+      if (ctx.measureText(candidate).width <= maxWidth || !current) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = words[i];
+      }
+    }
+    if (current) lines.push(current);
+    if (lines.length > 4) {
+      lines = lines.slice(0, 4);
+      lines[3] = lines[3].slice(0, 60) + "…";
+    }
+    return lines;
+  }
+
+  function drawSpeechBubbles(now) {
+    var active = state.bubbles.filter(function (b) { return b.until > now; });
+    state.bubbles = active;
+    ctx.save();
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textBaseline = "top";
+    // Group per agent so bubbles stack instead of overlapping.
+    var offsets = new Map();
+    for (var i = 0; i < active.length; i++) {
+      var bubble = active[i];
+      var pos = state.rendered.get(bubble.agent);
+      if (!pos) continue;
+      var idx = offsets.get(bubble.agent) || 0;
+      offsets.set(bubble.agent, idx + 1);
+      var maxW = 180;
+      var lines = wrapLines(bubble.text, maxW - 16);
+      var lineH = 15;
+      var boxW = 0;
+      for (var l = 0; l < lines.length; l++) {
+        boxW = Math.max(boxW, ctx.measureText(lines[l]).width);
+      }
+      boxW = Math.min(maxW, boxW + 16);
+      var boxH = lines.length * lineH + 12;
+      var bx = pos.x - boxW / 2;
+      var by = pos.y - 22 - boxH - idx * (boxH + 8);
+      if (by < 6) by = pos.y + 22 + idx * (boxH + 8);
+      bx = Math.max(4, Math.min(viewW - boxW - 4, bx));
+      roundRect(ctx, bx, by, boxW, boxH, 7);
+      ctx.fillStyle = "rgba(243, 247, 252, 0.96)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(43, 58, 85, 0.9)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // Tail
+      ctx.beginPath();
+      ctx.moveTo(pos.x - 5, by + boxH);
+      ctx.lineTo(pos.x + 5, by + boxH);
+      ctx.lineTo(pos.x, by + boxH + 7);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(243, 247, 252, 0.96)";
+      ctx.fill();
+      ctx.fillStyle = "#172335";
+      for (var t = 0; t < lines.length; t++) {
+        ctx.fillText(lines[t], bx + 8, by + 6 + t * lineH);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawMovementArrows(now) {
+    state.moves = state.moves.filter(function (m) { return now - m.at < MOVE_ARROW_MS; });
+    if (!state.moves.length) return;
+    ctx.save();
+    for (var i = 0; i < state.moves.length; i++) {
+      var move = state.moves[i];
+      var fromLoc = state.locationsByKey.get(move.from);
+      var toLoc = state.locationsByKey.get(move.to);
+      if (!fromLoc || !toLoc) continue;
+      var a = layoutPoint(fromLoc.nx, fromLoc.ny);
+      var b = layoutPoint(toLoc.nx, toLoc.ny);
+      var life = 1 - (now - move.at) / MOVE_ARROW_MS;
+      ctx.globalAlpha = Math.max(0.05, life);
+      ctx.strokeStyle = "#7fd4ff";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      var ang = Math.atan2(b.y - a.y, b.x - a.x);
+      var tipX = b.x - Math.cos(ang) * 30;
+      var tipY = b.y - Math.sin(ang) * 30;
+      ctx.fillStyle = "#7fd4ff";
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - Math.cos(ang - 0.45) * 12, tipY - Math.sin(ang - 0.45) * 12);
+      ctx.lineTo(tipX - Math.cos(ang + 0.45) * 12, tipY - Math.sin(ang + 0.45) * 12);
+      ctx.closePath();
+      ctx.fill();
+      var info = state.agents.get(move.agent);
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillStyle = "#bfe9ff";
+      ctx.textAlign = "center";
+      ctx.fillText((info && info.name) || move.agent, (a.x + b.x) / 2, (a.y + b.y) / 2 - 8);
+    }
+    ctx.restore();
+  }
+
+  function drawWorld(now) {
+    var targets = computeTargetPositions();
+
+    // Update smoothed rendered positions.
+    state.rendered.forEach(function (pos, key) {
+      if (!targets.has(key)) state.rendered.delete(key);
+    });
+    targets.forEach(function (target, key) {
+      var cur = state.rendered.get(key);
+      if (!cur) {
+        state.rendered.set(key, { x: target.x, y: target.y });
+      } else {
+        cur.x += (target.x - cur.x) * 0.16;
+        cur.y += (target.y - cur.y) * 0.16;
+      }
+    });
+
+    // Routes first (under locations).
+    if (state.world) {
+      var routes = Array.isArray(state.world.routes) ? state.world.routes : [];
+      ctx.save();
+      ctx.strokeStyle = "rgba(120, 150, 190, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 6]);
+      for (var r = 0; r < routes.length; r++) {
+        var route = routes[r];
+        var fromLoc = state.locationsByKey.get(route.from);
+        var toLoc = state.locationsByKey.get(route.to);
+        if (!fromLoc || !toLoc) continue;
+        var a = layoutPoint(fromLoc.nx, fromLoc.ny);
+        var b = layoutPoint(toLoc.nx, toLoc.ny);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(143, 160, 179, 0.75)";
+        ctx.font = "10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          "travel " + (route.travel_ticks != null ? route.travel_ticks : "?") + "t",
+          (a.x + b.x) / 2,
+          (a.y + b.y) / 2 - 6
+        );
+        ctx.setLineDash([7, 6]);
+      }
+      ctx.restore();
+      ctx.setLineDash([]);
+
+      // Locations.
+      state.locationsByKey.forEach(function (loc) {
+        var p = layoutPoint(loc.nx, loc.ny);
+        var w = 122;
+        var h = 62;
+        roundRect(ctx, p.x - w / 2, p.y - h / 2, w, h, 10);
+        ctx.fillStyle = "rgba(27, 36, 51, 0.96)";
+        ctx.fill();
+        ctx.strokeStyle = state.worldError ? "rgba(255, 77, 79, 0.35)" : "#34455f";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#dbe7f4";
+        ctx.font = "600 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(loc.name, p.x, p.y - 6);
+        ctx.fillStyle = "#8fa0b3";
+        ctx.font = "10px system-ui, sans-serif";
+        ctx.fillText((loc.kind || "location") + (loc.region ? " · " + loc.region : ""), p.x, p.y + 11);
+      });
+    } else {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 77, 79, 0.12)";
+      ctx.fillRect(0, 0, viewW, 44);
+      ctx.fillStyle = "#ffc9ca";
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("World unavailable — feed-only agent grid", viewW / 2, 22);
+      ctx.restore();
+    }
+
+    drawMovementArrows(now);
+
+    // Agents.
+    var hit = new Map();
+    state.rendered.forEach(function (pos, key) {
+      var info = state.agents.get(key) || ensureAgent(key);
+      var size = 18;
+      var half = size / 2;
+      hit.set(key, { x: pos.x, y: pos.y, half: half });
+
+      var stateName = String(info.cognitive_state || "UNKNOWN").toUpperCase();
+      var color = cognitiveColor(stateName);
+      if (state.selected === key) {
+        ctx.save();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pos.x - half - 4, pos.y - half - 4, size + 8, size + 8);
+        ctx.restore();
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(pos.x - half, pos.y - half, size, size);
+      ctx.strokeStyle = "rgba(10, 16, 24, 0.85)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x - half, pos.y - half, size, size);
+
+      // Cognitive state marker inside the square.
+      ctx.save();
+      ctx.fillStyle = "rgba(12, 18, 26, 0.85)";
+      ctx.strokeStyle = "rgba(12, 18, 26, 0.85)";
+      if (stateName === "ACTIVE") {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (stateName === "ROUTINE") {
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pos.x - 4, pos.y);
+        ctx.lineTo(pos.x + 4, pos.y);
+        ctx.stroke();
+      } else if (stateName === "ASLEEP") {
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("z", pos.x, pos.y + 1);
+      } else {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Degraded warning outline + marker.
+      if (info.degraded) {
+        ctx.strokeStyle = "#ff4d4f";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(pos.x - half - 2.5, pos.y - half - 2.5, size + 5, size + 5);
+        ctx.beginPath();
+        ctx.arc(pos.x + half + 4, pos.y - half - 4, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff4d4f";
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", pos.x + half + 4, pos.y - half - 3);
+      }
+
+      // Name label.
+      var label = info.name || key;
+      if (label.length > 14) label = label.slice(0, 13) + "…";
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = state.selected === key ? "#ffffff" : "rgba(219, 231, 244, 0.8)";
+      ctx.fillText(label, pos.x, pos.y + half + 4);
+    });
+    state.hit = hit;
+
+    drawSpeechBubbles(now);
+  }
+
+  function draw(now) {
+    ctx.clearRect(0, 0, viewW, viewH);
+    // Subtle grid backdrop.
+    ctx.save();
+    ctx.strokeStyle = "rgba(42, 54, 73, 0.28)";
+    ctx.lineWidth = 1;
+    var step = 48;
+    for (var gx = 0; gx < viewW; gx += step) {
+      ctx.beginPath();
+      ctx.moveTo(gx + 0.5, 0);
+      ctx.lineTo(gx + 0.5, viewH);
+      ctx.stroke();
+    }
+    for (var gy = 0; gy < viewH; gy += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy + 0.5);
+      ctx.lineTo(viewW, gy + 0.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (state.worldError) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 77, 79, 0.9)";
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("world unavailable: " + state.worldError, 10, viewH - 8);
+      ctx.restore();
+    }
+
+    drawWorld(now);
+    requestAnimationFrame(draw);
+  }
+
+  // -- UI panels ------------------------------------------------------------
+
+  function selectAgent(key) {
+    state.selected = key ? stripHandle(key) : null;
+    updateUI();
+  }
+
+  function worldAgentInfo(key) {
+    if (!state.world || !Array.isArray(state.world.agents)) return null;
+    for (var i = 0; i < state.world.agents.length; i++) {
+      if (stripHandle(state.world.agents[i].key) === key) return state.world.agents[i];
+    }
+    return null;
+  }
+
+  function locationName(locKey) {
+    if (!locKey) return "—";
+    var loc = state.locationsByKey.get(locKey);
+    return loc ? loc.name : locKey;
+  }
+
+  function updateUI() {
+    // Top bar.
+    var tickToShow = state.row && typeof state.row.tick === "number"
+      ? state.row.tick
+      : (typeof state.health.tick === "number" ? state.health.tick : state.tick);
+    document.getElementById("tickVal").textContent =
+      (state.row && state.row.ticks_per_day != null)
+        ? tickToShow + " (day " + (Math.floor(tickToShow / Math.max(1, state.row.ticks_per_day)) + 1) + ")"
+        : String(tickToShow);
+    document.getElementById("modeVal").textContent =
+      state.healthError ? "offline" : (state.health.mode || "?");
+    document.getElementById("activeVal").textContent =
+      state.row && state.row.active != null ? String(state.row.active) : "–";
+    document.getElementById("deferredVal").textContent =
+      state.row && state.row.deferred != null ? String(state.row.deferred) : "–";
+
+    var degradedPill = document.getElementById("degradedPill");
+    var degradedVal = document.getElementById("degradedVal");
+    var anyAgentDegraded = false;
+    state.agents.forEach(function (info) { if (info.degraded) anyAgentDegraded = true; });
+    var rowDegraded = !!(state.row && state.row.degraded);
+    if (rowDegraded || anyAgentDegraded) {
+      degradedPill.className = "pill warn";
+      degradedVal.textContent = rowDegraded ? "DEGRADED" : "agent degraded";
+    } else if (state.row) {
+      degradedPill.className = "pill ok";
+      degradedVal.textContent = "OK";
+    } else {
+      degradedPill.className = "pill";
+      degradedVal.textContent = "–";
+    }
+
+    var s2Text = "–";
+    if (state.row && state.row.s2) {
+      var s2 = state.row.s2;
+      s2Text = "calls " + (s2.calls != null ? s2.calls : 0) +
+        " · committed " + (s2.committed != null ? s2.committed : 0) +
+        " · " + (s2.last ? String(s2.last) : "no reflection");
+    }
+    document.getElementById("s2Val").textContent = s2Text;
+
+    // Status banner.
+    var banner = document.getElementById("statusBanner");
+    var messages = [];
+    if (state.worldError) messages.push("world unavailable (" + state.worldError + ") — feed still updating");
+    if (state.feedError) messages.push("feed error: " + state.feedError);
+    if (state.healthError) messages.push("health error: " + state.healthError);
+    if (messages.length) {
+      banner.textContent = messages.join("  |  ");
+      banner.classList.add("show");
+    } else {
+      banner.textContent = "";
+      banner.classList.remove("show");
+    }
+
+    // Selected agent details.
+    var details = document.getElementById("agentDetails");
+    var targetVal = document.getElementById("targetVal");
+    if (!state.selected) {
+      details.innerHTML = '<p class="empty">Click an agent square to inspect it.</p>';
+      targetVal.textContent = "none";
+    } else {
+      var key = state.selected;
+      var info = ensureAgent(key);
+      var wInfo = worldAgentInfo(key);
+      targetVal.textContent = (info.name || key) + " (" + key + ")";
+      var dialogues = info.dialogues || [];
+      var dialogueHtml = "";
+      if (dialogues.length) {
+        var items = [];
+        for (var d = dialogues.length - 1; d >= 0; d--) {
+          var entry = dialogues[d];
+          items.push(
+            '<li><span class="tick">t' + esc(entry.tick) + '</span>' +
+            (entry.target ? '<span class="tick">→ ' + esc(stripHandle(entry.target)) + '</span> ' : "") +
+            esc(entry.text) + "</li>"
+          );
+        }
+        dialogueHtml = '<ul class="dialogue-list">' + items.join("") + "</ul>";
+      } else {
+        dialogueHtml = '<p class="empty">No dialogue yet.</p>';
+      }
+      var actions = info.lastType || info.action_type || "—";
+      details.innerHTML =
+        '<dl class="kv">' +
+        "<dt>Name</dt><dd>" + esc(info.name || key) + " <span style=\"color:var(--muted)\">(" + esc(key) + ")</span></dd>" +
+        "<dt>Role</dt><dd>" + esc(wInfo && wInfo.role ? wInfo.role : "—") + "</dd>" +
+        "<dt>Location</dt><dd>" + esc(locationName(wInfo ? wInfo.location_key : null)) + "</dd>" +
+        "<dt>State</dt><dd>" + esc(info.cognitive_state || "UNKNOWN") +
+          (info.degraded ? ' <span style="color:var(--danger)">degraded</span>' : "") + "</dd>" +
+        (info.fallback_reason ? "<dt>Fallback</dt><dd>" + esc(info.fallback_reason) + "</dd>" : "") +
+        "<dt>Mood</dt><dd>" + esc(wInfo && wInfo.mood != null ? Number(wInfo.mood).toFixed(2) : "—") + "</dd>" +
+        "<dt>Energy</dt><dd>" + esc(wInfo && wInfo.energy != null ? Number(wInfo.energy).toFixed(2) : "—") + "</dd>" +
+        "<dt>Gold</dt><dd>" + esc(wInfo && wInfo.gold != null ? wInfo.gold : "—") + "</dd>" +
+        "<dt>Attempts</dt><dd>" + esc(info.attempts != null ? info.attempts : "—") + "</dd>" +
+        "<dt>TTFT</dt><dd>" + esc(info.ttft_ms != null ? info.ttft_ms + " ms" : "—") + "</dd>" +
+        "<dt>Context</dt><dd>" + esc(info.context_tokens != null ? info.context_tokens + " tokens" : "—") + "</dd>" +
+        "<dt>Last action</dt><dd>" + esc(actions) + "</dd>" +
+        "</dl>" +
+        "<p class=\"empty\" style=\"margin:0.5rem 0 0.15rem\">Thought (last rationale)" +
+          (info.lastRationaleTick != null ? " · tick " + esc(info.lastRationaleTick) : "") + ":</p>" +
+        '<div class="thought">' + esc(info.rationale || "No rationale yet") + "</div>" +
+        "<p class=\"empty\" style=\"margin:0.6rem 0 0.15rem\">Recent dialogue:</p>" +
+        dialogueHtml;
+    }
+
+    // Agent list.
+    var listEl = document.getElementById("agentList");
+    var keys = Array.from(state.agents.keys()).sort();
+    if (!keys.length) {
+      listEl.innerHTML = '<p class="empty">No agents yet — waiting for feed.</p>';
+    } else {
+      var rowsHtml = [];
+      for (var i = 0; i < keys.length; i++) {
+        var akey = keys[i];
+        var ainfo = state.agents.get(akey);
+        var col = cognitiveColor(ainfo.cognitive_state);
+        rowsHtml.push(
+          '<button type="button" class="agent-row' +
+          (state.selected === akey ? " selected" : "") +
+          '" data-key="' + esc(akey) + '">' +
+          '<span class="dot" style="background:' + col + '"></span>' +
+          '<span>' + esc(ainfo.name || akey) + "</span>" +
+          (ainfo.degraded ? '<span style="color:var(--danger)">!</span>' : "") +
+          '<span class="key">' + esc(akey) + "</span></button>"
+        );
+      }
+      listEl.innerHTML = rowsHtml.join("");
+    }
+  }
+
+  document.getElementById("agentList").addEventListener("click", function (ev) {
+    var target = ev.target;
+    while (target && target !== this) {
+      if (target.classList && target.classList.contains("agent-row")) {
+        selectAgent(target.getAttribute("data-key"));
+        return;
+      }
+      target = target.parentElement;
+    }
+  });
+
+  // -- clicks on canvas -----------------------------------------------------
+
+  canvas.addEventListener("click", function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    var x = ev.clientX - rect.left;
+    var y = ev.clientY - rect.top;
+    var bestKey = null;
+    var bestDist = Infinity;
+    state.hit.forEach(function (box, key) {
+      var dx = Math.abs(x - box.x);
+      var dy = Math.abs(y - box.y);
+      if (dx <= box.half + 6 && dy <= box.half + 6) {
+        var dist = dx * dx + dy * dy;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestKey = key;
+        }
+      }
+    });
+    selectAgent(bestKey);
+  });
+
+  // -- player actions -------------------------------------------------------
+
+  var receiptEl = document.getElementById("receipt");
+
+  function showReceipt(ok, status, data) {
+    receiptEl.className = "show " + (ok ? "ok" : "err");
+    var statusText = data && data.status != null ? String(data.status) : (ok ? "ok" : "error");
+    var pretty = "";
+    try {
+      pretty = JSON.stringify(data, null, 2);
+    } catch (e) {
+      pretty = String(data);
+    }
+    receiptEl.textContent = "HTTP " + status + " · status: " + statusText + "\n" + pretty;
+  }
+
+  async function postJSON(path, payload) {
+    var res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = { error: "invalid_json_response" };
+    }
+    return { ok: res.ok, status: res.status, data: data };
+  }
+
+  document.getElementById("sayBtn").addEventListener("click", async function () {
+    var input = document.getElementById("sayInput");
+    var message = input.value.trim();
+    if (!state.selected) {
+      showReceipt(false, 0, { error: "no_target", detail: "Select an agent first" });
+      return;
+    }
+    if (!message) {
+      showReceipt(false, 0, { error: "empty_message", detail: "Type a message first" });
+      return;
+    }
+    try {
+      var result = await postJSON("/api/say", { target: state.selected, message: message });
+      showReceipt(result.ok, result.status, result.data);
+      if (result.ok) input.value = "";
+      updateUI();
+    } catch (err) {
+      showReceipt(false, 0, { error: "network_error", detail: String(err && err.message ? err.message : err) });
+    }
+  });
+
+  document.getElementById("sayInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      document.getElementById("sayBtn").click();
+    }
+  });
+
+  document.getElementById("waitBtn").addEventListener("click", async function () {
+    try {
+      var result = await postJSON("/api/act", { action: { type: "WAIT" } });
+      showReceipt(result.ok, result.status, result.data);
+      updateUI();
+    } catch (err) {
+      showReceipt(false, 0, { error: "network_error", detail: String(err && err.message ? err.message : err) });
+    }
+  });
+
+  // -- lifecycle ------------------------------------------------------------
+
+  window.addEventListener("resize", resizeCanvas);
+  if (window.ResizeObserver) {
+    new ResizeObserver(resizeCanvas).observe(document.getElementById("stage"));
+  }
+
+  resizeCanvas();
+  updateUI();
+
+  pollFeed();
+  pollWorld();
+  pollHealth();
+  setInterval(pollFeed, 1000);
+  setInterval(pollWorld, 1500);
+  setInterval(pollHealth, 3000);
+  setInterval(function () { updateUI(); }, 1000);
+
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

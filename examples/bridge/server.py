@@ -1,0 +1,1100 @@
+#!/usr/bin/env python3
+"""D87 demo host bridge — one stdlib HTTP server over a read-only engine session.
+
+Two modes, one JSON contract (no build step, no third-party HTTP framework):
+
+* **live** (default): seeds the world (``seed_world(reset=True)``), creates one
+  :class:`~socius_engine.api.SociusEngine` (the session keeps its ``DriverLock``) and runs a host
+  loop calling ``engine.step(deadline_ms=...)`` with a default 120000 ms deadline (the 5 s default
+  degrades live ticks on adapter dispatch timeout, TD-240; the bridge does not touch ``src/``).
+  One participant client is bound (``--player alice --agent agent_0000``).
+* **replay** (``--replay <trace.jsonl>``): no engine, no LLM, no seed. The feed is read from the
+  public :class:`~socius_engine.api.TraceView` cursor API; ``POST`` endpoints refuse with 409
+  ``replay_mode``.
+
+Data sources are read-only: the trace cursor (public D58 API) plus demo-side Cypher reads over the
+graph through the read-only role connection (``GraphRepository`` has no all-agents/all-``KNOWS``
+read). When the graph is absent/unreachable the world is derived from the fixture and labelled
+``world_source: "fixture"``. The location layout is a deterministic demo-side function of the
+undirected route graph: BFS order from the lexicographically first location, laid out on a square
+grid in normalized 0..1 coordinates (fixed for the 4-location ``scale-20`` world).
+
+Traces are written under ``/tmp/socius-demo`` (or ``--out``), never into the repo. The server binds
+``127.0.0.1`` only and has no authentication (local demo, disclosed).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import copy
+import json
+import math
+import re
+import sys
+import threading
+import time
+from collections import deque
+from contextlib import suppress
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, unquote, urlparse
+
+from neo4j import READ_ACCESS, GraphDatabase
+
+from socius_engine.api import (
+    DriverLock,
+    DriverLockError,
+    SessionError,
+    SociusEngine,
+    TraceCursor,
+    TraceView,
+    TraceViewError,
+    create_engine,
+    seed_world,
+    session_trace_path,
+)
+from socius_engine.config import Settings, get_settings
+from socius_engine.domain import TickReport, WorldFixture
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES_DIR = REPO_ROOT / "examples"
+
+DEFAULT_SCENARIO = "scenarios/scale-20.json"
+DEFAULT_OUT = Path("/tmp/socius-demo")
+DEFAULT_PORT = 8765
+DEFAULT_DEADLINE_MS = 120_000
+DEFAULT_TICK_PAUSE = 1.0
+DEFAULT_PLAYER = "alice"
+DEFAULT_AGENT = "agent_0000"
+DEFAULT_ACT_RATIONALE = "player action"
+
+MAX_FEED_LIMIT = 100
+MAX_POST_BYTES = 65_536
+GRAPH_CONNECT_TIMEOUT_SECONDS = 1.0
+WORLD_CACHE_TTL_SECONDS = 0.5
+
+TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
+
+# Demo-side read-only Cypher (D87-D3; the D61 inline-Cypher scan covers src/socius_engine only).
+_LOCATIONS_QUERY = """
+MATCH (l:Entity:Location)
+RETURN l.key AS key, l.name AS name, l.kind AS kind, l.region AS region
+ORDER BY l.key
+"""
+_AGENTS_QUERY = """
+MATCH (a:Entity:Agent)
+OPTIONAL MATCH (a)-[loc:LOCATED_IN]->(l:Entity:Location)
+WHERE loc.valid_to_tick IS NULL
+RETURN a.key AS key, a.name AS name, a.role AS role, l.key AS location_key,
+       a.mood AS mood, a.energy AS energy, a.gold AS gold
+ORDER BY a.key
+"""
+_KNOWS_QUERY = """
+MATCH (a:Entity:Agent)-[r:KNOWS]->(b:Entity:Agent)
+WHERE r.valid_to_tick IS NULL
+RETURN a.key AS from_key, b.key AS to_key, r.trust AS trust, r.affinity AS affinity
+ORDER BY from_key, to_key
+"""
+_ROUTES_QUERY = """
+MATCH (a:Entity:Location)-[r:CONNECTS]->(b:Entity:Location)
+RETURN a.key AS from_key, b.key AS to_key, r.travel_ticks AS travel_ticks
+ORDER BY from_key, to_key
+"""
+_TASKS_QUERY = """
+MATCH (t:Entity:Task)
+RETURN t.status AS status, count(t) AS total
+ORDER BY status
+"""
+
+_CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+}
+
+ROOT_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOCIUS demos</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #11151c; color: #e8edf2;
+         margin: 0; padding: 3rem 1.5rem; }
+  main { max-width: 46rem; margin: 0 auto; }
+  h1 { margin-top: 0; }
+  a.card { display: block; margin: 1rem 0; padding: 1rem 1.25rem; border-radius: 10px;
+           background: #1b2230; color: #9fd0ff; text-decoration: none; font-size: 1.15rem; }
+  a.card:hover { background: #243045; }
+  small { color: #93a1b3; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SOCIUS read-only demos</h1>
+  <p>Two read-only viewers over one local bridge. The bridge binds 127.0.0.1 only and has no
+     authentication; these are demos, not a thesis deliverable.</p>
+  <a class="card" href="/town2d/">Town 2D &rarr;</a>
+  <a class="card" href="/society/">Society view &rarr;</a>
+  <small>Traces and session output stay under /tmp/socius-demo (never in the repo).</small>
+</main>
+</body>
+</html>
+"""
+
+
+# -- fixture + layout helpers -------------------------------------------------
+
+
+def load_fixture(scenario: str, *, repo_root: Path = REPO_ROOT) -> WorldFixture:
+    """Resolve the demo fixture: ``demo`` or a JSON path relative to cwd / repo root."""
+    if scenario == "demo":
+        candidate = repo_root / "world" / "demo_v1.json"
+    else:
+        given = Path(scenario).expanduser()
+        if given.is_absolute():
+            candidate = given
+        elif (Path.cwd() / given).exists():
+            candidate = Path.cwd() / given
+        else:
+            candidate = repo_root / given
+    if not candidate.is_file():
+        raise ValueError(f"fixture not found for scenario {scenario!r} (looked at {candidate})")
+    raw: Any = json.loads(candidate.read_text(encoding="utf-8"))
+    return WorldFixture.model_validate(raw)
+
+
+def _bfs_location_order(location_keys: list[str], routes: list[dict[str, Any]]) -> list[str]:
+    keys = sorted(set(location_keys))
+    known = set(keys)
+    adjacency: dict[str, set[str]] = {key: set() for key in keys}
+    for route in routes:
+        left = route.get("from")
+        right = route.get("to")
+        if (
+            isinstance(left, str)
+            and isinstance(right, str)
+            and left in known
+            and right in known
+            and left != right
+        ):
+            adjacency[left].add(right)
+            adjacency[right].add(left)
+    order: list[str] = []
+    seen: set[str] = set()
+    for start in keys:
+        if start in seen:
+            continue
+        seen.add(start)
+        queue: deque[str] = deque([start])
+        while queue:
+            node = queue.popleft()
+            order.append(node)
+            for neighbour in sorted(adjacency[node]):
+                if neighbour not in seen:
+                    seen.add(neighbour)
+                    queue.append(neighbour)
+    return order
+
+
+def layout_for(
+    location_keys: list[str], routes: list[dict[str, Any]]
+) -> dict[str, dict[str, float]]:
+    """Deterministic demo-side layout: BFS over the undirected route graph, square grid.
+
+    Locations are ordered by BFS from the lexicographically first key (sorted neighbours, then
+    sorted leftover components) and placed row-major on a ``ceil(sqrt(n))``-column grid in
+    normalized 0..1 coordinates. No coordinates come from the engine or fixtures.
+    """
+    keys = sorted(set(location_keys))
+    if not keys:
+        return {}
+    order = _bfs_location_order(keys, routes)
+    if len(order) == 1:
+        return {order[0]: {"x": 0.5, "y": 0.5}}
+    columns = math.ceil(math.sqrt(len(order)))
+    rows = math.ceil(len(order) / columns)
+    layout: dict[str, dict[str, float]] = {}
+    for index, key in enumerate(order):
+        column = index % columns
+        row = index // columns
+        layout[key] = {
+            "x": round((column + 0.5) / columns, 4),
+            "y": round((row + 0.5) / rows, 4),
+        }
+    return layout
+
+
+def _canonical_routes(raw_routes: list[tuple[str, str, int]]) -> list[dict[str, Any]]:
+    unique: dict[tuple[str, str], int] = {}
+    for left, right, travel_ticks in raw_routes:
+        if not left or not right or left == right:
+            continue
+        pair = (left, right) if left <= right else (right, left)
+        unique.setdefault(pair, int(travel_ticks))
+    return [
+        {"from": left, "to": right, "travel_ticks": travel_ticks}
+        for (left, right), travel_ticks in sorted(unique.items())
+    ]
+
+
+def _empty_task_counts() -> dict[str, int]:
+    counts = {status: 0 for status in TASK_STATUSES}
+    counts["total"] = 0
+    return counts
+
+
+def _fixture_snapshot(fixture: WorldFixture) -> dict[str, Any]:
+    locations = [
+        {
+            "key": location.key,
+            "name": location.name,
+            "kind": location.kind,
+            "region": location.region,
+        }
+        for location in sorted(fixture.locations, key=lambda item: item.key)
+    ]
+    route_rows: list[tuple[str, str, int]] = [
+        (edge.from_key, edge.to, int(edge.travel_ticks))
+        for edge in fixture.edges
+        if edge.type == "CONNECTS" and edge.travel_ticks is not None
+    ]
+    located: dict[str, str] = {}
+    for edge in sorted(
+        (edge for edge in fixture.edges if edge.type == "LOCATED_IN"),
+        key=lambda item: (item.since_tick, item.from_key, item.to),
+    ):
+        located[edge.from_key] = edge.to
+    agents = [
+        {
+            "key": agent.key,
+            "name": agent.name,
+            "role": agent.role,
+            "location_key": located.get(agent.key),
+            "mood": agent.mood,
+            "energy": agent.energy,
+            "gold": agent.gold,
+        }
+        for agent in sorted(fixture.agents, key=lambda item: item.key)
+    ]
+    knows_rows: dict[tuple[str, str], tuple[float, float]] = {}
+    for edge in fixture.edges:
+        if edge.type != "KNOWS":
+            continue
+        trust = 0.0 if edge.trust is None else float(edge.trust)
+        affinity = 0.5 if edge.affinity is None else float(edge.affinity)
+        knows_rows.setdefault((edge.from_key, edge.to), (trust, affinity))
+    knows = [
+        {"from": left, "to": right, "trust": trust, "affinity": affinity}
+        for (left, right), (trust, affinity) in sorted(knows_rows.items())
+    ]
+    tasks = _empty_task_counts()
+    for _task in fixture.tasks:
+        tasks["open"] += 1
+        tasks["total"] += 1
+    return {
+        "locations": locations,
+        "routes": _canonical_routes(route_rows),
+        "agents": agents,
+        "knows": knows,
+        "tasks": tasks,
+    }
+
+
+class _WorldProvider:
+    """Read-only world source: graph if reachable/non-empty, else the fixture (labelled)."""
+
+    def __init__(self, *, fixture: WorldFixture, settings: Settings, graph_enabled: bool) -> None:
+        self._fixture = fixture
+        self._settings = settings
+        self._lock = threading.Lock()
+        self._cache: dict[str, Any] | None = None
+        self._cache_at = 0.0
+        self._driver: Any | None = None
+        if graph_enabled:
+            try:
+                self._driver = GraphDatabase.driver(
+                    settings.neo4j_uri,
+                    auth=(settings.neo4j_read_user, settings.neo4j_read_password),
+                    connection_timeout=GRAPH_CONNECT_TIMEOUT_SECONDS,
+                )
+            except Exception:
+                self._driver = None
+
+    def close(self) -> None:
+        driver = self._driver
+        self._driver = None
+        if driver is not None:
+            with suppress(Exception):
+                driver.close()
+
+    def _graph_snapshot(self) -> dict[str, Any] | None:
+        driver = self._driver
+        if driver is None:
+            return None
+        with driver.session(
+            database=self._settings.neo4j_database,
+            default_access_mode=READ_ACCESS,
+        ) as session:
+            location_rows = list(session.run(_LOCATIONS_QUERY))
+            agent_rows = list(session.run(_AGENTS_QUERY))
+            knows_rows = list(session.run(_KNOWS_QUERY))
+            route_rows = list(session.run(_ROUTES_QUERY))
+            task_rows = list(session.run(_TASKS_QUERY))
+        locations = [
+            {
+                "key": str(row["key"]),
+                "name": str(row["name"]) if row["name"] is not None else str(row["key"]),
+                "kind": str(row["kind"]) if row["kind"] is not None else "room",
+                "region": row["region"],
+            }
+            for row in location_rows
+        ]
+        if not locations or not agent_rows:
+            return None
+        agents = [
+            {
+                "key": str(row["key"]),
+                "name": str(row["name"]) if row["name"] is not None else str(row["key"]),
+                "role": row["role"],
+                "location_key": row["location_key"],
+                "mood": float(row["mood"]) if row["mood"] is not None else 0.0,
+                "energy": float(row["energy"]) if row["energy"] is not None else 0.0,
+                "gold": int(row["gold"]) if row["gold"] is not None else 0,
+            }
+            for row in agent_rows
+        ]
+        knows = [
+            {
+                "from": str(row["from_key"]),
+                "to": str(row["to_key"]),
+                "trust": float(row["trust"]) if row["trust"] is not None else 0.0,
+                "affinity": float(row["affinity"]) if row["affinity"] is not None else 0.5,
+            }
+            for row in knows_rows
+        ]
+        routes = _canonical_routes(
+            [
+                (str(row["from_key"]), str(row["to_key"]), int(row["travel_ticks"]))
+                for row in route_rows
+                if row["travel_ticks"] is not None
+            ]
+        )
+        tasks = _empty_task_counts()
+        for row in task_rows:
+            status = str(row["status"]) if row["status"] is not None else "open"
+            count = int(row["total"] or 0)
+            if status in tasks:
+                tasks[status] += count
+            tasks["total"] += count
+        return {
+            "locations": locations,
+            "routes": routes,
+            "agents": agents,
+            "knows": knows,
+            "tasks": tasks,
+        }
+
+    def get(self, tick: int) -> dict[str, Any]:
+        now = time.monotonic()
+        with self._lock:
+            if self._cache is not None and now - self._cache_at < WORLD_CACHE_TTL_SECONDS:
+                cached = copy.deepcopy(self._cache)
+                cached["tick"] = tick
+                return cached
+        snapshot: dict[str, Any] | None = None
+        source = "fixture"
+        if self._driver is not None:
+            try:
+                snapshot = self._graph_snapshot()
+            except Exception:
+                snapshot = None
+            if snapshot is not None:
+                source = "graph"
+        if snapshot is None:
+            snapshot = _fixture_snapshot(self._fixture)
+        snapshot["world_source"] = source
+        snapshot["tick"] = tick
+        snapshot["layout"] = layout_for(
+            [location["key"] for location in snapshot["locations"]],
+            snapshot["routes"],
+        )
+        with self._lock:
+            self._cache = copy.deepcopy(snapshot)
+            self._cache_at = time.monotonic()
+        return snapshot
+
+
+# -- trace payload mapping ----------------------------------------------------
+
+
+def _strip_handle(value: Any) -> str:
+    if isinstance(value, str) and len(value) > 2 and value[:2] in ("a:", "l:", "i:", "t:"):
+        return value[2:]
+    return str(value) if value is not None else ""
+
+
+def _command_row(command: Any) -> dict[str, Any]:
+    action = command.action
+    payload: dict[str, Any] = (
+        action.model_dump(mode="json") if hasattr(action, "model_dump") else dict(action)
+    )
+    row: dict[str, Any] = {
+        "agent": str(command.agent_id),
+        "type": str(payload.get("type") or ""),
+        "rationale": payload.get("rationale"),
+    }
+    target: Any = None
+    for field_name in ("target_agent_id", "target_object_id", "task_id"):
+        if payload.get(field_name):
+            target = payload[field_name]
+            break
+    if target is None and payload.get("type") == "INTENT":
+        intent = payload.get("intent")
+        if isinstance(intent, dict):
+            target = intent.get("target") or intent.get("object")
+    if target is not None:
+        row["target"] = target
+    if payload.get("dialogue") is not None:
+        row["dialogue"] = payload.get("dialogue")
+    if payload.get("target_location_id") is not None:
+        row["target_location"] = payload.get("target_location_id")
+    return row
+
+
+def _parse_system2_summary(text: str) -> tuple[str | None, str]:
+    kind: str | None = None
+    summary = text
+    marker = " kind="
+    if marker in text:
+        _head, rest = text.split(marker, 1)
+        if " summary=" in rest:
+            kind_part, summary = rest.split(" summary=", 1)
+            kind = kind_part.strip() or None
+        else:
+            kind = rest.strip() or None
+            summary = ""
+    return kind, summary
+
+
+def _int_query_param(query: dict[str, list[str]], name: str, default: int) -> int:
+    values = query.get(name)
+    if values is None:
+        return default
+    if len(values) != 1:
+        raise ValueError(f"{name} must be a single integer")
+    raw = values[0].strip()
+    if not raw or not re.fullmatch(r"-?\d+", raw):
+        raise ValueError(f"{name} must be an integer")
+    return int(raw)
+
+
+class DemoBridge:
+    """State + endpoint handlers for one bridge process (live or replay)."""
+
+    def __init__(
+        self,
+        *,
+        mode: str,
+        trace_path: Path,
+        session_id: str,
+        fixture: WorldFixture,
+        settings: Settings,
+        graph_enabled: bool = True,
+        player: str = DEFAULT_PLAYER,
+        agent: str = DEFAULT_AGENT,
+    ) -> None:
+        if mode not in ("live", "replay"):
+            raise ValueError("mode must be 'live' or 'replay'")
+        self.mode = mode
+        self.trace_path = Path(trace_path)
+        self.session_id = session_id
+        self.settings = settings
+        self.player = player
+        self.agent = agent
+        self._fixture = fixture
+        self._agent_names = {item.key: item.name for item in fixture.agents}
+        self._view = TraceView(self.trace_path, session_id=session_id)
+        self._view_lock = threading.Lock()
+        self._world = _WorldProvider(
+            fixture=fixture, settings=settings, graph_enabled=graph_enabled
+        )
+        self._engine: SociusEngine | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    def attach_engine(self, engine: SociusEngine, loop: asyncio.AbstractEventLoop) -> None:
+        self._engine = engine
+        self._loop = loop
+
+    def close(self) -> None:
+        with self._view_lock:
+            self._view.close()
+        self._world.close()
+
+    # -- trace reads --------------------------------------------------------
+
+    def _read_page(self, after: int, limit: int) -> Any:
+        with self._view_lock:
+            return self._view.read_after(TraceCursor(self.session_id, after), limit=limit)
+
+    def _current_tick(self) -> int:
+        with self._view_lock:
+            return int(self._view.world_state().tick)
+
+    def _all_reports(self) -> list[TickReport]:
+        reports: list[TickReport] = []
+        after = -1
+        while True:
+            page = self._read_page(after, MAX_FEED_LIMIT)
+            reports.extend(page.rows)
+            if not page.has_more or not page.rows:
+                break
+            after = page.cursor.tick_id
+        return reports
+
+    # -- endpoint handlers --------------------------------------------------
+
+    def health(self) -> dict[str, Any]:
+        return {
+            "ok": True,
+            "mode": self.mode,
+            "tick": self._current_tick(),
+            "session_id": self.session_id,
+        }
+
+    def feed(self, after: int, limit: int) -> dict[str, Any]:
+        page = self._read_page(after, limit)
+        return {
+            "cursor": int(page.cursor.tick_id),
+            "rows": [self._feed_row(report) for report in page.rows],
+        }
+
+    def _feed_row(self, report: TickReport) -> dict[str, Any]:
+        agents = []
+        for turn in report.agents:
+            state = getattr(turn.cognitive_state, "value", turn.cognitive_state)
+            agents.append(
+                {
+                    "key": turn.agent_id,
+                    "name": self._agent_names.get(turn.agent_id, turn.agent_id),
+                    "action_type": turn.action_type,
+                    "cognitive_state": str(state),
+                    "attempts": turn.attempts,
+                    "degraded": turn.degraded,
+                    "fallback_reason": turn.fallback_reason,
+                    "ttft_ms": turn.ttft_ms,
+                    "context_tokens": turn.context_tokens,
+                }
+            )
+        return {
+            "tick": report.tick_id,
+            "status": report.status,
+            "degraded": report.degraded,
+            "ticks_per_day": report.ticks_per_day,
+            "active": report.cognitive_active,
+            "deferred": report.deferred_turns,
+            "duration_ms": report.tick_duration_ms,
+            "agents": agents,
+            "commands": [_command_row(command) for command in report.commands],
+            "s2": {
+                "calls": report.system2_calls,
+                "committed": report.system2_committed,
+                "last": report.system2_last_committed,
+            },
+            "conflicts": dict(report.conflicts),
+        }
+
+    def world(self) -> dict[str, Any]:
+        snapshot = self._world.get(self._current_tick())
+        return {
+            "world_source": snapshot["world_source"],
+            "tick": snapshot["tick"],
+            "locations": snapshot["locations"],
+            "routes": snapshot["routes"],
+            "agents": snapshot["agents"],
+            "knows": snapshot["knows"],
+            "layout": snapshot["layout"],
+        }
+
+    def society(self) -> dict[str, Any]:
+        snapshot = self._world.get(self._current_tick())
+        reports = self._all_reports()
+        knows = snapshot["knows"]
+        node_count = len(snapshot["agents"])
+        edge_count = len(knows)
+        trust = {
+            "edges": edge_count,
+            "density": round(edge_count / (node_count * (node_count - 1)), 4)
+            if node_count > 1
+            else 0.0,
+            "mean_degree": round(edge_count / node_count, 4) if node_count > 0 else 0.0,
+        }
+        utterance_count = 0
+        by_speaker: dict[str, int] = {}
+        for report in reports:
+            for command in report.commands:
+                action = command.action
+                if getattr(action, "type", None) != "SPEAK_TO":
+                    continue
+                dialogue = getattr(action, "dialogue", None)
+                if not isinstance(dialogue, str) or not dialogue.strip():
+                    continue
+                speaker = _strip_handle(getattr(command, "agent_id", ""))
+                utterance_count += 1
+                by_speaker[speaker] = by_speaker.get(speaker, 0) + 1
+        speech = {
+            "utterances": utterance_count,
+            "by_speaker": {key: by_speaker[key] for key in sorted(by_speaker)},
+        }
+        activation = {
+            "active_per_tick": [int(report.cognitive_active) for report in reports],
+            "routine": [len(report.routine) for report in reports],
+        }
+        timeline: list[dict[str, Any]] = []
+        last_seen: str | None = None
+        for report in reports:
+            last = report.system2_last_committed
+            if isinstance(last, str) and last and last != last_seen:
+                kind, summary = _parse_system2_summary(last)
+                timeline.append({"tick": report.tick_id, "kind": kind, "summary": summary})
+                last_seen = last
+        return {
+            "trust": trust,
+            "tasks": dict(snapshot["tasks"]),
+            "speech": speech,
+            "activation": activation,
+            "s2": timeline,
+        }
+
+    def _run_on_engine(self, coro: Any) -> Any:
+        engine = self._engine
+        loop = self._loop
+        if engine is None or loop is None:
+            raise RuntimeError("engine not ready")
+        future = asyncio.run_coroutine_threadsafe(coro, loop)
+        return future.result(timeout=30.0)
+
+    def say(self, payload: Any) -> tuple[int, dict[str, Any]]:
+        if self.mode == "replay":
+            return 409, {
+                "error": "replay_mode",
+                "detail": "POST endpoints are disabled in replay mode",
+            }
+        if not isinstance(payload, dict):
+            return 400, {"error": "bad_request", "detail": "body must be a JSON object"}
+        target = payload.get("target")
+        message = payload.get("message")
+        if not isinstance(target, str) or not target.strip():
+            return 400, {"error": "bad_request", "detail": "target must be a non-empty string"}
+        if not isinstance(message, str) or not message.strip():
+            return 400, {"error": "bad_request", "detail": "message must be a non-empty string"}
+        engine = self._engine
+        if engine is None:
+            return 503, {"error": "engine_not_ready", "detail": "live loop is not attached yet"}
+        receipt = self._run_on_engine(
+            engine.submit_player_message(self.player, target.strip(), message)
+        )
+        return 200, receipt.model_dump(mode="json")
+
+    def act(self, payload: Any) -> tuple[int, dict[str, Any]]:
+        if self.mode == "replay":
+            return 409, {
+                "error": "replay_mode",
+                "detail": "POST endpoints are disabled in replay mode",
+            }
+        if not isinstance(payload, dict):
+            return 400, {"error": "bad_request", "detail": "body must be a JSON object"}
+        raw_action = payload.get("action")
+        if not isinstance(raw_action, dict):
+            return 400, {"error": "bad_request", "detail": "action must be a JSON object"}
+        action = dict(raw_action)
+        if action.get("rationale") in (None, ""):
+            action["rationale"] = DEFAULT_ACT_RATIONALE
+        engine = self._engine
+        if engine is None:
+            return 503, {"error": "engine_not_ready", "detail": "live loop is not attached yet"}
+        receipt = self._run_on_engine(engine.submit_player_action(self.player, action))
+        return 200, receipt.model_dump(mode="json")
+
+
+# -- HTTP server --------------------------------------------------------------
+
+
+def _static_target(request_path: str) -> Path | None:
+    for prefix, subdir in (("/town2d", "town2d"), ("/society", "society")):
+        base = (EXAMPLES_DIR / subdir).resolve()
+        if request_path in (prefix, prefix + "/"):
+            return (base / "index.html").resolve()
+        if request_path.startswith(prefix + "/"):
+            relative = request_path[len(prefix) + 1 :]
+            candidate = (base / relative).resolve()
+            if candidate.is_relative_to(base):
+                return candidate
+    return None
+
+
+class _BridgeHandler(BaseHTTPRequestHandler):
+    server_version = "SociusDemoBridge/1.0"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format: str, *args: object) -> None:
+        del format, args
+
+    @property
+    def _bridge(self) -> DemoBridge:
+        return self.server.bridge  # type: ignore[attr-defined]
+
+    def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send_bytes(status, body, "application/json; charset=utf-8")
+
+    def _send_static(self, candidate: Path) -> None:
+        if not candidate.is_file():
+            self._send_json(404, {"error": "not_found", "detail": "static file not found"})
+            return
+        content_type = _CONTENT_TYPES.get(candidate.suffix.lower(), "application/octet-stream")
+        self._send_bytes(200, candidate.read_bytes(), content_type)
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        bridge = self._bridge
+        try:
+            if path == "/api/health":
+                self._send_json(200, bridge.health())
+                return
+            if path == "/api/feed":
+                try:
+                    after = _int_query_param(query, "after", -1)
+                    limit = _int_query_param(query, "limit", MAX_FEED_LIMIT)
+                    if after < -1:
+                        raise ValueError("after must be >= -1")
+                    if limit < 1 or limit > MAX_FEED_LIMIT:
+                        raise ValueError(f"limit must be in 1..{MAX_FEED_LIMIT}")
+                except ValueError as exc:
+                    self._send_json(400, {"error": "bad_request", "detail": str(exc)})
+                    return
+                self._send_json(200, bridge.feed(after, limit))
+                return
+            if path == "/api/world":
+                self._send_json(200, bridge.world())
+                return
+            if path == "/api/society":
+                self._send_json(200, bridge.society())
+                return
+            if path == "/":
+                self._send_bytes(200, ROOT_HTML.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            candidate = _static_target(path)
+            if candidate is not None:
+                self._send_static(candidate)
+                return
+            self._send_json(404, {"error": "not_found", "path": path})
+        except TraceViewError as exc:
+            self._send_json(500, {"error": "trace_error", "detail": str(exc)})
+        except Exception as exc:  # pragma: no cover - defensive handler guard
+            self._send_json(500, {"error": "internal_error", "detail": str(exc)})
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
+        bridge = self._bridge
+        if path not in ("/api/say", "/api/act"):
+            if path in ("/api/health", "/api/feed", "/api/world", "/api/society", "/"):
+                self._send_json(405, {"error": "method_not_allowed", "path": path})
+            else:
+                self._send_json(404, {"error": "not_found", "path": path})
+            return
+        if bridge.mode == "replay":
+            self._send_json(
+                409,
+                {"error": "replay_mode", "detail": "POST endpoints are disabled in replay mode"},
+            )
+            return
+        try:
+            length_header = self.headers.get("Content-Length")
+            length = int(length_header) if length_header is not None else 0
+        except ValueError:
+            self._send_json(400, {"error": "bad_request", "detail": "invalid Content-Length"})
+            return
+        if length < 0 or length > MAX_POST_BYTES:
+            self._send_json(400, {"error": "bad_request", "detail": "invalid body size"})
+            return
+        raw = self.rfile.read(length) if length else b""
+        try:
+            payload = json.loads(raw.decode("utf-8")) if raw else None
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json(400, {"error": "bad_request", "detail": "body must be valid JSON"})
+            return
+        try:
+            if path == "/api/say":
+                status, body = bridge.say(payload)
+            else:
+                status, body = bridge.act(payload)
+        except RuntimeError as exc:
+            self._send_json(503, {"error": "engine_not_ready", "detail": str(exc)})
+            return
+        except Exception as exc:  # pragma: no cover - defensive handler guard
+            self._send_json(500, {"error": "internal_error", "detail": str(exc)})
+            return
+        self._send_json(status, body)
+
+
+class _BridgeHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, bridge: DemoBridge, port: int) -> None:
+        self.bridge = bridge
+        super().__init__(("127.0.0.1", port), _BridgeHandler)
+
+
+def create_server(bridge: DemoBridge, *, port: int = DEFAULT_PORT) -> _BridgeHTTPServer:
+    """Bind the bridge HTTP server on 127.0.0.1 only (``port=0`` picks an ephemeral port)."""
+    return _BridgeHTTPServer(bridge, port)
+
+
+# -- CLI ----------------------------------------------------------------------
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="socius-demo-bridge",
+        description="D87 read-only demo bridge (town 2D + society view) on 127.0.0.1.",
+    )
+    parser.add_argument(
+        "--replay",
+        metavar="TRACE",
+        default=None,
+        help="Replay an existing trace.jsonl (no engine, no LLM, no seed); POST returns 409.",
+    )
+    parser.add_argument(
+        "--scenario",
+        default=DEFAULT_SCENARIO,
+        help="Fixture path (repo-relative) or 'demo'; default: scenarios/scale-20.json.",
+    )
+    parser.add_argument("--seed", type=int, default=42, help="Session seed (live).")
+    parser.add_argument(
+        "--mock",
+        action="store_true",
+        help="Live mode with the deterministic mock inference backend (no provider).",
+    )
+    parser.add_argument(
+        "--system2-every",
+        type=int,
+        default=10,
+        help="System 2 cadence in ticks (live; ignored by mock).",
+    )
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Opt into the interactive driver profile (D55).",
+    )
+    parser.add_argument(
+        "--ticks",
+        type=int,
+        default=0,
+        help="Stop after N live ticks (0 = run until interrupted).",
+    )
+    parser.add_argument(
+        "--tick-pause",
+        type=float,
+        default=DEFAULT_TICK_PAUSE,
+        help="Seconds to sleep between live ticks (default 1.0; 0 = no pause).",
+    )
+    parser.add_argument(
+        "--deadline-ms",
+        type=int,
+        default=DEFAULT_DEADLINE_MS,
+        help="Per-tick adapter deadline for engine.step() (default 120000).",
+    )
+    parser.add_argument("--player", default=DEFAULT_PLAYER, help="Bound participant client id.")
+    parser.add_argument("--agent", default=DEFAULT_AGENT, help="Agent bound to the participant.")
+    parser.add_argument(
+        "--out",
+        default=str(DEFAULT_OUT),
+        help="Output root for live traces/sessions (default /tmp/socius-demo).",
+    )
+    parser.add_argument(
+        "--session-id",
+        default=None,
+        help="Live session id (default demo:<seed>; same id + --out shares the driver lock).",
+    )
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="HTTP port on 127.0.0.1.")
+    return parser
+
+
+def _resolve_replay_session_id(path: Path) -> str:
+    with path.open("r", encoding="utf-8") as handle:
+        for raw in handle:
+            if not raw.endswith("\n"):
+                break
+            if not raw.strip():
+                continue
+            try:
+                record = json.loads(raw)
+            except json.JSONDecodeError:
+                break
+            if isinstance(record, dict):
+                session_id = record.get("session_id")
+                if isinstance(session_id, str) and session_id:
+                    return session_id
+            break
+    return "replay"
+
+
+def run_replay(args: argparse.Namespace) -> int:
+    trace_path = Path(args.replay).expanduser()
+    if not trace_path.is_file():
+        raise ValueError(f"replay trace not found: {trace_path}")
+    fixture = load_fixture(args.scenario)
+    session_id = _resolve_replay_session_id(trace_path)
+    bridge = DemoBridge(
+        mode="replay",
+        trace_path=trace_path,
+        session_id=session_id,
+        fixture=fixture,
+        settings=get_settings(),
+    )
+    server = create_server(bridge, port=args.port)
+    print(
+        f"socius demo bridge (replay) http://127.0.0.1:{server.server_address[1]}/  "
+        f"trace={trace_path}",
+        flush=True,
+    )
+    try:
+        server.serve_forever()
+    finally:
+        server.shutdown()
+        server.server_close()
+        bridge.close()
+    return 0
+
+
+def _scenario_label(scenario: str) -> str:
+    if scenario in ("demo", "scale"):
+        return scenario
+    return Path(scenario).stem
+
+
+async def _run_live_async(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    fixture = load_fixture(args.scenario)
+    agent_keys = [agent.key for agent in fixture.agents]
+    if args.agent not in agent_keys:
+        raise ValueError(f"unknown --agent {args.agent!r}; fixture agents: {', '.join(agent_keys)}")
+    scenario_label = _scenario_label(args.scenario)
+    session_id = args.session_id or f"demo:{args.seed}"
+    trace_path = session_trace_path(
+        args.out,
+        scenario=scenario_label,
+        seed=args.seed,
+        session_id=session_id,
+    )
+    # Fail fast on the driver lock before touching the world (the engine re-acquires it).
+    probe_lock = DriverLock.acquire(trace_path, session_id=session_id)
+    try:
+        if trace_path.exists():
+            trace_path.unlink()
+    finally:
+        probe_lock.release()
+
+    await seed_world(settings=settings, fixture=fixture, seed=args.seed, reset=True)
+    engine = await create_engine(
+        settings=settings,
+        fixture=fixture,
+        seed=args.seed,
+        session_id=session_id,
+        scenario=scenario_label,
+        trace_path=trace_path,
+        mock=bool(args.mock),
+        system2_enabled=True,
+        system2_every=max(1, int(args.system2_every)),
+        interactive=bool(args.interactive),
+    )
+    bridge = DemoBridge(
+        mode="live",
+        trace_path=trace_path,
+        session_id=session_id,
+        fixture=fixture,
+        settings=settings,
+        player=args.player,
+        agent=args.agent,
+    )
+    server: _BridgeHTTPServer | None = None
+    try:
+        async with engine:
+            engine.bind_client(args.player, args.agent)
+            bridge.attach_engine(engine, asyncio.get_running_loop())
+            server = create_server(bridge, port=args.port)
+            thread = threading.Thread(
+                target=server.serve_forever,
+                kwargs={"poll_interval": 0.2},
+                daemon=True,
+            )
+            thread.start()
+            print(
+                f"socius demo bridge (live) http://127.0.0.1:{server.server_address[1]}/  "
+                f"trace={trace_path}  session={session_id}  player={args.player}->{args.agent}",
+                flush=True,
+            )
+            completed = 0
+            while True:
+                await engine.step(deadline_ms=int(args.deadline_ms))
+                completed += 1
+                if args.ticks and completed >= args.ticks:
+                    break
+                if args.tick_pause > 0:
+                    await asyncio.sleep(float(args.tick_pause))
+    finally:
+        if server is not None:
+            server.shutdown()
+            server.server_close()
+        bridge.close()
+    return 0
+
+
+def run_live(args: argparse.Namespace) -> int:
+    try:
+        return asyncio.run(_run_live_async(args))
+    except KeyboardInterrupt:
+        return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.replay:
+            return run_replay(args)
+        return run_live(args)
+    except DriverLockError as exc:
+        print(f"bridge: driver lock error: {exc}", file=sys.stderr)
+        return 2
+    except SessionError as exc:
+        print(f"bridge: session error: {exc}", file=sys.stderr)
+        return 2
+    except (ValueError, OSError) as exc:
+        print(f"bridge: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
