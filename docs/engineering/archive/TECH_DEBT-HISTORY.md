@@ -2020,3 +2020,129 @@ Register work done in this review:
 - No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
   `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D81
   provides no new approval for any prior candidate.
+
+---
+
+Last review: **cleanup of merged D82** on `chore/d82` (post-merge cleanup after the Round-170
+feature PASS at `7483a7c`, implementation `f2abae1`, audit commit `2efdf43`, merge `c395239`;
+current `main` at gate HEAD `9ef1924`, `git merge main` reported `Already up to date.`). The merged
+D82 diff (`77e92bf..7483a7c`, 29 files incl. `.vscode`/docs/TASKS, +707/-540 at audit) is the
+source-hygiene sweep of the deferred-to-code-gate register: 100 rows triaged **21 fix-now / 40 keep /
+39 needs-behaviour-gate** (`AUDIT_ANSWERS.md` A1), applying only behaviour-identical comment/docstring
+corrections (11), unpinned private deletions (7) and three mechanically equivalent local refactors;
+manifest byte-identical at V6 `mock_restamp` (`f4e839e`), zero provider arms; no dependency/lockfile,
+migration, `world/`, thesis/DOCX, prompt-template/S2-contract/Cypher, schema or contract
+(`TASKS.md`/`BACKLOG.md`/`README.md`) change.
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` ->
+`Gate: D82`, `Lifecycle: cleanup`, `Branch: chore/d82`, worktree matches, `Contains main: yes`,
+`Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` ->
+`320 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d82-mypy .venv/bin/mypy --strict
+src/socius_engine` -> `Success: no issues found in 115 source files`; `env -u LLM_API_KEY -u
+LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
+-p no:cacheprovider` -> `1766 passed in 10.34s` (0 xfailed); `make audit` -> `audit: 0 fail, 0 warn,
+12 info` (bench rows `stamped f2abae18fafcfbd6e56c732921fa407bd3252024; only docs/artefacts changed
+since`; dead-ref `1627 path-like tokens checked in 33 docs; 29 allowlisted/historical`; gate-status
+README block matches 115 closed gates). `vulture`/`deptry`/`pip-audit` are not installed in `.venv`
+and the sandbox blocks pypi, so they were not run; `rg` plus source inspection of every
+D82-added/changed symbol was used instead. All D82 changes are live: the named activation constants
+drive the same `need_pressure`/`need_contribution` arithmetic, `_malformed_lock_age_stale` feeds all
+three `_lock_is_stale` branches, `agent_locations` feeds both `LOCATED_IN` and `PRACUJE_W` loops,
+and the deleted private symbols/bindings/imports have zero references (audit A3); no D82-introduced
+dead imports, unused private helpers, stale D82-introduced comments or dead D82 tests were found. The
+approval-queue write is unavailable in this worktree (`test -w .runtime/approvals` -> not writable; a
+blocking `request` failed `EPERM` on `.runtime/approvals/D82.jsonl`; `approvals.mjs pending` -> none
+pending for D82), so no ambiguous deletion/refactor/source edit was made; the only changes in this
+cleanup are docs/register/archive updates.
+
+Register work done in this review:
+
+- Closed the 21 audited D82 fix-now rows (each marked `**done**` with the D82 commit/evidence, then
+  moved verbatim in ID order to `docs/engineering/archive/TECH_DEBT-HISTORY.md` closed rows):
+  **TD-030** (gatekeeper `_current_location` docstring), **TD-032** (D41 test-module header),
+  **TD-036** (`context_builder` missing-`learned_tick` comment), **TD-049** (activation need-pressure
+  constants), **TD-056** (validators schema/verb comment), **TD-061** (writer `$arrival_tick`/
+  `$from_key` bindings), **TD-067** (metrics `_merge_counts`), **TD-071** (scripted threshold comment),
+  **TD-072** (writer `$what` binding), **TD-080** (`_registered_adapter_names`), **TD-081**
+  (`_close_all`), **TD-084** (provisioning docstring), **TD-087** (`_last_tick_end`), **TD-096**
+  (worldgen `agent_locations`), **TD-101** (scale `--real-provider` docstring), **TD-114**
+  (driver_lock stale-age helper), **TD-131** (tick_player docstring typo), **TD-147**
+  (`prompt_manifest` docstring), **TD-169** (`_summary_result` docstring), **TD-190** (unused
+  imports/S2 aliases), **TD-222** (tick_engine replay comment). The live table stays open-only at
+  **134 `candidate` rows** (unique IDs; prior 155 - 21 closed), and the archive keeps **83 closed
+  rows** (prior 62 + 21).
+- Recorded the D82 triage decision on every remaining triaged row (`AUDIT_ANSWERS.md` A1): the **40
+  `keep`** rows carry `D82 triage: keep (D82-D3) — <reason>` and the **39 `needs-behaviour-gate`**
+  rows stay `candidate` with `D82 triage: needs-behaviour-gate (D82-D3) — <reason>`; no row was
+  silently dropped or promoted.
+- New `candidate` rows: none required (D82 audit A7 confirms no new TD candidate; the only
+  public-export nuance `AMBIENT_CADENCE` is covered by kept TD-103).
+- Refreshed D82-shifted line references in active candidate rows (mechanical delta refresh; exact
+  old -> new recorded here): **TD-045** gatekeeper sink refs `:518-525,538,553` -> `:521-528,541,556`
+  and `:487-494,507,522` -> `:490-497,510,525`; **TD-046** `validators.py:718-743` -> `:719-744`;
+  **TD-057** `validators.py:686-716` -> `:687-717`, evidence `:679-709` -> `:680-710`; **TD-064**
+  `prompt_manifest.py:65` -> `:74`, evidence `:65,648,791` -> `:74,657,800`; **TD-065**
+  `ab_external.py:769-777,963-970` -> `:771-779,965-972`; **TD-066** `ab_external.py:1440-1442` ->
+  `:1442-1444` and stale leading `ab_external.py:1188` (used at `:1311`) corrected to
+  `:1442-1444` (used at `:1780`); **TD-068** `ab_external.py:1948-1965` -> `:1950-1967`, docstring
+  `:1956-1965` -> `:1958-1967`, call `:3052` -> `:3054`; **TD-074** `validators.py:775-784` ->
+  `:776-785`; **TD-077** `validators.py:775,778` -> `:776,779`; **TD-083**
+  `adapter_loading.py:287-297,315-323,333-345,351-359` -> `:282-292,310-318,328-340,346-354`,
+  `engine.py:1364-1372` -> `:1351-1359`, `(:194)` -> `(:189)`, `sed` `'287,360p'` -> `'282,355p'`
+  and `'1364,1372p'` -> `'1351,1359p'`; **TD-090** `engine.py:1311` -> `:1298`, stale leading
+  `(:281)`/`(:326)` corrected to the live `tick_engine: TickEngine` parameter `:276` and
+  `self._tick_engine` assignment `:321`, `sed` `'1307,1320p'` -> `'1294,1307p'`; **TD-094**
+  `engine.py:1474-1479` -> `:1461-1466`, `sed` `'1470,1480p'` -> `'1457,1467p'`; **TD-095**
+  `tick_turns.py:192-210` -> `:191-209`, `activation.py:150-176` -> `:154-180`, `_default_plan`
+  `:226-233` -> `:230-237`, `sed` `'192,210p'` -> `'191,209p'` and
+  `'150,176p;187,207p;221,241p'` -> `'154,180p;191,211p;225,245p'`; **TD-097** `scale.py:163-164` ->
+  `:164-165`, `ab_external.py:898-913` -> `:900-915` (two cites); **TD-107**
+  `engine.py:373-376,1191-1196,1444-1457,1553-1591` -> `:360-363,1178-1183,1431-1444,1540-1578`;
+  **TD-108** `prompt_manifest.py:64,78` -> `:73,87`; **TD-110** `engine.py:306-311,1484-1489` ->
+  `:293-298,1471-1476`, `sed` `'303,312p;1482,1490p'` -> `'290,299p;1469,1477p'`; **TD-112**
+  `driver_lock.py:155-157` -> `:161-163`; **TD-119** `driver_lock.py:144-232` -> `:150-238`;
+  **TD-120** `engine.py:343-352,941-1009` -> `:330-339,928-996`, `sed` `'343,352p;941,1009p'` ->
+  `'330,339p;928,996p'`; **TD-121** `engine.py:1265-1272` -> `:1252-1259`; **TD-122**
+  `engine.py:1490-1499` -> `:1477-1486`; **TD-124** `api/engine.py:543,742` -> `:530,729` and
+  `:969` -> `:956`; **TD-125** `engine.py:434-485` -> `:421-472`, `sed` `'434,486p'` -> `'421,473p'`;
+  **TD-126** `engine.py:487-621,623-819` -> `:474-608,610-806`, `sed` `'487,819p'` -> `'474,806p'`;
+  **TD-127** `engine.py:654-701` -> `:641-688`, `:655-672` -> `:642-659`, `:673-691` -> `:660-678`,
+  `:692-701` -> `:679-688`, `sed` `'654,702p'` -> `'641,689p'`; **TD-128** `engine.py:1075-1088` ->
+  `:1062-1075`, `sed` `'1058,1092p'` -> `'1045,1079p'`; **TD-132** `engine.py:346-352,1049-1059` ->
+  `:333-339,1036-1046`, `sed` `'343,353p;1048,1060p'` -> `'330,340p;1035,1047p'`; **TD-133**
+  `engine.py:487-819` -> `:474-806`; **TD-145** `metrics.py:2695,3035-3046` -> `:2695,3030-3041`,
+  `sed` `'2695p;3035,3046p'` -> `'2695p;3030,3041p'`; **TD-146** `prompt_manifest.py:204-235` ->
+  `:213-244`, `sed` `'204,235p'` -> `'213,244p'`; **TD-148** `tick_turns.py:188` -> `:187`, `sed`
+  `'183,191p'` -> `'182,190p'`; **TD-153** `sed` `'274,293p;974,1013p'` -> `'274,293p;977,1016p'`;
+  **TD-159** `context_builder.py:935` -> `:938`, `sed` `'933,937p'` -> `'936,940p'`; **TD-160**
+  `context_builder.py:865-883` -> `:868-886`, `sed` `'865,883p'` -> `'868,886p'`; **TD-163**
+  `context_builder.py:859-862` -> `:862-865`, `synthesizer.py:564-566` -> `:556-558`, `sed`
+  `'859,862p'` -> `'862,865p'` and `'564,566p'` -> `'556,558p'`; **TD-164**
+  `context_builder.py:931-960` -> `:934-963`, `_targets` `:952,:960` -> `:955,:963`, `sed`
+  `'923,972p'` -> `'926,975p'`; **TD-167** `ab_external.py:1280,1979` -> `:1282,1981`, `sed`
+  `'1274,1284p;1974,1984p'` -> `'1276,1286p;1976,1986p'`; **TD-168** `ab_external.py:625-642` ->
+  `:627-644`; **TD-172** `context_builder.py:503-511` -> `:506-514`, `synthesizer.py:536-539,564-566,
+  582-597,637,685` -> `:528-531,556-558,574-589,629,677`, `_strip_agent_handle` `:637` -> `:629`
+  (plus D82 shift note on the `rg` cite); **TD-173** `synthesizer.py:609-667,707-723` ->
+  `:601-659,699-715`; **TD-176** `context_builder.py:1015-1063` -> `:1018-1066` (plus D82 shift
+  note); **TD-179** `ab_external.py:534,693-694,787,3026` -> `:534,695-696,789,3028`; **TD-180**
+  `ab_external.py:387-458,727-729` -> `:387-458,729-731`; **TD-181** `ab_external.py:976` -> `:978`,
+  `sed` `'969,981p'` -> `'971,983p'`; **TD-185** `tick_engine.py:660` -> `:661`, `sed` `'657,663p'`
+  -> `'658,664p'`; **TD-186** `tick_engine.py:567-572,641-642` -> `:568-573,642-643`, `sed`
+  `'565,572p;641,643p'` -> `'566,573p;642,644p'`; **TD-189**
+  `tick_engine.py:218-240,334,357,580,592,627` -> `:218-240,334,357,581,593,628`; **TD-192**
+  `context_builder.py:974-1013` -> `:977-1016`, `sed` `'974,1013p'` -> `'977,1016p'`; **TD-196**
+  `synthesizer.py:140` -> `:132` and `:149` -> `:141`; **TD-216** `synthesizer.py:297-308` ->
+  `:289-300`, `raw_kind` `:303` -> `:295`, `evidence_keys` `:308` -> `:300`, `sed` `'295,315p'` ->
+  `'287,307p'`; **TD-217** `synthesizer.py:72-79,81-90,303` -> `:64-71,73-82,295`, `sed`
+  `'72,90p;297,315p'` -> `'64,82p;289,307p'`; **TD-218** `context_builder.py:838-855` -> `:841-858`,
+  `sed` `'838,855p'` -> `'841,858p'`; **TD-221** `context_builder.py:189-200,660-675` ->
+  `:189-200,663-678`, `_agent_ref` `:503-511` -> `:506-514`, `_strip_agent_handle` `:860-862` ->
+  `:863-865`, `sed` `'187,201p;503,512p;659,676p;859,863p'` ->
+  `'187,201p;506,515p;662,679p;862,866p'`. TD-048 cited only historical D45/D46 refs; no active
+  current ref moved.
+- Moved the cleanup-D81 review block verbatim from the live register to
+  `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended this cleanup-D82 review section.
+- No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
+  `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D82
+  provides no new approval for any prior candidate.
