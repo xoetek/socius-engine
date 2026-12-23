@@ -5,8 +5,9 @@ One canonical file per concern. Read [`../README.md`](../README.md) first for th
 | File | Owner | What it is |
 |---|---|---|
 | [`TASKS.md`](TASKS.md) | Architect | Active gate, acceptance tests, evidence format, gate-history index |
-| [`BACKLOG.md`](BACKLOG.md) | Architect | Parked ideas D1–D19 and the determinism contract; not authorized for implementation |
+| [`BACKLOG.md`](BACKLOG.md) | Architect | Parked ideas and the determinism contract; not authorized for implementation |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Architect | Master design, requirements, decisions and milestone history |
+| [`DECISIONS.md`](DECISIONS.md) | Architect / roles at gate close | Shared decision log: one line per shipped gate + ADR-lite records (does not duplicate `ARCHITECTURE.md` §1.4/§3.8) |
 | [`architecture/`](architecture/README.md) | Architect | Detailed architecture appendices A–D |
 | [`WORKFLOW.md`](WORKFLOW.md) | Architect | Role boundaries, worktrees, blackboard, merge/cleanup rules; role prompts in `.pi/roles/` |
 | [`SRC_SURVEY.md`](SRC_SURVEY.md) | Architect | Latest read-only whole-`src` survey from `src-surveyor`; planning input, not an authorization |
