@@ -46,6 +46,10 @@ SIGNAL_WEIGHTS: dict[str, float] = {
 
 # D45-T4: unmet-need pressure weight (the threshold stays 1.0; a fully deprived need wakes alone).
 NEED_WEIGHT = 1.0
+# D45-T4 need-pressure shaping: satisfaction gate, rounded-score reason threshold and precision.
+_NEED_GATE = 0.3
+_NEED_REASON_THRESHOLD = 0.1
+_NEED_SCORE_DECIMALS = 6
 
 
 @dataclass(frozen=True)
@@ -266,13 +270,13 @@ class ActivationScheduler:
             1.0,
             max(
                 0.0,
-                (0.3 - sig.social) / 0.3,
-                (0.3 - sig.purpose) / 0.3,
+                (_NEED_GATE - sig.social) / _NEED_GATE,
+                (_NEED_GATE - sig.purpose) / _NEED_GATE,
             ),
         )
-        need_contribution = round(NEED_WEIGHT * need_pressure, 6)
+        need_contribution = round(NEED_WEIGHT * need_pressure, _NEED_SCORE_DECIMALS)
         score += need_contribution
-        if need_contribution >= 0.1:
+        if need_contribution >= _NEED_REASON_THRESHOLD:
             reasons.append("needs")
 
         if sig.co_located > 0:

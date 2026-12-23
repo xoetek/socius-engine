@@ -20,7 +20,7 @@ from ..domain import (
     player_key_for,
 )
 from ..domain.ontology import find_route
-from ..simulation import deterministic_uuid, utc_now  # noqa: F401
+from ..simulation import deterministic_uuid
 from .gatekeeper import (
     PLAYER_LEASE_OWNER,
     PLAYER_TALK_TURN_NAMESPACE,
@@ -95,7 +95,7 @@ class TickPlayerMixin(_TickEngineBase):
         tick_id: int,
         inputs: Sequence[PlayerTurn],
     ) -> tuple[list[DispatchCommand], list[PlayerReceipt], set[str]]:
-        """D59-D2: commit validated human dialogue dialogue turns through gatekeeper -> Writer."""
+        """D59-D2: commit validated human dialogue turns through gatekeeper -> Writer."""
         commands: list[DispatchCommand] = []
         outcomes: list[PlayerReceipt] = []
         targets: set[str] = set()

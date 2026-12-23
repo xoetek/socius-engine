@@ -518,7 +518,8 @@ class TickEngine(
                     and turn_order
                 ):
                     # Reproduce the deterministic batch id a live batched pass would stamp;
-                    # replay runs no inference, but the digest covers ``batch_ids``.
+                    # replay runs no inference; ``batch_ids`` are kept only as recorded/replay
+                    # observability and are excluded from the deterministic digest (D81-D2).
                     batch_ids = [f"b{tick_id}-{len(turn_order)}"]
         else:
             for agent_id in turn_order:

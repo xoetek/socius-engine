@@ -2,8 +2,9 @@
 """Reproducible scale measurement (M6-T3).
 
 Runs the scale profile against a throwaway Neo4j and prints one JSON row per configuration.
-The inference backend is the deterministic mock: this measures **orchestration + graph** cost,
-not model latency. Pass ``--real-provider`` to run against ``LLM_BASE_URL`` instead.
+The default inference backend is the deterministic mock: this measures **orchestration + graph**
+cost, not model latency. ``--real-provider`` is a future placeholder that currently exits with an
+error; it does not run against ``LLM_BASE_URL`` yet.
 
 Usage:
     uv run python benchmarks/harness/scale.py --agents 200,1000 --passes 10,100 --out benchmarks/scale.json

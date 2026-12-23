@@ -560,8 +560,10 @@ def _summary_result(
     and the additive ``society`` block from ``metrics_from_reports``. D76 adds only the additive
     S2 diagnostics inside ``s2`` (``committed_by_kind``, ``committed_count``, ``rejected_count``)
     alongside the existing ``calls``/``skipped``/``barrier_skipped``/``committed``/``rejected``/
-    ``rejection_reasons`` fields. D79 adds only the additive ``rejected_by_kind`` per-kind
-    rejected counts alongside the D76 diagnostics; no existing key or meaning changes.
+    ``rejection_reasons`` fields. D75 adds the ``cognitive_budget`` parameter and only the
+    additive ``activation_scheduler`` summary block; no existing key or meaning changes. D79
+    adds only the additive ``rejected_by_kind`` per-kind rejected counts alongside the D76
+    diagnostics; no existing key or meaning changes.
     """
     resolved_agents = list(agents) if agents is not None else list(AGENTS)
     resolved_scenario = scenario if scenario is not None else "demo-42"

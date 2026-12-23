@@ -93,11 +93,6 @@ def unregister_adapter(name: str) -> bool:
     return _REGISTRY.pop(name, None) is not None
 
 
-def _registered_adapter_names() -> tuple[str, ...]:
-    """Internal: enumerate names currently present in the in-process registry."""
-    return tuple(sorted(_REGISTRY))
-
-
 def _entry_points_for_group() -> tuple[importlib.metadata.EntryPoint, ...]:
     """Entry points in ``ENTRY_POINT_GROUP``; discovery failures are never fatal here."""
     raw: object

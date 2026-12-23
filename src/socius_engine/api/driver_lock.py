@@ -109,33 +109,39 @@ def _read_lock_info(lock_path: Path) -> dict[str, Any] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+def _malformed_lock_age_stale(lock_path: Path) -> bool | None:
+    """Return whether a malformed lock is stale, or ``None`` if the lock file is missing."""
+    try:
+        age = time.time() - lock_path.stat().st_mtime
+    except OSError:
+        return None
+    return age >= MALFORMED_LOCK_STALE_SECONDS
+
+
 def _lock_is_stale(lock_path: Path, info: dict[str, Any] | None) -> tuple[bool, str]:
     """Return ``(stale, holder_description)`` according to the documented stale-lock rule."""
     if info is None:
-        try:
-            age = time.time() - lock_path.stat().st_mtime
-        except OSError:
+        malformed_stale = _malformed_lock_age_stale(lock_path)
+        if malformed_stale is None:
             return True, "missing"
-        if age >= MALFORMED_LOCK_STALE_SECONDS:
+        if malformed_stale:
             return True, "malformed stale lock file"
         return False, "malformed lock file (recent; treated as held)"
     pid_raw = info.get("pid")
     host = info.get("host")
     holder = f"pid={pid_raw} host={host} session={info.get('session_id')}"
     if not isinstance(host, str) or not host:
-        try:
-            age = time.time() - lock_path.stat().st_mtime
-        except OSError:
+        malformed_stale = _malformed_lock_age_stale(lock_path)
+        if malformed_stale is None:
             return True, "missing"
-        return (age >= MALFORMED_LOCK_STALE_SECONDS), holder
+        return malformed_stale, holder
     if host != socket.gethostname():
         return False, holder
     if not isinstance(pid_raw, int) or isinstance(pid_raw, bool):
-        try:
-            age = time.time() - lock_path.stat().st_mtime
-        except OSError:
+        malformed_stale = _malformed_lock_age_stale(lock_path)
+        if malformed_stale is None:
             return True, "missing"
-        return (age >= MALFORMED_LOCK_STALE_SECONDS), holder
+        return malformed_stale, holder
     if _pid_is_alive(pid_raw):
         return False, holder
     return True, holder

@@ -2833,11 +2833,6 @@ def _degradation_entry(
     }
 
 
-def _merge_counts(target: dict[str, int], source: Mapping[str, int]) -> None:
-    for key, value in source.items():
-        target[key] = target.get(key, 0) + value
-
-
 def _seed_sort_key(seed: Any) -> tuple[int, Any]:
     if isinstance(seed, int) and not isinstance(seed, bool):
         return (0, seed)
@@ -2856,10 +2851,10 @@ def _pool_degradation(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     transport_reasons: dict[str, int] = {}
     transport_causes: dict[str, int] = {}
     for entry in entries:
-        _merge_counts(degraded_reasons, _as_histogram(entry.get("degraded_reasons")))
-        _merge_counts(reducible_reasons, _as_histogram(entry.get("reducible_reasons")))
-        _merge_counts(transport_reasons, _as_histogram(entry.get("transport_reasons")))
-        _merge_counts(transport_causes, _as_histogram(entry.get("transport_causes")))
+        _merge_histogram(degraded_reasons, _as_histogram(entry.get("degraded_reasons")))
+        _merge_histogram(reducible_reasons, _as_histogram(entry.get("reducible_reasons")))
+        _merge_histogram(transport_reasons, _as_histogram(entry.get("transport_reasons")))
+        _merge_histogram(transport_causes, _as_histogram(entry.get("transport_causes")))
     return {
         "turns": turns,
         "degraded": degraded,

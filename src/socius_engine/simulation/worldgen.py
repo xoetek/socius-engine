@@ -323,6 +323,7 @@ def generate_fixture(
         )
 
     agent_rows: list[dict[str, Any]] = []
+    agent_locations: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
     tasks: list[dict[str, Any]] = []
     facts: list[dict[str, Any]] = []
@@ -344,8 +345,9 @@ def generate_fixture(
                 "traits": [],
             }
         )
-        loc = locs[i % len(locs)]["key"]
-        edges.append({"type": "LOCATED_IN", "from": key, "to": loc, "since_tick": 0})
+        agent_loc = locs[i % len(locs)]
+        agent_locations.append(agent_loc)
+        edges.append({"type": "LOCATED_IN", "from": key, "to": agent_loc["key"], "since_tick": 0})
         # a bounded social neighbourhood keeps the ego slice cheap
         if i > 0:
             edges.append(
@@ -399,8 +401,7 @@ def generate_fixture(
         task["condition"] = {"kind": "item_owned", "item": item_key, "agent": assignee}
 
     # D56-T3: one PRACUJE_W fact per agent pointing at its initial location.
-    for i, agent_row in enumerate(agent_rows):
-        loc = locs[i % len(locs)]
+    for i, (agent_row, loc) in enumerate(zip(agent_rows, agent_locations, strict=True)):
         facts.append(
             {
                 "key": f"fact_{i:04d}",

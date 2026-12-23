@@ -6,7 +6,9 @@ Each test is the acceptance evidence for one row of ``docs/engineering/TASKS.md`
   value, and conflicting aliases are left to the validator;
 * A2 — an action ``type`` is inferred only when exactly one shape is determined by the fields;
 * A3 — a single-key action wrapper is unwrapped, any other shape is untouched;
-* A4 — an unknown ``tone`` is coerced to ``"neutral"`` and counted, canonical/absent pass.
+* A4 — an unknown ``tone`` is coerced to ``"neutral"`` and counted, canonical/absent pass;
+* T7 — unsupported INTERACT_WITH verbs are repairable validation failures, never abort the turn;
+* A8 — the three normalised classes commit through the turn pipeline on attempt one.
 """
 
 from __future__ import annotations
