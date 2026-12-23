@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d76
 Branch: chore/d76
 Branch base: 06d6fbd (D76 merge 32ec76b + merge record cfe7bf0 + VS Code default 06d6fbd)
-Cleanup commit: pending (recorded in the follow-up SHA commit)
+Cleanup commit: 7df14b5ab21a08b4e9c40f01a54d21cd392da272
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -124,4 +124,4 @@ changed (D76's feature audit ran them green, `199 passed`, on the same engine co
 
 ## Handoff
 
-CLEANUP READY — commit pending (recorded in the follow-up SHA commit); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 7df14b5ab21a08b4e9c40f01a54d21cd392da272; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
