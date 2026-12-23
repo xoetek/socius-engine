@@ -1,10 +1,16 @@
-"""Selective cognitive activation (M6-T1).
+"""Selective cognitive activation (M6-T1; D75 per-tick pacing).
 
 Every agent is classified each tick as ACTIVE / ROUTINE / ASLEEP from deterministic signals:
 event priority, task due proximity, mood/relationship delta, proximity to other agents, and ticks
 since the last decision. ``next_think_tick`` schedules the next look, an anti-starvation floor
-guarantees nobody is silent forever, and ``cognitive_budget`` caps how many agents may think in
-one tick. The classifier is pure: same inputs → same ACTIVE set, in the same order.
+guarantees nobody is silent forever, and ``cognitive_budget`` is the per-tick active-agent cap
+(how many agents may think in one tick).
+
+D75-D1: the cap defaults to 8 — a small deterministic per-tick budget for a 20-agent world
+(``ceil(20 * 0.4) = 8``). The old 160 "village profile" never bit at 20 agents, so 15–20 agents
+woke on every tick after the quiet start; 8 bounds the active set and defers the rest (deferred
+agents still emit their deterministic ``RoutineRecord``, D56). The classifier is pure: same
+inputs → same ACTIVE set, in the same order.
 """
 
 from __future__ import annotations
@@ -66,10 +72,19 @@ class ActivationScheduler:
         *,
         default_state: CognitiveState = CognitiveState.ACTIVE,
         threshold: float = DEFAULT_THRESHOLD,
-        cognitive_budget: int = 160,
+        cognitive_budget: int = 8,
         max_silence_ticks: int = 10,
         recency_window: int = 5,
     ) -> None:
+        if isinstance(cognitive_budget, bool) or not isinstance(cognitive_budget, int):
+            raise ValueError(
+                "cognitive_budget must be a positive int (per-tick active cap), "
+                f"got {cognitive_budget!r}"
+            )
+        if cognitive_budget < 1:
+            raise ValueError(
+                f"cognitive_budget must be >= 1 (per-tick active cap), got {cognitive_budget!r}"
+            )
         self.default_state = default_state
         self.threshold = threshold
         self.cognitive_budget = cognitive_budget
@@ -132,7 +147,8 @@ class ActivationScheduler:
                     active.append(item.agent)
                     reasons[item.agent] = item.reason
                     continue
-                # Over budget: the cheapest agents are deferred, and the reason says so.
+                # Over the per-tick active cap (D75): the lowest-priority eligible agents are
+                # deferred, and the reason says so (they still emit routine records, D56).
                 deferred.append(item.agent)
                 reasons[item.agent] = f"budget_capped({item.reason})"
                 continue

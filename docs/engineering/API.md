@@ -216,13 +216,30 @@ state covered by `deterministic_digest()`.
 **Scale fixture and harness.** `scenarios/scale-20.json` is the deterministic 20-agent fixture
 (generated from `worldgen.generate_fixture(20, seed=42, cognitive_ratio=0.25, locations=4)`) with
 connected `CONNECTS` routes, items, facts and satisfiable `item_owned` task conditions.
-`benchmarks/harness/scale.py --cognitive-budget` and `Settings.cognitive_budget` both feed
-`ActivationScheduler(cognitive_budget=...)` (default 160 unchanged). `benchmarks/harness/ab_external.py`
-accepts `--scenario` (name or fixture path; the roster is read from the fixture, never hardcoded),
-`--batch-size`, and `--budget-tokens` with a hard stop rule and honest `budget_ok` / `incomplete`
-fields; its summary records `agents`, `scenario`, `batch_size`, `model_tiers` (s1/s2 resolved ids),
-`cost` (token usage + wall, provider monetary cost not reported), `society`, and the standard V5
-usage/degradation blocks.
+`benchmarks/harness/scale.py --cognitive-budget` (its CLI default stays 160) and
+`Settings.cognitive_budget` both feed `ActivationScheduler(cognitive_budget=...)`; since D75 the
+Settings/scheduler default is 8 (see below). `benchmarks/harness/ab_external.py` accepts
+`--scenario` (name or fixture path; the roster is read from the fixture, never hardcoded),
+`--batch-size`, `--budget-tokens` (with a hard stop rule and honest `budget_ok` / `incomplete`
+fields) and `--cognitive-budget`; its summary records `agents`, `scenario`, `batch_size`,
+`model_tiers` (s1/s2 resolved ids), `cost` (token usage + wall, provider monetary cost not
+reported), `society`, `activation_scheduler`, and the standard V5 usage/degradation blocks.
+
+## Per-tick active budget (D75)
+
+`Settings.cognitive_budget` (default **8**, validated `>= 1`) is the per-tick active-agent cap and
+is passed to `ActivationScheduler(cognitive_budget=...)` by `create_engine`, `socius run`,
+`socius bench` and `benchmarks/harness/ab_external.py` (`--cognitive-budget N`; `0` = setting).
+The default bites at a 20-agent world (`ceil(20 * 0.4) = 8`); the old 160 never bit there, so
+15–20 agents woke every tick after the quiet start. The deterministic `activate` order is
+unchanged (forced first, score descending, agent key), agents over the cap are deferred with a
+`budget_capped(...)` reason, and deferred agents still emit their deterministic D56
+`RoutineRecord`. `socius bench`'s `activation` ablation keeps its deliberate over-budget
+semantics (`threshold = -1e9`, `cognitive_budget = 10_000`). The knob is part of the D72
+`behaviour_sha256` manifest input (the default moved, so the hash moves; prompt hashes do not).
+`ab_external`'s summary carries an additive `activation_scheduler` block
+(`cognitive_budget`, `per_tick_active`, `active_histogram`, `max_active_observed`,
+`ticks_at_cap`), and `--matrix` specs accept `cognitive_budget` per arm.
 
 ## Day clock granularity (D57)
 
