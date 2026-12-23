@@ -364,6 +364,20 @@ def _mock_context(tick: int = 0, *, root_key: str = MOCK_AGENT) -> GraphContext:
             props={"name": "Rynek", "visibility": "PUBLIC"},
         ),
         GraphNode(
+            key="f_manifest_work",
+            label="Fact",
+            props={
+                "subject_key": "kael",
+                "predicate": "PRACUJE_W",
+                "object_key": "karczma",
+                "confidence": 1.0,
+                "truth": "objective",
+                "visibility": "PUBLIC",
+                "source": "world_init",
+                "observed_tick": 0,
+            },
+        ),
+        GraphNode(
             key="t_seed_herbs",
             label="Task",
             props={"title": "Zbierz zioła", "status": "open"},

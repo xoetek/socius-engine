@@ -385,6 +385,26 @@ class TickWorldMixin(_TickEngineBase):
         except Exception as exc:
             self.planner_errors.append(repr(exc))
 
+    @staticmethod
+    def _snapshot_entry_name(entry: object) -> str | None:
+        """D80: display name of a snapshot mapping entry when it is a non-empty string."""
+        if isinstance(entry, Mapping):
+            name = entry.get("name")
+            if isinstance(name, str) and name.strip():
+                return name.strip()
+        return None
+
+    @classmethod
+    def _planner_ref(cls, key: str, name: str | None) -> object:
+        """D80: planner ref as ``{'key': k, 'name': name}`` when named, else the bare key.
+
+        The record stays JSON-safe (plain strings in a dict) because the session manifest
+        stores ``last_fixture_refs``.
+        """
+        if name:
+            return {"key": key, "name": name}
+        return key
+
     async def _daily_fixture_refs(
         self,
         *,
@@ -392,7 +412,12 @@ class TickWorldMixin(_TickEngineBase):
         failures: list[AdapterFailure],
         replay: bool = False,
     ) -> object:
-        """Fixture refs for the planner: explicit refs, else agents + adapter snapshot locations."""
+        """Fixture refs for the planner: explicit refs, else agents + adapter snapshot locations.
+
+        D80: when the adapter world snapshot carries display names, each agent/location ref is
+        supplied as ``{'key': key, 'name': name}`` so the planner's task titles use display
+        names while ``plan.target`` stays the raw key; unnamed entries stay bare key strings.
+        """
         if self.fixture_refs is not None:
             return self.fixture_refs
         if replay:
@@ -400,7 +425,8 @@ class TickWorldMixin(_TickEngineBase):
             if self.last_fixture_refs is not None:
                 return self.last_fixture_refs
             return {"agents": list(self.agents), "locations": []}
-        locations: list[str] = []
+        agents: list[object] = list(self.agents)
+        locations: list[object] = []
         capabilities = getattr(self.adapter, "capabilities", None)
         if bool(getattr(capabilities, "supports_world_snapshot", False)):
             ok, snapshot = await self._adapter_call(
@@ -411,16 +437,31 @@ class TickWorldMixin(_TickEngineBase):
             )
             if ok and snapshot is not None:
                 try:
+                    raw_agents = getattr(snapshot, "agents", None)
+                    if isinstance(raw_agents, Mapping):
+                        agents = [
+                            self._planner_ref(
+                                str(agent_key),
+                                self._snapshot_entry_name(raw_agents.get(agent_key)),
+                            )
+                            for agent_key in self.agents
+                        ]
                     raw_locations = getattr(snapshot, "locations", None)
                     if isinstance(raw_locations, Mapping):
-                        locations = [str(key) for key in raw_locations]
+                        locations = [
+                            self._planner_ref(
+                                str(key), self._snapshot_entry_name(raw_locations[key])
+                            )
+                            for key in raw_locations
+                        ]
                     elif isinstance(raw_locations, Iterable) and not isinstance(
                         raw_locations, (str, bytes)
                     ):
                         locations = [str(item) for item in raw_locations]
                 except Exception:
+                    agents = list(self.agents)
                     locations = []
-        refs = {"agents": list(self.agents), "locations": locations}
+        refs = {"agents": agents, "locations": locations}
         self.last_fixture_refs = refs
         return refs
 

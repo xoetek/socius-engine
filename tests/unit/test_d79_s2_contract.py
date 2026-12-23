@@ -32,6 +32,8 @@ FIXTURE = ROOT / "world" / "demo_v1.json"
 D76_BASELINE_MANIFEST = (
     ROOT / "benchmarks" / "results" / "external" / "ab-d76-manifests" / "new.json"
 )
+D79_BASE_MANIFEST = ROOT / "benchmarks" / "results" / "external" / "ab-d79-manifests" / "base.json"
+D79_NEW_MANIFEST = ROOT / "benchmarks" / "results" / "external" / "ab-d79-manifests" / "new.json"
 
 KIND_SEMANTICS = (
     "REFLECTION = wewnetrzne podsumowanie bez zmiany swiata",
@@ -254,17 +256,35 @@ def _load_manifest_tool() -> Any:
 def test_manifest_moves_to_pair_required_with_only_s2_hashes_changed() -> None:
     tool = _load_manifest_tool()
     base = json.loads(D76_BASELINE_MANIFEST.read_text(encoding="utf-8"))
+    d79_base = json.loads(D79_BASE_MANIFEST.read_text(encoding="utf-8"))
+    d79_new = json.loads(D79_NEW_MANIFEST.read_text(encoding="utf-8"))
     new = tool.build_manifest(fixture_path=FIXTURE, s2=True, ticks=1)
 
-    assert new["behaviour_sha256"] == base["behaviour_sha256"]
-    assert new["mock_context_sha256"]["s2_turn_0"] != base["mock_context_sha256"]["s2_turn_0"]
-    assert new["s2_system_prompt_sha256"] != base["s2_system_prompt_sha256"]
-
-    eligibility = tool.evaluate_eligibility(base, new, activation_count=0)
-    assert eligibility["verdict"] == "pair_required"
-    assert eligibility["changed_hashes"] == [
+    # D79's recorded pair moved only the S2 prompt and the S2 mock context.
+    assert d79_base == base
+    d79_eligibility = tool.evaluate_eligibility(d79_base, d79_new, activation_count=0)
+    assert d79_eligibility["verdict"] == "pair_required"
+    assert d79_eligibility["changed_hashes"] == [
         "mock_context_sha256.s2_turn_0",
         "s2_system_prompt_sha256",
+    ]
+
+    # Later gates must keep the D79 S2 prompt contract and behaviour hash; D80's mock-context
+    # Fact coverage moves only the mock_context_sha256 hashes against the D79 manifest.
+    assert new["behaviour_sha256"] == base["behaviour_sha256"] == d79_new["behaviour_sha256"]
+    assert new["s2_system_prompt_sha256"] == d79_new["s2_system_prompt_sha256"]
+    assert new["s2_system_prompt_sha256"] != base["s2_system_prompt_sha256"]
+    assert new["mock_context_sha256"]["s2_turn_0"] != base["mock_context_sha256"]["s2_turn_0"]
+
+    eligibility = tool.evaluate_eligibility(d79_new, new, activation_count=0)
+    assert eligibility["verdict"] == "pair_required"
+    assert eligibility["changed_hashes"] == [
+        "mock_context_sha256.repeat_turn_0",
+        "mock_context_sha256.repeat_turn_1",
+        "mock_context_sha256.repeat_turn_1_repair",
+        "mock_context_sha256.s2_turn_0",
+        "mock_context_sha256.turn_0",
+        "mock_context_sha256.turn_0_repair",
     ]
 
 

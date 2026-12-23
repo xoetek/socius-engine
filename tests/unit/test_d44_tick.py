@@ -652,17 +652,19 @@ async def test_adapter_snapshot_supplies_locations_when_fixture_refs_is_none(
     assert adapter.snapshot_calls == 1
     assert len(gatekeeper.calls) == 1
     actions = gatekeeper.calls[0].kwargs["actions"]
+    # D80: the snapshot supplies display names beside keys, so titles use the names.
     expected_refs = {"agents": list(AGENTS), "locations": ["rynek", "karczma"]}
-    expected = [
-        plan
+    location_names = {"rynek": "Rynek", "karczma": "Karczma"}
+    expected_titles = [
+        "Odwiedź " + location_names[plan.target]
         for agent in sorted(AGENTS)
         if (plan := plan_daily_task(42, 1, agent, expected_refs)) is not None
     ]
-    assert [action.params["title"] for action in actions] == [plan.title for plan in expected]
+    assert [action.params["title"] for action in actions] == expected_titles
     for action in actions:
         title = action.params["title"]
         assert title.startswith("Odwiedź ")
-        assert title.removeprefix("Odwiedź ") in {"rynek", "karczma"}
+        assert title.removeprefix("Odwiedź ") in {"Rynek", "Karczma"}
 
 
 async def test_null_adapter_and_failing_snapshot_produce_no_visit_tasks(tmp_path: Any) -> None:

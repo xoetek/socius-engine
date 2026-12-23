@@ -19,7 +19,19 @@ from socius_engine.telemetry import TraceWriter
 
 WORLD = Path(__file__).resolve().parents[2] / "world" / "demo_v1.json"
 AGENTS = ["kael", "barris", "marta"]
-REFS = {"agents": list(AGENTS), "locations": ["karczma", "rynek"]}
+DISPLAY_NAMES = {
+    "kael": "Kael",
+    "barris": "Barris",
+    "marta": "Marta",
+    "karczma": "Karczma",
+    "rynek": "Rynek",
+}
+# D80: the demo fixture snapshot carries display names, so planner titles speak names while
+# plan.target stays the raw key.
+REFS = {
+    "agents": [{"key": key, "name": DISPLAY_NAMES[key]} for key in AGENTS],
+    "locations": [{"key": key, "name": DISPLAY_NAMES[key]} for key in ("karczma", "rynek")],
+}
 SESSION = "d57:integration"
 
 
