@@ -238,6 +238,85 @@ def test_dead_reference_skips_placeholders_prose_history_and_allowlist(
     assert "allowlisted/historical" in infos[0][2]
 
 
+def test_dead_reference_skips_evidence_registers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_docs(
+        tmp_path,
+        monkeypatch,
+        {
+            "docs/engineering/AUDIT_REPORT.md": (
+                "Quoted output: `tests/unit/test_synthetic_only.py` and "
+                "`src/socius_engine/abbrev/...py` tokens.\n"
+            ),
+            "docs/engineering/AUDIT_ANSWERS.md": (
+                "Quoted command: `python tools/synthetic_probe.py` and "
+                "`automation/workflow/abbrev-d80.sh`.\n"
+            ),
+        },
+    )
+    assert _dead_ref_fails() == []
+    report = audit_repo.Report()
+    audit_repo.check_dead_references(report)
+    infos = [item for item in report.items if item[0] == audit_repo.INFO and item[1] == "dead-ref"]
+    assert len(infos) == 1
+    # Skipped registers are not scanned, so they do not count towards the checked docs.
+    assert infos[0][2] == "0 path-like tokens checked in 0 docs; 0 allowlisted/historical"
+
+
+def test_dead_reference_still_fails_in_normal_docs_with_registers_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_docs(
+        tmp_path,
+        monkeypatch,
+        {
+            "docs/engineering/AUDIT_REPORT.md": "Synthetic `tests/unit/test_only_quoted.py`.\n",
+            "docs/engineering/AUDIT_ANSWERS.md": "Synthetic `tools/quoted_only.py`.\n",
+            "docs/engineering/WORKFLOW.md": "See `tools/does_not_exist.py`.\n",
+            "README.md": "See `tests/unit/test_missing.py`.\n",
+        },
+    )
+    fails = _dead_ref_fails()
+    assert len(fails) == 2
+    by_path = {item[3]: item[2] for item in fails}
+    assert set(by_path) == {"docs/engineering/WORKFLOW.md", "README.md"}
+    assert "tools/does_not_exist.py" in by_path["docs/engineering/WORKFLOW.md"]
+    assert "tests/unit/test_missing.py" in by_path["README.md"]
+
+
+def test_dead_reference_fails_in_similarly_prefixed_non_register_doc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_docs(
+        tmp_path,
+        monkeypatch,
+        {
+            "docs/engineering/AUDIT_REPORT_EXTRA.md": "See `tools/does_not_exist.py`.\n",
+            "docs/engineering/AUDIT_ANSWERS_EXTRA.md": "See `tests/unit/test_missing.py`.\n",
+        },
+    )
+    fails = _dead_ref_fails()
+    assert len(fails) == 2
+    by_path = {item[3]: item[2] for item in fails}
+    assert set(by_path) == {
+        "docs/engineering/AUDIT_REPORT_EXTRA.md",
+        "docs/engineering/AUDIT_ANSWERS_EXTRA.md",
+    }
+    assert all(item[1] == "dead-ref" for item in fails)
+
+
+def test_dead_reference_skip_files_are_exact_paths() -> None:
+    assert audit_repo.DEAD_REF_SKIP_FILES == (
+        "docs/engineering/AUDIT_REPORT.md",
+        "docs/engineering/AUDIT_ANSWERS.md",
+    )
+    assert audit_repo.DEAD_REF_SKIP_PREFIXES == (
+        "docs/engineering/archive/",
+        "docs/engineering/architecture/",
+    )
+
+
 def test_check_links_runs_dead_reference_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

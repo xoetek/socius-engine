@@ -1,109 +1,210 @@
 # AUDIT_ANSWERS
 
-Gate: D83
-Round: D83-R1
+Gate: D84
+Round: D84-R1
 Status: READY_FOR_AUDIT
 
-Implementer gate: D83 (test-depth ratchet — writer/serializer branch coverage).
-Branch: `feature/d83-test-depth` (worktree `.worktrees/d83-test-depth`).
-Baseline: `main` `6a2168c`; `git merge main --no-edit` → `Already up to date.`
-Subagents used: `impl-graph` (authored the two new behavioural test files only). The lead reviewed the diff, updated the baseline and ratchet-test expectation, and ran all verification/evidence commands.
-Gate feature fired count: **180 new tests passed** (167 writer + 13 serializer); **0 provider arms** (D83 is tests-only, no provider pair — recorded as the gate's zero result).
+Implementer gate: D84 (process diet — docs/tooling-only gates skip the cleanup cycle, dead-ref
+evidence-register skip, two policy lessons).
+Branch: `feature/d84-process-diet` (worktree `.worktrees/d84-process-diet`).
+Baseline: `main` `6422247`; `git merge main --no-edit` before the final test/commit (recorded in A7).
+Subagents used: `impl-tooling` (authored `tools/audit_repo.py` and `tests/unit/test_audit_repo.py`
+only). The lead authored the `WORKFLOW.md` policy section, reviewed the diff, ran all verification
+and evidence commands, and wrote this file.
 
-## A1. Writer depth (`graph/writer.py`)
+Gate feature fired count: **dead-ref evidence-register skip fired for 2 registers** (both
+`docs/engineering/AUDIT_REPORT.md` and `docs/engineering/AUDIT_ANSWERS.md` excluded from the scan:
+`docs` counted 33 → 31 in `make audit`, 0 fail); **D84 is cleanup-skip eligible**: its diff has
+**0 files** under `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` (A3), so the
+architect skips the cleanup-D84 cycle and folds the register updates into housekeeping. Provider
+arms: **0** (negative result — docs/tools/tests-only gate per D84-D5, no provider pair).
 
-New behavioural file: `tests/unit/test_d83_writer_depth.py` (167 collected tests). It drives the real `Writer` against a scripted in-memory transaction (no Neo4j/network), plus direct validator contracts.
+## A1. Policy diff (D84-D1, D84-D3)
 
-Branches covered (representative test names and lines):
+`docs/engineering/WORKFLOW.md`:
 
-- Commit/seal orchestration, session database selection, replay short-circuit: `test_commit_turn_honours_database_and_delegates_to_execute_write` (`tests/unit/test_d83_writer_depth.py:193`), `test_seal_tick_honours_database_delegates_and_runs_l5` (`:240`), `test_replay_path_returns_replayed_outcome_without_any_write` (`:249`).
-- Graph-version guard G3/G4 with actual value and actual `None`: `test_graph_version_guard_failure_reports_expected_actual_and_guard` (`:280`).
-- Lease guard G7 holder / absent holder / empty holder: `test_lease_guard_failure_reports_holder_actual_expected_and_node` (`:319`).
-- Full agent-scoped pipeline, arrive skips `L4_think_clock`, non-agent `create_task` skips lease/clock, multi-action version bump: `test_agent_scoped_idle_turn_runs_full_commit_pipeline_in_order` (`:357`), `test_arrive_action_is_lease_guarded_but_skips_think_clock` (`:427`), `test_non_agent_scoped_create_task_skips_lease_and_think_clock` (`:461`), `test_multiple_same_node_actions_advance_expected_version_within_turn` (`:501`).
-- `_apply` settlement/condition guards, node-CAS probe and missing node key, colocation, gold status branches, create-task/ambient refusals: tests from `:542` through `:842` (e.g. `test_update_task_requires_settled_unmet_condition_reports_guard` `:574`, `test_version_guarded_action_no_rows_probes_node_version` `:681`, `test_item_claim_and_use_item_false_ok_is_not_colocated` `:719`, `test_transfer_gold_insufficient_status_reports_amount_and_gold` `:778`, `test_create_task_no_row_is_unknown_agent_and_row_succeeds` `:821`, `test_ambient_beat_no_row_is_unknown_node_and_row_succeeds` `:842`).
-- Param validators and schema/error paths: `_speak_params` (`:862`, `:898`), `_player_speak_params` (`:957`–`:1097`), `_move_params` (`:1130`, `:1159`), `_name_hint` (`:1216`), `_arrive_params` (`:1241`, `:1248`), `_transfer_gold_params` (`:1317`, `:1324`), `_bump_keys` (`:1367`, `:1388`), and `_params` transfer-gold expected-version arithmetic (`:1396`).
+- **Cleanup-skip rule + trade-off**: new section `### Docs/tooling-only gates skip the cleanup cycle (D84-D1/D3)`
+  at `docs/engineering/WORKFLOW.md:429-438`: a gate whose merged diff contains no `src/`,
+  `benchmarks/`, `world/`, `migrations/`, or `scenarios/` change is docs/tooling-only; after
+  auditor PASS + merge the architect folds register updates into housekeeping and opens no cleanup
+  worktree/loop; a gate touching those paths keeps the full `cleaner -> auditor` cleanup. The
+  trade-off is stated explicitly at `:436-437` (clean-room second look on a small docs/tool diff
+  traded for one full cycle; `src/` gates keep it). The worktree-lifecycle step 6 carries the
+  matching exception cross-reference at `:334-337`.
+- **Cleanup gate header slug lesson**: `docs/engineering/WORKFLOW.md:440-442` — `Gate: <slug>` +
+  `Lifecycle: cleanup`, never `Gate: cleanup-<slug>`, because the conductor matches `cleanup-$gate*`
+  and would expect `cleanup-cleanup-<slug>` (cost: one wasted auditor run + stopped loop at
+  cleanup-D67).
+- **`ImplementerWrite` for `src`-adding gates lesson**: `docs/engineering/WORKFLOW.md:444-447` — a
+  gate adding executable `src/` lines must declare `benchmarks/results` in its `ImplementerWrite:`
+  header so the mock re-stamp is allowed (cost: a BLOCKED handoff at D81).
+- **TASKS header guidance**: `TASKS.md` is architect-owned and hard-denied to the implementer; the
+  WORKFLOW section records that the `TASKS.md` header guidance carries the same rule and is written
+  by the architect at housekeeping (`docs/engineering/WORKFLOW.md:437-438`). Housekeeping handoff
+  recorded in A7.
 
-Coverage (branch+line, `make coverage-ratchet` measured):
+Command / evidence: `git diff -- docs/engineering/WORKFLOW.md` (diff shown in A3's changed-file
+list; `nl -ba` line numbers above) and `make audit` 0 fail (A5).
 
-- `src/socius_engine/graph/writer.py`: **53.23741007194245 → 100.0** (`445/445` statements, `250/250` branches; zero missing statements and zero missing branch arcs).
+## A2. `check_dead_references` evidence-register skip (D84-D2)
 
-## A2. Serializer depth (`graph/serializer.py`)
+`tools/audit_repo.py`:
 
-New behavioural file: `tests/unit/test_d83_serializer_depth.py` (13 tests) over real `GraphContext`/`GraphNode`/`GraphEdge` values.
+- Exact-file skip tuple `DEAD_REF_SKIP_FILES = ("docs/engineering/AUDIT_REPORT.md",
+  "docs/engineering/AUDIT_ANSWERS.md")` at `tools/audit_repo.py:219-225` (comment records the
+  D78/D80 friction and why it is exact-file, not a prefix).
+- Skip applied in `check_dead_references` at `tools/audit_repo.py:253-270`:
+  `if rel.startswith(DEAD_REF_SKIP_PREFIXES) or rel in DEAD_REF_SKIP_FILES: continue`
+  (`:269`), docstring updated at `:256-262`; existing archive/architecture skips and
+  allowlist/placeholder rules unchanged.
 
-Branches covered:
+Tests in `tests/unit/test_audit_repo.py`:
 
-- Helper formatting and cleaning (`None`, floats, ints, `|`, newlines, control chars), handles `a:`/`l:`/raw: `test_clean_strips_delimiters_newlines_and_control_chars` (`tests/unit/test_d83_serializer_depth.py:40`), `test_fmt_rounds_floats_and_cleans_non_floats` (`:48`), `test_handle_prefixes_only_agent_and_location` (`:58`).
-- Empty/truncated contexts and every node label, optional props, unknown-label fallback: `test_empty_context_renders_header_only` (`:66`), `test_truncated_flag_is_rendered_in_header` (`:72`), `test_all_node_labels_optional_props_and_unknown_label_fallback` (`:77`).
-- Fact classification TRUTH/BELIEF/UNCERTAIN incl. confidence/conflict and object_key vs object_literal: `test_fact_classification_sections_and_fact_fields` (`:168`).
-- Root-scoped `KNOWS_ABOUT`/`PERCEIVED` belief metadata (`learned_tick` vs `tick`, missing metadata, non-root/other edge ignored): `test_belief_metadata_comes_only_from_root_knows_about_or_perceived` (`:278`).
-- Edge type rank, unknown edge type, every optional edge prop, handles, deterministic ordering, omitted empty sections: `test_edges_sort_by_type_rank_render_all_props_and_handles` (`:362`), `test_hidden_and_empty_sections_are_omitted_silently` (`:461`), `test_node_and_edge_ordering_is_deterministic_regardless_of_input_order` (`:472`).
+- `test_dead_reference_skips_evidence_registers` (`tests/unit/test_audit_repo.py:241`) — dead
+  synthetic/abbreviated tokens in both registers are skipped (0 FAIL; INFO message pins 0 docs
+  scanned for the register-only tree).
+- `test_dead_reference_still_fails_in_normal_docs_with_registers_present`
+  (`tests/unit/test_audit_repo.py:267`) — with both registers present, dead paths in
+  `docs/engineering/WORKFLOW.md` and `README.md` still FAIL.
+- `test_dead_reference_fails_in_similarly_prefixed_non_register_doc`
+  (`tests/unit/test_audit_repo.py:288`) — `AUDIT_REPORT_EXTRA.md` / `AUDIT_ANSWERS_EXTRA.md` still
+  FAIL, proving the skip is exact-file and not a prefix.
+- `test_dead_reference_skip_files_are_exact_paths` (`tests/unit/test_audit_repo.py:309`) — pins the
+  exact skip constants.
 
-Coverage (branch+line, `make coverage-ratchet` measured):
-
-- `src/socius_engine/graph/serializer.py`: **72.68518518518519 → 99.53703703703704** (`130/130` statements, `85/86` branches). The single remaining branch is `if meta.get("via") is not None:` false at `src/socius_engine/graph/serializer.py:195`; every metadata entry built by `render` sets `via` to `KNOWS_ABOUT`/`PERCEIVED`, so that false branch is structurally unreachable from `GraphContext`.
-
-## A3. Baseline update + `make coverage-ratchet`
-
-`tests/coverage_baseline.json` diff (old → new; only the two raised modules changed, every other baseline unchanged and none lowered):
-
-| module | old baseline | new baseline |
-|---|---:|---:|
-| `src/socius_engine/graph/budget.py` | 100.0 | 100.0 (unchanged) |
-| `src/socius_engine/graph/serializer.py` | 72.68518518518519 | **99.53703703703704** |
-| `src/socius_engine/graph/writer.py` | 53.23741007194245 | **100.0** |
-| `src/socius_engine/orchestrator/gatekeeper.py` | 84.7560975609756 | 84.7560975609756 (unchanged) |
-| `src/socius_engine/orchestrator/validators.py` | 85.4251012145749 | 85.4251012145749 (unchanged) |
-
-Provenance note and `measured_on` updated at `tests/coverage_baseline.json:5-6`; the ratchet contract expectation updated at `tests/unit/test_d64_coverage_ratchet.py:24-30`.
-
-Command: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet` (recorded without the developer `.env` provider keys so `test_settings_defaults_to_no_key` isolates correctly; the contract source is `Makefile:83-96`).
-
-Output tail:
+Commands / outputs:
 
 ```text
-coverage ratchet (D64-D3) — baseline: tests/coverage_baseline.json
-module                                                    baseline                actual  status
---------------------------------------------  --------------------  --------------------  ------
-src/socius_engine/graph/budget.py                            100.0                 100.0  PASS
-src/socius_engine/graph/serializer.py            99.53703703703704     99.53703703703704  PASS
-src/socius_engine/graph/writer.py                            100.0                 100.0  PASS
-src/socius_engine/orchestrator/gatekeeper.py      84.7560975609756                  87.5  PASS
-src/socius_engine/orchestrator/validators.py      85.4251012145749      85.4251012145749  PASS
-PASS: all 5 modules at or above recorded baseline
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_audit_repo.py -q -o addopts="" -p no:cacheprovider
+30 passed in 0.16s
+
+$ UV_CACHE_DIR="$PWD/.venv/.cache/uv" make audit
+audit: 0 fail, 0 warn, 12 info
+INFO dead-ref           1491 path-like tokens checked in 31 docs; 26 allowlisted/historical
+INFO bench              stamped f2abae18fafcfbd6e56c732921fa407bd3252024; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/summary.csv
+INFO bench              stamped f2abae18fafcfbd6e56c732921fa407bd3252024; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/ablations/summary.csv
+INFO gate-status        README gate-status block matches 118 closed gates README.md
 ```
 
-`test_d64_coverage_ratchet.py` remains green in the full suite (all 5 contract tests).
+(The before-skip audit scanned both registers — 33 docs; with the exact-file skip both are excluded,
+31 docs, 0 fail.)
 
-## A4. D81 regression coverage check
+## A3. Diff scope proof (cleanup-skip eligibility)
 
-- Activation dedupe regression is present and strict (no xfail): `tests/unit/test_d64_properties_orchestrator.py:772` `test_activation_duplicate_agent_keys_are_deduplicated` directly asserts duplicate-input `active`/`deferred`/`state`/`reasons`/`stats` (`:789-798`), the no-telemetry default plan (`:800-806`), and `fail_closed_plan` dedupe (`:808-815`). The required direct assertions already exist, so no padding was needed.
-- Serial==batched golden trace regression is present and strict (no xfail): `tests/integration/test_d64_golden_trace.py:190` `test_golden_trace_matches_committed_digests_and_serial_batched_parity` and `:231` `test_golden_trace_serial_and_batched_digests_are_identical` assert identical serial/batched digests and `batch_ids` (`:209-215`, `:238-242`).
-- `grep -rn "xfail" tests/ --include='*.py'` → no occurrences.
-- Targeted run: `.venv/bin/python -m pytest tests/unit/test_d64_properties_orchestrator.py::test_activation_duplicate_agent_keys_are_deduplicated tests/unit/test_d64_coverage_ratchet.py -q -o addopts=""` → `6 passed in 0.17s`.
-- Environment note (not a code failure): an attempt to rerun the golden-trace integration file in this sandbox failed in fixture setup before any test ran — testcontainers Ryuk `PermissionError: [Errno 1] Operation not permitted` connecting to its ephemeral loopback port. The file is unchanged by D83 and no source changed.
+Changed files on the branch (the whole gate; docs/tools/tests only):
 
-## A5. Tests-only / behaviour-neutral
+```text
+$ git diff --name-status main...HEAD
+M	docs/engineering/AUDIT_ANSWERS.md
+M	docs/engineering/WORKFLOW.md
+M	tests/unit/test_audit_repo.py
+M	tools/audit_repo.py
 
-- Changed files are only tests (plus this evidence): `tests/unit/test_d83_writer_depth.py` (new), `tests/unit/test_d83_serializer_depth.py` (new), `tests/coverage_baseline.json`, `tests/unit/test_d64_coverage_ratchet.py`, `docs/engineering/AUDIT_ANSWERS.md`.
-- `git diff --name-only main -- src benchmarks world scenarios automation tools Makefile pyproject.toml uv.lock docs/engineering/TASKS.md docs/engineering/BACKLOG.md docs/engineering/AUDIT_REPORT.md` → empty (no `src/`, prompt, schema, dependency, benchmark, world, manifest or contract change).
-- No manifest/pair change; **0 provider arms** recorded as the gate's zero result. `make audit` benchmark rows remain `stamped f2abae18fafcfbd6e56c732921fa407bd3252024; only docs/artefacts changed since`.
-- Behaviour-neutral: new tests assert existing writer/serializer behaviour; no source fix was made.
+$ git diff --name-only main...HEAD -- src benchmarks world migrations scenarios automation Makefile pyproject.toml uv.lock prompts docs/thesis
+(empty)
 
-## A6. Suites / lint / typecheck / audit / prompt / status / scope
+$ git diff --name-only main...HEAD | grep -E '^(src/|benchmarks/|world/|migrations/|scenarios/)'
+(empty; rc=1)
+```
 
-- Full Docker-free suite: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → `1946 passed in 8.86s` (baseline 1766 + 180 new).
-- Lint/format: `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `322 files already formatted`.
-- Strict mypy: `MYPY_CACHE_DIR=/tmp/d83-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 115 source files`; `... --strict --follow-imports=silent tests/conftest.py tests/helpers.py` → `Success: no issues found in 2 source files`.
-- `make audit` → `audit: 0 fail, 0 warn, 12 info` (both bench rows stamped `f2abae18fafcfbd6e56c732921fa407bd3252024; only docs/artefacts changed since`; `gate-status README gate-status block matches 116 closed gates`; dead-ref 0 fail/0 warn).
-- Prompt consistency: `node automation/tests/test-prompt-consistency.mjs` → `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)`.
-- Workflow tests: `bash automation/tests/test-workflow.sh` → `All workflow script tests passed.`
-- Gate status check: `.venv/bin/python tools/gate_status.py --check` → `gate-status: README block matches 116 closed gates`.
-- Scope guard: `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`.
-- Tree hygiene: `git diff --check` clean.
+No `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`, `automation/`, `Makefile`,
+dependency, prompt/schema, thesis or DOCX change. The branch diff is eligibly docs/tooling-only
+under the D84-D1 rule; cleanup-D84 is skipped.
 
-## A7. Scope boundary + candidates
+## A4. Behaviour-neutral / manifest unchanged / zero provider arms
 
-- Scope: D83 only — tests and baseline for `graph/writer.py` and `graph/serializer.py`; no `src/`, prompt, schema, dependency, benchmark, world, scenario, tooling, Makefile, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, DOCX/thesis change. No new modules added to the ratchet and no invented target/threshold (baseline records measured values).
-- Candidates: **none found**. Tests pin existing contracts, including `transfer_gold` with no result row being `E_STALE_SNAPSHOT` via `node_cas` (it is in `_VERSION_GUARDED`); no behaviour defect was uncovered, so no candidate/xfail was added and no `src/` change was made.
-- Subagent used: `impl-graph` (scope: two new test files only). No other subagents dispatched.
+- No `src/`/prompt/schema/dependency/benchmark/Makefile change (`git diff --name-only main...HEAD --
+  src benchmarks world migrations scenarios automation Makefile pyproject.toml uv.lock prompts` is
+  empty; A3). `tests/coverage_baseline.json` unchanged and `make coverage-ratchet` green (A5).
+- Prompt manifest pair (V1) generated at baseline `main` and at the implementation tree:
+  - base `/tmp/d84-base-manifest.json` sha256
+    `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`
+  - new `/tmp/d84-new-manifest.json` sha256
+    `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`
+  - `prompt_manifest.py eligibility --activation-count 0` → `manifest_pair.hashes_equal: true`,
+    `changed_hashes: []`, `changed_fields: []`, `verdict: "pair_required"`, `reasons:
+    ["no_prior_activation"]`. Recorded as the negative activation result (0 prior activations) and
+    by D84-D5 this docs/tools/tests-only gate runs **zero provider arms** (out of scope by gate
+    contract); the manifest itself is byte-identical, so no prompt-affecting surface moved.
+- Benchmark rows remain stamped `f2abae18fafcfbd6e56c732921fa407bd3252024` with `benchmark-neutral
+  cleanup since` (`make audit`, A2); no re-stamp, no new artefact.
+
+## A5. Suites / lint / typecheck / audit / workflow / prompts / status / coverage / scope
+
+```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
+1950 passed in 8.76s
+
+$ .venv/bin/ruff check . && .venv/bin/ruff format --check .
+All checks passed!
+322 files already formatted
+
+$ MYPY_CACHE_DIR=/tmp/d84-mypy .venv/bin/mypy --strict src/socius_engine
+Success: no issues found in 115 source files
+$ MYPY_CACHE_DIR=/tmp/d84-mypy .venv/bin/mypy --strict --follow-imports=silent tests/conftest.py tests/helpers.py
+Success: no issues found in 2 source files
+
+$ UV_CACHE_DIR="$PWD/.venv/.cache/uv" make audit
+audit: 0 fail, 0 warn, 12 info
+
+$ bash automation/tests/test-workflow.sh
+All workflow script tests passed.
+
+$ node automation/tests/test-prompt-consistency.mjs
+PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+
+$ .venv/bin/python tools/gate_status.py --check
+gate-status: README block matches 118 closed gates
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR="$PWD/.venv/.cache/uv" make coverage-ratchet
+PASS: all 5 modules at or above recorded baseline
+
+$ bash automation/workflow/check-role-scope.sh implementer main
+check-role-scope: OK (implementer, base=main)
+
+$ git diff --check
+(clean, rc=0)
+```
+
+Note (environment, not a code finding): `tools/` is deliberately excluded from the repo ruff scope
+(`pyproject.toml:95`), so a literal per-file
+`uv run ruff check tools/audit_repo.py tests/unit/test_audit_repo.py` exits 1 on the baseline's 46
+pre-existing findings in that script; project-scope `ruff check .` / `ruff format --check .` are
+green and the D84 diff adds zero ruff findings (recorded as candidate D84-C1 in A7).
+
+## A6. Scope boundary
+
+- Gate: D84 only. Edited paths: `docs/engineering/WORKFLOW.md`,
+  `tools/audit_repo.py`, `tests/unit/test_audit_repo.py`,
+  `docs/engineering/AUDIT_ANSWERS.md`. Nothing else.
+- Hard-owned files untouched: `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`,
+  `README.md`, benchmark artefacts, `world/**`, DOCX/thesis. No `src/` change, no provider run,
+  no gate-loop state-machine change, no deletion/cleanup-allowance change.
+- Cross-domain: `tools/` + its unit tests were authored by `impl-tooling`; the lead authored the
+  workflow policy and evidence. No subagent touched outside its domain.
+
+## A7. Candidates + housekeeping handoff (for the architect's fold)
+
+The implementer did not edit `TECH_DEBT.md` (hard-denied); the post-merge housekeeping fold should
+record D84's register updates and skip the cleanup-D84 worktree/loop per D84-D1/D4:
+
+- **Housekeeping — `TASKS.md` header guidance**: fold the D84-D1/D3 rules (cleanup-skip eligibility,
+  cleanup header slug `Gate: <slug>` + `Lifecycle: cleanup`, `ImplementerWrite:` must include
+  `benchmarks/results` for `src`-adding gates) into the `TASKS.md` header guidance, as required by
+  D84-D1/T1; the implementer could not edit `TASKS.md` and recorded the policy copy in
+  `docs/engineering/WORKFLOW.md:429-447`.
+- **Housekeeping — D84 register updates**: record the D84 review/candidates below; `TASKS.md`
+  records `Lifecycle: merged` with the cleanup skip. No cleanup-D84 worktree/loop.
+- **D84-C1 (candidate, tooling)**: `tools/` is excluded from the ruff config
+  (`pyproject.toml:95`), and `tools/audit_repo.py` carries 46 pre-existing ruff findings and format
+  drift; per-file ruff invocation therefore fails on the baseline too. D84 added zero new findings
+  and did not reformat the 970-line maintenance script (out of scope / would be an unrelated large
+  diff). Candidate for a future tooling cleanup gate if `tools/` is brought into lint scope.
+- **D84-C2 (candidate / review note on the fix itself)**: skipping the two evidence registers is an
+  exact-file but whole-document exemption: genuinely stale repo paths quoted in
+  `AUDIT_REPORT.md`/`AUDIT_ANSWERS.md` will no longer be flagged. This is accepted for D84-D2
+  because the registers legitimately quote synthetic/abbreviated commands and outputs (D78/D80
+  repairs); a optional future refinement is to scan only prose outside code spans/fenced output or
+  allowlist only synthetic tokens rather than the whole file.
+- **Open question / architecture note**: none blocking. The `TASKS.md` header-guidance copy remains
+  the architect's housekeeping item (A1/A7); everything else in D84 is complete in this branch.

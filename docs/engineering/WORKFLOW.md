@@ -333,6 +333,8 @@ edit `main`’s copy from a role session; that would detach the evidence from th
    post-merge audit” below.
 6. **Architect** removes the merged feature worktree and creates the cleanup worktree:
    `automation/workflow/worktree.sh chore-<gate> chore/<gate>`. It asks the human to start the cleaner there.
+   **Exception (D84-D1):** a docs/tooling-only gate skips this step and its cleanup loop — the architect
+   folds the register updates into housekeeping (see "Docs/tooling-only gates skip the cleanup cycle").
 7. **Cleaner** asks its intent questions, records decisions in `TECH_DEBT.md`, fills
    `CLEANUP_ANSWERS.md`, merges current `main` into the chore branch, makes approved cleanup, and
    commits the chore branch. The architect may then set `Lifecycle: cleanup-audit`; execution state is
@@ -423,6 +425,26 @@ deleted symbol/guard returns. This is an evidence rule checked by the auditor in
 not a diff check. The implementer stays hard-denied `docs/engineering/TECH_DEBT.md`: the gate records
 the `TD id → commit → test` table in its `AUDIT_ANSWERS.md`, and the post-merge **cleanup cleaner**
 flips the resolved rows (see "Cleaner rules").
+
+### Docs/tooling-only gates skip the cleanup cycle (D84-D1/D3)
+
+A gate whose **merged diff contains no `src/`, `benchmarks/`, `world/`, `migrations/`, or `scenarios/`
+change** (docs, tools, tests, automation are allowed) is a **docs/tooling-only gate**. After the
+auditor's PASS and the merge, the **architect folds the register updates** (TD flips, shifted refs,
+new candidates) into the housekeeping commit and **does not open a cleanup worktree or loop**. A gate
+touching `src/`, `benchmarks/`, `world/`, `migrations/` or `scenarios/` keeps the full
+`cleaner -> auditor` cleanup. Trade-off: the clean-room second look on a small docs/tool diff is
+traded for one full cycle; `src/` gates keep that second look. (The `TASKS.md` header guidance carries
+the same rule; `TASKS.md` is architect-owned and written at housekeeping, never by the implementer.)
+
+**Cleanup gate header slug.** Use `Gate: <slug>` together with `Lifecycle: cleanup`, never
+`Gate: cleanup-<slug>` — the conductor matches `cleanup-$gate*`, so a doubled prefix makes it expect
+`cleanup-cleanup-<slug>` (cost: one wasted auditor run and a stopped loop at cleanup-D67).
+
+**`ImplementerWrite` for `src`-adding gates.** A gate whose diff adds executable `src/` lines must
+declare `benchmarks/results` in its `ImplementerWrite:` header (comma-separated, alongside the other
+allowed paths): the mock re-stamp writes under `benchmarks/results/**`, and the bench-stamp rule
+otherwise fails the gate (cost: a BLOCKED handoff at D81).
 
 ## Waivers — external exceptions only
 
