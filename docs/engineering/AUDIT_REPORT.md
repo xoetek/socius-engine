@@ -1,71 +1,109 @@
 # AUDIT_REPORT
 
-Gate: D89
-Commit: e26c166a4060d4e42ef9e9f4e1440aa5a3a32360
+Gate: D88-a
+Commit: 7a1faf7232731db02a663cc47df821234b1b4a82
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
 Benchmark: neutral — no re-stamp (examples/tests/docs-only; manifest unchanged, zero provider arms)
 
-> Round 179 — independent feature audit of **D89** (indefinite runs, demo-only — `examples/`-only,
-> no `src/` change). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D89`,
-> `Worktree: .worktrees/d89-indefinite`, `Branch: feature/d89-indefinite`, `Lifecycle: implementing`,
-> `ImplementerWrite: —`, no `Waiver:` header), resolved with
-> `automation/workflow/gate-root.sh --status` → `Gate: D89`, `Lifecycle: implementing`, `Branch:
-> feature/d89-indefinite`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d89-indefinite`,
-> `HEAD: e26c166`, `Contains main: yes`, `Clean: yes`. All evidence was read and all commands were
-> run from this worktree, not from `main`'s older `AUDIT_REPORT.md`. Feature evidence is
-> `docs/engineering/AUDIT_ANSWERS.md` (`Gate: D89`, `Round: D89-R1`, `Status: READY_FOR_AUDIT`).
-> Read-only audit: only this report was written and committed on `feature/d89-indefinite`; no
-> source, test, benchmark, world, automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
-> `CLEANUP_ANSWERS.md`, `README.md`, DOCX or thesis file was edited; nothing was merged or pushed.
+> Round D88-a-R1 — independent feature audit of **D88-a** (live rewind-and-continue for the demo +
+> D88-a-T5 replay-mode playback fixes; `examples/`-only, no `src/` change). Contract read from
+> `main` (`docs/engineering/TASKS.md`: `Gate: D88-a`, `Worktree: .worktrees/d88a-rewind`,
+> `Branch: feature/d88a-rewind`, `Lifecycle: implementing`, `ImplementerWrite: —`, no `Waiver:`
+> header). Resolved with `automation/workflow/gate-root.sh --status` → `Gate: D88-a`,
+> `Lifecycle: implementing`, `Branch: feature/d88a-rewind`, `Worktree:
+> /Users/marcinnisio/Repos/socius-engine/.worktrees/d88a-rewind`, `HEAD: 7a1faf7`, `Contains main:
+> yes`, `Clean: yes`. All evidence was read and every command was run from this worktree, not from
+> `main`'s older `AUDIT_REPORT.md`. Feature evidence is `docs/engineering/AUDIT_ANSWERS.md` (`Gate:
+> D88-a`, `Round: D88-a-R1`, `Status: READY_FOR_AUDIT`). Read-only audit: only this report was
+> written and committed on `feature/d88a-rewind`; no source, test, benchmark, world, automation,
+> tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md`, `README.md`, DOCX or thesis
+> file was edited; nothing was merged or pushed.
 
 ---
 
 ## Verdict
 PASS
 
-D89 satisfies D89-D1..D89-D7 and tasks D89-T1..D89-T4. The live bridge now runs indefinitely by
-default (`--ticks 0`), has wall-clock and S1-token guards that stop through the D88 stop path with a
-typed `stopped_reason` (`"user_stop"` / `"max_wall_minutes"` / `"max_tokens"` / `"ticks"`), exposes
-all D88 health fields plus the D89 observability fields (`uptime_s`, `world_day`, `trace_bytes`,
-`rss_mb`, `tokens`, `stopped_reason`, `max_wall_minutes`, `max_tokens`,
-`tokens_counted_scope: "s1"`), carries DB-free unit coverage (7 tests) including guard/stop/health
-and a 60-tick day-rollover loop, records a 420-tick mock soak with linear-growth disclosure in
-`AUDIT_ANSWERS.md`, and documents the mode in `RUN_GUIDE.md` §12. The diff is exactly the six
-allowed paths (examples/tests/docs), touches no forbidden path, and all required gates are green.
-Gate feature firing in this audit sample: **7/7 D89 tests passed**, **40 passed / 1 named
-environment skip** across D87+D88+D89, **1990 passed / 1 skipped** in the fast suite, **0 provider
-arms** (negative result per D89-D1). No blockers remain.
+D88-a satisfies D88-a-D1..D88-a-D7 and tasks D88-a-T1..D88-a-T5. The bridge accepts
+`POST /api/control {"action":"rewind","tick":N}` in live mode (running, paused and stopped),
+validates the tick with typed errors, pauses/waits for any in-flight tick, calls `save_session(dir)`
+then `engine.rewind(N, session_dir=dir)`, leaves the bridge paused at `N` with
+`ticks_completed = N + 1`, clears `stopped`/`stopped_reason`, exposes `rewind_count` in health and
+control state, maps `SessionError`/`SessionIntegrityError` to `409 rewind_failed` without breaking
+the state machine, and continues at `N + 1` on `step`/`resume`. The feed serves the rewritten trace
+through `TraceView` (inode reopen) with no rows past `N`. Both views carry a live-only `⏪ Rewind`
+control with tick input/slider, drop cached rows `> N`, refresh `world`/`society` at `N`, and show
+`PAUSED (rewound to N)`. `RUN_GUIDE.md` §12 documents the semantics and limits. The D88-a-T5 fixes
+address the stale-`viewedTick`/control-reset playback defects (verified to fail on the base views
+and pass after the fix) and a concrete null-world-entry JS crash in the base `society` view
+(verified to throw on base and fixed post-change). The diff is exactly 8 allowed paths
+(examples/tests/docs/AUDIT_ANSWERS only), touches no forbidden path, and all required gates are
+green. Gate feature firing in this audit sample: **9/9 D88-a tests passed**, **49 passed / 1
+named environment skip** across D87+D88+D89+D88-a, **1999 passed / 1 skipped** in the fast suite,
+**0 provider arms** (negative result per D88-a-D1). Non-blocking findings on the T5 evidence are
+recorded below.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d89-indefinite` (matches `TASKS.md`) |
-| Branch | `feature/d89-indefinite` |
-| HEAD (audited) | `e26c166a4060d4e42ef9e9f4e1440aa5a3a32360` (`feat(D89): indefinite demo runs — wall/token guards, stopped_reason, health, soak, docs`) |
-| `main` | `dd89f33087a73c6a5a72cf6624b29a370cf627d8` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d88a-rewind` (matches `TASKS.md`) |
+| Branch | `feature/d88a-rewind` |
+| HEAD (audited) | `7a1faf7232731db02a663cc47df821234b1b4a82` (`feat(D88-a): live rewind-and-continue for the demo + replay playback fixes (T5)`) |
+| `main` | `77bf3f67541d106ed0b887adc7d6f7f74ea927ec` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
 | Worktree status | clean at audit start and before writing this report (`git status --porcelain` empty) |
-| Branch diff vs `main` | 6 files, +918/−320: `docs/engineering/AUDIT_ANSWERS.md`, `docs/guides/RUN_GUIDE.md`, `examples/bridge/server.py`, `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py`, `tests/unit/test_d89_indefinite.py` (new) |
+| Branch diff vs `main` | 8 files, +1894/−268: `docs/engineering/AUDIT_ANSWERS.md`, `docs/guides/RUN_GUIDE.md`, `examples/bridge/server.py`, `examples/society/index.html`, `examples/town2d/index.html`, `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py`, `tests/unit/test_d88a_rewind.py` (new) |
 | Contract in worktree | `TASKS.md` identical to `main` (no diff); no waiver recorded |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| A1 / D89-T1 / D89-D2 bridge guards + `stopped_reason` | **PASS** | `examples/bridge/server.py`: `--max-wall-minutes` `:1668-1672`, `--max-tokens` `:1674-1681`, `--ticks` help `:1662-1666`; validation in `DemoBridge.__init__` `:1018-1027` and `_run_live_async` `:1877-1880`; typed stop path `stopped_reason()` `:1091-1093`, `_mark_stopped()` `:1095-1101` (first reason wins), user `stop` sets `"user_stop"` only when no earlier reason `:1356-1361`. `run_stepping_loop` `:1763-1870`: wall limit measured from first `engine.step()` (`first_step_started` `:1840-1841`; checks `:1807-1813`, `:1846-1852`, paused wait timeout `:1825-1831`); token limit checked against `bridge.token_counter.total` (`:1814-1816`, `:1853-1855`); `max_ticks` records `"ticks"` through the same stop path `:1856-1858`. Because `_stopped` is set, `_run_live_async` enters the unchanged D88 stopped branch and keeps the HTTP server serving the trace (`:1954-1960`). S1 counting without `src/`: `_TokenCounter` `:122-139`, `_reported_tokens` (prompt+completion, `total_tokens` fallback only when both absent) `:141-152`, `_CountingInference` `:155-175`, wired around `build_inference(settings, role="s1")` only for non-mock `:1903-1918`; S2 builds its own client inside `create_engine` (`src/socius_engine/api/engine.py:1526-1538`), so S1-only scope is real and disclosed as `tokens_counted_scope: "s1"`. Tests `test_wall_guard_stops_with_max_wall_minutes` (`tests/unit/test_d89_indefinite.py:102`), `test_token_guard_stops_at_threshold_and_counter_matches_injected_usage` (`:125`), `test_counting_inference_records_prompt_plus_completion_usage` (`:149`), `test_no_guards_run_until_user_stop_reports_user_stop` (`:179`), `test_max_ticks_stops_via_stop_path_with_ticks_reason` (`:216`) all pass and would fail if the guard/stop/counting path were removed. |
-| A2 / D89-T2 / D89-D3 `health` observability | **PASS** | `DemoBridge.health` (`examples/bridge/server.py:1156-1180`) retains every D88 field (`ok, mode, tick, session_id, running, paused, stopped, ticks_completed, ticks_requested`) and adds `uptime_s` `:1169`, `world_day` `:1157-1159,1170` (matches engine `day_for`: `tick // ticks_per_day + 1`, 0 for tick < 0, `ticks_per_day` from engine else settings `:1115-1120`), `trace_bytes` `:1122-1128,1171`, `rss_mb` via `/proc/self/statm` or stdlib `resource`, `None` when unavailable `:85-119,1172`, `tokens` `:1173`, `stopped_reason` `:1174`, `max_wall_minutes`/`max_tokens` `:1175-1176`, `tokens_counted_scope` `:82,1177`. Replay mode sets `stopped_reason: "replay"` (`:1055`) with `uptime_s` since start, documented in `RUN_GUIDE.md:267-268`. Test `test_health_has_new_observability_fields_with_sane_types` (`tests/unit/test_d89_indefinite.py:250`) passes (replay tick 39 → `world_day: 2`, `trace_bytes == file size`, `stopped_reason: "replay"`, nullable `rss_mb`, sane types). D87 health tests updated additively and green (`tests/unit/test_d87_demo_bridge.py:361,739,957`); D88 control/health test updated additively and green (`tests/unit/test_d88_playback.py:897`). |
-| A3 / D89-T3 / D89-D4 soak + unit tests | **PASS** | `AUDIT_ANSWERS.md` §A3 records the bounded mock soak: 420 ticks at `scenarios/scale-20.json`, seed 42, mock, `--ticks 420`, wall 102.1 s, RSS 78.73→114.73 MiB, trace 0→7,546,520 B, days 1→21 (`world_day=21` at tick 419), 45 open/total tasks, max active 8 / 410 ticks at cap / 10 at 0, 5120 routine total, 410 degraded ticks (`E_REF_UNKNOWN_NODE` mock `SPEAK_TO` target on `scale-20`, disclosed as pre-existing mock/fixture interaction, not a D89 path), tokens 0; linear-growth sources and practical ceiling disclosed in `A3` and `RUN_GUIDE.md:285-296,389-390`. Independently reran the DB-free rollover/counter/digest test and the full unit suite (see A4/A7); an independent DB-backed 420-tick soak rerun was not possible from this audit sandbox because loopback connections are denied (same environment restriction recorded by preflight), so the recorded soak table was cross-checked against the `health()`/loop code and the DB-free 60-tick loop rather than re-executed. |
-| A4 / D89-T3 unit tests | **PASS** | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d89_indefinite.py tests/unit/test_d87_demo_bridge.py tests/unit/test_d88_playback.py -o addopts="" -q -rs` → **40 passed, 1 skipped in 0.99 s** (the 1 skip is the named environment loopback-bind skip at `tests/unit/test_d87_demo_bridge.py:727`). All 7 D89 tests named in A4 pass, including the DB-free `TickEngine(repository=None)` 60-tick loop at `ticks_per_day=20` (`tests/unit/test_d89_indefinite.py:287`) asserting days 1/2/3, per-tick dict growth to 60, 60 trace rows, and identical `deterministic_digest()` across two runs. No DB, network or LLM is used by these tests. |
-| A5 / D89-T4 / D89-D5 `RUN_GUIDE.md` §12 | **PASS** | `docs/guides/RUN_GUIDE.md:243-296` adds "Run until you stop (indefinite mode)": `--ticks 0` default (`:238-247`), both guards and semantics including first-step wall measurement covering S1+S2 (`:247-258`) and the S1-only token caveat (`:259-266`, `:282`), `"ticks"`/`"user_stop"`/`"replay"` stop reasons (`:267-268`), full `GET /api/health` field list and sources (`:270-283`), soak numbers and linear-growth/practical-ceiling paragraph (`:285-296`). Bridge contract JSON updated `:367-370`; Known limits note `:389-390`. |
-| A6 / D89-D1 / D89-D7 scope proof | **PASS** | `git diff --name-only main...HEAD` = the six allowed files above (examples/tests/docs/AUDIT_ANSWERS only). Forbidden-path diff vs `main` (`src`, `benchmarks`, `world`, `migrations`, `scenarios`, `Makefile`, `pyproject.toml`, `uv.lock`, `tools`, `automation`, `.pi`, `docs/engineering/TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `README.md`, `docs/thesis`) is empty (rc=0); `git merge-base --is-ancestor main HEAD` rc=0; `git diff --check main...HEAD` rc=0. Zero provider arms; no external URLs added in bridge/HTML (D87/D88 tests remain green). 0 qualifying cleanup paths (`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` untouched) → cleanup-skip eligible per D84-D1. |
-| A7 green gates | **PASS** | `make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0; bench stamps report benchmark-neutral since stamp). `make lint` → `All checks passed!` / `327 files already formatted` (rc=0). `make typecheck` → `Success: no issues found in 115 source files` + `Success: no issues found in 2 source files` (rc=0). `make test-prompts` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` (rc=0). `bash automation/workflow/preflight.sh` → `preflight: 0 fail, 1 warn` (rc=0; the warn is the pre-existing 19 headless sandbox network denials recorded in `.runtime/sandbox-denials.jsonl`). Fast suite with provider keys unset: `1990 passed, 1 skipped in 9.40 s` (rc=0). |
-| A8 / D89-D6 register discipline | **PASS** | `TECH_DEBT.md` untouched; `AUDIT_ANSWERS.md` §A8 records four candidates for the architect's housekeeping fold (S1-only token accounting; engine in-memory retention + trace rotation; mock `SPEAK_TO` target on `scale-20`; `--ticks N` now taking the stop path / server stays up). The candidates are correctly left unregistered in `TECH_DEBT.md` for the architect per D89-D6; none expands D89 scope. |
+| A1 / D88-a-T1 / D2 bridge rewind control + state | **PASS** | `examples/bridge/server.py`: `session_dir` parameter `:1021`, default `<trace dir>/session/` `:1045-1047`; `_rewind_count`/`_step_in_flight`/`_step_loop_active`/`_loop_initialized`/`_stepping_config`/`_restart_task` `:1063-1068`; `control_state` exposes `rewind_count` `:1092-1101`; `health` keeps every D88/D89 field plus `rewind_count` through `control_state` `:1180-1201`. `control` `:1480-1514`: replay mode returns `409 replay_mode` first `:1481-1486`; action allow-list includes `rewind` `:1489-1498`; missing/non-int/bool/float/string/list `tick` → `400 bad_tick` `:1502-1507`; `tick < 0` or `tick >= ticks_completed` → `409 tick_out_of_range` `:1508-1513`. `_apply_rewind` `:1373-1435`: captures prior state, sets `_paused=True`/`step_budget=0` `:1381-1384`, restores a usable state on failure `:1386-1396`, re-validates range `:1398-1404`, signals the loop and waits for in-flight tick via `_wait_until_idle` `:1353-1360`/`:1405-1406` (loop sets `_step_in_flight` around `engine.step` `:1985-1992`), calls `await engine.save_session(session_dir)` then `await engine.rewind(tick, session_dir=session_dir)` `:1409-1410`, maps `SessionError` (incl. `SessionIntegrityError`) to `409 rewind_failed` with `str(exc)` `:1411-1414`, and on success sets `ticks_completed = tick + 1`, `ticks_requested = tick + 1`, `stopped = False`, `stopped_reason = None`, `paused = True`, `step_budget = 0`, `rewind_count += 1` `:1420-1426`, restarts a stopped loop (`_schedule_loop_restart` `:1362-1371`, config remembered `:1928-1936`) when needed `:1426-1433`, and returns `{ok: true, state}` with `state["tick"] = tick` `:1434-1436`. `begin_loop` preserves paused/stopped state on restart `:1073-1085`. `say`/`act` remain allowed while paused after rewind (stopped=false). Tests `tests/unit/test_d88a_rewind.py`: `test_rewind_from_running_waits_pauses_saves_and_replays_then_paused_rewind` `:349`, `test_step_and_resume_after_rewind_continue_at_n_plus_1` `:407`, `test_rewind_from_stopped_leaves_bridge_paused_and_paused_rewind_works` `:437`, `test_rewind_tick_validation_and_replay_mode` `:485`, `test_rewind_failure_maps_to_409_and_leaves_bridge_usable` `:556` (2 parametrizations) — 9 passed. |
+| A2 / D88-a-T2 / D3 trace-rewrite safety in the feed | **PASS** | The bridge stores no feed row cache; `feed` `:1206-1212` and `feed_at` `:1213-1219` read through `TraceView` (`_read_page` `:1159-1161`); `TraceView._ensure_stream` (`src/socius_engine/api/view.py:185-205`, unchanged) reopens on inode change and exposes `TraceViewPage.reopened`/`reopen_count`. Test `test_trace_rewrite_feed_reopens_and_never_serves_rows_past_n` (`tests/unit/test_d88a_rewind.py:610`) seeds rows `0..4`, atomically replaces the trace with rows `0..2`, asserts `reopened is True`, `reopen_count == 1`, feed `?after=-1` returns `[0,1,2]` cursor `2`, `?after=2` returns `{"cursor": 2, "rows": []}`, `?after=4` returns no rows, `?tick=2` is 200, `?tick=3`/`?tick=4` are `404 tick_not_found`, health `tick == 2` and `trace_bytes` equals the new file size. Passed. |
+| A3 / D88-a-T3 / D4 rewind control in both views | **PASS** | `examples/town2d/index.html`: rewind group `:411-415` (`rewindControls`, `rewindBtn` with `data-control="rewind"`, `rewindInput`, `rewindSlider`), state `rewindBusy`/`rewoundTo` `:550-552`, `dropRowsAfter` `:895-899`, `updateRewindControls` `:910-942` (hidden/disabled in replay, live incl. stopped), `PAUSED (rewound to N)` badge `:988-994`, `sendRewind` `:1264-1317` (POST `/api/control {"action":"rewind","tick":N}`, updates health/tick/count, drops rows `> N`, resets cursor to `N`, refetches `/api/feed?tick=N` + `/api/world?tick=N`, returns to live paused view), wired `:2692-2709`. `examples/society/index.html`: same markers `:298-302`, state `:415-417`, `dropRowsAfter` `:599-603`, `updateRewindControls` `:614-646`, badge `:692-698`, `sendRewind` `:976-1028` (refetches feed/world/society at `N`), wired `:1717-1734`. Both keep D88 scrub/play in paused/stopped unchanged. Test `test_html_rewind_control_markers_both_pages_and_node_check` `:937` checks all markers, no external URLs (`http://`, `https://`, `cdn`), and `node --check` on both extracted scripts; passed. |
+| A4 / D88-a-T4 / D6 tests | **PASS** | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d88a_rewind.py tests/unit/test_d87_demo_bridge.py tests/unit/test_d88_playback.py tests/unit/test_d89_indefinite.py -o addopts="" -q -rs` → **49 passed, 1 skipped in 8.09 s**; the 1 skip is the named environment loopback-bind skip (`tests/unit/test_d87_demo_bridge.py:729`). DB-free D88-a file alone: **9 passed**. Fake engine exposes `save_session`/`rewind`/`step`/`bind_client`/`submit_player_message`/`submit_player_action` (`tests/unit/test_d88a_rewind.py:165-274`); no DB/network/LLM. Full fast suite with provider keys unset: **1999 passed, 1 skipped in 24.89 s** (rc=0). |
+| A5 / D88-a-T4 / D5 docs | **PASS** | `docs/guides/RUN_GUIDE.md:322-358` "### Rewind and continue (live)": control call `:328`, semantics paused at `N` / `ticks_completed = N+1` / resume at `N+1` / say-act queued `:330-344`, typed responses and feed/TraceView rewrite `:345-351`, Limits `:352-358` (live-only, full validated replay from tick 0 / time grows with N, same prompt manifest/session, no cross-process bundle load, D55 zero-adapter-call caveat incl. scripted/custom adapter state). Playback controls note updated for T5 seeking `:311-320`; bridge contract `:411-426`; known limits `:439-442`. |
+| A6 / D88-a-D1 / D7 scope proof | **PASS** | `git diff --name-only main...HEAD` = the 8 allowed files listed above. Forbidden-path diff vs `main` (`src`, `benchmarks`, `world`, `migrations`, `scenarios`, `Makefile`, `pyproject.toml`, `uv.lock`, `tools`, `automation`, `.pi`, `docs/engineering/TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `README.md`, `docs/thesis`) is empty (rc=0); `git diff --check main...HEAD` rc=0; `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`. Prompt manifest recomputed independently: `sha256 9e228ba28fc63f45de0d39b93291ec62f0ba1b82a0e7a1b406490b6e75380915` (`manifest_version 2`), matching A6 and unchanged prompt surface (`git diff main...HEAD -- src world tools` empty). 0 provider arms; `TECH_DEBT.md` untouched. 0 qualifying paths (`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` untouched) → cleanup-skip eligible per D84-D1. |
+| A7 green gates | **PASS** | `make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0). `make lint` → `All checks passed!` / `328 files already formatted` (rc=0). `make typecheck` → `Success: no issues found in 115 source files` + `Success: no issues found in 2 source files` (rc=0). `make test-prompts` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` (rc=0). `bash automation/workflow/preflight.sh` → `preflight: 0 fail, 1 warn` (rc=0; the warn is the pre-existing 19 headless sandbox network denials in `.runtime/sandbox-denials.jsonl`). Fast suite `1999 passed, 1 skipped` (rc=0). Integration/concurrency suites were not re-run: no `src/`, schema, migration, fixture or benchmark file changed (same basis as the D89 audit). |
+| A8 / D88-a-D7 candidates | **PASS** | `TECH_DEBT.md` untouched. `AUDIT_ANSWERS.md` §A8 records five candidates for the architect's housekeeping fold (full-replay rewind latency; single bundle slot; restarted-loop lifecycle status; custom-adapter caveat; duplicated view playback logic). None expands scope; none is registered in `TECH_DEBT.md` by the implementer. |
+| A9 / D88-a-T5 replay-mode defects | **PASS (with recorded findings)** | Root causes and fixes verified in the worktree: (1) base `society` `collectTrustGraph` dereferenced `worldAgents[i].key` / `knows[k].from` without null guards (base `examples/society/index.html:916-928`); fixed at `:1103-1122` (`if (!agent || typeof agent !== "object" || !agent.key) continue;`, skips null/non-object knowledge edges), `town2d` normalizes degraded turn fields at `:681-708` and guards mood/energy `:2570-2571`. Independent pre-fix run on base `town2d`/`society` with injected null world entries produced `TypeError: Cannot read properties of null (reading 'key') at collectTrustGraph` and the fixed views produced zero errors. (2) base `scheduleScrubTick` (`town` base `:1115-1122`, `society` base `:831-838`) called `setPlaying(false)` → `updateTransportUI` → `updateScrubControls` and re-derived controls from stale `state.viewedTick`; fixed `scheduleScrubTick` (`town:1199-1213`, `society:911-925`) pauses, clamps, updates `state.viewedTick` immediately, bumps `scrubSeq`, clears `scrubLoading`, updates controls, and debounces only the network refresh. Independent base run on the harness shows `rapidDelta: 1` and `sliderImmediate: 3` (target `4`) before the fix; post-fix shows `rapidDelta: 2` and `sliderImmediate: 4` (both views, cited trace and synthetic degraded trace) with zero errors. (3) both views keep an explicit full-trace horizon (`horizonMinTick`/`horizonMaxTick`, set in `enterScrubMode` `town:1113-1114`, `society:818-819`, used by `scrubMinTick`/`scrubMaxTick` and controls/buttons) so playback position does not narrow `0..maxTick`; playback stops at `maxTick`, `Play` at `maxTick` restarts at `minTick`. Regression test `test_replay_views_survive_degraded_trace_and_seek_in_any_play_state` (`tests/unit/test_d88a_rewind.py:863`) exercises a degraded replay trace plus null world entries in a node stub-DOM/fetch harness and fails on the base views (verified: base `town2d` fails `rapidDelta`/`sliderImmediate`; base `society` throws the `collectTrustGraph` `TypeError`), while the fixed tree passes. D87/D88/D89 tests stay green. |
+
+## Findings (non-blocking; recorded for the architect/owner)
+
+1. **T5 symptom 1 is a recorded negative reproduction on actual traces.** The implementer's A9
+   discloses that the cited degraded trace (`/tmp/socius-demo/scale-20-42-20261223-164115/trace.jsonl`,
+   14 ticks, degraded turns at ticks 10–13) did not throw in the base bridge or base views. I
+   independently re-ran the base bridge endpoints and both base views over that trace and over all
+   seven `/tmp/socius-demo/*/trace.jsonl` traces: the bridge served every `/api/feed`,
+   `/api/world`, `/api/society` request and the base JS produced **zero errors** (including visiting
+   every tick 0..max via the UI path). The concrete JS crash that *is* reproducible in the base tree
+   (null/non-object `world.agents`/`world.knows` entries → `TypeError` in `society`
+   `collectTrustGraph`) is real and is fixed and guarded with a fail-before-fix regression, but it
+   is a synthetic defensive path not emitted by the demo's current world provider. The owner's
+   exact reported degraded-replay crash therefore remains unreproduced in the tree; if it recurs in
+   a real browser, capture the console stack/trace and reopen. This is not a blocker for the
+   delivered rewind behaviour or the verified T5 fixes.
+2. **T5 symptom 3's horizon assertions pass on the base views too.** Independent base runs show
+   `sliderMax`/`inputMax`/`lastTick` already reach the full trace `maxTick` after pausing at tick 1;
+   the failing-before-fix path for the stale-viewedTick/control-reset defect is the slider/rapid-seek
+   behaviour (`sliderImmediate: 3` vs target `4`, `rapidDelta: 1` vs `2`), which the fixed
+   `scheduleScrubTick` covers. A9's quoted base `sliderImmediate: 1` is timing/state-dependent;
+   the observed value here is `3` (still failing the `== 4` assertion, so the regression does fail
+   before the fix).
+3. **Minor evidence nit:** A9's firing summary says "7 test functions" in
+   `tests/unit/test_d88a_rewind.py`; the file contains 8 test functions (9 cases including one
+   parametrization), all 9 passing. Several A1/A2 line references (`health`, `feed`, `feed_at`) are
+   drifted by ~13 lines from the audited HEAD; current lines are recorded in the evidence table.
+   Neither affects behaviour or the scope proof.
 
 ## Blockers
 None.
 
 ## Required remediation for this gate
-None. D89 is ready for merge; the architect folds the A8 candidates at housekeeping and skips the
-cleanup loop per D84-D1 (0 qualifying paths).
+None. D88-a is ready for merge; the architect folds the A8 candidates at housekeeping and skips the
+cleanup loop per D84-D1 (0 qualifying paths). If the owner can supply the original browser console
+stack for the T5 degraded-replay crash, record it as a follow-up candidate rather than reopening
+this gate.

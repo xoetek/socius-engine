@@ -384,7 +384,9 @@ def test_health_reports_replay_mode_and_tick(replay: _ReplayServer) -> None:
         "max_wall_minutes",
         "max_tokens",
         "tokens_counted_scope",
+        "rewind_count",
     }
+    assert payload["rewind_count"] == 0
     assert payload["world_day"] == 1
     assert payload["trace_bytes"] == replay.bridge.trace_path.stat().st_size
     assert payload["tokens"] == 0
@@ -977,6 +979,7 @@ def test_empty_replay_trace_reports_start_cursor(tmp_path: Path) -> None:
         assert payload["max_wall_minutes"] == 0.0
         assert payload["max_tokens"] == 0
         assert payload["tokens_counted_scope"] == "s1"
+        assert payload["rewind_count"] == 0
         assert isinstance(payload["uptime_s"], (int, float))
         assert payload["rss_mb"] is None or isinstance(payload["rss_mb"], (int, float))
         status, _, feed = client.get("/api/feed?after=-1")

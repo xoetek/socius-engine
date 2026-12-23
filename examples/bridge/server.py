@@ -1018,6 +1018,7 @@ class DemoBridge:
         max_wall_minutes: float = 0.0,
         max_tokens: int = 0,
         token_counter: _TokenCounter | None = None,
+        session_dir: Path | str | None = None,
     ) -> None:
         if mode not in ("live", "replay"):
             raise ValueError("mode must be 'live' or 'replay'")
@@ -1039,6 +1040,11 @@ class DemoBridge:
         self._agent_names = {item.key: item.name for item in fixture.agents}
         self._view = TraceView(self.trace_path, session_id=session_id)
         self._view_lock = threading.Lock()
+        # D88-a: live rewind saves the D55 session bundle beside the trace (refreshed on every
+        # rewind) and replays from it in-process.
+        self._session_dir = (
+            Path(session_dir) if session_dir is not None else self.trace_path.parent / "session"
+        )
         self._world = _WorldProvider(
             fixture=fixture, settings=settings, graph_enabled=graph_enabled
         )
@@ -1054,6 +1060,12 @@ class DemoBridge:
         self._step_budget = 0
         self._stopped_reason: str | None = "replay" if mode == "replay" else None
         self._wake: asyncio.Event | None = None
+        self._rewind_count = 0
+        self._step_in_flight = False
+        self._step_loop_active = False
+        self._loop_initialized = False
+        self._stepping_config: dict[str, Any] | None = None
+        self._restart_task: asyncio.Task[Any] | None = None
 
     def attach_engine(self, engine: SociusEngine, loop: asyncio.AbstractEventLoop) -> None:
         self._engine = engine
@@ -1065,9 +1077,12 @@ class DemoBridge:
         self._wake = asyncio.Event()
         with self._control_lock:
             self._running = True
-            self._paused = False
-            self._stopped = False
-            self._step_budget = 0
+            self._step_loop_active = True
+            if not self._loop_initialized:
+                self._paused = False
+                self._stopped = False
+                self._step_budget = 0
+                self._loop_initialized = True
 
     def _control_event(self) -> asyncio.Event:
         if self._wake is None:
@@ -1082,6 +1097,7 @@ class DemoBridge:
                 "stopped": self._stopped,
                 "ticks_completed": self._ticks_completed,
                 "ticks_requested": self._ticks_requested,
+                "rewind_count": self._rewind_count,
             }
 
     def is_stopped(self) -> bool:
@@ -1126,6 +1142,14 @@ class DemoBridge:
             return 0
 
     def close(self) -> None:
+        task = self._restart_task
+        loop = self._loop
+        if task is not None and not task.done():
+            if loop is not None and loop.is_running():
+                with suppress(RuntimeError):
+                    loop.call_soon_threadsafe(task.cancel)
+            else:
+                task.cancel()
         with self._view_lock:
             self._view.close()
         self._world.close()
@@ -1326,8 +1350,98 @@ class DemoBridge:
         future = asyncio.run_coroutine_threadsafe(coro, loop)
         return future.result(timeout=30.0)
 
-    async def _apply_control(self, action: str) -> tuple[int, dict[str, Any]]:
+    async def _wait_until_idle(self) -> None:
+        """Wait for an in-flight tick to finish before saving/rewinding the session."""
+        while True:
+            with self._control_lock:
+                in_flight = self._step_in_flight
+            if not in_flight:
+                return
+            await asyncio.sleep(0.005)
+
+    def _schedule_loop_restart(self) -> None:
+        """Restart the stepping loop after a rewind clears a previous stop (D88-a)."""
+        loop = self._loop
+        config = self._stepping_config
+        if loop is None or config is None or loop.is_closed():
+            return
+        existing = self._restart_task
+        if existing is not None and not existing.done():
+            return
+        self._restart_task = loop.create_task(run_stepping_loop(**config))
+
+    async def _apply_rewind(self, tick: int) -> tuple[int, dict[str, Any]]:
+        """D88-a: save the session bundle, rewind on the engine loop, and pause at ``tick``."""
+        engine = self._engine
+        if engine is None:
+            return 503, {"error": "engine_not_ready", "detail": "live loop is not attached yet"}
+        with self._control_lock:
+            previous_stopped = self._stopped
+            previous_paused = self._paused
+            previous_reason = self._stopped_reason
+            completed = self._ticks_completed
+            self._paused = True
+            self._step_budget = 0
+
+        def restore_after_failure() -> None:
+            with self._control_lock:
+                if previous_stopped:
+                    self._stopped = True
+                    self._stopped_reason = previous_reason
+                    self._paused = previous_paused
+                else:
+                    self._stopped = False
+                    self._paused = True
+                self._step_budget = 0
+            self._control_event().set()
+
+        if tick < 0 or tick >= completed:
+            restore_after_failure()
+            return 409, {
+                "error": "tick_out_of_range",
+                "detail": f"tick {tick} is outside 0..{completed - 1}",
+            }
+        self._control_event().set()
+        await self._wait_until_idle()
+        session_dir = self._session_dir
+
+        try:
+            await engine.save_session(session_dir)
+            await engine.rewind(tick, session_dir=session_dir)
+        except SessionError as exc:
+            # SessionIntegrityError is a SessionError subclass (D55): both map to rewind_failed.
+            restore_after_failure()
+            return 409, {"error": "rewind_failed", "detail": str(exc)}
+        except BaseException:
+            restore_after_failure()
+            raise
+        with self._control_lock:
+            self._ticks_completed = tick + 1
+            self._ticks_requested = tick + 1
+            self._stopped = False
+            self._stopped_reason = None
+            self._paused = True
+            self._step_budget = 0
+            self._rewind_count += 1
+            need_restart = not self._step_loop_active
+        if need_restart:
+            self._schedule_loop_restart()
+            with self._control_lock:
+                if self._stepping_config is not None:
+                    self._running = True
+        self._control_event().set()
+        state = self.control_state()
+        state["tick"] = tick
+        return 200, {"ok": True, "state": state}
+
+    async def _apply_control(
+        self, action: str, tick: int | None = None
+    ) -> tuple[int, dict[str, Any]]:
         """Apply one control action on the asyncio loop thread (loop owns the state machine)."""
+        if action == "rewind":
+            if isinstance(tick, bool) or not isinstance(tick, int):
+                return 400, {"error": "bad_tick", "detail": "tick must be an integer"}
+            return await self._apply_rewind(tick)
         with self._control_lock:
             stopped = self._stopped
         if stopped and action != "stop":
@@ -1359,6 +1473,8 @@ class DemoBridge:
                 if self._stopped_reason is None:
                     self._stopped_reason = "user_stop"
             self._control_event().set()
+        else:
+            return 400, {"error": "bad_action", "detail": f"unknown action {action!r}"}
         return 200, {"ok": True, "state": self.control_state()}
 
     def control(self, payload: Any) -> tuple[int, dict[str, Any]]:
@@ -1370,13 +1486,31 @@ class DemoBridge:
         if not isinstance(payload, dict):
             return 400, {"error": "bad_request", "detail": "body must be a JSON object"}
         action = payload.get("action")
-        if not isinstance(action, str) or action not in ("pause", "resume", "step", "stop"):
+        if not isinstance(action, str) or action not in (
+            "pause",
+            "resume",
+            "step",
+            "stop",
+            "rewind",
+        ):
             return 400, {
                 "error": "bad_action",
-                "detail": "action must be one of pause, resume, step, stop",
+                "detail": "action must be one of pause, resume, step, stop, rewind",
             }
         if self._loop is None:
             raise RuntimeError("engine not ready")
+        if action == "rewind":
+            tick = payload.get("tick")
+            if isinstance(tick, bool) or not isinstance(tick, int):
+                return 400, {"error": "bad_tick", "detail": "tick must be an integer"}
+            with self._control_lock:
+                completed = self._ticks_completed
+            if tick < 0 or tick >= completed:
+                return 409, {
+                    "error": "tick_out_of_range",
+                    "detail": f"tick {tick} is outside 0..{completed - 1}",
+                }
+            return self._run_on_loop(self._apply_rewind(tick))
         return self._run_on_loop(self._apply_control(action))
 
     def say(self, payload: Any) -> tuple[int, dict[str, Any]]:
@@ -1791,6 +1925,15 @@ async def run_stepping_loop(
     wall_limit_s = resolved_wall_minutes * 60.0 if resolved_wall_minutes > 0 else 0.0
     token_limit = resolved_max_tokens
     loop = asyncio.get_running_loop()
+    bridge._stepping_config = {
+        "engine": engine,
+        "bridge": bridge,
+        "deadline_ms": int(deadline_ms),
+        "tick_pause": float(tick_pause),
+        "max_ticks": int(max_ticks),
+        "max_wall_minutes": resolved_wall_minutes,
+        "max_tokens": resolved_max_tokens,
+    }
     bridge.begin_loop(loop)
     event = bridge._control_event()
     completed = 0
@@ -1839,7 +1982,13 @@ async def run_stepping_loop(
                 bridge._ticks_requested += 1
             if first_step_started is None:
                 first_step_started = time.monotonic()
-            await engine.step(deadline_ms=int(deadline_ms))
+            with bridge._control_lock:
+                bridge._step_in_flight = True
+            try:
+                await engine.step(deadline_ms=int(deadline_ms))
+            finally:
+                with bridge._control_lock:
+                    bridge._step_in_flight = False
             with bridge._control_lock:
                 bridge._ticks_completed += 1
             completed += 1
@@ -1871,6 +2020,7 @@ async def run_stepping_loop(
     finally:
         with bridge._control_lock:
             bridge._running = False
+            bridge._step_loop_active = False
 
 
 async def _run_live_async(args: argparse.Namespace) -> int:
