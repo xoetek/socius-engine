@@ -119,6 +119,22 @@ def test_dialogue_kind_and_comma_targets_render() -> None:
     assert built.sections["PYTANIA"] == (KAEL_LINE,)
 
 
+def test_targets_sequence_and_single_target_alias_render() -> None:
+    via_targets = _question(key="e_q_targets", target_key=None, targets=("a:kael", "a:marta"))
+    built = _build([via_targets])
+    assert built.sections["PYTANIA"] == (KAEL_LINE,)
+
+    via_target = _question(key="e_q_target", target_key=None, target="a:kael")
+    built_alias = _build([via_target])
+    assert built_alias.sections["PYTANIA"] == (KAEL_LINE,)
+
+
+def test_location_visibility_is_eligible_for_pytania() -> None:
+    row = _question(key="e_q_location", visibility="LOCATION")
+    built = _build([row])
+    assert built.sections["PYTANIA"] == (KAEL_LINE,)
+
+
 def test_question_without_display_name_falls_back_to_key() -> None:
     ctx = GraphContext(
         root_key="kael",
@@ -193,6 +209,36 @@ def test_private_event_node_never_surfaces_in_pytania() -> None:
     assert "PYTANIA" not in built.text.splitlines()
     # The owner still sees the private event in ZDARZENIA only, never as a question.
     assert any("Kiedy oddasz dług?" in line for line in built.sections["ZDARZENIA"])
+
+
+def test_private_event_node_metadata_survives_caller_row_override() -> None:
+    node = GraphNode(
+        key="e_private_q",
+        label="Event",
+        props={
+            "kind": "dialogue",
+            "tick": 9,
+            "actor_key": "barris",
+            "target_key": "kael",
+            "summary": "Kiedy oddasz dług?",
+            "visibility": "PRIVATE",
+            "owner_id": "kael",
+        },
+    )
+    override = {
+        "key": "e_private_q",
+        "kind": "dialogue",
+        "tick": 9,
+        "actor_key": "barris",
+        "target_key": "kael",
+        "summary": "Kiedy oddasz dług? (z recent_events)",
+    }
+    built = _build([override], event_nodes=(node,))
+    # D74-D2 merges caller rows over Event nodes, so the node visibility/owner metadata survives
+    # an override that carries only the event fields; PRIVATE must still stay out of PYTANIA.
+    assert built.sections["PYTANIA"] == ()
+    assert "PYTANIA" not in built.text.splitlines()
+    assert any("z recent_events" in line for line in built.sections["ZDARZENIA"])
 
 
 # -- open predicate: reply closes the question ---------------------------------
