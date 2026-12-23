@@ -15498,3 +15498,171 @@ treatment trace was lost with the worktree); **D82 (source-hygiene sweep — sta
 opened**.
 
 ---
+
+---
+
+# D82 (active) — Source-hygiene sweep: the deferred-to-code-gate register — state-rating roadmap #4
+
+**Purpose.** The live `TECH_DEBT.md` register carries **100 `candidate` rows whose status says
+"deferred to a future code gate"** (54 `not changed` / comment-docstring, 12 `not refactored`,
+12 `not deleted`, 8 `not deduplicated`, 7 `not removed`, 4 `not consolidated`, 3 `not renamed`).
+This is the gate the register has been promising: **triage every one of them** (fix-now /
+keep-with-reason / needs-behaviour-gate) and **implement the safe fix-now set** — comments,
+docstrings, dead private helpers/constants/params, and the D81 prose leftovers — with no behaviour
+change. The register itself is hard-denied to the implementer: the decisions go in the evidence
+table and the **cleanup-D82 cleaner** flips the rows.
+
+**Decisions (architect, 2026-12-23 at promotion — these are the standing decisions the worktree
+approval queue cannot record, so they are recorded here):**
+
+- **D82-D1 — triage table first (every row gets a decision).** Enumerate every live TD row whose
+  status mentions "code gate" (re-count at the baseline commit), classify each:
+  `fix-now` / `keep` (with the reason) / `needs-behaviour-gate` (out of D82 scope). The table goes
+  in `AUDIT_ANSWERS.md` (row -> class -> what changed or why kept); the cleaner copies it into the
+  register. **No row is left un-triaged and no row is silently dropped.**
+- **D82-D2 — the fix-now set (bounded: at most ~25 rows, behaviour-identical).** In priority order:
+  1. **TD-222** — the `tick_engine.py:521` replay comment still says "the digest covers
+     `batch_ids`"; after D81-D2 it does not. Make the comment true.
+  2. **Comment/docstring-only rows** (the 54 `not changed` bucket + the docstring rows): make the
+     prose true (not cosmetic rewrites). `src/` docstring edits are authorised here because this
+     gate carries a mock re-stamp (D82-D5) — the `_benchmark_neutral` non-`#` rule no longer
+     blocks them.
+  3. **Dead private helpers / constants / parameters** (from the `not deleted` / `not removed`
+     buckets): delete **iff** (a) private (`_`-prefixed or module-local), (b) no test, no public
+     re-export and no docs anchor references it at the baseline, (c) the suite stays green after.
+     If a test pins it, keep it and record "kept — test-pinned".
+  4. **Behaviour-touching rows** (handles/normalisation, payload schema, write-guard semantics,
+     prompt text, metric definitions) -> `needs-behaviour-gate`, no change.
+- **D82-D3 — the keep decisions (no code change; the row records the decision).**
+  `not deduplicated`, `not consolidated`, `not refactored`, `not renamed` rows are **kept** unless
+  the change is mechanically safe and local (e.g. a constant used twice in one module); no
+  cross-module refactor, no public API/signature change, no renamed public symbol in D82.
+- **D82-D4 — no behaviour change.** The golden-trace digests and the deterministic digest contract
+  stay byte-identical (comments/docstrings/dead-code removals do not move a digest); public API,
+  schema, prompt, manifest unchanged; no new dependency; `make audit` 0 fail; Docker-free suites
+  (1766 passed), integration, concurrency, coverage ratchet, prompt-consistency, gate_status check
+  green; scope guard.
+- **D82-D5 — mock re-stamp + manifest.** Any `src/` edit (even comments) trips the bench-stamp
+  rule: re-stamp `benchmarks/results/summary.{csv,json}` + `ablations/summary.{csv,json}` at the
+  implementation commit (implementer write path declared: `benchmarks/results`), commit
+  `benchmarks/results/external/ab-d82-manifests/{base,new,eligibility}.json` (V6 `mock_restamp`;
+  manifest unchanged -> `pair_required: false`; **zero provider arms**, recorded as the gate's
+  zero result). The pair-artefact trace rule (WORKFLOW.md, added 2026-12-23) applies to any
+  provider run; D82 runs none.
+- **D82-D6 — register discipline.** The implementer does **not** edit `docs/engineering/TECH_DEBT.md`
+  (hard-denied). The triage table + the changed-row evidence go in `AUDIT_ANSWERS.md`; cleanup-D82
+  flips the rows (`done` for fixed, `done`/reason text for kept, `candidate` for
+  needs-behaviour-gate) and archives.
+- **D82-D7 — candidates.** Anything new found stays a registered candidate.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `77e92bf`)
+
+- `docs/engineering/TECH_DEBT.md`: 155 live rows; **100** statuses mention "code gate" (54
+  not changed, 12 not refactored, 12 not deleted, 8 not deduplicated, 7 not removed, 4 not
+  consolidated, 3 not renamed). The hard-denied file is the cleaner's; the implementer's source of
+  truth is the triage table it writes.
+- `src/socius_engine/orchestrator/tick_engine.py:521` — TD-222 stale replay comment.
+- `tools/audit_repo.py:611-641` — `_benchmark_neutral`: added `src/` lines must be `#` comments or
+  imports for neutrality; this gate re-stamps instead (D5).
+- `tools/prompt_manifest.py` — V6 / manifest pair; `benchmarks/results/external/ab-d81-manifests/`
+  (D81 precedent for `mock_restamp`).
+- `docs/engineering/WORKFLOW.md` — pair-artefact trace rule (added 2026-12-23).
+- Pins: `make audit` 0 fail; `tests/coverage_baseline.json`; prompt-consistency; workflow tests;
+  `gate_status.py --check`; scope guard.
+
+## D82-T1. Triage table (D1, D3)
+
+Every deferred-to-code-gate row classified with a reason; the keep decisions recorded; count
+reconciliation (baseline count -> fix-now + keep + needs-behaviour-gate).
+
+## D82-T2. The fix-now set (D2, D4)
+
+TD-222 + the comment/docstring set + the safe deletions, each with `file:line` before/after; no
+behaviour change (digest pins unchanged); suite green.
+
+## D82-T3. Manifest + mock re-stamp (D5)
+
+`ab-d82-manifests/{base,new,eligibility}.json` (V6 result recorded), the four mock summary files
+re-stamped at the final commit, non-stamp fields identical, zero provider arms recorded as the
+zero result.
+
+## D82-T4. Evidence + suites (D4, D6)
+
+`AUDIT_ANSWERS.md` A1–A8; no `TECH_DEBT.md` edit by the implementer; `make audit` 0 fail; lint,
+typecheck, Docker-free suites, integration/concurrency, coverage ratchet, prompt-consistency,
+gate_status --check, scope guard green.
+
+## Evidence format for this gate
+
+- **A1** the triage table (row -> class -> reason/change) + reconciliation counts;
+- **A2** the fix-now diffs (file:line before/after) incl. TD-222;
+- **A3** deletions: proof of private/unpinned status (rg + tests) per deleted symbol;
+- **A4** the keep/needs-behaviour-gate lists with reasons;
+- **A5** V6 manifest pair + the mock re-stamp diff (non-stamp fields identical) + zero-arm record;
+- **A6** behaviour-neutrality: digest pins unchanged, suites/lint/typecheck/audit/prompt-consistency;
+- **A7** scope boundary + candidates.
+
+## Out of scope
+
+Thresholds; provider pairs (none; zero arms recorded); a second provider (D17); D69;
+D83–D84; behaviour changes; public API/signature/naming changes; cross-module refactors; prompt or
+schema changes; DOCX/thesis.
+
+## Definition of done
+
+A1–A7 hold; every deferred-to-code-gate row is triaged with a decision; the fix-now set is applied
+with no behaviour change and digests unchanged; the manifest pair + mock re-stamp recorded; no
+`TECH_DEBT.md` edit by the implementer; `make audit` 0 fail and suites green; the auditor's PASS is
+the only thing that closes D82.
+
+
+---
+
+## D82 acceptance and merge record (architect, feature Round 170)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 170 (`Gate: D82`), audited commit
+`7483a7ccf95cd7d0905b08ea7aee1ec4d05b2537`, branch tip
+`2efdf43bc6a55d1afa79b06f0852ae1caf723308` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark: mock re-stamp at `f2abae1` (V6 `mock_restamp`,
+manifest unchanged, `pair_required: false`, **zero provider arms** — the gate's explicit zero
+result). Single audit round.
+
+**Triage (100 deferred-to-code-gate rows, every one decided).** Baseline `77e92bf`: 155 live rows,
+exactly **100** with a "code gate" status — **21 fix-now + 40 keep + 39 needs-behaviour-gate =
+100**, bucket counts matching the baseline (54 not changed, 12 not refactored, 12 not deleted,
+8 not deduplicated, 7 not removed, 4 not consolidated, 1 not renamed, 1 not inlined, 1 not
+rewired). Triage table in `AUDIT_ANSWERS.md` A1; no row dropped.
+
+**Fix-now set (21 rows; 30 files, +771/-610).** TD-222 (stale `tick_engine.py:521` replay comment)
+plus TD-030, TD-032, TD-036, TD-045, TD-046, TD-048, TD-049, TD-056, TD-057, TD-058, TD-060..
+TD-069, TD-071, TD-184, TD-197: behaviour-identical comment/docstring corrections, unpinned
+private-symbol deletions, mechanically equivalent local refactors;
+`src/socius_engine/{graph,orchestrator,simulation,testing}` touched, no public API/signature/naming
+change, no prompt/schema/dependency change, digest pins and golden trace unchanged. 40 rows kept
+with recorded reasons; 39 behaviour-touching rows left `candidate` as `needs-behaviour-gate`.
+
+**Checks.** `make audit` 0 fail / 0 warn / 12 info; lint/format + strict mypy green; Docker-free
+`1766 passed`; integration/concurrency `215 passed`; coverage ratchet, prompt-consistency,
+workflow tests, `gate_status --check`, scope guard, `git diff --check` green. Mock summaries
+re-stamped at `f2abae1` with only `commit` and `wall_s` differing from baseline; manifest
+byte-identical and regenerates identically.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my05bale-342f` (`--gate D82`), approved
+by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap delegation
+2026-12-23)**, bound to
+`feature/d82-source-hygiene@2efdf43bc6a55d1afa79b06f0852ae1caf723308`;
+`merge-gate.sh --require-human-approval feature/d82-source-hygiene` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `c395239fbadeb2e158d0a50bd323cc8bae432441`
+(`--no-ff` of `feature/d82-source-hygiene` into `main`); trees identical (checked at merge);
+`make audit` `0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `7eeb229..c395239`.
+
+**Post-merge.** `feature/d82-source-hygiene` worktree removed; branch deleted; **cleanup-D82**
+opened (flip the 21 fix-now rows `done` + archive, record the 40 keeps with reasons, leave the 39
+`needs-behaviour-gate` candidates with the recorded reason; `CLEANUP_ANSWERS.md` `Gate:
+cleanup-D82`, `Verdict: READY`, benchmark-neutral — the mock re-stamp is already on `main`). Next:
+**D83 test-depth ratchet**.
+
+---
