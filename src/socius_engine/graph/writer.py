@@ -196,10 +196,18 @@ class Writer:
                 lease_ttl_ticks=lease_ttl_ticks,
             )
             if await lease.single() is None:
+                # D62-D2: read the committed lease holder in the same transaction so the
+                # refusal names who holds the lease, not the worker that attempted it.
+                lease_probe = await tx.run(write_query("G7_read_lease"), agent_key=turn.agent_key)
+                lease_row = await lease_probe.single()
+                lease_actual = lease_row["lease_owner"] if lease_row is not None else ""
+                current_holder = lease_actual or None
                 raise Conflict(
                     "agent lease held by another worker",
                     code=ErrorCode.E_LEASE_HELD,
-                    holder=lease_owner or None,
+                    expected=lease_owner or None,
+                    actual=current_holder,
+                    holder=current_holder,
                     guard="lease",
                     node=turn.agent_key,
                 )
@@ -268,6 +276,8 @@ class Writer:
                     "task closure requires a settled dependency",
                     code=ErrorCode.E_TASK_ILLEGAL_TRANSITION,
                     policy=ConflictPolicy.REJECT,
+                    expected="settled",
+                    actual="unsettled",
                     guard="task_settled_guard",
                     node=str(action.params.get("task_key") or ""),
                 )
@@ -284,6 +294,8 @@ class Writer:
                         "task closure requires the task condition to be met",
                         code=ErrorCode.E_TASK_REQUIREMENT_UNMET,
                         policy=ConflictPolicy.REJECT,
+                        expected="met",
+                        actual="unmet",
                         guard=f"condition_{condition_kind}",
                         node=str(task_key or ""),
                     )
@@ -330,6 +342,10 @@ class Writer:
                 f"{action.kind} requires the actor to be co-located with the item",
                 code=ErrorCode.E_NOT_CO_LOCATED,
                 policy=ConflictPolicy.REJECT,
+                expected="co_located",
+                actual="not_co_located",
+                guard="colocation",
+                node=str(action.params.get("item_key") or ""),
             )
         if action.kind == "transfer_gold" and found and record is not None:
             status = str(record.get("status") or "OK")
@@ -338,12 +354,20 @@ class Writer:
                     "gold transfer requires a co-located recipient",
                     code=ErrorCode.E_NOT_CO_LOCATED,
                     policy=ConflictPolicy.REJECT,
+                    expected="co_located",
+                    actual="not_co_located",
+                    guard="colocation",
+                    node=str(action.params.get("to_key") or ""),
                 )
             if status == "E_GOLD_INSUFFICIENT":
                 raise Conflict(
                     "gold transfer exceeds the payer balance",
                     code=ErrorCode.E_GOLD_INSUFFICIENT,
                     policy=ConflictPolicy.REJECT,
+                    expected=action.params.get("amount"),
+                    actual=record.get("gold"),
+                    guard="gold_balance",
+                    node=turn.agent_key,
                 )
         if action.kind == "create_task" and not found:
             # T15 MATCHes the assignee Agent before MERGE-create: no row means an unknown

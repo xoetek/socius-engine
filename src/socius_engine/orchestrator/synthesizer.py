@@ -190,6 +190,9 @@ class MemorySynthesizer:
         self.barrier_skipped = 0
         self._staged: _StagedS2 | None = None
         self.rejection_reasons: dict[str, int] = {}
+        # D62-D2: guard-keyed counts of S2 commit conflicts; TickEngine folds the per-tick delta
+        # into TickReport.conflicts.
+        self.conflict_counts: dict[str, int] = {}
         self.last_rejection: RejectedAttempt | None = None
         self.last_committed: str | None = None  # id/kind/redacted summary of the accepted proposal
         self.last_error: str | None = None
@@ -232,6 +235,7 @@ class MemorySynthesizer:
         self.replayed = 0
         self.commit_outcomes.clear()
         self.rejection_reasons.clear()
+        self.conflict_counts.clear()
         self.last_rejection = None
         self.last_committed = None
         self.last_error = None
@@ -443,7 +447,10 @@ class MemorySynthesizer:
                 lease_owner=S2_LEASE_OWNER,
             )
         except TurnRejected as exc:
-            self._reject(1, exc.code.value, f"gatekeeper: {exc.code.value}", None)
+            if exc.guard:
+                self.conflict_counts[exc.guard] = self.conflict_counts.get(exc.guard, 0) + 1
+            detail = exc.describe() if exc.guard else f"gatekeeper: {exc.code.value}"
+            self._reject(1, exc.code.value, detail, None, conflict=exc)
             return None
         except Exception as exc:
             self._reject(1, "E_COMMIT_REJECTED", f"gatekeeper: {type(exc).__name__}", None)
@@ -467,7 +474,15 @@ class MemorySynthesizer:
         )
         return proposal
 
-    def _reject(self, attempt: int, code: str, detail: str, payload: str | None) -> None:
+    def _reject(
+        self,
+        attempt: int,
+        code: str,
+        detail: str,
+        payload: str | None,
+        *,
+        conflict: TurnRejected | None = None,
+    ) -> None:
         """Record why an S2 proposal was refused (X2-T2b), with a redacted excerpt when enabled."""
         # histogram keys must be short codes, not whole validation messages
         symbolic = code.split(":", 1)[0].strip()
@@ -478,6 +493,12 @@ class MemorySynthesizer:
             attempt=attempt,
             error_code=code,
             error_detail=detail[:400],
+            # D62-D2: structured conflict tuple for the S2 commit refusal path.
+            guard=conflict.guard if conflict is not None else None,
+            node=conflict.node if conflict is not None else None,
+            expected=conflict.expected if conflict is not None else None,
+            actual=conflict.actual if conflict is not None else None,
+            holder=conflict.holder if conflict is not None else None,
             **summarise_payload(payload, excerpt_chars=self.rejection_excerpt_chars),
         )
 

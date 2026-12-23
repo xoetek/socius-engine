@@ -376,8 +376,10 @@ async def test_existing_tick_digest_is_unchanged(tmp_path: Path) -> None:
     # every agent is active in this harness), so the canonical digest moved once. The field is
     # intentionally digest-covered, not excluded as diagnostics; the D56 negative test pins that
     # tampering a routine record changes the digest.
+    # D62: conflicts/commit_tx_id are now digest-excluded (observability like stage_ms), which
+    # removes those two keys from the canonical JSON; recomputed pin.
     assert report.deterministic_digest() == (
-        "d30982479709772a009ce6d0d94de16a45a6cd160d79ceee41afaf8e9721b9d8"
+        "21fdb41df7ef4e6addf7a8ddca9058e6da0ee2442e1f654dcbc261a7842739c1"
     )
 
 

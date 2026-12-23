@@ -36,4 +36,4 @@ WHERE status = 'OK' AND e IS NOT NULL
 WITH from, to, status, e, collect(DISTINCT w) AS ws
 FOREACH (w IN [x IN ws WHERE x IS NOT NULL] |
   MERGE (w)-[:PARTICIPATED_IN {role: 'witness'}]->(e))
-RETURN from.version AS version, to.version AS to_version, status AS status;
+RETURN from.version AS version, to.version AS to_version, status AS status, from.gold AS gold;

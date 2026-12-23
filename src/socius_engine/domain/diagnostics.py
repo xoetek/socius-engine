@@ -102,3 +102,11 @@ class RejectedAttempt(BaseModel):
     # "raw" = provider content, "normalised" = server-side rewrite (X2-T2d)
     payload_source: str = "raw"
     finish_reason: str | None = None
+    # D62-D2: structured commit-conflict detail carried from the underlying Conflict /
+    # TurnRejected (guard/node/expected/actual/holder). Diagnostic only; excluded from the
+    # deterministic digest with the rest of ``rejected_attempts``.
+    guard: str | None = None
+    node: str | None = Field(default=None, max_length=400)
+    expected: int | str | None = None
+    actual: int | str | None = None
+    holder: str | None = Field(default=None, max_length=400)
