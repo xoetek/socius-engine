@@ -186,6 +186,17 @@ change → cleanup-skip eligible per D84-D1.**
   - the `view` row/line names the text renderer and the accepted-and-discarded `--tui`.
 - **D86-a-D6 — register discipline.** `TECH_DEBT.md` untouched (fold TD-236's remaining note /
   new candidates at housekeeping); candidates → `AUDIT_ANSWERS.md`.
+- **D86-a-D8 — BLOCKED-handoff triage (architect, 2026-12-23, delegation).** The implementer
+  reported BLOCKED (commit `598adbf`): `README.md` is denied to the implementer role (WORKFLOW.md:25,
+  sandbox `denyWrite` in `prepare-worktree-sandbox.py:37-60`, `check-role-scope.sh:216-224`);
+  ARCHITECTURE.md, API.md (52/52 names) and the ratchet tests were already done, with the 5 README
+  assertions red on the unchanged README. **Decision: option (b) — the architect takes T1**:
+  `README.md` is architect-owned, so the README truth fixes are applied by the architect on `main`
+  (this commit); the implementer's scope is D86-a-T2/T3/T4 only; the stale `BLOCKED` handoff is
+  restored to `main`'s copy on the branch so the conductor re-runs the implementer to re-verify
+  and flip to READY_FOR_AUDIT (D81 precedent). No policy change: `README.md` stays architect-only.
+  README sweep findings folded by the architect: the status blurb no longer says "no active gate"
+  and the CLI list includes `consistency-check`.
 - **D86-a-D7 — out of scope.** Any `src/` change (`--into-session` flag removal, module
   docstrings, CLI help text); architecture appendices; thesis/DOCX; CI (D86-b next); D90;
   benchmark numbers/fixtures; new dependencies.

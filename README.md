@@ -17,12 +17,15 @@ Detailed engineering references live in [`docs/engineering/architecture/`](docs/
 
 - **Core library** (`socius_engine`): implemented — orchestrator skeleton (deterministic given
   world state, events and seed; agent decisions sampled; a run is reproducible from its recorded
-  decision log; byte-identical replay only in the replay/mock profile), graph
+  decision log; byte-identical replay only with the mock backend — `--mock` /
+  `AgentMockInference` — or recorded decision-log replay via `SociusEngine.rewind` (D55) /
+  read-only `socius replay` digest verification; `socius replay --into-session` is accepted
+  but refused — TD-229), graph
   repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor,
   inference client + capability probe, context builder, System 2 synthesizer, turn pipeline;
   implemented (M6–M8) — batching, activation heuristics, consistency checker, CLI/adapter, benchmarks.
-- **`socius` CLI**: `db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`
-  (implemented); `bench`/ablations implemented (M8).
+- **`socius` CLI**: `db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`,
+  `consistency-check` (implemented); `bench`/ablations implemented (M8).
 - **Adapters**: `NullAdapter` for tests, the scripted zero-player village (3 agents / 2 locations)
   and the procedural 1 000-agent generator are implemented (M7).
 
@@ -40,9 +43,9 @@ bridge — see [`docs/guides/RUN_GUIDE.md`](docs/guides/RUN_GUIDE.md) §12; not 
 | M1 | graph repository, GraphRAG retrieval, budget/serializer, seed, checks | done |
 | M2 | event queue, tick engine, activation, trace, CLI `db`/`init-world`/`run`, `NullAdapter` | done |
 | M3 | validators, gatekeeper (leases, versioning, idempotency ledger), executor, race suite | done (6×20 race + integration green vs Neo4j) |
-| M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; 31 unit tests; `docs/engineering/archive/TASKS-HISTORY.md` Round 10 |
+| M4 | inference client (API-only): retry+overall deadline, streaming TTFT, content-verified probe, `allow_remote`, mode degradation, mock | done — T1–T6 green; `docs/engineering/archive/TASKS-HISTORY.md` Round 10 |
 | M5 | turn pipeline wired (retrieve→context→infer→validate+repair→commit→dispatch), context builder/budget, System 2 synthesizer, task FSM, separate S2 endpoint | pipeline done — T1–T5 green; System 2 synthesizer wired into `socius run` with per-role provider/key and non-blocking spawn (X2-T1) |
-| M6 | selective activation (persisted think clock, scored signals, staggered anti-starvation), batched inference wired into the tick, `gen-world` + `benchmarks/harness/scale.py`, CI jobs for integration/concurrency/audit | done — 1 000×100 in 245 s @ 10.9 % ACTIVE (mock inference); all CI jobs green |
+| M6 | selective activation (persisted think clock, scored signals, staggered anti-starvation), batched inference wired into the tick, `gen-world` + `benchmarks/harness/scale.py`, CI jobs for integration/concurrency/audit | done — 1 000×100 in 252.73 s @ 9.82 % ACTIVE (mock inference; `benchmarks/scale.json`); all CI jobs green |
 | M7 | `ScriptedAdapter` reference world, `socius replay` (digest-verified), `socius view` (text), deterministic 50-tick evidence (`benchmarks/evidence/`, 3 runs identical), CLI/Makefile parity | done — 50-tick evidence on the reference world (24 SPEAK, task lifecycle, MOVE) ×3 identical; `docs/engineering/archive/TASKS-HISTORY.md` Round 18 |
 | M8 | `socius consistency-check` (C01–C14), vector/full baselines, benchmark matrix (30 runs + 40 ablation rows, tracked + stamped), thesis tables 4.3–4.6 and ch. 5 | done — T4 blocked and documented (no provider/GPU; WN_01/02 unverified) |
 | M9 | submission readiness: thesis claims match the tree, figures replaced by tables/prose, private sessions + `graph/maintenance.py`, `docs/thesis/SUBMISSION.md`, tag `v1.0-thesis` | done — tables renumbered 3.1–3.13 and references verified; DOCX rebuilt; audit 0 fail. See `docs/engineering/archive/TASKS-HISTORY.md` Round 25 |
@@ -97,13 +100,16 @@ See [`docs/engineering/AUDIT_REPORT.md`](docs/engineering/AUDIT_REPORT.md) for t
 between this tree and the thesis, and [`docs/engineering/ARCHITECTURE.md`](docs/engineering/ARCHITECTURE.md)
 for the target.
 
-**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **no active gate**: the state-rating follow-up roadmap (D79 → D84) is complete — S2 contract (`RELATIONSHIP_DELTA` 1 → 4), speech id leakage (5.93 % → 0.00 %), determinism truth (both D64 xfails closed), source-hygiene sweep (100 rows triaged), test-depth ratchet (`writer` 53.24 % → 100.0 %, `serializer` 72.69 % → 99.54 %), process diet (cleanup-skip rule, evidence-register dead-ref skip); **D87** (read-only demos — `examples/`-only, Round 176 PASS, merged `faa7b3c`, cleanup skipped) adds the stdlib bridge + town 2D + society views; **D88** (demo playback controls + legibility pass — `examples/`-only, Round 178 PASS after Round 177 FAIL remediated, merged `d422c4a`, cleanup skipped) adds live pause/step/stop, replay scrub with world-at-tick, and the town-2D legibility pass; **D89** (indefinite runs, demo-only, Round 179 PASS, merged `25e8184`, cleanup skipped) adds `--max-wall-minutes`/`--max-tokens` guards with `stopped_reason`, health observability, and a 420-tick soak; **D88-a** (live rewind-and-continue + replay playback fixes, Round D88-a-R1 PASS, merged `cd14667`, cleanup skipped) wires `engine.rewind` into the demo (`POST /api/control rewind`) and fixes the replay scrub/playback state; **D85** (workflow trust hardening + loop robustness — harness/docs/tests-only, Round 175 PASS, merged `459a78b`, cleanup skipped) closed the sandbox `~/.pi/agent` write surface, denied undeclared `automation/**`/`.pi/**` deltas via `WorkflowWrite:`, persisted the remediation cap, unified the state-dir key, required explicit `--by`, and recorded the honest trust model in `WORKFLOW.md`. **D69 is closed — deferred** (needs PyPI/advisory-DB network outside the sandbox allowlist). **Autonomy roadmap (D44–D52 + D70) and integration roadmap (D53–D60) are complete**, each gate with a docs-only cleanup. Done so far: **D53** (`0869471`, cleanup `f913a08`), **D54** (`042891a`, cleanup `399b8ce`), **D55** (`aa9a805`, cleanup `61e5df9`), **D56** (`d02ff11`, cleanup `7a22c83`), **D57** (`617e030`, cleanup `640688a`), **D58** (`644654f`, cleanup `f643903`), **D59** (`d0a4224`, cleanup `751a751`), **D60** (`71ed5ed`, cleanup `db22a3f`).
+**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **D86-a active** (docs & claims truth pass; owner delegation sequence D89 → D88-a → D86-a → D86-b — D89 and D88-a merged); before that the state-rating follow-up roadmap (D79 → D84) closed — S2 contract (`RELATIONSHIP_DELTA` 1 → 4), speech id leakage (5.93 % → 0.00 %), determinism truth (both D64 xfails closed), source-hygiene sweep (100 rows triaged), test-depth ratchet (`writer` 53.24 % → 100.0 %, `serializer` 72.69 % → 99.54 %), process diet (cleanup-skip rule, evidence-register dead-ref skip); **D87** (read-only demos — `examples/`-only, Round 176 PASS, merged `faa7b3c`, cleanup skipped) adds the stdlib bridge + town 2D + society views; **D88** (demo playback controls + legibility pass — `examples/`-only, Round 178 PASS after Round 177 FAIL remediated, merged `d422c4a`, cleanup skipped) adds live pause/step/stop, replay scrub with world-at-tick, and the town-2D legibility pass; **D89** (indefinite runs, demo-only, Round 179 PASS, merged `25e8184`, cleanup skipped) adds `--max-wall-minutes`/`--max-tokens` guards with `stopped_reason`, health observability, and a 420-tick soak; **D88-a** (live rewind-and-continue + replay playback fixes, Round D88-a-R1 PASS, merged `cd14667`, cleanup skipped) wires `engine.rewind` into the demo (`POST /api/control rewind`) and fixes the replay scrub/playback state; **D85** (workflow trust hardening + loop robustness — harness/docs/tests-only, Round 175 PASS, merged `459a78b`, cleanup skipped) closed the sandbox `~/.pi/agent` write surface, denied undeclared `automation/**`/`.pi/**` deltas via `WorkflowWrite:`, persisted the remediation cap, unified the state-dir key, required explicit `--by`, and recorded the honest trust model in `WORKFLOW.md`. **D69 is closed — deferred** (needs PyPI/advisory-DB network outside the sandbox allowlist). **Autonomy roadmap (D44–D52 + D70) and integration roadmap (D53–D60) are complete**, each gate with a docs-only cleanup. Done so far: **D53** (`0869471`, cleanup `f913a08`), **D54** (`042891a`, cleanup `399b8ce`), **D55** (`aa9a805`, cleanup `61e5df9`), **D56** (`d02ff11`, cleanup `7a22c83`), **D57** (`617e030`, cleanup `640688a`), **D58** (`644654f`, cleanup `f643903`), **D59** (`d0a4224`, cleanup `751a751`), **D60** (`71ed5ed`, cleanup `db22a3f`).
 [`docs/engineering/PROMPT_FIXES.md`](docs/engineering/PROMPT_FIXES.md). Milestones are considered done only when that file's criteria are green.
 
 **Parked ideas:** [`docs/engineering/BACKLOG.md`](docs/engineering/BACKLOG.md) records the deferred day-clock, narrator-plan, world-agency, frontend, 3D and fine-tuning ideas. Nothing there is authorized for implementation until it is promoted into the active gate.
 
-**Known deviation:** a single `neo4j` admin user is used for reads/writes/migrations today; the
-`socius_ro`/`socius_rw` two-user split (plan A §1.1) is future work (M5).
+**Database roles:** reads and writes use the least-privilege `socius_ro` reader / `socius_rw`
+writer pair provisioned by `graph.provisioning.provision_role_users` and wired through
+`graph/connection.py:122`; the `neo4j` admin user is reserved for migrations, seeding,
+provisioning and `run_admin_query`. Neo4j Community has no RBAC, so the split is enforced by
+credentials + `READ_ACCESS` (Enterprise grants the roles).
 
 ## Architecture (one diagram)
 
@@ -132,7 +138,7 @@ make up                 # docker compose up -d neo4j
 # 2. Initialise the world (applies migrations, seeds the demo village)
 make init-world
 
-# 3. Run a 50-tick demo (deterministic WAIT turns until the inference client lands)
+# 3. Run a 50-tick demo (uses the configured provider; `--mock` on `socius run` is network-free)
 make run
 ```
 
@@ -151,8 +157,10 @@ make up-provider
 #   LLM_SYSTEM2_BASE_URL=http://localhost:8081  (sys2: narrator, larger context)
 ```
 
-The `api`/`ui` services are in the `viewer` profile and are optional (they are not implemented
-yet).
+A browser `api`/`ui` pair behind an optional `viewer` compose profile is planned but not
+implemented: `docker-compose.yml` provides `neo4j`, the two `llama-cpp` provider services and
+the `worker` only — the optional read-only demos live under `examples/` (`/tmp`-bound, see
+`docs/guides/RUN_GUIDE.md` §12), not in compose.
 
 ## Local development loop
 
