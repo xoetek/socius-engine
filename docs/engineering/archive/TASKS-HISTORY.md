@@ -15666,3 +15666,38 @@ cleanup-D82`, `Verdict: READY`, benchmark-neutral — the mock re-stamp is alrea
 **D83 test-depth ratchet**.
 
 ---
+
+
+---
+
+## cleanup-D82 acceptance and merge record (architect, cleanup Round 171)
+
+**Auditor verdict.** Round 171 (`Gate: cleanup-D82`), audited commit
+`158fdaafb7a18d75a5ad38fc07076b158cc9b6c2`, branch tip
+`8d6a33ff37e7a2b1c261499e1201c4ffb2b0145b` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive-only). Single
+audit round.
+
+**Cleanup scope.** Three files: `docs/engineering/TECH_DEBT.md` (+206/-159),
+`docs/engineering/archive/TECH_DEBT-HISTORY.md` (+79), `docs/engineering/CLEANUP_ANSWERS.md`
+(+76/-75). The 21 D82 fix-now rows flipped `done` with their text preserved and moved to the
+archive; the 40 keep decisions and the 39 `needs-behaviour-gate` reasons recorded; D82-shifted
+anchors refreshed; live register 155 -> **134** `candidate` rows. No `src/`, tests, tools,
+benchmark artefacts, dependency, README, contract, thesis or DOCX change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my05ksn1-5c44` (`--gate cleanup-D82`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`chore/d82@8d6a33ff37e7a2b1c261499e1201c4ffb2b0145b`;
+`merge-gate.sh --require-human-approval chore/d82` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `eab6a9b4e77a721a7b19bc9d9e07b109577cba45`
+(`--no-ff` of `chore/d82` into `main`); trees identical (checked at merge); `make audit`
+`0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `9ef1924..eab6a9b`.
+
+**Post-merge.** `.worktrees/chore-d82` removed; branch `chore/d82` deleted; D82 + cleanup-D82 closed;
+**D83 (test-depth ratchet — state-rating roadmap #5) opened**.
+
+---
