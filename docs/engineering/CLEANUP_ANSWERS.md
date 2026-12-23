@@ -9,6 +9,8 @@ Worktree: .worktrees/chore-d63
 Branch: chore/d63
 Branch base: 758b0dc (main; D63 merge 370d191 + merge record c39a63e + VS Code default 758b0dc)
 Cleanup commit: 22d4fcf66108a4a82f7d08fa731bff7eb0792a69
+Remediation base: 511195b (Round-152 cleanup audit, Verdict: PARTIAL — three stale/out-of-range
+TD line refs)
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -55,6 +57,27 @@ approval could be recorded. Under the default `defer`, every ambiguous deletion/
 | D63-A10 #3 | `graph/seed.py` static Cypher literal `MA_DŁUG` | **no new row (mapped)** | already covered by TD-044 (inline-Cypher allow-list and documented exceptions) |
 | Existing candidates | prior open rows | **candidate (unchanged)** | D63-shifted current line references refreshed for 62 active candidate rows; cleanup-D63 provides no new approval for any prior candidate |
 
+## Round-152 remediation (docs-only, cleaner-owned)
+
+The Round-152 cleanup audit returned **PARTIAL** with three stale/out-of-range `file:line`
+references in `docs/engineering/TECH_DEBT.md` and accepted the docs/register-only,
+benchmark-neutral classification. Only those three findings were remediated:
+
+| TD | Audit finding | Fix applied |
+|---|---|---|
+| TD-127 | description still cited pre-split `tick_engine.py:1138-1163` (file is 707 lines) while the Location was already refreshed | description now cites `tick_player.py:294-319` (D63-split from `tick_engine.py:1138-1163`), matching the Location and the verified guard at `tick_player.py:294-319` |
+| TD-133 | `tick_player.py:93-219,221-421` out of range (file has 420 lines) | `tick_player.py:93-219,221-420` (`_process_player_dialogues` `:93-219`, `_run_player_action_turn` `:221-420`) |
+| TD-173 | `synthesizer.py:570-619,667-694` out of range (file has 684 lines) | `synthesizer.py:570-628,668-684` (`_task_creation_params` `:570-628`, `RELATIONSHIP_DELTA` branch `:668-684`) |
+
+No other row, status, decision or file was touched; no new cleanup scope was added; no generated
+artefact, gate check, `TASKS.md`, `BACKLOG.md` or `AUDIT_REPORT.md` was edited. Re-verified at HEAD:
+`nl -ba src/socius_engine/orchestrator/tick_player.py | sed -n '290,322p'` (`if record.private and
+not isinstance(decision.action, SpeakTo)` at `:294`, guard block `:294-319`), `grep -n 'def
+_process_player_dialogues\|def _run_player_action_turn' src/socius_engine/orchestrator/tick_player.py`
+(`:93`, `:221`, file 420 lines), `nl -ba src/socius_engine/orchestrator/synthesizer.py | sed -n
+'565,635p;664,684p'` (`_task_creation_params` ends `:628`, `RELATIONSHIP_DELTA` branch `:668-684`, file
+684 lines).
+
 ## Removed / changed
 
 - **No production `src/`, test, benchmark/harness, generated artefact, fixture, script, dependency,
@@ -88,12 +111,18 @@ edits.
 | Command | Output |
 |---|---|
 | `bash automation/workflow/gate-root.sh --status` | `Gate: D63`, `Lifecycle: cleanup`, `Branch: chore/d63`, worktree matches, `Contains main: yes`, `Clean: yes` |
-| `git merge main` | `Already up to date.` (`rc=0`) |
+| `git merge main` (pre-remediation, `main` = `758b0dc`) | `Already up to date.` (`rc=0`) |
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
 | `.venv/bin/ruff format --check .` | `307 files already formatted` (`rc=0`) |
 | `MYPY_CACHE_DIR=/tmp/chore-d63-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 115 source files` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1641 passed in 6.53s` (`rc=0`) |
+| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1641 passed in 6.51s` (`rc=0`) |
 | `make audit` (post-edit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 33ddb0fa1200a33d3c92e3137dfbf3b0da257a50; only docs/artefacts changed since` |
+
+Re-run after the Round-152 remediation edits (`TECH_DEBT.md` refs only): `ruff check .` `All checks
+passed!`, `ruff format --check .` `307 files already formatted`, `mypy --strict src/socius_engine`
+`Success: no issues found in 115 source files`, `pytest tests/unit tests/contract tests/e2e`
+`1641 passed in 6.51s`, `make audit` `audit: 0 fail, 0 warn, 9 info` (both bench rows still
+`only docs/artefacts changed since`).
 
 Environment notes: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
 exports provider keys and `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key`
@@ -129,5 +158,6 @@ engine/source/test file changed (the D63 Round-151 feature audit ran them green:
 
 ## Handoff
 
-CLEANUP READY — commit 22d4fcf66108a4a82f7d08fa731bff7eb0792a69 (cleanup commit; this answers file is
-committed on the same branch); audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — cleanup commit `22d4fcf66108a4a82f7d08fa731bff7eb0792a69`, Round-152 remediation
+(the three TD line-ref fixes above plus this answers update) in the commit that carries this file
+on `chore/d63` above `511195b`; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
