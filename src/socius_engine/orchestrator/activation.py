@@ -11,6 +11,11 @@ D75-D1: the cap defaults to 8 — a small deterministic per-tick budget for a 20
 woke on every tick after the quiet start; 8 bounds the active set and defers the rest (deferred
 agents still emit their deterministic ``RoutineRecord``, D56). The classifier is pure: same
 inputs → same ACTIVE set, in the same order.
+
+D81-D1: the ``agents`` input is a set of distinct keys. Duplicate keys are deduplicated
+sorted-then-unique (``sorted(set(agents))``), so ``active``, ``deferred``, ``state``, ``reasons``
+and ``stats`` carry one entry per distinct key and ``stats.total`` is never double-counted; the
+same rule applies to the no-telemetry default plan and the fail-closed plan.
 """
 
 from __future__ import annotations
@@ -105,12 +110,16 @@ class ActivationScheduler:
             t for e in events for t in e.target_ids
         }
 
+        # D81-D1: dedupe deterministically — sorted then unique (``sorted(set(...))``) — so
+        # duplicate input keys never double-count ``stats.total`` or duplicate active/deferred.
+        ordered = sorted(set(agents))
+
         if not signals:
             # No telemetry (e.g. no graph attached): degrade to the configured default state.
-            return self._default_plan(agents, current, event_agents)
+            return self._default_plan(ordered, current, event_agents)
 
         scored: list[_Scored] = []
-        for agent in sorted(agents):
+        for agent in ordered:
             state = current.get(agent, self.default_state)
             sig0 = signals.get(agent, AgentSignals())
             if sig0.in_transit:
@@ -158,7 +167,7 @@ class ActivationScheduler:
         # D36-T6: state is real — deferred agents go ASLEEP so the ASLEEP gate engages next tick.
         next_state = {
             agent: (CognitiveState.ACTIVE if agent in active else CognitiveState.ASLEEP)
-            for agent in sorted(agents)
+            for agent in ordered
         }
 
         return ActivationPlan(
@@ -168,8 +177,8 @@ class ActivationScheduler:
             stats={
                 "active": len(active),
                 "deferred": len(deferred),
-                "total": len(agents),
-                "ratio_ppm": (len(active) * 1_000_000) // max(1, len(agents)),
+                "total": len(ordered),
+                "ratio_ppm": (len(active) * 1_000_000) // max(1, len(ordered)),
                 "threshold": int(self.threshold * 100),
             },
             reasons=reasons,
@@ -182,7 +191,8 @@ class ActivationScheduler:
     ) -> ActivationPlan:
         """D36-T5: a signal read error wakes nobody (zero turns, explicit reason)."""
         del states  # state is forced to ASLEEP; no stale ACTIVE/ROUTINE survives a failed read
-        ordered = sorted(agents)
+        # D81-D1: sorted then unique — one state/deferred/reason/stats entry per distinct key.
+        ordered = sorted(set(agents))
         return ActivationPlan(
             state={agent: CognitiveState.ASLEEP for agent in ordered},
             active=(),
@@ -206,26 +216,28 @@ class ActivationScheduler:
         event_agents: set[str],
     ) -> ActivationPlan:
         event_set = event_agents
+        # D81-D1: sorted then unique — one entry per distinct key in active/deferred/state/reasons.
+        ordered = sorted(set(agents))
         active = [
             a
-            for a in sorted(agents)
+            for a in ordered
             if a in event_agents or current.get(a, self.default_state) is CognitiveState.ACTIVE
         ]
-        deferred = [a for a in sorted(agents) if a not in active]
+        deferred = [a for a in ordered if a not in active]
         return ActivationPlan(
             state={
                 a: (CognitiveState.ACTIVE if a in active else current.get(a, self.default_state))
-                for a in sorted(agents)
+                for a in ordered
             },
             active=tuple(active),
             deferred=tuple(deferred),
             stats={
                 "active": len(active),
                 "deferred": len(deferred),
-                "total": len(agents),
-                "ratio_ppm": (len(active) * 1_000_000) // max(1, len(agents)),
+                "total": len(ordered),
+                "ratio_ppm": (len(active) * 1_000_000) // max(1, len(ordered)),
             },
-            reasons={a: ("event" if a in event_set else "default") for a in sorted(agents)},
+            reasons={a: ("event" if a in event_set else "default") for a in ordered},
         )
 
     def _score(self, agent: str, sig: AgentSignals, has_event: bool, tick: int) -> _Scored:

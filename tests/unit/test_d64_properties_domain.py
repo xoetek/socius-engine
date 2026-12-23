@@ -756,7 +756,7 @@ _DIAGNOSTIC_STRATEGIES = {
 def test_digest_ignores_wall_clock_trace_and_tick_observability(data: st.DataObject) -> None:
     """INV-DIGEST-1: ``deterministic_digest`` is invariant to started_at, finished_at,
     trace_id, tick_duration_ms, stage_ms, conflicts, commit_tx_id, ticks_per_day,
-    recorded_digest, arrival_errors and commands[*].issued_at."""
+    recorded_digest, arrival_errors, batch_ids and commands[*].issued_at."""
     mutations = [
         ("started_at", _DATETIMES, _set_field("started_at")),
         ("finished_at", _DATETIMES, _set_field("finished_at")),
@@ -780,6 +780,13 @@ def test_digest_ignores_wall_clock_trace_and_tick_observability(data: st.DataObj
         ("ticks_per_day", _VALID_TPD, _set_field("ticks_per_day")),
         ("recorded_digest", st.one_of(st.none(), _SHA256), _set_field("recorded_digest")),
         ("arrival_errors", st.integers(min_value=0, max_value=100), _set_field("arrival_errors")),
+        (
+            "batch_ids",
+            st.lists(
+                st.text(alphabet="ab012-", min_size=1, max_size=8), min_size=1, max_size=4
+            ).map(tuple),
+            _set_field("batch_ids"),
+        ),
         ("commands.issued_at", _DATETIMES, _mutate_issued_at),
     ]
     _assert_mutations_keep_digest(data, mutations)
