@@ -189,6 +189,15 @@ class ContextBuilder:
         agent_names: dict[str, Any] = {
             n.key: n.props.get("name") for n in nodes if n.label == "Agent"
         }
+        # D80: authorised key->display-name map for Agent/Location/Item nodes, used to render
+        # FAKT subject/object fields by name instead of leaking raw keys into the prompt.
+        display_names: dict[str, str] = {}
+        for node in nodes:
+            if node.label not in {"Agent", "Location", "Item"}:
+                continue
+            name = node.props.get("name")
+            if isinstance(name, str) and name.strip():
+                display_names[node.key] = name.strip()
         authorised_keys = set(admitted)
         # Fail closed on edges too: only edges whose two endpoints are authorised are rendered,
         # used for hop depth, or used for the location line.
@@ -237,7 +246,9 @@ class ContextBuilder:
             depth = hop.get(node.key, 3)
             admission = admitted[node.key]
             location_exits = exits.get(node.key) if node.key == current_location else None
-            line = self._node_line(node, depth, admission, exits=location_exits)
+            line = self._node_line(
+                node, depth, admission, exits=location_exits, display_names=display_names
+            )
             if node.label == "Fact":
                 section = "PRZEKONANIA" if admission.kind == "belief" else "PRAWDA"
                 sections[section].append(line)
@@ -645,6 +656,24 @@ class ContextBuilder:
             "companions": companions,
         }
 
+    @staticmethod
+    def _display_ref(value: Any, display_names: Mapping[str, str] | None) -> str:
+        """D80: render a node reference by display name, falling back to the raw key.
+
+        The map is built from the authorised nodes only (fail-closed); an absent node, absent
+        name or empty name keeps the raw key unchanged so unauthorised keys are never resolved.
+        """
+        raw = str(value)
+        if not display_names:
+            return raw
+        key = raw.strip()
+        if len(key) > 2 and key[:2] in {"a:", "l:", "i:"}:
+            key = key[2:]
+        name = display_names.get(key)
+        if isinstance(name, str) and name:
+            return name
+        return raw
+
     def _node_line(
         self,
         node: GraphNode,
@@ -652,6 +681,7 @@ class ContextBuilder:
         admission: _Admission,
         *,
         exits: tuple[tuple[str, int], ...] | None = None,
+        display_names: Mapping[str, str] | None = None,
     ) -> str:
         p = node.props
         prov = self._prov(p, admission)
@@ -659,9 +689,9 @@ class ContextBuilder:
             obj = p.get("object_key") or p.get("object_literal")
             bits = [
                 f"FAKT {node.key}",
-                f"s={p.get('subject_key')}",
+                f"s={self._display_ref(p.get('subject_key'), display_names)}",
                 f"p={p.get('predicate')}",
-                f"o={obj}",
+                f"o={self._display_ref(obj, display_names)}",
             ]
             if p.get("confidence") is not None:
                 bits.append(f"conf={float(p['confidence']):.2f}")

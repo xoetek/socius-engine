@@ -164,41 +164,87 @@ def daily_task_key(day: int, agent: str, slot: int = 0) -> str:
 
 @dataclass(frozen=True)
 class FixtureRefs:
-    """Normalised fixture references available to the planner."""
+    """Normalised fixture references available to the planner.
+
+    ``agents``/``locations`` hold the raw keys used for deterministic target selection;
+    ``agent_names``/``location_names`` hold the optional sorted ``(key, display name)`` pairs
+    used only for speech-facing task titles (D80). Keys stay keys in ``DailyPlan.target``.
+    """
 
     agents: tuple[str, ...] = ()
     locations: tuple[str, ...] = ()
+    agent_names: tuple[tuple[str, str], ...] = ()
+    location_names: tuple[tuple[str, str], ...] = ()
 
 
-def _extract_key(item: object) -> str:
+def _clean_name(value: object) -> str | None:
+    if isinstance(value, str):
+        stripped = value.strip()
+        if stripped:
+            return stripped
+    return None
+
+
+def _extract_ref(item: object) -> tuple[str, str | None]:
     if isinstance(item, str):
-        return item
-    key: object = getattr(item, "key", None)
-    if isinstance(key, str):
-        return key
+        return item, None
     if isinstance(item, Mapping):
-        mapping_key = item.get("key")
-        if isinstance(mapping_key, str):
-            return mapping_key
+        key = item.get("key")
+        if isinstance(key, str):
+            return key, _clean_name(item.get("name"))
+    else:
+        key = getattr(item, "key", None)
+        if isinstance(key, str):
+            return key, _clean_name(getattr(item, "name", None))
     raise TypeError(f"fixture ref item has no string key: {item!r}")
 
 
-def _normalise_refs(items: object) -> tuple[str, ...]:
+def _normalise_refs(items: object) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
     if items is None:
-        return ()
+        return (), ()
     if isinstance(items, (str, bytes)):
         raise TypeError(f"fixture ref sequence expected, got {items!r}")
     if not isinstance(items, Iterable):
         raise TypeError(f"fixture ref sequence expected, got {items!r}")
-    return tuple(sorted({_extract_key(item) for item in items}))
+    names_by_key: dict[str, set[str]] = {}
+    for item in items:
+        key, name = _extract_ref(item)
+        bucket = names_by_key.setdefault(key, set())
+        if name is not None:
+            bucket.add(name)
+    keys = tuple(sorted(names_by_key))
+    name_pairs = tuple((key, min(names_by_key[key])) for key in keys if names_by_key[key])
+    return keys, name_pairs
+
+
+def _normalise_names(pairs: object) -> tuple[tuple[str, str], ...]:
+    if not pairs:
+        return ()
+    if isinstance(pairs, (str, bytes)) or not isinstance(pairs, Iterable):
+        raise TypeError(f"fixture name pairs expected, got {pairs!r}")
+    names_by_key: dict[str, set[str]] = {}
+    for pair in pairs:
+        if isinstance(pair, (str, bytes)) or not isinstance(pair, Iterable):
+            raise TypeError(f"fixture name pair expected, got {pair!r}")
+        parts = tuple(pair)
+        if len(parts) != 2:
+            raise TypeError(f"fixture name pair expected (key, name), got {pair!r}")
+        key, raw_name = parts
+        if not isinstance(key, str) or not key:
+            raise TypeError(f"fixture name pair has no string key: {pair!r}")
+        name = _clean_name(raw_name)
+        if name is not None:
+            names_by_key.setdefault(key, set()).add(name)
+    return tuple((key, min(names_by_key[key])) for key in sorted(names_by_key))
 
 
 def coerce_fixture_refs(refs: object | None) -> FixtureRefs:
-    """Normalise fixture refs into sorted unique ``(agents, locations)`` key tuples.
+    """Normalise fixture refs into sorted unique key and optional display-name tuples.
 
     Accepts a :class:`FixtureRefs`, a mapping with ``agents``/``locations``, or an object
     exposing ``.agents``/``.locations`` (e.g. a ``WorldFixture`` of seeds). Each item may be
-    a string or an object/mapping with a ``key`` attribute/field. ``None`` -> empty refs.
+    a string or an object/mapping with a ``key`` and an optional ``name`` attribute/field
+    (D80: non-empty stripped display names are collected per key). ``None`` -> empty refs.
     """
     if refs is None:
         return FixtureRefs()
@@ -206,6 +252,8 @@ def coerce_fixture_refs(refs: object | None) -> FixtureRefs:
         return FixtureRefs(
             agents=tuple(sorted(set(refs.agents))),
             locations=tuple(sorted(set(refs.locations))),
+            agent_names=_normalise_names(refs.agent_names),
+            location_names=_normalise_names(refs.location_names),
         )
     if isinstance(refs, Mapping):
         raw_agents = refs.get("agents", ())
@@ -213,9 +261,13 @@ def coerce_fixture_refs(refs: object | None) -> FixtureRefs:
     else:
         raw_agents = getattr(refs, "agents", ())
         raw_locations = getattr(refs, "locations", ())
+    agents, agent_names = _normalise_refs(raw_agents)
+    locations, location_names = _normalise_refs(raw_locations)
     return FixtureRefs(
-        agents=_normalise_refs(raw_agents),
-        locations=_normalise_refs(raw_locations),
+        agents=agents,
+        locations=locations,
+        agent_names=agent_names,
+        location_names=location_names,
     )
 
 
@@ -294,13 +346,15 @@ def plan_daily_task(
         eligible = tuple(ref for ref in refs.agents if ref != agent)
         if not eligible:
             return None
-        target: str | None = rng.choice(eligible)
-        title = DAILY_TALK_TITLE_TEMPLATE % {"target": target}
+        target = rng.choice(eligible)
+        shown = dict(refs.agent_names).get(target, target)
+        title = DAILY_TALK_TITLE_TEMPLATE % {"target": shown}
     else:  # visit
         if not refs.locations:
             return None
         target = rng.choice(refs.locations)
-        title = DAILY_VISIT_TITLE_TEMPLATE % {"target": target}
+        shown = dict(refs.location_names).get(target, target)
+        title = DAILY_VISIT_TITLE_TEMPLATE % {"target": shown}
 
     return DailyPlan(
         task_key=task_key,

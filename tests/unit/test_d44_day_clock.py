@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -148,14 +149,158 @@ def test_planner_works_with_mapping_and_world_fixture_like_object():
     raw = json.loads(WORLD.read_text(encoding="utf-8"))
     fixture = WorldFixture.model_validate(raw)
     fixture_mapping = coerce_fixture_refs({"agents": raw["agents"], "locations": raw["locations"]})
+    display = {
+        "kael": "Kael",
+        "barris": "Barris",
+        "marta": "Marta",
+        "karczma": "Karczma",
+        "rynek": "Rynek",
+    }
     for seed in range(8):
         for day in (1, 2, 3):
             for agent in ("kael", "barris", "marta"):
                 plan = plan_daily_task(seed, day, agent, mapping)
                 assert plan_daily_task(seed, day, agent, like) == plan
-                # world/demo_v1.json has the same agent/location keys as the synthetic refs.
-                assert plan_daily_task(seed, day, agent, fixture) == plan
-                assert plan_daily_task(seed, day, agent, fixture_mapping) == plan
+                # world/demo_v1.json has the same agent/location keys as the synthetic refs, but
+                # it also carries display names (D80), so only the title differs from key-only refs.
+                for named_refs in (fixture, fixture_mapping):
+                    named = plan_daily_task(seed, day, agent, named_refs)
+                    if plan is None:
+                        assert named is None
+                        continue
+                    assert named is not None
+                    assert replace(named, title=plan.title) == plan
+                    assert named.title == (
+                        f"Porozmawiaj z {display[plan.target]}"
+                        if plan.archetype == "talk"
+                        else f"Odwiedź {display[plan.target]}"
+                    )
+                    assert named.title != plan.title
+
+
+def test_coerce_fixture_refs_extracts_display_names_and_preserves_them():
+    refs = coerce_fixture_refs(
+        {
+            "agents": [
+                {"key": "kael", "name": "  Kael  "},
+                SimpleNamespace(key="barris", name="Barris"),
+                "marta",
+                {"key": "marta", "name": "Marta"},
+                SimpleNamespace(key="barris", name=""),
+            ],
+            "locations": [
+                {"key": "rynek", "name": "Rynek"},
+                SimpleNamespace(key="karczma", name="Karczma"),
+                {"key": "karczma", "name": "   "},
+                SimpleNamespace(key="rynek"),
+            ],
+        }
+    )
+    assert refs.agents == ("barris", "kael", "marta")
+    assert refs.agent_names == (("barris", "Barris"), ("kael", "Kael"), ("marta", "Marta"))
+    assert refs.locations == ("karczma", "rynek")
+    assert refs.location_names == (("karczma", "Karczma"), ("rynek", "Rynek"))
+    # Display names survive re-coercion of a FixtureRefs.
+    assert coerce_fixture_refs(refs) == refs
+    # A named duplicate wins over a key-only entry regardless of input order.
+    reordered = coerce_fixture_refs(
+        {
+            "agents": [
+                SimpleNamespace(key="marta"),
+                {"key": "marta", "name": "Marta"},
+                {"key": "kael", "name": "Kael"},
+                "kael",
+            ],
+            "locations": [],
+        }
+    )
+    assert reordered.agent_names == (("kael", "Kael"), ("marta", "Marta"))
+    # Name-less refs keep the empty display-name defaults and unchanged equality.
+    bare = coerce_fixture_refs({"agents": ["kael"], "locations": []})
+    assert bare == FixtureRefs(agents=("kael",), locations=())
+    assert bare.agent_names == ()
+    assert bare.location_names == ()
+
+
+def test_planner_titles_use_display_names_when_present_and_keys_otherwise():
+    display = {
+        "kael": "Kael",
+        "barris": "Barris",
+        "marta": "Marta",
+        "karczma": "Karczma",
+        "rynek": "Rynek",
+    }
+    named_refs = {
+        "agents": [{"key": key, "name": display[key]} for key in ("kael", "barris", "marta")],
+        "locations": [{"key": key, "name": display[key]} for key in ("karczma", "rynek")],
+    }
+    plain_refs = {"agents": ["kael", "barris", "marta"], "locations": ["karczma", "rynek"]}
+    seen_talk = False
+    seen_visit = False
+    for seed in range(12):
+        for day in range(1, 6):
+            for agent in ("kael", "barris", "marta"):
+                named = plan_daily_task(seed, day, agent, named_refs)
+                plain = plan_daily_task(seed, day, agent, plain_refs)
+                if plain is None:
+                    assert named is None
+                    continue
+                assert named is not None
+                assert named.target == plain.target
+                assert replace(named, title=plain.title) == plain
+                if plain.archetype == "talk":
+                    seen_talk = True
+                    assert named.title == f"Porozmawiaj z {display[plain.target]}"
+                    assert plain.title == f"Porozmawiaj z {plain.target}"
+                else:
+                    seen_visit = True
+                    assert named.title == f"Odwiedź {display[plain.target]}"
+                    assert plain.title == f"Odwiedź {plain.target}"
+                assert named.title != plain.title
+    assert seen_talk and seen_visit
+
+
+def test_plan_target_is_raw_key_and_rng_selection_unchanged_with_names():
+    named_refs = FixtureRefs(
+        agents=("barris", "kael", "marta"),
+        locations=("karczma", "rynek"),
+        agent_names=(("barris", "Barris"), ("kael", "Kael"), ("marta", "Marta")),
+        location_names=(("karczma", "Karczma"), ("rynek", "Rynek")),
+    )
+    plain_refs = {"agents": ["barris", "kael", "marta"], "locations": ["karczma", "rynek"]}
+    for seed in range(12):
+        for day in range(1, 6):
+            for agent in ("kael", "barris", "marta"):
+                rng = make_rng(derive_seed(seed, day, agent))
+                archetype = rng.choice(DAILY_ARCHETYPES)
+                named = plan_daily_task(seed, day, agent, named_refs)
+                plain = plan_daily_task(seed, day, agent, plain_refs)
+                assert named == plan_daily_task(seed, day, agent, named_refs)
+                if archetype == "free":
+                    assert named is None
+                    assert plain is None
+                    continue
+                assert named is not None
+                assert plain is not None
+                assert named.archetype == plain.archetype == archetype
+                if archetype == "talk":
+                    eligible = tuple(r for r in ("barris", "kael", "marta") if r != agent)
+                    expected_target = rng.choice(eligible)
+                    assert (
+                        named.title
+                        == f"Porozmawiaj z {dict(named_refs.agent_names)[expected_target]}"
+                    )
+                else:
+                    expected_target = rng.choice(("karczma", "rynek"))
+                    assert named.title == (
+                        f"Odwiedź {dict(named_refs.location_names)[expected_target]}"
+                    )
+                # The structured target stays the raw key; only the title carries the name.
+                assert named.target == plain.target == expected_target
+                assert expected_target in (
+                    named_refs.agents if archetype == "talk" else named_refs.locations
+                )
+                assert replace(named, title=plain.title) == plain
 
 
 # --------------------------------------------------------------------------- planner

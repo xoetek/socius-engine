@@ -287,7 +287,19 @@ async def test_day_boundary_creates_tasks_and_graph_version_increases_by_planner
     assert report.graph_version_after == gv_before + 4
 
     day = tick // 20 + 1
-    refs = {"agents": list(AGENTS), "locations": ["karczma", "rynek"]}
+    # D80: the demo fixture snapshot carries display names beside the keys, so planner titles
+    # speak names while ``plan.target`` stays the raw key.
+    names = {
+        "kael": "Kael",
+        "barris": "Barris",
+        "marta": "Marta",
+        "karczma": "Karczma",
+        "rynek": "Rynek",
+    }
+    refs = {
+        "agents": [{"key": key, "name": names[key]} for key in AGENTS],
+        "locations": [{"key": key, "name": names[key]} for key in ("karczma", "rynek")],
+    }
     expected = [
         plan
         for agent in sorted(AGENTS)
@@ -313,10 +325,10 @@ async def test_day_boundary_creates_tasks_and_graph_version_increases_by_planner
         assert props["title"] == plan.title
         if plan.archetype == "talk":
             assert plan.target in AGENTS and plan.target != plan.assignee
-            assert props["title"] == f"Porozmawiaj z {plan.target}"
+            assert props["title"] == f"Porozmawiaj z {names[plan.target]}"
         else:
             assert plan.target in {"karczma", "rynek"}
-            assert props["title"] == f"Odwiedź {plan.target}"
+            assert props["title"] == f"Odwiedź {names[plan.target]}"
         assigned = await _assigned_edges(seeded, row["key"])
         assert len(assigned) == 1
         assert assigned[0]["agent"] == props["assignee_key"]

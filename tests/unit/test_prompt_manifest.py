@@ -346,6 +346,44 @@ def test_mock_context_has_event_node_and_matching_recent_events_row() -> None:
     assert rows[1]["target_key"] == "kael"
 
 
+def test_mock_context_includes_public_fact_node() -> None:
+    ctx = prompt_manifest._mock_context(0)
+    fact_nodes = [node for node in ctx.nodes if node.label == "Fact"]
+
+    assert [node.key for node in fact_nodes] == ["f_manifest_work"]
+    fact_node = fact_nodes[0]
+    assert fact_node.props == {
+        "subject_key": "kael",
+        "predicate": "PRACUJE_W",
+        "object_key": "karczma",
+        "confidence": 1.0,
+        "truth": "objective",
+        "visibility": "PUBLIC",
+        "source": "world_init",
+        "observed_tick": 0,
+    }
+    # D80: the fact key must not match the harness id-leakage regex.
+    assert not re.search(r"\bt_[A-Za-z0-9_]+\b", fact_node.key)
+    assert any(node.key == "kael" and node.label == "Agent" for node in ctx.nodes)
+    assert any(node.key == "karczma" and node.label == "Location" for node in ctx.nodes)
+
+
+def test_rendered_mock_prompt_renders_fact_with_display_names() -> None:
+    prepared = _prepare_mock_turn(0)
+    text = prepared.messages[-1]["content"]
+    fact_lines = [line for line in text.splitlines() if line.startswith("FAKT ")]
+
+    assert prepared.truncated is False
+    assert len(fact_lines) == 1
+    fact_line = fact_lines[0]
+    assert fact_line.startswith("FAKT f_manifest_work|")
+    assert "|s=Kael|" in fact_line
+    assert "|p=PRACUJE_W|" in fact_line
+    assert "|o=Karczma|" in fact_line
+    assert "s=kael" not in text
+    assert "o=karczma" not in text
+
+
 def test_rendered_mock_prompt_includes_event_and_knows_lines() -> None:
     prepared = _prepare_mock_turn(0)
     text = prepared.messages[-1]["content"]
