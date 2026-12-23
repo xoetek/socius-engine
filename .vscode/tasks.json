@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d81-determinism"
+      "default": ".worktrees/d82-source-hygiene"
     },
     {
       "id": "choreWorktree",
