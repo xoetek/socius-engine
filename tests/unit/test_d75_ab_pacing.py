@@ -174,6 +174,16 @@ def test_resolved_cognitive_budget_rejects_negative_request() -> None:
         )
 
 
+@pytest.mark.parametrize("value", [True, False, 8.0, "8", None])
+def test_resolved_cognitive_budget_ignores_non_int_request_and_falls_back(value: Any) -> None:
+    assert (
+        _resolved_cognitive_budget(
+            SimpleNamespace(cognitive_budget=value), SimpleNamespace(cognitive_budget=6)
+        )
+        == 6
+    )
+
+
 # -- summary activation_scheduler block -------------------------------------------------------
 
 
