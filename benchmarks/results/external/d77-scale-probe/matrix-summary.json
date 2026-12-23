@@ -1,0 +1,935 @@
+{
+ "arms": [
+  {
+   "arm": "B_d77_s42",
+   "out": "benchmarks/results/external/d77-scale-probe/B_d77_s42",
+   "status": "completed",
+   "reason": null,
+   "database": "neo4j",
+   "incomplete": false,
+   "incomplete_reason": null,
+   "summary": "B_d77_s42/summary.json",
+   "planner": true,
+   "cognitive_budget": 8
+  },
+  {
+   "arm": "B_d77_s43",
+   "out": "benchmarks/results/external/d77-scale-probe/B_d77_s43",
+   "status": "completed",
+   "reason": null,
+   "database": "neo4j",
+   "incomplete": false,
+   "incomplete_reason": null,
+   "summary": "B_d77_s43/summary.json",
+   "planner": true,
+   "cognitive_budget": 8
+  }
+ ],
+ "workers": 1,
+ "completed": 2,
+ "failed": 0,
+ "evaluation": {
+  "per_arm": {
+   "B_d77": {
+    "seeds": [
+     42,
+     43
+    ],
+    "runs": 2,
+    "metrics": {
+     "addresses_checked": {
+      "median": 127.0,
+      "min": 117.0,
+      "max": 137.0
+     },
+     "agents_in_transit_at_horizon": {
+      "median": 0.5,
+      "min": 0.0,
+      "max": 1.0
+     },
+     "arrival_errors": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "claims_checked": {
+      "median": 29.0,
+      "min": 27.0,
+      "max": 31.0
+     },
+     "claims_completed_tasks": {
+      "median": 29.0,
+      "min": 27.0,
+      "max": 31.0
+     },
+     "claims_with_failed_transition": {
+      "median": 8.0,
+      "min": 6.0,
+      "max": 10.0
+     },
+     "claims_with_matching_closure": {
+      "median": 21.0,
+      "min": 21.0,
+      "max": 21.0
+     },
+     "context_tokens_mean": {
+      "median": 1154.4,
+      "min": 1149.3,
+      "max": 1159.5
+     },
+     "cypher_leak_on_what": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "degraded": {
+      "median": 8.0,
+      "min": 8.0,
+      "max": 8.0
+     },
+     "degraded_rate": {
+      "median": 0.0358,
+      "min": 0.0335,
+      "max": 0.0381
+     },
+     "distinct_first_content_token_ratio": {
+      "median": 0.5643,
+      "min": 0.5474,
+      "max": 0.5812
+     },
+     "distinct_opener_ratio": {
+      "median": 0.365,
+      "min": 0.3504,
+      "max": 0.3796
+     },
+     "effect_changes": {
+      "median": 0.5,
+      "min": 0.0,
+      "max": 1.0
+     },
+     "engine_vocabulary_leakage_ratio": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "events_dropped": {
+      "median": 1993.5,
+      "min": 1772.0,
+      "max": 2215.0
+     },
+     "events_kept": {
+      "median": 2434.0,
+      "min": 2233.0,
+      "max": 2635.0
+     },
+     "id_leakage_s2_matches": {
+      "median": 0.5,
+      "min": 0.0,
+      "max": 1.0
+     },
+     "id_leakage_s2_ratio": {
+      "median": 0.0833,
+      "min": 0.0,
+      "max": 0.1667
+     },
+     "id_leakage_utterance_matches": {
+      "median": 40.0,
+      "min": 19.0,
+      "max": 61.0
+     },
+     "id_leakage_utterance_ratio": {
+      "median": 0.2528,
+      "min": 0.1624,
+      "max": 0.3431
+     },
+     "id_leakage_utterances_with_id": {
+      "median": 33.0,
+      "min": 19.0,
+      "max": 47.0
+     },
+     "improv_commits": {
+      "median": 1.5,
+      "min": 1.0,
+      "max": 2.0
+     },
+     "improv_degraded": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "intent_commits": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "longest_thread_ticks": {
+      "median": 10.5,
+      "min": 9.0,
+      "max": 12.0
+     },
+     "move_commits": {
+      "median": 21.5,
+      "min": 20.0,
+      "max": 23.0
+     },
+     "name_match_ratio": {
+      "median": 0.9379,
+      "min": 0.927,
+      "max": 0.9487
+     },
+     "named_matches": {
+      "median": 119.0,
+      "min": 111.0,
+      "max": 127.0
+     },
+     "non_wait_rate": {
+      "median": 0.9487,
+      "min": 0.9476,
+      "max": 0.9498
+     },
+     "non_wait_turns": {
+      "median": 213.0,
+      "min": 199.0,
+      "max": 227.0
+     },
+     "repetitions_blocked": {
+      "median": 2.5,
+      "min": 2.0,
+      "max": 3.0
+     },
+     "s2_calls": {
+      "median": 6.0,
+      "min": 6.0,
+      "max": 6.0
+     },
+     "s2_skipped": {
+      "median": 68.5,
+      "min": 68.0,
+      "max": 69.0
+     },
+     "six_gram_reuse_reused_ratio": {
+      "median": 0.0265,
+      "min": 0.0234,
+      "max": 0.0296
+     },
+     "speak_commits": {
+      "median": 127.0,
+      "min": 117.0,
+      "max": 137.0
+     },
+     "stimulus_followups": {
+      "median": 90.0,
+      "min": 81.0,
+      "max": 99.0
+     },
+     "task_claim_precision": {
+      "median": 0.7276,
+      "min": 0.6774,
+      "max": 0.7778
+     },
+     "thread_count": {
+      "median": 56.5,
+      "min": 54.0,
+      "max": 59.0
+     },
+     "thread_span_ratio": {
+      "median": 0.2625,
+      "min": 0.225,
+      "max": 0.3
+     },
+     "threads_with_a_commit": {
+      "median": 21.0,
+      "min": 20.0,
+      "max": 22.0
+     },
+     "threads_with_both_speakers": {
+      "median": 25.0,
+      "min": 23.0,
+      "max": 27.0
+     },
+     "truncated": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "ttft_p50_ms": {
+      "median": 2629.5,
+      "min": 2097.0,
+      "max": 3162.0
+     },
+     "ttft_p95_ms": {
+      "median": 4705.5,
+      "min": 4351.0,
+      "max": 5060.0
+     },
+     "turns": {
+      "median": 224.5,
+      "min": 210.0,
+      "max": 239.0
+     },
+     "unresolvable_address_ratio": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "unresolvable_addresses": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "verified_task_closures": {
+      "median": 21.0,
+      "min": 21.0,
+      "max": 21.0
+     }
+    }
+   }
+  },
+  "pooled": {
+   "runs": 2,
+   "verified_task_closures": 42,
+   "claims_completed_tasks": 58,
+   "non_wait_turns": 426,
+   "move_commits": 43,
+   "arrival_errors": 0,
+   "agents_in_transit_at_horizon": 1,
+   "speak_commits": 254,
+   "improv_commits": 3,
+   "improv_degraded": 0,
+   "cypher_leak_on_what": 0,
+   "intent_commits": 0,
+   "effect_changes": 1,
+   "stimulus_followups": 180,
+   "thread_count": 113,
+   "threads_with_both_speakers": 50,
+   "threads_with_a_commit": 42,
+   "claims_checked": 58,
+   "claims_with_matching_closure": 42,
+   "claims_with_failed_transition": 16,
+   "addresses_checked": 254,
+   "named_matches": 238,
+   "unresolvable_addresses": 0,
+   "turns": 449,
+   "degraded": 16,
+   "truncated": 0,
+   "events_kept": 4868,
+   "events_dropped": 3987,
+   "repetitions_blocked": 5,
+   "s2_calls": 12,
+   "s2_skipped": 137,
+   "id_leakage_utterance_matches": 80,
+   "id_leakage_utterances_with_id": 66,
+   "id_leakage_s2_matches": 1,
+   "non_wait_rate": 0.9488,
+   "task_claim_precision": 0.7241,
+   "degraded_rate": 0.0356,
+   "metrics": {
+    "addresses_checked": {
+     "median": 127.0,
+     "min": 117.0,
+     "max": 137.0
+    },
+    "agents_in_transit_at_horizon": {
+     "median": 0.5,
+     "min": 0.0,
+     "max": 1.0
+    },
+    "arrival_errors": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "claims_checked": {
+     "median": 29.0,
+     "min": 27.0,
+     "max": 31.0
+    },
+    "claims_completed_tasks": {
+     "median": 29.0,
+     "min": 27.0,
+     "max": 31.0
+    },
+    "claims_with_failed_transition": {
+     "median": 8.0,
+     "min": 6.0,
+     "max": 10.0
+    },
+    "claims_with_matching_closure": {
+     "median": 21.0,
+     "min": 21.0,
+     "max": 21.0
+    },
+    "context_tokens_mean": {
+     "median": 1154.4,
+     "min": 1149.3,
+     "max": 1159.5
+    },
+    "cypher_leak_on_what": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "degraded": {
+     "median": 8.0,
+     "min": 8.0,
+     "max": 8.0
+    },
+    "degraded_rate": {
+     "median": 0.0358,
+     "min": 0.0335,
+     "max": 0.0381
+    },
+    "distinct_first_content_token_ratio": {
+     "median": 0.5643,
+     "min": 0.5474,
+     "max": 0.5812
+    },
+    "distinct_opener_ratio": {
+     "median": 0.365,
+     "min": 0.3504,
+     "max": 0.3796
+    },
+    "effect_changes": {
+     "median": 0.5,
+     "min": 0.0,
+     "max": 1.0
+    },
+    "engine_vocabulary_leakage_ratio": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "events_dropped": {
+     "median": 1993.5,
+     "min": 1772.0,
+     "max": 2215.0
+    },
+    "events_kept": {
+     "median": 2434.0,
+     "min": 2233.0,
+     "max": 2635.0
+    },
+    "id_leakage_s2_matches": {
+     "median": 0.5,
+     "min": 0.0,
+     "max": 1.0
+    },
+    "id_leakage_s2_ratio": {
+     "median": 0.0833,
+     "min": 0.0,
+     "max": 0.1667
+    },
+    "id_leakage_utterance_matches": {
+     "median": 40.0,
+     "min": 19.0,
+     "max": 61.0
+    },
+    "id_leakage_utterance_ratio": {
+     "median": 0.2528,
+     "min": 0.1624,
+     "max": 0.3431
+    },
+    "id_leakage_utterances_with_id": {
+     "median": 33.0,
+     "min": 19.0,
+     "max": 47.0
+    },
+    "improv_commits": {
+     "median": 1.5,
+     "min": 1.0,
+     "max": 2.0
+    },
+    "improv_degraded": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "intent_commits": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "longest_thread_ticks": {
+     "median": 10.5,
+     "min": 9.0,
+     "max": 12.0
+    },
+    "move_commits": {
+     "median": 21.5,
+     "min": 20.0,
+     "max": 23.0
+    },
+    "name_match_ratio": {
+     "median": 0.9379,
+     "min": 0.927,
+     "max": 0.9487
+    },
+    "named_matches": {
+     "median": 119.0,
+     "min": 111.0,
+     "max": 127.0
+    },
+    "non_wait_rate": {
+     "median": 0.9487,
+     "min": 0.9476,
+     "max": 0.9498
+    },
+    "non_wait_turns": {
+     "median": 213.0,
+     "min": 199.0,
+     "max": 227.0
+    },
+    "repetitions_blocked": {
+     "median": 2.5,
+     "min": 2.0,
+     "max": 3.0
+    },
+    "s2_calls": {
+     "median": 6.0,
+     "min": 6.0,
+     "max": 6.0
+    },
+    "s2_skipped": {
+     "median": 68.5,
+     "min": 68.0,
+     "max": 69.0
+    },
+    "six_gram_reuse_reused_ratio": {
+     "median": 0.0265,
+     "min": 0.0234,
+     "max": 0.0296
+    },
+    "speak_commits": {
+     "median": 127.0,
+     "min": 117.0,
+     "max": 137.0
+    },
+    "stimulus_followups": {
+     "median": 90.0,
+     "min": 81.0,
+     "max": 99.0
+    },
+    "task_claim_precision": {
+     "median": 0.7276,
+     "min": 0.6774,
+     "max": 0.7778
+    },
+    "thread_count": {
+     "median": 56.5,
+     "min": 54.0,
+     "max": 59.0
+    },
+    "thread_span_ratio": {
+     "median": 0.2625,
+     "min": 0.225,
+     "max": 0.3
+    },
+    "threads_with_a_commit": {
+     "median": 21.0,
+     "min": 20.0,
+     "max": 22.0
+    },
+    "threads_with_both_speakers": {
+     "median": 25.0,
+     "min": 23.0,
+     "max": 27.0
+    },
+    "truncated": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "ttft_p50_ms": {
+     "median": 2629.5,
+     "min": 2097.0,
+     "max": 3162.0
+    },
+    "ttft_p95_ms": {
+     "median": 4705.5,
+     "min": 4351.0,
+     "max": 5060.0
+    },
+    "turns": {
+     "median": 224.5,
+     "min": 210.0,
+     "max": 239.0
+    },
+    "unresolvable_address_ratio": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "unresolvable_addresses": {
+     "median": 0.0,
+     "min": 0.0,
+     "max": 0.0
+    },
+    "verified_task_closures": {
+     "median": 21.0,
+     "min": 21.0,
+     "max": 21.0
+    }
+   }
+  },
+  "rows": [
+   {
+    "arm": "B_d77_s42",
+    "group": "B_d77",
+    "seed": 42,
+    "addresses_checked": 117,
+    "agents_in_transit_at_horizon": 1,
+    "arrival_errors": 0,
+    "claims_checked": 27,
+    "claims_completed_tasks": 27,
+    "claims_with_failed_transition": 6,
+    "claims_with_matching_closure": 21,
+    "context_tokens_mean": 1149.3,
+    "cypher_leak_on_what": 0,
+    "degraded": 8,
+    "degraded_rate": 0.0381,
+    "distinct_first_content_token_ratio": 0.5812,
+    "distinct_opener_ratio": 0.3504,
+    "effect_changes": 1,
+    "engine_vocabulary_leakage_ratio": 0.0,
+    "events_dropped": 1772,
+    "events_kept": 2233,
+    "id_leakage_s2_matches": 0,
+    "id_leakage_s2_ratio": 0.0,
+    "id_leakage_utterance_matches": 19,
+    "id_leakage_utterance_ratio": 0.1624,
+    "id_leakage_utterances_with_id": 19,
+    "improv_commits": 1,
+    "improv_degraded": 0,
+    "intent_commits": 0,
+    "longest_thread_ticks": 9,
+    "move_commits": 23,
+    "name_match_ratio": 0.9487,
+    "named_matches": 111,
+    "non_wait_rate": 0.9476,
+    "non_wait_turns": 199,
+    "repetitions_blocked": 2,
+    "s2_calls": 6,
+    "s2_skipped": 69,
+    "six_gram_reuse_reused_ratio": 0.0234,
+    "speak_commits": 117,
+    "stimulus_followups": 81,
+    "task_claim_precision": 0.7778,
+    "thread_count": 54,
+    "thread_span_ratio": 0.225,
+    "threads_with_a_commit": 22,
+    "threads_with_both_speakers": 23,
+    "truncated": 0,
+    "ttft_p50_ms": 2097,
+    "ttft_p95_ms": 4351,
+    "turns": 210,
+    "unresolvable_address_ratio": 0.0,
+    "unresolvable_addresses": 0,
+    "verified_task_closures": 21
+   },
+   {
+    "arm": "B_d77_s43",
+    "group": "B_d77",
+    "seed": 43,
+    "addresses_checked": 137,
+    "agents_in_transit_at_horizon": 0,
+    "arrival_errors": 0,
+    "claims_checked": 31,
+    "claims_completed_tasks": 31,
+    "claims_with_failed_transition": 10,
+    "claims_with_matching_closure": 21,
+    "context_tokens_mean": 1159.5,
+    "cypher_leak_on_what": 0,
+    "degraded": 8,
+    "degraded_rate": 0.0335,
+    "distinct_first_content_token_ratio": 0.5474,
+    "distinct_opener_ratio": 0.3796,
+    "effect_changes": 0,
+    "engine_vocabulary_leakage_ratio": 0.0,
+    "events_dropped": 2215,
+    "events_kept": 2635,
+    "id_leakage_s2_matches": 1,
+    "id_leakage_s2_ratio": 0.1667,
+    "id_leakage_utterance_matches": 61,
+    "id_leakage_utterance_ratio": 0.3431,
+    "id_leakage_utterances_with_id": 47,
+    "improv_commits": 2,
+    "improv_degraded": 0,
+    "intent_commits": 0,
+    "longest_thread_ticks": 12,
+    "move_commits": 20,
+    "name_match_ratio": 0.927,
+    "named_matches": 127,
+    "non_wait_rate": 0.9498,
+    "non_wait_turns": 227,
+    "repetitions_blocked": 3,
+    "s2_calls": 6,
+    "s2_skipped": 68,
+    "six_gram_reuse_reused_ratio": 0.0296,
+    "speak_commits": 137,
+    "stimulus_followups": 99,
+    "task_claim_precision": 0.6774,
+    "thread_count": 59,
+    "thread_span_ratio": 0.3,
+    "threads_with_a_commit": 20,
+    "threads_with_both_speakers": 27,
+    "truncated": 0,
+    "ttft_p50_ms": 3162,
+    "ttft_p95_ms": 5060,
+    "turns": 239,
+    "unresolvable_address_ratio": 0.0,
+    "unresolvable_addresses": 0,
+    "verified_task_closures": 21
+   }
+  ],
+  "metric_names": [
+   "addresses_checked",
+   "agents_in_transit_at_horizon",
+   "arrival_errors",
+   "claims_checked",
+   "claims_completed_tasks",
+   "claims_with_failed_transition",
+   "claims_with_matching_closure",
+   "context_tokens_mean",
+   "cypher_leak_on_what",
+   "degraded",
+   "degraded_rate",
+   "distinct_first_content_token_ratio",
+   "distinct_opener_ratio",
+   "effect_changes",
+   "engine_vocabulary_leakage_ratio",
+   "events_dropped",
+   "events_kept",
+   "id_leakage_s2_matches",
+   "id_leakage_s2_ratio",
+   "id_leakage_utterance_matches",
+   "id_leakage_utterance_ratio",
+   "id_leakage_utterances_with_id",
+   "improv_commits",
+   "improv_degraded",
+   "intent_commits",
+   "longest_thread_ticks",
+   "move_commits",
+   "name_match_ratio",
+   "named_matches",
+   "non_wait_rate",
+   "non_wait_turns",
+   "repetitions_blocked",
+   "s2_calls",
+   "s2_skipped",
+   "six_gram_reuse_reused_ratio",
+   "speak_commits",
+   "stimulus_followups",
+   "task_claim_precision",
+   "thread_count",
+   "thread_span_ratio",
+   "threads_with_a_commit",
+   "threads_with_both_speakers",
+   "truncated",
+   "ttft_p50_ms",
+   "ttft_p95_ms",
+   "turns",
+   "unresolvable_address_ratio",
+   "unresolvable_addresses",
+   "verified_task_closures"
+  ],
+  "answerhood": {
+   "runs": 2,
+   "windows": {
+    "5": {
+     "questions": 90,
+     "answered_any": {
+      "count": 54,
+      "n": 90,
+      "ratio": 0.6,
+      "wilson_95": [
+       0.4967,
+       0.6951
+      ]
+     },
+     "answered_lexical": {
+      "count": 47,
+      "n": 90,
+      "ratio": 0.5222,
+      "wilson_95": [
+       0.4202,
+       0.6224
+      ]
+     },
+     "reply_was_question": 13,
+     "questions_in_horizon_window": 10,
+     "answerable_questions": 80,
+     "same_tick_replies": 17,
+     "tick_distance": {
+      "1": 50,
+      "2": 1,
+      "3": 1,
+      "4": 1,
+      "5": 1
+     }
+    },
+    "15": {
+     "questions": 90,
+     "answered_any": {
+      "count": 61,
+      "n": 90,
+      "ratio": 0.6778,
+      "wilson_95": [
+       0.5757,
+       0.7653
+      ]
+     },
+     "answered_lexical": {
+      "count": 53,
+      "n": 90,
+      "ratio": 0.5889,
+      "wilson_95": [
+       0.4856,
+       0.6849
+      ]
+     },
+     "reply_was_question": 15,
+     "questions_in_horizon_window": 34,
+     "answerable_questions": 56,
+     "same_tick_replies": 17,
+     "tick_distance": {
+      "1": 50,
+      "10": 1,
+      "11": 2,
+      "12": 1,
+      "2": 1,
+      "3": 1,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 1,
+      "9": 1
+     }
+    }
+   }
+  },
+  "fairness": {
+   "runs": 2,
+   "runs_with_roster": 2,
+   "runs_without_roster": 0,
+   "pooled": {
+    "silent_agents": 0,
+    "utterances": 254,
+    "speech_share_max": {
+     "median": 0.1219,
+     "min": 0.1197,
+     "max": 0.1241
+    },
+    "speech_share_min": {
+     "median": 0.0158,
+     "min": 0.0146,
+     "max": 0.0171
+    },
+    "speech_entropy_normalised": {
+     "median": 0.9519,
+     "min": 0.9493,
+     "max": 0.9545
+    }
+   }
+  }
+ },
+ "degradation": {
+  "per_arm_seed": [
+   {
+    "arm": "B_d77_s42",
+    "group": "B_d77",
+    "seed": 42,
+    "turns": 210,
+    "degraded": 8,
+    "degraded_rate": 0.0381,
+    "degraded_reasons": {
+     "E_SCHEMA_TYPE": 8
+    },
+    "reducible_degraded": 8,
+    "reducible_rate": 0.0381,
+    "reducible_reasons": {
+     "E_SCHEMA_TYPE": 8
+    },
+    "transport_degraded": 0,
+    "transport_reasons": {},
+    "transport_failures": 0,
+    "transport_causes": {}
+   },
+   {
+    "arm": "B_d77_s43",
+    "group": "B_d77",
+    "seed": 43,
+    "turns": 239,
+    "degraded": 8,
+    "degraded_rate": 0.0335,
+    "degraded_reasons": {
+     "E_SCHEMA_TYPE": 8
+    },
+    "reducible_degraded": 8,
+    "reducible_rate": 0.0335,
+    "reducible_reasons": {
+     "E_SCHEMA_TYPE": 8
+    },
+    "transport_degraded": 0,
+    "transport_reasons": {},
+    "transport_failures": 0,
+    "transport_causes": {}
+   }
+  ],
+  "per_arm": {
+   "B_d77": {
+    "turns": 449,
+    "degraded": 16,
+    "degraded_rate": 0.0356,
+    "degraded_reasons": {
+     "E_SCHEMA_TYPE": 16
+    },
+    "reducible_degraded": 16,
+    "reducible_rate": 0.0356,
+    "reducible_reasons": {
+     "E_SCHEMA_TYPE": 16
+    },
+    "transport_degraded": 0,
+    "transport_reasons": {},
+    "transport_failures": 0,
+    "transport_causes": {},
+    "seeds": [
+     42,
+     43
+    ],
+    "runs": 2
+   }
+  },
+  "pooled": {
+   "turns": 449,
+   "degraded": 16,
+   "degraded_rate": 0.0356,
+   "degraded_reasons": {
+    "E_SCHEMA_TYPE": 16
+   },
+   "reducible_degraded": 16,
+   "reducible_rate": 0.0356,
+   "reducible_reasons": {
+    "E_SCHEMA_TYPE": 16
+   },
+   "transport_degraded": 0,
+   "transport_reasons": {},
+   "transport_failures": 0,
+   "transport_causes": {},
+   "runs": 2
+  },
+  "baseline": {
+   "d70_treatment_reducible_rate": 0.2188,
+   "margin": 0.05,
+   "pooled_delta": -0.1832,
+   "pooled_above_threshold": false,
+   "must_name_cause": false,
+   "rule": "an arm whose pooled reducible rate exceeds the recorded D70 treatment baseline by >5 points must name its cause in the evidence; this report never fails a run"
+  },
+  "threshold_policy": "reported, never enforced; no numeric per-run threshold fails a run",
+  "transport_rule": "transport failures (InferenceClientError, CapabilityError, E_EMPTY_RESPONSE transport cause) are listed separately and excluded from the reducible target",
+  "deterministic_zero": {
+   "rule": "deterministic/scripted runs assert 0 degraded",
+   "asserted_by": "assert_deterministic_zero"
+  }
+ }
+}
