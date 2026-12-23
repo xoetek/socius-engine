@@ -216,6 +216,14 @@ DEAD_REF_SKIP_PREFIXES = (
     "docs/engineering/architecture/",
 )
 
+# Evidence registers: they quote commands and outputs, so they legitimately contain synthetic or
+# abbreviated path tokens (D78/D80 post-merge repairs, D84-D2). Exact files only -- a prefix skip
+# would also hide a dead reference in a real document that happens to share the name.
+DEAD_REF_SKIP_FILES = (
+    "docs/engineering/AUDIT_REPORT.md",
+    "docs/engineering/AUDIT_ANSWERS.md",
+)
+
 _DEAD_REF_PATTERN = re.compile(
     r"(?<![\w./-])((?:src|tests|tools|automation|docs|benchmarks|migrations|world|scenarios|"
     r"\.pi|\.github)/[A-Za-z0-9_./-]+)"
@@ -246,7 +254,9 @@ def check_dead_references(report):
     """TD-027: flag live docs that name a repo path which does not exist.
 
     Scans the same markdown set as ``check_links`` (``markdown_files()``) except the
-    historical archive and the A-D architecture appendices. Path-like tokens are
+    historical archive, the A-D architecture appendices and the evidence registers
+    (``docs/engineering/AUDIT_REPORT.md``, ``docs/engineering/AUDIT_ANSWERS.md``, which
+    quote commands/outputs with synthetic or abbreviated path tokens). Path-like tokens are
     repo-root-relative; wildcards/placeholders, tokens without a known file extension and
     paths under the generated/untracked prefix allowlist are skipped. Exact historical
     tokens live in ``DEAD_REF_ALLOWLIST``.
@@ -256,7 +266,7 @@ def check_dead_references(report):
     docs = 0
     for path in markdown_files():
         rel = relpath(path).replace(os.sep, "/")
-        if rel.startswith(DEAD_REF_SKIP_PREFIXES):
+        if rel.startswith(DEAD_REF_SKIP_PREFIXES) or rel in DEAD_REF_SKIP_FILES:
             continue
         docs += 1
         with open(path, encoding="utf-8") as fh:
