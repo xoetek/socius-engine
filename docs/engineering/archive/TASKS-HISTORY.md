@@ -12884,3 +12884,210 @@ $ make audit
 **D76 opened** (run-quality roadmap #6).
 
 ---
+
+---
+
+# D76 (active) — S2 short-horizon social updating (run-quality roadmap #6)
+
+**Purpose (owner direction 2026-12-22):** in the recorded 20-agent probes S2 committed **only
+`REFLECTION`** proposals (D74: 6 committed / 8 rejected; D75: 5 committed / 10 rejected — 9 ×
+`E_EVIDENCE_UNRESOLVED`, 1 × `E_REF_UNKNOWN_AGENT`) and the trust graph stayed frozen
+(`relationship_deltas 0`). Two structural reasons: the S2 contract that documents the
+`RELATIONSHIP_DELTA` payload is **never sent** to `json_schema` providers (`_contract_hint()` returns
+`""` when `supports_json_schema` is True), and nothing tells the model that `scope` must be `AGENT`
+for agent-scoped kinds or **which evidence keys exist in the snapshot** (`_evidence_resolves` requires
+keys that are graph node keys in `ctx`). Make the S2 payload/evidence contract visible in the S2
+**context** so `json_schema` providers can actually satisfy it; measure whether relationship deltas
+commit. **Prompt/context gate → recorded pair.**
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D76-D1 — S2 payload + evidence contract in the S2 context (not just the hint).** Add a compact
+  contract block to the S2 context (`ContextBuilder.build(..., mode="S2")`, `S2_BUDGET = 3200`)
+  covering: the allowed kinds and, for each, the exact `payload` fields — `RELATIONSHIP_DELTA`:
+  `{"target_key": "a:<agent>", "trust_delta": -1..1, "affinity_delta": -1..1, "reason": "<≤400>"}`;
+  `TASK_CREATION` (already documented in the hint — restate briefly); `REFLECTION` (summary only);
+  **`scope: "AGENT"` with an `agent_id` for agent-scoped kinds** (the cause of `E_UNSUPPORTED_KIND`);
+  and the **`evidence_keys` rule**: keys must be node keys visible in this context (list the
+  snapshot's evidence-eligible keys or say exactly which line kinds the model may cite), because
+  `_evidence_resolves` rejects any key not in `ctx.nodes`. If the S2 context currently hides event
+  keys the model would need to cite, show them (e.g. the event key beside the `ZDARZ` line in S2
+  mode — the implementer checks and discloses). A short `S2_SYSTEM_PROMPT` clause mirrors the
+  scope/evidence rule. The block must be **provider-visible for `json_schema` providers** (that is
+  the whole point: the existing `_contract_hint` is not sent when `supports_json_schema` is True).
+- **D76-D2 — S2 diagnostics the gate reports.** Per-kind committed counts, rejected count + reasons
+  (`E_EVIDENCE_UNRESOLVED`, `E_UNSUPPORTED_KIND`, `E_REF_UNKNOWN_AGENT`, …) — the summary already
+  has `s2.committed`/`rejected`/`rejection_reasons`; add per-kind committed counts and the calls /
+  skipped counters (D71) if missing. Baseline recorded: D74 6/14 committed (all REFLECTION), 8
+  `E_EVIDENCE_UNRESOLVED`; D75 5/15 committed (all REFLECTION), 9 `E_EVIDENCE_UNRESOLVED` +
+  1 `E_REF_UNKNOWN_AGENT`; `relationship_deltas 0` in both.
+- **D76-D3 — manifest sees it.** The S2 context block and/or `S2_SYSTEM_PROMPT` move
+  `mock_context_sha256.s2_turn_0` and/or `s2_system_prompt_sha256` → `pair_required` with the
+  changed hashes named; `behaviour_sha256` unchanged; the D72 mock already renders `s2_turn_0`, so
+  the block must appear there.
+- **D76-D4 — recorded pair.** 80-tick pair on the D75 protocol (`scale-20-42`, seed 42,
+  `--batch-size 16`, `--pause 0`, `--system2-every 5`, default cognitive budget 8, declared budget
+  with the stop rule; base = `ab-armB-d75` if `src`/harness diff is empty for the non-S2 path —
+  verify and record — or a fresh base arm; treatment at the implementation commit;
+  `deepseek-flash`, resolved model id, `dirty=false`). Outcome metrics: **committed
+  `RELATIONSHIP_DELTA` count and `relationship_deltas` in the trust-graph block** (0 → n?),
+  S2 committed/rejected by kind and reason, plus the standard tables (turns/tokens/degraded/
+  closures/`answered_lexical@5`/`id_leakage`) — numbers, no thresholds.
+- **D76-D5 — no thresholds; negatives recorded.** If relationship deltas still do not commit, that
+  is a recorded negative result with the rejection reasons; no forcing of proposals, no changing the
+  validation bounds to make them pass, no prompt-tuning loops on the metric.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `56074fd`)
+
+- **The contract hint is not sent to `json_schema` providers**: `_contract_hint()` returns `""` when
+  `capabilities.json_schema` is True (`orchestrator/synthesizer.py:474-486`); the probes' provider
+  reports `json_schema: True`. `_S2_CONTRACT_HINT_TEMPLATE` (`:55-71`) lists the kinds and documents
+  only `TASK_CREATION`'s payload; `RELATIONSHIP_DELTA`'s payload (`{target_key, trust_delta,
+  affinity_delta, reason}`, `synthesizer.py:540-563`, dispatched `:666-681`) is never shown;
+  `System2Proposal.payload` is a free-form dict (`domain/decision.py:596`).
+- **Evidence rule**: `_evidence_resolves` (`synthesizer.py:495-498`) requires **every cited key to be
+  a node key in `ctx`** (`{n.key for n in ctx.nodes}`), and the reject is
+  `E_EVIDENCE_UNRESOLVED` ("evidence keys are not in the snapshot", `:309-311`); `claimed` must be
+  non-empty to be rejected (empty is allowed). `S2_SYSTEM_PROMPT` (`:46-51`) says nothing about
+  scope or evidence; `validated_actions_for` rejects `scope != AGENT` / `GLOBAL_EVENT` with
+  `E_UNSUPPORTED_KIND` (`:648-655`).
+- **S2 context**: `ContextBuilder.build(ctx, agent_key, mode="S2")` (`synthesizer.py:289`) with
+  `S2_BUDGET = 3200` (`context_builder.py:29`); the D72 mock renders `s2_turn_0`; S2 cadence
+  `should_run = tick % every_n_ticks == 0 or facts_seen >= facts_threshold` (defaults 10 / 20,
+  `synthesizer.py:151-152,200`); `--system2-every 5` is the probe setting (D71).
+- **Observed S2 results**: D74 arm 14 calls / 6 committed (all `REFLECTION`) / 8 rejected
+  `E_EVIDENCE_UNRESOLVED`; D75 arm 15 calls / 5 committed (all `REFLECTION`) / 10 rejected
+  (9 `E_EVIDENCE_UNRESOLVED`, 1 `E_REF_UNKNOWN_AGENT`); `society.trust_graph.relationship_deltas` 0
+  in both (nodes 20, edges 19 — the fixture chain).
+- Pins: `tests/unit/test_d38_s2.py` (RELATIONSHIP_DELTA commit/reject semantics),
+  `tests/unit/test_d47_narrator_plans.py:221` (the hint kind string), `test_synthesizer.py`,
+  `test_prompt_manifest.py:203-230` (S2 prompt/hint movement), `test_d56_ab_scale.py:239-300`
+  (summary `s2` block shape).
+
+## D76-T1. The S2 context contract block + prompt clause (D1)
+
+Context block in S2 mode (all kinds' payloads, `scope: AGENT` + `agent_id`, the `evidence_keys`
+rule with the visible-key basis — and show the keys if they are not rendered); `S2_SYSTEM_PROMPT`
+clause; tests: the block renders in `s2_turn_0` for a json_schema provider, states the
+RELATIONSHIP_DELTA fields and the scope/evidence rule, and names keys that would resolve.
+
+## D76-T2. S2 diagnostics (D2)
+
+Per-kind committed counts + calls/skipped/rejected-reasons in the summary; baseline recorded.
+
+## D76-T3. Manifest + recorded pair (D3/D4)
+
+`pair_required` with the changed hashes named (`mock_context_sha256.s2_turn_0` and/or
+`s2_system_prompt_sha256`); the 80-tick pair; the relationship-delta outcome, S2 committed/rejected
+by kind and reason, the standard metric tables, activation count, negatives recorded.
+
+## D76-T4. Evidence + suites
+
+`AUDIT_ANSWERS.md` A1–A9; ruff/mypy/suites/`make audit` 0 fail/scope OK.
+
+## Evidence format for this gate
+
+- **A1** the S2 context contract block + `S2_SYSTEM_PROMPT` clause (+ tests that a `json_schema`
+  provider path receives it);
+- **A2** the `evidence_keys` basis (what keys a proposal can validly cite; the block names them or
+  says exactly where they are shown);
+- **A3** S2 diagnostics (per-kind committed, rejected reasons, calls/skipped);
+- **A4** manifest `pair_required` with changed hashes + `behaviour_sha256` unchanged;
+- **A5** the recorded pair: commands/budget/flags/dirty, relationship deltas (0 → n?), S2
+  committed/rejected by kind/reason, standard tables, activation count, negatives;
+- **A6** no-regression suites/lint/mypy/audit + the pins;
+- **A7** honest reading (single seed, one provider; what an S2 contract can and cannot change; if
+  deltas still do not commit, the reason from the diagnostics);
+- **A8** scope boundary (`check-role-scope.sh`, no D77+ scope, no new deps);
+- **A9** tech-debt observations (not fixed in-gate).
+
+## Out of scope
+
+Changing the S2 cadence default; changing `RELATIONSHIP_DELTA`/`TASK_CREATION` validation bounds or
+the evidence rule to make proposals pass; forcing proposals; new S2 kinds; `facts_threshold`;
+D77 verification probe; thresholds; a second provider; touching the trust-graph metric itself.
+
+## Definition of done
+
+A1–A9 hold; the S2 context (not just the hint) exposes the per-kind payload contract, the scope rule
+and the evidence rule to `json_schema` providers, with the prompt clause; S2 diagnostics report
+per-kind committed and rejection reasons; the manifest is `pair_required` naming the changed S2
+hashes; the recorded 80-tick pair reports relationship deltas and S2 outcomes honestly (a zero is a
+negative result); suites/lint/mypy/`make audit` green; the auditor's PASS is the only thing that
+closes D76.
+
+---
+
+## D76 acceptance and merge record (architect, Round 142) — run-quality roadmap #6
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 142 (`Gate: D76`), audited commit
+`cdb07cb92a02d67c8a0137dcb5943895f2192852`, branch tip
+`82b22879ed34e11f1c26115ed297594d48e21589` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`.
+
+**What shipped:**
+- **T1 / D1 S2 context contract** — the S2 payload/scope/evidence contract now lives in the S2
+  **context** (`mode="S2"`, so `json_schema` providers actually receive it in the user message; the
+  old `_contract_hint` is still not sent to them): `RELATIONSHIP_DELTA` payload
+  `{target_key, trust_delta, affinity_delta, reason}` with bounds, `scope: "AGENT"` + `agent_id`,
+  the `evidence_keys` rule (keys must be node keys visible in the context) with the visible-key
+  basis; mirrored by an `S2_SYSTEM_PROMPT` clause.
+- **T2 / D2 diagnostics** — additive per-kind S2 summary block: `committed_by_kind`, rejected
+  reasons, calls/skipped/barrier_skipped.
+- **T3 / D3 manifest** — `pair_required`, `changed_hashes == ["mock_context_sha256.s2_turn_0",
+  "s2_contract_hint_sha256", "s2_system_prompt_sha256"]`, `behaviour_sha256` unchanged, S1 prompt
+  and schema hashes unchanged; mock re-stamped at `6daf7cc` (only `commit`/`wall_s` moved).
+- **T4 / D4 recorded 80-tick pair** — treatment `ab-armB-d76` (`6daf7cc`, `dirty=false`,
+  `DeepSeek-V4.1-Flash`, `json_schema: true`, 80/80 ticks, 12 M budget / **3,818,626** used,
+  `scale-20-42`, seed 42, `--s2 --system2-every 5 --batch-size 16 --pause 0 --cognitive-budget 8`),
+  baseline `ab-armB-d75`:
+
+| metric | base (`ab-armB-d75`) | treatment (`ab-armB-d76`) |
+|---|---|---|
+| S2 calls / committed / rejected | 15 / 5 / 10 | **14 / 14 / 0** |
+| S2 rejection reasons | 9 `E_EVIDENCE_UNRESOLVED`, 1 `E_REF_UNKNOWN_AGENT` | **{}** |
+| S2 committed kinds | 5 `REFLECTION` | **14 `REFLECTION`** |
+| **committed `RELATIONSHIP_DELTA` / `relationship_deltas`** | 0 / 0 | **0 / 0 — NEGATIVE RESULT (disclosed)** |
+| turns / degraded | 533 / 12 (2.25 %) | 517 / 8 (**1.55 %**) |
+| tokens | 3,925,699 | 3,818,626 |
+| closures / claims | 35 / 49 | **40 / 52** |
+| `answered_lexical@5` | 65.3 % | 63.2 % |
+| S1 `id_leakage` / S2 summary `id_leakage` | 48/323 / 1/5 | 39/322 / **9/14** (S2 worse) |
+| actions `IMPROVISE` | 7 | 0 |
+| activation max / ticks at cap | 8 / 60 | 8 / 60 |
+| **feature firing** | — | **contract visibility: `E_EVIDENCE_UNRESOLVED` 9 → 0, S2 commits 5/15 → 14/14; the target feature (`RELATIONSHIP_DELTA`) fired 0 times** |
+
+**Honest reading (A5/A7, recorded):** the contract-visibility fix worked — every S2 call now
+commits and the evidence rejections disappeared (9 → 0) — but the model still chose `REFLECTION`
+on all 14 calls; no `RELATIONSHIP_DELTA` proposal was ever made, so the trust graph stays at the
+fixture chain (20 nodes / 19 edges / 0 deltas). Recorded as the negative result D76-D5 anticipated;
+no validation bound was loosened, no proposal forced, no cadence change. Side effects disclosed:
+degraded rate improved (2.25 % → 1.55 %), closures 35 → 40, S2 summaries now leak ids more often
+(1/5 → 9/14 — the S2 text also carries `loc_*`/`agent_*` keys); `IMPROVISE` 7 → 0.
+
+**Checks (auditor round).** ruff check/format clean (284 files); `mypy --strict` clean (98 files);
+unit/contract/e2e **1586 passed**; integration+concurrency **199 passed**; `make audit` 0 fail;
+scope OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzibgos-2fdd`, `--by human`, note:
+standing owner delegation 2026-12-21 (+ owner direction 2026-12-22 run-quality roadmap); D76 Round
+142 PASS. `merge-gate.sh --require-human-approval feature/d76-s2-relationship` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `32ec76b72f7aa6404a8f1a9d3828bf27014111d8`
+(`--no-ff` of `feature/d76-s2-relationship` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d76-s2-relationship^{tree}
+# trees identical (checked at merge)
+$ git diff --name-only cdb07cb..32ec76b
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ make audit
+# audit: 0 fail, 0 warn, 9 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `8fe8eae..32ec76b`.
+
+**Post-merge.** `.worktrees/d76-s2-relationship` removed; branch `feature/d76-s2-relationship`
+deleted; `.worktrees/chore-d76` (branch `chore/d76`) created; **cleanup-D76 opened**.
+
+---
