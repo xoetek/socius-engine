@@ -15049,3 +15049,170 @@ delegation 2026-12-23)**, bound to
 **D80 (speech id leakage — state-rating roadmap #2) opened**.
 
 ---
+
+---
+
+# D80 (active) — Speech id leakage: stop ids in prose — state-rating roadmap #2
+
+**Purpose.** D73 shipped display names (`a:<key> (<display name>)`) and a clause to use names in
+`dialogue`, and `name_match_ratio` rose 0.877 -> 0.937 — but **speech `id_leakage` is worse**:
+pooled 19.1 % -> 26.0 % at D77 (s42 19.9 -> 16.2, s43 18.1 -> 34.3; **all `agent_id`**), and the
+D79 arms sit at ~65 % `answered_lexical@5` with the same class of leakage. **Root-cause it from the
+recorded arms, then make the minimal change that makes agents name people, not ids.** Negative
+result allowed and recorded.
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D80-D1 — root-cause first, from the recorded arms (no new provider run).** From the D79 arms
+  (`benchmarks/results/external/ab-armB-d79-base/`, `d79-scale-probe/B_d79_s42/`) and the D77 arms
+  (`d77-scale-probe/`), extract every `ID_LEAKAGE_RE` match in **speech** (`metrics.py:210-217`),
+  classify it (kind: `agent_id`/`location_id`/`item_id`/`task_id`/`handle`; self vs third-party;
+  whether the match is a bare `agent_0011`, a `a:agent_0011` handle, or an `a:agent_0011 (Kael)`
+  ref; and the most likely source line — context line, memory/summary text, action summary, or
+  model invention), with counts and up to ~20 examples. Record the table in the evidence.
+- **D80-D2 — the minimal behaviour change, chosen by the root cause (disclose which).**
+  - If the model **echoes context refs/handles** in dialogue: strengthen the speech clause in
+    `src/socius_engine/domain/prompts_pl.py` (line ~67: `dialogue` names only, no `a:`, no
+    `agent_...`, no parentheses) and/or make the speech-facing rendering name-first while keeping
+    keys where structured fields need them (`_agent_ref`, `context_builder.py:492-500`).
+  - If the leak is **an id in a rendered line the model copies** (memory/summary text, action
+    templates, `LEGENDA`/`ZDARZ` lines): fix that rendering (`gatekeeper._display_name` /
+    context lines) so the text carries the display name.
+  - Implementer picks the smallest change that addresses the measured root cause and discloses
+    what was rejected. No change to the id regex or metric definitions (that would move the
+    instrument).
+- **D80-D3 — metrics (numbers, no thresholds).** Primary: speech `id_leakage` (pooled and per-seed)
+  and the `agent_id` class share; secondary: S2 summary id leakage, `name_match_ratio`,
+  `answered_lexical@5`, `answered_any@5`, `six_gram_reuse`, turns/tokens/degraded/closures/precision.
+- **D80-D4 — manifest + recorded pair.** Any prompt/context change moves the manifest S1 hashes
+  (`mock_context_sha256.s1_turn_0` / `s1_system_prompt_sha256` or the behaviour hashes as V6
+  classifies) -> `pair_required` with the moved hashes named; `behaviour_sha256` recorded; mock
+  re-stamp when V6 says `mock_restamp` for the non-prompt path. One **80-tick pair, seed 42** on
+  the D75 protocol as used for D79 (`scale-20-42`, `--batch-size 16`, `--pause 0`,
+  `--system2-every 5`, cognitive budget 8, budget 12,000,000, declared stop rule,
+  `deepseek-flash`, resolved model id, `dirty=false`, `--workers 1` with the reason recorded).
+  **Base = fresh base arm at this gate's baseline commit** (`1651e2b`) if the `src`/harness diff vs
+  the D79 base arm is non-empty — verify; reuse only when the diff is empty. Treatment at the
+  implementation commit under `benchmarks/results/external/d80-scale-probe/`.
+- **D80-D5 — no thresholds; negatives recorded.** If leakage does not fall, record the honest
+  negative with the root-cause table; no regex/metric edits, no forcing, no prompt-tuning loops.
+- **D80-D6 — scope.** Only the naming/speech path (`prompts_pl.py`, context rendering, memory/action
+  summary templates if D1 points there). **No S2 contract change** (D79 landed: S2 commits/kinds
+  must stay no worse than 13 committed / 2 kinds / 1 rejection); `recent_events.cypher` untouched;
+  no new dependency; no behaviour change to the non-speech structured fields (keys stay keys).
+- **D80-D7 — D79 regression guard.** S2 committed/kinds and the D79 `RELATIONSHIP_DELTA` behaviour
+  (committed 4, `relationship_deltas` 4) must not collapse; record the numbers.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `1651e2b`)
+
+- `src/socius_engine/domain/prompts_pl.py:67-69` — the D73 clause ("w polu dialogue używaj nazw z
+  nawiasów, a w polach identyfikatorów ... podawaj identyfikator (a:...), nigdy nazwę wyświetlaną").
+- `src/socius_engine/orchestrator/context_builder.py:492-500` — `_agent_ref` renders
+  `a:<key> (<display name>)` (key-first, name in parentheses); `:538`, `:552-556`, `:686`, `:758`
+  the call sites; `src/socius_engine/orchestrator/gatekeeper.py:115` `_display_name`.
+- `benchmarks/harness/metrics.py:210-217` — `ID_LEAKAGE_RE` (agent/loc/item/task ids + `a:/l:/i:/t:`
+  handles) and `ID_LEAKAGE_RULE`; `:669-689` the `id_leakage` aggregate.
+- Recorded arms: `benchmarks/results/external/ab-armB-d79-base/`, `d79-scale-probe/B_d79_s42/`,
+  `d77-scale-probe/` (D77: speech `id_leakage` 19.10 % -> 25.98 %, all `agent_id`).
+- Pins: `make audit` 0 fail; prompt-consistency; prompt-manifest tests; D73 naming tests; S2
+  tests (D79); `tests/coverage_baseline.json`; scope guard.
+
+## D80-T1. Root-cause table (D1)
+
+The extracted leakage table from the recorded arms: counts by kind/class/source, examples, and
+the verdict on which line the ids come from.
+
+## D80-T2. The minimal fix (D2)
+
+The prompt/context/rendering change addressing the measured root cause; what was rejected and why.
+
+## D80-T3. Manifest + recorded pair (D4, D5, D7)
+
+Manifest diff (moved hashes named, `pair_required`, `behaviour_sha256` recorded); fresh base or
+reuse verified; treatment arm; the metrics tables with the honest negatives; D79/D76 guards.
+
+## D80-T4. Evidence + suites (D6)
+
+`AUDIT_ANSWERS.md` A1–A8; no S2 contract change; no `recent_events.cypher` change; `make audit`
+0 fail; lint, typecheck, Docker-free suites, prompt-consistency, coverage ratchet green; scope guard.
+
+## Evidence format for this gate
+
+- **A1** the root-cause table + the extracted matches (commands + counts + examples);
+- **A2** the fix diff + the rejected alternatives;
+- **A3** the manifest diff (`pair_required` / moved hashes / `behaviour_sha256`);
+- **A4** the pair: arms, protocol, base-reuse verification, `dirty=false`, resolved model id,
+  budget flags; the metrics tables (speech `id_leakage` pooled/per-seed + `agent_id` share, the
+  secondary rows);
+- **A5** negative-result record (if leakage is flat/worse — honest numbers + why);
+- **A6** D79/D76 regression guards (S2 committed/kinds, `relationship_deltas`);
+- **A7** behaviour-neutrality for the non-speech path + suites/lint/typecheck/audit/prompt-consistency;
+- **A8** scope boundary + candidates.
+
+## Out of scope
+
+Thresholds; id-regex / metric definition changes; a second provider (D17); D69;
+D81–D84 (this roadmap's later gates); S2 payload semantics; new actions/effects; DOCX/thesis.
+
+## Definition of done
+
+A1–A8 hold; the root cause is measured from real arms, not guessed; the minimal change is applied
+and disclosed; the manifest moved as V6 requires; one recorded pair with honest numbers and
+negatives; the S2/relationship guards hold; `make audit` 0 fail and suites green; the auditor's
+PASS is the only thing that closes D80.
+
+
+---
+
+## D80 acceptance and merge record (architect, feature Round 166)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 166 (`Gate: D80`), audited commit
+`1adc2c837b093993bf2763c79059fd1c2f0f522a`, branch tip
+`38c695bddb5338c57d03b2352293707cd80922f9` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`. Single audit round.
+
+**Root cause (measured from the four recorded arms, not guessed).** All 155 speech `ID_LEAKAGE_RE`
+matches (D79 base/treatment, D77 s42/s43) are bare third-party `agent_00XX` keys, and all 155 come
+from the deterministic daily-planner `talk`-task **titles**; the second source was `FAKT`
+subject/object rendering. Not the prompt clause.
+
+**Fix (`c1c13f1`, 6 implementation files + tests).** Planner `talk` titles carry the display name
+while `DailyPlan.target` keeps the raw key (`domain/day_clock.py`), `FAKT` subject/object rendering
+uses the authorised display name with a fail-closed fallback to the raw key
+(`orchestrator/context_builder.py`, `orchestrator/tick_world.py`); structured fields, action schema,
+S2 contract, `recent_events.cypher`, prompts and metric definitions unchanged. Manifest: only the
+six `mock_context_sha256` hashes moved (`ab-d80-manifests/`), regenerates identically, V6 ->
+`pair_required`. Fresh base arm at `1651e2b` (`ab-armB-d80-base/`, diff vs the D79 base arm
+non-empty), treatment at `c1c13f1` (`d80-scale-probe/B_d80_s42/`), 80/80 ticks seed 42,
+`--batch-size 16`, `--pause 0`, `--system2-every 5`, budget 12 M, `deepseek-flash`,
+`dirty=false`, `--workers 1`.
+
+**Pair outcome (honest numbers, no thresholds).** **Speech `id_leakage` 20/337 (5.93 %) ->
+0/351 (0.00 %)**; S2 summary 1/14 -> 0/14; `name_match_ratio` 0.8249 -> 0.8632; negatives:
+`answered_lexical@5` 70.65 % -> 63.04 % (more questions: 92 -> 138; answered count rose 65 -> 87),
+`answered_any@5` 76.09 % -> 70.29 %, `six_gram_reuse` 0.0229 -> 0.0241, degraded 2.01 % -> 3.98 %,
+closures 45 -> 42 / precision 0.804 -> 0.750, **`RELATIONSHIP_DELTA` 5 -> 1 committed
+(`relationship_deltas` 5 -> 1; nonzero, single seed)**. Single seed/provider.
+
+**Post-merge audit repair (architect, docs-only).** `make audit` on `main` showed 1 fail: the
+auditor's report contained the abbreviated path token `src/.../prompts_pl.py`, flagged by
+`check_dead_refs` (TD-215 class — evidence register trips on a synthetic/abbreviated path); the
+architect expanded it to the real path (`src/socius_engine/domain/prompts_pl.py`) in the
+housekeeping commit; `make audit` 0 fail / 0 warn / 12 info.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my031n92-575c` (`--gate D80`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`feature/d80-id-leakage@38c695bddb5338c57d03b2352293707cd80922f9`;
+`merge-gate.sh --require-human-approval feature/d80-id-leakage` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `b940f79d41f38e7c26bb0b974818377e74bef429`
+(`--no-ff` of `feature/d80-id-leakage` into `main`); trees identical (checked at merge).
+
+**Push (VERIFIED).** `git push origin main`: `896b574..b940f79`.
+
+**Post-merge.** `feature/d80-id-leakage` worktree removed; branch deleted; **cleanup-D80** opened
+(register the D80 review, shifted refs, candidates; `CLEANUP_ANSWERS.md` `Gate: cleanup-D80`,
+`Verdict: READY`, benchmark-neutral). Next: **D81 determinism truth**.
+
+---

@@ -56,7 +56,7 @@ collapse to the D76 zero case.
 | `main` | `896b574` (`Contains main: yes`; baseline commit `1651e2b` is an ancestor) |
 | Worktree status | clean at audit start (`git status --porcelain` empty) |
 | Branch diff vs `main` | 21 files: 3 `src/` files, 7 test files, `tools/prompt_manifest.py`, 9 benchmark/result/manifest files, `docs/engineering/AUDIT_ANSWERS.md` |
-| Forbidden-path diff | `src/.../prompts_pl.py`, `synthesizer.py`, `recent_events.cypher`, `pyproject.toml`, `uv.lock`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `docs/thesis`, `docs/*.docx`, `world`, `scenarios` → empty |
+| Forbidden-path diff | `src/socius_engine/domain/prompts_pl.py`, `synthesizer.py`, `recent_events.cypher`, `pyproject.toml`, `uv.lock`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `docs/thesis`, `docs/*.docx`, `world`, `scenarios` → empty |
 | Waiver | none (`TASKS.md` has no `Waiver:` header for D80) |
 | Benchmark | not neutral — fresh base + treatment pair recorded and mock benchmark summaries re-stamped at `c1c13f1`; `make audit` bench rows match the code commit |
 
