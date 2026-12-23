@@ -16041,3 +16041,261 @@ excluded from the ruff config and `tools/audit_repo.py` carries pre-existing fin
 evidence-register skip is a whole-document exemption (accepted; optional refinement later).
 
 ---
+
+---
+
+# D85 — Workflow trust hardening + loop robustness (external workflow-harness review 2026-12-23)
+
+**Purpose.** An external review of the autonomy harness (pasted by the owner 2026-12-23, verified
+by the architect against `main` @ `b8f87ad` and independently rated read-only by `src-surveyor`,
+scope extended to `automation/workflow/**`, `.pi/` and the sandbox policy) found one High item and
+several Med/Low items. D85 closes the two write surfaces that make the harness self-defeating,
+makes the `--max-rounds` cap survive a resume, unifies the state-dir derivation, removes the
+fail-open `--by` default, and writes the honest trust model into `WORKFLOW.md`. **Harness /
+tooling / docs / tests-only: no `src/`, `benchmarks/`, `world/`, `migrations/` or `scenarios/`
+change; zero provider arms.** Cleanup-skip eligible per D84-D1 (automation is allowed): after PASS
++ merge the architect folds the register updates and opens no cleanup cycle.
+
+**Decisions (architect, 2026-12-23 at promotion; owner: "Alright, we'll go with D85" + "#2 will be label"):**
+
+- **D85-D1 — #2 is a label, not a signature (owner decision 2026-12-23).** Do **not** implement a
+  cryptographic human approval and do **not** move `merge-approve` out of the architect's reach:
+  the standing delegation would die. Instead `WORKFLOW.md` gets a short **trust model** paragraph
+  that states what the record really is: the merge approval is **written by the trusted architect
+  agent** under an explicit owner instruction or a recorded standing delegation; `--by human` is a
+  self-declaration, not authentication; nothing technical blocks a bare `git merge`
+  (`merge-gate.sh --require-human-approval` is the only enforcement, run by the conductor); the
+  harness assumes cooperative LLM roles; the sandbox is defence in depth, not a jail. The signed
+  approval idea is parked in `BACKLOG.md` § D85-a.
+- **D85-D2 — `~/.pi/agent` write surface closed (#6a).** Remove `~/.pi/agent` from the role policy
+  `allowWrite` (`automation/workflow/prepare-worktree-sandbox.py:253-258`) and narrow the default
+  template (`automation/workflow/sandbox-config.mjs:191`); protect `~/.pi/agent/bin` (and the
+  agent-level files a role must never write) in `guardPaths`
+  (`.pi/extensions/local-sandbox/index.ts:180-184`) so even a permissive user-level policy cannot
+  re-open it. Update `docs/guides/local-sandbox.example.json:37-41` to match. Requirement: from
+  inside a sandboxed role shell a write to `~/.pi/agent/bin/pi`, `~/.pi/agent/settings.json`,
+  `~/.pi/agent/models-store.json`, `~/.pi/agent/trust.json` or `~/.pi/agent/extensions/*.ts`
+  (write/edit tool) is denied; a normal role run still works (the host writes sessions; the
+  generated profile still loads). Evidence is the policy diff + a negative test; if a path must
+  stay writable, say which and why.
+- **D85-D3 — enforcement-script write surface + `WorkflowWrite:` header (#6b).** Deny
+  `automation/**` and `.pi/**` to the **implementer** (sandbox `ROLE_DENY_WRITE` in
+  `automation/workflow/prepare-worktree-sandbox.py:35-66` and the implementer case in
+  `automation/workflow/check-role-scope.sh`) and to the **cleaner** (same two places); the auditor
+  is already denied `automation` — verify `.pi` too. Add a gate-header exception
+  **`WorkflowWrite: path1, path2`** in `TASKS.md`, same comma-separated repo-relative semantics
+  as `ImplementerWrite:`: read from main's `TASKS.md` by `filter_deny_write` (sandbox) and by
+  `check-role-scope.sh`, and enforced by `merge-gate.sh` — a branch diff touching `automation/**`
+  or `.pi/**` fails unless the active gate header's `WorkflowWrite:` covers each such path.
+  D85's own run happens under pre-D85 rules (main's policy predates the deny); this gate's header
+  declares `WorkflowWrite: automation, .pi` so its diff matches the rule it introduces. Document
+  the header in the `TASKS.md` header guidance and `WORKFLOW.md`.
+- **D85-D4 — persist the remediation cap (#4).** `gate-state.mjs` persists `remediation_rounds`
+  and `steps` in `status.json`; `gate-loop.sh` initialises them from state on resume, increments
+  before each `run-remediate` / `run-cleanup-remediate` and each role step, resets on `--reset`
+  or a new gate id. The cap (`--max-rounds`) bounds **across** resumes: a FAIL after resume with
+  the persisted count at the cap stops at `max-rounds` instead of restarting at zero. Test case in
+  `automation/tests/test-workflow.sh`.
+- **D85-D5 — one state-dir derivation + real phase (#5).** One shared gate-key sanitiser used by
+  `gate-loop.sh` and `gate-supervisor.mjs` (same dir for ids containing spaces/parens); the
+  supervisor derives the phase from the actual worktree branch when the worktree is known, not
+  from `TASKS.md` `Branch:`. Tests: a gate id with a space/paren maps to the same dir on both
+  sides; a stale `Branch:` header does not change the phase.
+- **D85-D6 — `approvals.mjs answer` requires an explicit `--by` (#3).** Remove the `"architect"`
+  default: `--by` from the flag or `PI_ROLE`, missing → nonzero exit; non-architect still
+  refused. Update every call site in the same commit (`.pi/prompts/approvals.md:15`,
+  `.pi/prompts/run-gate.md:44`, `.pi/roles/architect.md:46-47`, `docs/engineering/WORKFLOW.md:194`)
+  to pass `--by architect`. Tests: no `--by` + no `PI_ROLE` fails; `PI_ROLE=architect` succeeds;
+  `--by cleaner` fails.
+- **D85-D7 — scope is the workflow harness only.** No `src/`, `benchmarks/`, `world/`,
+  `migrations/`, `scenarios/`, Python-`tests/`, prompt-template content, schema, dependency or
+  `Makefile` change (the workflow script tests are `automation/tests/`); manifest unchanged;
+  **zero provider arms**; `make audit` 0 fail; `automation/tests/test-workflow.sh`,
+  `make test-sandbox`, `make test-prompts`, `make lint`, `make typecheck`,
+  `make typecheck-extensions`, `bash automation/workflow/preflight.sh` green.
+- **D85-D8 — register discipline.** The implementer does **not** edit
+  `docs/engineering/TECH_DEBT.md`; new candidates go into `AUDIT_ANSWERS.md` for the architect's
+  housekeeping fold (cleanup skipped per D84-D1 while the merged diff stays out of `src/`,
+  `benchmarks/`, `world/`, `migrations/`, `scenarios/`).
+- **D85-D9 — the undelivered review items stay parked.** The "6 low-severity robustness/consistency
+  issues + design suggestions" were not delivered verbatim; config manifest and engine decoupling
+  are refactors → `BACKLOG.md` § D85-b. Nothing there is authorized.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `b8f87ad`)
+
+- `automation/workflow/prepare-worktree-sandbox.py:253-258` role `allowWrite` = workdir, gitdir,
+  `/tmp`, `~/.pi/agent`; `:35-66` `ROLE_DENY_WRITE` (implementer has **no** `automation`, **no**
+  `.pi`; cleaner same); `:118-140` `implementer_write_allow` + `filter_deny_write` (the
+  `ImplementerWrite` pattern to copy); `:109-115` `tasks_field` reads the first `KEY:` line of
+  main's `TASKS.md`.
+- `automation/workflow/sandbox-config.mjs:191` default template
+  `allowWrite: [".", "/tmp", "~/.pi/agent"]`; `docs/guides/local-sandbox.example.json:37-41` same.
+- `.pi/extensions/local-sandbox/index.ts:180-184` `guardPaths` = [profileDir, extension config,
+  project config]; its README `:69-88` documents the self-protection list (sandbox/, policy files,
+  extensions dir for shell commands only; `write`/`edit` can still edit extension `.ts` — the
+  next-session vector). `automation/tests/test-sandbox.ts` is the sandbox test harness.
+- `automation/workflow/role.sh:287-292` (needs `jarvis/PERSONALITY.md`, now tracked), `:311-318`
+  (prepends `~/.pi/agent/bin` and `~/.local/bin` to PATH), `:328` (`export PI_ROLE`).
+- `automation/workflow/check-role-scope.sh:203-260` role cases (implementer can currently edit
+  `automation/**` and `.pi/**`); `:60-90` `path_list_allowed` / `implementer_path_allowed`; `:47`
+  reads `ImplementerWrite` from main's `TASKS.md`.
+- `automation/workflow/merge-gate.sh:131-141` `workflow_re` (main-side delta only; a **branch**
+  may still edit `automation/**`); `:104-116` human-approval enforcement is flag-gated
+  (`--require-human-approval`).
+- `automation/workflow/gate-loop.sh:363-364` `remediation_rounds=0; steps=0` (per process);
+  `:122,133-141` gate key via `tr -c 'A-Za-z0-9_.-' '_'` (+ space→`-` at `:117`) and phase from
+  the worktree HEAD; `:499` invokes main's `check-role-scope.sh`.
+- `automation/workflow/gate-state.mjs:61-80` `set` fields (no rounds/steps);
+  `automation/workflow/gate-supervisor.mjs:74-76` `sanitizeGate` `[^\w.-]+`→`_`, `:84-86`
+  `phaseForBranch`, `:100-113` `stateDir(+fallback)`, `:276-318` `resume` spawns a fresh loop.
+- `automation/workflow/approvals.mjs:217-218` `answer` default `"architect"` + guard;
+  `:237-241` `merge-approve --by human` string-only; `:74-78` queue at
+  `<main_root>/.runtime/approvals/<gate>.jsonl` (not in any role's `allowWrite`).
+- `automation/tests/test-workflow.sh` (947 lines; `# ---` sections, fake role runner, tmp repo) —
+  where the new script tests go.
+- Pins: `make audit` 0 fail; `make test-workflow`; `make test-sandbox`; `make test-prompts`;
+  `make lint`; `make typecheck`; `make typecheck-extensions`;
+  `bash automation/workflow/preflight.sh`.
+
+## D85-T1. Sandbox `~/.pi/agent` write surface (D2)
+
+Policy + template + `guardPaths` + example JSON narrowed; the negative test proves a sandboxed
+command cannot write `~/.pi/agent/bin/*`, the agent settings/models/trust files or the extension
+sources, and that a role run still works.
+
+## D85-T2. Enforcement-script deny + `WorkflowWrite:` header (D3)
+
+Implementer/cleaner denied `automation/**` and `.pi/**` in the sandbox policy and the scope check;
+`WorkflowWrite:` read like `ImplementerWrite:`; `merge-gate.sh` refuses an undeclared branch delta
+under `automation/**` or `.pi/**`; header guidance + `WORKFLOW.md` documented; tests for the
+denied, the declared-allowed and the merge-gate refusal cases.
+
+## D85-T3. Persisted remediation cap (D4)
+
+`status.json` carries `remediation_rounds`/`steps`; resume does not reset them; `--max-rounds`
+trips across a restart; `--reset` clears them; test in `automation/tests/test-workflow.sh`.
+
+## D85-T4. Shared state-dir derivation + real phase (D5)
+
+One sanitiser on both sides; supervisor phase from the real worktree branch; tests for the
+space/paren gate id and the stale `Branch:` header.
+
+## D85-T5. `approvals.mjs answer` requires `--by` + call sites (D6)
+
+Default removed; prompts/role/WORKFLOW call sites pass `--by architect`; three test cases.
+
+## D85-T6. Trust-model paragraph in `WORKFLOW.md` (D1) + evidence (D7, D8)
+
+## Evidence format for this gate
+
+- **A1** D2 diff (`prepare-worktree-sandbox.py`, `sandbox-config.mjs`, `local-sandbox/index.ts`,
+  `local-sandbox.example.json`) + the negative test names and command output;
+- **A2** D3 diff (deny lists, the `WorkflowWrite:` reader in the sandbox + scope check, the
+  `merge-gate.sh` branch-delta refusal, header guidance, `WORKFLOW.md` line) + test names/output;
+- **A3** D4 diff (`gate-state.mjs`, `gate-loop.sh`) + the resume/max-rounds test output and the
+  persisted `status.json` fields;
+- **A4** D5 diff (shared sanitiser, supervisor phase source) + both test outputs;
+- **A5** D6 diff (`approvals.mjs` + the four call sites) + the three test outputs;
+- **A6** D1 trust-model text in `WORKFLOW.md` (file:line);
+- **A7** scope proof: `git diff --name-only main...HEAD` touches no `src/`, `benchmarks/`,
+  `world/`, `migrations/`, `scenarios/`, `tests/`; manifest unchanged; zero provider arms;
+- **A8** the green command outputs (`make audit` 0 fail, `make test-workflow`, `make test-sandbox`,
+  `make test-prompts`, `make lint`, `make typecheck`, `make typecheck-extensions`,
+  `preflight.sh`) + the candidates section for the architect's housekeeping fold.
+
+## Out of scope
+
+Any `src/`/`benchmarks/`/`world/`/`migrations/`/`scenarios/`/`tests/` change; a provider pair;
+second provider (D17); D69; cryptographic human approval (parked D85-a); the undelivered six low
+items, config manifest and engine decoupling (parked D85-b); changing the gate state machine
+beyond the persisted counters and the state-dir helper; DOCX/thesis; `jarvis/` content.
+
+## Definition of done
+
+A1–A8 hold; a sandboxed role cannot write `~/.pi/agent/bin`, settings/models/trust or the extension
+sources; implementer and cleaner are denied `automation/**` and `.pi/**` with a working
+`WorkflowWrite:` exception enforced in the sandbox, the scope check and merge-gate; the
+`--max-rounds` cap survives a resume and is visible in `status.json`; supervisor and loop agree on
+the state dir and the phase; `approvals.mjs answer` has no fail-open default and every call site
+passes `--by architect`; `WORKFLOW.md` states the trust model honestly; the diff is harness/docs/
+tests-only with zero provider arms; the auditor's PASS is the only thing that closes D85.
+
+---
+
+## D85 acceptance and merge record (architect, feature Round 175 — cleanup SKIPPED per D84-D1)
+
+**Opened.** Owner decisions 2026-12-23: "Alright, we'll go with D85" and "#2 will be label" →
+D85-D1 = honest label (no signature; `BACKLOG.md` § D85-a parked); the six undelivered review items
++ config manifest + decoupling parked as § D85-b. Contract commit `6ae7208` (TASKS + BACKLOG) on
+`main`; worktree `.worktrees/d85-workflow-trust` (branch `feature/d85-workflow-trust`) created from
+it; `.vscode/tasks.json` default `3879576`; preflight 0 fail.
+
+**Implementer.** `7cee955 feat(D85): workflow trust hardening + loop robustness` — 21 files,
++899/−224; `AUDIT_ANSWERS.md` `Status: READY_FOR_AUDIT`, Round D85-R1. Two headless sandbox network
+denials (`proxy:registry.npmjs.org:443`, implementer and auditor) answered `deny` by the architect
+with the D33-T4 note (no standing npm allowlist).
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 175 (`Gate: D85`), audited commit
+`7cee95555f4e41f5259f358a6806b360de92f647`, branch tip
+`58f8fbf209e9c9cc5deacae8a72f048553192fc8` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (harness/docs/tests-only; manifest
+`d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3` unchanged, zero provider arms).
+Single audit round.
+
+**Scope delivered (21 files + evidence).** `.pi/extensions/local-sandbox/{README.md,index.ts,lib/backends/{seatbelt.ts,bubblewrap.ts}}`
+(`guardPaths` + `~/.pi/agent` removed from `allowWrite`), `.pi/prompts/{approvals.md,run-gate.md}`,
+`.pi/roles/architect.md` (call sites `--by architect`),
+`automation/workflow/{prepare-worktree-sandbox.py,sandbox-config.mjs,check-role-scope.sh,merge-gate.sh,gate-loop.sh,gate-state.mjs,gate-supervisor.mjs,approvals.mjs}`
++ new `automation/workflow/gate-key.mjs`, `automation/tests/{test-workflow.sh,test-sandbox.ts}`,
+`docs/engineering/WORKFLOW.md` (trust model + `WorkflowWrite:` rule),
+`docs/guides/local-sandbox.example.json`. No `src/`, `benchmarks/`, `world/`, `migrations/`,
+`scenarios/`, `tests/`, `Makefile`, dependency, prompt-content, schema, thesis or DOCX change.
+Gate features fired: D2 5/5 agent-level targets blocked (tool layer) + 5/5 guard denials emitted
+last in the Seatbelt profile (structural); D3 sandbox 3 roles / scope check 4 verdicts / merge-gate
+2 refusals + 1 pass; D4 `remediation_rounds=1, steps=3` persisted + resume capped at `max-rounds`;
+D5 `G 9(x)` -> `G_9_x_-feature` on both sides + stale `Branch:` ignored for the real `chore/*`
+worktree; D6 3 `--by` cases + 4 call sites; provider arms 0.
+
+**Named skips (not code failures; D33-T4 CI-only policy).** `make test-sandbox` and
+`make typecheck-extensions` fail at local dependency install (`npm error code E403`);
+`.runtime/node-toolchain` is absent on this host and the registry is denied. Compensated by a direct
+`node --experimental-transform-types` run (new tool-layer test PASS, stopping at the pre-existing
+proxy loopback `EPERM` test) and an independent structural Seatbelt guard check; CI's
+`workflow-scripts` job is the 3-OS verifier. The contract's D85-D7 pin named both as local green
+checks — the auditor accepted them as named skips under the pre-existing `WORKFLOW.md` § CI-only
+verifications (D33-T4); recorded as a contract-wording defect, not a code defect.
+
+**Merge approval.** Human approval in chat ("y", 2026-12-23); recorded
+`approvals.mjs merge-approve --branch feature/d85-workflow-trust --commit 58f8fbf209e9c9cc5deacae8a72f048553192fc8 --by human --note "explicit human approval in chat (y)"`
+(id `M-my09nmr7-fe79`); `merge-gate.sh --require-human-approval feature/d85-workflow-trust` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `459a78b638e6734218d0cdb546a2106120939ab4`
+(`--no-ff` of `feature/d85-workflow-trust` into `main`).
+
+```text
+$ git rev-parse 459a78b^{tree} feature/d85-workflow-trust^{tree}
+d163cf184284ef542fbf6e815c97c66b3ff813d2  (merge tree == branch tree)
+d163cf184284ef542fbf6e815c97c66b3ff813d2
+$ git diff --name-only 7cee955..58f8fbf
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+151
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `b8f87ad..459a78b`.
+
+**Post-merge.** Feature worktree `.worktrees/d85-workflow-trust` + branch
+`feature/d85-workflow-trust` retained as historical evidence (`Lifecycle: merged`); **no
+cleanup-D85** (D84-D1, 0 qualifying paths); board: 120 closed gates, no active gate.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** `WorkflowWrite:` header guidance
+into `TASKS.md` (the implementer's handoff; `WORKFLOW.md` already carried the rule); README status
+blurb + regenerated gate-status block (120 closed gates); candidates folded: **TD-226**
+(`.runtime/node-toolchain` absent -> local `make test-sandbox`/`make typecheck-extensions` need a
+networked host/CI warm) and **TD-227** (`automation/tests/test-workflow.sh` copies a fixed 10-file
+workflow list that omits `gate-key.mjs`; the self-test passes only via `gate-loop.sh`'s `sed`
+fallback — found in the architect's post-merge portability review, not in the audited diff).
+
+---
