@@ -1,0 +1,20 @@
+{
+  "activation_count": 60,
+  "changed_fields": [],
+  "changed_hashes": [
+    "behaviour_sha256"
+  ],
+  "digest_changed": false,
+  "dispatch_changed": false,
+  "manifest_pair": {
+    "base_manifest_sha256": "dab08b1c3cd109882830a37c368faa8c630e99617d135be11314ef14c8b6e727",
+    "hashes_equal": false,
+    "new_manifest_sha256": "b58cd0de1cca1022954289ca668817624e543557766548086ebcd6017407989c"
+  },
+  "measurement_gate": false,
+  "pair_required": true,
+  "reasons": [
+    "manifest_hash_changed"
+  ],
+  "verdict": "pair_required"
+}
