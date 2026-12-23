@@ -1,5 +1,5 @@
 Gate: D77
-Round: D77-R1
+Round: D77-R2
 Status: READY_FOR_AUDIT
 
 > **D77 — Verification probe at protocol v2 (run-quality roadmap #7, measurement gate).**
@@ -22,6 +22,19 @@ Status: READY_FOR_AUDIT
 > same arguments; that string is preserved in both summaries. Provider: `deepseek-flash` resolved
 > to `DeepSeek-V4.1-Flash`; Neo4j `bolt://localhost:7687`, database `neo4j`, serial use (no
 > concurrent run). The gitignored per-arm `trace.jsonl` files are not committed.
+
+**D77-R2 remediation (Round 145 blocker 1):** corrected only the 36-tick-matched S2 `skipped` cell
+in A2 from `126` to `123`, with its trace derivation; no code, harness, prompt, summary, trace,
+test, baseline or other evidence changed. Subagents used in this round: none (a single evidence
+cell correction in implementer-owned `AUDIT_ANSWERS.md`; no domain edit). Trace recheck from the
+committed gitignored `trace.jsonl` files: `B_d77_s42` tick 35 `system2_skipped=62` (full 69),
+`B_d77_s43` tick 35 `system2_skipped=61` (full 68) → tick-35 sum **123**, full sum 137 − last-4-tick
+increments 14 = **123**. Re-run in this round: `make lint` → `All checks passed!` / `285 files
+already formatted`; `make typecheck` → `Success: no issues found in 98 source files`; targeted
+`pytest` (`test_d77_probe_artifacts.py`, `test_d71_measurement_truth.py`,
+`test_d76_ab_s2_diagnostics.py`, `test_d75_activation_pacing.py`) → `33 passed in 0.27s`;
+`pytest tests/unit tests/contract tests/e2e` → `1591 passed in 6.29s`; `make audit` →
+`audit: 0 fail, 0 warn, 9 info`.
 
 ## A1 — Post arms (D77-T1 / D1), flags, budget, model, horizon, serial reason; untouched baseline
 
@@ -90,7 +103,10 @@ metric/evaluation/degeneracy/answerhood/society value exactly. Provider token us
 only (no per-tick token series exists), so tokens are compared as **tokens per tick** (the D71
 per-tick rate option in D77-D2). S2 `committed` uses the summary's `produced_at_tick` list; the
 trace's cumulative `system2_committed` at tick 35 is 4 (s42) / 5 (s43) because a tick-35 proposal
-lands a tick later (disclosed as an observation in A8).
+lands a tick later (disclosed as an observation in A8). S2 `skipped` at 36-tick match is the trace's
+cumulative `system2_skipped` at tick 35: 62 (s42) + 61 (s43) = **123**, which also equals the full
+40-tick total 137 (69 + 68) minus the last-4-tick increments (7 + 7 = 14). This corrects the
+D77-R1 cell that read `126` (Round 145 blocker).
 
 Values are `seed 42 / seed 43` and `pooled` where a pooled ratio is honest.
 
@@ -114,7 +130,7 @@ Values are `seed 42 / seed 43` and `pooled` where a pooled ratio is honest.
 | **`agents_silent` / fairness** | 0/0; utterances 231/193; share max 0.0996/0.1192, min 0.0216/0.0155; entropy 0.9731/0.9519 | 0/0; utterances 117/137; share max 0.1197/0.1241, min 0.0171/0.0146; entropy 0.9493/0.9545 | 0/0; utterances 97/119; share max 0.1443/0.1261, min 0.0103/0.0168; entropy 0.9273/0.9534 |
 | **Per-tick active** (`max_active`; `ticks_at_cap`; mean ratio) | max **20/20**; cap 160 → 0/0; mean ratio **0.4972 / 0.4611** (avg 0.4791) | max **8/8**; cap 8 → **22/29 (51/80)**; mean ratio **0.2625 / 0.2988** (avg 0.2807) | max 8/8; cap 8 → **18/25 (43/72)**; mean ratio 0.2472 / 0.2875 (avg 0.2673) |
 | **Active histogram** | s42 `{0:10, 7:3, 8:3, 9:3, 10:1, 14:1, 15:1, 16:5, 17:3, 18:2, 20:4}`; s43 `{0:10, 6:2, 7:4, 8:2, 10:1, 12:3, 14:1, 15:6, 16:2, 17:1, 18:1, 19:1, 20:2}` | s42 `{0:10, 3:3, 4:2, 5:2, 7:1, 8:22}`; s43 `{0:10, 7:1, 8:29}` | s42 `{0:10, 3:3, 4:2, 5:2, 7:1, 8:18}`; s43 `{0:10, 7:1, 8:25}` |
-| **S2 calls / committed / skipped** | 6/6 = **12** calls; **5** committed (1+4); 127 skipped | 6/6 = **12** calls; **11** committed (5+6); 137 skipped | 5+5 = **10** calls (running at tick 35); **11** committed by produced tick; 126 skipped |
+| **S2 calls / committed / skipped** | 6/6 = **12** calls; **5** committed (1+4); 127 skipped | 6/6 = **12** calls; **11** committed (5+6); 137 skipped | 5+5 = **10** calls (running at tick 35); **11** committed by produced tick; **123** skipped (s42 62 + s43 61 at tick 35; = 137 − 14) |
 | **S2 committed by kind** | `REFLECTION` **5** (1+4) | `REFLECTION` **10** (5+5), `TASK_CREATION` **1** (0+1), `RELATIONSHIP_DELTA` **0** | `REFLECTION` **10**, `TASK_CREATION` **1**, `RELATIONSHIP_DELTA` **0** |
 | **S2 rejected reasons** | `E_EVIDENCE_UNRESOLVED` **5**, `E_SCHEMA_TYPE` **1** (6 total) | `E_EVIDENCE_UNRESOLVED` **1** (s42 only; s43 0), 1 total | 1 (`E_EVIDENCE_UNRESOLVED` at s42 tick 26; s43 0) |
 | **`relationship_deltas` / trust-graph edges** | **0 / 0**; edges 19 / 19 | **0 / 0**; edges 19 / 19 | **0 / 0** |
@@ -286,7 +302,10 @@ tests/unit/test_d77_probe_artifacts.py
 
 Nothing outside the D77 `ImplementerWrite` paths (`benchmarks/results`, `tests`,
 `docs/engineering`) and the allowed D77-D5 evidence/test scope was touched; no parked item or
-post-roadmap queue work was started.
+post-roadmap queue work was started. In D77-R2 the only working-tree change before commit is
+`docs/engineering/AUDIT_ANSWERS.md` (11 insertions, 3 deletions); `check-role-scope.sh implementer
+main` now reports only `docs/engineering/AUDIT_REPORT.md`, which is the auditor's Round 145
+commit already on the branch, not an implementer edit.
 
 ## A8 — Tech-debt observations (not fixed in this gate)
 
