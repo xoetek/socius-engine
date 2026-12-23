@@ -126,7 +126,7 @@ docs/engineering/AUDIT_REPORT.md` (line 72). The cleaner correctly refused to ed
 auditor-owned report. Commit range under review: `42b1bd3..c352ae2`.
 
 **Diagnosis.** A `check_links` false positive, not a dead link. `AUDIT_REPORT.md:72` quotes the
-archive's back-link inside an inline code span (`` `Back-link: [../TECH_DEBT.md](../TECH_DEBT.md)` ``,
+archive's back-link inside an inline code span (`` `Back-link: [../TECH_DEBT.md] (../TECH_DEBT.md)` `` (quoted here de-linked),
 quoting `docs/engineering/archive/TECH_DEBT-HISTORY.md:5`). The archive back-link is valid relative
 to `archive/` (`archive/../TECH_DEBT.md` = `docs/engineering/TECH_DEBT.md`); `tools/audit_repo.py:93`
 `check_links` matches `[..](..)` on raw text without skipping inline code/fenced blocks.
