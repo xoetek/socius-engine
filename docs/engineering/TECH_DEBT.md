@@ -183,6 +183,9 @@ Status values: `candidate`, `approved`, `in-progress`, `done`, `rejected` (with 
 | TD-176 | `src/socius_engine/orchestrator/context_builder.py:966-1021`, `src/socius_engine/orchestrator/synthesizer.py:45-53,59-78` | D76 renders the S2 payload/scope/evidence contract in three hand-maintained places (`_s2_contract_lines` context block, `S2_SYSTEM_PROMPT`, `_S2_CONTRACT_HINT_TEMPLATE`), so edits can drift: the hint's `TASK_CREATION.assignee` example still says `a:kael` (`:75`) while the context block says bare `<klucz wezla Agent>`, and the context states `agent_id` must be the current key while the model allows `None` (`decision.py:591`) | merged D76 diff (`32ec76b`, implementation `6daf7cc`); `docs/engineering/AUDIT_ANSWERS.md` A1/A9 #1; `rg -n 'KONTRAKT S2\|S2_SYSTEM_PROMPT\|_S2_CONTRACT_HINT_TEMPLATE' src/socius_engine/orchestrator/{context_builder,synthesizer}.py` | low (prompt-text drift risk; any unification changes `mock_context_sha256.s2_turn_0`, `s2_contract_hint_sha256` and the manifest) | **candidate** — not refactored: prompt/context text changes move manifest hashes and recorded arms, so they belong to a future code gate |
 | TD-177 | `src/socius_engine/orchestrator/context_builder.py:72,75-84` | `_S2_KEY_GROUPS` repeats the label set and order of `_LABEL_RANK` (`Agent, Location, Item, Fact, Task, Event`) as two separate literals, so adding or reordering a node label requires editing both; a mismatch would silently drop that label from the S2 contract key listing | merged D76 diff (`32ec76b`); `nl -ba src/socius_engine/orchestrator/context_builder.py \| sed -n '70,86p'` | low (internal duplication; a shared ordered constant is a source edit in prompt-adjacent code) | **candidate** — not refactored: source-only simplification in prompt-adjacent code belongs to a future code gate |
 | TD-178 | `tests/unit/test_d76_ab_s2_diagnostics.py` | `_summary_result`'s D76 `committed_by_kind` fallback assigns `"UNKNOWN"` to entries with a missing/empty `kind` (`benchmarks/harness/ab_external.py:601-606`), but the D76 unit tests exercised only well-formed `kind` values (the non-`Mapping` arm of the same ternary is defensive-only: `s2_texts` at `:585` already assumes mappings) | merged D76 diff (`32ec76b`); `benchmarks/harness/ab_external.py:585,601-606`; `tests/unit/test_d76_ab_s2_diagnostics.py` | none (tests only) | **done** — added additive test `tests/unit/test_d76_ab_s2_diagnostics.py::test_summary_s2_unknown_kind_fallback_for_missing_or_empty_kind_entries` (missing kind, empty kind -> `UNKNOWN`, sorted with `REFLECTION`); revert by deleting that test |
+| TD-179 | `benchmarks/harness/ab_external.py:534,684-685,778,3017`, `benchmarks/results/external/d77-scale-probe/matrix-spec.json` | D77-A8 #1: `capture_prompts` is false on the protocol-v2 arms, so D73's "names rendered" cannot be counted directly from committed artefacts; A3 uses the recorded `named_matches/addresses_checked` address-validity instrument as the firing proxy | merged D77 diff (`9355b9e`, implementation `7a829c6`), `docs/engineering/AUDIT_ANSWERS.md` A8 #1; `rg -n 'capture_prompts' benchmarks/harness/ab_external.py` | low (instrument observability; enabling the prompt sidecar or adding a rendered-name counter changes harness/run setup) | **candidate** — not changed: harness/instrument change needs a future measurement/code gate and its own recorded run; committed artefacts are never cleanup targets |
+| TD-180 | `benchmarks/harness/ab_external.py:387-458,718-720` | D77-A8 #2: `usage` is arm-total only (no per-tick usage series in trace/summary), so the 36-tick-matched token comparison uses per-tick rates (`73,689` vs `43,437` tokens/tick); a per-tick usage accumulator would make prefix-matched token totals exact | merged D77 diff (`9355b9e`), `docs/engineering/AUDIT_ANSWERS.md` A8 #2; `rg -n 'def _usage_block|"usage": usage' benchmarks/harness/ab_external.py` | low (measurement precision; adding a per-tick series changes harness/summary format) | **candidate** — not changed: a new summary field/instrument belongs to a future measurement/code gate |
+| TD-181 | `benchmarks/harness/ab_external.py:967` | D77-A8 #3: `s2.committed[].tick` is `produced_at_tick`, so a tick-35 proposal committed after the tick boundary makes the trace's cumulative `system2_committed` at tick 35 read 4/5 while produced-tick entries are 5/6; prefix slicing by stored tick includes that proposal and future instruments should make the S2 commit horizon explicit | merged D77 diff (`9355b9e`), `docs/engineering/AUDIT_ANSWERS.md` A8 #3; `nl -ba benchmarks/harness/ab_external.py | sed -n '960,972p'` | low (instrument semantics/observability; harness change) | **candidate** — not changed: making the S2 commit horizon explicit is a harness/instrument change for a future measurement/code gate |
 
 Rules:
 
@@ -1586,3 +1589,45 @@ Register work done in this review:
 - Existing candidates were not otherwise changed; cleanup-D76 provides no new approval for any
   prior candidate. `TASKS.md`/`BACKLOG.md`/`README.md`/`API.md`/`AUDIT_REPORT.md`/`AUDIT_ANSWERS.md`
   and all source/benchmark artefacts were not edited by the cleaner.
+
+---
+
+Last review: **cleanup of merged D77** on `chore/d77` (post-merge cleanup after the Round-146
+feature PASS at `7a829c6`/`6a067df`, merge `9355b9e`; current `main` `96262d1`, `git merge main`
+reported `Already up to date.`). The merged D77 diff (`b44019f..9355b9e`, 7 files) is
+measurement-only: it adds the committed 40-tick protocol-v2 post arms and matrix evidence under
+`benchmarks/results/external/d77-scale-probe/**`, the artefact-shape test module
+`tests/unit/test_d77_probe_artifacts.py`, and the D77 `AUDIT_ANSWERS.md`/`AUDIT_REPORT.md` records.
+No `src/`, harness, world, scenario, thesis, contract, dependency, `README.md`, `TASKS.md`,
+`BACKLOG.md` or `AUDIT_ANSWERS.md` change was made by the cleaner.
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` ->
+`Gate: D77`, `Lifecycle: cleanup`, `Branch: chore/d77`, worktree matches, `Contains main: yes`,
+`Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` ->
+`285 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d77-mypy .venv/bin/mypy --strict
+src/socius_engine` -> `Success: no issues found in 98 source files`; `pytest tests/unit tests/contract
+tests/e2e` -> `1591 passed` (with `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY`); `make audit` ->
+`audit: 0 fail, 0 warn, 9 info` (both bench rows still `stamped 6daf7cc...; benchmark-neutral
+cleanup since (tests/imports/deletions)`). `vulture`/`deptry`/`pip-audit` are not installed in
+`.venv` and the sandbox blocks pypi, so they were not run; `rg` plus source inspection of the D77
+test module and A8 observations was used instead. Every helper/constant in
+`tests/unit/test_d77_probe_artifacts.py` (`_load`, `_sha256`, `D71_SHA256`) is used, no dead D77
+imports, private helpers, stale comments or dead D77 tests were found, and the D77 diff adds no
+production symbol. The approval-queue write is unavailable in this worktree (`test -w
+.runtime/approvals` -> not writable), but no ambiguous deletion/refactor was identified, so no
+question was needed; all judgement calls are recorded as `candidate` or mapped to existing rows.
+
+Register work done in this review:
+
+- New `candidate` rows (not changed): TD-179 (D77-A8 #1 prompt-capture gap for rendered-name
+  firing; `capture_prompts=false` on protocol-v2 arms), TD-180 (D77-A8 #2 arm-total-only token
+  usage; per-tick accumulator would make prefix-matched totals exact), TD-181 (D77-A8 #3
+  `s2.committed[].tick` is `produced_at_tick`, so the S2 commit horizon needs to be explicit in
+  future instruments). All three are harness/instrument changes that belong to a future
+  measurement/code gate.
+- D77-A8 #4 (historical D71 baseline lacks additive counters) is already covered by policy
+  TD-175 (`rejected`, historical artefact untouched) and the stale `COGNITIVE_BUDGET=160`
+  examples remain TD-166 (`candidate`, no D77 fix).
+- No D77-shifted source/harness line references needed refreshing (D77 changed no `src/` or
+  harness file). Existing candidates were not otherwise changed; cleanup-D77 provides no new
+  approval for any prior candidate.
