@@ -1730,3 +1730,63 @@ Register work done in this review:
 - Refreshed D67-shifted refs in active candidate rows: TD-142 `tools/audit_repo.py:139-213` -> `:259-333` (and `sed` range `135,215p` -> `255,335p`); TD-193 now names `tools/gate_status.py` in the standalone test-loaded typing-surface finding. Historical refs in archived rows were left verbatim.
 - New `candidate` rows (not changed): TD-204 stale root `README.md` milestone/status row (D67-A9 #1), TD-205 stale `docs/guides/RUN_GUIDE.md:5` X1 working-tree note (A9 #2), TD-206 plan-of-record paths in `ARCHITECTURE.md` (A9 #3), TD-207 pre-V migration names in design appendices (A9 #4), TD-208 `AUTONOMY_PLAN.md` `gate_loop.py` reference (A9 #5), TD-209 `_load_gate_status_module` sibling import path (A9 #10), TD-210 dead `tools/gate_status.py::derive_rows_from_root`, TD-211 D67 doc line-anchor drift (`tools/audit_repo.py` `:816`/`:555` -> `:809`/`:548`), TD-212 `SECURITY.md` maintainer-contact placeholder, TD-213 post-split `DEAD_REF_ALLOWLIST` cleanup, TD-214 `check_links` inline-code/fenced-block false positive (cleanup-D67 blocked-handoff triage). D67-A9 #6 (BACKLOG allowlisted provenance) and #9 (pre-submission gates have no merge commits) are provenance/history notes, not cleanup edits; #7/#8 are resolved by this split.
 - No `src/`, prompt, schema, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`, `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner; the only executable-tree change is docs/register/archive. Cleanup-D67 provides no new approval for any prior candidate.
+
+---
+
+Last review: **cleanup of merged D78** on `chore/d78` (post-merge cleanup after the Round-161 feature
+PASS at `27bd241`/`446d857`, merge `6175754`; current `main` `5431ffb`, `git merge main` reported
+`Already up to date.`). The merged D78 diff (`446d857^..446d857`, 10 files) is offline
+tools/docs/tests/automation only: `tools/audit_repo.py` `check_links` code-span/fenced-block stripping
+plus `DEAD_REF_ALLOWLIST` prune/reword, `tools/gate_status.py` CLI wiring of
+`derive_rows_from_root` and `is_closed` docstring, doc anchor/`SECURITY.md`/`RUN_GUIDE.md` updates,
+`automation/workflow/gate-loop.sh` `report_is_current` allowlist, `automation/tests/test-workflow.sh`
++ `tests/unit/test_audit_repo.py` additive tests and the D78 evidence; no `src/`, prompt, schema,
+world, benchmark, dependency, manifest, thesis or DOCX change.
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` ->
+`Gate: D78`, `Lifecycle: cleanup`, `Branch: chore/d78`, worktree matches, `Contains main: yes`,
+`Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` ->
+`317 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d78-mypy .venv/bin/mypy --strict
+src/socius_engine` -> `Success: no issues found in 115 source files`; `env -u LLM_API_KEY -u
+LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
+-p no:cacheprovider` -> `1738 passed, 1 xfailed in 10.52s` (pre-existing strict D64-OBS-1/TD-198);
+`make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1636 path-like tokens checked in 33 docs;
+44 allowlisted/historical` at the audited HEAD `8415ef3`; the dead-ref count is text-sensitive and
+re-measures as live docs change, e.g. `1631 path-like tokens checked in 33 docs; 41
+allowlisted/historical` at `2007f89`, which adds the Round-162 report text; both bench rows
+`benchmark-neutral cleanup since (tests/imports/deletions)`). `vulture`/`deptry`/`pip-audit` are not
+installed in `.venv` and the sandbox blocks pypi, so they were not run; `rg` plus source inspection of every D78-added symbol was
+used instead. All three new `tools/audit_repo.py` helpers (`_strip_fenced_code`, `_strip_inline_code`,
+`_strip_markdown_code`) are referenced, `derive_rows_from_root` is wired into the CLI, and the new
+tests' helpers are shared fixtures already in the module; no dead D78 imports, unused D78 private
+helpers, stale D78-introduced comments or dead D78 tests were found. The approval-queue write is
+unavailable in this worktree (`test -w .runtime/approvals` -> not writable; request ->
+`Operation not permitted`), so no ambiguous deletion/refactor was made and all judgement calls are
+recorded as `candidate` or mapped to existing rows.
+
+Register work done in this review:
+
+- Closed seven rows resolved by merged D78 (each marked `**done**` with commit/test evidence, then
+  moved verbatim in ID order to `docs/engineering/archive/TECH_DEBT-HISTORY.md` closed rows per the
+  live-register split): **TD-204** resolved at main `fd3cb14` (architect README housekeeping,
+  verified by D78-T6), **TD-205** (`RUN_GUIDE.md:5` X1 note, D78-D4), **TD-210**
+  (`derive_rows_from_root` wired into the CLI, D78-D2; test
+  `tests/unit/test_audit_repo.py::test_derive_rows_from_root_reads_tasks_index`), **TD-211** (doc
+  anchors refreshed to `:872`/`:611`, D78-D3), **TD-212** (`SECURITY.md:10` contact placeholder
+  replaced by the private advisory mechanism, D78-D5), **TD-213** (`DEAD_REF_ALLOWLIST` prune/reword
+  at `:179-204`, D78-D6), **TD-214** (`check_links` code-span/fenced-block fix at `:94-160`, D78-D1;
+  three new `tests/unit/test_audit_repo.py` tests). The live table now keeps only open rows
+  (150 `candidate` rows after TD-215) and the D67 review block was moved verbatim to the archive's
+  cleanup review history.
+- Refreshed D78-shifted refs in active candidate rows: **TD-142** `tools/audit_repo.py:259-333` ->
+  `:322-395` (`sed` range `255,335p` -> `320,398p`), **TD-206** `tools/audit_repo.py:118-143` ->
+  `:179-204`, **TD-209** `tools/audit_repo.py:683-700` -> `:746-759` (`sed` range `683,700p` ->
+  `746,760p`). No other active candidate references a D78-shifted line (`RUN_GUIDE.md:72` in TD-166
+  did not move; the other changed docs are only cited by the closed rows above).
+- New `candidate` row (not changed): **TD-215** `docs/guides/RUN_GUIDE.md:197` stale X1
+  "until the X1 changes are committed" sentence (Round 161 non-blocking observation #1). Docs-only
+  wording fix left for a docs/housekeeping pass or explicit architect approval (approval queue not
+  writable).
+- No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
+  `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D78
+  provides no new approval for any prior candidate.
