@@ -20,11 +20,11 @@ Detailed engineering references live in [`docs/engineering/architecture/`](docs/
   decision log; byte-identical replay only in the replay/mock profile), graph
   repository, GraphRAG retrieval, domain contracts, validators, gatekeeper, executor,
   inference client + capability probe, context builder, System 2 synthesizer, turn pipeline;
-  planned (M6–M8) — batching, activation heuristics, consistency checker, CLI/adapter, benchmarks.
+  implemented (M6–M8) — batching, activation heuristics, consistency checker, CLI/adapter, benchmarks.
 - **`socius` CLI**: `db`, `init-world`, `run`, `gen-world`, `conflict-test`, `replay`, `view`
-  (implemented); `bench`/ablations are M8.
-- **Adapters**: `NullAdapter` for tests (implemented); the scripted zero-player village
-  (3 agents / 2 locations) and the procedural 1 000-agent generator are planned (M7).
+  (implemented); `bench`/ablations implemented (M8).
+- **Adapters**: `NullAdapter` for tests, the scripted zero-player village (3 agents / 2 locations)
+  and the procedural 1 000-agent generator are implemented (M7).
 
 It is **not** a GUI. The integrator supplies the real environment behind `BaseEnvironmentAdapter`.
 The optional viewer is a read-only trace consumer, not a thesis deliverable.
@@ -94,7 +94,7 @@ See [`docs/engineering/AUDIT_REPORT.md`](docs/engineering/AUDIT_REPORT.md) for t
 between this tree and the thesis, and [`docs/engineering/ARCHITECTURE.md`](docs/engineering/ARCHITECTURE.md)
 for the target.
 
-**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **no active gate**: D67 (Round 158 PASS, merged `d6d2651`) and cleanup-D67 (Round 160 PASS, merged `8e7bc95`, `TECH_DEBT.md` live/archive split) closed the post-roadmap queue. **D69 is HELD** (needs an owner decision on PyPI access for `vulture`/`deptry`/`pip-audit`). **Run-quality roadmap (D71–D77), integration roadmap (D53–D60) and autonomy roadmap (D44–D52 + D70) are complete; the post-roadmap queue D61–D68 + D67 is shipped.** **Autonomy roadmap (D44–D52 + D70) and integration roadmap (D53–D60) are complete**, each gate with a docs-only cleanup. Done so far: **D53** (`0869471`, cleanup `f913a08`), **D54** (`042891a`, cleanup `399b8ce`), **D55** (`aa9a805`, cleanup `61e5df9`), **D56** (`d02ff11`, cleanup `7a22c83`), **D57** (`617e030`, cleanup `640688a`), **D58** (`644654f`, cleanup `f643903`), **D59** (`d0a4224`, cleanup `751a751`), **D60** (`71ed5ed`, cleanup `db22a3f`).
+**Current work contract:** [`docs/engineering/TASKS.md`](docs/engineering/TASKS.md) — **D78 active** (post-queue hygiene broom: TD-214 `check_links` code-span fix, TD-205/210/211/212/213, `report_is_current` allowlist nit; docs/tools/tests/automation-only). D67 + cleanup-D67 (`d6d2651`, `8e7bc95`) closed the post-roadmap queue; **D69 is closed — deferred** (needs PyPI/advisory-DB network outside the sandbox allowlist). **Run-quality roadmap (D71–D77), integration roadmap (D53–D60) and autonomy roadmap (D44–D52 + D70) are complete.** **Autonomy roadmap (D44–D52 + D70) and integration roadmap (D53–D60) are complete**, each gate with a docs-only cleanup. Done so far: **D53** (`0869471`, cleanup `f913a08`), **D54** (`042891a`, cleanup `399b8ce`), **D55** (`aa9a805`, cleanup `61e5df9`), **D56** (`d02ff11`, cleanup `7a22c83`), **D57** (`617e030`, cleanup `640688a`), **D58** (`644654f`, cleanup `f643903`), **D59** (`d0a4224`, cleanup `751a751`), **D60** (`71ed5ed`, cleanup `db22a3f`).
 [`docs/engineering/PROMPT_FIXES.md`](docs/engineering/PROMPT_FIXES.md). Milestones are considered done only when that file's criteria are green.
 
 **Parked ideas:** [`docs/engineering/BACKLOG.md`](docs/engineering/BACKLOG.md) records the deferred day-clock, narrator-plan, world-agency, frontend, 3D and fine-tuning ideas. Nothing there is authorized for implementation until it is promoted into the active gate.
