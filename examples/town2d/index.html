@@ -63,6 +63,51 @@
   .pill.amber { border-color: rgba(241, 196, 15, 0.55); color: #f7dd8a; }
   #s2Ticker { flex: 1 1 220px; min-width: 140px; overflow: hidden; text-overflow: ellipsis; }
   #s2Ticker .val { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* D88-D4 transport bar */
+  .transport-bar {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    padding: 0.4rem 0.85rem;
+    background: #111823;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.78rem;
+  }
+  .transport-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    font-size: 0.72rem;
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .badge-live { background: rgba(46, 204, 113, 0.16); border-color: rgba(46, 204, 113, 0.6); color: #9be7bf; }
+  .badge-paused { background: rgba(241, 196, 15, 0.16); border-color: rgba(241, 196, 15, 0.6); color: #f7dd8a; }
+  .badge-stopped { background: rgba(255, 77, 79, 0.16); border-color: rgba(255, 77, 79, 0.6); color: #ffb3b4; }
+  .badge-replay { background: rgba(74, 163, 255, 0.16); border-color: rgba(74, 163, 255, 0.6); color: #a9d4ff; }
+  .as-of-tick { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .transport-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+  .transport-bar button { padding: 0.28rem 0.5rem; font-size: 0.76rem; }
+  .transport-bar .tick-input {
+    width: 4.6rem; flex: 0 0 auto; padding: 0.25rem 0.35rem;
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; font-size: 0.76rem;
+  }
+  .transport-bar .tick-slider { width: 150px; accent-color: var(--accent); }
+  .speed-label { color: var(--muted); display: inline-flex; align-items: center; gap: 0.25rem; }
+  .speed-select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 0.22rem 0.3rem; font-size: 0.76rem;
+  }
+  .transport-status { color: var(--muted); font-size: 0.74rem; }
+  .transport-status.err { color: #ffb3b4; }
+
   #statusBanner {
     flex: 0 0 auto;
     display: none;
@@ -89,11 +134,55 @@
     display: block;
     width: 100%;
     height: 100%;
-    cursor: pointer;
+    cursor: grab;
   }
+  #townCanvas.dragging { cursor: grabbing; }
+  .zoom-controls {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: rgba(16, 23, 34, 0.92);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0.25rem 0.35rem;
+    z-index: 3;
+  }
+  .zoom-controls button { padding: 0.2rem 0.5rem; font-size: 0.8rem; min-width: 1.8rem; }
+  .zoom-level { color: var(--muted); font-size: 0.72rem; min-width: 3.2rem; text-align: center; }
+  .agent-tooltip {
+    position: absolute;
+    display: none;
+    pointer-events: none;
+    z-index: 4;
+    max-width: 250px;
+    padding: 0.35rem 0.45rem;
+    background: #0b121b;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-size: 0.76rem;
+    color: var(--text);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+  .agent-tooltip b { color: #d9ecff; }
+  .map-legend {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    color: var(--muted);
+    font-size: 11px;
+    background: rgba(16, 23, 34, 0.84);
+    padding: 0.2rem 0.42rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    z-index: 2;
+  }
+
   aside {
-    flex: 0 0 320px;
-    max-width: 42vw;
+    flex: 0 0 360px;
+    max-width: 46vw;
     display: flex;
     flex-direction: column;
     background: var(--panel);
@@ -151,6 +240,72 @@
   }
   .dialogue-list li .tick { color: var(--muted); font-size: 0.7rem; margin-right: 0.35rem; }
   .empty { color: var(--muted); font-size: 0.8rem; }
+
+  /* D88-D5 conversation panel */
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.4rem; }
+  .filter-chip {
+    padding: 0.22rem 0.46rem;
+    font-size: 0.72rem;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .filter-chip.active { border-color: var(--accent); color: #d9ecff; background: #1b2f47; }
+  .conv-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.3rem;
+  }
+  .unread-badge {
+    display: none;
+    padding: 0.16rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid rgba(74, 163, 255, 0.65);
+    background: rgba(74, 163, 255, 0.18);
+    color: #cfe8ff;
+    font-size: 0.7rem;
+  }
+  .conversation-list {
+    max-height: 260px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-right: 2px;
+  }
+  .conv-entry {
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    border-radius: 7px;
+    padding: 0.32rem 0.45rem;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .conv-entry:hover { border-color: var(--accent); }
+  .conv-entry.thought {
+    font-style: italic;
+    color: #a9b7c8;
+    background: #101722;
+    border-style: dashed;
+    border-left: 3px solid #4d6fa8;
+  }
+  .conv-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    margin-bottom: 0.15rem;
+  }
+  .conv-meta .conv-speaker { color: #cfe4fb; font-weight: 600; font-style: normal; }
+  .conv-meta .conv-kind { color: #a9b7c8; font-style: italic; }
+  .conv-meta .conv-arrow { color: var(--accent); }
+  .conv-entry .conv-text { word-break: break-word; white-space: pre-wrap; }
+
   .agent-list {
     display: flex;
     flex-direction: column;
@@ -206,6 +361,7 @@
   }
   button:hover { border-color: var(--accent); }
   button.primary { background: #1f5f9e; border-color: #2f7dc7; }
+  button.danger { border-color: rgba(255, 77, 79, 0.65); color: #ffc9ca; }
   button:disabled { opacity: 0.5; cursor: default; }
   #receipt {
     margin-top: 0.45rem;
@@ -237,20 +393,71 @@
   <h1>SOCIUS Town 2D</h1>
   <span class="pill">tick <b id="tickVal">–</b></span>
   <span class="pill">mode <b id="modeVal">–</b></span>
+  <span class="pill">world <b id="worldVal">–</b></span>
   <span class="pill">active <b id="activeVal">–</b></span>
   <span class="pill">deferred <b id="deferredVal">–</b></span>
   <span class="pill" id="degradedPill">health <b id="degradedVal">–</b></span>
   <span class="pill" id="s2Ticker">S2 <span class="val" id="s2Val">–</span></span>
 </header>
+<div id="transportBar" class="transport-bar" role="group" aria-label="Playback transport">
+  <span id="modeBadge" class="transport-badge badge-live" data-mode="LIVE">LIVE</span>
+  <span id="asOfTick" class="as-of-tick">as of tick –</span>
+  <span id="liveControls" class="transport-group transport-live">
+    <button type="button" id="pauseBtn" class="transport-btn" data-control="pause">⏸ Pause</button>
+    <button type="button" id="resumeBtn" class="transport-btn" data-control="resume">▶ Resume</button>
+    <button type="button" id="stepBtn" class="transport-btn" data-control="step">⏭ Step</button>
+    <button type="button" id="stopBtn" class="transport-btn danger" data-control="stop">⏹ Stop</button>
+  </span>
+  <span id="scrubControls" class="transport-group transport-scrub" style="display:none">
+    <button type="button" id="firstBtn" class="transport-btn" data-control="first">⏮ First</button>
+    <button type="button" id="prevBtn" class="transport-btn" data-control="prev">◀ Prev</button>
+    <input type="number" id="tickInput" class="tick-input" min="0" step="1" value="0" aria-label="Tick number">
+    <input type="range" id="tickSlider" class="tick-slider" min="0" max="0" step="1" value="0" aria-label="Tick slider">
+    <button type="button" id="nextBtn" class="transport-btn" data-control="next">Next ▶</button>
+    <button type="button" id="lastBtn" class="transport-btn" data-control="last">Last ⏭</button>
+    <button type="button" id="playPauseBtn" class="transport-btn primary" data-control="playpause">▶ Play</button>
+    <label class="speed-label">Speed
+      <select id="speedSelect" class="speed-select" aria-label="Playback speed">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+      </select>
+    </label>
+  </span>
+  <span id="transportStatus" class="transport-status"></span>
+</div>
 <div id="statusBanner"></div>
 <main>
   <div id="stage">
     <canvas id="townCanvas"></canvas>
+    <div class="zoom-controls" role="group" aria-label="Map zoom">
+      <button type="button" id="zoomOutBtn" data-zoom="out" title="Zoom out">−</button>
+      <button type="button" id="zoomInBtn" data-zoom="in" title="Zoom in">+</button>
+      <button type="button" id="zoomFitBtn" data-zoom="fit" title="Fit map">fit</button>
+      <span class="zoom-level" id="zoomLevel">1.00×</span>
+    </div>
+    <div id="agentTooltip" class="agent-tooltip"></div>
+    <div class="map-legend">drag to pan · wheel to zoom · click an agent to inspect</div>
   </div>
   <aside>
     <section>
       <h2>Selected agent</h2>
       <div id="agentDetails"><p class="empty">Click an agent square to inspect it.</p></div>
+    </section>
+    <section id="conversationPanel">
+      <h2>Conversation</h2>
+      <div class="filter-chips" id="convFilters" role="group" aria-label="Conversation filter">
+        <button type="button" class="filter-chip active" data-filter="all">All</button>
+        <button type="button" class="filter-chip" data-filter="selected">Selected agent</button>
+        <button type="button" class="filter-chip" data-filter="dialogue">Dialogue only</button>
+        <button type="button" class="filter-chip" data-filter="thoughts">Thoughts only</button>
+      </div>
+      <div class="conv-head">
+        <span class="empty" id="convScope">up to latest tick</span>
+        <button type="button" id="convUnread" class="unread-badge" title="Jump to newest">0 unread</button>
+      </div>
+      <div id="conversationList" class="conversation-list" tabindex="0"></div>
     </section>
     <section>
       <h2>Talk / act</h2>
@@ -282,8 +489,13 @@
     ASLEEP: "#6b7c93",
     UNKNOWN: "#3aa0ff"
   };
-  var BUBBLE_MS = 5500;
   var MOVE_ARROW_MS = 3000;
+  // D88-D5: map bubbles never accumulate; hard cap of 3 at any moment.
+  var MAX_MAP_BUBBLES = 3;
+  var BUBBLE_MAX_LINE_CHARS = 40;
+  var BUBBLE_MAX_LINES = 3;
+  var AGENT_SIZE = 16;
+  var PLAY_BASE_TICKS_PER_SECOND = 1;
 
   var canvas = document.getElementById("townCanvas");
   var ctx = canvas.getContext("2d");
@@ -294,9 +506,12 @@
   var state = {
     world: null,
     worldError: "",
+    worldApprox: false,
+    worldApproxDetail: "",
     worldPrevLoc: new Map(),
     layout: {},
     locationsByKey: new Map(),
+    roomRects: new Map(),
     agents: new Map(),
     names: new Map(),
     row: null,
@@ -304,13 +519,43 @@
     cursor: -1,
     feedBusy: false,
     feedError: "",
-    health: { ok: false, mode: "?", tick: 0, session_id: "" },
+    health: {
+      ok: false, mode: "?", tick: 0, session_id: "",
+      running: false, paused: false, stopped: false,
+      ticks_completed: 0, ticks_requested: 0
+    },
     healthError: "",
-    bubbles: [],
     moves: [],
-    rendered: new Map(),
     hit: new Map(),
-    selected: null
+    hover: null,
+    selected: null,
+    // D88-D4 transport / scrub state
+    uiMode: "live",
+    scrubKind: null,
+    scrubActive: false,
+    rowsByTick: new Map(),
+    minTick: 0,
+    maxTick: 0,
+    viewedTick: 0,
+    scrubSeq: 0,
+    scrubLoading: false,
+    scrubDebounce: null,
+    playing: false,
+    playAccum: 0,
+    lastPlayTime: 0,
+    speed: 1,
+    // D88-D5 camera + conversation state
+    camera: { zoom: 1, panX: 0, panY: 0 },
+    drag: null,
+    convFilter: "all",
+    convHover: false,
+    convAutoScroll: true,
+    convUnread: 0,
+    convPrevCount: 0,
+    convHtml: "",
+    convInitialized: false,
+    lastConvTick: null,
+    convScrollIgnoreUntil: 0
   };
 
   function esc(value) {
@@ -325,9 +570,36 @@
     return text;
   }
 
+  function clampNum(value, lo, hi) {
+    if (!isFinite(value)) return lo;
+    return Math.max(lo, Math.min(hi, value));
+  }
+
   function cognitiveColor(cs) {
     var key = String(cs || "UNKNOWN").toUpperCase();
     return TOWN_COLORS[key] || TOWN_COLORS.UNKNOWN;
+  }
+
+  function shortName(name) {
+    var text = String(name == null ? "" : name).trim();
+    if (!text) return "";
+    var parts = text.split(/\s+/);
+    return parts[0] || text;
+  }
+
+  function agentName(key) {
+    var clean = stripHandle(key);
+    if (state.names.has(clean)) return state.names.get(clean);
+    var info = state.agents.get(clean);
+    if (info && info.name) return info.name;
+    return clean;
+  }
+
+  function locationName(locKey) {
+    if (!locKey) return "—";
+    var clean = stripHandle(locKey);
+    var loc = state.locationsByKey.get(clean) || state.locationsByKey.get(locKey);
+    return loc ? loc.name : clean;
   }
 
   function ensureAgent(key) {
@@ -347,22 +619,62 @@
         lastRationaleTick: null,
         lastType: null,
         lastDialogue: "",
-        dialogues: [],
         lastTick: null
       });
     }
     return state.agents.get(clean);
   }
 
+  // -- transport helper requests -------------------------------------------
+
+  async function fetchJsonSafe(url) {
+    try {
+      var res = await fetch(url);
+      var data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!res.ok) {
+        var msg = data && data.error
+          ? String(data.error) + " (" + res.status + ")"
+          : ("HTTP " + res.status);
+        return { ok: false, status: res.status, data: data, error: msg };
+      }
+      return { ok: true, status: res.status, data: data, error: "" };
+    } catch (err) {
+      return { ok: false, status: 0, data: null, error: String(err && err.message ? err.message : err) };
+    }
+  }
+
+  async function postJSON(path, payload) {
+    var res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = { error: "invalid_json_response" }; }
+    return { ok: res.ok, status: res.status, data: data };
+  }
+
+  function setTransportStatus(text, isErr) {
+    var el = document.getElementById("transportStatus");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "transport-status" + (isErr ? " err" : "");
+  }
+
   // -- feed handling --------------------------------------------------------
 
-  function applyRow(row) {
+  function storeRow(row) {
+    if (!row || typeof row.tick !== "number") return;
+    state.rowsByTick.set(row.tick, row);
+  }
+
+  function applyRowToAgents(row) {
     if (!row) return;
-    state.row = row;
-    if (typeof row.tick === "number") state.tick = row.tick;
     var agents = Array.isArray(row.agents) ? row.agents : [];
     for (var i = 0; i < agents.length; i++) {
       var a = agents[i];
+      if (!a || !a.key) continue;
       var key = stripHandle(a.key);
       var info = ensureAgent(key);
       if (a.name) {
@@ -376,7 +688,7 @@
       info.attempts = a.attempts;
       info.ttft_ms = a.ttft_ms;
       info.context_tokens = a.context_tokens;
-      info.lastTick = row.tick;
+      if (typeof row.tick === "number") info.lastTick = row.tick;
     }
     var commands = Array.isArray(row.commands) ? row.commands : [];
     for (var j = 0; j < commands.length; j++) {
@@ -388,25 +700,47 @@
         cinfo.lastType = cmd.type;
         cinfo.action_type = cmd.type;
       }
-      if (cmd.rationale != null) {
-        cinfo.rationale = cmd.rationale;
+      if (cmd.rationale != null && String(cmd.rationale).trim() !== "") {
+        cinfo.rationale = String(cmd.rationale);
         cinfo.lastRationaleTick = row.tick;
       }
-      if (cmd.dialogue) {
-        cinfo.lastDialogue = cmd.dialogue;
-        cinfo.dialogues.push({ tick: row.tick, text: cmd.dialogue, target: cmd.target || null });
-        if (cinfo.dialogues.length > 10) cinfo.dialogues.shift();
-        state.bubbles.push({
-          agent: ckey,
-          text: cmd.dialogue,
-          until: performance.now() + BUBBLE_MS
-        });
-        if (state.bubbles.length > 40) state.bubbles.shift();
-      }
+      if (cmd.dialogue) cinfo.lastDialogue = String(cmd.dialogue);
     }
   }
 
+  function refreshAgentsAsOf(tick) {
+    state.agents.forEach(function (info) {
+      info.action_type = null;
+      info.cognitive_state = "UNKNOWN";
+      info.degraded = false;
+      info.fallback_reason = null;
+      info.attempts = null;
+      info.ttft_ms = null;
+      info.context_tokens = null;
+      info.rationale = "";
+      info.lastRationaleTick = null;
+      info.lastType = null;
+      info.lastDialogue = "";
+      info.lastTick = null;
+    });
+    var ticks = Array.from(state.rowsByTick.keys())
+      .filter(function (t) { return t <= tick; })
+      .sort(function (a, b) { return a - b; });
+    for (var i = 0; i < ticks.length; i++) {
+      applyRowToAgents(state.rowsByTick.get(ticks[i]));
+    }
+  }
+
+  function applyLiveRow(row) {
+    if (!row || typeof row.tick !== "number") return;
+    storeRow(row);
+    state.row = row;
+    state.tick = row.tick;
+    applyRowToAgents(row);
+  }
+
   async function pollFeed() {
+    if (state.uiMode === "scrub") return;
     if (state.feedBusy) return;
     state.feedBusy = true;
     try {
@@ -415,8 +749,9 @@
         var res = await fetch("/api/feed?after=" + encodeURIComponent(state.cursor) + "&limit=100");
         if (!res.ok) throw new Error("feed HTTP " + res.status);
         var data = await res.json();
+        if (state.uiMode === "scrub") return;
         var rows = Array.isArray(data.rows) ? data.rows : [];
-        for (var i = 0; i < rows.length; i++) applyRow(rows[i]);
+        for (var i = 0; i < rows.length; i++) applyLiveRow(rows[i]);
         if (rows.length) {
           var lastTick = rows[rows.length - 1].tick;
           state.cursor = typeof data.cursor === "number"
@@ -439,8 +774,8 @@
 
   function indexWorld(world) {
     var locs = new Map();
-    var layout = world.layout || {};
-    var locations = Array.isArray(world.locations) ? world.locations : [];
+    var layout = world && world.layout ? world.layout : {};
+    var locations = world && Array.isArray(world.locations) ? world.locations : [];
     for (var i = 0; i < locations.length; i++) {
       var loc = locations[i];
       var pos = layout[loc.key] || { x: 0.5, y: 0.5 };
@@ -457,63 +792,558 @@
     state.layout = layout;
   }
 
+  function applyWorldPayload(data, isScrub) {
+    if (!data) return;
+    var nextLoc = new Map();
+    var agents = Array.isArray(data.agents) ? data.agents : [];
+    for (var i = 0; i < agents.length; i++) {
+      var a = agents[i];
+      if (!a || !a.key) continue;
+      var key = stripHandle(a.key);
+      nextLoc.set(key, a.location_key || null);
+      if (a.name) state.names.set(key, a.name);
+      var info = ensureAgent(key);
+      if (a.name) info.name = a.name;
+    }
+    if (!isScrub && state.world && state.worldPrevLoc.size) {
+      state.worldPrevLoc.forEach(function (oldLoc, key) {
+        var newLoc = nextLoc.get(key);
+        if (oldLoc && newLoc && oldLoc !== newLoc) {
+          state.moves.push({ agent: key, from: oldLoc, to: newLoc, at: performance.now() });
+          if (state.moves.length > 30) state.moves.shift();
+        }
+      });
+    }
+    state.worldPrevLoc = nextLoc;
+    state.world = data;
+    state.worldError = "";
+    state.worldApprox = !!data.world_approximation;
+    state.worldApproxDetail = data.world_approximation_detail || "";
+    indexWorld(data);
+    for (var j = 0; j < agents.length; j++) {
+      if (!agents[j] || !agents[j].key) continue;
+      var wkey = stripHandle(agents[j].key);
+      var winfo = ensureAgent(wkey);
+      if (agents[j].name) winfo.name = agents[j].name;
+    }
+  }
+
   async function pollWorld() {
-    try {
-      var res = await fetch("/api/world");
-      if (!res.ok) throw new Error("world HTTP " + res.status);
-      var data = await res.json();
-      var nextLoc = new Map();
-      var agents = Array.isArray(data.agents) ? data.agents : [];
-      for (var i = 0; i < agents.length; i++) {
-        var a = agents[i];
-        var key = stripHandle(a.key);
-        nextLoc.set(key, a.location_key || null);
-        if (a.name) state.names.set(key, a.name);
-        ensureAgent(key).name = state.names.get(key) || key;
-      }
-      // Detect location changes between world polls -> movement arrows.
-      if (state.world && state.worldPrevLoc.size) {
-        state.worldPrevLoc.forEach(function (oldLoc, key) {
-          var newLoc = nextLoc.get(key);
-          if (oldLoc && newLoc && oldLoc !== newLoc) {
-            state.moves.push({
-              agent: key,
-              from: oldLoc,
-              to: newLoc,
-              at: performance.now()
-            });
-            if (state.moves.length > 30) state.moves.shift();
-          }
-        });
-      }
-      state.worldPrevLoc = nextLoc;
-      state.world = data;
-      state.worldError = "";
-      indexWorld(data);
-      // Make sure every world agent exists in the agent map.
-      for (var j = 0; j < agents.length; j++) {
-        var wkey = stripHandle(agents[j].key);
-        var info = ensureAgent(wkey);
-        if (agents[j].name) info.name = agents[j].name;
-      }
-    } catch (err) {
-      state.worldError = String(err && err.message ? err.message : err);
+    if (state.uiMode === "scrub") return;
+    var result = await fetchJsonSafe("/api/world");
+    if (state.uiMode === "scrub") return;
+    if (result.ok) {
+      applyWorldPayload(result.data, false);
+    } else {
+      state.worldError = result.error || "world unavailable";
     }
     updateUI();
   }
 
   async function pollHealth() {
-    try {
-      var res = await fetch("/api/health");
-      if (!res.ok) throw new Error("health HTTP " + res.status);
-      var data = await res.json();
-      state.health = data;
+    var result = await fetchJsonSafe("/api/health");
+    if (result.ok && result.data) {
+      state.health = result.data;
       state.healthError = "";
-      if (typeof data.tick === "number" && data.tick > state.tick) state.tick = data.tick;
-    } catch (err) {
-      state.healthError = String(err && err.message ? err.message : err);
+      if (result.data.mode === "replay" && !state.scrubActive) {
+        enterScrubMode("replay");
+      } else if (result.data.mode === "live" && result.data.stopped && !state.scrubActive) {
+        enterScrubMode("stopped");
+      }
+    } else {
+      state.healthError = result.error || "health error";
     }
     updateUI();
+  }
+
+  // -- scrub / replay transport --------------------------------------------
+
+  function clampTick(tick) {
+    var n = Math.round(Number(tick));
+    if (!isFinite(n)) n = state.minTick;
+    return Math.max(state.minTick, Math.min(state.maxTick, n));
+  }
+
+  function viewedTickNumber() {
+    if (state.uiMode === "scrub") return state.viewedTick;
+    if (state.row && typeof state.row.tick === "number") return state.row.tick;
+    if (state.health && typeof state.health.tick === "number") return state.health.tick;
+    return state.tick || 0;
+  }
+
+  function rowAtViewed() {
+    if (state.uiMode === "scrub") {
+      if (state.row && state.row.tick === state.viewedTick) return state.row;
+      return state.rowsByTick.get(state.viewedTick) || null;
+    }
+    return state.row;
+  }
+
+  function deriveTransportBadge() {
+    if (state.uiMode === "scrub") {
+      if (state.scrubKind === "replay" || (state.health && state.health.mode === "replay")) {
+        return "REPLAY";
+      }
+      return "STOPPED";
+    }
+    if (state.health && state.health.mode === "replay") return "REPLAY";
+    if (state.health && state.health.stopped) return "STOPPED";
+    if (state.health && state.health.paused) return "PAUSED";
+    return "LIVE";
+  }
+
+  function updateScrubControls() {
+    var slider = document.getElementById("tickSlider");
+    var input = document.getElementById("tickInput");
+    if (slider) {
+      slider.min = String(state.minTick);
+      slider.max = String(state.maxTick);
+      slider.value = String(clampTick(state.viewedTick));
+      slider.disabled = state.uiMode !== "scrub";
+    }
+    if (input) {
+      input.min = String(state.minTick);
+      input.max = String(state.maxTick);
+      if (document.activeElement !== input) input.value = String(clampTick(state.viewedTick));
+      input.disabled = state.uiMode !== "scrub";
+    }
+  }
+
+  function updateTransportUI() {
+    var badge = deriveTransportBadge();
+    var badgeEl = document.getElementById("modeBadge");
+    if (badgeEl) {
+      badgeEl.textContent = badge;
+      badgeEl.className = "transport-badge badge-" + badge.toLowerCase();
+      badgeEl.setAttribute("data-mode", badge);
+    }
+    var asOfEl = document.getElementById("asOfTick");
+    if (asOfEl) {
+      if (state.uiMode === "scrub") {
+        asOfEl.textContent =
+          "as of tick " + state.viewedTick +
+          " · ticks " + state.minTick + "–" + state.maxTick +
+          (state.scrubKind === "replay" ? " · replay" : " · recorded trace");
+      } else {
+        var liveTick = state.health && typeof state.health.tick === "number"
+          ? state.health.tick
+          : viewedTickNumber();
+        asOfEl.textContent = "live tick " + liveTick;
+      }
+    }
+    var liveControls = document.getElementById("liveControls");
+    var scrubControls = document.getElementById("scrubControls");
+    if (liveControls && scrubControls) {
+      if (state.uiMode === "scrub") {
+        liveControls.style.display = "none";
+        scrubControls.style.display = "inline-flex";
+      } else {
+        liveControls.style.display = "inline-flex";
+        scrubControls.style.display = "none";
+      }
+    }
+    var isPaused = !!(state.health && state.health.paused);
+    var isStopped = !!(state.health && state.health.stopped);
+    var pauseBtn = document.getElementById("pauseBtn");
+    var resumeBtn = document.getElementById("resumeBtn");
+    var stepBtn = document.getElementById("stepBtn");
+    var stopBtn = document.getElementById("stopBtn");
+    if (pauseBtn) pauseBtn.disabled = isPaused || isStopped;
+    if (resumeBtn) resumeBtn.disabled = !isPaused || isStopped;
+    if (stepBtn) {
+      stepBtn.disabled = !isPaused || isStopped;
+      stepBtn.title = isPaused
+        ? "Advance exactly one tick while paused"
+        : "Pause first — step is only valid while paused";
+    }
+    if (stopBtn) stopBtn.disabled = isStopped;
+    var playPauseBtn = document.getElementById("playPauseBtn");
+    if (playPauseBtn) playPauseBtn.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+    var speedSel = document.getElementById("speedSelect");
+    if (speedSel && String(state.speed) !== speedSel.value) speedSel.value = String(state.speed);
+    updateScrubControls();
+  }
+
+  async function loadTraceRows() {
+    var loaded = new Map();
+    var after = -1;
+    try {
+      for (var guard = 0; guard < 1000; guard++) {
+        var res = await fetch("/api/feed?after=" + encodeURIComponent(after) + "&limit=100");
+        if (!res.ok) throw new Error("feed HTTP " + res.status);
+        var data = await res.json();
+        var rows = Array.isArray(data.rows) ? data.rows : [];
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i] && typeof rows[i].tick === "number") loaded.set(rows[i].tick, rows[i]);
+        }
+        if (rows.length < 100) break;
+        var nextAfter = typeof data.cursor === "number"
+          ? data.cursor
+          : rows[rows.length - 1].tick;
+        if (nextAfter <= after) break;
+        after = nextAfter;
+      }
+      state.rowsByTick = loaded;
+      state.feedError = "";
+    } catch (err) {
+      if (loaded.size) state.rowsByTick = loaded;
+      state.feedError = String(err && err.message ? err.message : err);
+    }
+  }
+
+  async function enterScrubMode(kind) {
+    if (state.scrubActive) return;
+    state.scrubActive = true;
+    state.uiMode = "scrub";
+    state.scrubKind = kind;
+    state.playing = false;
+    state.playAccum = 0;
+    state.moves = [];
+    state.world = null;
+    state.worldError = "";
+    state.worldPrevLoc = new Map();
+    updateTransportUI();
+    setTransportStatus(
+      kind === "replay" ? "replay: loading trace…" : "stopped: loading recorded trace…",
+      false
+    );
+    if (kind === "stopped") {
+      // Stop finishes the in-flight tick before exiting the loop; wait for running:false so the
+      // scrub range includes the final recorded tick.
+      for (var wait = 0; wait < 120; wait++) {
+        var hres = await fetchJsonSafe("/api/health");
+        if (hres.ok && hres.data) {
+          state.health = hres.data;
+          if (hres.data.running === false) break;
+        }
+        await new Promise(function (resolve) { setTimeout(resolve, 50); });
+      }
+    }
+    await loadTraceRows();
+    var keys = Array.from(state.rowsByTick.keys()).sort(function (a, b) { return a - b; });
+    if (keys.length) {
+      state.minTick = keys[0];
+      state.maxTick = keys[keys.length - 1];
+    } else {
+      state.minTick = 0;
+      state.maxTick = (state.health && typeof state.health.tick === "number") ? state.health.tick : 0;
+    }
+    state.viewedTick = kind === "replay" ? state.minTick : state.maxTick;
+    updateScrubControls();
+    setTransportStatus(
+      kind === "replay"
+        ? "replay trace loaded (" + state.rowsByTick.size + " ticks)"
+        : "live run stopped — scrubbing recorded trace",
+      false
+    );
+    await requestScrubTick(state.viewedTick);
+  }
+
+  async function requestScrubTick(tick) {
+    if (state.uiMode !== "scrub") return;
+    var t = clampTick(tick);
+    state.viewedTick = t;
+    updateScrubControls();
+    var token = ++state.scrubSeq;
+    state.scrubLoading = true;
+    var results = await Promise.all([
+      fetchJsonSafe("/api/feed?tick=" + encodeURIComponent(t)),
+      fetchJsonSafe("/api/world?tick=" + encodeURIComponent(t)),
+      fetchJsonSafe("/api/society?tick=" + encodeURIComponent(t))
+    ]);
+    if (token !== state.scrubSeq) return;
+    state.scrubLoading = false;
+    var feedRes = results[0];
+    var worldRes = results[1];
+    if (feedRes.ok && feedRes.data && feedRes.data.row) {
+      state.rowsByTick.set(t, feedRes.data.row);
+      state.row = feedRes.data.row;
+      state.feedError = "";
+    } else if (feedRes.status === 404) {
+      state.row = state.rowsByTick.get(t) || null;
+      state.feedError = "";
+    } else {
+      state.row = state.rowsByTick.get(t) || null;
+      state.feedError = feedRes.error || ("feed HTTP " + feedRes.status);
+    }
+    state.tick = t;
+    if (worldRes.ok && worldRes.data) {
+      applyWorldPayload(worldRes.data, true);
+    } else {
+      state.worldError = worldRes.error || ("world HTTP " + worldRes.status);
+    }
+    refreshAgentsAsOf(t);
+    updateUI();
+  }
+
+  function setPlaying(on) {
+    state.playing = !!on;
+    state.lastPlayTime = 0;
+    if (state.playing) state.playAccum = 0;
+    updateTransportUI();
+  }
+
+  function playbackTimer() {
+    var now = Date.now();
+    if (!state.playing || state.uiMode !== "scrub") {
+      state.lastPlayTime = now;
+      return;
+    }
+    var dt = state.lastPlayTime ? (now - state.lastPlayTime) / 1000 : 0.1;
+    state.lastPlayTime = now;
+    if (dt > 1) dt = 1;
+    state.playAccum += dt * PLAY_BASE_TICKS_PER_SECOND * state.speed;
+    if (state.playAccum < 1) return;
+    if (state.scrubLoading) {
+      if (state.playAccum > 2) state.playAccum = 2;
+      return;
+    }
+    var advance = Math.floor(state.playAccum);
+    state.playAccum -= advance;
+    var next = state.viewedTick + advance;
+    if (next >= state.maxTick) {
+      next = state.maxTick;
+      setPlaying(false);
+    }
+    if (next !== state.viewedTick) {
+      requestScrubTick(next);
+    } else if (state.viewedTick >= state.maxTick) {
+      setPlaying(false);
+    }
+  }
+
+  function scheduleScrubTick(tick) {
+    setPlaying(false);
+    if (state.scrubDebounce) clearTimeout(state.scrubDebounce);
+    state.scrubDebounce = setTimeout(function () {
+      state.scrubDebounce = null;
+      requestScrubTick(tick);
+    }, 70);
+  }
+
+  async function sendControl(action) {
+    // D88-D4: live controls POST /api/control with {action}.
+    if (state.uiMode !== "live") {
+      setTransportStatus("scrub/replay mode: engine control disabled", true);
+      return;
+    }
+    try {
+      var result = await postJSON("/api/control", { action: action });
+      if (result.ok) {
+        if (result.data && result.data.state) {
+          var st = result.data.state;
+          state.health = state.health || {};
+          state.health.running = st.running;
+          state.health.paused = st.paused;
+          state.health.stopped = st.stopped;
+          state.health.ticks_completed = st.ticks_completed;
+          state.health.ticks_requested = st.ticks_requested;
+        }
+        setTransportStatus("control " + action + ": ok", false);
+        if (action === "stop") {
+          if (!state.scrubActive) enterScrubMode("stopped");
+        } else {
+          updateUI();
+        }
+      } else {
+        var err = result.data && result.data.error ? String(result.data.error) : "error";
+        setTransportStatus("control " + action + " failed: HTTP " + result.status + " " + err, true);
+      }
+    } catch (err) {
+      setTransportStatus(
+        "control " + action + " network error: " + String(err && err.message ? err.message : err),
+        true
+      );
+    }
+    updateUI();
+  }
+
+  // -- conversation model ---------------------------------------------------
+
+  function matchesConvFilter(entry, filter) {
+    if (filter === "dialogue") return entry.kind === "dialogue";
+    if (filter === "thoughts") return entry.kind === "thought";
+    if (filter === "selected") {
+      if (!state.selected) return false;
+      if (entry.kind === "thought") return entry.speakerKey === state.selected;
+      return entry.speakerKey === state.selected || entry.targetKey === state.selected;
+    }
+    return true;
+  }
+
+  function collectEntries(upToTick, filter) {
+    var entries = [];
+    var upTo = typeof upToTick === "number" ? upToTick : viewedTickNumber();
+    var ticks = Array.from(state.rowsByTick.keys())
+      .filter(function (t) { return t <= upTo; })
+      .sort(function (a, b) { return a - b; });
+    for (var i = 0; i < ticks.length; i++) {
+      var tick = ticks[i];
+      var row = state.rowsByTick.get(tick);
+      if (!row) continue;
+      var commands = Array.isArray(row.commands) ? row.commands : [];
+      for (var j = 0; j < commands.length; j++) {
+        var cmd = commands[j];
+        if (!cmd || !cmd.agent) continue;
+        var speakerKey = stripHandle(cmd.agent);
+        var speakerName = agentName(speakerKey);
+        if (cmd.dialogue != null && String(cmd.dialogue).trim() !== "") {
+          var tkey = cmd.target != null && cmd.target !== "" ? stripHandle(cmd.target) : "";
+          entries.push({
+            kind: "dialogue",
+            tick: tick,
+            speakerKey: speakerKey,
+            speakerName: speakerName,
+            targetKey: tkey,
+            targetName: tkey ? agentName(tkey) : "",
+            text: String(cmd.dialogue)
+          });
+        }
+        if (cmd.rationale != null && String(cmd.rationale).trim() !== "") {
+          entries.push({
+            kind: "thought",
+            tick: tick,
+            speakerKey: speakerKey,
+            speakerName: speakerName,
+            targetKey: "",
+            targetName: "",
+            text: String(cmd.rationale)
+          });
+        }
+      }
+    }
+    if (!filter) return entries;
+    return entries.filter(function (entry) { return matchesConvFilter(entry, filter); });
+  }
+
+  function latestThoughtForAgent(key, upToTick) {
+    var clean = stripHandle(key);
+    var upTo = typeof upToTick === "number" ? upToTick : viewedTickNumber();
+    var ticks = Array.from(state.rowsByTick.keys())
+      .filter(function (t) { return t <= upTo; })
+      .sort(function (a, b) { return a - b; });
+    for (var i = ticks.length - 1; i >= 0; i--) {
+      var tick = ticks[i];
+      var row = state.rowsByTick.get(tick);
+      var commands = row && Array.isArray(row.commands) ? row.commands : [];
+      for (var j = commands.length - 1; j >= 0; j--) {
+        var cmd = commands[j];
+        if (!cmd || stripHandle(cmd.agent) !== clean) continue;
+        if (cmd.rationale != null && String(cmd.rationale).trim() !== "") {
+          return { tick: tick, text: String(cmd.rationale) };
+        }
+      }
+    }
+    return null;
+  }
+
+  function mapBubbleEntries() {
+    var entries;
+    if (state.selected) {
+      entries = collectEntries(viewedTickNumber(), "all").filter(function (entry) {
+        return entry.kind === "dialogue" &&
+          (entry.speakerKey === state.selected || entry.targetKey === state.selected);
+      });
+      return entries.slice(-MAX_MAP_BUBBLES);
+    }
+    var tick = viewedTickNumber();
+    var row = state.rowsByTick.get(tick);
+    entries = [];
+    if (row) {
+      var commands = Array.isArray(row.commands) ? row.commands : [];
+      for (var i = 0; i < commands.length; i++) {
+        var cmd = commands[i];
+        if (!cmd || !cmd.agent) continue;
+        if (cmd.dialogue == null || String(cmd.dialogue).trim() === "") continue;
+        var skey = stripHandle(cmd.agent);
+        var tkey = cmd.target != null && cmd.target !== "" ? stripHandle(cmd.target) : "";
+        entries.push({
+          kind: "dialogue",
+          tick: tick,
+          speakerKey: skey,
+          speakerName: agentName(skey),
+          targetKey: tkey,
+          targetName: tkey ? agentName(tkey) : "",
+          text: String(cmd.dialogue)
+        });
+      }
+    }
+    return entries.slice(0, MAX_MAP_BUBBLES);
+  }
+
+  function updateUnreadBadge() {
+    var el = document.getElementById("convUnread");
+    if (!el) return;
+    if (state.convUnread > 0) {
+      el.style.display = "inline-block";
+      el.textContent = state.convUnread + " unread";
+    } else {
+      el.style.display = "none";
+      el.textContent = "0 unread";
+    }
+  }
+
+  function updateConversation() {
+    var list = document.getElementById("conversationList");
+    if (!list) return;
+    var scopeEl = document.getElementById("convScope");
+    var upTo = viewedTickNumber();
+    if (scopeEl) {
+      scopeEl.textContent = state.uiMode === "scrub"
+        ? "up to tick " + upTo
+        : "up to latest tick " + upTo;
+    }
+    var entries = collectEntries(upTo, state.convFilter);
+    var items = [];
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var meta;
+      if (entry.kind === "dialogue") {
+        meta =
+          '<span class="conv-tick">t' + esc(entry.tick) + "</span>" +
+          '<span class="conv-speaker">' + esc(entry.speakerName) + "</span>" +
+          '<span class="conv-arrow">→</span>' +
+          '<span class="conv-target">' + esc(entry.targetName || "—") + "</span>";
+      } else {
+        meta =
+          '<span class="conv-tick">t' + esc(entry.tick) + "</span>" +
+          '<span class="conv-speaker">' + esc(entry.speakerName) + "</span>" +
+          '<span class="conv-kind">thought</span>';
+      }
+      items.push(
+        '<div class="conv-entry ' + esc(entry.kind) + '" data-actor="' + esc(entry.speakerKey) +
+        '" data-kind="' + esc(entry.kind) + '" title="Click to select ' + esc(entry.speakerName) + '">' +
+        '<div class="conv-meta">' + meta + "</div>" +
+        '<div class="conv-text">' + esc(entry.text) + "</div>" +
+        "</div>"
+      );
+    }
+    var html = items.length ? items.join("") : '<p class="empty">No conversation entries for this filter.</p>';
+    var newCount = 0;
+    if (state.convInitialized && entries.length > state.convPrevCount &&
+        (state.lastConvTick == null || upTo >= state.lastConvTick)) {
+      newCount = entries.length - state.convPrevCount;
+    }
+    state.convPrevCount = entries.length;
+    state.lastConvTick = upTo;
+    var prevTop = list.scrollTop;
+    if (state.convHtml !== html) {
+      list.innerHTML = html;
+      state.convHtml = html;
+    }
+    if (newCount > 0 && (state.convHover || !state.convAutoScroll)) {
+      state.convUnread += newCount;
+    }
+    state.convScrollIgnoreUntil = Date.now() + 150;
+    if (state.convAutoScroll && !state.convHover) {
+      list.scrollTop = list.scrollHeight;
+      state.convUnread = 0;
+    } else {
+      var maxTop = Math.max(0, list.scrollHeight - list.clientHeight);
+      list.scrollTop = Math.min(prevTop, maxTop);
+    }
+    state.convInitialized = true;
+    updateUnreadBadge();
   }
 
   // -- rendering ------------------------------------------------------------
@@ -525,76 +1355,21 @@
     canvas.width = Math.floor(viewW * dpr);
     canvas.height = Math.floor(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    updateTransportUI();
   }
 
-  function layoutPoint(nx, ny) {
-    var pad = Math.max(56, Math.min(viewW, viewH) * 0.13);
-    var x = pad + nx * (viewW - pad * 2);
-    var y = pad + ny * (viewH - pad * 2);
-    return { x: x, y: y };
+  function laneHeight() {
+    return Math.max(100, Math.min(124, viewH * 0.2));
   }
 
-  function slotOffset(index, count) {
-    if (count <= 1) return { dx: 0, dy: 0 };
-    var perRing = 8;
-    var ring = Math.floor(index / perRing);
-    var idx = index % perRing;
-    var inRing = Math.min(perRing, count - ring * perRing);
-    var radius = 44 + ring * 27;
-    var angle = -Math.PI / 2 + ((idx + 0.5) * 2 * Math.PI) / inRing + ring * 0.45;
-    return { dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius };
-  }
-
-  function computeTargetPositions() {
-    var targets = new Map();
-    var world = state.world;
-    if (world && Array.isArray(world.agents)) {
-      var groups = new Map();
-      for (var i = 0; i < world.agents.length; i++) {
-        var a = world.agents[i];
-        var key = stripHandle(a.key);
-        var locKey = a.location_key || "__unplaced__";
-        if (!groups.has(locKey)) groups.set(locKey, []);
-        groups.get(locKey).push(key);
-      }
-      var locs = state.locationsByKey;
-      groups.forEach(function (keys, locKey) {
-        keys.sort();
-        var loc = locs.get(locKey);
-        var center = loc
-          ? layoutPoint(loc.nx, loc.ny)
-          : layoutPoint(0.5, 0.78);
-        for (var k = 0; k < keys.length; k++) {
-          var off = slotOffset(k, keys.length);
-          targets.set(keys[k], { x: center.x + off.dx, y: center.y + off.dy });
-        }
-      });
-    } else {
-      // Feed-only fallback: deterministic grid of known agents.
-      var allKeys = Array.from(state.agents.keys()).sort();
-      var cols = Math.max(1, Math.ceil(Math.sqrt(allKeys.length || 1)));
-      var rows = Math.max(1, Math.ceil((allKeys.length || 1) / cols));
-      var left = 70;
-      var top = 80;
-      var gw = Math.max(1, viewW - left * 2);
-      var gh = Math.max(1, viewH - top - 50);
-      for (var n = 0; n < allKeys.length; n++) {
-        var col = n % cols;
-        var row = Math.floor(n / cols);
-        targets.set(allKeys[n], {
-          x: left + ((col + 0.5) / cols) * gw,
-          y: top + ((row + 0.5) / rows) * gh
-        });
-      }
-    }
-    // Agents present in feed but missing from world -> place near bottom.
-    state.agents.forEach(function (_info, key) {
-      if (!targets.has(key)) {
-        var fallback = layoutPoint(0.5, 0.9);
-        targets.set(key, { x: fallback.x + (targets.size % 7) * 22, y: fallback.y });
-      }
-    });
-    return targets;
+  function plotRect() {
+    var laneH = laneHeight();
+    return {
+      x: 10,
+      y: laneH + 10,
+      w: Math.max(60, viewW - 20),
+      h: Math.max(60, viewH - laneH - 20)
+    };
   }
 
   function roundRect(c, x, y, w, h, r) {
@@ -608,100 +1383,370 @@
     c.closePath();
   }
 
-  function wrapLines(text, maxWidth) {
-    var words = String(text).split(/\s+/);
+  function uniqueSorted(values) {
+    var map = {};
+    for (var i = 0; i < values.length; i++) map[String(values[i])] = values[i];
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a - b; });
+  }
+
+  function gridSlots(count, area) {
+    var out = [];
+    if (count <= 0) return out;
+    var aspect = area.w / Math.max(1, area.h);
+    var cols = Math.max(1, Math.ceil(Math.sqrt(count * Math.max(0.2, aspect))));
+    cols = Math.min(cols, count);
+    var rows = Math.ceil(count / cols);
+    var cellW = area.w / cols;
+    var cellH = area.h / rows;
+    for (var i = 0; i < count; i++) {
+      var col = i % cols;
+      var row = Math.floor(i / cols);
+      out.push({
+        x: area.x + (col + 0.5) * cellW,
+        y: area.y + (row + 0.5) * cellH
+      });
+    }
+    return out;
+  }
+
+  function computeMapModel() {
+    var plot = plotRect();
+    var roomRects = new Map();
+    var positions = [];
+    var placed = new Set();
+    var locs = state.locationsByKey;
+    var hasWorld = !!(state.world && locs.size);
+
+    if (hasWorld) {
+      var xs = [];
+      var ys = [];
+      locs.forEach(function (loc) { xs.push(loc.nx); ys.push(loc.ny); });
+      xs = uniqueSorted(xs);
+      ys = uniqueSorted(ys);
+      var cols = Math.max(1, xs.length);
+      var rows = Math.max(1, ys.length);
+      var cellW = plot.w / cols;
+      var cellH = plot.h / rows;
+      locs.forEach(function (loc) {
+        var cx = plot.x + loc.nx * plot.w;
+        var cy = plot.y + loc.ny * plot.h;
+        var zw = Math.min(plot.w, Math.max(80, cellW * 0.92));
+        var zh = Math.min(plot.h, Math.max(64, cellH * 0.88));
+        var rect = {
+          x: cx - zw / 2,
+          y: cy - zh / 2,
+          w: zw,
+          h: zh,
+          titleH: 34
+        };
+        if (rect.x < plot.x + 2) rect.x = plot.x + 2;
+        if (rect.y < plot.y + 2) rect.y = plot.y + 2;
+        if (rect.x + rect.w > plot.x + plot.w - 2) rect.x = plot.x + plot.w - 2 - rect.w;
+        if (rect.y + rect.h > plot.y + plot.h - 2) rect.y = plot.y + plot.h - 2 - rect.h;
+        roomRects.set(loc.key, rect);
+      });
+
+      var groups = new Map();
+      var unplaced = [];
+      var worldAgents = state.world && Array.isArray(state.world.agents) ? state.world.agents : [];
+      for (var i = 0; i < worldAgents.length; i++) {
+        var a = worldAgents[i];
+        if (!a || !a.key) continue;
+        var key = stripHandle(a.key);
+        var info = ensureAgent(key);
+        if (a.name) {
+          state.names.set(key, a.name);
+          info.name = a.name;
+        }
+        if (a.transit && a.transit.from && a.transit.to) {
+          var fromKey = stripHandle(a.transit.from);
+          var toKey = stripHandle(a.transit.to);
+          var fromRect = roomRects.get(fromKey);
+          var toRect = roomRects.get(toKey);
+          if (fromRect && toRect) {
+            var prog = Number(a.transit.progress);
+            if (!isFinite(prog)) prog = 0;
+            prog = clampNum(prog, 0, 1);
+            var fc = { x: fromRect.x + fromRect.w / 2, y: fromRect.y + fromRect.h / 2 };
+            var tc = { x: toRect.x + toRect.w / 2, y: toRect.y + toRect.h / 2 };
+            positions.push({
+              key: key,
+              x: fc.x + (tc.x - fc.x) * prog,
+              y: fc.y + (tc.y - fc.y) * prog,
+              transit: { from: fc, to: tc, progress: prog, fromKey: fromKey, toKey: toKey },
+              room: null
+            });
+            placed.add(key);
+            continue;
+          }
+        }
+        var locKey = a.location_key ? stripHandle(a.location_key) : "";
+        if (locKey && roomRects.has(locKey)) {
+          if (!groups.has(locKey)) groups.set(locKey, []);
+          groups.get(locKey).push(key);
+          placed.add(key);
+        } else {
+          unplaced.push(key);
+        }
+      }
+
+      groups.forEach(function (keys, locKey) {
+        keys.sort();
+        var rect = roomRects.get(locKey);
+        var area = {
+          x: rect.x + 8,
+          y: rect.y + rect.titleH,
+          w: Math.max(12, rect.w - 16),
+          h: Math.max(12, rect.h - rect.titleH - 8)
+        };
+        var slots = gridSlots(keys.length, area);
+        for (var s = 0; s < keys.length; s++) {
+          positions.push({
+            key: keys[s],
+            x: slots[s].x,
+            y: slots[s].y,
+            transit: null,
+            room: locKey
+          });
+        }
+      });
+
+      state.agents.forEach(function (_info, akey) {
+        if (!placed.has(akey)) {
+          unplaced.push(akey);
+          placed.add(akey);
+        }
+      });
+
+      if (unplaced.length) {
+        unplaced.sort();
+        var strip = {
+          x: plot.x + 10,
+          y: plot.y + plot.h - 54,
+          w: Math.max(20, plot.w - 20),
+          h: 44
+        };
+        var uSlots = gridSlots(unplaced.length, strip);
+        for (var u = 0; u < unplaced.length; u++) {
+          positions.push({
+            key: unplaced[u],
+            x: uSlots[u].x,
+            y: uSlots[u].y,
+            transit: null,
+            room: "__unplaced__"
+          });
+        }
+        roomRects.set("__unplaced__", {
+          x: plot.x + 6,
+          y: plot.y + plot.h - 62,
+          w: Math.max(24, plot.w - 12),
+          h: 56,
+          titleH: 16,
+          unplaced: true
+        });
+      }
+    } else {
+      var allKeys = Array.from(state.agents.keys()).sort();
+      var slots = gridSlots(allKeys.length, {
+        x: plot.x + 14,
+        y: plot.y + 20,
+        w: Math.max(20, plot.w - 28),
+        h: Math.max(20, plot.h - 40)
+      });
+      for (var n = 0; n < allKeys.length; n++) {
+        positions.push({
+          key: allKeys[n],
+          x: slots[n].x,
+          y: slots[n].y,
+          transit: null,
+          room: null
+        });
+      }
+    }
+
+    return { plot: plot, roomRects: roomRects, positions: positions, hasWorld: hasWorld };
+  }
+
+  function roomCenter(locKey, roomRects) {
+    if (!locKey) return null;
+    var clean = stripHandle(locKey);
+    var rect = roomRects.get(clean) || roomRects.get(locKey);
+    if (!rect || rect.unplaced) return null;
+    return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+  }
+
+  function trimTextToWidth(text, maxW) {
+    var value = String(text == null ? "" : text);
+    if (ctx.measureText(value).width <= maxW) return value;
+    while (value.length > 1 && ctx.measureText(value + "…").width > maxW) {
+      value = value.slice(0, -1);
+    }
+    return value + "…";
+  }
+
+  function fitBubbleLines(text) {
+    var clean = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+    if (!clean) return [""];
+    var words = clean.split(" ");
     var lines = [];
     var current = "";
     for (var i = 0; i < words.length; i++) {
-      var candidate = current ? current + " " + words[i] : words[i];
-      if (ctx.measureText(candidate).width <= maxWidth || !current) {
+      var word = words[i];
+      while (word.length > BUBBLE_MAX_LINE_CHARS) {
+        if (current) { lines.push(current); current = ""; }
+        lines.push(word.slice(0, BUBBLE_MAX_LINE_CHARS));
+        word = word.slice(BUBBLE_MAX_LINE_CHARS);
+      }
+      var candidate = current ? current + " " + word : word;
+      if (candidate.length <= BUBBLE_MAX_LINE_CHARS) {
         current = candidate;
       } else {
-        lines.push(current);
-        current = words[i];
+        if (current) lines.push(current);
+        current = word;
       }
     }
     if (current) lines.push(current);
-    if (lines.length > 4) {
-      lines = lines.slice(0, 4);
-      lines[3] = lines[3].slice(0, 60) + "…";
+    var truncated = false;
+    if (lines.length > BUBBLE_MAX_LINES) {
+      lines = lines.slice(0, BUBBLE_MAX_LINES);
+      truncated = true;
+    }
+    if (truncated) {
+      var last = lines[BUBBLE_MAX_LINES - 1] || "";
+      if (last.length >= BUBBLE_MAX_LINE_CHARS) {
+        last = last.slice(0, BUBBLE_MAX_LINE_CHARS - 1);
+      }
+      lines[BUBBLE_MAX_LINES - 1] = last + "…";
     }
     return lines;
   }
 
-  function drawSpeechBubbles(now) {
-    var active = state.bubbles.filter(function (b) { return b.until > now; });
-    state.bubbles = active;
-    ctx.save();
-    ctx.font = "12px system-ui, sans-serif";
-    ctx.textBaseline = "top";
-    // Group per agent so bubbles stack instead of overlapping.
-    var offsets = new Map();
-    for (var i = 0; i < active.length; i++) {
-      var bubble = active[i];
-      var pos = state.rendered.get(bubble.agent);
-      if (!pos) continue;
-      var idx = offsets.get(bubble.agent) || 0;
-      offsets.set(bubble.agent, idx + 1);
-      var maxW = 180;
-      var lines = wrapLines(bubble.text, maxW - 16);
-      var lineH = 15;
-      var boxW = 0;
-      for (var l = 0; l < lines.length; l++) {
-        boxW = Math.max(boxW, ctx.measureText(lines[l]).width);
-      }
-      boxW = Math.min(maxW, boxW + 16);
-      var boxH = lines.length * lineH + 12;
-      var bx = pos.x - boxW / 2;
-      var by = pos.y - 22 - boxH - idx * (boxH + 8);
-      if (by < 6) by = pos.y + 22 + idx * (boxH + 8);
-      bx = Math.max(4, Math.min(viewW - boxW - 4, bx));
-      roundRect(ctx, bx, by, boxW, boxH, 7);
-      ctx.fillStyle = "rgba(243, 247, 252, 0.96)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(43, 58, 85, 0.9)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      // Tail
-      ctx.beginPath();
-      ctx.moveTo(pos.x - 5, by + boxH);
-      ctx.lineTo(pos.x + 5, by + boxH);
-      ctx.lineTo(pos.x, by + boxH + 7);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(243, 247, 252, 0.96)";
-      ctx.fill();
-      ctx.fillStyle = "#172335";
-      for (var t = 0; t < lines.length; t++) {
-        ctx.fillText(lines[t], bx + 8, by + 6 + t * lineH);
-      }
-    }
-    ctx.restore();
+  function rectsOverlap(a, b, pad) {
+    var p = pad == null ? 0 : pad;
+    return !(a.x + a.w + p <= b.x || b.x + b.w + p <= a.x ||
+             a.y + a.h + p <= b.y || b.y + b.h + p <= a.y);
   }
 
-  function drawMovementArrows(now) {
-    state.moves = state.moves.filter(function (m) { return now - m.at < MOVE_ARROW_MS; });
-    if (!state.moves.length) return;
+  function placeAgentLabels(model) {
+    var blocked = [];
+    model.roomRects.forEach(function (rect) {
+      if (rect.unplaced) return;
+      blocked.push({ x: rect.x + 2, y: rect.y + 2, w: rect.w - 4, h: rect.titleH - 2 });
+    });
+    var half = AGENT_SIZE / 2;
+    for (var i = 0; i < model.positions.length; i++) {
+      var pos = model.positions[i];
+      blocked.push({ x: pos.x - half, y: pos.y - half, w: AGENT_SIZE, h: AGENT_SIZE });
+    }
+    var ordered = model.positions.slice().sort(function (a, b) {
+      if (a.key === state.selected) return -1;
+      if (b.key === state.selected) return 1;
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    });
+    var placements = new Map();
     ctx.save();
-    for (var i = 0; i < state.moves.length; i++) {
-      var move = state.moves[i];
-      var fromLoc = state.locationsByKey.get(move.from);
-      var toLoc = state.locationsByKey.get(move.to);
-      if (!fromLoc || !toLoc) continue;
-      var a = layoutPoint(fromLoc.nx, fromLoc.ny);
-      var b = layoutPoint(toLoc.nx, toLoc.ny);
-      var life = 1 - (now - move.at) / MOVE_ARROW_MS;
-      ctx.globalAlpha = Math.max(0.05, life);
-      ctx.strokeStyle = "#7fd4ff";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]);
+    ctx.font = "600 11px system-ui, sans-serif";
+    for (var n = 0; n < ordered.length; n++) {
+      var p = ordered[n];
+      var info = state.agents.get(p.key) || ensureAgent(p.key);
+      var label = shortName(info.name || p.key);
+      if (label.length > 14) label = label.slice(0, 13) + "…";
+      if (!label) label = p.key;
+      var tw = Math.ceil(ctx.measureText(label).width);
+      var th = 13;
+      var candidates = [
+        { x: p.x - tw / 2, y: p.y + half + 4 },
+        { x: p.x - tw / 2, y: p.y - half - 4 - th },
+        { x: p.x + half + 5, y: p.y - th / 2 },
+        { x: p.x - half - 5 - tw, y: p.y - th / 2 },
+        { x: p.x + half + 3, y: p.y + half + 2 },
+        { x: p.x - half - 3 - tw, y: p.y + half + 2 },
+        { x: p.x + half + 3, y: p.y - half - 2 - th },
+        { x: p.x - half - 3 - tw, y: p.y - half - 2 - th },
+        { x: p.x - tw / 2, y: p.y + half + 18 },
+        { x: p.x - tw / 2, y: p.y - half - 18 - th }
+      ];
+      var chosen = null;
+      for (var c = 0; c < candidates.length; c++) {
+        var cand = candidates[c];
+        var rect = { x: cand.x, y: cand.y, w: tw, h: th };
+        if (rect.x < model.plot.x + 2 || rect.y < model.plot.y + 2 ||
+            rect.x + rect.w > model.plot.x + model.plot.w - 2 ||
+            rect.y + rect.h > model.plot.y + model.plot.h - 2) {
+          continue;
+        }
+        var collision = false;
+        for (var b = 0; b < blocked.length; b++) {
+          if (rectsOverlap(rect, blocked[b], 2)) { collision = true; break; }
+        }
+        if (!collision) { chosen = rect; break; }
+      }
+      if (!chosen) {
+        chosen = { x: p.x - tw / 2, y: p.y + half + 4, w: tw, h: th };
+        chosen.x = clampNum(chosen.x, model.plot.x + 2, model.plot.x + model.plot.w - tw - 2);
+        chosen.y = clampNum(chosen.y, model.plot.y + 2, model.plot.y + model.plot.h - th - 2);
+      }
+      blocked.push(chosen);
+      placements.set(p.key, { x: chosen.x, y: chosen.y, label: label });
+    }
+    ctx.restore();
+    return placements;
+  }
+
+  function drawRoutes(model, now) {
+    if (!model.hasWorld) return;
+    var routes = state.world && Array.isArray(state.world.routes) ? state.world.routes : [];
+    ctx.save();
+    ctx.strokeStyle = "rgba(120, 150, 190, 0.38)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 6]);
+    for (var r = 0; r < routes.length; r++) {
+      var route = routes[r];
+      var a = roomCenter(route.from, model.roomRects);
+      var b = roomCenter(route.to, model.roomRects);
+      if (!a || !b) continue;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
       ctx.setLineDash([]);
-      var ang = Math.atan2(b.y - a.y, b.x - a.x);
-      var tipX = b.x - Math.cos(ang) * 30;
-      var tipY = b.y - Math.sin(ang) * 30;
+      var mx = (a.x + b.x) / 2;
+      var my = (a.y + b.y) / 2;
+      var label = "travel " + (route.travel_ticks != null ? route.travel_ticks : "?") + "t";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      var tw = ctx.measureText(label).width;
+      ctx.fillStyle = "rgba(13, 18, 25, 0.86)";
+      ctx.fillRect(mx - tw / 2 - 3, my - 9, tw + 6, 15);
+      ctx.fillStyle = "#9fb4cc";
+      ctx.fillText(label, mx, my - 1);
+      ctx.setLineDash([7, 6]);
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    state.moves = state.moves.filter(function (m) { return now - m.at < MOVE_ARROW_MS; });
+    if (!state.moves.length) return;
+    ctx.save();
+    for (var i = 0; i < state.moves.length; i++) {
+      var move = state.moves[i];
+      var fromLoc = model.roomRects.has(move.from) ? roomCenter(move.from, model.roomRects) : null;
+      var toLoc = model.roomRects.has(move.to) ? roomCenter(move.to, model.roomRects) : null;
+      if (!fromLoc || !toLoc) continue;
+      var life = 1 - (now - move.at) / MOVE_ARROW_MS;
+      ctx.globalAlpha = Math.max(0.08, life);
+      ctx.strokeStyle = "#7fd4ff";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(fromLoc.x, fromLoc.y);
+      ctx.lineTo(toLoc.x, toLoc.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      var ang = Math.atan2(toLoc.y - fromLoc.y, toLoc.x - fromLoc.x);
+      var tipX = toLoc.x - Math.cos(ang) * 34;
+      var tipY = toLoc.y - Math.sin(ang) * 34;
       ctx.fillStyle = "#7fd4ff";
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
@@ -709,122 +1754,111 @@
       ctx.lineTo(tipX - Math.cos(ang + 0.45) * 12, tipY - Math.sin(ang + 0.45) * 12);
       ctx.closePath();
       ctx.fill();
-      var info = state.agents.get(move.agent);
-      ctx.font = "11px system-ui, sans-serif";
+      ctx.font = "600 11px system-ui, sans-serif";
       ctx.fillStyle = "#bfe9ff";
       ctx.textAlign = "center";
-      ctx.fillText((info && info.name) || move.agent, (a.x + b.x) / 2, (a.y + b.y) / 2 - 8);
+      ctx.textBaseline = "middle";
+      ctx.fillText(agentName(move.agent), (fromLoc.x + toLoc.x) / 2, (fromLoc.y + toLoc.y) / 2 - 14);
     }
     ctx.restore();
   }
 
-  function drawWorld(now) {
-    var targets = computeTargetPositions();
-
-    // Update smoothed rendered positions.
-    state.rendered.forEach(function (pos, key) {
-      if (!targets.has(key)) state.rendered.delete(key);
-    });
-    targets.forEach(function (target, key) {
-      var cur = state.rendered.get(key);
-      if (!cur) {
-        state.rendered.set(key, { x: target.x, y: target.y });
-      } else {
-        cur.x += (target.x - cur.x) * 0.16;
-        cur.y += (target.y - cur.y) * 0.16;
-      }
-    });
-
-    // Routes first (under locations).
-    if (state.world) {
-      var routes = Array.isArray(state.world.routes) ? state.world.routes : [];
-      ctx.save();
-      ctx.strokeStyle = "rgba(120, 150, 190, 0.35)";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([7, 6]);
-      for (var r = 0; r < routes.length; r++) {
-        var route = routes[r];
-        var fromLoc = state.locationsByKey.get(route.from);
-        var toLoc = state.locationsByKey.get(route.to);
-        if (!fromLoc || !toLoc) continue;
-        var a = layoutPoint(fromLoc.nx, fromLoc.ny);
-        var b = layoutPoint(toLoc.nx, toLoc.ny);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(143, 160, 179, 0.75)";
-        ctx.font = "10px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(
-          "travel " + (route.travel_ticks != null ? route.travel_ticks : "?") + "t",
-          (a.x + b.x) / 2,
-          (a.y + b.y) / 2 - 6
-        );
-        ctx.setLineDash([7, 6]);
-      }
-      ctx.restore();
-      ctx.setLineDash([]);
-
-      // Locations.
-      state.locationsByKey.forEach(function (loc) {
-        var p = layoutPoint(loc.nx, loc.ny);
-        var w = 122;
-        var h = 62;
-        roundRect(ctx, p.x - w / 2, p.y - h / 2, w, h, 10);
-        ctx.fillStyle = "rgba(27, 36, 51, 0.96)";
+  function drawRooms(model) {
+    model.roomRects.forEach(function (rect, key) {
+      if (rect.unplaced) {
+        roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 8);
+        ctx.fillStyle = "rgba(27, 36, 51, 0.55)";
         ctx.fill();
-        ctx.strokeStyle = state.worldError ? "rgba(255, 77, 79, 0.35)" : "#34455f";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(143, 160, 179, 0.35)";
+        ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.fillStyle = "#dbe7f4";
-        ctx.font = "600 12px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(loc.name, p.x, p.y - 6);
-        ctx.fillStyle = "#8fa0b3";
-        ctx.font = "10px system-ui, sans-serif";
-        ctx.fillText((loc.kind || "location") + (loc.region ? " · " + loc.region : ""), p.x, p.y + 11);
-      });
-    } else {
+        return;
+      }
+      var loc = state.locationsByKey.get(key) || { name: key, kind: "", region: "" };
+      roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 10);
+      ctx.fillStyle = "rgba(24, 33, 47, 0.94)";
+      ctx.fill();
+      ctx.strokeStyle = state.worldError ? "rgba(255, 77, 79, 0.55)" : "#3d5272";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      var maxW = Math.max(20, rect.w - 16);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillStyle = "#e2edf8";
+      ctx.fillText(trimTextToWidth(loc.name || key, maxW), rect.x + 8, rect.y + 6);
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillStyle = "#93a6bd";
+      var region = (loc.kind || "location") + (loc.region ? " · " + loc.region : "");
+      ctx.fillText(trimTextToWidth(region, maxW), rect.x + 8, rect.y + 21);
+    });
+  }
+
+  function drawAgents(model) {
+    var half = AGENT_SIZE / 2;
+    var labels = placeAgentLabels(model);
+    var hit = new Map();
+    for (var h = 0; h < model.positions.length; h++) {
+      var hp = model.positions[h];
+      hit.set(hp.key, { x: hp.x, y: hp.y, half: half });
+    }
+    state.hit = hit;
+
+    // Transit path highlight first.
+    for (var t = 0; t < model.positions.length; t++) {
+      var tp = model.positions[t];
+      if (!tp.transit) continue;
       ctx.save();
-      ctx.fillStyle = "rgba(255, 77, 79, 0.12)";
-      ctx.fillRect(0, 0, viewW, 44);
-      ctx.fillStyle = "#ffc9ca";
-      ctx.font = "600 13px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("World unavailable — feed-only agent grid", viewW / 2, 22);
+      ctx.strokeStyle = "rgba(127, 212, 255, 0.78)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(tp.transit.from.x, tp.transit.from.y);
+      ctx.lineTo(tp.x, tp.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
     }
 
-    drawMovementArrows(now);
-
-    // Agents.
-    var hit = new Map();
-    state.rendered.forEach(function (pos, key) {
-      var info = state.agents.get(key) || ensureAgent(key);
-      var size = 18;
-      var half = size / 2;
-      hit.set(key, { x: pos.x, y: pos.y, half: half });
-
+    for (var i = 0; i < model.positions.length; i++) {
+      var pos = model.positions[i];
+      var info = state.agents.get(pos.key) || ensureAgent(pos.key);
+      var isSelected = state.selected === pos.key;
+      var dimOthers = !!state.selected;
+      ctx.save();
+      if (dimOthers && !isSelected) ctx.globalAlpha = 0.38;
       var stateName = String(info.cognitive_state || "UNKNOWN").toUpperCase();
       var color = cognitiveColor(stateName);
-      if (state.selected === key) {
-        ctx.save();
+
+      if (pos.transit) {
+        var bw = AGENT_SIZE + 12;
+        var bh = 4;
+        var bx = pos.x - bw / 2;
+        var by = pos.y - half - 12;
+        ctx.fillStyle = "rgba(8, 12, 18, 0.9)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = "#7fd4ff";
+        ctx.fillRect(bx, by, bw * pos.transit.progress, bh);
+        ctx.strokeStyle = "rgba(127, 212, 255, 0.9)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+      }
+
+      if (isSelected) {
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 2;
-        ctx.strokeRect(pos.x - half - 4, pos.y - half - 4, size + 8, size + 8);
-        ctx.restore();
+        ctx.strokeRect(pos.x - half - 4, pos.y - half - 4, AGENT_SIZE + 8, AGENT_SIZE + 8);
+      } else if (state.hover === pos.key) {
+        ctx.strokeStyle = "rgba(159, 208, 255, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pos.x - half - 3, pos.y - half - 3, AGENT_SIZE + 6, AGENT_SIZE + 6);
       }
       ctx.fillStyle = color;
-      ctx.fillRect(pos.x - half, pos.y - half, size, size);
+      ctx.fillRect(pos.x - half, pos.y - half, AGENT_SIZE, AGENT_SIZE);
       ctx.strokeStyle = "rgba(10, 16, 24, 0.85)";
       ctx.lineWidth = 1;
-      ctx.strokeRect(pos.x - half, pos.y - half, size, size);
+      ctx.strokeRect(pos.x - half, pos.y - half, AGENT_SIZE, AGENT_SIZE);
 
-      // Cognitive state marker inside the square.
       ctx.save();
       ctx.fillStyle = "rgba(12, 18, 26, 0.85)";
       ctx.strokeStyle = "rgba(12, 18, 26, 0.85)";
@@ -839,7 +1873,7 @@
         ctx.lineTo(pos.x + 4, pos.y);
         ctx.stroke();
       } else if (stateName === "ASLEEP") {
-        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.font = "bold 11px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("z", pos.x, pos.y + 1);
@@ -850,50 +1884,138 @@
       }
       ctx.restore();
 
-      // Degraded warning outline + marker.
       if (info.degraded) {
         ctx.strokeStyle = "#ff4d4f";
         ctx.lineWidth = 2.5;
-        ctx.strokeRect(pos.x - half - 2.5, pos.y - half - 2.5, size + 5, size + 5);
+        ctx.strokeRect(pos.x - half - 2.5, pos.y - half - 2.5, AGENT_SIZE + 5, AGENT_SIZE + 5);
         ctx.beginPath();
-        ctx.arc(pos.x + half + 4, pos.y - half - 4, 5.5, 0, Math.PI * 2);
+        ctx.arc(pos.x + half + 4, pos.y - half - 4, 6, 0, Math.PI * 2);
         ctx.fillStyle = "#ff4d4f";
         ctx.fill();
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 9px system-ui, sans-serif";
+        ctx.font = "bold 11px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("!", pos.x + half + 4, pos.y - half - 3);
       }
+      ctx.restore();
+    }
 
-      // Name label.
-      var label = info.name || key;
-      if (label.length > 14) label = label.slice(0, 13) + "…";
-      ctx.font = "10px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.fillStyle = state.selected === key ? "#ffffff" : "rgba(219, 231, 244, 0.8)";
-      ctx.fillText(label, pos.x, pos.y + half + 4);
+    // Labels last, selected label on top.
+    var orderedLabels = model.positions.slice().sort(function (a, b) {
+      if (a.key === state.selected) return 1;
+      if (b.key === state.selected) return -1;
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     });
-    state.hit = hit;
+    ctx.save();
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    for (var l = 0; l < orderedLabels.length; l++) {
+      var lp = orderedLabels[l];
+      var place = labels.get(lp.key);
+      if (!place) continue;
+      var isSel = state.selected === lp.key;
+      var dim = state.selected && !isSel;
+      ctx.globalAlpha = dim ? 0.5 : 1;
+      ctx.fillStyle = isSel ? "#ffffff" : "rgba(219, 231, 244, 0.92)";
+      ctx.fillText(place.label, place.x, place.y);
+    }
+    ctx.restore();
+  }
 
-    drawSpeechBubbles(now);
+  function drawBubbleLane() {
+    var laneH = laneHeight();
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 16, 24, 0.97)";
+    ctx.fillRect(0, 0, viewW, laneH);
+    ctx.strokeStyle = "rgba(52, 69, 95, 0.9)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, laneH - 0.5);
+    ctx.lineTo(viewW, laneH - 0.5);
+    ctx.stroke();
+
+    var entries = mapBubbleEntries();
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#8fa0b3";
+    ctx.fillText(
+      "Map speech · tick " + viewedTickNumber() + " · max " + MAX_MAP_BUBBLES + " (full text in conversation panel)",
+      10, 5
+    );
+
+    var top = 22;
+    var bottomPad = 6;
+    var boxH = Math.max(40, laneH - top - bottomPad);
+    var pad = 8;
+    var gap = 8;
+    if (!entries.length) {
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillStyle = "#8fa0b3";
+      ctx.fillText(
+        state.selected
+          ? "No dialogue involving the selected agent at this tick."
+          : "No dialogue at this tick.",
+        pad, top + 5
+      );
+      ctx.restore();
+      return;
+    }
+    var slotCount = Math.max(1, Math.min(MAX_MAP_BUBBLES, entries.length));
+    var availW = viewW - pad * 2;
+    var boxW = (availW - (slotCount - 1) * gap) / slotCount;
+    for (var i = 0; i < entries.length && i < MAX_MAP_BUBBLES; i++) {
+      var entry = entries[i];
+      var bx = pad + i * (boxW + gap);
+      var by = top;
+      roundRect(ctx, bx, by, boxW, boxH, 7);
+      ctx.fillStyle = "rgba(27, 36, 51, 0.98)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(74, 163, 255, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      var speaker = entry.speakerName + (entry.targetName ? " → " + entry.targetName : "");
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.fillStyle = "#cfe4fb";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(trimTextToWidth(speaker, Math.max(16, boxW - 14)), bx + 7, by + 4);
+      var lines = fitBubbleLines(entry.text);
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillStyle = "#e7eef5";
+      var lineH = 14;
+      var textTop = by + 20;
+      for (var l = 0; l < lines.length; l++) {
+        var ly = textTop + l * lineH;
+        if (ly + lineH > by + boxH - 2) break;
+        ctx.fillText(trimTextToWidth(lines[l], Math.max(16, boxW - 14)), bx + 7, ly);
+      }
+    }
+    ctx.restore();
   }
 
   function draw(now) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
-    // Subtle grid backdrop.
+
+    var model = computeMapModel();
+    state.roomRects = model.roomRects;
+    var laneH = laneHeight();
+    var plot = model.plot;
+
+    // Subtle backdrop grid below the lane.
     ctx.save();
-    ctx.strokeStyle = "rgba(42, 54, 73, 0.28)";
+    ctx.strokeStyle = "rgba(42, 54, 73, 0.25)";
     ctx.lineWidth = 1;
-    var step = 48;
-    for (var gx = 0; gx < viewW; gx += step) {
+    for (var gx = 0; gx < viewW; gx += 48) {
       ctx.beginPath();
-      ctx.moveTo(gx + 0.5, 0);
+      ctx.moveTo(gx + 0.5, laneH);
       ctx.lineTo(gx + 0.5, viewH);
       ctx.stroke();
     }
-    for (var gy = 0; gy < viewH; gy += step) {
+    for (var gy = laneH; gy < viewH; gy += 48) {
       ctx.beginPath();
       ctx.moveTo(0, gy + 0.5);
       ctx.lineTo(viewW, gy + 0.5);
@@ -901,19 +2023,239 @@
     }
     ctx.restore();
 
+    // Plot area is clipped below the bubble lane so nothing can cover the lane.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, laneH, viewW, viewH - laneH);
+    ctx.clip();
+    ctx.translate(state.camera.panX, state.camera.panY);
+    ctx.scale(state.camera.zoom, state.camera.zoom);
+
+    // Outer plot frame (still transformed).
+    ctx.strokeStyle = "rgba(52, 69, 95, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(plot.x + 0.5, plot.y + 0.5, plot.w - 1, plot.h - 1);
+
+    if (model.hasWorld) {
+      drawRoutes(model, now);
+      drawRooms(model);
+      drawAgents(model);
+    } else {
+      // World unavailable: feed-only agent grid (still zoomable/pannable).
+      if (state.agents.size === 0) {
+        ctx.save();
+        ctx.font = "600 13px system-ui, sans-serif";
+        ctx.fillStyle = "#8fa0b3";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Waiting for world or feed data…", plot.x + plot.w / 2, plot.y + plot.h / 2);
+        ctx.restore();
+      } else {
+        drawAgents(model);
+      }
+    }
+    ctx.restore();
+
+    // world-unavailable banner + error line in screen space (below the lane)
+    if (!state.world) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 77, 79, 0.16)";
+      ctx.fillRect(0, laneH, viewW, 28);
+      ctx.fillStyle = "#ffc9ca";
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("World unavailable — feed-only agent grid", viewW / 2, laneH + 14);
+      ctx.restore();
+    }
     if (state.worldError) {
       ctx.save();
       ctx.fillStyle = "rgba(255, 77, 79, 0.9)";
       ctx.font = "600 12px system-ui, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "bottom";
-      ctx.fillText("world unavailable: " + state.worldError, 10, viewH - 8);
+      ctx.fillText("world unavailable: " + state.worldError, 10, viewH - 6);
       ctx.restore();
     }
 
-    drawWorld(now);
+    drawBubbleLane();
     requestAnimationFrame(draw);
   }
+
+  // -- pointer: hover, click, pan, zoom -------------------------------------
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - state.camera.panX) / state.camera.zoom,
+      y: (sy - state.camera.panY) / state.camera.zoom
+    };
+  }
+
+  function agentAtScreen(sx, sy) {
+    var pt = screenToWorld(sx, sy);
+    var bestKey = null;
+    var bestDist = Infinity;
+    state.hit.forEach(function (box, key) {
+      var dx = Math.abs(pt.x - box.x);
+      var dy = Math.abs(pt.y - box.y);
+      if (dx <= box.half + 5 && dy <= box.half + 5) {
+        var dist = dx * dx + dy * dy;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestKey = key;
+        }
+      }
+    });
+    return bestKey;
+  }
+
+  function worldAgentInfo(key) {
+    if (!state.world || !Array.isArray(state.world.agents)) return null;
+    var clean = stripHandle(key);
+    for (var i = 0; i < state.world.agents.length; i++) {
+      if (stripHandle(state.world.agents[i].key) === clean) return state.world.agents[i];
+    }
+    return null;
+  }
+
+  function updateTooltip(key, clientX, clientY) {
+    var el = document.getElementById("agentTooltip");
+    var stage = document.getElementById("stage");
+    if (!el || !stage) return;
+    if (!key) {
+      el.style.display = "none";
+      return;
+    }
+    var info = state.agents.get(key) || ensureAgent(key);
+    var wInfo = worldAgentInfo(key);
+    var html = "<b>" + esc(info.name || key) + "</b>";
+    if (key && info.name && stripHandle(info.name) !== key) {
+      html += ' <span style="color:var(--muted)">(' + esc(key) + ")</span>";
+    }
+    if (wInfo && wInfo.role) html += "<br>role: " + esc(wInfo.role);
+    if (wInfo) {
+      if (wInfo.transit && wInfo.transit.from && wInfo.transit.to) {
+        var pct = Math.round(Number(wInfo.transit.progress) * 100);
+        if (!isFinite(pct)) pct = 0;
+        html += "<br>in transit: " + esc(locationName(wInfo.transit.from)) + " → " +
+          esc(locationName(wInfo.transit.to)) + " (" + pct + "%)";
+      } else {
+        html += "<br>location: " + esc(locationName(wInfo.location_key));
+      }
+    }
+    html += "<br>state: " + esc(info.cognitive_state || "UNKNOWN") +
+      (info.degraded ? ' · <span style="color:var(--danger)">degraded</span>' : "");
+    el.innerHTML = html;
+    var srect = stage.getBoundingClientRect();
+    var left = clampNum(clientX - srect.left + 14, 6, Math.max(6, srect.width - 220));
+    var top = clampNum(clientY - srect.top + 14, 6, Math.max(6, srect.height - 80));
+    el.style.left = left + "px";
+    el.style.top = top + "px";
+    el.style.display = "block";
+  }
+
+  function updateHover(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var sx = ev.clientX - rect.left;
+    var sy = ev.clientY - rect.top;
+    var key = agentAtScreen(sx, sy);
+    state.hover = key;
+    updateTooltip(key, ev.clientX, ev.clientY);
+    canvas.style.cursor = key ? "pointer" : (state.drag && state.drag.moved ? "grabbing" : "grab");
+  }
+
+  function zoomAt(sx, sy, factor) {
+    var cam = state.camera;
+    var newZoom = clampNum(cam.zoom * factor, 0.4, 5);
+    if (newZoom === cam.zoom) return;
+    var world = screenToWorld(sx, sy);
+    cam.zoom = newZoom;
+    cam.panX = sx - world.x * newZoom;
+    cam.panY = sy - world.y * newZoom;
+    var level = document.getElementById("zoomLevel");
+    if (level) level.textContent = cam.zoom.toFixed(2) + "×";
+  }
+
+  function fitCamera() {
+    state.camera.zoom = 1;
+    state.camera.panX = 0;
+    state.camera.panY = 0;
+    var level = document.getElementById("zoomLevel");
+    if (level) level.textContent = "1.00×";
+  }
+
+  canvas.addEventListener("mousedown", function (ev) {
+    state.drag = {
+      startX: ev.clientX,
+      startY: ev.clientY,
+      lastX: ev.clientX,
+      lastY: ev.clientY,
+      button: ev.button,
+      moved: false
+    };
+    if (ev.button === 1 || ev.button === 2) ev.preventDefault();
+  });
+
+  canvas.addEventListener("mousemove", function (ev) {
+    var drag = state.drag;
+    if (drag) {
+      var dx = ev.clientX - drag.lastX;
+      var dy = ev.clientY - drag.lastY;
+      drag.lastX = ev.clientX;
+      drag.lastY = ev.clientY;
+      var totalX = ev.clientX - drag.startX;
+      var totalY = ev.clientY - drag.startY;
+      if (Math.abs(totalX) > 3 || Math.abs(totalY) > 3) drag.moved = true;
+      if (drag.moved) {
+        state.camera.panX += dx;
+        state.camera.panY += dy;
+        canvas.classList.add("dragging");
+        return;
+      }
+    }
+    updateHover(ev);
+  });
+
+  window.addEventListener("mouseup", function (ev) {
+    var drag = state.drag;
+    if (!drag) return;
+    state.drag = null;
+    canvas.classList.remove("dragging");
+    if (!drag.moved && drag.button === 0) {
+      var rect = canvas.getBoundingClientRect();
+      var sx = ev.clientX - rect.left;
+      var sy = ev.clientY - rect.top;
+      if (sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+        var key = agentAtScreen(sx, sy);
+        if (key) selectAgent(key);
+      }
+    }
+  });
+
+  canvas.addEventListener("mouseleave", function () {
+    if (state.drag) return;
+    state.hover = null;
+    updateTooltip(null);
+  });
+
+  canvas.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+
+  canvas.addEventListener("wheel", function (ev) {
+    ev.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    var sx = ev.clientX - rect.left;
+    var sy = ev.clientY - rect.top;
+    var factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoomAt(sx, sy, factor);
+  }, { passive: false });
+
+  document.getElementById("zoomInBtn").addEventListener("click", function () {
+    zoomAt(viewW / 2, laneHeight() + (viewH - laneHeight()) / 2, 1.2);
+  });
+  document.getElementById("zoomOutBtn").addEventListener("click", function () {
+    zoomAt(viewW / 2, laneHeight() + (viewH - laneHeight()) / 2, 1 / 1.2);
+  });
+  document.getElementById("zoomFitBtn").addEventListener("click", fitCamera);
 
   // -- UI panels ------------------------------------------------------------
 
@@ -922,45 +2264,34 @@
     updateUI();
   }
 
-  function worldAgentInfo(key) {
-    if (!state.world || !Array.isArray(state.world.agents)) return null;
-    for (var i = 0; i < state.world.agents.length; i++) {
-      if (stripHandle(state.world.agents[i].key) === key) return state.world.agents[i];
-    }
-    return null;
-  }
-
-  function locationName(locKey) {
-    if (!locKey) return "—";
-    var loc = state.locationsByKey.get(locKey);
-    return loc ? loc.name : locKey;
-  }
-
   function updateUI() {
-    // Top bar.
-    var tickToShow = state.row && typeof state.row.tick === "number"
-      ? state.row.tick
-      : (typeof state.health.tick === "number" ? state.health.tick : state.tick);
-    document.getElementById("tickVal").textContent =
-      (state.row && state.row.ticks_per_day != null)
-        ? tickToShow + " (day " + (Math.floor(tickToShow / Math.max(1, state.row.ticks_per_day)) + 1) + ")"
-        : String(tickToShow);
+    var viewed = viewedTickNumber();
+    var row = rowAtViewed();
+    var dayText = String(viewed);
+    if (row && row.ticks_per_day != null) {
+      dayText += " (day " + (Math.floor(viewed / Math.max(1, row.ticks_per_day)) + 1) + ")";
+    }
+    document.getElementById("tickVal").textContent = dayText;
     document.getElementById("modeVal").textContent =
       state.healthError ? "offline" : (state.health.mode || "?");
+    document.getElementById("worldVal").textContent =
+      state.world
+        ? (state.world.world_source || "?") + (state.world.world_approximation ? " (approx)" : "")
+        : (state.worldError ? "unavailable" : "–");
     document.getElementById("activeVal").textContent =
-      state.row && state.row.active != null ? String(state.row.active) : "–";
+      row && row.active != null ? String(row.active) : "–";
     document.getElementById("deferredVal").textContent =
-      state.row && state.row.deferred != null ? String(state.row.deferred) : "–";
+      row && row.deferred != null ? String(row.deferred) : "–";
 
     var degradedPill = document.getElementById("degradedPill");
     var degradedVal = document.getElementById("degradedVal");
     var anyAgentDegraded = false;
     state.agents.forEach(function (info) { if (info.degraded) anyAgentDegraded = true; });
-    var rowDegraded = !!(state.row && state.row.degraded);
+    var rowDegraded = !!(row && row.degraded);
     if (rowDegraded || anyAgentDegraded) {
       degradedPill.className = "pill warn";
       degradedVal.textContent = rowDegraded ? "DEGRADED" : "agent degraded";
-    } else if (state.row) {
+    } else if (row) {
       degradedPill.className = "pill ok";
       degradedVal.textContent = "OK";
     } else {
@@ -969,18 +2300,20 @@
     }
 
     var s2Text = "–";
-    if (state.row && state.row.s2) {
-      var s2 = state.row.s2;
+    if (row && row.s2) {
+      var s2 = row.s2;
       s2Text = "calls " + (s2.calls != null ? s2.calls : 0) +
         " · committed " + (s2.committed != null ? s2.committed : 0) +
         " · " + (s2.last ? String(s2.last) : "no reflection");
     }
     document.getElementById("s2Val").textContent = s2Text;
 
-    // Status banner.
     var banner = document.getElementById("statusBanner");
     var messages = [];
     if (state.worldError) messages.push("world unavailable (" + state.worldError + ") — feed still updating");
+    if (state.worldApprox) {
+      messages.push("as-of world is fixture-derived (approximate; S2 trust deltas are not in the trace)");
+    }
     if (state.feedError) messages.push("feed error: " + state.feedError);
     if (state.healthError) messages.push("health error: " + state.healthError);
     if (messages.length) {
@@ -991,7 +2324,9 @@
       banner.classList.remove("show");
     }
 
-    // Selected agent details.
+    updateTransportUI();
+    updateConversation();
+
     var details = document.getElementById("agentDetails");
     var targetVal = document.getElementById("targetVal");
     if (!state.selected) {
@@ -1001,17 +2336,33 @@
       var key = state.selected;
       var info = ensureAgent(key);
       var wInfo = worldAgentInfo(key);
-      targetVal.textContent = (info.name || key) + " (" + key + ")";
-      var dialogues = info.dialogues || [];
+      targetVal.textContent = agentName(key) + " (" + key + ")";
+      var locText = "—";
+      if (wInfo) {
+        if (wInfo.transit && wInfo.transit.from && wInfo.transit.to) {
+          var pct = Math.round(Number(wInfo.transit.progress) * 100);
+          if (!isFinite(pct)) pct = 0;
+          locText = "in transit " + locationName(wInfo.transit.from) + " → " +
+            locationName(wInfo.transit.to) + " (" + pct + "%)";
+        } else {
+          locText = locationName(wInfo.location_key);
+        }
+      }
+      var thought = latestThoughtForAgent(key, viewed);
+      var recent = collectEntries(viewed, "all").filter(function (entry) {
+        return entry.kind === "dialogue" &&
+          (entry.speakerKey === key || entry.targetKey === key);
+      });
+      recent = recent.slice(-10);
       var dialogueHtml = "";
-      if (dialogues.length) {
+      if (recent.length) {
         var items = [];
-        for (var d = dialogues.length - 1; d >= 0; d--) {
-          var entry = dialogues[d];
+        for (var d = recent.length - 1; d >= 0; d--) {
+          var de = recent[d];
           items.push(
-            '<li><span class="tick">t' + esc(entry.tick) + '</span>' +
-            (entry.target ? '<span class="tick">→ ' + esc(stripHandle(entry.target)) + '</span> ' : "") +
-            esc(entry.text) + "</li>"
+            '<li><span class="tick">t' + esc(de.tick) + "</span>" +
+            (de.targetName ? '<span class="tick">' + esc(de.speakerName) + " → " + esc(de.targetName) + "</span> " : "") +
+            esc(de.text) + "</li>"
           );
         }
         dialogueHtml = '<ul class="dialogue-list">' + items.join("") + "</ul>";
@@ -1021,9 +2372,9 @@
       var actions = info.lastType || info.action_type || "—";
       details.innerHTML =
         '<dl class="kv">' +
-        "<dt>Name</dt><dd>" + esc(info.name || key) + " <span style=\"color:var(--muted)\">(" + esc(key) + ")</span></dd>" +
+        "<dt>Name</dt><dd>" + esc(agentName(key)) + ' <span style="color:var(--muted)">(' + esc(key) + ")</span></dd>" +
         "<dt>Role</dt><dd>" + esc(wInfo && wInfo.role ? wInfo.role : "—") + "</dd>" +
-        "<dt>Location</dt><dd>" + esc(locationName(wInfo ? wInfo.location_key : null)) + "</dd>" +
+        "<dt>Location</dt><dd>" + esc(locText) + "</dd>" +
         "<dt>State</dt><dd>" + esc(info.cognitive_state || "UNKNOWN") +
           (info.degraded ? ' <span style="color:var(--danger)">degraded</span>' : "") + "</dd>" +
         (info.fallback_reason ? "<dt>Fallback</dt><dd>" + esc(info.fallback_reason) + "</dd>" : "") +
@@ -1035,14 +2386,13 @@
         "<dt>Context</dt><dd>" + esc(info.context_tokens != null ? info.context_tokens + " tokens" : "—") + "</dd>" +
         "<dt>Last action</dt><dd>" + esc(actions) + "</dd>" +
         "</dl>" +
-        "<p class=\"empty\" style=\"margin:0.5rem 0 0.15rem\">Thought (last rationale)" +
-          (info.lastRationaleTick != null ? " · tick " + esc(info.lastRationaleTick) : "") + ":</p>" +
-        '<div class="thought">' + esc(info.rationale || "No rationale yet") + "</div>" +
-        "<p class=\"empty\" style=\"margin:0.6rem 0 0.15rem\">Recent dialogue:</p>" +
+        '<p class="empty" style="margin:0.5rem 0 0.15rem">Thought (last rationale)' +
+          (thought ? " · tick " + esc(thought.tick) : "") + ":</p>" +
+        '<div class="thought">' + esc(thought ? thought.text : (info.rationale || "No rationale yet")) + "</div>" +
+        '<p class="empty" style="margin:0.6rem 0 0.15rem">Recent dialogue:</p>' +
         dialogueHtml;
     }
 
-    // Agent list.
     var listEl = document.getElementById("agentList");
     var keys = Array.from(state.agents.keys()).sort();
     if (!keys.length) {
@@ -1058,7 +2408,7 @@
           (state.selected === akey ? " selected" : "") +
           '" data-key="' + esc(akey) + '">' +
           '<span class="dot" style="background:' + col + '"></span>' +
-          '<span>' + esc(ainfo.name || akey) + "</span>" +
+          "<span>" + esc(ainfo.name || akey) + "</span>" +
           (ainfo.degraded ? '<span style="color:var(--danger)">!</span>' : "") +
           '<span class="key">' + esc(akey) + "</span></button>"
         );
@@ -1078,26 +2428,124 @@
     }
   });
 
-  // -- clicks on canvas -----------------------------------------------------
+  // -- conversation panel interactions --------------------------------------
 
-  canvas.addEventListener("click", function (ev) {
-    var rect = canvas.getBoundingClientRect();
-    var x = ev.clientX - rect.left;
-    var y = ev.clientY - rect.top;
-    var bestKey = null;
-    var bestDist = Infinity;
-    state.hit.forEach(function (box, key) {
-      var dx = Math.abs(x - box.x);
-      var dy = Math.abs(y - box.y);
-      if (dx <= box.half + 6 && dy <= box.half + 6) {
-        var dist = dx * dx + dy * dy;
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestKey = key;
-        }
+  var convList = document.getElementById("conversationList");
+  convList.addEventListener("scroll", function () {
+    if (Date.now() < state.convScrollIgnoreUntil) return;
+    var atBottom = convList.scrollHeight - convList.scrollTop - convList.clientHeight <= 8;
+    if (atBottom) {
+      state.convAutoScroll = true;
+      state.convUnread = 0;
+      updateUnreadBadge();
+    } else {
+      state.convAutoScroll = false;
+    }
+  });
+  var convPanel = document.getElementById("conversationPanel");
+  (convPanel || convList).addEventListener("mouseenter", function () { state.convHover = true; });
+  (convPanel || convList).addEventListener("mouseleave", function () {
+    state.convHover = false;
+    if (state.convAutoScroll) {
+      state.convScrollIgnoreUntil = Date.now() + 150;
+      convList.scrollTop = convList.scrollHeight;
+      state.convUnread = 0;
+      updateUnreadBadge();
+    }
+  });
+  convList.addEventListener("click", function (ev) {
+    var el = ev.target;
+    var actor = null;
+    while (el && el !== convList) {
+      if (el.classList && el.classList.contains("conv-entry")) {
+        actor = el.getAttribute("data-actor");
+        break;
       }
-    });
-    selectAgent(bestKey);
+      el = el.parentElement;
+    }
+    state.convUnread = 0;
+    updateUnreadBadge();
+    if (actor) selectAgent(actor);
+  });
+  document.getElementById("convUnread").addEventListener("click", function () {
+    state.convAutoScroll = true;
+    state.convHover = false;
+    state.convUnread = 0;
+    state.convScrollIgnoreUntil = Date.now() + 150;
+    convList.scrollTop = convList.scrollHeight;
+    updateUnreadBadge();
+  });
+  document.getElementById("convFilters").addEventListener("click", function (ev) {
+    var target = ev.target;
+    while (target && target !== this) {
+      if (target.classList && target.classList.contains("filter-chip")) {
+        state.convFilter = target.getAttribute("data-filter") || "all";
+        var chips = this.querySelectorAll(".filter-chip");
+        for (var i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle("active", chips[i] === target);
+        }
+        state.convHtml = "";
+        state.convPrevCount = 0;
+        state.convInitialized = false;
+        updateUI();
+        return;
+      }
+      target = target.parentElement;
+    }
+  });
+
+  // -- transport interactions ------------------------------------------------
+
+  document.getElementById("pauseBtn").addEventListener("click", function () { sendControl("pause"); });
+  document.getElementById("resumeBtn").addEventListener("click", function () { sendControl("resume"); });
+  document.getElementById("stepBtn").addEventListener("click", function () { sendControl("step"); });
+  document.getElementById("stopBtn").addEventListener("click", function () { sendControl("stop"); });
+
+  document.getElementById("firstBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(state.minTick);
+  });
+  document.getElementById("prevBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Math.max(state.minTick, state.viewedTick - 1));
+  });
+  document.getElementById("nextBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Math.min(state.maxTick, state.viewedTick + 1));
+  });
+  document.getElementById("lastBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(state.maxTick);
+  });
+  document.getElementById("tickSlider").addEventListener("input", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Number(this.value));
+  });
+  document.getElementById("tickInput").addEventListener("change", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Number(this.value));
+  });
+  document.getElementById("tickInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (state.uiMode === "scrub") scheduleScrubTick(Number(this.value));
+    }
+  });
+  document.getElementById("playPauseBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    if (state.playing) {
+      setPlaying(false);
+      return;
+    }
+    if (state.viewedTick >= state.maxTick) {
+      state.viewedTick = state.minTick;
+      requestScrubTick(state.minTick);
+    }
+    setPlaying(true);
+  });
+  document.getElementById("speedSelect").addEventListener("change", function () {
+    var val = parseFloat(this.value);
+    state.speed = isFinite(val) && val > 0 ? val : 1;
   });
 
   // -- player actions -------------------------------------------------------
@@ -1114,21 +2562,6 @@
       pretty = String(data);
     }
     receiptEl.textContent = "HTTP " + status + " · status: " + statusText + "\n" + pretty;
-  }
-
-  async function postJSON(path, payload) {
-    var res = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    var data = null;
-    try {
-      data = await res.json();
-    } catch (e) {
-      data = { error: "invalid_json_response" };
-    }
-    return { ok: res.ok, status: res.status, data: data };
   }
 
   document.getElementById("sayBtn").addEventListener("click", async function () {
@@ -1179,12 +2612,13 @@
   resizeCanvas();
   updateUI();
 
+  pollHealth();
   pollFeed();
   pollWorld();
-  pollHealth();
   setInterval(pollFeed, 1000);
   setInterval(pollWorld, 1500);
   setInterval(pollHealth, 3000);
+  setInterval(playbackTimer, 100);
   setInterval(function () { updateUI(); }, 1000);
 
   requestAnimationFrame(draw);

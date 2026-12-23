@@ -51,6 +51,54 @@
   .pill b { color: var(--text); font-weight: 600; }
   .pill.ok { border-color: rgba(46, 204, 113, 0.5); color: #9be7bf; }
   .pill.warn { border-color: rgba(255, 77, 79, 0.6); color: #ffb3b4; }
+  .pill.amber { border-color: rgba(241, 196, 15, 0.6); color: #f7dd8a; }
+
+  /* D88-D4 transport bar */
+  .transport-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    padding: 0.4rem 1rem;
+    background: #111823;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.78rem;
+    position: sticky;
+    top: 2.6rem;
+    z-index: 4;
+  }
+  .transport-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    font-size: 0.72rem;
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .badge-live { background: rgba(46, 204, 113, 0.16); border-color: rgba(46, 204, 113, 0.6); color: #9be7bf; }
+  .badge-paused { background: rgba(241, 196, 15, 0.16); border-color: rgba(241, 196, 15, 0.6); color: #f7dd8a; }
+  .badge-stopped { background: rgba(255, 77, 79, 0.16); border-color: rgba(255, 77, 79, 0.6); color: #ffb3b4; }
+  .badge-replay { background: rgba(74, 163, 255, 0.16); border-color: rgba(74, 163, 255, 0.6); color: #a9d4ff; }
+  .as-of-tick { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .transport-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+  .transport-bar button { padding: 0.28rem 0.5rem; font-size: 0.76rem; }
+  .transport-bar .tick-input {
+    width: 4.6rem; flex: 0 0 auto; padding: 0.25rem 0.35rem;
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; font-size: 0.76rem;
+  }
+  .transport-bar .tick-slider { width: 150px; accent-color: var(--accent); }
+  .speed-label { color: var(--muted); display: inline-flex; align-items: center; gap: 0.25rem; }
+  .speed-select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 0.22rem 0.3rem; font-size: 0.76rem;
+  }
+  .transport-status { color: var(--muted); font-size: 0.74rem; }
+  .transport-status.err { color: #ffb3b4; }
+
   #statusBanner {
     display: none;
     padding: 0.35rem 1rem;
@@ -88,8 +136,24 @@
   @media (max-width: 900px) {
     .span-8, .span-6, .span-4 { grid-column: span 12; }
   }
+  .canvas-wrap { position: relative; }
+  .canvas-tooltip {
+    position: absolute;
+    display: none;
+    pointer-events: none;
+    z-index: 6;
+    max-width: 230px;
+    padding: 0.35rem 0.45rem;
+    background: #0b121b;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-size: 0.76rem;
+    color: var(--text);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+  .canvas-tooltip b { color: #d9ecff; }
   canvas { display: block; width: 100%; }
-  #trustCanvas { height: 360px; }
+  #trustCanvas { height: 420px; cursor: default; }
   #speechCanvas { height: 200px; }
   #activationCanvas { height: 200px; }
   .stats-row {
@@ -186,7 +250,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem 0.9rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--muted);
     margin-top: 0.4rem;
   }
@@ -197,6 +261,20 @@
     border-radius: 2px;
     margin-right: 0.3rem;
   }
+  button {
+    padding: 0.42rem 0.7rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 0.8rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #1f5f9e; border-color: #2f7dc7; }
+  button.danger { border-color: rgba(255, 77, 79, 0.65); color: #ffc9ca; }
+  button:disabled { opacity: 0.5; cursor: default; }
 </style>
 </head>
 <body>
@@ -205,8 +283,37 @@
   <span class="pill">tick <b id="tickVal">–</b></span>
   <span class="pill">mode <b id="modeVal">–</b></span>
   <span class="pill">world <b id="worldVal">–</b></span>
+  <span class="pill" id="approxPill" style="display:none">approx <b id="approxVal">–</b></span>
   <span class="pill" id="degradedPill">health <b id="degradedVal">–</b></span>
 </header>
+<div id="transportBar" class="transport-bar" role="group" aria-label="Playback transport">
+  <span id="modeBadge" class="transport-badge badge-live" data-mode="LIVE">LIVE</span>
+  <span id="asOfTick" class="as-of-tick">as of tick –</span>
+  <span id="liveControls" class="transport-group transport-live">
+    <button type="button" id="pauseBtn" class="transport-btn" data-control="pause">⏸ Pause</button>
+    <button type="button" id="resumeBtn" class="transport-btn" data-control="resume">▶ Resume</button>
+    <button type="button" id="stepBtn" class="transport-btn" data-control="step">⏭ Step</button>
+    <button type="button" id="stopBtn" class="transport-btn danger" data-control="stop">⏹ Stop</button>
+  </span>
+  <span id="scrubControls" class="transport-group transport-scrub" style="display:none">
+    <button type="button" id="firstBtn" class="transport-btn" data-control="first">⏮ First</button>
+    <button type="button" id="prevBtn" class="transport-btn" data-control="prev">◀ Prev</button>
+    <input type="number" id="tickInput" class="tick-input" min="0" step="1" value="0" aria-label="Tick number">
+    <input type="range" id="tickSlider" class="tick-slider" min="0" max="0" step="1" value="0" aria-label="Tick slider">
+    <button type="button" id="nextBtn" class="transport-btn" data-control="next">Next ▶</button>
+    <button type="button" id="lastBtn" class="transport-btn" data-control="last">Last ⏭</button>
+    <button type="button" id="playPauseBtn" class="transport-btn primary" data-control="playpause">▶ Play</button>
+    <label class="speed-label">Speed
+      <select id="speedSelect" class="speed-select" aria-label="Playback speed">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+      </select>
+    </label>
+  </span>
+  <span id="transportStatus" class="transport-status"></span>
+</div>
 <div id="statusBanner"></div>
 <main>
   <section class="card span-8">
@@ -217,11 +324,15 @@
       <span class="stat">mean degree <b id="trustDegree">–</b></span>
       <span class="stat">nodes <b id="trustNodes">–</b></span>
     </div>
-    <canvas id="trustCanvas"></canvas>
+    <div class="canvas-wrap" id="trustWrap">
+      <canvas id="trustCanvas"></canvas>
+      <div id="trustTooltip" class="canvas-tooltip"></div>
+    </div>
     <div class="legend">
       <span><span class="swatch" style="background:#2ecc71"></span>positive trust</span>
       <span><span class="swatch" style="background:#ff6b6b"></span>negative trust</span>
       <span>width/opacity grow with trust magnitude and affinity</span>
+      <span>hover a node to highlight it and its incident edges</span>
     </div>
   </section>
 
@@ -267,17 +378,40 @@
     { key: "failed", label: "failed", color: "#b05cff" },
     { key: "cancelled", label: "cancelled", color: "#7a8797" }
   ];
+  var PLAY_BASE_TICKS_PER_SECOND = 1;
 
   var state = {
     society: null,
     world: null,
-    health: null,
+    health: {
+      ok: false, mode: "?", tick: 0, session_id: "",
+      running: false, paused: false, stopped: false,
+      ticks_completed: 0, ticks_requested: 0
+    },
     row: null,
     tick: 0,
     cursor: -1,
     feedBusy: false,
     errors: { feed: "", world: "", society: "", health: "" },
-    dpr: Math.max(1, window.devicePixelRatio || 1)
+    dpr: Math.max(1, window.devicePixelRatio || 1),
+    // D88-D4 transport / scrub state
+    uiMode: "live",
+    scrubKind: null,
+    scrubActive: false,
+    rowsByTick: new Map(),
+    minTick: 0,
+    maxTick: 0,
+    viewedTick: 0,
+    scrubSeq: 0,
+    scrubLoading: false,
+    scrubDebounce: null,
+    playing: false,
+    playAccum: 0,
+    lastPlayTime: 0,
+    speed: 1,
+    // D88-D6 trust graph hover / layout
+    hoverNode: null,
+    trustNodes: []
   };
 
   function esc(value) {
@@ -287,6 +421,7 @@
   }
 
   function clamp(value, lo, hi) {
+    if (!isFinite(value)) return lo;
     return Math.max(lo, Math.min(hi, value));
   }
 
@@ -296,15 +431,68 @@
     return text;
   }
 
+  function shortNodeLabel(node) {
+    var name = String(node && node.name ? node.name : "").trim();
+    if (!name) name = String(node && node.key ? node.key : "");
+    var parts = name.split(/\s+/);
+    var label = parts[0] || name;
+    if (label.length > 14) label = label.slice(0, 13) + "…";
+    return label;
+  }
+
+  // -- transport helper requests -------------------------------------------
+
+  async function fetchJsonSafe(url) {
+    try {
+      var res = await fetch(url);
+      var data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!res.ok) {
+        var msg = data && data.error
+          ? String(data.error) + " (" + res.status + ")"
+          : ("HTTP " + res.status);
+        return { ok: false, status: res.status, data: data, error: msg };
+      }
+      return { ok: true, status: res.status, data: data, error: "" };
+    } catch (err) {
+      return { ok: false, status: 0, data: null, error: String(err && err.message ? err.message : err) };
+    }
+  }
+
+  async function postJSON(path, payload) {
+    var res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = { error: "invalid_json_response" }; }
+    return { ok: res.ok, status: res.status, data: data };
+  }
+
+  function setTransportStatus(text, isErr) {
+    var el = document.getElementById("transportStatus");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "transport-status" + (isErr ? " err" : "");
+  }
+
   // -- polling --------------------------------------------------------------
 
-  function applyRow(row) {
+  function storeRow(row) {
+    if (!row || typeof row.tick !== "number") return;
+    state.rowsByTick.set(row.tick, row);
+  }
+
+  function applyLiveRow(row) {
     if (!row) return;
+    storeRow(row);
     state.row = row;
     if (typeof row.tick === "number") state.tick = row.tick;
   }
 
   async function pollFeed() {
+    if (state.uiMode === "scrub") return;
     if (state.feedBusy) return;
     state.feedBusy = true;
     try {
@@ -313,8 +501,9 @@
         var res = await fetch("/api/feed?after=" + encodeURIComponent(state.cursor) + "&limit=100");
         if (!res.ok) throw new Error("feed HTTP " + res.status);
         var data = await res.json();
+        if (state.uiMode === "scrub") return;
         var rows = Array.isArray(data.rows) ? data.rows : [];
-        for (var i = 0; i < rows.length; i++) applyRow(rows[i]);
+        for (var i = 0; i < rows.length; i++) applyLiveRow(rows[i]);
         if (rows.length) {
           var lastTick = rows[rows.length - 1].tick;
           state.cursor = typeof data.cursor === "number"
@@ -334,37 +523,353 @@
   }
 
   async function pollWorld() {
-    try {
-      var res = await fetch("/api/world");
-      if (!res.ok) throw new Error("world HTTP " + res.status);
-      state.world = await res.json();
+    if (state.uiMode === "scrub") return;
+    var result = await fetchJsonSafe("/api/world");
+    if (state.uiMode === "scrub") return;
+    if (result.ok) {
+      state.world = result.data;
       state.errors.world = "";
-    } catch (err) {
-      state.errors.world = String(err && err.message ? err.message : err);
+    } else {
+      state.errors.world = result.error || "world error";
     }
     updateUI();
   }
 
   async function pollSociety() {
-    try {
-      var res = await fetch("/api/society");
-      if (!res.ok) throw new Error("society HTTP " + res.status);
-      state.society = await res.json();
+    if (state.uiMode === "scrub") return;
+    var result = await fetchJsonSafe("/api/society");
+    if (state.uiMode === "scrub") return;
+    if (result.ok) {
+      state.society = result.data;
       state.errors.society = "";
-    } catch (err) {
-      state.errors.society = String(err && err.message ? err.message : err);
+    } else {
+      state.errors.society = result.error || "society error";
     }
     updateUI();
   }
 
   async function pollHealth() {
-    try {
-      var res = await fetch("/api/health");
-      if (!res.ok) throw new Error("health HTTP " + res.status);
-      state.health = await res.json();
+    var result = await fetchJsonSafe("/api/health");
+    if (result.ok && result.data) {
+      state.health = result.data;
       state.errors.health = "";
+      if (result.data.mode === "replay" && !state.scrubActive) {
+        enterScrubMode("replay");
+      } else if (result.data.mode === "live" && result.data.stopped && !state.scrubActive) {
+        enterScrubMode("stopped");
+      }
+    } else {
+      state.errors.health = result.error || "health error";
+    }
+    updateUI();
+  }
+
+  // -- scrub / replay transport --------------------------------------------
+
+  function clampTick(tick) {
+    var n = Math.round(Number(tick));
+    if (!isFinite(n)) n = state.minTick;
+    return Math.max(state.minTick, Math.min(state.maxTick, n));
+  }
+
+  function viewedTickNumber() {
+    if (state.uiMode === "scrub") return state.viewedTick;
+    if (state.row && typeof state.row.tick === "number") return state.row.tick;
+    if (state.health && typeof state.health.tick === "number") return state.health.tick;
+    return state.tick || 0;
+  }
+
+  function rowAtViewed() {
+    if (state.uiMode === "scrub") {
+      if (state.row && state.row.tick === state.viewedTick) return state.row;
+      return state.rowsByTick.get(state.viewedTick) || null;
+    }
+    return state.row;
+  }
+
+  function deriveTransportBadge() {
+    if (state.uiMode === "scrub") {
+      if (state.scrubKind === "replay" || (state.health && state.health.mode === "replay")) {
+        return "REPLAY";
+      }
+      return "STOPPED";
+    }
+    if (state.health && state.health.mode === "replay") return "REPLAY";
+    if (state.health && state.health.stopped) return "STOPPED";
+    if (state.health && state.health.paused) return "PAUSED";
+    return "LIVE";
+  }
+
+  function updateScrubControls() {
+    var slider = document.getElementById("tickSlider");
+    var input = document.getElementById("tickInput");
+    if (slider) {
+      slider.min = String(state.minTick);
+      slider.max = String(state.maxTick);
+      slider.value = String(clampTick(state.viewedTick));
+      slider.disabled = state.uiMode !== "scrub";
+    }
+    if (input) {
+      input.min = String(state.minTick);
+      input.max = String(state.maxTick);
+      if (document.activeElement !== input) input.value = String(clampTick(state.viewedTick));
+      input.disabled = state.uiMode !== "scrub";
+    }
+  }
+
+  function updateTransportUI() {
+    var badge = deriveTransportBadge();
+    var badgeEl = document.getElementById("modeBadge");
+    if (badgeEl) {
+      badgeEl.textContent = badge;
+      badgeEl.className = "transport-badge badge-" + badge.toLowerCase();
+      badgeEl.setAttribute("data-mode", badge);
+    }
+    var asOfEl = document.getElementById("asOfTick");
+    if (asOfEl) {
+      if (state.uiMode === "scrub") {
+        asOfEl.textContent =
+          "as of tick " + state.viewedTick +
+          " · ticks " + state.minTick + "–" + state.maxTick +
+          (state.scrubKind === "replay" ? " · replay" : " · recorded trace");
+      } else {
+        var liveTick = state.health && typeof state.health.tick === "number"
+          ? state.health.tick
+          : viewedTickNumber();
+        asOfEl.textContent = "live tick " + liveTick;
+      }
+    }
+    var liveControls = document.getElementById("liveControls");
+    var scrubControls = document.getElementById("scrubControls");
+    if (liveControls && scrubControls) {
+      if (state.uiMode === "scrub") {
+        liveControls.style.display = "none";
+        scrubControls.style.display = "inline-flex";
+      } else {
+        liveControls.style.display = "inline-flex";
+        scrubControls.style.display = "none";
+      }
+    }
+    var isPaused = !!(state.health && state.health.paused);
+    var isStopped = !!(state.health && state.health.stopped);
+    var pauseBtn = document.getElementById("pauseBtn");
+    var resumeBtn = document.getElementById("resumeBtn");
+    var stepBtn = document.getElementById("stepBtn");
+    var stopBtn = document.getElementById("stopBtn");
+    if (pauseBtn) pauseBtn.disabled = isPaused || isStopped;
+    if (resumeBtn) resumeBtn.disabled = !isPaused || isStopped;
+    if (stepBtn) {
+      stepBtn.disabled = !isPaused || isStopped;
+      stepBtn.title = isPaused
+        ? "Advance exactly one tick while paused"
+        : "Pause first — step is only valid while paused";
+    }
+    if (stopBtn) stopBtn.disabled = isStopped;
+    var playPauseBtn = document.getElementById("playPauseBtn");
+    if (playPauseBtn) playPauseBtn.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+    var speedSel = document.getElementById("speedSelect");
+    if (speedSel && String(state.speed) !== speedSel.value) speedSel.value = String(state.speed);
+    updateScrubControls();
+  }
+
+  async function loadTraceRows() {
+    var loaded = new Map();
+    var after = -1;
+    try {
+      for (var guard = 0; guard < 1000; guard++) {
+        var res = await fetch("/api/feed?after=" + encodeURIComponent(after) + "&limit=100");
+        if (!res.ok) throw new Error("feed HTTP " + res.status);
+        var data = await res.json();
+        var rows = Array.isArray(data.rows) ? data.rows : [];
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i] && typeof rows[i].tick === "number") loaded.set(rows[i].tick, rows[i]);
+        }
+        if (rows.length < 100) break;
+        var nextAfter = typeof data.cursor === "number"
+          ? data.cursor
+          : rows[rows.length - 1].tick;
+        if (nextAfter <= after) break;
+        after = nextAfter;
+      }
+      state.rowsByTick = loaded;
+      state.errors.feed = "";
     } catch (err) {
-      state.errors.health = String(err && err.message ? err.message : err);
+      if (loaded.size) state.rowsByTick = loaded;
+      state.errors.feed = String(err && err.message ? err.message : err);
+    }
+  }
+
+  async function enterScrubMode(kind) {
+    if (state.scrubActive) return;
+    state.scrubActive = true;
+    state.uiMode = "scrub";
+    state.scrubKind = kind;
+    state.playing = false;
+    state.playAccum = 0;
+    state.world = null;
+    state.society = null;
+    state.row = null;
+    state.errors.world = "";
+    state.errors.society = "";
+    updateTransportUI();
+    setTransportStatus(
+      kind === "replay" ? "replay: loading trace…" : "stopped: loading recorded trace…",
+      false
+    );
+    if (kind === "stopped") {
+      // Stop finishes the in-flight tick before exiting the loop; wait for running:false so the
+      // scrub range includes the final recorded tick.
+      for (var wait = 0; wait < 120; wait++) {
+        var hres = await fetchJsonSafe("/api/health");
+        if (hres.ok && hres.data) {
+          state.health = hres.data;
+          if (hres.data.running === false) break;
+        }
+        await new Promise(function (resolve) { setTimeout(resolve, 50); });
+      }
+    }
+    await loadTraceRows();
+    var keys = Array.from(state.rowsByTick.keys()).sort(function (a, b) { return a - b; });
+    if (keys.length) {
+      state.minTick = keys[0];
+      state.maxTick = keys[keys.length - 1];
+    } else {
+      state.minTick = 0;
+      state.maxTick = (state.health && typeof state.health.tick === "number") ? state.health.tick : 0;
+    }
+    state.viewedTick = kind === "replay" ? state.minTick : state.maxTick;
+    updateScrubControls();
+    setTransportStatus(
+      kind === "replay"
+        ? "replay trace loaded (" + state.rowsByTick.size + " ticks)"
+        : "live run stopped — scrubbing recorded trace",
+      false
+    );
+    await requestScrubTick(state.viewedTick);
+  }
+
+  async function requestScrubTick(tick) {
+    if (state.uiMode !== "scrub") return;
+    var t = clampTick(tick);
+    state.viewedTick = t;
+    updateScrubControls();
+    var token = ++state.scrubSeq;
+    state.scrubLoading = true;
+    var results = await Promise.all([
+      fetchJsonSafe("/api/feed?tick=" + encodeURIComponent(t)),
+      fetchJsonSafe("/api/world?tick=" + encodeURIComponent(t)),
+      fetchJsonSafe("/api/society?tick=" + encodeURIComponent(t))
+    ]);
+    if (token !== state.scrubSeq) return;
+    state.scrubLoading = false;
+    var feedRes = results[0];
+    var worldRes = results[1];
+    var societyRes = results[2];
+    if (feedRes.ok && feedRes.data && feedRes.data.row) {
+      state.rowsByTick.set(t, feedRes.data.row);
+      state.row = feedRes.data.row;
+      state.errors.feed = "";
+    } else if (feedRes.status === 404) {
+      state.row = state.rowsByTick.get(t) || null;
+      state.errors.feed = "";
+    } else {
+      state.row = state.rowsByTick.get(t) || null;
+      state.errors.feed = feedRes.error || ("feed HTTP " + feedRes.status);
+    }
+    if (worldRes.ok && worldRes.data) {
+      state.world = worldRes.data;
+      state.errors.world = "";
+    } else {
+      state.errors.world = worldRes.error || ("world HTTP " + worldRes.status);
+    }
+    if (societyRes.ok && societyRes.data) {
+      state.society = societyRes.data;
+      state.errors.society = "";
+    } else {
+      state.errors.society = societyRes.error || ("society HTTP " + societyRes.status);
+    }
+    state.tick = t;
+    updateUI();
+  }
+
+  function setPlaying(on) {
+    state.playing = !!on;
+    state.lastPlayTime = 0;
+    if (state.playing) state.playAccum = 0;
+    updateTransportUI();
+  }
+
+  function playbackTimer() {
+    var now = Date.now();
+    if (!state.playing || state.uiMode !== "scrub") {
+      state.lastPlayTime = now;
+      return;
+    }
+    var dt = state.lastPlayTime ? (now - state.lastPlayTime) / 1000 : 0.1;
+    state.lastPlayTime = now;
+    if (dt > 1) dt = 1;
+    state.playAccum += dt * PLAY_BASE_TICKS_PER_SECOND * state.speed;
+    if (state.playAccum < 1) return;
+    if (state.scrubLoading) {
+      if (state.playAccum > 2) state.playAccum = 2;
+      return;
+    }
+    var advance = Math.floor(state.playAccum);
+    state.playAccum -= advance;
+    var next = state.viewedTick + advance;
+    if (next >= state.maxTick) {
+      next = state.maxTick;
+      setPlaying(false);
+    }
+    if (next !== state.viewedTick) {
+      requestScrubTick(next);
+    } else if (state.viewedTick >= state.maxTick) {
+      setPlaying(false);
+    }
+  }
+
+  function scheduleScrubTick(tick) {
+    setPlaying(false);
+    if (state.scrubDebounce) clearTimeout(state.scrubDebounce);
+    state.scrubDebounce = setTimeout(function () {
+      state.scrubDebounce = null;
+      requestScrubTick(tick);
+    }, 70);
+  }
+
+  async function sendControl(action) {
+    // D88-D4: live controls POST /api/control with {action}.
+    if (state.uiMode !== "live") {
+      setTransportStatus("scrub/replay mode: engine control disabled", true);
+      return;
+    }
+    try {
+      var result = await postJSON("/api/control", { action: action });
+      if (result.ok) {
+        if (result.data && result.data.state) {
+          var st = result.data.state;
+          state.health = state.health || {};
+          state.health.running = st.running;
+          state.health.paused = st.paused;
+          state.health.stopped = st.stopped;
+          state.health.ticks_completed = st.ticks_completed;
+          state.health.ticks_requested = st.ticks_requested;
+        }
+        setTransportStatus("control " + action + ": ok", false);
+        if (action === "stop") {
+          if (!state.scrubActive) enterScrubMode("stopped");
+        } else {
+          updateUI();
+        }
+      } else {
+        var err = result.data && result.data.error ? String(result.data.error) : "error";
+        setTransportStatus("control " + action + " failed: HTTP " + result.status + " " + err, true);
+      }
+    } catch (err) {
+      setTransportStatus(
+        "control " + action + " network error: " + String(err && err.message ? err.message : err),
+        true
+      );
     }
     updateUI();
   }
@@ -400,15 +905,15 @@
     ctx.fillText(text, w / 2, h / 2);
   }
 
+  function rectsOverlap(a, b, pad) {
+    var p = pad == null ? 0 : pad;
+    return !(a.x + a.w + p <= b.x || b.x + b.w + p <= a.x ||
+             a.y + a.h + p <= b.y || b.y + b.h + p <= a.y);
+  }
+
   // -- trust graph ----------------------------------------------------------
 
-  function drawTrustGraph() {
-    var canvas = document.getElementById("trustCanvas");
-    var env = sizeCanvas(canvas);
-    var ctx = env.ctx;
-    var w = env.w;
-    var h = env.h;
-
+  function collectTrustGraph(w, h) {
     var nodes = [];
     var seen = new Set();
     var worldAgents = state.world && Array.isArray(state.world.agents) ? state.world.agents : [];
@@ -426,87 +931,264 @@
       if (f && !seen.has(f)) { seen.add(f); nodes.push({ key: f, name: f, role: "" }); }
       if (t && !seen.has(t)) { seen.add(t); nodes.push({ key: t, name: t, role: "" }); }
     }
+    nodes.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+    var cx = w / 2;
+    var cy = h / 2;
+    var rx = Math.max(60, w * 0.38);
+    var ry = Math.max(55, h * 0.36);
+    var positions = new Map();
+    for (var n = 0; n < nodes.length; n++) {
+      var angle = -Math.PI / 2 + (n * 2 * Math.PI) / nodes.length;
+      var jitter = 1 + ((n % 3) - 1) * 0.05;
+      positions.set(nodes[n].key, {
+        x: cx + Math.cos(angle) * rx * jitter,
+        y: cy + Math.sin(angle) * ry * jitter,
+        r: 13
+      });
+    }
+    return { nodes: nodes, knows: knows, positions: positions };
+  }
+
+  function placeGraphLabels(nodes, positions, w, h) {
+    var blocked = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var p = positions.get(nodes[i].key);
+      blocked.push({ x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 2 });
+    }
+    var placements = new Map();
+    var ctx = document.getElementById("trustCanvas").getContext("2d");
+    ctx.save();
+    ctx.font = "600 11px system-ui, sans-serif";
+    var ordered = nodes.slice().sort(function (a, b) {
+      if (a.key === state.hoverNode) return -1;
+      if (b.key === state.hoverNode) return 1;
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    });
+    for (var n = 0; n < ordered.length; n++) {
+      var node = ordered[n];
+      var pos = positions.get(node.key);
+      var label = shortNodeLabel(node);
+      if (!label) label = node.key;
+      var tw = Math.ceil(ctx.measureText(label).width);
+      var th = 14;
+      var r = pos.r;
+      var candidates = [
+        { x: pos.x - tw / 2, y: pos.y + r + 4 },
+        { x: pos.x - tw / 2, y: pos.y - r - 4 - th },
+        { x: pos.x + r + 5, y: pos.y - th / 2 },
+        { x: pos.x - r - 5 - tw, y: pos.y - th / 2 },
+        { x: pos.x + r + 2, y: pos.y + r + 1 },
+        { x: pos.x - r - 2 - tw, y: pos.y + r + 1 },
+        { x: pos.x + r + 2, y: pos.y - r - 1 - th },
+        { x: pos.x - r - 2 - tw, y: pos.y - r - 1 - th },
+        { x: pos.x - tw / 2, y: pos.y + r + 20 },
+        { x: pos.x - tw / 2, y: pos.y - r - 20 - th }
+      ];
+      var chosen = null;
+      for (var c = 0; c < candidates.length; c++) {
+        var rect = { x: candidates[c].x, y: candidates[c].y, w: tw, h: th };
+        if (rect.x < 2 || rect.y < 2 || rect.x + rect.w > w - 2 || rect.y + rect.h > h - 2) continue;
+        var collision = false;
+        for (var b = 0; b < blocked.length; b++) {
+          if (rectsOverlap(rect, blocked[b], 2)) { collision = true; break; }
+        }
+        if (!collision) { chosen = rect; break; }
+      }
+      if (!chosen) {
+        chosen = { x: pos.x - tw / 2, y: pos.y + r + 4, w: tw, h: th };
+        chosen.x = clamp(chosen.x, 2, Math.max(2, w - tw - 2));
+        chosen.y = clamp(chosen.y, 2, Math.max(2, h - th - 2));
+      }
+      blocked.push(chosen);
+      placements.set(node.key, { x: chosen.x, y: chosen.y, w: chosen.w, h: chosen.h, label: label });
+    }
+    ctx.restore();
+    return placements;
+  }
+
+  function drawTrustGraph() {
+    var canvas = document.getElementById("trustCanvas");
+    var env = sizeCanvas(canvas);
+    var ctx = env.ctx;
+    var w = env.w;
+    var h = env.h;
+    var graph = collectTrustGraph(w, h);
+    var nodes = graph.nodes;
+    var knows = graph.knows;
+    var positions = graph.positions;
+    state.trustNodes = nodes.map(function (node) {
+      var pos = positions.get(node.key);
+      return { key: node.key, name: node.name, role: node.role, x: pos.x, y: pos.y, r: pos.r };
+    });
     if (!nodes.length) {
       drawEmpty(ctx, w, h, "No trust graph yet — waiting for /api/world");
       return;
     }
-    nodes.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
 
-    var positions = new Map();
-    var cx = w / 2;
-    var cy = h / 2;
-    var rx = Math.max(50, w * 0.36);
-    var ry = Math.max(45, h * 0.36);
-    for (var n = 0; n < nodes.length; n++) {
-      var angle = -Math.PI / 2 + (n * 2 * Math.PI) / nodes.length;
-      var jitter = 1 + ((n % 3) - 1) * 0.06;
-      positions.set(nodes[n].key, {
-        x: cx + Math.cos(angle) * rx * jitter,
-        y: cy + Math.sin(angle) * ry * jitter
-      });
+    var hover = state.hoverNode;
+    var neighborSet = new Set();
+    if (hover) {
+      for (var k = 0; k < knows.length; k++) {
+        var hf = stripHandle(knows[k].from);
+        var ht = stripHandle(knows[k].to);
+        if (hf === hover && ht) neighborSet.add(ht);
+        if (ht === hover && hf) neighborSet.add(hf);
+      }
     }
 
-    // Edges
+    var edges = [];
     for (var e = 0; e < knows.length; e++) {
       var edge = knows[e];
       var fromPos = positions.get(stripHandle(edge.from));
       var toPos = positions.get(stripHandle(edge.to));
       if (!fromPos || !toPos) continue;
-      var trust = clamp(Number(edge.trust) || 0, -1, 1);
-      var affinity = clamp(Number(edge.affinity) || 0, 0, 1);
-      var magnitude = Math.abs(trust);
-      var lineWidth = 1 + 2.2 * magnitude + 1.4 * affinity;
-      var alpha = 0.28 + 0.42 * magnitude + 0.22 * affinity;
-      var color = trust >= 0
+      edges.push({
+        fromKey: stripHandle(edge.from),
+        toKey: stripHandle(edge.to),
+        fromPos: fromPos,
+        toPos: toPos,
+        trust: clamp(Number(edge.trust) || 0, -1, 1),
+        affinity: clamp(Number(edge.affinity) || 0, 0, 1)
+      });
+    }
+
+    function strokeEdge(item, highlighted, dimmed) {
+      var magnitude = Math.abs(item.trust);
+      var lineWidth = 1.4 + 2.3 * magnitude + 1.2 * item.affinity;
+      var alpha = clamp(0.42 + 0.4 * magnitude + 0.18 * item.affinity, 0.18, 0.98);
+      if (highlighted) {
+        lineWidth += 1.7;
+        alpha = Math.min(1, alpha + 0.35);
+      }
+      if (dimmed) {
+        lineWidth *= 0.75;
+        alpha *= 0.14;
+      }
+      var color = item.trust >= 0
         ? "rgba(46, 204, 113, " + alpha.toFixed(3) + ")"
         : "rgba(255, 107, 107, " + alpha.toFixed(3) + ")";
+      ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = lineWidth;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(fromPos.x, fromPos.y);
-      ctx.lineTo(toPos.x, toPos.y);
+      ctx.moveTo(item.fromPos.x, item.fromPos.y);
+      ctx.lineTo(item.toPos.x, item.toPos.y);
       ctx.stroke();
-
-      // Direction arrow near the target node.
-      var dx = toPos.x - fromPos.x;
-      var dy = toPos.y - fromPos.y;
+      var dx = item.toPos.x - item.fromPos.x;
+      var dy = item.toPos.y - item.fromPos.y;
       var len = Math.sqrt(dx * dx + dy * dy) || 1;
       var ux = dx / len;
       var uy = dy / len;
-      var tipX = toPos.x - ux * 16;
-      var tipY = toPos.y - uy * 16;
+      var arrowLen = highlighted ? 11 : 9;
+      var arrowHalf = highlighted ? 5.5 : 4.5;
+      var tipX = item.toPos.x - ux * 18;
+      var tipY = item.toPos.y - uy * 18;
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
-      ctx.lineTo(tipX - ux * 8 + uy * 4, tipY - uy * 8 - ux * 4);
-      ctx.lineTo(tipX - ux * 8 - uy * 4, tipY - uy * 8 + ux * 4);
+      ctx.lineTo(tipX - ux * arrowLen + uy * arrowHalf, tipY - uy * arrowLen - ux * arrowHalf);
+      ctx.lineTo(tipX - ux * arrowLen - uy * arrowHalf, tipY - uy * arrowLen + ux * arrowHalf);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
 
-    // Nodes
-    ctx.font = "10px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    nodes.forEach(function (node) {
+    // Non-incident/dimmed edges first.
+    for (var i = 0; i < edges.length; i++) {
+      var item = edges[i];
+      var incident = hover && (item.fromKey === hover || item.toKey === hover);
+      if (hover && incident) continue;
+      strokeEdge(item, false, !!hover);
+    }
+    // Highlighted incident edges on top.
+    if (hover) {
+      for (var j = 0; j < edges.length; j++) {
+        var hitEdge = edges[j];
+        if (hitEdge.fromKey === hover || hitEdge.toKey === hover) {
+          strokeEdge(hitEdge, true, false);
+        }
+      }
+    }
+
+    // Nodes.
+    for (var n = 0; n < nodes.length; n++) {
+      var node = nodes[n];
       var pos = positions.get(node.key);
-      var radius = 13;
+      var isHover = node.key === hover;
+      var isNeighbor = hover && neighborSet.has(node.key);
+      var dim = hover && !isHover && !isNeighbor;
+      var radius = isHover ? pos.r + 2 : pos.r;
+      ctx.save();
+      ctx.globalAlpha = dim ? 0.28 : 1;
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = "#1b2a3d";
+      ctx.fillStyle = isHover ? "#24456b" : (isNeighbor ? "#1d3a58" : "#1b2a3d");
       ctx.fill();
-      ctx.strokeStyle = "#4aa3ff";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = isHover ? "#9fd0ff" : (isNeighbor ? "#6fb8ff" : "#4aa3ff");
+      ctx.lineWidth = isHover ? 2.6 : (isNeighbor ? 2 : 1.5);
       ctx.stroke();
-      var shortKey = node.key.length > 4 ? node.key.slice(-4) : node.key;
-      ctx.fillStyle = "#dbe7f4";
-      ctx.font = "600 9px system-ui, sans-serif";
-      ctx.fillText(shortKey, pos.x, pos.y - 5);
-      ctx.fillStyle = "#8fa0b3";
-      ctx.font = "9px system-ui, sans-serif";
-      var label = (node.name || node.key).slice(0, 13);
-      ctx.fillText(label, pos.x, pos.y + radius + 3);
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = isHover ? "#e7f3ff" : "#8fc4f5";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Short labels with collision avoidance; hovered label last/on top.
+    var labels = placeGraphLabels(nodes, positions, w, h);
+    var drawOrder = nodes.slice().sort(function (a, b) {
+      if (a.key === hover) return 1;
+      if (b.key === hover) return -1;
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     });
+    ctx.save();
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    for (var li = 0; li < drawOrder.length; li++) {
+      var lnode = drawOrder[li];
+      var place = labels.get(lnode.key);
+      if (!place) continue;
+      var isH = lnode.key === hover;
+      var isN = hover && neighborSet.has(lnode.key);
+      var dimLabel = hover && !isH && !isN;
+      ctx.save();
+      ctx.globalAlpha = dimLabel ? 0.45 : 1;
+      ctx.fillStyle = "rgba(11, 16, 24, 0.72)";
+      ctx.fillRect(place.x - 2, place.y - 1, place.w + 4, place.h + 1);
+      ctx.fillStyle = isH ? "#ffffff" : (isN ? "#cfe8ff" : "#c3d3e6");
+      ctx.fillText(place.label, place.x, place.y);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function showTrustTooltip(node, mx, my) {
+    var tip = document.getElementById("trustTooltip");
+    var wrap = document.getElementById("trustWrap");
+    if (!tip || !wrap) return;
+    if (!node) {
+      tip.style.display = "none";
+      return;
+    }
+    var html = "<b>" + esc(node.name || node.key) + "</b>";
+    if (node.key) html += ' <span style="color:var(--muted)">(' + esc(node.key) + ")</span>";
+    if (node.role) html += "<br>role: " + esc(node.role);
+    tip.innerHTML = html;
+    var left = clamp(mx + 14, 4, Math.max(4, wrap.clientWidth - 220));
+    var top = clamp(my - 10, 4, Math.max(4, wrap.clientHeight - 60));
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+    tip.style.display = "block";
+  }
+
+  function findTrustNode(key) {
+    if (!key) return null;
+    for (var i = 0; i < state.trustNodes.length; i++) {
+      if (state.trustNodes[i].key === key) return state.trustNodes[i];
+    }
+    return null;
   }
 
   // -- speech bar chart -----------------------------------------------------
@@ -526,21 +1208,20 @@
       drawEmpty(ctx, w, h, "No speech yet");
       return;
     }
-    var padL = 34;
+    var padL = 38;
     var padR = 12;
-    var padT = 14;
-    var padB = 40;
+    var padT = 16;
+    var padB = 46;
     var plotW = Math.max(10, w - padL - padR);
     var plotH = Math.max(10, h - padT - padB);
     var maxVal = 1;
     for (var i = 0; i < entries.length; i++) {
       if (entries[i].count > maxVal) maxVal = entries[i].count;
     }
-    // Horizontal grid + y labels
     ctx.strokeStyle = "rgba(42, 54, 73, 0.7)";
     ctx.lineWidth = 1;
     ctx.fillStyle = "#8fa0b3";
-    ctx.font = "10px system-ui, sans-serif";
+    ctx.font = "11px system-ui, sans-serif";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     var ticks = 4;
@@ -562,12 +1243,12 @@
       ctx.fillStyle = "#4aa3ff";
       ctx.fillRect(x, yTop, barW, barH);
       ctx.fillStyle = "#dbe7f4";
-      ctx.font = "10px system-ui, sans-serif";
+      ctx.font = "11px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       ctx.fillText(String(entries[b].count), x + barW / 2, yTop - 2);
       ctx.save();
-      ctx.translate(x + barW / 2, padT + plotH + 6);
+      ctx.translate(x + barW / 2, padT + plotH + 7);
       ctx.rotate(-Math.PI / 4);
       ctx.fillStyle = "#8fa0b3";
       ctx.textAlign = "right";
@@ -593,10 +1274,10 @@
       drawEmpty(ctx, w, h, "No activation history yet");
       return;
     }
-    var padL = 34;
+    var padL = 38;
     var padR = 12;
-    var padT = 14;
-    var padB = 34;
+    var padT = 16;
+    var padB = 36;
     var plotW = Math.max(10, w - padL - padR);
     var plotH = Math.max(10, h - padT - padB);
     var maxVal = 1;
@@ -606,7 +1287,7 @@
     ctx.strokeStyle = "rgba(42, 54, 73, 0.7)";
     ctx.lineWidth = 1;
     ctx.fillStyle = "#8fa0b3";
-    ctx.font = "10px system-ui, sans-serif";
+    ctx.font = "11px system-ui, sans-serif";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     var ticks = 4;
@@ -635,14 +1316,14 @@
       ctx.fillRect(gx + barW, padT + plotH - rH, barW, rH);
       if (t % labelStep === 0) {
         ctx.fillStyle = "#8fa0b3";
-        ctx.font = "10px system-ui, sans-serif";
+        ctx.font = "11px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillText(String(t), gx + groupW / 2, padT + plotH + 5);
       }
     }
     ctx.fillStyle = "#8fa0b3";
-    ctx.font = "10px system-ui, sans-serif";
+    ctx.font = "11px system-ui, sans-serif";
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
     ctx.fillText("tick", padL + plotW, h - 2);
@@ -711,24 +1392,39 @@
   }
 
   function updateUI() {
-    var tick = (state.row && typeof state.row.tick === "number")
-      ? state.row.tick
-      : (state.health && typeof state.health.tick === "number"
-        ? state.health.tick
-        : (state.society && state.world ? state.world.tick : state.tick));
-    document.getElementById("tickVal").textContent = String(tick);
+    var viewed = viewedTickNumber();
+    var row = rowAtViewed();
+    var dayText = String(viewed);
+    if (row && row.ticks_per_day != null) {
+      dayText += " (day " + (Math.floor(viewed / Math.max(1, row.ticks_per_day)) + 1) + ")";
+    }
+    document.getElementById("tickVal").textContent = dayText;
     document.getElementById("modeVal").textContent =
-      state.health ? (state.health.mode || "?") : (state.errors.health ? "offline" : "?");
+      state.errors.health ? "offline" : (state.health && state.health.mode ? state.health.mode : "?");
     document.getElementById("worldVal").textContent =
       state.world ? (state.world.world_source || "?") : (state.errors.world ? "unavailable" : "?");
 
-    var rowDegraded = !!(state.row && state.row.degraded);
+    var approxPill = document.getElementById("approxPill");
+    var approxVal = document.getElementById("approxVal");
+    if (approxPill && approxVal) {
+      if (state.world && (state.world.world_approximation || state.world.world_source === "fixture-derived")) {
+        approxPill.style.display = "inline-flex";
+        approxVal.textContent = state.world.world_approximation === false ? "no" : "fixture S2 trust";
+        approxPill.title = state.world.world_approximation_detail
+          ? String(state.world.world_approximation_detail)
+          : "as-of world is fixture-derived";
+      } else {
+        approxPill.style.display = "none";
+      }
+    }
+
+    var rowDegraded = !!(row && row.degraded);
     var pill = document.getElementById("degradedPill");
     var val = document.getElementById("degradedVal");
     if (rowDegraded) {
       pill.className = "pill warn";
       val.textContent = "DEGRADED";
-    } else if (state.row) {
+    } else if (row) {
       pill.className = "pill ok";
       val.textContent = "OK";
     } else {
@@ -769,6 +1465,7 @@
       banner.classList.remove("show");
     }
 
+    updateTransportUI();
     updateTaskBar();
     updateS2Timeline();
     drawTrustGraph();
@@ -782,6 +1479,98 @@
     drawActivationChart();
   }
 
+  // -- trust graph interactions ---------------------------------------------
+
+  var trustCanvas = document.getElementById("trustCanvas");
+  trustCanvas.addEventListener("mousemove", function (ev) {
+    var rect = trustCanvas.getBoundingClientRect();
+    var mx = ev.clientX - rect.left;
+    var my = ev.clientY - rect.top;
+    var hit = null;
+    var best = Infinity;
+    for (var i = 0; i < state.trustNodes.length; i++) {
+      var n = state.trustNodes[i];
+      var dx = mx - n.x;
+      var dy = my - n.y;
+      var d2 = dx * dx + dy * dy;
+      var rr = n.r + 5;
+      if (d2 <= rr * rr && d2 < best) {
+        best = d2;
+        hit = n.key;
+      }
+    }
+    if (hit !== state.hoverNode) {
+      state.hoverNode = hit;
+      drawTrustGraph();
+    }
+    showTrustTooltip(findTrustNode(hit), mx, my);
+    trustCanvas.style.cursor = hit ? "pointer" : "default";
+  });
+  trustCanvas.addEventListener("mouseleave", function () {
+    if (state.hoverNode) {
+      state.hoverNode = null;
+      drawTrustGraph();
+    }
+    showTrustTooltip(null);
+    trustCanvas.style.cursor = "default";
+  });
+
+  // -- transport interactions ------------------------------------------------
+
+  document.getElementById("pauseBtn").addEventListener("click", function () { sendControl("pause"); });
+  document.getElementById("resumeBtn").addEventListener("click", function () { sendControl("resume"); });
+  document.getElementById("stepBtn").addEventListener("click", function () { sendControl("step"); });
+  document.getElementById("stopBtn").addEventListener("click", function () { sendControl("stop"); });
+
+  document.getElementById("firstBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(state.minTick);
+  });
+  document.getElementById("prevBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Math.max(state.minTick, state.viewedTick - 1));
+  });
+  document.getElementById("nextBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Math.min(state.maxTick, state.viewedTick + 1));
+  });
+  document.getElementById("lastBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(state.maxTick);
+  });
+  document.getElementById("tickSlider").addEventListener("input", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Number(this.value));
+  });
+  document.getElementById("tickInput").addEventListener("change", function () {
+    if (state.uiMode !== "scrub") return;
+    scheduleScrubTick(Number(this.value));
+  });
+  document.getElementById("tickInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (state.uiMode === "scrub") scheduleScrubTick(Number(this.value));
+    }
+  });
+  document.getElementById("playPauseBtn").addEventListener("click", function () {
+    if (state.uiMode !== "scrub") return;
+    if (state.playing) {
+      setPlaying(false);
+      return;
+    }
+    if (state.viewedTick >= state.maxTick) {
+      state.viewedTick = state.minTick;
+      requestScrubTick(state.minTick);
+    }
+    setPlaying(true);
+  });
+  document.getElementById("speedSelect").addEventListener("change", function () {
+    var val = parseFloat(this.value);
+    state.speed = isFinite(val) && val > 0 ? val : 1;
+  });
+
+  // -- lifecycle ------------------------------------------------------------
+
   window.addEventListener("resize", redraw);
   if (window.ResizeObserver) {
     var ro = new ResizeObserver(redraw);
@@ -791,14 +1580,15 @@
   }
 
   updateUI();
+  pollHealth();
   pollFeed();
   pollWorld();
   pollSociety();
-  pollHealth();
   setInterval(pollFeed, 1000);
   setInterval(pollWorld, 1500);
   setInterval(pollSociety, 1500);
   setInterval(pollHealth, 3000);
+  setInterval(playbackTimer, 100);
 })();
 </script>
 </body>

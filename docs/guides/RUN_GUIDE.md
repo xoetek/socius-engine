@@ -240,6 +240,60 @@ interrupted). In the town view, click an agent for its stats, last action, last 
 (`rationale`) and recent dialogue; the input talks to the selected agent (`POST /api/say`) and the
 WAIT button submits a `WAIT` action (`POST /api/act`).
 
+### Playback controls and legibility
+
+Both views carry a transport bar with an explicit mode badge (`LIVE | PAUSED | STOPPED | REPLAY`).
+In live mode `⏸ Pause`, `▶ Resume`, `⏭ Step` and `⏹ Stop` call `POST /api/control`:
+
+- `pause` takes effect after the in-flight tick completes (a tick is never aborted mid-commit);
+  while paused the stepping loop waits without busy-waiting;
+- `step` is valid only while paused and runs exactly one tick, then returns to paused;
+- `resume` clears the pause and continues stepping;
+- `stop` finishes the current tick, exits the stepping loop, and keeps the HTTP server up serving
+  the recorded trace (`/api/feed`, `/api/world`, `/api/society`, `/api/health`); after Stop the same
+  page switches to scrub mode over the trace that just ran — no restart needed. `/api/say` and
+  `/api/act` then return `409 {"error": "stopped"}`.
+
+In replay mode (or after Stop) the bar switches to `⏮ First`, `◀ Prev`, tick field + slider,
+`Next ▶`, `Last ⏭`, and play/pause at `0.5× / 1× / 2× / 4×` tick speed. Scrubbing renders the town
+and society **as of the viewed tick** by requesting `/api/feed?tick=N`, `/api/world?tick=N` and
+`/api/society?tick=N`; it never steps the engine.
+
+### As-of-tick semantics and the fixture-derived approximation
+
+`/api/feed?tick=N` returns exactly tick `N` (`404 tick_not_found` when absent; `tick` with `after`
+is `400`). Omitting `tick` on `/api/world` and `/api/society` keeps the latest-visible behaviour and
+the existing `world_source` (`graph` or `fixture`). With `?tick=N`:
+
+- when the graph is reachable, `LOCATED_IN` and `KNOWS` are queried temporally
+  (`coalesce(valid_from_tick, 0) <= N AND (valid_to_tick IS NULL OR valid_to_tick > N)`) and the
+  response is labelled `world_source: "graph-at-tick"` (exact). In-transit state is temporal too:
+  an agent is returned in `transit` only when it has no `LOCATED_IN` at `N` and
+  `departure_tick <= N < arrival_tick`, reconstructed from the temporal `LOCATED_IN` history
+  (previous edge's `valid_to_tick` = departure, next edge's `valid_from_tick` = arrival) plus the
+  current journey window (`departure = arrival_tick - travel_ticks`, only when moving); a trace
+  `MOVE_TO` replay fills transit when the graph history lacks an edge, still labelled
+  `graph-at-tick`;
+- when no graph is reachable (`--replay` on a bare trace), the response is labelled
+  `world_source: "fixture-derived"` with `world_approximation: true` and a disclosure
+  `world_approximation_detail`: fixture `LOCATED_IN`/`KNOWS` plus each `MOVE_TO` command replayed at
+  its tick using the route's `travel_ticks` (`arrival_tick = tick + travel_ticks`, in transit
+  between with `transit` progress). **Trust stays at fixture values** because System 2 deltas are
+  not in the trace;
+- task counts are derived from the trace's `BEGIN_TASK`/`COMPLETE_TASK` rows up to `N` for **both**
+  sources (omitting `tick` keeps the current graph task counts);
+- `/api/society?tick=N` uses the same trust source rule, slices `activation`, speech counts and the
+  S2 timeline to ticks `<= N`, and uses the task counts as of `N`.
+
+Town legibility: map bubbles are hard-capped at 3 (`MAX_MAP_BUBBLES = 3`) in a reserved top lane
+(≤40 chars/line, ≤3 lines, ellipsis; full text in the conversation panel); the right-side
+conversation panel is the reading surface (dialogue and italic thoughts, filter chips, auto-scroll
+with pause-on-hover and unread counter, click to select); rooms are bounded/labelled zones with
+non-overlapping agent grids, ≥16 px squares, collision-avoiding short-name labels (full name on
+hover), selected-agent ring/dimming, zoom/pan/fit, and in-transit agents drawn on the route with
+progress. The society view gets the same transport/as-of-tick bar and trust-graph hover
+highlighting with collision-avoiding short labels.
+
 ### Replay mode (no engine, no LLM, no seed)
 
 ```bash
@@ -248,17 +302,24 @@ uv run python examples/bridge/server.py --replay traces/demo-42/trace.jsonl
 
 Replay feeds the views from the public `TraceView` cursor API. World/society data come from the
 graph when reachable, otherwise from the fixture and are labelled `world_source: "fixture"`.
-`POST /api/say` and `POST /api/act` refuse with `409 {"error": "replay_mode"}`.
+`POST /api/say`, `POST /api/act` and `POST /api/control` refuse with
+`409 {"error": "replay_mode"}`. The replay view starts in scrub mode over the trace and can move
+back/forward to any tick.
 
 ### Bridge contract (JSON)
 
 ```text
-GET  /api/health                       {ok, mode, tick, session_id}
+GET  /api/health                       {ok, mode, tick, session_id, running, paused, stopped,
+                                       ticks_completed, ticks_requested}
 GET  /api/feed?after=-1&limit=100      {cursor, rows: [{tick, status, degraded, ticks_per_day,
                                        active, deferred, duration_ms, agents, commands, s2,
                                        conflicts}]}                  (invalid -> 400)
-GET  /api/world                        {world_source, tick, locations, routes, agents, knows, layout}
-GET  /api/society                      {trust, tasks, speech, activation, s2}
+GET  /api/feed?tick=N                  {row}  (404 tick_not_found; tick+after -> 400)
+GET  /api/world[?tick=N]               {world_source, tick, locations, routes, agents, knows, layout[, world_approximation, world_approximation_detail]}          (tick: graph-at-tick | fixture-derived)
+GET  /api/society[?tick=N]             {trust, tasks, speech, activation, s2} (sliced to <= N)
+POST /api/control                      {"action": "pause"|"resume"|"step"|"stop"} -> {ok, state}
+                                       (invalid -> 400 bad_action; step while running -> 409 not_paused;
+                                        replay -> 409 replay_mode; stopped say/act -> 409 stopped)
 POST /api/say                          {"target": "agent_0001", "message": "..."} -> PlayerReceipt
 POST /api/act                          {"action": {...}} -> PlayerReceipt (rationale filled if absent)
 GET  /, /town2d/, /society/           static views
@@ -274,10 +335,19 @@ GET  /, /town2d/, /society/           static views
   fixtures.
 - The society numbers are **demo-local approximations**, not the harness metrics (the bridge does
   not import `benchmarks/harness/metrics.py`): trust shape uses the same edge/mean-degree/density
-  formulas over the current world snapshot; task counts come from the graph or the fixture;
-  speech and activation/routine are read from the trace rows; the S2 timeline is derived from
-  changes in the cumulative `system2_last_committed` string (at most one entry per tick). The
-  town view's feed still renders when `/api/world` fails.
+  formulas over the current world snapshot; task counts come from the graph or the fixture (or the
+  feed's `BEGIN_TASK`/`COMPLETE_TASK` rows in tick mode); speech and activation/routine are read
+  from the trace rows; the S2 timeline is derived from changes in the cumulative
+  `system2_last_committed` string (at most one entry per tick). The town view's feed still renders
+  when `/api/world` fails.
+- World-at-tick without a reachable graph is **fixture-derived**: labelled `world_approximation:
+  true` and `world_source: "fixture-derived"`; positions/movements come from fixture `LOCATED_IN`
+  plus replayed `MOVE_TO` commands and `travel_ticks`, tasks from the feed, and trust **stays at
+  fixture values** (System 2 relationship deltas are not in the trace). Graph-at-tick is exact for
+  `LOCATED_IN`/`KNOWS` and labelled `world_source: "graph-at-tick"`. In-transit agents are placed
+  on the route with progress only for `departure_tick <= N < arrival_tick`: graph-at-tick
+  reconstructs the journey window from temporal `LOCATED_IN` history and the current journey
+  fields (with a trace `MOVE_TO` fallback), fixture-derived replays `MOVE_TO` commands.
 
 ## Troubleshooting
 
