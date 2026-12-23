@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d74
 Branch: chore/d74
 Branch base: ffc6569 (D74 merge 6935980 + merge record 5a0039a + VS Code default e310f0d + archive/index ffc6569)
-Cleanup commit: pending (recorded in the follow-up SHA commit)
+Cleanup commit: 22e7f1a5d07dc40ced89bed22a0f677316eb5957
 Verdict: READY
 Benchmark: neutral — no re-stamp
 Waiver: none
@@ -92,6 +92,7 @@ Run in `.worktrees/chore-d74` after `git merge main` (`Already up to date.`).
 | `.venv/bin/python -m pytest tests/unit/test_d74_question_followthrough.py -q -o addopts="" -p no:cacheprovider` | `25 passed in 0.07s` (`rc=0`) |
 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `1530 passed in 7.10s` (`rc=0`) |
 | `make audit` (pre-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 12e4358...; only docs/artefacts changed since` |
+| `make audit` (post-commit tree) | `audit: 0 fail, 0 warn, 9 info` (`rc=0`); both bench rows `stamped 12e4358...; benchmark-neutral cleanup since (tests/imports/deletions)` |
 
 Environment notes: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
 exports provider keys and `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key`
@@ -124,4 +125,4 @@ changed (D74's feature audit ran them green, `199 passed`, on the same engine co
 
 ## Handoff
 
-CLEANUP READY — cleanup commit recorded in the follow-up SHA commit; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
+CLEANUP READY — commit 22e7f1a5d07dc40ced89bed22a0f677316eb5957; audit against TECH_DEBT.md and CLEANUP_ANSWERS.md.
