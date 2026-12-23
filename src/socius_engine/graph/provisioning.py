@@ -83,10 +83,7 @@ async def provision_role_users(
     ``GRANT ROLE`` is idempotent in Neo4j 5. Neo4j rejects an ``ALTER USER`` whose password equals
     the current one ("Old password and new password cannot be the same"), so that specific
     ``ClientError`` is ignored to keep re-provisioning idempotent; any other error propagates.
-    Neo4j 5.26 Community has no RBAC: ``GRANT ROLE`` raises
-    ``UnsupportedAdministrationCommand`` and is ignored gracefully there, so role grants only take
-    effect on Enterprise. On Community the separate credentials plus the reader session's
-    ``READ_ACCESS`` access mode enforce the read-only side.
+    See the module docstring for Community vs Enterprise RBAC behaviour.
     """
     pairs = (
         (read_user, read_password, "reader"),

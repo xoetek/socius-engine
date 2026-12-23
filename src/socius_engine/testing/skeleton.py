@@ -36,11 +36,9 @@ class AdapterSkeleton(AbstractEnvironmentAdapter):
             dict(row) for row in external_events
         )
         self._tick: Tick = 0
-        self._last_tick_end: Tick | None = None
 
     async def _initialize(self, world: Mapping[str, Any], *, seed: int) -> WorldSnapshot:
         self._tick = 0
-        self._last_tick_end = None
         self._last_applied_tick = -1
         self._applied_keys.clear()
         return WorldSnapshot(tick=self._tick, agents={}, locations={}, edges=())
@@ -62,4 +60,3 @@ class AdapterSkeleton(AbstractEnvironmentAdapter):
 
     async def on_tick_end(self, tick: Tick, *, committed: Sequence[WorldCommand]) -> None:
         self._tick = tick
-        self._last_tick_end = tick

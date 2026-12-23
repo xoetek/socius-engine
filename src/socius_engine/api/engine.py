@@ -255,19 +255,6 @@ async def _close_resource(resource: object | None) -> None:
         await cast(Awaitable[object], result)
 
 
-async def _close_all(resources: Iterable[object | None]) -> None:
-    """Close every resource, raising the first error after all have been attempted."""
-    first_error: BaseException | None = None
-    for resource in resources:
-        try:
-            await _close_resource(resource)
-        except Exception as exc:
-            if first_error is None:
-                first_error = exc
-    if first_error is not None:
-        raise first_error
-
-
 class SociusEngine:
     """Facade over the kernel wiring: drive ticks and read reports/commands.
 

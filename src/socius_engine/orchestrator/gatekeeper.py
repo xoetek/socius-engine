@@ -427,7 +427,10 @@ def _base_actions(  # type: ignore[return]
 
 
 def _current_location(ctx: GraphContext | None, agent_key: str) -> str | None:
-    """Resolve the agent's open LOCATED_IN target from the snapshot (used by the speak template)."""
+    """Resolve the agent's open LOCATED_IN target from the snapshot.
+
+    Used by the speak template and ``_give_recipient``.
+    """
     if ctx is None:
         return None
     for edge in ctx.edges:

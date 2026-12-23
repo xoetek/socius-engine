@@ -641,8 +641,9 @@ class SemanticValidator:
                     agent_id=agent_id,
                 )
 
-        # D41-T7: the schema/prompt still allow OPEN|READ|USE|DESTROY, but only TAKE/GIVE have
-        # a write mapping. Reject the rest as a normal repairable validation failure.
+        # D41-T7: the schema allows OPEN|READ|USE|DROP|DESTROY; supported verbs are
+        # TAKE/GIVE/USE/DROP (only these four have write mappings). OPEN/READ/DESTROY remain
+        # repairable validation rejections.
         if isinstance(action, InteractWith) and action.verb not in SUPPORTED_INTERACT_VERBS:
             return self._fail(
                 ErrorCode.E_VERB_UNSUPPORTED,

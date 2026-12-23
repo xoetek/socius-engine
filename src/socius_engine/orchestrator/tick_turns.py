@@ -15,7 +15,6 @@ from ..domain import (
     ObservationEvent,
     RoutineRecord,
     SpeakTo,
-    player_key_for,  # noqa: F401
     routine_kind_for,
 )
 from ..simulation import derive_seed, utc_now

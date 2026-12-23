@@ -7,6 +7,15 @@ schemas, repair texts, the world fixture, context/decision budgets, run mode/tic
 prompt messages produced by a deterministic scripted mock run (no provider, no network, no
 Neo4j, no writes unless ``--out`` is given).
 
+``behaviour_sha256`` additionally covers the activation/S2/think-clock knob payload built by
+``_behaviour_payload``: activation ``DEFAULT_THRESHOLD``/``NEED_WEIGHT``/``SIGNAL_WEIGHTS`` and
+the ``cognitive_budget``/``max_silence_ticks`` constructor defaults, the gatekeeper
+``think_every`` speak/idle clock literals, the settings ``cognitive_budget`` default, and the
+synthesizer ``every_n_ticks``/``facts_threshold`` constructor defaults. The mock-context hashes
+in ``mock_context_sha256`` cover the mock fixture whose graph context includes both the greeting
+Event node and the question Event node as KRAW nodes, so their rendered context is fingerprinted
+too.
+
 The eligibility helper turns two manifests into the V6 recorded-evidence verdict: a provider
 pair is mandatory iff a manifest hash moved, the feature has no prior recorded activation, it is
 a measurement gate, or digest/dispatch semantics changed; otherwise a mock re-stamp is eligible
@@ -137,7 +146,7 @@ def _sha256_fixture(path: Path) -> str:
 
 
 def _signature_default(func: Any, name: str, *, owner: str) -> Any:
-    """Read a keyword-only constructor default from ``func``'s signature (behaviour knob)."""
+    """Read a named parameter default from ``func``'s signature (behaviour knob)."""
     parameter = inspect.signature(func).parameters.get(name)
     if parameter is None or parameter.default is inspect.Parameter.empty:
         raise RuntimeError(f"behaviour knob {owner}.{name} missing or has no default")

@@ -1,206 +1,297 @@
-# AUDIT_ANSWERS — D81 determinism truth (TD-198 activation dedupe + TD-199 batch_ids digest + TD-200 leftovers)
+# AUDIT_ANSWERS — D82 source-hygiene sweep (deferred-to-code-gate register)
 
-Gate: D81
-Round: D81-R2
+Gate: D82
+Round: D82-R1
 Status: READY_FOR_AUDIT
 
-Base: `main` @ `093eeb0` (baseline `a30d967` cleanup-D80 merged; header amended on `main` by the architect
-triage commit `093eeb0` to declare `benchmarks/results`).
-Branch: `feature/d81-determinism`; worktree `.worktrees/d81-determinism`.
-Implementation commit: `e0b6c085c2d0cb4a18cfa37e38d37dd822991cb2` (`D81-T1/T2/T3: activation dedupe, batch_ids out
-of digest, un-xfail D64 tests`), kept unchanged from the blocked D81-R1 handoff per the architect triage.
-Benchmark re-stamp + V6 manifests commit: `7c2287e` (`D81: re-stamp mock benchmark summaries and commit V6
-manifest pair (mock_restamp)`).
-Evidence commit: the branch tip containing this file (a docs-only commit after `7c2287e`).
+Base: `main` @ `77e92bf` (cleanup-D81 merged; gate-setup commit `7eeb229`, gate header
+`ImplementerWrite: src, tests, tools, benchmarks/results, docs, docs/engineering`).
+Branch: `feature/d82-source-hygiene`; worktree `.worktrees/d82-source-hygiene`.
+Implementation commit: `f2abae18fafcfbd6e56c732921fa407bd3252024` (`D82: source-hygiene sweep
+(comments/docstrings, dead private symbols, safe local dedupe)`).
+Mock re-stamp + V6 manifests commit: `f4e839eccf1fc74d42f46f9af984667cad3ac2f9` (`D82: mock
+re-stamp at implementation commit and V6 manifest pair (mock_restamp)`).
+Evidence commit: this file's commit on the branch after `f4e839e`.
+Waiver: none. `docs/engineering/TECH_DEBT.md` was not edited by the implementer (hard-denied).
 
-**D81-R1 → R2 resolution.** D81-R1 reported `BLOCKED` only because the `ImplementerWrite:` header omitted
-`benchmarks/results` (bench-stamp rule). The architect triaged it as a contract error at `093eeb0`, amended the
-header on `main` to `src, tests, tools, benchmarks/results, docs, docs/engineering`, and re-ran the implementer.
-No waiver was used. This round keeps `e0b6c08`'s code unchanged, re-stamps the four mock benchmark summaries at
-clean commit `13b0c4a`, commits the `ab-d81-manifests` V6 pair, re-runs the suites and `make audit` to 0 fail, and
-rewrites this evidence file.
+Domain subagents used (`agentScope="both"`, `confirmProjectAgents=false`; no built-in
+`worker`/`tester`):
+- **impl-orchestrator** — `src/socius_engine/orchestrator/**`, `src/socius_engine/api/**`,
+  `src/socius_engine/testing/skeleton.py`, `tests/unit/test_d41_decision_contract.py`
+  (TD-222, TD-030, TD-056, TD-036, TD-131, TD-049, TD-190, TD-080, TD-081, TD-087, TD-032,
+  TD-114).
+- **impl-graph** — `src/socius_engine/graph/provisioning.py`,
+  `src/socius_engine/graph/writer.py` (TD-084, TD-061, TD-072).
+- **impl-simulation** — `src/socius_engine/simulation/scripted_inference.py`,
+  `src/socius_engine/simulation/worldgen.py` (TD-071, TD-096).
+- **impl-tooling** — `tools/prompt_manifest.py` (TD-147).
+- **impl-bench** — `benchmarks/harness/ab_external.py`, `scale.py`, `metrics.py`
+  (TD-169, TD-101, TD-067).
+- **No subagent** for the mock re-stamp, manifest pair, suite runs and this evidence: lead
+  implementer ran them directly.
 
-Domain subagents used (`agentScope="both"`, `confirmProjectAgents=false`; no built-in `worker`/`tester`):
-- **impl-orchestrator** (D81-R1) — `src/socius_engine/orchestrator/activation.py`,
-  `tests/unit/test_d64_properties_orchestrator.py`, `tests/unit/test_d64_gatekeeper_model.py` (TD-198 dedupe +
-  un-xfail + TD-200 `SESSION` delete).
-- **impl-graph** (D81-R1) — `src/socius_engine/domain/decision.py`, `tests/unit/test_d64_properties_domain.py`
-  (TD-199 `batch_ids` digest exclude + property-test mutation).
-- **No subagents dispatched in D81-R2**: the remaining work was the benchmark re-stamp, manifest pair, suite runs
-  and evidence rewrite, run by the lead implementer directly.
+**Feature firing in this gate (count):** D82 has no runtime feature; its own effect is source
+hygiene. **21 of 100** deferred-to-code-gate rows applied as behaviour-identical fixes (11 prose,
+5 deleted private symbols/attributes, 2 deleted dead bindings/duplicate helper + unused private
+imports/aliases, 3 mechanically safe local refactors); **zero provider arms** ran (recorded as
+the gate's explicit zero result, not a caveat; V6 verdict `mock_restamp`, `pair_required: false`).
 
-**Feature firing in this gate (count):** activation dedupe regression test fires for duplicate keys —
-`activate(["a", "a"], …)` returns `active == ("a",)` and `stats.total == 1` (`tests/unit/test_d64_properties_orchestrator.py:772-815`);
-serial vs batched golden trace both fire on **11/11 ticks** with identical digests, and tick 10 records
-`["b10-1"]` batched vs `[]` serial while digests match (`tests/integration/test_d64_golden_trace.py:231-242`).
-No provider arm ran (zero arms recorded as the gate's explicit zero result, not a caveat; V6 classified
-`mock_restamp`).
+## A1 — Triage table (D82-D1/D3)
 
-## A1 — TD-198 activation dedupe (D81-D1)
+**Claim.** At the baseline (`main` `77e92bf`; gate setup `7eeb229` changes only `.vscode`), the live
+register has 155 `candidate` rows, **100** of whose status text contains "code gate". Every one of
+the 100 is classified below (`fix-now` / `keep` / `needs-behaviour-gate`) with a reason or change;
+none is un-triaged or dropped.
 
-**Claim.** `ActivationScheduler` treats the `agents` input as a set of distinct keys and deduplicates
-deterministically **sorted-then-unique** (`ordered = sorted(set(agents))`) in `activate`, `_default_plan`, and
-`fail_closed_plan`, so `active`, `deferred`, `state`, `reasons` and every `stats` field (`total`, `ratio_ppm`,
-active/deferred counts) carry one entry per distinct key. Scoring, thresholds, distinct-agent ordering and signal
-semantics are unchanged.
+**Reconciliation counts (baseline -> decisions).**
+- Baseline status buckets (re-counted, exact): 54 `not changed`, 12 `not refactored`,
+  12 `not deleted`, 8 `not deduplicated`, 7 `not removed`, 4 `not consolidated`, 1 `not renamed`,
+  1 `not inlined`, 1 `not rewired` = **100**. The gate brief says "3 not renamed": the three
+  helper-shape/rename rows are TD-048 (`not renamed`) + TD-184 (`not inlined`) + TD-197
+  (`not rewired`).
+- Decisions: **21 fix-now + 40 keep + 39 needs-behaviour-gate = 100**.
+- Cross-tab (bucket -> decision): changed 11 fix / 8 keep / 35 needs; refactored 3 fix / 8 keep /
+  1 needs; deleted 5 fix / 4 keep / 3 needs; removed 2 fix / 5 keep; deduplicated 8 keep;
+  consolidated 4 keep; renamed 1 keep; inlined 1 keep; rewired 1 keep.
 
-Evidence:
-- `src/socius_engine/orchestrator/activation.py:15-18` module contract; `:113-115` activate dedupe;
-  `:167-181` state/stats over `ordered`; `:194-206` fail-closed dedupe; `:219-240` default-plan dedupe.
-- Un-xfailed strict regression test: `tests/unit/test_d64_properties_orchestrator.py:772-815`
-  `test_activation_duplicate_agent_keys_are_deduplicated` (the `@pytest.mark.xfail(strict=True, …)` marker is
-  removed; docstring updated; asserts `active == ("a",)`, `deferred == ()`, one-entry state/reasons,
-  `stats.total == 1` and duplicate-key default/fail-closed plans).
-- Module docstring updated to the dedupe contract: `tests/unit/test_d64_properties_orchestrator.py:8-10`.
+| Row | Baseline bucket | Decision | What changed / why kept |
+|---|---|---|---|
+| TD-030 | not changed | fix-now | `gatekeeper.py:429-433` — `_current_location` docstring now names both callers (speak template and `_give_recipient`). |
+| TD-032 | not changed | fix-now | `tests/unit/test_d41_decision_contract.py:10-11` — module docstring now lists T7 and A8 sections already present in the file. |
+| TD-036 | not changed | fix-now | `context_builder.py:359-361` — added comment documenting the intentional/test-pinned missing-`learned_tick` -> 0 fallback and its divergence from product Cypher filtering. |
+| TD-045 | not changed | needs-behaviour-gate | Needs behaviour gate — optional `dropped` sink affects public helper signature/telemetry semantics. |
+| TD-046 | not changed | needs-behaviour-gate | Needs behaviour gate — model-facing `E_PREDICATE_NOT_ALLOWED` repair hint is prompt/repair text (manifest-affecting). |
+| TD-048 | not renamed | keep | Kept — private naming ambiguity between planner/open task statuses; renaming source symbols deferred (no public rename in D82). |
+| TD-049 | not refactored | fix-now | `activation.py:49-52,273-279` — named private need-pressure constants `_NEED_GATE`, `_NEED_REASON_THRESHOLD`, `_NEED_SCORE_DECIMALS`; values/behaviour identical. |
+| TD-056 | not changed | fix-now | `validators.py:644-646` — corrected stale schema/verb comment (schema OPEN|READ|USE|DROP|DESTROY; supported TAKE/GIVE/USE/DROP). |
+| TD-057 | not deduplicated | keep | Kept — validator->gatekeeper PAY_GOLD precondition duplication is two-layer hardening; deferred. |
+| TD-058 | not changed | needs-behaviour-gate | Needs behaviour gate — move-route map clearing/pruning changes executor reuse semantics. |
+| TD-060 | not consolidated | keep | Kept — five gatekeeper helpers span three modules; cross-module consolidation forbidden by D82-D3. |
+| TD-061 | not deleted | fix-now | `writer.py:815-850` — removed unused `$arrival_tick`/`$from_key` optional bindings (absent from all Cypher templates). |
+| TD-062 | not changed | needs-behaviour-gate | Needs behaviour gate — setting `source="system"` changes stored Event data. |
+| TD-063 | not deduplicated | keep | Kept — validator/gatekeeper in-transit predicate duplication is two-layer hardening; deferred. |
+| TD-064 | not changed | keep | Kept — duplicate default is value-equal (`1200`); aligning tooling constant with `S1_BUDGET` deferred to a tooling gate. |
+| TD-065 | not removed | keep | Kept — test-pinned pass-through wrapper methods; `probe` is live. |
+| TD-066 | not deduplicated | keep | Kept — `_logical_arm_group` duplication crosses `ab_external`/`metrics` modules; deferred. |
+| TD-067 | not removed | fix-now | `metrics.py:2833-2857` — deleted duplicate `_merge_counts`; `_pool_degradation` now uses existing `_merge_histogram` (same loop). |
+| TD-068 | not removed | keep | Kept — public helper signature; dropping unused `retry_attempts` is a public API change forbidden by D82-D3. |
+| TD-069 | not deduplicated | keep | Kept — shared movement parser would couple fixture and descriptor shapes; deferred. |
+| TD-071 | not changed | fix-now | `scripted_inference.py:23` — stale threshold in comment `0.85` corrected to live `0.65`. |
+| TD-072 | not deleted | fix-now | `writer.py:815-850` — removed unused `$what` optional binding (template uses `$summary`; action params still supply `what`). |
+| TD-074 | not changed | needs-behaviour-gate | Needs behaviour gate — aligning leak pointer with scan scope is diagnostic behaviour refinement. |
+| TD-075 | not deleted | keep | Kept — intentionally retained T21 equivalence reference, test/docs/contract pinned. |
+| TD-076 | not removed | keep | Kept — `IntentDecisionResolution` fields are exported surface; removal is API change forbidden by D82-D3. |
+| TD-077 | not deleted | keep | Kept — defensive IntentAction branches retained as defence-in-depth; deletion deferred. |
+| TD-080 | not deleted | fix-now | `adapter_loading.py:96-98` — deleted unreferenced private helper `_registered_adapter_names()`. |
+| TD-081 | not deleted | fix-now | `engine.py:258-268` — deleted unreferenced private helper `_close_all()`. |
+| TD-082 | not deleted | keep | Kept — public `__all__` export `WORLD_DIR`; public symbol removal forbidden by D82-D3. |
+| TD-083 | not refactored | keep | Kept — adapter resolution dedupe crosses `api/adapter_loading` and `api/engine`; deferred. |
+| TD-084 | not changed | fix-now | `provisioning.py:79-86` — shortened function docstring to point at module docstring instead of repeating RBAC disclosure. |
+| TD-086 | not changed | keep | Kept — write-only mock attribute changes mock object shape; outside D82 prose/dead-symbol set. |
+| TD-087 | not deleted | fix-now | `skeleton.py:39,43,65` — deleted write-only private attribute `_last_tick_end` assignments. |
+| TD-088 | not refactored | keep | Kept — conformance report construction refactor touches pinned public report fields; deferred. |
+| TD-090 | not deleted | needs-behaviour-gate | Needs behaviour gate — always-true defensive `isinstance` guard removal is control-flow change. |
+| TD-093 | not deduplicated | keep | Kept — target-id normalisation dedupe crosses `api` -> `orchestrator`; deferred. |
+| TD-094 | not deduplicated | keep | Kept — two-layer throttle validation across API factory and engine is intentional; deferred. |
+| TD-095 | not deleted | needs-behaviour-gate | Needs behaviour gate — removing always-true deferred/active filter changes custom-plan edge behaviour. |
+| TD-096 | not refactored | fix-now | `worldgen.py:326,348-350,404` — shared one agent-location derivation list between LOCATED_IN and PRACUJE_W loops (byte-identical output). |
+| TD-097 | not consolidated | keep | Kept — trust-graph construction consolidation crosses harness and CLI; deferred. |
+| TD-100 | not changed | keep | Kept — out-of-repo harness import fallback deliberate; CLI simplification deferred. |
+| TD-101 | not changed | fix-now | `scale.py:4-8` — docstring now states `--real-provider` is a future placeholder that exits with an error today. |
+| TD-102 | not changed | needs-behaviour-gate | Needs behaviour gate — trace append vs truncate/archiving changes observability behaviour. |
+| TD-103 | not deleted | keep | Kept — `AMBIENT_CADENCE` is publicly re-exported by `tick_constants.__all__` and `tick_engine.__all__`; D2(b) deletion condition fails. |
+| TD-105 | not refactored | keep | Kept — pydantic-settings private-hook refactor is a config code-gate decision. |
+| TD-106 | not changed | needs-behaviour-gate | Needs behaviour gate — ambient offset edge at small clock lengths changes world beats. |
+| TD-107 | not refactored | keep | Kept — central Clock value object is a cross-module refactor; deferred. |
+| TD-109 | not changed | needs-behaviour-gate | Needs behaviour gate — bench CSV writer line-ending normalisation changes generated artefact format. |
+| TD-110 | not deduplicated | keep | Kept — two-layer `max_pending_external_events` validation is intentional hardening; deferred. |
+| TD-111 | not deleted | needs-behaviour-gate | Needs behaviour gate — redundant session guard removal is defensive control-flow change. |
+| TD-112 | not removed | keep | Kept — public convenience API (`__len__`, properties/attrs); removal needs public API decision. |
+| TD-113 | not consolidated | keep | Kept — legacy `render_overview` is public/test-pinned compatibility surface; consolidation deferred. |
+| TD-114 | not refactored | fix-now | `driver_lock.py:112-149` — extracted local helper `_malformed_lock_age_stale` for the three repeated stale-age blocks (same strings/semantics). |
+| TD-116 | not changed | needs-behaviour-gate | Needs behaviour gate — streaming replay changes parse/error semantics. |
+| TD-119 | not changed | needs-behaviour-gate | Needs behaviour gate — driver lock mechanism change is behavioural/platform decision. |
+| TD-122 | not changed | keep | Kept — worker-path pin is a test-depth addition (D83), not D82 source hygiene. |
+| TD-123 | not changed | needs-behaviour-gate | Needs behaviour gate — CLI flag semantics are user-facing behaviour. |
+| TD-131 | not changed | fix-now | `tick_player.py:98` — fixed duplicated word in `_process_player_dialogues` docstring. |
+| TD-133 | not changed | needs-behaviour-gate | Needs behaviour gate — player receipt semantics contract change. |
+| TD-136 | not deduplicated | keep | Kept — point-validator dedupe crosses testing -> simulation layer with different error semantics; deferred. |
+| TD-142 | not changed | needs-behaviour-gate | Needs behaviour gate — extending audit digest to DOCX bytes is tooling/behaviour change. |
+| TD-144 | not changed | needs-behaviour-gate | Needs behaviour gate — metric definition change alters metric values. |
+| TD-145 | not refactored | keep | Kept — `society_from_reports` override changes a public harness helper signature; deferred. |
+| TD-146 | not changed | keep | Kept — deduping `_behaviour_payload` changes manifest hash payload; documented duplication kept. |
+| TD-147 | not changed | fix-now | `tools/prompt_manifest.py:10-18,149` — module docstring now documents `behaviour_sha256` knobs and Event/KRAW mock contexts; `_signature_default` says named parameter default. |
+| TD-149 | not changed | needs-behaviour-gate | Needs behaviour gate — planner task title naming fallback changes `ZADANIE` content. |
+| TD-151 | not changed | needs-behaviour-gate | Needs behaviour gate — `id_leakage` metric definition/scope change. |
+| TD-153 | not removed | keep | Kept — unused internal `location_key` row field has ambiguous future display intent; deferred. |
+| TD-159 | not changed | needs-behaviour-gate | Needs behaviour gate — stimulus/participant prompt read-path change. |
+| TD-160 | not changed | needs-behaviour-gate | Needs behaviour gate — graph retrieval/read-path change. |
+| TD-161 | not changed | needs-behaviour-gate | Needs behaviour gate — metric/analysis definition change. |
+| TD-167 | not changed | needs-behaviour-gate | Needs behaviour gate — harness arm-record Settings resolution changes recorded data. |
+| TD-168 | not changed | needs-behaviour-gate | Needs behaviour gate — adding metrics block moves existing metric pins. |
+| TD-169 | not changed | fix-now | `ab_external.py:563-565` — `_summary_result` docstring now includes D75 `cognitive_budget` parameter and additive `activation_scheduler` block. |
+| TD-173 | not changed | needs-behaviour-gate | Needs behaviour gate — per-kind S2 payload schema/contract change. |
+| TD-174 | not changed | needs-behaviour-gate | Needs behaviour gate — S2 naming prompt/context change; recorded artefact immutable. |
+| TD-176 | not refactored | needs-behaviour-gate | Needs behaviour gate — prompt/context text changes move manifest hashes and recorded arms. |
+| TD-177 | not refactored | keep | Kept — label-rank sharing is prompt-adjacent and crosses `context_builder`/`prompts_pl`; deferred. |
+| TD-179 | not changed | needs-behaviour-gate | Needs behaviour gate — harness/instrument change needs its own recorded run. |
+| TD-180 | not changed | needs-behaviour-gate | Needs behaviour gate — new summary field/instrument changes measurement output. |
+| TD-181 | not changed | needs-behaviour-gate | Needs behaviour gate — S2 commit horizon instrumentation semantics change. |
+| TD-184 | not inlined | keep | Kept — inline of live private `_conflict_detail` wrapper crosses `turn.py`/`turn_repair.py`; deferred. |
+| TD-185 | not changed | needs-behaviour-gate | Needs behaviour gate — true transaction id requires DB/telemetry change. |
+| TD-186 | not changed | needs-behaviour-gate | Needs behaviour gate — conflict taxonomy consolidation is diagnostics contract change. |
+| TD-190 | not removed | fix-now | `tick_player.py:23`, `tick_turns.py:18`, `synthesizer.py:37-39,53-56` — removed unused `utc_now`/`player_key_for` imports and unread private S2 aliases; public `DEFAULT_MOVE_ORIGIN` export kept. |
+| TD-191 | not refactored | keep | Kept — tick_engine restructuring deferred. |
+| TD-192 | not changed | needs-behaviour-gate | Needs behaviour gate — prompt-adjacent line-format move (manifest pins). |
+| TD-193 | not changed | keep | Kept — tools typing scope is a future tooling gate, not a prose/dead-symbol defect. |
+| TD-194 | not changed | needs-behaviour-gate | Needs behaviour gate — migrating report constructors/schema alias is contract/schema change. |
+| TD-195 | not changed | needs-behaviour-gate | Needs behaviour gate — private helper fixture-default semantics decision. |
+| TD-196 | not changed | needs-behaviour-gate | Needs behaviour gate — restoring leaf-renderer validation changes direct-call behaviour. |
+| TD-197 | not rewired | keep | Kept — private patch-seam routing facade/alias decision deferred. |
+| TD-216 | not changed | needs-behaviour-gate | Needs behaviour gate — malformed JSON-object guard changes S2 rejection handling. |
+| TD-217 | not changed | keep | Kept — unifying raw kind extraction with `_normalise_aliases` touches pinned label semantics; deferred. |
+| TD-218 | not changed | needs-behaviour-gate | Needs behaviour gate — condition DSL/display naming contract change. |
+| TD-219 | not changed | needs-behaviour-gate | Needs behaviour gate — metric definition change. |
+| TD-220 | not refactored | keep | Kept — `day_clock` duplicate name-collapse helper refactor deferred. |
+| TD-221 | not consolidated | keep | Kept — context_builder display-name/ref normaliser consolidation is prompt-adjacent refactor; deferred. |
+| TD-222 | not changed | fix-now | `tick_engine.py:520-522` — replay comment now states `batch_ids` are observability-only and excluded from `deterministic_digest` (D81-D2). |
+| TD-223 | not changed | keep | Kept — property-strategy duplicate-key test depth belongs to D83. |
 
-**Command/output (duplicate-keys direct check).**
-```
-$ .venv/bin/python - <<'PY'
-from socius_engine.orchestrator.activation import ActivationScheduler, AgentSignals
-from socius_engine.domain import ObservationEvent
-from datetime import UTC, datetime
-s = ActivationScheduler(cognitive_budget=4)
-e = ObservationEvent(event_id="00000000-0000-4000-8000-000000000001", session_id="s", tick_id=0,
-                     occurred_at=datetime.now(UTC), kind="AGENT_SPEECH", source="adapter", actor_id="a")
-p = s.activate(["a","a"], None, [e], 0, {"a": AgentSignals()})
-print("active=", p.active, "total=", p.stats["total"], "state=", list(p.state), "reasons=", list(p.reasons))
-PY
-active= ('a',) total= 1 state= ['a'] reasons= ['a']
-```
+## A2 — Fix-now diffs (D82-D2/D4)
 
-**Command/output (focused + property tests).**
+**Claim.** All 21 fix-now rows are behaviour-identical: comment/docstring truth fixes (11 rows),
+safe deletion of unread/unreferenced private code/bindings (7 rows), and three mechanically safe
+local refactors (no public API/signature/naming change). TD-222 is first.
+
+| Row | Before | After | Change |
+|---|---|---|---|
+| **TD-222** | `tick_engine.py:521` said "replay runs no inference, but the digest covers ``batch_ids``" | `tick_engine.py:520-522` | Comment now says replay runs no inference; `batch_ids` are recorded/replay observability only and excluded from `deterministic_digest` (D81-D2). Executable line `:523` unchanged. |
+| TD-030 | `gatekeeper.py:429-430` docstring named only the speak template | `gatekeeper.py:429-433` | `_current_location` docstring names the speak template and `_give_recipient`. |
+| TD-032 | `tests/unit/test_d41_decision_contract.py:1-10` header listed A1–A4 only | `tests/unit/test_d41_decision_contract.py:1-12` | Added T7 and A8 bullets matching the existing section comments (`:579`, `:708`). |
+| TD-036 | `context_builder.py:359` silent missing-`learned_tick` -> 0 fallback | `context_builder.py:359-361` | Comment documents the intentional test-pinned fallback and its difference from the product Cypher `b.learned_tick <= $tick` filter. |
+| TD-056 | `validators.py:644-645` stale schema/verb comment | `validators.py:644-646` | Comment now: schema allows OPEN\|READ\|USE\|DROP\|DESTROY; supported verbs TAKE/GIVE/USE/DROP; OPEN/READ/DESTROY repairable. No repair string changed. |
+| TD-071 | `scripted_inference.py:23` comment said threshold `0.85` | `scripted_inference.py:23` | Comment now names live `DIALOGUE_SIMILARITY_THRESHOLD` (0.65). |
+| TD-084 | `provisioning.py:79-90` repeated module RBAC disclosure | `provisioning.py:79-86` | Shortened function docstring to idempotency/same-password notes + pointer to module docstring. |
+| TD-131 | `tick_player.py:98` "dialogue dialogue" | `tick_player.py:98` | Typo fixed in `_process_player_dialogues` docstring. |
+| TD-147 | `tools/prompt_manifest.py:1-24,140` stale surface list / "keyword-only" | `tools/prompt_manifest.py:10-17,149` | Module docstring documents `behaviour_sha256` activation/S2/think-clock knobs and Event/KRAW mock contexts; `_signature_default` says named parameter default. Manifest output byte-identical. |
+| TD-169 | `ab_external.py:554-565` omitted D75 fields | `ab_external.py:554-567` | `_summary_result` docstring adds D75 `cognitive_budget` parameter and additive `activation_scheduler` block. |
+| TD-101 | `benchmarks/harness/scale.py:6` claimed `--real-provider` runs against `LLM_BASE_URL` | `benchmarks/harness/scale.py:4-8` | Docstring now says mock is default and `--real-provider` is a future placeholder that exits with an error today. |
+| TD-049 | `activation.py:269-275` inline `0.3`/`0.1`/`6` | `activation.py:49-52,273-279` | Added private constants `_NEED_GATE=0.3`, `_NEED_REASON_THRESHOLD=0.1`, `_NEED_SCORE_DECIMALS=6`; same arithmetic/values. |
+| TD-061 | `writer.py:843,845` optional bindings `arrival_tick`, `from_key` | `writer.py:815-850` | Deleted both unused optional bindings; no Cypher template references them. |
+| TD-072 | `writer.py:819` optional binding `what` | `writer.py:815-850` | Deleted unused optional binding; `T17_improv_event` uses `$summary` and `params.update(action.params)` still carries `what` when supplied. |
+| TD-080 | `api/adapter_loading.py:96-98` private `_registered_adapter_names` | deleted | No reference in `src`/`tests`/`benchmarks`/`tools`; not in `__all__` (`adapter_loading.py:38-48`). |
+| TD-081 | `api/engine.py:258-268` private `_close_all` | deleted | No reference anywhere; not exported; `_close_resource` and `SociusEngine.close` paths unchanged. |
+| TD-087 | `testing/skeleton.py:39,43,65` writes `_last_tick_end` | deleted | Write-only private attribute removed from `__init__`, `_initialize`, `on_tick_end`; no reader in `src`/`tests`. |
+| TD-190 | `tick_player.py:23` unused `utc_now`; `tick_turns.py:18` unused `player_key_for`; `synthesizer.py:55-56` unread `_S2_*` aliases | `tick_player.py:23`, `tick_turns.py:15-19`, `synthesizer.py:37-49` | Removed dead imports/private aliases and now-unused imports. Kept public `DEFAULT_MOVE_ORIGIN` (`domain/prompts_pl.py:314,358`) per D2(b)/D3. |
+| TD-067 | `benchmarks/harness/metrics.py:2836-2838` duplicate `_merge_counts` | `benchmarks/harness/metrics.py:2854-2857` | Deleted `_merge_counts`; `_pool_degradation` uses existing `_merge_histogram` (`:440-442`) with identical addition loop. |
+| TD-114 | `api/driver_lock.py:112-141` repeated stale-age block three times | `api/driver_lock.py:112-147` | Extracted private `_malformed_lock_age_stale`; same mtime/OSError/threshold logic and identical `"missing"`/holder strings. |
+| TD-096 | `simulation/worldgen.py:347,403` recomputed `locs[i % len(locs)]` | `simulation/worldgen.py:326,348-350,404` | Collected `agent_locations` once in the agent loop and reused it for `LOCATED_IN` + `PRACUJE_W`; byte-identical generated fixture. |
+
+**Targeted commands (at the code tree):**
 ```
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit/test_d64_properties_orchestrator.py tests/unit/test_d64_gatekeeper_model.py \
-    tests/unit/test_d64_properties_domain.py tests/unit/test_d54_recorded_ingress.py \
-    -q -o addopts="" -p no:cacheprovider
-59 passed in 1.63s
+  tests/unit/test_d54_recorded_ingress.py::test_existing_tick_digest_is_unchanged \
+  tests/unit/test_d64_properties_domain.py::test_digest_ignores_wall_clock_trace_and_tick_observability \
+  tests/unit/test_activation_signals.py::test_partial_deficit_boundaries_and_needs_reason \
+  tests/unit/test_d56_worldgen.py::test_scale_20_file_matches_generator_exactly \
+  tests/unit/test_d49_movement.py::test_writer_move_and_arrive_templates_and_params \
+  tests/unit/test_d51_improv_conditions.py::test_improvise_maps_to_one_event_only_write_and_executor_command \
+  tests/unit/test_d50_evaluation.py::test_degradation_split_pooling_order_and_baseline_report \
+  tests/unit/test_d58_multi_client.py::test_driver_lock_file_contention_and_stale_recovery \
+  -q -o addopts="" -p no:cacheprovider
+8 passed in 0.30s
 ```
 
-## A2 — TD-199 `batch_ids` out of the digest + rg review (D81-D2)
+## A3 — Deletion proof (private / unpinned) per deleted symbol (D82-D2)
 
-**Claim.** `"batch_ids": True` is in the `deterministic_digest()` exclude set beside `stage_ms`, `conflicts`,
-`commit_tx_id`; `TickReport.batch_ids` remains a recorded/replayable observation field. Serial (`--batch-size 1`)
-and batched (`--batch-size 16`) paths now produce identical digests at every tick including tick 10.
+**Claim.** Every deleted symbol/binding was private/module-local and unpinned at baseline; none was
+a test/export/docs anchor; the suite stayed green.
 
-Evidence:
-- `src/socius_engine/domain/decision.py:588` field; `:655-656` (`# D81-D2: batch block ids are batch-scheduling
-  observability, not replay state.` / `"batch_ids": True`).
-- Property exclusion regression: `tests/unit/test_d64_properties_domain.py:756-792`
-  `test_digest_ignores_wall_clock_trace_and_tick_observability` now mutates `batch_ids` (non-empty tuple vs base
-  `()`) and keeps the digest identical; removing the exclusion fails this test.
-- Golden-trace un-xfail: `tests/integration/test_d64_golden_trace.py:231-242`
-  `test_golden_trace_serial_and_batched_digests_are_identical` (xfail marker removed; asserts serial == batched
-  digests and tick-10 `batch_ids` `["b10-1"]` vs `[]`); module docstring `:6-8` and INV-GOLDEN-1 `:190-211`
-  updated to identical serial/batched digests.
-- Fixture updated: `tests/fixtures/d64/golden_trace_demo.json:8-33` (serial == batched new digests, 11 ticks).
-
-**`rg -n "batch_ids" src tests tools benchmarks/harness` review:**
-- `src/socius_engine/domain/decision.py:588` field; `:656` new exclude.
-- `src/socius_engine/orchestrator/tick_engine.py:180,375-389,446,511-522,648` batch id recording/replay override;
-  replay fallback at `:521-522` still says "the digest covers `batch_ids`" — this is now **stale prose only**
-  (behaviour of replay still passes `recorded_batch_ids` and no other digest consumer reads it); recorded as
-  candidate A7 #1 (comment-only update left out to avoid changing code beyond the triaged `e0b6c08` fix; no
-  code/digest dependency remains).
-- `src/socius_engine/api/engine.py:1318` replay override passes saved `batch_ids`; unaffected by exclude.
-- `src/socius_engine/cli/commands/view.py:61-62` display only.
-- `benchmarks/harness/scale.py:86,184` counts `len(reports[-1].batch_ids)` as measurement observability;
-  unaffected.
-- `tests/integration/test_turn_pipeline.py:402` asserts recorded batch ids begin `b0-`; still satisfied.
-- `tests/unit/test_d64_schema_roundtrip.py:195` populates `batch_ids=("b-1",)` and still round-trips (digest
-  preserved across round-trips).
-- No place digests or replays `batch_ids` other than the removed digest coverage; replay override remains
-  consistent.
-
-**Serial == batched at tick 10 (and full 11-tick trace) command/output.** The committed golden-trace integration
-module requires Neo4j via testcontainers; in this sandbox the testcontainers Ryuk reaper uses a random loopback
-port outside the allowlist (`allowLoopbackPorts: [7474, 7687, 7688]`), producing `Operation not permitted` on
-connect before assertions. The exact committed test file was therefore run against a local Neo4j 5.26-community
-container on the allowlisted `bolt://localhost:7688` using a temporary `/tmp` pytest plugin that only returns that
-URL from the `Neo4jContainer` stand-in (no source/conftest/plugin change committed):
 ```
-$ PYTHONPATH=/tmp env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    -p d81_pytest_plugin tests/integration/test_d64_golden_trace.py \
-    tests/integration/test_d64_gatekeeper_model_integration.py -q -o addopts="" -p no:cacheprovider
-3 passed in 1.49s
-```
-Committed fixture values at tick 10:
-```
-tick10 serial  = f66463bdf98f8a702c5221af388cece8dbdeae967224a17f18e1552c1fe71ce4
-tick10 batched = f66463bdf98f8a702c5221af388cece8dbdeae967224a17f18e1552c1fe71ce4
-serial_digests == batched_digests: True  (all 11 ticks)
-```
+$ for s in _registered_adapter_names _close_all _last_tick_end _merge_counts _S2_TICKS_PER_DAY_SENTINEL _S2_CONTRACT_HINT_TEMPLATE; do
+    printf '%s: ' "$s"; git grep -n "$s" -- ':!docs' | wc -l; done
+_registered_adapter_names:        0
+_close_all:        0
+_last_tick_end:        0
+_merge_counts:        0
+_S2_TICKS_PER_DAY_SENTINEL:        0
+_S2_CONTRACT_HINT_TEMPLATE:        0
 
-## A3 — Pinned-digest move table old -> new (D81-D2/D81-D5)
-
-**Claim.** Removing `batch_ids` from the canonical JSON moves every committed `deterministic_digest()` pin once
-(it was present as `[]` even on ticks without batches). Reason: `batch_ids` is batch-scheduling observability, not
-replay state — the recorded correction of the digest contract, same class as D62's `conflicts`/`commit_tx_id`
-disclosure. No prompt/schema/behaviour hash moved.
-
-| Pin | Old digest | New digest |
-|---|---|---|
-| golden tick 0 (serial=batched) | `d77fa718cfbdb5a270b68aaf297d0abe822a11305f798deddc627a9ca9b97989` | `ae861a2161ad26d00b33cc3fbed305e6f989757e070962873ccc9147f22c96cd` |
-| golden tick 1 (serial=batched) | `d5ccc88645e38fda586c43c5d59c9d6158385a4e8a38ba34003985f2beaf082c` | `279406b6bdf17cdf6b0eaa99d95733a9cf49798ce2b2803f4b82151f491a7d9b` |
-| golden tick 2 (serial=batched) | `a04d37e8740abbb233136dc0e2d924dca7c2b5fa3d4c73d3c07d9102d711968c` | `2a683cf4b4a596e7daaddd93240f86d4f354fec2687132fa43d778a90925c394` |
-| golden tick 3 (serial=batched) | `8ad013ce9f5e0f0fcfdac7530b947561424c9527530a643895495b455be695de` | `420fba7c37b2e073af94a08d1326639d0d73c1ff8ebc9b93ac1b8c13f0f13069` |
-| golden tick 4 (serial=batched) | `86e12b3b5fac9635ff1500795172008bde45b2f06d0b14b0768a56e7483686f9` | `fecc93544485c09608f9fb33f0f09781eb23d5971149feeb676d8c13b00eb3b9` |
-| golden tick 5 (serial=batched) | `628c4163e0c30dd4bfa5206352dbf64193c42803983d133de0f2f6734b1bb0a9` | `1dd16e8ac3e7831ecd262088171c40090c08d1162d536c8cd4179a3be3bc472d` |
-| golden tick 6 (serial=batched) | `92e57f65e3c67ea15d193a9e20d9875a3a20e63364090298fc44d5484a0024ae` | `1fe90b756ebea7893dcdb019285d06347fa367360df4c1ad5f4e1e541be104cb` |
-| golden tick 7 (serial=batched) | `68e49185f4a80d9568397cf4264e997c8a6b3aa0fcc806217c29d44fe8c0ab66` | `81a575ec3d61fb0f8b297af5fc7f704d7391cb17792a11fa53df80f267ddf856` |
-| golden tick 8 (serial=batched) | `d9dc51c38c00e4da01944e5e06e79fc4d752d0207ae3e21e262e3339150e1e22` | `6d4d5c4bdc06cd8b286f7bec17525575b16fcf617b1836ef237254da09ca59fd` |
-| golden tick 9 (serial=batched) | `dcb9c4c264697c2a0c1b8c7fa1fdfa0ec3883a0735e4acc1d2bbf66b52be4cde` | `561bcccb49dcd6ac0a4eda387a94ae7a56d871cc0e185d70f5654d34cf88e9d8` |
-| golden tick 10 serial | `c9f1e6a171bfcad97b3a33b308c6ce3f8ea68af6ef8550eab11a525647073a82` | `f66463bdf98f8a702c5221af388cece8dbdeae967224a17f18e1552c1fe71ce4` |
-| golden tick 10 batched | `e8f65dbbb6a8a11fada26996e3b97a972f21a177d1943bf3c956ab27923bc51b` | `f66463bdf98f8a702c5221af388cece8dbdeae967224a17f18e1552c1fe71ce4` |
-| D54 `test_existing_tick_digest_is_unchanged` | `21fdb41df7ef4e6addf7a8ddca9058e6da0ee2442e1f654dcbc261a7842739c1` | `103dc4600e8bec588e7d7e0b3b30b94196188f36e077a3f3f5aed345f139ad60` |
-
-- Golden fixture: `tests/fixtures/d64/golden_trace_demo.json:8-33`.
-- D54 recomputed pin: `tests/unit/test_d54_recorded_ingress.py:381-385` (old -> new recorded in comment).
-- `rg -n "deterministic_digest" tests`: all other occurrences are equality/inequality relation tests, not literal
-  digest pins; they remain green in the full suite (A6). D62 tick-truth pins are relational
-  (`tests/unit/test_d62_tick_truth.py:269,292,310-312`) and stay green; D56/D57/D43/D37/replay-view tests likewise
-  pass.
-
-## A4 — TD-200 leftovers + D64 sweep (D81-D3)
-
-**Claim.** Deleted the unused module-level `SESSION = "d64"` in `tests/unit/test_d64_gatekeeper_model.py`
-(zero `SESSION` occurrences remain; the integration module's `SESSION` is used at `:31,36,95,349` and stays).
-Both xfail markers/reasons are gone. Sweep of the nine D64 Python files
-(`tests/unit/test_d64_{client_cassettes,coverage_ratchet,gatekeeper_model,properties_domain,properties_orchestrator,schema_roundtrip}.py`,
-`tests/integration/test_d64_{golden_trace,gatekeeper_model_integration}.py`, `tests/coverage_ratchet.py`) found
-`xfail`=0, `D64-OBS`=0 and `AUDIT_ANSWERS`=0 in all nine; `SESSION` occurs only in the integration module (4 used
-references, lines above). No other D64 leftovers found.
-
-**Command/output.**
-```
-$ for f in <nine D64 files>; do printf '%s: xfail=%s D64-OBS=%s SESSION=%s AUDIT_ANSWERS=%s\n' ...; done
-tests/unit/test_d64_client_cassettes.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-tests/unit/test_d64_coverage_ratchet.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-tests/unit/test_d64_gatekeeper_model.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-tests/unit/test_d64_properties_domain.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-tests/unit/test_d64_properties_orchestrator.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-tests/unit/test_d64_schema_roundtrip.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-tests/integration/test_d64_golden_trace.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-tests/integration/test_d64_gatekeeper_model_integration.py: xfail= D64-OBS= SESSION=4 AUDIT_ANSWERS=
-tests/coverage_ratchet.py: xfail= D64-OBS= SESSION= AUDIT_ANSWERS=
-$ rg -n 'SESSION' tests/unit/test_d64_gatekeeper_model.py
+$ git grep -n '\butc_now\b' -- src/socius_engine/orchestrator/tick_player.py
 (no output)
+$ git grep -n '\bplayer_key_for\b' -- src/socius_engine/orchestrator/tick_turns.py
+(no output)
+$ git grep -n 'DEFAULT_MOVE_ORIGIN' -- src/socius_engine/domain/prompts_pl.py
+src/socius_engine/domain/prompts_pl.py:314:DEFAULT_MOVE_ORIGIN = ""
+src/socius_engine/domain/prompts_pl.py:358:    "DEFAULT_MOVE_ORIGIN",
+
+$ rg -n '\$(arrival_tick|from_key|what)\b' src/socius_engine/graph/cypher || echo '(no matches)'
+(no matches)
 ```
 
-## A5 — V6 manifest classification + mock re-stamp (D81-D4)
+Per-symbol test evidence:
+- `_registered_adapter_names` / `_close_all`: adapter/engine unit tests in the full Docker-free
+  suite (`1766 passed`), including `tests/unit/test_d53_api_adapters.py`; `__all__` unchanged
+  (`adapter_loading.py:38-48`).
+- `_last_tick_end`: `tests/unit/test_d54_testing_kit.py` in full suite; `on_tick_end` still updates
+  `self._tick` (`skeleton.py:61-62`).
+- `_merge_counts` -> `_merge_histogram`: `tests/unit/test_d50_evaluation.py` (TD-067 test named in
+  A2 targeted run) and full suite; `_as_histogram` returns `dict[str, int]` (`metrics.py:2770-2777`).
+- `_S2_TICKS_PER_DAY_SENTINEL` / `_S2_CONTRACT_HINT_TEMPLATE`: unread compatibility aliases; tests
+  `tests/unit/test_d63_contract_split.py` and `tests/unit/test_d79_s2_contract.py` pass in full
+  suite; public `DEFAULT_MOVE_ORIGIN` kept.
+- `utc_now` / `player_key_for`: AST/ruff-clean imports removed; `docker-free` suite green.
+- Writer optional bindings: `test_writer_move_and_arrive_templates_and_params` and
+  `test_improvise_maps_to_one_event_only_write_and_executor_command` pass (A2 targeted run), plus
+  full suite; no Cypher template contains `$arrival_tick`, `$from_key` or `$what`.
 
-**Claim.** No prompt/manifest hash moved. Committed manifest pair
-`benchmarks/results/external/ab-d81-manifests/{base,new,eligibility}.json`:
-- `base.json` copied from the recorded D80 new manifest (baseline `a30d967`; D81 touches no prompt surface);
-- `new.json` generated at this tree with `tools/prompt_manifest.py manifest --s2`;
-- both files byte-identical, file sha256
+## A4 — Keep / needs-behaviour-gate lists with reasons (D82-D3)
+
+**Claim.** 40 rows are kept with a recorded reason and 39 are classified `needs-behaviour-gate`
+(out of D82 scope); the full per-row reasons are in A1. Grouped lists:
+
+- **Keep (40):**
+  - D3 structural keep (no cross-module/public-API/rename refactor): TD-057, TD-060, TD-063,
+    TD-066, TD-069, TD-083, TD-088, TD-093, TD-094, TD-097, TD-105, TD-107, TD-110, TD-113,
+    TD-136, TD-145, TD-146, TD-177, TD-184, TD-191, TD-197, TD-220, TD-221 (cross-module/two-layer
+    duplication, public compatibility surfaces, or pinned prompt/label semantics).
+  - Public export / public API / test-pinned keeps: TD-048 (private naming ambiguity),
+    TD-064 (value-equal tooling default), TD-065 (test-pinned wrapper), TD-068 (public helper
+    signature), TD-075 (contract equivalence reference), TD-076 (exported resolution dataclass),
+    TD-082 (`WORLD_DIR` in `__all__`), TD-103 (`AMBIENT_CADENCE` re-exported by
+    `tick_constants.__all__:8` and `tick_engine.__all__:71`; D2(b) fails), TD-112 (public
+    convenience API).
+  - Deliberate/deferred non-prose keeps: TD-086 (mock object shape), TD-100 (out-of-repo harness
+    fallback), TD-122 and TD-223 (test-depth for D83), TD-153 (ambiguous future field),
+    TD-193 (tooling typing scope), TD-217 (pinned label semantics).
+- **Needs-behaviour-gate (39):** TD-045, TD-046, TD-058, TD-062, TD-074, TD-090, TD-095, TD-102,
+  TD-106, TD-109, TD-111, TD-116, TD-119, TD-123, TD-133, TD-142, TD-144, TD-149, TD-151, TD-159,
+  TD-160, TD-161, TD-167, TD-168, TD-173, TD-174, TD-176, TD-179, TD-180, TD-181, TD-185, TD-186,
+  TD-192, TD-194, TD-195, TD-196, TD-216, TD-218, TD-219 — these change prompt/repair text,
+  schema/contract, handles/normalisation, stored data, write-guard/control-flow, metrics or
+  measurement/instrumentation semantics and therefore belong to a behaviour gate.
+
+No `TECH_DEBT.md` edit was made; cleanup-D82 copies the A1 table into the register and flips rows
+(`done` for fixed, `done`/reason for kept, `candidate` for needs-behaviour-gate).
+
+## A5 — V6 manifest pair + mock re-stamp + zero provider arms (D82-D5)
+
+**Claim.** No prompt/manifest hash moved; V6 classifies this gate `mock_restamp`
+(`pair_required: false`); the four mock summaries are re-stamped at the clean implementation commit
+`f2abae18fafcfbd6e56c732921fa407bd3252024` and all non-stamp fields are identical. **Zero provider
+arms ran** (the gate's explicit zero result; the pair-artefact trace rule therefore has no provider
+run to attach to).
+
+Manifest pair `benchmarks/results/external/ab-d82-manifests/{base,new,eligibility}.json`:
+- `base.json` copied from the recorded D81 `new.json` (baseline `77e92bf` is cleanup-D81
+  docs/register-only; prompt surface unchanged); `new.json` generated at this tree with
+  `tools/prompt_manifest.py manifest --s2`;
+- both byte-identical, file sha256
   `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`;
-- canonical manifest pair sha256
-  `24544d8859d15fbc3c36f64aacc1394dcaacb6540ed642b4bf99aa2e42d9e91f` on both sides;
-  `changed_hashes: []`, `changed_fields: []`, `behaviour_sha256` unchanged.
-
-`eligibility.json` (`--activation-count 2`, matching D62/D63/D61 precedent; no provider-pair activation in this
-gate):
+- canonical pair sha256 `24544d8859d15fbc3c36f64aacc1394dcaacb6540ed642b4bf99aa2e42d9e91f`
+  on both sides; `changed_hashes: []`, `changed_fields: []`, `behaviour_sha256` unchanged;
+- `eligibility.json` (`--activation-count 2`, matching D62/D63/D81 precedent; no provider-pair
+  activation in D82):
 ```json
 {
   "activation_count": 2,
@@ -219,94 +310,98 @@ gate):
   "verdict": "mock_restamp"
 }
 ```
-**No provider run** (zero arms recorded as the gate's explicit zero result, not a caveat).
 
-**Mock re-stamp at clean commit `13b0c4abd0455bc5db944a2edf4d78cd40a43301`** (commit `7c2287e`):
-`benchmarks/results/summary.{csv,json}` (30 rows) and `benchmarks/results/ablations/summary.{csv,json}` (40 rows)
-regenerated with the mock provider (`dirty=False` on every row; commit stamp `13b0c4a…`). Compared with the
-previous summaries, all non-stamp fields are identical; only `commit` and `wall_s` changed:
+Mock re-stamp (commit `f4e839e`):
+`benchmarks/results/summary.{csv,json}` (30 rows) and
+`benchmarks/results/ablations/summary.{csv,json}` (40 rows) regenerated with the mock provider,
+`dirty=False`, commit stamp `f2abae18fafcfbd6e56c732921fa407bd3252024`. Non-stamp fields unchanged:
 ```
-$ .venv/bin/python <compare script>
-benchmarks/results/summary.csv rows 30 30 -> non-stamp diffs: 0; commits {'13b0c4a…'}; dirty {'False'}
-benchmarks/results/ablations/summary.csv rows 40 40 -> non-stamp diffs: 0; commits {'13b0c4a…'}; dirty {'False'}
+$ .venv/bin/python <compare HEAD vs working summaries>
+benchmarks/results/summary.csv rows 30 30 -> non-stamp diffs: 0; commits {'f2abae18fafcfbd6e56c732921fa407bd3252024'} dirty {'False'}
+benchmarks/results/ablations/summary.csv rows 40 40 -> non-stamp diffs: 0; commits {'f2abae18fafcfbd6e56c732921fa407bd3252024'} dirty {'False'}
 benchmarks/results/summary.json rows 30 30 -> non-stamp diffs: 0
 benchmarks/results/ablations/summary.json rows 40 40 -> non-stamp diffs: 0
 ```
-The runs used a local Neo4j 5.26-community container on the allowlisted `bolt://localhost:7688` via the same
-`/tmp` stand-in for `Neo4jContainer` (testcontainers Ryuk random loopback port is sandbox-denied; no repo file
-changed, tree clean except `benchmarks/results/*` which is excluded by `_dirty()`).
+The runs used the existing local Neo4j 5.26-community container on allowlisted
+`bolt://localhost:7688` through a temporary `/tmp/sitecustomize.py` stand-in for the
+testcontainers `Neo4jContainer` wrapper (the sandbox blocks the Ryuk reaper's random loopback
+port; no repo file changed). `benchmarks/results/traces` was cleared before re-stamping so traces
+were fresh; traces remain gitignored and uncommitted.
 
-## A6 — Behaviour-neutral + suites/lint/typecheck/audit/prompt-consistency/gate-status
+## A6 — Behaviour-neutrality + suites/lint/typecheck/audit (D82-D4/D6)
 
-**Claim.** Only the two fixes + test leftovers + declared benchmark re-stamp/manifest pair: no prompt, schema,
-dependency, migration, Cypher, world, thesis or DOCX change. Commands run from this worktree after merging `main`
-(`git merge main` → `Already up to date.`), before the evidence commit; post-commit `make audit` after `7c2287e`
-shown below.
+**Claim.** No prompt, schema, dependency, migration, Cypher, world, thesis or DOCX change; digest
+contract unchanged; all required suites/checks green.
 
 ```
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
     tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-1766 passed in 8.44s                                # both un-xfailed D64 tests included, 0 xfailed
+1766 passed in 9.45s
 
 $ PYTHONPATH=/tmp env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    -p d81_pytest_plugin tests/integration/test_d64_golden_trace.py \
-    tests/integration/test_d64_gatekeeper_model_integration.py -q -o addopts="" -p no:cacheprovider
-3 passed in 1.49s
+    -p d82_pytest_plugin tests/integration tests/concurrency -q -o addopts="" -p no:cacheprovider
+215 passed in 29.12s
+```
+Integration/concurrency used the same `/tmp/d82_pytest_plugin.py` stand-in returning the local
+Neo4j `bolt://localhost:7688` (database cleared first; no repo file changed); the sandbox blocks
+the testcontainers Ryuk random loopback port (identical `PermissionError` on `main`, D81
+precedent). With state not cleared, `test_consistency_check` sees the previous run's graph; a
+clean-DB run is `215 passed`.
 
-$ .venv/bin/ruff check . && .venv/bin/ruff format --check .
+```
+$ make lint
 All checks passed!
 320 files already formatted
-
-$ MYPY_CACHE_DIR=/tmp/d81-mypy .venv/bin/mypy --strict src/socius_engine
+$ make typecheck
 Success: no issues found in 115 source files
-$ MYPY_CACHE_DIR=/tmp/d81-mypy .venv/bin/mypy --strict --follow-imports=silent tests/conftest.py tests/helpers.py
 Success: no issues found in 2 source files
-
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet
 PASS: all 5 modules at or above recorded baseline
 (budget 100.0 / serializer 72.685 / writer 53.237 / gatekeeper 87.5 / validators 85.425; total 72.48 %)
-
 $ node automation/tests/test-prompt-consistency.mjs
 PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
-
 $ bash automation/tests/test-workflow.sh
 All workflow script tests passed.
-
 $ .venv/bin/python tools/gate_status.py --check
-gate-status: README block matches 112 closed gates
-
+gate-status: README block matches 114 closed gates
 $ bash automation/workflow/check-role-scope.sh implementer main
 check-role-scope: OK (implementer, base=main)
-
-$ make audit                     # post-commit at 7c2287e
+$ git diff --check
+(clean; rc=0)
+$ make audit                         # post-evidence commit (same 0 fail at f4e839e)
 audit: 0 fail, 0 warn, 12 info
-INFO bench  stamped 13b0c4abd0455bc5db944a2edf4d78cd40a43301; only docs/artefacts changed since benchmarks/results/summary.csv
-INFO bench  stamped 13b0c4abd0455bc5db944a2edf4d78cd40a43301; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
-... (budget, cli, compose, dead-ref 1677 tokens/26 allowlisted, gate-status 112 closed, phony 34, 3 stubs)
+INFO bench  stamped f2abae18fafcfbd6e56c732921fa407bd3252024; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench  stamped f2abae18fafcfbd6e56c732921fa407bd3252024; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
+... (budget, cli, compose, dead-ref 1655 tokens/26 allowlisted, gate-status 114 closed, phony 34, 3 stubs)
 ```
-No prompt/schema/dependency change: `git diff --name-only main...HEAD -- pyproject.toml uv.lock world scenarios
-docs/thesis docs/*.docx src/socius_engine/domain/prompts_pl.py` is empty; no `tools/` edit.
+Digest pins unchanged: `test_existing_tick_digest_is_unchanged` and
+`test_digest_ignores_wall_clock_trace_and_tick_observability` pass (A2 targeted run); the golden
+trace integration test (`tests/integration/test_d64_golden_trace.py`) passes in the 215-test
+integration/concurrency run. Coverage ratchet stayed at baseline or above; no threshold changed.
 
-## A7 — Scope boundary + candidates (D81-D7)
+## A7 — Scope boundary + candidates (D82-D7)
 
-**Files changed on the branch (vs `main`, through `7c2287e`):**
-- Source: `src/socius_engine/domain/decision.py`, `src/socius_engine/orchestrator/activation.py`.
-- Tests/fixtures: `tests/unit/test_d64_properties_orchestrator.py`, `tests/unit/test_d64_properties_domain.py`,
-  `tests/unit/test_d64_gatekeeper_model.py`, `tests/unit/test_d54_recorded_ingress.py`,
-  `tests/integration/test_d64_golden_trace.py`, `tests/fixtures/d64/golden_trace_demo.json`.
-- Declared benchmark re-stamp + V6 manifests: `benchmarks/results/summary.csv`, `benchmarks/results/summary.json`,
-  `benchmarks/results/ablations/summary.csv`, `benchmarks/results/ablations/summary.json`,
-  `benchmarks/results/external/ab-d81-manifests/{base,new,eligibility}.json`.
+**Claim.** The branch diff vs `main` is confined to the declared write surface (`src`, `tests`,
+`tools`, `benchmarks/results`, `docs/engineering/AUDIT_ANSWERS.md`); no forbidden file changed.
+
+Branch files (`git diff --name-status main...HEAD` after the evidence commit):
+- Source: `src/socius_engine/api/{adapter_loading,driver_lock,engine}.py`,
+  `src/socius_engine/graph/{provisioning,writer}.py`,
+  `src/socius_engine/orchestrator/{activation,context_builder,gatekeeper,synthesizer,tick_engine,tick_player,tick_turns,validators}.py`,
+  `src/socius_engine/simulation/{scripted_inference,worldgen}.py`,
+  `src/socius_engine/testing/skeleton.py`.
+- Tests: `tests/unit/test_d41_decision_contract.py` (docstring only).
+- Tools: `tools/prompt_manifest.py` (docstrings only).
+- Benchmarks/harness + declared results:
+  `benchmarks/harness/{ab_external,metrics,scale}.py`,
+  `benchmarks/results/{summary,ablations/summary}.{csv,json}`,
+  `benchmarks/results/external/ab-d82-manifests/{base,new,eligibility}.json`.
 - Evidence: `docs/engineering/AUDIT_ANSWERS.md`.
-- Not edited: `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, README, world, thesis/DOCX, prompts,
-  schema, dependencies, `tools/`, `automation/`, `Makefile`.
+- Not edited: `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`,
+  `world/**`, `scenarios/**`, `docs/thesis/**`, DOCX, prompts/schema, dependencies,
+  `automation/**`, `Makefile`, `.pi/**`.
 
-**Candidates (for architect/cleaner, not edited here):**
-1. `src/socius_engine/orchestrator/tick_engine.py:521-522` — replay fallback comment still says "the digest
-   covers `batch_ids`"; now stale prose after D81-D2 (replay still supplies recorded batch ids for observability
-   and the digest excludes them). Left untouched to keep the D81-R2 diff exactly within the triaged scope.
-2. `tests/unit/test_d64_properties_orchestrator.py` property strategies `_AGENTS` still generate unique agent
-   lists; the duplicate-key contract is pinned by the dedicated INV-ACT-6 regression rather than the property
-   strategy (extending the property generator to duplicate keys is a test-depth candidate for D83).
-3. No new source/measurement candidates found in the D64 sweep beyond TD-200 (no dead D64 constants/imports
-   left after `SESSION` deletion; ruff clean).
+**Candidates.** No new TD candidate was added by D82: the only public-export nuance found
+(`AMBIENT_CADENCE` is re-exported by `tick_constants.__all__`/`tick_engine.__all__`) is already
+covered by TD-103 and is recorded as **kept** above. No behavioural row was silently promoted; the
+39 `needs-behaviour-gate` rows remain `candidate` for the future behaviour gate.

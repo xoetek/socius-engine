@@ -356,6 +356,9 @@ class ContextBuilder:
         for edge in ctx.edges:
             if edge.source != agent_key or edge.type not in {"KNOWS_ABOUT", "PERCEIVED"}:
                 continue
+            # Missing-``learned_tick`` -> 0 fallback is intentional and pinned by tests, while the
+            # product retrieval Cypher path excludes NULL ``learned_tick`` via
+            # ``b.learned_tick <= $tick``; manually supplied slices can therefore differ.
             learned = _int_or(edge.props.get("learned_tick"), 0)
             if learned > ctx.tick:
                 continue

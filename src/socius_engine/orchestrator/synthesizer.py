@@ -34,11 +34,7 @@ from ..domain.day_clock import (
     is_open_narrator_task,
     validate_ticks_per_day,
 )
-from ..domain.prompts_pl import (
-    S2_CONTRACT_HINT_TEMPLATE,
-    S2_SYSTEM_PROMPT,
-    S2_TICKS_PER_DAY_SENTINEL,
-)
+from ..domain.prompts_pl import S2_SYSTEM_PROMPT
 from ..domain.prompts_pl import (
     render_s2_contract_hint as _render_s2_contract_hint,
 )
@@ -50,10 +46,6 @@ from .gatekeeper import S2_LEASE_OWNER, S2_TURN_NAMESPACE, TransactionGatekeeper
 
 __all__ = ["MemorySynthesizer", "S2_SYSTEM_PROMPT", "validate_system2_proposal"]
 
-# Compatibility aliases kept for callers/tests that inspect the S2 prompt surface; the literal
-# template now lives in the single Polish prompt module.
-_S2_TICKS_PER_DAY_SENTINEL = S2_TICKS_PER_DAY_SENTINEL
-_S2_CONTRACT_HINT_TEMPLATE = S2_CONTRACT_HINT_TEMPLATE
 S2_CONTRACT_HINT = _render_s2_contract_hint(TICKS_PER_DAY)
 
 # kinds an agent-action proposal would use — refused explicitly, never mapped to REFLECTION
