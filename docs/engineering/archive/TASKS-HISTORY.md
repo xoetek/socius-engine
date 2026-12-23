@@ -14850,3 +14850,167 @@ opened**. Note: the `report_is_current` allowlist fix from D78-D7 was exercised 
 the Round-162 PARTIAL routed to `run-cleanup-remediate` (not a re-audit loop).
 
 ---
+
+---
+
+# D79 (active) — S2 social-update contract (relationship deltas) — state-rating roadmap #1
+
+**Purpose.** D76 made the S2 contract visible and fixed evidence resolution (S2 commits 5/15 -> 14/14,
+rejections 9 -> 0) but the model still commits `REFLECTION` and **0 `RELATIONSHIP_DELTA`**. D79 puts
+the **full per-kind payload + evidence contract into the S2 context** (provider-visible for
+`json_schema` providers), adds per-kind diagnostics, moves the manifest, and records one 80-tick
+pair. **Outcome question: does `RELATIONSHIP_DELTA` commit and do `relationship_deltas` / trust
+edges move from 0?** Negative result allowed and recorded. (D76 follow-ups D76-D1..D5, recorded in
+`archive/TASKS-HISTORY.md` § D76.)
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D79-D1 — S2 payload + evidence contract in the S2 context.** A compact contract block in the S2
+  context (`ContextBuilder.build(..., mode="S2")`, `S2_BUDGET = 3200`) covering the allowed kinds
+  and, for each, the exact `payload` fields — `RELATIONSHIP_DELTA`:
+  `{"target_key": "a:<agent>", "trust_delta": -1..1, "affinity_delta": -1..1, "reason": "<≤400>"}`;
+  `TASK_CREATION` (already in the hint — restate briefly); `REFLECTION` (summary only);
+  **`scope: "AGENT"` with an `agent_id` for agent-scoped kinds** (the cause of `E_UNSUPPORTED_KIND`);
+  and the **`evidence_keys` rule**: keys must be node keys visible in this context (list the
+  snapshot's evidence-eligible keys or say exactly which line kinds the model may cite), because
+  `_evidence_resolves` rejects any key not in `ctx.nodes`. If the S2 context currently hides event
+  keys the model would need to cite, show them (e.g. the event key beside the `ZDARZ` line in S2
+  mode — the implementer checks and discloses). A short `S2_SYSTEM_PROMPT` clause mirrors the
+  scope/evidence rule. The block must be **provider-visible for `json_schema` providers** — the
+  existing `_contract_hint` is not sent when `supports_json_schema` is True.
+- **D79-D2 — S2 diagnostics the gate reports.** Per-kind committed counts, rejected count +
+  reasons (`E_EVIDENCE_UNRESOLVED`, `E_UNSUPPORTED_KIND`, `E_REF_UNKNOWN_AGENT`, …), and the
+  calls/skipped counters (D71) if missing. Baseline for comparison: D77 — 12 calls / 11 committed
+  (10 `REFLECTION`, 1 `TASK_CREATION`, `RELATIONSHIP_DELTA` 0), 1 rejected
+  (`E_EVIDENCE_UNRESOLVED`), `relationship_deltas` 0 / trust edges 19.
+- **D79-D3 — manifest sees it.** The S2 context block and/or `S2_SYSTEM_PROMPT` move
+  `mock_context_sha256.s2_turn_0` and/or `s2_system_prompt_sha256` -> `pair_required` with the
+  changed hashes named; `behaviour_sha256` unchanged; the D72 mock already renders `s2_turn_0`, so
+  the block must appear there.
+- **D79-D4 — recorded pair.** 80-tick pair on the D75 protocol as used for D77 (`scale-20-42`,
+  seed 42, `--batch-size 16`, `--pause 0`, `--system2-every 5`, default cognitive budget 8,
+  declared budget with the stop rule, serial `--workers 1` unless two provisioned databases exist —
+  record the reason). Base = the recorded D77 arms under
+  `benchmarks/results/external/d77-scale-probe/` **reused, not re-run**, if the `src`/harness diff
+  for the non-S2 path is empty — verify and record — else a fresh base arm; treatment at the
+  implementation commit under `benchmarks/results/external/d79-scale-probe/`; `deepseek-flash`,
+  resolved model id, `dirty=false`. Outcome metrics: committed `RELATIONSHIP_DELTA` count and
+  `relationship_deltas` in the trust-graph block (0 -> n?), S2 committed/rejected by kind and
+  reason, plus the standard tables (turns/tokens/degraded/closures/`answered_lexical@5`/
+  `id_leakage`) — numbers, no thresholds.
+- **D79-D5 — no thresholds; negatives recorded.** If relationship deltas still do not commit, that
+  is a recorded negative result with the rejection reasons; no forcing of proposals, no changing
+  validation bounds to make them pass, no prompt-tuning loops on the metric.
+- **D79-D6 — D76 regression guard.** S2 commits/kinds stay no worse than D77 (11 commits across 2
+  kinds, 1 rejection); S2 evidence rejections stay at baseline or better; record any change.
+- **D79-D7 — scope.** Only the S2 context/prompt/diagnostics path changes; the **S1 prompt path and
+  `recent_events.cypher` stay untouched**; no new dependency; no threshold; behaviour-neutral for
+  the non-S2 path (disclose any non-S2 diff).
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `b27687c`)
+
+- `ContextBuilder.build(..., mode="S2")`, `S2_BUDGET = 3200`; `_contract_hint` not sent for
+  `json_schema` providers; `_evidence_resolves` rejects keys not in `ctx.nodes`; `S2_SYSTEM_PROMPT`.
+- Manifest: `tools/prompt_manifest.py` — `mock_context_sha256.s2_turn_0`,
+  `s2_system_prompt_sha256`, `behaviour_sha256`; the D72 mock renders `s2_turn_0`.
+- Summary: `s2.committed` / `s2.rejected` / `s2.rejection_reasons` (per-kind counts to add, D2);
+  trust-graph block `relationship_deltas` / trust edges.
+- Recorded arms: `benchmarks/results/external/d77-scale-probe/` (D77 post), `d71-scale-probe/`
+  (D71 baseline), `ab-armB-d76`.
+- Pins: `make audit` 0 fail; prompt-manifest tests, prompt-consistency; S2 builder/summary tests;
+  `tests/coverage_baseline.json`; scope guard.
+
+## D79-T1. S2 context contract block + prompt clause (D1, D3)
+
+The block renders in the S2 context and in the D72 mock; `S2_SYSTEM_PROMPT` clause mirrors the
+scope/evidence rule; `json_schema` providers see it; manifest -> `pair_required` with the changed
+hashes named; `behaviour_sha256` unchanged.
+
+## D79-T2. S2 diagnostics (D2)
+
+Per-kind committed/rejected counts + calls/skipped in the summary; unit tests.
+
+## D79-T3. Recorded pair (D4, D5, D6)
+
+Base reuse verified (or fresh base), treatment arm recorded, all outcome metrics reported
+(numbers, no thresholds), negatives recorded with rejection reasons; D76 regression guard.
+
+## D79-T4. Evidence + suites (D7)
+
+`AUDIT_ANSWERS.md` A1–A8; no S1 prompt/`recent_events.cypher` change; `make audit` 0 fail; lint,
+typecheck, Docker-free suites, prompt-consistency, coverage ratchet green; scope guard.
+
+## Evidence format for this gate
+
+- **A1** the context block diff + rendered S2 context (provider-visible proof, incl. mock);
+- **A2** the `S2_SYSTEM_PROMPT` clause + manifest diff (`pair_required`, hashes named,
+  `behaviour_sha256` unchanged);
+- **A3** diagnostics: summary fields + tests;
+- **A4** the pair: arms, protocol, base-reuse verification, `dirty=false`, resolved model id,
+  budget flags; the metrics tables (S2 by kind, `relationship_deltas`, standard rows);
+- **A5** negative-result record (if `RELATIONSHIP_DELTA` is still 0 — rejection reasons);
+- **A6** D76 regression guard numbers;
+- **A7** behaviour-neutrality for the non-S2 path + suites/lint/typecheck/audit/prompt-consistency;
+- **A8** scope boundary + candidates.
+
+## Out of scope
+
+Thresholds; a second provider (D17); D69 (closed-deferred); D80–D84 (this roadmap's later gates);
+S1 prompt changes (`recent_events.cypher` untouched); new actions/effects; DOCX/thesis.
+
+## Definition of done
+
+A1–A8 hold; the S2 context carries the per-kind payload + evidence contract and it is
+provider-visible; the manifest moved to `pair_required` with `behaviour_sha256` unchanged; one
+recorded pair with honest numbers and negatives; D76's S2 commit count/kinds no worse; no S1
+prompt/`recent_events.cypher` change; `make audit` 0 fail and suites green; the auditor's PASS is
+the only thing that closes D79.
+
+
+---
+
+## D79 acceptance and merge record (architect, feature Round 164)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 164 (`Gate: D79`), audited commit
+`7a4c02b1a2375ca26e1ae856f66f8f056dcd8ce1`, branch tip
+`c6fa70a51ae7035c7c3f7aca2790179e99b62ca7` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`. Single audit round.
+
+**Scope delivered.** Implementation diff `e540cbd..139e1db` is 6 files:
+`src/socius_engine/domain/prompts_pl.py` (S2 kind semantics/relationship template/evidence rule +
+`S2_SYSTEM_PROMPT` clause), `src/socius_engine/orchestrator/synthesizer.py` (per-kind
+`rejected_by_kind` diagnostics), `benchmarks/harness/ab_external.py`, one D63-test contract touch,
+two new test files (`test_d79_s2_contract.py` 426 lines, `test_d79_ab_s2_diagnostics.py` 271 lines).
+Recorded arms: fresh base `ab-armB-d79-base/` (main `e540cbd`, D77 arms not reused — 41-file
+`src`/harness diff) and treatment `d79-scale-probe/B_d79_s42/` (commit `139e1db`, 80/80 ticks,
+seed 42, `--batch-size 16`, `--pause 0`, `--system2-every 5`, cognitive budget 8, budget
+12,000,000, `deepseek-flash` resolved `DeepSeek-V4.1-Flash`, `dirty=false`, `--workers 1`).
+Manifest: `ab-d79-manifests/{base,new,eligibility}.json` -> `pair_required` (two S2 hashes moved;
+`behaviour_sha256` unchanged); mock re-stamped (benchmark-neutral parity).
+
+**Pair outcome (honest numbers, no thresholds).** `RELATIONSHIP_DELTA` committed **1 -> 4**
+(`REFLECTION` 12 -> 9), `relationship_deltas` (trust-graph block) **1 -> 4**, 1 treatment rejection
+at `E_EVIDENCE_UNRESOLVED`; S2 13 committed / 1 rejected both arms; D76 guard holds (13 commits,
+2 kinds, 1 rejection vs D77 11/2/1). Standard rows: turns 551 -> 555, tokens/tick 50,102 ->
+52,195, degraded 1.45 % -> 2.88 % (all `E_SCHEMA_TYPE`), closures 41 -> 42, precision 0.774 ->
+0.778, `answered_lexical@5` 65.19 % -> 65.00 %, `answered_any@5` 74.07 % -> 74.17 %. Single
+seed/provider; no S1 prompt / `recent_events.cypher` change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-mxzz9uhd-abf5` (`--gate D79`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`feature/d79-s2-contract@c6fa70a51ae7035c7c3f7aca2790179e99b62ca7`;
+`merge-gate.sh --require-human-approval feature/d79-s2-contract` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `275902188e952554b99673e553aa4fedd77c26d0`
+(`--no-ff` of `feature/d79-s2-contract` into `main`); trees identical (checked at merge);
+`make audit` `0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `e540cbd..2759021`.
+
+**Post-merge.** `feature/d79-s2-contract` worktree removed; branch deleted; **cleanup-D79** opened
+(register the D79 review, flipped/refreshed rows, candidates; `CLEANUP_ANSWERS.md` `Gate:
+cleanup-D79`, `Verdict: READY`, benchmark-neutral — the pair artefacts are already committed on
+`main`).
+
+---
