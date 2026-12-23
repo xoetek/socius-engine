@@ -189,10 +189,12 @@ Deterministic review in this chore worktree: `bash automation/workflow/gate-root
 src/socius_engine` -> `Success: no issues found in 115 source files`; `env -u LLM_API_KEY -u
 LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
 -p no:cacheprovider` -> `1738 passed, 1 xfailed in 10.52s` (pre-existing strict D64-OBS-1/TD-198);
-`make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1645 path-like tokens checked in 33 docs;
-48 allowlisted/historical`; both bench rows `benchmark-neutral cleanup since
-(tests/imports/deletions)`). `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the
-sandbox blocks pypi, so they were not run; `rg` plus source inspection of every D78-added symbol was
+`make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1636 path-like tokens checked in 33 docs;
+44 allowlisted/historical` at the audited HEAD `8415ef3`; the dead-ref count is text-sensitive and
+re-measures as live docs change, e.g. `1631 path-like tokens checked in 33 docs; 41
+allowlisted/historical` at `2007f89`, which adds the Round-162 report text; both bench rows
+`benchmark-neutral cleanup since (tests/imports/deletions)`). `vulture`/`deptry`/`pip-audit` are not
+installed in `.venv` and the sandbox blocks pypi, so they were not run; `rg` plus source inspection of every D78-added symbol was
 used instead. All three new `tools/audit_repo.py` helpers (`_strip_fenced_code`, `_strip_inline_code`,
 `_strip_markdown_code`) are referenced, `derive_rows_from_root` is wired into the CLI, and the new
 tests' helpers are shared fixtures already in the module; no dead D78 imports, unused D78 private
