@@ -15846,3 +15846,37 @@ delegation 2026-12-23)**, bound to
 **D84 process diet**.
 
 ---
+
+
+---
+
+## cleanup-D83 acceptance and merge record (architect, cleanup Round 173)
+
+**Auditor verdict.** Round 173 (`Gate: cleanup-D83`), audited commit
+`361dc246feb1b8eddff24732f8a43bad9bd1bd24`, branch tip
+`b9568401a126330bc25ac49e8979b7bc91be3de3` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive-only). Single
+audit round.
+
+**Cleanup scope.** Three files: `docs/engineering/TECH_DEBT.md` (+38/-115),
+`docs/engineering/archive/TECH_DEBT-HISTORY.md` (+126), `docs/engineering/CLEANUP_ANSWERS.md`
+(+67/-79). D83 review recorded; D83 notes attached to TD-122/TD-223; the superseded cleanup-D82
+review block moved verbatim to the archive. No `src/`, tests, tools, benchmark artefacts,
+dependency, README, contract, thesis or DOCX change.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my065o37-18eb` (`--gate cleanup-D83`),
+approved by **human** under the **standing owner delegation of 2026-12-21 (+ state-rating roadmap
+delegation 2026-12-23)**, bound to
+`chore/d83@b9568401a126330bc25ac49e8979b7bc91be3de3`;
+`merge-gate.sh --require-human-approval chore/d83` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `d36036f2bfe7a3e89f34e93406cfb9b59d0ce203`
+(`--no-ff` of `chore/d83` into `main`); trees identical (checked at merge); `make audit`
+`0 fail, 0 warn, 12 info` on `main`.
+
+**Push (VERIFIED).** `git push origin main`: `7798c93..d36036f`.
+
+**Post-merge.** `.worktrees/chore-d83` removed; branch `chore/d83` deleted; D83 + cleanup-D83 closed;
+**D84 (process diet — the last roadmap gate) opened**.
+
+---
