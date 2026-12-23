@@ -312,7 +312,50 @@ In live mode `⏸ Pause`, `▶ Resume`, `⏭ Step` and `⏹ Stop` call `POST /ap
 In replay mode (or after Stop) the bar switches to `⏮ First`, `◀ Prev`, tick field + slider,
 `Next ▶`, `Last ⏭`, and play/pause at `0.5× / 1× / 2× / 4×` tick speed. Scrubbing renders the town
 and society **as of the viewed tick** by requesting `/api/feed?tick=N`, `/api/world?tick=N` and
-`/api/society?tick=N`; it never steps the engine.
+`/api/society?tick=N`; it never steps the engine. Seeking (`Next`/`Prev`/`First`/`Last`/inspector)
+works in any play state: it pauses playback immediately, applies the target at once (rapid clicks
+accumulate; the slider does not snap back), and the scrub horizon stays the full loaded trace
+`0..maxTick` regardless of where playback was paused. Playback stops at `maxTick`; `Play` at
+`maxTick` restarts from `minTick`. A degraded replay tick renders the degraded marker without
+throwing (null/malformed turn-world fields are ignored).
+
+### Rewind and continue (live)
+
+In live mode (running, paused, **or after Stop**) both views carry a `⏪ Rewind` control with a tick
+number input + slider. Confirm it (button or Enter) to call:
+
+```text
+POST /api/control {"action": "rewind", "tick": N} -> {ok, state}
+```
+
+The bridge first pauses the stepping loop and waits for any in-flight tick to finish, then saves a
+D55 session bundle into the session directory beside the live trace — `<trace dir>/session/`
+(e.g. `/tmp/socius-demo/scale-20-42/sessions/demo-42-<hash>/session/`, holding `manifest.json`,
+`trace.jsonl`, `decisions.jsonl` and `external_events.jsonl`), refreshed on every rewind — and calls
+`await engine.save_session(dir)` followed by `await engine.rewind(N, session_dir=dir)` on the engine
+loop. On success the bridge is **paused at tick `N`**: `ticks_completed = N + 1`, `stopped = false`,
+`stopped_reason = null`, the trace is rewritten to ticks `0..N`, and `/api/health` increments
+`rewind_count` (it keeps every D88/D89 field). `▶ Resume` continues at `N + 1`, `⏭ Step` advances
+exactly one tick from `N + 1`, and `/api/say` / `/api/act` keep working while paused (queued for
+the next tick). The views drop cached rows `> N`, reset their cursor to `N`, re-fetch
+`/api/feed?tick=N`, `/api/world?tick=N` (and `/api/society?tick=N`) and show
+`PAUSED (rewound to N)` in the mode badge with the health tick/day at `N`. Scrubbing/play in the
+stopped state is unchanged (D88); rewinding from stopped returns the page to the live paused view.
+
+Typed responses: a missing, non-integer, boolean or non-numeric `tick` is `400 bad_tick`;
+`tick < 0` or `tick >= ticks_completed` is `409 tick_out_of_range`; replay mode refuses with
+`409 replay_mode`; a D55 `SessionError` / `SessionIntegrityError` becomes `409 rewind_failed` with
+the typed message and leaves the bridge in a usable paused (or stopped, if it was stopped) state.
+The feed serves the rewritten trace (`?after=` / `?tick=` never return rows past `N`); the bridge's
+`TraceView` reopens on the inode change (`TraceViewPage.reopened`).
+
+**Limits.** Rewind is live-mode only and is a full validated replay from tick `0` — wall time grows
+with `N`. It needs the same prompt manifest (the same running session); it does not load a saved
+bundle across a process restart (`--replay` remains the trace replay path). The D55 rewind runs
+with **zero adapter calls** (the built-in adapter's monotonic tick guard is reset by the
+reset/replay path and the scripted adapter's state is reset; custom adapter state is the host's
+responsibility, as documented in `API.md` §"Interactive driver profile and session save/rewind
+\[D55\]").
 
 ### As-of-tick semantics and the fixture-derived approximation
 
@@ -365,8 +408,8 @@ back/forward to any tick.
 
 ```text
 GET  /api/health                       {ok, mode, tick, session_id, running, paused, stopped,
-                                       ticks_completed, ticks_requested, uptime_s, world_day,
-                                       trace_bytes, rss_mb, tokens, stopped_reason,
+                                       ticks_completed, ticks_requested, rewind_count, uptime_s,
+                                       world_day, trace_bytes, rss_mb, tokens, stopped_reason,
                                        max_wall_minutes, max_tokens, tokens_counted_scope}
 GET  /api/feed?after=-1&limit=100      {cursor, rows: [{tick, status, degraded, ticks_per_day,
                                        active, deferred, duration_ms, agents, commands, s2,
@@ -377,6 +420,10 @@ GET  /api/society[?tick=N]             {trust, tasks, speech, activation, s2} (s
 POST /api/control                      {"action": "pause"|"resume"|"step"|"stop"} -> {ok, state}
                                        (invalid -> 400 bad_action; step while running -> 409 not_paused;
                                         replay -> 409 replay_mode; stopped say/act -> 409 stopped)
+POST /api/control                      {"action": "rewind", "tick": N} -> {ok, state}
+                                       (live only, incl. after Stop; bad tick -> 400 bad_tick;
+                                        out of range -> 409 tick_out_of_range; replay -> 409 replay_mode;
+                                        SessionError/SessionIntegrityError -> 409 rewind_failed)
 POST /api/say                          {"target": "agent_0001", "message": "..."} -> PlayerReceipt
 POST /api/act                          {"action": {...}} -> PlayerReceipt (rationale filled if absent)
 GET  /, /town2d/, /society/           static views
@@ -389,6 +436,10 @@ GET  /, /town2d/, /society/           static views
 - Indefinite demo runs keep per-tick state and the trace in memory/on disk without retention
   (disclosed above); `--max-tokens` counts S1 usage only (`tokens_counted_scope: "s1"`).
 - No auth and localhost bind only (`127.0.0.1`); do not expose the port.
+- Live rewind (`POST /api/control {"action":"rewind"}`) is a validated replay from tick `0`
+  (time grows with `N`), live-mode only, same prompt manifest/process, and the bundle path is
+  `<trace dir>/session/` refreshed on each rewind. The feed's trace reader reopens on the rewrite;
+  the views drop cached rows `> N`.
 - The location layout is a deterministic **demo-side** function of the route graph (BFS order from
   the lexicographically first location on a square grid); no coordinates come from the engine or
   fixtures.

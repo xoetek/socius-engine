@@ -295,6 +295,11 @@
     <button type="button" id="stepBtn" class="transport-btn" data-control="step">⏭ Step</button>
     <button type="button" id="stopBtn" class="transport-btn danger" data-control="stop">⏹ Stop</button>
   </span>
+  <span id="rewindControls" class="transport-group transport-rewind">
+    <button type="button" id="rewindBtn" class="transport-btn" data-control="rewind" title="Rewind the live session to an earlier tick">⏪ Rewind</button>
+    <input type="number" id="rewindInput" class="tick-input" min="0" step="1" value="0" aria-label="Rewind tick">
+    <input type="range" id="rewindSlider" class="tick-slider" min="0" max="0" step="1" value="0" aria-label="Rewind tick slider">
+  </span>
   <span id="scrubControls" class="transport-group transport-scrub" style="display:none">
     <button type="button" id="firstBtn" class="transport-btn" data-control="first">⏮ First</button>
     <button type="button" id="prevBtn" class="transport-btn" data-control="prev">◀ Prev</button>
@@ -401,10 +406,14 @@
     rowsByTick: new Map(),
     minTick: 0,
     maxTick: 0,
+    horizonMinTick: null,
+    horizonMaxTick: null,
     viewedTick: 0,
     scrubSeq: 0,
     scrubLoading: false,
     scrubDebounce: null,
+    rewindBusy: false,
+    rewoundTo: null,
     playing: false,
     playAccum: 0,
     lastPlayTime: 0,
@@ -553,6 +562,11 @@
     if (result.ok && result.data) {
       state.health = result.data;
       state.errors.health = "";
+      if (state.rewoundTo != null &&
+          (result.data.tick !== state.rewoundTo || result.data.stopped ||
+           !result.data.paused || result.data.ticks_completed !== state.rewoundTo + 1)) {
+        state.rewoundTo = null;
+      }
       if (result.data.mode === "replay" && !state.scrubActive) {
         enterScrubMode("replay");
       } else if (result.data.mode === "live" && result.data.stopped && !state.scrubActive) {
@@ -566,10 +580,65 @@
 
   // -- scrub / replay transport --------------------------------------------
 
+  function scrubMinTick() {
+    return state.horizonMinTick != null ? state.horizonMinTick : state.minTick;
+  }
+
+  function scrubMaxTick() {
+    return state.horizonMaxTick != null ? state.horizonMaxTick : state.maxTick;
+  }
+
   function clampTick(tick) {
     var n = Math.round(Number(tick));
-    if (!isFinite(n)) n = state.minTick;
-    return Math.max(state.minTick, Math.min(state.maxTick, n));
+    var lo = scrubMinTick();
+    var hi = scrubMaxTick();
+    if (!isFinite(n)) n = lo;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function dropRowsAfter(tick) {
+    Array.from(state.rowsByTick.keys()).forEach(function (t) {
+      if (t > tick) state.rowsByTick.delete(t);
+    });
+  }
+
+  function maxRewindTick() {
+    var h = state.health || {};
+    if (typeof h.ticks_completed === "number" && h.ticks_completed > 0) {
+      return h.ticks_completed - 1;
+    }
+    if (typeof h.tick === "number" && h.tick >= 0) return h.tick;
+    return 0;
+  }
+
+  function updateRewindControls() {
+    var maxTick = maxRewindTick();
+    var h = state.health || {};
+    var current = state.rewoundTo != null
+      ? state.rewoundTo
+      : (typeof h.tick === "number" && h.tick >= 0 ? h.tick : 0);
+    if (current > maxTick) current = maxTick;
+    if (current < 0) current = 0;
+    var isReplay = state.scrubKind === "replay" ||
+      (state.health && state.health.mode === "replay");
+    var controls = document.getElementById("rewindControls");
+    if (controls) controls.style.display = isReplay ? "none" : "inline-flex";
+    var input = document.getElementById("rewindInput");
+    if (input) {
+      input.min = "0";
+      input.max = String(maxTick);
+      if (document.activeElement !== input) input.value = String(current);
+      input.disabled = isReplay || state.rewindBusy;
+    }
+    var slider = document.getElementById("rewindSlider");
+    if (slider) {
+      slider.min = "0";
+      slider.max = String(maxTick);
+      slider.value = String(current);
+      slider.disabled = isReplay || state.rewindBusy;
+    }
+    var btn = document.getElementById("rewindBtn");
+    if (btn) btn.disabled = isReplay || state.rewindBusy;
   }
 
   function viewedTickNumber() {
@@ -603,15 +672,17 @@
   function updateScrubControls() {
     var slider = document.getElementById("tickSlider");
     var input = document.getElementById("tickInput");
+    var lo = scrubMinTick();
+    var hi = scrubMaxTick();
     if (slider) {
-      slider.min = String(state.minTick);
-      slider.max = String(state.maxTick);
+      slider.min = String(lo);
+      slider.max = String(hi);
       slider.value = String(clampTick(state.viewedTick));
       slider.disabled = state.uiMode !== "scrub";
     }
     if (input) {
-      input.min = String(state.minTick);
-      input.max = String(state.maxTick);
+      input.min = String(lo);
+      input.max = String(hi);
       if (document.activeElement !== input) input.value = String(clampTick(state.viewedTick));
       input.disabled = state.uiMode !== "scrub";
     }
@@ -619,9 +690,13 @@
 
   function updateTransportUI() {
     var badge = deriveTransportBadge();
+    var badgeText = badge;
+    if (badge === "PAUSED" && state.rewoundTo != null) {
+      badgeText = "PAUSED (rewound to " + state.rewoundTo + ")";
+    }
     var badgeEl = document.getElementById("modeBadge");
     if (badgeEl) {
-      badgeEl.textContent = badge;
+      badgeEl.textContent = badgeText;
       badgeEl.className = "transport-badge badge-" + badge.toLowerCase();
       badgeEl.setAttribute("data-mode", badge);
     }
@@ -630,7 +705,7 @@
       if (state.uiMode === "scrub") {
         asOfEl.textContent =
           "as of tick " + state.viewedTick +
-          " · ticks " + state.minTick + "–" + state.maxTick +
+          " · ticks " + scrubMinTick() + "–" + scrubMaxTick() +
           (state.scrubKind === "replay" ? " · replay" : " · recorded trace");
       } else {
         var liveTick = state.health && typeof state.health.tick === "number"
@@ -670,6 +745,7 @@
     var speedSel = document.getElementById("speedSelect");
     if (speedSel && String(state.speed) !== speedSel.value) speedSel.value = String(state.speed);
     updateScrubControls();
+    updateRewindControls();
   }
 
   async function loadTraceRows() {
@@ -737,6 +813,10 @@
       state.minTick = 0;
       state.maxTick = (state.health && typeof state.health.tick === "number") ? state.health.tick : 0;
     }
+    // D88-a-T5: keep the scrub horizon at the full loaded trace (0..maxTick); playback
+    // position/pause never narrows it.
+    state.horizonMinTick = state.minTick;
+    state.horizonMaxTick = state.maxTick;
     state.viewedTick = kind === "replay" ? state.minTick : state.maxTick;
     updateScrubControls();
     setTransportStatus(
@@ -829,12 +909,21 @@
   }
 
   function scheduleScrubTick(tick) {
+    // D88-a-T5: seeking during playback pauses playback, applies the target immediately to the
+    // local view state (so rapid Next/Prev clicks accumulate and the slider does not snap back),
+    // invalidates any in-flight playback/seek fetch, and debounces only the network refresh.
+    if (state.uiMode !== "scrub") return;
     setPlaying(false);
+    var t = clampTick(tick);
+    state.viewedTick = t;
+    state.scrubSeq += 1;
+    state.scrubLoading = false;
+    updateScrubControls();
     if (state.scrubDebounce) clearTimeout(state.scrubDebounce);
     state.scrubDebounce = setTimeout(function () {
       state.scrubDebounce = null;
-      requestScrubTick(tick);
-    }, 70);
+      requestScrubTick(state.viewedTick);
+    }, 50);
   }
 
   async function sendControl(action) {
@@ -846,6 +935,9 @@
     try {
       var result = await postJSON("/api/control", { action: action });
       if (result.ok) {
+        if (action === "resume" || action === "step" || action === "stop") {
+          state.rewoundTo = null;
+        }
         if (result.data && result.data.state) {
           var st = result.data.state;
           state.health = state.health || {};
@@ -872,6 +964,101 @@
       );
     }
     updateUI();
+  }
+
+  function rewindTickValue() {
+    var input = document.getElementById("rewindInput");
+    if (!input || input.value === "") return null;
+    var n = Number(input.value);
+    return isFinite(n) ? n : null;
+  }
+
+  async function sendRewind(tick) {
+    // D88-a: live rewind POSTs /api/control {action:"rewind", tick}; replay hides it.
+    if (state.scrubKind === "replay" || (state.health && state.health.mode === "replay")) {
+      setTransportStatus("replay mode: rewind disabled", true);
+      return;
+    }
+    state.rewindBusy = true;
+    updateTransportUI();
+    try {
+      var result = await postJSON("/api/control", { action: "rewind", tick: tick });
+      if (!result.ok) {
+        var err = result.data && result.data.error ? String(result.data.error) : "error";
+        var detail = result.data && result.data.detail ? ": " + String(result.data.detail) : "";
+        setTransportStatus(
+          "control rewind failed: HTTP " + result.status + " " + err + detail,
+          true
+        );
+      } else {
+        var st = (result.data && result.data.state) ? result.data.state : {};
+        var target = typeof st.tick === "number"
+          ? st.tick
+          : (typeof tick === "number" && isFinite(tick) ? Math.round(tick) : 0);
+        state.health = state.health || {};
+        state.health.running = st.running;
+        state.health.paused = true;
+        state.health.stopped = false;
+        state.health.stopped_reason = null;
+        state.health.ticks_completed = st.ticks_completed;
+        state.health.ticks_requested = st.ticks_requested;
+        state.health.tick = target;
+        if (typeof st.rewind_count === "number") state.health.rewind_count = st.rewind_count;
+        if (state.scrubDebounce) {
+          clearTimeout(state.scrubDebounce);
+          state.scrubDebounce = null;
+        }
+        state.scrubSeq += 1;
+        state.scrubActive = false;
+        state.scrubKind = null;
+        state.uiMode = "live";
+        state.playing = false;
+        state.playAccum = 0;
+        state.rewoundTo = target;
+        dropRowsAfter(target);
+        state.cursor = target;
+        state.row = state.rowsByTick.get(target) || null;
+        state.tick = target;
+        var results = await Promise.all([
+          fetchJsonSafe("/api/feed?tick=" + encodeURIComponent(target)),
+          fetchJsonSafe("/api/world?tick=" + encodeURIComponent(target)),
+          fetchJsonSafe("/api/society?tick=" + encodeURIComponent(target))
+        ]);
+        var feedRes = results[0];
+        var worldRes = results[1];
+        var societyRes = results[2];
+        if (feedRes.ok && feedRes.data && feedRes.data.row) {
+          state.rowsByTick.set(target, feedRes.data.row);
+          state.row = feedRes.data.row;
+        }
+        if (worldRes.ok && worldRes.data) {
+          state.world = worldRes.data;
+          state.errors.world = "";
+        } else {
+          state.errors.world = worldRes.error || ("world HTTP " + worldRes.status);
+        }
+        if (societyRes.ok && societyRes.data) {
+          state.society = societyRes.data;
+          state.errors.society = "";
+        } else {
+          state.errors.society = societyRes.error || ("society HTTP " + societyRes.status);
+        }
+        setTransportStatus(
+          "rewound to tick " + target + " (paused) — resume/step continues at " + (target + 1),
+          false
+        );
+      }
+    } catch (err) {
+      setTransportStatus(
+        "control rewind network error: " +
+        String(err && err.message ? err.message : err),
+        true
+      );
+    } finally {
+      state.rewindBusy = false;
+      updateTransportUI();
+      updateUI();
+    }
   }
 
   // -- canvas helpers -------------------------------------------------------
@@ -918,16 +1105,22 @@
     var seen = new Set();
     var worldAgents = state.world && Array.isArray(state.world.agents) ? state.world.agents : [];
     for (var i = 0; i < worldAgents.length; i++) {
-      var akey = stripHandle(worldAgents[i].key);
+      var agent = worldAgents[i];
+      if (!agent || typeof agent !== "object" || !agent.key) continue;
+      var akey = stripHandle(agent.key);
       if (!seen.has(akey)) {
         seen.add(akey);
-        nodes.push({ key: akey, name: worldAgents[i].name || akey, role: worldAgents[i].role || "" });
+        nodes.push({ key: akey, name: agent.name || akey, role: agent.role || "" });
       }
     }
-    var knows = state.world && Array.isArray(state.world.knows) ? state.world.knows : [];
-    for (var k = 0; k < knows.length; k++) {
-      var f = stripHandle(knows[k].from);
-      var t = stripHandle(knows[k].to);
+    var rawKnows = state.world && Array.isArray(state.world.knows) ? state.world.knows : [];
+    var knows = [];
+    for (var k = 0; k < rawKnows.length; k++) {
+      var edge = rawKnows[k];
+      if (!edge || typeof edge !== "object") continue;
+      knows.push(edge);
+      var f = stripHandle(edge.from);
+      var t = stripHandle(edge.to);
       if (f && !seen.has(f)) { seen.add(f); nodes.push({ key: f, name: f, role: "" }); }
       if (t && !seen.has(t)) { seen.add(t); nodes.push({ key: t, name: t, role: "" }); }
     }
@@ -1521,22 +1714,39 @@
   document.getElementById("resumeBtn").addEventListener("click", function () { sendControl("resume"); });
   document.getElementById("stepBtn").addEventListener("click", function () { sendControl("step"); });
   document.getElementById("stopBtn").addEventListener("click", function () { sendControl("stop"); });
+  document.getElementById("rewindBtn").addEventListener("click", function () {
+    sendRewind(rewindTickValue());
+  });
+  document.getElementById("rewindSlider").addEventListener("input", function () {
+    var input = document.getElementById("rewindInput");
+    if (input) input.value = this.value;
+  });
+  document.getElementById("rewindInput").addEventListener("input", function () {
+    var slider = document.getElementById("rewindSlider");
+    if (slider) slider.value = this.value;
+  });
+  document.getElementById("rewindInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      sendRewind(rewindTickValue());
+    }
+  });
 
   document.getElementById("firstBtn").addEventListener("click", function () {
     if (state.uiMode !== "scrub") return;
-    scheduleScrubTick(state.minTick);
+    scheduleScrubTick(scrubMinTick());
   });
   document.getElementById("prevBtn").addEventListener("click", function () {
     if (state.uiMode !== "scrub") return;
-    scheduleScrubTick(Math.max(state.minTick, state.viewedTick - 1));
+    scheduleScrubTick(Math.max(scrubMinTick(), state.viewedTick - 1));
   });
   document.getElementById("nextBtn").addEventListener("click", function () {
     if (state.uiMode !== "scrub") return;
-    scheduleScrubTick(Math.min(state.maxTick, state.viewedTick + 1));
+    scheduleScrubTick(Math.min(scrubMaxTick(), state.viewedTick + 1));
   });
   document.getElementById("lastBtn").addEventListener("click", function () {
     if (state.uiMode !== "scrub") return;
-    scheduleScrubTick(state.maxTick);
+    scheduleScrubTick(scrubMaxTick());
   });
   document.getElementById("tickSlider").addEventListener("input", function () {
     if (state.uiMode !== "scrub") return;
@@ -1558,9 +1768,9 @@
       setPlaying(false);
       return;
     }
-    if (state.viewedTick >= state.maxTick) {
-      state.viewedTick = state.minTick;
-      requestScrubTick(state.minTick);
+    if (state.viewedTick >= scrubMaxTick()) {
+      state.viewedTick = scrubMinTick();
+      requestScrubTick(scrubMinTick());
     }
     setPlaying(true);
   });
