@@ -234,7 +234,7 @@ hidden.
 - **Consequences.** A neutral cleanup keeps the benchmark stamp valid and is reported as
   `benchmark-neutral cleanup since …`, not a FAIL; anything that adds behaviour goes to a code gate
   with a normal re-stamp.
-- **Anchors:** `tools/audit_repo.py:555` (`_benchmark_neutral`),
+- **Anchors:** `tools/audit_repo.py:611` (`_benchmark_neutral`),
   `automation/workflow/check-role-scope.sh`, [`WORKFLOW.md`](WORKFLOW.md):391
   (“Benchmark-neutral cleanup”), :411 (“Cleanup inside a feature gate (D61-D1)”).
 

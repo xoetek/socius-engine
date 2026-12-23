@@ -91,12 +91,73 @@ def relpath(path):
 # --------------------------------------------------------------------------- checks
 
 
+def _strip_fenced_code(text):
+    """Blank out fenced code blocks (``` / ~~~) while preserving line structure."""
+    out = []
+    fence = None
+    for line in text.splitlines(keepends=True):
+        stripped = line.rstrip("\r\n")
+        if fence is None:
+            match = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", stripped)
+            if match:
+                fence = match.group(1)
+                out.append("\n" if line.endswith(("\n", "\r")) else "")
+                continue
+            out.append(line)
+        else:
+            match = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})[ \t]*$", stripped)
+            if match and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence):
+                fence = None
+            out.append("\n" if line.endswith(("\n", "\r")) else "")
+    return "".join(out)
+
+
+def _strip_inline_code(text):
+    """Replace inline code spans (`...`, including multi-backtick spans) with a space."""
+    out = []
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] != "`":
+            out.append(text[index])
+            index += 1
+            continue
+        run_end = index
+        while run_end < length and text[run_end] == "`":
+            run_end += 1
+        run = run_end - index
+        cursor = run_end
+        close = -1
+        while cursor < length:
+            if text[cursor] == "`":
+                close_end = cursor
+                while close_end < length and text[close_end] == "`":
+                    close_end += 1
+                if close_end - cursor == run:
+                    close = cursor
+                    break
+                cursor = close_end
+            else:
+                cursor += 1
+        if close == -1:
+            out.append(text[index:run_end])
+            index = run_end
+        else:
+            out.append(" ")
+            index = close + run
+    return "".join(out)
+
+
+def _strip_markdown_code(text):
+    return _strip_inline_code(_strip_fenced_code(text))
+
+
 def check_links(report):
     pattern = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
     for path in markdown_files():
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-        for target in pattern.findall(text):
+        for target in pattern.findall(_strip_markdown_code(text)):
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             clean = unquote(target.split("#", 1)[0])
@@ -116,11 +177,13 @@ def check_links(report):
 # having the history erased. Add a token only with a short reason; never weaken the
 # wildcard/placeholder/extension filters to silence a real dead reference.
 DEAD_REF_ALLOWLIST: dict[str, str] = {
-    "tools/docker_tcp_relay.py": "deleted in D31; historical mention in README/TECH_DEBT/BACKLOG",
-    "src/socius_engine/graph/cypher/read/neighbours_s2.cypher": (
-        "deleted in D61 (TD-043); historical row in TECH_DEBT.md (cleaner archives it)"
+    "tools/docker_tcp_relay.py": (
+        "deleted in D31; historical mentions remain in live docs (e.g. README/BACKLOG/AUDIT_ANSWERS)"
     ),
-    "docs/engineering/archive/TECH_DEBT-HISTORY.md": "created by cleanup-D67 cleaner (D67-D7)",
+    "src/socius_engine/graph/cypher/read/neighbours_s2.cypher": (
+        "deleted in D61 (TD-043); historical mentions remain in live docs "
+        "(e.g. README/BACKLOG/AUDIT_ANSWERS)"
+    ),
     "docs/engineering/POST_ROADMAP_QUEUE.md": (
         "untracked external proposal, never committed (statement in BACKLOG.md)"
     ),

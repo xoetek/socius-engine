@@ -7,7 +7,7 @@ This page says what is in scope, what is a vulnerability, and how to report one.
 
 - Open a **private security advisory** on the repository (or, if advisories are unavailable, an issue
   with no exploit details): `https://github.com/xoetek/socius-engine`.
-- Maintainer contact: **[maintainer contact — placeholder]** — replace before publishing.
+- Maintainer contact: no personal maintainer contact is published; use the private GitHub security advisory on `xoetek/socius-engine` (sole maintainer) above.
 - Please include the commit SHA, the command or script you ran, the observed behaviour and a minimal
   reproduction. Do not paste real API keys, real `.env` contents or private traces.
 
@@ -54,7 +54,7 @@ trace file, included only as tooling.
 
 - `.env` and `*.local.env` are gitignored and must **never** be tracked. Keys come from the
   environment; `.env.example` documents the variable names with local placeholder values.
-- `tools/audit_repo.py::check_secrets` (`:816`) scans tracked files for provider-key and PEM
+- `tools/audit_repo.py::check_secrets` (`:872`) scans tracked files for provider-key and PEM
   patterns (and fails if a local secrets file is tracked); `make audit` fails on a hit.
 - Never paste a real key into an issue, a commit message, a test fixture or a doc.
 

@@ -74,7 +74,7 @@ verdict (see [`engineering/WORKFLOW.md`](engineering/WORKFLOW.md) § V6).
 
 - Never commit `.env`, `*.local.env`, traces (`traces/`), caches (`.venv/`, `.runtime/`,
   `.pytest_cache/`), generated scenarios (`scenarios/generated/`) or untracked benchmark/provider
-  output. They are gitignored for a reason; `tools/audit_repo.py::check_secrets` (`:816`) fails
+  output. They are gitignored for a reason; `tools/audit_repo.py::check_secrets` (`:872`) fails
   `make audit` if a local secrets file is tracked or a provider-key/PEM pattern appears in a tracked
   file.
 - Do not hand-edit tracked benchmark artefacts or the thesis DOCX; rebuild the DOCX with

@@ -242,7 +242,7 @@ report_is_current() {
   git -C "$workdir" merge-base --is-ancestor "$commit" "$head" 2>/dev/null || return 1
   changed="$(git -C "$workdir" diff --name-only "$commit".."$head" 2>/dev/null || true)"
   [[ -n "$changed" ]] || return 0
-  bad="$(printf '%s\n' "$changed" | grep -vE '^(README\.md|docs/engineering/(AUDIT_REPORT|TASKS|BACKLOG)\.md)$' || true)"
+  bad="$(printf '%s\n' "$changed" | grep -vE '^(README\.md|docs/engineering/(AUDIT_REPORT|TASKS|BACKLOG|CLEANUP_ANSWERS)\.md)$' || true)"
   [[ -z "$bad" ]]
 }
 
