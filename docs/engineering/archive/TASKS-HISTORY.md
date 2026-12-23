@@ -16749,3 +16749,183 @@ test), **TD-248** (graph-at-tick task counts are feed-derived, not graph-tempora
 `src/` quirk outside D88's boundary; fix in a graph-temporal gate).
 
 ---
+
+---
+
+# D89 — Indefinite runs, demo-only (`examples/`-only)
+
+**Purpose.** Owner decision 2026-12-23: make "run until you stop" a first-class, safe, observable
+mode **in the demo only** — no `src/` change. Unlimited runs are a host-loop property (the engine
+has no tick ceiling; the bridge's `--ticks 0` already loops until interrupted and D88 added the
+graceful `stop`). D89 adds the guard rails and observability that an hours-long run needs
+(`--max-wall-minutes`, `--max-tokens`, health counters), a bounded soak that measures what grows,
+and the docs stating the measured limits. **Examples/tests/docs-only → cleanup-skip eligible per
+D84-D1.**
+
+**Decisions (architect, 2026-12-23 at promotion under delegation):**
+
+- **D89-D1 — boundary.** Edits under `examples/` (bridge; views only if a health readout needs a
+  line), a new unit test module (`test_d89_indefinite.py` under `tests/unit/`; extending
+  `test_d88_playback.py`/`test_d87_demo_bridge.py` is fine if they stay green), `docs/guides/RUN_GUIDE.md`
+  §12, `AUDIT_ANSWERS.md`. No `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`,
+  `Makefile`, dependency or lockfile change; no external URLs; `TASKS.md`/`BACKLOG.md`/
+  `TECH_DEBT.md`/`README.md` are architect-owned; cleanup-skip per D84-D1.
+- **D89-D2 — run-until-stopped + guards (bridge).** `--ticks 0` (default) = run until stopped
+  (D88 control) or a guard fires; document it. New options (both default `0` = unlimited):
+  - `--max-wall-minutes <float>` — measured from the first step; covers S1 and S2;
+  - `--max-tokens <int>` — counts reported usage (prompt + completion tokens from the inference
+    client's per-call usage) for **S1** calls; S2 builds its own client, so the count excludes S2
+    (**disclose** this in `/api/health` as e.g. `tokens_counted_scope: "s1"` and in RUN_GUIDE; if a
+    clean S1+S2 count is achievable without touching `src/`, do it and say so).
+  When a guard fires the loop stops through the **same path as `stop`** (D88 semantics: server
+  stays up serving the trace), and `/api/health` reports a typed `stopped_reason`
+  (`"user_stop" | "max_wall_minutes" | "max_tokens" | "ticks"`); the engine context is closed or
+  kept exactly as D88 does (do not change D88's stop semantics).
+- **D89-D3 — observability in `GET /api/health`.** Keep every D88 field; add
+  `{uptime_s, world_day, trace_bytes, rss_mb, tokens, stopped_reason, max_wall_minutes,
+  max_tokens, tokens_counted_scope}`. `world_day` derives from `tick // ticks_per_day` (+1 if D57
+  day numbering starts at 1 — use the engine's own day numbering); `rss_mb` from the process RSS
+  (stdlib `resource`/`/proc` where available, `null` when unavailable); `trace_bytes` = current
+  trace file size (0 when absent). In replay mode the health fields are present with `uptime_s`
+  since start / `stopped_reason: "replay"` or `null` (pick one, document it).
+- **D89-D4 — measurement + soak tests.**
+  - A bounded **mock soak** (no provider cost) run and recorded in `AUDIT_ANSWERS.md`: 400+ ticks
+    at `scenarios/scale-20.json` (mock inference, `--ticks 400` or until the guard), recording:
+    RSS at start/end, trace bytes, ticks completed, world days crossed (day 20+), task counts at
+    the end, ticks-at-cap/activation summary, any degraded ticks, wall time. If the local Neo4j
+    makes 400 ticks slow, 200 ticks is acceptable — state the number actually run.
+  - **Unit tests (no DB, no network, no LLM)**: guard logic with a fake engine/inference — wall
+    guard stops with `stopped_reason: "max_wall_minutes"`; token guard stops at the threshold with
+    `"max_tokens"` and the counter matches injected usage; neither guard set → no stop; user
+    `stop` still reports `"user_stop"`; `/api/health` carries the new fields with sane types
+    (rss may be `null`); day rollover + per-tick counter growth on a bounded loop (e.g. a
+    `TickEngine(repository=None)` mock loop of ≥ 60 ticks at `ticks_per_day=20` crosses ≥ 3 days
+    with stable digests) — if that DB-free loop is not achievable without touching `src/`,
+    record the DB-backed soak numbers instead and say so.
+  - Disclose in the evidence what grows linearly (engine in-memory per-tick state — `_reports`,
+    `tick_decisions`/`tick_degraded_reports`/`tick_player_turns` — trace bytes, tasks/day) with
+    the measured numbers, and state the practical ceiling for a demo run.
+- **D89-D5 — docs.** `RUN_GUIDE.md` §12: "Run until you stop" (`--ticks 0`), the two guards and
+  their semantics (S1-only token count caveat), the health fields, and a short "how long can it
+  run" paragraph with the measured soak numbers and the linear-growth disclosure.
+- **D89-D6 — register discipline.** `TECH_DEBT.md` untouched; candidates → `AUDIT_ANSWERS.md`
+  for the architect fold.
+- **D89-D7 — out of scope.** Any `src/` change (engine retention/spill, `socius run --ticks 0`,
+  the CLI, the worker); trace rotation/compaction; live rewind-and-continue (**D88-a**, next gate);
+  host transport (**D90**, stays parked); auth; thesis claims; changing D87/D88 behaviour except
+  additively (all D87/D88 tests stay green).
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `958d4c2`)
+
+- `examples/bridge/server.py`: live loop + control state machine (D88: `begin_loop`, `_control_event`,
+  `control_state`, `is_stopped`, `health` `{running, paused, stopped, ticks_completed,
+  ticks_requested}`), `create_engine(...)` wiring, `--ticks` default 0 = run until interrupted,
+  `--deadline-ms` default 120000, `--tick-pause`.
+- `src/socius_engine/api/engine.py`: `create_engine(..., inference=...)` override (S1 only —
+  verify), `step(deadline_ms=...)`, `seed_world`.
+- Linear in-memory growth (disclosed, NOT fixed here): `api/engine.py:328,1077` `_reports`;
+  `orchestrator/tick_engine.py:172-175,574-576` per-tick dicts; trace ≈ 6.5 KB/tick amortised in
+  the 2026-12-23 live run (16 KB on active ticks).
+- Day rollover: `domain/day_clock.py` (`day_end_tick`, `plan_daily_task`), `ticks_per_day` default 20.
+- Tests to keep green: `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py`
+  (33 passed / 1 named skip at D88).
+- Pins: `make audit` 0 fail; `make test-fast`; `make lint`; `make typecheck`; `make test-prompts`;
+  `bash automation/workflow/preflight.sh`.
+
+## D89-T1. Bridge guards + `stopped_reason` (D2)
+## D89-T2. `health` observability fields (D3)
+## D89-T3. Soak measurement + unit tests (D4)
+## D89-T4. `RUN_GUIDE.md` §12 (D5)
+
+## Evidence format for this gate
+
+- **A1** guard diff (`file:line`): `--max-wall-minutes`, `--max-tokens`, `stopped_reason`,
+  token-count scope disclosure;
+- **A2** `health` diff with the new fields and their sources;
+- **A3** soak measurement table (ticks, wall, RSS start/end, trace bytes, world days, tasks,
+  degraded ticks) and the linear-growth disclosure;
+- **A4** unit test names + `make test-fast` output (no DB/network/LLM; D87/D88 tests green);
+- **A5** `RUN_GUIDE.md` §12 diff;
+- **A6** scope proof: diff touches no `src/`, `benchmarks/`, `world/`, `migrations/`,
+  `scenarios/`, `Makefile`; manifest unchanged; zero provider arms;
+- **A7** green: `make audit` 0 fail, `make test-fast`, `make lint`, `make typecheck`,
+  `make test-prompts`, `preflight.sh`;
+- **A8** candidates section for the architect's housekeeping fold.
+
+## Out of scope
+
+Any `src/` change (retention/spill, CLI unlimited mode, worker); trace rotation; live
+rewind-and-continue (D88-a); host transport (D90); new dependencies; auth; thesis claims.
+
+## Definition of done
+
+A1–A8 hold; `--ticks 0` runs until stopped or a guard fires; both guards stop through the D88 stop
+path with a typed `stopped_reason`; `health` exposes uptime/day/trace bytes/RSS/tokens/guard
+fields; the soak numbers and linear-growth disclosure are recorded; unit tests pass without
+DB/network/LLM and D87/D88 stay green; RUN_GUIDE §12 documents it; the diff is
+examples/tests/docs-only; the auditor's PASS closes D89.
+
+---
+
+## D89 acceptance and merge record (architect, feature Round 179 — cleanup SKIPPED per D84-D1; merged under owner delegation 2026-12-23)
+
+**Opened.** Owner delegation 2026-12-23 (demo + docs + CI sequence: D89 -> D88-a -> D86-a -> D86-b;
+D90 parked): "Lets run D89, then D88-a with live pause if it was not already done, then D86-a, then
+D86-b. All under delegation." Delegation block recorded at `dd89f33`. Contract commit `fc7a14f`
+(TASKS + BACKLOG), worktree `.worktrees/d89-indefinite` (branch `feature/d89-indefinite`),
+`.vscode/tasks.json` default `d87c5af`, preflight 0 fail.
+
+**Implementer.** `e26c166 feat(D89): indefinite demo runs — wall/token guards, stopped_reason,
+health, soak, docs` — 6 files, +918/−320; `AUDIT_ANSWERS.md` Round D89-R1 READY_FOR_AUDIT.
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 179 (`Gate: D89`), audited commit
+`e26c166a4060d4e42ef9e9f4e1440aa5a3a32360`, branch tip
+`9225df2a868e118c3355d8cfa28574062126b814` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (examples/docs/tests-only; manifest
+unchanged, zero provider arms). Single audit round.
+
+**Scope delivered.** `examples/bridge/server.py` (`--max-wall-minutes`, `--max-tokens` via the
+`create_engine(inference=...)` S1 override, `stopped_reason` through the D88 stop path, health
+fields), `test_d89_indefinite.py` under `tests/unit/` (7 tests incl. a 60-tick DB-free day-rollover
+loop), `test_d87_demo_bridge.py`/`test_d88_playback.py` updated, `docs/guides/RUN_GUIDE.md` §12
+"Run until you stop", `AUDIT_ANSWERS.md`. Soak (mock, 420 ticks, scale-20, seed 42): wall 102.1 s,
+RSS 78.73 -> 114.73 MiB, trace 0 -> 7,546,520 B, days 1 -> 21, 45 open/total tasks, 410/420
+degraded from pre-existing mock `E_REF_UNKNOWN_NODE` on scale-20 (disclosed). 40 tests passed / 1
+named skip across D87-D89; `make test-fast` 1990 passed / 1 skipped; `make audit` 0 fail;
+lint/typecheck/test-prompts/preflight green.
+
+**Merge approval (standing delegation).** No per-gate human prompt: the owner's 2026-12-23
+delegation covers this gate (see TASKS.md delegation block). Recorded `approvals.mjs merge-approve
+--branch feature/d89-indefinite --commit 9225df2a868e118c3355d8cfa28574062126b814 --by human --note
+"standing owner delegation 2026-12-23 (D89 -> D88-a -> D86-a -> D86-b sequence)"` (id
+`M-my0e9d8t-151d`); `merge-gate.sh --require-human-approval feature/d89-indefinite` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `25e818443eac3f4e068ef5fefcf185d795512da2` (`--no-ff` of
+`feature/d89-indefinite` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d89-indefinite^{tree}
+d68472fbb41be520a74e4c6c146163bf36836eee  (merge tree == branch tree)
+$ git diff --name-only e26c166..9225df2
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+151
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `dd89f33..25e8184`.
+
+**Post-merge.** Feature worktree `.worktrees/d89-indefinite` + branch `feature/d89-indefinite`
+retained as historical evidence (`Lifecycle: merged`); **no cleanup-D89** (D84-D1, 0 qualifying
+paths); board: 123 closed gates. Next gate in the delegation sequence: **D88-a**.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** README status blurb + gate-status
+block (123 closed gates); candidates folded: **TD-250** (S1-only token accounting — S2 client is
+created inside `create_engine`; a clean S1+S2 count needs a src seam), **TD-251** (engine
+in-memory retention + trace rotation — measured +36 MiB RSS / +7.55 MB trace over 420 ticks;
+separate `src/` gate), **TD-252** (mock `SPEAK_TO` target on `scenarios/scale-20` — `E_REF_UNKNOWN_NODE`
+on 410/420 soak ticks; pre-existing mock/fixture interaction), **TD-253** (`--ticks N` now takes the
+D88 stop path with `stopped_reason: "ticks"` — deliberate additive change, documented).
+
+---
