@@ -16299,3 +16299,230 @@ workflow list that omits `gate-key.mjs`; the self-test passes only via `gate-loo
 fallback — found in the architect's post-merge portability review, not in the audited diff).
 
 ---
+
+---
+
+# D87 — Two read-only demos: town 2D + society view (`examples/`-only)
+
+**Purpose.** The owner asked for two demos to *feel* the live engine: an interactive realtime 2D
+top-down town (agents as simple squares; actions, dialogue and thoughts shown with distinction)
+and a society view (trust, tasks, speech, activation, S2). The project stays barebones where it
+matters: **nothing lands in `src/`** — both demos are read-only consumers under `examples/`, fed by
+one small host bridge that owns the engine session and polls the D58 trace cursor. `README.md:29-30`
+and `docs/engineering/ARCHITECTURE.md:40,62` already permit exactly this ("optional viewer is a
+read-only trace consumer, not a thesis deliverable"; core is headless, no built-in frontend).
+**Docs/tooling/tests-only: no `src/`, `benchmarks/`, `world/`, `migrations/` or `scenarios/` change;
+zero provider arms.** Cleanup-skip eligible per D84-D1 (examples/tools/tests/docs allowed).
+
+**Decisions (architect, 2026-12-23 at promotion):**
+
+- **D87-D1 — boundary and placement.** New files only under `examples/` (bridge + two views),
+  Python tests under `tests/unit/`, a `docs/guides/RUN_GUIDE.md` demos section, and `AUDIT_ANSWERS.md`.
+  **No `src/**`, `benchmarks/**`, `world/**`, `migrations/**`, `scenarios/**`**, no dependency change
+  (no npm, no FastAPI/uvicorn — stdlib `http.server` + `asyncio`, vanilla JS/canvas, no CDN), no
+  thesis claim change. `README.md` is architect-owned: the one-line "optional demos under
+  `examples/`" note is folded by the architect in housekeeping, not the implementer.
+- **D87-D2 — one bridge process owns the session.** `examples/bridge/server.py`:
+  - **live mode** (default): `seed_world(reset=True)` + `create_engine(...)` (mock flag, scenario,
+    seed, `--system2-every`, optional `--interactive`), a host loop calling
+    `await engine.step(deadline_ms=args.deadline_ms)` with **default 120000 ms** — the 5 s default
+    marks live ticks degraded by adapter dispatch timeout (TD-240; do not "fix" `src/`, pass the
+    deadline here), `--tick-pause` between ticks, `--ticks N` stop cap; binds one participant
+    client (`--player alice --agent agent_0000`);
+  - **replay mode** (`--replay <trace.jsonl>`): no engine, no LLM, no seed; feed from `TraceView`;
+    world/society from the graph if reachable, else fixture-derived and labelled
+    `world_source: "fixture"`; POST endpoints refuse with 409 `replay_mode`;
+  - traces/session bundles are written under `/tmp/socius-demo/…` (or `--out`), never into the repo;
+  - binds **127.0.0.1 only**, no auth (local demo, disclosed); the session keeps its `DriverLock`
+    (a second live bridge on the same trace path fails).
+- **D87-D3 — data sources (read-only).** Feed = `TraceView`/`TraceCursor` cursor reads over the
+  trace (public API, D58). World = read-only graph reads (agents/locations/`LOCATED_IN`,
+  `CONNECTS` routes + `travel_ticks`, `KNOWS` trust/affinity) with demo-side Cypher — allowed because
+  the D61 inline-Cypher scan covers `src/socius_engine` only — or fixture data when the graph is
+  absent; the layout (`{loc_key: {x, y}}`) is a deterministic demo-side function of the route graph
+  (documented rule, fixed for the 4-location world). No engine API addition.
+- **D87-D4 — HTTP contract (JSON, tested).**
+  - `GET /api/health` → `{ok, mode: "live"|"replay", tick, session_id}`
+  - `GET /api/feed?after=<tick>&limit=<n>` (default `after=-1`, `limit<=100`; invalid → 400) →
+    `{cursor: <last tick>, rows: [{tick, status, degraded, ticks_per_day, active, deferred,
+    duration_ms, agents: [{key, name, action_type, cognitive_state, attempts, degraded,
+    fallback_reason, ttft_ms, context_tokens}], commands: [{agent, type, target?, dialogue?,
+    rationale?, target_location?}], s2: {calls, committed, last}, conflicts}]}` — `rationale` is
+    the "thought" line (every command carries it); dialogue is `commands[].dialogue`;
+  - `GET /api/world` → `{world_source, tick, locations: [{key, name, kind, region}], routes:
+    [{from, to, travel_ticks}], agents: [{key, name, role, location_key, mood, energy, gold}],
+    knows: [{from, to, trust, affinity}], layout: {loc_key: {x, y}}}`
+  - `GET /api/society` → `{trust: {edges, density, mean_degree}, tasks: {…counts}, speech:
+    {utterances, by_speaker}, activation: {active_per_tick, routine}, s2: [{tick, kind, summary}]}`
+    (demo-local computations; disclose which are approximations vs the harness metrics);
+  - `POST /api/say` `{"target": "agent_0001", "message": "…"}` and `POST /api/act`
+    `{"action": {…}}` → `PlayerReceipt` JSON via `submit_player_message` / `submit_player_action`
+    (D59; `rationale` auto-filled for `act` when absent); 400 invalid, 409 replay;
+  - unknown route → 404 JSON; static `/`, `/town2d/`, `/society/` served from `examples/`.
+- **D87-D5 — `examples/town2d/index.html` (single file, no build step).** Canvas 2D: one square per
+  agent placed by its location/layout, colour/marker by `cognitive_state` (ACTIVE / ASLEEP /
+  ROUTINE) and degraded; speech bubbles with the `dialogue` text; click an agent → side panel with
+  name/role/mood/energy/gold, last action, last **rationale (thought)** and recent dialogue;
+  movement between locations shown (arrow/animation); tick clock, active/deferred, degraded
+  indicator, S2 ticker; an input to talk to the selected agent (POST /api/say) and a WAIT button
+  (POST /api/act). Graceful degradation when `/api/world` fails (feed still renders).
+- **D87-D6 — `examples/society/index.html` (single file, no build step).** Second view on the same
+  bridge: trust graph (KNOWS, canvas force or static layout, edge strength = trust/affinity), task
+  bar from `/api/society`, speech volume per agent, activation/routine histogram, S2 reflection
+  timeline. Same polling; no external resources.
+- **D87-D7 — tests (`test_d87_demo_bridge.py` (under `tests/unit/`)), no DB, no network, no LLM.** Build a
+  small synthetic trace from the `TickReport` model in `tmp_path`, start the bridge in replay mode
+  on an ephemeral port (in-process), and assert: `/api/health` mode=replay; `/api/feed` cursor
+  paging (`after=-1` all, `after=N` strictly greater, `limit` enforced, invalid → 400); `/api/world`
+  deterministic layout + required keys + `world_source`; `/api/society` shape; `POST /api/say` and
+  `/api/act` → 409 in replay; unknown route → 404 JSON; the two HTML files exist and reference no
+  external URLs (`http://`/`https://`/`cdn` check).
+- **D87-D8 — register discipline.** The implementer does **not** edit `docs/engineering/TECH_DEBT.md`;
+  candidates go into `AUDIT_ANSWERS.md` for the architect's housekeeping fold (cleanup skipped per
+  D84-D1). `TASKS.md`/`BACKLOG.md` are architect-owned.
+- **D87-D9 — docs.** `docs/guides/RUN_GUIDE.md` gets a short "Demos" section: the two bridge
+  commands (live + `--replay`), the URLs, and the note that the demos are read-only consumers, not
+  a thesis deliverable; the `--tui` flag stays discarded.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `db22fde`)
+
+- **No `examples/` directory and no viewer code exist** (`git ls-files | grep -i "viewer\|html"` →
+  none); `socius view --tui` is accepted-and-discarded (`src/socius_engine/cli/commands/view.py:146-149`).
+- Public API surface for the bridge: `socius_engine.api` exports `create_engine`, `seed_world`,
+  `TraceView`, `TraceCursor`, `SessionError`; `PlayerReceipt`/`PlayerReceiptStatus` in
+  `domain/decision.py:484-509` (`accepted|queued|rejected|deferred|duplicate`);
+  `step()/run_tick()` accept `deadline_ms` (`api/engine.py:998-1006`) — default 5000, **pass 120000**.
+- Trace payload (verified on the live 2026-12-23 run, 15 ticks seed 42): each tick row has
+  `tick_id, status, degraded, cognitive_active, deferred_turns, tick_duration_ms, agents[]` (per-agent
+  `action_type`, `cognitive_state`, `attempts`, `degraded`, `fallback_reason`, `ttft_ms`,
+  `context_tokens`, …), `commands[]` with the **full action payload incl. `rationale`** (the thought
+  line) and `dialogue` for `SPEAK_TO`, `system2_*`, `conflicts`, `stage_ms`, `trace_id`.
+- Fixture data the demo reads: `scenarios/scale-20.json` — 20 agents (keys `agent_0000..0019`, names
+  like "Kael z Karczmy"), 4 locations (`loc_0000..0003`), edges: 20 `LOCATED_IN`, 19 `KNOWS`
+  (trust/affinity), 3 `CONNECTS` routes with `travel_ticks: 2`. `world/demo_v1.json` — 3 agents
+  (kael/barris/marta). No coordinates in fixtures (D60 kept them adapter-owned).
+- `GraphRepository` read methods available today (`graph/repository.py:86-281`): `routes`,
+  `world_state`, `agent_core`, `open_tasks`, `recent_events(_with_targets)`, `graph_shape` — no
+  all-agents/all-KNOWS read, so the demo uses its own read-only Cypher (see D87-D3).
+- Inline-Cypher scan scope: `tests/unit/test_d37_graph_units.py:23,137,166` — `_SRC_ROOT`
+  (`src/socius_engine`) only.
+- Tests fixture: `tests/fixtures/d64/golden_trace_demo.json` holds digests only (no trace rows) —
+  the bridge test builds `TickReport` rows itself (no DB, no network).
+- Pins: `make audit` 0 fail; `make test-fast` (unit+contract+e2e); new `test_d87_demo_bridge.py` (under `tests/unit/`);
+  `make lint`; `make typecheck`; `make test-prompts`; `bash automation/workflow/preflight.sh`.
+
+## D87-T1. Bridge (`examples/bridge/server.py`) — D2, D3, D4
+
+Live + replay modes, the five endpoints, static serving, localhost bind, 409 in replay, `/tmp`
+outputs, `deadline_ms=120000` live default.
+
+## D87-T2. Town 2D view (`examples/town2d/index.html`) — D5
+
+Squares, states, dialogue bubbles, click → thought panel (`rationale`), movement, tick clock,
+S2 ticker, say/act controls, feed-only fallback.
+
+## D87-T3. Society view (`examples/society/index.html`) — D6
+
+Trust graph, tasks, speech, activation/routine, S2 timeline.
+
+## D87-T4. Tests + docs — D7, D9
+
+`test_d87_demo_bridge.py` (under `tests/unit/`) as in D87-D7; `docs/guides/RUN_GUIDE.md` demos section.
+
+## Evidence format for this gate
+
+- **A1** bridge diff + the endpoint list with `file:line` and the `deadline_ms` default;
+- **A2** town2d + society diffs (what each shows, how states/dialogue/thoughts are distinguished,
+  the no-CDN check);
+- **A3** test file + `make test-fast` output (count, no DB/network);
+- **A4** the known-limits disclosure: replay world fallback, `--tui` stays discarded, no auth on
+  localhost, layout is demo-side, which society numbers are demo-local approximations;
+- **A5** a recorded **live** smoke run of the bridge is *optional* (provider cost): if run, record
+  tick count/tokens; if mock/replay only, say so and record the replay output;
+- **A6** scope proof: `git diff --name-only main...HEAD` touches no `src/`, `benchmarks/`, `world/`,
+  `migrations/`, `scenarios/`; manifest unchanged; zero provider arms;
+- **A7** green command outputs: `make audit` 0 fail, `make test-fast`, `make lint`,
+  `make typecheck`, `make test-prompts`, `preflight.sh`;
+- **A8** candidates section for the architect's housekeeping fold (and the README line handed off).
+
+## Out of scope
+
+Any `src/` change (including a UI in the CLI, `--tui`, new engine API, or "fixing" TD-240 in src);
+`benchmarks/`, `world/`, `migrations/`, `scenarios/` changes; new dependencies (npm, FastAPI,
+WebSocket server); thesis claims; DOCX; authentication; a second source of society metrics
+(keep `benchmarks/harness/metrics.py` untouched and do not import it from the demo).
+
+## Definition of done
+
+A1–A8 hold; the bridge serves the feed/world/society/say/act contract from `examples/` with
+`deadline_ms=120000` live; both single-file views render the town and the society from that
+contract with no external resources; the unit tests pass without Neo4j, network or an LLM; RUN_GUIDE
+documents the commands; the diff is examples/tests/docs-only; the auditor's PASS closes D87.
+
+---
+
+## D87 acceptance and merge record (architect, feature Round 176 — cleanup SKIPPED per D84-D1)
+
+**Opened.** Owner decision 2026-12-23 (after seeing the live run via the outside-repo demo script):
+two read-only demos to feel the engine — an interactive realtime 2D town and a society view.
+Contract commit `a804728` (TASKS + BACKLOG + TECH_DEBT incl. **TD-240**), worktree
+`.worktrees/d87-demos` (branch `feature/d87-demos`), `.vscode/tasks.json` default `ebc70cc`,
+preflight 0 fail. Pre-open snag: the dead-ref check flagged the not-yet-existing test path token in
+the brief — reworded before the gate opened.
+
+**Implementer.** `7e5dc3b feat(D87): read-only demo bridge + town 2D and society views (examples-only)`
+— 6 files, +4,425/−245; `AUDIT_ANSWERS.md` Status READY_FOR_AUDIT, Round D87-R1. Replay smoke ran
+in-process over a 2-tick slice of the tracked evidence trace; live provider smoke **not** run
+(optional, zero provider arms).
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round 176 (`Gate: D87`), audited commit
+`7e5dc3bf0163c94b7845a00ebd3717ddadb7d9c5`, branch tip
+`59ed1e61be48d5cc5d3ee137986bd44c890b1116` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (examples/docs/tests-only; manifest
+`d2c2f51f...` unchanged, zero provider arms). Single audit round.
+
+**Scope delivered.** `examples/bridge/server.py` (1,100 lines: stdlib HTTP + asyncio host bridge;
+live mode with `deadline_ms=120000` + D59 participant POSTs; `--replay` mode; `/api/health`,
+`/api/feed` cursor over `TraceView`, `/api/world`, `/api/society`; static views; 127.0.0.1 only;
+409 in replay), `examples/town2d/index.html` (1,194), `examples/society/index.html` (805),
+`test_d87_demo_bridge.py` under `tests/unit/` (923; 21 passed / 1 named skip — real TCP loopback
+bind blocked by the Seatbelt role sandbox), `docs/guides/RUN_GUIDE.md` §12, `AUDIT_ANSWERS.md`. No
+`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`, `Makefile`, dependency, thesis or
+DOCX change. Features fired: HTTP contract 21 passed; 3 valid `PlayerReceipt`s + 4 malformed → 400;
+`deadline_ms` default 120000 asserted; both views canvas + zero external URLs; provider arms 0.
+
+**Merge approval.** Human approval in chat ("y", 2026-12-23); `approvals.mjs merge-approve --branch
+feature/d87-demos --commit 59ed1e61be48d5cc5d3ee137986bd44c890b1116 --by human --note "explicit human
+approval in chat (y)"` (id `M-my0c1yp5-66ce`); `merge-gate.sh --require-human-approval
+feature/d87-demos` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `faa7b3ca86730cfaac8ca8d2a808bc538e7c08a9`
+(`--no-ff` of `feature/d87-demos` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d87-demos^{tree}
+4c3219259d99f9d1a9aedbcf124624330988b7d8  (merge tree == branch tree)
+$ git diff --name-only 7e5dc3b..59ed1e6
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+151
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `93f4635..faa7b3c` (also carried the survey triage
+`db22fde` and the D87 contract commits).
+
+**Post-merge.** Feature worktree `.worktrees/d87-demos` + branch `feature/d87-demos` retained as
+historical evidence (`Lifecycle: merged`); **no cleanup-D87** (D84-D1, 0 qualifying paths); board:
+121 closed gates, no active gate.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** README one-line demos pointer +
+status blurb + regenerated gate-status block (121 closed gates); candidates folded: **TD-241**
+(`examples/bridge/server.py` outside `make typecheck` — mypy strict covers `src/socius_engine` +
+`tests/conftest.py` + `tests/helpers.py` only), **TD-242** (demo-side inline Cypher allowed while
+the D61 scan covers `src/socius_engine` only), **TD-243** (cumulative
+`TickReport.system2_last_committed` collapses the society S2 timeline — approximation disclosed at
+`examples/bridge/server.py:658-665` and RUN_GUIDE §12).
+
+---
