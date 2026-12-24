@@ -174,6 +174,19 @@ change → cleanup-skip eligible per D84-D1.**
   with "all CI jobs green" and the README nowhere states that CI is `workflow_dispatch`-only. If the
   clean-tree evidence shows the claim reads as always-on CI, the implementer records it in
   `AUDIT_ANSWERS.md` as a BLOCKED/README item and the architect applies the README wording on `main`.
+- **D86-b-D8 — BLOCKED-handoff triage (architect, 2026-12-24, delegation).** The implementer reported
+  BLOCKED (commit `ef896fa`): the gate work is complete (`coverage-ratchet` job in
+  `.github/workflows/ci.yml`, `test_d86b_ci_parity.py` 11/11 pass with 9/11 failing on the pre-gate
+  baseline, `WORKFLOW.md` § CI update, local `make coverage-ratchet` 5/5 modules green with the
+  provider keys unset), and the only blocker is the D86-b-D7 README item — `README.md` is denied to
+  the implementer (`WORKFLOW.md:25`, `prepare-worktree-sandbox.py:37-45`, D86-b-D1). **Decision
+  (D86-a-D8 precedent): the architect takes the README truth fix on `main`** — the M6 row names the
+  `workflow_dispatch`-only trigger next to the "all CI jobs green" claim and lists
+  `coverage-ratchet` among the CI jobs; the implementer's scope stays D86-b-T1/T2/T3. The stale
+  BLOCKED handoff is restored to `main`'s copy on the branch so the conductor re-runs the
+  implementer (D81 precedent); on re-run the implementer adds **one README assertion** to
+  `test_d86b_ci_parity.py` (the README states the dispatch-only trigger — baseline-fails evidence
+  required) and flips to READY_FOR_AUDIT. No policy change: `README.md` stays architect-only.
 
 **Tasks.**
 
