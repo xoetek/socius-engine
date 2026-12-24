@@ -17162,3 +17162,213 @@ applied to both views — duplicating the transport/scrub logic raises drift ris
 rewind caveat stays documented in `RUN_GUIDE.md` (no TD row).
 
 ---
+
+---
+
+# D86-a — Docs & claims truth pass (docs/tests-only)
+
+**Purpose.** The 2026-12-23 whole-src + claim evaluation (`SRC_SURVEY.md` § "Latest survey") found
+that the engine's headline claims hold in code, but the **deliverable-facing docs contain verified
+stale statements** that contradict the tree, and `docs/engineering/API.md` is missing 9 of the 52
+pinned `socius_engine.api` names (TD-236 said 8 — a recount adds `DriverLock`). D86-a makes the
+headline documents true and adds a small ratchet so they stay true. **Docs/tests-only: no `src/`
+change → cleanup-skip eligible per D84-D1.**
+
+**Decisions (architect, 2026-12-23 at promotion under delegation):**
+
+- **D86-a-D1 — boundary.** Edits to `README.md`, `docs/engineering/ARCHITECTURE.md`,
+  `docs/engineering/API.md`, optionally `docs/guides/RUN_GUIDE.md` for the same claims, a new test
+  module (`test_d86a_docs_truth.py` under `tests/unit/`), `AUDIT_ANSWERS.md`. **No `src/` edit** —
+  so the dead `--into-session` flag (TD-229) and the stale module docstrings (TD-237) stay parked
+  and are *documented* instead (see D86-a-D3); the `docs/engineering/architecture/part*.md`
+  appendices are explicitly "Plan documents" (`architecture/README.md:1`) — out of scope; no
+  thesis/DOCX, no `benchmarks/`, no CI (D86-b next), no dependency. `TASKS.md`/`BACKLOG.md`/
+  `TECH_DEBT.md` are architect-owned.
+- **D86-a-D2 — README truth fixes** (verified against the tree 2026-12-23; line numbers are
+  current at promotion, re-locate by phrase):
+  - `README.md:105-106` — "Known deviation: a single `neo4j` admin user is used for
+    reads/writes/migrations today; the `socius_ro`/`socius_rw` two-user split (plan A §1.1) is
+    future work (M5)." **False**: the split exists (`config/settings.py:108-118`,
+    `graph/connection.py:122`, `graph/provisioning.py`; `socius_ro` reader / `socius_rw` writer;
+    the admin user remains only for migrations/seeding/provisioning). Rewrite to state what is
+    actually true.
+  - `README.md:45` (M6 row) — "…1 000×100 in 245 s @ 10.9 % ACTIVE" contradicts the tracked
+    artefact `benchmarks/scale.json` 1000-agent row: `wall_s 252.73`, `active_ratio 0.0982`.
+    Update the numbers (or cite the artefact instead of quoting stale ones); if the M6 row
+    quotes other numbers, check them against `benchmarks/scale.json` too.
+  - `README.md:43` (M4 row) — point-in-time "31 unit tests" — replace with the current state
+    (or drop the count; the suite counts belong to the gate log, not a milestone table).
+  - `README.md:135` — "# 3. Run a 50-tick demo (deterministic WAIT turns until the inference
+    client lands)" — the client exists since M4; reword.
+  - `README.md:154` — "The `api`/`ui` services are in the `viewer` profile and are optional (they
+    are not implemented yet)." **Wrong about the tree**: `docker-compose.yml` services are
+    `neo4j`, `llama-cpp` (`provider`), `llama-cpp-s2` (`provider`), `worker` (`app`) — there is no
+    `viewer` profile and no `api`/`ui` service. Reword (planned, not implemented; not in the
+    compose file).
+  - `README.md:20` — "byte-identical replay only in the replay/mock profile": no `replay` profile
+    exists (`config/settings.py:165` — profiles are the `interactive` flag and the mock backend).
+    State the real mechanisms: mock backend (`--mock` / `AgentMockInference`) and the recorded
+    decision log replay via `SociusEngine.rewind` (D55) / read-only `socius replay` digest
+    verification; note `socius replay --into-session` is accepted but refused (TD-229).
+  - Sweep README for any other same-family point-in-time claims the implementer finds and list
+    them in the evidence (bounded: only claims contradicted by the tree, each with a `file:line`).
+- **D86-a-D3 — ARCHITECTURE.md truth fixes.**
+  - `ARCHITECTURE.md:6` — "Core milestones M0–M9 accepted; post-submission X2 in progress." →
+    current, non-drifting wording (e.g. the core milestones are accepted and post-submission gates
+    are recorded in `docs/engineering/DECISIONS.md` + the README gate-status block — do not put a
+    gate number that will drift).
+  - `ARCHITECTURE.md:38` and `:386` — "`view` (TUI)" / "trace viewer (TUI)" → the real thing: a
+    read-only text trace renderer (`socius view`; `--tui` is accepted and discarded —
+    `cli/commands/view.py:146-149`).
+  - Only these current-state lines: the rest of `ARCHITECTURE.md` is the master plan and the
+    `architecture/part*.md` are Plan documents — do not rewrite design text.
+- **D86-a-D4 — API.md coverage (TD-236).** Document the 9 pinned names missing from
+  `docs/engineering/API.md`: `IngressStatus`, `DriverLock`, `ENTRY_POINT_GROUP`,
+  `unregister_adapter`, `validate_adapter`, `AdapterProtocolError`, `AbstractEnvironmentAdapter`,
+  `AgentTurnReport`, `AdapterFailure` — accurate one-paragraph entries (source `file:line`,
+  semantics from the code — e.g. `IngressStatus` values, `DriverLock` one-writer-per-session
+  semantics and `DriverLockError`). Keep the existing style; no invented behaviour.
+- **D86-a-D5 — docs ratchet tests (`test_d86a_docs_truth.py` under `tests/unit/`, docs-only, no
+  DB/network/LLM).** Assert:
+  - every name in `socius_engine.api.__all__` appears in `docs/engineering/API.md` (52/52 — this
+    is the TD-236 ratchet);
+  - the README scale numbers match `benchmarks/scale.json`'s 1000-agent row (`wall_s` 252.73 and
+    `active_ratio` 0.0982 rendered consistently — parse both rather than hard-coding);
+  - the fixed stale phrases are gone from `README.md`: "single `neo4j` admin user",
+    "future work (M5)", "until the inference client lands", "replay/mock profile"; and from
+    `ARCHITECTURE.md`: "post-submission X2 in progress", "`view` (TUI)";
+  - the `view` row/line names the text renderer and the accepted-and-discarded `--tui`.
+- **D86-a-D6 — register discipline.** `TECH_DEBT.md` untouched (fold TD-236's remaining note /
+  new candidates at housekeeping); candidates → `AUDIT_ANSWERS.md`.
+- **D86-a-D8 — BLOCKED-handoff triage (architect, 2026-12-23, delegation).** The implementer
+  reported BLOCKED (commit `598adbf`): `README.md` is denied to the implementer role (WORKFLOW.md:25,
+  sandbox `denyWrite` in `prepare-worktree-sandbox.py:37-60`, `check-role-scope.sh:216-224`);
+  ARCHITECTURE.md, API.md (52/52 names) and the ratchet tests were already done, with the 5 README
+  assertions red on the unchanged README. **Decision: option (b) — the architect takes T1**:
+  `README.md` is architect-owned, so the README truth fixes are applied by the architect on `main`
+  (this commit); the implementer's scope is D86-a-T2/T3/T4 only; the stale `BLOCKED` handoff is
+  restored to `main`'s copy on the branch so the conductor re-runs the implementer to re-verify
+  and flip to READY_FOR_AUDIT (D81 precedent). No policy change: `README.md` stays architect-only.
+  README sweep findings folded by the architect: the status blurb no longer says "no active gate"
+  and the CLI list includes `consistency-check`.
+- **D86-a-D7 — out of scope.** Any `src/` change (`--into-session` flag removal, module
+  docstrings, CLI help text); architecture appendices; thesis/DOCX; CI (D86-b next); D90;
+  benchmark numbers/fixtures; new dependencies.
+
+## Where this gate starts (read from the tree 2026-12-23, `main` @ `b52d27f`)
+
+- `README.md:20,43,45,105-106,135,154` — the stale claims listed in D86-a-D2 (grep the phrases).
+- `docs/engineering/ARCHITECTURE.md:6,38,386` — status row + two "(TUI)" mentions.
+- `docs/engineering/API.md` — 596 lines, 12 sections; missing (measured with
+  `python -c "import socius_engine.api as a; ..."`): 9 of 52 names (D86-a-D4).
+- Evidence for the true facts: `config/settings.py:108-118` (ro/rw users),
+  `graph/connection.py:122`, `graph/provisioning.py`, `benchmarks/scale.json` (1000-agent row
+  `wall_s 252.73`, `active_ratio 0.0982`), `docker-compose.yml` services (`neo4j`, `llama-cpp`,
+  `llama-cpp-s2`, `worker`), `config/settings.py:165` (profiles), `api/engine.py:1096,1150`
+  (`save_session`/`rewind`), `cli/commands/replay.py:68-79` (`--into-session`),
+  `cli/commands/view.py:146-149` (`--tui` accepted and discarded),
+  `docs/engineering/architecture/README.md:1` ("Plan documents").
+- Pins: `make audit` 0 fail (dead-ref/links scan the changed docs); `make test-fast`;
+  `make lint`; `make typecheck`; `make test-prompts`; `bash automation/workflow/preflight.sh`.
+
+## D86-a-T1. README truth fixes (D2)
+## D86-a-T2. ARCHITECTURE.md current-state fixes (D3)
+## D86-a-T3. API.md: the 9 missing names (D4)
+## D86-a-T4. Docs ratchet tests (D5)
+
+## Evidence format for this gate
+
+- **A1** README diff mapped to each stale claim (before/after + `file:line` + the tree fact);
+- **A2** ARCHITECTURE.md diff (`:6`, `:38`, `:386`);
+- **A3** API.md diff: the 9 names documented (with their source `file:line`);
+- **A4** ratchet test names + `make test-fast` output (no DB/network/LLM);
+- **A5** scope proof: diff touches no `src/`, `benchmarks/`, `world/`, `migrations/`,
+  `scenarios/`, `Makefile`, no dependency change; manifest unchanged; zero provider arms;
+- **A6** green: `make audit` 0 fail, `make test-fast`, `make lint`, `make typecheck`,
+  `make test-prompts`, `preflight.sh`;
+- **A7** candidates section for the architect's housekeeping fold.
+
+## Out of scope
+
+Any `src/` change (`--into-session` flag, module docstrings, CLI help); architecture appendices;
+thesis/DOCX; CI (D86-b); D90; benchmark numbers; new dependencies; auth.
+
+## Definition of done
+
+A1–A7 hold; every stale claim in D86-a-D2/D3 is corrected to the tree fact; all 52
+`api.__all__` names appear in `API.md`; the ratchet tests assert it and fail on the pre-gate text
+(verify at least the API-name and stale-phrase assertions against `main` before the fix); the diff
+is docs/tests-only; the auditor's PASS closes D86-a.
+
+---
+
+## D86-a acceptance and merge record (architect, feature Round D86-a-R2 — cleanup SKIPPED per D84-D1; merged under owner delegation 2026-12-23)
+
+**Opened.** Owner delegation 2026-12-23 (sequence D89 -> D88-a -> D86-a -> D86-b; D90 parked).
+Contract commit `610edc0` (TASKS + BACKLOG), worktree `.worktrees/d86a-docs-truth` (branch
+`feature/d86a-docs-truth`), `.vscode/tasks.json` default `afbff5b`, preflight 0 fail.
+
+**BLOCKED handoff triage (architect, D86-a-D8).** The implementer reported BLOCKED at `598adbf`:
+`README.md` is denied to the implementer role (`WORKFLOW.md:25`, sandbox `denyWrite`
+`prepare-worktree-sandbox.py:37-60`, `check-role-scope.sh:216-224`); it had already completed
+ARCHITECTURE.md, API.md (52/52) and the ratchet tests, with 5 README assertions red. Decision:
+**option (b) — the architect takes T1** (README is architect-owned): README truth fixes applied on
+`main` at `23a21b8` (role split, M6 numbers vs `benchmarks/scale.json`, M4 count, quick-start
+comment, `viewer` profile wording, replay mechanisms + TD-229 note, `consistency-check` in the
+CLI list, status blurb); the stale BLOCKED handoff was restored to main's copy on the branch
+(`6a2d2d0`, D81 precedent) and the conductor resumed, re-running the implementer. No policy
+change. (First audit pass label: the report is Round D86-a-R2 after the re-run.)
+
+**Implementer.** `3689014 feat(D86-a): docs truth ratchet — API.md 52/52 coverage and R2 evidence
+(docs/tests-only)`; `AUDIT_ANSWERS.md` Round D86-a-R2 READY_FOR_AUDIT.
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D86-a-R2 (`Gate: D86-a`), audited commit
+`368901400c2e813fbffbd9dcc183eee58e0a1023`, branch tip
+`40702f23ae496ef479d79cd1a44ae868aeac7099` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/tests-only; manifest unchanged,
+zero provider arms).
+
+**Scope delivered.** Branch: `docs/engineering/API.md` (9 missing pinned names documented with
+source anchors; 52/52 coverage), `docs/engineering/ARCHITECTURE.md` (`:6` status, `:38`/`:386`
+`view` wording), `test_d86a_docs_truth.py` under `tests/unit/` (9 cases; 9/9 pass on branch, 9/9
+fail on baseline `b52d27f`), `AUDIT_ANSWERS.md`. Main-side (architect): `README.md` fixes
+`23a21b8`. No `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`, `Makefile` or
+dependency change; prompt manifest unchanged.
+
+**Recorded findings (non-blocking).** Plan-stage `TUI` wording remains in
+`ARCHITECTURE.md:289,404,507,555` (master-plan text, explicitly out of scope -> TD-257); the
+ratchet pins presence/phrases, not API.md line ranges (TD-258); README remains architect-owned
+(future docs gates keep README diffs on the architect side).
+
+**Merge approval (standing delegation).** Recorded `approvals.mjs merge-approve --branch
+feature/d86a-docs-truth --commit 40702f23ae496ef479d79cd1a44ae868aeac7099 --by human --note
+"standing owner delegation 2026-12-23 (D89 -> D88-a -> D86-a -> D86-b sequence)"` (id
+`M-my0fr8cp-9c3d`); `merge-gate.sh --require-human-approval feature/d86a-docs-truth` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit `210cdb5ea64744493fd9117799621e2c6aad0918` (`--no-ff` of
+`feature/d86a-docs-truth` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d86a-docs-truth^{tree}
+31677c91196e100d0423c83aa2c42e8d30e04231  (merge tree == branch tree)
+$ git diff --name-only 3689014..40702f2
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external benchmarks/evidence | wc -l
+151
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `23a21b8..210cdb5`.
+
+**Post-merge.** Feature worktree `.worktrees/d86a-docs-truth` + branch `feature/d86a-docs-truth`
+retained as historical evidence (`Lifecycle: merged`); **no cleanup-D86-a** (D84-D1, 0 qualifying
+paths); board: 125 closed gates. Next gate in the delegation sequence: **D86-b**.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** README status blurb +
+gate-status block (125 closed gates); **TD-236 closed** (API.md 52/52, ratchet guards it);
+candidates folded: **TD-257** (plan-stage TUI wording in `ARCHITECTURE.md:289,404,507,555` — a
+"Plan documents" banner or a later docs pass if read as current state), **TD-258** (ratchet
+granularity — presence/phrases only, not API.md line ranges or every README claim).
+
+---
