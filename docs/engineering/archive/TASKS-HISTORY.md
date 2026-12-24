@@ -17372,3 +17372,111 @@ candidates folded: **TD-257** (plan-stage TUI wording in `ARCHITECTURE.md:289,40
 granularity — presence/phrases only, not API.md line ranges or every README claim).
 
 ---
+
+# D86-b — CI enforcement (workflow/docs/tests-only)
+
+**Purpose.** TD-238: `.github/workflows/ci.yml` triggers on `workflow_dispatch` only and its jobs run
+`tests/unit`, `tests/integration` and `tests/concurrency` — but `tests/contract` (15 tests),
+`tests/e2e` (3 tests) and `make coverage-ratchet` (the per-module D64-D3 ratchet over
+`tests/unit tests/contract tests/e2e`, `Makefile:83-96`) run in **no** CI job. D86-b closes that
+enforcement gap and records the trigger decision explicitly. **Workflow/docs/tests-only: no `src/`
+change → cleanup-skip eligible per D84-D1.**
+
+**Decisions (architect, 2026-12-23 at promotion under delegation):**
+
+- **D86-b-D1 — boundary.** Writes: `.github/workflows/ci.yml`, `docs/engineering/WORKFLOW.md` (§ CI
+  runs on demand), a new ratchet test module `test_d86b_ci_parity.py` (under `tests/unit/`), `AUDIT_ANSWERS.md`.
+  **`README.md` is architect-owned (D86-a-D8)** — the implementer must not touch it; if the M6 row /
+  status blurb wording needs a truth fix, the architect applies it on `main` (the D86-b-D7 triage
+  path). No `src/`, no `benchmarks/`, no change to existing tests, no new dependency (PyYAML is not
+  installed — parse `ci.yml` as text like `test_d86a_docs_truth.py`).
+- **D86-b-D2 — the trigger decision: keep `workflow_dispatch` only.** The brief parked the trigger as
+  "needs an owner decision"; the owner decision already exists — **D47 N4** (recorded in
+  `docs/engineering/WORKFLOW.md` § "CI runs on demand", `:511-523`): per-push CI was replaced after
+  29 consecutive push runs were refused unstarted on GitHub Actions billing, and the per-push
+  trigger returns only behind a `paths` filter if ever wanted again. The architect's delegated
+  default: **do not restore `push`/`pull_request`**; keep on-demand dispatch, make the policy
+  explicit next to any claim that reads as if CI is always on, and close the suite gap at dispatch
+  time. A push/PR trigger is a new owner decision — out of scope (D86-b-D6).
+- **D86-b-D3 — close the suite gap in `ci.yml`.** Add CI coverage for the three unenforced
+  commands without changing the existing jobs' contracts (`lint` ruff, `typecheck` mypy --strict,
+  `unit` `tests/unit --cov-fail-under=60`, `integration`, `concurrency`, `workflow-scripts` 3-OS
+  matrix, `shellcheck`, `audit` with `fetch-depth: 0`). Minimal shape: one new job
+  `coverage-ratchet` running `uv sync --frozen` then `make coverage-ratchet` (that target runs
+  `pytest tests/unit tests/contract tests/e2e` with the five per-module `--cov-fail-under` ratchet
+  checks via `tests/coverage_ratchet.py` + `tests/coverage_baseline.json` — covering contract, e2e
+  **and** the ratchet in one job). Keep the `--cov-fail-under=60` unit job; do not duplicate the
+  suites into several jobs. Local ground truth recorded at promotion: `make coverage-ratchet` →
+  **green, 25 s wall, 5/5 modules PASS** (`gatekeeper` 84.76 → 87.5) **when the developer's exported
+  `LLM_API_KEY`/`LLM_SYSTEM2_API_KEY` are unset**; with them exported,
+  `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key` fails because `Settings`
+  reads process env (recorded: 2 exported keys → 1 FAIL; `env -u LLM_API_KEY -u
+  LLM_SYSTEM2_API_KEY make coverage-ratchet` → PASS). CI has no such env; the local behaviour is a
+  recorded finding, not something this gate fixes.
+- **D86-b-D4 — parity ratchet (`test_d86b_ci_parity.py` under `tests/unit/`, no DB/network/LLM, no
+  new dep).** Text-parse `.github/workflows/ci.yml` and assert:
+  - the `on:` block is `workflow_dispatch` only — no `push:` and no `pull_request:` key (pins D86-b-D2);
+  - the workflow invokes all three previously-unenforced commands: `tests/contract`, `tests/e2e`,
+    and the coverage-ratchet path (`make coverage-ratchet` or `tests/coverage_ratchet.py`);
+  - the existing jobs are still present (lint, typecheck, unit, integration, concurrency,
+    workflow-scripts, shellcheck, audit) — the new job must not replace them;
+  - `docs/engineering/WORKFLOW.md` still records the dispatch-only trigger and the "architect
+    dispatches one `ci.yml` run on `main` after each gate merge" rule.
+  Each assertion must **fail on the pre-gate baseline** (delete-the-code check stated in the
+  evidence).
+- **D86-b-D5 — docs.** `docs/engineering/WORKFLOW.md` § "CI runs on demand (D47 N4)": list the
+  suites CI now runs (including `make coverage-ratchet` → unit+contract+e2e) and keep the dispatch
+  rule verbatim; touch `docs/engineering/ARCHITECTURE.md` only if a current-state CI line is
+  contradicted.
+- **D86-b-D6 — out of scope.** Restoring `push`/`pull_request` triggers (D47 N4 owner decision); new
+  tests beyond the ratchet; changing existing test suites or coverage baselines; `src/`; the
+  untracked `benchmarks/results/external/ab-armB-d37/` (TD-239, owner decision pending); D90; any new
+  dependency.
+- **D86-b-D7 — README truth (architect path, D86-a-D8 precedent).** `README.md:48` (M6 row) ends
+  with "all CI jobs green" and the README nowhere states that CI is `workflow_dispatch`-only. If the
+  clean-tree evidence shows the claim reads as always-on CI, the implementer records it in
+  `AUDIT_ANSWERS.md` as a BLOCKED/README item and the architect applies the README wording on `main`.
+- **D86-b-D8 — BLOCKED-handoff triage (architect, 2026-12-24, delegation).** The implementer reported
+  BLOCKED (commit `ef896fa`): the gate work is complete (`coverage-ratchet` job in
+  `.github/workflows/ci.yml`, `test_d86b_ci_parity.py` 11/11 pass with 9/11 failing on the pre-gate
+  baseline, `WORKFLOW.md` § CI update, local `make coverage-ratchet` 5/5 modules green with the
+  provider keys unset), and the only blocker is the D86-b-D7 README item — `README.md` is denied to
+  the implementer (`WORKFLOW.md:25`, `prepare-worktree-sandbox.py:37-45`, D86-b-D1). **Decision
+  (D86-a-D8 precedent): the architect takes the README truth fix on `main`** — the M6 row names the
+  `workflow_dispatch`-only trigger next to the "all CI jobs green" claim and lists
+  `coverage-ratchet` among the CI jobs; the implementer's scope stays D86-b-T1/T2/T3. The stale
+  BLOCKED handoff is restored to `main`'s copy on the branch so the conductor re-runs the
+  implementer (D81 precedent); on re-run the implementer adds **one README assertion** to
+  `test_d86b_ci_parity.py` (the README states the dispatch-only trigger — baseline-fails evidence
+  required) and flips to READY_FOR_AUDIT. No policy change: `README.md` stays architect-only.
+
+**Tasks.**
+
+- **D86-b-T1** — add the `coverage-ratchet` job to `.github/workflows/ci.yml` (D86-b-D3); keep the
+  existing jobs intact.
+- **D86-b-T2** — `test_d86b_ci_parity.py` (under `tests/unit/`) per D86-b-D4, with the
+  baseline-fails evidence.
+- **D86-b-T3** — `WORKFLOW.md` § CI update per D86-b-D5.
+- **D86-b-T4** — evidence (`AUDIT_ANSWERS.md`): every claim with `file:line` + test name + command +
+  output; the local `make coverage-ratchet` run (both the clean-env PASS and the exported-keys
+  observation); `make audit` 0 fail; state whether the gate's own ratchet test actually fired against
+  the baseline (count, not assertion).
+
+**Files to read.** `.github/workflows/ci.yml`, `Makefile:80-96`, `tests/coverage_ratchet.py`,
+`tests/coverage_baseline.json`, `docs/engineering/WORKFLOW.md` § "CI runs on demand (D47 N4)",
+`tests/unit/test_d86a_docs_truth.py` (text-parse style), `docs/engineering/TECH_DEBT.md` TD-238.
+
+**Post-merge.** Feature worktree `.worktrees/d86b-ci-enforcement` + branch `feature/d86b-ci-enforcement`
+retained as historical evidence (`Lifecycle: merged`); **no cleanup-D86-b** (D84-D1, 0 qualifying
+paths); board: 126 closed gates. Post-merge CI: not dispatched (no GitHub token, no `gh` CLI and no
+network in the architect sandbox) — the owner may dispatch `ci.yml` on `main` by hand.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** README status blurb + gate-status
+block (126 closed gates); **TD-238 closed** (contract + e2e + ratchet now enforced in CI);
+candidates folded: **TD-259** (`ARCHITECTURE.md:431` plan-stage CI line still lists
+historical/nonexistent jobs — historical design text, left per D86-b-D5), **TD-260**
+(`test_provider_keys.py::test_settings_defaults_to_no_key` fails when the developer's
+`LLM_API_KEY`/`LLM_SYSTEM2_API_KEY` are exported — pre-existing env sensitivity that also trips
+`make coverage-ratchet` locally).
+
+---
