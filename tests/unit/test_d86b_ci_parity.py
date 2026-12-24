@@ -8,7 +8,9 @@ text, like ``test_d86a_docs_truth.py``):
 * the existing CI jobs are preserved next to the new ``coverage-ratchet`` job;
 * ``docs/engineering/WORKFLOW.md`` still records both the dispatch-only trigger and the
   "architect dispatches one ``ci.yml`` run on ``main`` after each gate merge" rule, and
-  lists the suites CI now enforces (D86-b-D5).
+  lists the suites CI now enforces (D86-b-D5);
+* the ``README.md`` M6 milestone row states the CI trigger is ``workflow_dispatch``-only and
+  lists ``coverage-ratchet`` among the CI jobs (D86-b-D8).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CI_PATH = ROOT / ".github" / "workflows" / "ci.yml"
 WORKFLOW_PATH = ROOT / "docs" / "engineering" / "WORKFLOW.md"
 MAKEFILE_PATH = ROOT / "Makefile"
+README_PATH = ROOT / "README.md"
 
 EXISTING_JOBS = (
     "lint",
@@ -116,6 +119,12 @@ def _makefile_target(name: str) -> str:
     return "\n".join(collected)
 
 
+def _readme_m6_row() -> str:
+    rows = [line for line in _read(README_PATH).splitlines() if re.match(r"^\|\s*M6\s*\|", line)]
+    assert len(rows) == 1, f"expected exactly one README M6 table row, got {len(rows)}"
+    return rows[0]
+
+
 def _ci_on_demand_section() -> str:
     text = _read(WORKFLOW_PATH)
     marker = "### CI runs on demand"
@@ -188,3 +197,11 @@ def test_workflow_doc_records_dispatch_only_trigger_and_architect_dispatch_rule(
 )
 def test_workflow_doc_ci_section_lists_enforced_suites(phrase: str) -> None:
     assert phrase in _ci_on_demand_section()
+
+
+def test_readme_m6_row_states_dispatch_only_ci_and_coverage_ratchet_job() -> None:
+    row = _readme_m6_row()
+    assert "`workflow_dispatch`-only" in row, (
+        "README M6 row does not state CI is workflow_dispatch-only"
+    )
+    assert "coverage-ratchet" in row, "README M6 row does not list the coverage-ratchet CI job"
