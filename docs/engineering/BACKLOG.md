@@ -147,7 +147,7 @@ undocumented `api.__all__` names (TD-236); fix the stale module docstrings (TD-2
 `part3-inference-ft.md:412` as a plan, not implemented (TD-232). Docs/tests-only; no `src/`
 behaviour change beyond removing a dead CLI flag; one recorded verification pass.
 
-### D86-b — CI enforcement (candidate; needs an owner decision on the trigger)
+### D86-b — CI enforcement — PROMOTED (active, see TASKS.md)
 
 `.github/workflows/ci.yml:3-4` is `workflow_dispatch` only (never on push/PR) and the unit job
 (`:42`) runs `tests/unit` only: `tests/contract` (15), `tests/e2e` (3) and `make coverage-ratchet`
