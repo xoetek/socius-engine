@@ -518,6 +518,13 @@ per-push CI after 29 consecutive push runs were refused unstarted on GitHub Acti
 push produced 10 failure emails and zero executed steps) — the per-push trigger returns only behind a
 `paths` filter if it is ever wanted again.
 
+A dispatched run now covers: `lint` (ruff check + format), `typecheck` (`mypy --strict`), `unit`
+(`tests/unit -q --cov=socius_engine --cov-fail-under=60`), `coverage-ratchet` (`make coverage-ratchet`,
+i.e. `tests/unit` + `tests/contract` + `tests/e2e` with the D64-D3 per-module branch-coverage ratchet in
+`tests/coverage_ratchet.py`), `integration` (`tests/integration`), `concurrency` (`tests/concurrency`),
+`workflow-scripts` (3-OS matrix), `shellcheck`, and `audit` (`tools/audit_repo.py` with `fetch-depth: 0`).
+`tests/contract`, `tests/e2e` and `make coverage-ratchet` are now enforced in CI (D86-b, closes TD-238).
+
 ### CI-only verifications
 
 The `workflow-scripts` job verifies behaviours that a role sandbox cannot reliably exercise on its own
