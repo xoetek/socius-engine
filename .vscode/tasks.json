@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d86b-ci-enforcement"
+      "default": ".worktrees/d91-s2-trust"
     },
     {
       "id": "choreWorktree",
