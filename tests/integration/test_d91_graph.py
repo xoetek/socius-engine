@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 
 from socius_engine.domain import Conflict, ErrorCode, ValidatedAction, ValidatedTurn
-from socius_engine.graph import GraphRepository
+from socius_engine.graph import CHECK_QUERIES, GraphRepository
 from socius_engine.graph.writer import Writer
+from socius_engine.orchestrator import ConsistencyChecker
 
 SESSION = "d91:test"
 
@@ -157,6 +158,8 @@ async def test_return_trip_keeps_three_temporal_stays_and_stale_arrival_conflict
     assert await _history(seeded, "kael") == expected_history
     assert await repo.run_check("C05_location_cardinality") == []
     assert await repo.run_check("C07_duplicate_open_edges") == []
+    consistency = await ConsistencyChecker(repo).run(list(CHECK_QUERIES))
+    assert consistency.ok, consistency.to_json()
     assert (
         await _scalar(
             seeded,
