@@ -66,6 +66,97 @@ isolation in `_common.sh`/`role.sh`, `PI_CONTRACT_ROOT` → `docs/engineering/TA
 workflow trust model** — D85-D1 writes the paragraph; the sandbox threat model already lives in
 `.pi/extensions/local-sandbox/README.md` and `AUTONOMY_PLAN.md`.
 
+## Owner-observed run defects (2026-12-25) — D91 promoted, D92 queued; trust decision recorded
+
+**Provenance.** The owner ran the demo live (`examples/bridge/server.py --scenario scenarios/scale-20.json
+--seed 42 --ticks 20` onward) and reported three defects from screenshots plus the trace
+`/tmp/socius-demo/scale-20-42/sessions/demo-42-e0c87deb/trace.jsonl` (91 ticks, tick 0–90). The
+architect verified every item against `main` @ `c3712c7` (code, trace, live Neo4j graph) before
+recording anything. **Owner decisions 2026-12-25:** (1) promote **D91** and **D92** under the owner
+standing delegation below; (2) **trust must actually do something** — the trust graph is not to stay
+narrative-only (this supersedes D38's "S1 never writes KNOWS" for the narrow acquaintance path
+specified in D91-D5); (3) the three screenshots were deleted from the repo root (untracked).
+
+**Verified tree facts (2026-12-25, `main` @ `c3712c7`):**
+
+- **S2 only for Kael.** `tick_engine.py:671-672` calls `synthesizer.maybe_spawn(tick_id,
+  agent_key=self.agents[0])` — always the first agent. Trace: `system2_calls=8`, `committed=8`,
+  `rejected=0`, `errors=0`, `skipped=165` over 91 ticks; all 8 unique committed proposals are
+  `agent_0000` (5 `REFLECTION` + 3 `RELATIONSHIP_DELTA`). 19 of 20 agents never reflect.
+- **Reflection trimmed twice + sticky timeline.** Timeline reads `system2_last_committed` built as
+  `redact(proposal.summary)[:512]` (`synthesizer.py:469`) — the observed 512-char mid-word cut; the
+  graph Event stores `summary[:400]` (`synthesizer.py:681`; Neo4j `kind='reflection'` max length 400).
+  `system2_last_committed` is sticky in the report, so the demo timeline repeats one proposal across
+  ticks 11–21, 22–31, … (8 unique lines across 80 rows).
+- **Trust graph ring is demo layout + fixture chain.** `examples/society/index.html:1132-1141` places
+  nodes on an ellipse sorted by key; `worldgen.py:353-363` creates a single directed chain
+  `agent_i → agent_{i-1}` (19 edges for 20 nodes; `world/demo_v1.json`: 2 KNOWS edges). Trust is
+  rendered only into the actor's outgoing `KRAW` lines (`context_builder.py:1084-1095`); no
+  validator, activation rule or witness rule reads it, and the S1 prompt never explains the fields.
+  It changes only via S2 `RELATIONSHIP_DELTA → change_relation → T8_change_relation`: in the trace 3
+  deltas committed from Kael, creating 2 out-of-chain edges (`agent_0000→agent_0014` trust 0.06,
+  `agent_0000→agent_0017` trust 0.2 v2) → 21 KNOWS edges in the live graph.
+- **In-transit `location: —` limbo is a demo bridge bug.** D49-K5 makes a travelling agent
+  location-less and turn-less for `travel_ticks` (`activation.py:129-132`, `validators.py:578-589`;
+  trace: 73 `MOVE_TO`, 42 closed `LOCATED_IN`, 6 agents mid-journey at tick 90). The live
+  `_WorldProvider._graph_snapshot()` (`examples/bridge/server.py:730-760`) reads `_AGENTS_QUERY`
+  (`:185-192`, no moving fields) and never sets `transit`, while the as-of-tick path
+  `_graph_snapshot_at` does; town2d then parks the agent in the `__unplaced__` strip and prints
+  `location: —` (`examples/town2d/index.html:2326-2333`).
+- **Player perception.** The demo UI exposes only say + WAIT (`examples/town2d/index.html` sayBtn/
+  waitBtn) — no move control; the bound agent keeps its own S1 turns (Kael: 27 turns, 2 moves: t28
+  → `loc_0001`, t63 → `loc_0000`) and player input replaces only that tick's turn
+  (`tick_engine.py:301`). `player:alice` is a phantom square created from the feed command actor key
+  (`examples/town2d/index.html:711-717`; the Player is never an Agent, D59-D1). Player dialogue itself
+  works: the tick-17 say to `agent_0006` was accepted and `validate_player_dialogue` allows any
+  existing Agent (co-location is required only for `PAY_GOLD`).
+- **Temporal provenance bug (engine).** `T19_arrive.cypher` MERGEs `LOCATED_IN` on return without
+  resetting `valid_from_tick` (`ON MATCH` bumps `version` only, then `valid_to_tick = NULL`): Kael's
+  history row reads `loc_0000` from tick 0 → open, erasing the t28→t30 transit window that the
+  as-of-tick world derivation reconstructs from `LOCATED_IN` history.
+
+### D91 — engine truth: S2 coverage, reflection bounds, temporal location history, trust semantics — PROMOTED (active, see TASKS.md)
+
+Promoted as the active gate on 2026-12-25 (owner: "I want it to actually do something, go with D91
+and D92, under my delegation"). Full contract in [`TASKS.md`](TASKS.md). `src/`+tests+`benchmarks/results`;
+not cleanup-skip eligible (touches `src/`).
+
+### D92 — demo truth + player agency (`examples/`-only) — QUEUED next; NOT authorized until D91 closes
+
+**Brief (architect, 2026-12-25; promotes the demo side of the owner's three defects).** `examples/`
+only (both views, bridge, `RUN_GUIDE.md` §12, tests under `tests/unit/`), no `src/` change →
+cleanup-skip eligible per D84-D1. Required work:
+
+1. **Live world snapshot carries transit.** `_graph_snapshot()` must return the same journey/transit
+   shape `_graph_snapshot_at()` does (read `moving_from/moving_to/arrival_tick/travel_ticks` and the
+   temporal `LOCATED_IN` history windows); in-transit agents render on the route with progress and
+   the tooltip shows `in transit: <from> → <to> (N%)` in live mode, never the `__unplaced__` limbo.
+   Keep the graph-at-tick path exact (it depends on the D91-D4 temporal fix).
+2. **Player identity is not an agent square.** Never render `player:*` (or any non-world actor key)
+   as an agent in either view; show the player as the binding label on the bound agent (and a
+   "you" marker) instead.
+3. **Player agency.** Town view gains a move/act interface for the bound agent (`POST /api/act` with
+   `MOVE_TO` and the small legal action set the UI offers), with the typed rejection surfaced in the
+   receipt when refused (e.g. in transit, unknown location); the player must be able to walk to
+   another room and talk to agents there. Player dialogue keeps addressing the selected agent.
+4. **S2 timeline truth.** The society timeline shows one row per **committed proposal** (dedupe the
+   sticky `system2_last_committed`), with the committing tick and kind; after D91-D3 the summary is
+   the stored ≤400-char text (no silent mid-word cut).
+5. **Trust graph legibility.** Replace the key-ordered ellipse with a deterministic layout that
+   reflects topology (e.g. force/spring or degree-ringed layout seeded from keys, rendered
+   deterministically), show direction, trust sign/width, and label the emergent edges; the society
+   `trust` block keeps its `edges/density/mean_degree/nodes` counts from the graph.
+6. Tests (unit, no DB/network/LLM) covering live-snapshot transit, no phantom player square,
+   timeline dedupe, move control wiring and the trust layout determinism; `make test-fast`,
+   `make lint`, `make typecheck`, `make test-prompts`, `make audit` 0 fail; scope proof: diff
+   touches no `src/`, `benchmarks/results/`, `world/`, `migrations/`, `scenarios/`, `Makefile`.
+
+**Out of scope for D92:** engine changes (D91), fixture/worldgen changes, thesis claims,
+per-push CI, D90. **Promotion rule:** promote D92 into `TASKS.md` only after D91 + cleanup-D91 are
+merged (one active gate at a time), with its own decisions recorded then.
+
+---
+
 ## Engine state evaluation (2026-12-23) — candidate gates parked; NOT authorized
 
 **Provenance.** Two read-only `src-surveyor` passes on `main` @ `93f4635` (whole-`src` inventory +
