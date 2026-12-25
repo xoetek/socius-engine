@@ -147,8 +147,9 @@ class MemorySynthesizer:
         self.facts_threshold = facts_threshold
         self._last_tick = -1
         self._facts_seen = 0
-        # D91-D2: deterministic rotation over sorted located agents across cadence spawns.
-        self._rotation_index = 0
+        # D91-D2: deterministic rotation over sorted located agents across cadence spawns;
+        # the last selected agent key is the cursor (a fresh cursor starts at the sorted head).
+        self._last_s2_agent: str | None = None
         self._running = False
         self.builder = context_builder or ContextBuilder(
             ticks_per_day=self.ticks_per_day
@@ -201,7 +202,7 @@ class MemorySynthesizer:
         self._staged = None
         self._last_tick = -1
         self._facts_seen = 0
-        self._rotation_index = 0
+        self._last_s2_agent = None
         self.calls = 0
         self.skipped = 0
         self.barrier_skipped = 0
@@ -249,8 +250,14 @@ class MemorySynthesizer:
         if not pool:
             self.skipped += 1
             return None
-        key = pool[self._rotation_index % len(pool)]
-        self._rotation_index += 1
+        if self._last_s2_agent is None:
+            key = pool[0]
+        else:
+            # Advance strictly past the last selected key in sorted cyclic order, so a
+            # changing located set cannot repeat an agent before the cycle wraps.
+            following = [agent for agent in pool if agent > self._last_s2_agent]
+            key = following[0] if following else pool[0]
+        self._last_s2_agent = key
         self._running = True  # set before scheduling; the coroutine starts on the next loop turn
         task = asyncio.create_task(self._run_silently(tick, agent_key=key))
         self._task = task

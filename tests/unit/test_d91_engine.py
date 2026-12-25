@@ -216,6 +216,18 @@ async def test_s2_rotation_skips_in_transit_and_falls_back_to_sorted_full_list()
     assert [call["decision"].agent_id for call in gate_all.calls] == ["barris", "kael", "marta"]
 
 
+async def test_s2_rotation_advances_past_last_key_when_located_set_changes() -> None:
+    gate = _RecordingS2Gatekeeper()
+    synth = _s2_synth([_REFLECTION_RESPONSE] * 4, gate)
+    agents = ("marta", "kael", "barris")
+    # barris picked first; next tick barris is not located -> next sorted key after barris.
+    await _spawn_and_commit(synth, 1, agents=agents, located=agents)
+    await _spawn_and_commit(synth, 2, agents=agents, located=("marta", "kael"))
+    # kael picked second; ticking again with kael absent advances to the next sorted key.
+    await _spawn_and_commit(synth, 3, agents=agents, located=("barris", "marta"))
+    assert [call["decision"].agent_id for call in gate.calls] == ["barris", "kael", "marta"]
+
+
 async def test_s2_rotation_resets_for_replay() -> None:
     gate = _RecordingS2Gatekeeper()
     synth = _s2_synth([_REFLECTION_RESPONSE] * 5, gate)
