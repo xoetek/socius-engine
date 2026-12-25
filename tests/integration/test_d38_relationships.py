@@ -3,7 +3,8 @@
 Covers T2 (RELATIONSHIP_DELTA -> T8: deterministic/committed delta, clamps, ``last_reason``,
 replay no-op, guards refuse without writing), T3 (unsupported kinds and scope/agent mismatches
 refuse typed, count and never commit), T5 (outgoing KNOWS props in the S1 prompt; incoming bare)
-and T6 (S1 actions never alter KNOWS).
+and T6 as superseded by D91-D5 (only a co-located S1 SPEAK_TO/PAY_GOLD adds the deterministic
+acquaintance delta; no other S1 action alters KNOWS).
 """
 
 from __future__ import annotations
@@ -371,7 +372,7 @@ def _s1_json(agent: str, action: dict[str, Any], *, task_ref: dict[str, Any] | N
     return json.dumps(payload, ensure_ascii=False)
 
 
-async def test_s1_actions_never_change_knows(seeded):
+async def test_s1_actions_only_change_knows_via_d91_acquaintance(seeded):
     await _create_free_item_for_kael(seeded)
     before = await _knows_props(seeded)
     assert before is not None
@@ -451,18 +452,43 @@ async def test_s1_actions_never_change_knows(seeded):
         ("kael", 5),
         ("kael", 6),
     ]
-    for agent, tick in actions:
+    incoming_before = await _knows_props(seeded, source="marta", target="kael")
+    # D91-D5 (supersedes D38-T6 "S1 never writes KNOWS"): a co-located SPEAK_TO by an S1 agent
+    # records the deterministic neutral acquaintance delta on the actor→target KNOWS edge in the
+    # same turn commit; every other S1 action leaves KNOWS untouched.
+    from socius_engine.orchestrator.gatekeeper import to_validated_actions
+
+    for index, (agent, tick) in enumerate(actions):
         # Snapshot before the commit: D49 departure leaves the agent in transit afterwards.
         ctx = await retriever_for(repo, agent, tick)
         result = await runner.run(agent, tick)
         assert result.report.degraded is False, (agent, tick, result.report.errors)
         assert result.decision is not None
-        # Every mapped S1 action stays within the S1 write surface (never change_relation).
-        from socius_engine.orchestrator.gatekeeper import to_validated_actions
-
         mapped = to_validated_actions(result.decision, ctx=ctx, routes=await repo.routes())
         assert all(action.kind != "change_relation" for action in mapped)
-        assert await _knows_props(seeded) == before
+        if index == 0:
+            # kael -> barris (co-located at karczma): speak + D91 acquaintance note.
+            assert [action.kind for action in mapped] == ["speak", "relation_note"]
+            note = mapped[1].params
+            assert note == {
+                "target_key": "barris",
+                "trust_delta": 0.05,
+                "affinity_delta": 0.05,
+                "reason": "speak:neutral",
+            }
+            after = await _knows_props(seeded)
+            assert after is not None
+            assert after["trust"] == pytest.approx(0.35)
+            assert after["affinity"] == pytest.approx(0.45)
+            assert after["version"] == int(before["version"]) + 1
+            assert after["last_reason"] == "speak:neutral"
+            assert after["last_interaction_tick"] == 0
+            assert await _knows_props(seeded, source="marta", target="kael") == incoming_before
+            before = after
+        else:
+            assert all(action.kind != "relation_note" for action in mapped)
+            assert await _knows_props(seeded) == before
+            assert await _knows_props(seeded, source="marta", target="kael") == incoming_before
 
     assert await _knows_count(seeded) == count_before
 

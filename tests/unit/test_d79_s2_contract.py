@@ -269,23 +269,30 @@ def test_manifest_moves_to_pair_required_with_only_s2_hashes_changed() -> None:
         "s2_system_prompt_sha256",
     ]
 
-    # Later gates must keep the D79 S2 prompt contract and behaviour hash; D80's mock-context
-    # Fact coverage moves only the mock_context_sha256 hashes against the D79 manifest.
-    assert new["behaviour_sha256"] == base["behaviour_sha256"] == d79_new["behaviour_sha256"]
-    assert new["s2_system_prompt_sha256"] == d79_new["s2_system_prompt_sha256"]
-    assert new["s2_system_prompt_sha256"] != base["s2_system_prompt_sha256"]
+    # D91 moves the S1 prompt clause, the S2 prompt/hint bound and the mock contexts. The
+    # behaviour hash moves once the tooling manifest adds the TRUST_SOCIAL_WEIGHT knob, so it is
+    # allowed in the diff but not required by this orchestrator-side test.
+    assert new["system_prompt_sha256"] != d79_new["system_prompt_sha256"]
+    assert new["s2_system_prompt_sha256"] != d79_new["s2_system_prompt_sha256"]
+    assert new["s2_contract_hint_sha256"] != d79_new["s2_contract_hint_sha256"]
     assert new["mock_context_sha256"]["s2_turn_0"] != base["mock_context_sha256"]["s2_turn_0"]
 
     eligibility = tool.evaluate_eligibility(d79_new, new, activation_count=0)
     assert eligibility["verdict"] == "pair_required"
-    assert eligibility["changed_hashes"] == [
-        "mock_context_sha256.repeat_turn_0",
-        "mock_context_sha256.repeat_turn_1",
-        "mock_context_sha256.repeat_turn_1_repair",
-        "mock_context_sha256.s2_turn_0",
-        "mock_context_sha256.turn_0",
-        "mock_context_sha256.turn_0_repair",
-    ]
+    moved_prompt_hashes = {
+        "s2_contract_hint_sha256",
+        "s2_system_prompt_sha256",
+        "system_prompt_sha256",
+    }
+    moved_mock_context = {
+        f"mock_context_sha256.{key}"
+        for key, value in d79_new["mock_context_sha256"].items()
+        if new["mock_context_sha256"].get(key) != value
+    }
+    changed = set(eligibility["changed_hashes"])
+    assert moved_prompt_hashes <= changed
+    assert moved_mock_context <= changed
+    assert changed <= moved_prompt_hashes | moved_mock_context | {"behaviour_sha256"}
 
 
 def test_d72_mock_s2_context_contains_kind_semantics() -> None:

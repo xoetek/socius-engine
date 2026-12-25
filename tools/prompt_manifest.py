@@ -8,7 +8,8 @@ prompt messages produced by a deterministic scripted mock run (no provider, no n
 Neo4j, no writes unless ``--out`` is given).
 
 ``behaviour_sha256`` additionally covers the activation/S2/think-clock knob payload built by
-``_behaviour_payload``: activation ``DEFAULT_THRESHOLD``/``NEED_WEIGHT``/``SIGNAL_WEIGHTS`` and
+``_behaviour_payload``: activation
+``DEFAULT_THRESHOLD``/``NEED_WEIGHT``/``SIGNAL_WEIGHTS``/``TRUST_SOCIAL_WEIGHT`` and
 the ``cognitive_budget``/``max_silence_ticks`` constructor defaults, the gatekeeper
 ``think_every`` speak/idle clock literals, the settings ``cognitive_budget`` default, and the
 synthesizer ``every_n_ticks``/``facts_threshold`` constructor defaults. The mock-context hashes
@@ -219,6 +220,7 @@ def _behaviour_payload() -> dict[str, Any]:
             "DEFAULT_THRESHOLD": activation_module.DEFAULT_THRESHOLD,
             "NEED_WEIGHT": activation_module.NEED_WEIGHT,
             "SIGNAL_WEIGHTS": dict(activation_module.SIGNAL_WEIGHTS),
+            "TRUST_SOCIAL_WEIGHT": activation_module.TRUST_SOCIAL_WEIGHT,
             "cognitive_budget": _signature_default(
                 activation_init, "cognitive_budget", owner="ActivationScheduler"
             ),

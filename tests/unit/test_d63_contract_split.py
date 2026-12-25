@@ -109,11 +109,11 @@ TOUCHED_MODULES = (
 )
 
 PROMPT_HASHES = {
-    "system_prompt": "6f698ab06dbc99019d258118904b61ad2cb2b842738fffcbabe2f841b78b80fe",
+    "system_prompt": "d3fa2aadec12505060e980d983740e2faaa1f179b763ea8caac27314eb5eebae",
     "repeat_hint": "02162af2f8afbcd4856db91a0815a73ba6fac5df88101ae6d073bb9eed0a469b",
-    "s2_system_prompt": "23cead140155ceb7539cd8d1625958dca93aac29b1daa55e60ed9bc040feea53",
+    "s2_system_prompt": "278469f681c2346ebea6c4bc40a08ef520a5f2023af9eb7957bbb09ef090f09a",
     "structured_hint_json_object": "a6ff2cf8fdfaecb346a3f8e7e01fe332f6a63fdd6fddd2a9ee9a0fb31baf9802",
-    "s2_contract_hint": "dde826b99a4a48678ff0347d0b0590b52e7d19d3d031d928fd5181a954cd893b",
+    "s2_contract_hint": "b68a48821cf7a22e027ba61d1e088392a60539dbc0a80ba397039c0d122e2c31",
 }
 
 

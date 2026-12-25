@@ -302,9 +302,15 @@ def test_use_drop_pay_gold_map_to_expected_write_actions():
         ),
         ctx=_ctx(),
     )
-    assert [a.kind for a in pay] == ["transfer_gold"]
+    assert [a.kind for a in pay] == ["transfer_gold", "relation_note"]
     assert pay[0].params["to_key"] == "barris"
     assert pay[0].params["amount"] == 5
+    assert pay[1].params == {
+        "target_key": "barris",
+        "trust_delta": 0.10,
+        "affinity_delta": 0.05,
+        "reason": "pay_gold",
+    }
 
 
 def test_drop_missing_owns_is_item_not_owned_and_wrong_location_is_not_colocated():

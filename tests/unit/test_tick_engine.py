@@ -33,7 +33,7 @@ class _CountingSynthesizer:
         self.last_rejection: object | None = None
         self.last_committed: str | None = None
 
-    def maybe_spawn(self, tick: int, *, agent_key: str) -> None:
+    def maybe_spawn(self, tick: int, *_args: object, **_kwargs: object) -> None:
         return None
 
 

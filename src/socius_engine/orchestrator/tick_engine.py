@@ -38,7 +38,7 @@ from ..simulation import (
     utc_now,
 )
 from ..telemetry import TraceWriter
-from .activation import ActivationScheduler
+from .activation import ActivationScheduler, AgentSignals
 from .event_queue import EventQueue
 from .tick_arrivals import TickArrivalMixin
 from .tick_constants import (
@@ -85,6 +85,15 @@ __all__ = [
 
 _DEMO_FIXTURE_PATH = demo_fixture_path()
 T = TypeVar("T")
+
+
+def _s2_located_agents(
+    agents: Sequence[str], signals: Mapping[str, AgentSignals] | None
+) -> list[str] | None:
+    """D91-D2: sorted located agents (``None`` on a failed signal read -> full sorted pool)."""
+    if signals is None:
+        return None
+    return sorted(agent for agent in agents if not getattr(signals.get(agent), "in_transit", False))
 
 
 class TickEngine(
@@ -668,8 +677,12 @@ class TickEngine(
         synthesizer = self.synthesizer
         if system2_active and self.agents and synthesizer is not None:
             try:
+                # D91-D2: rotate over located agents only (in-transit agents are skipped; a
+                # signal read failure falls back to the sorted full agent list).
                 synthesizer.maybe_spawn(  # type: ignore[attr-defined]
-                    tick_id, agent_key=self.agents[0]
+                    tick_id,
+                    agents=self.agents,
+                    located=_s2_located_agents(self.agents, signals),
                 )
                 self.system2_calls = int(getattr(synthesizer, "calls", 0))
                 self.system2_skipped = int(getattr(synthesizer, "skipped", 0)) + int(

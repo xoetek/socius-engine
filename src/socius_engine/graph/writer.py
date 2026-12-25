@@ -50,6 +50,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "transfer_item": "T10_transfer_item",
     "settle_debt": "T11_settle_debt",
     "change_relation": "T8_change_relation",
+    "relation_note": "T24_relation_note",
     "character_tick": "T14_character_tick",
     "create_task": "T15_create_task",
     "ambient_beat": "T16_ambient_beat",
@@ -518,6 +519,34 @@ class Writer:
         return out
 
     @staticmethod
+    def _relation_note_params(turn: ValidatedTurn, raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate and normalise a ``relation_note`` action's params (D91-D5.2)."""
+        target = raw.get("target_key")
+        if target is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(target, str) or not target:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        if target == turn.agent_key:
+            # C03: a self-loop is refused before any write (never MERGE-created).
+            raise TurnRejected(ErrorCode.E_SELF_TARGET)
+        out: dict[str, Any] = {"target_key": target}
+        for name in ("trust_delta", "affinity_delta"):
+            if name not in raw or raw[name] is None:
+                raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+            value = raw[name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            delta = float(value)
+            if not math.isfinite(delta) or delta < -1.0 or delta > 1.0:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            out[name] = delta
+        reason = raw.get("reason")
+        if reason is not None and (not isinstance(reason, str) or len(reason) > 400):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        out["reason"] = reason
+        return out
+
+    @staticmethod
     def _character_tick_params(raw: dict[str, Any]) -> dict[str, Any]:
         """Validate and normalise a ``character_tick`` action's params (D39-T2, C3; D45 N2).
 
@@ -858,6 +887,8 @@ class Writer:
             params.update(self._player_speak_params(action.params))
         if action.kind == "change_relation":
             params.update(self._change_relation_params(turn, action))
+        if action.kind == "relation_note":
+            params.update(self._relation_note_params(turn, action.params))
         # D39-T2/D45: character_tick numeric params (mood/energy/mood_delta/social/purpose) are
         # validated here (before any query runs) so a missing/non-finite/out-of-range value is a
         # typed refusal, never ParameterMissing.

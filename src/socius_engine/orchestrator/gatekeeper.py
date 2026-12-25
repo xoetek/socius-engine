@@ -47,11 +47,13 @@ from ..domain.prompts_pl import (
     TASK_OUTCOME_DEFAULT_LABEL,
     TASK_OUTCOME_LABELS,
 )
+from ..domain.trust import TRUST_DEAL_FLOOR, acquaintance_delta, acquaintance_reason
 from ..graph.repository import GraphRepository
 from ..graph.snapshot import GraphContext
 from ..graph.writer import Writer
 from .validators import (
     SUPPORTED_INTERACT_VERBS,
+    _active_knows_trust,
     _in_transit,
     _item_placement,
     _location_of,
@@ -248,7 +250,30 @@ def _base_actions(  # type: ignore[return]
             "visibility": "PRIVATE" if private else "PUBLIC",
             "owner_id": listener if private else None,
         }
-        return (ValidatedAction(kind="speak", params=params),)
+        actions = [ValidatedAction(kind="speak", params=params)]
+        # D91-D5.2: emergent acquaintance in the same turn commit, only when co-located.
+        if ctx is None:
+            co_located = True
+        else:
+            actor_loc = _location_of(ctx, decision.agent_id)
+            target_loc = _location_of(ctx, listener)
+            co_located = (
+                actor_loc is not None and target_loc is not None and actor_loc == target_loc
+            )
+        if co_located:
+            trust_delta, affinity_delta = acquaintance_delta("SPEAK_TO", action.tone)
+            actions.append(
+                ValidatedAction(
+                    kind="relation_note",
+                    params={
+                        "target_key": listener,
+                        "trust_delta": trust_delta,
+                        "affinity_delta": affinity_delta,
+                        "reason": acquaintance_reason("SPEAK_TO", action.tone),
+                    },
+                )
+            )
+        return tuple(actions)
     if isinstance(action, Improvise):
         # D51 I2: an improvised act writes only an ``action`` Event (no facts/items/tasks/beliefs).
         return (
@@ -375,6 +400,10 @@ def _base_actions(  # type: ignore[return]
             target_loc = _location_of(ctx, to_key)
             if actor_loc is None or target_loc is None or actor_loc != target_loc:
                 raise TurnRejected(ErrorCode.E_NOT_CO_LOCATED)
+            # D91-D5.3 backstop: negative active trust refuses the payment before any write.
+            knows_trust = _active_knows_trust(ctx, decision.agent_id, to_key)
+            if knows_trust is not None and knows_trust < TRUST_DEAL_FLOOR:
+                raise TurnRejected(ErrorCode.E_DISTRUST)
             actor = next((n for n in ctx.nodes if n.key == decision.agent_id), None)
             raw_gold = actor.props.get("gold", 0) if actor is not None else 0
             gold = (
@@ -384,6 +413,7 @@ def _base_actions(  # type: ignore[return]
             )
             if gold < action.amount:
                 raise TurnRejected(ErrorCode.E_GOLD_INSUFFICIENT)
+        trust_delta, affinity_delta = acquaintance_delta("PAY_GOLD")
         return (
             ValidatedAction(
                 kind="transfer_gold",
@@ -396,6 +426,15 @@ def _base_actions(  # type: ignore[return]
                         "amount": action.amount,
                         "to_label": _display_name(ctx, to_key),
                     },
+                },
+            ),
+            ValidatedAction(
+                kind="relation_note",
+                params={
+                    "target_key": to_key,
+                    "trust_delta": trust_delta,
+                    "affinity_delta": affinity_delta,
+                    "reason": acquaintance_reason("PAY_GOLD"),
                 },
             ),
         )

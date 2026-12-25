@@ -39,7 +39,10 @@ SYSTEM_PROMPT = (
     " Sekcja DOSTĘPNE wymienia akcje dostępne teraz z danych świata (przedmioty, agenci, zadania); "
     "MOVE_TO korzysta z wyjść wypisanych w MIEJSCE. Akcje typowane pozostają podstawą; INTENT "
     "służy do naturalnego czasownika z tabeli synonimów świata (np. zapłać, daj, idź), "
-    "jedna akcja na turę." + QUESTION_ANSWER_CLAUSE
+    "jedna akcja na turę."
+    " W liniach KRAW z relacją KNOWS pola trust=(-1..1) i aff=(0..1) opisują twoją zapisaną "
+    "postawę wobec celu: trust to zaufanie, aff to ciepłość; kieruj się zaufaniem, wybierając, "
+    "do kogo podejść, z kim współpracować i komu przekazać informacje." + QUESTION_ANSWER_CLAUSE
 )
 
 STRUCTURED_HINT_TEXT = (
@@ -96,6 +99,16 @@ EMPTY_RESPONSE_DETAIL_TEMPLATE = "empty response (retried at %(decision_budget)s
 
 # --------------------------------------------------------------------------- S2 prompts
 
+S2_SUMMARY_MAX_CHARS = 400
+
+
+def bound_s2_summary(text: str) -> str:
+    """D91-D3: the single canonical reflection-summary bound with an explicit ellipsis cut."""
+    if len(text) <= S2_SUMMARY_MAX_CHARS:
+        return text
+    return text[: S2_SUMMARY_MAX_CHARS - 1].rstrip() + "…"
+
+
 S2_SYSTEM_PROMPT = (
     "Jesteś narratorem świata. Zwróć WYŁĄCZNIE jeden obiekt JSON System2Proposal. "
     "kind=TRUTH_FACT jest zabronione: światową prawdę ustanawia wyłącznie reguła systemowa. "
@@ -107,7 +120,8 @@ S2_SYSTEM_PROMPT = (
     '(bez prefiksu a:); scope="WORLD" jest odrzucane. evidence_keys jest opcjonalne, ale każdy '
     "podany klucz musi być dokładnym kluczem węzła obecnym w kontekście (bez prefiksów a:/i:/l:) "
     "— musi to być klucz widoczny w kontekście S2 albo klucz z pola key= na linii ZDARZ; "
-    "nigdy nie wymyślaj kluczy."
+    "nigdy nie wymyślaj kluczy. Pole summary ma najwyżej 400 znaków; dłuższe podsumowanie jest "
+    "przycinane do 400 znaków z wielokropkiem …."
 )
 
 S2_TICKS_PER_DAY_SENTINEL = "__TICKS_PER_DAY__"
@@ -116,14 +130,15 @@ S2_CONTRACT_HINT_TEMPLATE = (
     '{"schema_version":"1.0","proposal_id":"<uuid>","session_id":"<id>","produced_at_tick":0,'
     '"model_id":"narrator","kind":"REFLECTION|RELATIONSHIP_DELTA|TASK_CREATION",'
     '"scope":"AGENT","agent_id":"<dokładny klucz bieżącego agenta, bez prefiksu a:>",'
-    '"confidence":0.0,"summary":"<jedno zdanie>","evidence_keys":["f_..."],'
+    '"confidence":0.0,"summary":"<jedno zdanie, <=400 znaków>","evidence_keys":["f_..."],'
     '"status":"PROPOSED","payload":{}}\n'
     'Zasady: kind=TRUTH_FACT jest zabronione; scope wyłącznie "AGENT" (WORLD jest odrzucane); '
     "agent_id to dokładny klucz bieżącego agenta z kontekstu (bez prefiksu a:); "
     "nie dodawaj pól takich jak type, action, target, expected_effects; "
     "evidence_keys opcjonalne (puste dozwolone), ale każdy podany klucz musi być dokładnym kluczem "
     "węzła obecnym w kontekście S2 (bez prefiksów a:/i:/l:), inaczej E_EVIDENCE_UNRESOLVED; "
-    "nigdy nie wymyślaj kluczy. REFLECTION: payload pominięty lub {}. "
+    "nigdy nie wymyślaj kluczy. Pole summary ma najwyżej 400 znaków (dłuższe jest przycinane "
+    "z wielokropkiem …). REFLECTION: payload pominięty lub {}. "
     'RELATIONSHIP_DELTA payload: {"target_key":"<dokładny klucz węzła Agent z kontekstu, bez a:>",'
     '"trust_delta":-1..1,"affinity_delta":-1..1,"reason":"<tekst <=400 znaków>"}. '
     'TASK_CREATION payload: {"title":"<krótki tytuł, max 80>",'
@@ -212,7 +227,8 @@ S2_CONTEXT_TASK_TEMPLATE = (
     "na assignee."
 )
 S2_CONTEXT_REFLECTION_RULE = (
-    "KONTRAKT S2 payload REFLECTION: payload pominiety lub {}; liczy sie tylko summary."
+    "KONTRAKT S2 payload REFLECTION: payload pominiety lub {}; liczy sie tylko summary "
+    "(<=400 znakow, dluzsze jest przycinane z wielokropkiem)."
 )
 S2_CONTEXT_EVIDENCE_RULE = (
     "KONTRAKT S2 evidence_keys: opcjonalne (puste dozwolone); kazdy podany klucz musi byc "
@@ -395,6 +411,7 @@ __all__ = [
     "S2_CONTEXT_RELATIONSHIP_TEMPLATE",
     "S2_CONTEXT_SCOPE_TEMPLATE",
     "S2_CONTEXT_TASK_TEMPLATE",
+    "S2_SUMMARY_MAX_CHARS",
     "S2_SYSTEM_PROMPT",
     "S2_TICKS_PER_DAY_SENTINEL",
     "SECTION_DOSTEPNE",
@@ -410,5 +427,6 @@ __all__ = [
     "TRANSPORT_CAUSE_TEMPLATE",
     "VALIDATOR_TASK_CONDITION_UNMET_TEMPLATE",
     "WORLD_EVENT_LINE_TEMPLATE",
+    "bound_s2_summary",
     "render_s2_contract_hint",
 ]

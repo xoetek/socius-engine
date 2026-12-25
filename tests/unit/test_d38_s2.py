@@ -469,7 +469,7 @@ async def test_tick_report_counts_refusal_and_never_claims_it_committed(tmp_path
         [json.dumps({"kind": "TASK_CREATION", "summary": "zadanie", "scope": "AGENT"})],
     )
     assert await synth.run(1, agent_key="kael") is None
-    synth.maybe_spawn = lambda tick, *, agent_key: None  # type: ignore[method-assign]
+    synth.maybe_spawn = lambda tick, **kwargs: None  # type: ignore[method-assign]
 
     trace = TraceWriter(tmp_path / "d38-refusal.jsonl")
     engine = TickEngine(

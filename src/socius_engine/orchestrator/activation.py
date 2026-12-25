@@ -25,6 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from ..domain import ActivationPlan, CognitiveState, ObservationEvent
+from ..domain.trust import TRUST_SOCIAL_WEIGHT
 
 __all__ = [
     "AgentSignals",
@@ -32,6 +33,7 @@ __all__ = [
     "DEFAULT_THRESHOLD",
     "NEED_WEIGHT",
     "SIGNAL_WEIGHTS",
+    "TRUST_SOCIAL_WEIGHT",
 ]
 
 DEFAULT_THRESHOLD = 1.0
@@ -65,6 +67,7 @@ class AgentSignals:
     social: float = 0.5  # D45 need satisfaction in [0, 1], missing defaults to 0.5
     purpose: float = 0.5  # D45 need satisfaction in [0, 1], missing defaults to 0.5
     in_transit: bool = False  # D49: travelling agents have no location and get no turn
+    trusted_company: float = 0.0  # D91: mean trust of co-located known peers in [-1, 1]
 
 
 @dataclass
@@ -266,18 +269,23 @@ class ActivationScheduler:
 
         # D45-T4: need pressure below the 0.3 satisfaction gate. Round to the score precision so
         # boundary deficits (e.g. social=0.27 -> 0.1) are stable against IEEE-754 noise.
-        need_pressure = min(
-            1.0,
-            max(
-                0.0,
-                (_NEED_GATE - sig.social) / _NEED_GATE,
-                (_NEED_GATE - sig.purpose) / _NEED_GATE,
-            ),
-        )
+        # D91-D5.4: trusted company scales only the social pressure (clamped factor, default
+        # trusted_company=0.0 -> factor 1.0 -> byte-identical score and reason).
+        social_pressure = max(0.0, (_NEED_GATE - sig.social) / _NEED_GATE)
+        purpose_pressure = max(0.0, (_NEED_GATE - sig.purpose) / _NEED_GATE)
+        factor = min(1.5, max(0.5, 1.0 + TRUST_SOCIAL_WEIGHT * sig.trusted_company))
+        need_pressure = min(1.0, max(social_pressure * factor, purpose_pressure))
         need_contribution = round(NEED_WEIGHT * need_pressure, _NEED_SCORE_DECIMALS)
         score += need_contribution
         if need_contribution >= _NEED_REASON_THRESHOLD:
-            reasons.append("needs")
+            need_reason = "needs"
+            if (
+                factor != 1.0
+                and social_pressure > 0
+                and social_pressure * factor >= purpose_pressure
+            ):
+                need_reason += "+trusted" if factor > 1.0 else "+distrusted"
+            reasons.append(need_reason)
 
         if sig.co_located > 0:
             score += SIGNAL_WEIGHTS["proximity"] * min(1.0, sig.co_located / 4.0)

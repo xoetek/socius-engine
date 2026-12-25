@@ -38,6 +38,7 @@ from ..domain import (
 from ..domain import intent as intent_module
 from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
 from ..domain.prompts_pl import VALIDATOR_TASK_CONDITION_UNMET_TEMPLATE
+from ..domain.trust import TRUST_DEAL_FLOOR
 from ..graph.snapshot import GraphContext, GraphNode
 from .intent_rules import default_intent_rules
 
@@ -233,6 +234,22 @@ def _location_of(ctx: GraphContext, agent_key: str) -> str | None:
     for edge in ctx.edges:
         if edge.type == "LOCATED_IN" and edge.source == agent_key and _active_edge(edge, ctx.tick):
             return edge.target
+    return None
+
+
+def _active_knows_trust(ctx: GraphContext, source_key: str, target_key: str) -> float | None:
+    """D91: trust of the actor's active outgoing KNOWS edge, or ``None`` when absent."""
+    for edge in ctx.edges:
+        if (
+            edge.type == "KNOWS"
+            and edge.source == source_key
+            and edge.target == target_key
+            and edge.props.get("valid_to_tick") is None
+        ):
+            raw = edge.props.get("trust")
+            if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                return float(raw)
+            return 0.0
     return None
 
 
@@ -696,6 +713,18 @@ class SemanticValidator:
                         "/action/target_agent_id",
                         action.target_agent_id,
                         "PAY_GOLD requires the recipient to be at the same location as the actor",
+                        attempt=attempt,
+                        agent_id=agent_id,
+                    )
+                # D91-D5.3: an active outgoing KNOWS edge below the deal floor refuses the deal
+                # before any write (repairable; first contact with no edge is allowed).
+                knows_trust = _active_knows_trust(ctx, agent_id, target_key.key)
+                if knows_trust is not None and knows_trust < TRUST_DEAL_FLOOR:
+                    return self._fail(
+                        ErrorCode.E_DISTRUST,
+                        "/action/target_agent_id",
+                        action.target_agent_id,
+                        "target has negative trust; first build trust or pay someone else",
                         attempt=attempt,
                         agent_id=agent_id,
                     )
