@@ -747,6 +747,11 @@ def test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window(
     tmp_path: Path,
 ) -> None:
     """D91-D4: A[0..28], B[30..63], A[65..open] history yields 28->30 and 63->65 windows."""
+    from socius_engine.graph.queries import write_query
+
+    arrive = write_query("T19_arrive")
+    assert "CREATE (a)-[r:LOCATED_IN]->(dest)" in arrive
+    assert "MERGE (a)-[r:LOCATED_IN]" not in arrive
     graph = _FakeGraphDriver(
         locations=[
             {"key": "loc_a", "name": "A", "kind": "room", "region": None},
