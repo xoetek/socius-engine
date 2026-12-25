@@ -1,0 +1,2665 @@
+{
+ "active_edges": 157,
+ "fixture_chain_edges": 19,
+ "out_of_chain_count": 138,
+ "out_of_chain": [
+  {
+   "a": "agent_0000",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 70
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0004",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 29
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0008",
+   "trust": 0.35000000000000003,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 12
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0013",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 51
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0016",
+   "trust": 0.35,
+   "affinity": 0.8500000000000002,
+   "version": 6,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 67
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0007",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 66
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 19
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0012",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0013",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 46
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0017",
+   "trust": 0.29000000000000004,
+   "affinity": 0.75,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 18
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0018",
+   "trust": 0.4,
+   "affinity": 0.8999999999999999,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0005",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 38
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0007",
+   "trust": 0.35,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0014",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 56
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0018",
+   "trust": 0.1,
+   "affinity": 0.65,
+   "version": 1,
+   "last_reason": "Antoni z Karczmy publicznie zapowiedzia\u0142, \u017ce wniesie straw\u0119 i rozpali ogie\u0144 pod kot\u0142em dla Marty \u2014 \u017cyczliwo\u015b\u0107 okazana wobec przybysza na trakcie zwi\u0119ksza zaufanie i ciep\u0142o\u015b\u0107 Marty.",
+   "last_interaction_tick": 20
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0019",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 13
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0000",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0010",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0011",
+   "trust": 0.0,
+   "affinity": 0.5,
+   "version": 2,
+   "last_reason": "speak:cold",
+   "last_interaction_tick": 31
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0015",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 41
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0019",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 54
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0005",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 29
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0007",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0013",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 70
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0016",
+   "trust": 0.25,
+   "affinity": 0.7500000000000002,
+   "version": 5,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 51
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0017",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 63
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0002",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 39
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0007",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0009",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 57
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0013",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 67
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0016",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 26
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0017",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 64
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0001",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0002",
+   "trust": 0.35000000000000003,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 71
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0003",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0010",
+   "trust": 0.35,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 57
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0011",
+   "trust": 0.4,
+   "affinity": 0.95,
+   "version": 4,
+   "last_reason": "Adrian wr\u00f3ci\u0142 do Izby Go\u015bcinnej po drodze z ku\u017ani, przyj\u0105\u0142 zaproszenie do ognia i ciep\u0142e piwo, a w rozmowie z Hhank\u0105 odwo\u0142a\u0142 si\u0119 do jej troski o miejsce pod w\u00f3z \u2014 okaza\u0142 zaufanie do gospodyni, co zwi\u0119ksza jej ciep\u0142o i zaufanie wobec niego.",
+   "last_interaction_tick": 40
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0014",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0015",
+   "trust": 0.3,
+   "affinity": 0.8,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 45
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0019",
+   "trust": 0.45000000000000007,
+   "affinity": 0.95,
+   "version": 5,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 58
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0001",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 49
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0002",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0005",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0013",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 50
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0017",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 64
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0000",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 49
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 36
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 12
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0016",
+   "trust": 0.3,
+   "affinity": 0.8,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0001",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 18
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0004",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 34
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0005",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 35
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0013",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 60
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0016",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0017",
+   "trust": 0.33,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "Andrzej z Ku\u017ani szczerze wyja\u015bni\u0142, \u017ce sztaby nale\u017c\u0105 do Piotra, i skierowa\u0142 Miko\u0142aja do w\u0142a\u015bciwego sprzedawcy, \u017cycz\u0105c dobrego interesu \u2014 Miko\u0142aj odnotowa\u0142 to jako uczciwe i pomocne zachowanie.",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0002",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 71
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0006",
+   "trust": 0.49999999999999994,
+   "affinity": 1.0,
+   "version": 6,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 73
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0007",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0014",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 56
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0015",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 61
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0018",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 53
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0002",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 23
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0006",
+   "trust": 0.35,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 39
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0007",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0014",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 19
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0015",
+   "trust": 0.4,
+   "affinity": 0.9,
+   "version": 5,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0018",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 34
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0019",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0001",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0003",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 31
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0008",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 11
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0014",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0015",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0018",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 35
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0000",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 50
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0001",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 58
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0002",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0005",
+   "trust": 0.25,
+   "affinity": 0.7500000000000002,
+   "version": 5,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0007",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 59
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0017",
+   "trust": 0.62,
+   "affinity": 1.0,
+   "version": 10,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0018",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0002",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 14
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0003",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0006",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0010",
+   "trust": 0.30000000000000004,
+   "affinity": 0.8,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 44
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0011",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 59
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0012",
+   "trust": 0.2,
+   "affinity": 0.7000000000000002,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0015",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 40
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0018",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 53
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0019",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 54
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0002",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 59
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0003",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 40
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0006",
+   "trust": 0.5000000000000001,
+   "affinity": 1.0,
+   "version": 7,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 61
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0007",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 60
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0011",
+   "trust": 0.44999999999999996,
+   "affinity": 0.9500000000000003,
+   "version": 8,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0012",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 70
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0013",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0018",
+   "trust": 0.5500000000000002,
+   "affinity": 1.0,
+   "version": 8,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 51
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0019",
+   "trust": 0.5499999999999999,
+   "affinity": 1.0,
+   "version": 7,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0000",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 5,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0004",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 52
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0008",
+   "trust": 0.45000000000000007,
+   "affinity": 0.9500000000000001,
+   "version": 6,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 67
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0009",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 35
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0018",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0002",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 73
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0004",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 62
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0005",
+   "trust": 0.44999999999999996,
+   "affinity": 0.9500000000000002,
+   "version": 7,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 58
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0007",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0009",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 45
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0013",
+   "trust": 0.6000000000000001,
+   "affinity": 1.0,
+   "version": 8,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0001",
+   "trust": 0.75,
+   "affinity": 1.0,
+   "version": 8,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0003",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 31
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0006",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0009",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 61
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0011",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 25
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0012",
+   "trust": 0.25,
+   "affinity": 0.75,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0013",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0015",
+   "trust": 0.35,
+   "affinity": 0.8500000000000001,
+   "version": 7,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 50
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0019",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 42
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0006",
+   "trust": 0.6500000000000001,
+   "affinity": 1.0,
+   "version": 9,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 57
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0014",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 56
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0015",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 73
+  }
+ ],
+ "missing_chain": [],
+ "edges": [
+  {
+   "a": "agent_0000",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 70
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0004",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 29
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0008",
+   "trust": 0.35000000000000003,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 12
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0013",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 51
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0016",
+   "trust": 0.35,
+   "affinity": 0.8500000000000002,
+   "version": 6,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 67
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0000",
+   "trust": 0.66,
+   "affinity": 0.09,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0007",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 66
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 19
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0012",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0013",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 46
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0017",
+   "trust": 0.29000000000000004,
+   "affinity": 0.75,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 18
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0018",
+   "trust": 0.4,
+   "affinity": 0.8999999999999999,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0001",
+   "trust": 0.28,
+   "affinity": 0.56,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0005",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 38
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0007",
+   "trust": 0.35,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0014",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 56
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0018",
+   "trust": 0.1,
+   "affinity": 0.65,
+   "version": 1,
+   "last_reason": "Antoni z Karczmy publicznie zapowiedzia\u0142, \u017ce wniesie straw\u0119 i rozpali ogie\u0144 pod kot\u0142em dla Marty \u2014 \u017cyczliwo\u015b\u0107 okazana wobec przybysza na trakcie zwi\u0119ksza zaufanie i ciep\u0142o\u015b\u0107 Marty.",
+   "last_interaction_tick": 20
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0019",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 13
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0000",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0002",
+   "trust": 0.49,
+   "affinity": 0.16,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0010",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0011",
+   "trust": 0.0,
+   "affinity": 0.5,
+   "version": 2,
+   "last_reason": "speak:cold",
+   "last_interaction_tick": 31
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0015",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 41
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0019",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 54
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0003",
+   "trust": -0.06,
+   "affinity": 0.09,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0005",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 29
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0007",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0013",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 70
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0016",
+   "trust": 0.25,
+   "affinity": 0.7500000000000002,
+   "version": 5,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 51
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0017",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 63
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0002",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 39
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0004",
+   "trust": 0.5,
+   "affinity": 0.5900000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 28
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0007",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0009",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 57
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0013",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 67
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0016",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 26
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0017",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 64
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0001",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0002",
+   "trust": 0.35000000000000003,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 71
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0003",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0005",
+   "trust": -0.12,
+   "affinity": 0.63,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0010",
+   "trust": 0.35,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 57
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0011",
+   "trust": 0.4,
+   "affinity": 0.95,
+   "version": 4,
+   "last_reason": "Adrian wr\u00f3ci\u0142 do Izby Go\u015bcinnej po drodze z ku\u017ani, przyj\u0105\u0142 zaproszenie do ognia i ciep\u0142e piwo, a w rozmowie z Hhank\u0105 odwo\u0142a\u0142 si\u0119 do jej troski o miejsce pod w\u00f3z \u2014 okaza\u0142 zaufanie do gospodyni, co zwi\u0119ksza jej ciep\u0142o i zaufanie wobec niego.",
+   "last_interaction_tick": 40
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0014",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0015",
+   "trust": 0.3,
+   "affinity": 0.8,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 45
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0019",
+   "trust": 0.45000000000000007,
+   "affinity": 0.95,
+   "version": 5,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 58
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0001",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 49
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0002",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0005",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0006",
+   "trust": 0.42,
+   "affinity": 0.05,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0013",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 50
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0017",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 64
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0000",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 49
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0007",
+   "trust": 0.71,
+   "affinity": 0.97,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 50
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 36
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 12
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0016",
+   "trust": 0.3,
+   "affinity": 0.8,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0001",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 18
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0004",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 34
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0005",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 35
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0008",
+   "trust": -0.29,
+   "affinity": 0.36,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0013",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 60
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0016",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0017",
+   "trust": 0.33,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "Andrzej z Ku\u017ani szczerze wyja\u015bni\u0142, \u017ce sztaby nale\u017c\u0105 do Piotra, i skierowa\u0142 Miko\u0142aja do w\u0142a\u015bciwego sprzedawcy, \u017cycz\u0105c dobrego interesu \u2014 Miko\u0142aj odnotowa\u0142 to jako uczciwe i pomocne zachowanie.",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0002",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 71
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0006",
+   "trust": 0.49999999999999994,
+   "affinity": 1.0,
+   "version": 6,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 73
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0007",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0009",
+   "trust": 0.34,
+   "affinity": 0.61,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0014",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 56
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0015",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 61
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0018",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 53
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0002",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 23
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0006",
+   "trust": 0.35,
+   "affinity": 0.85,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 39
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0007",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.27,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0014",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 19
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0015",
+   "trust": 0.4,
+   "affinity": 0.9,
+   "version": 5,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0018",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 34
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0019",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0001",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0003",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 31
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0008",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 11
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0011",
+   "trust": 0.54,
+   "affinity": 0.99,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 57
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0014",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0015",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0018",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 35
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0000",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 50
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0001",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 58
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0002",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0005",
+   "trust": 0.25,
+   "affinity": 0.7500000000000002,
+   "version": 5,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 69
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0007",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0009",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 59
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0012",
+   "trust": 0.55,
+   "affinity": 0.4,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0017",
+   "trust": 0.62,
+   "affinity": 1.0,
+   "version": 10,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0018",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0002",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 14
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0003",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 32
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0006",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0010",
+   "trust": 0.30000000000000004,
+   "affinity": 0.8,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 44
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0011",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 59
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0012",
+   "trust": 0.2,
+   "affinity": 0.7000000000000002,
+   "version": 4,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0013",
+   "trust": 0.64,
+   "affinity": 0.31,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0015",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 40
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0018",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 53
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0019",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 54
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0002",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 59
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0003",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 40
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0006",
+   "trust": 0.5000000000000001,
+   "affinity": 1.0,
+   "version": 7,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 61
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0007",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 60
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0011",
+   "trust": 0.44999999999999996,
+   "affinity": 0.9500000000000003,
+   "version": 8,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0012",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 70
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0013",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0014",
+   "trust": 0.15000000000000002,
+   "affinity": 0.31,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 39
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0018",
+   "trust": 0.5500000000000002,
+   "affinity": 1.0,
+   "version": 8,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 51
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0019",
+   "trust": 0.5499999999999999,
+   "affinity": 1.0,
+   "version": 7,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0000",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 5,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 68
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0004",
+   "trust": 0.2,
+   "affinity": 0.7000000000000001,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 52
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0006",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0008",
+   "trust": 0.45000000000000007,
+   "affinity": 0.9500000000000001,
+   "version": 6,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 67
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0009",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 35
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0012",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0015",
+   "trust": 0.47,
+   "affinity": 0.43,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0018",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0002",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 73
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0004",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 62
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0005",
+   "trust": 0.44999999999999996,
+   "affinity": 0.9500000000000002,
+   "version": 7,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 58
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0007",
+   "trust": 0.15000000000000002,
+   "affinity": 0.6500000000000001,
+   "version": 3,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 75
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0009",
+   "trust": 0.15000000000000002,
+   "affinity": 0.65,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 45
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 76
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0013",
+   "trust": 0.6000000000000001,
+   "affinity": 1.0,
+   "version": 8,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 74
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0016",
+   "trust": 0.16,
+   "affinity": 0.09,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0001",
+   "trust": 0.75,
+   "affinity": 1.0,
+   "version": 8,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 77
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0003",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 31
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0006",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 79
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0009",
+   "trust": 0.1,
+   "affinity": 0.6,
+   "version": 1,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 61
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0011",
+   "trust": 0.2,
+   "affinity": 0.7,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 25
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0012",
+   "trust": 0.25,
+   "affinity": 0.75,
+   "version": 3,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 78
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0013",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 65
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0015",
+   "trust": 0.35,
+   "affinity": 0.8500000000000001,
+   "version": 7,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 50
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0017",
+   "trust": -0.29,
+   "affinity": 0.68,
+   "version": 1,
+   "last_reason": null,
+   "last_interaction_tick": 0
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0019",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 42
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0003",
+   "trust": 0.1,
+   "affinity": 0.6000000000000001,
+   "version": 2,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 55
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0006",
+   "trust": 0.6500000000000001,
+   "affinity": 1.0,
+   "version": 9,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 57
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0014",
+   "trust": 0.05,
+   "affinity": 0.55,
+   "version": 1,
+   "last_reason": "speak:neutral",
+   "last_interaction_tick": 56
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0015",
+   "trust": 0.25,
+   "affinity": 0.7500000000000001,
+   "version": 4,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 73
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0018",
+   "trust": 0.89,
+   "affinity": 0.63,
+   "version": 2,
+   "last_reason": "speak:warm",
+   "last_interaction_tick": 43
+  }
+ ]
+}
