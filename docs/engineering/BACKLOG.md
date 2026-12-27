@@ -189,33 +189,60 @@ planning and as a **separate gate** — not folded into the speech-truth gate.
   `ScriptedAdapter.apply_actions` → `ValueError: unknown agent 'player:alice'` → 5 degraded ticks
   (15, 20, 25, 30, 62), `dispatch_failures` 45. Any B implementation must fix this in the same gate.
 
-### D93 — speech truth: addressee, departure, stranger names (`src/`, full cleanup) — candidate, NOT authorized
+### D93 — speech truth: addressee, departure, identity via introduction (`src/`, full cleanup) — candidate, NOT authorized
 
-Scope: no player-identity change (the player stays the distinct D59 actor; D93 only makes the
-addressee visible and the prompt rows honest).
+Scope: no player-identity change (the player stays the distinct D59 actor; D94 owns that).
 
 - **D93-D1 — addressee on the S1 prompt path.** Project listener target(s) (and visibility/private)
   into the prompt-path event rows (from `PARTICIPATED_IN {role:'listener'}` or a stored
   `target_key`); `ZDARZ` renders `actor -> target` or an explicit broadcast marker; D74 `PYTANIA`
   works from graph rows again; a witness can tell a line was not for them. Baseline-fail test:
   `PYTANIA` non-empty from a graph-only event row; `-> target` rendered; third-party line marked.
-- **D93-D2 — departure mid-speech.** Re-check co-location at commit time; if the target's stay
-  closed in the same tick, refuse **before write** with a typed repairable code (`E_TARGET_LEFT`).
-  *Open question (owner):* commit-time refusal (recommended) vs freezing the tick-start attendee
-  snapshot so the target genuinely hears it before leaving. Baseline-fail test: departed target →
-  typed refusal, no Event written, actor version unchanged; present target still passes.
-- **D93-D3 — strangers are strangers.** Render an agent's display name/role only after acquaintance
-  (a KNOWS edge from D91, or a meeting event/belief); otherwise a neutral placeholder (`nieznajomy`)
-  in `LOKALIZACJA wspolobecni`, `DOSTĘPNE`, `RELACJE`, `ZDARZ` — the key stays resolvable so
-  `SPEAK_TO` still works (first speech creates the KNOWS edge). *Open question (owner):* does
-  witnessing a third-party speech reveal the actor's name (recommended: no; only direct interaction
-  or being the addressee). Baseline-fail: stranger renders placeholder with key intact; name
-  appears after first contact.
-- **D93-D4 — evidence + prompt pair.** Rendered context text changes → manifest `pair_required` →
-  recorded 80-tick pair (seed 42, `deepseek-flash`, clean tree); tests that fail on baseline; update
-  pinned prompt-shape tests. `src/` gate → full cleaner → auditor cleanup.
-- **Out of scope for D93:** player identity/reply addressing (D94), the TD-265 dispatch fix
-  (D94/D95 unless needed for a D93 test), dispatch/schema health (D95), worldgen, thesis/DOCX.
+- **D93-D2 — departure mid-speech (owner decision 2026-12-27: repairable refusal).** Re-check
+  co-location at commit time; if the target's stay closed in the same tick, refuse **before write**
+  with a typed repairable code `E_TARGET_LEFT` (added to error codes + repair hints). Baseline-fail
+  test: departed target → typed refusal, no Event written, actor version unchanged; present target
+  still passes.
+- **D93-D3 — identity is learned by introduction, and can be a lie (owner direction 2026-12-27).**
+  Strangers render as a neutral placeholder (`nieznajomy`, key kept resolvable so `SPEAK_TO` works);
+  an agent's name is **not** revealed by first contact. Names come only from dialogue:
+  - **New typed action `INTRODUCE`** (`name` 1..40 chars, validated like other text fields; optional
+    `target_agent_id`?) — the actor declares a name; the engine writes a deterministic,
+    engine-authored Event (`summary` names the claimed name) plus per-observer name claims for the
+    co-located witnesses in the same turn commit (witness-scoped like D35 speech, replay-safe,
+    static Cypher template + gatekeeper). The name string is model-chosen → **lying is free**:
+    Marta can introduce herself as "Marta" to one agent and "Maja" to another (by room/tick, or by
+    target if the optional target is in scope). Re-introduction supersedes the observer's previous
+    claim.
+  - **Per-observer name belief** — recommended representation: a directional edge
+    `(observer:Agent)-[:CALLS {name, learned_tick, source_key, evidence_event_id}]->(target:Agent)`,
+    hop-traversed outward only, orthogonal to `KNOWS` trust (hearing a name must not create trust),
+    rendered only as display names (never a raw `KRAW` line). Alternative considered: reuse the
+    `KNOWS` edge with a `known_as` property, or an `OWNER` Fact + `KNOWS_ABOUT` belief. Consistency:
+    extend C13 (belief/invariant integrity) or add a check for `CALLS` (target exists, one active
+    claim per pair, temporal soundness).
+  - **Leak-proof rendering (the hard part):** every site that resolves a display name must use the
+    observer's claim or the placeholder — `LOKALIZACJA wspolobecni=`, `DOSTĘPNE` `AGENT …|SPEAK_TO`,
+    `RELACJE` agent lines, `ZDARZ` actor/target refs, `PYTANIA` asker ref, `KRAWEDZIE` endpoints,
+    `FAKT` statements (e.g. `PRACUJE_W` text embeds the true name), engine-authored event summaries
+    (movement: "X wyrusza…"), task titles, ambient beats / worldgen fact statements. Own `AGENT`
+    line keeps the agent's own name (you know who you are). The GM view (`socius view`, demo UI)
+    keeps true names.
+  - **Prompt contract:** a pinned clause telling the model that names are only what it was told
+    (introduction), that strangers are `nieznajomy` (still addressable by key), that it may
+    introduce itself and may state any name.
+  - *Open questions (owner):* (a) broadcast `INTRODUCE` to all co-located witnesses (recommended)
+    or optional `target_agent_id` so one room can be told different names? (b) re-introduction
+    overwrites (recommended yes) and no third-party "this is X" claims in this gate (candidate
+    later)? (c) `CALLS` edge (recommended) vs `KNOWS.known_as`?
+- **D93-D4 — evidence + prompt pair.** Rendered context text + prompt contract change → manifest
+  `pair_required` → recorded 80-tick pair (seed 42, `deepseek-flash`, clean tree); tests that fail
+  on baseline for D1–D3 (addressee, `E_TARGET_LEFT`, placeholder + key intact, introduction writes
+  claims for witnesses only, lie accepted and visible per observer, supersede, leak sweep across
+  every render site); update pinned prompt-shape tests. `src/` gate → full cleaner → auditor cleanup.
+- **Out of scope for D93:** player identity/reply addressing (D94), third-party name gossip,
+  "met without introduction" reveal, dispatch/schema health (D95), demo per-observer UI (GM view
+  keeps true names), worldgen, thesis/DOCX.
 
 ### D94 — player as a distinct, contactable speaker (owner decision 2026-12-27: option B, separate gate) — candidate, NOT authorized
 
