@@ -182,7 +182,7 @@ def test_model_echoing_id_still_resolves_even_with_name_in_context() -> None:
 
 
 async def test_prompt_and_hint_keep_the_id_as_identifier_and_name_for_prose() -> None:
-    assert "a:kael (Kael)" in SYSTEM_PROMPT
+    assert "a:agent_0001 (Maja)" in SYSTEM_PROMPT
     assert "target_agent_id" in SYSTEM_PROMPT
 
     class _JsonObjectOnly(MockInference):

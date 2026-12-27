@@ -141,6 +141,19 @@ class GraphRepository:
                 "neighbours": record["neighbours"] or [],
             }
 
+    async def agent_names(self) -> dict[str, str]:
+        """D93: all agent keys → true names, for world-wide observer-scoped redaction."""
+        query = read_query("agent_names")
+        async with self._session() as session:
+            result = await session.run(query)
+            names: dict[str, str] = {}
+            async for record in result:
+                name = record["name"]
+                if name is None or not str(name).strip():
+                    continue
+                names[str(record["key"])] = str(name)
+            return names
+
     async def ego_subgraph(
         self,
         agent_key: str,

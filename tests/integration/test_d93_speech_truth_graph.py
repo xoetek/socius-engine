@@ -274,6 +274,35 @@ async def test_public_introduction_writes_claims_for_listener_and_witnesses_only
     assert len(after) == 2
 
 
+async def test_introduction_turn_replay_is_noop(seeded):
+    await _commit_speech(
+        seeded,
+        turn_id="d93:replay:1:kael",
+        tick=1,
+        actor="kael",
+        listener="barris",
+        location="karczma",
+        introduces_as="Kael",
+    )
+    claims_before = await _calls(seeded)
+    graph_before = await _graph_version(seeded)
+    actor_before = await _agent_version(seeded, "kael")
+    assert len(claims_before) == 1
+    # A replay of the same committed turn is a no-op: no new claim/version bump, no writes.
+    await _commit_speech(
+        seeded,
+        turn_id="d93:replay:1:kael",
+        tick=1,
+        actor="kael",
+        listener="barris",
+        location="karczma",
+        introduces_as="Kael",
+    )
+    assert await _calls(seeded) == claims_before
+    assert await _graph_version(seeded) == graph_before
+    assert await _agent_version(seeded, "kael") == actor_before
+
+
 async def test_private_introduction_is_listener_only(seeded):
     await _move_agent(seeded, "marta", "karczma", 0)
     event_key, _ = await _commit_speech(

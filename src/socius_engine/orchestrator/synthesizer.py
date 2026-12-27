@@ -302,7 +302,13 @@ class MemorySynthesizer:
             group_keys=(),
         )
 
-        built = self.builder.build(ctx, agent_key=agent_key, mode="S2")
+        # D93 follow-up: world-wide key -> true-name directory for observer-scoped redaction;
+        # optional so repository fakes without ``agent_names`` keep working.
+        directory_reader = getattr(self.repository, "agent_names", None)
+        agent_directory = await directory_reader() if callable(directory_reader) else None
+        built = self.builder.build(
+            ctx, agent_key=agent_key, mode="S2", agent_directory=agent_directory
+        )
         try:
             outcome = await self.inference.generate(
                 [

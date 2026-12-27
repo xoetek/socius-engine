@@ -323,7 +323,9 @@ def test_event_line_has_actor_and_target_and_legend():
             }
         ],
     )
-    assert 'ZDARZ t=7 a:kael (Kael) -> a:barris: "Oddaj dług."' in built.text
+    # D93: an Agent target outside the observer's slice still renders the neutral placeholder
+    # beside the resolvable key (no true-name reveal, never a bare key).
+    assert 'ZDARZ t=7 a:kael (Kael) -> a:barris (nieznajomy): "Oddaj dług."' in built.text
     assert "LEGENDA: PRAWDA = fakty obiektywne swiata" in built.text
     assert "LEGENDA: PRZEKONANIA" in built.text
     lines = {

@@ -22,9 +22,9 @@ SYSTEM_PROMPT = (
     "Jesteś agentem w symulowanym świecie. Odpowiedz WYŁĄCZNIE jednym obiektem JSON "
     "zgodnym ze schematem AgentDecision. Nie pisz wyjaśnień poza polem rationale. "
     "Używaj wyłącznie identyfikatorów widocznych w kontekście. "
-    "Nazwy w nawiasach obok identyfikatora (np. a:kael (Kael)) to sposób zwracania się do "
+    "Nazwy w nawiasach obok identyfikatora (np. a:agent_0001 (Maja)) to sposób zwracania się do "
     "postaci w polu dialogue, a w polach identyfikatorów, takich jak target_agent_id, "
-    "nadal podawaj identyfikator (np. a:kael). "
+    "nadal podawaj identyfikator (np. a:agent_0001). "
     "Czas wyrażaj wyłącznie w tickach i polach due_tick / due_in_ticks; "
     "nie wymyślaj dni, tygodni ani godzin. "
     "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
@@ -146,7 +146,7 @@ S2_CONTRACT_HINT_TEMPLATE = (
     'RELATIONSHIP_DELTA payload: {"target_key":"<dokładny klucz węzła Agent z kontekstu, bez a:>",'
     '"trust_delta":-1..1,"affinity_delta":-1..1,"reason":"<tekst <=400 znaków>"}. '
     'TASK_CREATION payload: {"title":"<krótki tytuł, max 80>",'
-    '"assignee":"<agent z kontekstu, np. a:kael>","priority":0-10,'
+    '"assignee":"<agent z kontekstu, np. a:agent_0001>","priority":0-10,'
     '"due_tick":<bieżący tick + 1..' + S2_TICKS_PER_DAY_SENTINEL + ">}; co najwyżej jedno otwarte "
     "zadanie narratora na agenta."
 )

@@ -128,6 +128,30 @@ async def test_recent_events_returns_targets_and_visibility_for_both_readers():
     assert harness_driver.calls[0][0] == read_query("recent_events")
 
 
+async def test_agent_names_query_is_static_and_repository_returns_mapping():
+    # D93: world-wide true-name map for observer-scoped redaction.
+    assert "agent_names" in READ_QUERIES
+    q = read_query("agent_names")
+    assert q == READ_QUERIES["agent_names"]
+    assert "MATCH (a:Entity:Agent)" in q
+    assert "RETURN a.key AS key, a.name AS name" in q
+    assert "{" not in q and "$" not in q
+
+    driver = _FakeDriver(
+        [
+            {"key": "barris", "name": "Barris"},
+            {"key": "kael", "name": "Kael"},
+            {"key": "no_name", "name": None},
+            {"key": "blank", "name": "   "},
+        ]
+    )
+    repo = GraphRepository(driver)  # type: ignore[arg-type]
+    assert await repo.agent_names() == {"barris": "Barris", "kael": "Kael"}
+    query, params = driver.calls[0]
+    assert query == read_query("agent_names")
+    assert params == {}
+
+
 def test_query_text_is_static_parameterized():
     q = read_query("ego_vis_d2")
     assert "$agent_key" in q

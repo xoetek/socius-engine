@@ -203,11 +203,20 @@ class TurnRunner(TurnPlayerMixin):
             routes = tuple(await routes_reader())
         else:
             routes = route_edges_from_graph_edges(ctx.edges)
+        # D93 follow-up: world-wide key -> true-name directory feeds observer-scoped redaction,
+        # so a stranger's true name cannot leak via model-authored summaries. Optional on fakes.
+        directory_reader = getattr(repository, "agent_names", None)
+        agent_directory = await directory_reader() if callable(directory_reader) else None
         if self.context_renderer is not None:
             built = self.context_renderer(ctx)
         else:
             built = self.context_builder.build(
-                ctx, agent_key=agent_id, tasks=tasks, events=event_rows, routes=routes
+                ctx,
+                agent_key=agent_id,
+                tasks=tasks,
+                events=event_rows,
+                routes=routes,
+                agent_directory=agent_directory,
             )
         return PreparedTurn(
             agent_id=agent_id,

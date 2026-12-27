@@ -86,6 +86,10 @@ SECTION_ORDER = CONTEXT_SECTION_ORDER
 
 _LABEL_RANK = {"Agent": 0, "Location": 1, "Item": 2, "Fact": 3, "Task": 4, "Event": 5}
 
+# D93 follow-up: distinguishes an agent key absent from the observer's name map (renders the
+# neutral placeholder) from a known self agent with no true name (keeps the bare key).
+_MISSING_AGENT_NAME = object()
+
 # D76-D1: label groups in the order the S2 contract block lists evidence-eligible keys.
 _S2_KEY_GROUPS: tuple[tuple[str, str], ...] = S2_CONTEXT_KEY_GROUPS
 
@@ -181,6 +185,7 @@ class ContextBuilder:
         events: Sequence[dict[str, Any]] = (),
         mode: str = "S1",
         routes: Sequence[RouteEdge] | None = None,
+        agent_directory: Mapping[str, str] | None = None,
     ) -> BuiltContext:
         s2_mode = mode.upper() == "S2"
         budget = self.budget_for(mode)
@@ -196,8 +201,10 @@ class ContextBuilder:
         node_labels = {node.key: node.label for node in nodes}
         # D93-D4.3: observer-scoped display names: own true name for self, the observer's CALLS
         # claim for others, or the neutral placeholder (keys stay resolvable).
-        agent_names: dict[str, Any] = self._observer_name_map(agent_key, nodes, edges, ctx.tick)
-        redact = self._redactor(nodes, agent_names, agent_key)
+        agent_names: dict[str, Any] = self._observer_name_map(
+            agent_key, nodes, edges, ctx.tick, agent_directory
+        )
+        redact = self._redactor(nodes, agent_names, agent_key, agent_directory)
         # D80/D93: authorised key->display-name map for Location/Item nodes (Agent refs go through
         # the observer-scoped map so a true agent name never enters the prompt).
         display_names: dict[str, str] = {}
@@ -516,6 +523,31 @@ class ContextBuilder:
             parts.append(f"via={cls._via_label(admission)}")
         return "|".join(parts)
 
+    @staticmethod
+    def _normalise_agent_key(key: Any) -> str:
+        """Agent keys are bare node keys; tolerate a stray ``a:`` handle and whitespace."""
+        raw = str(key).strip()
+        if raw.startswith("a:") and len(raw) > 2:
+            raw = raw[2:]
+        return raw
+
+    @classmethod
+    def _directory_names(cls, agent_directory: Mapping[str, str] | None) -> dict[str, str]:
+        """Normalise the optional key -> true-name directory (keys have no ``a:`` prefix)."""
+        names: dict[str, str] = {}
+        if agent_directory is None:
+            return names
+        for raw_key in sorted(agent_directory, key=str):
+            key = cls._normalise_agent_key(raw_key)
+            if not key:
+                continue
+            raw_name = agent_directory[raw_key]
+            if isinstance(raw_name, str) and raw_name.strip():
+                names[key] = raw_name.strip()
+            else:
+                names.setdefault(key, "")
+        return names
+
     @classmethod
     def _observer_name_map(
         cls,
@@ -523,6 +555,7 @@ class ContextBuilder:
         nodes: Sequence[GraphNode],
         edges: Sequence[GraphEdge],
         tick: int,
+        agent_directory: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         """D93-D4.3: self true name + observer's active CALLS claims, else the placeholder."""
         claims: dict[str, tuple[int, str]] = {}
@@ -535,21 +568,34 @@ class ContextBuilder:
             name = edge.props.get("name")
             if not isinstance(name, str) or not name.strip():
                 continue
-            key = str(edge.target).strip()
+            key = cls._normalise_agent_key(edge.target)
+            if not key:
+                continue
             current = claims.get(key)
             if current is None or learned >= current[0]:
                 claims[key] = (learned, name.strip())
-        agent_keys = {n.key for n in nodes if n.label == "Agent"} | set(claims)
+        directory = cls._directory_names(agent_directory)
+        self_key = cls._normalise_agent_key(agent_key)
+        agent_keys = (
+            {cls._normalise_agent_key(n.key) for n in nodes if n.label == "Agent"}
+            | set(claims)
+            | set(directory)
+        )
         result: dict[str, Any] = {}
         for key in agent_keys:
-            if key == agent_key:
-                self_node = next((n for n in nodes if n.key == agent_key), None)
+            if key == self_key:
+                self_node = next(
+                    (n for n in nodes if cls._normalise_agent_key(n.key) == self_key), None
+                )
                 raw = self_node.props.get("name") if self_node is not None else None
-                result[key] = raw.strip() if isinstance(raw, str) and raw.strip() else None
+                if isinstance(raw, str) and raw.strip():
+                    result[key] = raw.strip()
+                else:
+                    result[key] = directory.get(self_key) or None
             else:
                 claim = claims.get(key)
                 result[key] = claim[1] if claim is not None else PLACEHOLDER_UNKNOWN_AGENT
-        result.setdefault(agent_key, None)
+        result.setdefault(self_key, directory.get(self_key) or None)
         return result
 
     @classmethod
@@ -558,19 +604,25 @@ class ContextBuilder:
         nodes: Sequence[GraphNode],
         observer_names: Mapping[str, Any],
         agent_key: str,
+        agent_directory: Mapping[str, str] | None = None,
     ) -> Callable[[Any], str]:
         """D93-D4.4: replace other agents' true names in free text with the observer's label."""
         mapping: dict[str, str] = {}
-        for node in sorted(nodes, key=lambda item: item.key):
-            if node.label != "Agent" or node.key == agent_key:
-                continue
-            raw = node.props.get("name")
-            if not isinstance(raw, str) or not raw.strip():
-                continue
-            true_name = raw.strip()
-            display = str(observer_names.get(node.key) or PLACEHOLDER_UNKNOWN_AGENT)
+        self_key = cls._normalise_agent_key(agent_key)
+
+        def _add(key: Any, raw_name: Any) -> None:
+            normalised = cls._normalise_agent_key(key)
+            if not normalised or normalised == self_key:
+                return
+            if not isinstance(raw_name, str) or not raw_name.strip():
+                return
+            true_name = raw_name.strip()
+            display_raw = observer_names.get(normalised)
+            if display_raw is None:
+                display_raw = observer_names.get(f"a:{normalised}")
+            display = str(display_raw or PLACEHOLDER_UNKNOWN_AGENT)
             if display == true_name:
-                continue
+                return
             bases = [true_name]
             first = true_name.split()[0] if " " in true_name else ""
             if first and len(first) >= 3 and first != true_name:
@@ -584,6 +636,12 @@ class ContextBuilder:
             for variant in variants:
                 if len(variant) >= 3:
                     mapping.setdefault(variant, display)
+
+        for node in sorted(nodes, key=lambda item: item.key):
+            if node.label == "Agent":
+                _add(node.key, node.props.get("name"))
+        for key, name in sorted(cls._directory_names(agent_directory).items()):
+            _add(key, name)
         if not mapping:
             return lambda text: str(text or "")
         ordered = sorted(mapping, key=len, reverse=True)
@@ -612,7 +670,10 @@ class ContextBuilder:
         raw = str(key).strip()
         if raw.startswith("a:"):
             raw = raw[2:]
-        display = name.strip() if isinstance(name, str) else ""
+        if name is _MISSING_AGENT_NAME:
+            display = PLACEHOLDER_UNKNOWN_AGENT
+        else:
+            display = name.strip() if isinstance(name, str) else ""
         if display and display != raw:
             return f"a:{raw} ({display})"
         return f"a:{raw}"
@@ -620,13 +681,13 @@ class ContextBuilder:
     @staticmethod
     def _lookup_agent_name(key: str, agent_names: Mapping[str, Any] | None) -> Any:
         if not agent_names:
-            return None
+            return _MISSING_AGENT_NAME
         raw = str(key).strip()
         stripped = raw[2:] if raw.startswith("a:") else raw
         for candidate in (raw, stripped, f"a:{stripped}"):
             if candidate in agent_names:
                 return agent_names[candidate]
-        return None
+        return _MISSING_AGENT_NAME
 
     @staticmethod
     def _lookup_label(key: str, node_labels: Mapping[str, str] | None) -> str | None:

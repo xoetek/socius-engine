@@ -381,6 +381,71 @@ def test_observer_claim_placeholder_lie_and_leak_sweep_across_render_sites() -> 
     assert "Fałsz" not in other.text
 
 
+def test_agent_directory_renders_absent_references_and_redacts_stranger_names() -> None:
+    """D93 follow-up: absent Agent references never render a bare key and strangers' true
+    names from the world-wide directory cannot leak through model-authored free text."""
+    ctx = GraphContext(
+        root_key="kael",
+        tick=10,
+        depth=2,
+        graph_version=1,
+        nodes=(
+            _agent("kael", "Kael"),
+            _agent("barris", "Barris"),
+            _loc("karczma"),
+        ),
+        edges=(
+            _edge("LOCATED_IN", "kael", "karczma"),
+            _edge("LOCATED_IN", "barris", "karczma"),
+            _edge("CALLS", "kael", "barris", name="Maja", learned_tick=1),
+        ),
+        lock_tokens={"Agent:kael": LockToken(version=1, updated_tick=0)},
+    )
+    events = [
+        {
+            "key": "e_stranger",
+            "kind": "dialogue",
+            "tick": 12,
+            "actor_key": "agent_0013",
+            "target_key": "kael",
+            "summary": "Zdzisław pyta Barrisa o Halinę.",
+            "visibility": "PUBLIC",
+        },
+        {
+            "key": "e_unknown",
+            "kind": "action",
+            "tick": 11,
+            "actor_key": "agent_9999",
+            "summary": "ktoś czeka",
+            "visibility": "PUBLIC",
+        },
+    ]
+    directory = {
+        "kael": "Kael",
+        "barris": "Barris",
+        "agent_0013": "Zdzisław",
+        "agent_0007": "Halina Kowalska",
+    }
+    built = ContextBuilder(budget_tokens=3200).build(
+        ctx, agent_key="kael", events=events, agent_directory=directory
+    )
+    text = built.text
+    # Absent Agent references carry the placeholder with the key intact, never a bare key.
+    assert "ZDARZ t=12 a:agent_0013 (nieznajomy) -> a:kael (Kael):" in text
+    assert "a:agent_0013" in text and "a:agent_0013 (nieznajomy)" in text
+    for line in text.splitlines():
+        if "a:agent_0013" in line or "a:agent_9999" in line:
+            assert "(nieznajomy)" in line, line
+    assert "ZDARZ t=11 a:agent_9999 (nieznajomy) (do wszystkich):" in text
+    # Strangers' true names (full, first-name token, feminine inflection) are redacted to the
+    # neutral placeholder; the claimed agent's claim survives and the observer keeps own name.
+    assert "AGENT a:kael (Kael)" in text
+    assert "a:barris (Maja)" in text
+    assert "nieznajomy pyta Maja o nieznajomy." in text
+    for leaked in ("Zdzisław", "Barris", "Halina", "Halinę"):
+        assert leaked not in text
+
+
 def test_first_contact_reveal_is_absent_and_claims_are_outward_only() -> None:
     assert "CALLS" in HOP1_TYPES and "CALLS" in DIRECTIONAL_TYPES
     # A speech event addressed to an agent with no introduces_as writes no claim; without a
