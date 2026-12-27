@@ -17480,3 +17480,306 @@ historical/nonexistent jobs — historical design text, left per D86-b-D5), **TD
 `make coverage-ratchet` locally).
 
 ---
+---
+
+---
+
+# D91 (active) — engine truth: S2 coverage, reflection bounds, temporal location history, trust semantics
+
+**Purpose.** A live demo run (owner report 2026-12-25; trace
+`/tmp/socius-demo/scale-20-42/sessions/demo-42-e0c87deb/trace.jsonl`, 91 ticks; full verified
+facts in [`BACKLOG.md`](../BACKLOG.md) § "Owner-observed run defects") exposed four engine-side
+defects: (1) System 2 reflects only `agents[0]` (Kael) and its reflections are silently cut
+mid-word (`[:512]` in observability, `[:400]` in the graph Event); (2) returning to a previously
+visited location reuses the `LOCATED_IN` edge without resetting `valid_from_tick`, so temporal
+history loses the stay/transit window; (3) trust (`KNOWS`) is narrative-only — rendered into the
+actor's outgoing `KRAW` lines and changed only by Kael's S2 `RELATIONSHIP_DELTA`, with no prompt
+explanation and no behavioural consequence; (4) the fixture grows a 19-edge chain and nothing
+emergent. The owner (2026-12-25): **"I want it to actually do something, go with D91 and D92, under
+my delegation."** D91 fixes (1)–(3) and makes trust a real, deterministic driver: emergent
+acquaintance edges, a hard deal gate, social-activation feedback and a pinned prompt clause.
+**This gate touches `src/` → full cleaner → auditor cleanup after merge (NOT cleanup-skip).**
+
+**Decisions (architect, 2026-12-25 at promotion under delegation):**
+
+- **D91-D1 — boundary.** Writes: `src/socius_engine/**`, `tests/**` (unit + integration where
+  DB-backed), `benchmarks/results/external/**` (the recorded pair), `docs/engineering/AUDIT_ANSWERS.md`.
+  `ImplementerWrite: benchmarks/results` (bench-stamp rule — the diff adds executable `src/` lines).
+  No `examples/**` (D92), no `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`, no
+  `scenarios/**`, `world/**`, `migrations/**`, `automation/**`, `Makefile`, no new dependency, no
+  thesis/DOCX. `benchmarks/harness/**` may be touched only if a harness field is strictly needed to
+  report a new count (disclose each line in the evidence); default: no harness change.
+- **D91-D2 — S2 target selection covers the population.** Replace the hard-coded
+  `agent_key=self.agents[0]` (`orchestrator/tick_engine.py:671-672`) with a **deterministic
+  rotation** over the sorted agent list: each S2 spawn opportunity advances to the next agent that
+  has an open `LOCATED_IN` location (in-transit agents are skipped — D49-K5 gives them no location;
+  if every agent is in transit, fall back to the sorted list). The rotation is a pure function of
+  the cadence step + the sorted located-agent set (or a persisted counter reset on replay), so the
+  same tick/state sequence reflects the same agents in the same order; N consecutive cadence ticks
+  reflect min(N, located agents) distinct agents. Cadence (`should_run`), the single-slot
+  `_running`/`_staged` discipline, the S2 ACL (`ego_subgraph` depth 2, PUBLIC), validation and the
+  barrier commit path are **unchanged**. Tests: rotation over 3 cadence ticks with ≥3 located
+  agents → 3 distinct `agent_id`s (fails if the rotation is removed); in-transit agent skipped;
+  two identical runs produce the same sequence; existing S2 identity/commit tests stay green.
+- **D91-D3 — one reflection summary bound, no silent mid-word cut.** Introduce **one** canonical
+  bound `S2_SUMMARY_MAX_CHARS = 400` (single constant, imported wherever needed). The S2 prompt /
+  contract hint states the `≤400` limit; the committed `reflect` action and the stored Event use
+  the same bound; the committed graph Event summary and the report's `system2_last_committed`
+  summary carry the **same stored text** (drop the separate `[:512]` slice at
+  `orchestrator/synthesizer.py:469`). When a model summary exceeds the bound, cut once at the bound
+  ending with an explicit ellipsis `…` (never a silent mid-word cut); a summary at or below the
+  bound is stored verbatim. `System2Proposal.summary` parsing may keep its 2000-char model limit.
+  Tests: prompt/contract hint contains the bound; a 900-char proposal commits as ≤400 chars ending
+  with `…`; `last_committed` summary == stored Event summary; `make test-prompts` green.
+- **D91-D4 — temporal `LOCATED_IN` history survives return trips.** Fix
+  `graph/cypher/write/T19_arrive.cypher`: an arrival at a previously visited location must not
+  overwrite the earlier stay's interval. Open a **new** `LOCATED_IN` stay (or a mechanism that keeps
+  one distinct interval per stay); departure still closes the open edge; at most one open
+  `LOCATED_IN` per agent (C05) still holds; arrival replay remains idempotent (`e_move:<agent>:<tick>:arrive`
+  + the agent version CAS; replaying a recorded decision log yields the identical history). Do not
+  change the read-side temporal filters (`valid_from_tick`/`valid_to_tick`) semantics. Tests: A→B→A
+  over ticks keeps A[0..d1], B[a1..d2], A[a2..open] in the graph (unit/Neo4j evidence), C05 and the
+  consistency checker stay green, and the demo's history-window reconstruction (as exercised by
+  `tests/unit/test_d88_playback.py` or a new unit test) finds the t28→t30 window.
+- **D91-D5 — trust actually does something (owner decision 2026-12-25, supersedes D38's "S1 never
+  writes KNOWS" for this narrow path).** Four coordinated, deterministic behaviours; update any test
+  that pins the old D38 rule and say so in the evidence:
+  1. **Prompt semantics (pinned clause).** `domain/prompts_pl.py::SYSTEM_PROMPT` gains one short
+     clause explaining the rendered `KRAW …|KNOWS|…|trust=<−1..1>|aff=<0..1>` fields: trust is the
+     acting agent's stored stance toward the target, affinity its warmth; weigh trust when choosing
+     whom to approach, cooperate with, or share information with. `KRAW` wire format and
+     outgoing-only rendering (D38-T5) stay unchanged.
+  2. **Emergent acquaintance (graph growth).** Every committed co-located intersubjective action by
+     an S1 agent — `SPEAK_TO` or `PAY_GOLD` — records a deterministic delta on the actor→target
+     `KNOWS` edge in the **same turn commit** (MERGE-create when absent from baseline
+     `trust=0.0, affinity=0.5`; clamp trust to `[−1,1]`, affinity to `[0,1]`; bump `version`; set
+     `last_interaction_tick` and a short deterministic `last_reason`). Delta table (pure function of
+     action kind + tone): `SPEAK_TO` neutral `(+0.05, +0.05)`, warm `(+0.10, +0.10)`, cold
+     `(−0.05, −0.05)`, hostile `(−0.15, −0.15)`, pleading `(+0.02, +0.05)`; `PAY_GOLD` `(+0.10,
+     +0.05)`. Implement it through a **new** write template (e.g. `T24_relation_note.cypher`) wired
+     into `TEMPLATE_BY_KIND`/the writer — do not edit `T2_speak`/`T23_player_speak`/`T20_transfer_gold`/`T8_change_relation`
+     semantics; replay-safe (deterministic, guarded by the existing turn replay/version path).
+     Acceptance: after a run with committed speech/payment, the graph has KNOWS edges beyond the
+     fixture chain, and two runs of the same mock trace produce the same edge set.
+  3. **Trust gates deals (hard layer, repairable).** In the semantic validator, a co-located
+     `PAY_GOLD` toward a target for which the actor already has an active `KNOWS` edge with
+     `trust < TRUST_DEAL_FLOOR` (`0.0`) is refused **before any write** with a new typed repairable
+     error code (`E_DISTRUST`, added to `domain` error codes / repair hints); absent edge → allowed
+     (first contact is allowed and creates the edge via (2)); non-negative trust → allowed.
+     Tests: negative-trust target → typed `E_DISTRUST` refusal, zero write, actor version unchanged;
+     no-edge and trust≥0 targets pass; the refusal is repairable in the decision contract.
+  4. **Trust shapes social activation (feedback loop).** Extend `graph/cypher/read/activation_signals.cypher`,
+     `AgentSignals` and `ActivationScheduler._score`: add `trusted_company: float = 0.0` = mean
+     `trust` of the actor's co-located agents for which the actor has an active outgoing `KNOWS` edge
+     (0.0 when none; in-transit agents excluded). In the D45-T4 needs-shaping block, multiply the
+     **social** need-pressure contribution by `clamp(1 + TRUST_SOCIAL_WEIGHT * trusted_company,
+     0.5, 1.5)` with `TRUST_SOCIAL_WEIGHT = 0.5` (trust +1 → ×1.5, trust −1 → ×0.5, default 0.0 →
+     ×1.0 so existing signal fixtures stay green). Record the new knob in the D72 manifest
+     `behaviour_sha256` payload. Tests: identical signals with `trusted_company = +0.8` vs `−0.8`
+     produce different deterministic scores/reasons; default unchanged; the score stays precision-rounded
+     and deterministic.
+- **D91-D6 — manifest and recorded pair (protocol v2).** `tools/prompt_manifest.py` must show the
+  moved prompt hash(es) (`SYSTEM_PROMPT`, S2 contract hint if edited) and the moved
+  `behaviour_sha256` (activation knob) → `pair_required`. Run the recorded pair at the D77 protocol
+  v2: **80 ticks, seed 42** (seed 43 if budget allows), `deepseek-flash`, `--batch-size 16 --pause 0
+  --system2-every 5 --cognitive-budget 8 --workers 1` (serial — the host Neo4j Community has no
+  CREATE DATABASE), **budget (reconciled by the architect 2026-12-25 at the implementer handoff):
+  the literal "≤ 1.8 M tokens/arm" line was mis-stated — an 80-tick scale-20 arm at these flags
+  costs 3.6–3.9 M tokens (D79/D80 recorded 4.0–4.3 M); the operative cap is the D79/D80 protocol
+  `--budget-tokens 12000000` with the actual token counts disclosed in the evidence, and seed 43
+  is not required ("if budget allows" does not allow at this per-arm cost)**, **baseline on `main` `c3712c7` (pre-gate) vs post on
+  the branch**, clean tree (`dirty=false`, resolved model id captured), results committed under
+  `benchmarks/results/external/` (a new `<pair dir>/`; no edits to prior pair artefacts). The
+  evidence table states, as **counts**: distinct S2 reflecting agents (baseline 1), committed S2 by
+  kind, S2 summary cuts (silent cuts must be 0; explicit `…` cuts counted), `KNOWS` edge count
+  start→end and out-of-chain/emergent edges, `E_DISTRUST` refusals, `SPEAK_TO`/`PAY_GOLD` counts,
+  degraded rate + reasons, closures, and the D71/D77 metric set for regressions. A zero is a
+  recorded negative result, not a caveat. **If the provider is unreachable from the role sandbox,
+  record a BLOCKED handoff naming the evidence gap — the architect triages; never fabricate,
+  down-scale silently, or skip the pair.**
+- **D91-D7 — mock re-stamp / digest discipline.** The prompt clause, activation signal and new
+  write path change mock behaviour: re-stamp the pinned mock baselines if and only if the pinned
+  digest moves, and record old → new digests in the evidence (D62/D81 precedent). `make test-fast`,
+  `make lint`, `make typecheck`, `make test-prompts`, `make audit` all green; integration/concurrency
+  suites run green against Docker/Neo4j.
+- **D91-D8 — out of scope.** `examples/**` (D92 owns the live snapshot transit, `player:*` square,
+  timeline dedupe, player move control and trust-graph layout), fixture/worldgen KNOWS changes
+  (`simulation/worldgen.py`, `scenarios/**`, `world/**` stay as-is — emergent edges come from
+  interaction), multi-proposal-per-tick S2 (one proposal per cadence tick stays), changing the
+  S2 `RELATIONSHIP_DELTA` contract, thesis/DOCX, README/TASKS/BACKLOG/TECH_DEBT, dependencies,
+  D90, auth.
+
+**Tasks.**
+
+- **D91-T1** — deterministic S2 agent rotation (D91-D2) + tests.
+- **D91-T2** — single `S2_SUMMARY_MAX_CHARS = 400` bound, explicit `…` cut, observability == stored
+  summary, prompt/hint bound (D91-D3) + tests.
+- **D91-T3** — `T19_arrive` temporal history fix (D91-D4) + tests (graph + consistency + history window).
+- **D91-T4** — trust semantics (D91-D5): (a) pinned S1 prompt clause; (b) new acquaintance write
+  template + writer/gatekeeper wiring with the tone→delta table; (c) `E_DISTRUST` validator rule;
+  (d) `trusted_company` activation signal + social-need modulation + manifest knob. Each item with
+  a test that fails on the pre-gate baseline; update any D38 test that pinned "S1 never writes KNOWS".
+- **D91-T5** — manifest classification (`pair_required`) + recorded pair (D91-D6) committed under
+  `benchmarks/results/external/` with the counts table.
+- **D91-T6** — evidence in `AUDIT_ANSWERS.md`: every claim + `file:line` + test name + command +
+  output; the pre-gate baseline-fails evidence for every new test; the D38 supersession note; the
+  mock re-stamp record (old → new digests); green runs (`make test-fast`, `make lint`,
+  `make typecheck`, `make test-prompts`, `make audit` 0 fail, integration + concurrency); the pair
+  table; and the scope proof (`git diff --stat`, no `examples/`, no fixture/world changes).
+
+**Acceptance (binding).**
+
+- **A1** — S2 rotation evidence: code diff (`file:line`), test names, and the pair count of distinct
+  reflecting agents (pre-gate 1 → post-gate ≥ min(S2 cadence ticks, located agents)) with the
+  distinct `agent_id`s listed.
+- **A2** — reflection bound evidence: single constant, prompt text, a 900-char proposal cut to ≤400
+  ending `…`, `last_committed` summary == stored summary, and the pair's summary-cut counts.
+- **A3** — temporal history evidence: A→B→A history rows from the graph; C05/consistency green; the
+  history-window unit test name and output.
+- **A4** — trust evidence: prompt clause diff; acquaintance-write template + tests proving emergent
+  KNOWS edges (edge counts start→end, out-of-chain list from the pair graph or a deterministic run);
+  `E_DISTRUST` test (refusal, no write, repairable); activation test (trusted vs hostile company
+  score diff); manifest `behaviour_sha256` moved; the D38 rule supersession stated.
+- **A5** — pair evidence: manifest `pair_required`, the recorded pair artifacts path + resolved
+  model id + `dirty=false`, the counts table (D91-D6), protocol flags recorded, and an honest
+  negatives paragraph (a zero stated as a negative result).
+- **A6** — digest/re-stamp record (old → new digests) and green gate list with exact commands and
+  outputs.
+- **A7** — scope proof: diff touches only allowed paths; `ImplementerWrite` respected
+  (`benchmarks/results`), no `examples/`, no fixtures, no new dependency.
+- **A8** — candidates section for the architect's housekeeping fold (new TD rows observed, if any).
+  *Architect note 2026-12-25 at the implementer handoff:* the A8 items are housekeeping-fold
+  candidates only — not in-gate work. The auditor verifies the gate's A1–A7 against the
+  reconciled D91-D6 budget line above.
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; every count above;
+baseline-fails evidence for each new test (state the pre-gate result, not just "passes now"); the pair
+artifact directory; `make audit` output (`0 fail`).
+
+**Out of scope.** `examples/**` (D92); fixture/worldgen changes; S2 multi-proposal per tick; changing
+`RELATIONSHIP_DELTA`/`T8` semantics; multi-seed beyond the stated pair; new dependencies;
+thesis/DOCX; README/TASKS/BACKLOG/TECH_DEBT; D90; auth.
+
+**Definition of done.** A1–A8 hold; S2 rotates across located agents deterministically; reflection
+summaries carry one 400-char bound with no silent mid-word cut; return trips preserve temporal
+`LOCATED_IN` history; trust grows from interaction, gates negative-trust payments with a typed
+repairable refusal, modulates social activation deterministically, and is explained in the pinned
+S1 prompt; the manifest classifies `pair_required` and the recorded pair is committed with the
+counts table; mock re-stamps recorded; all gates green; the auditor's PASS closes D91.
+
+**Files to read.** `src/socius_engine/orchestrator/tick_engine.py:660-690`,
+`src/socius_engine/orchestrator/synthesizer.py:86-120,223-300,460-475,660-720`,
+`src/socius_engine/domain/prompts_pl.py` (`SYSTEM_PROMPT`, S2 prompt/hint),
+`src/socius_engine/domain/decision.py` (`System2Proposal`), `src/socius_engine/graph/cypher/write/T19_arrive.cypher`,
+`src/socius_engine/graph/cypher/write/T2_speak.cypher`, `T23_player_speak.cypher`,
+`T20_transfer_gold.cypher`,
+`T8_change_relation.cypher`, `src/socius_engine/graph/writer.py` (`TEMPLATE_BY_KIND`),
+`src/socius_engine/orchestrator/validators.py:560-620,780-830`,
+`src/socius_engine/graph/cypher/read/activation_signals.cypher`,
+`src/socius_engine/orchestrator/activation.py`, `src/socius_engine/orchestrator/context_builder.py:1065-1100`,
+`tools/prompt_manifest.py`, `benchmarks/harness/ab_external.py`, `tests/unit/test_d34_s2_reflection.py`,
+`tests/unit/test_d38_s2.py`, `tests/unit/test_d38_graph.py`, `tests/unit/test_d38_render.py`,
+`tests/unit/test_d45_character.py`, `tests/unit/test_d45_tick.py`, `tests/unit/test_d49_movement.py`,
+`docs/engineering/BACKLOG.md` § "Owner-observed run defects (2026-12-25)".
+
+---
+
+## D91 acceptance and merge record (architect, Round D91-R1) — owner delegation 2026-12-25
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D91-R1 (`Gate: D91`), audited commit
+`bafa4d396ac2d79ecb58444e0b6db1a4e7972fab`, branch tip
+`cc6cd4952284b21379505efe23be3afccc288e27` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`. Feature worktree
+`.worktrees/d91-s2-trust`, branch `feature/d91-s2-trust`.
+
+**What shipped (D91-T1..T6 / D91-D2..D7):**
+- **T1 / D2 — deterministic S2 rotation over located agents.** `tick_engine.py:90-96,679-686` passes
+  the sorted located pool (`in_transit` skipped, sorted full-list fallback) instead of
+  `agent_key=self.agents[0]`; `synthesizer.py:152,205,227-265` keeps a persisted `_last_s2_agent`
+  cursor (reset on replay) advancing strictly past the last key; cadence, single-slot staging, ACL,
+  gatekeeper and barrier unchanged.
+- **T2 / D3 — one 400-char reflection bound.** `domain/prompts_pl.py:102-109`
+  `S2_SUMMARY_MAX_CHARS = 400` + `bound_s2_summary` (verbatim ≤400, else `[:399].rstrip() + "…"`);
+  prompt/hint/context rule state the bound; `synthesizer.py:505-508,587-590,718-721` store and report
+  the same bounded text (old `[:512]` slice gone).
+- **T3 / D4 — temporal `LOCATED_IN` history survives return trips.** `T19_arrive.cypher:11-18` closes
+  the open stay then **CREATE**s a fresh stay edge (no `MERGE`/reopen); CAS, event key, replay
+  unchanged. A→B→A keeps `karczma[0..1]`, `rynek[3..4]`, `karczma[6..open]`.
+- **T4 / D5 — trust semantics** (supersedes D38's "S1 never writes KNOWS" for this narrow path):
+  pinned S1 prompt clause explaining `KRAW …|KNOWS|…|trust/aff` (`prompts_pl.py:43-45`); new
+  `domain/trust.py` delta table + `T24_relation_note.cypher` + writer/gatekeeper wiring (co-located
+  `SPEAK_TO`/`PAY_GOLD` write a deterministic same-turn `relation_note`, `T2`/`T20`/`T23`/`T8`
+  untouched); `E_DISTRUST` repairable refusal before any write for co-located `PAY_GOLD` to an active
+  `KNOWS` edge with `trust < 0.0` (`errors.py:73`, `validators.py:240-253,704-730`,
+  `gatekeeper.py:403-406`); `trusted_company` activation signal (`activation_signals.cypher:8-18,29`,
+  `activation.py:70,273-288`, `TRUST_SOCIAL_WEIGHT = 0.5`, clamp ×0.5..×1.5) and the knob recorded in
+  the manifest `behaviour_sha256` (`tools/prompt_manifest.py:223`).
+- **T5 / D6 — manifest + recorded pair.** Manifest pair under
+  `benchmarks/results/external/ab-d91-manifests/` → `pair_required` (`manifest_hash_changed`,
+  `no_prior_activation`), 10 changed hashes; recorded 80-tick pair
+  `benchmarks/results/external/d91-pair/{base,post}/` (seed 42, `deepseek-flash` /
+  `DeepSeek-V4.1-Flash`, `dirty=false`, `reset_verified=true`, `incomplete=false`, `budget_ok=true`,
+  `batch_size 16`, `system2_every 5`, `pause 0`, `cognitive_budget 8`, `workers 1`).
+- **T6 / D7 — re-stamp + green gates.** Mock baselines re-stamped (old `f2abae18…` → new
+  `9fdd67a978…`, 30 + 40 rows; non-stamp movement disclosed: `context_tokens_mean`, 10 activation
+  `context_tokens_max`, mock `society.trust_graph.edges 2→3`, `commit`/`wall_s`); unit/contract/e2e
+  **2099 passed, 1 skipped**, integration **212 passed**, concurrency **6 passed**, coverage-ratchet
+  **5/5 PASS** (total 94.18 %), lint/typecheck/test-prompts green, `make audit` **0 fail, 0 warn**,
+  12 info.
+
+**Recorded pair counts (baseline `c3712c7` → post `9fdd67a`; reconciled D91-D6 budget line on `main`
+`38e0c17`: D79/D80 `--budget-tokens 12000000`, actual tokens 3,605,494 → 3,871,248, seed 43 not
+required):** distinct committed S2 reflecting agents **1 → 13** (14 rotation targets; 13 committed +
+1 `E_EVIDENCE_UNRESOLVED` rejection), summary cuts **0 / 0** (max 377 chars; baseline 8 silent
+512-char cuts), active `KNOWS` edges **22 → 157** (out-of-chain **3 → 138**, chain missing 0),
+`SPEAK_TO` **308 → 356**, `PAY_GOLD` **0 → 0**, `E_DISTRUST` **0 → 0** (recorded negative results;
+deterministic tests prove the gate), degraded **9 (1.83 %) → 4 (0.72 %)**, closures verified
+**41/54 (0.7593) → 41/51 (0.8039)**, S2 summary `id_leakage` 4/13 → **0/13**, activation at cap 8
+55 → 65 ticks; negatives disclosed: `answered_lexical@5` 64.55 % → 58.52 %, `name_match_ratio`
+0.8961 → 0.8680, opener diversity/six-gram reuse slightly worse, single seed/provider/world.
+
+**Findings recorded (non-blocking; `AUDIT_REPORT.md`):** (1) D91-D1's write-list omitted
+`tools/prompt_manifest.py` and the non-`external` mock re-stamp files although D91-D5.4/D6/D7 require
+them — contract text mismatch, no scope violation (4 lines + declared artefacts); (2)
+`last_committed` retains the pre-existing `redact()` on observability (identical for normal
+summaries; X2 contract preserved); (3) sandbox testcontainers Reaper limitation — suites run against
+local Neo4j via an out-of-repo shim (212 + 6 passed); (4) pair negatives + A8 housekeeping
+candidates.
+
+**Checks (auditor round).** Clean-env unit/contract/e2e 2099 passed, 1 skipped; integration 212;
+concurrency 6; coverage-ratchet 5/5; `make lint`, `make typecheck`, `make test-prompts` green;
+`make audit` 0 fail, 0 warn, 12 info; baseline-fails verified on `c3712c7` (3 new unit modules
+collection errors, 3/3 new integration tests fail, modified D38/D48/D79/D88 tests fail);
+scope OK (`check-role-scope.sh implementer main` → OK).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my68cb62-cf2d`, `--by human`, note:
+owner standing delegation 2026-12-25 (D91 → D92 sequence); `merge-gate.sh
+--require-human-approval feature/d91-s2-trust` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`ec79cbd347666baa44190453eeb421174037c640` (`--no-ff` of `feature/d91-s2-trust` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d91-s2-trust^{tree}
+# 9ffd3bb90c92311a095af83033f198dcf88a5c97 == 9ffd3bb90c92311a095af83033f198dcf88a5c97 (identical)
+$ git diff --name-only bafa4d39..ec79cbd
+docs/engineering/AUDIT_REPORT.md  # audit artefact only
+$ git ls-files benchmarks/results/external | wc -l   # 156
+$ git ls-files benchmarks/evidence | wc -l           # 5
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push: NOT VERIFIED — `git push origin main` timed out (no network in the architect sandbox);
+`main` is 9 commits ahead of `origin/main`; the owner may push by hand.**
+
+**Post-merge.** `.worktrees/d91-s2-trust` removed; branch `feature/d91-s2-trust` deleted;
+`.worktrees/chore-d91` (branch `chore/d91`) created; **cleanup-D91 opened** (D91 touches `src/` →
+full cleaner → auditor cleanup per D84-D1, not cleanup-skip; D91-A8 candidates handed to the
+register: optional `System2Proposal.agent_id` → `null` harness row, `T9_idle.cypher`
+reflection-kind ambiguity, the D91-D6 budget-line wording, no harness out-of-chain edge-list
+field). D92 (demo truth + player agency, `examples/`-only) stays queued and is promoted only after
+D91 + cleanup-D91 merge.
+
+---
+
