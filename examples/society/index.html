@@ -245,6 +245,31 @@
     letter-spacing: 0.04em;
   }
   .s2-summary { word-break: break-word; }
+  .action-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .action-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+    padding: 0.32rem 0.5rem;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    font-size: 0.8rem;
+  }
+  .action-name { color: #cfe4fb; font-weight: 600; }
+  .action-tag { color: #8fd0ff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .action-tick { color: var(--muted); font-size: 0.72rem; }
+  .action-sep { color: var(--muted); }
   .empty { color: var(--muted); font-size: 0.8rem; margin: 0; }
   .legend {
     display: flex;
@@ -364,6 +389,11 @@
       <span><span class="swatch" style="background:#4aa3ff"></span>active</span>
       <span><span class="swatch" style="background:#f1c40f"></span>routine</span>
     </div>
+  </section>
+
+  <section class="card span-12">
+    <h2>Actions</h2>
+    <ul class="action-list" id="actionList"></ul>
   </section>
 
   <section class="card span-12">
@@ -1830,6 +1860,109 @@
     listEl.innerHTML = items.join("");
   }
 
+  // D92-a: compact latest-action tags per agent, as of the viewed tick.
+  function societyAgentName(key) {
+    var clean = stripHandle(key);
+    var agents = state.world && Array.isArray(state.world.agents) ? state.world.agents : [];
+    for (var i = 0; i < agents.length; i++) {
+      var a = agents[i];
+      if (!a || !a.key) continue;
+      if (stripHandle(a.key) === clean) return a.name ? String(a.name) : clean;
+    }
+    return clean;
+  }
+
+  function societyLocationName(key) {
+    var clean = stripHandle(key);
+    var locs = state.world && Array.isArray(state.world.locations) ? state.world.locations : [];
+    for (var i = 0; i < locs.length; i++) {
+      var loc = locs[i];
+      if (!loc || !loc.key) continue;
+      if (stripHandle(loc.key) === clean) return loc.name ? String(loc.name) : clean;
+    }
+    return clean;
+  }
+
+  function actionTargetDisplay(cmd) {
+    if (!cmd) return "";
+    if (cmd.target_location != null && String(cmd.target_location) !== "") {
+      return societyLocationName(cmd.target_location);
+    }
+    if (cmd.target != null && String(cmd.target) !== "") {
+      var raw = String(cmd.target);
+      if (isPlayerActorKey(raw)) return stripHandle(raw);
+      return societyAgentName(raw);
+    }
+    return "";
+  }
+
+  function formatActionTag(cmd) {
+    var type = cmd && cmd.type != null && String(cmd.type) !== ""
+      ? String(cmd.type).toUpperCase()
+      : "";
+    if (!type) return "";
+    var target = actionTargetDisplay(cmd);
+    return target ? type + " → " + target : type;
+  }
+
+  function computeLatestActions(upToTick) {
+    var upTo = typeof upToTick === "number" ? upToTick : viewedTickNumber();
+    var ticks = Array.from(state.rowsByTick.keys())
+      .filter(function (t) { return t <= upTo; })
+      .sort(function (a, b) { return a - b; });
+    var latest = new Map();
+    for (var i = 0; i < ticks.length; i++) {
+      var tick = ticks[i];
+      var row = state.rowsByTick.get(tick);
+      var commands = row && Array.isArray(row.commands) ? row.commands : [];
+      for (var j = 0; j < commands.length; j++) {
+        var cmd = commands[j];
+        if (!cmd || !cmd.agent) continue;
+        if (isPlayerActorKey(cmd.agent)) continue;
+        var tag = formatActionTag(cmd);
+        if (!tag) continue;
+        var key = stripHandle(cmd.agent);
+        var type = String(cmd.type).toUpperCase();
+        var target = actionTargetDisplay(cmd);
+        latest.set(key, {
+          key: key,
+          name: societyAgentName(cmd.agent),
+          tick: tick,
+          type: type,
+          target: target,
+          tag: tag
+        });
+      }
+    }
+    var out = Array.from(latest.values());
+    out.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+    return out;
+  }
+
+  function updateActionPanel() {
+    var listEl = document.getElementById("actionList");
+    if (!listEl) return;
+    var actions = computeLatestActions(viewedTickNumber());
+    if (!actions.length) {
+      listEl.innerHTML = '<li><span class="empty">No actions as of this tick.</span></li>';
+      return;
+    }
+    var items = [];
+    for (var i = 0; i < actions.length; i++) {
+      var a = actions[i];
+      items.push(
+        '<li class="action-row" data-key="' + esc(a.key) + '" data-tick="' + esc(a.tick) + '">' +
+        '<span class="action-name">' + esc(a.name) + '</span>' +
+        '<span class="action-sep">·</span>' +
+        '<span class="action-tag">' + esc(a.tag) + '</span>' +
+        '<span class="action-sep">·</span>' +
+        '<span class="action-tick">t' + esc(a.tick) + '</span>' +
+        '</li>'
+      );
+    }
+    listEl.innerHTML = items.join("");
+  }
+
   function updateUI() {
     var viewed = viewedTickNumber();
     var row = rowAtViewed();
@@ -1908,6 +2041,7 @@
 
     updateTransportUI();
     updateTaskBar();
+    updateActionPanel();
     updateS2Timeline();
     drawTrustGraph();
     drawSpeechChart();

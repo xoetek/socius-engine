@@ -411,6 +411,20 @@ the sorted agent keys and edge topology (same input → same coordinates) with d
 trust sign/width and labels on emergent (out-of-chain) edges while the `trust` block keeps its
 `edges`/`density`/`mean_degree` counts from the graph.
 
+Action labels (D92-a): every committed command is identified by its uppercase engine action type
+(`SPEAK_TO`, `MOVE_TO`, `BEGIN_TASK`, `COMPLETE_TASK`, `WAIT`, `PAY_GOLD`, `IMPROVISE`,
+`INTERACT_WITH`, `INTENT`) plus a short target when the command has one (`MOVE_TO → Karczma`,
+`SPEAK_TO → Barris`, `BEGIN_TASK → task_alpha`), with keys resolved to display names where the
+payload has them and falling back to the key otherwise. The town conversation feed tags every
+command entry: dialogue keeps its text and gains the `[TYPE → target]` tag, non-speech actions
+appear as tagged entries with their rationale/thought kept; each agent-list row shows
+`name · TYPE → target`; the selected-agent panel's `Last action` row shows the same tag; the map
+hover tooltip adds `last action: TYPE → target` without selecting (the speech lane stays capped at
+3, no bubble pile-up); and the society view's **Actions** panel lists the latest action per agent
+(`name · TYPE → target · t<tick>`) for the viewed tick, reading the same feed rows. All four
+surfaces follow live updates, replay scrub and as-of-tick data, never show a later tick's action
+in an earlier view, and clear to no action on a tick with no commands as of that view.
+
 ### Replay mode (no engine, no LLM, no seed)
 
 ```bash
