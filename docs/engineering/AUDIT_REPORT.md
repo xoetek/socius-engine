@@ -1,93 +1,117 @@
 # AUDIT_REPORT
 
-Gate: D86-b
-Commit: 6310f1d70d1f88ecd5841f1305a5a2f6e92def52
+Gate: D91
+Commit: bafa4d396ac2d79ecb58444e0b6db1a4e7972fab
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
-Benchmark: neutral — no re-stamp (workflow/docs/tests-only; no `src/`, prompt, schema or dependency change, zero provider arms)
+Benchmark: recorded provider pair `B_d91_base` (`c3712c7`) → `B_d91` (`9fdd67a`); mock re-stamp at `9fdd67a`; manifest `pair_required`
 
-> Round D86-b-R2 — independent feature audit of **D86-b** (CI enforcement —
-> workflow/docs/tests-only, no `src/` change). Contract read from `main`
-> (`docs/engineering/TASKS.md`: `Gate: D86-b`, `Worktree: .worktrees/d86b-ci-enforcement`,
-> `Branch: feature/d86b-ci-enforcement`, `Lifecycle: implementing`, `ImplementerWrite: —`, no
-> `Waiver:` header). Resolved with `automation/workflow/gate-root.sh --status` → `Gate: D86-b`,
-> `Lifecycle: implementing`, `Branch: feature/d86b-ci-enforcement`, `Worktree:
-> /Users/marcinnisio/Repos/socius-engine/.worktrees/d86b-ci-enforcement`, `HEAD: 6310f1d`,
+> Round D91-R1 — independent feature audit of **D91** (engine truth: S2 coverage, reflection
+> bounds, temporal location history, trust semantics). Contract read from `main`
+> (`docs/engineering/TASKS.md`: `Gate: D91`, `Worktree: .worktrees/d91-s2-trust`,
+> `Branch: feature/d91-s2-trust`, `Lifecycle: implementing`, `ImplementerWrite: benchmarks/results`,
+> no `Waiver:` header). Resolved with `automation/workflow/gate-root.sh --status` → `Gate: D91`,
+> `Branch: feature/d91-s2-trust`, `Worktree:
+> /Users/marcinnisio/Repos/socius-engine/.worktrees/d91-s2-trust`, `HEAD: bafa4d3`,
 > `Contains main: yes`, `Clean: yes`. All evidence was read and every command was run from this
 > worktree, not from `main`'s older `AUDIT_REPORT.md`. Feature handoff evidence is
-> `docs/engineering/AUDIT_ANSWERS.md` (`Gate: D86-b`, `Round: D86-b-R2`,
+> `docs/engineering/AUDIT_ANSWERS.md` (`Gate: D91`, `Round: D91-R1`,
 > `Status: READY_FOR_AUDIT`). Read-only audit: only this report was written and committed on
-> `feature/d86b-ci-enforcement`; no source, test, benchmark, world, automation, tool,
-> `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `README.md`, DOCX or thesis file was edited; nothing
-> was merged or pushed.
+> `feature/d91-s2-trust`; no source, test, benchmark, harness, tool, `TASKS.md`, `BACKLOG.md`,
+> `TECH_DEBT.md`, `README.md`, DOCX or thesis file was edited; nothing was merged or pushed.
 
 ---
 
 ## Verdict
 PASS
 
-D86-b satisfies D86-b-D1..D86-b-D8 and tasks D86-b-T1..D86-b-T4. `.github/workflows/ci.yml`
-keeps the `workflow_dispatch`-only trigger (D47 N4 / D86-b-D2) and adds one `coverage-ratchet`
-job that runs `make coverage-ratchet` (unit + contract + e2e and the D64-D3 per-module
-branch-coverage ratchet) without changing any existing job's contract. The new docs-only parity
-ratchet `tests/unit/test_d86b_ci_parity.py` has 12 passing cases on the branch; against the
-pre-gate baseline `68899d7` it fails **10** and passes **2** (the two baseline-passing cases are
-unchanged-policy pins whose delete-the-code mutations fail as recorded). The README M6-row truth
-fix (architect-owned, applied on `main` @ `3f9550b` per D86-b-D8) is present on the branch
-(`README.md:48`: M6 lists `coverage-ratchet` and says `all CI jobs green (CI is
-workflow_dispatch-only — ...)`); `git diff main -- README.md` is empty. The branch diff is
-exactly four allowed paths (`.github/workflows/ci.yml`, `docs/engineering/WORKFLOW.md`,
-`tests/unit/test_d86b_ci_parity.py`, `docs/engineering/AUDIT_ANSWERS.md`), touches no forbidden
-path, and all required checks are green. Gate feature firing in this audit sample: **12/12
-parity-ratchet tests passed**, **10/12 failed on the baseline tree** (tests/contract invocation,
-tests/e2e invocation, coverage-ratchet path, `coverage-ratchet` job presence, five WORKFLOW § CI
-suite listings, README M6 assertion), **5/5 delete-the-code mutations detected**, **5/5 coverage
-modules PASS** via `make coverage-ratchet`, and **0 provider arms** (negative result —
-workflow/docs/tests-only). No blockers.
+D91 satisfies D91-D1..D91-D8 and tasks D91-T1..D91-T6, with the gate-specific boundary caveat
+recorded below as a non-blocking contract note. S2 now rotates deterministically over the
+located-agent population; reflection summaries use one `S2_SUMMARY_MAX_CHARS = 400` bound
+with an explicit `…` cut; return trips keep distinct temporal `LOCATED_IN` stays; trust is
+prompt-visible, grows from committed co-located speech/payment in the same turn, gates
+negative-trust payments with a repairable typed `E_DISTRUST` refusal before any write, and
+modulates social activation deterministically with the new manifest knob. The manifest pair is
+verified `pair_required`, the recorded 80-tick pair and mock re-stamp are committed and
+consistent with the audited code, and all local gates are green.
+
+Gate feature firing in this audit sample: **88/88 targeted D91 unit tests passed** (new D91
+modules plus D88 playback), **2099 passed, 1 skipped** in the clean-env unit/contract/e2e run,
+**212/212 integration tests passed**, **6/6 concurrency tests passed**, **5/5 coverage-ratchet
+modules PASS**, **0 provider arms re-run by the auditor** (the committed pair is audited from
+its artifacts and manifest, not re-billed), **new-behaviour baseline checks fail as claimed**
+(3 new unit modules fail collection at `c3712c7`; 3/3 new integration tests fail; modified D38,
+D48, D79 and D88 tests fail on the baseline), and **recorded pair counts independently
+recomputed**: distinct committed S2 reflecting agents **1 → 13** (14 targets; 13 committed + 1
+`E_EVIDENCE_UNRESOLVED` rejection), summary cuts **0 / 0** (max 377 chars), active `KNOWS`
+edges **22 → 157** (out-of-chain **3 → 138**, chain missing **0**), `SPEAK_TO` **308 → 356**,
+`PAY_GOLD` **0 → 0**, `E_DISTRUST` **0 → 0** (recorded negative results; deterministic tests
+prove the gate), degraded **9 (1.83 %) → 4 (0.72 %)**, tokens **3,605,494 → 3,871,248**. No
+blockers.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d86b-ci-enforcement` (matches `TASKS.md`) |
-| Branch | `feature/d86b-ci-enforcement` |
-| HEAD (audited) | `6310f1d70d1f88ecd5841f1305a5a2f6e92def52` (`feat(D86-b): CI parity ratchet README assertion + R2 audit evidence (D86-b-D8)`) |
-| `main` | `3f9550beae59c07ddf9f109e609d51909c90fda9` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d91-s2-trust` (matches `TASKS.md`) |
+| Branch | `feature/d91-s2-trust` |
+| HEAD (audited) | `bafa4d396ac2d79ecb58444e0b6db1a4e7972fab` (`Merge branch 'main' into feature/d91-s2-trust (conductor sync)`) |
+| `main` | `38e0c1749fcee088f584aebed851bab908acf659` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
 | Worktree status | clean at audit start and before writing this report (`git status --porcelain` empty) |
-| Branch diff vs `main` | 4 files, +424/−180: `.github/workflows/ci.yml`, `docs/engineering/WORKFLOW.md`, `tests/unit/test_d86b_ci_parity.py` (new), `docs/engineering/AUDIT_ANSWERS.md` |
-| Contract in worktree | `TASKS.md` identical to `main` (no diff); no waiver recorded |
+| Branch diff vs `main` | 45 files, +45,811/−589: 16 `src/**`/`tools`/`benchmarks/harness`, 15 `tests/**`, 13 `benchmarks/results/**`, `docs/engineering/AUDIT_ANSWERS.md` |
+| Contract in worktree | `TASKS.md` identical to `main`; no waiver header; D91-D6 budget line reconciled on `main` @ `38e0c17` |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| A1 / D86-b-T1 / D86-b-D3 `coverage-ratchet` CI job | **PASS** | `.github/workflows/ci.yml:3-4` keeps `on: workflow_dispatch:` only (no `push:`/`pull_request:` key in the file). `:44-54` adds job `coverage-ratchet` (`runs-on: ubuntu-latest`, `actions/checkout@v4`, `astral-sh/setup-uv@v3` with `python-version: "3.11"`, `uv sync --frozen`, `make coverage-ratchet`). `Makefile:83-96` runs `pytest tests/unit tests/contract tests/e2e` with the five module `--cov` targets, `--cov-branch`, JSON report, then `tests/coverage_ratchet.py --baseline tests/coverage_baseline.json`, so one job enforces contract, e2e and the ratchet. Existing jobs intact at `ci.yml:14` (`lint`), `:24` (`typecheck`), `:34` (`unit`, still `--cov-fail-under=60`), `:56` (`integration`), `:67` (`concurrency`), `:77` (`workflow-scripts` 3-OS matrix), `:128` (`shellcheck`), `:135` (`audit`, still `fetch-depth: 0`). No existing job removed or duplicated; no dependency added (`pytest-cov` already in `pyproject.toml:34,49`). |
-| A2 / D86-b-T2 / D86-b-D4/D8 parity ratchet | **PASS** | `tests/unit/test_d86b_ci_parity.py` (207 lines, text-parses `ci.yml`/`WORKFLOW.md`/`Makefile`/`README.md`; no DB/network/LLM; PyYAML not imported): `test_on_block_is_workflow_dispatch_only` (`:138-142`), `test_ci_invokes_previously_unenforced_suite[tests/contract|tests/e2e]` (`:145-159`), `test_ci_runs_coverage_ratchet_path` (`:162-167`), `test_existing_jobs_are_preserved_and_coverage_ratchet_job_added` (`:170-175`), `test_workflow_doc_records_dispatch_only_trigger_and_architect_dispatch_rule` (`:178-185`), `test_workflow_doc_ci_section_lists_enforced_suites` ×5 (`:188-199`), `test_readme_m6_row_states_dispatch_only_ci_and_coverage_ratchet_job` (`:202-207`, helper `_readme_m6_row` `:122-125`). Independent branch run: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d86b_ci_parity.py -o addopts="" -v` → **12 passed in 0.05s** (rc=0). Independent baseline run with blobs from `68899d7` for `ci.yml`, `WORKFLOW.md`, `Makefile`, `README.md` plus the same test module in `/tmp/audit-d86b-base` → **10 failed, 2 passed in 0.08s** (rc=1): failures are contract invocation, e2e invocation, coverage-ratchet path, `coverage-ratchet` job, all 5 WORKFLOW suite phrases, and the README M6 assertion; the 2 passes are the dispatch-only and architect-dispatch-rule regression pins. Independent delete-the-code mutations on a copy of the current tree: add `push:` under `on:` → 1 failed/11 passed; drop `coverage-ratchet` job → 4 failed/8 passed; drop `shellcheck` job → 1 failed/11 passed; drop architect dispatch rule from `WORKFLOW.md` → 1 failed/11 passed; revert README M6 row to baseline wording → 1 failed/11 passed. Every new enforcement assertion fails on baseline or under its mutation. |
-| A3 / D86-b-T3 / D86-b-D5 WORKFLOW § CI update | **PASS** | `docs/engineering/WORKFLOW.md:509-519` keeps § "CI runs on demand (D47 N4, 2026-12-20)" verbatim: `:511` "triggers on **`workflow_dispatch` only** (no `push`, no `pull_request`)", `:513-515` "**After each gate merge the architect dispatches one `ci.yml` run on `main`** ... records its run id and job count in that gate's merge record". New paragraph `:521-526` lists the dispatched-run jobs/suites: `lint`, `typecheck`, `unit` (`tests/unit` + `--cov-fail-under=60`), `coverage-ratchet` (`make coverage-ratchet` → `tests/unit` + `tests/contract` + `tests/e2e`, ratchet in `tests/coverage_ratchet.py`), `integration`, `concurrency`, `workflow-scripts` (3-OS matrix), `shellcheck`, `audit` (`fetch-depth: 0`), and states contract/e2e/ratchet are now enforced (closes TD-238). `ARCHITECTURE.md:431` is a plan/strategy CI line (historical/nonexistent job names) and was left untouched per D86-b-D5; recorded as an A7 candidate, not a current-state contradiction. |
-| A4 / D86-b-D7/D8 README truth (architect path) | **PASS** | `git diff main -- README.md` empty; branch `README.md:48` M6 row reads `CI jobs for integration/concurrency/coverage-ratchet/audit | done — ... all CI jobs green (CI is \`workflow_dispatch\`-only — see ... § "CI runs on demand")`, matching `main` @ `3f9550b` (architect merge commit; D86-b-D8). The new README parity assertion pins both phrases and fails on the pre-gate baseline M6 row. Implementer did not touch `README.md`. |
-| A5 / D86-b-D1/D6 scope proof | **PASS** | `git diff --name-only main...HEAD` = exactly `.github/workflows/ci.yml`, `docs/engineering/AUDIT_ANSWERS.md`, `docs/engineering/WORKFLOW.md`, `tests/unit/test_d86b_ci_parity.py`. Forbidden-path diff vs `main` (`src`, `benchmarks`, `world`, `migrations`, `scenarios`, `Makefile`, `pyproject.toml`, `uv.lock`, `tools`, `automation`, `.pi`, `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/TECH_DEBT.md`, `README.md`, `docs/thesis`) is empty (rc=0). `git diff --check main` rc=0. `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)` (rc=0). No existing test modified; no new dependency; zero provider arms; `TECH_DEBT.md` untouched. 0 qualifying paths (`src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/` untouched) → cleanup-skip eligible per D84-D1. |
-| A6 / green gates | **PASS** | All run from the worktree: `make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0). `make lint` → `All checks passed!` / `330 files already formatted` (rc=0). `make typecheck` → `Success: no issues found in 115 source files` + `Success: no issues found in 2 source files` (rc=0). `make test-prompts` → `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` (rc=0). `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -rs` → **2020 passed, 1 skipped in 15.32s** (rc=0; +12 D86-b tests; the 1 skip is the named environment loopback-bind skip `tests/unit/test_d87_demo_bridge.py:729`). `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet` → **5/5 modules PASS**, total coverage 93.69 % ≥ 60 %, rc=0 (`graph/budget.py` 100.0, `graph/serializer.py` 99.537, `graph/writer.py` 100.0, `orchestrator/gatekeeper.py` 84.756 → 87.5, `orchestrator/validators.py` 85.425; `PASS: all 5 modules at or above recorded baseline`). `bash automation/workflow/preflight.sh` → `preflight: 0 fail, 1 warn` (rc=0; pre-existing 19 headless sandbox network denials in `.runtime/sandbox-denials.jsonl`). Integration/concurrency suites were not re-run: this gate changes no `src/`, schema, migration, fixture or benchmark file, and the new test uses no DB/network/LLM. Exported provider keys (`LLM_API_KEY`/`LLM_SYSTEM2_API_KEY`) make the pre-existing `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key` fail locally, as the implementer disclosed; CI has no such env and the clean-env path is green. |
-| A7 / D86-b-T4 evidence + housekeeping candidates | **PASS** | `docs/engineering/AUDIT_ANSWERS.md` (this worktree, Round D86-b-R2, READY_FOR_AUDIT) records every claim with `file:line`/test/command/output, the clean-env `make coverage-ratchet` PASS and the exported-keys observation, `make audit` 0 fail, and the baseline count (10 failed / 2 passed). A7 lists TD-238 to flip at housekeeping, the resolved README truth item, the `ARCHITECTURE.md:431` plan-line candidate, and the two baseline-passing policy pins. None expands scope or edits `TECH_DEBT.md`. |
+| A1 / D91-T1 / D91-D2 deterministic S2 rotation | **PASS** | `src/socius_engine/orchestrator/tick_engine.py:90-96` builds the sorted located pool from activation signals (`in_transit` skipped; `None` fallback to the full sorted list on signal-read failure) and `:679-686` passes it to `maybe_spawn` instead of `agent_key=self.agents[0]`. `src/socius_engine/orchestrator/synthesizer.py:152,205,227-265` keeps a persisted `_last_s2_agent` cursor, resets it in `reset_for_replay`, and advances strictly past the last selected key in sorted cyclic order; cadence, single `_running`/`_staged` slot, S2 ACL/gatekeeper/barrier path are unchanged. Tests in `tests/unit/test_d91_engine.py`: `test_s2_rotation_visits_distinct_sorted_agents_and_is_deterministic` (`:187`), `test_s2_rotation_skips_in_transit_and_falls_back_to_sorted_full_list` (`:203`), `test_s2_rotation_advances_past_last_key_when_located_set_changes` (`:219`), `test_s2_rotation_resets_for_replay` (`:231`), `test_tick_engine_passes_located_pool_from_signals` (`:245`). Independent run: targeted D91 unit suite → **88 passed**; full clean-env suite → **2099 passed, 1 skipped**. Baseline `c3712c7` run of new unit modules → collection `ImportError` for `S2_SUMMARY_MAX_CHARS` / `domain.trust` / `_s2_committed_rows`, and the old engine hard-coded `agent_key=self.agents[0]`. Recorded pair: distinct committed reflecting agents **1 (`agent_0000`, 13/13 Kael summaries) → 13** (`agent_0000..0007,0009..0013`) across **14 distinct rotation targets**; `s2.calls 13→14`, committed `13→13`, rejected `0→1` (`E_EVIDENCE_UNRESOLVED`), kinds base `REFLECTION 8 / RELATIONSHIP_DELTA 5` → post `REFLECTION 8 / RELATIONSHIP_DELTA 4 / TASK_CREATION 1`. |
+| A2 / D91-T2 / D91-D3 single 400-char reflection bound | **PASS** | `src/socius_engine/domain/prompts_pl.py:102` defines the single `S2_SUMMARY_MAX_CHARS = 400`; `:105-109` `bound_s2_summary` returns `≤400` verbatim and cuts longer text once to `text[:399].rstrip() + "…"` (explicit ellipsis, never a silent mid-word cut). The prompt/hint/context rule state the bound at `:123-124`, `:133,:140-141`, `:229-231`. `src/socius_engine/orchestrator/synthesizer.py:380-384` bounds the staged reflection action/rationale, `:505-508` uses `redact(bound_s2_summary(...))` for `last_committed` (the old `[:512]` slice is gone; existing X2 redaction is retained per `tests/unit/test_synthesizer.py:352-355`), `:587-590` bounds `_reflection_action`, `:720` bounds the committed `reflect` action. Tests in `tests/unit/test_d91_engine.py`: `test_s2_summary_bound_constant_prompt_and_hint` (`:338`), `test_bound_s2_summary_cuts_once_with_explicit_ellipsis_or_keeps_verbatim` (`:349`), `test_reflection_validation_uses_the_single_bound` (`:366`), `test_reflection_commit_observability_matches_stored_event_summary` (`:380`), `test_short_reflection_summary_is_stored_verbatim` (`:400`); harness rows in `tests/unit/test_d91_pair_fields.py:54-112`. Independent pair artifact check: `summary_cut` true **0/13**, max stored chars **377**, explicit `…` cuts **0**, silent cuts **0**; baseline trace had 8 silent 512-char observability strings. `make test-prompts` green. |
+| A3 / D91-T3 / D91-D4 temporal `LOCATED_IN` history | **PASS** | `src/socius_engine/graph/cypher/write/T19_arrive.cypher:11-18` closes every open stay (`valid_to_tick = $tick`) and then **`CREATE`**s a fresh stay edge at the destination (`valid_from_tick = $tick`, `valid_to_tick = NULL`, `version = 1`); no `MERGE`/reopen of an earlier closed edge. Agent version CAS and `e_move:<agent>:<tick>:arrive` replay guards remain (`:6-9,21-33`). `tests/integration/test_d91_graph.py::test_return_trip_keeps_three_temporal_stays_and_stale_arrival_conflicts` (`:76`) verifies A→B→A history exactly `karczma[0..1]`, `rynek[3..4]`, `karczma[6..None]`, C05/C07 empty, and stale arrival replay `E_STALE_SNAPSHOT` with no graph/version/history/event change. `tests/unit/test_d91_graph.py:66,83` pin the template semantics; `tests/unit/test_d88_playback.py::test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window` (`:746`) reconstructs the 28→30 and 63→65 transit windows and `/api/world?tick=...` views. Independent runs: full integration **212 passed** (includes `test_clean_graph_has_no_violations` C01–C14); targeted new tests **88 passed**; baseline `c3712c7`: new integration **3 failed** (history `[{'loc':'karczma','f':0,'t':None}]` instead of three stays, `relation_note` rejected, `trusted_company` `KeyError`), D88 history-window test failed on the old `MERGE` template. Pair `post/locations.json` independently checked: **20/20** agents have multi-stay history; `agent_0000` is `loc_0000 [0..30]`, `loc_0001 [32..43]`, `loc_0000 [45..open]`. |
+| A4a / D91-T4 / D91-D5.1 prompt clause | **PASS** | `src/socius_engine/domain/prompts_pl.py:43-45` adds the pinned S1 clause explaining `KRAW …|KNOWS|…|trust=(-1..1)|aff=(0..1)` (stored stance/warmth; weigh trust when approaching, cooperating, sharing information). `KRAW` wire format and outgoing-only rendering are unchanged (`context_builder.py` not in the diff). Test `tests/unit/test_d91_engine.py::test_system_prompt_explains_kraw_knows_trust_fields` (`:418`). |
+| A4b / D91-D5.2 emergent acquaintance write path | **PASS** | `src/socius_engine/domain/trust.py:20-50` holds the exact deterministic delta table (`SPEAK_TO` neutral/warm/cold/hostile/pleading; `PAY_GOLD`) and reason helper; `src/socius_engine/domain/writes.py:43` adds `relation_note`; new `src/socius_engine/graph/cypher/write/T24_relation_note.cypher:1-15` `MERGE`-creates absent edges at `trust=0.0, affinity=0.5`, clamps to `[-1,1]`/`[0,1]`, bumps `version`, sets `last_interaction_tick` and `last_reason`; `src/socius_engine/graph/writer.py:53,522-547,890-891` wires and validates params (self-target C03 refused, finite/range deltas, reason ≤400); `src/socius_engine/orchestrator/gatekeeper.py:253-276,403-440` appends `relation_note` in the same turn tuple for co-located S1 `SPEAK_TO` and `PAY_GOLD`. `T2_speak`, `T23_player_speak`, `T20_transfer_gold`, `T8_change_relation` are untouched in the diff. Tests: `tests/unit/test_d91_engine.py:441,465,482`; `tests/unit/test_d91_graph.py:96,118-221,247,286,293`; `tests/integration/test_d91_graph.py::test_relation_note_writer_creates_emergent_knows_edge_and_replays_noop` (`:202`) creates `barris→kael` `trust .10 / affinity .60 / v1 / speak:warm` and proves identical-turn replay is a no-op; updated `tests/unit/test_d48_world_effects.py:305` and `tests/integration/test_d38_relationships.py:375` (renamed `test_s1_actions_only_change_knows_via_d91_acquaintance`, supersession recorded). Baseline: D38 integration test fails `['speak'] != ['speak','relation_note']`, D48 unit test fails `['transfer_gold'] != ['transfer_gold','relation_note']`. Pair artifacts independently recomputed: active `KNOWS` **22 → 157**, fixture chain **19/19** preserved, out-of-chain **3 → 138**, chain missing **0** (examples `agent_0000→agent_0003 trust 0.1 affinity 0.6 last_reason speak:warm last_interaction_tick 70`). |
+| A4c / D91-D5.3 `E_DISTRUST` hard deal gate | **PASS** | `src/socius_engine/domain/errors.py:73` adds `E_DISTRUST`; `src/socius_engine/orchestrator/validators.py:240-253` reads active outgoing `KNOWS` trust (`None` absent, missing trust `0.0`); `:704-730` refuses co-located `PAY_GOLD` with active trust below `TRUST_DEAL_FLOOR (0.0)` before any write, with pointer `/action/target_agent_id` and repairable hint (`retryable=True` via `_fail`); absent/zero/positive/closed edges pass. `src/socius_engine/orchestrator/gatekeeper.py:403-406` is the commit-time backstop. Tests `tests/unit/test_d91_engine.py::test_semantic_validator_refuses_pay_gold_to_distrusted_target` (`:499`, asserts `retryable is True`, pointer, actor version untouched), `::test_semantic_validator_allows_absent_zero_positive_or_closed_knows_edge` (`:516`), `::test_turn_runner_distrust_refusal_writes_nothing_and_keeps_actor_version` (`:524`, 3 rejected attempts all `E_DISTRUST`, `gate.calls == 0`, actor version stays 7), `::test_gatekeeper_backstop_refuses_pay_gold_to_distrusted_target` (`:588`); `tests/unit/test_d91_graph.py:303`. Pair counts: `E_DISTRUST` **0 → 0**, `PAY_GOLD` **0 → 0** — recorded negative results; deterministic tests prove the gate. |
+| A4d / D91-D5.4 trust shapes social activation | **PASS** | `src/socius_engine/graph/cypher/read/activation_signals.cypher:8-18,29` adds `trusted_company` as mean trust of active outgoing `KNOWS` peers with an open `LOCATED_IN` at the actor's location, `0.0` when none, in-transit peers/actor excluded; `src/socius_engine/orchestrator/activation.py:70,273-288` adds `AgentSignals.trusted_company = 0.0` and scales social need pressure by `clamp(1 + 0.5 * trusted_company, 0.5, 1.5)` (default 0.0 factor 1.0 unchanged; reasons `needs+trusted` / `needs+distrusted` only when factor changes the need term; precision rounding preserved); `src/socius_engine/orchestrator/tick_turns.py:232-243` parses/clamps it; `tools/prompt_manifest.py:223` includes `TRUST_SOCIAL_WEIGHT` in the D72 `behaviour_sha256` payload. Tests `tests/unit/test_d91_engine.py:598,626,653`; `tests/unit/test_d91_graph.py:223`; `tests/integration/test_d91_graph.py::test_trusted_company_signal_uses_active_outgoing_knows_of_co_located_peers` (`:263`, `0.6` for kael, `0.0` for barris/marta/in-transit actor, in-transit trusted peer excluded). Baseline integration fails `KeyError: 'trusted_company'`. |
+| A5 / D91-T5 / D91-D6 manifest + recorded pair | **PASS** | Manifest pair independently regenerated with `tools/prompt_manifest.py manifest --fixture world/demo_v1.json --s2` on the audited worktree and on a clean extraction of `c3712c7`: both outputs are **semantically identical** to `benchmarks/results/external/ab-d91-manifests/new.json` and `base.json` (`new.json equal: True`, `base.json equal: True`). Independent `prompt_manifest.py eligibility --activation-count 0` reproduces `verdict: pair_required`, `pair_required: true`, `reasons: ["manifest_hash_changed","no_prior_activation"]`, the 10 changed hashes (`behaviour_sha256`, six `mock_context_sha256`, `s2_contract_hint_sha256`, `s2_system_prompt_sha256`, `system_prompt_sha256`), and both manifest SHAs. Pair artifacts at `benchmarks/results/external/d91-pair/{base,post}/` (`summary.json`, `trace.jsonl` 80 lines each, `knows.json`, post `locations.json`): base `commit=c3712c7…`, post `commit=9fdd67a…`, both `dirty=false`, `reset_verified=true`, `incomplete=false`, `budget_ok=true`, `ticks 80/80`, `seed 42`, `scenario scale-20-42`, `batch_size 16`, `system2_every 5`, `pause_s 0.0`, `workers 1`, `database neo4j`, resolved model `{id: deepseek-flash, name: DeepSeek-V4.1-Flash, owned_by: deepseek}`. Post code commit `9fdd67a` is the feature-complete code; later branch commits are tests/evidence/artifacts only. Actual tokens **3,605,494 / 3,871,248** disclosed under the reconciled D79/D80 `--budget-tokens 12000000` cap (seed 43 not run; not required by the reconciled line on `main` @ `38e0c17`). Recomputed metrics: distinct S2 reflecting agents **1 → 13**, summary cuts **0/0**, `KNOWS` **22 → 157** (out-of-chain **3 → 138**), `SPEAK_TO` **308 → 356**, `PAY_GOLD` **0 → 0**, `E_DISTRUST` **0 → 0**, degraded **9 (1.83 %) → 4 (0.72 %)**, closures verified **41/54 (0.7593) → 41/51 (0.8039)**, activation **55 → 65 ticks at cap 8**. Negatives are recorded as results in `AUDIT_ANSWERS.md` A5 (payment/distrust zero in sample; lexical answerhood/name match/opener reuse slightly worse; single seed/provider/world). |
+| A6 / D91-T6 / D91-D7 green gates + re-stamp | **PASS** | All run from this worktree. `make audit` → **`audit: 0 fail, 0 warn, 12 info`** (rc=0), with both bench INFO rows stamped `9fdd67a978c8a10f85fc4e6cbc45df5454712298` and benchmark-neutral cleanup since (tests/imports/deletions). `make lint` → `All checks passed!` / `335 files already formatted` (rc=0). `make typecheck` → `Success: no issues found in 116 source files` + `2 source files` (rc=0). `make test-prompts` → `PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` (rc=0). Clean-env direct run: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -rs` → **2099 passed, 1 skipped in 18.45s** (the skip is the named environment loopback-bind skip `tests/unit/test_d87_demo_bridge.py:729`); `env -u … make test-fast` → rc=0. `make coverage-ratchet` → **5/5 modules PASS**, total **94.18 %** ≥ 60 % (budget 100.0, serializer 99.537, writer 100.0, gatekeeper 84.756→89.943, validators 85.425→85.603). Integration: **212 passed in 44.53s** and concurrency **6 passed in 4.93s** against local Neo4j `bolt://localhost:7688` via a temporary `/tmp/audit-d91-shim` `Neo4jContainer` shim (sandbox denies testcontainers Reaper host-port connect with `PermissionError: [Errno 1]`, the same environment-only constraint recorded by the implementer; no repo file changed). Golden trace/D54/D64 integration pins green inside the 212. Mock re-stamp record (old `f2abae18…` → `9fdd67a978…`) and non-stamp metric changes (`context_tokens_mean`, 10 activation rows `context_tokens_max`, mock `society.trust_graph.edges 2→3`, `commit`/`wall_s`) are disclosed in A6. |
+| A7 / scope proof | **PASS** | `git diff --name-only main...HEAD` = 45 files. Code/tests/tooling/harness: `src/socius_engine/**` (14 files), `tests/**` (15 files), `tools/prompt_manifest.py` (4 lines), `benchmarks/harness/ab_external.py` (additive S2 rows, disclosed at `:99,522-541,997`), `benchmarks/results/**` (re-stamped summaries + new `ab-d91-manifests/` and `d91-pair/` artifacts), `docs/engineering/AUDIT_ANSWERS.md`. Forbidden-path diff vs `main` (`examples`, `world`, `scenarios`, `migrations`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_REPORT.md`, `automation`, `Makefile`, `pyproject.toml`, `uv.lock`, `docs/thesis`, `.github`) is empty. `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)` (rc=0). `git diff --check` on code/test/tooling diff (excluding re-stamped CRLF CSVs) rc=0. `ImplementerWrite: benchmarks/results` respected; no new dependency; no `examples/`/fixture/world change. |
+| A8 / housekeeping candidates | **PASS** | `AUDIT_ANSWERS.md` A8 confines the `System2Proposal.agent_id` optional-observability gap, `T9_idle.cypher` reflection-kind ambiguity, the D91-D6 budget-line wording and the harness edge-list convenience to architect housekeeping-fold candidates only; none was implemented in-gate. `TECH_DEBT.md` is untouched. |
 
-## Findings (non-blocking; recorded for the architect/owner)
+## Findings (non-blocking; recorded for the architect)
 
-1. **Stale HEAD sentence in A2 evidence** — `docs/engineering/AUDIT_ANSWERS.md` header/A2 says the
-   branch HEAD is `ece9b18`; the actual audited branch HEAD is `6310f1d` (the R2 commit adding the
-   README assertion + refreshed evidence), whose parent is `ece9b18` (the conductor sync merge).
-   The branch still contains `main` @ `3f9550b` and all behavioural claims and commands were
-   re-verified at `6310f1d`; wording-only drift in the evidence prose, not a gate failure.
-2. **`ARCHITECTURE.md:431` plan-stage CI line** — still lists historical/nonexistent jobs
-   (`unit+contract`, `e2e-mock`, nightly `bench`, `scale-smoke`, Neo4j service); D86-b-D5 allows
-   leaving a plan/strategy line untouched and the implementer records it as an A7 candidate.
-3. **Local exported-key behaviour** — with `LLM_API_KEY`/`LLM_SYSTEM2_API_KEY` exported,
-   `make coverage-ratchet` fails at the pre-existing `test_provider_keys.py` assertion before the
-   ratchet script runs. This matches the ground truth recorded at promotion and is explicitly out
-   of scope (D86-b-D3/D6); the CI environment has no provider keys.
+1. **D91-D1 write-list vs explicit requirement (contract note, no scope violation).**
+   D91-D1's enumerated write paths list `src/socius_engine/**`, `tests/**`,
+   `benchmarks/results/external/**` and `docs/engineering/AUDIT_ANSWERS.md`, omitting both
+   `tools/prompt_manifest.py` and the non-`external` mock re-stamp files under
+   `benchmarks/results/`. However D91-D5.4 explicitly requires recording the new activation
+   knob in the D72 manifest payload, D91-D6 requires the manifest classification, and D91-D7
+   requires the mock re-stamp (`ImplementerWrite: benchmarks/results`). The implementer touched
+   exactly those required files (4 lines in `tools/prompt_manifest.py` plus the declared
+   result artefacts) and nothing else; this is a contract text mismatch, not an unauthorized
+   scope change.
+2. **`last_committed` retains pre-existing `redact()` on observability.**
+   The graph Event stores `bound_s2_summary(proposal.summary)` while `last_committed` stores
+   `redact(bound_s2_summary(proposal.summary))` (`synthesizer.py:505-508`). They are identical
+   for normal summaries (verified by the 900-char and short-summary tests), and the retained
+   filter preserves the existing X2 security contract pinned by
+   `tests/unit/test_synthesizer.py:352-355`; only a credential-shaped summary would differ.
+   No change requested for this gate.
+3. **Sandbox-only testcontainers limitation.** Integration/concurrency could not use the
+   testcontainers Reaper in this role sandbox (`PermissionError` connecting to its host-mapped
+   port). The same suites were run against the existing local Neo4j test container through an
+   out-of-repo `/tmp` shim, with **212 integration + 6 concurrency passed**; this is an
+   environment constraint already disclosed in the handoff, not a code finding.
+4. **Recorded-pair negatives and housekeeping candidates.** `PAY_GOLD`/`E_DISTRUST` fired
+   **0** times in the recorded sample (negative result; proof is deterministic unit/Neo4j
+   tests), several dialogue metrics moved slightly worse in the single seed, and seed 43 was
+   not run per the reconciled budget line. The A8 items remain for the architect's
+   housekeeping fold.
 
 ## Blockers
 None.
 
 ## Required remediation for this gate
-None. Ready for merge after the human merge approval is recorded (the README milestone/status
-row stays architect-owned at housekeeping; cleanup is skipped per D84-D1 with 0 qualifying paths).
+None. Ready for merge after the human merge approval is recorded. This gate touches `src/`, so
+per D84-D1 a full cleaner → auditor cleanup gate follows the merge (not cleanup-skip); the
+README milestone/status row stays architect-owned at housekeeping.
