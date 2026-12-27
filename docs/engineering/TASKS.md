@@ -212,7 +212,11 @@ acquaintance edges, a hard deal gate, social-activation feedback and a pinned pr
   `behaviour_sha256` (activation knob) → `pair_required`. Run the recorded pair at the D77 protocol
   v2: **80 ticks, seed 42** (seed 43 if budget allows), `deepseek-flash`, `--batch-size 16 --pause 0
   --system2-every 5 --cognitive-budget 8 --workers 1` (serial — the host Neo4j Community has no
-  CREATE DATABASE), budget ≤ 1.8 M tokens/arm, **baseline on `main` `c3712c7` (pre-gate) vs post on
+  CREATE DATABASE), **budget (reconciled by the architect 2026-12-25 at the implementer handoff):
+  the literal "≤ 1.8 M tokens/arm" line was mis-stated — an 80-tick scale-20 arm at these flags
+  costs 3.6–3.9 M tokens (D79/D80 recorded 4.0–4.3 M); the operative cap is the D79/D80 protocol
+  `--budget-tokens 12000000` with the actual token counts disclosed in the evidence, and seed 43
+  is not required ("if budget allows" does not allow at this per-arm cost)**, **baseline on `main` `c3712c7` (pre-gate) vs post on
   the branch**, clean tree (`dirty=false`, resolved model id captured), results committed under
   `benchmarks/results/external/` (a new `<pair dir>/`; no edits to prior pair artefacts). The
   evidence table states, as **counts**: distinct S2 reflecting agents (baseline 1), committed S2 by
@@ -273,6 +277,9 @@ acquaintance edges, a hard deal gate, social-activation feedback and a pinned pr
 - **A7** — scope proof: diff touches only allowed paths; `ImplementerWrite` respected
   (`benchmarks/results`), no `examples/`, no fixtures, no new dependency.
 - **A8** — candidates section for the architect's housekeeping fold (new TD rows observed, if any).
+  *Architect note 2026-12-25 at the implementer handoff:* the A8 items are housekeeping-fold
+  candidates only — not in-gate work. The auditor verifies the gate's A1–A7 against the
+  reconciled D91-D6 budget line above.
 
 **Evidence format.** claim + `file:line` + test name + exact command + its output; every count above;
 baseline-fails evidence for each new test (state the pre-gate result, not just "passes now"); the pair

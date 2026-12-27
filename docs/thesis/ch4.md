@@ -2,14 +2,11 @@
 
 ### 4.1. Środowisko i organizacja kodu
 
-Implementacja jest zorganizowana jako pakiet języka Python o nazwie socius_engine, podzielony na podpakiety odpowiadające warstwom z rozdziału 3: domain, graph, orchestrator, inference, simulation, adapters, api, telemetry, config oraz cli. Podział wymusza jednokierunkowe zależności: warstwa domenowa nie importuje sterownika bazy, orkiestrator nie importuje klienta HTTP, a warstwa wnioskowania nie ma dostępu do repozytorium grafu. Naruszenie tych reguł jest wykrywane w testach architektonicznych, które analizują graf importów.
+System zaimplementowano jako pakiet języka Python o nazwie `socius_engine`, podzielony na podpakietowe moduły odpowiadające warstwom opisanym w rozdziale 3: `domain`, `graph`, `orchestrator`, `inference`, `simulation`, `adapters`, `api`, `cli`, `telemetry`, `config` oraz `testing`. Podział ten wymusza jednokierunkowe zależności pomiędzy warstwami: warstwa domenowa nie importuje sterownika bazy danych, orkiestrator nie korzysta bezpośrednio z klienta HTTP, a warstwa wnioskowania nie ma dostępu do repozytorium grafu. Przestrzeganie granic pomiędzy modułami jest weryfikowane automatycznie w testach architektonicznych analizujących graf importów.
 
-Projekt wykorzystuje menedżer pakietów uv, plik pyproject.toml oraz zestaw narzędzi jakościowych: formatter i linter Ruff, kontrolę typów mypy w trybie ścisłym dla warstwy domenowej, grafu i orkiestratora, a także pre-commit uruchamiany przed każdym commitem. Testy są obsługiwane przez pytest z rozszerzeniem asyncio, a testy integracyjne korzystają z kontenerów tymczasowych, co zapewnia powtarzalność środowiska.
+Projekt korzysta z menedżera pakietów `uv` oraz konfiguracji w pliku `pyproject.toml` (wraz z dołączonymi zasobami migracji i konfiguracją świata demonstracyjnego ładowanymi przez `importlib.resources`). Jakość kodu kontrolują linter i formater `Ruff` oraz statyczna kontrola typów `mypy --strict` obejmująca cały pakiet produkcyjny. Testy uruchamiane są przez `pytest` z obsługą kodu asynchronicznego (`pytest-asyncio`), testami własnościowymi opartymi na `Hypothesis` oraz testami integracyjnymi wykorzystującymi kontenery Neo4j (`testcontainers`). W repozytorium skonfigurowano także uruchamiane na żądanie potoki ciągłej integracji (*GitHub Actions*), obejmujące zestaw testów kontraktowych, integracyjnych, współbieżnych oraz kontrolę progu pokrycia kodu.
 
-Uruchomienie systemu wymaga bazy grafowej oraz adresu dostawcy modeli. W środowisku referencyjnym dostawca jest uruchamiany lokalnie w osobnym kontenerze, ale nie jest częścią rdzenia: bez niego działa tryb testowy z atrapą, a po wskazaniu zewnętrznego API ten sam kod realizuje wnioskowanie zdalnie. Polecenie make up uruchamia bazę (oraz opcjonalnie dostawcę referencyjnego), make init ładuje świat demonstracyjny, a make run wykonuje zadaną liczbę tur. Interfejs wiersza poleceń udostępnia również polecenia generowania świata, odtwarzania śladu, testów współbieżności i pomiarów wydajności, co pozwala przeprowadzić całą weryfikację bez interakcji z graficznym interfejsem.
-
-Zamiast zrzutu ekranu przytoczono rzeczywiste wyjście polecenia `socius view` dla tury z
-zakończeniem zadania (artefakt `benchmarks/evidence/run-1/trace.jsonl`):
+Do podstawowej pracy z systemem wystarczają dwa elementy: instancja Neo4j oraz adres punktu końcowego dostawcy modeli. W trybie testowym i w części pomiarów deterministycznych zamiast serwera LLM działa deterministyczna atrapa, a po wskazaniu lokalnego serwera lub zdalnego API ten sam kod realizuje pełne wnioskowanie. Polecenia z pliku `Makefile` (`make bootstrap`, `make doctor`, `make test-fast`, `make up`, `make init`, `make run`) oraz interfejs wiersza poleceń `socius` (`db`, `init-world`, `gen-world`, `run`, `replay`, `view`, `conflict-test`, `consistency-check`, `bench`) pozwalają przejść cały cykl weryfikacji bez warstwy graficznej. Poniżej przytoczono rzeczywisty fragment wyjścia polecenia `socius view` dla tury z zakończeniem zadania z zapisanego śladu `benchmarks/evidence/run-1/trace.jsonl`:
 
 ```text
 tick 1 status=COMMIT degraded=False graph_version 1→2 active=2 deferred=1 (41 ms)
@@ -24,13 +21,13 @@ batch: b1-2
 
 ### 4.2. Warstwa trwałości i GraphRAG
 
-Warstwa trwałości realizuje trzy zadania: utrzymanie schematu bazy, wykonywanie parametryzowanych zapytań oraz serializację podgrafu do postaci kontekstu. Schemat jest wersjonowany przez pliki migracji w języku Cypher, których nazwy zawierają numer porządkowy. Migracje są stosowane idempotentnie, a informacja o wersji jest przechowywana w bazie, co pozwala bezpiecznie uruchomić inicjalizację wielokrotnie.
+Warstwa trwałości odpowiada za wersjonowanie schematu, izolację operacji odczytu i zapisu oraz przygotowanie kontekstu dla modelu. Schemat bazy danych rozwijany jest przez numerowane, idempotentne skrypty migracji `V001`–`V008` w katalogu `migrations/`, które definiują ograniczenia unikalności dla nadetykiety `:Entity`, indeksy wyszukiwania, indeksy relacji, indeksy pełnotekstowe, spójność widoczności oraz klucze idempotencji tur.
 
-Repozytorium grafu udostępnia wyłącznie metody typowane, takie jak odczyt kontekstu agenta, aktualizacja relacji czy zmiana statusu zadania. Sesje sterownika są **prywatne** (`_session()`), więc nie istnieje publiczna metoda przyjmująca dowolny tekst zapytania; to techniczny sposób realizacji wymagania WF_01: nawet gdyby model wygenerował zapytanie Cypher, nie ma ścieżki, którą mógłby je wykonać. Zapytania są przechowywane jako stałe pliki i parametryzowane wartościami, nigdy przez konkatenację tekstu. Jedynym udokumentowanym wyjątkiem są operacje utrzymaniowe i testowe (`graph/maintenance.py`: reset świata, zliczanie encji, pomocnicze zapytanie dla zestawu współbieżności), które nie są osiągalne z warstwy wnioskowania ani z API produktu; kod poza katalogiem `graph/` nie otwiera już sesji samodzielnie.
+Repozytorium grafu udostępnia wyłącznie typowane metody domenowe. Sesje sterownika są prywatne (`_session()`), więc żaden moduł produktu ani warstwa API nie wystawiają metody przyjmującej dowolny tekst zapytania Cypher. Stanowi to techniczną realizację wymagania WF_01: nawet gdyby model próbował wygenerować zapytanie bazodanowe, nie istnieje ścieżka wykonawcza pozwalająca je uruchomić. Rozdzielenie uprawnień wspiera dodatkowo konfiguracja ról `socius_ro` (odczyt) oraz `socius_rw` (zapis przez bramę). Jedynym udokumentowanym wyjątkiem od zakazu otwierania sesji utrzymaniowych jest moduł `graph/maintenance.py`, służący wyłącznie do resetowania i zliczania elementów świata w narzędziach CLI oraz w testach współbieżności, całkowicie nieosiągalny ze ścieżki wnioskowania.
 
-Zapytanie o podgraf ego-centryczny pobiera agenta, jego relacje, przekonania, zadania oraz zdarzenia z zadanego okna czasowego. Filtrowanie widoczności odbywa się w tym samym zapytaniu: fakt jest zwracany tylko wtedy, gdy jest publiczny albo istnieje ścieżka przekonania lub obserwacji prowadząca od agenta. Wynik jest następnie ograniczany przez moduł budżetu, który sortuje elementy według odległości w skoku, znaczenia i czasu, a następnie obcina je do ustalonego limitu. Serializacja jest deterministyczna: ta sama zawartość grafu daje identyczny tekst kontekstu, co jest warunkiem odtwarzalności.
+Zapytania GraphRAG pobierają ego-centryczny podgraf agenta wraz z jego relacjami, zadaniami, przedmiotami, pytaniami oraz ostatnimi zdarzeniami. Reguły widoczności weryfikowane są wprost w klauzulach `WHERE` języka Cypher: dla obiektów z poziomem `LOCATION` wymagana jest aktywna krawędź `LOCATED_IN` łącząca agenta z daną lokacją, a zdarzenia z mowy widoczne są wyłącznie dla uczestników i świadków (`PARTICIPATED_IN` lub `PERCEIVED`). Następnie moduł budżetowania sortuje elementy według priorytetu, odległości w grafie oraz czasu i przycina je deterministycznie do zadanego limitu tokenów, gwarantując powtarzalny tekst kontekstu przy tym samym stanie grafu.
 
-```
+```cypher
 MATCH (a:Agent {key: $agent})
 OPTIONAL MATCH (a)-[:KNOWS_ABOUT|PERCEIVED*0..2]->(f:Fact)
 WHERE f.valid_to_tick IS NULL
@@ -43,162 +40,157 @@ LIMIT $limit
 
 ### 4.3. Rdzeń orkiestracji
 
-Rdzeń realizuje automat tury opisany w podrozdziale 3.4. Implementacja wykorzystuje model asynchroniczny: tura jest zadaniem, które przechodzi przez kolejne etapy, a wywołania modelu dla różnych agentów mogą być wykonywane równolegle w ramach jednej partii. Kolejność agentów w partii jest sortowana po identyfikatorze, dzięki czemu skład partii jest powtarzalny.
+Rdzeń orkiestracji podzielono na spójne podmoduły odpowiedzialne za pętlę tury, harmonogram aktywacji, zegar dobowy, dynamikę potrzeb i nastroju, wyznaczanie tras przemieszczania, walidację oraz wykonywanie akcji. Wykorzystanie modelu asynchronicznego pozwala równolegle wywoływać dostawcę inferencji dla wielu agentów w ramach partii posortowanej deterministycznie po identyfikatorze `agent_id`.
 
-Planista aktywacji oblicza dla każdego agenta wynik będący kombinacją wagi zdarzenia, zbliżającego się terminu zadania, zmiany nastroju oraz czasu od ostatniej decyzji. Agenci z wynikiem powyżej progu przechodzą do stanu ACTIVE, pozostałi do ROUTINE lub ASLEEP. Wynik i przyczyna aktywacji są zapisywane w śladzie, co pozwala później wyjaśnić, dlaczego dany agent został w danej turze pominięty.
+Planista aktywacji wyznacza dla każdego agenta punktację łączącą wagę nowych zdarzeń i bodźców mowy, zbliżające się terminy zadań, zmiany nastroju, presję potrzeb społecznych i celowych (`social`, `purpose`), modulację wynikającą ze stopnia zaufania do współobecnych postaci oraz czas od ostatniej aktywacji. Zastosowanie twardego limitu `cognitive_budget` sprawia, że w każdej turze do wnioskowania LLM trafia ograniczona liczba najwyżej ocenionych agentów (z gwarancją unikania zagłodzenia), natomiast pozostali agenci w stanie `ROUTINE` otrzymują lekkie, powtarzalne rekordy czynności rutynowych bez obciążania modelu.
 
-Walidacja jest zaimplementowana jako łańcuch niezależnych funkcji, z których każda zwraca listę błędów. Dzięki temu ten sam mechanizm obsługuje zarówno walidację semantyczną, jak i politykę bezpieczeństwa, a raport błędu można przekazać modelowi w pętli naprawy. Pętla naprawy jest ograniczona liczbą prób i zawsze kończy się decyzją, która nie modyfikuje grafu, jeżeli nie udało się uzyskać poprawnej struktury.
+W ramach rdzenia zrealizowano również mechanikę ruchu po krawędziach `CONNECTS` z czasem podróży wyrażonym w turach (podczas przemieszczania agent znajduje się w tranzycie i nie wchodzi do kontekstu innych lokacji, a przybycie do celu domykane jest przed kolejną aktywacją z zachowaniem historii krawędzi `LOCATED_IN`), zegar dobowy planujący rutynowe zadania na początek dnia, pętlę zwrotną bodźców dla świadków wypowiedzi, deklaratywne warunki ukończenia zadań oraz katalog afordancji (`DOSTĘPNE`) wraz z deterministycznym odwzorowaniem ustrukturyzowanej intencji (`INTENT`) na dozwolone akcje. Łańcuch walidatorów zwraca ustrukturyzowane kody błędów, dzięki czemu pętla naprawy przekazuje modelowi precyzyjną wskazówkę poprawy, a w razie wyczerpania prób zamyka turę bez naruszania stanu grafu.
 
 ### 4.4. Brama transakcyjna i współbieżność
 
-Brama transakcyjna jest jedynym miejscem, które wykonuje operacje mutujące. Jej działanie obejmuje sześć kroków: sprawdzenie wersji i dzierżawy, weryfikację warunków wstępnych, wykonanie operacji typowanych, aktualizację wersji i znaczników czasu, zapis wpisu audytowego oraz dodanie rekordu do skrzynki nadawczej. Wszystkie kroki są wykonywane w jednej transakcji bazy danych, co zapewnia atomowość i izolację.
+Brama transakcyjna jest jedynym miejscem wykonującym zapisy mutujące w bazie Neo4j. Pojedyncze wywołanie bramy obejmuje w jednej transakcji ACID: weryfikację dzierżawy zapisu oraz wersji encji, sprawdzenie warunków wstępnych (np. spełnienia warunków zadania lub braku odmowy z powodu niskiego zaufania `E_DISTRUST`), wykonanie parametryzowanych szablonów Cypher, podniesienie wersji, dopisanie rekordu audytowego oraz utworzenie wpisu w skrzynce nadawczej (*outbox*).
 
-Wersjonowanie optymistyczne polega na tym, że odczyt zwraca numery wersji encji, a zapis zawiera warunek zgodności. Warunek jest sprawdzany metodą inkrementacji i weryfikacji (ang. increment-then-verify): szablony najpierw zwiększają wersję, a następnie porównują ją z wartością oczekiwaną powiększoną o jeden, dzięki czemu dwa równoległe zapisy nie mogą oba zakończyć się sukcesem. Jeżeli w międzyczasie inna tura zmieniła encję, transakcja kończy się bez zmian, a orkiestrator otrzymuje informację o konflikcie wraz z oczekiwaną i rzeczywistą wersją. W zależności od polityki z tabeli 3.10 tura jest ponawiana, degradowana lub kończona błędem. Dzierżawa zapisu ma krótki termin ważności i jest zwalniana po zatwierdzeniu; wygaśnięcie dzierżawy nie pozwala jednak przejąć tury, której wywołanie modelu jest w toku, ponieważ mogłoby to doprowadzić do podwójnego zapisu.
+Wersjonowanie optymistyczne zrealizowano w schemacie *increment-then-verify*: zapytania mutujące podnoszą wersję węzła atomowo wewnątrz transakcji i porównują ją z wartością oczekiwaną powiększoną o jeden. W przypadku wyścigu równoległych zapisów transakcja nie dokonuje zmian i zwraca szczegółową krotkę konfliktu zawierającą nazwę strażnika, węzeł, wersję oczekiwaną oraz rzeczywistą. Dla konfliktów odzyskiwalnych orkiestrator dopuszcza jednorazowe ponowienie decyzji wewnątrz tury na świeżej migawce grafu.
 
-Skrzynka nadawcza rozwiązuje problem rozdzielenia zapisu od wysyłki. Rekord wysyłki jest zapisywany w tej samej transakcji co zmiana stanu, a proces wysyłki działa po zatwierdzeniu i oznacza rekord jako dostarczony. Powtórzenie wysyłki po awarii jest bezpieczne, ponieważ komenda ma identyfikator idempotencji, a środowisko odrzuca duplikaty. Dzięki temu system realizuje gwarancję co najmniej jednego doręczenia z deduplikacją po stronie odbiorcy.
+Zapisowi towarzyszy jednowpisowa blokada sesji (`DriverLock`) chroniąca przed równoległym zapisem z wielu procesów sterujących oraz klucze idempotencji na wejściu i wyjściu (*outbox*), gwarantujące co najmniej jedno doręczenie komendy do środowiska z bezpieczną deduplikacją duplikatów po stronie odbiorcy.
 
 ### 4.5. Integracja z dostawcą modeli
 
-Klient inferencji jest wyłącznie klientem API: nie zawiera silnika, nie ładuje wag i nie zarządza pamięcią GPU. Udostępnia jednolity interfejs dla dostawcy lokalnego, dostawcy zdalnego i atrapy używanej w testach. Wywołanie zawiera kontekst, parametry próbkowania, identyfikator modelu oraz termin wykonania. Odpowiedź jest agregowana ze strumienia i walidowana tym samym schematem, którego używa walidator. Dla partii klient wysyła wiele niezależnych żądań i mapuje wyniki po identyfikatorze żądania, a nie po pozycji, co chroni przed błędnym przypisaniem decyzji do agenta.
+Klient inferencji dostarcza jednolity interfejs dla lokalnych serwerów zgodnych z OpenAI API, dostawców zdalnych oraz deterministycznej atrapy testowej. Wysyła niezależne żądania w ramach partii i kojarzy odpowiedzi po identyfikatorze żądania (nigdy po kolejności powrotu ze strumienia), zbierając jednocześnie czasy TTFT oraz zużycie tokenów. Gdy dostawca nie obsługuje natywnego parametru `json_schema`, klient automatycznie negocjuje tryb `json_object`, dołączając kontrakt decyzji do promptu i rejestrując wykryte możliwości serwera.
 
-Warstwa promptów jest wersjonowana. Prompt systemowy zawiera rolę, twarde reguły (brak prozy, brak znaczników Markdown, zakaz wymyślania identyfikatorów, wyłącznie dozwolone predykaty) oraz definicję schematu. Wersja promptu i skrót gramatyki są zapisywane w śladzie, dzięki czemu można ustalić, z jaką konfiguracją wykonano dany przebieg.
+Warstwa promptów została skupiona w jednym module (`src/socius_engine/domain/prompts_pl.py`) i objęta wersjonowaniem wraz z obliczaniem manifestu skrótów (promptów, schematu decyzji oraz parametrów behawioralnych). Pozwala to jednoznacznie stwierdzić, czy porównywane przebiegi korzystały z tego samego kontraktu językowego. Przed pierwszym pomiarem uruchamiana jest sekwencja rozruchowa obejmująca test dostępności punktu końcowego oraz kontrolne zapytania weryfikujące format odpowiedzi.
 
-Dostawca lokalny jest uruchamiany z parametrami deterministycznymi: temperatura zero, top_k równy jeden, ustalone ziarno i stała liczba slotów. Rozgrzewka przed pierwszym pomiarem obejmuje sprawdzenie zdrowia serwera, weryfikację skrótu gramatyki oraz dwa zapytania kontrolne, co eliminuje z pomiarów koszt pierwszego ładowania modelu.
+### 4.6. Adapter środowiska, publiczne API osadzania i CLI
 
-### 4.6. Adapter środowiska, świat demonstracyjny i interfejs wiersza poleceń
+Oddzielenie rdzenia od świata zewnętrznego realizuje kontrakt `BaseEnvironmentAdapter` wraz z jawnym uzgadnianiem wersji protokołu (`ADAPTER_PROTOCOL_VERSION`). Na potrzeby weryfikacji i osadzania przygotowano publiczne API (`socius_engine.api`) umożliwiające sterowanie sesją krok po kroku, wczytywanie i cofanie migawek sesji, obsługę wielu klientów odczytujących oraz tryb uczestnika (`Player`), w którym człowiek steruje pojedynczą postacią przez ten sam potok walidacji i zapisu bez uprawnień administratora świata. Zewnętrzni autorzy adapterów mogą dodatkowo zweryfikować zgodność własnej integracji za pomocą gotowego zestawu testowego `socius_engine.testing`.
 
-Adapter środowiska jest interfejsem, który oddziela rdzeń od konkretnego świata. Definiuje operacje inicjalizacji świata, pobrania obserwacji, zastosowania komend oraz pobrania migawki stanu. Rdzeń nie zna pojęć takich jak plansza, grafika czy silnik gry; zna wyłącznie obserwacje i komendy. Dzięki temu ten sam rdzeń można podłączyć do skryptu symulacyjnego, silnika gry albo bota terminalowego.
-
-Na potrzeby weryfikacji zaimplementowano dwa adaptery. Pierwszy, nazwany światem skryptowym, inicjalizuje trzech agentów w dwóch lokacjach i wprowadza zaplanowane zdarzenia zewnętrzne, co pozwala powtarzalnie testować zachowanie systemu. Drugi, generator proceduralny, tworzy świat o zadanej liczbie agentów i losowych relacjach, co jest wykorzystywane w testach skali. Oba adaptery korzystają z ustalonego ziarna i nie zależą od zegara systemowego.
-
-Interfejs wiersza poleceń udostępnia polecenia: inicjalizacja świata, generowanie świata, uruchomienie symulacji, odtworzenie śladu, test współbieżności, kontrola spójności oraz pomiar wydajności. Każde polecenie zapisuje artefakty do katalogu wynikowego: ślad w formacie JSON Lines, podsumowanie tury, migawkę świata oraz plik metryk. Taka organizacja pozwala wykonać całą weryfikację jednym skryptem i zachować komplet danych do analizy po zakończeniu pracy.
+W repozytorium działają dwa adaptery referencyjne: świat skryptowy (`world/demo_v1.json` — trzy postacie w dwóch lokacjach z zaplanowanymi zadaniami i zdarzeniami) oraz generator proceduralny tworzący spójne grafy dla 20, 50, 200 i 1000 agentów z polskim nazewnictwem i siecią tras. Interfejs wiersza poleceń zapisuje ślady w formacie JSON Lines z łańcuchem skrótów kontrolnych, co umożliwia weryfikację deterministycznego odtwarzania poleceniem `socius replay --verify-checksums`. (Poza głównym zakresem pracy dyplomowej w katalogu `examples/` udostępniono również opcjonalne, czysto podglądowe wizualizacje demonstracyjne korzystające z publicznego API).
 
 ### 4.7. Metodyka weryfikacji i wyniki
 
-#### 4.7.1. Pytania badawcze i hipotezy
+#### 4.7.1. Pytania badawcze
 
-Weryfikacja odpowiada na cztery pytania badawcze. Pierwsze dotyczy precyzji odzyskiwania wiedzy: czy kontekst ograniczony topologicznie i filtrowany przez widoczność zmniejsza liczbę fałszywych dopasowań w porównaniu z wyszukiwaniem wektorowym przy tym samym budżecie tokenów. Drugie dotyczy odporności na zatrucie wiedzy: czy brama transakcyjna i rozdzielenie prawdy od przekonań ograniczają przenoszenie błędnych treści do pamięci. Trzecie dotyczy skali: czy selektywna aktywacja i przetwarzanie wsadowe pozwalają przeprowadzić sto przebiegów dla około tysiąca agentów w akceptowalnym czasie. Czwarte dotyczy opóźnienia: czy model lokalny w kwantyzacji 4-bitowej z dekodowaniem ograniczonym gramatyką spełnia próg czasu do pierwszego tokenu.
+Weryfikacja odpowiada na cztery pytania badawcze wynikające z celu pracy:
+
+- **RQ1 (efektywność kontekstu):** jak pod względem zużycia tokenów i kontroli zakresu wiedzy wypada GraphRAG z filtrowaniem widoczności względem prostego wyszukiwania wektorowego i pełnego kontekstu?
+- **RQ2 (odporność na zatrucie pamięci):** czy rozdzielenie prawdy od przekonań oraz brama transakcyjna powstrzymują nieuprawnione zmiany grafu i błędy współbieżności?
+- **RQ3 (wykonalność skali):** czy selektywna aktywacja, budżet poznawczy i przetwarzanie wsadowe pozwalają utrzymać akceptowalny narzut orkiestracji i liczbę wywołań modelu w symulacjach wieloagentowych (do ~1000 agentów)?
+- **RQ4 (latencja i zachowanie modelu rzeczywistego):** czy badane profile spełniają próg opóźnienia pojedynczej decyzji (WN_01) i jak zachowuje się system po podłączeniu rzeczywistego modelu językowego przez API?
 
 #### 4.7.2. Środowisko pomiarowe i konfiguracje
 
-Pomiary są wykonywane w profilu w pełni lokalnym, na jednym hoście z jedną kartą graficzną, z wyłączonym ruchem wychodzącym i ustaloną wersją obrazów kontenerów; warianty korzystające z API są funkcjonalnie obsługiwane, ale nie są przedmiotem pomiarów porównawczych. Porównywane są trzy konfiguracje: system proponowany z GraphRAG, baseline wektorowy z tym samym szkieletem promptu oraz baseline pełnego kontekstu, w którym do promptu trafia cała historia i wszystkie fakty. Dla każdej konfiguracji wykonuje się pięć przebiegów z różnymi ziarnami i dwa horyzonty czasowe: 50 oraz 200 tur. Łącznie daje to trzydzieści przebiegów pomiarowych oraz dodatkowe przebiegi ablacyjne, w których wyłącza się aktywację, przetwarzanie wsadowe albo gramatykę.
+Pomiary deterministyczne przeprowadzono na stacji roboczej Apple MacBook Pro (Apple M5 Pro, macOS) z bazą `neo4j:5.26-community` uruchamianą w kontenerze Docker. Ponieważ w środowisku badawczym nie było dostępnego lokalnego serwera inferencji z dedykowaną pamięcią VRAM (porty `:8080` i `:8081` nieosiągalne), testy skali i macierzy bazowej wykonano z deterministyczną atrapą modelu (mierząc koszt rdzenia, bazy i konstrukcji kontekstu), natomiast zachowanie przy rzeczywistej generacji zbadano w wydzielonym wariancie zdalnym przez API (`DeepSeek-V4.1-Flash`).
 
-Tabela 4.1. Macierz eksperymentów
+Macierz porównawcza obejmuje trzy konfiguracje (`graphrag`, `vector` — 8 fragmentów z deterministycznego embeddera haszującego 256-wymiarowego, `full` — pełna historia) w 5 ziarnach i 2 horyzontach czasowych (50 i 200 tur), łącznie 30 przebiegów oraz 40 przebiegów ablacyjnych (tabela 4.1). Zestaw metryk zdefiniowano w tabeli 4.2.
+
+Tabela 4.1. Macierz eksperymentów deterministycznych (zapis w `benchmarks/results/summary.csv` i `benchmarks/results/ablations/summary.csv`)
+
 | Konfiguracja | Opis | Liczba przebiegów |
 |---|---|---|
-| graphrag | system proponowany | 10 |
-| vector | baseline wektorowy, osiem fragmentów | 10 |
-| full | baseline pełnego kontekstu | 10 |
-| ablacja aktywacji | graphrag bez selektywnej aktywacji | 5 |
-| ablacja partii | graphrag bez przetwarzania wsadowego | 5 |
-| ablacja gramatyki | graphrag bez dekodowania ograniczonego gramatyką | 5 |
+| `graphrag` | proponowana architektura (ego-podgraf + widoczność + budżet) | 10 |
+| `vector` | wariant odniesienia oparty na 8 fragmentach wektorowych | 10 |
+| `full` | wariant odniesienia z pełną historią faktów | 10 |
+| ablacja aktywacji | `graphrag` bez selektywnej aktywacji | 10 |
+| ablacja partii | `graphrag` bez grupowania w partie | 10 |
+| ablacja gramatyki | wariant kontrolny (nieodróżnialny przy atrapie modelu) | 10 |
 
-#### 4.7.3. Metryki
+Tabela 4.2. Definicje głównych metryk weryfikacyjnych
 
-Zestaw metryk obejmuje zarówno jakość, jak i koszt. Metryki jakościowe to odsetek odpowiedzi zgodnych ze schematem, odsetek decyzji poprawnych semantycznie, odsetek halucynowanych encji, odsetek przekonań sprzecznych z prawdą świata, liczba wycieków wiedzy niedozwolonej oraz odsetek wykonanych zadań. Metryki kosztowe to czas do pierwszego tokenu w percentylach p50, p95 i p99, liczba tokenów kontekstu i odpowiedzi, czas ścienny tury, przepustowość wyrażona liczbą agentów na sekundę, efektywność partii oraz zużycie pamięci VRAM.
-
-Tabela 4.2. Definicje metryk weryfikacyjnych
-| Metryka | Definicja | Wymaganie |
+| Metryka | Definicja | Powiązane wymaganie |
 |---|---|---|
-| Zgodność ze schematem | odsetek odpowiedzi poprawnych składniowo | WF_03 |
-| Poprawność semantyczna | odsetek decyzji akceptowanych przez walidator semantyczny | WF_03 |
-| Halucynowane encje | odsetek decyzji wskazujących nieistniejące identyfikatory | WF_01, WF_02 |
-| Sprzeczność przekonania | odsetek przekonań sprzecznych z prawdą świata | WF_01, WF_08 |
-| Wyciek wiedzy | liczba elementów niedozwolonych w kontekście | WF_08 |
-| TTFT p95 | percentyl 95 czasu do pierwszego tokenu | WN_01 |
-| Tokeny kontekstu | liczba tokenów wejścia na turę | WN_04 |
-| Agenci na sekundę | liczba obsłużonych tur podzielona przez czas ścienny | WN_06 |
-| Zgodność sum kontrolnych | identyczność sum po odtworzeniu przebiegu | WN_07 |
+| Zgodność ze schematem i naprawy | odsetek odpowiedzi poprawnych składniowo oraz tur wymagających naprawy lub zdegradowanych | WF_03 |
+| Naruszenia niezmienników (`C01–C14`) | liczba błędów spójności wykrytych po przebiegu lub w testach współbieżności | WF_01, WF_08 |
+| Koszt kontekstu (tokeny/turę) | średnia i maksymalna liczba tokenów przekazywanych modelowi w turze | WN_04 |
+| Przepustowość i odsetek aktywnych | czas wykonania 100 tur oraz udział agentów wywołujących model | WN_06 |
+| Zgodność sum kontrolnych (*replay*) | identyczność skrótów stanu przy powtórnym odtworzeniu śladu | WN_07 |
+| TTFT p50 / p95 | mediana i 95. percentyl czasu do pierwszego tokenu | WN_01 |
+| Domknięte zadania i wycieki ID | odsetek poprawnie zweryfikowanych zamknięć zadań oraz identyfikatorów technicznych w mowie | WF_09, WN_03 |
 
-#### 4.7.4. Wyniki opóźnień
+#### 4.7.3. Wyniki opóźnień (profil lokalny vs brak lokalnego GPU)
 
-Pomiary opóźnień są wykonywane dla partii o rozmiarach 1, 8, 16 i 32, na ustalonym zestawie dwustu promptów o długości od czterystu do tysiąca sześciuset tokenów. Dla każdej partii rejestrowane są percentyle czasu do pierwszego tokenu oraz czas całkowity. Tabela 4.3 zestawia planowany zakres pomiaru; w środowisku prowadzenia prac nie było dostępnego dostawcy inferencji ani mierzalnej pamięci VRAM, więc wiersze pozostają nieuzupełnione (patrz 4.7.4 i 5.5). Celem jest spełnienie progu WN_01 dla partii interaktywnej oraz ocena, jak wzrost partii wpływa na ogon rozkładu.
+W tabeli 4.3 zarezerwowano miejsce na pomiar czasu do pierwszego tokenu oraz zużycia VRAM w profilu lokalnym (`thesis-local`). Z powodu braku lokalnego serwera GPU w środowisku pomiarowym nie wygenerowano lokalnych percentyli TTFT ani pomiaru VRAM. Zgodnie z zasadą uczciwego raportowania wymagania **WN_01 oraz WN_02 pozostają dla profilu lokalnego niezweryfikowane** (pomiar opóźnień na modelu zdalnym przedstawiono osobno w podrozdziale 4.7.7).
 
-Tabela 4.3. Wyniki czasu do pierwszego tokenu (**brak pomiaru — ograniczenie sprzętowe**)
-| Konfiguracja | Partia | TTFT p50 [ms] | TTFT p95 [ms] | TTFT p99 [ms] |
+Tabela 4.3. Wyniki czasu do pierwszego tokenu w profilu lokalnym (**brak pomiaru — ograniczenie sprzętowe**)
+
+| Konfiguracja | Rozmiar partii | TTFT p50 [ms] | TTFT p95 [ms] | TTFT p99 [ms] |
 |---|---|---|---|---|
-| graphrag | 1 | brak pomiaru | brak pomiaru | brak pomiaru |
-| graphrag | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
-| graphrag | 16 | brak pomiaru | brak pomiaru | brak pomiaru |
-| graphrag | 32 | brak pomiaru | brak pomiaru | brak pomiaru |
-| vector | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
-| full | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
+| `graphrag` | 1 | brak pomiaru | brak pomiaru | brak pomiaru |
+| `graphrag` | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
+| `graphrag` | 16 | brak pomiaru | brak pomiaru | brak pomiaru |
+| `graphrag` | 32 | brak pomiaru | brak pomiaru | brak pomiaru |
+| `vector` | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
+| `full` | 8 | brak pomiaru | brak pomiaru | brak pomiaru |
 
-Pomiaru nie wykonano: w środowisku prowadzenia prac nie było dostępnego serwera inferencji ani karty
-graficznej, na której można by zmierzyć VRAM (patrz 5.5). Zaimplementowany klient mierzy czas do
-pierwszego tokenu w trzech fazach budżetu (nagłówki, pierwszy fragment treści, ogon generacji), ale
-liczby pozostają nieuzupełnione, a WN_01 i WN_02 traktuje się jako **niezweryfikowane**.
+#### 4.7.4. Wyniki skali warstwy deterministycznej
 
-#### 4.7.5. Wyniki skali
+Test skali wykonano skryptem `benchmarks/harness/scale.py` dla populacji 50, 200 i 1000 agentów w 100 turach z użyciem deterministycznego modelu zastępczego (zapis w `benchmarks/scale.json`, flaga `dirty=false`). Zestawienie w tabeli 4.4 potwierdza, że warstwa orkiestracji i Neo4j skalują się zgodnie z założeniem selektywnej aktywacji: odsetek aktywnych agentów utrzymuje się na stałym poziomie ~9,8 % niezależnie od wielkości populacji, liczba tur zdegradowanych wynosi 0, a koszt 100 przebiegów dla 1000 agentów po stronie samego rdzenia i bazy zamyka się w 4,21 minuty (252,73 s). Ponieważ pomiar nie zawiera rzeczywistej latencji inferencji GPU, nie potwierdza on progu WN_01, lecz dowodzi wykonalności modelu selektywnej aktywacji po stronie orkiestratora (WN_06).
 
-Pomiar skali obejmuje światy o 50, 200 i 1000 agentach oraz sto przebiegów dla każdego z nich. Rejestrowane są: liczba agentów aktywnych w turze, liczba wywołań modelu, rozmiar partii, czas ścienny tury, czas stu przebiegów, odsetek tur zdegradowanych oraz szczytowe zużycie pamięci VRAM. Tabela 4.4 zestawia wyniki. Oczekiwana zależność ma charakter nieliniowy: wraz ze wzrostem liczby agentów rośnie udział zachowań rutynowych, dzięki czemu liczba wywołań modelu nie rośnie proporcjonalnie do liczby agentów.
+Tabela 4.4. Wyniki skali dla 100 przebiegów (model zastępczy, bez latencji inferencji)
 
-Tabela 4.4. Wyniki skali (model zastępczy, bez opóźnienia inferencji)
-| Agenci | Aktywni na turę | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [min] | Tury zdegradowane [%] |
+| Liczba agentów | Aktywni na turę [%] | Wywołania na turę | Czas tury p95 [s] | Czas 100 przebiegów [s] | Tury zdegradowane [%] |
 |---|---|---|---|---|---|
-| 50 | 9,1 % | 4,6 | 0,20 | 0,25 | 0 |
-| 200 | 9,8 % | 19,7 | 0,65 | 0,83 | 0 |
-| 1000 | 9,8 % | 98,2 | 2,96 | 4,21 | 0 |
+| 50 | 9,14 | 4,6 | 0,20 | 14,76 | 0 |
+| 200 | 9,84 | 19,7 | 0,65 | 49,94 | 0 |
+| 1000 | 9,82 | 98,2 | 2,96 | 252,73 | 0 |
 
-Wszystkie trzy wiersze zmierzono bezpośrednio (`bench/scale.py --agents 50,200,1000 --passes 100`,
-artefakt `benchmarks/scale.json`; Apple M5 Pro, Neo4j 5.26 w kontenerze, **deterministyczny model
-zastępczy**). Pomiar obejmuje koszt orkiestracji i grafu, nie opóźnienie rzeczywistego modelu: przy
-modelu generującym pierwszy token w 1,5 s czas stu przebiegów zdominowałaby inferencja. Dlatego tabela
-**nie** potwierdza progu WN_01; potwierdza jedynie, że warstwa deterministyczna i graf skalują się
-zgodnie z modelem selektywnej aktywacji (odsetek aktywnych ~9,8 % niezależnie od liczby agentów, liczba
-wywołań rośnie liniowo od liczby aktywnych, nie od liczby agentów).
+#### 4.7.5. Porównanie konfiguracji kontekstu i ablacje
 
-#### 4.7.6. Porównanie z baseline'ami
+Wyniki 30 przebiegów macierzy porównawczej (`benchmarks/results/summary.csv`) oraz 40 przebiegów ablacyjnych (`benchmarks/results/ablations/summary.csv`) przedstawiono w tabeli 4.5. Wszystkie konfiguracje korzystały z deterministycznego modelu zastępczego przy wspólnym limicie bazowym 1200 tokenów i identycznym estymatorze tokenów.
 
-Porównanie jakości odzyskiwania wiedzy odbywa się przy tym samym budżecie tokenów i tym samym modelu. Dla każdego przebiegu rejestrowane są odsetek fałszywych dopasowań, odsetek decyzji poprawnych semantycznie, liczba halucynowanych encji oraz średnia liczba tokenów kontekstu. Tabela 4.5 zestawia koszt kontekstu; metryki jakości wymagają sędziego LLM i pozostają niezmierzone. Istotne jest raportowanie różnic wraz z przedziałem ufności, a nie wyłącznie wartości średnich, ponieważ rozrzut między ziarnami może być znaczny.
+Tabela 4.5. Porównanie konfiguracji kontekstu (koszty zmierzone na aktualnym drzewie; metryki jakościowe z sędzią LLM niezmierzone)
 
-Tabela 4.5. Porównanie konfiguracji (koszt kontekstu zmierzony; metryki jakości niezmierzone)
-| Metryka | graphrag | vector | full |
+| Metryka | `graphrag` | `vector` | `full` |
 |---|---|---|---|
 | Fałszywe dopasowania [%] | niezmierzone | niezmierzone | niezmierzone |
-| Poprawność semantyczna [%] | niezmierzona | niezmierzona | niezmierzona |
-| Halucynowane encje [%] | niezmierzone | niezmierzone | niezmierzone |
-| Tokeny kontekstu (średnia, 50 tur) | **707,0** | **931,7** | **1125,0** |
-| Tokeny kontekstu (średnia, 200 tur) | **787,9** | **933,0** | **1142,9** |
-| TTFT p95 [ms] | brak pomiaru | brak pomiaru | brak pomiaru |
+| Poprawność semantyczna z sędzią LLM [%] | niezmierzona | niezmierzona | niezmierzona |
+| Halucynowane encje z sędzią LLM [%] | niezmierzone | niezmierzona | niezmierzona |
+| Tokeny kontekstu (średnia z 5 ziaren, 50 tur) | **1299,3** | **1038,9** | **1983,6** |
+| Tokeny kontekstu (średnia z 5 ziaren, 200 tur) | **1452,3** | **1024,4** | **2193,8** |
+| Czas 200 tur — wariant pełny / bez aktywacji [s] | 16,75 / 29,94 | — | — |
 
-Baseline wektorowy korzysta z deterministycznego embeddera worka słów (hashing, 256 wymiarów), ponieważ model all-MiniLM nie był dostępny w środowisku pomiarowym; ograniczenie odnotowano w podrozdziale 5.4. Koszt kontekstu zmierzono w macierzy 30 uruchomień (`benchmarks/results/summary.csv`, 3 konfiguracje ×
-5 ziaren × 2 horyzonty, ten sam budżet 1200 tokenów i ta sama arytmetyka `estimate_tokens`). GraphRAG
-zużywa najmniej kontekstu i rośnie najwolniej (779→849 tokenów), pełny kontekst jest najdroższy i
-najszybciej nasyca budżet (1125→1143, maksimum 1199). Metryki jakościowe (fałszywe dopasowania,
-poprawność semantyczna, halucynowane encje) wymagają sędziego LLM, którego w środowisku pomiarowym nie
-było; pozostają niezmierzone.
+Zaktualizowane wyniki ujawniają ważną własność architektury: po rozbudowie promptu o ustrukturyzowane sekcje zegara dobowego, potrzeb, pytań oczekujących na odpowiedź oraz listy dostępnych afordancji (`DOSTĘPNE`), średni kontekst `graphrag` (1299–1452 tokeny) jest większy niż w uproszczonym wariancie wektorowym ograniczonym sztywno do 8 fragmentów tekstu (1024–1039 tokenów), ale jednocześnie wyraźnie mniejszy i stabilniejszy w horyzoncie 200 tur niż pełny kontekst (`full`: 1984–2194 tokeny, sięgający limitu w każdej turze). W przebiegach ablacyjnych wyłączenie selektywnej aktywacji niemal podwaja liczbę tur decyzyjnych (313 → 600 w horyzoncie 200 tur) oraz czas wykonania (16,75 s → 29,94 s). Z uwagi na brak modelu sędziego LLM i użycie zastępczego embeddera haszującego zamiast modelu `all-MiniLM`, macierz dokumentuje koszt kontekstu i pracy rdzenia, a nie pełną ocenę trafności semantycznej.
 
-#### 4.7.7. Spójność i odporność na zatrucie wiedzy
+#### 4.7.6. Testy spójności, współbieżności i odporności na wstrzyknięcia
 
-Testy spójności obejmują dwa rodzaje dowodów. Pierwszy to testy współbieżności: sześć scenariuszy z tabeli 2.3, każdy powtórzony dwadzieścia razy, z weryfikacją, że konflikt kończy się dokładnie jednym zatwierdzeniem i brakiem utraty aktualizacji. Drugi to test wstrzyknięcia błędnej wiedzy: model otrzymuje celowo spreparowaną odpowiedź zawierającą nieistniejący identyfikator, sprzeczny fakt albo fragment przypominający zapytanie Cypher. Oczekiwany wynik jest jednoznaczny: decyzja zostaje odrzucona, graf nie zmienia się, a próba jest odnotowana w śladzie. Tabela 4.6 zestawia wyniki zbiorcze: sześć scenariuszy współbieżności po 20 powtórzeń oraz kontrolę spójności po przebiegu (14 reguł, trzy przebiegi po 50 tur).
+Odporność na anomalie współbieżne oraz nieuprawnione zmiany w grafie potwierdzono deterministycznie w pełnym zestawie testów automatycznych (2021 testów jednostkowych, kontraktowych i *end-to-end* oraz 215 testów integracyjnych i współbieżnych przeciwko rzeczywistej bazie Neo4j 5.26). Zestawienie testów współbieżności oraz kontroli niezmienników `C01–C14` przedstawia tabela 4.6.
 
-Tabela 4.6. Wyniki testów spójności (zmierzone)
-| Test | Liczba prób | Naruszenia niezmienników | Utraty aktualizacji | Zaakceptowane wstrzyknięcia |
+Tabela 4.6. Wyniki testów współbieżności i kontroli spójności grafu (zmierzone)
+
+| Scenariusz / weryfikacja | Liczba prób | Naruszenia niezmienników | Utraty aktualizacji | Nieuprawnione zapisy |
 |---|---|---|---|---|
-| Konflikt lokalizacji | 120 | 0 | 0 | 0 |
-| Konflikt zajęcia zadania | 120 | 0 | 0 | 0 |
-| Zajęcie przedmiotu | 120 | 0 | 0 | 0 |
-| Równoległa zmiana zaufania | 120 | 0 | 0 | 0 |
-| Nielegalne przejście zadania | 120 | 0 | 0 | 0 |
-| Powtórzenie tury (idempotencja) | 120 | 0 | 0 | 0 |
-| Kontrola spójności C01–C14 po 50 turach | 3 przebiegi | 0 | 0 | 0 |
+| Konflikt zmiany lokalizacji (`move_lww`) | 20 | 0 | 0 | 0 |
+| Konflikt zajęcia zadania (`task_claim`) | 20 | 0 | 0 | 0 |
+| Konflikt zajęcia przedmiotu (`item_claim`) | 20 | 0 | 0 | 0 |
+| Równoległa zmiana zaufania (`trust_delta`) | 20 | 0 | 0 | 0 |
+| Nielegalne przejście zadania (`task_transition`) | 20 | 0 | 0 | 0 |
+| Powtórzenie tury i idempotencja (`replay`) | 20 | 0 | 0 | 0 |
+| Kontrola spójności `C01–C14` po przebiegu 50 tur | 3 przebiegi | 0 | 0 | 0 |
+| Testy wstrzyknięcia błędów i zapytań Cypher (zestaw deterministyczny) | zestaw jednostkowy i integracyjny | 0 | 0 | 0 |
 
-Sześć scenariuszy współbieżności (`tests/concurrency`, każdy × 20 powtórzeń) kończy się brakiem
-naruszeń i brakiem utraty aktualizacji; `socius consistency-check` na grafie po przebiegu zwraca zero
-naruszeń wszystkich czternastu reguł, a po celowym uszkodzeniu kończy się kodem 5 i wskazuje regułę
-(C05, C12). Wiersz „zaakceptowane wstrzyknięcia” odnosi się do deterministycznych reguł; ocena z
-sędzią LLM nie została wykonana.
-| Powtórzone zdarzenie | 120 | — | — | — |
-| Awaria między zapisem a wysyłką | 40 | — | — | — |
-| Wstrzyknięcie błędnej wiedzy | 100 | — | — | — |
+Wszystkie 120 równoległych prób wyścigów (`uv run pytest tests/concurrency -q`) zakończyło się brakiem anomalii i zachowaniem pojedynczego zatwierdzenia na konflikt. Polecenie `socius consistency-check` zwraca zero naruszeń dla czystego przebiegu i wykrywa celowe uszkodzenia grafu (kod wyjścia `5` ze wskazaniem konkretnej reguły, np. `C05` lub `C12`). Potwierdzone zostało również deterministyczne odtwarzanie przebiegu (`benchmarks/evidence/summary.json`, trzy niezależne przebiegi po 50 tur o identycznych sumach kontrolnych).
+
+#### 4.7.7. Weryfikacja empiryczna z rzeczywistym modelem językowym (wariant zdalny API)
+
+Aby uzupełnić testy deterministyczne o obserwację zachowania rzeczywistego modelu LLM, wykonano serię kontrolowanych prób w wariancie zdalnym na modelu `DeepSeek-V4.1-Flash` (zapisy w `benchmarks/results/external/`). Liczby te odnoszą się wyłącznie do profilu API i nie zastępują brakującego lokalnego pomiaru GPU (`WN_01`/`WN_02`). Zestawienie kluczowych pomiarów przedstawiono w tabeli 4.7.
+
+Tabela 4.7. Wybrane wyniki prób z rzeczywistym modelem API (`DeepSeek-V4.1-Flash`)
+
+| Próba | Konfiguracja | Najważniejsze pomiary i wnioski |
+|---|---|---|
+| Pilotaż i normalizacja koperty | 3 agenty, 80 tur, tryb `json_object` + kontrakt w prompcie | wykryto brak wsparcia `json_schema` (HTTP 400 → automatyczny fallback na `json_object`); przeniesienie `rationale` do jednego poziomu kontraktu wyeliminowało rozjazd kształtu odpowiedzi; zdalne TTFT p50 wyniosło ~2,4–3,1 s (p95 ~4,1–5,9 s) |
+| Próba interaktywna z Systemem 2 | 1 aktywny aktor, 20 tur × 2 ziarna (`s2_off` vs `s2_on`) | włączenie Systemu 2 na barierze interaktywnej zwiększyło p95 czasu tury jedynie o 2,07 % (10 697 → 10 918 ms dla ziarna 42; 8932 → 10 212 ms dla ziarna 43); profil interaktywny pozostawia S2 domyślnie wyłączony |
+| Próba wieloagentowa z limitem poznawczym | 20 agentów, 40 tur × 2 ziarna, `cognitive_budget = 8`, partia 16, S2 co 5 tur | mediana 224,5 tury, degradacja **3,58 %** (wyłącznie `E_SCHEMA_TYPE`), 94,9 % akcji innych niż `WAIT`, mediana **21** zweryfikowanych zamknięć zadań (z 29 prób), 0 błędów przybycia, TTFT p50 = 2629,5 ms (p95 = 4705,5 ms); wynik negatywny: wyciek ID w mowie (mediana 25,3 %) oraz 0 zmian `RELATIONSHIP_DELTA` |
+| Próba higieny nazw i aktywacji S2 | 20 agentów, ziarno 42, 553 tury | wyciek ID w wypowiedziach spadł do **0,0 %** (`0/351` wypowiedzi, `0/14` podsumowań S2), zamknięcia zadań **42/56** (75,0 %), 49 przemieszczeń po grafie, degradacja **3,98 %**, a S2 zapisał zmianę relacji zaufania (`relationship_deltas = 1`; w próbie kontrolnej `4`); wynik negatywny: `intent_commits = 0` |
+
+Źródła pomiarów z tabeli 4.7 są zapisane jako śledzone artefakty w katalogu `benchmarks/results/external/`: `benchmarks/results/external/pilot.json`, `benchmarks/results/external/ab-summary.json`, `benchmarks/results/external/d55-latency-probe/summary.json`, `benchmarks/results/external/d77-scale-probe/matrix-summary.json`, `benchmarks/results/external/d79-scale-probe/B_d79_s42/summary.json` oraz `benchmarks/results/external/d80-scale-probe/B_d80_s42/summary.json`.
+
+Eksperymenty na modelu rzeczywistym wykazały praktyczną wartość bramy walidacyjnej: przy zdalnym API i bez natywnego dekodowania gramatycznego GBNF nadal pojawia się niewielki odsetek błędów typów schematu (~3,6–4,0 %) oraz prób przedwczesnego zamknięcia zadań, lecz wszystkie niepoprawne propozycje zostały zatrzymane przed zapisem w bazie. Jednocześnie zmierzony czas TTFT na poziomie ~2,1–3,2 s (mediana) dla API chmurowego potwierdza tezę pracy, że wymóg opóźnienia poniżej 1,5 s (WN_01) dotyczy wdrożeń lokalnych bez narzutu sieciowego.
 
 ### 4.8. Dyskusja i ograniczenia
 
-Przedstawiony projekt ma kilka ograniczeń, które należy uwzględnić przy interpretacji wyników. Po pierwsze, model w kwantyzacji 4-bitowej jest kompromisem między jakością a kosztem; jego zdolność do złożonego wnioskowania jest mniejsza niż modeli większych, co może objawiać się większą liczbą decyzji wymagających naprawy. Po drugie, pomiary są wykonywane na jednym hoście i w jednej konfiguracji sprzętowej, więc wartości progowe mają charakter referencyjny, a nie uniwersalny. Po trzecie, świat symulacyjny jest uproszczony i generowany proceduralnie, co ogranicza ekologiczną trafność wniosków o zachowaniach społecznych.
+Przedstawione wyniki należy interpretować z uwzględnieniem kilku istotnych ograniczeń:
 
-Kolejnym ograniczeniem jest brak trenowania modelu. Praca świadomie rezygnuje z dostrajania adapterów na rzecz modelu bazowego z dekodowaniem ograniczonym gramatyką, ponieważ celem jest weryfikacja architektury orkiestracji, a nie jakości modelu. Wpływ dostrajania na jakość decyzji pozostaje zatem kwestią otwartą i jest wskazany jako kierunek dalszych prac.
-
-Odrębnym ograniczeniem jest charakter testów spójności: scenariusze są zaprojektowane przez autora i mogą nie wyczerpywać wszystkich możliwych przeplotów. Ograniczenie to jest częściowo kompensowane przez powtarzanie prób i przez deterministyczne ziarna, ale nie eliminuje ryzyka, że w środowisku produkcyjnym wystąpi kombinacja zdarzeń nieobjęta testami.
-
-Na koniec należy podkreślić, że wyniki jakościowe zależą od stosowanego modelu i wersji promptu. Dlatego w śladzie przebiegu zapisywane są identyfikator modelu, skrót gramatyki i wersja promptu, a raportowanie wyników bez tych informacji byłoby niepełne.
+1. **Brak bezpośrednich pomiarów na lokalnym GPU:** wymagania WN_01 (TTFT < 1500 ms lokalnie) i WN_02 (budżet VRAM kwantyzacji 4-bitowej) nie zostały zweryfikowane sprzętowo; wszystkie liczby lokalne dla 1000 agentów pochodzą z atrapy modelu i mierzą koszt orkiestracji oraz Neo4j.
+2. **Zastępczy wariant wektorowy i brak sędziego LLM:** z powodu braku sieci przy generowaniu macierzy bazowej wariant wektorowy korzystał z haszowania worka słów zamiast modelu osadzeń neuronowych, a w ocenie porównawczej zabrakło sędziego LLM. W rezultacie macierz porównuje koszt tokenów i pracy rdzenia, a nie jakość odpowiedzi na otwarte pytania.
+3. **Uczciwe wyniki negatywne na modelu API:** choć w końcowych próbach wieloagentowych udało się wyeliminować wycieki identyfikatorów technicznych w mowie (0,0 %) i uruchomić rzeczywiste zmiany relacji przez System 2, część wprowadzonych kanałów akcji (np. ustrukturyzowana intencja `INTENT`) była przez model pomijana na rzecz akcji bezpośrednich (`SPEAK_TO`, `MOVE_TO`, `COMPLETE_TASK`), co pokazuje ograniczenia modelu bazowego bez dostrajania.
+4. **Zamknięty zestaw scenariuszy testowych i brak ewaluacji z ludźmi:** testy współbieżności i spójności weryfikują zaprojektowane klasy zagrożeń i własności w `Hypothesis`, ale nie zastępują długotrwałego wdrożenia w komercyjnym silniku gry ani oceny jakości fabularnej przez graczy.

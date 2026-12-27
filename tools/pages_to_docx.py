@@ -324,7 +324,7 @@ def build_blocks(text: str):
         elif p.startswith("Rys."):
             blocks.append({"kind": "figcaption", "text": p})
         elif p.startswith(LIST_PREFIXES):
-            blocks.append({"kind": "list", "text": p})
+            blocks.append({"kind": "list", "text": p, "auto_lead": True})
         elif p.startswith("Zamiast aktualizować"):
             blocks.append({"kind": "equations_paragraph", "text": p})
         elif p.startswith("Schemat architektoniczny metody LoRA"):
@@ -377,23 +377,58 @@ def normalise_blocks(blocks):
     return blocks
 
 
+def _strip_md(text: str) -> str:
+    return text.replace("**", "").replace("*", "").replace("`", "")
+
+
 def _table_block(lines):
     rows = [c.strip() for c in lines[0].strip().strip("|").split("|")]
     body = []
     for line in lines[1:]:
         if line.strip().startswith("|") and "---" not in line:
             body.append([c.strip() for c in line.strip().strip("|").split("|")])
-    widths = []
+    floors = []
+    desired = []
     for idx in range(len(rows)):
-        longest = max([len(r[idx]) if idx < len(r) else 0 for r in [rows] + body])
-        widths.append(max(1.8, min(7.5, longest / 12.0)))
-    scale = 15.5 / sum(widths)
-    widths = tuple(round(w * scale, 1) for w in widths)
+        header_word = max((len(w) for w in _strip_md(rows[idx]).split()), default=4)
+        longest = max(len(_strip_md(r[idx])) if idx < len(r) else 0 for r in [rows] + body)
+        floor_cm = max(1.6, min(3.0, header_word * 0.17 + 0.45))
+        desired_cm = max(floor_cm, (longest ** 0.72) / 2.2)
+        floors.append(floor_cm)
+        desired.append(desired_cm)
+    total_floor = sum(floors)
+    if total_floor >= 15.5:
+        scale = 15.5 / total_floor
+        widths = tuple(round(f * scale, 1) for f in floors)
+    else:
+        extra = 15.5 - total_floor
+        slack = [max(0.0, d - f) for d, f in zip(desired, floors)]
+        total_slack = sum(slack)
+        widths = tuple(
+            round(f + (extra * s / total_slack if total_slack > 0 else extra / len(floors)), 1)
+            for f, s in zip(floors, slack)
+        )
     return rows, body, widths
 
 
+ORDERED_LIST_RE = re.compile(r"^(\d+)\.\s+(.+)$")
+REAL_FIGURES = {"1.1", "1.2", "1.3", "1.4", "2.1"}
+
+
+def _is_prose_line(line: str) -> bool:
+    s = line.strip()
+    if not s:
+        return False
+    if s.startswith(("#", "```", "[RYS:", "Tabela ", "|")):
+        return False
+    if line.lstrip().startswith("- "):
+        return False
+    return not ORDERED_LIST_RE.match(line)
+
+
 def parse_markdown(path):
-    lines = open(path, encoding="utf-8").read().split("\n")
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
     blocks = []
     i = 0
     while i < len(lines):
@@ -414,15 +449,26 @@ def parse_markdown(path):
                 code.append(lines[i].rstrip())
                 i += 1
             blocks.append({"kind": "code", "lines": code})
-        elif line.startswith("- "):
-            while i < len(lines) and lines[i].startswith("- "):
-                blocks.append({"kind": "list", "text": lines[i][2:].strip()})
+        elif line.lstrip().startswith("- "):
+            while i < len(lines) and lines[i].lstrip().startswith("- "):
+                raw_line = lines[i].rstrip()
+                indent_spaces = len(raw_line) - len(raw_line.lstrip(" "))
+                item = {"kind": "list", "text": raw_line.lstrip()[2:].strip()}
+                if indent_spaces >= 2:
+                    item["sub"] = True
+                blocks.append(item)
                 i += 1
             continue
+        elif (om := ORDERED_LIST_RE.match(line)):
+            blocks.append({"kind": "ordered_list", "num": om.group(1), "text": om.group(2).strip()})
         elif line.startswith("[RYS:"):
             inner = line[5:].rstrip("]")
-            num, _, caption = inner.partition("|")
-            blocks.append({"kind": "figplaceholder", "num": num.strip(), "caption": caption.strip()})
+            num_raw, _, caption = inner.partition("|")
+            num = num_raw.strip()
+            if num in REAL_FIGURES:
+                blocks.append({"kind": "figure", "fig": f"fig{num.replace('.', '_')}"})
+            else:
+                blocks.append({"kind": "figplaceholder", "num": num, "caption": caption.strip()})
         elif line.startswith("Tabela "):
             j = i + 1
             while j < len(lines) and not lines[j].strip():
@@ -438,8 +484,36 @@ def parse_markdown(path):
                                "widths": widths, "font": 9})
                 i = j
                 continue
+            para_lines = [line.strip()]
+            i += 1
+            while i < len(lines):
+                nxt = lines[i].rstrip()
+                if not _is_prose_line(nxt):
+                    break
+                para_lines.append(nxt.strip())
+                i += 1
+            blocks.append({"kind": "body", "text": " ".join(para_lines)})
+            continue
+        elif line.strip().startswith("|"):
+            tbl = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                tbl.append(lines[i].strip())
+                i += 1
+            rows, body, widths = _table_block(tbl)
+            blocks.append({"kind": "table", "caption": "", "rows": [rows] + body,
+                           "widths": widths, "font": 9})
+            continue
         else:
-            blocks.append({"kind": "body", "text": line.strip()})
+            para_lines = [line.strip()]
+            i += 1
+            while i < len(lines):
+                nxt = lines[i].rstrip()
+                if not _is_prose_line(nxt):
+                    break
+                para_lines.append(nxt.strip())
+                i += 1
+            blocks.append({"kind": "body", "text": " ".join(para_lines)})
+            continue
         i += 1
     return blocks
 
@@ -476,7 +550,7 @@ def run(text, bold=False, italic=False, sup=False, size=None, font=None, color=N
 
 
 def para(content="", style=None, align=None, spacing=None, before=None, after=None,
-         indent=None, keep_next=False, page_break=False, num=False, line=None):
+         indent=None, keep_next=False, page_break=False, num=False, line=None, ilvl=0):
     ppr = []
     if style:
         ppr.append(f'<w:pStyle w:val="{style}"/>')
@@ -485,7 +559,7 @@ def para(content="", style=None, align=None, spacing=None, before=None, after=No
     if page_break:
         ppr.append("<w:pageBreakBefore/>")
     if num:
-        ppr.append('<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>')
+        ppr.append(f'<w:numPr><w:ilvl w:val="{ilvl}"/><w:numId w:val="1"/></w:numPr>')
     if spacing or before is not None or after is not None or line:
         attrs = ""
         if before is not None:
@@ -541,8 +615,8 @@ def table_xml(rows, widths_cm, font_pt):
         '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
         '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
         "</w:tblBorders>"
-        '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/>'
-        '<w:bottom w:w="60" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar>'
+        '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="110" w:type="dxa"/>'
+        '<w:bottom w:w="80" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar>'
         "</w:tblPr>",
         f"<w:tblGrid>{grid}</w:tblGrid>",
     ]
@@ -553,8 +627,8 @@ def table_xml(rows, widths_cm, font_pt):
         for c_idx, cell in enumerate(row):
             width = int(widths_cm[c_idx] / total * 9050)
             shade = '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>' if header else ""
-            p = para(run(cell, bold=header, size=int(font_pt * 2)), align="left",
-                     before=0, after=0, line=240)
+            p = para(inline_runs(cell, bold=header, size=int(font_pt * 2)), align="left",
+                     before=0, after=0, line=260)
             out.append(
                 f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{shade}'
                 '<w:vAlign w:val="center"/></w:tcPr>'
@@ -591,12 +665,28 @@ def equations_paragraph(text):
 
 
 
-def inline_runs(text):
-    parts = text.split("**")
+INLINE_TOKEN_RE = re.compile(
+    r"`([^`\n]+)`"
+    r"|\*\*(.+?)\*\*"
+    r"|(?<!\*)\*(?!\*)([^*\n]+?)(?<!\*)\*(?!\*)"
+)
+
+
+def inline_runs(text, bold=False, italic=False, size=None, font=None, color=None):
     out = []
-    for idx, part in enumerate(parts):
-        if part:
-            out.append(run(part, bold=(idx % 2 == 1)))
+    pos = 0
+    for m in INLINE_TOKEN_RE.finditer(text):
+        if m.start() > pos:
+            out.append(run(text[pos:m.start()], bold=bold, italic=italic, size=size, font=font, color=color))
+        if m.group(1) is not None:
+            out.append(run(m.group(1), bold=bold, italic=italic, size=size, font="Courier New", color=color))
+        elif m.group(2) is not None:
+            out.append(inline_runs(m.group(2), bold=True, italic=italic, size=size, font=font, color=color))
+        else:
+            out.append(inline_runs(m.group(3), bold=bold, italic=True, size=size, font=font, color=color))
+        pos = m.end()
+    if pos < len(text):
+        out.append(run(text[pos:], bold=bold, italic=italic, size=size, font=font, color=color))
     return "".join(out)
 
 
@@ -671,19 +761,27 @@ def build_document(blocks, media_rel, media_paths, toc_entries):
             body.append(para(mark + run(b["text"].replace("\ufffc", ""), size=24, bold=True) + mark_end, style="Heading3", before=200, after=100, keep_next=True))
         elif kind == "body":
             text = b["text"].replace("\ufffc", "").replace("Rysunek 2.X", "Rysunek 2.1")
-            body.append(para(run(text), align="both", after=120))
+            body.append(para(inline_runs(text), align="both", after=120))
         elif kind == "equations_paragraph":
             body.append(equations_paragraph(b["text"]))
         elif kind == "display_equation":
             body.append(para(run(b["text"], italic=True, size=24), align="center", before=60, after=180, line=240))
         elif kind == "list":
             text = b["text"].replace("\ufffc", "").replace("Rysunek 2.X", "Rysunek 2.1")
-            lead, sep, rest = text.partition(": ")
-            if sep and len(lead) <= 90:
-                content = run(lead + ":", bold=True) + inline_runs(" " + rest)
+            if b.get("auto_lead"):
+                lead, sep, rest = text.partition(": ")
+                if sep and len(lead) <= 90:
+                    content = run(lead + ":", bold=True) + inline_runs(" " + rest)
+                else:
+                    content = inline_runs(text)
             else:
                 content = inline_runs(text)
-            body.append(para(content, align="both", before=0, after=80, indent=567, num=True))
+            body.append(para(content, align="both", before=0, after=80, indent=567, num=True,
+                             ilvl=1 if b.get("sub") else 0))
+        elif kind == "ordered_list":
+            text = b["text"].replace("\ufffc", "").replace("Rysunek 2.X", "Rysunek 2.1")
+            content = run(f'{b["num"]}. ') + inline_runs(text)
+            body.append(para(content, align="both", before=0, after=80, indent=567))
         elif kind == "figure":
             key = b["fig"]
             filename, caption = FIGURES[key]
@@ -711,7 +809,8 @@ def build_document(blocks, media_rel, media_paths, toc_entries):
             body.append(para(run(f'Rys. {b["num"]}. {b["caption"]}', size=19), align="center", before=60, after=20, keep_next=True))
             body.append(para(run("Źródło: opracowanie własne.", size=18, italic=True), align="center", before=0, after=200))
         elif kind == "table":
-            body.append(para(run(b["caption"], size=20, bold=True), align="center", before=180, after=80, keep_next=True))
+            if b.get("caption"):
+                body.append(para(inline_runs(b["caption"], bold=True, size=20), align="center", before=180, after=80, keep_next=True))
             body.append(table_xml(b["rows"], b["widths"], b["font"]))
             body.append(para("", before=0, after=120, line=240))
     return "".join(body)
@@ -766,6 +865,9 @@ NUMBERING = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
  <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/>
   <w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr>
   <w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol" w:hint="default"/></w:rPr></w:lvl>
+ <w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="\u2013"/><w:lvlJc w:val="left"/>
+  <w:pPr><w:ind w:left="1080" w:hanging="360"/></w:pPr>
+  <w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:hint="default"/></w:rPr></w:lvl>
 </w:abstractNum>
 <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
 </w:numbering>"""
@@ -781,6 +883,7 @@ FONTTABLE = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
  <w:font w:name="Times New Roman"><w:panose1 w:val="02020603050405020304"/><w:charset w:val="00"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font>
  <w:font w:name="Symbol"><w:panose1 w:val="05050102010706020507"/><w:charset w:val="02"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font>
+ <w:font w:name="Courier New"><w:panose1 w:val="02070309020205020404"/><w:charset w:val="00"/><w:family w:val="modern"/><w:pitch w:val="fixed"/></w:font>
 </w:fonts>"""
 
 
@@ -927,24 +1030,34 @@ def main():
     try:
         with zipfile.ZipFile(pages_path) as zf:
             zf.extractall(tmp)
-        text = bundle_text(tmp)
-        blocks = normalise_blocks(build_blocks(text))
-        # Rys. 2.2 (activity diagram) is delivered as the enumerated swimlane prose that follows in
-        # the draft; drop the dangling figure reference so no "Rysunek 2.2" is left unresolved.
-        for blk in blocks:
-            if "text" in blk and "Rysunek 2.2" in blk["text"]:
-                blk["text"] = blk["text"].replace(
-                    "zastosowano diagram aktywności (Rysunek 2.2).",
-                    "zastosowano opis potoku decyzyjnego w formie kolejnych kroków i torów pływackich.",
-                )
-
-        # The activity diagram (Rys. 2.2 in the draft) is delivered as prose: the stages are
-        # enumerated in the text itself, so no dashed placeholder is emitted.
         base = os.path.dirname(os.path.abspath(__file__))
-        for chapter_file in ("ch2-additions.md", "ch3.md", "ch4.md", "ch5.md"):
-            chapter_path = os.path.join(base, "..", "docs", "thesis", chapter_file)
-            if os.path.exists(chapter_path):
-                blocks.extend(parse_markdown(chapter_path))
+        thesis_dir = os.path.join(base, "..", "docs", "thesis")
+        ch1_path = os.path.join(thesis_dir, "ch1.md")
+        ch2_path = os.path.join(thesis_dir, "ch2.md")
+        if os.path.exists(ch1_path) and os.path.exists(ch2_path):
+            blocks = [{"kind": "titlepage"}]
+            for chapter_file in ("ch1.md", "ch2.md", "ch2-additions.md", "ch3.md", "ch4.md", "ch5.md"):
+                chapter_path = os.path.join(thesis_dir, chapter_file)
+                if os.path.exists(chapter_path):
+                    blocks.extend(parse_markdown(chapter_path))
+        else:
+            text = bundle_text(tmp)
+            blocks = normalise_blocks(build_blocks(text))
+            # Rys. 2.2 (activity diagram) is delivered as the enumerated swimlane prose that follows in
+            # the draft; drop the dangling figure reference so no "Rysunek 2.2" is left unresolved.
+            for blk in blocks:
+                if "text" in blk and "Rysunek 2.2" in blk["text"]:
+                    blk["text"] = blk["text"].replace(
+                        "zastosowano diagram aktywności (Rysunek 2.2).",
+                        "zastosowano opis potoku decyzyjnego w formie kolejnych kroków i torów pływackich.",
+                    )
+
+            # The activity diagram (Rys. 2.2 in the draft) is delivered as prose: the stages are
+            # enumerated in the text itself, so no dashed placeholder is emitted.
+            for chapter_file in ("ch2-additions.md", "ch3.md", "ch4.md", "ch5.md"):
+                chapter_path = os.path.join(thesis_dir, chapter_file)
+                if os.path.exists(chapter_path):
+                    blocks.extend(parse_markdown(chapter_path))
         media_paths = {}
         for key, (filename, _caption) in FIGURES.items():
             src = os.path.join(tmp, "Data", filename)

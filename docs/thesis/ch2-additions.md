@@ -1,65 +1,68 @@
 ### 2.7. Współbieżność i spójność jako wymaganie
 
-W środowisku wieloagentowym agenci działają w sposób ciągły, a ich decyzje są podejmowane równolegle. Ponieważ każda decyzja może zmienić wspólny stan świata, architektura musi rozstrzygnąć, co się dzieje, gdy dwie tury odnoszą się do tego samego fragmentu grafu. Problem nie jest teoretyczny: w symulacji wioski dwa agenty mogą w tej samej turze próbować zmienić lokalizację, przypisać sobie to samo zadanie albo zaktualizować zaufanie w tej samej relacji. Bez zdefiniowanej semantyki współbieżności powstają klasyczne anomalie: utrata aktualizacji, podwójny zapis, częściowy zapis po awarii oraz niespójne rozwidlenie stanu między bazą a środowiskiem.
+W środowisku wieloagentowym agenci działają w sposób ciągły, a ich decyzje w obrębie jednej tury mogą być przygotowywane równolegle. Ponieważ każda zatwierdzona akcja modyfikuje wspólny stan świata, architektura musi jednoznacznie rozstrzygać sytuacje, w których dwie operacje dotyczą tego samego fragmentu grafu. Problem ten nie ma charakteru wyłącznie teoretycznego: w symulacji dwóch agentów może jednocześnie próbować zająć to samo zadanie, podnieść ten sam przedmiot, zmienić lokalizację albo zaktualizować poziom zaufania na wspólnej krawędzi relacji. Bez zdefiniowanej semantyki współbieżności dochodzi do klasycznych anomalii: utraty aktualizacji (ang. *lost update*), podwójnego zapisu, niespójnego zapisu częściowego po awarii oraz rozbieżności między stanem bazy a środowiskiem zewnętrznym.
 
-Analiza wymagań prowadzi do wyróżnienia czterech gwarancji, które muszą być spełnione niezależnie od liczby równolegle przetwarzanych tur:
+Analiza wymagań prowadzi do sformułowania czterech gwarancji, które muszą obowiązywać niezależnie od stopnia zrównoleglenia przetwarzania:
 
-- **atomowość** — tura albo zostawia kompletny, spójny zestaw zmian, albo nie zostawia żadnej; częściowy zapis jest niedopuszczalny, ponieważ łamie więzy integralności grafu;
-- **izolacja** — równoległe tury nie obserwują nawzajem swoich niezakończonych zmian, a konflikt jest wykrywany przed zatwierdzeniem, nie po nim;
-- **idempotencja** — powtórne dostarczenie tego samego zdarzenia lub tej samej komendy nie tworzy drugiego zapisu ani drugiej akcji w środowisku;
-- **powtarzalność** — dla ustalonego ziarna i ustalonej kolejności tur przebieg symulacji jest odtwarzalny, co jest warunkiem wiarygodnej weryfikacji i audytu.
+- **atomowość** — tura albo pozostawia kompletny, spójny zestaw zmian w bazie, albo nie wprowadza żadnej modyfikacji; częściowe zapisy są niedopuszczalne, ponieważ naruszają więzy integralności grafu;
+- **izolacja** — równoległe operacje nie obserwują nawzajem swoich niezatwierdzonych zmian, a wykrycie konfliktu następuje przed zatwierdzeniem transakcji, nigdy po fakcie;
+- **idempotencja** — ponowne dostarczenie tego samego zdarzenia wejściowego lub komendy wykonawczej nie powoduje drugiego zapisu ani powtórnego efektu w środowisku;
+- **powtarzalność** — dla ustalonego stanu początkowego, kolejki zdarzeń i ziarna generatora liczb pseudolosowych kolejność operacji oraz ścieżka zapisu pozostają odtwarzalne, co jest warunkiem wiarygodnego audytu i testów regresyjnych.
 
-Tabela 2.3 zestawia scenariusze konfliktów zidentyfikowane podczas analizy, ryzyko z nimi związane oraz gwarancję, która musi być zapewniona. Scenariusze te są podstawą testów współbieżności opisanych w rozdziale 4 i decyzji projektowych z podrozdziału 3.5.
+Zestawienie scenariuszy konfliktów zidentyfikowanych na etapie analizy wraz z zagrożeniem oraz wymaganą gwarancją przedstawia tabela 2.3. Stanowią one podstawę decyzji projektowych z podrozdziału 3.5 i zestawu testów współbieżności opisanego w rozdziale 4.
 
 Tabela 2.3. Scenariusze współbieżności i wymagane gwarancje
+
 | Scenariusz | Ryzyko | Wymagana gwarancja |
 |---|---|---|
-| Dwaj agenci zmieniają lokalizację tego samego agenta w jednej turze | dwie otwarte krawędzie LOCATED_IN, niespójny stan świata | izolacja i atomowość; dokładnie jeden zapis zatwierdzony |
-| Dwaj agenci przypisują sobie to samo zadanie | podwójne wykonanie zadania i rozjazd nagród | atomowe zajęcie zadania; przegrany otrzymuje jawny błąd |
-| Równoległa aktualizacja zaufania w tej samej relacji | utrata jednej ze zmian (lost update) | aktualizacja przyrostowa wewnątrz transakcji, nie nadpisanie |
-| To samo zdarzenie dostarczone dwukrotnie | podwójna tura i podwójna akcja w środowisku | idempotencja po identyfikatorze zdarzenia i kluczu tury |
-| Awaria procesu między zapisem a wysłaniem akcji | baza i środowisko w różnych stanach | transakcyjna skrzynka nadawcza i powtórzenie wysyłki |
-| Równoległe tury zapisujące różne węzły w różnej kolejności | zakleszczenie lub długi czas blokad | deterministyczny porządek blokad i ograniczony czas transakcji |
-| Ponowne uruchomienie po awarii w trakcie tury | częściowo zastosowana tura | odtworzenie od ostatniej zatwierdzonej tury |
+| Dwóch agentów próbuje zająć ten sam zasób lub zadanie w jednej turze | podwójne przypisanie i rozjazd nagród lub własności | atomowe zajęcie z weryfikacją wersji; przegrany otrzymuje jawny kod konfliktu |
+| Równoległa zmiana lokalizacji tego samego agenta | dwie aktywne krawędzie `LOCATED_IN` i niespójny stan świata | izolacja i atomowość; wygrywa pierwszy zatwierdzony zapis, obowiązuje niezmiennik jednej otwartej krawędzi |
+| Równoległa aktualizacja zaufania w tej samej relacji | utrata jednej ze zmian (*lost update*) | aktualizacja przyrostowa wewnątrz transakcji zamiast bezwarunkowego nadpisania |
+| Dwukrotne dostarczenie tego samego zdarzenia | zduplikowana tura i powtórzona akcja w środowisku | idempotencja po identyfikatorze zdarzenia i kluczu tury |
+| Awaria procesu między zapisem w grafie a wysłaniem komendy | rozjazd stanu między bazą a środowiskiem wykonawczym | transakcyjna skrzynka nadawcza (*outbox*) i bezpieczne ponowienie wysyłki |
+| Równoległe zapisy do różnych węzłów w odmiennej kolejności | zakleszczenie lub długotrwałe blokowanie transakcji | deterministyczny porządek blokad i ograniczony czas trwania transakcji |
+| Ponowne uruchomienie po awarii w trakcie przetwarzania tury | częściowo zastosowane zmiany w grafie | odtwarzanie od ostatniej zatwierdzonej tury z wykorzystaniem dziennika decyzji |
 
-Wniosek analityczny jest jednoznaczny: spójność nie może być „efektem ubocznym” implementacji, lecz jawnie zaprojektowanym mechanizmem. W szczególności model językowy nie może uczestniczyć w rozstrzyganiu konfliktów, ponieważ jest niedeterministyczny i nie ma wglądu w stan transakcji. Rozstrzygnięcia muszą należeć do warstwy deterministycznej, a konflikt musi być wykrywalny i raportowalny.
+Wniosek analityczny jest jednoznaczny: spójność nie może być przypadkowym efektem ubocznym implementacji, lecz elementem zaprojektowanym wprost w rdzeniu. Model językowy nie może rozstrzygać konfliktów, ponieważ działa niedeterministycznie i nie ma wglądu w bieżący stan transakcji. Wykrywanie i obsługa konfliktów muszą w całości należeć do warstwy deterministycznej.
 
 ### 2.8. Skala symulacji i budżet obliczeniowy
 
-Wymagania wydajnościowe zależą od przyjętej skali. Dla symulacji wioski przyjęto docelowo około 1000 agentów, z których każdy wykonuje w jednym przebiegu od jednej do trzech akcji, przy czym pojedyncza decyzja oparta na modelu językowym zajmuje około 1,5 sekundy. Naiwne oszacowanie czasu stu przebiegów jest jednoznacznie negatywne:
+Wymagania wydajnościowe zależą bezpośrednio od przyjętej skali symulacji. Jako punkt odniesienia przyjęto świat liczący docelowo około 1000 agentów, z których każdy wykonuje przeciętnie od jednej do trzech akcji w przebiegu o długości 100 tur, przy średnim czasie wnioskowania pojedynczej decyzji równym około 1,5 sekundy. Naiwne wywołanie modelu językowego dla każdego agenta i każdej akcji prowadzi do czasu nieakceptowalnego w praktyce badawczej i produkcyjnej:
 
 1000 agentów × 2 akcje × 100 przebiegów × 1,5 s = 300 000 s ≈ 83 godziny.
 
-Wynik ten pokazuje, że architektura nie może zakładać wywołania modelu dla każdej akcji każdego agenta w każdej turze. Analiza prowadzi do trzech wniosków projektowych, które w rozdziale 3 zostaną przełożone na mechanizmy:
+Prosta rachunkowość pokazuje, że architektura nie może zakładać wywoływania LLM w każdym kroku dla całej populacji. Z analizy wynikają trzy konsekwencje projektowe rozwinięte w rozdziale 3:
 
-- **selektywna aktywacja poznawcza** — model jest wywoływany wyłącznie dla agentów, dla których w danej turze występuje przesłanka decyzyjna (rozpoczęcie rozmowy, konflikt zadania, zdarzenie globalne, przekroczenie progu nastroju lub relacji). Pozostali agenci wykonują deterministyczne czynności rutynowe, których koszt jest rzędu mikrosekund;
-- **przetwarzanie wsadowe** — decyzje wielu agentów są grupowane w jedną partię kierowaną do silnika inferencji, co pozwala wykorzystać równoległe sloty serwera modelu i skrócić czas ścienny przebiegu;
-- **budżet na turę** — liczba wywołań modelu, liczba tokenów oraz czas ścienny tury są ograniczone z góry, a przekroczenie budżetu prowadzi do kontrolowanej degradacji, nie do zatrzymania symulacji.
+- **selektywna aktywacja poznawcza i limit aktywnych agentów na turę** — model jest uruchamiany wyłącznie dla agentów, dla których w danej turze pojawia się przesłanka decyzyjna (zdarzenie, rozmowa, presja potrzeb, zbliżający się termin zadania) i mieszczących się w budżecie poznawczym tury; pozostali agenci wykonują lekkie, deterministyczne czynności rutynowe o koszcie rzędu mikrosekund;
+- **przetwarzanie wsadowe** — żądania wnioskowania dla aktywnych agentów są łączone w partie kierowane do serwera modelu, aby wykorzystać równoległe sloty przetwarzania i skrócić całkowity czas wykonania;
+- **twarde budżety tury** — liczba wywołań modelu, objętość kontekstu oraz dopuszczalny czas wykonania tury są ograniczone z góry, a ich przekroczenie uruchamia kontrolowaną degradację zamiast blokowania lub przerwania symulacji.
 
-Z analizy wynika zatem dodatkowe wymaganie niefunkcjonalne: system musi umożliwiać przeprowadzenie stu przebiegów dla około 1000 agentów w akceptowalnym czasie na jednym hoście, przy zachowaniu spójności grafu. Wymaganie to nie oznacza jednak „myślenia w czasie rzeczywistym” przez tysiąc agentów — jest to świadomie zawężony cel wydajnościowy, w którym większość zachowań jest deterministyczna, a wnioskowanie modelu jest zasobem używanym oszczędnie.
+Z powyższej analizy wynika wymaganie WN_06: system musi umożliwiać przeprowadzenie stu przebiegów dla populacji rzędu tysiąca agentów na jednym hoście przy zachowaniu integralności grafu. Nie oznacza to jednoczesnego „myślenia w czasie rzeczywistym” przez tysiąc modeli, lecz świadomie zaprojektowany kompromis, w którym wnioskowanie generatywne jest zasobem przydzielanym selektywnie.
 
-Jednocześnie należy rozdzielić dwa różne kryteria: opóźnienie pojedynczej decyzji (WN_01, mierzone jako percentyl p95 czasu do pierwszego tokenu) oraz przepustowość całego przebiegu (WN_06, mierzona czasem ściennym stu tur). Spełnienie pierwszego nie gwarantuje drugiego i odwrotnie, dlatego oba są weryfikowane osobnymi eksperymentami.
+Należy przy tym wyraźnie odróżniać dwa kryteria: opóźnienie pojedynczej odpowiedzi modelu (WN_01, mierzone jako TTFT p95) oraz przepustowość całej symulacji (WN_06, mierzoną czasem wykonania stu przebiegów). Spełnienie jednego z tych kryteriów nie gwarantuje spełnienia drugiego, dlatego w rozdziale 4 podlegają one osobnym pomiarom.
 
 ### 2.9. Podsumowanie rozdziału
 
-Rozdział doprecyzował cel pracy i ramy projektowe, zidentyfikował aktorów systemu oraz sformułował wymagania funkcjonalne i niefunkcjonalne. Wymagania funkcjonalne obejmują deterministyczny zapis do grafu (WF_01), wstrzykiwanie kontekstu (WF_02), walidację schematu (WF_03), odpytywanie grafu (WF_04), interfejs integracyjny (WF_05), inicjalizację profilu (WF_06), a także — w wyniku przeprowadzonej analizy — widoczność wiedzy (WF_08), cykl życia zadań (WF_09) i asynchroniczną refleksję narratora (WF_10). Wymagania niefunkcjonalne uzupełniono o skalowalność (WN_06) i powtarzalność (WN_07).
+W rozdziale doprecyzowano cel i granice pracy, zdefiniowano aktorów systemu (wraz z oddzieleniem rdzenia *headless* od adapterów oraz rozróżnieniem Systemu 1 i Systemu 2) i skatalogowano wymagania funkcjonalne (WF_01–WF_10) oraz niefunkcjonalne (WN_01–WN_07). Wykazano również, że spójność współbieżnych zapisów oraz wykonalność skali tysiąca agentów muszą wynikać z mechanizmów deterministycznych w rdzeniu orkiestracji, a nie z jakości samego modelu językowego.
 
-Przeprowadzona analiza współbieżności wykazała, że spójność musi być realizowana przez deterministyczny mechanizm transakcyjny, a nie przez model językowy. Analiza skali wykazała z kolei, że architektura musi rozdzielać tanie zachowania rutynowe od kosztownego wnioskowania. Tabela 2.4 wiąże poszczególne wymagania z decyzjami projektowymi i sposobem weryfikacji, co porządkuje dalszą część pracy.
+Powiązanie poszczególnych wymagań z decyzjami architektonicznymi opisanymi w rozdziale 3 oraz metodami ich weryfikacji przedstawionymi w rozdziale 4 zebrano w tabeli 2.4.
 
 Tabela 2.4. Macierz powiązań wymagań z projektem i weryfikacją
+
 | Wymaganie | Decyzja projektowa (rozdział 3) | Weryfikacja (rozdział 4) |
 |---|---|---|
-| WF_01 | pojedyncza ścieżka zapisu, brama transakcyjna, brak generycznego API zapytań | testy integracyjne, próba wstrzyknięcia kodu Cypher, testy wyścigów |
-| WF_02 | konstruktor kontekstu z podgrafem ego-centrycznym | testy złotych promptów, pomiar tokenów |
-| WF_03 | walidacja JSON Schema i pętla naprawy | testy kontraktowe, pomiar odsetka poprawnych struktur |
-| WF_04 | biblioteka parametryzowanych zapytań Cypher | testy zapytań, analiza planów wykonania |
-| WF_05 | interfejs REST i WebSocket | testy kontraktowe API, test wznowienia strumienia |
-| WF_06 | migracje i inicjalizacja świata | test idempotencji inicjalizacji |
-| WF_08 | model widoczności i filtrowanie zapytań | testy wycieku wiedzy na losowych podgrafach |
-| WF_09 | węzły zadań i automat stanów | testy przejść i zajęcia zadania |
-| WF_10 | asynchroniczny worker narratora | test kadencji i braku blokowania tury |
-| WN_01 | budżet kontekstu, dekodowanie gramatyczne, rozgrzewka modelu | pomiar rozkładu TTFT |
-| WN_06 | selektywna aktywacja i przetwarzanie wsadowe | pomiar czasu stu przebiegów dla 50, 200 i 1000 agentów |
-| WN_07 | ziarna deterministyczne, ślad decyzji, dziennik audytowy | test odtworzenia przebiegu i zgodności sum kontrolnych |
+| WF_01 | pojedyncza ścieżka zapisu, brama transakcyjna, brak generycznego API Cypher | testy integracyjne, próby wstrzyknięcia Cypher, testy wyścigów |
+| WF_02 | konstruktor kontekstu z podgrafem ego-centrycznym i budżetem tokenów | testy kontraktowe promptu, pomiar kosztów kontekstu |
+| WF_03 | normalizator koperty, walidacja JSON Schema i reguł domenowych, pętla naprawy | testy kontraktowe i jednostkowe, pomiar tur naprawianych i zdegradowanych |
+| WF_04 | biblioteka parametryzowanych zapytań Cypher i migracje schematu | testy zapytań na bazie Neo4j, weryfikacja odczytów i zapisów |
+| WF_05 | port `BaseEnvironmentAdapter`, publiczne API osadzania, REST/WebSocket i CLI | testy zgodności adapterów, testy API i trybu uczestnika |
+| WF_06 | wersjonowane migracje DDL i deterministyczna inicjalizacja świata | testy idempotencji migracji i inicjalizacji |
+| WF_08 | atrybut widoczności i filtrowanie w zapytaniu Cypher | testy izolacji wiedzy oraz kontrola reguł spójności |
+| WF_09 | węzły zadań, deklaratywne warunki realizacji i automat stanów | testy przejść, ochrony własności i weryfikacji zamknięć |
+| WF_10 | asynchroniczny narrator (System 2) z rotacją populacji i wspólną bramą zapisu | testy kadencji, limitów refleksji i braku blokowania tury |
+| WN_01 | budżet kontekstu, dekodowanie gramatyczne, rozgrzewka dostawcy | próba opóźnień (ograniczenia lokalnego GPU i pomiary API) |
+| WN_05 | rozdzielenie ról lokalnych i zdalnych przez konfigurację dostawcy | profile uruchomieniowe, testy atrap i wariant zdalny API |
+| WN_06 | selektywna aktywacja, budżet poznawczy i przetwarzanie wsadowe | testy skali 50/200/1000 agentów × 100 przebiegów oraz testy wieloagentowe |
+| WN_07 | deterministyczne ziarna, ślad decyzji z sumami kontrolnymi, dziennik audytu | testy odtwarzania przebiegu (*replay*) i powtarzalności |
 
-Wymagania zebrane w tym rozdziale wyznaczają kierunek projektu. Rozdział 3 przedstawia architekturę, która je realizuje, wraz z uzasadnieniem wyboru technologii, modelem danych i mechanizmami współbieżności.
+Zebrane wymagania stanowią bezpośrednią specyfikację wejściową dla projektu architektury, modelu danych i mechanizmów współbieżności opisanych w rozdziale 3.
