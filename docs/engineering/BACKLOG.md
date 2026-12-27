@@ -363,8 +363,8 @@ owner's "no shortcuts" rule requires it):**
 
 | # | Gate | Brief (scope sketch — the contract is written at promotion after a fresh survey) |
 |---|---|---|
-| 1 | **D96 — Calendar and time scales** (decision 1B) | Pure-domain time foundation in `domain/day_clock.py`: `days_per_year` in `Settings` (env, validated, default chosen not to disturb existing outputs), derived `year_for` / `day_of_year` / `season_for`, `age_days(birth_tick, tick, ticks_per_day)` and life-stage thresholds (`child`/`adult`/`elder`) as pure deterministic helpers; every helper takes `ticks_per_day`/`days_per_year` explicitly, derived never stored, no wall clock, no RNG. Settings validation + property/determinism tests; default `ticks_per_day=20` outputs byte-identical. No prompt change (derive-only; rendering lands in D97). Scope `src/` + tests. |
-| 2 | **D97 — Age, gender, life stages** (decision 4 start) | Add `birth_tick` and `gender` to the agent model (`AgentSeed` → node prop → seed/worldgen; gender values recorded at promotion — recommended `female`/`male`, assigned deterministically from a new RNG stream / index so existing draw order is preserved per D73). `age_days`/`stage` derived at tick `t` (never stored stale); `status` stays `alive`. Render age/stage (and gender where it belongs) in the agent's own `AGENT` line; descriptive first (behaviour rules land with the gates that need them — childhood in D101, courtship in D99). Consistency: `birth_tick ≥ 0`, `birth_tick ≤ tick`, gender in the closed set. Worldgen/scenario regeneration declared → `pair_required` + recorded pair. Scope `src/` + tests. |
+| 1 | **D96 — Calendar, clock and day/night cycle** (decision 1B) | Pure-domain time foundation in `domain/day_clock.py`: `days_per_year` in `Settings` (env, validated, default chosen not to disturb existing outputs), derived `year_for` / `day_of_year` / `season_for`, `age_days(birth_tick, tick, ticks_per_day)` and life-stage thresholds (`child`/`adult`/`elder`) as pure deterministic helpers; **and a real day/night cycle**: `hour_of_day` (0–23 derived from tick/`ticks_per_day`) and `is_night` (declared night window, e.g. 21:00–05:00) with the existing four phases (`rano`/`poludnie`/`wieczor`/`noc`); every helper takes `ticks_per_day`/`days_per_year` explicitly, derived never stored, no wall clock, no RNG. Settings validation + property/determinism tests; default `ticks_per_day=20` outputs byte-identical. No prompt change (derive-only; rendering lands in D97). Scope `src/` + tests. |
+| 2 | **D97 — Age, gender, life stages** (decision 4 start) | Add `birth_tick` and `gender` to the agent model (`AgentSeed` → node prop → seed/worldgen; gender values recorded at promotion — recommended `female`/`male`, assigned deterministically from a new RNG stream / index so existing draw order is preserved per D73). `age_days`/`stage` derived at tick `t` (never stored stale); `status` stays `alive`. Render age/stage (and gender where it belongs) in the agent's own `AGENT` line and the derived `godzina`/day-night phase in the day header (a declared prompt change → pair); **night is felt but not social**: the bounded day/night rule is circadian — resting at night recovers energy faster / activity at night costs more (pure `character.py` rule, no social outcome). Descriptive first otherwise (behaviour rules land with the gates that need them — childhood in D101, courtship in D99). Consistency: `birth_tick ≥ 0`, `birth_tick ≤ tick`, gender in the closed set. Worldgen/scenario regeneration declared → `pair_required` + recorded pair. Scope `src/` + tests. |
 | 3 | **D98 — Old-age death and memory** (decisions 2, 3) | Deterministic old-age mortality rule (pure function of a seed-derived roll + age threshold, rolled per day; **no other death causes in this gate** — starvation/accident/illness/violence noted as future directions in BACKLOG) + a new static write template (e.g. `T26_death.cypher`) in one turn commit: `status='dead'`, `died_tick`, close any open `LOCATED_IN`, clear journey props, write a `death` Event at the location (witnessed like speech), drop owned gold/items at the location, open tasks of the dead agent reassigned to a co-located living adult when one exists else `failed`, `KNOWS`/`CALLS`/family ties kept as memory. Engine exclusions: activation/routine/S2 rotation skip dead agents, validators refuse actions by/against a dead agent with typed codes (`E_AGENT_DEAD`), `Player` bound to a dead agent gets a typed refusal (binding stays; rewind restores), `at(agent…)` conditions false for the dead. INVs/C-checks extended (dead ⇒ no open LOCATED_IN, `died_tick` set, no open task assigned), replay/digest determinism. Tests (threshold death, deterministic roll, no open LOCATED_IN, exclusions, player receipt, consistency green). Scope `src/` + tests. |
 | 4 | **D99 — Romance: attraction, courtship, partnership** (decision 4, step 1) | A real relationship layer above `KNOWS` trust/affinity: a symmetric partnership relation (e.g. `PARTNER` edge with `since_tick`, one active partner per living agent unless decided otherwise) reached only through **agent-driven courtship**: a typed action to court/propose (e.g. `COURT` / `PROPOSE_PARTNERSHIP`) that requires two co-located living **adults** and **mutual consent** (a handshake of decisions — offer + accept — not an automatic roll), with affinity/trust thresholds gating the affordance; refusal is a normal outcome; kinship/consent rules declared (no close-kin pairing once D101 tracks kinship). Prompt clause + affordances; rendering (partner status where it belongs); consistency (symmetric, both alive, both adults, one active partner); tests baseline-failing; `pair_required` + recorded pair. Scope `src/` + tests. |
 | 5 | **D100 — Intimacy and conception** (decision 4, step 2) | The private, consensual act between partners — a typed action (with a consent handshake like D99), requiring both partners co-located, both living adults; writes a **PRIVATE** Event (D59-D4 witnesses suppressed, trace remains host evidence); deterministic **conception roll** from the seed conditional on mother's age/energy/health and a per-pair cooldown; on conception the mother gains a pregnancy state (`pregnant_since`, `due_tick`, `father_key`; carried on the node or a `PREGNANT_WITH` edge — decide at promotion), with bounded energy/mood modifiers; consistency checks (pregnancy only on a living adult female with a partner/father; dates sane); tests (determinism, consent, privacy, conception odds bounded, cooldown); `pair_required` + pair if prompts/behaviour move. Scope `src/` + tests. |
@@ -398,31 +398,57 @@ of existing gates.
    process — **relationship → intimacy → pregnancy → birth** — with no shortcuts; a huge gate is
    acceptable; the simulation is to be as natural as possible.
 
-**Remaining open decisions for the owner (recommended default in brackets; answer at promotion):**
-1. **Gender values** — [`female` / `male`, assigned deterministically in worldgen; any further
-   values or a free field would complicate the mother/father rules — `female` is the birth mother,
-   `male` the father.]
-2. **Partnership rules** — [consent handshake (offer + accept), adult + living only, one active
-   partner per agent, mutual affinity/trust thresholds; no close-kin pairing once D101 tracks
-   kinship; breakups parked or simple dissolve action?]
-3. **Intimacy & conception** — [explicit consent handshake between partners, co-located, adults;
-   PRIVATE event; deterministic conception roll from the seed with per-pair cooldown; odds scale
-   with mother's age/energy; no shortcut/immediate-birth path.]
-4. **Pregnancy duration & birth** — [duration in days (e.g. 9 "months" expressed as a fraction of
-   the year via `days_per_year`, decided at promotion); mother's state changes; who can perceive
-   the pregnancy; what happens if the mother dies while pregnant; child's name given by the parents
-   via a decision or from the deterministic pool?]
-5. **Childhood** — [child stage cannot take adult actions (no `PAY_GOLD`/`BEGIN_TASK`/`FOUND`/
-   `COURT`/`INTIMACY`/`WORK`), grows into adult at the threshold; who cares for children (parked
-   or a bounded rule)?]
-6. **Founding a location** — [a construction project (worksite) with cost + required effort +
-   co-located contributors; no instant spawn; abandonment rule; per-world cap; coordinates via
-   D60 adapter when supported.]
-7. **Fixtures** — [ages + gender seeded in `worldgen` from a new deterministic stream (existing
-   fields byte-identical), regenerate `scenarios/scale-20.json` with a declared `pair_required`
-   pair.]
-8. **Demo surfaces** — [D103 rider: ages/stages/gender, partner/pregnancy state, birth/death/
-   founded events in the feed and society timeline, worksites and new rooms.]
+**Architect decisions on the owner's delegation ("go with your gut", 2026-12-27) — recorded:**
+
+1. **Gender**: `female` / `male` on the agent model, assigned deterministically from a new RNG
+   stream in `worldgen` (existing draws byte-identical); female is the birth mother, male the
+   father; rendered alongside age/stage.
+2. **Partnership (D99)**: consent handshake — an offer action (`COURT`/`PROPOSE_PARTNERSHIP`) and
+   an accept action; both co-located, living **adults**; mutual affinity/trust thresholds gate the
+   affordance only (never the outcome); one active partner per living agent; a simple dissolve
+   action (`BREAK_UP`) exists; no close-kin pairing once D101 tracks kinship; refusal is a normal
+   outcome and writes nothing.
+3. **Intimacy and conception (D100)**: explicit consent handshake between partners, co-located,
+   adults, **PRIVATE** Event (witnesses suppressed; trace is host evidence); conception is a
+   seeded, deterministic roll per act (bounded probability, e.g. ~0.2, modulated by the mother's
+   age/energy; per-pair cooldown in days) — an act is a decision, a pregnancy is a consequence;
+   never a scripted baby.
+4. **Pregnancy and birth (D101)**: duration expressed against the calendar — 9 "months" = `0.75 ×
+   days_per_year` days (default 20 days/year → 15 days = 300 ticks at 20 ticks/day; compressed
+   demo calendars scale it). Mother and father know from conception; co-located agents can
+   perceive the pregnancy once it shows (after ~1/3 of term, `LOCATION` visibility rule). If the
+   mother dies while pregnant the pregnancy is lost (recorded `pregnancy_lost` event, no child).
+   **The parents name the child**: a parent co-located with the newborn may use a name action
+   (`NAME_CHILD`, 1..40 validated) within a window (~1 day) — sets the child's true name and the
+   parents' name claim; after the window a deterministic pool name is the fallback so the world
+   never stalls.
+5. **Childhood**: minors can talk, move, wait, improvise and handle items (`SPEAK_TO`, `MOVE_TO`,
+   `WAIT`, `IMPROVISE`, `INTERACT_WITH`), and cannot `PAY_GOLD`, `BEGIN_TASK`, `COMPLETE_TASK`,
+   `COURT`, `INTIMACY`, `WORK`, `FOUND`/`NAME_CHILD`; growth into adulthood at the age threshold;
+   explicit child-care mechanics are parked (parents may act caringly; nothing forces it).
+6. **Founding a location (D102)**: a construction **worksite** started by a living adult at their
+   current location (`PLAN_BUILDING`: validated name, kind ∈ building kinds, gold cost e.g. 20
+   paid up front, `required_effort` e.g. 20); co-located living adults contribute with a `WORK`
+   action (+1 progress per contributor turn) over ticks; completion creates the `Location`
+   (`loc_%04d`), a `CONNECTS` route to the site's parent location (default `travel_ticks` 2) and
+   a `founded` Event; worksites are visible/usable and persist until completed (decay/abandonment
+   parked as a future direction); per-world location cap; coordinates via D60 adapter when
+   supported.
+7. **Fixtures**: ages + gender seeded in `worldgen` from a new deterministic stream (existing
+   fields byte-identical), `scenarios/scale-20.json` regenerated with a declared `pair_required`
+   pair.
+8. **Day/night cycle**: derived in D96 (`hour_of_day` 0–23, `is_night` window, existing phases);
+   rendered in the day header + circadian energy rule in D97 (pair); visual night shading in the
+   D103 demo rider.
+9. **Demo surfaces**: D103 rider (age/stage/gender, partner/pregnancy, birth/death/founded
+   events, worksites/new rooms, night shading).
+10. **Guiding principle (owner 2026-12-27)**: the simulation is to feel organic — **the engine
+    supplies the tools (typed actions), enforces what is possible and what is knowable, and
+    records consequences deterministically; the agents' decisions and dialogue supply the
+    creativity.** Physical processes may be engine-timed (ageing, day/night, pregnancy term,
+    growth, mortality roll, work progress); social outcomes (pairing, consent, intimacy, naming,
+    working, founding) must be agent decisions. No shortcut: an instant, decision-free social or
+    world outcome is a rejected design.
 
 **Promotion rule.** Promote one gate at a time into `docs/engineering/TASKS.md` **after the current
 queue clears** (D93 speech truth active → D94 player as distinct speaker → D95 dispatch/run health),
