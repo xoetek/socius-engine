@@ -91,6 +91,7 @@ Back-link: [`../TECH_DEBT.md`](../TECH_DEBT.md) (live register).
 | TD-213 | `tools/audit_repo.py:118-143` | Post-split `DEAD_REF_ALLOWLIST` cleanup (D67-A6 #5): `docs/engineering/archive/TECH_DEBT-HISTORY.md` now exists so its allowlist entry is obsolete, and the two deleted-path entries (archived verbatim in `archive/TECH_DEBT-HISTORY.md`; still cited by historical docs, `AUDIT_ANSWERS.md`, `README.md` and `BACKLOG.md`) keep pre-split `TECH_DEBT.md` reasons | cleanup-D67 split; `tools/audit_repo.py:118-143`; `rg -n 'TECH_DEBT-HISTORY|DEAD_REF_ALLOWLIST' README.md docs tools` | none (allowlist maintenance; audit currently green) | **done** — resolved by merged D78 (merge `6175754`, implementation `446d857`, D78-D6): `tools/audit_repo.py:179-204` `DEAD_REF_ALLOWLIST` dropped the obsolete `docs/engineering/archive/TECH_DEBT-HISTORY.md` entry (archive is in `DEAD_REF_SKIP_PREFIXES`) and reworded the two deleted-path entries to their post-split live-doc reasons; dead-ref check 0 fail |
 | TD-214 | `tools/audit_repo.py:94-108` | `check_links` matches markdown-link syntax on raw docs text without skipping inline code spans or fenced code blocks, so a quoted link in an inline code span (e.g. the archive back-link quoted in `docs/engineering/AUDIT_REPORT.md:72`) was treated as a live relative link and failed as broken | cleanup-D67 blocked-handoff triage (`docs/engineering/TASKS.md`, architect 2026-12-23); `nl -ba tools/audit_repo.py | sed -n '94,108p'`; `docs/engineering/AUDIT_REPORT.md:72` (quoted back-link de-linked by the architect) | low (tooling check false positive; no runtime effect; current tree is green) | **done** — resolved by merged D78 (merge `6175754`, implementation `446d857`, D78-D1): `tools/audit_repo.py:94-160` strips fenced code blocks (`_strip_fenced_code`) and inline code spans (`_strip_inline_code`, incl. multi-backtick) via `_strip_markdown_code` before the link regex in `check_links`; pinned by `tests/unit/test_audit_repo.py::test_check_links_ignores_quoted_inline_code_link`, `::test_check_links_ignores_fenced_block_link`, `::test_check_links_bare_broken_relative_link_fails`; the dead-reference scan still reads raw text |
 | TD-222 | `src/socius_engine/orchestrator/tick_engine.py:521` | The replay fallback comment says "replay runs no inference, but the digest covers ``batch_ids``"; after D81-D2 `batch_ids` is digest-excluded, so replay still supplies recorded batch ids for observability but the deterministic digest no longer covers them (stale comment only; no code/digest effect) | merged D81 audit Round 168 non-blocking observation and `docs/engineering/AUDIT_ANSWERS.md` A7 #1; `nl -ba src/socius_engine/orchestrator/tick_engine.py \| sed -n '511,523p'`; `src/socius_engine/domain/decision.py:655-656` | none (comment wording only) | **done** — resolved by merged D82 (merge `c395239`, implementation `f2abae1`, audit Round 170 PASS at `7483a7c`): `tick_engine.py:520-522` replay comment now states `batch_ids` are observability-only and excluded from `deterministic_digest` (D81-D2); executable line `:523` unchanged; pinned by the D64 digest tests |
+| TD-249 | `src/socius_engine/graph/cypher/write/T19_arrive.cypher` (`ON MATCH SET`) | D88 audit finding: `T19_arrive` does not refresh `valid_from_tick` on a revisited `LOCATED_IN` edge (only bumps `version` and clears `valid_to_tick`), so a graph-at-tick query for a revisited location can see the old `valid_from_tick` and overlapping edges | `AUDIT_REPORT.md` D88 Round 178 (`Required remediation` note); `T19_arrive.cypher:9-14` | medium (temporal graph read correctness; pre-existing `src/` quirk outside D88's examples-only boundary) | **done** — resolved by merged D91 (`ec79cbd`, implementation `babc9d7`, audit Round D91-R1 PASS at `bafa4d3`): `T19_arrive.cypher:11-18` now closes every open `LOCATED_IN` stay and `CREATE`s a fresh stay edge at the destination (`valid_from_tick = $tick`, `valid_to_tick = NULL`, `version = 1`); pinned by `tests/integration/test_d91_graph.py::test_return_trip_keeps_three_temporal_stays_and_stale_arrival_conflicts`, `tests/unit/test_d91_graph.py`, and `tests/unit/test_d88_playback.py::test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window` |
 
 ## Cleanup review history (archived verbatim)
 
@@ -2146,3 +2147,69 @@ Register work done in this review:
 - No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
   `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D82
   provides no new approval for any prior candidate.
+
+---
+
+Last review: **cleanup of merged D83** on `chore/d83` (post-merge cleanup after the Round-172
+feature PASS at `f3ffa89`, audit `fadd75b`, merge `282ea6b`; current `main` at gate HEAD `7798c93`,
+`git merge main` reported `Already up to date.`). The merged D83 diff (`6a2168c..282ea6b`, 6 files)
+is the tests-only test-depth ratchet: two new behavioural test modules
+(`tests/unit/test_d83_writer_depth.py`, `tests/unit/test_d83_serializer_depth.py`), the ratchet
+baseline (`tests/coverage_baseline.json`), the expected-value update in
+`tests/unit/test_d64_coverage_ratchet.py`, and the implementer/auditor evidence. It raises
+`graph/writer.py` branch coverage **53.23741007194245 -> 100.0** and `graph/serializer.py`
+**72.68518518518519 -> 99.53703703703704** (baselines updated to the measured values, none lowered);
+no `src/`, prompt, schema, dependency/lockfile, benchmark, world, migration, thesis/DOCX or contract
+(`TASKS.md`/`BACKLOG.md`/`README.md`) change; zero provider arms (tests-only gate).
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` ->
+`Gate: D83`, `Lifecycle: cleanup`, `Branch: chore/d83`, worktree matches, `Contains main: yes`,
+`Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` ->
+`322 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d83-mypy .venv/bin/mypy --strict
+src/socius_engine` -> `Success: no issues found in 115 source files`; `env -u LLM_API_KEY -u
+LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
+-p no:cacheprovider` -> `1946 passed in 11.23s` (0 xfailed); `make audit` -> `audit: 0 fail, 0 warn,
+12 info` (both bench rows `benchmark-neutral cleanup since`; dead-ref `1542 path-like tokens checked
+in 33 docs; 26 allowlisted/historical`; gate-status README block matches 117 closed gates);
+`bash automation/workflow/check-role-scope.sh cleaner main` -> `OK`; `git diff --check` clean.
+`vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they
+were not run; `rg`/AST inspection of both D83-added test modules was used instead. The two new
+modules contain 49 writer test functions (167 parametrised cases) and 11 serializer test functions
+(13 parametrised cases), 0 assertion-free tests, only used imports (ruff) and no dead helper
+fixtures; the serializer module's three private-helper imports (`_clean`, `_fmt`, `_handle`) are the
+audit-noted acceptable depth-ratchet choice (no correctness issue), not a new cleanup candidate.
+D83 introduced no source symbols, so no D83-introduced dead source code exists.
+
+Register work done in this review:
+
+- No TD rows closed (D83 fixed no TD row) and no new `candidate` row required (audit A7 confirms
+  none). Live table stays open-only at **134 `candidate` rows** (unique IDs); archive closed rows
+  stay at **83**.
+- Recorded the D83 outcome on the two D83-named open rows: **TD-122** (worker default trace-path
+  regression pin) and **TD-223** (`_AGENTS` duplicate-key Hypothesis strategy) were not addressed by
+  this writer/serializer-focused depth gate and remain `candidate` for a future test/code gate.
+- Shifted refs: none. D83 changed no `src/` file and only the expected-value lines in
+  `tests/unit/test_d64_coverage_ratchet.py`; no active candidate cites the new D83 test files or any
+  moved line.
+- Moved the cleanup-D82 review block verbatim from the live register to
+  `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended this cleanup-D83 review section.
+- No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
+  `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D83
+  provides no new approval for any prior candidate.
+
+## D84 review (architect fold — cleanup skipped per D84-D1, 2026-12-23)
+
+D84 is the first docs/tooling-only gate closed without a cleanup cycle: the merged diff touches
+`docs/engineering/WORKFLOW.md`, `tools/audit_repo.py`, `tests/unit/test_audit_repo.py` and the
+evidence — 0 files under `src/`, `benchmarks/`, `world/`, `migrations/`, `scenarios/`. The
+architect folded the register work into the housekeeping commit instead of opening a cleanup
+worktree/loop:
+
+- **New candidates (2):** **TD-224** (`tools/` excluded from ruff; `tools/audit_repo.py` carries
+  pre-existing findings/format drift — D84-C1) and **TD-225** (`check_dead_references` skips the
+  two evidence registers as whole documents — D84-C2, accepted, optional refinement recorded).
+- **Closed rows:** none (D84 fixed no TD row); live table is open-only at **136 `candidate`
+  rows**; closed archive unchanged.
+- **Shifted refs:** none (`src/` untouched).
+- No `src/`, test-other-than-D84, benchmark, dependency, thesis or DOCX change; D84 provides no
+  new approval for any prior candidate.
