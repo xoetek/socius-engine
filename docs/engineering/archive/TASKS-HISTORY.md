@@ -17770,8 +17770,8 @@ $ make audit
 # audit: 0 fail, 0 warn, 12 info
 ```
 
-**Push: NOT VERIFIED — `git push origin main` timed out (no network in the architect sandbox);
-`main` is 9 commits ahead of `origin/main`; the owner may push by hand.**
+**Push (VERIFIED).** `git push origin main`: `de6a87d..5a4fbae` (the first attempt timed out in the
+sandbox; retry succeeded at the owner's ask — the merge record and housekeeping commit are pushed).
 
 **Post-merge.** `.worktrees/d91-s2-trust` removed; branch `feature/d91-s2-trust` deleted;
 `.worktrees/chore-d91` (branch `chore/d91`) created; **cleanup-D91 opened** (D91 touches `src/` →
