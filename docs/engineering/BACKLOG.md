@@ -150,6 +150,134 @@ merged (one active gate at a time), with its own decisions recorded then.
 
 ---
 
+## Speech truth and participant identity (owner observations 2026-12-27) — three candidate gates parked; NOT authorized
+
+**Owner observations 2026-12-27 (live run `demo:42`, 89 ticks, trace
+`/tmp/socius-demo/scale-20-42/sessions/demo-42-e0c87deb/trace.jsonl`, graph @ `graph_version=2463`):**
+dialogue does not land when the target departs mid-dialogue; player and bound agent speaking in the
+same tick get mixed up; agents act as if dialogue they merely witnessed was addressed to them; and
+agents know who everyone is ("why does Aldona know how Piotr is called if they never met before?").
+**Owner decision 2026-12-27:** the player stays a **distinct speaker** (option B below), with proper
+planning and as a **separate gate** — not folded into the speech-truth gate.
+
+**Verified tree facts (architect, 2026-12-27, `main` @ `6d79c33`):**
+
+- **Departure mid-speech — 39 / 399 dialogue events (9.8 %).** Dialogue events whose listener target
+  has no open `LOCATED_IN` at the event location at that tick: 39/39 are "target's stay closed at
+  the event tick" (departed in the same tick). `SPEAK_TO` is validated against the tick-start
+  snapshot, then `T2_speak.cypher:18-30` snapshots witnesses at commit from current `LOCATED_IN`;
+  the target ends up a listener edge with no location, in transit, turn-less (D49-K5). Examples t18
+  `agent_0016→agent_0008`, t27, t33, t35, t36 ×2, t40, t41, t54.
+- **No addressee on the S1 prompt path.** `recent_events.cypher` projects only `{key, kind, tick,
+  summary, actor_key, location_key}` — no target; `recent_events_targets.cypher` is harness-only;
+  `context_builder._event_lines` renders `actor -> target` only when a target is present. Result:
+  every S1 line is `ZDARZ t=… <actor>: "<summary>"` (a witness cannot tell it was not for them),
+  and `_question_lines` (D74) sees no targets from graph rows — `agent_0008` @ t12 builds `PYTANIA`
+  empty (`context_builder.py:868-975`, `repository.py:217-256`, `turn.py:183-200`).
+- **Player/bound-agent mixing.** At t30 `player:alice` and `agent_0000` both addressed
+  `agent_0008` in the same tick; at t15 Aldona answered the player's line with *"Kaelu, słyszałeś…"*
+  to `agent_0000`; the target's prompt shows the raw key `player:alice` (`agent_0008` @ t17:
+  `ZDARZ t=15 a:player:alice: "…"`); a question asked by the player can never close (D74 reply
+  predicate needs `actor in reply_targets`, and `player:alice` cannot be a `SPEAK_TO` target).
+- **Stranger names.** `agent_0008` @ t12 has KNOWS edges to 2 agents, yet her context names 6
+  (`LOKALIZACJA … wspolobecni=`, `DOSTĘPNE` `AGENT a:agent_0016 (Ambroży z Młyna)|SPEAK_TO,…`,
+  depth-2 `RELACJE`, `ZDARZ` name resolution from `agent_names`). Agent nodes are `visibility=PUBLIC`;
+  `_lookup_agent_name`/`_display_ref` resolve any authorised Agent node regardless of acquaintance.
+  Roles leak only for self; surnames are decorative (`_LAST` cycles mod 6, not tied to the
+  workplace — Aldona "z Traktu" works in Karczma pod Lipą), so the leak is identity, not occupation.
+- **Player dispatch degradation (TD-265):** the `player:alice` `SPEAK_TO` command reaches
+  `ScriptedAdapter.apply_actions` → `ValueError: unknown agent 'player:alice'` → 5 degraded ticks
+  (15, 20, 25, 30, 62), `dispatch_failures` 45. Any B implementation must fix this in the same gate.
+
+### D93 — speech truth: addressee, departure, stranger names (`src/`, full cleanup) — candidate, NOT authorized
+
+Scope: no player-identity change (the player stays the distinct D59 actor; D93 only makes the
+addressee visible and the prompt rows honest).
+
+- **D93-D1 — addressee on the S1 prompt path.** Project listener target(s) (and visibility/private)
+  into the prompt-path event rows (from `PARTICIPATED_IN {role:'listener'}` or a stored
+  `target_key`); `ZDARZ` renders `actor -> target` or an explicit broadcast marker; D74 `PYTANIA`
+  works from graph rows again; a witness can tell a line was not for them. Baseline-fail test:
+  `PYTANIA` non-empty from a graph-only event row; `-> target` rendered; third-party line marked.
+- **D93-D2 — departure mid-speech.** Re-check co-location at commit time; if the target's stay
+  closed in the same tick, refuse **before write** with a typed repairable code (`E_TARGET_LEFT`).
+  *Open question (owner):* commit-time refusal (recommended) vs freezing the tick-start attendee
+  snapshot so the target genuinely hears it before leaving. Baseline-fail test: departed target →
+  typed refusal, no Event written, actor version unchanged; present target still passes.
+- **D93-D3 — strangers are strangers.** Render an agent's display name/role only after acquaintance
+  (a KNOWS edge from D91, or a meeting event/belief); otherwise a neutral placeholder (`nieznajomy`)
+  in `LOKALIZACJA wspolobecni`, `DOSTĘPNE`, `RELACJE`, `ZDARZ` — the key stays resolvable so
+  `SPEAK_TO` still works (first speech creates the KNOWS edge). *Open question (owner):* does
+  witnessing a third-party speech reveal the actor's name (recommended: no; only direct interaction
+  or being the addressee). Baseline-fail: stranger renders placeholder with key intact; name
+  appears after first contact.
+- **D93-D4 — evidence + prompt pair.** Rendered context text changes → manifest `pair_required` →
+  recorded 80-tick pair (seed 42, `deepseek-flash`, clean tree); tests that fail on baseline; update
+  pinned prompt-shape tests. `src/` gate → full cleaner → auditor cleanup.
+- **Out of scope for D93:** player identity/reply addressing (D94), the TD-265 dispatch fix
+  (D94/D95 unless needed for a D93 test), dispatch/schema health (D95), worldgen, thesis/DOCX.
+
+### D94 — player as a distinct, contactable speaker (owner decision 2026-12-27: option B, separate gate) — candidate, NOT authorized
+
+**Owner decision:** option B — the human stays a **distinct speaker** (`player:alice`) whom NPCs can
+name, address and reply to; **not** the bound-agent's voice. Separate gate, planned properly.
+D59-D1 (`Player` is a record, never an `:Entity:Agent`, no god mode) is preserved; D59-D2's actor
+model is extended, not replaced. **Depends on D93-D1** (addressee rendering) — promote D94 after
+D93 + cleanup-D93 merge.
+
+**Required pieces (each a task with a baseline-failing test):**
+
+1. **Named speaker in prompts.** Resolve `player:alice → alice` (or `gracz alice`) on the S1 prompt
+   path: `agent_names`/`_lookup_agent_name` extended to `:Entity:Player` (`context_builder.py:189-191,
+   517-530`), so `ZDARZ` renders `alice -> target` not `a:player:alice`; never render a `:Player`
+   node as an `AGENT …` prompt line if it enters a slice (`_node_line` fallback at
+   `context_builder.py:700-722` currently labels anything non-Fact/Event/Item/Location as `AGENT`).
+2. **Addressable listener.** Allow `SPEAK_TO.target_agent_id` to name an existing `:Entity:Player`:
+   `_reference_fields` (`validators.py:836-847`) accepts Agent|Player; `T2_speak.cypher:14-16`
+   must MATCH an existing listener node instead of `MERGE (t:Entity:Agent …)` (a player target must
+   never create a phantom Agent); a Player's location is derived from the bound agent's open
+   `LOCATED_IN` (D59-D1 binding), so the co-location check works without a player LOCATED_IN edge;
+   witnesses unchanged. Baseline-fail: agent `SPEAK_TO player:alice` commits, no Agent node
+   created, co-location enforced against the bound agent's location.
+3. **Reply / question closure.** D74 `_question_lines` reply predicate (`context_builder.py:936-968`)
+   closes a question once the agent's later speech targets the asker — works for
+   `player:alice` only after (2); harness question metrics (`recent_events_targets.cypher`,
+   `benchmarks/harness/metrics.py`) count Player targets too. Baseline-fail: player question to an
+   agent closes after the agent's reply to `player:alice`.
+4. **Whose trust moves (owner decision — options).** Human speech has no `KNOWS` edge to a
+   non-Agent: (a) human speech is **trust-neutral** and that is documented (no `relation_note`) —
+   recommended for option B, TD-270 becomes a recorded design decision; (b) human words move the
+   listener's trust toward the **bound agent** (alice speaks for Kael — crosses actors, not
+   recommended); (c) create a Player-aware acquaintance edge kind (schema change, not recommended
+   now). Pick one at promotion; tests pin the choice.
+5. **No same-tick mixing.** B means two distinct actors: player talk and the bound agent's S1 turn
+   in one tick are legitimate, but must be deterministic and correctly attributed: the target
+   answers the right speaker (`alice`, not `Kaelu`), both lines render with their own names, and
+   the feed/society speaker chart shows `you (alice)` (bridge `by_speaker` at
+   `examples/bridge/server.py:1366-1370`, TD-273: stop emitting the raw key). Decide at promotion
+   whether a player utterance suppresses the bound agent's S1 turn (recommended: **no** — separate
+   actor; only possession actions replace the agent's turn per D59-D3).
+6. **Dispatch contract (TD-265).** Player-authored commands must not reach the agent-scoped adapter
+   `apply_actions` (`tick_engine.py:397,611-621`): exclude non-`Agent` actor commands from adapter
+   dispatch (or route the player namespace separately), and make dispatch per-command fault
+   isolated so one bad command cannot void a batch. Baseline-fail: a player dialogue tick is
+   `COMMIT`, `dispatch_failures=0`, not degraded.
+7. **Docs/tests.** `API.md` § player identity updated (SPEAK_TO may target a Player; actor naming;
+   trust decision); D59-D2 extended (D59-D1 stays); tests pinning the raw key / agent-only targets
+   updated; recorded pair (prompt text changes → `pair_required`, 80 ticks, seed 42).
+8. **Out of scope for D94:** player↔player dialogue, filtered spectator projection (D59-D4
+   parked), multiple bindings per agent, D90 transport, worldgen, thesis/DOCX.
+
+### D95 — dispatch and run health (`src/` + small `examples/` rider) — candidate, NOT authorized
+
+TD-266 (S1 schema repair class `dialogue` + `PAY_GOLD`: 8 degraded ticks, 3 retries → `WAIT`),
+TD-271 (live snapshot transit-tick race → `__unplaced__` flash; `examples/`), TD-268 (per-agent
+activation score/reason counters in the trace so D91-D5.4 is verifiable), TD-274
+(`system_prompt_sha256` in trace rows), TD-269 (S2 `RELATIONSHIP_DELTA` observability: no Event,
+`last_reason` prose, staging tick, duplicate templates) — regroup at promotion; may be split.
+
+---
+
 ## Scenario generator (owner idea 2026-12-27) — parked; NOT authorized
 
 **Owner direction 2026-12-27:** "I was thinking about a scenario generator." Decision the same day:
