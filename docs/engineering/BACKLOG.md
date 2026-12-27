@@ -157,6 +157,70 @@ merged (one active gate at a time), with its own decisions recorded then.
 
 ---
 
+## Scenario generator (owner idea 2026-12-27) — parked; NOT authorized
+
+**Owner direction 2026-12-27:** "I was thinking about a scenario generator." Decision the same day:
+**park as a potential future direction** — nothing is authorized, no gate is opened. Recorded here so
+the next planning session does not re-derive the facts.
+
+**Verified tree facts (`main` @ `871b3d2`, 2026-12-27):**
+
+- A deterministic world generator already exists: `socius gen-world`
+  (`src/socius_engine/cli/commands/gen_world.py`) → `simulation/worldgen.py::generate_fixture`
+  (428 lines; options `--agents`, `--seed`, `--cognitive-ratio`, `--locations`, `--out`).
+- `scenarios/scale-20.json` is **generated, not hand-authored** — byte-identical to
+  `generate_fixture(20, seed=42, cognitive_ratio=0.25, locations=4)` (verified 2026-12-27).
+  `scenarios/generated/scale-42.json` is the 200-agent `--scenario scale` output
+  (`cli/commands/common.py::scenario_path`).
+- `world/demo_v1.json` is the only hand-authored world (3 agents, 6 `ambient_beats`, 16
+  `intent_synonyms`, 2 events).
+- What `generate_fixture` emits today: N agents (200-name Polish pool, 6 roles cycled, RNG
+  mood/energy/gold, `traits: []`); locations cycling `tavern/market/road/room`; round-robin
+  placement (`i % n_locs`); `LOCATED_IN`; **one `KNOWS` chain** `i → i-1`; a `CONNECTS` chain;
+  `cognitive_ratio` tasks all of the single archetype `Zadanie i` + `Przedmiot i` + `item_owned`
+  condition; one `PRACUJE_W` fact per agent; `ambient_beats: []`, `intent_synonyms: []`,
+  `events: []`.
+- Supported by `WorldFixture` but unused by the generator: the other declarative condition kinds
+  (`at`, `item_at`, `debt_amount`; `domain/conditions.py`), ambient beats (D46), intent synonyms
+  (D52), seeded events, belief visibility (`SECRET`/`PRIVATE`/`OWNER`).
+
+**The gap.** The generator produces a *population*, not a *scenario*: no communities/clusters or
+hubs (KNOWS is one chain — the "ring" the owner saw; D91's emergent edges grow only from
+interaction), no hostile seeds, no multi-hop routes beyond a chain, one task archetype, no beats,
+no intent table, no seeded narrative.
+
+**Shapes considered (architect, 2026-12-27):**
+
+- **A — profile layer on `gen-world` (recommended if promoted):** `socius gen-world --profile
+  scale|village|story`, where `scale` stays **byte-identical** to today's `generate_fixture`
+  (non-negotiable: `scale-20.json` backs recorded pairs, mock baselines and the demo). New profiles
+  add topology (communities + hubs + degree bound + some hostile ties), multi-hop `CONNECTS`,
+  task variety across the four condition kinds, `ambient_beats`, `intent_synonyms`, seeded
+  events/facts. One generator, one determinism contract.
+- **B — a separate `socius gen-scenario` command:** cleaner naming, two generators to keep
+  deterministic and validated; only if scenarios should differ structurally from `WorldFixture`.
+- **C — catalog/validator only** (`socius scenario validate|describe` + a few committed
+  scenarios): cheap, does not solve the richness gap.
+
+**Open questions for the owner (answer at promotion):**
+
+1. Is a scenario *fixture only*, or a *story* (seeded events/beats/quests with conditions)?
+2. Extend `gen-world --profile` (architect's recommendation) or a new `gen-scenario` command?
+3. Recorded provider pair in-gate? A generated-scenario 80-tick arm costs ~3.6–3.9 M tokens/arm;
+   the architect's default is **no pair** (deterministic + mock evidence only) unless the gate's
+   claim is "runs are more interesting".
+
+**Scope expectation if promoted:** touches `src/socius_engine/simulation/worldgen.py` + the CLI →
+normal `src/` gate with a full cleaner → auditor cleanup (not cleanup-skip); deterministic golden
+tests (including `scale-20.json` byte-identity); every profile load-validated by `WorldFixture`;
+committed example scenarios; no change to `world/demo_v1.json`.
+
+**Promotion rule:** promote into `docs/engineering/TASKS.md` only when the owner names it after
+the current board is clear (no active gate as of 2026-12-27), with the three questions answered and
+its own gate id/decisions recorded then.
+
+---
+
 ## Engine state evaluation (2026-12-23) — candidate gates parked; NOT authorized
 
 **Provenance.** Two read-only `src-surveyor` passes on `main` @ `93f4635` (whole-`src` inventory +
