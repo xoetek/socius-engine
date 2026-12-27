@@ -17783,3 +17783,57 @@ D91 + cleanup-D91 merge.
 
 ---
 
+---
+
+---
+
+## cleanup-D91 acceptance and merge record (architect, cleanup Round D91-R3 after Round D91-R2 FAIL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D91-R3 (`Gate: cleanup-D91`), audited commit
+`3dbfde5a583cbcd59dcc0e365078d0612afeca20`, branch tip
+`35f269139bf0f2a0d110f2dcf89b8bdff545def9` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp (docs/register/archive
+only)`.
+
+**Round D91-R2 FAIL and remediation (process artefact, no content finding).** R2 verified every
+content check as PASS (3-file docs/register/archive diff; TD-249 closed with merged-D91 evidence;
+TD-261..TD-264 registered; shifted refs mechanical; archive blocks byte-identical; **174** live TD
+rows = 169 candidate + 3 closed-by-note + 2 done; benchmark-neutral; lint/ruff/mypy/`make audit`
+green) but reported FAIL because `main` advanced 6 s into the audit — the architect's
+push-verification record `39288d9` (2 lines in `archive/TASKS-HISTORY.md`) — so the worktree
+reported `Contains main: no`. The conductor synced `main` into `chore/d91` (`4d5df26`), the cleaner
+refreshed `CLEANUP_ANSWERS.md` (`3dbfde5`), and R3 PASSed with `Contains main: yes`.
+
+**Cleanup scope.** Docs/register/archive-only, benchmark-neutral: `9bdb141` (TD-249 `done` +
+archived, D91-A8 handoff rows TD-261 agent_id observability gap / TD-262 `T9_idle` reflection-kind
+ambiguity / TD-263 D91-D6 budget-line reconciliation closed-by-note / TD-264 trust-graph edge-list
+harness field, 50 shifted line refs refreshed, D83 cleanup review + D84 architect-fold review
+blocks moved verbatim to `archive/TECH_DEBT-HISTORY.md`), `3dbfde5` (`CLEANUP_ANSWERS.md` refresh),
+`35f2691` (`AUDIT_REPORT.md`). No `src/**`, `tests/**`, `benchmarks/**`, world/scenario/fixture,
+thesis/DOCX, `README.md`, `TASKS.md`, `BACKLOG.md` change.
+
+**Checks (auditor round).** `make audit` → 0 fail, 0 warn, 12 info; ruff check + format --check
+clean (335 files); mypy strict clean; benchmark rows stamp `9fdd67a978c8a10f85fc4e6cbc45df5454712298`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my691hg4-1e21` (`--gate cleanup-D91`),
+`--by human`, note: owner standing delegation 2026-12-25 (D91 → D92 sequence); `merge-gate.sh
+--require-human-approval chore/d91` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`37fb7e4d3d0871aca9986702e17b60c81e4940fd` (`--no-ff` of `chore/d91` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d91^{tree}
+# 04b3c1f22905471d079302e4797e0c48a53f10e9 == 04b3c1f22905471d079302e4797e0c48a53f10e9 (identical)
+$ git diff --name-only 3dbfde5..37fb7e4
+docs/engineering/AUDIT_REPORT.md  # audit artefact only (branch delta; main delta is workflows/docs)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Post-merge.** `.worktrees/chore-d91` removed; branch `chore/d91` deleted; cleanup-D91 merged —
+**D92 (demo truth + player agency, `examples/`-only) promoted and opened**. Board: 128 closed
+gates.
+
+---
+
