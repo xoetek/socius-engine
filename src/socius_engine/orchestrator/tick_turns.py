@@ -229,6 +229,8 @@ class TickTurnMixin(_TickEngineBase):
             raw_purpose = row.get("purpose")
             raw_transit = row.get("in_transit")
             in_transit = raw_transit is True or str(raw_transit).strip().lower() in {"true", "1"}
+            trusted_company = float(row.get("trusted_company") or 0.0)
+            trusted_company = max(-1.0, min(1.0, trusted_company))
             out[key] = AgentSignals(
                 last_think_tick=int(row.get("last_think_tick") or 0),
                 next_think_tick=int(row.get("next_think_tick") or 0),
@@ -238,6 +240,7 @@ class TickTurnMixin(_TickEngineBase):
                 social=0.5 if raw_social is None else float(raw_social),
                 purpose=0.5 if raw_purpose is None else float(raw_purpose),
                 in_transit=in_transit,
+                trusted_company=trusted_company,
             )
         return out
 

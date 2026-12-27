@@ -40,6 +40,7 @@ WriteActionKind = Literal[
     "use_item",
     "transfer_gold",
     "change_relation",
+    "relation_note",
     "idle",
     "reflect",
     "character_tick",

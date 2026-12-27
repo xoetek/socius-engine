@@ -171,6 +171,7 @@ def test_behaviour_hash_is_sha256_deterministic_and_listed() -> None:
         ("SIGNAL_WEIGHTS", {**activation_module.SIGNAL_WEIGHTS, "event": 3.5}),
         ("DEFAULT_THRESHOLD", activation_module.DEFAULT_THRESHOLD + 0.5),
         ("NEED_WEIGHT", activation_module.NEED_WEIGHT + 0.25),
+        ("TRUST_SOCIAL_WEIGHT", 0.9),
     ],
 )
 def test_activation_constant_moves_only_behaviour_hash(
@@ -288,6 +289,27 @@ def test_behaviour_only_manifest_diff_requires_pair(monkeypatch: pytest.MonkeyPa
     assert {k: v for k, v in new_hashes.items() if k != "behaviour_sha256"} == {
         k: v for k, v in base_hashes.items() if k != "behaviour_sha256"
     }
+
+
+def test_behaviour_payload_records_trust_social_weight() -> None:
+    payload = prompt_manifest._behaviour_payload()
+
+    assert payload["activation"]["TRUST_SOCIAL_WEIGHT"] == 0.5
+    assert payload["activation"]["TRUST_SOCIAL_WEIGHT"] == activation_module.TRUST_SOCIAL_WEIGHT
+
+
+def test_trust_social_weight_moves_only_behaviour_hash_and_requires_pair(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = _base_manifest()
+    monkeypatch.setattr(activation_module, "TRUST_SOCIAL_WEIGHT", 0.9)
+    new = _base_manifest()
+
+    _assert_only_behaviour_hash_moved(base, new)
+    verdict = prompt_manifest.evaluate_eligibility(base, new, activation_count=3)
+    assert verdict["verdict"] == "pair_required"
+    assert verdict["pair_required"] is True
+    assert verdict["changed_hashes"] == ["behaviour_sha256"]
 
 
 def test_mock_context_has_event_node_and_matching_recent_events_row() -> None:

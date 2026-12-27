@@ -364,8 +364,17 @@ class _FakeSynthesizer:
     async def commit_staged(self) -> None:
         self.commit_calls.append(-1 if self._last_spawn_tick is None else self._last_spawn_tick)
 
-    def maybe_spawn(self, tick: int, *, agent_key: str) -> None:
-        self.spawn_calls.append((tick, agent_key))
+    def maybe_spawn(
+        self,
+        tick: int,
+        *,
+        agents: Sequence[str] = (),
+        located: Sequence[str] | None = None,
+        agent_key: str | None = None,
+    ) -> None:
+        pool = sorted(located) if located else sorted(agents)
+        key = pool[0] if pool else (agent_key or "")
+        self.spawn_calls.append((tick, key))
         self._last_spawn_tick = tick
 
 

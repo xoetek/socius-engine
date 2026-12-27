@@ -1,6 +1,8 @@
-// T19 arrive — D49-K4 engine arrival step: open LOCATED_IN at the destination, clear the journey
-// properties, emit the deterministic arrival movement Event (key e_move:<agent>:<tick>:arrive)
-// at the destination and add co-located witnesses. Agent version CAS guards replay/staleness.
+// T19 arrive — D49-K4 engine arrival step: close any open LOCATED_IN and open a NEW stay edge
+// at the destination (D91-D4: a return trip must not reopen an earlier closed stay), clear the
+// journey properties, emit the deterministic arrival movement Event (key
+// e_move:<agent>:<tick>:arrive) at the destination and add co-located witnesses. Agent version
+// CAS guards replay/staleness.
 MATCH (a:Entity:Agent {key: $agent_key})
 SET a.version = a.version + 1
 WITH a
@@ -11,10 +13,9 @@ WITH a, dest, collect(old) AS olds
 FOREACH (o IN olds |
   SET o.valid_to_tick = $tick, o.version = coalesce(o.version, 1) + 1, o.updated_tick = $tick
 )
-MERGE (a)-[r:LOCATED_IN]->(dest)
-ON CREATE SET r.since_tick = $tick, r.valid_from_tick = $tick, r.version = 1
-ON MATCH SET r.version = coalesce(r.version, 1) + 1
-SET r.valid_to_tick = NULL, r.source = 'system', r.confidence = 1.0
+CREATE (a)-[r:LOCATED_IN]->(dest)
+SET r.since_tick = $tick, r.valid_from_tick = $tick, r.version = 1,
+    r.valid_to_tick = NULL, r.source = 'system', r.confidence = 1.0
 SET a.moving_to = NULL, a.moving_from = NULL, a.arrival_tick = NULL,
     a.travel_ticks = NULL, a.moving_path = NULL, a.updated_tick = $tick
 MERGE (e:Entity:Event {key: $arrive_event_key})

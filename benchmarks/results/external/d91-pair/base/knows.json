@@ -1,0 +1,184 @@
+{
+ "active_edges": 22,
+ "fixture_chain_edges": 19,
+ "out_of_chain": [
+  {
+   "a": "agent_0000",
+   "b": "agent_0004",
+   "trust": 0.11,
+   "affinity": 0.71,
+   "version": 3
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0005",
+   "trust": 0.05,
+   "affinity": 0.5700000000000001,
+   "version": 1
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0009",
+   "trust": 0.04,
+   "affinity": 0.58,
+   "version": 1
+  }
+ ],
+ "missing_chain": [],
+ "edges": [
+  {
+   "a": "agent_0000",
+   "b": "agent_0004",
+   "trust": 0.11,
+   "affinity": 0.71,
+   "version": 3
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0005",
+   "trust": 0.05,
+   "affinity": 0.5700000000000001,
+   "version": 1
+  },
+  {
+   "a": "agent_0000",
+   "b": "agent_0009",
+   "trust": 0.04,
+   "affinity": 0.58,
+   "version": 1
+  },
+  {
+   "a": "agent_0001",
+   "b": "agent_0000",
+   "trust": 0.66,
+   "affinity": 0.09,
+   "version": 1
+  },
+  {
+   "a": "agent_0002",
+   "b": "agent_0001",
+   "trust": 0.28,
+   "affinity": 0.56,
+   "version": 1
+  },
+  {
+   "a": "agent_0003",
+   "b": "agent_0002",
+   "trust": 0.49,
+   "affinity": 0.16,
+   "version": 1
+  },
+  {
+   "a": "agent_0004",
+   "b": "agent_0003",
+   "trust": -0.06,
+   "affinity": 0.09,
+   "version": 1
+  },
+  {
+   "a": "agent_0005",
+   "b": "agent_0004",
+   "trust": 0.45,
+   "affinity": 0.54,
+   "version": 1
+  },
+  {
+   "a": "agent_0006",
+   "b": "agent_0005",
+   "trust": -0.12,
+   "affinity": 0.63,
+   "version": 1
+  },
+  {
+   "a": "agent_0007",
+   "b": "agent_0006",
+   "trust": 0.42,
+   "affinity": 0.05,
+   "version": 1
+  },
+  {
+   "a": "agent_0008",
+   "b": "agent_0007",
+   "trust": 0.61,
+   "affinity": 0.87,
+   "version": 1
+  },
+  {
+   "a": "agent_0009",
+   "b": "agent_0008",
+   "trust": -0.29,
+   "affinity": 0.36,
+   "version": 1
+  },
+  {
+   "a": "agent_0010",
+   "b": "agent_0009",
+   "trust": 0.34,
+   "affinity": 0.61,
+   "version": 1
+  },
+  {
+   "a": "agent_0011",
+   "b": "agent_0010",
+   "trust": 0.1,
+   "affinity": 0.27,
+   "version": 1
+  },
+  {
+   "a": "agent_0012",
+   "b": "agent_0011",
+   "trust": 0.39,
+   "affinity": 0.84,
+   "version": 1
+  },
+  {
+   "a": "agent_0013",
+   "b": "agent_0012",
+   "trust": 0.55,
+   "affinity": 0.4,
+   "version": 1
+  },
+  {
+   "a": "agent_0014",
+   "b": "agent_0013",
+   "trust": 0.64,
+   "affinity": 0.31,
+   "version": 1
+  },
+  {
+   "a": "agent_0015",
+   "b": "agent_0014",
+   "trust": 0.1,
+   "affinity": 0.26,
+   "version": 1
+  },
+  {
+   "a": "agent_0016",
+   "b": "agent_0015",
+   "trust": 0.47,
+   "affinity": 0.43,
+   "version": 1
+  },
+  {
+   "a": "agent_0017",
+   "b": "agent_0016",
+   "trust": 0.16,
+   "affinity": 0.09,
+   "version": 1
+  },
+  {
+   "a": "agent_0018",
+   "b": "agent_0017",
+   "trust": -0.29,
+   "affinity": 0.68,
+   "version": 1
+  },
+  {
+   "a": "agent_0019",
+   "b": "agent_0018",
+   "trust": 0.79,
+   "affinity": 0.53,
+   "version": 1
+  }
+ ]
+}

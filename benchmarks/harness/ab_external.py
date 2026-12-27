@@ -96,6 +96,7 @@ except ImportError:  # imported as ``bench.ab_external`` (assemble / tests)
 
 from socius_engine.config import Settings, get_settings
 from socius_engine.domain import WorldFixture, redact
+from socius_engine.domain.prompts_pl import S2_SUMMARY_MAX_CHARS, bound_s2_summary
 from socius_engine.graph import (
     GraphRAGRetriever,
     GraphRepository,
@@ -516,6 +517,28 @@ def _dialogue_sample_descriptor() -> dict[str, Any]:
             "in_degeneracy_corpus=true"
         ),
     }
+
+
+def _s2_committed_rows(synthesizer: Any) -> list[dict[str, Any]]:
+    """D91-D6: additive per-committed-S2 evidence rows (agent, bound cut, stored text)."""
+    committed = getattr(synthesizer, "committed", None) or []
+    rows: list[dict[str, Any]] = []
+    for p in committed:
+        raw_summary = str(p.summary)
+        summary_stored = bound_s2_summary(raw_summary)
+        rows.append(
+            {
+                "proposal_id": str(p.proposal_id),
+                "kind": p.kind,
+                "tick": p.produced_at_tick,
+                "summary": raw_summary[:300],
+                "agent_id": getattr(p, "agent_id", None),
+                "summary_stored": summary_stored,
+                "summary_cut": len(raw_summary) > S2_SUMMARY_MAX_CHARS,
+                "summary_chars": len(summary_stored),
+            }
+        )
+    return rows
 
 
 def _summary_result(
@@ -971,15 +994,7 @@ async def _run(args: argparse.Namespace, database: str | None = None) -> int:
         if s2_model is not None:
             await s2_model.close()
 
-    s2_committed = [
-        {
-            "proposal_id": str(p.proposal_id),
-            "kind": p.kind,
-            "tick": p.produced_at_tick,
-            "summary": p.summary[:300],
-        }
-        for p in (synthesizer.committed if synthesizer is not None else [])
-    ]
+    s2_committed = _s2_committed_rows(synthesizer)
 
     metrics = _summary_metrics(reports, world_path=fixture_path, trust_graph=trust)
     if isinstance(metrics.get("degeneracy"), dict) and isinstance(

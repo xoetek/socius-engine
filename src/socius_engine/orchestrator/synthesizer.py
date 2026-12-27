@@ -34,7 +34,7 @@ from ..domain.day_clock import (
     is_open_narrator_task,
     validate_ticks_per_day,
 )
-from ..domain.prompts_pl import S2_SYSTEM_PROMPT
+from ..domain.prompts_pl import S2_SYSTEM_PROMPT, bound_s2_summary
 from ..domain.prompts_pl import (
     render_s2_contract_hint as _render_s2_contract_hint,
 )
@@ -147,6 +147,9 @@ class MemorySynthesizer:
         self.facts_threshold = facts_threshold
         self._last_tick = -1
         self._facts_seen = 0
+        # D91-D2: deterministic rotation over sorted located agents across cadence spawns;
+        # the last selected agent key is the cursor (a fresh cursor starts at the sorted head).
+        self._last_s2_agent: str | None = None
         self._running = False
         self.builder = context_builder or ContextBuilder(
             ticks_per_day=self.ticks_per_day
@@ -199,6 +202,7 @@ class MemorySynthesizer:
         self._staged = None
         self._last_tick = -1
         self._facts_seen = 0
+        self._last_s2_agent = None
         self.calls = 0
         self.skipped = 0
         self.barrier_skipped = 0
@@ -220,16 +224,42 @@ class MemorySynthesizer:
         """True when a validated S2 action is waiting for the next tick barrier (D47-T2)."""
         return self._staged is not None
 
-    def maybe_spawn(self, tick: int, *, agent_key: str) -> asyncio.Task[None] | None:
-        """Schedule reflection without blocking the caller (the tick loop never awaits this)."""
+    def maybe_spawn(
+        self,
+        tick: int,
+        *,
+        agents: Sequence[str] = (),
+        located: Sequence[str] | None = None,
+        agent_key: str | None = None,
+    ) -> asyncio.Task[None] | None:
+        """Schedule reflection without blocking the caller (the tick loop never awaits this).
+
+        D91-D2: rotates deterministically over the sorted located agent pool (falling back to the
+        sorted full agent list when none is located). The legacy ``agent_key``-only call keeps a
+        single-agent pool, so its rotation is a no-op.
+        """
         if self._running or self._staged is not None:
             self.skipped += 1
             return None
         if not self.should_run(tick):
             self.skipped += 1
             return None
+        pool = sorted(located) if located else sorted(agents)
+        if not pool and agent_key:
+            pool = [agent_key]
+        if not pool:
+            self.skipped += 1
+            return None
+        if self._last_s2_agent is None:
+            key = pool[0]
+        else:
+            # Advance strictly past the last selected key in sorted cyclic order, so a
+            # changing located set cannot repeat an agent before the cycle wraps.
+            following = [agent for agent in pool if agent > self._last_s2_agent]
+            key = following[0] if following else pool[0]
+        self._last_s2_agent = key
         self._running = True  # set before scheduling; the coroutine starts on the next loop turn
-        task = asyncio.create_task(self._run_silently(tick, agent_key=agent_key))
+        task = asyncio.create_task(self._run_silently(tick, agent_key=key))
         self._task = task
         task.add_done_callback(self._retrieve_exception)
         return task
@@ -345,15 +375,21 @@ class MemorySynthesizer:
             return None
 
         # D47-T2: stage the decision identity + validated actions; the commit happens at the
-        # next tick's barrier (MemorySynthesizer.commit_staged).
+        # next tick's barrier (MemorySynthesizer.commit_staged). D91-D3: one bounded reflection
+        # summary is carried consistently by the action, decision rationale and observability.
+        summary_text = (
+            bound_s2_summary(proposal.summary)
+            if proposal.kind == "REFLECTION"
+            else proposal.summary
+        )
         decision = AgentDecision(
             decision_id=uuid4(),
             session_id=self.session_id,
             tick_id=tick,
             agent_id=agent_key,
             context_id=uuid4(),
-            action=_reflection_action(proposal.summary),
-            rationale=proposal.summary[:200] or "reflection",
+            action=_reflection_action(summary_text),
+            rationale=summary_text[:200] or "reflection",
         )
         staged_proposal = proposal.model_copy(update={"status": "VALIDATED"})
         self._staged = _StagedS2(
@@ -465,9 +501,10 @@ class MemorySynthesizer:
 
         self.committed.append(proposal)
         # Observability for the accepted proposal (X2-T5.1): identifier + kind + a redacted,
-        # bounded summary. Never the raw payload, prompt, headers or keys.
+        # bounded summary. D91-D3: the same 400-char bound as the stored Event, no 512 slice.
         self.last_committed = (
-            f"{proposal.proposal_id} kind={proposal.kind} summary={redact(proposal.summary)[:512]}"
+            f"{proposal.proposal_id} kind={proposal.kind} "
+            f"summary={redact(bound_s2_summary(proposal.summary))}"
         )
         return proposal
 
@@ -550,7 +587,8 @@ def _commit_outcome(result: Any) -> tuple[WriteOutcome | None, bool]:
 def _reflection_action(summary: str) -> Any:
     from ..domain import WaitAction
 
-    return WaitAction(type="WAIT", duration_ticks=1, rationale=(summary or "reflection")[:600])
+    bounded = bound_s2_summary(summary)
+    return WaitAction(type="WAIT", duration_ticks=1, rationale=(bounded or "reflection")[:600])
 
 
 def _strip_agent_handle(raw: str) -> str:
@@ -678,7 +716,9 @@ def validated_actions_for(
         raise TurnRejected(ErrorCode.E_REF_UNKNOWN_AGENT)
 
     if proposal.kind == "REFLECTION":
-        return (ValidatedAction(kind="reflect", params={"summary": proposal.summary[:400]}),)
+        return (
+            ValidatedAction(kind="reflect", params={"summary": bound_s2_summary(proposal.summary)}),
+        )
     if proposal.kind == "TRUTH_FACT":
         raise TurnRejected(ErrorCode.E_TRUTH_FACT_FORBIDDEN)
     if proposal.kind == "GLOBAL_EVENT":

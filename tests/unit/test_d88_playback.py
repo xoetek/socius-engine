@@ -743,6 +743,76 @@ def test_graph_at_tick_transit_is_temporal(tmp_path: Path) -> None:
         started.close()
 
 
+def test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window(
+    tmp_path: Path,
+) -> None:
+    """D91-D4: A[0..28], B[30..63], A[65..open] history yields 28->30 and 63->65 windows."""
+    from socius_engine.graph.queries import write_query
+
+    arrive = write_query("T19_arrive")
+    assert "CREATE (a)-[r:LOCATED_IN]->(dest)" in arrive
+    assert "MERGE (a)-[r:LOCATED_IN]" not in arrive
+    graph = _FakeGraphDriver(
+        locations=[
+            {"key": "loc_a", "name": "A", "kind": "room", "region": None},
+            {"key": "loc_b", "name": "B", "kind": "room", "region": None},
+        ],
+        agents=[_graph_agent("agent_0000")],
+        location_edges=[
+            {"agent_key": "agent_0000", "location_key": "loc_a", "from_tick": 0, "to_tick": 28},
+            {"agent_key": "agent_0000", "location_key": "loc_b", "from_tick": 30, "to_tick": 63},
+            {"agent_key": "agent_0000", "location_key": "loc_a", "from_tick": 65, "to_tick": None},
+        ],
+    )
+    windows = bridge._journey_windows_by_agent(graph.location_edges)
+    assert windows["agent_0000"] == [
+        {
+            "from": "loc_a",
+            "to": "loc_b",
+            "departure_tick": 28,
+            "arrival_tick": 30,
+            "travel_ticks": 2,
+        },
+        {
+            "from": "loc_b",
+            "to": "loc_a",
+            "departure_tick": 63,
+            "arrival_tick": 65,
+            "travel_ticks": 2,
+        },
+    ]
+    started = _replay_with_graph(tmp_path, graph)
+    try:
+
+        def agent_at(tick: int) -> dict[str, Any]:
+            status, world = started.http.get_json(f"/api/world?tick={tick}")
+            assert status == 200
+            assert world["world_source"] == "graph-at-tick"
+            return dict(next(item for item in world["agents"] if item["key"] == "agent_0000"))
+
+        assert agent_at(27)["location_key"] == "loc_a"
+        at_28 = agent_at(28)
+        assert at_28["location_key"] is None
+        assert at_28["transit"]["from"] == "loc_a"
+        assert at_28["transit"]["to"] == "loc_b"
+        assert at_28["transit"]["departure_tick"] == 28
+        assert at_28["transit"]["arrival_tick"] == 30
+        at_29 = agent_at(29)
+        assert at_29["transit"]["progress"] == 0.5
+        assert agent_at(30)["location_key"] == "loc_b"
+        assert agent_at(30)["transit"] is None
+        at_64 = agent_at(64)
+        assert at_64["location_key"] is None
+        assert at_64["transit"]["from"] == "loc_b"
+        assert at_64["transit"]["to"] == "loc_a"
+        assert at_64["transit"]["departure_tick"] == 63
+        assert at_64["transit"]["arrival_tick"] == 65
+        assert agent_at(65)["location_key"] == "loc_a"
+        assert agent_at(65)["transit"] is None
+    finally:
+        started.close()
+
+
 def test_graph_at_tick_transit_falls_back_to_trace_move_history(tmp_path: Path) -> None:
     move = MoveTo(
         type="MOVE_TO",
