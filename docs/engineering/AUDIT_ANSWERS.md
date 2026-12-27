@@ -1,7 +1,7 @@
 # AUDIT_ANSWERS
 
 Gate: D92
-Round: D92-R1
+Round: D92-R2
 Status: READY_FOR_AUDIT
 
 Implementer handoff for **D92** (demo truth + player agency, `examples/`-only), worktree
@@ -25,11 +25,17 @@ Implementation changes in this worktree (uncommitted at handoff time; committed 
 - `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py` — health key-set pins
   include the new `player`/`bound_agent` fields and the D87 fake graph snapshot lambda accepts the
   new optional `tick` argument; no other existing demo test changed.
+- **D92-R2 remediation (audit Round D92-R1 finding D92-D5):** `examples/bridge/server.py` now
+  emits `proposal_id` on every `society()["s2"]` entry so the view's existing `dedupeTimeline`
+  preserves distinct proposals that share `kind`+`summary`; `tests/unit/test_d92_demo_truth.py`
+  gained the same-kind/summary regression test and a proposal-id assertion; the exact S2 shape
+  pins in `test_d87_demo_bridge.py` / `test_d88_playback.py` were extended for the legitimate
+  shape addition.
 
-**Subagents used:** none. The work is `examples/`-only (no domain routing category in the
-implementer table for `examples/**`); the lead session reviewed the existing worktree diff,
-updated the run guide and evidence, ran all gates, and did not dispatch a built-in worker/tester or
-any project subagent.
+**Subagents used:** `impl-orchestrator` (Round D92-R2 scoped remediation: demo bridge S2
+`proposal_id` shape + unit tests, `agentScope="both"`, no commit). Round D92-R1 used none
+(`examples/`-only had no matching domain routing category); the lead reviewed the diff, updated
+`RUN_GUIDE.md`/evidence, ran all gates, and never dispatched the built-in worker/tester.
 
 **Feature firing counts (unit scenario evidence; this gate has no provider/benchmark sample and no
 manifest move):**
@@ -44,7 +50,9 @@ manifest move):**
   selected agent.
 - D5 S2 timeline: **7** proposal-bearing sticky reports (p-1 four times at ticks 1/2/3/7, p-2 twice
   at ticks 4/5, p-3 once at tick 6) render **3** ordered rows (`[1, 4, 6]`); a raw view payload
-  with **4** rows (p-1 repeated at ticks 1/2/1, p-2 at 4) renders **2** rows.
+  with **4** rows (p-1 repeated at ticks 1/2/1, p-2 at 4) renders **2** rows; the R2 same-kind/
+  same-summary scenario has **2** distinct proposals (p-1 at t1 plus sticky repeat at t3, p-2 at
+  t2) rendered as **2** ordered rows (`[1, 2]`, ids `[p-1, p-2]`).
 - D6 trust layout: 7-node chain and 7-node hub layouts are deterministic across reversed input
   order (**same coordinates**, count equal) and differ (**1** distinct layout pair); the world
   fixture's **2** edges carry direction/sign/emergent metadata (1 positive chain edge, 1 negative
@@ -156,22 +164,33 @@ True` (no `legalMoveDestinations`/move control existed; the baseline view had no
 **Code.**
 - `examples/bridge/server.py:1034-1039` — `_system2_proposal_id` extracts the proposal id prefix
   of `system2_last_committed` (`<id> kind=... summary=...`).
-- `examples/bridge/server.py:1374-1385` — `society()` keeps a `seen_proposals` set and emits one
-  timeline entry per committed proposal id with the first committing tick, parsed kind and stored
-  summary (`_parse_system2_summary` at `:1019-1031`, no 512-char slice; D91 stores ≤400 chars).
-- `examples/society/index.html:1795-1809` — client-side `dedupeTimeline` also collapses repeated
-  kind/summary rows from a pre-dedupe payload; `:1811-1831` renders one `<li>` per entry with
-  `t<tick>`, kind and summary.
+- `examples/bridge/server.py:1374-1392` — `society()` keeps a `seen_proposals` set and emits one
+  timeline entry per committed proposal id with `proposal_id` (`:1387`), the first committing
+  tick, parsed kind and stored summary (`_parse_system2_summary` at `:1019-1031`, no 512-char
+  slice; D91 stores ≤400 chars).
+- `examples/society/index.html:1795-1809` — client-side `dedupeTimeline` collapses by
+  `proposal_id` when present (`:1801-1803`), falling back to kind+summary only for legacy
+  proposal-id-less payloads; `:1811-1831` renders one `<li>` per entry with `t<tick>`, kind and
+  summary.
 
 **Test.** `tests/unit/test_d92_demo_truth.py:1009`
 `test_society_timeline_dedupes_sticky_and_keeps_distinct_proposals` — eight reports with sticky
 `system2_last_committed` repeats (p-1 at ticks 1/2/3 and again at 7, p-2 at 4/5, p-3 at 6);
-`/api/society` returns ticks `[1, 4, 6]`, kinds `["REFLECTION","TASK_CREATION",
-"RELATIONSHIP_DELTA"]`, and the 400-char summary intact; the view fed the raw sticky/duplicate
-payload renders `dedupedCount == 2`, ticks `[1, 4]` and `rowCount == 2` `<li>` rows.
+`/api/society` returns proposal ids `[p-1, p-2, p-3]` (`:1028`), ticks `[1, 4, 6]`, kinds
+`["REFLECTION","TASK_CREATION","RELATIONSHIP_DELTA"]`, and the 400-char summary intact; the
+view fed the raw sticky/duplicate payload renders `dedupedCount == 2`, ticks `[1, 4]` and
+`rowCount == 2` `<li>` rows. `tests/unit/test_d92_demo_truth.py:1085`
+`test_society_timeline_keeps_distinct_proposals_sharing_kind_and_summary` — two distinct
+proposals with identical `REFLECTION`/`same text` (p-1 t1 + sticky p-1 t3, p-2 t2) survive as
+two ordered rows (`dedupedProposalIds == [p-1, p-2]`, ticks `[1, 2]`, `rowCount == 2`, `t3`
+dropped, `same text` rendered twice).
 
 **Pre-gate baseline result.** FAILED:
 `AssertionError: assert [1, 4, 6, 7] == [1, 4, 6]` (sticky p-1 repeated as a fourth row).
+**R2 pre-remediation baseline-fail (new/changed D92-D5 assertions):** with only
+`examples/bridge/server.py` reverted to pre-R2 HEAD, `pytest tests/unit/test_d92_demo_truth.py
+-k timeline` → **2 failed** (`KeyError: 'proposal_id'` at `test_d92_demo_truth.py:1028` and
+`:1103`).
 
 ---
 
@@ -230,17 +249,21 @@ Output: **5 failed in 0.81s** — all five D92 tests failed:
 `test_trust_layout_is_deterministic_and_topology_reflecting`. The working tree was then restored
 from the saved patch and the same five tests pass (**5 passed in 1.65s**).
 
-**Green gates (from this worktree, after merging current `main`, which was already up to date).**
+**Green gates (from this worktree, round D92-R2; `git merge main` → `Already up to date.`).**
 The worktree sandbox cannot write the launcher's `main/.runtime/cache`; commands used a writable
 temp cache `UV_CACHE_DIR=/tmp/uv-cache-d92` with `uv run --offline`. `test-fast` also unsets the
 developer `.env` provider keys, as the previous audit did:
 
 ```text
 env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/uv-cache-d92 make test-fast
-# rc=0; direct pytest summary of the same command pattern:
-# 2104 passed, 1 skipped in 20.04s  (tests/unit tests/contract tests/e2e)
-# existing demos: 50 passed, 1 skipped in 6.45s
-# D92 module: 5 passed in 1.65s
+# rc=0
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/uv-cache-d92 \
+  uv run --offline pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+# 2105 passed, 1 skipped in 20.20s  (tests/unit tests/contract tests/e2e)
+# existing demo suites + D92: 56 passed, 1 skipped in 8.28s
+#   (test_d92_demo_truth.py test_d87_demo_bridge.py test_d88_playback.py
+#    test_d88a_rewind.py test_d89_indefinite.py)
+# D92 module alone: 6 passed in 1.87s
 ```
 
 - `UV_CACHE_DIR=/tmp/uv-cache-d92 make lint` → `All checks passed!`, `336 files already
@@ -256,13 +279,13 @@ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/uv-cache-d92 make te
   No DOCX warning in this worktree; no docs/thesis link FAIL.
 
 **Existing demo tests status.** D87, D88, D88-a and D89 demo suites remain green:
-`50 passed, 1 skipped` (skip is the named loopback-bind test). Two existing tests were updated
-because their pinned contract legitimately extended: `test_d87_demo_bridge.py` health field set
-gains `player`/`bound_agent` and its `_graph_snapshot` monkeypatch lambda accepts the new
-optional `tick` parameter; `test_d88_playback.py` health field set gains the same two fields.
-`test_d88a_rewind.py` and `test_d89_indefinite.py` were not edited. The two new D92 health
-assertions and the two new assertions in those edited tests fail on the pre-gate baseline (the
-fields were absent), while all other existing demo assertions pass unchanged.
+`56 passed, 1 skipped` including D92 in R2 (skip is the named loopback-bind test). Existing
+tests updated because their pinned contract legitimately extended: R1 added `player`/
+`bound_agent` health fields and the D87 fake snapshot lambda `tick` argument; R2 extended the
+exact `s2` entry shape in `test_d87_demo_bridge.py:622` and `test_d88_playback.py:561` with
+`"proposal_id": "p-1"`. `test_d88a_rewind.py` and `test_d89_indefinite.py` were not edited.
+The R2 S2 shape/regression assertions fail on the pre-remediation baseline (`KeyError:
+'proposal_id'`), while all other existing demo assertions pass unchanged.
 
 ---
 
@@ -272,24 +295,38 @@ Allowed paths for D92 (D92-D1): `examples/**`, `tests/**`, `docs/guides/RUN_GUID
 `docs/engineering/AUDIT_ANSWERS.md`; no `src/`, `benchmarks/results/`, `world/`, `migrations/`,
 `scenarios/`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, thesis/DOCX.
 
-Changed files (working tree before the gate commit, including this evidence file and the new
-test module):
+R1 gate files (committed `a19fb54`; 8 allowed files):
 
 ```text
-M  docs/guides/RUN_GUIDE.md
 M  docs/engineering/AUDIT_ANSWERS.md
+M  docs/guides/RUN_GUIDE.md
 M  examples/bridge/server.py
 M  examples/society/index.html
 M  examples/town2d/index.html
 M  tests/unit/test_d87_demo_bridge.py
 M  tests/unit/test_d88_playback.py
-?? tests/unit/test_d92_demo_truth.py
+A  tests/unit/test_d92_demo_truth.py
 ```
 
-`bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK
-(implementer, base=main)`. `git diff --check` is clean. No generated benchmark artefact,
-world fixture, migration, scenario, `src/` file, tool, workflow script or dependency/lockfile is
-in the diff; no provider/benchmark run was made (no manifest move expected).
+R2 remediation delta (audit Round D92-R1 FAIL D92-D5; 4 code/test files + this evidence file):
+
+```text
+M  docs/engineering/AUDIT_ANSWERS.md
+M  examples/bridge/server.py
+M  tests/unit/test_d87_demo_bridge.py
+M  tests/unit/test_d88_playback.py
+M  tests/unit/test_d92_demo_truth.py
+```
+
+The branch also carries the auditor-owned `docs/engineering/AUDIT_REPORT.md` commit `43e6241`
+from Round D92-R1, which is not an implementer edit: `check-role-scope.sh implementer main`
+reports only that file as out of scope, while the implementer delta check
+`bash automation/workflow/check-role-scope.sh implementer 43e6241` → `check-role-scope: OK
+(implementer, base=43e6241)`. `git diff --check` is clean. `git diff --name-status main -- src
+benchmarks/results world migrations scenarios Makefile` is empty. No generated benchmark
+artefact, world fixture, migration, scenario, `src/` file, tool, workflow script or
+dependency/lockfile is in the diff; no provider/benchmark run was made (no manifest move
+expected).
 
 ## Open questions
 

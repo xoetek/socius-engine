@@ -1025,6 +1025,7 @@ def test_society_timeline_dedupes_sticky_and_keeps_distinct_proposals(tmp_path: 
     finally:
         demo_bridge.close()
     timeline = society["s2"]
+    assert [entry["proposal_id"] for entry in timeline] == ["p-1", "p-2", "p-3"]
     assert [entry["tick"] for entry in timeline] == [1, 4, 6]
     assert [entry["kind"] for entry in timeline] == [
         "REFLECTION",
@@ -1079,6 +1080,79 @@ def test_society_timeline_dedupes_sticky_and_keeps_distinct_proposals(tmp_path: 
     assert result["rowCount"] == 2
     assert "t1" in result["html"] and "alpha" in result["html"]
     assert "t4" in result["html"] and "beta" in result["html"]
+
+
+def test_society_timeline_keeps_distinct_proposals_sharing_kind_and_summary(
+    tmp_path: Path,
+) -> None:
+    # D92-D5 regression: two distinct committed proposals with identical kind+summary must not
+    # collapse into one row; the sticky repeat of p-1 must still collapse.
+    reports = [
+        _report(0),
+        _report(1, s2_last="p-1 kind=REFLECTION summary=same text"),
+        _report(2, s2_last="p-2 kind=REFLECTION summary=same text"),
+        _report(3, s2_last="p-1 kind=REFLECTION summary=same text"),
+    ]
+    demo_bridge = _replay_bridge(tmp_path, reports)
+    try:
+        status, society = _Http(demo_bridge).get_json("/api/society")
+        assert status == 200
+    finally:
+        demo_bridge.close()
+    timeline = society["s2"]
+    assert [entry["proposal_id"] for entry in timeline] == ["p-1", "p-2"]
+    assert [entry["tick"] for entry in timeline] == [1, 2]
+    assert [entry["kind"] for entry in timeline] == ["REFLECTION", "REFLECTION"]
+    assert [entry["summary"] for entry in timeline] == ["same text", "same text"]
+
+    # Feed the real server payload into the society view, plus the raw sticky repeat of p-1
+    # (tick 3) so the view-side dedupe by proposal_id is exercised as well.
+    api = {
+        "/api/health": _health_live(5),
+        "/api/world": _world_dict(),
+        "/api/feed?after=-1&limit=100": _feed_empty(5),
+        "/api/society": {
+            "trust": {"edges": 1, "density": 0.5, "mean_degree": 0.5},
+            "tasks": {"open": 0, "total": 0},
+            "speech": {"utterances": 0, "by_speaker": {}},
+            "activation": {"active_per_tick": [], "routine": []},
+            "s2": [
+                *society["s2"],
+                {"proposal_id": "p-1", "tick": 3, "kind": "REFLECTION", "summary": "same text"},
+            ],
+        },
+    }
+    result = _run_view(
+        tmp_path,
+        "society",
+        api,
+        """
+        const t = windowObj.__sociusTest;
+        const raw = t.state.society && t.state.society.s2 ? t.state.society.s2 : [];
+        const deduped = typeof t.dedupeTimeline === "function" ? t.dedupeTimeline(raw) : raw;
+        const html = document.getElementById("s2List").innerHTML;
+        return {
+          rawCount: raw.length,
+          dedupedCount: deduped.length,
+          dedupedTicks: deduped.map((e) => e.tick),
+          dedupedProposalIds: deduped.map((e) => e.proposal_id),
+          dedupedKinds: deduped.map((e) => e.kind),
+          rowCount: (html.match(/<li>/g) || []).length,
+          html,
+        };
+        """,
+    )
+    assert result["errors"] == []
+    assert result["rawCount"] == 3
+    assert result["dedupedCount"] == 2
+    assert result["dedupedProposalIds"] == ["p-1", "p-2"]
+    assert result["dedupedTicks"] == [1, 2]
+    assert result["dedupedKinds"] == ["REFLECTION", "REFLECTION"]
+    assert result["rowCount"] == 2
+    assert "t3" not in result["html"]
+    assert "t1" in result["html"] and "t2" in result["html"]
+    assert result["html"].count("REFLECTION") == 2
+    assert result["html"].count("same text") == 2
 
 
 # -- D92-T5: deterministic topology-reflecting trust layout ------------------

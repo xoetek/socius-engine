@@ -1382,7 +1382,14 @@ class DemoBridge:
                 continue
             seen_proposals.add(proposal_id)
             kind, summary = _parse_system2_summary(last)
-            timeline.append({"tick": report.tick_id, "kind": kind, "summary": summary})
+            timeline.append(
+                {
+                    "proposal_id": proposal_id,
+                    "tick": report.tick_id,
+                    "kind": kind,
+                    "summary": summary,
+                }
+            )
         return {
             "trust": trust,
             "tasks": dict(snapshot["tasks"]),

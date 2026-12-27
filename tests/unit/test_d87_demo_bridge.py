@@ -619,7 +619,14 @@ def test_society_shape_and_demo_local_metrics(replay: _ReplayServer) -> None:
         "active_per_tick": [2, 1, 0],
         "routine": [1, 2, 0],
     }
-    assert payload["s2"] == [{"tick": 1, "kind": "REFLECTION", "summary": "hello world"}]
+    assert payload["s2"] == [
+        {
+            "proposal_id": "p-1",
+            "tick": 1,
+            "kind": "REFLECTION",
+            "summary": "hello world",
+        }
+    ]
 
 
 # -- POST endpoints -----------------------------------------------------------
