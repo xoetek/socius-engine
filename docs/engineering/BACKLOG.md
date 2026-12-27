@@ -2,20 +2,13 @@
 
 **Status: PARKED. Not authorized for implementation.**
 
-The active work contract is [`docs/engineering/TASKS.md`](TASKS.md), currently **D85 — workflow trust hardening + loop robustness** (promoted by the owner 2026-12-23 from the external workflow-harness review; option D85-D1 = honest label, not a signature). **D34**
-(System 2 reflection identity and honest commit) merged `749f5ee` (Round 69 PASS) and **cleanup-D34**
-merged `9d1067c` (Round 70 PASS, docs-only, benchmark-neutral; TD-031 candidate); both are archived in
-`archive/TASKS-HISTORY.md`. **D30** (D23 agency
-capability) merged `65791a0` (Round 67 PASS) and **cleanup-D30** merged `182d207` (Round 68 PASS,
-docs-only, benchmark-neutral); post-merge CI run `50533279616` was 10/10 green on `aac3206`; both are
-archived in `archive/TASKS-HISTORY.md`. **D27–D29, D31–D33** and their cleanups are closed and
-archived. **D23** (settleable debt) closed on Round 51 as an honestly
-reported negative result and was **not merged** (A15 `merge nothing`); its code and evidence remain on
-`feature/d23-settleable-debt`, and D30 shipped the capability without the D23 measurement claim.
-**D16** (Round 44, `99ef2b2`), **D20** (Round 46, `a4c1d2a`), **D21** (Round 48, `5e1d837`), **D25**
-(Round 49, `1bfdbb6`) are closed; their sections below are kept for provenance only. Do not write code,
-migrations, prompts, tests, thesis text or benchmark rows for the remaining ideas until the architect
-promotes one into `docs/engineering/TASKS.md` with explicit acceptance tests.
+The active work contract is [`docs/engineering/TASKS.md`](TASKS.md) — **no active gate** as of
+2026-12-27: the owner delegation sequence **D91** (engine truth) → **cleanup-D91** → **D92** (demo
+truth + player agency) is complete, **129 closed gates** (records in
+`archive/TASKS-HISTORY.md`). **D90** (host transport) and the scenario generator remain parked
+here; the 174-row `TECH_DEBT.md` register is the long tail. Do not write code, migrations, prompts,
+tests, thesis text or benchmark rows for the remaining ideas until the architect promotes one
+into `docs/engineering/TASKS.md` with explicit acceptance tests.
 
 This is an idea register, not a work contract. An item being here means “we discussed it and chose
 not to do it now” — not “rejected forever” and not “approved”.
