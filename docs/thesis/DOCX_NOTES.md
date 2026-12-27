@@ -61,7 +61,7 @@ The `.pages` bundle is archival and intentionally **not committed** (see `.gitig
 
 ## Source digest (D61-T3)
 
-DOCX_SOURCE_SHA256: 980d4875cd29893c0ce05c2f257e086e4267d29c1bbafb321084a11404fb1416
+DOCX_SOURCE_SHA256: c412c1f127341fa687b96402e74e6498337f0530034d61640e7b114311814bdd
 
 The audit freshness check hashes the existing `tools/pages_to_docx.py` plus every
 `docs/thesis/ch*.md` in sorted repo-relative POSIX path order (`relpath + NUL + bytes + NUL`, SHA-256)

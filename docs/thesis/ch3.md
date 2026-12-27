@@ -84,7 +84,7 @@ Tabela 3.5. Etykiety węzłów i ich znaczenie
 | `Agent` | postać symulacji | klucz, nazwa, cechy charakteru, nastrój, energia, potrzeby (`social`, `purpose`), stan poznawczy, dane tranzytu, wersja |
 | `Location` | miejsce w świecie | klucz, nazwa, rodzaj lokacji, współrzędne opcjonalne po stronie adaptera |
 | `Item` | przedmiot ze świata gry/symulacji | klucz, nazwa, rodzaj, właściciel lub lokalizacja, wersja |
-| `Fact` | pojedyncze twierdzenie o świecie | podmiot, predykat, obiekt, kategoria prawdy (`objective`/`claim`/`refuted`), ważność czasowa, źródło, widoczność |
+| `Fact` | pojedyncze twierdzenie o świecie | podmiot, predykat, obiekt, kategoria prawdy (`objective` / `claim` / `refuted`), ważność czasowa, źródło, widoczność |
 | `Task` | zadanie przypisane lub dostępne w świecie | klucz, tytuł, status, priorytet, termin, warunki ukończenia, twórca, wersja |
 | `Event` | zdarzenie historyczne lub bodziec | klucz, numer tury, rodzaj, opis, widoczność, lokalizacja |
 | `Contradiction` | wykryta sprzeczność do rozstrzygnięcia | klucz, rodzaj, dowody, status |

@@ -377,23 +377,53 @@ def normalise_blocks(blocks):
     return blocks
 
 
+def _strip_md(text: str) -> str:
+    return text.replace("**", "").replace("*", "").replace("`", "")
+
+
 def _table_block(lines):
     rows = [c.strip() for c in lines[0].strip().strip("|").split("|")]
     body = []
     for line in lines[1:]:
         if line.strip().startswith("|") and "---" not in line:
             body.append([c.strip() for c in line.strip().strip("|").split("|")])
-    widths = []
+    floors = []
+    desired = []
     for idx in range(len(rows)):
-        longest = max([len(r[idx]) if idx < len(r) else 0 for r in [rows] + body])
-        widths.append(max(1.8, min(7.5, longest / 12.0)))
-    scale = 15.5 / sum(widths)
-    widths = tuple(round(w * scale, 1) for w in widths)
+        header_word = max((len(w) for w in _strip_md(rows[idx]).split()), default=4)
+        longest = max(len(_strip_md(r[idx])) if idx < len(r) else 0 for r in [rows] + body)
+        floor_cm = max(1.6, min(3.0, header_word * 0.17 + 0.45))
+        desired_cm = max(floor_cm, (longest ** 0.72) / 2.2)
+        floors.append(floor_cm)
+        desired.append(desired_cm)
+    total_floor = sum(floors)
+    if total_floor >= 15.5:
+        scale = 15.5 / total_floor
+        widths = tuple(round(f * scale, 1) for f in floors)
+    else:
+        extra = 15.5 - total_floor
+        slack = [max(0.0, d - f) for d, f in zip(desired, floors)]
+        total_slack = sum(slack)
+        widths = tuple(
+            round(f + (extra * s / total_slack if total_slack > 0 else extra / len(floors)), 1)
+            for f, s in zip(floors, slack)
+        )
     return rows, body, widths
 
 
 ORDERED_LIST_RE = re.compile(r"^(\d+)\.\s+(.+)$")
 REAL_FIGURES = {"1.1", "1.2", "1.3", "1.4", "2.1"}
+
+
+def _is_prose_line(line: str) -> bool:
+    s = line.strip()
+    if not s:
+        return False
+    if s.startswith(("#", "```", "[RYS:", "Tabela ", "|")):
+        return False
+    if line.lstrip().startswith("- "):
+        return False
+    return not ORDERED_LIST_RE.match(line)
 
 
 def parse_markdown(path):
@@ -454,8 +484,36 @@ def parse_markdown(path):
                                "widths": widths, "font": 9})
                 i = j
                 continue
+            para_lines = [line.strip()]
+            i += 1
+            while i < len(lines):
+                nxt = lines[i].rstrip()
+                if not _is_prose_line(nxt):
+                    break
+                para_lines.append(nxt.strip())
+                i += 1
+            blocks.append({"kind": "body", "text": " ".join(para_lines)})
+            continue
+        elif line.strip().startswith("|"):
+            tbl = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                tbl.append(lines[i].strip())
+                i += 1
+            rows, body, widths = _table_block(tbl)
+            blocks.append({"kind": "table", "caption": "", "rows": [rows] + body,
+                           "widths": widths, "font": 9})
+            continue
         else:
-            blocks.append({"kind": "body", "text": line.strip()})
+            para_lines = [line.strip()]
+            i += 1
+            while i < len(lines):
+                nxt = lines[i].rstrip()
+                if not _is_prose_line(nxt):
+                    break
+                para_lines.append(nxt.strip())
+                i += 1
+            blocks.append({"kind": "body", "text": " ".join(para_lines)})
+            continue
         i += 1
     return blocks
 
@@ -557,8 +615,8 @@ def table_xml(rows, widths_cm, font_pt):
         '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
         '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
         "</w:tblBorders>"
-        '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/>'
-        '<w:bottom w:w="60" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar>'
+        '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="110" w:type="dxa"/>'
+        '<w:bottom w:w="80" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar>'
         "</w:tblPr>",
         f"<w:tblGrid>{grid}</w:tblGrid>",
     ]
@@ -570,7 +628,7 @@ def table_xml(rows, widths_cm, font_pt):
             width = int(widths_cm[c_idx] / total * 9050)
             shade = '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>' if header else ""
             p = para(inline_runs(cell, bold=header, size=int(font_pt * 2)), align="left",
-                     before=0, after=0, line=240)
+                     before=0, after=0, line=260)
             out.append(
                 f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{shade}'
                 '<w:vAlign w:val="center"/></w:tcPr>'
@@ -751,7 +809,8 @@ def build_document(blocks, media_rel, media_paths, toc_entries):
             body.append(para(run(f'Rys. {b["num"]}. {b["caption"]}', size=19), align="center", before=60, after=20, keep_next=True))
             body.append(para(run("Źródło: opracowanie własne.", size=18, italic=True), align="center", before=0, after=200))
         elif kind == "table":
-            body.append(para(inline_runs(b["caption"], bold=True, size=20), align="center", before=180, after=80, keep_next=True))
+            if b.get("caption"):
+                body.append(para(inline_runs(b["caption"], bold=True, size=20), align="center", before=180, after=80, keep_next=True))
             body.append(table_xml(b["rows"], b["widths"], b["font"]))
             body.append(para("", before=0, after=120, line=240))
     return "".join(body)
