@@ -17837,3 +17837,204 @@ gates.
 
 ---
 
+---
+
+---
+
+# D92 (active) — demo truth + player agency (`examples/`-only)
+
+**Purpose.** D91 fixed the engine; the demo still lies about it. The owner's live run
+(2026-12-25, verified facts in [`BACKLOG.md`](../BACKLOG.md) § "Owner-observed run defects") showed
+three demo-side defects: in-transit agents parked in a `__unplaced__` strip rendering
+`location: —` (the live `_graph_snapshot()` never reads transit while the as-of-tick path does), a
+phantom `player:alice` square rendered from the feed's actor key, and no way for the player to
+move the bound agent; plus the society view draws the trust graph as a key-sorted ellipse and the
+sticky `system2_last_committed` repeats one S2 proposal across timeline rows. D92 makes both
+views tell the truth and gives the player agency. **`examples/`-only → cleanup-skip eligible per
+D84-D1 (docs/tools/tests allowed, no `src/` change).**
+
+**Decisions (architect, 2026-12-27 at promotion under delegation):**
+
+- **D92-D1 — boundary.** Writes: `examples/**` (bridge + both views), `tests/unit/**` (new D92
+  test module(s); existing demo tests only if a behaviour they pin legitimately changes),
+  `docs/guides/RUN_GUIDE.md` §12, `docs/engineering/AUDIT_ANSWERS.md`. No `src/**`,
+  `benchmarks/**`, `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `tools/**`,
+  `Makefile`, `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`, thesis/DOCX, no new
+  dependency. `ImplementerWrite: —` (bench-stamp rule does not apply — no `src/` additions, no
+  benchmark artefacts).
+- **D92-D2 — live world snapshot carries transit.** `_graph_snapshot()`
+  (`examples/bridge/server.py:703-767`, reading `_AGENTS_QUERY` at `:184-192`) MUST return the
+  same transit/journey shape the as-of-tick path `_graph_snapshot_at` (`:770+`) already returns
+  (`moving_from`/`moving_to`/`arrival_tick`/`travel_ticks`, plus the temporal `LOCATED_IN`
+  history windows), so an in-transit agent renders on the route with progress and its tooltip
+  reads `in transit: <from> → <to> (N%)` — never the `__unplaced__` strip and never
+  `location: —`. Keep the graph-at-tick path exact (it depends on D91-D4's fresh-stay `CREATE`).
+  Tests: a live snapshot with a moving agent exposes the transit fields and no location-less
+  limbo; the static `__unplaced__` bucket is only for genuinely unknown keys.
+- **D92-D3 — player identity is never an agent square.** Never render `player:*` (or any
+  non-world actor key) as an agent in either view (`examples/town2d/index.html:711-717` is the
+  phantom-square path). Show the player as the binding label (and a "you" marker) on the bound
+  agent instead; the society view keeps `player:*` out of the agent set too. Tests: feed rows
+  and world snapshots containing `player:*` produce no phantom agent node in either view's
+  agent set.
+- **D92-D4 — player agency: move the bound agent.** The town view gains a move/act interface
+  for the bound agent built on the existing `POST /api/act` path (`examples/bridge/server.py`
+  already forwards `bridge.act(payload)` → `submit_player_action`): at minimum a `MOVE_TO`
+  control listing the legal destinations from the snapshot, keeping the existing WAIT control
+  and the existing say path. A typed rejection returned by the bridge (e.g. in transit, unknown
+  location, not co-located) is surfaced in the receipt; the player must be able to walk to
+  another room and talk to the agents there; player dialogue keeps addressing the selected
+  agent. No engine change — if `submit_player_action` already accepts `MOVE_TO`, use it; if it
+  refuses, record the exact refusal in `AUDIT_ANSWERS.md` as a `BLOCKED` handoff naming the
+  engine contract, do not edit `src/`. Tests: the act endpoint/UI wiring sends a `MOVE_TO`
+  payload for the selected location and renders the typed rejection in the receipt.
+- **D92-D5 — S2 timeline truth.** The society timeline shows one row per **committed proposal**
+  (dedupe the sticky `system2_last_committed` repeats), with the committing tick and kind; after
+  D91-D3 the summary is the stored ≤400-char text (no silent mid-word cut, no sticky repeat).
+  Tests: a report with the same sticky `system2_last_committed` across ticks renders one row,
+  not N; a report with two distinct proposals renders two ordered rows with their ticks/kinds.
+- **D92-D6 — trust graph legibility.** Replace the key-ordered ellipse
+  (`examples/society/index.html:1132-1141`) with a deterministic layout that reflects topology
+  (force/spring or degree-ringed layout seeded from the agent keys — same input → same
+  coordinates), render direction, trust sign/width, and label the emergent edges (out-of-chain
+  edges are now the majority after D91: 157 active edges, 138 out-of-chain in the recorded
+  pair). The society `trust` block keeps its `edges/density/mean_degree/nodes` counts from the
+  graph. Tests: deterministic coordinates for the same input; layout distinguishes a chain from
+  a hub; edge direction/sign attributes rendered.
+- **D92-D7 — tests + gates.** Unit tests only (no DB/network/LLM) covering D2–D6, each failing on
+  the pre-gate baseline (state the pre-gate result); `make test-fast`, `make lint`,
+  `make typecheck`, `make test-prompts`, `make audit` 0 fail; scope proof: diff touches no
+  `src/`, `benchmarks/results/`, `world/`, `migrations/`, `scenarios/`, `Makefile`; record
+  whether the existing D87/D88/D88-a/D89 demo tests stay green as-is.
+- **D92-D8 — out of scope.** Engine changes (`src/**` — D91), fixture/worldgen changes, thesis
+  claims/DOCX, per-push CI, D90, auth, new dependencies; trust hard gates beyond D91-D5.
+
+**Tasks.**
+
+- **D92-T1** — live snapshot transit shape + both-view transit rendering (D2) + tests.
+- **D92-T2** — no phantom `player:*` agent square; player binding label/marker (D3) + tests.
+- **D92-T3** — town move/act control (`MOVE_TO`) with typed receipt rejection (D4) + tests.
+- **D92-T4** — society S2 timeline dedupe (one row per committed proposal, tick + kind) (D5) +
+  tests.
+- **D92-T5** — deterministic topology-reflecting trust layout with direction/trust sign/labels
+  (D6) + tests.
+- **D92-T6** — evidence in `AUDIT_ANSWERS.md`: every claim + `file:line` + test name + command +
+  output; pre-gate baseline-fails for each new test; green gates; scope proof; `RUN_GUIDE.md` §12
+  updated for the new controls.
+
+**Acceptance (binding).**
+
+- **A1** — live snapshot transit evidence: code diff (`file:line`), test names, and the rendered
+  transit/tooltip shape (no `location: —` / `__unplaced__` for in-transit agents).
+- **A2** — no phantom player square: code diff + test proving `player:*` never becomes an agent
+  in either view, and the binding label/marker is shown.
+- **A3** — player agency: the `MOVE_TO` control's request/response wiring, the typed rejection
+  rendering, and the walk-to-another-room path; or a recorded `BLOCKED` handoff if the engine
+  refuses `MOVE_TO` (no `src/` edit).
+- **A4** — timeline dedupe: test names + the rendered row count for a sticky report.
+- **A5** — trust layout: determinism test, topology distinction test, and the rendered
+  direction/trust sign/edge labels; `trust` block counts unchanged in shape.
+- **A6** — green gates with exact commands and outputs (`make test-fast`, `make lint`,
+  `make typecheck`, `make test-prompts`, `make audit` 0 fail), the existing demo tests' status,
+  and the pre-gate baseline-fails evidence.
+- **A7** — scope proof: diff touches only `examples/**`, `tests/**`, `docs/guides/RUN_GUIDE.md`,
+  `docs/engineering/AUDIT_ANSWERS.md`; no `src/`, `benchmarks/results/`, `world/`,
+  `migrations/`, `scenarios/`, `Makefile`; `check-role-scope.sh` OK.
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; baseline-fails
+evidence for each new test (state the pre-gate result, not just "passes now"); `make audit`
+output (`0 fail`); scope proof.
+
+**Out of scope.** `src/**`; fixture/worldgen changes; benchmark/provider runs (no manifest move
+expected — if a prompt/manifest hash moves, record it; do not re-run provider arms); thesis/DOCX;
+README/TASKS/BACKLOG/TECH_DEBT; per-push CI; D90; auth; new dependencies.
+
+**Definition of done.** A1–A7 hold; in-transit agents render on the route in live mode with
+progress and a truthful tooltip; `player:*` never appears as an agent square; the player can move
+the bound agent between rooms through `/api/act` with typed rejections surfaced; the society
+timeline shows one row per committed S2 proposal with tick + kind; the trust graph has a
+deterministic topology-reflecting layout with direction and trust sign; all gates green;
+`examples/`-only scope proven; the auditor's PASS closes D92.
+
+**Files to read.** `examples/bridge/server.py` (`_AGENTS_QUERY` `:184-192`, `_graph_snapshot`
+`:703-767`, `_graph_snapshot_at` `:770+`, `act`/`say`/`control` handlers, `:1696-1760`),
+`examples/town2d/index.html` (`:473-476` controls, `:700-730` feed command actor handling,
+`:1720-1740` `__unplaced__` strip, `:2326-2333` `location: —`, `:2770-2810` say/wait wiring),
+`examples/society/index.html` (`:930-1000` controls, `:1132-1141` ellipse layout, trust block,
+timeline rendering), `docs/guides/RUN_GUIDE.md` §12 (`:209+`), `tests/unit/test_d87_demo_bridge.py`,
+`tests/unit/test_d88_playback.py`, `tests/unit/test_d88a_rewind.py`,
+`tests/unit/test_d89_indefinite.py`, `docs/engineering/BACKLOG.md` § "Owner-observed run defects
+(2026-12-25)" (D92 brief), `docs/engineering/TASKS.md` D91 record in
+[`archive/TASKS-HISTORY.md`](TASKS-HISTORY.md).
+
+---
+
+## D92 acceptance and merge record (architect, Round D92-R2 after Round D92-R1 FAIL) — owner delegation D91 → D92 complete
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D92-R2 (`Gate: D92`), audited commit
+`89c34befae92a31dd74cb2978e37a857d91c8bc0`, branch tip
+`d72d37967aae4b90b81dc26e4a9ed8e1cf36043e` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`.
+
+**Round D92-R1 FAIL and remediation.** R1 passed T1 (live transit), T2 (no phantom `player:*`
+square), T3 (`MOVE_TO` agency + typed rejection), T5 (deterministic trust layout) and the
+gate/scope checks, but failed **T4 / D5**: the society view re-deduped the server-deduped S2
+timeline by `kind + summary` instead of proposal identity, collapsing two distinct committed
+proposals that share kind+summary. Remediation `89c34be` carries `proposal_id` in each
+`society()["s2"]` entry (`examples/bridge/server.py:1378-1385`), collapses by `proposal_id` with
+the `kind+summary` fallback only for legacy payloads, updates the pinned `s2` dict shape
+(`tests/unit/test_d88_playback.py:552`), and adds the same-kind+summary regression assertions;
+R2 PASS with no findings and no blockers. One sandbox approval was triaged at mid-loop:
+`A-sbx-my69y36z-ece6` (`CONNECT github.com:443` from the remediation role) — **denied** (no role
+needs GitHub network; pushes are architect+human only), loop resumed.
+
+**What shipped (`examples/`/tests/docs-only, 9 files, +2,272/−585):**
+- **T1 / D2 live transit** — `_graph_snapshot()` (`examples/bridge/server.py`) now reads the
+  moving fields and returns the same journey/transit shape `_graph_snapshot_at` does
+  (`moving_from`/`moving_to`/`arrival_tick`/`travel_ticks` + temporal `LOCATED_IN` windows), so
+  in-transit agents render on the route with progress and `in transit: <from> → <to> (N%)`
+  instead of the `__unplaced__` strip / `location: —`.
+- **T2 / D3 player identity** — `player:*` is never rendered as an agent square in either view;
+  the player appears as the binding label / `you` marker on the bound agent.
+- **T3 / D4 player agency** — town view gains a `MOVE_TO` destination control via the existing
+  `POST /api/act` path (no `src/` change: `submit_player_action` already accepts `MOVE_TO`,
+  `domain/actions.py:52`, `validators.py:674-702`), keeps WAIT + say, surfaces typed refusals in
+  the receipt, and lets the player walk to another room and talk to the agents there.
+- **T4 / D5 S2 timeline truth** — society timeline shows one row per committed proposal with
+  committing tick + kind, carrying `proposal_id` end to end (dedupe by id, legacy fallback by
+  kind+summary); stored ≤400-char summary per D91-D3.
+- **T5 / D6 trust graph legibility** — deterministic topology-reflecting layout (seeded from
+  keys; same input → same coordinates) replacing the key-sorted ellipse, with direction, trust
+  sign/width and emergent-edge labels; `trust` block counts unchanged in shape.
+- **T6** — `docs/guides/RUN_GUIDE.md` §12 updated for the new controls; evidence in
+  `AUDIT_ANSWERS.md` (A1–A7 + baseline-fails).
+
+**Checks (post-merge, main).** `git rev-parse HEAD^{tree} feature/d92-demo-truth^{tree}` →
+`f5225a04e0a05426cfce433f1eb1668ed2aac63a` == same (identical); `git diff --name-only 89c34be..a6109e6`
+→ `Audit artefact only`/merge commit (the branch delta audited→tip is `AUDIT_REPORT.md`);
+clean-env unit/contract/e2e **2105 passed, 1 skipped**; `make audit` **0 fail, 0 warn, 12 info**;
+auditor round: lint/typecheck/test-prompts green, scope OK (`check-role-scope.sh`), no `src/`,
+`benchmarks/results/`, `world/`, `migrations/`, `scenarios/`, `Makefile` change; existing
+D87/D88/D88-a/D89 demo tests green (two shape expectations updated for the legitimate
+`proposal_id` extension per D92-D1).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6a4wtk-7481` (`--gate D92`),
+`--by human`, note: owner standing delegation 2026-12-25 (D91 → D92 sequence);
+`merge-gate.sh --require-human-approval feature/d92-demo-truth` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`a6109e691d4ed6dbc9490083e169099111ba422f` (`--no-ff` of `feature/d92-demo-truth` into `main`).
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** `examples/`-only gate → **no
+cleanup worktree/loop**; no TD row was resolved or added by D92; D92 gate text archived verbatim;
+README status blurb + gate-status block → **129 closed gates**. Feature worktree
+`.worktrees/d92-demo-truth` + branch `feature/d92-demo-truth` retained as historical evidence
+(`Lifecycle: merged`).
+
+**Sequence closed.** With D91 + cleanup-D91 + D92 merged, the owner delegation of 2026-12-25
+("I want it to actually do something, go with D91 and D92, under my delegation") is **complete**;
+no active gate and nothing further is authorized (D90 stays parked; D17 second provider and D69
+stay deferred/held).
+
+---
+
