@@ -1,98 +1,101 @@
 # AUDIT_REPORT
 
-Gate: cleanup-D91
-Commit: 3dbfde5a583cbcd59dcc0e365078d0612afeca20
-Verdict: PASS
-Ready for merge: yes
+Gate: D92
+Commit: a19fb543c2c80b642034d9ab8a15a0e0b09a882c
+Verdict: FAIL
+Ready for merge: no
 Waiver: none
-Benchmark: neutral — no re-stamp (docs/register/archive only)
 
-> Round D91-R3 — independent cleanup audit of **cleanup-D91** (post-merge cleanup of D91, merge
-> `ec79cbd`, Round D91-R1 PASS). Contract read from `main` (`docs/engineering/TASKS.md`:
-> `Gate: D91`, `Worktree: .worktrees/chore-d91`, `Branch: chore/d91`, `Lifecycle: cleanup`,
-> `ImplementerWrite: —`, `Merge commit: ec79cbd`, `Baseline: main ec79cbd`, no `Waiver:` header),
-> resolved with `automation/workflow/gate-root.sh --status` → `Gate: D91`, `Lifecycle: cleanup`,
-> `Branch: chore/d91`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d91`,
-> `HEAD: 3dbfde5`, **`Contains main: yes`**, **`Clean: yes`**. All evidence was read and all commands
-> were run from this worktree, not from `main`'s older `AUDIT_REPORT.md`. Cleanup evidence is
-> `docs/engineering/CLEANUP_ANSWERS.md` (`Gate: cleanup-D91`, `Verdict: READY`,
-> `Benchmark: neutral — no re-stamp`, `Waiver: none`); `AUDIT_ANSWERS.md` is the earlier merged D91
-> feature evidence and was not used as cleanup evidence. Read-only audit: only this report was
-> written and committed on `chore/d91`; no source, test, benchmark, world, automation, tool,
-> `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `CLEANUP_ANSWERS.md`, `README.md`, DOCX or thesis file
-> was edited; nothing was merged or pushed.
+> Round D92-R1 — independent feature audit of **D92** (demo truth + player agency,
+> `examples/`-only). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D92`,
+> `Worktree: .worktrees/d92-demo-truth`, `Branch: feature/d92-demo-truth`,
+> `Lifecycle: implementing`, `ImplementerWrite: —`, `Baseline: main 37fb7e4`, no `Waiver:`
+> header), resolved with `automation/workflow/gate-root.sh --status` → `Gate: D92`,
+> `Branch: feature/d92-demo-truth`, `Worktree:
+> /Users/marcinnisio/Repos/socius-engine/.worktrees/d92-demo-truth`, `HEAD: a19fb54`,
+> **`Contains main: yes`**, **`Clean: yes`**. All evidence was read and all commands were run
+> from this worktree, not from `main`'s older `AUDIT_REPORT.md`. Read-only audit: only this
+> report was written and committed on `feature/d92-demo-truth`; no source, test, example,
+> benchmark, world, automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, `README.md`,
+> DOCX or thesis file was edited; nothing was merged or pushed.
 
 ---
 
 ## Verdict
-PASS
+FAIL
 
-The Round D91-R2 main-behind blocker is remediated (conductor sync merge `4d5df26`, `main`
-`39288d9` is now an ancestor of HEAD and the worktree is clean), and the cleanup-D91 content is a
-pure docs/register/archive cleanup with no behavioural, API, schema, dependency, generated-artefact,
-thesis or DOCX change. Every changed file maps to the approved cleanup-D91 register work in
-`TECH_DEBT.md`; all 4 changed paths are docs/evidence files. Lint, format, strict mypy, unit /
-contract / e2e and `make audit` are green from the worktree.
+D92-T1, D92-T2, D92-T3, D92-T5 and the gate/scope checks pass, but **D92-T4 (D92-D5) has a
+reproducible correctness defect**: the society view re-dedupes the server's already-deduped S2
+timeline by `kind + summary` instead of by proposal identity. Two distinct committed proposals
+that share the same kind and summary are collapsed into one row, violating “one row per
+committed proposal” and the gate's second D5 test clause (“a report with two distinct proposals
+renders two ordered rows with their ticks/kinds”).
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d91` (matches `TASKS.md`) |
-| Branch | `chore/d91` |
-| HEAD (audited) | `3dbfde5a583cbcd59dcc0e365078d0612afeca20` (`cleanup(D91): refresh CLEANUP_ANSWERS after syncing current main`) |
-| Cleanup commit | `9bdb141f353a10129c657319b562ffb8398241bd` (`TECH_DEBT.md` + archive), answers commits `12cc54c` / `3dbfde5` |
-| Main at audit | `39288d9b64b2b4fb399e8b03293c881749feea40` |
-| `Contains main` | **yes** — `git merge-base --is-ancestor main HEAD` rc=0; `gate-root.sh --status` reports `Contains main: yes` |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d92-demo-truth` (matches `TASKS.md`) |
+| Branch | `feature/d92-demo-truth` |
+| HEAD (audited) | `a19fb543c2c80b642034d9ab8a15a0e0b09a882c` (`feat(D92): demo truth + player agency …`) |
+| Main at audit | `ad5759684ff088fdc464b53ad081d038c19a76e9` |
+| `Contains main` | **yes** (`gate-root.sh --status`; `git merge-base --is-ancestor main HEAD` rc=0) |
 | Worktree status | clean (`git status --porcelain` empty; `Clean: yes`) |
-| Branch diff vs `main` (`main...HEAD`) | exactly 4 files: `docs/engineering/AUDIT_REPORT.md`, `docs/engineering/CLEANUP_ANSWERS.md`, `docs/engineering/TECH_DEBT.md`, `docs/engineering/archive/TECH_DEBT-HISTORY.md` (+397/−273) |
-| Cleaner content commits | `9bdb141` (`TECH_DEBT.md`, `archive/TECH_DEBT-HISTORY.md`), `12cc54c` (`CLEANUP_ANSWERS.md` + one audit-count correction line in `TECH_DEBT.md`), `3dbfde5` (`CLEANUP_ANSWERS.md` main-sync refresh) |
-| Forbidden / sensitive-path diff | `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`, `migrations/**`, `examples/**`, `automation/**`, `tools/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md`, `pyproject.toml`, `uv.lock`, `docs/thesis/**` (incl. DOCX) → empty |
+| Branch diff vs `main` (`main...HEAD`) | 8 files: `docs/engineering/AUDIT_ANSWERS.md`, `docs/guides/RUN_GUIDE.md`, `examples/bridge/server.py`, `examples/society/index.html`, `examples/town2d/index.html`, `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py`, `tests/unit/test_d92_demo_truth.py` (+2094/−519) |
+| Forbidden / sensitive-path diff | `src/**`, `benchmarks/**`, `world/**`, `migrations/**`, `scenarios/**`, `automation/**`, `tools/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, thesis/DOCX, lockfiles → empty |
 | Waiver | none (no `Waiver:` header in the active `TASKS.md` gate block) |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Worktree resolves to the gate, is clean, and contains `main` | **PASS** | `automation/workflow/gate-root.sh --status` → `Gate: D91`, `Lifecycle: cleanup`, `Branch: chore/d91`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d91`, `HEAD: 3dbfde5`, `Contains main: yes`, `Clean: yes`. `git rev-parse HEAD main` → `3dbfde5a…` / `39288d9b…`; `git merge-base --is-ancestor main HEAD` rc=0; `git status --porcelain` empty at audit start and end. Prior Round D91-R2 blocker (`Contains main: no` at `12cc54c`) is remediated by the conductor sync merge `4d5df26` (only delta: `docs/engineering/archive/TASKS-HISTORY.md` +2/−2, the D91 push-verification housekeeping record). |
-| Diff scope / approved TD mapping | **PASS** | `git diff --name-status main...HEAD` → `M docs/engineering/AUDIT_REPORT.md`, `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`, `M docs/engineering/archive/TECH_DEBT-HISTORY.md` only. Every changed file maps to approved cleanup-D91 register work (`TECH_DEBT.md` + archive) or gate evidence (`CLEANUP_ANSWERS.md`, `AUDIT_REPORT.md`). `AUDIT_REPORT.md` is the auditor's own Round D91-R2 report (auditor-owned; `check-role-scope.sh auditor main` allows it) — the cleaner's `check-role-scope.sh cleaner main` → `OK` claim held at the cleaner handoff (`12cc54c`) before that auditor commit. `git diff --check` clean. |
-| No behavioural / API / schema / dependency / generated-artefact / thesis / DOCX change | **PASS** | Forbidden-path diff (see Tree audited) is empty; the only diffed files are Markdown registers/evidence. No `src/`, prompt, Cypher, schema, migration, fixture, harness, benchmark result, dependency/lockfile, world, scenario, example, thesis or DOCX change; no generated artefact modified. Benchmark-neutral cleanup. |
-| TD-249 closed as `done` (resolved by merged D91) | **PASS** | Live `TECH_DEBT.md` has **0** `TD-249` rows (174 unique live row IDs, no duplicates); `TD-249` is present exactly once in `archive/TECH_DEBT-HISTORY.md` among closed rows with `done` evidence. Merged D91 (`ec79cbd`, implementation `babc9d7`) `src/socius_engine/graph/cypher/write/T19_arrive.cypher:11-18` closes every open `LOCATED_IN` stay (`FOREACH … SET o.valid_to_tick = $tick`) and `CREATE`s a fresh stay edge (`valid_from_tick = $tick`, `valid_to_tick = NULL`, `version = 1`). Pinned by `tests/integration/test_d91_graph.py:76::test_return_trip_keeps_three_temporal_stays_and_stale_arrival_conflicts`, `tests/unit/test_d91_graph.py`, and `tests/unit/test_d88_playback.py:746::test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window` (files/tests present in tree). |
-| New D91-A8 candidates / closed-by-note | **PASS** | Live register adds exactly **TD-261** (`System2Proposal.agent_id` optional observability gap; spot-checked refs: `domain/decision.py:680` `agent_id: NonEmpty \| None = None`, `orchestrator/synthesizer.py:389` `agent_id=agent_key` / `:715` mismatch check, `benchmarks/harness/ab_external.py:535` `"agent_id": getattr(p, "agent_id", None)`), **TD-262** (`T9_idle` shared reflection kind: `T9_idle.cypher:7` `e.kind = 'reflection'`, `writer.py:43-44` `"idle"/"reflect": "T9_idle"`), **TD-264** (trust-graph out-of-chain edge list; refs `ab_external.py:931,999`, `metrics.py:2421-2494` `trust_graph_shape`/`_trust_graph_block` present) as `candidate`, and **TD-263** (`closed-by-note`, D91-D6 budget wording reconciled on main `38e0c17`). No prior candidate was promoted/approved by cleanup. |
-| Shifted refs are mechanical and in range | **PASS** | Programmatic row comparison vs `main:docs/engineering/TECH_DEBT.md`: main live rows 171 → head 174; removed `{TD-249}`, added `{TD-261, TD-262, TD-263, TD-264}`; exactly **50** existing rows changed, and every changed row preserves its status/decision text exactly, differing only in line-citation remaps in the first cell (verified last-cell identity for all 50). Every first-cell `file:line` range in the live register resolves to an existing file and an in-range line span (0 unresolved after `src/socius_engine/` shorthand resolution; 0 out-of-range). |
-| Register integrity and counts | **PASS** | Independent parse of `docs/engineering/TECH_DEBT.md`: **174** live TD rows = **169 `candidate`**, **3 `closed-by-note`** (TD-228, TD-253, TD-263), **2 `done`** (TD-236, TD-238); 0 duplicate IDs; `TD-249` absent. Archive parse: **84** closed rows = **76 `done`**, **8 `rejected`**; 0 duplicate IDs; no live/archive ID overlap. Matches `CLEANUP_ANSWERS.md` and the cleanup review narrative. |
-| Verbatim archive move | **PASS** | Programmatic comparison against `main:docs/engineering/TECH_DEBT.md`: the cleanup-D83 review block (3,791 chars) and the D84 architect-fold review block (1,061 chars) are byte-identical substrings of the updated `archive/TECH_DEBT-HISTORY.md`, and both are absent from live `TECH_DEBT.md`; the new cleanup-D91 review block appends the documented register narrative with the old→new shifted-ref map. |
-| Benchmark-neutral cleanup | **PASS** | Diff is docs/register/archive only; no generated artefact/thesis/DOCX touched. `make audit` reports both benchmark rows `stamped 9fdd67a978c8a10f85fc4e6cbc45df5454712298; benchmark-neutral cleanup since (tests/imports/deletions)`. |
-| Lint / format / strict mypy | **PASS** | From the worktree: `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `335 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d91-audit-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 116 source files` (all rc=0). |
-| `make audit` | **PASS** | From the worktree: `make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0); dead-ref `1615 path-like tokens checked in 33 docs; 26 allowlisted/historical`; gate-status README block matches 127 closed gates; both bench rows stamped `9fdd67a9…` with `benchmark-neutral cleanup since (tests/imports/deletions)`. No DOCX warning in this worktree. |
-| Unit / contract / e2e | **PASS** | From the worktree: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → **`2099 passed, 1 skipped in 18.40s`** (rc=0; skip is the named loopback-bind test). Integration/concurrency not re-run because the cleanup diff changes no engine, source, migration or fixture file; the merged D91 Round D91-R1 audit recorded **212 integration + 6 concurrency passed** on `bafa4d3`. |
-| Cleaner evidence claims match tree | **PASS** | `CLEANUP_ANSWERS.md` independently corroborated: 4 changed files (3 cleaner-owned + auditor report), TD-249 `done` (archived verbatim), TD-261/262/264 candidates, TD-263 closed-by-note, 169 candidate / 3 closed-by-note / 2 done live unique IDs, 84 archive rows (76 done / 8 rejected), 50 shifted refs, one-line audit-count correction `1611 → 1615` in `12cc54c`, `make audit` / ruff / mypy / pytest outputs and the clean-env note all match the observed runs; `git diff --check` clean; approval-queue limitation plausible (`test -w .runtime/approvals` not writable). Cleaner left the auditor's `AUDIT_REPORT.md` untouched. |
-| `AUDIT_REPORT.md` header / contract | **PASS** | `Gate: cleanup-D91` starts with the active gate id `D91`; `Commit` is the audited branch HEAD `3dbfde5` (this report commit is its child and changes only `AUDIT_REPORT.md`); `Verdict: PASS`, `Ready for merge: yes`, `Waiver: none`. Only this report is edited/committed by the auditor. No README/TASKS/BACKLOG/TECH_DEBT/CLEANUP_ANSWERS edits. |
+| Worktree resolves to the gate, is clean, and contains `main` | **PASS** | `automation/workflow/gate-root.sh --status` → `Gate: D92`, `Lifecycle: implementing`, `Branch: feature/d92-demo-truth`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d92-demo-truth`, `HEAD: a19fb54`, `Contains main: yes`, `Clean: yes`. `git rev-parse HEAD main` → `a19fb543c2c80b642034d9ab8a15a0e0b09a882c` / `ad5759684ff088fdc464b53ad081d038c19a76e9`; `git status --porcelain` empty at audit start and end. |
+| D92-T1 / D92-D2 — live snapshot transit + both-view rendering | **PASS** | `examples/bridge/server.py:184-192` adds `moving_from/moving_to/arrival_tick/travel_ticks` to `_AGENTS_QUERY`; `:706-807` `_graph_snapshot(tick)` reads `_AGENT_LOCATION_HISTORY_QUERY` and emits the same `transit` shape (`from/to/departure_tick/arrival_tick/travel_ticks/progress`) as `_graph_snapshot_at`; `_graph_snapshot_at` and its D91-D4 fresh-stay dependence are untouched by the diff. `examples/bridge/server.py:918-946` keys the world cache by tick so live progress advances. `examples/town2d/index.html:1704-1748` places in-transit agents on the route (`room: null`) and reserves `__unplaced__` for genuinely unknown keys; `:2391-2418` tooltip renders `in transit: <from> → <to> (N%)`. Test `tests/unit/test_d92_demo_truth.py:614::test_live_graph_snapshot_carries_transit_and_history_windows` asserts the exact transit dict (`progress: 0.5`), no `location: —`, positioned transit, and `unplacedKeys == ["agent_0003"]`. Firing counts in that scenario: **1** in-transit agent exposed/rendered, **0** in-transit agents in `__unplaced__`, **1** genuinely unknown unplaced key. |
+| D92-T2 / D92-D3 — no phantom `player:*`; binding label/`you` marker | **PASS** | `examples/town2d/index.html:597-599` rejects non-world actor prefixes; `:658-675` `ensureAgent` returns a non-stored display object for them; feed/world/map/list/selection paths filter at `:749,773,879,903,1710,1772,1808,2536,2766`; binding label/`you` marker rendered at `:644-647,1913,2122-2129,2399-2408,2704,2741-2743,2782`. `examples/society/index.html:444-465,1282-1292,1882-1885` filters non-world actors from trust nodes/edges and node count. Test `tests/unit/test_d92_demo_truth.py:715::test_no_phantom_player_agent_and_binding_marker` supplies a `player:alice` feed row/health binding and a society world with a synthetic `player:alice` agent; asserts **0** `player:*` entries in town `state.agents`, map positions, society `state.trustNodes` and `collectTrustGraph().nodes`, **1** rendered bound-agent marker/binding label, and `trustNodes == "2"`. |
+| D92-T3 / D92-D4 — `MOVE_TO` control + typed rejection receipt | **PASS** | `examples/town2d/index.html:484-490` adds destination `<select>` + `MOVE (MOVE_TO)` button beside existing say/WAIT controls; `:2541-2596` computes graph-reachable legal destinations over symmetric `CONNECTS` routes (matching `src/socius_engine/domain/ontology.py:201-238::find_route`) and disables in transit; `:2989-3016` posts `{"action":{"type":"MOVE_TO","target_location_id":"l:<loc>",...}}` to `/api/act`; `:2943-2959` surfaces `status/reason/detail/error` in the receipt; existing say path (`:2961-2982`) still targets the selected agent. Bridge `/api/act` already forwards `submit_player_action` (`examples/bridge/server.py:1599-1622`); engine `MOVE_TO` validation is present at `src/socius_engine/orchestrator/validators.py:674-702` and `resolve_handle` supports `l:` at `:188-195`, so no `BLOCKED` handoff or `src/` change was needed. Test `tests/unit/test_d92_demo_truth.py:900::test_act_endpoint_forwards_move_to_and_returns_typed_rejection` drives both the HTTP endpoint and the Node DOM view: **1** `MOVE_TO` payload forwarded with `target_location_id=l:loc_0001`, **1** typed `E_IN_TRANSIT` rejection rendered in `#receipt`, **1** say request targeting `agent_0001`. |
+| D92-T4 / D92-D5 — society S2 timeline dedupe | **FAIL** | Partially correct: `examples/bridge/server.py:1019-1039,1374-1385` dedupes reports by `_system2_proposal_id` (actual format `<uuid> kind=<KIND> summary=<≤400 text>` from `src/socius_engine/orchestrator/synthesizer.py:504-509`) and keeps the first committing tick/kind/stored summary; `test_society_timeline_dedupes_sticky_and_keeps_distinct_proposals` (`tests/unit/test_d92_demo_truth.py:1009`) passes for distinct summaries. **Defect:** the server emits each timeline row as `{tick, kind, summary}` with no proposal id (`examples/bridge/server.py:1385`), and the view then re-dedupes every server response with `dedupeTimeline` (`examples/society/index.html:1795-1809,1811-1814`), whose fallback key is `kind + "\u0000" + summary`. Therefore two distinct proposals sharing kind+summary are collapsed to one row, even though the server kept both. Reproduced against the real view with `/api/society.s2 = [{tick:1,kind:"REFLECTION",summary:"same text"},{tick:2,kind:"REFLECTION",summary:"same text"}]`: output `rawLen: 2, dedLen: 1, dedTicks: [1], rowCount: 1`. Violates “one row per committed proposal” and the required “two distinct proposals renders two ordered rows with their ticks/kinds”. |
+| D92-T5 / D92-D6 — deterministic topology-reflecting trust layout | **PASS** | `examples/society/index.html:1142-1271` replaces the key-ordered ellipse with deterministic force/spring layout seeded from sorted nodes/edges (no randomness/clock/canvas), `:1273-1299` filters non-world edges/nodes and sorts before layout; `:1436-1521` records/renders edge `direction`, `trustSign`, signed width/colour and direction arrows; `:1303-1404,1524` draws collision-aware labels for emergent (out-of-chain, `agent_i → agent_{i-1}` is in-chain per `src/socius_engine/simulation/worldgen.py:353-363`) edges and hovered incident edges; `:1587-1601` tooltip shows direction/sign/label. Test `tests/unit/test_d92_demo_truth.py:1087::test_trust_layout_is_deterministic_and_topology_reflecting` asserts identical chain coordinates across reversed input, chain vs hub layouts differ with hub centre nearer centroid and lower eccentricity, and **2** rendered fixture edges carry `direction/trustSign/emergent/label` (`agent_0001→agent_0000` positive chain `+0.20`; `agent_0000→agent_0002` negative emergent `-0.40 emergent`), with canvas text and stroke styles observed. |
+| Tests + gates (D92-D7) | **PASS** | Pre-gate baseline reproduced independently in `/tmp/d92base` (`git archive main` + the new `tests/unit/test_d92_demo_truth.py`): `5 failed in 0.86s` (all five D92 tests fail on `main`). In this worktree: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` → **`2104 passed, 1 skipped in 19.88s`** (rc=0; skip is the named loopback-bind test); D92 + existing D87/D88/D88-a/D89 demo suites → **`55 passed, 1 skipped in 8.03s`** (rc=0). `make lint` → `All checks passed!`, `336 files already formatted` (rc=0). `make typecheck` → `Success: no issues found in 116 source files` / `Success: no issues found in 2 source files` (rc=0). `make test-prompts` → `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` (rc=0). `make audit` → **`audit: 0 fail, 0 warn, 12 info`** (rc=0), both bench rows `stamped 9fdd67a9…; benchmark-neutral cleanup since (tests/imports/deletions)`, dead-ref `1633 path-like tokens checked in 33 docs; 26 allowlisted/historical`, README gate-status `128 closed gates`. Existing D87/D88/D88-a/D89 demo suites stay green; only two existing health-key pins gained `player`/`bound_agent` and the D87 fake snapshot lambda accepts the new optional `tick`. |
+| Scope proof | **PASS** | `git diff --name-status main...HEAD` lists only the 8 allowed files above (`examples/**`, `tests/unit/**`, `docs/guides/RUN_GUIDE.md`, `docs/engineering/AUDIT_ANSWERS.md`); forbidden-path diff empty; `git diff --check` clean; `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)` (rc=0). No new dependency, generated benchmark artefact, world fixture, migration, scenario, `src/`, tool or workflow script changed. |
+| Integration / concurrency (not applicable to diff) | **N/A** | The diff touches no `src/`, migration, fixture or harness code, and D92-D7 requires only the Docker-free gates above. Local attempt still recorded for transparency: `tests/integration` → `1 passed, 211 errors` and `tests/concurrency` → `6 errors`, all at testcontainers Reaper setup with `PermissionError: [Errno 1] Operation not permitted` (socket connect blocked by the role sandbox) — an environment-only limitation, not a code finding; the merged D91 Round D91-R1 audit recorded 212 integration + 6 concurrency passing on `bafa4d3`. |
+
+## Findings (blocking)
+
+1. **D92-D5 timeline dedupe collapses distinct proposals that share kind+summary.**
+   - Code: `examples/bridge/server.py:1385` emits `{tick, kind, summary}` (no proposal identity);
+     `examples/society/index.html:1795-1809` keys fallback dedupe on `kind + "\u0000" + summary`,
+     applied to the server payload at `:1813-1814`.
+   - Reproduction: two server rows with different proposal ids but identical
+     `kind="REFLECTION"` and `summary="same text"` at ticks 1 and 2 (the server keeps both)
+     render `dedLen: 1`, `dedTicks: [1]`, `rowCount: 1` in the real view.
+   - This contradicts D92-D5 (“one row per committed proposal”) and its required second test
+     (“two distinct proposals renders two ordered rows with their ticks/kinds”). The existing
+     D92 test only covers distinct summaries and therefore does not catch it.
 
 ## Findings (non-blocking)
 
-1. **Role-scope evidence nuance.** `bash automation/workflow/check-role-scope.sh cleaner main` now
-   reports `docs/engineering/AUDIT_REPORT.md` as out-of-scope because the auditor's own Round D91-R2
-   report (`d187fd4`) is committed on `chore/d91` above the cleaner handoff. This is the auditor's
-   required commit (auditor-owned path; `check-role-scope.sh auditor main` permits it), not a cleaner
-   violation; the cleaner's `OK` claim was accurate at its handoff commit (`12cc54c`). No content
-   defect.
-2. **Docs-only cleanup, no deletions/refactors.** No source/test/tooling/harness deletion or
-   refactor was proposed or made, so no revert test is required; the approval-queue write was
-   unavailable and every D91 judgement call is recorded in the register. Cleanup-D91 provides no
-   new approval for any prior candidate.
+None.
 
 ## Blockers
 
-None.
+- D92-D5 distinct-proposal identity is lost across the server→view timeline boundary; one
+  required gate behaviour is wrong for a valid input.
 
 ## Required remediation for this gate
 
-None. Ready for merge: **yes** — the architect may request merge approval; the auditor does not
-merge or push.
-
----
-
-Prior round (still in history above this file's git log, Round D91-R2 at `d187fd4`) was FAIL only
-for the then main-behind worktree; that blocker is remediated in `4d5df26` / `3dbfde5` and confirmed
-by `gate-root.sh --status` (`Contains main: yes`, `Clean: yes`) in this round.
+1. Preserve proposal identity end to end in the S2 timeline: include the proposal id in each
+   emitted `society()["s2"]` entry (the id is already available as `proposal_id` at
+   `examples/bridge/server.py:1378-1385`), and have `dedupeTimeline`
+   (`examples/society/index.html:1795-1809`) collapse by `proposal_id` when present (keeping the
+   `kind+summary` fallback only for legacy/pre-dedupe payloads that lack proposal ids). If the
+   existing D88 at-tick test (`tests/unit/test_d88_playback.py:552`, exact `s2` dict shape) or the
+   D92 server-timeline assertion pins the old entry shape, update that expectation for the
+   legitimate shape extension (allowed by D92-D1 for a behaviour that legitimately changes).
+2. Add a regression assertion in `tests/unit/test_d92_demo_truth.py::test_society_timeline_dedupes_sticky_and_keeps_distinct_proposals`
+   (or a companion test) where two distinct committed proposals share the same kind+summary and
+   assert two ordered rows with their ticks/kinds are rendered, while the sticky repeat of one
+   proposal still collapses to one row.
+3. Re-run `make test-fast`, `make lint`, `make typecheck`, `make test-prompts`, `make audit`,
+   capture the commands/outputs and baseline-fail for the added assertion in
+   `docs/engineering/AUDIT_ANSWERS.md`, then commit the remediation on
+   `feature/d92-demo-truth` for the next audit round. Do not widen scope beyond D92.
