@@ -222,7 +222,7 @@ Deterministic review in this chore worktree: `bash automation/workflow/gate-root
 src/socius_engine` -> `Success: no issues found in 116 source files`; `env -u LLM_API_KEY -u
 LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
 -p no:cacheprovider` -> `2099 passed, 1 skipped in 21.86s` (the named loopback-bind skip); `make audit`
--> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1611 path-like tokens checked in 33 docs; 26 allowlisted/historical`; both bench rows `stamped
+-> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1615 path-like tokens checked in 33 docs; 26 allowlisted/historical`; both bench rows `stamped
 9fdd67a978c8a10f85fc4e6cbc45df5454712298; benchmark-neutral cleanup since (tests/imports/deletions)`; gate-status README block
 matches 127 closed gates); `bash automation/workflow/check-role-scope.sh cleaner main` -> `OK`;
 `git diff --check` clean. `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox
