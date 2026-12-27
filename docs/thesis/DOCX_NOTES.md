@@ -1,12 +1,13 @@
 # Thesis DOCX — master document notes
 
 Sources
-- `praca inzynierska Marcin Nisio.pages` — original Apple Pages draft (chapters 1–2), untouched.
-- `ch2-additions.md` — new sections 2.7–2.9 (concurrency, scale, chapter summary).
-- `ch3.md`, `ch4.md`, `ch5.md` — drafted chapters.
+- `praca inzynierska Marcin Nisio.pages` — archival Apple Pages bundle (source of the 5 embedded PNG figures 1.1–1.4 and 2.1; text fallback only if `ch1.md`/`ch2.md` are absent).
+- `ch1.md`, `ch2.md` — rewritten Markdown sources for chapters 1 and 2 (2.1–2.6).
+- `ch2-additions.md` — sections 2.7–2.9 (concurrency, scale, chapter summary).
+- `ch3.md`, `ch4.md`, `ch5.md` — updated and copy-edited chapters aligned with `main` (through D86-b).
 - `REVISION_PLAN.md`, `../engineering/ARCHITECTURE.md` — content decisions the draft follows.
 
-Deliverable: `praca inzynierska Marcin Nisio.docx` (≈12 500 words, 5 chapters, 28 tables, 5 figures, 6 figure placeholders).
+Deliverable: `praca inzynierska Marcin Nisio.docx` (5 chapters, 25 tables, 5 embedded figures, zero placeholders).
 
 **The DOCX is the master document.** It is a self-contained OOXML package (styles, numbering, footer fields, TOC fields, embedded images — zero external relationships), intended to be edited and submitted as a DOCX. No conversion to Apple Pages is needed or assumed anywhere in the pipeline.
 
@@ -60,7 +61,7 @@ The `.pages` bundle is archival and intentionally **not committed** (see `.gitig
 
 ## Source digest (D61-T3)
 
-DOCX_SOURCE_SHA256: 5ff7f0f485e829801b2631e36ab95bd1093be3c0f757f5d1551cc3e432016fe2
+DOCX_SOURCE_SHA256: 980d4875cd29893c0ce05c2f257e086e4267d29c1bbafb321084a11404fb1416
 
 The audit freshness check hashes the existing `tools/pages_to_docx.py` plus every
 `docs/thesis/ch*.md` in sorted repo-relative POSIX path order (`relpath + NUL + bytes + NUL`, SHA-256)

@@ -2,245 +2,269 @@
 
 ### 3.1. Architektura systemu i zasady projektowe
 
-Projektowana architektura jest podzielona na cztery warstwy o wyraźnie rozdzielonych odpowiedzialnościach: warstwę interfejsu i środowiska, deterministyczny rdzeń orkiestracji, warstwę wnioskowania oraz warstwę trwałego składowania. Podział ten wynika wprost z analizy z rozdziału 2: model językowy jest zawodny i niedeterministyczny, dlatego nie może uczestniczyć w zarządzaniu stanem, a środowisko zewnętrzne nie może mieć bezpośredniego dostępu do bazy. Jedyne połączenie między probabilistyczną a deterministyczną częścią systemu prowadzi przez kontrakt danych i walidację.
+Projektowana architektura składa się z czterech warstw o ściśle rozdzielonych odpowiedzialnościach: warstwy interfejsu i środowiska, deterministycznego rdzenia orkiestracji, warstwy wnioskowania oraz warstwy trwałości. Podział ten wynika bezpośrednio z analizy z rozdziału 2: model językowy jest zawodny i niedeterministyczny, dlatego nie może uczestniczyć w zarządzaniu stanem bazy, a środowisko zewnętrzne nie ma bezpośredniego dostępu do zapytań grafowych. Jedynym łącznikiem między probabilistyczną częścią systemu a jego pamięcią trwałą są jawny kontrakt danych oraz wieloetapowa walidacja.
 
-Tabela 3.1. Warstwy architektury i kierunek przepływu
+Tabela 3.1. Warstwy architektury i kierunek przepływu danych
 
-| Warstwa | Zawartość | Przepływ |
+| Warstwa | Zawartość | Kierunek przepływu |
 |---|---|---|
-| 1. Interfejs i środowisko | adapter środowiska, transport REST/WebSocket | obserwacje wchodzą, komendy wychodzą |
-| 2. Rdzeń deterministyczny | silnik tury, planista aktywacji, koordynator partii, retriever GraphRAG, konstruktor kontekstu, walidatory, brama transakcyjna, wykonawca akcji | czyta z grafu, wnioskuje przez port inferencji, zatwierdza jeden zapis |
-| 3. Wnioskowanie hybrydowe | System 1 (decyzje, ścieżka krytyczna), System 2 (narrator, asynchronicznie) | wyłącznie propozycje JSON, bez zapisu |
-| 4. Trwałość | graf LPG jako SSoT: prawda, przekonania, zadania, zdarzenia | jedyny cel zapisu, wyłącznie przez warstwę 2 |
+| 1. Interfejs i środowisko | adapter środowiska (`BaseEnvironmentAdapter`), API osadzania (`socius_engine.api`), transport REST/WebSocket, CLI | obserwacje i żądania wchodzą, zatwierdzone komendy i raporty wychodzą |
+| 2. Rdzeń deterministyczny | silnik tury, planista aktywacji, zegar dobowy, koordynator partii, retriever GraphRAG, konstruktor kontekstu, walidatory, brama transakcyjna, wykonawca akcji | odczytuje podgraf z bazy, deleguje wnioskowanie przez port HTTP, zatwierdza atomowy zapis |
+| 3. Wnioskowanie hybrydowe | System 1 (decyzje agentów na ścieżce krytycznej) oraz System 2 (narrator działający asynchronicznie) | generuje wyłącznie propozycje JSON, bez prawa zapisu |
+| 4. Trwałość | baza grafowa LPG jako SSoT: węzły prawdy, przekonań, relacji, zadań, tras, zdarzeń oraz dziennik audytu | jedyny magazyn stanu, modyfikowany wyłącznie przez bramę warstwy 2 |
 
-Projekt opiera się na pięciu zasadach, które są konsekwentnie egzekwowane w kodzie i w testach:
+Architektura opiera się na pięciu zasadach projektowych, egzekwowanych zarówno przez strukturę zależności w kodzie, jak i testy automatyczne:
 
-- **jeden zapisujący** — wyłącznie brama transakcyjna rdzenia wykonuje operacje mutujące w grafie; model językowy formułuje wyłącznie propozycję, która nie ma dostępu do sterownika bazy;
-- **determinizm w miejscach krytycznych** — orkiestrator jest deterministyczny przy ustalonym stanie świata, zdarzeniach i ziarnie (kolejność agentów, kolejność zapisów, ziarna losowania), natomiast decyzje agentów są próbkowane przez model; przebieg jest odtwarzalny z zapisanego dziennika decyzji, a wierne bajtowo odtworzenie gwarantuje wyłącznie profil replay/mock;
-- **jawna prawda i przekonanie** — fakty świata i przekonania agentów są rozróżnione na poziomie modelu danych, a nie tylko konwencji;
-- **ograniczone zasoby** — kontekst, liczba wywołań modelu, rozmiar partii, czas tury i liczba prób są ograniczone z góry;
-- **I/O na brzegu** — środowisko, interfejs użytkownika i transport są adapterami; rdzeń nie zna silnika gry ani formatu klienta.
+- **jeden zapisujący** — wyłącznie brama transakcyjna rdzenia wykonuje operacje mutujące w grafie; model językowy zwraca jedynie propozycję decyzji i nie ma dostępu do sterownika bazy ani do języka Cypher;
+- **determinizm w miejscach krytycznych** — przy ustalonym stanie świata, zdarzeniach wejściowych i ziarnie losowania deterministyczne są: klasyfikacja aktywacji, kolejność przetwarzania agentów, skład partii, budowa kontekstu oraz rozstrzyganie konfliktów zapisu; treść decyzji pozostaje próbkowana przez model, a wierne bajtowo odtworzenie przebiegu zapewnia dziennik decyzji w trybie *replay*;
+- **jawne rozdzielenie prawdy, przekonań i twierdzeń** — obiektywne fakty o świecie, subiektywne przekonania agentów oraz niezweryfikowane twierdzenia modelu są rozróżniane na poziomie etykiet i krawędzi grafu;
+- **ograniczone zasoby** — rozmiar kontekstu, liczba aktywnych agentów w turze, rozmiar partii, czas trwania tury oraz liczba prób naprawy są ograniczone z góry;
+- **I/O na brzegu systemu** — środowisko symulacyjne, klient sieciowy i warstwa wizualizacji są wymiennymi adapterami; rdzeń pozostaje biblioteką typu *headless*, niezależną od konkretnego silnika gry czy interfejsu graficznego.
 
-Konsekwencją jest architektura typu headless: system jest biblioteką i narzędziem wiersza poleceń, a nie aplikacją z wbudowanym interfejsem graficznym. System nie zawiera również silnika inferencji: nie ładuje wag, nie zarządza pamięcią GPU i nie zna formatu GGUF. Warstwa modeli jest klientem zewnętrznego dostawcy zgodnego z interfejsem OpenAI — lokalnego (llama.cpp, vLLM, Ollama) albo chmurowego. Dostawca jest elementem środowiska wdrożenia, a nie częścią dostarczanego rdzenia. Integrator dostarcza adapter środowiska, który tłumaczy obserwacje i komendy między światem a rdzeniem. Rozszerzalność jest przy tym właściwością bieżącej architektury, a nie etapem prac: podmiana adaptera, dostawcy modelu czy warstwy interfejsu nie wymaga zmian w rdzeniu, ponieważ każdy z tych elementów jest osadzony za własnym portem. Tabela 3.2 zestawia komponenty systemu wraz z ich odpowiedzialnością i wymaganiami, które realizują.
+Rdzeń nie zawiera wbudowanego silnika inferencji: nie ładuje wag modelu, nie zarządza pamięcią GPU i nie przetwarza bezpośrednio plików GGUF. Zewnętrzny dostawca (lokalny serwer `llama.cpp`, `vLLM`, `Ollama` albo usługa chmurowa zgodna z API OpenAI) stanowi element środowiska uruchomieniowego. Podmiana adaptera środowiska, dostawcy modelu lub sposobu osadzenia odbywa się poprzez konfigurację i zdefiniowane porty, bez modyfikacji logiki rdzenia. Zestawienie komponentów systemu przedstawiono w tabeli 3.2.
 
 Tabela 3.2. Komponenty systemu i ich odpowiedzialność
+
 | Komponent | Odpowiedzialność | Wymagania |
 |---|---|---|
-| Silnik tury (TickEngine) | realizacja automatu tury, limity czasu, ziarna, zatwierdzanie tury | WF_01, WN_01, WN_07 |
-| Kolejka zdarzeń | przyjmowanie obserwacji, deduplikacja, kolejność, klucze idempotencji | WF_05, WN_07 |
-| Planista aktywacji | klasyfikacja agentów do stanów ACTIVE, ROUTINE, ASLEEP i budżet poznawczy | WN_06 |
-| Koordynator partii | składanie partii decyzji, mapowanie wyników, obsługa częściowych awarii | WN_01, WN_06 |
-| Repozytorium grafu | parametryzowane odczyty i zapisy, brak generycznego API zapytań | WF_01, WF_04 |
-| Retriever GraphRAG | wycinanie ego-centrycznego podgrafu z filtrem widoczności i budżetem | WF_02, WF_04, WF_08 |
-| Konstruktor kontekstu | renderowanie sekcji PRAWDA, PRZEKONANIE, ZADANIA, ZDARZENIA | WF_02, WN_04 |
-| Klient inferencji | wywołania HTTP do modelu lokalnego lub zdalnego, partia, limity, ziarna | WF_02, WN_01, WN_02 |
-| Walidator gramatyczny | parsowanie JSON i zgodność ze schematem | WF_03 |
-| Walidator semantyczny | istnienie identyfikatorów, fizyczna możliwość akcji, własność zadania, dozwolone predykaty | WF_01, WF_03 |
-| Brama transakcyjna | pojedyncza transakcja, wersjonowanie optymistyczne, dziennik audytowy, skrzynka nadawcza | WF_01, WN_07 |
-| Egzekutor akcji | zamiana zatwierdzonej decyzji na komendę dla środowiska | WF_05 |
-| Syntezator pamięci i zadań | asynchroniczna refleksja narratora i propozycje zadań | WF_10 |
-| Kontroler spójności | zestaw reguł wykrywających naruszenia niezmienników | WF_01, WN_03, WN_07 |
-| Adapter środowiska | jedyny punkt styku ze światem zewnętrznym | WF_05 |
+| Silnik tury (`TickEngine`) | realizacja automatu tury, kontrola budżetu czasu, zegar dobowy, zatwierdzanie tury | WF_01, WN_01, WN_07 |
+| Kolejka zdarzeń | przyjmowanie obserwacji i wejść zewnętrznych, deduplikacja po kluczach idempotencji | WF_05, WN_07 |
+| Planista aktywacji | klasyfikacja agentów (`ACTIVE`, `ROUTINE`, `ASLEEP`), limit budżetu poznawczego, wyznaczanie akcji rutynowych | WN_06 |
+| Koordynator partii | grupowanie żądań w partie, mapowanie wyników po identyfikatorze, obsługa awarii częściowych | WN_01, WN_06 |
+| Repozytorium grafu | parametryzowane odczyty i zapisy z rolami dostępu `socius_ro` / `socius_rw`, brak publicznego API zapytań | WF_01, WF_04 |
+| Retriever GraphRAG | wycinanie ego-centrycznego podgrafu z filtrowaniem widoczności i budżetem elementów | WF_02, WF_04, WF_08 |
+| Konstruktor kontekstu | deterministyczne renderowanie sekcji kontekstu (prawda, przekonania, zadania, pytania, dostępne akcje, zdarzenia) | WF_02, WN_04 |
+| Klient inferencji | komunikacja HTTP ze zgodnym z OpenAI dostawcą lokalnym lub zdalnym, negocjacja formatu, limity czasu | WF_02, WN_01, WN_05 |
+| Walidator składni i normalizator | parsowanie JSON, bezpieczne ujednolicanie koperty decyzji oraz weryfikacja względem JSON Schema | WF_03 |
+| Walidator semantyczny i polityki | sprawdzanie istnienia encji w migawce, wykonalności akcji, własności zadań, tras i ochrony przed wyciekiem Cyphera | WF_01, WF_03, WF_09 |
+| Brama transakcyjna | atomowa transakcja z wersjonowaniem optymistycznym, dzierżawami zapisu, dziennikiem audytu i skrzynką nadawczą | WF_01, WN_07 |
+| Wykonawca akcji | tłumaczenie zatwierdzonych zmian stanu na komendy dla adaptera środowiska | WF_05 |
+| Syntezator Systemu 2 | asynchroniczna refleksja narratora, rotacja po populacji, propozycje zmian relacji i zadań | WF_10 |
+| Kontroler spójności | zestaw reguł audytujących integralność grafu po przebiegu lub w testach | WF_01, WN_03, WN_07 |
+| API osadzania i adaptery | publiczne API sterowania sesją (`DriverLock`, tryb uczestnika), zestaw zgodności adapterów i adaptery referencyjne | WF_05 |
 
 ### 3.2. Stos technologiczny i uzasadnienie wyboru
 
-Rdzeń został zaprojektowany w języku Python w wersji 3.11 lub nowszej. Wybór wynika z trzech przesłanek: dostępności dojrzałych bibliotek do obsługi HTTP i walidacji danych, istnienia oficjalnego sterownika bazy grafowej oraz łatwości integracji z narzędziami uczenia maszynowego. Python jest również językiem, w którym rozwijane są silniki inferencji i biblioteki do obsługi formatu GGUF, co ułatwia integrację z lokalnymi dostawcami modeli.
+Rdzeń systemu zaimplementowano w języku Python (wersja 3.11+) ze względu na dojrzały ekosystem bibliotek walidacji danych, asynchronicznej obsługi sieci, oficjalny sterownik bazy grafowej oraz łatwą integrację z narzędziami uczenia maszynowego. Warstwa API i kontraktów wykorzystuje framework FastAPI oraz bibliotekę Pydantic w wersji 2, co pozwala zdefiniować modele danych w jednym miejscu i generować z nich zarówno dokumentację OpenAPI, jak i schematy JSON przekazywane do warstwy inferencji.
 
-Warstwa interfejsu wykorzystuje framework FastAPI oraz bibliotekę Pydantic w wersji 2. FastAPI zapewnia asynchroniczną obsługę żądań i automatyczne generowanie dokumentacji OpenAPI, a Pydantic pozwala zdefiniować kontrakty danych w jednym miejscu i wykorzystać je zarówno do walidacji wejścia, jak i do generowania schematu JSON przekazywanego modelowi.
-
-Jako bazę danych wybrano Neo4j w wersji 5 w trybie Community, uruchamianą w kontenerze Docker. Wybór jest podyktowany dojrzałością języka Cypher, wsparciem dla modelu Labeled Property Graph, transakcyjnością ACID oraz dostępnością ograniczeń i indeksów. Alternatywą braną pod uwagę był Memgraph, oferujący wyższą przepustowość zapisów i zgodność z Cypherem, jednak mniejsza dojrzałość ekosystemu oraz różnice w dialekcie DDL przesądziły o wyborze Neo4j jako celu podstawowego. Warstwa dostępu do bazy została zaprojektowana tak, aby różnice dialektu były izolowane w jednym module, co umożliwia późniejszą podmianę silnika.
+Jako bazę danych wybrano Neo4j 5 Community uruchamianą w kontenerze Docker. O wyborze zadecydowały dojrzałość języka Cypher, natywny model LPG, transakcyjność ACID oraz obsługa indeksów i ograniczeń unikalności. Alternatywnie rozważano silnik Memgraph (o porównywalnym modelu i wysokiej przepustowości), ale mniejsza dojrzałość ekosystemu narzędziowego oraz drobne różnice dialektu DDL przesądziły o przyjęciu Neo4j jako celu podstawowego przy zachowaniu izolacji zapytań w warstwie repozytorium. Klasyczne bazy RDBMS odrzucono z powodu kosztów złączeń wielokrokowych, natomiast bazy wektorowe pozostawiono wyłącznie jako wariant odniesienia w badaniach porównawczych (tabela 3.3).
 
 Tabela 3.3. Porównanie rozważanych modeli przechowywania wiedzy
-| Kryterium | Neo4j (LPG) | Memgraph (LPG) | RDBMS | Baza wektorowa |
-|---|---|---|---|---|
-| Reprezentacja relacji | krawędź jako obiekt pierwszej klasy z własnościami | jak w Neo4j | tabele pośredniczące i klucze obce | brak jawnej relacji |
-| Zapytania o podgraf | natywne przejścia Cypher | natywne przejścia Cypher | kaskadowe złączenia | podobieństwo wektorowe |
-| Integralność | ograniczenia, transakcje ACID | ograniczenia, transakcje ACID | pełna, dojrzała | brak więzów referencyjnych |
-| Determinizm odpowiedzi | wysoki, zależny od zapytania | wysoki | wysoki | niski, zależny od progu podobieństwa |
-| Dojrzałość ekosystemu | wysoka | średnia | bardzo wysoka | wysoka, ale inny paradygmat |
-| Role w pracy | baza podstawowa | alternatywa | odrzucona | tylko baseline badawczy |
 
-Warstwa wnioskowania została zaprojektowana jako niezależna od dostawcy modelu. Wybór między modelem lokalnym a API należy do integratora i jest wyłącznie kwestią konfiguracji: oba warianty korzystają z tego samego kontraktu, a różnią się konsekwencjami w zakresie opóźnienia, prywatności i kosztu. Determinizm nie dotyczy przy tym wyjścia modelu: orkiestrator jest deterministyczny przy ustalonym stanie świata, zdarzeniach i ziarnie, decyzje agentów są próbkowane, a przebieg jest odtwarzalny z zapisanego dziennika decyzji (wierność bajtowa wyłącznie w profilu replay/mock). W środowisku pomiarowym dostawcą jest serwer llama.cpp udostępniający interfejs zgodny z OpenAI, co pozwala uruchamiać modele w formacie GGUF w kwantyzacji 4-bitowej zarówno na procesorze, jak i na karcie graficznej. Alternatywnym dostawcą może być vLLM, oferujący ciągłe przetwarzanie wsadowe i ponowne wykorzystanie pamięci podręcznej prefiksu. Obaj dostawcy są ukryci za wspólnym interfejsem, dzięki czemu rdzeń nie zależy od konkretnego rozwiązania.
+| Kryterium | Neo4j (LPG) | Memgraph (LPG) | RDBMS (SQL) | Baza wektorowa |
+|---|---|---|---|---|
+| Reprezentacja relacji | krawędź kierunkowa jako obiekt pierwszej klasy z własnościami | jak w Neo4j | tabele pośredniczące i klucze obce | brak jawnej relacji strukturalnej |
+| Zapytania o podgraf | natywne przejścia ścieżek w języku Cypher | natywne przejścia w Cypher | kaskadowe złączenia `JOIN` | przybliżone podobieństwo wektorowe |
+| Integralność | ograniczenia schematu i transakcje ACID | ograniczenia i transakcje ACID | pełna, dojrzała | brak więzów referencyjnych |
+| Determinizm odpowiedzi | wysoki, wyznaczony jednoznacznie zapytaniem | wysoki | wysoki | niski, zależny od progu podobieństwa |
+| Dojrzałość ekosystemu | wysoka | średnia | bardzo wysoka | wysoka, lecz inny paradygmat |
+| Rola w pracy | baza podstawowa | rozważana alternatywa | odrzucona | wyłącznie wariant odniesienia |
+
+Warstwa wnioskowania pozostaje niezależna od dostawcy modelu (tabela 3.4). Wybór między lokalnym serwerem `llama.cpp` (format GGUF, kwantyzacja 4-bitowa, sterowanie gramatyką GBNF), wydajniejszym serwerem wsadowym `vLLM` a zewnętrznym dostawcą API jest parametrem konfiguracji wdrożenia. W wariantach z dostawcą zdalnym, który nie obsługuje trybu `json_schema`, klient automatycznie negocjuje tryb `json_object` z opisem kontraktu w prompcie, raportując ten fakt w metadanych przebiegu.
 
 Tabela 3.4. Porównanie dostawców inferencji
-| Kryterium | llama.cpp | vLLM | Dostawca zdalny |
+
+| Kryterium | `llama.cpp` | `vLLM` | Dostawca zdalny (API) |
 |---|---|---|---|
-| Format wag | GGUF, kwantyzacja 4-bitowa | Safetensors, kwantyzacja serwera | zależny od dostawcy |
-| Sterowanie gramatyką | gramatyka GBNF, schemat JSON | guided_json, structured outputs | schemat JSON, jeśli udostępniony |
-| Przetwarzanie wsadowe | wiele slotów, ograniczone | ciągłe wsadowanie | zależne od API |
-| Determinizm | wysoki przy ustalonych slotach i ziarnie | wysoki, z zastrzeżeniem jąder GPU | ograniczony |
-| Lokalność | pełna | pełna | brak |
-| Rola w pracy | profil podstawowy | profil przepustowościowy | wariant wdrożenia |
+| Format wag | GGUF, kwantyzacja 4-bitowa | Safetensors, kwantyzacja serwerowa | zależny od operatora API |
+| Sterowanie strukturą | gramatyka GBNF, JSON Schema | `guided_json`, tryb strukturalny | JSON Schema lub `json_object` |
+| Przetwarzanie wsadowe | wiele równoległych slotów | ciągłe wsadowanie (*continuous batching*) | kolejkowane wywołania po stronie API |
+| Powtarzalność wyjścia | wysoka przy stałym ziarnie i slotach | wysoka (zależna od jąder GPU) | ograniczona po stronie dostawcy |
+| Praca bez sieci (offline) | pełna | pełna | brak |
+| Rola w pracy | lokalny profil referencyjny | opcjonalny profil przepustowościowy | wariant wdrożeniowy i badawczy |
 
 ### 3.3. Model danych i ontologia grafu
 
-Model danych opiera się na grafie właściwości. Węzły reprezentują byty świata (agentów, lokacje, fakty, zadania, zdarzenia), a krawędzie — relacje o własnościach. Kluczową decyzją projektową jest rozdzielenie trzech kategorii wiedzy: prawdy świata, przekonań agenta oraz twierdzeń pochodzących z modelu. Dzięki temu informacja wygenerowana przez model nie staje się automatycznie faktem, a agent może mieć przekonanie sprzeczne z rzeczywistością, co jest naturalne w symulacji i pozwala wykrywać zatrucie pamięci.
+Model danych oparto na etykietowanym grafie właściwości, w którym wszystkie encje dziedziczą po wspólnej nadetykiecie `:Entity` z unikalnym kluczem biznesowym `key` i identyfikatorem `id`. Najważniejszą decyzją projektową jest rozróżnienie **prawdy świata** (`truth='objective'`), **twierdzeń pochodzących z modelu** (`truth='claim'`) oraz **przekonań agenta** (krawędzie `KNOWS_ABOUT`). Propozycja wygenerowana przez model językowy nie staje się automatycznie obiektywnym faktem o świecie — może zostać zapisana najwyżej jako subiektywne przekonanie agenta albo wymagać weryfikacji przez reguły deterministyczne. Najważniejsze etykiety węzłów i typy relacji zestawiono w tabelach 3.5 oraz 3.6.
 
 Tabela 3.5. Etykiety węzłów i ich znaczenie
+
 | Etykieta | Reprezentuje | Najważniejsze własności |
 |---|---|---|
-| Agent | postać symulacji | identyfikator, nazwa, profil, nastrój, energia, stan poznawczy, wersja |
-| Location | miejsce w świecie | identyfikator, nazwa, typ, współrzędne |
-| Fact | pojedyncze twierdzenie | podmiot, predykat, obiekt, prawdziwość, ważność, źródło, pewność |
-| Task | zadanie agenta | identyfikator, treść, status, priorytet, termin, wersja |
-| Event | zdarzenie w świecie | identyfikator, tura, typ, opis, lokalizacja |
-| Contradiction | wykryta sprzeczność wymagająca rozstrzygnięcia | identyfikator, typ, dowody, status |
+| `Agent` | postać symulacji | klucz, nazwa, cechy charakteru, nastrój, energia, potrzeby (`social`, `purpose`), stan poznawczy, dane tranzytu, wersja |
+| `Location` | miejsce w świecie | klucz, nazwa, rodzaj lokacji, współrzędne opcjonalne po stronie adaptera |
+| `Item` | przedmiot ze świata gry/symulacji | klucz, nazwa, rodzaj, właściciel lub lokalizacja, wersja |
+| `Fact` | pojedyncze twierdzenie o świecie | podmiot, predykat, obiekt, kategoria prawdy (`objective`/`claim`/`refuted`), ważność czasowa, źródło, widoczność |
+| `Task` | zadanie przypisane lub dostępne w świecie | klucz, tytuł, status, priorytet, termin, warunki ukończenia, twórca, wersja |
+| `Event` | zdarzenie historyczne lub bodziec | klucz, numer tury, rodzaj, opis, widoczność, lokalizacja |
+| `Contradiction` | wykryta sprzeczność do rozstrzygnięcia | klucz, rodzaj, dowody, status |
 
 Tabela 3.6. Najważniejsze typy relacji
+
 | Relacja | Znaczenie | Własności |
 |---|---|---|
-| LOCATED_IN | agent przebywa w lokacji | od tury, wersja |
-| KNOWS | relacja międzyludzka | zaufanie, sympatia, od tury, ostatnia interakcja |
-| KNOWS_ABOUT | przekonanie agenta o fakcie lub bycie | pewność, źródło, tura poznania |
-| PERCEIVED | bezpośrednia obserwacja | tura, kontekst |
-| ASSIGNED_TO | przypisanie zadania | status, priorytet |
-| PARTICIPATED_IN | udział w zdarzeniu | rola, tura |
-| OCCURRED_AT | lokalizacja zdarzenia | — |
-| REQUIRES | warunek wykonania zadania | rodzaj warunku |
+| `LOCATED_IN` | przebywanie agenta lub przedmiotu w lokacji (z historią czasową) | `valid_from_tick`, `valid_to_tick`, `version` |
+| `CONNECTS` | krawędź grafu dróg między lokacjami | `travel_ticks` (czas przejścia w turach) |
+| `KNOWS` | relacja międzyludzka | zaufanie (`trust`), sympatia (`affinity`), ostatnia przyczyna zmiany, wersja |
+| `KNOWS_ABOUT` | subiektywne przekonanie agenta o fakcie lub bycie | pewność, źródło, tura poznania |
+| `PERCEIVED` | bezpośrednia obserwacja zdarzenia lub faktu | tura obserwacji, kontekst |
+| `PARTICIPATED_IN` | udział lub bycie świadkiem zdarzenia | rola (`actor`, `target`, `witness`), tura |
+| `ASSIGNED_TO` / `OWNS` | przypisanie zadania do agenta / własność przedmiotu | status, priorytet / czas nabycia |
+| `REQUIRES` / `DEPENDS_ON` | warunki logiczne i zależności pomiędzy zadaniami a faktami | rodzaj warunku |
 
-Widoczność wiedzy jest realizowana przez własność określającą zakres dostępu oraz przez krawędzie przekonań. Agent widzi wyłącznie fakty publiczne oraz te, do których prowadzi ścieżka przekonania lub obserwacji. Wartości widoczności przedstawia tabela 3.7. Filtrowanie odbywa się w zapytaniu Cypher, a nie w promptcie, co oznacza, że dane niedozwolone w ogóle nie opuszczają bazy.
+Widoczność wiedzy jest egzekwowana bezpośrednio w zapytaniu Cypher na podstawie własności `visibility` (tabela 3.7) oraz krawędzi obserwacji i przekonań. Agent ma dostęp wyłącznie do informacji jawnych (`PUBLIC`), przypisanych do niego (`OWNER`), współdzielonych w grupie (`GROUP`), dostępnych w lokacji jego aktualnego pobytu (`LOCATION`) oraz do zdarzeń, w których uczestniczył lub był ich świadkiem. Informacje z poziomem `SECRET` i prywatne dialogi innych postaci (`PRIVATE`) nie opuszczają warstwy bazy danych podczas budowania kontekstu.
 
 Tabela 3.7. Poziomy widoczności wiedzy
-| Wartość | Znaczenie | Przykład |
-|---|---|---|
-| PUBLIC | informacja jawna dla wszystkich | lokalizacja targu, ceny towarów |
-| OWNER | informacja przypisana do konkretnego agenta | prywatne zobowiązania |
-| GROUP | informacja wspólna dla grupy | plan gildii |
-| LOCATION | informacja dostępna w danym miejscu | plotki krążące w karczmie |
-| SECRET | informacja niedostępna w kontekście agenta | tożsamość ukrytego antagonisty |
 
-Model przewiduje również wersjonowanie i znaczniki czasu. Każdy modyfikowalny węzeł i każda relacja mają numer wersji podnoszony przy zapisie, co jest podstawą weryfikacji optymistycznej. Fakty są append-only: nowa informacja nie nadpisuje starej, lecz unieważnia ją czasowo, dzięki czemu historia pozostaje odtwarzalna. Ograniczenia i indeksy są zdefiniowane w migracjach: zapewniają unikalność identyfikatorów, istnienie wymaganych własności oraz wydajne wyszukiwanie agentów wymagających aktywacji, zadań wymagających realizacji i zdarzeń z określonego przedziału tur.
+| Poziom | Znaczenie | Przykład |
+|---|---|---|
+| `PUBLIC` | informacja jawna dla wszystkich agentów | topografia lokacji, ceny towarów, zdarzenia publiczne |
+| `OWNER` | informacja dostępna wyłącznie dla właściciela | prywatne zobowiązania, własne refleksje |
+| `GROUP` | informacja wspólna dla członków danej grupy | plan działania grupy |
+| `LOCATION` | informacja dostępna wyłącznie dla obecnych w danej lokacji | rozmowa w karczmie, lokalne zdarzenie |
+| `SECRET` | informacja ukryta przed kontekstem agenta | ukryta tożsamość lub spisek |
+| `PRIVATE` | dialog kierowany wyłącznie między nadawcą a odbiorcą (bez świadków) | prywatna wiadomość uczestnika |
+
+Każdy modyfikowalny węzeł i relacja przechowują numer wersji zwiększany przy zapisie, co stanowi podstawę kontroli optymistycznej. Fakty i przemieszczenia (`LOCATED_IN`) zachowują historię w układzie dopisywania bez nadpisywania przeszłości (poprzedni wpis otrzymuje znacznik `valid_to_tick`), dzięki czemu można odtworzyć stan wiedzy i położenia postaci w dowolnej turze.
+
+### 3.4. Deterministyczny orkiestrator
+
+Rdzeń orkiestracji steruje postępem symulacji poprzez skończony automat stanów pojedynczej tury (tabela 3.8). Każda tura jest wykonywana według ustalonej sekwencji etapów, a przejście kursora czasu następuje dopiero po osiągnięciu stanu końcowego przez wszystkie zakwalifikowane operacje.
 
 Tabela 3.8. Automat stanów tury
 
-| Stan | Wejście | Przejście |
+| Stan | Wejście i działanie | Przejście |
 |---|---|---|
-| `OBSERVE` | zdarzenia z kolejki | `ACTIVATE` |
-| `ACTIVATE` | sygnały aktywacji (zdarzenie, termin zadania, nastrój, bliskość, cisza) | `RETRIEVE` dla agentów ACTIVE |
-| `RETRIEVE` | wycinek ego grafu i budżet tokenów | `BATCH` |
-| `BATCH` | żądania posortowane po `agent_id`, partie po 16 | `INFER` |
-| `INFER` | kontekst + schemat JSON | `VALIDATE` |
-| `VALIDATE` | wynik walidacji składniowej i semantycznej | `INFER` (naprawa, maks. 2) albo `COMMIT` |
-| `COMMIT` | jedna transakcja na turę z bramą wersji i dzierżawy | `DISPATCH` |
-| `DISPATCH` | komendy przez outbox | `OBSERVE` następnej tury |
-| `FAILED` | błąd nieodwracalny | zatrzymanie po progu powtórzeń |
+| `OBSERVE` | przyjęcie zdarzeń z kolejki, zdarzeń zewnętrznych, domknięcie przylotów w podróży i aktualizacja potrzeb oraz zegara dobowego | `ACTIVATE` |
+| `ACTIVATE` | punktacja sygnałów aktywacji (zdarzenie, bodziec mowy, termin zadania, zmiana nastroju, presja potrzeb, brak decyzji) oraz selekcja do budżetu poznawczego | `RETRIEVE` dla `ACTIVE`, `routine` dla odroczonych |
+| `RETRIEVE` | pobranie ego-centrycznych podgrafów z filtrem widoczności oraz numerów wersji | `BATCH` |
+| `BATCH` | deterministyczne sortowanie po `agent_id` i grupowanie żądań w partie (domyślnie do 16 żądań w partii) | `INFER` |
+| `INFER` | wywołanie modelu Systemu 1 dla partii oraz opcjonalna faza Systemu 2 zgodnie z kadencją | `VALIDATE` |
+| `VALIDATE` | normalizacja koperty, walidacja schematu, semantyki, polityki i warunków zadań | `INFER` (pętla naprawy) albo `COMMIT` |
+| `COMMIT` | pojedyncza transakcja tury w bramie transakcyjnej (wersje, dzierżawy, audyt, *outbox*) | `DISPATCH` |
+| `DISPATCH` | przekazanie komend przez *outbox* do adaptera środowiska i oznaczenie doręczenia | `OBSERVE` kolejnej tury |
+| `FAILED` | nieodwracalny błąd po wyczerpaniu limitu powtórzeń lub budżetu | zatrzymanie z kodem błędu |
 
-Planista aktywacji klasyfikuje każdego agenta do jednego z trzech stanów. Stan ACTIVE oznacza, że w turze występuje przesłanka decyzyjna i agent wymaga wnioskowania. Stan ROUTINE oznacza, że agent realizuje znany plan i wystarcza deterministyczna maszyna stanów. Stan ASLEEP oznacza brak zadania i brak bodźca; taka tura jest zwijana do oczekiwania. Klasyfikacja jest funkcją czystą stanu świata, zdarzeń i ziarna: przy tym samym stanie świata i tych samych zdarzeniach zawsze wyznacza ten sam zbiór agentów aktywnych, niezależnie od tego, jakie decyzje podejmie model. Deterministyczny jest zatem plan aktywacji i kolejność przetwarzania, a nie treść decyzji agentów.
+Planista aktywacji klasyfikuje agentów do trzech stanów poznawczych: `ACTIVE` (wymaga wnioskowania LLM), `ROUTINE` (realizuje deterministyczne zachowania rutynowe z zamkniętego zbioru: odpoczynek, utrzymanie bieżących zadań, przemieszczenie lub opieka nad otoczeniem) oraz `ASLEEP` (agent nieaktywny lub w trakcie wieloturowej podróży). Aby utrzymać koszt w ryzach dla większych populacji, zastosowano twardy budżet poznawczy (`cognitive_budget`, domyślnie **8** agentów aktywnych na turę w profilu wieloagentowym) z mechanizmem kolejkowania zapobiegającym zagłodzeniu postaci. Klasyfikacja jest czystą funkcją stanu świata, zdarzeń i ziarna.
 
-Budżet tury jest ustalany przed rozpoczęciem wnioskowania i obejmuje liczbę wywołań, liczbę tokenów oraz czas ścienny. Przekroczenie budżetu wywołuje kontrolowaną degradację: najpierw deferowanie najniżej ocenionych agentów, następnie obniżenie ich stanu do ROUTINE, a w ostateczności akcję oczekiwania z oznaczeniem tury jako zdegradowanej. Żaden z tych kroków nie modyfikuje grafu w sposób częściowy.
+Symulacja operuje dodatkowo na wspólnym zegarze dobowym (domyślnie `ticks_per_day = 20`, podzielonym na cztery równe fazy dnia), który synchronizuje planistę zadań dziennych, rytm zdarzeń tła oraz kadencję Systemu 2. Przekroczenie limitów tury (tabela 3.9) uruchamia kontrolowaną degradację: odroczenie najniżej punktowanych agentów do trybu rutynowego lub zapisanie bezpiecznej akcji oczekiwania (`WAIT`) z odnotowaniem przyczyny degradacji w raporcie tury.
 
-Tabela 3.9. Budżety tury w profilu symulacji wioski
-| Parametr | Wartość | Cel |
+Tabela 3.9. Budżety tury w profilu symulacji
+
+| Parametr | Wartość domyślna | Cel |
 |---|---|---|
-| Maksymalna liczba wywołań modelu | 160 na turę | ograniczenie kosztu i czasu |
-| Budżet tokenów wejścia i wyjścia | 320 000 na turę | kontrola pamięci i przepustowości |
-| Czas ścienny tury | 30 s | przewidywalność przebiegu |
-| Termin partii | 8 s | ograniczenie ogona opóźnień |
-| Maksymalna liczba prób naprawy | 2 | kompromis między jakością a latencją |
-| Domyślny rozmiar partii | 16 | wykorzystanie równoległych slotów |
+| Limit aktywnych agentów poznawczych (`cognitive_budget`) | 8 na turę | ograniczenie liczby wywołań LLM i stabilizacja kosztów przy rosnącej populacji |
+| Maksymalny rozmiar partii | 16 żądań | wykorzystanie równoległych slotów inferencji |
+| Maksymalna liczba wywołań modelu | 160 na turę (górny bezpiecznik) | ochrona przed niekontrolowanym wzrostem kosztów |
+| Budżet tokenów wejścia i wyjścia | 320 000 na turę | kontrola pamięci oraz przepustowości |
+| Limit czasu wykonania tury | 30 s (konfigurowalny w profilu interaktywnym) | przewidywalność czasu kroku |
+| Maksymalna liczba prób naprawy | 2 (1 w profilu interaktywnym) | kompromis między odzyskiwaniem błędów a latencją |
 
 ### 3.5. Współbieżność, izolacja i rozwiązywanie konfliktów
 
-Spójność jest realizowana przez cztery mechanizmy działające jednocześnie. Pierwszym jest bariera tury: tylko jedna tura jest w danej chwili dopuszczona do zatwierdzenia, a wszystkie jej akcje muszą osiągnąć stan końcowy przed przesunięciem kursora czasu. Drugim jest kolejka na agenta o długości jeden, która serializuje tury tego samego agenta, nie blokując równoległych wywołań modelu dla różnych agentów. Trzecim jest dzierżawa zapisu: agent przejmuje krótkoterminową dzierżawę z terminem ważności, co chroni przed podwójnym przetwarzaniem w środowisku wieloprocesowym. Czwartym jest wersjonowanie optymistyczne: odczyt zwraca numer wersji, a zapis jest warunkowany jego zgodnością. Wersja globalna jest sprawdzana dokładnie dla pierwszej tury w danej turze symulacji; kolejne tury tego samego kroku dzielą ten sam zrzut, więc wystarcza warunek niezmniejszania się wersji, a poprawność zapewnia wersjonowanie poszczególnych węzłów. W implementacji warunek ten jest realizowany jako inkrementacja wersji i weryfikacja wartości oczekiwanej w tej samej transakcji, co eliminuje wyścig między odczytem a zapisem.
+Spójność stanu przy równoległym przetwarzaniu zapewnia pięć uzupełniających się mechanizmów:
 
-Konflikt jest wykrywany przed zatwierdzeniem i rozstrzygany według jawnej polityki zależnej od rodzaju zmiany, co przedstawia tabela 3.10. Polityki są deterministyczne i niezależne od modelu językowego, dzięki czemu wynik konfliktu jest przewidywalny i testowalny.
+1. **Jednopisarz sesji (`DriverLock`):** w jednym czasie wyłącznie jeden proces kierowcy symulacji może otwierać zapisujące tury dla danej sesji, co chroni przed rozwidleniem historii przy podłączeniu wielu klientów odczytujących lub interfejsów frontendowych.
+2. **Bariera tury:** tylko jedna tura ma prawo zatwierdzenia w danej chwili, a przesunięcie licznika czasu następuje po zamknięciu wszystkich jej zapisów.
+3. **Kolejka na agenta i dzierżawy zapisu:** dla każdego agenta w turze dopuszczone jest najwyżej jedno aktywne przetwarzanie zabezpieczone krótkoterminową dzierżawą z identyfikatorem właściciela (innym dla tury Systemu 1, zadań Systemu 2, planisty dobowego i przylotów).
+4. **Wersjonowanie optymistyczne (`increment-then-verify`):** odczyt pobiera bieżące numery wersji encji, a zapis w transakcji najpierw podnosi wersję i weryfikuje jej zgodność z oczekiwaną wartością, co eliminuje wyścig między odczytem a zapisem. Globalna wersja świata jest sprawdzana dokładnie dla pierwszego zapisu w turze, a dla kolejnych zapisów tej samej tury obowiązuje warunek niemalejącej wersji przy pełnej weryfikacji na poziomie pojedynczych węzłów.
+5. **Transakcyjna skrzynka nadawcza (*outbox*):** zmiana grafu, wpis audytowy i rekord komendy wychodzącej są zapisywane w jednej transakcji bazy danych, dzięki czemu awaria między zatwierdzeniem a wysłaniem nie pozostawia rozbieżnego stanu.
+
+Konflikty wykrywane przed zatwierdzeniem są rozstrzygane deterministycznie według polityk zestawionych w tabeli 3.10. W przypadku konfliktów klasy `REGENERATE` (np. zajęty przedmiot lub nieaktualna migawka) tura może zostać jednorazowo ponowiona wewnątrz kroku na świeżym zrzucie podgrafu z ustrukturyzowaną wskazówką błędu.
 
 Tabela 3.10. Polityki rozwiązywania konfliktów
-| Rodzaj konfliktu | Polityka | Wynik przegranego |
+
+| Rodzaj konfliktu | Polityka rozstrzygnięcia | Wynik dla strony przegranej |
 |---|---|---|
-| Zmiana lokalizacji tego samego agenta | wygrywa zapis zatwierdzony jako pierwszy w turze; obowiązuje niezmiennik jednej otwartej krawędzi | błąd konfliktu wersji |
-| Równoległa zmiana zaufania | scalanie przyrostowe wewnątrz transakcji | ponowna próba lub błąd wersji |
-| Zajęcie tego samego zadania | wygrywa pierwsze poprawne zajęcie | błąd zajętego zadania |
-| Podwójne zakończenie zadania | operacja idempotentna, drugie zakończenie bez zmian | brak błędu, wpis audytowy |
-| Równoległe unieważnienie faktu | oba twierdzenia pozostają w historii, wygrywa nowszy okres ważności | zachowanie historii |
-| Powtórzone zdarzenie | deduplikacja po identyfikatorze i kluczu tury | odrzucenie duplikatu |
-| Awaria między zatwierdzeniem a wysyłką | powtórzenie wysyłki ze skrzynki nadawczej | co najmniej jedno doręczenie z deduplikacją |
+| Zmiana lokalizacji tego samego agenta | wygrywa pierwszy zatwierdzony zapis w turze; obowiązuje niezmiennik jednej otwartej krawędzi `LOCATED_IN` | błąd konfliktu wersji |
+| Równoległa zmiana zaufania na krawędzi `KNOWS` | scalanie przyrostowe wewnątrz transakcji z ograniczeniem zakresu | ponowna próba lub błąd wersji |
+| Zajęcie tego samego zadania lub przedmiotu | wygrywa pierwszy poprawny zapis zatwierdzony dla wersji węzła | jawna odmowa (`E_TASK_TAKEN` / `E_ITEM_TAKEN`) i próba naprawy |
+| Podwójne zakończenie zadania | operacja idempotentna; drugie wywołanie nie zmienia stanu | brak błędu, wpis audytowy |
+| Równoległe unieważnienie faktu | obie wersje pozostają w historii z przedziałami ważności | zachowanie pełnego śladu zmian |
+| Powtórzone zdarzenie lub żądanie klienta | deduplikacja po identyfikatorze zdarzenia i `idempotency_key` | odrzucenie duplikatu z jawnym statusem |
+| Awaria między zatwierdzeniem a wysyłką | powtórzenie wysyłki ze skrzynki nadawczej (*outbox*) | gwarancja co najmniej jednego doręczenia z deduplikacją |
 
-Zapis odbywa się w jednej transakcji, która obejmuje sprawdzenie wersji i dzierżawy, operacje mutujące, wpis audytowy oraz rekord skrzynki nadawczej. Dzięki temu zatwierdzona tura zawsze ma odpowiadający jej rekord wysyłki, a awaria w dowolnym momencie prowadzi do stanu, który można bezpiecznie odtworzyć. Porządek blokad jest ustalany deterministycznie na podstawie identyfikatorów encji, co eliminuje zakleszczenia.
-
-Wyścig dwóch agentów opisano jako ciąg kroków zamiast diagramu sekwencji. Kupiec i najemnik
-odczytują ten sam wycinek przy tej samej wersji grafu (`graph_version = 17`) i obaj proponują
-zajęcie tego samego przedmiotu. Commit pierwszego z nich przechodzi, ponieważ warunek wersji
-węzła (`WHERE version = $expected`) jest spełniony; transakcja podnosi wersję węzła i globalną
-wersję grafu do 18 oraz zapisuje rekord outbox w tej samej transakcji. Commit drugiego agenta nie
-odnajduje już oczekiwanej wersji, więc kończy się konfliktem `E_ITEM_TAKEN` i **nie** przerywa
-tury: agent odczytuje wycinek ponownie (wersja 18, przedmiot ma już właściciela), otrzymuje
-strukturalną wskazówkę naprawy i podejmuje inną decyzję. Tura zostaje zamknięta dopiero, gdy oba
-przypadki są w stanie końcowym, a rekord audytu odnotowuje konflikt, politykę i numer próby.
+Typowy wyścig dwóch agentów (np. kupca i najemnika odczytujących ten sam wycinek przy `graph_version = 17` i zgłaszających próbę zajęcia tego samego przedmiotu) kończy się zatwierdzeniem pierwszego zapisu i podniesieniem wersji węzła oraz grafu do `18`. Zapis drugiego agenta nie spełnia warunku `WHERE version = $expected`, zwraca konflikt `E_ITEM_TAKEN` i nie przerywa całej tury: przegrywający agent pobiera aktualną migawkę (w której przedmiot ma już właściciela) i może podjąć inną decyzję, a dziennik audytu rejestruje konflikt, politykę oraz numer próby.
 
 ### 3.6. Kontrakty danych i potok walidacji
 
-Kontraktem wymiany między rdzeniem a modelem jest ustrukturyzowany obiekt decyzji. Zawiera on wersję schematu, identyfikator decyzji i tury, identyfikator agenta, identyfikator kontekstu, akcję, uzasadnienie, propozycje pamięci oraz opcjonalną aktualizację zadania. Akcja jest typem dyskryminowanym i może oznaczać ruch, wypowiedź, interakcję, rozpoczęcie zadania, zakończenie zadania albo oczekiwanie. Schemat jest generowany z modeli Pydantic, a jego skrót jest porównywany z gramatyką przekazywaną dostawcy, co zapobiega rozjazdowi między dokumentacją a rzeczywistym kontraktem.
+Wymiana danych między rdzeniem a modelem opiera się na ścisłym kontrakcie decyzji (`AgentDecision`), generowanym z modeli Pydantic. Zawiera on wersję schematu, identyfikator tury i agenta, krótkie uzasadnienie wyboru (`rationale`), wariant akcji ze zbioru dyskryminowanego, opcjonalne propozycje pamięci oraz aktualizację zadania. Zbiór dostępnych akcji obejmuje m.in. ruch po grafie (`MOVE_TO`), wypowiedź (`SPEAK_TO`), interakcję z przedmiotem (`INTERACT_WITH` z czasownikami `TAKE`, `GIVE`, `OPEN`, `READ`, `USE`, `DROP`, `DESTROY`), przekazanie złota (`PAY_GOLD`), improwizację zdarzeniową (`IMPROVISE`), ustrukturyzowaną intencję mapowaną deterministycznie na akcję (`INTENT`), rozpoczęcie/zakończenie zadania (`BEGIN_TASK`, `COMPLETE_TASK`) oraz oczekiwanie (`WAIT`).
 
-```
+```json
 {
   "schema_version": "1.0",
   "tick": 41,
   "agent_key": "agent_kael",
-  "action": {"type": "SPEAK_TO", "target_key": "agent_barris",
-             "text": "Rozliczmy się z długu jeszcze dziś."},
-  "task": {"key": "task_debt", "status": "IN_PROGRESS"},
+  "rationale": "Muszę uregulować zaległe zobowiązanie wobec Barrisa.",
+  "action": {
+    "type": "SPEAK_TO",
+    "target_key": "agent_barris",
+    "text": "Rozliczmy się z długu jeszcze dziś."
+  },
   "memory_proposals": [
-    {"kind": "BELIEF", "predicate": "MA_DLUG", "object_key": "agent_barris",
-     "confidence": 0.72}
+    {
+      "kind": "BELIEF",
+      "predicate": "KNOWS_ABOUT",
+      "object_key": "agent_barris",
+      "confidence": 0.72
+    }
   ]
 }
 ```
 
-Walidacja przebiega w czterech krokach. Pierwszy krok to parsowanie i zgodność ze schematem. Drugi to walidacja semantyczna: sprawdzane jest istnienie wskazanych identyfikatorów w odczytanym podgrafie, fizyczna możliwość akcji, przynależność zadania do agenta oraz to, czy predykat należy do dozwolonego zbioru. Trzeci krok to walidacja polityki: model nie może zgłosić zapytania w języku Cypher, nie może modyfikować cudzego zadania i nie może ustanowić prawdy świata. Czwarty krok to decyzja o zapisie: propozycja pamięci trafia do grafu jako przekonanie, a nie jako fakt świata.
+Przetwarzanie odpowiedzi przebiega w czterech krokach z poprzedzającą je **normalizacją koperty decyzji** (bezpiecznym przeniesieniem obecnych już w odpowiedzi pól takich jak `rationale`, ujednoliceniem znanych aliasów akcji i odrzuceniem nadmiarowych kluczy bez dopisywania wymyślonych treści):
 
-W przypadku błędu uruchamiana jest pętla naprawy. Model otrzymuje zwięzły raport z numerem błędu i informacją, które pole wymaga poprawy, po czym generuje decyzję ponownie. Liczba prób jest ograniczona do dwóch, po czym następuje deterministyczna akcja oczekiwania i oznaczenie tury jako zdegradowanej. Taki mechanizm jest korzystniejszy niż akceptacja błędnej decyzji, ponieważ chroni graf przed niespójnością.
+1. **Walidacja składniowa i schematu:** parsowanie JSON oraz sprawdzenie zgodności typów i pól wymaganych z JSON Schema.
+2. **Walidacja semantyczna:** weryfikacja istnienia wszystkich przywołanych identyfikatorów w autoryzowanej migawce agenta, wykonalności fizycznej (np. obecność celu w lokacji, osiągalność trasy `CONNECTS`, posiadanie przedmiotu), własności zadania oraz spełnienia deklaratywnych warunków ukończenia zadania.
+3. **Walidacja polityki bezpieczeństwa:** blokada prób przemycenia zapytań Cypher, zakaz modyfikacji cudzych zadań, weryfikacja braku zablokowania płatności przez jawny brak zaufania oraz zakaz bezpośredniego ustanawiania prawdy świata (`TRUTH_FACT`) przez model.
+4. **Kwalifikacja zapisu pamięci:** poprawne propozycje `BELIEF` trafiają do grafu wyłącznie jako subiektywne przekonania (`KNOWS_ABOUT`); niepoprawne pojedyncze propozycje przekonań (poza fatalnym `TRUTH_FACT`) są odrzucane z zachowaniem śladu diagnostycznego, bez konieczności degradacji całej tury.
+
+W razie wykrycia błędu strukturalnego lub semantycznego uruchamiana jest ograniczona pętla naprawy: model otrzymuje zwięzły komunikat z kodem błędu (np. `E_REF_UNKNOWN_NODE`, `E_TASK_REQUIREMENT_UNMET`, `E_DISTRUST`) i wskazaniem pola wymagającego poprawy. Po wyczerpaniu limitu prób rdzeń podejmuje bezpieczną akcję oczekiwania (`WAIT`) i oznacza turę jako zdegradowaną z podaniem konkretnej przyczyny.
 
 ### 3.7. GraphRAG i warstwa klienta inferencji
 
-Warstwa wnioskowania jest dwupoziomowa. Poziom pierwszy, nazwany Systemem 1, obsługuje bieżące decyzje agentów w krytycznej ścieżce tury. Wykorzystuje model w kwantyzacji 4-bitowej, ograniczony gramatyką, i otrzymuje kontekst o budżecie około 1200 tokenów. Poziom drugi, nazwany Systemem 2, pełni rolę narratora: działa asynchronicznie, analizuje szerszy wycinek grafu, syntezuje refleksje, proponuje zadania i może wprowadzać zdarzenia globalne. System 2 nigdy nie blokuje tury i nie zapisuje bezpośrednio — jego propozycje przechodzą tę samą walidację i bramę transakcyjną.
+Warstwa wnioskowania rozdziela zadania szybkie od refleksji długoterminowej w układzie dwupoziomowym (tabela 3.11):
 
-Kontekst dla Systemu 1 jest budowany deterministycznie z podgrafu ego-centrycznego o głębokości dwóch skoków. Renderowanie dzieli dane na sekcje: tożsamość i stan agenta, relacje z innymi, fakty prawdziwe, przekonania, aktywne zadania oraz ostatnie zdarzenia. Sekcje prawdy i przekonań są jawnie rozróżnione, a każdy element ma znacznik pochodzenia. Kolejność elementów jest ustalona, a przy przekroczeniu budżetu stosowana jest deterministyczna kolejność obcinania: najpierw zdarzenia odległe, następnie fakty drugiego skoku, na końcu relacje.
+- **System 1** działa w ścieżce krytycznej tury, wykorzystując w profilu lokalnym model 4-bitowy z dekodowaniem ograniczonym gramatyką przy domyślnym limicie kontekstu **1200 tokenów**.
+- **System 2 (Narrator)** działa asynchronicznie zgodnie z kadencją (co określoną liczbę tur lub po przekroczeniu progu nowych faktów), z deterministyczną rotacją po całej populacji zlokalizowanych agentów, dzięki czemu refleksja nie skupia się wyłącznie na pierwszej postaci. Podsumowania refleksji mają jednolity limit długości (400 znaków z jawnym obcięciem), a propozycje narratora (refleksje, zmiany relacji `RELATIONSHIP_DELTA` lub nowe zadania) przechodzą tę samą walidację i bramę zapisu co decyzje Systemu 1.
 
-Ograniczenie generacji odbywa się na poziomie dekodowania i zależy od możliwości dostawcy. Jeżeli dostawca obsługuje dekodowanie ograniczone gramatyką, otrzymuje gramatykę wyprowadzoną ze schematu JSON, co gwarantuje poprawność składniową odpowiedzi niezależnie od jakości modelu. W przeciwnym razie składnia jest wymuszana wyłącznie przez walidację i pętlę naprawy, a odsetek poprawnych struktur jest raportowany dla danego dostawcy. Gramatyka nie gwarantuje poprawności semantycznej, dlatego walidacja opisana w podrozdziale 3.6 pozostaje konieczna niezależnie od trybu.
+Kontekst dla Systemu 1 jest budowany deterministycznie z podgrafu ego-centrycznego o głębokości do dwóch skoków. Dane są renderowane w ustalonej kolejności sekcji: tożsamość i stan wewnętrzny (`AGENT`, w tym cechy, nastrój, energia i potrzeby), zegar dobowy (`DZIEN`), wyjścia z lokacji wraz z czasem przejścia, relacje (`RELACJE`), fakty jawne (`PRAWDA`), przekonania (`PRZEKONANIA`), aktywne zadania z oceną warunków (`ZADANIA`), nierozstrzygnięte pytania skierowane do agenta (`PYTANIA`), lista dozwolonych afordancji w bieżącym stanie (`DOSTĘPNE`) oraz ostatnie obserwacje (`ZDARZENIA`). Przy przekroczeniu budżetu tokenów konstruktor przycina kontekst w ustalonej kolejności priorytetów (najpierw odległe zdarzenia i fakty drugiego skoku, zachowując rdzeń tożsamości, bieżące zadania oraz dostępne akcje).
 
-Tabela 3.11. Budżety kontekstu i generacji
-| Element | System 1 | System 2 |
+Tabela 3.11. Budżety kontekstu i generacji w podziale na System 1 i System 2
+
+| Parametr | System 1 (decyzje tury) | System 2 (narrator) |
 |---|---|---|
 | Maksymalny kontekst | 1200 tokenów | 3200 tokenów |
-| Maksymalna odpowiedź | 420 tokenów | 900 tokenów |
-| Temperatura | 0,0 | 0,0 dla refleksji |
-| Kadencja | każda tura dla agentów ACTIVE | koniec dnia symulacji lub 50 nowych faktów |
-| Wpływ na turę | krytyczny | brak, wynik stosowany na granicy tury |
-| Model | 7B w kwantyzacji 4-bitowej | 8B lub 14B w kwantyzacji 4-bitowej |
-| Endpoint | `LLM_BASE_URL` (`:8080`) | `LLM_SYSTEM2_BASE_URL` (`:8081`, osobny proces) |
+| Maksymalna długość odpowiedzi | 420 tokenów (z możliwością podniesienia przy uczeniu po `length`) | 900 tokenów |
+| Temperatura | 0,0 (w badaniach powtarzalności) | 0,0 dla refleksji |
+| Kadencja wywołań | w każdej turze dla agentów w stanie `ACTIVE` | okresowo na granicy tury (rotacja po agentach) |
+| Wpływ na blokowanie tury | krytyczny w ramach budżetu tury | nieblokujący (lub kontrolowany na granicy tury) |
+| Zalecany profil lokalny | model klasy ~7B w kwantyzacji 4-bitowej | model klasy 8B–14B w kwantyzacji 4-bitowej |
+| Punkt końcowy (*endpoint*) | `LLM_BASE_URL` (domyślnie `:8080`) | `LLM_SYSTEM2_BASE_URL` (domyślnie `:8081`) |
 
 ### 3.8. Warianty wdrożenia i profile uruchomieniowe
 
-System można wdrożyć na jednym hoście — lokalnie lub na serwerze brzegowym — albo w modelu hybrydowym, w którym część lub wszystkie wywołania modeli realizuje dostawca API. Minimalny zestaw systemu obejmuje bazę grafową oraz adres dostawcy modeli; w profilu referencyjnym dostawcą jest lokalny serwer inferencji uruchamiany w osobnym kontenerze, który jest elementem środowiska pomiarowego, a nie częścią rdzenia. Role Systemu 1 i Systemu 2 mają **osobne endpointy** (domyślnie `:8080` i `:8081`), ponieważ jeden proces serwera inferencji obsługuje jeden model; konfiguracja, plik compose i dokumentacja używają tych samych dwóch adresów. Interfejs API i opcjonalna przeglądarka śladów są uruchamiane tylko wtedy, gdy są potrzebne. Konfiguracja w pełni lokalna spełnia wymóg trybu offline z WN_05 i jest używana jako profil referencyjny w pomiarach, ponieważ eliminuje wpływ sieci zewnętrznej.
+System można wdrożyć w całości lokalnie (na jednym hoście lub serwerze brzegowym bez dostępu do sieci zewnętrznej) albo w wariancie hybrydowym i chmurowym. Minimalny zestaw uruchomieniowy obejmuje bazę Neo4j oraz co najmniej jeden punkt końcowy zgodny z OpenAI API. Aby rozdzielić uprawnienia na poziomie bazy danych, mechanizm inicjalizacji tworzy osobne role aplikacyjne o najniższych potrzebnych uprawnieniach: konto wyłącznie do odczytu (`socius_ro`) dla ścieżek odczytujących oraz konto zapisujące (`socius_rw`) dla bramy transakcyjnej, podczas gdy konto administracyjne (`neo4j`) jest zarezerwowane dla migracji i zadań utrzymaniowych.
 
-Profil referencyjny, nazwany thesis-local, korzysta wyłącznie z modeli lokalnych i ma zablokowany ruch wychodzący. Profil integrator-hybrid dopuszcza zdalny model narratora przy lokalnym modelu decyzyjnym, a profil integrator-cloud oba modele zdalne. Wszystkie trzy profile są poprawnymi wdrożeniami tego samego rdzenia; profil lokalny jest punktem odniesienia w pomiarach, a warianty z API nie są w nich używane, ponieważ wprowadzają zależność od sieci, dostawcy i wersji modelu. Tabela 3.12 zestawia parametry profili.
+Profile uruchomieniowe zestawione w tabeli 3.12 pozwalają przełączać lokalność i tryb pracy bez jakichkolwiek zmian w kodzie rdzenia.
 
-Tabela 3.12. Profile uruchomieniowe
-| Profil | System 1 | System 2 | Ruch wychodzący | Zastosowanie |
+Tabela 3.12. Profile uruchomieniowe systemu
+
+| Profil | System 1 | System 2 | Ruch sieciowy wychodzący | Zastosowanie |
 |---|---|---|---|---|
-| thesis-local | lokalny, 4-bit | lokalny, 4-bit | zablokowany | pomiary, weryfikacja, tryb offline |
-| integrator-hybrid | lokalny, 4-bit | zdalny | dozwolony | wdrożenia z silnym narratorem przez API |
-| integrator-cloud | zdalny | zdalny | dozwolony | wdrożenia w pełni oparte na API |
-| test | atrapa modelu | atrapa modelu | zablokowany | testy ciągłej integracji |
+| `thesis-local` | lokalny, 4-bit | lokalny, 4-bit | zablokowany | pomiary lokalne, praca całkowicie offline |
+| `integrator-hybrid` | lokalny, 4-bit | zdalny (API) | dozwolony | wdrożenia z lokalnymi decyzjami i silniejszym narratorem API |
+| `integrator-cloud` | zdalny (API) | zdalny (API) | dozwolony | wdrożenia oparte w całości na usługach API |
+| `test` | atrapa deterministyczna | atrapa deterministyczna | zablokowany | szybkie testy automatyczne i ciągła integracja |
 
 ### 3.9. Podsumowanie decyzji projektowych
 
-Projekt realizuje wymagania z rozdziału 2 przez zestaw powiązanych decyzji. Tabela 3.13 zbiera je w formie skróconej, wskazując alternatywę braną pod uwagę i uzasadnienie wyboru. Zestawienie pełni rolę dokumentacji decyzji architektonicznych i ułatwia ocenę, dlaczego poszczególne elementy zostały rozwiązane właśnie w ten sposób.
+Zaprojektowana architektura wiąże wszystkie wymagania z rozdziału 2 ze spójnym zestawem decyzji projektowych (tabela 3.13). Każda decyzja ogranicza powierzchnię błędów modelu probabilistycznego i wzmacnia kontrolę stanu po stronie deterministycznego rdzenia.
 
-Tabela 3.13. Zestawienie decyzji projektowych
-| Decyzja | Alternatywa | Uzasadnienie | Wymaganie |
+Tabela 3.13. Zestawienie głównych decyzji architektonicznych
+
+| Decyzja | Rozważana alternatywa | Uzasadnienie wyboru | Powiązane wymaganie |
 |---|---|---|---|
-| rdzeń bez interfejsu graficznego | aplikacja monolityczna | rozdział odpowiedzialności i testowalność | WF_05 |
-| deterministyczny orkiestrator | orkiestrator oparty na modelu | brak zaufania do walidacji generowanej przez model | WF_01 |
-| graf właściwości jako źródło prawdy | baza relacyjna lub wektorowa | relacje jako obiekty pierwszej klasy, brak złączeń | WF_02, WF_04 |
-| prawda i przekonanie jako odrębne kategorie | jeden typ faktu | ograniczanie skutków halucynacji | WF_01, WF_08 |
-| filtrowanie widoczności w zapytaniu | filtrowanie w promptcie | dane niedozwolone nie opuszczają bazy | WF_08 |
-| dekodowanie ograniczone gramatyką | wyłącznie inżynieria promptów | gwarancja składni niezależna od modelu | WF_03 |
-| podział na System 1 i System 2 | jeden model do wszystkich zadań | rozdzielenie latencji od głębokiego wnioskowania | WN_01, WF_10 |
-| selektywna aktywacja i partie | wywołanie modelu dla każdego agenta | wykonalność skali tysiąca agentów | WN_06 |
-| wersjonowanie optymistyczne i dzierżawy | blokady pesymistyczne | brak długich transakcji wokół wywołania modelu | WF_01, WN_07 |
-| brak dostrajania w wersji pierwszej | trening adapterów LoRA | zakres pracy i brak potrzeby dla osiągnięcia celu | — |
-| lokalny lub API | wyłącznie jeden dostawca | elastyczność wdrożenia przy jednym kontrakcie danych | WN_05 |
+| Rdzeń typu *headless* (biblioteka, CLI, API) | aplikacja monolityczna z wbudowanym GUI | wyraźny rozdział odpowiedzialności, łatwe osadzanie i testowalność | WF_05 |
+| Deterministyczny orkiestrator | orkiestrator sterowany promptem przez LLM | wyeliminowanie halucynacji na ścieżce walidacji i powtarzalność | WF_01, WN_07 |
+| Graf właściwości (LPG) jako SSoT | baza relacyjna SQL lub wektorowa | relacje z własnościami jako obiekty pierwszej klasy, brak złączeń | WF_02, WF_04 |
+| Rozdzielenie prawdy, przekonań i twierdzeń | wspólna tabela lub kolekcja faktów | izolacja błędnych treści wygenerowanych przez model | WF_01, WF_08 |
+| Filtrowanie widoczności w zapytaniu Cypher | filtrowanie po stronie promptu | dane niedozwolone nigdy nie opuszczają warstwy trwałości | WF_08 |
+| Dekodowanie gramatyczne + walidacja wieloetapowa | wyłącznie inżynieria promptów | gwarancja składni przy zachowaniu ścisłej kontroli semantyki | WF_03 |
+| Podział na System 1 i System 2 | jeden model do wszystkich zadań | oddzielenie szybkich decyzji tury od okresowej refleksji | WN_01, WF_10 |
+| Selektywna aktywacja, budżet poznawczy i partie | wywoływanie modelu dla każdego agenta co turę | wykonalność skali setek i tysiąca agentów na jednym hoście | WN_06 |
+| Wersjonowanie optymistyczne, dzierżawy, *outbox*, `DriverLock` | długie blokady pesymistyczne | brak blokad wokół zapytań sieciowych LLM i odporność na awarie | WF_01, WN_07 |
+| Rezygnacja z dostrajania LoRA w pierwszej wersji | własny potok SFT/QLoRA | cel badawczy spełniony przez kontrakt danych i walidację | — |
+| Konfigurowalny dostawca lokalny lub API | sztywne powiązanie z jednym silnikiem | elastyczność wdrożenia przy niezmiennym kontrakcie | WN_05 |
 
-Projekt jest spójny z analizą: każda decyzja odpowiada zidentyfikowanemu wymaganiu lub ograniczeniu, a mechanizmy współbieżności i widoczności zostały zaprojektowane jako elementy architektury, a nie jako opcjonalne usprawnienia. Rozdział 4 opisuje realizację tych decyzji w kodzie oraz sposób ich weryfikacji.
+Rozdział 4 przedstawia realizację powyższej architektury w języku Python oraz wyniki weryfikacji deterministycznej i eksperymentów przeprowadzonych z udziałem rzeczywistego modelu językowego.

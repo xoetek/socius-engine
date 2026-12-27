@@ -6,7 +6,9 @@ Everything needed to read, edit or rebuild the master thesis lives here.
 |---|---|
 | [`praca inzynierska Marcin Nisio.docx`](praca%20inzynierska%20Marcin%20Nisio.docx) | **Master deliverable** (tracked DOCX) |
 | `praca inzynierska Marcin Nisio.pages` | Archival Apple Pages source (local, gitignored; **not tracked**, so not a link) |
-| [`ch2-additions.md`](ch2-additions.md) | Chapter 2 additions |
+| [`ch1.md`](ch1.md) | Chapter 1 — theoretical introduction (rewritten in clean Markdown) |
+| [`ch2.md`](ch2.md) | Chapter 2 (2.1–2.6) — analysis and requirements (rewritten in clean Markdown) |
+| [`ch2-additions.md`](ch2-additions.md) | Chapter 2 additions (2.7–2.9) |
 | [`ch3.md`](ch3.md) | Chapter 3 — design |
 | [`ch4.md`](ch4.md) | Chapter 4 — implementation and verification |
 | [`ch5.md`](ch5.md) | Chapter 5 — conclusions |

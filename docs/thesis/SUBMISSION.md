@@ -48,11 +48,9 @@ profile and says nothing about WN_02 (VRAM).
 ```bash
 uv sync --frozen
 uv run ruff check . && uv run ruff format --check .
-uv run mypy --strict src/socius_engine/domain src/socius_engine/graph \
-    src/socius_engine/orchestrator src/socius_engine/inference src/socius_engine/adapters
-uv run pytest tests/unit tests/contract tests/e2e -q      # 192
-uv run pytest tests/integration -q                        # 44 (Docker)
-uv run pytest tests/concurrency -q                        # 6 (120 runs)
+uv run mypy --strict src/socius_engine
+uv run pytest tests/unit tests/contract tests/e2e -q      # 2021
+uv run pytest tests/integration tests/concurrency -q     # 215 (Docker / 6×20 race)
 python3 tools/audit_repo.py                               # 0 fail
 ```
 
@@ -77,7 +75,7 @@ python3 tools/audit_repo.py                               # 0 fail
 ## Repository map for the reviewer
 
 - `src/socius_engine/` — core: `domain/`, `graph/`, `orchestrator/`, `inference/`, `simulation/`,
-  `adapters/` (bench-only), `cli/`, `telemetry/`, `config/`.
+  `adapters/`, `api/`, `cli/`, `telemetry/`, `config/`, `testing/`.
 - `tests/` — `unit/`, `contract/`, `integration/` (Neo4j), `concurrency/` (race suite), `e2e/`.
 - `migrations/` — numbered Cypher DDL (`V001…V008`), content-addressed and immutable.
 - `world/` — demo fixture; `bench/` — evidence and scale harnesses; `benchmarks/` — committed results.
