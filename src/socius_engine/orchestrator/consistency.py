@@ -32,6 +32,7 @@ RULES: dict[str, str] = {
     "C12": "no visibility leakage / null visibility (INV-13)",
     "C13": "belief integrity (INV-14)",
     "C14": "contradictions are reviewed (INV-15)",
+    "C15": "name claims are structurally sound (INV-16)",
 }
 
 

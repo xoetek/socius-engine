@@ -32,13 +32,26 @@ def _node(key: str, label: str = "Agent", **props: Any) -> GraphNode:
 
 
 def _ctx(nodes: tuple[GraphNode, ...], edges: tuple[GraphEdge, ...]) -> GraphContext:
+    # D93: every pair of agents has introduced itself so display names follow the claim map.
+    agents = [n for n in nodes if n.label == "Agent"]
+    calls = tuple(
+        GraphEdge(
+            type="CALLS",
+            source=source.key,
+            target=target.key,
+            props={"name": str(target.props.get("name") or target.key), "learned_tick": 0},
+        )
+        for source in agents
+        for target in agents
+        if source.key != target.key
+    )
     return GraphContext(
         root_key="kael",
         tick=10,
         depth=2,
         graph_version=1,
         nodes=nodes,
-        edges=edges,
+        edges=(*edges, *calls),
         lock_tokens={},
     )
 

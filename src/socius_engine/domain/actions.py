@@ -58,6 +58,16 @@ class SpeakTo(ActionBase):
     target_agent_id: NonEmpty
     dialogue: str = Field(min_length=1, max_length=1200)
     tone: Literal["neutral", "warm", "cold", "hostile", "pleading"] = "neutral"
+    # D93-D4.1: optional in-dialogue name claim (1..40 chars, stripped non-blank); model-chosen,
+    # never truth-checked. Absent/None means no name claim is written.
+    introduces_as: str | None = Field(default=None, min_length=1, max_length=40)
+
+    @field_validator("introduces_as", mode="before")
+    @classmethod
+    def _introduces_as_stripped(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class InteractWith(ActionBase):

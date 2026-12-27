@@ -84,9 +84,8 @@ def test_fakt_line_renders_display_names_in_subject_and_object_fields() -> None:
     line = next(x for x in built.text.splitlines() if x.startswith("FAKT fact_0000|"))
     fields = line.split("|")
     assert fields[0] == "FAKT fact_0000"
-    assert "s=Kael" in fields
+    assert "s=a:agent_0000 (Kael)" in fields
     assert "o=Karczma pod Lipą" in fields
-    assert "agent_0000" not in line
     assert "loc_0000" not in line
     assert "p=JEST_W" in fields
 
@@ -96,7 +95,7 @@ def test_fakt_line_falls_back_to_raw_keys_when_names_are_absent() -> None:
         _fact_context(names=False), agent_key="agent_0000"
     )
     line = next(x for x in built.text.splitlines() if x.startswith("FAKT fact_0000|"))
-    assert "|s=agent_0000|" in line
+    assert "|s=a:agent_0000|" in line
     assert "|o=loc_0000|" in line
 
 
@@ -244,13 +243,15 @@ async def test_snapshot_names_reach_planner_titles_not_raw_keys(tmp_path: Any) -
         assert raw_plan.archetype == named_plan.archetype
         assert raw_plan.target == named_plan.target
         assert raw_plan.target is not None
-        prefix = "Porozmawiaj z " if raw_plan.archetype == "talk" else "Odwiedź "
-        expected_titles.append(prefix + agent_names[raw_plan.target])
+        if raw_plan.archetype == "talk":
+            expected_titles.append("Porozmawiaj z kimś")
+        else:
+            expected_titles.append("Odwiedź " + agent_names[raw_plan.target])
 
     actions = gatekeeper.calls[0].kwargs["actions"]
     titles = [action.params["title"] for action in actions]
     assert titles == expected_titles
-    assert titles == ["Porozmawiaj z Marta", "Odwiedź Rynek", "Porozmawiaj z Barris"]
+    assert titles == ["Porozmawiaj z kimś", "Odwiedź Rynek", "Porozmawiaj z kimś"]
     for title in titles:
         for raw_key in (*AGENT_NAMES, *LOCATION_NAMES):
             assert raw_key not in title

@@ -238,9 +238,9 @@ def test_graph_version_guard_templates_keep_eq_and_ge_semantics():
 
 
 def test_invariants_checks_and_referenced_files():
-    assert tuple(f"C{i}" for i in range(1, 15)) == CHECKS
+    assert tuple(f"C{i}" for i in range(1, 16)) == CHECKS
     check_files = sorted(path.name for path in _CHECKS_DIR.glob("*.cypher"))
-    assert len(check_files) == 14
+    assert len(check_files) == 15
 
     def _check_dir_prefix(check: str) -> str:
         assert re.fullmatch(r"C[1-9]\d*", check), check
@@ -277,6 +277,7 @@ def test_invariant_check_mapping_excludes_unit_only_and_matches_checks():
         "INV-13": "C12",
         "INV-14": "C13",
         "INV-15": "C14",
+        "INV-16": "C15",
     }
     assert expected == CHECK_BY_INVARIANT
     assert "INV-07" not in CHECK_BY_INVARIANT

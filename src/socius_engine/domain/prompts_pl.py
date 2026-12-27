@@ -42,7 +42,11 @@ SYSTEM_PROMPT = (
     "jedna akcja na turę."
     " W liniach KRAW z relacją KNOWS pola trust=(-1..1) i aff=(0..1) opisują twoją zapisaną "
     "postawę wobec celu: trust to zaufanie, aff to ciepłość; kieruj się zaufaniem, wybierając, "
-    "do kogo podejść, z kim współpracować i komu przekazać informacje." + QUESTION_ANSWER_CLAUSE
+    "do kogo podejść, z kim współpracować i komu przekazać informacje."
+    " Imiona znasz wyłącznie z przedstawienia w rozmowie (lub gdy ktoś ci je powiedział); "
+    "obcy są pokazani jako nieznajomy i nadal możesz do nich mówić przez identyfikator; "
+    "mówiąc, możesz podać imię, którym się posługujesz, w polu SPEAK_TO.introduces_as."
+    + QUESTION_ANSWER_CLAUSE
 )
 
 STRUCTURED_HINT_TEXT = (
@@ -53,7 +57,7 @@ STRUCTURED_HINT_TEXT = (
     'WAIT: {"type":"WAIT","duration_ticks":1}\n'
     'MOVE_TO: {"type":"MOVE_TO","target_location_id":"l:..."}\n'
     'SPEAK_TO: {"type":"SPEAK_TO","target_agent_id":"a:...","dialogue":"...",'
-    '"tone":"neutral|warm|cold|hostile|pleading"}\n'
+    '"tone":"neutral|warm|cold|hostile|pleading","introduces_as":"..."}\n'
     'INTERACT_WITH: {"type":"INTERACT_WITH","target_object_id":"i:...",'
     '"verb":"TAKE|GIVE|USE|DROP"}\n'
     'BEGIN_TASK: {"type":"BEGIN_TASK","task_id":"t_..."}\n'
@@ -248,7 +252,9 @@ S2_CONTEXT_KEYS_OMITTED_TEMPLATE = (
 
 MA_DLUG = "MA_DŁUG"
 PREDICATES_PL = (MA_DLUG, "PRACUJE_W", "LUBI", "UKRYWA", "ZNA_SIE_Z")
-HOP1_TYPES = f"LOCATED_IN|KNOWS|KNOWS_ABOUT|ASSIGNED_TO|PARTICIPATED_IN|OWNS|{MA_DLUG}"
+# D93-D4: CALLS is an observer->target directional name-claim edge, traversed outward only.
+HOP1_TYPES = f"LOCATED_IN|KNOWS|KNOWS_ABOUT|ASSIGNED_TO|PARTICIPATED_IN|OWNS|{MA_DLUG}|CALLS"
+PLACEHOLDER_UNKNOWN_AGENT = "nieznajomy"
 
 # Diacritic-stripping lookup tables (storage keeps canonical diacritics; lookup is ASCII).
 PREDICATE_DIACRITICS_TO_UPPER = {
@@ -313,7 +319,8 @@ QUESTION_TOKENS: frozenset[str] = frozenset(
 QUESTION_PREDICATE_RULE = "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)"
 
 DAY_PHASES = ("rano", "poludnie", "wieczor", "noc")
-DAILY_TALK_TITLE_TEMPLATE = "Porozmawiaj z %(target)s"
+# D93-D4.4: stored task titles carry no true agent name (display names resolve per observer).
+DAILY_TALK_TITLE_TEMPLATE = "Porozmawiaj z kimś"
 DAILY_VISIT_TITLE_TEMPLATE = "Odwiedź %(target)s"
 
 ROUTINE_KINDS = ("rest", "keep", "drift", "tend")
@@ -329,25 +336,23 @@ TASK_OUTCOME_DEFAULT_LABEL = "zakończone"
 DEFAULT_TASK_TITLE = "bez tytułu"
 DEFAULT_MOVE_ORIGIN = ""
 
+# D93-D4.4: stored summaries carry no true person name; actor/target keys on the Event render
+# through the observer's own name map (claim or placeholder).
 EVENT_SUMMARY_TEMPLATES: dict[str, str] = {
-    "move_depart": "%(actor_name)s wyrusza do %(destination)s",
-    "move_depart_route": (
-        "%(actor_name)s wyrusza z %(origin_name)s do %(destination_name)s: %(route_text)s"
-    ),
-    "improv": "%(actor_name)s: %(what)s",
-    "wait": "%(actor_name)s czeka",
-    "give_transfer": "%(actor_name)s przekazuje %(object_name)s do %(recipient_name)s",
-    "give_settle_debt": (
-        "%(actor_name)s przekazuje %(object_name)s jako rozliczenie długu dla %(recipient_name)s"
-    ),
-    "drop": "%(actor_name)s upuszcza %(object_name)s",
-    "use": "%(actor_name)s używa %(object_name)s",
-    "pay_gold": "%(actor_name)s płaci %(amount)s grzywien %(to_label)s",
-    "task_complete": "Zadanie %(task_title)s: %(outcome_label)s",
-    "writer_move": "%(person_label)s wyrusza do %(to_label)s",
-    "writer_arrive": "%(person_label)s przybywa do %(to_label)s",
-    "writer_pay_gold": "%(person_label)s płaci %(amount)s grzywien %(to_label)s",
-    "arrival": "%(person_label)s przybywa do %(to_label)s: %(route_text)s",
+    "move_depart": "wyrusza do %(destination)s",
+    "move_depart_route": "wyrusza z %(origin_name)s do %(destination_name)s: %(route_text)s",
+    "improv": "%(what)s",
+    "wait": "czeka",
+    "give_transfer": "przekazuje %(object_name)s",
+    "give_settle_debt": "przekazuje %(object_name)s jako rozliczenie długu",
+    "drop": "upuszcza %(object_name)s",
+    "use": "używa %(object_name)s",
+    "pay_gold": "płaci %(amount)s grzywien",
+    "task_complete": "Zadanie: %(outcome_label)s",
+    "writer_move": "wyrusza do %(to_label)s",
+    "writer_arrive": "przybywa do %(to_label)s",
+    "writer_pay_gold": "płaci %(amount)s grzywien",
+    "arrival": "przybywa do %(to_label)s: %(route_text)s",
     "player_action_rationale": "player action",
     "player_message_rationale": "player message",
     "default_task_title": "zadanie",
@@ -386,6 +391,7 @@ __all__ = [
     "MOCK_RATIONALE_GREET",
     "MOCK_RATIONALE_WAIT",
     "PARSE_FAILURE_DETAIL_TEMPLATE",
+    "PLACEHOLDER_UNKNOWN_AGENT",
     "POLISH_DIACRITICS_ASCII",
     "PREDICATES_PL",
     "PREDICATE_DIACRITICS_TO_UPPER",

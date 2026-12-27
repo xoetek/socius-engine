@@ -20,8 +20,10 @@ __all__ = [
     "InferenceError",
     "ItemTaken",
     "LeaseHeld",
+    "REPAIR_HINTS",
     "SociusError",
     "StaleSnapshot",
+    "TARGET_LEFT_REPAIR_HINT",
     "TaskIllegalTransition",
     "TaskTaken",
     "TruthFactForbidden",
@@ -68,6 +70,8 @@ class ErrorCode(StrEnum):
     # D48: typed world-effect refusals (ownership, co-location, gold balance, task requirement).
     E_ITEM_NOT_OWNED = "E_ITEM_NOT_OWNED"
     E_NOT_CO_LOCATED = "E_NOT_CO_LOCATED"
+    # D93-D3: co-located SPEAK_TO whose target's LOCATED_IN stay no longer covers the event tick.
+    E_TARGET_LEFT = "E_TARGET_LEFT"
     E_GOLD_INSUFFICIENT = "E_GOLD_INSUFFICIENT"
     # D91: PAY_GOLD toward a negative-trust target is refused before any write.
     E_DISTRUST = "E_DISTRUST"
@@ -101,6 +105,16 @@ class ErrorCode(StrEnum):
     E_REPEATED_DIALOGUE = "E_REPEATED_DIALOGUE"
     # D52: INTENT cannot be deterministically resolved (unmapped/missing/unknown/binding).
     E_INTENT_UNSUPPORTED = "E_INTENT_UNSUPPORTED"
+
+
+TARGET_LEFT_REPAIR_HINT = (
+    "target left the location before your speech; choose a co-located agent or wait"
+)
+
+# D93-D3: repair hints keyed by typed code (semantic validation and receipts reuse it).
+REPAIR_HINTS: dict[ErrorCode, str] = {
+    ErrorCode.E_TARGET_LEFT: TARGET_LEFT_REPAIR_HINT,
+}
 
 
 class SociusError(Exception):

@@ -347,8 +347,8 @@ def plan_daily_task(
         if not eligible:
             return None
         target = rng.choice(eligible)
-        shown = dict(refs.agent_names).get(target, target)
-        title = DAILY_TALK_TITLE_TEMPLATE % {"target": shown}
+        # D93-D4.4: a stored task title names no agent (display names are observer-scoped).
+        title = DAILY_TALK_TITLE_TEMPLATE
     else:  # visit
         if not refs.locations:
             return None

@@ -2,7 +2,11 @@
   "scenario": "demo",
   "seed": 42,
   "ticks": 11,
-  "agents": ["kael", "barris", "marta"],
+  "agents": [
+    "kael",
+    "barris",
+    "marta"
+  ],
   "serial_batch_size": 1,
   "batched_batch_size": 16,
   "serial_digests": [
@@ -16,7 +20,7 @@
     "81a575ec3d61fb0f8b297af5fc7f704d7391cb17792a11fa53df80f267ddf856",
     "6d4d5c4bdc06cd8b286f7bec17525575b16fcf617b1836ef237254da09ca59fd",
     "561bcccb49dcd6ac0a4eda387a94ae7a56d871cc0e185d70f5654d34cf88e9d8",
-    "f66463bdf98f8a702c5221af388cece8dbdeae967224a17f18e1552c1fe71ce4"
+    "8fce20d6bbcaf0bb9aedc725ffd2edf2689a49d49507a028b44055fba983ea98"
   ],
   "batched_digests": [
     "ae861a2161ad26d00b33cc3fbed305e6f989757e070962873ccc9147f22c96cd",
@@ -29,6 +33,6 @@
     "81a575ec3d61fb0f8b297af5fc7f704d7391cb17792a11fa53df80f267ddf856",
     "6d4d5c4bdc06cd8b286f7bec17525575b16fcf617b1836ef237254da09ca59fd",
     "561bcccb49dcd6ac0a4eda387a94ae7a56d871cc0e185d70f5654d34cf88e9d8",
-    "f66463bdf98f8a702c5221af388cece8dbdeae967224a17f18e1552c1fe71ce4"
+    "8fce20d6bbcaf0bb9aedc725ffd2edf2689a49d49507a028b44055fba983ea98"
   ]
 }

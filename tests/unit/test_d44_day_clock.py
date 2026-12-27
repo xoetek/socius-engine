@@ -170,12 +170,14 @@ def test_planner_works_with_mapping_and_world_fixture_like_object():
                         continue
                     assert named is not None
                     assert replace(named, title=plan.title) == plan
+                    # D93: talk titles name no agent; visit titles still use location names.
                     assert named.title == (
-                        f"Porozmawiaj z {display[plan.target]}"
+                        "Porozmawiaj z kimś"
                         if plan.archetype == "talk"
                         else f"Odwiedź {display[plan.target]}"
                     )
-                    assert named.title != plan.title
+                    if plan.archetype == "visit":
+                        assert named.title != plan.title
 
 
 def test_coerce_fixture_refs_extracts_display_names_and_preserves_them():
@@ -250,13 +252,13 @@ def test_planner_titles_use_display_names_when_present_and_keys_otherwise():
                 assert replace(named, title=plain.title) == plain
                 if plain.archetype == "talk":
                     seen_talk = True
-                    assert named.title == f"Porozmawiaj z {display[plain.target]}"
-                    assert plain.title == f"Porozmawiaj z {plain.target}"
+                    # D93-D4.4: a stored talk title carries no agent name (or raw key).
+                    assert named.title == plain.title == "Porozmawiaj z kimś"
                 else:
                     seen_visit = True
                     assert named.title == f"Odwiedź {display[plain.target]}"
                     assert plain.title == f"Odwiedź {plain.target}"
-                assert named.title != plain.title
+                    assert named.title != plain.title
     assert seen_talk and seen_visit
 
 
@@ -286,10 +288,7 @@ def test_plan_target_is_raw_key_and_rng_selection_unchanged_with_names():
                 if archetype == "talk":
                     eligible = tuple(r for r in ("barris", "kael", "marta") if r != agent)
                     expected_target = rng.choice(eligible)
-                    assert (
-                        named.title
-                        == f"Porozmawiaj z {dict(named_refs.agent_names)[expected_target]}"
-                    )
+                    assert named.title == plain.title == "Porozmawiaj z kimś"
                 else:
                     expected_target = rng.choice(("karczma", "rynek"))
                     assert named.title == (
@@ -366,7 +365,7 @@ def test_generated_targets_exist_in_fixture_refs_and_titles_match():
                     seen_talk = True
                     assert plan.target in coerced.agents
                     assert plan.target != agent
-                    assert plan.title == f"Porozmawiaj z {plan.target}"
+                    assert plan.title == "Porozmawiaj z kimś"
                 elif plan.archetype == "visit":
                     seen_visit = True
                     assert plan.target in coerced.locations

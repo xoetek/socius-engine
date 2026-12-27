@@ -454,7 +454,7 @@ async def test_arrive_action_is_lease_guarded_but_skips_think_clock() -> None:
     assert "L4_think_clock" not in names
     arrive_params = dict(driver.calls)["T19_arrive"]
     assert arrive_params["arrive_event_key"] == "e_move:kael:2:arrive"
-    assert arrive_params["summary"] == "Kael przybywa do Rynek"
+    assert arrive_params["summary"] == "przybywa do Rynek"
     assert arrive_params["expected_version"] == 0
 
 
@@ -1144,7 +1144,7 @@ def test_params_dispatches_move_and_arrive_validators() -> None:
     )
     assert move["to_key"] == "rynek"
     assert move["path"] == ["karczma", "rynek"]
-    assert move["summary"] == "Kael wyrusza do Rynek"
+    assert move["summary"] == "wyrusza do Rynek"
     assert move["expected_version"] == 0
     assert move["source"] == "llm"
     assert move["confidence"] == 1.0
@@ -1152,7 +1152,7 @@ def test_params_dispatches_move_and_arrive_validators() -> None:
     arrive = writer._params(turn, ValidatedAction(kind="arrive", params=_arrive_raw()), 0)
     assert arrive["arrive_event_key"] == "e_move:kael:2:arrive"
     assert arrive["arrival_tick"] == 2
-    assert arrive["summary"] == "kael przybywa do rynek"
+    assert arrive["summary"] == "przybywa do rynek"
     assert arrive["expected_version"] == 0
 
 
@@ -1163,7 +1163,7 @@ def test_move_params_valid_defaults_hints_path_and_summary_truncation() -> None:
         "to_key": "rynek",
         "travel_ticks": 2,
         "path": ["karczma", "rynek"],
-        "summary": "kael wyrusza do rynek",
+        "summary": "wyrusza do rynek",
     }
 
     hinted = Writer._move_params(
@@ -1173,7 +1173,7 @@ def test_move_params_valid_defaults_hints_path_and_summary_truncation() -> None:
             params=_move_raw(agent_name="  Kael  ", to_name=" Rynek "),
         ),
     )
-    assert hinted["summary"] == "Kael wyrusza do Rynek"
+    assert hinted["summary"] == "wyrusza do Rynek"
 
     tuple_path = Writer._move_params(
         turn,
@@ -1252,7 +1252,7 @@ def test_arrive_params_default_tick_hints_summary_and_event_key() -> None:
     )
     assert defaulted == {
         "to_key": "rynek",
-        "summary": "kael przybywa do rynek",
+        "summary": "przybywa do rynek",
         "arrive_event_key": "e_move:kael:7:arrive",
         "arrival_tick": 7,
     }
@@ -1269,7 +1269,7 @@ def test_arrive_params_default_tick_hints_summary_and_event_key() -> None:
             },
         ),
     )
-    assert hinted["summary"] == "Kael przybywa do Rynek"
+    assert hinted["summary"] == "przybywa do Rynek"
     assert hinted["arrive_event_key"] == "e_move:kael:0:arrive"
     assert hinted["arrival_tick"] == 0
 
@@ -1329,7 +1329,7 @@ def test_transfer_gold_params_defaults_hints_summary_and_amount_bounds() -> None
     assert base == {
         "to_key": "barris",
         "amount": 5,
-        "summary": "kael płaci 5 grzywien barris",
+        "summary": "płaci 5 grzywien",
     }
 
     hinted = Writer._transfer_gold_params(
@@ -1339,16 +1339,16 @@ def test_transfer_gold_params_defaults_hints_summary_and_amount_bounds() -> None
             params=_gold_raw(agent_name="  Kael  ", to_name=" Barris "),
         ),
     )
-    assert hinted["summary"] == "Kael płaci 5 grzywien Barris"
+    assert hinted["summary"] == "płaci 5 grzywien"
 
     explicit = Writer._transfer_gold_params(
         turn,
         ValidatedAction(
             kind="transfer_gold",
-            params=_gold_raw(summary="Kael płaci 5 grzywien Barris"),
+            params=_gold_raw(summary="płaci 5 grzywien"),
         ),
     )
-    assert explicit["summary"] == "Kael płaci 5 grzywien Barris"
+    assert explicit["summary"] == "płaci 5 grzywien"
 
     truncated = Writer._transfer_gold_params(
         turn,

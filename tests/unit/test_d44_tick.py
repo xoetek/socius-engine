@@ -322,7 +322,7 @@ async def test_day_boundary_plans_for_all_agents_in_one_planner_turn(
         if plan.archetype == "talk":
             assert plan.target in FIXTURE_REFS["agents"]
             assert plan.target != plan.assignee
-            assert params["title"] == f"Porozmawiaj z {plan.target}"
+            assert params["title"] == "Porozmawiaj z kimś"
         else:
             assert plan.archetype == "visit"
             assert plan.target in FIXTURE_REFS["locations"]
@@ -689,7 +689,7 @@ async def test_null_adapter_and_failing_snapshot_produce_no_visit_tasks(tmp_path
     assert len(gatekeeper.calls) == 1
     actions = gatekeeper.calls[0].kwargs["actions"]
     assert len(actions) == len(AGENTS)
-    assert all(action.params["title"].startswith("Porozmawiaj z ") for action in actions)
+    assert all(action.params["title"] == "Porozmawiaj z kimś" for action in actions)
 
     # Seed 42 day 1 picks visit for barris and marta; without locations those plans vanish.
     no_snapshot_repo = _PlannerRepo(graph_version=5)
@@ -735,6 +735,6 @@ async def test_null_adapter_and_failing_snapshot_produce_no_visit_tasks(tmp_path
     assert failing_engine.planner_errors == []
     assert len(failing_gate.calls) == 1
     assert all(
-        action.params["title"].startswith("Porozmawiaj z ")
+        action.params["title"] == "Porozmawiaj z kimś"
         for action in failing_gate.calls[0].kwargs["actions"]
     )

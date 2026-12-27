@@ -37,6 +37,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "arrive": "T19_arrive",
     "speak": "T2_speak",
     "player_speak": "T23_player_speak",
+    "introduce": "T25_introduce",
     "improv": "T17_improv_event",
     "knows_about": "T13_knows_about",
     "update_task": "T5_update_task",
@@ -269,6 +270,33 @@ class Writer:
         # D23-T2: a SUCCESS closure is allowed only when the debt it depends on is settled. The
         # guard is a separate read in the same transaction, so a stale task version below still
         # surfaces as E_STALE_SNAPSHOT rather than being misclassified as an illegal transition.
+        if action.kind in {"speak", "player_speak"}:
+            actor_key = (
+                turn.agent_key
+                if action.kind == "speak"
+                else str(action.params.get("bound_agent_key") or turn.agent_key)
+            )
+            target_key = str(action.params.get("target_key") or "")
+            if not target_key and action.kind == "speak":
+                targets = action.params.get("targets") or []
+                if isinstance(targets, (list, tuple)) and targets:
+                    target_key = str(targets[0])
+            guard = await tx.run(
+                read_query("T26_speak_target_present"),
+                agent_key=actor_key,
+                target_key=target_key,
+                tick=turn.tick,
+            )
+            if await guard.single() is None:
+                raise Conflict(
+                    "speech target is no longer co-located at this tick",
+                    code=ErrorCode.E_TARGET_LEFT,
+                    policy=ConflictPolicy.REGENERATE,
+                    expected="co_located",
+                    actual="target_left",
+                    guard="speak_target_present",
+                    node=target_key or None,
+                )
         if action.kind == "update_task" and action.params.get("requires_settled"):
             guard = await tx.run(
                 write_query("T12_task_settled_guard"), task_key=action.params.get("task_key")
@@ -547,6 +575,25 @@ class Writer:
         return out
 
     @staticmethod
+    def _introduce_params(turn: ValidatedTurn, raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate D93-D4.2 ``introduce`` params (self name claim written by T25)."""
+        name = raw.get("introduces_as")
+        if name is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(name, str):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        stripped = name.strip()
+        if not stripped or len(stripped) > 40:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        evidence = raw.get("evidence_event_id") or f"e_{turn.turn_id}:speak:0"
+        if not isinstance(evidence, str) or not evidence:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        return {
+            "introduces_as": stripped,
+            "evidence_event_id": evidence,
+        }
+
+    @staticmethod
     def _character_tick_params(raw: dict[str, Any]) -> dict[str, Any]:
         """Validate and normalise a ``character_tick`` action's params (D39-T2, C3; D45 N2).
 
@@ -730,12 +777,8 @@ class Writer:
                 raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
         summary = raw.get("summary")
         if summary is None:
-            person_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
             to_label = Writer._name_hint(raw, "to_name", to_key)
-            summary = EVENT_SUMMARY_TEMPLATES["writer_move"] % {
-                "person_label": person_label,
-                "to_label": to_label,
-            }
+            summary = EVENT_SUMMARY_TEMPLATES["writer_move"] % {"to_label": to_label}
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {
@@ -763,12 +806,8 @@ class Writer:
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         summary = raw.get("summary")
         if summary is None:
-            person_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
             to_label = Writer._name_hint(raw, "to_name", to_key)
-            summary = EVENT_SUMMARY_TEMPLATES["writer_arrive"] % {
-                "person_label": person_label,
-                "to_label": to_label,
-            }
+            summary = EVENT_SUMMARY_TEMPLATES["writer_arrive"] % {"to_label": to_label}
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {
@@ -802,13 +841,7 @@ class Writer:
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         summary = raw.get("summary")
         if summary is None:
-            person_label = Writer._name_hint(raw, "agent_name", turn.agent_key)
-            to_label = Writer._name_hint(raw, "to_name", to_key)
-            summary = EVENT_SUMMARY_TEMPLATES["writer_pay_gold"] % {
-                "person_label": person_label,
-                "amount": amount,
-                "to_label": to_label,
-            }
+            summary = EVENT_SUMMARY_TEMPLATES["writer_pay_gold"] % {"amount": amount}
         if not isinstance(summary, str) or not summary.strip():
             raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
         return {"to_key": to_key, "amount": amount, "summary": summary[:400]}
@@ -876,6 +909,8 @@ class Writer:
             "player_name",
             "bound_agent_key",
             "player_id",
+            "introduces_as",
+            "evidence_event_id",
         ):
             params.setdefault(optional, None)
         # D38-T4: change_relation is required-param validated here (before any query runs) so
@@ -885,6 +920,8 @@ class Writer:
             params.update(self._speak_params(action.params))
         if action.kind == "player_speak":
             params.update(self._player_speak_params(action.params))
+        if action.kind == "introduce":
+            params.update(self._introduce_params(turn, action.params))
         if action.kind == "change_relation":
             params.update(self._change_relation_params(turn, action))
         if action.kind == "relation_note":

@@ -325,7 +325,7 @@ async def test_day_boundary_creates_tasks_and_graph_version_increases_by_planner
         assert props["title"] == plan.title
         if plan.archetype == "talk":
             assert plan.target in AGENTS and plan.target != plan.assignee
-            assert props["title"] == f"Porozmawiaj z {names[plan.target]}"
+            assert props["title"] == "Porozmawiaj z kimś"
         else:
             assert plan.target in {"karczma", "rynek"}
             assert props["title"] == f"Odwiedź {names[plan.target]}"

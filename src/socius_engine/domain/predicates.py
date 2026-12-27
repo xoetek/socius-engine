@@ -73,7 +73,7 @@ HOP_TYPE_LISTS_BY_LABEL: dict[str, tuple[str, ...]] = {
 # Relationship types traversed outwards only, so a shared Fact cannot leak another agent's
 # knowledge through its own KNOWS_ABOUT edge (A §1.5(b)).
 DIRECTIONAL_TYPES: frozenset[str] = frozenset(
-    {"KNOWS_ABOUT", "ASSIGNED_TO", "PARTICIPATED_IN", "OCCURRED_AT", "PRODUCED"}
+    {"KNOWS_ABOUT", "ASSIGNED_TO", "PARTICIPATED_IN", "OCCURRED_AT", "PRODUCED", "CALLS"}
 )
 
 DIRECTIONAL_TYPE_LIST: tuple[str, ...] = tuple(sorted(DIRECTIONAL_TYPES))

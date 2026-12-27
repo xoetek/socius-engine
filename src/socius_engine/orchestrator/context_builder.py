@@ -8,7 +8,8 @@ Two runs over the same snapshot produce byte-identical text.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Mapping, Sequence
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,6 +30,7 @@ from ..domain.prompts_pl import (
     LEGEND_PRZEKONANIA,
     LOCATION_LINE_TEMPLATE,
     LOCATION_MISSING_LINE,
+    PLACEHOLDER_UNKNOWN_AGENT,
     QUESTION_LINE_TEMPLATE,
     S2_CONTEXT_EVIDENCE_RULE,
     S2_CONTEXT_HEADER,
@@ -185,25 +187,26 @@ class ContextBuilder:
         self._tick = ctx.tick
         admitted = self._admission_map(ctx, agent_key)
         nodes = [n for n in ctx.nodes if n.key in admitted]
-        # D73-D1: one authorised key->display-name map reused by every agent reference.
-        agent_names: dict[str, Any] = {
-            n.key: n.props.get("name") for n in nodes if n.label == "Agent"
-        }
-        # D80: authorised key->display-name map for Agent/Location/Item nodes, used to render
-        # FAKT subject/object fields by name instead of leaking raw keys into the prompt.
-        display_names: dict[str, str] = {}
-        for node in nodes:
-            if node.label not in {"Agent", "Location", "Item"}:
-                continue
-            name = node.props.get("name")
-            if isinstance(name, str) and name.strip():
-                display_names[node.key] = name.strip()
         authorised_keys = set(admitted)
         # Fail closed on edges too: only edges whose two endpoints are authorised are rendered,
         # used for hop depth, or used for the location line.
         edges = [
             e for e in ctx.edges if e.source in authorised_keys and e.target in authorised_keys
         ]
+        node_labels = {node.key: node.label for node in nodes}
+        # D93-D4.3: observer-scoped display names: own true name for self, the observer's CALLS
+        # claim for others, or the neutral placeholder (keys stay resolvable).
+        agent_names: dict[str, Any] = self._observer_name_map(agent_key, nodes, edges, ctx.tick)
+        redact = self._redactor(nodes, agent_names, agent_key)
+        # D80/D93: authorised key->display-name map for Location/Item nodes (Agent refs go through
+        # the observer-scoped map so a true agent name never enters the prompt).
+        display_names: dict[str, str] = {}
+        for node in nodes:
+            if node.label not in {"Location", "Item"}:
+                continue
+            name = node.props.get("name")
+            if isinstance(name, str) and name.strip():
+                display_names[node.key] = name.strip()
         hop = bfs_hops(agent_key, list(edges), max_depth=3)
         agent = next((n for n in nodes if n.key == agent_key), None)
         sections: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
@@ -222,13 +225,13 @@ class ContextBuilder:
             core.append(self._agent_line(agent))
             # Current location + co-located agents: a compact, deterministic line in AGENT so the
             # model never has to infer its position from the generic slice (X2-T5.2/T2.4).
-            core.append(self._location_line(agent_key, nodes, edges, ctx.tick))
+            core.append(self._location_line(agent_key, nodes, edges, ctx.tick, agent_names))
         if s2_mode:
             # D76-D1: the contract hint is empty for json_schema providers, so the S2 payload,
             # scope and evidence rules travel in the mandatory (never truncated) core.
             core.extend(self._s2_contract_lines(ctx, agent_key, nodes))
         task_rows = tuple(tasks)
-        task_lines = self._task_lines(task_rows, ctx)
+        task_lines = self._task_lines(task_rows, ctx, agent_names=agent_names, redact=redact)
         # D49-K6: the current location's CONNECTS exits with travel ticks, from the committed
         # route read (never the fixture list; unit callers may pass CONNECTS edges in the slice).
         route_edges = (
@@ -247,7 +250,14 @@ class ContextBuilder:
             admission = admitted[node.key]
             location_exits = exits.get(node.key) if node.key == current_location else None
             line = self._node_line(
-                node, depth, admission, exits=location_exits, display_names=display_names
+                node,
+                depth,
+                admission,
+                exits=location_exits,
+                display_names=display_names,
+                agent_names=agent_names,
+                node_labels=node_labels,
+                redact=redact,
             )
             if node.label == "Fact":
                 section = "PRZEKONANIA" if admission.kind == "belief" else "PRAWDA"
@@ -266,7 +276,7 @@ class ContextBuilder:
         # D52 A1: affordances come from the same authorised snapshot (nodes/edges already filtered
         # by ``admitted``), never from the fixture list; deterministic order, empty renders nothing.
         sections[SECTION_DOSTEPNE] = self._affordance_lines(
-            agent_key, nodes, edges, task_rows, ctx.tick, agent
+            agent_key, nodes, edges, task_rows, ctx.tick, agent, agent_names, redact
         )
         # Newest events first. Merge the Event nodes from the retrieved slice with the events handed
         # in by the caller (dialogue log), deduplicated by key: replacing them made every
@@ -289,6 +299,8 @@ class ContextBuilder:
                 ):
                     if node.props.get(field) is not None:
                         row[field] = node.props[field]
+                if str(row.get("visibility") or "").upper() == "PRIVATE":
+                    row["private"] = True
                 merged[node.key] = row
         for event in events:
             key = str(event.get("key") or "")
@@ -300,27 +312,29 @@ class ContextBuilder:
                 merged[key] = row
         # D74-D2: directed open questions go in their own section before the generic event log.
         sections["PYTANIA"] = self._question_lines(
-            list(merged.values()), agent_key, agent_names, ctx.tick
+            list(merged.values()), agent_key, agent_names, ctx.tick, redact=redact
         )
         if s2_mode:
             # D76-D1: S2 must show the event node key it is allowed to cite; S1 stays byte-identical.
-            event_lines = self._event_lines(list(merged.values()), agent_names, include_key=True)
+            event_lines = self._event_lines(
+                list(merged.values()), agent_names, include_key=True, redact=redact
+            )
         else:
-            event_lines = self._event_lines(list(merged.values()), agent_names)
+            event_lines = self._event_lines(list(merged.values()), agent_names, redact=redact)
         sections["ZDARZENIA"] = event_lines
 
         # --- budgeted assembly ---------------------------------------------------
-        node_labels = {node.key: node.label for node in ctx.nodes}
         # D46-T3: an ambient world beat is rendered only in ZDARZENIA, never as a raw KRAW edge.
         ambient_keys = {
             node.key
             for node in nodes
             if node.label == "Event" and str(node.props.get("kind") or "") == "ambient"
         }
+        # D93-D4.2: CALLS claims are display metadata only, never a raw KRAW edge.
         edge_lines = [
             self._edge_line(e, agent_key, node_labels, agent_names)
             for e in self._sorted_edges(edges)
-            if e.source not in ambient_keys and e.target not in ambient_keys
+            if e.type != "CALLS" and e.source not in ambient_keys and e.target not in ambient_keys
         ]
         header = f"SIM t={ctx.tick} d={ctx.depth} mode={mode}"
 
@@ -502,6 +516,96 @@ class ContextBuilder:
             parts.append(f"via={cls._via_label(admission)}")
         return "|".join(parts)
 
+    @classmethod
+    def _observer_name_map(
+        cls,
+        agent_key: str,
+        nodes: Sequence[GraphNode],
+        edges: Sequence[GraphEdge],
+        tick: int,
+    ) -> dict[str, Any]:
+        """D93-D4.3: self true name + observer's active CALLS claims, else the placeholder."""
+        claims: dict[str, tuple[int, str]] = {}
+        for edge in edges:
+            if edge.type != "CALLS" or edge.source != agent_key:
+                continue
+            learned = _int_or(edge.props.get("learned_tick"), 0)
+            if learned > tick:
+                continue
+            name = edge.props.get("name")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            key = str(edge.target).strip()
+            current = claims.get(key)
+            if current is None or learned >= current[0]:
+                claims[key] = (learned, name.strip())
+        agent_keys = {n.key for n in nodes if n.label == "Agent"} | set(claims)
+        result: dict[str, Any] = {}
+        for key in agent_keys:
+            if key == agent_key:
+                self_node = next((n for n in nodes if n.key == agent_key), None)
+                raw = self_node.props.get("name") if self_node is not None else None
+                result[key] = raw.strip() if isinstance(raw, str) and raw.strip() else None
+            else:
+                claim = claims.get(key)
+                result[key] = claim[1] if claim is not None else PLACEHOLDER_UNKNOWN_AGENT
+        result.setdefault(agent_key, None)
+        return result
+
+    @classmethod
+    def _redactor(
+        cls,
+        nodes: Sequence[GraphNode],
+        observer_names: Mapping[str, Any],
+        agent_key: str,
+    ) -> Callable[[Any], str]:
+        """D93-D4.4: replace other agents' true names in free text with the observer's label."""
+        mapping: dict[str, str] = {}
+        for node in sorted(nodes, key=lambda item: item.key):
+            if node.label != "Agent" or node.key == agent_key:
+                continue
+            raw = node.props.get("name")
+            if not isinstance(raw, str) or not raw.strip():
+                continue
+            true_name = raw.strip()
+            display = str(observer_names.get(node.key) or PLACEHOLDER_UNKNOWN_AGENT)
+            if display == true_name:
+                continue
+            bases = [true_name]
+            first = true_name.split()[0] if " " in true_name else ""
+            if first and len(first) >= 3 and first != true_name:
+                bases.append(first)
+            variants: list[str] = []
+            for base in bases:
+                variants.append(base)
+                # Polish feminine inflections change the final vowel (Marta -> Marty).
+                if len(base) > 3 and base.endswith(("a", "A")):
+                    variants.append(base[:-1])
+            for variant in variants:
+                if len(variant) >= 3:
+                    mapping.setdefault(variant, display)
+        if not mapping:
+            return lambda text: str(text or "")
+        ordered = sorted(mapping, key=len, reverse=True)
+        suffix = r"[^\W\d_]*"
+        pattern = re.compile("|".join(re.escape(v) + suffix for v in ordered))
+
+        def _replace(text: Any) -> str:
+            raw_text = str(text or "")
+            if not raw_text:
+                return raw_text
+
+            def _sub(match: re.Match[str]) -> str:
+                matched = match.group(0)
+                for variant in ordered:
+                    if matched.startswith(variant):
+                        return mapping[variant]
+                return matched
+
+            return pattern.sub(_sub, raw_text)
+
+        return _replace
+
     @staticmethod
     def _agent_ref(key: str, name: Any = None) -> str:
         """D73-D1: render an agent as ``a:<key> (<display name>)`` with a key-only fallback."""
@@ -621,6 +725,7 @@ class ContextBuilder:
         nodes: Sequence[GraphNode],
         edges: Sequence[GraphEdge],
         tick: int,
+        agent_names: Mapping[str, Any] | None = None,
     ) -> str:
         """One deterministic line: where the agent is and who is there with it.
 
@@ -646,7 +751,6 @@ class ContextBuilder:
                 and open_edge(e)
             }
         )
-        agent_names = {n.key: n.props.get("name") for n in nodes if n.label == "Agent"}
         companions = (
             ",".join(
                 self._agent_ref(key, self._lookup_agent_name(key, agent_names))
@@ -659,23 +763,32 @@ class ContextBuilder:
             "companions": companions,
         }
 
-    @staticmethod
-    def _display_ref(value: Any, display_names: Mapping[str, str] | None) -> str:
-        """D80: render a node reference by display name, falling back to the raw key.
+    @classmethod
+    def _display_ref(
+        cls,
+        value: Any,
+        display_names: Mapping[str, str] | None,
+        *,
+        agent_names: Mapping[str, Any] | None = None,
+        node_labels: Mapping[str, str] | None = None,
+        redact: Callable[[Any], str] | None = None,
+    ) -> str:
+        """D80/D93: render a node reference by observer-scoped display, else the raw key.
 
-        The map is built from the authorised nodes only (fail-closed); an absent node, absent
-        name or empty name keeps the raw key unchanged so unauthorised keys are never resolved.
+        An authorised Agent renders as ``a:<key> (<claim|nieznajomy>)`` (self keeps its own name);
+        Location/Item render by name; an absent/unauthorised node keeps the raw key unchanged.
         """
         raw = str(value)
-        if not display_names:
-            return raw
         key = raw.strip()
         if len(key) > 2 and key[:2] in {"a:", "l:", "i:"}:
             key = key[2:]
-        name = display_names.get(key)
-        if isinstance(name, str) and name:
-            return name
-        return raw
+        if cls._lookup_label(key, node_labels) == "Agent":
+            return cls._agent_ref(key, cls._lookup_agent_name(key, agent_names))
+        if display_names:
+            name = display_names.get(key)
+            if isinstance(name, str) and name:
+                return name
+        return redact(raw) if redact is not None else raw
 
     def _node_line(
         self,
@@ -685,6 +798,9 @@ class ContextBuilder:
         *,
         exits: tuple[tuple[str, int], ...] | None = None,
         display_names: Mapping[str, str] | None = None,
+        agent_names: Mapping[str, Any] | None = None,
+        node_labels: Mapping[str, str] | None = None,
+        redact: Callable[[Any], str] | None = None,
     ) -> str:
         p = node.props
         prov = self._prov(p, admission)
@@ -692,9 +808,9 @@ class ContextBuilder:
             obj = p.get("object_key") or p.get("object_literal")
             bits = [
                 f"FAKT {node.key}",
-                f"s={self._display_ref(p.get('subject_key'), display_names)}",
+                f"s={self._display_ref(p.get('subject_key'), display_names, agent_names=agent_names, node_labels=node_labels, redact=redact)}",
                 f"p={p.get('predicate')}",
-                f"o={self._display_ref(obj, display_names)}",
+                f"o={self._display_ref(obj, display_names, agent_names=agent_names, node_labels=node_labels, redact=redact)}",
             ]
             if p.get("confidence") is not None:
                 bits.append(f"conf={float(p['confidence']):.2f}")
@@ -703,21 +819,25 @@ class ContextBuilder:
                 bits.append(prov)
             return "|".join(bits)
         if node.label == "Event":
-            return f"ZDARZ {node.key}|{p.get('kind')}|{p.get('summary')}|d={depth}" + (
+            summary = redact(p.get("summary")) if redact is not None else p.get("summary")
+            return f"ZDARZ {node.key}|{p.get('kind')}|{summary}|d={depth}" + (
                 f"|{prov}" if prov else ""
             )
         if node.label == "Item":
-            return f"ITEM i:{node.key}|{p.get('name')}|{p.get('kind')}|d={depth}" + (
+            name = redact(p.get("name")) if redact is not None else p.get("name")
+            return f"ITEM i:{node.key}|{name}|{p.get('kind')}|d={depth}" + (
                 f"|{prov}" if prov else ""
             )
         if node.label == "Location":
-            line = f"MIEJSCE l:{node.key}|{p.get('name')}|{p.get('kind')}|d={depth}"
+            name = redact(p.get("name")) if redact is not None else p.get("name")
+            line = f"MIEJSCE l:{node.key}|{name}|{p.get('kind')}|d={depth}"
             if exits is not None:
                 rendered = ",".join(f"{key}({ticks})" for key, ticks in exits) or "-"
                 line += f"|wyjscia={rendered}"
             return line + (f"|{prov}" if prov else "")
-        return f"AGENT {self._agent_ref(node.key, p.get('name'))}|d={depth}" + (
-            f"|{prov}" if prov else ""
+        return (
+            f"AGENT {self._agent_ref(node.key, self._lookup_agent_name(node.key, agent_names))}|d={depth}"
+            + (f"|{prov}" if prov else "")
         )
 
     def _affordance_lines(
@@ -728,6 +848,8 @@ class ContextBuilder:
         tasks: Iterable[dict[str, Any]],
         tick: int,
         agent_node: GraphNode | None,
+        agent_names: Mapping[str, Any] | None = None,
+        redact: Callable[[Any], str] | None = None,
     ) -> list[str]:
         """Render deterministic ``DOSTĘPNE`` lines from the authorised snapshot (D52 A1)."""
         lines: list[str] = []
@@ -775,7 +897,8 @@ class ContextBuilder:
                 and edge.source == item.key
                 and _edge_valid_at(edge, tick)
             }
-            name = str(item.props.get("name") or item.key)
+            raw_name = str(item.props.get("name") or item.key)
+            name = redact(raw_name) if redact is not None else raw_name
             if agent_key in owners:
                 if location is None:
                     continue
@@ -788,7 +911,9 @@ class ContextBuilder:
 
         for node in co_located:
             agent_verbs = "SPEAK_TO,PAY_GOLD" if has_gold else "SPEAK_TO"
-            lines.append(f"AGENT {self._agent_ref(node.key, node.props.get('name'))}|{agent_verbs}")
+            lines.append(
+                f"AGENT {self._agent_ref(node.key, self._lookup_agent_name(node.key, agent_names))}|{agent_verbs}"
+            )
 
         for task in sorted(tasks, key=lambda row: str(row.get("key") or "")):
             key = str(task.get("key") or "")
@@ -811,13 +936,19 @@ class ContextBuilder:
         return lines
 
     def _task_lines(
-        self, tasks: Iterable[dict[str, Any]], ctx: GraphContext | None = None
+        self,
+        tasks: Iterable[dict[str, Any]],
+        ctx: GraphContext | None = None,
+        *,
+        agent_names: Mapping[str, Any] | None = None,
+        redact: Callable[[Any], str] | None = None,
     ) -> list[str]:
         out = [TASK_RULE_LINE]
         for task in tasks:
+            raw_title = str(task.get("title", ""))
             bits = [
                 f"ZADANIE {task.get('key')}",
-                str(task.get("title", "")),
+                redact(raw_title) if redact is not None else raw_title,
                 str(task.get("status", "")),
             ]
             out[-1] += ""  # keep ordering
@@ -852,9 +983,18 @@ class ContextBuilder:
                     if status_value is True
                     else TASK_CONDITION_LABEL_UNKNOWN
                 )
+                agent_label = None
+                if condition.kind in {"at", "item_owned"} and condition.agent is not None:
+                    agent_label = self._agent_ref(
+                        condition.agent,
+                        self._lookup_agent_name(condition.agent, agent_names),
+                    )
                 bits.append(
                     TASK_CONDITION_TEMPLATE
-                    % {"condition": format_condition(condition), "label": label}
+                    % {
+                        "condition": format_condition(condition, agent_label=agent_label),
+                        "label": label,
+                    }
                 )
             out.append("|".join(bits))
         return out
@@ -908,6 +1048,8 @@ class ContextBuilder:
         agent_key: str,
         agent_names: Mapping[str, Any] | None,
         tick: int,
+        *,
+        redact: Callable[[Any], str] | None = None,
     ) -> list[str]:
         """D74-D2: open questions addressed to this agent, newest first, bounded.
 
@@ -968,7 +1110,8 @@ class ContextBuilder:
             if answered:
                 continue
             asker_ref = self._agent_ref(actor, self._lookup_agent_name(actor, agent_names))
-            text = summary.replace("|", " ")[:QUESTION_MAX_TEXT_CHARS]
+            visible_summary = redact(summary) if redact is not None else summary
+            text = visible_summary.replace("|", " ")[:QUESTION_MAX_TEXT_CHARS]
             lines.append(QUESTION_LINE_TEMPLATE % {"asker_ref": asker_ref, "text": text})
             if len(lines) >= QUESTION_MAX_ITEMS:
                 break
@@ -977,9 +1120,10 @@ class ContextBuilder:
     def _event_lines(
         self,
         events: Iterable[dict[str, Any]],
-        agent_names: Mapping[str, str] | None = None,
+        agent_names: Mapping[str, Any] | None = None,
         *,
         include_key: bool = False,
+        redact: Callable[[Any], str] | None = None,
     ) -> list[str]:
         """Events as prompt lines, newest first (deterministic tie-break on key).
 
@@ -993,7 +1137,8 @@ class ContextBuilder:
         )
         lines: list[str] = []
         for event in ordered:
-            summary = str(event.get("summary") or "").replace("|", " ")
+            raw_summary = str(event.get("summary") or "")
+            summary = (redact(raw_summary) if redact is not None else raw_summary).replace("|", " ")
             key = str(event.get("key") or "")
             key_bit = f"key={key} " if include_key and key else ""
             # D46-T3: an ambient world beat has no agent actor and renders in the world voice.
@@ -1008,10 +1153,14 @@ class ContextBuilder:
                 )
                 continue
             actor_raw = str(event.get("actor_key") or event.get("actor") or "?")
-            target_raw = str(event.get("target_key") or event.get("target") or "")
             actor = self._event_ref(actor_raw, agent_names)
-            target = self._event_ref(target_raw, agent_names)
-            arrow = f"{actor} -> {target}" if target else actor
+            targets = self._row_targets(event)
+            if targets:
+                target = self._event_ref(",".join(targets), agent_names)
+                arrow = f"{actor} -> {target}"
+            else:
+                # D93-D2: distinct no-addressee form so a witness can tell a third-party line.
+                arrow = f"{actor} (do wszystkich)"
             lines.append(f'ZDARZ t={event.get("tick")} {key_bit}{arrow}: "{summary}"')
         return lines
 

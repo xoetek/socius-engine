@@ -274,6 +274,13 @@ def _located() -> GraphContext:
         GraphEdge(type="LOCATED_IN", source="marta", target="karczma", props={}),
         # a closed edge must be ignored
         GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={"valid_to_tick": 3}),
+        # D93: kael has learned barris's name by introduction.
+        GraphEdge(
+            type="CALLS",
+            source="kael",
+            target="barris",
+            props={"name": "Barris", "learned_tick": 0},
+        ),
     )
     return GraphContext(
         root_key="kael", tick=10, depth=2, graph_version=1, nodes=nodes, edges=edges

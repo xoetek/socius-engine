@@ -47,6 +47,18 @@ def _ctx(tick: int = 10, *, event_nodes: tuple[GraphNode, ...] = ()) -> GraphCon
     edges = (
         GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
         GraphEdge(type="LOCATED_IN", source="barris", target="karczma", props={}),
+        GraphEdge(
+            type="CALLS",
+            source="kael",
+            target="barris",
+            props={"name": "Barris", "learned_tick": 0},
+        ),
+        GraphEdge(
+            type="CALLS",
+            source="kael",
+            target="marta",
+            props={"name": "Marta", "learned_tick": 0},
+        ),
     )
     return GraphContext(
         root_key="kael", tick=tick, depth=2, graph_version=1, nodes=nodes, edges=edges
@@ -149,7 +161,7 @@ def test_question_without_display_name_falls_back_to_key() -> None:
     )
     built = ContextBuilder(budget_tokens=3200).build(ctx, agent_key="kael", events=[_question()])
     assert built.sections["PYTANIA"] == (
-        'PYTANIE od a:barris (czeka na odpowiedź): "Kiedy oddasz dług?"',
+        'PYTANIE od a:barris (nieznajomy) (czeka na odpowiedź): "Kiedy oddasz dług?"',
     )
 
 
@@ -392,19 +404,16 @@ def test_context_without_questions_is_byte_identical_pin() -> None:
         "czasownika z tabeli synonimow (akcje typowane sa pierwsze, jedna akcja na ture)\n"
         "AGENT a:barris (Barris)|SPEAK_TO\n"
         "RELACJE\n"
-        "AGENT a:barris (Barris)|d=2|vis=PUBLIC|via=PUBLIC\n"
-        "AGENT a:marta (Marta)|d=3|vis=PUBLIC|via=PUBLIC\n"
+        "AGENT a:barris (Barris)|d=1|vis=PUBLIC|via=PUBLIC\n"
+        "AGENT a:marta (Marta)|d=1|vis=PUBLIC|via=PUBLIC\n"
         "MIEJSCE l:karczma|Karczma|None|d=1|vis=PUBLIC|via=PUBLIC\n"
-        "DALSZE\n"
-        "AGENT a:barris (Barris)|d=2|vis=PUBLIC|via=PUBLIC\n"
-        "AGENT a:marta (Marta)|d=3|vis=PUBLIC|via=PUBLIC\n"
         "KRAWEDZIE\n"
         "KRAW a:barris (Barris)|LOCATED_IN|karczma\n"
         "KRAW a:kael (Kael)|LOCATED_IN|karczma"
     )
     assert built.text == expected
     assert built.sections["PYTANIA"] == ()
-    assert built.prompt_hash == "942461b932e79560a25209bb3c0715d3b146c2997f03e7d1c5693b3cad229b58"
+    assert built.prompt_hash == "7c348e4ef18f5f6adbddfa084665a6beb7d13d5cdd3e4d96dbb375feb9314b52"
 
 
 def test_system_prompt_carries_question_answer_clause() -> None:
@@ -445,13 +454,28 @@ class _PrepRetriever:
                 props={"name": "Barris", "visibility": "PUBLIC"},
             ),
         )
+        edges = (
+            (
+                GraphEdge(
+                    type="CALLS",
+                    source=agent_id,
+                    target="barris" if agent_id == "kael" else "kael",
+                    props={
+                        "name": "Barris" if agent_id == "kael" else "Kael",
+                        "learned_tick": 0,
+                    },
+                ),
+            )
+            if agent_id == "kael"
+            else ()
+        )
         return GraphContext(
             root_key=agent_id,
             tick=tick,
             depth=2,
             graph_version=0,
             nodes=nodes,
-            edges=(),
+            edges=edges,
         )
 
 

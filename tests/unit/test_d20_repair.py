@@ -27,7 +27,7 @@ from socius_engine.domain import (
     TickReport,
     WaitAction,
 )
-from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.inference import InferenceCapabilities, InferenceOutcome
 from socius_engine.inference.errors import InferenceClientError, RetryableError
 from socius_engine.orchestrator.turn import (
@@ -87,8 +87,12 @@ def _ctx() -> GraphContext:
             GraphNode(
                 key="barris", label="Agent", props={"name": "Barris", "visibility": "PUBLIC"}
             ),
+            GraphNode(key="karczma", label="Location", props={"visibility": "PUBLIC"}),
         ),
-        edges=(),
+        edges=(
+            GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+            GraphEdge(type="LOCATED_IN", source="barris", target="karczma", props={}),
+        ),
     )
 
 
@@ -390,7 +394,10 @@ async def test_repair_prompt_names_the_pointer_and_the_action_fields():
     assert f"fields of WAIT: {', '.join(action_field_names('WAIT'))}" in wait_repair
 
     assert "pointer: action.SPEAK_TO.dialogue" in speak_repair
-    assert "fields of SPEAK_TO: dialogue, rationale, target_agent_id, tone, type" in speak_repair
+    assert (
+        "fields of SPEAK_TO: dialogue, introduces_as, rationale, target_agent_id, tone, type"
+        in speak_repair
+    )
     assert "fields of WAIT" not in speak_repair
     # The field list is the model's own, not a hardcoded copy.
     assert action_field_names("WAIT") == tuple(sorted(WaitAction.model_fields))

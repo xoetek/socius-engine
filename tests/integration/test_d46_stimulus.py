@@ -225,13 +225,20 @@ async def test_committed_speak_stimulates_target_and_witness_next_tick(seeded, t
     assert "event" not in reasons.get("dorian", "")
     assert "dorian" not in scheduler.plans[1].active
 
-    # The summary reaches the target's and witness's prompts in ZDARZENIA.
-    for agent in ("barris", "marta"):
-        prompt = inference.prompts[(1, agent)]
-        assert UTTERANCE in prompt
-        assert any(
-            line.startswith("ZDARZ t=1") and UTTERANCE in line for line in prompt.splitlines()
-        ), agent
+    # The summary reaches the target's and witness's prompts in ZDARZENIA; the witness sees the
+    # stranger placeholder instead of the untold true name (D93).
+    barris_prompt = inference.prompts[(1, "barris")]
+    assert UTTERANCE in barris_prompt
+    assert any(
+        line.startswith("ZDARZ t=1") and UTTERANCE in line for line in barris_prompt.splitlines()
+    )
+    marta_prompt = inference.prompts[(1, "marta")]
+    assert "Barris" not in marta_prompt
+    assert "nieznajomy, oddaj dług przed zmrokiem." in marta_prompt
+    assert any(
+        line.startswith("ZDARZ t=1") and "nieznajomy, oddaj dług przed zmrokiem." in line
+        for line in marta_prompt.splitlines()
+    )
 
 
 async def test_replaying_the_same_tick_enqueues_one_stimulus(seeded, tmp_path: Path):

@@ -80,7 +80,15 @@ def _ctx(tick: int = 3) -> GraphContext:
             },
         ),
     )
-    edges = (GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),)
+    edges = (
+        GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+        GraphEdge(
+            type="CALLS",
+            source="kael",
+            target="barris",
+            props={"name": "Barris", "learned_tick": 0},
+        ),
+    )
     return GraphContext(
         root_key="kael", tick=tick, depth=2, graph_version=1, nodes=nodes, edges=edges
     )
@@ -292,7 +300,16 @@ def test_manifest_moves_to_pair_required_with_only_s2_hashes_changed() -> None:
     changed = set(eligibility["changed_hashes"])
     assert moved_prompt_hashes <= changed
     assert moved_mock_context <= changed
-    assert changed <= moved_prompt_hashes | moved_mock_context | {"behaviour_sha256"}
+    # D93 additionally moves the S1 schema/hint/repair texts and every mock context hash; the
+    # behaviour hash stays in the allowed set (D91).
+    moved_d93 = {
+        "action_schema_sha256",
+        "structured_hint_sha256.json_object",
+        "repair_texts_sha256.instruction",
+        "repair_texts_sha256.mock_run",
+        "behaviour_sha256",
+    }
+    assert changed <= moved_prompt_hashes | moved_mock_context | moved_d93
 
 
 def test_d72_mock_s2_context_contains_kind_semantics() -> None:

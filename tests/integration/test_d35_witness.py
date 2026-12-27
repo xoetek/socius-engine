@@ -197,11 +197,20 @@ async def test_witness_snapshot_and_visibility_scope(seeded):
     assert "dorian" not in roles
     assert await _event_locations(seeded, event_key) == ["karczma"]
 
-    # B and C (listener + witness) retrieve the Event and render the utterance.
+    # B and C (listener + witness) retrieve the Event; the witness sees the stranger placeholder,
+    # never the untold true name (D93-D4.3/D4.4).
     for agent in ("barris", "marta"):
         keys, prompt = await _prompt_for(repo, agent, 2)
         assert event_key in keys, agent
-        assert _has_event_line(prompt, UTTERANCE), agent
+        assert any(
+            line.startswith("ZDARZ") and "oddaj dług przed zmrokiem." in line
+            for line in prompt.splitlines()
+        ), agent
+    _, barris_prompt = await _prompt_for(repo, "barris", 2)
+    assert _has_event_line(barris_prompt, UTTERANCE)
+    _, marta_prompt = await _prompt_for(repo, "marta", 2)
+    assert "Barris" not in marta_prompt
+    assert "nieznajomy, oddaj dług przed zmrokiem." in marta_prompt
 
     # D (dorian, in rynek) cannot.
     keys_d, prompt_d = await _prompt_for(repo, "dorian", 2)
@@ -262,7 +271,11 @@ async def test_moving_away_and_back_does_not_change_the_witness_snapshot(seeded)
     await _move_agent(seeded, "marta", "karczma", 4)
     keys_m, prompt_m = await _prompt_for(repo, "marta", 5)
     assert event_key in keys_m
-    assert _has_event_line(prompt_m, UTTERANCE)
+    assert any(
+        line.startswith("ZDARZ") and "oddaj dług przed zmrokiem." in line
+        for line in prompt_m.splitlines()
+    )
+    assert "Barris" not in prompt_m
     assert (await _event_roles(seeded, event_key))["marta"] == "witness"
 
     # dorian moves in/out/in and still never becomes a witness.

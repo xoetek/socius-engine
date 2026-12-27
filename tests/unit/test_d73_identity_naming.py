@@ -77,6 +77,24 @@ def _ctx(*, names: bool = True, connect: bool = True) -> GraphContext:
             type="KNOWS", source="kael", target="barris", props={"trust": 0.3, "affinity": 0.4}
         ),
     ]
+    if names:
+        # D93: kael learned both names by introduction (no first-contact reveal).
+        edges.extend(
+            [
+                GraphEdge(
+                    type="CALLS",
+                    source="kael",
+                    target="barris",
+                    props={"name": "Barris", "learned_tick": 0},
+                ),
+                GraphEdge(
+                    type="CALLS",
+                    source="kael",
+                    target="marta",
+                    props={"name": "Marta", "learned_tick": 0},
+                ),
+            ]
+        )
     if connect:
         edges.append(
             GraphEdge(type="CONNECTS", source="karczma", target="rynek", props={"travel_ticks": 2})
@@ -139,11 +157,14 @@ def test_missing_names_fall_back_to_keys_and_never_crash() -> None:
     built = ContextBuilder(budget_tokens=3200).build(_ctx(names=False), agent_key="kael")
     lines = built.text.splitlines()
     assert any(line.startswith("AGENT a:kael|szynkarz") for line in lines)
-    assert "LOKALIZACJA l:karczma|wspolobecni=a:barris" in lines
-    assert any(line.startswith("AGENT a:barris|d=1") for line in lines)
-    assert any(line == "AGENT a:barris|SPEAK_TO,PAY_GOLD" for line in built.sections["DOSTĘPNE"])
-    assert 'ZDARZ t=2 a:kael -> a:barris: "Kael wita Barrisa."' in lines
-    assert "KRAW a:kael|KNOWS|a:barris|trust=0.3|aff=0.4" in lines
+    assert "LOKALIZACJA l:karczma|wspolobecni=a:barris (nieznajomy)" in lines
+    assert any(line.startswith("AGENT a:barris (nieznajomy)|d=1") for line in lines)
+    assert any(
+        line == "AGENT a:barris (nieznajomy)|SPEAK_TO,PAY_GOLD"
+        for line in built.sections["DOSTĘPNE"]
+    )
+    assert 'ZDARZ t=2 a:kael -> a:barris (nieznajomy): "Kael wita Barrisa."' in lines
+    assert "KRAW a:kael|KNOWS|a:barris (nieznajomy)|trust=0.3|aff=0.4" in lines
     assert "(" not in next(line for line in lines if line.startswith("AGENT a:kael|"))
 
 
@@ -157,7 +178,7 @@ def test_model_echoing_id_still_resolves_even_with_name_in_context() -> None:
 
     actions = to_validated_actions(decision, ctx=_ctx())
     assert actions[0].params["to_key"] == "barris"
-    assert actions[0].params["summary"] == "Kael płaci 1 grzywien Barris"
+    assert actions[0].params["summary"] == "płaci 1 grzywien"
 
 
 async def test_prompt_and_hint_keep_the_id_as_identifier_and_name_for_prose() -> None:
@@ -206,17 +227,17 @@ def test_gatekeeper_summaries_are_polish_and_name_based() -> None:
         _decision(MoveTo(type="MOVE_TO", target_location_id="l:rynek", rationale="idę")),
         ctx=ctx,
     )
-    assert move[0].params["summary"] == "Kael wyrusza z Karczma do Rynek: Karczma -> Rynek"
+    assert move[0].params["summary"] == "wyrusza z Karczma do Rynek: Karczma -> Rynek"
 
     wait = to_validated_actions(
         _decision(WaitAction(type="WAIT", duration_ticks=1, rationale="czekam")), ctx=ctx
     )
-    assert wait[0].params["summary"] == "Kael czeka"
+    assert wait[0].params["summary"] == "czeka"
 
     improv = to_validated_actions(
         _decision(Improvise(type="IMPROVISE", what="śpiewa", rationale="r")), ctx=ctx
     )
-    assert improv[0].params["summary"] == "Kael: śpiewa"
+    assert improv[0].params["summary"] == "śpiewa"
 
     drop = to_validated_actions(
         _decision(
@@ -226,7 +247,7 @@ def test_gatekeeper_summaries_are_polish_and_name_based() -> None:
         ),
         ctx=ctx,
     )
-    assert drop[0].params["summary"] == "Kael upuszcza nóż"
+    assert drop[0].params["summary"] == "upuszcza nóż"
 
     use = to_validated_actions(
         _decision(
@@ -236,13 +257,13 @@ def test_gatekeeper_summaries_are_polish_and_name_based() -> None:
         ),
         ctx=ctx,
     )
-    assert use[0].params["summary"] == "Kael używa nóż"
+    assert use[0].params["summary"] == "używa nóż"
 
     pay = to_validated_actions(
         _decision(PayGold(type="PAY_GOLD", target_agent_id="a:barris", amount=5, rationale="x")),
         ctx=ctx,
     )
-    assert pay[0].params["summary"] == "Kael płaci 5 grzywien Barris"
+    assert pay[0].params["summary"] == "płaci 5 grzywien"
 
     give = to_validated_actions(
         _decision(
@@ -252,9 +273,10 @@ def test_gatekeeper_summaries_are_polish_and_name_based() -> None:
         ),
         ctx=ctx,
     )
-    assert give[0].params["summary"] == "Kael przekazuje nóż do Barris"
+    assert give[0].params["summary"] == "przekazuje nóż"
     assert "rozliczenie długu" in give[1].params["summary"]
-    assert "nóż" in give[1].params["summary"] and "Barris" in give[1].params["summary"]
+    assert "nóż" in give[1].params["summary"]
+    assert "Barris" not in give[1].params["summary"]
 
     for outcome, label in (
         ("SUCCESS", "ukończone pomyślnie"),
@@ -277,7 +299,7 @@ def test_gatekeeper_summaries_are_polish_and_name_based() -> None:
             ),
             ctx=ctx,
         )
-        assert complete[0].params["summary"] == f"Zadanie Zbierz zioła: {label}"
+        assert complete[0].params["summary"] == f"Zadanie: {label}"
 
     forbidden = re.compile(
         r"(?:^|[^A-Za-z0-9_])(?:loc|item|agent)_|\btask\b|SUCCESS|FAILED|PARTIAL"
@@ -310,7 +332,7 @@ def test_writer_fallback_summaries_use_name_hints_with_key_fallback() -> None:
             },
         ),
     )
-    assert named_move["summary"] == "Kael wyrusza do Rynek"
+    assert named_move["summary"] == "wyrusza do Rynek"
 
     bare_move = Writer._move_params(
         turn,
@@ -319,7 +341,7 @@ def test_writer_fallback_summaries_use_name_hints_with_key_fallback() -> None:
             params={"to_key": "rynek", "travel_ticks": 2, "path": ["karczma", "rynek"]},
         ),
     )
-    assert bare_move["summary"] == "kael wyrusza do rynek"
+    assert bare_move["summary"] == "wyrusza do rynek"
 
     arrive = Writer._arrive_params(
         turn,
@@ -328,7 +350,7 @@ def test_writer_fallback_summaries_use_name_hints_with_key_fallback() -> None:
             params={"to_key": "rynek", "arrival_tick": 2, "agent_name": "Kael", "to_name": "Rynek"},
         ),
     )
-    assert arrive["summary"] == "Kael przybywa do Rynek"
+    assert arrive["summary"] == "przybywa do Rynek"
 
     pay = Writer._transfer_gold_params(
         turn,
@@ -337,7 +359,7 @@ def test_writer_fallback_summaries_use_name_hints_with_key_fallback() -> None:
             params={"to_key": "barris", "amount": 5, "agent_name": "Kael", "to_name": "Barris"},
         ),
     )
-    assert pay["summary"] == "Kael płaci 5 grzywien Barris"
+    assert pay["summary"] == "płaci 5 grzywien"
 
 
 def test_arrival_pass_summary_uses_graph_names(tmp_path: Path) -> None:
@@ -405,4 +427,4 @@ def test_no_narrative_summary_template_carries_raw_ids_or_english_outcomes() -> 
 )
 def test_wait_fallback_uses_context_name(action: Any) -> None:
     actions = to_validated_actions(_decision(action), ctx=_ctx())
-    assert actions[0].params["summary"] == "Kael czeka"
+    assert actions[0].params["summary"] == "czeka"

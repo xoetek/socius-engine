@@ -250,7 +250,7 @@ async def test_full_departure_arrival_flow_command_once_and_replay_noop(seeded, 
     assert events[0]["props"]["kind"] == "movement"
     assert events[0]["props"]["visibility"] == "PUBLIC"
     assert events[0]["locations"] == ["karczma"]
-    assert events[0]["props"]["summary"] == "Kael wyrusza z Karczma do Rynek: Karczma -> Rynek"
+    assert events[0]["props"]["summary"] == "wyrusza z Karczma do Rynek: Karczma -> Rynek"
     assert await _participants(seeded, depart_key) == [
         {"agent": "barris", "role": "witness"},
         {"agent": "kael", "role": "actor"},
@@ -296,7 +296,7 @@ async def test_full_departure_arrival_flow_command_once_and_replay_noop(seeded, 
     assert arrival_events[0]["props"]["visibility"] == "PUBLIC"
     assert arrival_events[0]["props"]["tick"] == 2
     assert arrival_events[0]["locations"] == ["rynek"]
-    assert arrival_events[0]["props"]["summary"] == "Kael przybywa do Rynek: Karczma -> Rynek"
+    assert arrival_events[0]["props"]["summary"] == "przybywa do Rynek: Karczma -> Rynek"
     assert await _participants(seeded, arrive_key) == [
         {"agent": "kael", "role": "actor"},
         {"agent": "marta", "role": "witness"},

@@ -28,7 +28,7 @@ from socius_engine.orchestrator.turn import (
 _EXPECTED_ACTION_KEYS: dict[str, set[str]] = {
     "WAIT": {"type", "duration_ticks"},
     "MOVE_TO": {"type", "target_location_id"},
-    "SPEAK_TO": {"type", "target_agent_id", "dialogue", "tone"},
+    "SPEAK_TO": {"type", "target_agent_id", "dialogue", "tone", "introduces_as"},
     "INTERACT_WITH": {"type", "target_object_id", "verb"},
     "BEGIN_TASK": {"type", "task_id"},
     "COMPLETE_TASK": {"type", "task_id", "outcome"},

@@ -86,14 +86,19 @@ class TaskCondition(BaseModel):
         return self
 
 
-def format_condition(cond: TaskCondition) -> str:
-    """Render a condition in the compact DSL notation used in task lines."""
+def format_condition(cond: TaskCondition, *, agent_label: str | None = None) -> str:
+    """Render a condition in the compact DSL notation used in task lines.
+
+    D93-D4.3: the prompt renderer passes the observer-scoped ``agent_label`` for the agent slot;
+    callers that omit it keep the raw key (validation messages, pure-domain tests).
+    """
+    agent = agent_label if agent_label is not None else cond.agent
     if cond.kind == "at":
-        return f"at({cond.agent}, {cond.location})"
+        return f"at({agent}, {cond.location})"
     if cond.kind == "item_at":
         return f"item_at({cond.item}, {cond.location})"
     if cond.kind == "item_owned":
-        return f"item_owned({cond.item}, {cond.agent})"
+        return f"item_owned({cond.item}, {agent})"
     return f"debt_amount({cond.fact}, {cond.amount})"
 
 

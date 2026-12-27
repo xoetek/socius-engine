@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from ..domain import (
+    REPAIR_HINTS,
     AgentDecision,
     BeginTask,
     CompleteTask,
@@ -27,6 +28,7 @@ from ..domain import (
     MemoryProposalKind,
     MoveTo,
     PayGold,
+    SpeakTo,
     TaskRef,
     ValidationResult,
     ValidationStage,
@@ -285,6 +287,8 @@ def _decision_text(decision: AgentDecision) -> str:
                 "" if intent.quantity is None else str(intent.quantity),
             ]
         )
+    if isinstance(action, SpeakTo):
+        parts.append(action.introduces_as or "")
     parts += [p.statement for p in decision.memory_proposals]
     return "\n".join(parts)
 
@@ -314,6 +318,8 @@ def _cypher_leak_pointer(decision: AgentDecision) -> str:
         return "/action/rationale"
     if _contains_cypher_token(getattr(action, "dialogue", "")):
         return "/action/dialogue"
+    if _contains_cypher_token(getattr(action, "introduces_as", "")):
+        return "/action/introduces_as"
     return "/rationale"
 
 
@@ -670,6 +676,26 @@ class SemanticValidator:
                 attempt=attempt,
                 agent_id=agent_id,
             )
+
+        # D93-D3: a SPEAK_TO target must still be co-located at the event tick; a departed
+        # target is a typed repairable refusal (the commit-time T26 guard is the race backstop).
+        if isinstance(action, SpeakTo):
+            speak_target_key = (
+                action.target_agent_id[2:]
+                if action.target_agent_id.startswith("a:")
+                else action.target_agent_id
+            )
+            actor_loc = _location_of(ctx, agent_id)
+            target_loc = _location_of(ctx, speak_target_key)
+            if actor_loc is None or target_loc is None or actor_loc != target_loc:
+                return self._fail(
+                    ErrorCode.E_TARGET_LEFT,
+                    "/action/target_agent_id",
+                    action.target_agent_id,
+                    REPAIR_HINTS[ErrorCode.E_TARGET_LEFT],
+                    attempt=attempt,
+                    agent_id=agent_id,
+                )
 
         # D49-K2: MOVE_TO is a journey over committed CONNECTS routes: same-place refusal and
         # reachability are snapshot validations (never a fixture-list lookup).

@@ -76,7 +76,15 @@ def _ctx(tick: int = 3, *, include_event: bool = True) -> GraphContext:
         ),
         *event,
     )
-    edges = (GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),)
+    edges = (
+        GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+        GraphEdge(
+            type="CALLS",
+            source="kael",
+            target="barris",
+            props={"name": "Barris", "learned_tick": 0},
+        ),
+    )
     return GraphContext(
         root_key="kael", tick=tick, depth=2, graph_version=1, nodes=nodes, edges=edges
     )
