@@ -292,6 +292,7 @@
     border-style: dashed;
     border-left: 3px solid #4d6fa8;
   }
+  .conv-entry.action { border-left: 3px solid #7fd4ff; }
   .conv-meta {
     display: flex;
     flex-wrap: wrap;
@@ -302,6 +303,7 @@
     margin-bottom: 0.15rem;
   }
   .conv-meta .conv-speaker { color: #cfe4fb; font-weight: 600; font-style: normal; }
+  .conv-meta .conv-action { color: #8fd0ff; font-weight: 600; }
   .conv-meta .conv-kind { color: #a9b7c8; font-style: italic; }
   .conv-meta .conv-arrow { color: var(--accent); }
   .conv-entry .conv-text { word-break: break-word; white-space: pre-wrap; }
@@ -331,6 +333,13 @@
   .agent-row.selected { border-color: var(--accent); background: var(--panel-2); }
   .dot { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
   .agent-row .key { color: var(--muted); margin-left: auto; font-size: 0.7rem; }
+  .agent-row .agent-action {
+    color: #8fd0ff;
+    font-size: 0.7rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .controls {
     display: flex;
     flex-direction: column;
@@ -655,6 +664,62 @@
     return loc ? loc.name : clean;
   }
 
+  // D92-a: one consistent action tag (uppercase engine type + short target).
+  function actionTargetDisplay(raw) {
+    var text = raw == null ? "" : String(raw);
+    if (!text) return "";
+    var clean = stripHandle(text);
+    if (state.names.has(clean)) return state.names.get(clean);
+    var info = state.agents.get(clean);
+    if (info && info.name) return info.name;
+    var wInfo = worldAgentInfo(clean);
+    if (wInfo && wInfo.name) return String(wInfo.name);
+    return clean;
+  }
+
+  function commandActionType(cmd) {
+    return cmd && cmd.type != null && String(cmd.type) !== ""
+      ? String(cmd.type).toUpperCase()
+      : "";
+  }
+
+  function commandActionTarget(cmd) {
+    if (!cmd) return "";
+    if (cmd.target_location != null && String(cmd.target_location) !== "") {
+      return locationName(cmd.target_location);
+    }
+    if (cmd.target != null && String(cmd.target) !== "") {
+      return actionTargetDisplay(cmd.target);
+    }
+    return "";
+  }
+
+  function formatActionTag(cmd) {
+    var type = commandActionType(cmd);
+    if (!type) return "";
+    var target = commandActionTarget(cmd);
+    return target ? type + " → " + target : type;
+  }
+
+  function latestActionTag(info) {
+    if (!info) return "";
+    if (info.lastAction) {
+      var type = info.lastAction.type ? String(info.lastAction.type).toUpperCase() : "";
+      if (type) {
+        var target = "";
+        if (info.lastAction.targetLocation) {
+          target = locationName(info.lastAction.targetLocation);
+        } else if (info.lastAction.target) {
+          target = actionTargetDisplay(info.lastAction.target);
+        }
+        return target ? type + " → " + target : type;
+      }
+    }
+    if (info.action_type) return String(info.action_type).toUpperCase();
+    if (info.lastType) return String(info.lastType).toUpperCase();
+    return "";
+  }
+
   function ensureAgent(key) {
     var clean = stripHandle(key);
     if (isPlayerActorKey(key) || isPlayerActorKey(clean)) {
@@ -671,6 +736,7 @@
         rationale: "",
         lastRationaleTick: null,
         lastType: null,
+        lastAction: null,
         lastDialogue: "",
         lastTick: null
       };
@@ -689,6 +755,7 @@
         rationale: "",
         lastRationaleTick: null,
         lastType: null,
+        lastAction: null,
         lastDialogue: "",
         lastTick: null
       });
@@ -776,6 +843,14 @@
       if (cmd.type) {
         cinfo.lastType = cmd.type;
         cinfo.action_type = cmd.type;
+        cinfo.lastAction = {
+          type: String(cmd.type).toUpperCase(),
+          target: cmd.target != null && String(cmd.target) !== "" ? String(cmd.target) : "",
+          targetLocation: cmd.target_location != null && String(cmd.target_location) !== ""
+            ? String(cmd.target_location)
+            : "",
+          tick: row.tick
+        };
       }
       if (cmd.rationale != null && String(cmd.rationale).trim() !== "") {
         cinfo.rationale = String(cmd.rationale);
@@ -797,6 +872,7 @@
       info.rationale = "";
       info.lastRationaleTick = null;
       info.lastType = null;
+      info.lastAction = null;
       info.lastDialogue = "";
       info.lastTick = null;
     });
@@ -1442,8 +1518,11 @@
         if (!cmd || !cmd.agent) continue;
         var speakerKey = stripHandle(cmd.agent);
         var speakerName = actorName(cmd.agent);
+        var actionType = commandActionType(cmd);
+        var actionTarget = commandActionTarget(cmd);
+        var actionTag = formatActionTag(cmd);
+        var tkey = cmd.target != null && cmd.target !== "" ? stripHandle(cmd.target) : "";
         if (cmd.dialogue != null && String(cmd.dialogue).trim() !== "") {
-          var tkey = cmd.target != null && cmd.target !== "" ? stripHandle(cmd.target) : "";
           entries.push({
             kind: "dialogue",
             tick: tick,
@@ -1451,7 +1530,23 @@
             speakerName: speakerName,
             targetKey: tkey,
             targetName: tkey ? actorName(cmd.target) : "",
+            actionType: actionType,
+            actionTarget: actionTarget,
+            actionTag: actionTag,
             text: String(cmd.dialogue)
+          });
+        } else if (actionTag) {
+          entries.push({
+            kind: "action",
+            tick: tick,
+            speakerKey: speakerKey,
+            speakerName: speakerName,
+            targetKey: tkey,
+            targetName: actionTarget,
+            actionType: actionType,
+            actionTarget: actionTarget,
+            actionTag: actionTag,
+            text: ""
           });
         }
         if (cmd.rationale != null && String(cmd.rationale).trim() !== "") {
@@ -1460,8 +1555,11 @@
             tick: tick,
             speakerKey: speakerKey,
             speakerName: speakerName,
-            targetKey: "",
-            targetName: "",
+            targetKey: tkey,
+            targetName: actionTarget,
+            actionType: actionType,
+            actionTarget: actionTarget,
+            actionTag: actionTag,
             text: String(cmd.rationale)
           });
         }
@@ -1553,23 +1651,34 @@
     for (var i = 0; i < entries.length; i++) {
       var entry = entries[i];
       var meta;
+      var tagHtml = entry.actionTag
+        ? '<span class="conv-action">[' + esc(entry.actionTag) + "]</span>"
+        : "";
       if (entry.kind === "dialogue") {
         meta =
           '<span class="conv-tick">t' + esc(entry.tick) + "</span>" +
+          tagHtml +
           '<span class="conv-speaker">' + esc(entry.speakerName) + "</span>" +
           '<span class="conv-arrow">→</span>' +
           '<span class="conv-target">' + esc(entry.targetName || "—") + "</span>";
+      } else if (entry.kind === "action") {
+        meta =
+          '<span class="conv-tick">t' + esc(entry.tick) + "</span>" +
+          tagHtml +
+          '<span class="conv-speaker">' + esc(entry.speakerName) + "</span>";
       } else {
         meta =
           '<span class="conv-tick">t' + esc(entry.tick) + "</span>" +
+          tagHtml +
           '<span class="conv-speaker">' + esc(entry.speakerName) + "</span>" +
           '<span class="conv-kind">thought</span>';
       }
+      var textHtml = entry.text ? '<div class="conv-text">' + esc(entry.text) + "</div>" : "";
       items.push(
         '<div class="conv-entry ' + esc(entry.kind) + '" data-actor="' + esc(entry.speakerKey) +
         '" data-kind="' + esc(entry.kind) + '" title="Click to select ' + esc(entry.speakerName) + '">' +
         '<div class="conv-meta">' + meta + "</div>" +
-        '<div class="conv-text">' + esc(entry.text) + "</div>" +
+        textHtml +
         "</div>"
       );
     }
@@ -2418,6 +2527,7 @@
     }
     html += "<br>state: " + esc(info.cognitive_state || "UNKNOWN") +
       (info.degraded ? ' · <span style="color:var(--danger)">degraded</span>' : "");
+    html += "<br>last action: " + esc(latestActionTag(info) || "—");
     el.innerHTML = html;
     var srect = stage.getBoundingClientRect();
     var left = clampNum(clientX - srect.left + 14, 6, Math.max(6, srect.width - 220));
@@ -2734,7 +2844,7 @@
       } else {
         dialogueHtml = '<p class="empty">No dialogue yet.</p>';
       }
-      var actions = info.lastType || info.action_type || "—";
+      var actions = latestActionTag(info) || "—";
       details.innerHTML =
         '<dl class="kv">' +
         "<dt>Name</dt><dd>" + esc(agentName(key)) + ' <span style="color:var(--muted)">(' + esc(key) + ")</span></dd>" +
@@ -2773,12 +2883,16 @@
         var akey = keys[i];
         var ainfo = state.agents.get(akey);
         var col = cognitiveColor(ainfo.cognitive_state);
+        var actionLabel = latestActionTag(ainfo);
         rowsHtml.push(
           '<button type="button" class="agent-row' +
           (state.selected === akey ? " selected" : "") +
           '" data-key="' + esc(akey) + '">' +
           '<span class="dot" style="background:' + col + '"></span>' +
           "<span>" + esc(ainfo.name || akey) + "</span>" +
+          (actionLabel
+            ? '<span class="agent-action">· ' + esc(actionLabel) + "</span>"
+            : "") +
           (isBoundAgent(akey) ? '<span style="color:#ffd166">you</span>' : "") +
           (ainfo.degraded ? '<span style="color:var(--danger)">!</span>' : "") +
           '<span class="key">' + esc(akey) + "</span></button>"
