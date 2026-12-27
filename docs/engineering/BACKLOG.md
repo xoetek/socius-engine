@@ -206,14 +206,21 @@ Scope: no player-identity change (the player stays the distinct D59 actor; D94 o
 - **D93-D3 — identity is learned by introduction, and can be a lie (owner direction 2026-12-27).**
   Strangers render as a neutral placeholder (`nieznajomy`, key kept resolvable so `SPEAK_TO` works);
   an agent's name is **not** revealed by first contact. Names come only from dialogue:
-  - **New typed action `INTRODUCE`** (`name` 1..40 chars, validated like other text fields; optional
-    `target_agent_id`?) — the actor declares a name; the engine writes a deterministic,
-    engine-authored Event (`summary` names the claimed name) plus per-observer name claims for the
-    co-located witnesses in the same turn commit (witness-scoped like D35 speech, replay-safe,
-    static Cypher template + gatekeeper). The name string is model-chosen → **lying is free**:
-    Marta can introduce herself as "Marta" to one agent and "Maja" to another (by room/tick, or by
-    target if the optional target is in scope). Re-introduction supersedes the observer's previous
-    claim.
+  - **Introduction rides the speech (architect 2026-12-27; no separate `INTRODUCE` action).** Add an
+    optional field on `SPEAK_TO`: `introduces_as` (1..40 chars, validated text like `dialogue`;
+    absent = no claim). The engine writes the same dialogue Event as today and, in the **same turn
+    commit**, per-observer name claims for the listener + co-located witnesses (witness-scoped like
+    D35 speech, static Cypher template + gatekeeper, `evidence_event_id` = that speech event). The
+    string is model-chosen → **lying is free**: Marta can speak as "Marta" to one agent and "Maja"
+    to another. Re-introduction supersedes the observer's previous claim.
+    Rejected alternatives: parsing self-introductions out of `dialogue` free text (non-deterministic,
+    Polish morphology, false positives, unverifiable — the engine never parses prose); a separate
+    `INTRODUCE` action (costs the single action slot, adds a schema variant in the class that already
+    fails most — TD-266 — and splits speech from the name claim it carries); `IMPROVISE` reuse
+    (free-text act Event, no structured slot, not witness-scoped speech); `memory_proposals` /
+    `KNOWS_ABOUT` (a Fact-belief channel — arbitrary name beliefs with no utterance, a hallucination
+    vector; candidate only for later gossip "I was told that's Maja"); `intent_synonyms` (maps verbs
+    to actions — nothing to map to).
   - **Per-observer name belief** — recommended representation: a directional edge
     `(observer:Agent)-[:CALLS {name, learned_tick, source_key, evidence_event_id}]->(target:Agent)`,
     hop-traversed outward only, orthogonal to `KNOWS` trust (hearing a name must not create trust),
