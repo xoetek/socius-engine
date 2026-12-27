@@ -186,7 +186,9 @@ MATCH (a:Entity:Agent)
 OPTIONAL MATCH (a)-[loc:LOCATED_IN]->(l:Entity:Location)
 WHERE loc.valid_to_tick IS NULL
 RETURN a.key AS key, a.name AS name, a.role AS role, l.key AS location_key,
-       a.mood AS mood, a.energy AS energy, a.gold AS gold
+       a.mood AS mood, a.energy AS energy, a.gold AS gold,
+       a.moving_from AS moving_from, a.moving_to AS moving_to,
+       a.arrival_tick AS arrival_tick, a.travel_ticks AS travel_ticks
 ORDER BY a.key
 """
 _KNOWS_QUERY = """
@@ -682,6 +684,7 @@ class _WorldProvider:
         self._lock = threading.Lock()
         self._cache: dict[str, Any] | None = None
         self._cache_at = 0.0
+        self._cache_tick: int | None = None
         self._driver: Any | None = None
         if graph_enabled:
             try:
@@ -700,7 +703,13 @@ class _WorldProvider:
             with suppress(Exception):
                 driver.close()
 
-    def _graph_snapshot(self) -> dict[str, Any] | None:
+    def _graph_snapshot(self, tick: int | None = None) -> dict[str, Any] | None:
+        """Live graph state, including the same transit shape as ``_graph_snapshot_at`` (D92-D2).
+
+        In-transit agents have no open ``LOCATED_IN`` edge; their journey window is derived from
+        the temporal history plus the agent row's current moving fields. ``tick`` supplies the
+        progress reference (the bridge passes the current trace tick in live mode).
+        """
         driver = self._driver
         if driver is None:
             return None
@@ -713,6 +722,7 @@ class _WorldProvider:
             knows_rows = list(session.run(_KNOWS_QUERY))
             route_rows = list(session.run(_ROUTES_QUERY))
             task_rows = list(session.run(_TASKS_QUERY))
+            history_rows = list(session.run(_AGENT_LOCATION_HISTORY_QUERY))
         locations = [
             {
                 "key": str(row["key"]),
@@ -724,18 +734,47 @@ class _WorldProvider:
         ]
         if not locations or not agent_rows:
             return None
-        agents = [
-            {
-                "key": str(row["key"]),
-                "name": str(row["name"]) if row["name"] is not None else str(row["key"]),
-                "role": row["role"],
-                "location_key": row["location_key"],
-                "mood": float(row["mood"]) if row["mood"] is not None else 0.0,
-                "energy": float(row["energy"]) if row["energy"] is not None else 0.0,
-                "gold": int(row["gold"]) if row["gold"] is not None else 0,
-            }
-            for row in agent_rows
-        ]
+        windows_by_agent = _journey_windows_by_agent(history_rows)
+        agents: list[dict[str, Any]] = []
+        for row in agent_rows:
+            key = str(row["key"])
+            location_key = row["location_key"]
+            transit = None
+            if location_key is None:
+                windows = list(windows_by_agent.get(key, ()))
+                current_window = _current_journey_window(row)
+                if current_window is not None:
+                    windows.append(current_window)
+                if tick is None:
+                    window = current_window if current_window is not None else None
+                    reference = int(window["departure_tick"]) if window is not None else 0
+                else:
+                    window = _window_at_tick(windows, tick)
+                    reference = tick
+                if window is not None:
+                    departure = int(window["departure_tick"])
+                    arrival = int(window["arrival_tick"])
+                    travel = max(1, int(window["travel_ticks"]))
+                    transit = {
+                        "from": window["from"],
+                        "to": window["to"],
+                        "departure_tick": departure,
+                        "arrival_tick": arrival,
+                        "travel_ticks": int(window["travel_ticks"]),
+                        "progress": round(max(0.0, min(1.0, (reference - departure) / travel)), 4),
+                    }
+            agents.append(
+                {
+                    "key": key,
+                    "name": str(row["name"]) if row["name"] is not None else key,
+                    "role": row["role"],
+                    "location_key": location_key,
+                    "mood": float(row["mood"]) if row["mood"] is not None else 0.0,
+                    "energy": float(row["energy"]) if row["energy"] is not None else 0.0,
+                    "gold": int(row["gold"]) if row["gold"] is not None else 0,
+                    "transit": transit,
+                }
+            )
         knows = [
             {
                 "from": str(row["from_key"]),
@@ -879,15 +918,17 @@ class _WorldProvider:
     def get(self, tick: int) -> dict[str, Any]:
         now = time.monotonic()
         with self._lock:
-            if self._cache is not None and now - self._cache_at < WORLD_CACHE_TTL_SECONDS:
-                cached = copy.deepcopy(self._cache)
-                cached["tick"] = tick
-                return cached
+            if (
+                self._cache is not None
+                and self._cache_tick == tick
+                and now - self._cache_at < WORLD_CACHE_TTL_SECONDS
+            ):
+                return copy.deepcopy(self._cache)
         snapshot: dict[str, Any] | None = None
         source = "fixture"
         if self._driver is not None:
             try:
-                snapshot = self._graph_snapshot()
+                snapshot = self._graph_snapshot(tick)
             except Exception:
                 snapshot = None
             if snapshot is not None:
@@ -903,6 +944,7 @@ class _WorldProvider:
         with self._lock:
             self._cache = copy.deepcopy(snapshot)
             self._cache_at = time.monotonic()
+            self._cache_tick = tick
         return snapshot
 
     def get_at(self, tick: int, reports: list[TickReport]) -> dict[str, Any]:
@@ -987,6 +1029,14 @@ def _parse_system2_summary(text: str) -> tuple[str | None, str]:
             kind = rest.strip() or None
             summary = ""
     return kind, summary
+
+
+def _system2_proposal_id(text: str) -> str:
+    """Proposal identifier prefix of ``system2_last_committed`` (D92-D5 timeline dedupe key)."""
+    marker = " kind="
+    if marker in text:
+        return text.split(marker, 1)[0].strip()
+    return text.strip()
 
 
 def _int_query_param(query: dict[str, list[str]], name: str, default: int) -> int:
@@ -1199,6 +1249,8 @@ class DemoBridge:
                 "max_wall_minutes": self._max_wall_minutes,
                 "max_tokens": self._max_tokens,
                 "tokens_counted_scope": TOKENS_COUNTED_SCOPE,
+                "player": self.player,
+                "bound_agent": self.agent,
             }
         )
         return payload
@@ -1320,13 +1372,24 @@ class DemoBridge:
             "routine": [len(report.routine) for report in reports],
         }
         timeline: list[dict[str, Any]] = []
-        last_seen: str | None = None
+        seen_proposals: set[str] = set()
         for report in reports:
             last = report.system2_last_committed
-            if isinstance(last, str) and last and last != last_seen:
-                kind, summary = _parse_system2_summary(last)
-                timeline.append({"tick": report.tick_id, "kind": kind, "summary": summary})
-                last_seen = last
+            if not isinstance(last, str) or not last:
+                continue
+            proposal_id = _system2_proposal_id(last)
+            if proposal_id in seen_proposals:
+                continue
+            seen_proposals.add(proposal_id)
+            kind, summary = _parse_system2_summary(last)
+            timeline.append(
+                {
+                    "proposal_id": proposal_id,
+                    "tick": report.tick_id,
+                    "kind": kind,
+                    "summary": summary,
+                }
+            )
         return {
             "trust": trust,
             "tasks": dict(snapshot["tasks"]),

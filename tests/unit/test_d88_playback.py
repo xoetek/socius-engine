@@ -558,7 +558,14 @@ def test_society_at_tick_slices_trust_activation_speech_s2_and_tasks(replay: _Re
     assert at_one["trust"] == {"edges": 19, "density": 0.05, "mean_degree": 0.95}
     assert at_one["activation"] == {"active_per_tick": [2, 1], "routine": [0, 0]}
     assert at_one["speech"] == {"utterances": 1, "by_speaker": {"agent_0000": 1}}
-    assert at_one["s2"] == [{"tick": 1, "kind": "REFLECTION", "summary": "hello world"}]
+    assert at_one["s2"] == [
+        {
+            "proposal_id": "p-1",
+            "tick": 1,
+            "kind": "REFLECTION",
+            "summary": "hello world",
+        }
+    ]
     assert at_one["tasks"]["open"] == 4
     assert at_one["tasks"]["in_progress"] == 1
     assert at_one["tasks"]["done"] == 0
@@ -990,7 +997,11 @@ def test_live_control_pause_step_resume_stop_and_health_fields(tmp_path: Path) -
             "max_tokens",
             "tokens_counted_scope",
             "rewind_count",
+            "player",
+            "bound_agent",
         }
+        assert initial["player"] == "alice"
+        assert initial["bound_agent"] == "agent_0000"
         assert initial["rewind_count"] == 0
         assert initial["stopped_reason"] is None
         assert initial["tokens_counted_scope"] == "s1"

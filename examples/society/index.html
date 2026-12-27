@@ -336,8 +336,8 @@
     <div class="legend">
       <span><span class="swatch" style="background:#2ecc71"></span>positive trust</span>
       <span><span class="swatch" style="background:#ff6b6b"></span>negative trust</span>
-      <span>width/opacity grow with trust magnitude and affinity</span>
-      <span>hover a node to highlight it and its incident edges</span>
+      <span>arrow shows direction; width/opacity grow with trust magnitude and affinity</span>
+      <span>signed labels mark emergent (out-of-chain) edges; hover a node for incident edges</span>
     </div>
   </section>
 
@@ -418,9 +418,10 @@
     playAccum: 0,
     lastPlayTime: 0,
     speed: 1,
-    // D88-D6 trust graph hover / layout
+    // D88-D6 trust graph hover / layout (D92: topology layout + edge metadata)
     hoverNode: null,
-    trustNodes: []
+    trustNodes: [],
+    trustEdges: []
   };
 
   function esc(value) {
@@ -438,6 +439,44 @@
     var text = value == null ? "" : String(value);
     if (text.length > 2 && /^[alit]:/.test(text)) return text.slice(2);
     return text;
+  }
+
+  function isPlayerActorKey(value) {
+    return /^(player|narrator|system|world|engine):/.test(value == null ? "" : String(value));
+  }
+
+  function trustNodeEntries() {
+    var agents = state.world && Array.isArray(state.world.agents) ? state.world.agents : [];
+    var out = [];
+    var seen = new Set();
+    for (var i = 0; i < agents.length; i++) {
+      var agent = agents[i];
+      if (!agent || typeof agent !== "object" || !agent.key) continue;
+      if (isPlayerActorKey(agent.key)) continue;
+      var key = stripHandle(agent.key);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ key: key, name: agent.name || key, role: agent.role || "" });
+    }
+    return out;
+  }
+
+  function agentOrdinal(key) {
+    var match = /^agent_(\d+)$/.exec(String(key == null ? "" : key));
+    return match ? parseInt(match[1], 10) : null;
+  }
+
+  function isFixtureChainEdge(fromKey, toKey) {
+    var fromOrdinal = agentOrdinal(fromKey);
+    var toOrdinal = agentOrdinal(toKey);
+    if (fromOrdinal == null || toOrdinal == null) return true;
+    return fromOrdinal === toOrdinal + 1;
+  }
+
+  function edgeTrustSign(trust) {
+    if (trust > 0) return "positive";
+    if (trust < 0) return "negative";
+    return "zero";
   }
 
   function shortNodeLabel(node) {
@@ -1100,46 +1139,168 @@
 
   // -- trust graph ----------------------------------------------------------
 
-  function collectTrustGraph(w, h) {
-    var nodes = [];
-    var seen = new Set();
-    var worldAgents = state.world && Array.isArray(state.world.agents) ? state.world.agents : [];
-    for (var i = 0; i < worldAgents.length; i++) {
-      var agent = worldAgents[i];
-      if (!agent || typeof agent !== "object" || !agent.key) continue;
-      var akey = stripHandle(agent.key);
-      if (!seen.has(akey)) {
-        seen.add(akey);
-        nodes.push({ key: akey, name: agent.name || akey, role: agent.role || "" });
+  function computeTrustLayout(nodes, knows, w, h) {
+    // D92-D6: deterministic force/spring layout seeded by the sorted agent keys and the edge
+    // topology (same input -> same coordinates). No randomness, no canvas APIs.
+    var positions = new Map();
+    var count = nodes.length;
+    if (!count) return positions;
+    if (count === 1) {
+      positions.set(nodes[0].key, { x: w / 2, y: h / 2, r: 13 });
+      return positions;
+    }
+    var ordered = nodes.slice().sort(function (a, b) {
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    });
+    var indexByKey = new Map();
+    for (var n = 0; n < ordered.length; n++) indexByKey.set(ordered[n].key, n);
+    var edgeSeen = new Set();
+    var edges = [];
+    for (var k = 0; k < knows.length; k++) {
+      var edge = knows[k];
+      if (!edge || typeof edge !== "object") continue;
+      var f = stripHandle(edge.from);
+      var t = stripHandle(edge.to);
+      if (!f || !t || f === t) continue;
+      if (!indexByKey.has(f) || !indexByKey.has(t)) continue;
+      var pairKey = f < t ? f + "\u0000" + t : t + "\u0000" + f;
+      if (edgeSeen.has(pairKey)) continue;
+      edgeSeen.add(pairKey);
+      edges.push([indexByKey.get(f), indexByKey.get(t)]);
+    }
+    edges.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+
+    var cx = w / 2;
+    var cy = h / 2;
+    var radius = Math.max(40, Math.min(w, h) * 0.30);
+    var coords = ordered.map(function (node, i) {
+      var angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
+      var hash = 0;
+      for (var c = 0; c < node.key.length; c++) {
+        hash = (hash * 31 + node.key.charCodeAt(c)) % 10007;
+      }
+      var jitter = 1 + ((hash % 11) - 5) * 0.007;
+      return {
+        x: cx + Math.cos(angle) * radius * jitter,
+        y: cy + Math.sin(angle) * radius * jitter
+      };
+    });
+    var ideal = Math.sqrt(Math.max(1, (w - 80) * (h - 80)) / count) * 0.72;
+    var iterations = 180;
+    var temperature = Math.min(w, h) * 0.11;
+    for (var iter = 0; iter < iterations; iter++) {
+      var disp = coords.map(function () { return { x: 0, y: 0 }; });
+      for (var i = 0; i < count; i++) {
+        for (var j = i + 1; j < count; j++) {
+          var rdx = coords[i].x - coords[j].x;
+          var rdy = coords[i].y - coords[j].y;
+          var rdist2 = rdx * rdx + rdy * rdy;
+          if (rdist2 < 0.01) {
+            rdx = (i + 1) * 0.37 - (j + 1) * 0.19;
+            rdy = (j + 1) * 0.41 - (i + 1) * 0.23;
+            rdist2 = rdx * rdx + rdy * rdy + 0.01;
+          }
+          var rdist = Math.sqrt(rdist2);
+          var repulsion = (ideal * ideal) / Math.max(rdist, 1);
+          var rux = rdx / rdist;
+          var ruy = rdy / rdist;
+          disp[i].x += rux * repulsion;
+          disp[i].y += ruy * repulsion;
+          disp[j].x -= rux * repulsion;
+          disp[j].y -= ruy * repulsion;
+        }
+      }
+      for (var e = 0; e < edges.length; e++) {
+        var u = edges[e][0];
+        var v = edges[e][1];
+        var adx = coords[v].x - coords[u].x;
+        var ady = coords[v].y - coords[u].y;
+        var adist = Math.sqrt(adx * adx + ady * ady);
+        if (adist < 0.01) {
+          adx = 0.25 * (u - v + 1);
+          ady = 0.25 * (v - u + 1);
+          adist = Math.sqrt(adx * adx + ady * ady) + 0.01;
+        }
+        var attraction = (adist * adist) / ideal;
+        var aux = adx / adist;
+        var auy = ady / adist;
+        disp[u].x += aux * attraction;
+        disp[u].y += auy * attraction;
+        disp[v].x -= aux * attraction;
+        disp[v].y -= auy * attraction;
+      }
+      var step = Math.max(0.5, temperature * (1 - iter / iterations));
+      for (var p = 0; p < count; p++) {
+        disp[p].x += (cx - coords[p].x) * 0.006 * count;
+        disp[p].y += (cy - coords[p].y) * 0.006 * count;
+        var dlen = Math.sqrt(disp[p].x * disp[p].x + disp[p].y * disp[p].y);
+        if (dlen > 0) {
+          var move = Math.min(dlen, step);
+          coords[p].x = clamp(coords[p].x + (disp[p].x / dlen) * move, 24, w - 24);
+          coords[p].y = clamp(coords[p].y + (disp[p].y / dlen) * move, 24, h - 24);
+        }
       }
     }
+    var minX = Infinity;
+    var maxX = -Infinity;
+    var minY = Infinity;
+    var maxY = -Infinity;
+    for (var c1 = 0; c1 < count; c1++) {
+      minX = Math.min(minX, coords[c1].x);
+      maxX = Math.max(maxX, coords[c1].x);
+      minY = Math.min(minY, coords[c1].y);
+      maxY = Math.max(maxY, coords[c1].y);
+    }
+    var spanX = Math.max(1, maxX - minX);
+    var spanY = Math.max(1, maxY - minY);
+    var padX = 42;
+    var padY = 32;
+    var availW = Math.max(10, w - padX * 2);
+    var availH = Math.max(10, h - padY * 2);
+    var scale = Math.min(availW / spanX, availH / spanY);
+    var offsetX = padX + (availW - spanX * scale) / 2;
+    var offsetY = padY + (availH - spanY * scale) / 2;
+    for (var out = 0; out < count; out++) {
+      positions.set(ordered[out].key, {
+        x: Math.round((offsetX + (coords[out].x - minX) * scale) * 100) / 100,
+        y: Math.round((offsetY + (coords[out].y - minY) * scale) * 100) / 100,
+        r: 13
+      });
+    }
+    return positions;
+  }
+
+  function collectTrustGraph(w, h) {
+    var nodes = trustNodeEntries();
+    var seen = new Set();
+    for (var n = 0; n < nodes.length; n++) seen.add(nodes[n].key);
     var rawKnows = state.world && Array.isArray(state.world.knows) ? state.world.knows : [];
     var knows = [];
     for (var k = 0; k < rawKnows.length; k++) {
       var edge = rawKnows[k];
       if (!edge || typeof edge !== "object") continue;
+      if (isPlayerActorKey(edge.from) || isPlayerActorKey(edge.to)) continue;
       knows.push(edge);
       var f = stripHandle(edge.from);
       var t = stripHandle(edge.to);
-      if (f && !seen.has(f)) { seen.add(f); nodes.push({ key: f, name: f, role: "" }); }
-      if (t && !seen.has(t)) { seen.add(t); nodes.push({ key: t, name: t, role: "" }); }
+      if (f && !isPlayerActorKey(f) && !seen.has(f)) {
+        seen.add(f);
+        nodes.push({ key: f, name: f, role: "" });
+      }
+      if (t && !isPlayerActorKey(t) && !seen.has(t)) {
+        seen.add(t);
+        nodes.push({ key: t, name: t, role: "" });
+      }
     }
     nodes.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
-    var cx = w / 2;
-    var cy = h / 2;
-    var rx = Math.max(60, w * 0.38);
-    var ry = Math.max(55, h * 0.36);
-    var positions = new Map();
-    for (var n = 0; n < nodes.length; n++) {
-      var angle = -Math.PI / 2 + (n * 2 * Math.PI) / nodes.length;
-      var jitter = 1 + ((n % 3) - 1) * 0.05;
-      positions.set(nodes[n].key, {
-        x: cx + Math.cos(angle) * rx * jitter,
-        y: cy + Math.sin(angle) * ry * jitter,
-        r: 13
-      });
-    }
+    var positions = computeTrustLayout(nodes, knows, w, h);
     return { nodes: nodes, knows: knows, positions: positions };
+  }
+
+  function edgeLabelFor(fromKey, toKey, trust) {
+    var sign = trust >= 0 ? "+" : "";
+    var emergent = !isFixtureChainEdge(fromKey, toKey);
+    return sign + trust.toFixed(2) + (emergent ? " emergent" : "");
   }
 
   function placeGraphLabels(nodes, positions, w, h) {
@@ -1199,6 +1360,46 @@
     return placements;
   }
 
+  function drawTrustLabels(edges, hover, w, h) {
+    // D92-D6: label emergent (out-of-chain) edges with signed trust; hover surfaces incident
+    // chain edges too. Collision-aware with a small deterministic cap so dense graphs stay legible.
+    var ctx = document.getElementById("trustCanvas").getContext("2d");
+    var blocked = [];
+    var drawn = 0;
+    ctx.save();
+    ctx.font = "9px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (var i = 0; i < edges.length; i++) {
+      var item = edges[i];
+      var incident = hover && (item.fromKey === hover || item.toKey === hover);
+      if (hover && !incident) continue;
+      if (!item.emergent && !incident) continue;
+      var dx = item.toPos.x - item.fromPos.x;
+      var dy = item.toPos.y - item.fromPos.y;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / len;
+      var ny = dx / len;
+      var lx = clamp((item.fromPos.x + item.toPos.x) / 2 + nx * 7, 34, w - 34);
+      var ly = clamp((item.fromPos.y + item.toPos.y) / 2 + ny * 7, 12, h - 12);
+      var tw = Math.ceil(ctx.measureText(item.label).width);
+      var rect = { x: lx - tw / 2 - 2, y: ly - 6, w: tw + 4, h: 12 };
+      var collision = false;
+      for (var b = 0; b < blocked.length; b++) {
+        if (rectsOverlap(rect, blocked[b], 1)) { collision = true; break; }
+      }
+      if (collision && !incident) continue;
+      blocked.push(rect);
+      ctx.fillStyle = "rgba(11, 16, 24, 0.78)";
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      ctx.fillStyle = item.trust > 0 ? "#9be7bf" : item.trust < 0 ? "#ffb3b4" : "#a9b7c8";
+      ctx.fillText(item.label, lx, ly);
+      drawn++;
+    }
+    ctx.restore();
+    return drawn;
+  }
+
   function drawTrustGraph() {
     var canvas = document.getElementById("trustCanvas");
     var env = sizeCanvas(canvas);
@@ -1213,6 +1414,7 @@
       var pos = positions.get(node.key);
       return { key: node.key, name: node.name, role: node.role, x: pos.x, y: pos.y, r: pos.r };
     });
+    state.trustEdges = [];
     if (!nodes.length) {
       drawEmpty(ctx, w, h, "No trust graph yet — waiting for /api/world");
       return;
@@ -1232,18 +1434,31 @@
     var edges = [];
     for (var e = 0; e < knows.length; e++) {
       var edge = knows[e];
-      var fromPos = positions.get(stripHandle(edge.from));
-      var toPos = positions.get(stripHandle(edge.to));
+      var fromKey = stripHandle(edge.from);
+      var toKey = stripHandle(edge.to);
+      var fromPos = positions.get(fromKey);
+      var toPos = positions.get(toKey);
       if (!fromPos || !toPos) continue;
+      var trustValue = clamp(Number(edge.trust) || 0, -1, 1);
       edges.push({
-        fromKey: stripHandle(edge.from),
-        toKey: stripHandle(edge.to),
+        fromKey: fromKey,
+        toKey: toKey,
         fromPos: fromPos,
         toPos: toPos,
-        trust: clamp(Number(edge.trust) || 0, -1, 1),
-        affinity: clamp(Number(edge.affinity) || 0, 0, 1)
+        trust: trustValue,
+        affinity: clamp(Number(edge.affinity) || 0, 0, 1),
+        direction: fromKey + "→" + toKey,
+        trustSign: edgeTrustSign(trustValue),
+        emergent: !isFixtureChainEdge(fromKey, toKey),
+        label: edgeLabelFor(fromKey, toKey, trustValue)
       });
     }
+    edges.sort(function (a, b) {
+      if (a.fromKey !== b.fromKey) return a.fromKey < b.fromKey ? -1 : 1;
+      if (a.toKey !== b.toKey) return a.toKey < b.toKey ? -1 : 1;
+      return 0;
+    });
+    state.trustEdges = edges;
 
     function strokeEdge(item, highlighted, dimmed) {
       var magnitude = Math.abs(item.trust);
@@ -1257,9 +1472,11 @@
         lineWidth *= 0.75;
         alpha *= 0.14;
       }
-      var color = item.trust >= 0
+      var color = item.trust > 0
         ? "rgba(46, 204, 113, " + alpha.toFixed(3) + ")"
-        : "rgba(255, 107, 107, " + alpha.toFixed(3) + ")";
+        : item.trust < 0
+          ? "rgba(255, 107, 107, " + alpha.toFixed(3) + ")"
+          : "rgba(143, 160, 179, " + alpha.toFixed(3) + ")";
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = lineWidth;
@@ -1303,6 +1520,8 @@
         }
       }
     }
+
+    drawTrustLabels(edges, hover, w, h);
 
     // Nodes.
     for (var n = 0; n < nodes.length; n++) {
@@ -1368,6 +1587,16 @@
     var html = "<b>" + esc(node.name || node.key) + "</b>";
     if (node.key) html += ' <span style="color:var(--muted)">(' + esc(node.key) + ")</span>";
     if (node.role) html += "<br>role: " + esc(node.role);
+    var incident = [];
+    for (var i = 0; i < state.trustEdges.length; i++) {
+      var item = state.trustEdges[i];
+      if (item.fromKey !== node.key && item.toKey !== node.key) continue;
+      if (!item.emergent && incident.length >= 4) continue;
+      incident.push(
+        "<br>" + esc(item.direction) + " " + esc(item.trustSign) + " " + esc(item.label)
+      );
+    }
+    if (incident.length) html += incident.join("");
     tip.innerHTML = html;
     var left = clamp(mx + 14, 4, Math.max(4, wrap.clientWidth - 220));
     var top = clamp(my - 10, 4, Math.max(4, wrap.clientHeight - 60));
@@ -1563,9 +1792,26 @@
     legendEl.innerHTML = legendHtml.join("");
   }
 
+  function dedupeTimeline(timeline) {
+    // D92-D5: one row per committed proposal even if a sticky system2_last_committed repeats.
+    var seen = new Set();
+    var out = [];
+    for (var i = 0; i < timeline.length; i++) {
+      var entry = timeline[i] || {};
+      var key = entry.proposal_id != null
+        ? "p:" + String(entry.proposal_id)
+        : String(entry.kind || "") + "\u0000" + String(entry.summary || "");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(entry);
+    }
+    return out;
+  }
+
   function updateS2Timeline() {
     var listEl = document.getElementById("s2List");
-    var timeline = state.society && Array.isArray(state.society.s2) ? state.society.s2 : [];
+    var rawTimeline = state.society && Array.isArray(state.society.s2) ? state.society.s2 : [];
+    var timeline = dedupeTimeline(rawTimeline);
     if (!timeline.length) {
       listEl.innerHTML = '<li><span class="empty">No S2 reflections yet.</span></li>';
       return;
@@ -1633,7 +1879,9 @@
       trust && trust.density != null ? fmt(trust.density, 4) : "–";
     document.getElementById("trustDegree").textContent =
       trust && trust.mean_degree != null ? fmt(trust.mean_degree, 2) : "–";
-    var nodeCount = state.world && Array.isArray(state.world.agents) ? state.world.agents.length : null;
+    var nodeCount = state.world && Array.isArray(state.world.agents)
+      ? trustNodeEntries().length
+      : null;
     document.getElementById("trustNodes").textContent = nodeCount != null ? String(nodeCount) : "–";
 
     // Speech stats.
