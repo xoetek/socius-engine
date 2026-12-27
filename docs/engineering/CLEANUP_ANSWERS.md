@@ -7,7 +7,7 @@ Gate: cleanup-D91
 Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d91
 Branch: chore/d91
-Branch base: 5a4fbae (D91 merge record/housekeeping; current main at gate HEAD)
+Branch base: 39288d9 (current main synced via merge 4d5df26; cleanup content unchanged from 9bdb141)
 Cleanup commit: 9bdb141f353a10129c657319b562ffb8398241bd
 Verdict: READY
 Benchmark: neutral — no re-stamp (docs/register/archive only)
@@ -15,12 +15,14 @@ Waiver: none
 ```
 
 Gate: **post-merge cleanup of D91** (after the Round D91-R1 feature PASS at `bafa4d3`, merge
-`ec79cbd`, merge record `5a4fbae`). Worktree `.worktrees/chore-d91`, branch `chore/d91`, based on
-current `main` (`5a4fbae`, the D91 merge record/housekeeping with README block -> 127 closed gates
-and the cleanup-D91 worktree header). `bash automation/workflow/gate-root.sh --status` reports
+`ec79cbd`, merge record `5a4fbae`). Worktree `.worktrees/chore-d91`, branch `chore/d91`, synced with
+current `main` (`39288d9`, the D91 push-verification housekeeping record that updates
+`archive/TASKS-HISTORY.md`; merged via `4d5df26`, whose only delta is that archive record). The
+cleanup base is the D91 merge record/housekeeping `5a4fbae` (README block -> 127 closed gates and the
+cleanup-D91 worktree header). `bash automation/workflow/gate-root.sh --status` reports
 `Gate: D91`, `Lifecycle: cleanup`, `Branch: chore/d91`,
 `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d91`, `Contains main: yes`.
-`git merge main` reported `Already up to date.`.
+`git merge main` reported `Already up to date.` (`main` `39288d9` is an ancestor of HEAD `4d5df26`).
 
 The merged D91 diff (`ec79cbd^1..ec79cbd`, 46 files, +45,895/−649) is the engine-truth gate:
 deterministic S2 rotation over located agents (`orchestrator/tick_engine.py`,
@@ -93,12 +95,12 @@ test for a deletion is required.
 
 ## Tests / audit
 
-Run in `.worktrees/chore-d91` after `git merge main` (`Already up to date.`).
+Run in `.worktrees/chore-d91` after the conductor sync merge of `main` (`4d5df26`; `git merge main` reports `Already up to date.`).
 
 | Command | Output |
 |---|---|
 | `bash automation/workflow/gate-root.sh --status` | `Gate: D91`, `Lifecycle: cleanup`, `Branch: chore/d91`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d91`, worktree matches, `Contains main: yes` (clean after the final commit) |
-| `git merge main` | `Already up to date.` (`rc=0`) |
+| `git merge main` | `Already up to date.` (`rc=0`; `main` `39288d9` is an ancestor of HEAD `4d5df26`) |
 | `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
 | `.venv/bin/ruff format --check .` | `335 files already formatted` (`rc=0`) |
 | `MYPY_CACHE_DIR=/tmp/chore-d91-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 116 source files` (`rc=0`) |
