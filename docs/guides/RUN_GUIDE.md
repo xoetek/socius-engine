@@ -238,7 +238,15 @@ client (`--player alice --agent agent_0000`, D59). The `--system2-every` cadence
 `--interactive` opts into the D55 interactive profile; `--ticks N` stops after N ticks (0 = run
 until stopped or a guard fires — see below). In the town view, click an agent for its stats, last
 action, last **thought** (`rationale`) and recent dialogue; the input talks to the selected agent
-(`POST /api/say`) and the WAIT button submits a `WAIT` action (`POST /api/act`).
+(`POST /api/say`), the WAIT button submits a `WAIT` action (`POST /api/act`), and the **Move
+(MOVE_TO)** dropdown lists the bound agent's graph-reachable destinations from the world snapshot
+and submits `POST /api/act {"action": {"type": "MOVE_TO", "target_location_id": "l:<loc>"}}`
+(the control is disabled while the bound agent is in transit). Typed bridge/engine refusals (for
+example `status: "rejected"` with `reason: "E_IN_TRANSIT"` or an `error`/`detail` response) are
+surfaced in the receipt panel. The player is never rendered as an agent square: the bound agent
+carries the binding label and a `you` marker (list, details, hover tooltip and map label), and
+player dialogue still addresses the selected agent. `/api/health` reports the binding as
+`player` and `bound_agent`.
 
 ### Run until you stop (indefinite mode)
 
@@ -280,6 +288,8 @@ stopped_reason        null | "user_stop" | "max_wall_minutes" | "max_tokens" | "
 max_wall_minutes      configured guard (0 = unlimited)
 max_tokens            configured guard (0 = unlimited)
 tokens_counted_scope  "s1" (System 2 usage is not counted)
+player                bound participant client id (e.g. "alice")
+bound_agent           agent key the participant controls (e.g. "agent_0000")
 ```
 
 **How long can it run?** A bounded mock soak at `scenarios/scale-20.json` (seed 42, 420 ticks,
@@ -389,8 +399,17 @@ conversation panel is the reading surface (dialogue and italic thoughts, filter 
 with pause-on-hover and unread counter, click to select); rooms are bounded/labelled zones with
 non-overlapping agent grids, ≥16 px squares, collision-avoiding short-name labels (full name on
 hover), selected-agent ring/dimming, zoom/pan/fit, and in-transit agents drawn on the route with
-progress. The society view gets the same transport/as-of-tick bar and trust-graph hover
-highlighting with collision-avoiding short labels.
+progress. Live mode reads the same transit shape as the as-of-tick path (`moving_from`/`moving_to`/
+`arrival_tick`/`travel_ticks` plus temporal `LOCATED_IN` history windows), so an in-transit agent's
+tooltip reads `in transit: <from> → <to> (N%)` and it is never parked in the `__unplaced__` strip;
+that strip is reserved for genuinely unknown keys, and `player:*` (or any non-world actor key) is
+never rendered as an agent in either view. The society view gets the same transport/as-of-tick bar
+and trust-graph hover highlighting with collision-avoiding short labels; its S2 timeline renders
+one row per committed proposal (sticky `system2_last_committed` repeats are deduped) with the
+committing tick and kind, and its trust graph uses a deterministic force/spring layout seeded from
+the sorted agent keys and edge topology (same input → same coordinates) with direction arrows,
+trust sign/width and labels on emergent (out-of-chain) edges while the `trust` block keeps its
+`edges`/`density`/`mean_degree` counts from the graph.
 
 ### Replay mode (no engine, no LLM, no seed)
 
@@ -410,7 +429,8 @@ back/forward to any tick.
 GET  /api/health                       {ok, mode, tick, session_id, running, paused, stopped,
                                        ticks_completed, ticks_requested, rewind_count, uptime_s,
                                        world_day, trace_bytes, rss_mb, tokens, stopped_reason,
-                                       max_wall_minutes, max_tokens, tokens_counted_scope}
+                                       max_wall_minutes, max_tokens, tokens_counted_scope,
+                                       player, bound_agent}
 GET  /api/feed?after=-1&limit=100      {cursor, rows: [{tick, status, degraded, ticks_per_day,
                                        active, deferred, duration_ms, agents, commands, s2,
                                        conflicts}]}                  (invalid -> 400)
@@ -425,7 +445,9 @@ POST /api/control                      {"action": "rewind", "tick": N} -> {ok, s
                                         out of range -> 409 tick_out_of_range; replay -> 409 replay_mode;
                                         SessionError/SessionIntegrityError -> 409 rewind_failed)
 POST /api/say                          {"target": "agent_0001", "message": "..."} -> PlayerReceipt
-POST /api/act                          {"action": {...}} -> PlayerReceipt (rationale filled if absent)
+POST /api/act                          {"action": {...}} -> PlayerReceipt (rationale filled if absent;
+                                       typing: action.type MOVE_TO targets l:<location>; rejections
+                                       carry status "rejected"/"deferred"/error + reason + detail)
 GET  /, /town2d/, /society/           static views
 ```
 

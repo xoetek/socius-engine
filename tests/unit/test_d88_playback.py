@@ -990,7 +990,11 @@ def test_live_control_pause_step_resume_stop_and_health_fields(tmp_path: Path) -
             "max_tokens",
             "tokens_counted_scope",
             "rewind_count",
+            "player",
+            "bound_agent",
         }
+        assert initial["player"] == "alice"
+        assert initial["bound_agent"] == "agent_0000"
         assert initial["rewind_count"] == 0
         assert initial["stopped_reason"] is None
         assert initial["tokens_counted_scope"] == "s1"

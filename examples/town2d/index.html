@@ -349,6 +349,16 @@
     font-size: 0.82rem;
   }
   input[type="text"]:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .controls select {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.38rem 0.45rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 0.8rem;
+  }
   button {
     padding: 0.42rem 0.7rem;
     border-radius: 6px;
@@ -473,6 +483,10 @@
           <button class="primary" id="sayBtn">Say</button>
         </div>
         <div class="row">
+          <select id="moveSelect" aria-label="Move destination"></select>
+          <button id="moveBtn">Move (MOVE_TO)</button>
+        </div>
+        <div class="row">
           <button id="waitBtn">WAIT (player act)</button>
         </div>
         <div id="receipt"></div>
@@ -527,7 +541,8 @@
     health: {
       ok: false, mode: "?", tick: 0, session_id: "",
       running: false, paused: false, stopped: false,
-      ticks_completed: 0, ticks_requested: 0
+      ticks_completed: 0, ticks_requested: 0,
+      player: "", bound_agent: ""
     },
     healthError: "",
     moves: [],
@@ -579,6 +594,26 @@
     return text;
   }
 
+  function isPlayerActorKey(value) {
+    return /^(player|narrator|system|world|engine):/.test(value == null ? "" : String(value));
+  }
+
+  function boundAgentKey() {
+    var health = state.health || {};
+    var raw = health.bound_agent || health.agent || "";
+    return raw ? stripHandle(String(raw)) : "";
+  }
+
+  function boundPlayerId() {
+    var health = state.health || {};
+    return health.player != null ? String(health.player) : "";
+  }
+
+  function isBoundAgent(key) {
+    var bound = boundAgentKey();
+    return !!bound && stripHandle(key) === bound;
+  }
+
   function clampNum(value, lo, hi) {
     if (!isFinite(value)) return lo;
     return Math.max(lo, Math.min(hi, value));
@@ -604,6 +639,15 @@
     return clean;
   }
 
+  function actorName(key) {
+    var raw = key == null ? "" : String(key);
+    if (isPlayerActorKey(raw) || isPlayerActorKey(stripHandle(raw))) {
+      var pid = boundPlayerId();
+      return pid ? "you (" + pid + ")" : "you (player)";
+    }
+    return agentName(raw);
+  }
+
   function locationName(locKey) {
     if (!locKey) return "—";
     var clean = stripHandle(locKey);
@@ -613,6 +657,24 @@
 
   function ensureAgent(key) {
     var clean = stripHandle(key);
+    if (isPlayerActorKey(key) || isPlayerActorKey(clean)) {
+      return {
+        key: clean,
+        name: actorName(key),
+        action_type: null,
+        cognitive_state: "UNKNOWN",
+        degraded: false,
+        fallback_reason: null,
+        attempts: null,
+        ttft_ms: null,
+        context_tokens: null,
+        rationale: "",
+        lastRationaleTick: null,
+        lastType: null,
+        lastDialogue: "",
+        lastTick: null
+      };
+    }
     if (!state.agents.has(clean)) {
       state.agents.set(clean, {
         key: clean,
@@ -684,6 +746,7 @@
     for (var i = 0; i < agents.length; i++) {
       var a = agents[i];
       if (!a || typeof a !== "object" || !a.key) continue;
+      if (isPlayerActorKey(a.key)) continue;
       var key = stripHandle(a.key);
       var info = ensureAgent(key);
       var name = a.name == null ? "" : String(a.name);
@@ -707,6 +770,7 @@
     for (var j = 0; j < commands.length; j++) {
       var cmd = commands[j];
       if (!cmd || !cmd.agent) continue;
+      if (isPlayerActorKey(cmd.agent)) continue;
       var ckey = stripHandle(cmd.agent);
       var cinfo = ensureAgent(ckey);
       if (cmd.type) {
@@ -812,6 +876,7 @@
     for (var i = 0; i < agents.length; i++) {
       var a = agents[i];
       if (!a || !a.key) continue;
+      if (isPlayerActorKey(a.key)) continue;
       var key = stripHandle(a.key);
       nextLoc.set(key, a.location_key || null);
       if (a.name) state.names.set(key, a.name);
@@ -835,6 +900,7 @@
     indexWorld(data);
     for (var j = 0; j < agents.length; j++) {
       if (!agents[j] || !agents[j].key) continue;
+      if (isPlayerActorKey(agents[j].key)) continue;
       var wkey = stripHandle(agents[j].key);
       var winfo = ensureAgent(wkey);
       if (agents[j].name) winfo.name = agents[j].name;
@@ -1375,7 +1441,7 @@
         var cmd = commands[j];
         if (!cmd || !cmd.agent) continue;
         var speakerKey = stripHandle(cmd.agent);
-        var speakerName = agentName(speakerKey);
+        var speakerName = actorName(cmd.agent);
         if (cmd.dialogue != null && String(cmd.dialogue).trim() !== "") {
           var tkey = cmd.target != null && cmd.target !== "" ? stripHandle(cmd.target) : "";
           entries.push({
@@ -1384,7 +1450,7 @@
             speakerKey: speakerKey,
             speakerName: speakerName,
             targetKey: tkey,
-            targetName: tkey ? agentName(tkey) : "",
+            targetName: tkey ? actorName(cmd.target) : "",
             text: String(cmd.dialogue)
           });
         }
@@ -1450,9 +1516,9 @@
           kind: "dialogue",
           tick: tick,
           speakerKey: skey,
-          speakerName: agentName(skey),
+          speakerName: actorName(cmd.agent),
           targetKey: tkey,
-          targetName: tkey ? agentName(tkey) : "",
+          targetName: tkey ? actorName(cmd.target) : "",
           text: String(cmd.dialogue)
         });
       }
@@ -1641,6 +1707,7 @@
       for (var i = 0; i < worldAgents.length; i++) {
         var a = worldAgents[i];
         if (!a || !a.key) continue;
+        if (isPlayerActorKey(a.key)) continue;
         var key = stripHandle(a.key);
         var info = ensureAgent(key);
         if (a.name) {
@@ -1676,6 +1743,7 @@
           placed.add(key);
         } else {
           unplaced.push(key);
+          placed.add(key);
         }
       }
 
@@ -1701,6 +1769,7 @@
       });
 
       state.agents.forEach(function (_info, akey) {
+        if (isPlayerActorKey(akey)) return;
         if (!placed.has(akey)) {
           unplaced.push(akey);
           placed.add(akey);
@@ -1735,7 +1804,9 @@
         });
       }
     } else {
-      var allKeys = Array.from(state.agents.keys()).sort();
+      var allKeys = Array.from(state.agents.keys()).filter(function (k) {
+        return !isPlayerActorKey(k);
+      }).sort();
       var slots = gridSlots(allKeys.length, {
         x: plot.x + 14,
         y: plot.y + 20,
@@ -1839,7 +1910,8 @@
       var p = ordered[n];
       var info = state.agents.get(p.key) || ensureAgent(p.key);
       var label = shortName(info.name || p.key);
-      if (label.length > 14) label = label.slice(0, 13) + "…";
+      if (isBoundAgent(p.key)) label = "you · " + label;
+      if (label.length > 18) label = label.slice(0, 17) + "…";
       if (!label) label = p.key;
       var tw = Math.ceil(ctx.measureText(label).width);
       var th = 13;
@@ -2047,6 +2119,15 @@
       ctx.strokeStyle = "rgba(10, 16, 24, 0.85)";
       ctx.lineWidth = 1;
       ctx.strokeRect(pos.x - half, pos.y - half, AGENT_SIZE, AGENT_SIZE);
+      if (isBoundAgent(pos.key)) {
+        ctx.save();
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "700 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("you", pos.x, pos.y - half - 4);
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.fillStyle = "rgba(12, 18, 26, 0.85)";
@@ -2322,6 +2403,9 @@
       html += ' <span style="color:var(--muted)">(' + esc(key) + ")</span>";
     }
     if (wInfo && wInfo.role) html += "<br>role: " + esc(wInfo.role);
+    if (isBoundAgent(key)) {
+      html += "<br>player: " + esc(boundPlayerId() || "you") + " (you, bound agent)";
+    }
     if (wInfo) {
       if (wInfo.transit && wInfo.transit.from && wInfo.transit.to) {
         var pct = Math.round(Number(wInfo.transit.progress) * 100);
@@ -2449,8 +2533,98 @@
   // -- UI panels ------------------------------------------------------------
 
   function selectAgent(key) {
+    if (key && isPlayerActorKey(key)) return;
     state.selected = key ? stripHandle(key) : null;
     updateUI();
+  }
+
+  function legalMoveDestinations() {
+    var bound = boundAgentKey();
+    var result = { current: "", inTransit: false, destinations: [] };
+    if (!bound || !state.world) return result;
+    var agents = Array.isArray(state.world.agents) ? state.world.agents : [];
+    var agent = null;
+    for (var i = 0; i < agents.length; i++) {
+      if (agents[i] && stripHandle(agents[i].key) === bound) { agent = agents[i]; break; }
+    }
+    if (!agent) return result;
+    if (agent.transit && agent.transit.from && agent.transit.to) {
+      result.inTransit = true;
+      return result;
+    }
+    var current = agent.location_key ? stripHandle(agent.location_key) : "";
+    result.current = current;
+    if (!current) return result;
+    var routes = Array.isArray(state.world.routes) ? state.world.routes : [];
+    var adjacency = new Map();
+    for (var r = 0; r < routes.length; r++) {
+      var route = routes[r];
+      if (!route) continue;
+      var a = stripHandle(route.from);
+      var b = stripHandle(route.to);
+      if (!a || !b) continue;
+      if (!adjacency.has(a)) adjacency.set(a, []);
+      if (!adjacency.has(b)) adjacency.set(b, []);
+      adjacency.get(a).push(b);
+      adjacency.get(b).push(a);
+    }
+    var reachable = new Set();
+    var queue = [current];
+    var seen = new Set([current]);
+    while (queue.length) {
+      var node = queue.shift();
+      if (!adjacency.has(node)) continue;
+      var nexts = adjacency.get(node);
+      for (var n = 0; n < nexts.length; n++) {
+        if (seen.has(nexts[n])) continue;
+        seen.add(nexts[n]);
+        reachable.add(nexts[n]);
+        queue.push(nexts[n]);
+      }
+    }
+    var locations = Array.isArray(state.world.locations) ? state.world.locations : [];
+    var names = new Map();
+    for (var l = 0; l < locations.length; l++) {
+      if (locations[l] && locations[l].key) {
+        names.set(stripHandle(locations[l].key), locations[l].name || stripHandle(locations[l].key));
+      }
+    }
+    result.destinations = Array.from(reachable).sort().map(function (key) {
+      return { key: key, name: names.get(key) || key };
+    });
+    return result;
+  }
+
+  function updateMoveControls() {
+    var selectEl = document.getElementById("moveSelect");
+    var buttonEl = document.getElementById("moveBtn");
+    if (!selectEl) return;
+    var info = legalMoveDestinations();
+    var previous = selectEl.value;
+    var html;
+    if (info.inTransit) {
+      html = '<option value="">in transit — no move until arrival</option>';
+    } else if (!info.current) {
+      html = '<option value="">bound agent location unknown</option>';
+    } else if (!info.destinations.length) {
+      html = '<option value="">no legal destinations</option>';
+    } else {
+      var options = ['<option value="">Select destination…</option>'];
+      for (var i = 0; i < info.destinations.length; i++) {
+        options.push(
+          '<option value="' + esc(info.destinations[i].key) + '">' +
+          esc(info.destinations[i].name) + "</option>"
+        );
+      }
+      html = options.join("");
+    }
+    if (selectEl.__optionsHtml !== html) {
+      selectEl.innerHTML = html;
+      selectEl.__optionsHtml = html;
+    }
+    var stillLegal = info.destinations.some(function (item) { return item.key === previous; });
+    selectEl.value = stillLegal ? previous : "";
+    if (buttonEl) buttonEl.disabled = info.inTransit || info.destinations.length === 0;
   }
 
   function updateUI() {
@@ -2514,6 +2688,7 @@
     }
 
     updateTransportUI();
+    updateMoveControls();
     updateConversation();
 
     var details = document.getElementById("agentDetails");
@@ -2525,7 +2700,8 @@
       var key = state.selected;
       var info = ensureAgent(key);
       var wInfo = worldAgentInfo(key);
-      targetVal.textContent = agentName(key) + " (" + key + ")";
+      targetVal.textContent = agentName(key) + " (" + key + ")" +
+        (isBoundAgent(key) ? " · you" : "");
       var locText = "—";
       if (wInfo) {
         if (wInfo.transit && wInfo.transit.from && wInfo.transit.to) {
@@ -2562,6 +2738,9 @@
       details.innerHTML =
         '<dl class="kv">' +
         "<dt>Name</dt><dd>" + esc(agentName(key)) + ' <span style="color:var(--muted)">(' + esc(key) + ")</span></dd>" +
+        (isBoundAgent(key)
+          ? "<dt>Binding</dt><dd>you as " + esc(boundPlayerId() || "player") + " (bound agent)</dd>"
+          : "") +
         "<dt>Role</dt><dd>" + esc(wInfo && wInfo.role ? wInfo.role : "—") + "</dd>" +
         "<dt>Location</dt><dd>" + esc(locText) + "</dd>" +
         "<dt>State</dt><dd>" + esc(info.cognitive_state || "UNKNOWN") +
@@ -2583,7 +2762,9 @@
     }
 
     var listEl = document.getElementById("agentList");
-    var keys = Array.from(state.agents.keys()).sort();
+    var keys = Array.from(state.agents.keys()).filter(function (k) {
+      return !isPlayerActorKey(k);
+    }).sort();
     if (!keys.length) {
       listEl.innerHTML = '<p class="empty">No agents yet — waiting for feed.</p>';
     } else {
@@ -2598,6 +2779,7 @@
           '" data-key="' + esc(akey) + '">' +
           '<span class="dot" style="background:' + col + '"></span>' +
           "<span>" + esc(ainfo.name || akey) + "</span>" +
+          (isBoundAgent(akey) ? '<span style="color:#ffd166">you</span>' : "") +
           (ainfo.degraded ? '<span style="color:var(--danger)">!</span>' : "") +
           '<span class="key">' + esc(akey) + "</span></button>"
         );
@@ -2759,7 +2941,9 @@
   var receiptEl = document.getElementById("receipt");
 
   function showReceipt(ok, status, data) {
-    receiptEl.className = "show " + (ok ? "ok" : "err");
+    var rejected = !!(data && (data.status === "rejected" || data.status === "deferred" ||
+      data.error || data.reason));
+    receiptEl.className = "show " + (ok && !rejected ? "ok" : "err");
     var statusText = data && data.status != null ? String(data.status) : (ok ? "ok" : "error");
     var pretty = "";
     try {
@@ -2767,7 +2951,11 @@
     } catch (e) {
       pretty = String(data);
     }
-    receiptEl.textContent = "HTTP " + status + " · status: " + statusText + "\n" + pretty;
+    var headline = "HTTP " + status + " · status: " + statusText;
+    if (data && data.reason) headline += " · reason: " + String(data.reason);
+    if (data && data.detail) headline += " · " + String(data.detail);
+    if (data && data.error) headline += " · error: " + String(data.error);
+    receiptEl.textContent = headline + "\n" + pretty;
   }
 
   document.getElementById("sayBtn").addEventListener("click", async function () {
@@ -2795,6 +2983,34 @@
     if (ev.key === "Enter") {
       ev.preventDefault();
       document.getElementById("sayBtn").click();
+    }
+  });
+
+  document.getElementById("moveBtn").addEventListener("click", async function () {
+    var select = document.getElementById("moveSelect");
+    var destination = select && select.value ? stripHandle(select.value) : "";
+    if (!destination) {
+      showReceipt(false, 0, {
+        error: "no_destination",
+        detail: "Select a legal destination first"
+      });
+      return;
+    }
+    try {
+      var result = await postJSON("/api/act", {
+        action: {
+          type: "MOVE_TO",
+          target_location_id: "l:" + destination,
+          rationale: "player move"
+        }
+      });
+      showReceipt(result.ok, result.status, result.data);
+      updateUI();
+    } catch (err) {
+      showReceipt(false, 0, {
+        error: "network_error",
+        detail: String(err && err.message ? err.message : err)
+      });
     }
   });
 

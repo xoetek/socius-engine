@@ -1,466 +1,299 @@
 # AUDIT_ANSWERS
 
-Gate: D91
-Round: D91-R1
+Gate: D92
+Round: D92-R1
 Status: READY_FOR_AUDIT
 
-Implementer handoff for **D91** (engine truth: S2 coverage, reflection bounds, temporal
-location history, trust semantics), worktree `.worktrees/d91-s2-trust`, branch
-`feature/d91-s2-trust`, contract root `main` @ `c3712c7` (`Gate: D91`, `Lifecycle:
-implementing`, `ImplementerWrite: benchmarks/results`). `main` is an ancestor of the branch
-(`git merge-base --is-ancestor main HEAD` rc=0; the branch already contained `c3712c7`; no
-`git merge main` changes were needed). No `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`,
-`TECH_DEBT.md`, `README.md`, `examples/**`, `world/**`, `scenarios/**`, `migrations/**`,
-`automation/**`, `Makefile`, `pyproject.toml`, `uv.lock`, thesis or DOCX file was edited.
+Implementer handoff for **D92** (demo truth + player agency, `examples/`-only), worktree
+`.worktrees/d92-demo-truth`, branch `feature/d92-demo-truth`, contract root `main` @ `ad57596`
+(`Gate: D92`, `Lifecycle: implementing`, `ImplementerWrite: —`). `main` is an ancestor of the
+branch (`git merge main` → `Already up to date.`; `gate-root.sh --status` reports `Contains main:
+yes`). No `src/**`, `benchmarks/**`, `world/**`, `migrations/**`, `scenarios/**`, `automation/**`,
+`tools/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, thesis or DOCX file
+was edited; no new dependency was added.
 
-Implementation commits on the branch:
-- `babc9d7` — feature implementation: S2 rotation, 400-char reflection bound, temporal
-  `LOCATED_IN` history, trust semantics (prompt clause, `T24_relation_note`, `E_DISTRUST`,
-  trusted-company activation, manifest knob, additive harness S2 rows).
-- `692d501` — return-trip history-window unit test.
-- `9fdd67a` — S2 rotation cursor advances past the last selected key across located-set
-  changes (the recorded post arm was run at this clean commit).
-- `93d98c1` — history-window test tied to the fresh-stay arrival template; over-strict setup
-  check removed.
-- evidence/artefact commit (this file, the recorded pair, manifest pair, mock re-stamp).
+Implementation changes in this worktree (uncommitted at handoff time; committed with this file):
+- `examples/bridge/server.py` — live graph snapshot transit/journey shape + history query,
+  tick-aware world cache, health binding fields, S2 proposal-id timeline dedupe.
+- `examples/town2d/index.html` — live transit placement/tooltip, non-world actor filtering
+  (`player:*` never becomes an agent), binding/`you` marker, `MOVE_TO` control + typed receipt.
+- `examples/society/index.html` — non-world actor filtering in trust graph/counts, deterministic
+  topology-reflecting trust layout with direction/sign/emergent labels, S2 timeline dedupe.
+- `docs/guides/RUN_GUIDE.md` — §12 updated for the new controls, health fields, live transit,
+  timeline dedupe and trust layout.
+- `tests/unit/test_d92_demo_truth.py` — new D92 unit/Node-DOM suite (5 tests, no DB/network/LLM).
+- `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py` — health key-set pins
+  include the new `player`/`bound_agent` fields and the D87 fake graph snapshot lambda accepts the
+  new optional `tick` argument; no other existing demo test changed.
 
-Domain subagents used by the implementer role (`agentScope="both"`,
-`confirmProjectAgents=false`; no built-in `worker`/`tester`): **`impl-graph`**,
-**`impl-orchestrator`**, **`impl-bench`**, **`impl-tooling`**. The continuation lead session
-reviewed the full diff, added the return-trip history-window test, fixed the rotation cursor,
-ran the recorded pair, re-stamped the mock baselines and ran all final gates.
+**Subagents used:** none. The work is `examples/`-only (no domain routing category in the
+implementer table for `examples/**`); the lead session reviewed the existing worktree diff,
+updated the run guide and evidence, ran all gates, and did not dispatch a built-in worker/tester or
+any project subagent.
 
-**Feature firing counts in the recorded sample (baseline → post; zero is a negative result):**
-distinct S2 reflecting agents **1 → 13 committed** (14 distinct rotation targets; one
-`E_EVIDENCE_UNRESOLVED` rejection at tick 50), post S2 summary cuts **0** (0 explicit `…`, 0
-silent; baseline had 8/13 silent 512-char observability cuts), KNOWS edges **19 fixture → 22
-baseline → 157 post** (out-of-chain **3 → 138**), `SPEAK_TO` **308 → 356**, `PAY_GOLD` **0 →
-0**, `E_DISTRUST` refusals **0 → 0** (negative result; deterministic tests prove the gate).
+**Feature firing counts (unit scenario evidence; this gate has no provider/benchmark sample and no
+manifest move):**
+- D2 live transit: **1** in-transit agent (`agent_0001`) exposed with `transit.progress = 0.5` and
+  rendered on the route; **0** in-transit agents placed in `__unplaced__` (the only unplaced key is
+  the genuinely location-less `agent_0003`, count **1**).
+- D3 phantom player: **0** `player:*` entries in the town `state.agents` map, **0** in map
+  positions, **0** in society trust nodes, with **1** synthetic `player:alice` row supplied to the
+  view; **1** bound-agent `you`/Binding marker is rendered.
+- D4 player agency: **1** `MOVE_TO` payload forwarded to `submit_player_action`; **1** typed
+  rejection (`E_IN_TRANSIT`) rendered in the receipt; **1** `say` request still targets the
+  selected agent.
+- D5 S2 timeline: **7** proposal-bearing sticky reports (p-1 four times at ticks 1/2/3/7, p-2 twice
+  at ticks 4/5, p-3 once at tick 6) render **3** ordered rows (`[1, 4, 6]`); a raw view payload
+  with **4** rows (p-1 repeated at ticks 1/2/1, p-2 at 4) renders **2** rows.
+- D6 trust layout: 7-node chain and 7-node hub layouts are deterministic across reversed input
+  order (**same coordinates**, count equal) and differ (**1** distinct layout pair); the world
+  fixture's **2** edges carry direction/sign/emergent metadata (1 positive chain edge, 1 negative
+  emergent edge), with labels drawn through the canvas.
 
 ---
 
-## A1. D91-D2 — deterministic S2 rotation over located agents
+## A1. D92-D2 — live snapshot transit shape + both-view rendering
 
 **Code.**
-- `src/socius_engine/orchestrator/tick_engine.py:90-96` — `_s2_located_agents` builds the
-  sorted located pool from activation signals (`in_transit` skipped; `None` on a signal-read
-  failure → full sorted list fallback).
-- `src/socius_engine/orchestrator/tick_engine.py:679-686` — the old `agent_key=self.agents[0]`
-  call is replaced by `maybe_spawn(tick_id, agents=self.agents, located=_s2_located_agents(...))`.
-- `src/socius_engine/orchestrator/synthesizer.py:150-152,192-205,227-265` — the persisted
-  cursor `_last_s2_agent` starts `None`, resets in `reset_for_replay`, and each accepted spawn
-  advances strictly past the last selected key in sorted cyclic order over the sorted located
-  pool (`:253-260`). The legacy `agent_key`-only call keeps a single-agent pool. Cadence
-  (`should_run`), the single `_running`/`_staged` slot, the S2 ACL/gatekeeper/barrier path are
-  unchanged.
+- `examples/bridge/server.py:184-192` — `_AGENTS_QUERY` now returns `a.moving_from`,
+  `a.moving_to`, `a.arrival_tick`, `a.travel_ticks` alongside the open `LOCATED_IN` location.
+- `examples/bridge/server.py:220-225` — the existing temporal `LOCATED_IN` history query
+  (`agent_key/location_key/from_tick/to_tick`) is used by the live path too.
+- `examples/bridge/server.py:706-807` — `_graph_snapshot(tick=None)` reads
+  `_AGENT_LOCATION_HISTORY_QUERY` (`:725`), builds history windows via
+  `_journey_windows_by_agent` and the current moving window via `_current_journey_window`, and
+  emits the same `transit` shape as `_graph_snapshot_at` (`from`, `to`, `departure_tick`,
+  `arrival_tick`, `travel_ticks`, `progress` at `:758-765`) for a location-less moving agent;
+  `_graph_snapshot_at` was not modified (D91-D4 fresh-stay semantics preserved).
+- `examples/bridge/server.py:918-935` — world cache is keyed by `tick` (`_cache_tick`) so live
+  progress advances with the trace tick instead of serving a stale tick-shifted copy.
+- `examples/town2d/index.html:1704-1748` — in-transit agents are positioned on the route
+  between the from/to room centres using `transit.progress` (`:1717-1737`, `room: null`), never
+  pushed into `unplaced`; `:1705-1748,1768-1800` keeps `__unplaced__` only for genuinely
+  unknown keys.
+- `examples/town2d/index.html:2391-2418` — tooltip prints `in transit: <from> → <to> (N%)`
+  (`:2410-2414`) and never `location: —` for an in-transit agent.
 
-**Tests (all in `tests/unit/test_d91_engine.py`).**
-- `test_s2_rotation_visits_distinct_sorted_agents_and_is_deterministic` (`:187`) — 3 cadence
-  spawns over 3 agents gives `["barris", "kael", "marta"]`, two identical runs match.
-- `test_s2_rotation_skips_in_transit_and_falls_back_to_sorted_full_list` (`:203`) — in-transit
-  skipped; all-in-transit falls back to the sorted full list.
-- `test_s2_rotation_advances_past_last_key_when_located_set_changes` (`:219`) — changing the
-  located set does not repeat the previous agent before the cycle wraps.
-- `test_s2_rotation_resets_for_replay` (`:231`) — rewind restarts at the sorted head.
-- `test_tick_engine_passes_located_pool_from_signals` (`:245`) — the engine passes the located
-  pool (`["kael", "marta"]`) and `None` on a signal read error.
+**Test.** `tests/unit/test_d92_demo_truth.py:614`
+`test_live_graph_snapshot_carries_transit_and_history_windows` — fake graph driver with a moving
+agent (`moving_from=loc_a`, `moving_to=loc_b`, `arrival_tick=6`, `travel_ticks=2`, closed stay
+0–4); asserts the history query ran, `world["agents"]["agent_0001"]["transit"]` is exactly
+`{"from":"loc_a","to":"loc_b","departure_tick":4,"arrival_tick":6,"travel_ticks":2,"progress":0.5}`,
+the town view model places it with `transit: true`/`room: null`, tooltip contains
+`in transit:`, `→`, `50%` and not `location: —`, and `unplacedKeys == ["agent_0003"]`.
 
-**Pre-gate baseline result.** `tests/unit/test_d91_engine.py` against `c3712c7`
-(`/tmp/d91-base-fail`): `ImportError: cannot import name 'S2_SUMMARY_MAX_CHARS' ...` (collection
-error, 1 error); the pre-gate `tick_engine.py:671-672` hard-coded `agent_key=self.agents[0]`.
+**Pre-gate baseline result.** FAILED:
+`AssertionError: ... _AGENT_LOCATION_HISTORY_QUERY ... not in [... _LOCATIONS_QUERY,
+_AGENTS_QUERY, _KNOWS_QUERY, _ROUTES_QUERY, _TASKS_QUERY]` (the live snapshot did not query
+history or emit `transit`).
 
-**Recorded pair count (A1).**
-- Baseline `B_d91_base` (commit `c3712c7`): S2 calls 13 / committed 13; all 13 committed
-  summaries are Kael's (`13/13` mention "Kael"), matching the pre-gate hard-coded
-  `agent_key=self.agents[0]` → **1 distinct reflecting agent (`agent_0000`)**. The pre-gate
-  summary shape has no `agent_id` field (keys: `kind, proposal_id, summary, tick`).
-- Post `B_d91` (commit `9fdd67a`): S2 calls **14**, committed **13**, rejected **1**
-  (`E_EVIDENCE_UNRESOLVED`, `REFLECTION`), committed by kind `REFLECTION 8`,
-  `RELATIONSHIP_DELTA 4`, `TASK_CREATION 1`. The 14 rotation targets are the 14 distinct agents
-  `agent_0000..agent_0013` in order; the 13 committed proposals have 13 distinct `agent_id`s:
-  `agent_0000, agent_0001, agent_0002, agent_0003, agent_0004, agent_0005, agent_0006,
-  agent_0007, agent_0009, agent_0010, agent_0011, agent_0012, agent_0013` (`agent_0008` was the
-  rejected tick-50 proposal). Thus committed distinct agents **1 → 13** (13 of 13 committed;
-  14 distinct targets of 14 calls) over 20 located agents.
+---
 
-## A2. D91-D3 — one 400-char reflection summary bound, no silent mid-word cut
+## A2. D92-D3 — no phantom `player:*` agent; binding label/`you` marker
 
 **Code.**
-- `src/socius_engine/domain/prompts_pl.py:102-109` — single constant
-  `S2_SUMMARY_MAX_CHARS = 400` and `bound_s2_summary(text)`: at/below bound verbatim; above
-  bound `text[:399].rstrip() + "…"` (explicit ellipsis, never a silent cut).
-- `src/socius_engine/domain/prompts_pl.py:123-124` — `S2_SYSTEM_PROMPT` states the ≤400 bound
-  and ellipsis; `:133,140-141` — contract hint states `<=400` and truncation with `…`;
-  `:229-231` — S2 context reflection rule states the same.
-- `src/socius_engine/orchestrator/synthesizer.py:380-384` — the staged decision carries the
-  bounded reflection text; `:505-508` — `last_committed` uses
-  `redact(bound_s2_summary(proposal.summary))` (the old `[:512]` slice is gone);
-  `:587-590` — `_reflection_action` uses the same bound; `:718-721` — the committed `reflect`
-  action uses `bound_s2_summary(proposal.summary)`; `T9_idle.cypher` stores that exact param.
+- `examples/town2d/index.html:597-599` — `isPlayerActorKey` rejects `player:/narrator:/system:/
+  world:/engine:` actor keys; `:658-675` — `ensureAgent` returns a non-stored display object for
+  such keys, so they never enter `state.agents`; feed/world/map/list paths skip them
+  (`:749,773,879,903,1710,1772,1808,2766`); `:2536` rejects selecting them.
+- `examples/town2d/index.html:644-647,2399-2408` — player dialogue is named `you (alice)` via
+  `actorName`; `:2406-2408` adds the binding marker to the tooltip; `:1913,2122-2129` renders
+  `you · <name>` and a `you` marker on the bound agent's square; `:2704,2741-2743,2782` render
+  `· you`, `Binding: you as alice (bound agent)` in details and the `you` badge in the agent list.
+- `examples/society/index.html:444-465` — `trustNodeEntries` filters non-world actor keys before
+  building trust nodes; `:1282-1292` filters `player:*`/non-world actors out of `knows` edges and
+  prevents them entering the node set; `:1882-1885` counts displayed trust nodes from
+  `trustNodeEntries()`.
 
-**Tests.**
-- `tests/unit/test_d91_engine.py::test_s2_summary_bound_constant_prompt_and_hint` (`:338`) —
-  `S2_SUMMARY_MAX_CHARS == 400`, prompt/hint/reflection rule contain the bound.
-- `::test_bound_s2_summary_cuts_once_with_explicit_ellipsis_or_keeps_verbatim` (`:349`) — 399
-  and 400 chars verbatim; 900 chars → `"x"*399 + "…"`; whitespace before the cut trimmed.
-- `::test_reflection_validation_uses_the_single_bound` (`:366`) — committed `reflect` param is
-  bounded/explicit-ellipsis; short is verbatim.
-- `::test_reflection_commit_observability_matches_stored_event_summary` (`:380`) — a 900-char
-  proposal commits as ≤400 ending `…`; `gate.calls[0].decision.action.rationale == stored` and
-  `synth.last_committed.endswith(f" summary={stored}")`.
-- `::test_short_reflection_summary_is_stored_verbatim` (`:400`).
-- `tests/unit/test_d91_pair_fields.py` (`:54-112`) — additive harness rows: agent_id, stored
-  text, cut flag/chars, short verbatim, long explicit ellipsis, existing 300-char field kept,
-  missing/none cases.
+**Test.** `tests/unit/test_d92_demo_truth.py:715`
+`test_no_phantom_player_agent_and_binding_marker` — feed row with command actor `player:alice`
+plus health binding `player=alice`, `bound_agent=agent_0000`; asserts town `state.agents` keys
+contain no `player:*`, map positions contain no phantom, `ensureAgent("player:alice")` does not
+add it, bound agent details contain `Binding`, `you`, `alice`, list contains `you`; society world
+with a synthetic `player:alice` agent row yields no `player:*` in `state.trustNodes` or
+`collectTrustGraph().nodes` and `trustNodes == "2"`.
 
-**Pre-gate baseline result.** `test_d91_engine.py` collection import error (missing
-`S2_SUMMARY_MAX_CHARS`); `test_d91_pair_fields.py` collection
-`ImportError: cannot import name '_s2_committed_rows'`. Pre-gate code used `summary[:400]`
-silently in the graph and `redact(proposal.summary)[:512]` in observability.
+**Pre-gate baseline result.** FAILED: `KeyError: 'player'` (health did not expose the binding
+fields; the phantom-square path and missing marker assertions did not hold).
 
-**Pair evidence.** Post summary `s2.committed` rows: `summary_cut` true **0 / 13**, max
-`summary_chars` **377**, explicit `…` cuts **0**, silent cuts **0**. Baseline trace
-`system2_last_committed` (old 512 slice) had 8 unique observability strings at length 512 with
-no ellipsis (silent cuts); post trace unique lengths 192–377, none ≥400.
+---
 
-## A3. D91-D4 — temporal `LOCATED_IN` history survives return trips
+## A3. D92-D4 — player agency: `MOVE_TO` control + typed rejection receipt
+
+**Code (no engine change; bridge already forwards `/api/act`).**
+- `examples/town2d/index.html:484-490` — adds `<select id="moveSelect">` and
+  `<button id="moveBtn">Move (MOVE_TO)</button>` beside the existing `say` and `WAIT` controls.
+- `examples/town2d/index.html:2541-2596` — `legalMoveDestinations()` computes graph-reachable
+  destinations from the bound agent's snapshot location over symmetric `CONNECTS` routes (matches
+  the engine's `find_route` reachability in `src/socius_engine/domain/ontology.py:201-238` and
+  `src/socius_engine/orchestrator/validators.py:674-702`), returns no destinations while in transit;
+  `:2598-2628` populates/refreshes the selector and disables the button in transit/no-location.
+- `examples/town2d/index.html:2989-3016` — click handler posts
+  `{"action": {"type": "MOVE_TO", "target_location_id": "l:<loc>", "rationale": "player move"}}`
+  to `/api/act`; `:3008-3012` calls `showReceipt` and refreshes the view; `:2943-2959` renders
+  `status: rejected`, `reason`, `detail` and HTTP/bridge errors in the receipt; the existing
+  `WAIT` (`:3018-3026`) and `say` (`:2961-2982`) paths remain, with say targeting the selected
+  agent.
+- `examples/bridge/server.py:1599-1622` — `act()` forwards `submit_player_action(self.player,
+  action)` (MOVE_TO accepted by the existing engine contract; no `BLOCKED` handoff needed).
+
+**Test.** `tests/unit/test_d92_demo_truth.py:900`
+`test_act_endpoint_forwards_move_to_and_returns_typed_rejection` — fake action engine returns
+`PlayerReceipt(status="rejected", reason="E_IN_TRANSIT", detail="agent is in transit and has no
+turn")`; asserts `/api/act` forwards the exact `MOVE_TO` action with rationale, then the town
+view's move control lists `loc_0001` (not `loc_0000`), posts
+`{"action":{"type":"MOVE_TO","target_location_id":"l:loc_0001",...}}`, renders `rejected`,
+`E_IN_TRANSIT` and the detail in `#receipt`, and the say path sends
+`{"target":"agent_0001","message":"Witaj w Karczmie"}` after selecting `agent_0001`.
+
+**Pre-gate baseline result.** FAILED: `assert result["hasLegalFn"] is True` → `assert False is
+True` (no `legalMoveDestinations`/move control existed; the baseline view had no `MOVE_TO` UI).
+
+---
+
+## A4. D92-D5 — society S2 timeline dedupe
 
 **Code.**
-- `src/socius_engine/graph/cypher/write/T19_arrive.cypher:11-18` — close every open
-  `LOCATED_IN` stay (`SET o.valid_to_tick = $tick ...`) then **`CREATE`** a fresh stay edge at
-  the destination with `valid_from_tick = $tick, version = 1, valid_to_tick = NULL` (no
-  `MERGE`/`ON MATCH` reopening of an earlier closed edge). Agent version CAS and
-  `e_move:<agent>:<tick>:arrive` Event/replay guards are unchanged (`:6-9,21-33`).
+- `examples/bridge/server.py:1034-1039` — `_system2_proposal_id` extracts the proposal id prefix
+  of `system2_last_committed` (`<id> kind=... summary=...`).
+- `examples/bridge/server.py:1374-1385` — `society()` keeps a `seen_proposals` set and emits one
+  timeline entry per committed proposal id with the first committing tick, parsed kind and stored
+  summary (`_parse_system2_summary` at `:1019-1031`, no 512-char slice; D91 stores ≤400 chars).
+- `examples/society/index.html:1795-1809` — client-side `dedupeTimeline` also collapses repeated
+  kind/summary rows from a pre-dedupe payload; `:1811-1831` renders one `<li>` per entry with
+  `t<tick>`, kind and summary.
 
-**Tests.**
-- `tests/integration/test_d91_graph.py::test_return_trip_keeps_three_temporal_stays_and_stale_arrival_conflicts`
-  (`:76`) — real Neo4j A→B→A over ticks 1/3/4/6 yields history rows exactly
-  `karczma[0..1]`, `rynek[3..4]`, `karczma[6..None]`; C05 and C07 are empty; a stale arrival
-  replay raises `E_STALE_SNAPSHOT` without changing graph/agent version/history/events.
-- `tests/integration/test_consistency_check.py::test_clean_graph_has_no_violations` — full
-  C01–C14 consistency checker green (part of the 212-passed integration run).
-- `tests/unit/test_d91_graph.py::test_t19_arrive_creates_fresh_stay_edge_and_keeps_cas_event_close`
-  (`:66`) and `::test_t19_arrive_does_not_reopen_a_closed_stay` (`:83`) — template pins
-  `CREATE`/no `MERGE (a)-[r:LOCATED_IN]`, CAS, Event key.
-- `tests/unit/test_d88_playback.py::test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window`
-  (`:746`) — A[0..28], B[30..63], A[65..open] history reconstructs the **28→30** and **63→65**
-  transit windows; `/api/world?tick=28/29/30/64/65` renders the correct location/progress and
-  the test also asserts `T19_arrive` creates a fresh stay.
+**Test.** `tests/unit/test_d92_demo_truth.py:1009`
+`test_society_timeline_dedupes_sticky_and_keeps_distinct_proposals` — eight reports with sticky
+`system2_last_committed` repeats (p-1 at ticks 1/2/3 and again at 7, p-2 at 4/5, p-3 at 6);
+`/api/society` returns ticks `[1, 4, 6]`, kinds `["REFLECTION","TASK_CREATION",
+"RELATIONSHIP_DELTA"]`, and the 400-char summary intact; the view fed the raw sticky/duplicate
+payload renders `dedupedCount == 2`, ticks `[1, 4]` and `rowCount == 2` `<li>` rows.
 
-**Pre-gate baseline result.** `/tmp/d91-base-fail`:
-- `tests/integration/test_d91_graph.py`: 3 failed — history was
-  `[{"loc":"karczma","f":0,"t":None}]` instead of three stays; `relation_note` kind rejected;
-  `KeyError: 'trusted_company'`.
-- `test_d88_playback.py::test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window`:
-  failed at `assert 'CREATE (a)-[r:LOCATED_IN]->(dest)' in ...T19_arrive...`.
-- `test_d91_graph.py` unit module collection error (missing `domain.trust`).
+**Pre-gate baseline result.** FAILED:
+`AssertionError: assert [1, 4, 6, 7] == [1, 4, 6]` (sticky p-1 repeated as a fourth row).
 
-**Pair graph evidence.** `benchmarks/results/external/d91-pair/post/locations.json` shows
-multi-stay history for **20 / 20** agents; example `agent_0000`:
-`loc_0000 [0..30]`, `loc_0001 [32..43]`, `loc_0000 [45..open]` (return-trip stay preserved).
+---
 
-## A4. D91-D5 — trust semantics
+## A5. D92-D6 — deterministic topology-reflecting trust layout
 
-**D38 supersession (recorded).** D38's rule "S1 actions never alter KNOWS" is **superseded
-narrowly** for the D91-D5.2 acquaintance path: a committed co-located S1 `SPEAK_TO` or
-`PAY_GOLD` writes a deterministic `relation_note` in the same turn commit; all other S1 actions
-still never alter KNOWS. `tests/integration/test_d38_relationships.py:375` is renamed
-`test_s1_actions_only_change_knows_via_d91_acquaintance`: kael→barris neutral speech moves
-trust 0.30→0.35, affinity 0.40→0.45, version +1, `last_reason=speak:neutral`, while the six
-other S1 actions leave the edge unchanged. Against `c3712c7` this test fails
-(`assert ['speak'] == ['speak', 'relation_note']`).
+**Code.**
+- `examples/society/index.html:448-464` — trust node entries (non-world-key filtered, sorted
+  downstream); `:469-479` — fixture-chain detection (`agent_i → agent_{i-1}`) and trust sign.
+- `examples/society/index.html:1142-1271` — deterministic force/spring `computeTrustLayout`:
+  sorted-by-key initial placement with deterministic key-hash jitter, 180 fixed iterations of
+  pair repulsion + edge attraction + centre gravity, no `Math.random`/clock/canvas APIs, then
+  fit/scale into the viewport; same nodes+edges (even reversed input) → identical rounded
+  coordinates, and chain vs hub topology produces different layouts.
+- `examples/society/index.html:1273-1299` — `collectTrustGraph` filters non-world actor edges,
+  sorts nodes, and calls `computeTrustLayout`.
+- `examples/society/index.html:1436-1461` — each rendered edge gets `direction`
+  (`from→to`), `trustSign` (`positive`/`negative`/`zero`), `emergent` flag and signed label
+  (`:1300-1304`, e.g. `+0.20`, `-0.40 emergent`); `:1463-1521` draws direction arrows and
+  trust-sign colours/width; `:1363-1400,1524` draws collision-aware labels for emergent edges
+  (and incident edges on hover) through the canvas; `:1587-1601` shows direction/sign/label in
+  the hover tooltip.
+- `examples/society/index.html:1882-1885` — `trustNodes` count uses filtered node entries;
+  `examples/bridge/server.py:1335-1352` — the society `trust` block keeps
+  `edges`/`density`/`mean_degree` computed from graph `knows` counts (shape unchanged).
 
-**(a) Pinned S1 prompt clause.**
-- `src/socius_engine/domain/prompts_pl.py:43-45` — `SYSTEM_PROMPT` explains the rendered
-  `KRAW ... |KNOWS|...|trust=(-1..1)|aff=(0..1)` fields (trust = stored stance, aff = warmth)
-  and tells the agent to weigh trust when approaching/cooperating/sharing. `KRAW` wire format
-  and outgoing-only rendering are unchanged (`context_builder.py` not in the diff).
-- Test: `tests/unit/test_d91_engine.py::test_system_prompt_explains_kraw_knows_trust_fields`
-  (`:418`) — checks `KRAW`, `KNOWS`, `trust`, `aff`, `zaufaniem`; pre-gate fails collection and
-  does not contain the clause.
+**Test.** `tests/unit/test_d92_demo_truth.py:1087`
+`test_trust_layout_is_deterministic_and_topology_reflecting` — drives the real view with 7
+`agent_0000..agent_0006` nodes and chain vs hub edges; asserts chain coordinates are identical
+across reversed input (`chainDeterministic: true`), chain and hub layouts differ
+(`chainVsHubDiffer: true`), the hub centre is closer to the centroid than its leaves
+(`hubCenterDist < hubAvgLeaf * 0.6`) and has smaller eccentricity than the chain
+(`hubEcc < chainEcc`); rendered edge metadata has `direction`, `trustSign`, `emergent`, `label`
+(`agent_0001→agent_0000` positive non-emergent `+0.20`; `agent_0000→agent_0002` negative
+emergent `-0.40 emergent`), canvas text includes `emergent`/`-0.40`, stroke styles include the
+green positive and red negative colours, and line widths are recorded.
 
-**(b) Emergent acquaintance write path.**
-- `src/socius_engine/domain/trust.py:20-50` — `TRUST_DEAL_FLOOR=0.0`,
-  `TRUST_SOCIAL_WEIGHT=0.5`, clamp ranges, and the exact delta table
-  (`SPEAK_TO` neutral `(+0.05,+0.05)`, warm `(+0.10,+0.10)`, cold `(-0.05,-0.05)`, hostile
-  `(-0.15,-0.15)`, pleading `(+0.02,+0.05)`; `PAY_GOLD (+0.10,+0.05)`), plus deterministic
-  `acquaintance_reason` (`speak:<tone>` / `pay_gold`).
-- `src/socius_engine/domain/writes.py:43` — `relation_note` added to `WriteActionKind`.
-- `src/socius_engine/graph/cypher/write/T24_relation_note.cypher:1-15` — new template:
-  `MERGE (a)-[r:KNOWS]->(b)` with `ON CREATE trust=0.0, affinity=0.5, version=0`; clamps to
-  `[-1,1]`/`[0,1]`; bumps version; sets `last_interaction_tick`, `valid_to_tick=NULL`,
-  `last_reason`; no Event and no expected-version guard (commuting deltas, same semantics as
-  T8).
-- `src/socius_engine/graph/writer.py:53` — `TEMPLATE_BY_KIND["relation_note"]="T24_relation_note"`;
-  `:522-547` validates/normalises params (missing fields, non-finite/out-of-range deltas,
-  self-target C03, reason ≤400); `:890-891` wires it into `_params`. T2/T23/T20/T8 semantics
-  are untouched.
-- `src/socius_engine/orchestrator/gatekeeper.py:253-276` — co-located S1 `SPEAK_TO` appends
-  `relation_note` to the same action tuple; `:403-440` — `PAY_GOLD` appends `relation_note`
-  after co-location/trust/gold checks (same turn commit, replay-safe through the turn ledger).
-- Tests: `tests/unit/test_d91_engine.py::test_speak_to_co_located_appends_relation_note_in_same_tuple`
-  (`:441`, 5 tones), `::test_speak_to_non_colocated_skips_relation_note_but_ctxless_mapping_emits_it`
-  (`:465`), `::test_pay_gold_appends_relation_note_in_same_tuple` (`:482`);
-  `tests/unit/test_d91_graph.py::test_t24_relation_note_template_semantics_and_no_event_or_version_guard`
-  (`:96`), param validation tests (`:118-221`), `::test_trust_constants_and_table_values`
-  (`:247`), `::test_acquaintance_delta_and_reason_for_each_table_row` (`:286`),
-  `::test_acquaintance_delta_and_reason_defaults` (`:293`);
-  `tests/integration/test_d91_graph.py::test_relation_note_writer_creates_emergent_knows_edge_and_replays_noop`
-  (`:202`) — creates `barris→kael KNOWS` (trust .10, affinity .60, v1, reason/replay no-op);
-  `tests/unit/test_d48_world_effects.py` updated to expect `["transfer_gold", "relation_note"]`
-  (fails pre-gate: `['transfer_gold'] != ['transfer_gold', 'relation_note']`);
-  `tests/integration/test_d38_relationships.py:375` (above).
-- Pair emergent edges: baseline arm end `22` active KNOWS edges (19 fixture + 3 out-of-chain
-  from 5 Kael S2 deltas; `d91-pair/base/knows.json`); post arm end **157** active KNOWS edges
-  (19 fixture chain edges all still present, **138 out-of-chain**; full list in
-  `d91-pair/post/knows.json`). Examples: `agent_0000→agent_0009 trust 0.75 v8
-  last_reason=speak:warm last_interaction_tick=79`; `agent_0001→agent_0018 trust 0.55 v7`;
-  `agent_0006→agent_0015 trust 0.95 v11 affinity 1.0`; `agent_0002→agent_0010 trust .22 v2`
-  (edge created by speech, later updated by S2 `RELATIONSHIP_DELTA` reason).
+**Pre-gate baseline result.** FAILED: `KeyError: 'hasLayoutFn'` (no `computeTrustLayout` or
+`state.trustEdges` metadata; the old layout was a key-ordered ellipse without edge metadata).
 
-**(c) `E_DISTRUST` hard deal gate (repairable).**
-- `src/socius_engine/domain/errors.py:73` — new `ErrorCode.E_DISTRUST`.
-- `src/socius_engine/orchestrator/validators.py:240-253` — `_active_knows_trust` reads the
-  actor's active outgoing KNOWS trust (absent edge → `None`, missing trust → `0.0`);
-  `:704-730` — co-located `PAY_GOLD` with an active edge below `TRUST_DEAL_FLOOR` (0.0) returns
-  a **repairable semantic refusal** `E_DISTRUST` at `/action/target_agent_id` with hint
-  "target has negative trust; first build trust or pay someone else", before any write.
-  First contact (no edge) and trust ≥0 pass.
-- `src/socius_engine/orchestrator/gatekeeper.py:403-406` — commit-time backstop raises
-  `TurnRejected(ErrorCode.E_DISTRUST)` before mapping writes.
-- Tests: `tests/unit/test_d91_engine.py::test_semantic_validator_refuses_pay_gold_to_distrusted_target`
-  (`:499`), `::test_semantic_validator_allows_absent_zero_positive_or_closed_knows_edge` (`:516`),
-  `::test_turn_runner_distrust_refusal_writes_nothing_and_keeps_actor_version` (`:524`) —
-  3 rejected attempts all `E_DISTRUST`, `gate.calls == 0`, actor version stays 7;
-  `::test_gatekeeper_backstop_refuses_pay_gold_to_distrusted_target` (`:588`) and
-  `tests/unit/test_d91_graph.py::test_error_code_contains_e_distrust` (`:303`). Pre-gate unit
-  module collection error (`domain.trust` missing); the error code/edge gate did not exist.
-- Pair count: `E_DISTRUST` refusals **0 → 0** and `PAY_GOLD` commits **0 → 0** (neither arm
-  produced a payment) — recorded negative result; the deterministic tests are the proof of the
-  gate.
+---
 
-**(d) Trust shapes social activation.**
-- `src/socius_engine/graph/cypher/read/activation_signals.cypher:8-18,29` — adds
-  `trusted_company` = mean `trust` of co-located agents for which the actor has an active
-  outgoing `KNOWS` edge (in-transit agents excluded; 0.0 when none), keeping all prior fields.
-- `src/socius_engine/orchestrator/activation.py:70` adds `AgentSignals.trusted_company = 0.0`;
-  `:274-288` scales social pressure by
-  `clamp(1 + TRUST_SOCIAL_WEIGHT * trusted_company, 0.5, 1.5)` (`TRUST_SOCIAL_WEIGHT = 0.5`);
-  default 0.0 → factor 1.0 unchanged; reasons `needs+trusted` / `needs+distrusted` only when
-  the factor actually changes the need term; score stays precision-rounded.
-- `src/socius_engine/orchestrator/tick_turns.py:232-243` parses and clamps `trusted_company`.
-- `tools/prompt_manifest.py:223` — `TRUST_SOCIAL_WEIGHT` recorded in the D72 behaviour
-  `behaviour_sha256` payload (manifest diff shows `behaviour_sha256` moved).
-- Tests: `tests/unit/test_d91_engine.py::test_trusted_company_changes_social_need_score_and_reason_deterministically`
-  (`:598`), `::test_trusted_company_factor_clamps_at_half_and_one_and_a_half` (`:626`),
-  `::test_signals_parses_and_clamps_trusted_company` (`:653`);
-  `tests/unit/test_d91_graph.py::test_activation_signals_query_adds_active_trusted_company_and_keeps_fields`
-  (`:223`); `tests/integration/test_d91_graph.py::test_trusted_company_signal_uses_active_outgoing_knows_of_co_located_peers`
-  (`:263`) — 0.6 for kael with known co-located barris, 0.0 for barris/marta, in-transit
-  trusted agent excluded, in-transit actor 0.0. Pre-gate: `trusted_company` absent
-  (`KeyError` in integration; `domain.trust` import error in unit module).
+## A6. Gates and pre-gate baseline
 
-## A5. D91-D6 — manifest classification and recorded pair
-
-**Manifest pair** (`benchmarks/results/external/ab-d91-manifests/`):
-- `base.json` sha256 `d2c2f51f003586aa8562b10b12d521b1f09155ba70f69302608761695ae5a7e3`
-- `new.json` sha256 `6002e18a5c9c6d528e952e5675dc4aad500e769da9f024e27e6c9a3d78c3a309`
-- `eligibility.json` sha256 `19b62dbe963a0d78b82704987985d368569c216f93b11a796cfcbad1163a70a9`
-- `evaluate_eligibility --activation-count 0` →
-  `verdict: "pair_required"`, `pair_required: true`, reasons
-  `["manifest_hash_changed", "no_prior_activation"]`, `activation_count: 0` (negative result
-  stated), `changed_hashes`:
-  `behaviour_sha256`, `mock_context_sha256.{repeat_turn_0,repeat_turn_1,repeat_turn_1_repair,s2_turn_0,turn_0,turn_0_repair}`,
-  `s2_contract_hint_sha256`, `s2_system_prompt_sha256`, `system_prompt_sha256`.
-- Moved digests old → new: `behaviour_sha256`
-  `268b0d62c2ce9c63dafda1bac09772f8f17b428c3b352666e5e530e3cd4e110e` →
-  `354508c18518c03ef21481344eab17dd65e2135717cb6aab7a754fd945a5ca83`; `system_prompt_sha256`
-  `6f698ab06dbc99019d258118904b61ad2cb2b842738fffcbabe2f841b78b80fe` →
-  `d3fa2aadec12505060e980d983740e2faaa1f179b763ea8caac27314eb5eebae`; `s2_system_prompt_sha256`
-  `23cead140155ceb7539cd8d1625958dca93aac29b1daa55e60ed9bc040feea53` →
-  `278469f681c2346ebea6c4bc40a08ef520a5f2023af9eb7957bbb09ef090f09a`;
-  `s2_contract_hint_sha256` `dde826b99a4a48678ff0347d0b0590b52e7d19d3d031d928fd5181a954cd893b` →
-  `b68a48821cf7a22e027ba61d1e088392a60539dbc0a80ba397039c0d122e2c31`; manifest pair
-  sha `24544d8859d15fbc3c36f64aacc1394dcaacb6540ed642b4bf99aa2e42d9e91f` →
-  `1d7a03267b3fcb117a14b0ab716d7346f2ceafe38c28a3f19b4ff1b04f8c4eea`.
-
-**Recorded pair** (`benchmarks/results/external/d91-pair/{base,post}/summary.json` +
-`trace.jsonl` committed, plus graph evidence `knows.json` / `locations.json`). Both arms:
-`deepseek-flash`, resolved model `{id: deepseek-flash, name: DeepSeek-V4.1-Flash,
-owned_by: deepseek}`, `scenario=scale-20-42`, `seed=42`, 80/80 ticks, `batch_size=16`,
-`system2_every=5`, `pause=0`, `cognitive_budget=8`, `workers=1`, `database=neo4j`,
-`--capture-rejections`, `dirty=false`, `reset_verified=true`, `incomplete=false`,
-`budget_ok=true`, `max_context_tokens=1200`, `max_decision_tokens=1600`.
-
-Exact commands:
-- Base (fresh checkout of `main` `c3712c7` in `/tmp/d91-base-git`, clean):
-  `env PYTHONPATH=/tmp/d91-base-git/src NEO4J_DATABASE=neo4j LLM_MODEL_ALIAS=deepseek-flash .venv/bin/python benchmarks/harness/ab_external.py --arm B_d91_base --ticks 80 --seed 42 --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database neo4j --out .../benchmarks/results/external/d91-pair/base`
-- Post (clean worktree at commit `9fdd67a`):
-  `env NEO4J_DATABASE=neo4j LLM_MODEL_ALIAS=deepseek-flash .venv/bin/python benchmarks/harness/ab_external.py --arm B_d91 --ticks 80 --seed 42 --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database neo4j --out .../benchmarks/results/external/d91-pair/post`
-
-**D91-D6 budget contract discrepancy (recorded; not silently changed).** D91-D6 says
-"budget ≤ 1.8 M tokens/arm" for an 80-tick scale-20 arm with `--s2 --system2-every 5
---batch-size 16 --cognitive-budget 8`. At these flags 80 ticks cost **3,605,494** (base) and
-**3,871,248** (post) tokens (~45–48 k/tick); the recorded D79/D80 80-tick arms cost 4.0–4.3 M
-tokens, and the pre-gate 44-tick attempts in this worktree already hit 1.84 M. A 1.8 M hard
-stop makes a complete 80/80 arm impossible; we followed the D79/D80 protocol
-(`--budget-tokens 12000000`) to obtain two complete 80/80 arms and disclose the actual token
-counts here. Seed 43 was not run: at ~3.6–3.9 M/arm it is well beyond the stated budget
-(`seed 43 if budget allows`; it does not). This is the only contract line we could not satisfy
-as literally written.
-
-**Counts table (baseline `B_d91_base` → post `B_d91`):**
-
-| Count / metric | Baseline (`c3712c7`, `dirty=false`) | Post (`9fdd67a`, `dirty=false`) |
-|---|---:|---:|
-| Distinct S2 reflecting agents (committed) | **1** (`agent_0000`; 13/13 summaries Kael) | **13** (`agent_0000..0007,0009..0013`); 14 distinct rotation targets |
-| S2 calls / committed / rejected | 13 / 13 / 0 | 14 / 13 / 1 (`E_EVIDENCE_UNRESOLVED`) |
-| S2 committed by kind | `REFLECTION 8`, `RELATIONSHIP_DELTA 5` | `REFLECTION 8`, `RELATIONSHIP_DELTA 4`, `TASK_CREATION 1` |
-| S2 summary cuts (explicit `…` / silent) | 0 / 8 silent 512-char observability cuts | **0 / 0** (max chars 377) |
-| KNOWS edges (fixture start 19) → end | **22** (out-of-chain 3, chain missing 0) | **157** (out-of-chain **138**, chain missing 0) |
-| `SPEAK_TO` / `PAY_GOLD` commits | 308 / 0 | 356 / 0 |
-| `E_DISTRUST` refusals | 0 | 0 (negative; tests prove gate) |
-| Turns / degraded / degraded rate | 493 / 9 / 1.83 % (`E_SCHEMA_TYPE` 9) | 552 / 4 / 0.72 % (`E_SCHEMA_TYPE` 4) |
-| Verified task closures / claims / precision | 41 / 54 / 0.7593 | 41 / 51 / 0.8039 |
-| `answered_lexical@5` | 71/110 = 64.55 % | 79/135 = 58.52 % (worse) |
-| `answered_any@5` / `@15` | 67.27 % / 70.00 % | 64.44 % / 74.07 % |
-| Speech / S2 summary `id_leakage` | 0/308 / 4/13 (30.77 %) | 0/356 / **0/13 (0 %)** |
-| Tokens (used) / tokens per tick | 3,605,494 / 45,068.7 | 3,871,248 / 48,390.6 |
-| Activation max / ticks at cap 8 | 8 / 55 | 8 / 65 |
-| Tick duration p50 / p95 (ms) | 9,382 / 23,398 | 7,672 / 20,339 |
-| `name_match_ratio` | 0.8961 | 0.8680 (worse) |
-| `distinct_opener_ratio` / six-gram reuse | 0.25 / 0.0179 | 0.2416 / 0.0307 (worse) |
-| Speech entropy / agents silent | 0.966 / 0 | 0.9673 / 0 |
-
-**Negatives (stated as results):** `PAY_GOLD` and `E_DISTRUST` did not fire in either arm
-(0/0), so the deal gate and payment acquaintance path are proven only by the deterministic
-unit/Neo4j tests; `answered_lexical@5`, `answered_any@5`, `name_match_ratio`, opener diversity
-and six-gram reuse moved slightly worse in this single seed; `RELATIONSHIP_DELTA` committed
-5→4 while S1 acquaintance drove the trust graph growth; seed 43 was not run; single seed,
-single provider, single world — observability, not a distribution claim.
-
-## A6. D91-D7 — mock re-stamp, digest discipline, green gates
-
-**Digest/stamp record.**
-- Prompt manifest digests old → new: see A5 (manifest pair sha, `behaviour_sha256`,
-  `system_prompt_sha256`, `s2_system_prompt_sha256`, `s2_contract_hint_sha256`).
-- Pinned golden-trace digests: **unchanged** — `tests/integration/test_d64_golden_trace.py`
-  passed in the 212-test integration run (no `tests/fixtures/d64/golden_trace_demo.json` edit).
-- Mock benchmark re-stamp (required because `src/`/prompt/behaviour moved; run against local
-  Neo4j 5.26 Community `bolt://localhost:7688` via a temporary `/tmp/d91_bench.py` wrapper
-  that only replaces the testcontainers reaper/port, because the sandbox blocks testcontainers
-  random host ports):
-  - old stamp commit `f2abae18fafcfbd6e56c732921fa407bd3252024`, `dirty=false` →
-    new stamp commit `9fdd67a978c8a10f85fc4e6cbc45df5454712298`, `dirty=false`;
-    `benchmarks/results/summary.{csv,json}` 30 rows, `ablations/summary.{csv,json}` 40 rows.
-  - Non-stamp movement (all functional benchmark metrics identical): `summary.csv` 10
-    `graphrag` rows `context_tokens_mean` (e.g. 1298.1→1297.9, 1451.9→1451.3);
-    `ablations/summary.csv` all 40 rows `context_tokens_mean`, 10 `activation` rows
-    `context_tokens_max` (e.g. 1682→1698) and `society.trust_graph.edges 2→3` (the S1
-    acquaintance note now adds the third KNOWS edge in the mock demo run), plus `commit` and
-    `wall_s` on every row. No other fields moved; `summary.json`/`ablations/summary.json`
-    mirror the same field changes.
-
-**Green gates (all from this worktree, provider keys unset for local suites):**
+**Pre-gate baseline-fails.** With the tracked changes temporarily reverted to `main` @ `ad57596`
+(keeping only the new test file), command:
 
 ```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -rs
-2099 passed, 1 skipped in 24.51s
+.venv/bin/python -m pytest tests/unit/test_d92_demo_truth.py -o addopts="" -p no:cacheprovider -v
 ```
 
-The 1 skip is the pre-existing sandbox loopback-bind skip
-(`tests/unit/test_d87_demo_bridge.py:729`).
+Output: **5 failed in 0.81s** — all five D92 tests failed:
+`test_live_graph_snapshot_carries_transit_and_history_windows`,
+`test_no_phantom_player_agent_and_binding_marker`,
+`test_act_endpoint_forwards_move_to_and_returns_typed_rejection`,
+`test_society_timeline_dedupes_sticky_and_keeps_distinct_proposals`,
+`test_trust_layout_is_deterministic_and_topology_reflecting`. The working tree was then restored
+from the saved patch and the same five tests pass (**5 passed in 1.65s**).
+
+**Green gates (from this worktree, after merging current `main`, which was already up to date).**
+The worktree sandbox cannot write the launcher's `main/.runtime/cache`; commands used a writable
+temp cache `UV_CACHE_DIR=/tmp/uv-cache-d92` with `uv run --offline`. `test-fast` also unsets the
+developer `.env` provider keys, as the previous audit did:
 
 ```text
-$ make lint
-All checks passed! / 335 files already formatted
-
-$ make typecheck
-Success: no issues found in 116 source files
-Success: no issues found in 2 source files
-
-$ make test-prompts
-PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
-
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet
-coverage ratchet (D64-D3) — baseline: tests/coverage_baseline.json
-budget.py 100.0 PASS; serializer.py 99.537 PASS; writer.py 100.0 PASS;
-gatekeeper.py 84.756 -> 89.943 PASS; validators.py 85.425 -> 85.603 PASS
-PASS: all 5 modules at or above recorded baseline (total coverage 94.18 %)
-
-$ .venv/bin/python -m pytest tests/integration -q -o addopts=""   # with a temporary
-# ignored-local conftest routing the seeded fixture to local Neo4j bolt://localhost:7688
-# (sandbox blocks testcontainers random ports; temp conftest deleted before commit)
-212 passed in 68.23s
-
-$ .venv/bin/python -m pytest tests/concurrency -q -o addopts=""
-6 passed in 24.17s
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY UV_CACHE_DIR=/tmp/uv-cache-d92 make test-fast
+# rc=0; direct pytest summary of the same command pattern:
+# 2104 passed, 1 skipped in 20.04s  (tests/unit tests/contract tests/e2e)
+# existing demos: 50 passed, 1 skipped in 6.45s
+# D92 module: 5 passed in 1.65s
 ```
 
-Note on `make test-fast`: with exported `LLM_API_KEY`/`LLM_SYSTEM2_API_KEY` the pre-existing
-`tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key` fails locally (CI/clean
-env is green; same observation documented at D86-b). With keys unset `make test-fast` is green
-(2099 passed, 1 skipped).
+- `UV_CACHE_DIR=/tmp/uv-cache-d92 make lint` → `All checks passed!`, `336 files already
+  formatted` (rc=0).
+- `UV_CACHE_DIR=/tmp/uv-cache-d92 make typecheck` → `Success: no issues found in 116 source
+  files`; `Success: no issues found in 2 source files` (rc=0).
+- `make test-prompts` → `PASS  prompt templates/routing consistent (13 templates, 13
+  assignments, 13 short-command rows)` (rc=0).
+- `UV_CACHE_DIR=/tmp/uv-cache-d92 make audit` → `audit: 0 fail, 0 warn, 12 info` (rc=0);
+  both benchmark rows remain `stamped 9fdd67a978c8a10f85fc4e6cbc45df5454712298;
+  benchmark-neutral cleanup since (tests/imports/deletions)`; dead-ref `1633 path-like tokens
+  checked in 33 docs; 26 allowlisted/historical`; gate-status README matches 128 closed gates.
+  No DOCX warning in this worktree; no docs/thesis link FAIL.
 
-```text
-$ make audit   (after the evidence edit and final tree check)
-audit: 0 fail, 0 warn, 12 info
-```
-The two bench INFO rows record the re-stamp at `9fdd67a` with only neutral test changes since.
+**Existing demo tests status.** D87, D88, D88-a and D89 demo suites remain green:
+`50 passed, 1 skipped` (skip is the named loopback-bind test). Two existing tests were updated
+because their pinned contract legitimately extended: `test_d87_demo_bridge.py` health field set
+gains `player`/`bound_agent` and its `_graph_snapshot` monkeypatch lambda accepts the new
+optional `tick` parameter; `test_d88_playback.py` health field set gains the same two fields.
+`test_d88a_rewind.py` and `test_d89_indefinite.py` were not edited. The two new D92 health
+assertions and the two new assertions in those edited tests fail on the pre-gate baseline (the
+fields were absent), while all other existing demo assertions pass unchanged.
+
+---
 
 ## A7. Scope proof
 
-- `git diff --stat main...HEAD` code/tests/tools/harness: 30 files, +1903/−78 before the
-  evidence/benchmark-artefact commit (plus this `AUDIT_ANSWERS.md`, the four re-stamped mock
-  summary files, `benchmarks/results/external/ab-d91-manifests/*`, and
-  `benchmarks/results/external/d91-pair/{base,post}/**` in the final commit).
-- Touched areas: `src/socius_engine/**` (domain/errors, prompts_pl, trust, writes; graph
-  Cypher T19/T24/activation_signals, writer; orchestrator activation/gatekeeper/synthesizer/
-  tick_engine/tick_turns/validators), `tests/**` (unit+integration), `tools/prompt_manifest.py`
-  (required by D91-D5.4/D91-D6 to hash the new knob and classify the manifest),
-  `benchmarks/harness/ab_external.py` (strictly needed additive S2 pair fields, disclosed
-  line-by-line below), `benchmarks/results/**` (declared `ImplementerWrite: benchmarks/results`;
-  re-stamped mock summaries + new pair/manifest artefacts), `docs/engineering/AUDIT_ANSWERS.md`.
-- `benchmarks/harness/ab_external.py` disclosure (24 added / 9 removed lines): import
-  `S2_SUMMARY_MAX_CHARS, bound_s2_summary` (`:99`); new pure helper `_s2_committed_rows`
-  (`:522-541`) adding only `agent_id`, `summary_stored`, `summary_cut`, `summary_chars` to the
-  existing per-proposal rows (existing `proposal_id/kind/tick/summary[:300]` unchanged); call
-  site swapped at `:997` from the old inline list comprehension to the helper. No other
-  harness behavior changed.
-- No `examples/**`, `world/**`, `scenarios/**`, `migrations/**`, `README.md`,
-  `docs/engineering/TASKS.md`, `docs/engineering/BACKLOG.md`, `docs/engineering/AUDIT_REPORT.md`,
-  `docs/engineering/TECH_DEBT.md`, `automation/**`, `Makefile`, `pyproject.toml`, `uv.lock`,
-  thesis or DOCX path in the diff (`git diff --name-only main...HEAD -- <forbidden>` → empty).
-- `bash automation/workflow/check-role-scope.sh implementer main` →
-  `check-role-scope: OK (implementer, base=main)`.
-- No new dependency. `git diff --check` on the code/test diff is clean; the re-stamped
-  `summary.csv` files use the repository's existing CRLF convention (identical to `main` and
-  prior re-stamps such as `f4e839e`/`7a4c02b`), which `git diff --check` reports as trailing
-  whitespace on the rewritten CSV lines.
+Allowed paths for D92 (D92-D1): `examples/**`, `tests/**`, `docs/guides/RUN_GUIDE.md`,
+`docs/engineering/AUDIT_ANSWERS.md`; no `src/`, `benchmarks/results/`, `world/`, `migrations/`,
+`scenarios/`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, thesis/DOCX.
 
-## A8. Candidates for the architect's housekeeping fold (not fixed in-gate)
+Changed files (working tree before the gate commit, including this evidence file and the new
+test module):
 
-1. **`System2Proposal.agent_id` optional observability gap** — a valid proposal may omit
-   `agent_id` (`validated_actions_for` accepts `None`); the committed harness row then records
-   `agent_id: null` even though a concrete rotation target reflected (observed in a discarded
-   D91 post attempt: event key `e_ab:B_d91:s2:25:agent_0003:idle`, row `agent_id=None`). Consider
-   normalising the staged proposal's `agent_id` to the selected agent key or recording the
-   selected key separately.
-2. **`T9_idle.cypher` reflection-kind ambiguity** — both S1 `WAIT` (`idle`) and S2 `reflect`
-   write `kind='reflection'`, so counting S2 reflection Events from the graph by kind alone is
-   ambiguous; D91 evidence filters `e.key CONTAINS ':s2:'`. Consider a distinct kind/action
-   marker or event key convention.
-3. **Contract line D91-D6 budget ceiling** — "budget ≤ 1.8 M tokens/arm" conflicts with a
-   80-tick scale-20 arm at the specified flags (actual 3.6–3.9 M; D79/D80 4.0–4.3 M). Record
-   the intended ceiling (D79/D80 use 12 M declared) for future gate briefs.
-4. **Pair trust-graph out-of-chain list** — the summary's `society.trust_graph` block reports
-   only nodes/edges/degree/density; the out-of-chain edge list in this gate was captured by a
-   post-run Neo4j query into `d91-pair/{base,post}/knows.json`. A harness field would avoid the
-   manual query if future gates require edge lists.
+```text
+M  docs/guides/RUN_GUIDE.md
+M  docs/engineering/AUDIT_ANSWERS.md
+M  examples/bridge/server.py
+M  examples/society/index.html
+M  examples/town2d/index.html
+M  tests/unit/test_d87_demo_bridge.py
+M  tests/unit/test_d88_playback.py
+?? tests/unit/test_d92_demo_truth.py
+```
 
-## Open questions / blockers
+`bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK
+(implementer, base=main)`. `git diff --check` is clean. No generated benchmark artefact,
+world fixture, migration, scenario, `src/` file, tool, workflow script or dependency/lockfile is
+in the diff; no provider/benchmark run was made (no manifest move expected).
 
-- None blocking the implementation. The only contract inconsistency is the D91-D6
-  `budget ≤ 1.8 M tokens/arm` line recorded in A5; we ran complete 80/80 arms with the D79/D80
-  `--budget-tokens 12000000` cap and disclosed actual token counts. No waiver or `BLOCKED`
-  request is needed for code or provider availability.
+## Open questions
+
+None. `submit_player_action` already accepts `MOVE_TO` through the existing typed action schema
+and validator (`src/socius_engine/domain/actions.py:52`,
+`src/socius_engine/orchestrator/validators.py:674-702`), so D92-D4 needed no `src/` edit and no
+`BLOCKED` handoff.

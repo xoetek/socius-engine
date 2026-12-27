@@ -385,7 +385,11 @@ def test_health_reports_replay_mode_and_tick(replay: _ReplayServer) -> None:
         "max_tokens",
         "tokens_counted_scope",
         "rewind_count",
+        "player",
+        "bound_agent",
     }
+    assert payload["player"] == "alice"
+    assert payload["bound_agent"] == "agent_0000"
     assert payload["rewind_count"] == 0
     assert payload["world_day"] == 1
     assert payload["trace_bytes"] == replay.bridge.trace_path.stat().st_size
@@ -925,7 +929,7 @@ def test_world_graph_source_uses_graph_snapshot_when_available(tmp_path: Path) -
         },
     }
     try:
-        demo_bridge._world._graph_snapshot = lambda: snapshot  # type: ignore[method-assign]
+        demo_bridge._world._graph_snapshot = lambda tick=None: snapshot  # type: ignore[method-assign]
         world = demo_bridge.world()
         assert world["world_source"] == "graph"
         assert [location["key"] for location in world["locations"]] == ["loc_a", "loc_b"]
