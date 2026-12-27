@@ -450,6 +450,42 @@ of existing gates.
     working, founding) must be agent decisions. No shortcut: an instant, decision-free social or
     world outcome is a rejected design.
 
+**Clock boundary — engine logical time vs host wall time (architect decision, 2026-12-27, on the
+owner's question):** there are two clocks and only one may drive behaviour.
+
+- **In scope: the engine's logical calendar.** Time = the absolute tick; day/phase (D44/D57) and the
+  new D96 calendar (year, day-of-year, season, `hour_of_day`, `is_night`) are derived from the tick
+  and configuration (`ticks_per_day` today; add `days_per_year` and the night window in D96, both
+  fail-closed validated and pinned in the session manifest like `ticks_per_day` — `rewind` already
+  refuses a mismatched clock, `api/engine.py:1178-1182`). Behavioural durations (age, pregnancy
+  term, mortality roll, worksite effort, day/night energy) read this clock. **The engine never
+  reads a wall clock for state**: `TickReport.started_at`/`finished_at` and `tick_duration_ms` are
+  observability and excluded from `deterministic_digest()` (`domain/decision.py:613-628`);
+  external-event `occurred_at` is tick-derived (`EXTERNAL_EVENT_EPOCH + timedelta(seconds=tick)`,
+  `orchestrator/tick_helpers.py:34-36`).
+- **Out of scope: host wall time, pacing and environment visuals.** The host decides when a tick
+  happens (D55 host-paced `step()`/`run_tick()`: a tick can be 100 ms or 10 s of wall time), owns
+  real date/time, scene lighting, weather and any real-world day/night rendering. The same split as
+  D60 geometry: the adapter/host maps the engine's logical clock/coordinates onto its environment.
+- **Resolving a decoupled external day/night cycle:** (i) **recommended — the host renders from the
+  engine clock**: D96 exposes a read-only clock view (pure `clock_for(tick, config)` helper +
+  digest-excluded additive fields on `TickReport` — `day`, `year`, `day_of_year`, `season`,
+  `phase`, `hour_of_day`, `is_night` — and the same in the world snapshot / demo bridge), so the
+  host animates its sun/light from `hour_of_day`/`is_night` and there is one authority; (ii) if
+  the host's environment must inject its own light/weather moments (eclipse, storm, early night),
+  it submits them as tick-stamped **external events through the D54 ingress**
+  (`supports_external_events`) — recorded, deterministic, replayable; (iii) a host that wants a
+  different calendar configures it at construction/session (`ticks_per_day`, `days_per_year`, night
+  window) — the manifest pins it. **Forbidden:** a mid-session mutable `set_time()` API, two clocks
+  both driving behaviour, or any engine wall-clock read. A `supports_clock` adapter capability
+  (engine asks the host for the time) is **parked/not recommended** — two authorities, replay risk;
+  if a host really owns the clock, it sends tick-stamped time events instead.
+- **API to add in D96 (small):** configuration via `Settings`/env and `create_engine(...)` (validated
+  clock config); a read-only clock view exported from `socius_engine.api` + additive
+  digest-excluded `TickReport` fields; session manifest pins the clock config; `API.md` updated and
+  the D86-a pinned-names test (`test_d86a_docs_truth.py`, 52 names) extended for the new public
+  names. No write API for time inside a session.
+
 **Promotion rule.** Promote one gate at a time into `docs/engineering/TASKS.md` **after the current
 queue clears** (D93 speech truth active → D94 player as distinct speaker → D95 dispatch/run health),
 with the remaining open decisions for that gate answered and the architect's decisions recorded;
