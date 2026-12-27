@@ -18038,3 +18038,161 @@ stay deferred/held).
 
 ---
 
+---
+
+---
+
+# D92-a (active) — show the action type in the demos (`examples/`-only)
+
+**Purpose (owner request 2026-12-27):** "make a small adjustment to examples that would show
+somewhere what ACTION agent call" — the owner wants each agent's action **easily visible and
+identifiable** in the demo. Today town2d's selected-agent panel shows a `Last action` row only
+after clicking a square; the conversation feed labels only `dialogue` and unlabelled
+`thought` (rationale) entries — `MOVE_TO`, `BEGIN_TASK`, `COMPLETE_TASK`, `PAY_GOLD`, `WAIT`,
+`IMPROVISE`, `INTERACT_WITH`, `INTENT` are never named; the agent list shows no action; society
+has no per-action surface. The data is already in the feed payload (`_command_row` in
+`examples/bridge/server.py:991-1015` carries `type`, `target`, `target_location`, `dialogue`,
+`rationale`; `agents[].action_type`), so this is an `examples/`-only change — no `src/`, no
+bridge change expected. **`examples/`-only → cleanup-skip eligible per D84-D1.**
+
+**Decisions (architect, 2026-12-27 at promotion on the owner's request):**
+
+- **D92a-D1 — boundary.** Writes: `examples/**` (both views), `tests/unit/**` (new D92-a test
+  module; existing demo tests only if a behaviour they pin legitimately changes),
+  `docs/guides/RUN_GUIDE.md` §12, `docs/engineering/AUDIT_ANSWERS.md`. No `src/**`,
+  `benchmarks/**`, `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `tools/**`,
+  `Makefile`, `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`, thesis/DOCX, no new dependency.
+  `ImplementerWrite: —`. Do not change `/api/feed` or `/api/world` payload shapes; read the
+  existing fields. If a field is genuinely missing, stop and record a BLOCKED handoff — do not
+  invent one.
+- **D92a-D2 — the label.** One consistent, identifiable action tag everywhere: the **uppercase
+  action type** as the engine names it (`SPEAK_TO`, `MOVE_TO`, `BEGIN_TASK`, `COMPLETE_TASK`,
+  `WAIT`, `PAY_GOLD`, `IMPROVISE`, `INTERACT_WITH`, `INTENT`) plus a short target when the
+  command has one (`MOVE_TO → Rynek Główny`, `SPEAK_TO → Aldona`, `PAY_GOLD → Aldona`,
+  `BEGIN_TASK → <task key or title>`), resolved to display names where the payload has keys
+  (fall back to the key). No new abbreviations the model would not recognise; no icons-only
+  presentation (text is the identifier).
+- **D92a-D3 — where (all in the two views, live and replay as-of-tick).**
+  1. **town2d conversation feed**: every committed command visible with its action tag —
+     dialogue entries keep their text and gain the tag (a `t21 [MOVE_TO → Rynek Główny] Kael`
+     style is fine); non-speech actions appear as entries tagged with their type (+ target) so
+     `MOVE_TO`/`BEGIN_TASK`/`COMPLETE_TASK`/`WAIT`/`PAY_GOLD`/`IMPROVISE` are readable, with the
+     rationale/thought kept.
+  2. **town2d agent list** — each row shows the agent's latest action tag next to the name
+     (e.g. `Kael · SPEAK_TO → Aldona`), and the selected-agent panel's `Last action` row shows
+     the same tag with target (not just the bare type).
+  3. **town2d map** — the agent's latest action is visible without selecting: a compact label or
+     tooltip on/near the square (e.g. tooltip line `last action: MOVE_TO → Rynek Główny`), kept
+     legible (no bubble pile-up; respect the D88-D5/D6 legibility rules).
+  4. **society view** — a compact "Actions" panel: the latest action tag per agent for the
+     current/as-of tick (name · type → target · tick), read from the same feed rows and honouring
+     replay scrub/as-of tick.
+- **D92a-D4 — replay and as-of-tick correctness.** All four surfaces reflect the viewed tick
+  (live feed, replay scrub, as-of-tick `feed?tick=N`), never leak a future tick's action into an
+  earlier view, and stay deterministic for the same feed input.
+- **D92a-D5 — tests + gates.** Unit tests only (no DB/network/LLM) in a new
+  `test_d92a_action_label.py` module under `tests/unit/` (or a clearly named addition): feed rows → conversation
+  entries carry the action tag for a non-speech action and a dialogue entry; agent list/panel
+  latest-action label with target; society latest-actions list for an as-of tick; a tick with no
+  commands shows no stale action. Each new test must fail on the pre-gate baseline (state the
+  pre-gate result). `make test-fast`, `make lint`, `make typecheck`, `make test-prompts`,
+  `make audit` 0 fail; documentation note in `RUN_GUIDE.md` §12; scope proof: diff touches only
+  `examples/**`, `tests/unit/**`, `docs/guides/RUN_GUIDE.md`, `docs/engineering/AUDIT_ANSWERS.md`.
+- **D92a-D6 — out of scope.** `src/**` and the bridge/feed payload shapes; any new field; D93
+  (speech truth, re-parked in BACKLOG), D94, D95; thesis/DOCX; CI; auth; new dependencies; a UI
+  redesign beyond the action label/panel.
+
+**Tasks.**
+
+- **D92a-T1** — town2d conversation feed action tags for every command (D2/D3.1) + tests.
+- **D92a-T2** — town2d agent list + selected-agent panel latest-action label with target
+  (D3.2) + tests.
+- **D92a-T3** — town2d map last-action label/tooltip (D3.3) + tests.
+- **D92a-T4** — society "Actions" panel with the latest action per agent, as-of-tick aware
+  (D3.4) + tests.
+- **D92a-T5** — evidence in `AUDIT_ANSWERS.md`: every claim + `file:line` + test name + command +
+  output; baseline-fails for each new test; `make test-fast`/`lint`/`typecheck`/`test-prompts`/
+  `audit` outputs; scope proof; `RUN_GUIDE.md` §12 note.
+
+**Acceptance (binding).**
+
+- **A1** — feed tags: code diff (`file:line`), test names, and the rendered tag shape for a
+  non-speech action and a dialogue entry (type + target).
+- **A2** — town2d agent list + panel latest-action evidence (type + target shown).
+- **A3** — town2d map last-action label/tooltip evidence (visible without selecting; no pile-up).
+- **A4** — society actions panel evidence (latest action per agent for the as-of tick; replay
+  scrub consistent; no stale action on an empty tick).
+- **A5** — green gates with exact commands and outputs; every new test's pre-gate baseline
+  failure; `RUN_GUIDE.md` §12 updated.
+- **A6** — scope proof: only `examples/**`, `tests/unit/**`, `docs/guides/RUN_GUIDE.md`,
+  `docs/engineering/AUDIT_ANSWERS.md`; no `src/`, no payload-shape change; `check-role-scope.sh`
+  OK.
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; baseline-fails
+evidence for each new test (state the pre-gate result, not just "passes now"); `make audit`
+output (`0 fail`); scope proof.
+
+**Out of scope.** see D92a-D6.
+
+**Definition of done.** A1–A6 hold; in both demo views an agent's action type is identified by
+name (uppercase engine action tag, with target when present) wherever the run is read —
+conversation feed, agent list/panel, map label/tooltip, society actions panel — live and as-of
+tick; all gates green; `examples/`-only scope proven; the auditor's PASS closes D92-a.
+
+**Files to read.** `examples/bridge/server.py` (`_feed_row` `:1273-1306`, `_command_row`
+`:991-1015`, world/agents payloads), `examples/town2d/index.html` (`collectEntries`
+`:1430-1475`, `mapBubbleEntries` `:1477-1520`, `updateConversation` `:1540-1600`, agent
+details/panel `:2690-2775`, agent list `:2775-2800`, `worldAgentInfo`/tooltip helpers),
+`examples/society/index.html` (`updateUI` `:1833+`, task bar `:1756-1794`, S2 timeline
+`:1795-1832`, panel markup `:324-380`), `docs/guides/RUN_GUIDE.md` §12 (`:209+`),
+`tests/unit/test_d92_demo_truth.py` (demo test style), `tests/unit/test_d87_demo_bridge.py`.
+
+---
+
+## D92-a acceptance and merge record (architect, Round D92-a-R1)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D92-a-R1 (`Gate: D92-a`), audited commit
+`645374ae79fd1e2dbb2d4da2af62bd121c5181a7`, branch tip
+`5dea1a9b375a1b651bbcba9ac30523281ff6e13b` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`.
+
+**What shipped (`examples/`/tests/docs-only, 6 files, +1,376/−333):** uppercase engine action
+tags with resolved short targets (`MOVE_TO → Rynek Główny`, `SPEAK_TO → Aldona`,
+`PAY_GOLD → Barris`) on four surfaces — town2d conversation feed (every command tagged, thoughts
+kept), town2d agent list + selected-agent `Last action` row, town2d map hover tooltip
+(`last action: …`, no bubble-pile-up change), and the new society `Actions` panel (latest action
+per agent, `name · TYPE → target · t<tick>`, as-of-tick/replay-scrub aware); no stale action on
+an empty tick; `RUN_GUIDE.md` §12 documents the labels; `test_d92a_action_label.py` (+843 lines,
+4 tests, all failing on the pre-gate `main` — reproduced in a clean extraction as `4 failed`).
+No `src/`, bridge or payload-shape change.
+
+**Checks (auditor round).** unit/contract/e2e **2109 passed, 1 skipped**; demo suites **60 passed,
+1 skipped**; `make audit` **0 fail, 0 warn, 12 info**; lint / typecheck / test-prompts green;
+scope proof clean.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6ehk76-9d9b` (`--gate D92-a`),
+`--by human`, note: explicit human approval (owner: y); `merge-gate.sh
+--require-human-approval feature/d92a-action-label` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`5c44b8871bb50038f20f8b9269cc69b9f51bb3f0` (`--no-ff` of `feature/d92a-action-label` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d92a-action-label^{tree}
+# 88d7b00b96dfd7e49b94bbfcd0c485a112eb8fea == 88d7b00b96dfd7e49b94bbfcd0c485a112eb8fea (identical)
+$ git diff --name-only 645374a..5c44b88
+docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `704ce44..5c44b88`.
+
+**Housekeeping folded by the architect (cleanup skip, D84-D1).** `examples/`-only gate → **no
+cleanup worktree/loop**; no TD row resolved or added by D92-a; D92-a gate text archived verbatim;
+README status blurb + gate-status block → **130 closed gates**. Feature worktree
+`.worktrees/d92a-action-label` + branch `feature/d92a-action-label` retained as historical
+evidence (`Lifecycle: merged`). **D93 re-promoted (active).**
+
+---
+
