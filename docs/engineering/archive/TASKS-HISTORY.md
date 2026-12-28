@@ -19101,3 +19101,56 @@ riders) or the Living world roadmap **D96** — promote with a fresh survey.
 
 ---
 
+---
+
+---
+
+## cleanup-D95 acceptance and merge record (architect, cleanup Round cleanup-D95-R2 after R1 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round cleanup-D95-R2 (`Gate: cleanup-D95`), audited commit
+`faf7057dde0357f5c7fc7c54607ce007be20e6fa`, branch tip
+`f082d5e2a1b4d1b81c189db54ff32c7053b88183` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp (docs/register/archive
+only)`.
+
+**Round cleanup-D95-R1 PARTIAL and remediation (docs-only).** R1 verified the cleanup as pure
+docs/register/archive (TD-266/TD-287 closed + archived, TD-296..TD-300 registered, 47 ref
+refreshes, archive move verbatim, gates green) but flagged: (1) a stale quoted `make audit` count
+(`1729` vs the committed tree's `1724 path-like tokens checked in 33 docs` — the self-referential
+drift of running the audit before the final evidence commit); (2) a mechanically carried-forward
+out-of-range citation in the touched TD-271 row (`tick_engine.py:790` beyond EOF, file 762 lines).
+Remediation `bc5630f` + `faf7057` refreshed the quote and corrected TD-271 → R2 PASS, no findings.
+
+**Cleanup scope.** Docs/register/archive-only, benchmark-neutral (`09c92f9`, `9196bd9`,
+`bc5630f`, `faf7057`): TD-266 (`dialogue requires action SPEAK_TO` class — 0/0 in the D95 pair) and
+TD-287 (bridge rejection excerpts) `done` + archived; TD-296..TD-300 registered; 47 carried-row
+refs refreshed; cleanup-D94 review block archived verbatim. No `src/**`, `tests/**`,
+`benchmarks/**`, world/scenario/fixture, thesis/DOCX, `README.md`, `TASKS.md`, `BACKLOG.md` change.
+
+**Checks (auditor round).** `make audit` 0 fail, 0 warn, 12 info (dead-ref 1724); ruff check +
+format --check clean (346 files); mypy strict clean; benchmark-neutral stamp `60f97af3…`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6vgebe-0569` (`--gate cleanup-D95`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world roadmap);
+`merge-gate.sh --require-human-approval chore/d95` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`fb89e4971e6d69f869b1337947ff43e50802f4b9` (`--no-ff` of `chore/d95` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d95^{tree}
+# fc5940b0c6fc689d71f0304bca5d50fdc100ec9a == fc5940b0c6fc689d71f0304bca5d50fdc100ec9a (identical)
+$ git diff --name-only faf7057..fb89e49
+docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `bb69866..fb89e49`.
+
+**Post-merge.** `.worktrees/chore-d95` removed; branch `chore/d95` deleted; cleanup-D95 merged —
+**the Living world roadmap begins: fresh read-only `/survey-src`, then D96 promoted and opened**.
+Board: 136 closed gates.
+
+---
+
