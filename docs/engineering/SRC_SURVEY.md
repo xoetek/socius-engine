@@ -5,7 +5,65 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-28, `main` @ `45ff62b` (cleanup-D95 merged; pre-D96, Living world roadmap)
+## Latest survey — 2026-12-28, `main` @ `76b92f9` (D96 + cleanup-D96 merged; pre-D96-a, demo clock theme)
+
+A focused read-only `src-surveyor` pass before **D96-a** (demo clock theme, `examples/`-only): what
+the merged D96 clock surface exposes to a host, what the demo bridge/views forward today, and
+where the theme hooks in. No file modified. (Condensed from the surveyor report.)
+
+- **D96 is fully present and wired in `src/`.** `domain/day_clock.py`: constants `:76-93`
+  (`SEASONS` `:88`, `NIGHT_START_HOUR` `:89`, `NIGHT_END_HOUR` `:90`, `HOLIDAYS` `:92`
+  `{"boze_narodzenie": (0, 1)}`), validators `:136`/`:164`, view helpers `year_for:189`,
+  `day_of_year:200`, `season_for:211`, `hour_of_day:220`, `is_night:232`, `holiday_for:247`,
+  `age_days:263`, `life_stage_for:273`, `ClockConfig:288`, `ClockView:303`, `clock_for:316`.
+  `TickEngine.run_tick` writes the 8 clock fields onto every `TickReport`
+  (`orchestrator/tick_engine.py:702-716`; model fields `domain/decision.py:555-572`,
+  digest-excluded `:658-667`) and the trace writer serialises the whole report
+  (`telemetry/tracing.py:32`), so **every D96+ trace row already stores the clock**.
+  `WorldStateSnapshot` `api/view.py:82-95`, derivation `:301-337`; `api/__init__.py` exports
+  `:90-101`/`__all__:166-178`; engine properties `api/engine.py:370-392`; settings
+  `config/settings.py:185,194-196` + validators `:187-211`; CLI `cli/commands/run.py:83-129`.
+- **Per-tick clock needs no `src/` change for a host**: the values live on the `TickReport` the
+  bridge already holds. `clock_config` on `TraceView` (`api/view.py:165-174`) matters only for
+  `world_state()` re-derivation, which otherwise falls back to
+  `ClockConfig(ticks_per_day=last.ticks_per_day)` + default calendar/night (`:317-322`).
+  Legacy (pre-D96) rows parse with clock defaults via `TickReport.model_validate`
+  (`api/view.py:116-124`) — the raw JSON lacks the 8 keys, so presence is detectable.
+- **The demo bridge forwards no clock fields today.** `examples/bridge/server.py`: `_feed_row`
+  `:1292-1325` carries only `ticks_per_day` (`:1313`); `health()` `:1247-1275` hand-computes
+  `world_day = tick // ticks_per_day + 1` (`:1250,1261`) — a duplicate of `day_for`; `world()`
+  `:1327-1352` and `society()` `:1354-1400` carry no clock; `TraceView` constructed without
+  `clock_config` (`:1108`); bridge args `:1844-1938` expose no clock flags (settings/env drive
+  them, `get_settings` `:2147`, `create_engine` `:2177-2189`). Endpoints: `/api/health`,
+  `/api/feed?after=&limit=`, `/api/feed?tick=N`, `/api/world[?tick=N]`,
+  `/api/society[?tick=N]`, `POST /api/control` (`pause/resume/step/stop/rewind`).
+- **Both views re-derive the day client-side** from `row.ticks_per_day` —
+  `examples/town2d/index.html:2744-2746`, `examples/society/index.html:1980-1982` — ignoring the
+  report fields. Theme today: only the dark `:root` variables (`town2d:8-20`, `society:8-17`);
+  no overlay pass, no season/holiday hooks; town2d draws continuously via
+  `requestAnimationFrame(draw)` (`:2380-2469`), society repaints on `redraw()` (`:2062-2066`).
+  Replay scrub already fetches a feed row per viewed tick (`town2d:1270-1305`,
+  `society:911-935`), so the theme can follow the viewed tick with no new endpoint.
+- **Determinism holds today**: no `Math.random` in either view; `Date.now()` only for UI
+  poll/debounce throttles (`town2d:1315,1703,2922,2937,2961`, `society:963`).
+- **Tests that pin what D96-a will change**: `tests/unit/test_d87_demo_bridge.py` pins the exact
+  feed-row key set `:407-440` and health keys `:361-400` (must be updated when clock keys are
+  added); `tests/unit/test_d88_playback.py` replay-scrub consistency `:475-877` and the
+  legibility / no-external-URL HTML assertions `:1170-1245`; `tests/unit/test_d92_demo_truth.py`
+  has a node + fake-DOM/canvas harness (`:395-440`, `_run_view:502`) usable for pure-JS theme
+  tests; fixtures build `TickReport` without clock fields (`test_d87_demo_bridge.py:89`,
+  `test_d88_playback.py:81`).
+- **Docs**: `docs/guides/RUN_GUIDE.md` §12 `:209` (health field table `:283` incl. `world_day`,
+  playback/legibility `:308`, bridge JSON contract `:440-467`) — no clock/theme mention yet.
+- **Legibility constraints to preserve**: D88-D5 map bubble cap (`town2d:521-524`, asserted
+  `test_d88_playback.py:1225-1228`), D88-D6 trust-graph label/collision cap (`society:1406`,
+  asserted `:1243-1250`), the no-external-URL check over both HTML files (`:1174-1177`).
+- **Note, not a blocker**: `socius_engine.api` does not export `SEASONS`/`HOLIDAYS`/`NIGHT_*`
+  constants — the demo already receives the season/holiday names via `ClockView`/`TickReport`
+  fields, so no `src/` change is needed (`age_days`/`life_stage_for` are exported but unconsumed
+  in `src/` — D97 prep).
+
+## Previous survey — 2026-12-28, `main` @ `45ff62b` (cleanup-D95 merged; pre-D96, Living world roadmap)
 
 A focused read-only `src-surveyor` pass before the first Living-world gate (D96 — calendar, clock
 and day/night cycle): the time/clock surfaces and the shared touch points a read-only clock view
