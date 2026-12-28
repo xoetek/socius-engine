@@ -135,6 +135,15 @@ class _Gate:
 
 
 async def test_capture_rejections_flag_records_bounded_payload_excerpt_on_the_turn() -> None:
+    bridge = _load_bridge()
+    resolved = bridge._apply_capture_settings(
+        bridge.get_settings(),
+        bridge.build_arg_parser().parse_args(
+            ["--replay", "t", "--capture-rejections", "--rejection-excerpt-chars", "32"]
+        ),
+    )
+    assert resolved.capture_rejections is True
+    assert resolved.rejection_excerpt_chars == 32
     ctx = GraphContext(
         root_key="kael",
         tick=0,
@@ -161,8 +170,8 @@ async def test_capture_rejections_flag_records_bounded_payload_excerpt_on_the_tu
         gatekeeper=_Gate(),  # type: ignore[arg-type]
         executor=SimpleNamespace(),  # type: ignore[arg-type]
         session_id="d95:bridge",
-        capture_rejections=True,
-        rejection_excerpt_chars=32,
+        capture_rejections=resolved.capture_rejections,
+        rejection_excerpt_chars=resolved.rejection_excerpt_chars,
         max_attempts=3,
     )
     result = await runner.run("kael", 0)
