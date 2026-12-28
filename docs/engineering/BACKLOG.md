@@ -496,11 +496,14 @@ a fresh `/survey-src` pass precedes the first promotion. Nothing here is authori
 
 ---
 
-## Scenario generator (owner idea 2026-12-27) — parked; NOT authorized
+## Scenario generator (owner idea 2026-12-27; owner decision 2026-12-28: a separate part outside the engine, after the Living world roadmap) — queued; NOT authorized until then
 
-**Owner direction 2026-12-27:** "I was thinking about a scenario generator." Decision the same day:
-**park as a potential future direction** — nothing is authorized, no gate is opened. Recorded here so
-the next planning session does not re-derive the facts.
+**Owner direction 2026-12-27:** "I was thinking about a scenario generator." Parked the same day.
+**Owner decision 2026-12-28:** the scenario generator is a **separate part, not included in the
+engine itself — kind of how the example implementations are** (`examples/`), and the architect
+has permission to **start it after the current roadmap** (D93 → … → D103 + their cleanups).
+So it is **queued** (not parked): the gate is promoted after **D103 + cleanup-D103**, with a
+fresh read-only survey and its contract written then. Nothing here is authorized before that.
 
 **Verified tree facts (`main` @ `871b3d2`, 2026-12-27):**
 
@@ -528,35 +531,50 @@ hubs (KNOWS is one chain — the "ring" the owner saw; D91's emergent edges grow
 interaction), no hostile seeds, no multi-hop routes beyond a chain, one task archetype, no beats,
 no intent table, no seeded narrative.
 
-**Shapes considered (architect, 2026-12-27):**
+**Owner decision 2026-12-28 — shape: a standalone generator outside the engine (new shape D).**
+Nothing in `src/socius_engine` changes: no `gen-world` extension, no new engine CLI, no change to
+`simulation/worldgen.py` or to `scenarios/scale-20.json` (which stays byte-identical: it backs
+the recorded pairs, mock baselines and the demo). The generator lives **side-by-side with the
+demo**, e.g. `examples/scenario_gen/` — a small Python script/module (stdlib + the engine's public
+`WorldFixture` model for load validation, the same way `examples/bridge/` uses `socius_engine.api`)
+invoked directly (`python examples/scenario_gen/...`), emitting `WorldFixture`-valid JSON files
+under a chosen output path (default `scenarios/generated/`). It may import public `socius_engine`
+models but the engine never imports it; an `examples/`-only gate is **cleanup-skip eligible per
+D84-D1** (tests under `tests/unit/` and a `RUN_GUIDE.md`/docs note allowed).
 
-- **A — profile layer on `gen-world` (recommended if promoted):** `socius gen-world --profile
-  scale|village|story`, where `scale` stays **byte-identical** to today's `generate_fixture`
-  (non-negotiable: `scale-20.json` backs recorded pairs, mock baselines and the demo). New profiles
-  add topology (communities + hubs + degree bound + some hostile ties), multi-hop `CONNECTS`,
-  task variety across the four condition kinds, `ambient_beats`, `intent_synonyms`, seeded
-  events/facts. One generator, one determinism contract.
-- **B — a separate `socius gen-scenario` command:** cleaner naming, two generators to keep
-  deterministic and validated; only if scenarios should differ structurally from `WorldFixture`.
-- **C — catalog/validator only** (`socius scenario validate|describe` + a few committed
-  scenarios): cheap, does not solve the richness gap.
+**What it generates (richness over `generate_fixture`):** the *scenario* layer the engine's scale
+fixture lacks — a named scenario with a theme/template (e.g. village / town / feud / market day),
+richer social topology (communities/clusters, hubs, degree-bounded KNOWS, some hostile/negative
+ties instead of the single chain), multi-hop `CONNECTS` routes, varied tasks across all four
+declarative condition kinds (`at`, `item_at`, `item_owned`, `debt_amount`; `domain/conditions.py`)
+with real titles/descriptions, `ambient_beats` (D46), `intent_synonyms` (D52), seeded events/facts
+plus belief visibility (`SECRET`/`PRIVATE`/`OWNER`), and — because it runs after the Living world
+roadmap — the then-current fixture fields (ages, gender, generations: D97+). Deterministic from a
+seed; every output validated by `WorldFixture`; committed sample scenarios; `generate_fixture`
+stays untouched.
 
-**Open questions for the owner (answer at promotion):**
+**Open questions (answer at promotion, after D103):**
 
-1. Is a scenario *fixture only*, or a *story* (seeded events/beats/quests with conditions)?
-2. Extend `gen-world --profile` (architect's recommendation) or a new `gen-scenario` command?
-3. Recorded provider pair in-gate? A generated-scenario 80-tick arm costs ~3.6–3.9 M tokens/arm;
-   the architect's default is **no pair** (deterministic + mock evidence only) unless the gate's
-   claim is "runs are more interesting".
+1. **Templates / catalog** — which scenario archetypes ship, and how many committed samples
+   (e.g. 3–5: village, town market, feud, winter…)?
+2. **Fixture or story** — fixture-only or also seeded events/beats/quests (recommended: both,
+   bounded — a scenario is a fixture + optional beats/intents/events)?
+3. **Location & invocation** — `examples/scenario_gen/` + plain `python` script (recommended, per
+   the owner's "like example implementations") vs a top-level `tools/` helper?
+4. **Provider probe?** — an optional recorded 80-tick arm on a generated scenario later (a
+   measurement/verification gate, not part of the generator gate); the default in the generator
+   gate is deterministic + mock evidence only.
+5. **One gate or two** — generator core (templates + validation + committed samples + tests), and
+   optionally a later catalog/demo/pair gate.
 
-**Scope expectation if promoted:** touches `src/socius_engine/simulation/worldgen.py` + the CLI →
-normal `src/` gate with a full cleaner → auditor cleanup (not cleanup-skip); deterministic golden
-tests (including `scale-20.json` byte-identity); every profile load-validated by `WorldFixture`;
-committed example scenarios; no change to `world/demo_v1.json`.
+**Scope expectation if promoted:** `examples/**` + `tests/unit/**` + docs → `examples/`-only gate,
+cleanup-skip eligible (D84-D1); no `src/`, no change to `world/demo_v1.json` or
+`scenarios/scale-20.json`; deterministic golden tests (same seed → same JSON), validation of every
+generated scenario by `WorldFixture`, no new dependency.
 
-**Promotion rule:** promote into `docs/engineering/TASKS.md` only when the owner names it after
-the current board is clear (no active gate as of 2026-12-27), with the three questions answered and
-its own gate id/decisions recorded then.
+**Promotion rule:** promote into `docs/engineering/TASKS.md` after **D103 + cleanup-D103** (and
+any owner priority change), with a fresh `/survey-src` if engine-side fixture fields changed (D97+)
+and the questions above answered.
 
 ---
 
