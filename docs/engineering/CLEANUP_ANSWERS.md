@@ -102,7 +102,7 @@ Run in `.worktrees/chore-d95` (branch `chore/d95`, base `main` @ `bb69866`; `git
 - `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract
   tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2194 passed, 1 skipped in 18.80s` (the named
   loopback-bind skip).
-- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1729 path-like tokens checked in 33
+- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1724 path-like tokens checked in 33
   docs; 26 allowlisted/historical`; both bench rows `stamped
   60f97af37ed2e4366cac2cb7ea8d55dd16a6ff4d; only docs/artefacts changed since` the summaries;
   gate-status README block matches 135 closed gates).
@@ -112,6 +112,19 @@ Run in `.worktrees/chore-d95` (branch `chore/d95`, base `main` @ `bb69866`; `git
   were not run; `rg`/AST inspection of every D95-added or changed symbol was used instead.
 - Integration/concurrency suites were not re-run in cleanup (docs/register/archive-only diff; no
   `src/` or test change).
+
+## Audit remediation (cleanup-D95-R1)
+
+Round `cleanup-D95-R1` returned PARTIAL on two docs-only evidence findings; both are remediated in
+this docs-only follow-up (no source, test, benchmark, closure, candidate or ref-refresh change):
+
+- **Stale quoted audit count:** the quoted `make audit` dead-ref count in this file and in the
+  cleanup-D95 review block of `TECH_DEBT.md` now matches the run on the final committed tree
+  (`1724 path-like tokens checked in 33 docs; 26 allowlisted/historical`, `audit: 0 fail, 0 warn,
+  12 info`, both bench rows still benchmark-neutral).
+- **TD-271 out-of-bounds citation:** the mechanically shifted second citation (`:790`, already
+  beyond EOF at 762 lines) is corrected to `:761`, the end-of-tick trace-report write; `:641`
+  remains the commit-stage seal. The cleanup-D95 review block records the correction.
 
 ## Remaining candidates
 
