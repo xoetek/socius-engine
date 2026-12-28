@@ -5,7 +5,71 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-23, `main` @ `93f4635` (D85 merged; whole-src + claim-evaluation passes)
+## Latest survey — 2026-12-28, `main` @ `45ff62b` (cleanup-D95 merged; pre-D96, Living world roadmap)
+
+A focused read-only `src-surveyor` pass before the first Living-world gate (D96 — calendar, clock
+and day/night cycle): the time/clock surfaces and the shared touch points a read-only clock view
+must cross. No file modified. (Condensed; full report read by the architect.)
+
+- **One clock, fully derived from `tick`.** `domain/day_clock.py` holds all day/phase math —
+  `day_for` `:102`, `phase_for` `:112`, `phase_window` `:127`, `day_end_tick` `:143`,
+  `daily_task_key` `:154`, `plan_daily_task` `:305`, `validate_ticks_per_day` `:81` — plus
+  `TICKS_PER_DAY = 20` `:54`, `PHASES = DAY_PHASES = ("rano","poludnie","wieczor","noc")`
+  (`prompts_pl.py:331`), `PHASE_LENGTH` `:57` (default-only; do not use in new parameterised
+  helpers), `MIN/MAX_TICKS_PER_DAY = 4/240` `:59-60`. No stored day/phase anywhere.
+- **`ticks_per_day` is the only clock setting, with a complete, replicable pattern:** `Settings`
+  field + shared validator (`config/settings.py:171-177`), env/`.env` int-decoder sources
+  (`:26-101`, `_TicksPerDay*Source` wired at `settings_customise_sources` `:186-210`),
+  `create_engine(..., ticks_per_day=None)` (`api/engine.py:1443,1454-1456,1552-1590`), CLI
+  `socius run --ticks-per-day` (`cli/commands/run.py:79-99`), component ctors
+  (`ContextBuilder:163-166`, `MemorySynthesizer:138-141`, `TickEngine:132-135`), `TickReport`
+  field (`domain/decision.py:554`, digest-excluded `:639`), session `profile` + rewind check
+  (`api/engine.py:1094-1106,1190-1197`), docs (`API.md:285-295`), tests
+  (`tests/unit/test_d57_clock_granularity.py`).
+- **No calendar/season/hour/age/gender/birth/death surface exists in `src/`** — only
+  `AgentStatus.ALIVE/DEAD/ABSENT` (`domain/enums.py:64-67`) and `status: "alive"` seeded
+  (`graph/seed.py:65`). `Agent` model (`domain/models.py:84-96`) has no age/gender fields.
+- **Day header rendering** is one template `DAY_HEADER_TEMPLATE = "DZIEN %(day)s | faza=%(phase)s"`
+  (`prompts_pl.py:199`), rendered as the mandatory second core line
+  (`context_builder.py:224-229`) — prompt-visible (any rendering change is a prompt change; D97,
+  not D96). `SYSTEM_PROMPT:28-29` tells agents to express time in ticks only.
+- **`TickReport` / digest.** `TickReport` (`domain/decision.py:546-616`, `extra="forbid"`),
+  `deterministic_digest()` exclude dict `:629-671` (inline-comment convention per field;
+  `ticks_per_day` excluded `:554/:639`; `routine` deliberately covered `:585-587`); new clock
+  fields MUST be added to that exclude dict or every replay digest moves. `WorldStateSnapshot`
+  (`api/view.py:79-86`) carries only `tick, graph_version, session_id, trace_id`.
+- **Manifest is neutral for D96.** `tools/prompt_manifest.py` hashes prompts/schemas/repair texts/
+  fixture/budgets/mode/ticks (`:654-697`) and an allow-listed `behaviour_sha256` payload
+  (`_behaviour_payload:214-245`); **`ticks_per_day` appears nowhere in the manifest payload**; a
+  derive-only clock helper + digest-excluded report fields move no hash (manifest verdict neutral →
+  no provider pair; mock re-stamp per the bench-stamp rule). `pair_required` for D96 would have to
+  come from another reason flag. TD-108: the manifest mock run is 1 tick at the default clock.
+- **API pinning.** `socius_engine.api.__all__` + `docs/engineering/API.md` are pinned by
+  `tests/unit/test_d86a_docs_truth.py:32-38` (every pinned name must appear in `API.md`) — any new
+  public name (e.g. `clock_for`/`ClockConfig`/`ClockView`) must be documented there.
+- **Wall-clock reads live only in observability** (`simulation/rng.py:61-68` `utc_now`/
+  `monotonic_ms`, `api/driver_lock.py`, `domain/ids.py:25`, `graph/migrations.py:87`,
+  `cli/commands/bench.py:386`); none in `domain/` decision/clock paths.
+- **Tests that pin the clock** (to extend, not break): `tests/unit/test_d44_day_clock.py:54-71`
+  (constants + boundary table), `tests/unit/test_context_builder.py:546-581,632+` (`DZIEN` lines,
+  mandatory core, line-prefix allowlist), `tests/unit/test_d57_clock_granularity.py` (settings/
+  env/CLI/factory/rewind/ambient/S2/report `:692-701`), `tests/unit/test_d64_properties_domain.py`
+  (`INV-CLOCK-1..4c` `:327-427`, digest-mutation list `:760-798` incl. `ticks_per_day` `:787`).
+- **Carried gaps/risks**: TD-105 (duplicated env sources), TD-106 (`AMBIENT_OFFSET=2` breaks at
+  `ticks_per_day` 4/8), TD-107 (clock threaded as kwargs, no `Clock` object), TD-108 (manifest
+  mock run 1 tick), `phase_window` has zero `src/` callers, `days_per_year` default/validation
+  open (recommend 20, divisible by 4 for four seasons), `hour_of_day` rounding at small
+  `ticks_per_day` (`MIN=4` → degenerate hour mapping; formula `(tick % tpd) * 24 // tpd` works
+  but aliases), `examples/bridge/server.py:1249-1250` computes `world_day` itself (demo side;
+  D96-a reads the clock view).
+- **D96 surface map (advisory):** `domain/day_clock.py` (new pure helpers + `ClockConfig`/
+  `ClockView`/`clock_for`), `config/settings.py` (`days_per_year`, night window; env decoders),
+  `api/engine.py` (`create_engine` override + session profile/rewind), `cli/commands/run.py`
+  (`--days-per-year` parity), `domain/decision.py` (`TickReport` fields + digest excludes),
+  `orchestrator/tick_engine.py:687` (populate), `api/view.py` (`WorldStateSnapshot` clock
+  fields), `api/__init__.py` (`__all__`), `docs/engineering/API.md`, tests.
+
+## Previous survey — 2026-12-23, `main` @ `93f4635` (D85 merged; whole-src + claim-evaluation passes)
 
 Two read-only `src-surveyor` passes on current `main`: (1) whole-`src` inventory/wiring/dead-code,
 (2) an evaluation pass — is the claimed state TRUE in the tree (README / ARCHITECTURE / recorded
