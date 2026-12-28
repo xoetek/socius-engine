@@ -365,9 +365,11 @@ def test_gatekeeper_appends_public_neutral_speak_with_listener_or_broadcast() ->
         dialogue="Wychodzę.",
     )
     move_actions = to_validated_actions(move, ctx=ctx)
-    assert [a.kind for a in move_actions] == ["move", "speak"]
-    assert move_actions[1].params["targets"] == []
-    assert move_actions[1].params["location_key"] == "karczma"
+    # D95-D2.2/D2.3: the appended speak precedes the move so T2_speak sees the pre-move origin
+    # stay (T18_move closes it at the same tick).
+    assert [a.kind for a in move_actions] == ["speak", "move"]
+    assert move_actions[0].params["targets"] == []
+    assert move_actions[0].params["location_key"] == "karczma"
 
     # No dialogue → unchanged baseline mapping; SPEAK_TO unchanged (no duplicate speak).
     plain_pay = _decision(
@@ -402,8 +404,8 @@ def test_gatekeeper_appends_public_neutral_speak_with_listener_or_broadcast() ->
         (
             {"type": "MOVE_TO", "target_location_id": "l:rynek", "rationale": "idę"},
             "Wychodzę.",
-            ["move", "speak"],
-            1,
+            ["speak", "move"],
+            0,
         ),
     ],
 )

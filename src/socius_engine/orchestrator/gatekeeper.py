@@ -188,7 +188,14 @@ def _base_actions(
     actions = list(_action_writes(decision, ctx, routes=routes, private=private))
     speech = _dialogue_speech_write(decision, ctx)
     if speech is not None:
-        actions.append(speech)
+        if isinstance(decision.action, MoveTo):
+            # D95-D2.2/D2.3: T18_move closes the actor's origin stay at the event tick, so a
+            # speak emitted after it would find no open LOCATED_IN (no OCCURRED_AT, no
+            # witnesses). Speak first so T2_speak observes the pre-move origin stay and the
+            # co-located witnesses at the departure tick.
+            actions.insert(0, speech)
+        else:
+            actions.append(speech)
     return tuple(actions)
 
 
@@ -200,7 +207,8 @@ def _dialogue_speech_write(
     Listener = the action's own target agent when the action has one (``PAY_GOLD``'s
     ``target_agent_id``); otherwise no addressee (broadcast). Tone neutral, no ``relation_note``
     and public only: the words are words, trust stays with the action's own effect. The write is
-    the last action of the commit, so its deterministic T2 event key is ``e_<turn>:speak:<idx>``.
+    the last action of the commit (or the first action for ``MOVE_TO``, so the speech observes
+    the pre-move origin stay), so its deterministic T2 event key is ``e_<turn>:speak:<idx>``.
     """
     if isinstance(decision.action, SpeakTo):
         return None

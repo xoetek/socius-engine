@@ -1963,14 +1963,15 @@ def run_replay(args: argparse.Namespace) -> int:
         raise ValueError(f"replay trace not found: {trace_path}")
     fixture = load_fixture(args.scenario)
     session_id = _resolve_replay_session_id(trace_path)
+    settings = _apply_capture_settings(get_settings(), args)
     bridge = DemoBridge(
         mode="replay",
         trace_path=trace_path,
         session_id=session_id,
         fixture=fixture,
-        settings=get_settings(),
-        capture_rejections=bool(getattr(args, "capture_rejections", False)),
-        rejection_excerpt_chars=(int(getattr(args, "rejection_excerpt_chars", None) or 2048)),
+        settings=settings,
+        capture_rejections=settings.capture_rejections,
+        rejection_excerpt_chars=settings.rejection_excerpt_chars,
     )
     server = create_server(bridge, port=args.port)
     print(

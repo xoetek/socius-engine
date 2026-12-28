@@ -669,14 +669,20 @@ schema error. No new field on any action model.
 
 **Commit (D95-D2.2/D2.3).** When a non-`SPEAK_TO` decision carries a non-blank top-level
 `dialogue`, the gatekeeper (`orchestrator/gatekeeper.py`) appends **one `speak` write to the same
-turn commit** as the **last** action, reusing `T2_speak`: public Event key `e_<turn>:speak:<idx>`
-with `idx` = the action index in the commit (`PAY_GOLD` → 2, `WAIT`/`MOVE_TO` → 1), the actor, the
-listener and the co-located witnesses as `PARTICIPATED_IN`, plus `OCCURRED_AT`. The listener is the
-action's own target agent when it has one (`PAY_GOLD.target_agent_id`); otherwise there is **no
-addressee** (broadcast, the D93 `(do wszystkich)` form). Public only, tone neutral, no
-`relation_note` — trust/affection changes only through the action's own effect. The stimulus
-enqueue (`orchestrator/tick_turns.py`) sees the appended speech write, so its listener and
-co-located witnesses are woken on the next tick like a `SPEAK_TO`.
+turn commit**, reusing `T2_speak`: public Event key `e_<turn>:speak:<idx>` with `idx` = the action
+index in the commit — appended **last** for every action except `MOVE_TO`, where it is emitted
+**first** (before `move`) so `T2_speak` still observes the pre-move origin stay at the departure
+tick (`PAY_GOLD` speak idx 2, `WAIT` speak idx 1, `MOVE_TO` speak idx 0 before `move`). The
+public Event carries the actor, the listener and the co-located witnesses as `PARTICIPATED_IN`,
+plus `OCCURRED_AT`. The listener is the action's own target agent when it has one
+(`PAY_GOLD.target_agent_id`); otherwise there is **no addressee** (broadcast, the D93
+`(do wszystkich)` form). Public only, tone neutral, no `relation_note` — trust/affection changes
+only through the action's own effect. For `MOVE_TO` + dialogue that means the speech Event's
+`OCCURRED_AT` points at the pre-move origin, the actor + co-located witnesses are
+`PARTICIPATED_IN` (broadcast, no listener, no `relation_note`, trust-free), and its next-tick
+`AGENT_SPEECH` stimulus targets those witnesses. The stimulus enqueue
+(`orchestrator/tick_turns.py`) sees the appended speech write, so its listener and co-located
+witnesses are woken on the next tick like a `SPEAK_TO`.
 
 **Validation (D95-D2.4).** A decision-level `dialogue` passes the same length and leak guards as
 `SPEAK_TO.dialogue`; a Cypher-token leak is refused with `E_CYPHER_LEAK` at JSON pointer
@@ -712,7 +718,9 @@ message is gone.
 **Demo bridge rider (TD-287, `examples/bridge/server.py`).** `DemoBridge` gains
 `--capture-rejections` (off by default) and `--rejection-excerpt-chars` (`0..8192`, default 2048),
 which set the engine's `capture_rejections` / `rejection_excerpt_chars` so a live trace records
-bounded, redacted rejected-payload excerpts; `/api/health` reports both fields.
+bounded, redacted rejected-payload excerpts; `/api/health` reports both fields. Both the live and
+the replay path resolve these flags through the same `_apply_capture_settings` helper, so an
+explicit `--rejection-excerpt-chars 0` is honored on replay too (out-of-range values raise).
 
 ## Coordinates and geometry (D60)
 

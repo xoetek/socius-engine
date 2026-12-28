@@ -180,3 +180,52 @@ async def test_capture_rejections_flag_records_bounded_payload_excerpt_on_the_tu
     assert first.payload_excerpt is not None
     assert len(first.payload_excerpt) <= 32
     assert first.payload_sha256 is not None
+
+
+def test_run_replay_preserves_an_explicit_zero_rejection_excerpt_chars(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D95-D3.2 rider: replay must not turn an explicit `--rejection-excerpt-chars 0` into 2048."""
+    bridge = _load_bridge()
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text("", encoding="utf-8")
+    captured: list[dict[str, Any]] = []
+
+    class _FakeBridge:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.append(kwargs)
+
+        def close(self) -> None:
+            pass
+
+    class _FakeServer:
+        server_address = ("127.0.0.1", 0)
+
+        def serve_forever(self) -> None:
+            pass
+
+        def shutdown(self) -> None:
+            pass
+
+        def server_close(self) -> None:
+            pass
+
+    monkeypatch.setattr(bridge, "DemoBridge", _FakeBridge)
+    monkeypatch.setattr(bridge, "create_server", lambda *_a, **_k: _FakeServer())
+    parser = bridge.build_arg_parser()
+    zero = parser.parse_args(
+        [
+            "--replay",
+            str(trace),
+            "--capture-rejections",
+            "--rejection-excerpt-chars",
+            "0",
+        ]
+    )
+    assert bridge.run_replay(zero) == 0
+    assert captured[-1]["capture_rejections"] is True
+    assert captured[-1]["rejection_excerpt_chars"] == 0
+
+    default_args = parser.parse_args(["--replay", str(trace), "--capture-rejections"])
+    assert bridge.run_replay(default_args) == 0
+    assert captured[-1]["rejection_excerpt_chars"] == 2048
