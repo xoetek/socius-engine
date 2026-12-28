@@ -3,133 +3,140 @@
 ## Status
 
 ```text
-Gate: cleanup-D91
+Gate: cleanup-D93
 Lifecycle: cleanup (TASKS.md)
-Worktree: .worktrees/chore-d91
-Branch: chore/d91
-Branch base: 39288d9 (current main synced via merge 4d5df26; cleanup content unchanged from 9bdb141)
-Cleanup commit: 9bdb141f353a10129c657319b562ffb8398241bd
+Worktree: .worktrees/chore-d93
+Branch: chore/d93
+Branch base: bbd7aeb (current main; `git merge main` -> Already up to date.)
+Cleanup commit: de825d1dbccd17b1fd48d7b03e66ec62e08510dd
+Remediation commit: aefe2ee1627afef1619e70c4327ba4f0240db3c5 (audit D93-R1 fixes)
 Verdict: READY
 Benchmark: neutral — no re-stamp (docs/register/archive only)
 Waiver: none
 ```
 
-Gate: **post-merge cleanup of D91** (after the Round D91-R1 feature PASS at `bafa4d3`, merge
-`ec79cbd`, merge record `5a4fbae`). Worktree `.worktrees/chore-d91`, branch `chore/d91`, synced with
-current `main` (`39288d9`, the D91 push-verification housekeeping record that updates
-`archive/TASKS-HISTORY.md`; merged via `4d5df26`, whose only delta is that archive record). The
-cleanup base is the D91 merge record/housekeeping `5a4fbae` (README block -> 127 closed gates and the
-cleanup-D91 worktree header). `bash automation/workflow/gate-root.sh --status` reports
-`Gate: D91`, `Lifecycle: cleanup`, `Branch: chore/d91`,
-`Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d91`, `Contains main: yes`.
-`git merge main` reported `Already up to date.` (`main` `39288d9` is an ancestor of HEAD `4d5df26`).
+> Round D93-R1 remediation (cleaner, this commit): the PARTIAL cleanup audit named exactly two
+> cleaner-owned documentation defects and the cleaner fixed only those — (1) the live register rows
+> TD-218 (line 142) and TD-284 (line 206) of the tech-debt register had one unescaped `|` inside a
+> table cell each (now `\|`, both rows back to the 6-column shape, verified programmatically
+> against `main` row pipe counts); (2) the stale dead-ref count in the Tests / audit section below
+> corrected `1667` -> `1659` to match the observed `make audit` output. No `src/`, test,
+> benchmark, automation, generated-artefact, `TASKS.md`, `BACKLOG.md`, `README.md` or
+> `AUDIT_REPORT.md` edit, and no new cleanup scope.
 
-The merged D91 diff (`ec79cbd^1..ec79cbd`, 46 files, +45,895/−649) is the engine-truth gate:
-deterministic S2 rotation over located agents (`orchestrator/tick_engine.py`,
-`orchestrator/synthesizer.py`), one `S2_SUMMARY_MAX_CHARS = 400` reflection bound with explicit `…`
-(`domain/prompts_pl.py` + synthesizer commit/observability), temporal `LOCATED_IN` history via a
-fresh-stay `CREATE` (`graph/cypher/write/T19_arrive.cypher`), and trust semantics — pinned S1 prompt
-clause, `T24_relation_note` acquaintance write (`domain/trust.py`, `domain/writes.py`,
-`graph/writer.py`, `orchestrator/gatekeeper.py`), repairable `E_DISTRUST` deal gate
-(`domain/errors.py`, `orchestrator/validators.py`, gatekeeper backstop), and `trusted_company`
-activation modulation + manifest knob (`graph/cypher/read/activation_signals.cypher`,
-`orchestrator/activation.py`, `orchestrator/tick_turns.py`, `tools/prompt_manifest.py`), plus
-additive S2 evidence rows in `benchmarks/harness/ab_external.py`, 15 test files, the D91
-manifest/pair/mock-restamp artefacts, and the implementer/auditor evidence. No dependency/lockfile,
-migration, `world/`, `scenarios/`, `examples/`, thesis/DOCX or contract
-(`TASKS.md`/`BACKLOG.md`/`README.md`) change was in the feature diff.
+Gate: **post-merge cleanup of D93** (after the Round D93-R2 feature PASS at `d195513`, merge
+`de03b2b`, merge record `c06bbc3`, worktree record `bbd7aeb`). Worktree `.worktrees/chore-d93`,
+branch `chore/d93`, synced with `main` (`bbd7aeb`; `git merge main` -> `Already up to date.`).
+`bash automation/workflow/gate-root.sh --status` reports `Gate: D93`, `Lifecycle: cleanup`,
+`Branch: chore/d93`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d93`,
+`Contains main: yes`, `Clean: yes`.
+
+The merged D93 diff (`de03b2b^1..de03b2b`, 76 files, +43,706/−1,008) is the speech-truth gate:
+addressee on the S1 prompt path with D74 `PYTANIA` from graph rows, repairable `E_TARGET_LEFT`
+semantic refusal + commit-time `T26_speak_target_present` guard, identity via
+`SPEAK_TO.introduces_as` + per-observer `CALLS` claims, observer-scoped names/`nieznajomy` +
+world-wide name-directory redaction, name-free engine summaries/titles, C15/INV-16, plus 28 test
+files, the D93 manifest/pair/mock-restamp artefacts and the implementer/auditor evidence. No
+dependency/lockfile, migration, `world/`, `scenarios/`, `examples/`, thesis/DOCX,
+`benchmarks/harness/` or contract (`TASKS.md`/`BACKLOG.md`/`README.md`) change in the feature diff.
 
 ## Clarification / decisions
 
-The deterministic review found no genuinely dead D91-introduced source symbol, import, private
-helper, stale comment or dead test: every D91 production addition is live or test-pinned
-(`bound_s2_summary`/`S2_SUMMARY_MAX_CHARS` feed prompt, staging, commit and harness rows;
-`domain/trust.py` helpers feed gatekeeper and activation; `_active_knows_trust` feeds validator +
-gatekeeper; `_s2_located_agents` feeds the engine spawn; `_s2_committed_rows` feeds the harness
-summary; every new constant is referenced or test-pinned). No source/test/tooling/harness deletion
-or refactor was therefore proposed. The approval-queue write is unavailable in this worktree
-(`test -w .runtime/approvals` -> not writable), so no ambiguous deletion/refactor was attempted;
-every judgement call is recorded as `candidate` / `closed-by-note` / `done` in `TECH_DEBT.md`.
+The deterministic review found the D93 production additions are live or test-pinned, and found
+nine D93-introduced judgement-call candidates. The approval-queue write is unavailable in this
+worktree (`test -w .runtime/approvals` -> not writable; `approvals.mjs request` ->
+`EPERM: operation not permitted, open '/Users/marcinnisio/Repos/socius-engine/.runtime/approvals/D93.jsonl'`),
+so **no ambiguous deletion or refactor was attempted**; every judgement call is recorded as
+`candidate` in `docs/engineering/TECH_DEBT.md` and needs an architect decision.
 
 | TD | Question / intent | Decision | Rationale |
 |---|---|---|---|
-| TD-249 | `T19_arrive` revisited-stay `valid_from_tick` (`ON MATCH SET`) | **done (resolved by merged D91)** | D91-D4 replaced `MERGE`/`ON MATCH` with close-open-stays + fresh `CREATE` (`T19_arrive.cypher:11-18`); pinned by `tests/integration/test_d91_graph.py::test_return_trip_keeps_three_temporal_stays_and_stale_arrival_conflicts`, `tests/unit/test_d91_graph.py`, and `tests/unit/test_d88_playback.py::test_d91_return_trip_history_reconstruction_finds_t28_to_t30_window`. Row moved verbatim to the archive with `done` evidence. |
-| TD-261 | D91-A8 #1 `System2Proposal.agent_id` optional observability gap | **candidate (registered, not changed)** | A valid proposal may omit `agent_id` (`None`), so the additive harness row records `agent_id: null` instead of the concrete rotation target; normalising the staged proposal or recording the selected key is an orchestrator/harness behaviour change for a future code gate or explicit architect approval. |
-| TD-262 | D91-A8 #2 `T9_idle` reflection-kind ambiguity | **candidate (registered, not changed)** | S1 `WAIT` (`idle`) and S2 `reflect` share `T9_idle` and `kind='reflection'`; a distinct kind/action marker or key convention changes stored Event data for a future code/graph gate. |
-| TD-263 | D91-A8 #3 D91-D6 budget-line wording | **closed-by-note (registered)** | The literal "budget ≤ 1.8 M tokens/arm" line conflicted with the 80-tick scale-20 arm (actual 3.6–3.9 M); the architect reconciled it at `38e0c17` to the D79/D80 `--budget-tokens 12000000` cap with actual counts disclosed and seed 43 not required. Contract wording only, no code/register follow-up. |
-| TD-264 | D91-A8 #4 pair trust-graph out-of-chain edge list | **candidate (registered, not changed)** | The summary's `society.trust_graph` block reports only nodes/edges/degree/density; the D91 out-of-chain KNOWS list came from a post-run Neo4j query into `d91-pair/{base,post}/knows.json`. Adding an edge-list field to summary output is a harness/measurement change for a future measurement/code gate or explicit architect approval. |
-| Shifted refs | Did D91 move active candidate citations? | **refreshed (mechanical delta)** | 50 active candidate rows updated for D91-shifted `src/`/`tests/`/`tools/`/`benchmarks/harness/` lines (exact old -> new mapping recorded in the cleanup-D91 review section of `TECH_DEBT.md`); no other active row's current ref moved. |
-| Existing candidates | prior open rows | **candidate (unchanged decisions)** | Cleanup-D91 provides no new approval for any prior candidate; live table has 169 unique `candidate` rows plus 5 kept explanatory rows, archive has 84 closed rows (`76 done`, `8 rejected`). |
+| TD-160 | `recent_events` graph row lacked `targets`/`target_key`, so later-turn `PYTANIA` depended on the immediate `AGENT_SPEECH` stimulus row | **done (resolved by merged D93)** | D93-D2 added `targets`/`visibility`/`owner_id` to `recent_events.cypher`, normalises them in `GraphRepository.recent_events`, and builds `PYTANIA` from graph rows on every turn; pinned by `tests/unit/test_d93_speech_truth.py::test_pytania_from_graph_rows_witness_scope_and_private_hidden`, `::test_graph_only_recent_event_row_renders_directed_addressee_and_no_addressee_marker`, `tests/unit/test_queries.py::test_recent_events_query_carries_listener_targets_and_visibility`. Row moved verbatim-plus-evidence to the archive closed rows. |
+| TD-278 | Delete now-dead `DEFAULT_TASK_TITLE`? | **candidate (not changed)** | D93 removed the only consumer (`gatekeeper._base_actions` CompleteTask title); constant remains a public `prompts_pl.__all__` export, so removal is a public-surface decision (D82-D3 class). |
+| TD-279 | Remove unused `fallback=` keyword of private `gatekeeper._display_name`? | **candidate (not changed)** | Deletion-only private-helper simplification, but still a source edit with no recorded approval (queue `EPERM`). |
+| TD-280 | Drop write-only `FixtureRefs.agent_names` / fix stale docstring? | **candidate (not changed)** | D93-D4.4 made the talk title name-free so `agent_names` has no production reader; field is a public dataclass surface pinned by tests. |
+| TD-281 | Drop unconsumed `a.name AS agent_name` from `arrivals.cypher`? | **candidate (not changed)** | D93 removed the arrival-summary agent-name read; query projection/comment and the TD-156 query pin are a Cypher+test change. |
+| TD-282 | Update stale harness `dialogue_sample` `recent_events_targets` metadata? | **candidate (not changed)** | Harness summary metadata now names a deleted query; editing it changes measured output vs committed pairs (measurement gate). |
+| TD-283 | Remove unreachable `a:` fallback in `_redactor`? | **candidate (not changed)** | Dead defensive lookup (observer map keys are always bare); deletion is a source edit without approval. |
+| TD-284 | Unify `_normalise_agent_key` and `_strip_agent_handle`? | **candidate (not changed)** | D93 added a second agent-key normaliser in `context_builder.py`; consolidation is a prompt-adjacent source refactor (extends TD-221). |
+| TD-285 | Rename stale `test_d22_..._schema_is_unchanged`? | **candidate (not changed)** | D93 added `SpeakTo.introduces_as` and updated the field-set assertion; test name/comment stale; renaming a pinned test needs a decision. |
+| TD-286 | Tidy stale `test_writer_fallback_summaries_use_name_hints_with_key_fallback`? | **candidate (not changed)** | D93 removed agent/payee names from writer fallback summaries; name and `agent_name` payload keys are stale (test-only). |
+| Shifted refs | Did D93 move active candidate citations? | **refreshed (mechanical delta)** | D93-shifted refs updated in active rows (exact old -> new list in the cleanup-D93 review section of `TECH_DEBT.md`); refs already stale from earlier splits (pre-D63 `tick_engine`/`turn` numbers) were left untouched as pre-existing debt; TD-057 evidence corrected. |
+| Existing candidates | prior open rows | **candidate (unchanged decisions)** | Cleanup-D93 provides no new approval for any prior candidate. |
 
 ## Removed / changed
 
 - **No `src/`, test, tooling/harness, benchmark, dependency, generated-artefact, fixture,
   thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_REPORT.md` or
   `AUDIT_ANSWERS.md` change, and no source deletion/refactor.**
-- `docs/engineering/TECH_DEBT.md` (`9bdb141`): closed **TD-249** as `done` and removed it from the
-  live table (moved to the archive); registered **TD-261**, **TD-262**, **TD-264** as `candidate`
-  and **TD-263** as `closed-by-note` from the D91-A8 handoff; refreshed D91-shifted line refs in 50
-  active candidate rows; appended the cleanup-D91 review section; moved the cleanup-D83 review
-  block and D84 architect-fold review block verbatim to the archive.
-- `docs/engineering/archive/TECH_DEBT-HISTORY.md` (`9bdb141`): added the **TD-249** closed row with
-  `done` evidence in ID order among closed rows; appended the D83 cleanup review and D84
-  architect-fold review blocks verbatim after a `---` separator.
-- `docs/engineering/CLEANUP_ANSWERS.md`: replaced the cleanup-D83 handoff with this cleanup-D91
-  review and READY evidence (committed in the answers-update commit on `chore/d91` above `9bdb141`).
+- live register (`aefe2ee`, R1 remediation): escaped the single unescaped `|` inside the
+  TD-218 (line 142, `a:<key> (<claim\|nieznajomy>)`) and TD-284 (line 206,
+  `def _normalise_agent_key\|def _strip_agent_handle`) table cells so both rows keep the
+  6-column register shape; no other row, status, count or evidence text changed.
+- `docs/engineering/TECH_DEBT.md` (`de825d1`): closed **TD-160** as `done` and moved it to the
+  archive closed rows; registered **TD-278..TD-286** as `candidate`; updated D93-affected
+  candidate evidence (**TD-149**, **TD-156**, **TD-159**, **TD-176**, **TD-218**, **TD-221**,
+  **TD-057**); moved the architect's appended live-run rows **TD-265..TD-277** into the live table
+  and refreshed their D93-shifted refs; refreshed D93-shifted refs in active candidate rows;
+  appended the cleanup-D93 review section; moved the cleanup-D91 review block verbatim to the
+  archive. Live table: **195 rows** (190 `candidate`, 3 `closed-by-note`, 2 `done`); archive
+  closed rows: **85** (77 `done`, 8 `rejected`).
+- `docs/engineering/archive/TECH_DEBT-HISTORY.md` (`de825d1`): added the **TD-160** `done` row in
+  ID order; appended the cleanup-D91 review block verbatim and the cleanup-D93 review section.
+- `docs/engineering/CLEANUP_ANSWERS.md`: this cleanup-D93 handoff (second commit on `chore/d93`
+  above `de825d1`).
 
 ## Why safe
 
-The cleanup diff is docs/register/archive-only. It records the D91 post-merge review, flips the
-existing TD-249 row to `done` because merged D91 already fixed the revisited-stay write (with its
-unit/integration/playback tests), registers the four D91-A8 handoff items (three candidates plus
-one closed-by-note contract wording item), refreshes only line citations shifted by D91, and moves
-the superseded D83/D84 review blocks verbatim to the skip-listed archive. No executable source,
-test, harness, fixture, schema, prompt, dependency or benchmark artefact changed, so the D91
-benchmark stamp remains valid (`make audit` reports both bench rows as `stamped
-9fdd67a978c8a10f85fc4e6cbc45df5454712298; benchmark-neutral cleanup since
-(tests/imports/deletions)`, `audit: 0 fail, 0 warn, 12 info`). All 50 shifted-ref updates were
-mechanical old -> new line remaps recorded in the review narrative; the live table is open-only plus
-kept explanatory rows (169 `candidate`, 3 `closed-by-note`, 2 `done`; 174 unique IDs, no duplicates)
-and the archive has 84 unique closed rows. Nothing was deleted or refactored in code, so no revert
-test for a deletion is required.
+- The cleanup diff is docs/register/archive-only; `tools/audit_repo.py` reports both bench rows
+  `benchmark-neutral cleanup since (tests/imports/deletions)` with no re-stamp needed.
+- No production symbol, test, query or harness behaviour changed; no candidate was deleted or
+  refactored without approval (approval queue unwritable — `EPERM`).
+- Row closures are backed by merged D93 code + tests (`TD-160`); the archive lost no history
+  (D91 review block moved verbatim; TD-160 row retains its original finding/evidence plus the D93
+  resolution evidence).
 
 ## Tests / audit
 
-Run in `.worktrees/chore-d91` after the conductor sync merge of `main` (`4d5df26`; `git merge main` reports `Already up to date.`).
+Run in `.worktrees/chore-d93` (branch `chore/d93`, HEAD `aefe2ee` on top of `de825d1` + answers
+commit); re-run after the R1 remediation, `git merge main` -> `Already up to date.`:
 
-| Command | Output |
-|---|---|
-| `bash automation/workflow/gate-root.sh --status` | `Gate: D91`, `Lifecycle: cleanup`, `Branch: chore/d91`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d91`, worktree matches, `Contains main: yes` (clean after the final commit) |
-| `git merge main` | `Already up to date.` (`rc=0`; `main` `39288d9` is an ancestor of HEAD `4d5df26`) |
-| `.venv/bin/ruff check .` | `All checks passed!` (`rc=0`) |
-| `.venv/bin/ruff format --check .` | `335 files already formatted` (`rc=0`) |
-| `MYPY_CACHE_DIR=/tmp/chore-d91-mypy .venv/bin/mypy --strict src/socius_engine` | `Success: no issues found in 116 source files` (`rc=0`) |
-| `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `2099 passed, 1 skipped in 18.39s` (`rc=0`; skip is the named loopback-bind test) |
-| `make audit` (cleanup tree) | `audit: 0 fail, 0 warn, 12 info` (`rc=0`); dead-ref `1615 path-like tokens checked in 33 docs; 26 allowlisted/historical`; both bench rows `stamped 9fdd67a978c8a10f85fc4e6cbc45df5454712298; benchmark-neutral cleanup since (tests/imports/deletions)`; gate-status README block matches 127 closed gates |
-| `bash automation/workflow/check-role-scope.sh cleaner main` | `check-role-scope: OK (cleaner, base=main)`; cleaner-touched files are `docs/engineering/TECH_DEBT.md`, `docs/engineering/archive/TECH_DEBT-HISTORY.md` and `docs/engineering/CLEANUP_ANSWERS.md`, all cleaner-allowed |
-| `git diff --check` | clean (`rc=0`) |
-
-Environment notes: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` is used because the dev environment
-exports provider keys (TD-203/TD-260). `vulture`, `deptry` and `pip-audit` are not installed in
-`.venv` and the sandbox blocks pypi, so they were not run; `rg` plus source inspection of every
-D91-added/changed symbol was used instead. Integration/concurrency were not re-run because no
-engine, source, migration or fixture file changed (the D91 Round D91-R1 feature audit recorded them
-green: 212 integration + 6 concurrency on `bafa4d3`). The approval-queue write is denied
-(`test -w .runtime/approvals` -> not writable), so no ambiguity requiring a decision was raised.
+- `bash automation/workflow/gate-root.sh --status` -> `Gate: D93`, `Lifecycle: cleanup`,
+  `Branch: chore/d93`, `Contains main: yes`, `Clean: yes`.
+- `.venv/bin/ruff check .` -> `All checks passed!`
+- `.venv/bin/ruff format --check .` -> `339 files already formatted`.
+- `MYPY_CACHE_DIR=/tmp/chore-d93-mypy .venv/bin/mypy --strict src/socius_engine` ->
+  `Success: no issues found in 116 source files`.
+- `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider`
+  -> `2133 passed, 1 skipped in 18.25s` (the named loopback-bind skip; re-run after the R1
+  remediation at `aefe2ee`).
+- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1659 path-like tokens checked in 33
+  docs; 26 allowlisted/historical`; both bench rows `stamped
+  e76348461f19985268d9a00d43cacd1db78b6339; benchmark-neutral cleanup since
+  (tests/imports/deletions)`; gate-status README block matches 131 closed gates).
+- `bash automation/workflow/check-role-scope.sh cleaner main` -> clean for every cleaner commit
+  (`de825d1`, `aefe2ee`, this answers commit); branch-wide since `main` the script additionally
+  lists the auditor's own `AUDIT_REPORT.md` commit (`3ffb3f9`), which is auditor-owned and was not
+  edited by the cleaner. `git diff --check` clean.
+- `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they
+  were not run; `rg`/AST inspection of every D93-added or changed symbol was used instead.
+- Integration/concurrency suites were not re-run in cleanup (docs-only diff; no `src/` or test
+  change).
 
 ## Remaining candidates
 
-- New in cleanup-D91: **TD-261** (optional `System2Proposal.agent_id` harness observability gap),
-  **TD-262** (`T9_idle` shared reflection kind), **TD-264** (trust-graph out-of-chain edge-list
-  harness field); **TD-263** is `closed-by-note`.
-- Closed by merged D91: **TD-249** `done` (archived).
-- Live register: **169 `candidate` rows** (all prior open rows unchanged plus TD-261/262/264; no
-  prior candidate received new approval, and none other was closed by this docs/register-only
-  cleanup).
+- New D93 candidates: **TD-278..TD-286** (see table above; all `candidate`, awaiting an architect
+  decision via the approval queue when writable).
+- D93-affected prior candidates: **TD-149** (visit-title unnamed-ref fallback + condition DSL),
+  **TD-156** (unused `tmp_path` / stale query pin), **TD-159** (host/observation `AGENT_SPEECH`
+  target collapse), **TD-176** (hand-maintained S2 contract drift), **TD-218** (condition DSL raw
+  item/location keys), **TD-221** (normaliser/display-name duplication), plus all other open
+  `candidate` rows (TD-008..TD-277 not resolved here).
 
 ## Handoff
 
-CLEANUP READY — cleanup commit `9bdb141f353a10129c657319b562ffb8398241bd`, with this answers update
-in the commit that carries this file on `chore/d91` above `9bdb141`; audit against
-`docs/engineering/TECH_DEBT.md`, `docs/engineering/archive/TECH_DEBT-HISTORY.md` and
-`docs/engineering/CLEANUP_ANSWERS.md`.
+CLEANUP READY — commit `aefe2ee1627afef1619e70c4327ba4f0240db3c5` (R1 remediation of TD-218/TD-284
+pipe escaping; register/archive work is `de825d1`; this `CLEANUP_ANSWERS.md` update is the
+follow-up commit on `chore/d93`). Auditor: re-audit against `TECH_DEBT.md` and this file; both
+D93-R1 blockers are corrected. Architect: answer the TD-278..TD-286 candidates when the approval
+queue is writable; no merge or push was performed by the cleaner.
