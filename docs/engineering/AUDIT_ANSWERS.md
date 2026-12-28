@@ -1,422 +1,236 @@
 # AUDIT_ANSWERS
 
-Gate: D95
-Round: D95-R2
+Gate: D96
+Round: D96-R1
 Status: READY_FOR_AUDIT
 
-Implementer handoff for **D95** (lower degradation + dialogue on any action), worktree
-`.worktrees/d95-degradation`, branch `feature/d95-degradation`, contract root `main`
-(`Gate: D95`, `Worktree: .worktrees/d95-degradation`, `Branch: feature/d95-degradation`,
-`ImplementerWrite: benchmarks/results`), branch base `f954d78` (cleanup-D94 merged).
+Implementer handoff for **D96** (calendar, clock and day/night cycle — Living world roadmap #1),
+worktree `.worktrees/d96-clock`, branch `feature/d96-clock`, contract root `main`
+(`Gate: D96`, `Worktree: .worktrees/d96-clock`, `Branch: feature/d96-clock`,
+`ImplementerWrite: benchmarks/results`), main/branch base `80ae9f7` (D96 promotion; cleanup-D95
+merged `fb89e49`).
 
-**D95-R2 remediation scope (audit report `D95-R1 PARTIAL`, commit `eb05ed8`).** Fixed only the
-three reported items: (1) `MOVE_TO` + dialogue now emits the appended `speak` write before
-`move`, so `T2_speak` observes the actor's pre-move origin stay, writes `OCCURRED_AT` + co-located
-witness edges, and the next-tick stimulus targets the witnesses (code/tests/API); (2) completed
-the A5/D95-D4 counts table with the missing `PYTANIA`/answerhood and D71/D77 metrics, negatives
-stated, plus the corpus-scope disclosure; (3) `run_replay` now preserves an explicit
-`--rejection-excerpt-chars 0` via `_apply_capture_settings` and a baseline-failing test pins it.
-No new scope was added; `TASKS.md`/`BACKLOG.md`/`AUDIT_REPORT.md` were not edited.
-
-**Subagents used.** All dispatched with `agentScope="both"`, `confirmProjectAgents=false` (trusted
-repo); no built-in `worker` or `tester` was used.
-- `impl-docs` — D95-R1: initial `### D95 extensions — dialogue on any action` section in
-  `docs/engineering/API.md`; D95-R2: updated its commit paragraph for the `MOVE_TO` speak-first
-  order/idx 0 and the replay-path excerpt handling.
-- `impl-orchestrator` — D95-R2: `gatekeeper.py` `MOVE_TO` speak-before-move ordering plus the
-  unit and integration tests (origin `OCCURRED_AT`, witnesses, next-tick stimulus, key idx 0).
-- `impl-bench` — D95-R2: mock benchmark re-stamp at the clean remediation commit `60f97af`
-  (`benchmarks/results/{summary,ablations/summary}.{csv,json}`), value-identical to the prior
-  `156c039` rows; the bench sandbox needed a `/tmp` loopback-port shim for testcontainers
-  (plumbing only; the CLI arguments and mock provider were unchanged).
-- The lead implementer handled `examples/bridge/server.py` + its test and `AUDIT_ANSWERS.md`.
+**Subagents used.** All dispatched with `agentScope="both"`, `confirmProjectAgents=false`
+(trusted repo); no built-in `worker` or `tester` was used.
+- `impl-docs` — updated only `docs/engineering/API.md` (D57 pointer, new D96 section, create_engine
+  override paragraph, `TraceView`/`WorldStateSnapshot` bullet). The lead implementer wrote all
+  `src/`, tests, `.env.example`, benchmark re-stamp and this evidence.
 
 **Commits on the branch.**
-- `156c039` — `feat(D95): dialogue on any action + lower degradation` (all `src/`, `tests/`,
-  `examples/bridge/server.py`, `docs/engineering/API.md`; the **implementation commit** at
-  which both provider arms were measured).
-- `a3ca3fb` — `test(D95): tie the rejection-excerpt test to the bridge capture flag wiring
-  (baseline-failing)` (test-only follow-up, benchmark-neutral; src unchanged since `156c039`).
-- `ed79b52` — D95-R1 recorded pair (`benchmarks/results/external/d95-pair/**`,
-  `ab-armB-d95-base/**`), manifest pair (`ab-d95-manifests/**`), mock re-stamp
-  (`benchmarks/results/{summary,ablations/summary}.{csv,json}`) and D95-R1 evidence.
-- `eb05ed8` — auditor's D95-R1 `PARTIAL` report (auditor-owned; not edited by the implementer).
-- `60f97af` — D95-R2 `fix(D95)`: `MOVE_TO` appended speech before `move`; replay path preserves
-  `--rejection-excerpt-chars 0`; updated unit/integration tests + `docs/engineering/API.md`.
-- `f614713` — D95-R2 `bench(D95)`: mock re-stamp at clean `60f97af` (30 + 40 rows,
-  `dirty=false`; 0 non-stamp/non-wall cell diffs vs `156c039`).
-- This commit — D95-R2 evidence in `AUDIT_ANSWERS.md`.
+- `08bc4f5` — `feat(D96): calendar, clock and day/night cycle with read-only clock view`
+  (implementation, tests, `docs/engineering/API.md`, `.env.example`, manifest pair files).
+  This is the **implementation commit** at which the mock benchmark summaries are stamped.
+- `5161c20` — `bench(D96): mock re-stamp at 08bc4f5 (manifest neutral, value-identical apart from
+  commit/wall_s)` (30 + 40 rows, `dirty=false`).
+- This evidence commit — `docs/engineering/AUDIT_ANSWERS.md` only.
 
-**Main sync / handoff state.** `main` is `f288f2e` (`gate: D95-D4 reconciliation`, contract-only);
-the branch already contains it through the conductor merge `5f7e6a3`, and before the final test run
-`git -C .worktrees/d95-degradation merge main` returned `Already up to date.` The worktree is left
-clean at handoff; no contract file was edited by the implementer.
+**Main sync / handoff state.** `main` is `80ae9f7`; `git -C .worktrees/d96-clock merge main`
+returned `Already up to date.` before the final test run. No `TASKS.md`/`BACKLOG.md`/
+`AUDIT_REPORT.md`/`TECH_DEBT.md` file was edited by the implementer.
+
+**Disclosures (contract vs. tree).**
+- `.env.example` was edited (3 new env keys) although D96-D1's write list omitted it by name:
+  D96-D2 explicitly requires the `.env.example` note and `tests/unit/test_d53_packaging.py:72-79`
+  requires `.env.example` env keys to exactly match `Settings.model_fields`.
+- D96-D2 allowed consolidating the env-decoder duplication: `settings.py` now has one
+  `_decode_int_env`/`_IntEnvSource`/`_IntDotEnvSource` pair for `ticks_per_day`,
+  `days_per_year`, `night_start_hour`, `night_end_hour` (TD-105 note for the cleaner; not edited
+  here because `TECH_DEBT.md` is cleaner-owned).
+- `hour_of_day` follows D96-D3's exact formula `(tick % tpd) * 24 // tpd`. At `tpd=20` a day has
+  only 20 ticks, so flooring produces 20 of the 24 hours (`0..4, 6..10, 12..16, 18..22`); the full
+  `0..23` range is reachable at `tpd=240` (verified in the table below). No formula was changed.
+- `days_per_year` is validated divisible by 4 (D96-D2/D3), so a 365-day year is not a valid
+  configuration; life-stage boundaries are tested as one day short of 16/55 full configured years
+  (`ADULT_AGE_YEARS * days_per_year - 1`, etc.).
 
 ---
 
-## A1 — dialogue on any action: code, commit shape, listener/broadcast, no relation_note, stimulus
+## A1 — calendar: constants, helpers, boundary tables, determinism, default-20 byte identity
 
 | Claim | Evidence |
 |---|---|
-| `AgentDecision.dialogue` is legal on any action; `SPEAK_TO` keeps required `action.dialogue`; `tone`/`private`/`introduces_as` stay `SPEAK_TO`-only | `src/socius_engine/domain/decision.py:387-400` (`_consistency`: the `dialogue requires action SPEAK_TO` raise is gone; action models unchanged `extra=forbid`). Test `tests/unit/test_d95_dialogue_any_action.py:189` and updated `tests/unit/test_decision.py::test_dialogue_is_legal_on_any_action_and_speak_to_keeps_action_dialogue` |
-| Action-level `dialogue` on a non-`SPEAK_TO` action is hoisted to the decision level (never dropped); `SPEAK_TO` keeps action wins | `src/socius_engine/orchestrator/turn_envelope.py:284-293` (hoist), `:330-339` (SPEAK_TO override, counted `dialogue_overridden`). Test `tests/unit/test_d95_dialogue_any_action.py:235` |
-| Gatekeeper adds **one** `speak` write for a non-`SPEAK_TO` decision with dialogue, reusing `T2_speak`: public, tone neutral, no `relation_note`, listener = `PAY_GOLD.target_agent_id`, otherwise no addressee (broadcast). It is appended last for every action except `MOVE_TO`, where it is emitted **before** `move` so `T2_speak` sees the actor's pre-move origin stay (`valid_to_tick IS NULL`) at the departure tick | `src/socius_engine/orchestrator/gatekeeper.py:180-227` (`_base_actions` → `_dialogue_speech_write`: `targets=[listener] if listener else []`, `private=False`, `visibility="PUBLIC"`, `owner_id=None`; `actions.insert(0, speech)` for `MoveTo`, `append` otherwise; no `relation_note`/`introduce` appended). Tests `tests/unit/test_d95_dialogue_any_action.py:334` and `:412` |
-| Deterministic event key `e_<turn>:speak:<idx>` (idx = commit action index) is returned by the gatekeeper for the accepted turn | `src/socius_engine/orchestrator/gatekeeper.py:625-636`; `tests/unit/test_d95_dialogue_any_action.py:412` (PAY_GOLD idx 2, WAIT idx 1, `MOVE_TO` idx **0**) and `tests/integration/test_d95_dialogue_any_action.py:116` (real graph: `e_d95:test:1:kael:speak:2`), `:227` (`e_d95:test:3:kael:speak:0`) |
-| Broadcast appended speak (no addressee) skips the T26 named-target guard; a named listener keeps it | `src/socius_engine/graph/writer.py:285-303`; updated pinned test `tests/unit/test_d83_writer_depth.py::test_speak_target_guard_without_usable_target_skips_guard_and_commits_t2`; named-listener guards unchanged (`test_speak_target_guard_present_checks_t26_then_commits_t2`, `test_speak_target_guard_departed_target_raises_regenerate`) |
-| One attempt, both the action and the dialogue Event, for PAY_GOLD / MOVE_TO / WAIT (no `E_SCHEMA_TYPE`, no `WAIT` fallback) | `tests/unit/test_d95_dialogue_any_action.py:412` (`attempts == 1`, `rejected_attempts == ()`, `degraded is False`, `appended_speech == {key: dialogue}`) |
-| Real graph: PAY_GOLD + dialogue commits gold transfer **and** a dialogue Event with actor + listener + co-located witness + `OCCURRED_AT`; only the payment's `relation_note` (trust 0.3→0.4, affinity 0.4→0.45, `last_reason='pay_gold'`), no CALLS/extra KNOWS edge | `tests/integration/test_d95_dialogue_any_action.py:116` |
-| Real graph: WAIT + dialogue broadcasts to co-located witnesses (actor + witnesses, no listener), `OCCURRED_AT` at the room, trust untouched; `MOVE_TO` + dialogue commits the movement Event and the move state plus a broadcast speech Event carrying departure origin `OCCURRED_AT -> karczma`, actor + co-located witnesses (`barris`, `marta`), trust-free/no CALLS | `tests/integration/test_d95_dialogue_any_action.py:190` (WAIT), `:227` (MOVE_TO) |
-| Stimulus enqueue sees the turn's appended speech write and wakes listener + co-located witnesses next tick (derived event id, 200-char summary); read failure records a stimulus error with no targets | `src/socius_engine/orchestrator/tick_turns.py:94-107` (signature accepts `reports`), `:198-236` (appended-speech loop); `src/socius_engine/orchestrator/tick_engine.py:626-628` (call site); `tests/unit/test_d95_dialogue_any_action.py:661` and `:696` |
-| Real graph next-tick stimulus for `MOVE_TO` + dialogue: tick-1 `AGENT_SPEECH` targets the co-located witness pair `("barris", "marta")` (actor excluded), payload is the spoken line, and both witnesses get an `event` activation reason | `tests/integration/test_d95_dialogue_any_action.py:447` (`test_move_to_with_dialogue_stimulates_colocated_witnesses_next_tick`) |
+| Constants: `DAYS_PER_YEAR=20`, `MIN/MAX_DAYS_PER_YEAR=4/400`, `SEASONS=("wiosna","lato","jesien","zima")`, `NIGHT_START_HOUR=21`, `NIGHT_END_HOUR=5`, `HOLIDAYS={"boze_narodzenie": (0, 1)}`, `ADULT_AGE_YEARS=16`, `ELDER_AGE_YEARS=55` | `src/socius_engine/domain/day_clock.py:85-94`; test `tests/unit/test_d96_calendar.py::test_calendar_constants_match_gate_contract` (`:49`) and `tests/unit/test_d44_day_clock.py::test_d96_calendar_constants_leave_existing_default_clock_unchanged` (`:508`) |
+| Validators: `validate_days_per_year` (int 4..400, divisible by 4, bool/non-int refused) and `validate_night_window` (ints 0..23, `start != end`) | `src/socius_engine/domain/day_clock.py:136` and `:164`; tests `test_validate_days_per_year_accepts_multiples_of_four` (`:62`), `test_validate_days_per_year_refuses_bad_values` (`:67`), `test_validate_night_window_accepts_distinct_hours` (`:76`), `test_validate_night_window_refuses_bad_values` (`:95`) |
+| Derived helpers `year_for`/`day_of_year`/`season_for`/`hour_of_day`/`is_night`/`holiday_for`/`age_days`/`life_stage_for`, all pure from `tick` with explicit keyword config and no I/O/wall-clock/RNG | `src/socius_engine/domain/day_clock.py:189` (`year_for`), `:200` (`day_of_year`), `:211` (`season_for`), `:220` (`hour_of_day`), `:232` (`is_night`), `:247` (`holiday_for`), `:263` (`age_days`), `:273` (`life_stage_for`) |
+| `ClockConfig` frozen+validated, `ClockView` frozen, `clock_for` derives all eight view fields from the helpers; `config=None` = defaults; deterministic | `src/socius_engine/domain/day_clock.py:288` (`ClockConfig`), `:303` (`ClockView`), `:316` (`clock_for`); tests `test_clock_config_validation_failures` (`:343`), `test_clock_config_and_clock_view_are_frozen` (`:348`), `test_clock_for_matches_individual_helpers_and_is_deterministic` (`:358`), `test_clock_for_none_uses_default_config` (`:391`) |
+| Default-20 existing helpers are byte-identical (`day_for`/`phase_for`/`phase_window`/`day_end_tick`) and the rendered `DZIEN` line is unchanged (day + phase only) | `tests/unit/test_d44_day_clock.py::test_d96_calendar_constants_leave_existing_default_clock_unchanged` (`:508`, exercises the unchanged `_TABLE`); existing `test_d44_day_clock.py::test_day_phase_window_table`; `tests/unit/test_context_builder.py::test_dzien_line_is_second_header_at_day_phase_boundaries` (`:553`) and new `test_d96_day_header_stays_day_and_phase_only` (`:663`, tick 80 = year 2/spring still renders `DZIEN 5 | faza=rano` and no season/year token); `git diff main...HEAD -- src/socius_engine/domain/prompts_pl.py` → 0 lines |
 
-**Commit-shape / ordering rule table (recorded).**
+**Boundary tables exercised by the tests** (`tests/unit/test_d96_calendar.py`; parametrisation in
+`test_year_day_of_year_and_season_boundaries` `:105` covers `days_per_year ∈ {4,8,20,40}` ×
+`ticks_per_day ∈ {4,8,20,240}`):
 
-| Decision shape | Commit actions (deterministic order) | `e_<turn>:speak:<idx>` |
+| field | boundary / example (default `ticks_per_day=20`, `days_per_year=20`) |
+|---|---|
+| `year_for` | tick 0 → 1; tick 399 → 1; tick 400 → 2; tick 400+3*400 → 5 (tested for every dpy/tpd pair) |
+| `day_of_year` | tick 0 → 1; tick 19 → 1; tick 20 → 2; tick 399 → 20; tick 400 → 1; `1 <= doy <= days_per_year` |
+| `season_for` | days 1-5 `wiosna`, 6-10 `lato`, 11-15 `jesien`, 16-20 `zima`; each season is exactly `days_per_year // 4` days (`test_seasons_are_four_equal_quarters` `:154`) |
+| `hour_of_day` | formula `(tick % tpd) * 24 // tpd`: tpd 20 → `[0,1,2,3,4,6,7,8,9,10,12,13,14,15,16,18,19,20,21,22]`; tpd 4 → `[0,6,12,18]`; tpd 8 → `[0,3,6,9,12,15,18,21]`; tpd 240 covers every hour `0..23` (`test_hour_of_day_full_24_hour_cycle_at_240_ticks_per_day` `:183`, `test_hour_of_day_floor_mapping_at_20_4_and_8_ticks_per_day` `:189`) |
+| `is_night` | default `[21, 5)`: hours 0-4 night, 20 day, 21-23 night (start inclusive, end exclusive, midnight wrap); custom `[22,3)` and non-wrapping `[2,6)` tested at tpd=24; coarse tpd=4 maps 0→night, tick 1 (hour 6)→day (`test_is_night_default_window_boundaries_include_start_exclude_end` `:234`, `test_is_night_custom_windows_and_midnight_wrap` `:240`) |
+| `holiday_for` | `"boze_narodzenie"` on last 2 days of year (`doy > days_per_year - 2`), `None` otherwise, repeated in year 2 (default ticks 360 and 380; dpy 4, 8, 20, 40 tested) (`test_holiday_for_is_the_last_two_days_of_the_year` `:260`) |
+| `age_days` | `(tick - birth_tick) // tpd`: birth=0 tick 19 → 0, tick 20 → 1; `tpd=8`, 0→400 → 50; `birth_tick > tick` raises (`test_age_days_is_floor_division_by_ticks_per_day` `:283`, `test_age_and_stage_reject_invalid_and_future_inputs` `:306`) |
+| `life_stage_for` | child `<16*year`, adult `16..54*year`, elder `>=55*year`: `16*dpy-1` child, `16*dpy` adult, `55*dpy-1` adult, `55*dpy` elder (dpy 20 and 400) (`test_life_stage_thresholds_child_adult_elder` `:294`) |
+
+---
+
+## A2 — config: Settings, env/.env, create_engine, CLI, session profile, rewind, fail-closed cases
+
+| Claim | Evidence |
+|---|---|
+| `Settings` adds `days_per_year=20`, `night_start_hour=21`, `night_end_hour=5`, validated through the shared day_clock contracts; env/`.env` decoding for all four int clock fields uses one consolidated decoder | `src/socius_engine/config/settings.py:34-117` (decoder/sources), `:194-211` (fields, validator, night-window model validator); `.env.example:49-53`; tests `tests/unit/test_d57_clock_granularity.py::test_d96_settings_defaults_accepted_and_refused_values` (`:747`, values 4/8/12/20/40/400 accepted) and `test_d96_env_and_dotenv_decode_days_per_year_and_night_window` (`:781`, env + `.env.d96` file) |
+| Fail-closed `days_per_year` refuses 0/3/5/401/-4/True/False/"20"/20.0/None (helper and `Settings`); night window refuses equal/bool/out-of-range/non-int endpoints (helper and `Settings`) | same tests `:747` and `:95` (`validate_night_window` cases `(5,5) (-1,5) (21,24) (True,5) ("21",5)`) |
+| `create_engine(..., days_per_year=None, night_start_hour=None, night_end_hour=None)` resolves/validates before any wiring (before `_resolve_fixture` / adapters / roles), and wires settings or overrides into `TickEngine` and `SociusEngine.clock_config` | `src/socius_engine/api/engine.py:1489-1517` (params + validation), `:1652-1654` (TickEngine wiring), `:375-392` (properties); tests `tests/unit/test_d57_clock_granularity.py::test_d96_create_engine_refuses_invalid_calendar_before_wiring` (`:826`, open_role_connections forbidden) and `test_d96_create_engine_wires_calendar_override_or_settings` (`:854`) |
+| CLI `socius run` exposes `--days-per-year`, `--night-start-hour`, `--night-end-hour`, validates before roles and passes resolved values to `TickEngine` | `src/socius_engine/cli/commands/run.py:88-105` (options), `:121-135` (validation), `:232-234` (wiring); test `tests/unit/test_d57_clock_granularity.py::test_d96_cli_run_exposes_and_validates_days_per_year` (`:916`) |
+| Session profile pins `days_per_year`/`night_start_hour`/`night_end_hour` alongside `ticks_per_day`; `rewind` refuses a mismatched calendar before any reset | `src/socius_engine/api/engine.py:1135-1137` (profile snapshot) and `:1228-1240` (explicit pre-reset refusals); tests `tests/unit/test_d57_clock_granularity.py::test_d96_session_profile_pins_calendar_and_rewind_refuses_mismatch_before_reset` (`:1001`, spied `reset_world` never called) and existing `:714` (`ticks_per_day` unchanged) |
+
+---
+
+## A3 — clock view: TickReport, digest, WorldStateSnapshot, api exports, API.md ratchet
+
+| Claim | Evidence |
+|---|---|
+| `TickReport` gains eight additive flat fields with legacy-safe defaults and the D96 digest-exclusion comment: `day=1`, `year=1`, `day_of_year=1`, `season="wiosna"`, `holiday=None`, `phase="rano"`, `hour_of_day=0`, `is_night=False` | `src/socius_engine/domain/decision.py:555-572` |
+| All eight are excluded in `deterministic_digest()` via `True` entries | `src/socius_engine/domain/decision.py:658-666`; digest-mutation list extended in `tests/unit/test_d64_properties_domain.py::test_digest_ignores_wall_clock_trace_and_tick_observability` (`:815`, includes explicit `field in TickReport.model_fields` check so it is baseline-failing) |
+| `TickEngine` validates the calendar before state construction and populates report fields from `clock_for(tick_id, self.clock_config)` (`phase`/`day` consistent with `phase_for`/`day_for`) | `src/socius_engine/orchestrator/tick_engine.py:140-157` (init/validation/config), `:702-717` (report population); test `tests/unit/test_d96_calendar.py::test_tick_report_and_world_state_snapshot_carry_read_only_clock_view` (`:403`, also mutates all eight fields and asserts unchanged `deterministic_digest()`) |
+| `WorldStateSnapshot` carries the same eight fields; populated from `clock_for(last.tick_id, config)`, where `TraceView` uses explicit `clock_config` or derives `ClockConfig(ticks_per_day=last.ticks_per_day)` | `src/socius_engine/api/view.py:81-97` (fields), `:170-174` (`TraceView` param), `:318-335` (`world_state`); tests `tests/unit/test_d96_calendar.py::test_tick_report_and_world_state_snapshot_carry_read_only_clock_view` (`:403`, explicit config) and `test_world_state_snapshot_uses_the_reports_ticks_per_day_by_default` (`:471`) |
+| Public API exports exactly the 13 new names: `clock_for`, `ClockConfig`, `ClockView`, `validate_days_per_year`, `validate_night_window`, `year_for`, `day_of_year`, `season_for`, `hour_of_day`, `is_night`, `holiday_for`, `age_days`, `life_stage_for` | `src/socius_engine/api/__init__.py:90-104` (imports), `:166-178` (`__all__`); ratchet test `tests/unit/test_d86a_docs_truth.py::test_d96_clock_names_are_pinned_and_documented` (`:90`) and existing `test_every_pinned_api_name_is_documented_in_api_md` (`:39`) |
+| Every new pinned name is documented, plus the clock config/env/CLI/session/report/snapshot contract; D57 section points at D96 | `docs/engineering/API.md:287-367` (D57 addendum + D96 section), `:29-33` (create_engine overrides), `:450-456` (`WorldStateSnapshot`/`clock_config`) |
+
+---
+
+## A4 — manifest neutrality + mock re-stamp
+
+**Manifest pair (base vs implementation), no prompt text changed.**
+
+| Artifact | SHA-256 / result |
+|---|---|
+| `benchmarks/results/external/ab-d96-manifests/base.json` (main `80ae9f7`, identical src to D96 base `45ff62b`) | `0ade27eb06f828158c90a84b35fca9181b93a3afdc3aaf6d554eae04a95904ac` |
+| `benchmarks/results/external/ab-d96-manifests/new.json` (implementation `08bc4f5`) | `0ade27eb06f828158c90a84b35fca9181b93a3afdc3aaf6d554eae04a95904ac` |
+| `benchmarks/results/external/ab-d96-manifests/eligibility.json` | `verdict: "mock_restamp"`, `pair_required: false`, `changed_fields: []`, `changed_hashes: []`, `reasons: []`, `activation_count: 2`, `manifest_pair.hashes_equal: true`, manifest SHA-256 `2b5d78bd252f27b786c699a0693fe260a52238499c128eca556faf5c6839fc0e` on both sides (`ba18ce3f…`) |
+
+Commands:
+```bash
+# base manifest generated from main worktree (read-only; output into this worktree)
+cd /Users/marcinnisio/Repos/socius-engine && .venv/bin/python tools/prompt_manifest.py manifest --s2 \
+  --out /Users/marcinnisio/Repos/socius-engine/.worktrees/d96-clock/benchmarks/results/external/ab-d96-manifests/base.json
+cd /Users/marcinnisio/Repos/socius-engine/.worktrees/d96-clock
+.venv/bin/python tools/prompt_manifest.py manifest --s2 --out benchmarks/results/external/ab-d96-manifests/new.json
+.venv/bin/python tools/prompt_manifest.py eligibility \
+  --base benchmarks/results/external/ab-d96-manifests/base.json \
+  --new benchmarks/results/external/ab-d96-manifests/new.json --activation-count 2 \
+  --out benchmarks/results/external/ab-d96-manifests/eligibility.json
+```
+No provider pair was run (`pair_required: false`; derive-only, manifest neutral).
+
+**Mock re-stamp (stamp at the clean implementation commit `08bc4f5`).**
+
+| Summary | Old stamp → new stamp | Rows | Dirty | Non-stamp / non-wall diffs |
+|---|---|---|---|---|
+| `benchmarks/results/summary.{csv,json}` | `60f97af37ed2e4366cac2cb7ea8d55dd16a6ff4d` → `08bc4f52b6e81cb4059f335029df3704c02c78df` | 30 | `false` → `false` | **`{}` (0)**; only `commit` and `wall_s` changed (30/30 wall cells refreshed) |
+| `benchmarks/results/ablations/summary.{csv,json}` | `60f97af…` → `08bc4f5…` | 40 | `false` → `false` | **`{}` (0)**; only `commit` and `wall_s` changed (40/40 wall cells refreshed) |
+
+The re-stamp was regenerated by the real mock benchmark CLI at `08bc4f5` in a fresh Neo4j
+container (the worktree sandbox cannot reach testcontainers' random loopback port, so a
+plumbing-only `/tmp` sitecustomize pointed `Neo4jContainer` at `bolt://localhost:7688`; no repo
+file or benchmark argument changed). Commands used the Makefile arguments:
+`--scenarios demo --configs graphrag,vector,full --seeds 1,2,3,4,5 --horizons 50,200 --out benchmarks/results`
+and `--scenarios demo --configs graphrag --seeds 1,2,3,4,5 --horizons 50,200 --ablations activation,batching,grammar --out benchmarks/results/ablations`.
+The ablation rows were produced in four clean groups (normal, activation, batching, grammar) and
+combined in the original plan order; every row carries `commit=08bc4f5…`, `dirty=false`, and the
+comparison above is against the pre-re-stamp `60f97af` rows. Traces were deleted before handoff.
+
+---
+
+## A5 — tests: new module, extensions, property invariants, baseline-fail proof
+
+**New tests (baseline-failing).** Pre-gate tree (before any D96 `src/` edit), command:
+```bash
+cd /Users/marcinnisio/Repos/socius-engine/.worktrees/d96-clock
+.venv/bin/python -m pytest tests/unit/test_d96_calendar.py ... -q -o addopts=""
+```
+- `tests/unit/test_d96_calendar.py` — **pre-gate collection ERROR**:
+  `ImportError: cannot import name 'ClockConfig' from 'socius_engine.api'
+  (src/socius_engine/api/__init__.py)`. All 21 test functions (and all parametrisations) in this
+  new module are absent on base; the module cannot collect until D96 exists.
+- Extensions run against the pre-gate tree (new tests failed; existing tests stayed green except
+  the pre-existing `test_session_profile_carries_clock_and_rewind_refuses_clock_mismatch_before_reset`
+  whose helper now passes the new `TickEngine` kwargs):
+  - `tests/unit/test_d57_clock_granularity.py::test_d96_settings_defaults_accepted_and_refused_values` FAILED (`Settings.model_fields["days_per_year"]` absent)
+  - `...::test_d96_env_and_dotenv_decode_days_per_year_and_night_window` FAILED (env fields ignored)
+  - `...::test_d96_create_engine_refuses_invalid_calendar_before_wiring` FAILED (no validation / unexpected kwarg)
+  - `...::test_d96_create_engine_wires_calendar_override_or_settings` FAILED (no engine properties)
+  - `...::test_d96_cli_run_exposes_and_validates_days_per_year` FAILED (`--days-per-year` absent)
+  - `...::test_d96_session_profile_pins_calendar_and_rewind_refuses_mismatch_before_reset` FAILED (no profile/new kwargs)
+  - `tests/unit/test_d44_day_clock.py::test_d96_calendar_constants_leave_existing_default_clock_unchanged` FAILED (D96 constants missing)
+  - `tests/unit/test_context_builder.py::test_d96_day_header_stays_day_and_phase_only` FAILED (`clock_for` missing)
+  - `tests/unit/test_d64_properties_domain.py::test_calendar_year_day_of_year_and_season_invariants` FAILED (`year_for` missing)
+  - `...::test_calendar_hour_and_night_are_total` FAILED (`hour_of_day` missing)
+  - `...::test_digest_ignores_wall_clock_trace_and_tick_observability` FAILED (`AssertionError: day` — field absent from `TickReport.model_fields`)
+  - `tests/unit/test_d86a_docs_truth.py::test_d96_clock_names_are_pinned_and_documented` FAILED (13 names absent from `api.__all__`/API.md)
+  Pre-gate summary: `14 failed, 151 passed in 7.92s` (includes the existing-helper effect noted
+  above).
+
+**Property invariants added** in `tests/unit/test_d64_properties_domain.py`:
+- `test_calendar_year_day_of_year_and_season_invariants` (`:435`) — INV-CLOCK-5:
+  `year_for >= 1`, `1 <= day_of_year <= days_per_year`, `season_for ∈ SEASONS` in four equal
+  quarters, `(year-1)*dpy + day_of_year == day_for`, and one-year rollover advances exactly one
+  year with the same day-of-year/season (tpd valid 4..240, dpy valid 4..400).
+- `test_calendar_hour_and_night_are_total` (`:465`) — INV-CLOCK-6: `hour_of_day` int 0..23,
+  periodic within a day; `is_night` bool for default and custom midnight-wrapping windows.
+- Existing `test_digest_ignores_wall_clock_trace_and_tick_observability` (`:815`) extended with
+  all eight D96 fields.
+
+**Full test evidence after implementation:**
+- `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast` → exit 0;
+  explicit count run `... python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""` →
+  **`2305 passed, 1 skipped in 22.36s`** (the named loopback-bind skip).
+- Integration (separate external Neo4j on :7688, no concurrent run):
+  `SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY
+  .venv/bin/python -m pytest tests/integration -q -o addopts=""` → **`229 passed in 34.45s`**.
+- Concurrency (same fixture, run separately):
+  `... pytest tests/concurrency -q -o addopts=""` → **`6 passed in 4.14s`**.
+
+---
+
+## A6 — green gates
+
+| Gate | Exact command | Output |
 |---|---|---|
-| `PAY_GOLD` + dialogue | `transfer_gold`, `relation_note` (pay_gold), `speak` with `targets=[target_agent_id]` | `idx=2` |
-| `WAIT` + dialogue | `idle`, `speak` with `targets=[]` (broadcast) | `idx=1` |
-| `MOVE_TO` + dialogue | `speak` with `targets=[]` (broadcast, **first**, pre-move origin stay), then `move` (T18 closes the origin stay at this tick) | `idx=0` |
-| `INTERACT_WITH`/`BEGIN_TASK`/`COMPLETE_TASK`/`IMPROVISE` + dialogue | the action's own write(s), then `speak`, no listener (broadcast; none of these actions has a target agent) | after the base writes |
-| `SPEAK_TO` (± top-level dialogue) | `speak` (+ `introduce`/`relation_note`); none appended (no duplicate) | unchanged `idx=0` |
-| no dialogue | unchanged baseline mapping | — |
+| fast suite | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast` | exit 0 (dots; explicit count `2305 passed, 1 skipped in 22.36s`) |
+| lint/format | `make lint` | `All checks passed!` / `347 files already formatted` |
+| typecheck | `make typecheck` | `Success: no issues found in 116 source files` / `Success: no issues found in 2 source files` |
+| prompt consistency | `make test-prompts` | `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` |
+| audit | `make audit` | `audit: 0 fail, 0 warn, 12 info` (includes both bench info rows `stamped 08bc4f52…; only docs/artefacts changed since …`) |
+| integration | see A5 | `229 passed in 34.45s` |
+| concurrency | see A5 | `6 passed in 4.14s` |
 
-`MOVE_TO` + dialogue (D95-R2 remediation): the appended `speak` is committed **before** `T18_move`,
-so `T2_speak` observes the actor's open origin `LOCATED_IN` at the departure `$tick`, writes
-`OCCURRED_AT` to that origin and `PARTICIPATED_IN` edges for the actor plus the co-located
-witnesses (broadcast, no listener, no `relation_note`, trust-free), and the next-tick
-`AGENT_SPEECH` stimulus targets those witnesses. `tests/integration/test_d95_dialogue_any_action.py:227`
-asserts the origin `karczma` and participants `{kael: actor, barris: witness, marta: witness}`;
-`:447` asserts the tick-1 stimulus targets `("barris", "marta")`. The D95-R1 recorded provider
-post-arm (`156c039`) was captured before this ordering fix and therefore contains 42 `MOVE_TO`
-dialogue commits under the old speak-last order; the remediation is verified deterministically and
-the mock matrix re-stamp at `60f97af` is value-identical to `156c039` (A2/A5).
+(No docs/thesis link FAIL and no DOCX WARN appeared in this worktree's `make audit`; `make audit`
+reported `0 fail, 0 warn`.)
 
 ---
 
-## A2 — digest / replay evidence
+## A7 — scope proof
 
-| Claim | Evidence |
-|---|---|
-| New diagnostics are digest-excluded by construction (no digest code touched) | `src/socius_engine/domain/diagnostics.py:154-162` (`TurnDiagnostics` is excluded as one unit in `TickReport.deterministic_digest`); `tests/unit/test_d95_dialogue_any_action.py:743` (`plain` vs populated D95 diagnostics → identical `deterministic_digest()`) |
-| No-dialogue mapping is unchanged | `tests/unit/test_d95_dialogue_any_action.py:440` (mapping) and `:449` (`TurnRunner` no-dialogue PAY_GOLD → `appended_speech == {}` and only `transfer_gold`,`relation_note`) |
-| Replaying a dialogue-carrying turn is a no-op with the same deterministic event key, zero writes, no dispatch | `tests/integration/test_d95_dialogue_any_action.py:300` (`run_recorded` on the same decision: graph version/gold unchanged, one Event, `command is None`) |
-| Mock benchmark behaviour is byte-identical across re-stamps apart from commit stamp / wall time | `benchmarks/results/summary.csv` (30 rows) and `benchmarks/results/ablations/summary.csv` (40 rows): comparing `156c039` rows to the D95-R2 re-stamp at clean `60f97af` ignoring `commit`/`wall_s` → **0 differing cells** in every row (`non-stamp/wall diffs: {}`), and the same 0 diffs vs the D94 re-stamp |
-| `SPEAK_TO` unchanged | `tests/unit/test_d95_dialogue_any_action.py:334` (`SPEAK_TO` → `["speak","relation_note"]`, no appended duplicate); post-arm trace: 358 non-degraded `SPEAK_TO` turns (base 373; fewer turns overall, same mapping) |
-
----
-
-## A3 — residual repair table + `/dialogue` pointer
-
-Rule table (implemented in `src/socius_engine/orchestrator/turn_envelope.py:344-383` and the
-existing D16 envelope filter; applied in `src/socius_engine/orchestrator/turn.py:799-811`):
-
-| Rule | Shape | Deterministic repair | Diagnostic |
-|---|---|---|---|
-| R1 (existing D16, kept) | `tone` / `private` / `introduces_as` on a non-`SPEAK_TO` action (action-level or decision-level) | field dropped; the action commits if it validates without it | `dropped_key_histogram["action.<field>"]` or `["<field>"]` |
-| R3 | `SPEAK_TO` whose **present** `action.dialogue` is blank/whitespace (after both D20 hoists found no non-blank text) | repaired to `WAIT {duration_ticks: 1}`, target dropped, no speech | `repair_applications["empty_speak_to"]` |
-| R4 | differing non-empty decision-level `dialogue` on `SPEAK_TO` | normalised to canonical `action.dialogue` | `repair_applications["dialogue_overridden"]` |
-| R5 | blank/whitespace decision-level `dialogue` on a non-`SPEAK_TO` action | dropped; the action is untouched | `repair_applications["blank_dialogue_dropped"]` |
-
-A **missing** `SPEAK_TO.action.dialogue` is not repaired: it stays `E_SCHEMA_MISSING_FIELD` (the
-D20 repair prompt names the missing field; `test_d20_repair::test_repair_prompt_names_the_pointer_and_the_action_fields`
-stays green).
-
-Evidence: `tests/unit/test_d95_dialogue_any_action.py:273` (all four rules + the missing-dialogue
-non-repair); rule table mirrored in `docs/engineering/API.md:692-701`. Leak pointer:
-`src/socius_engine/orchestrator/validators.py:344-346` — a leaking decision-level dialogue returns
-`E_CYPHER_LEAK` at `/dialogue` (retryable `False`), while a `SPEAK_TO` leak keeps `/action/dialogue`;
-test `tests/unit/test_d95_dialogue_any_action.py:489`. The repeated-dialogue gate covers
-decision-level dialogue too: `src/socius_engine/orchestrator/turn.py:270-310`; test
-`tests/unit/test_d95_dialogue_any_action.py:472` (`E_REPEATED_DIALOGUE` ×3, `repetitions_blocked=3`).
+- `git diff --name-status main...HEAD` (before this evidence commit) contains only:
+  `.env.example` (D96-D2 requirement; disclosure above), `benchmarks/results/**`
+  (`ImplementerWrite` + mock re-stamp + manifest pair), `docs/engineering/API.md`,
+  `src/socius_engine/{api/__init__.py,api/engine.py,api/view.py,cli/commands/run.py,config/settings.py,domain/day_clock.py,domain/decision.py,orchestrator/tick_engine.py}`,
+  and `tests/unit/{test_context_builder.py,test_d44_day_clock.py,test_d57_clock_granularity.py,test_d64_properties_domain.py,test_d86a_docs_truth.py,test_d96_calendar.py}`.
+- `./automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`.
+- No prompt text/template change: `git diff main...HEAD -- src/socius_engine/domain/prompts_pl.py`
+  → 0 lines; manifest hashes equal (A4).
+- No edits to `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`,
+  `examples/**`, `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `tools/**`,
+  `Makefile`, thesis/DOCX; no new dependency.
+- Tree contains no traces or caches; benchmark summaries are stamped at `08bc4f5` with
+  `dirty=false`.
 
 ---
 
-## A4 — diagnostics: TD-287 bridge flag, unknown-target repair, attempt diagnosis
+## Open questions / notes for the auditor
 
-| Claim | Evidence |
-|---|---|
-| Bridge CLI `--capture-rejections` (off by default) and bounded `--rejection-excerpt-chars` (0..8192), threaded into engine settings; `/api/health` reports both; `DemoBridge` rejects out-of-range | `examples/bridge/server.py:1923-1937` (flags), `:2126-2139` (`_apply_capture_settings`), `:1098-1102` (DemoBridge fields), `:1264-1266` (health); `tests/unit/test_d95_bridge_rejections.py:31`, `:45`, `:80`, `:137` |
-| Replay path preserves an explicit `--rejection-excerpt-chars 0` (not coerced to 2048) and defaults to 2048; both live and replay go through `_apply_capture_settings` | `examples/bridge/server.py:1960-1980` (`run_replay` resolves `settings = _apply_capture_settings(get_settings(), args)` then passes `settings.capture_rejections`/`settings.rejection_excerpt_chars`); test `tests/unit/test_d95_bridge_rejections.py:185` (asserts `0` with the explicit flag and `2048` by default) |
-| A captured rejection carries a bounded, redacted excerpt (32 chars in the test) and a payload hash | `tests/unit/test_d95_bridge_rejections.py:137` (`len(payload_excerpt) <= 32`, `payload_sha256` set) |
-| Unknown-target repair: `target_agent_id` (SPEAK_TO/PAY_GOLD) that is not a key but matches **unambiguously** the observer-scoped D93 display name/claim of one prompt-visible Agent/Player resolves to its key before validation (`a:<key>` for Agent, `player:<id>` for Player); ambiguous/unknown stay the typed `E_REF_UNKNOWN_NODE` refusal whose hint lists the visible candidate keys | `src/socius_engine/orchestrator/context_builder.py:604-655` (`resolve_display_target`), `src/socius_engine/orchestrator/turn.py:319-351` (`_repair_target_display_name`), `src/socius_engine/orchestrator/validators.py:310-320` (`_with_visible_agent_keys`, ≤300 chars); tests `tests/unit/test_d95_dialogue_any_action.py:545` (agent `Maja→a:barris`, player `alice→player:alice`, `target_name_repairs==1`) and `:577` (ambiguous two-claim `Maja`: 0 repairs + `E_REF_UNKNOWN_NODE` + hint `visible targets: a:barris, a:kael, a:agent…`; unknown `Zdzisław`: 0 repairs + typed refusal) |
-| Attempt diagnosis in the post-arm sample (captured because `--capture-rejections` is on) | `benchmarks/results/external/d95-pair/post/trace.jsonl` — the single `E_REF_UNKNOWN_NODE` attempt (recovered in-turn, not degraded) has `payload_excerpt` `…"target_agent_id": "a:agent_0015 (Alfred z Bramy)"…`: the model used the rendered `a:<key> (<display>)` handle as the key. Base arm rejection excerpts capture the class `Value error, dialogue requires action SPEAK_TO` (96 attempts). This residual rendered-handle shape is disclosed under A5 negatives rather than repaired post-hoc (the repair rule is bounded to display-name/claim matches by D95-D3.3) |
-
----
-
-## A5 — recorded pair, counts table, negatives
-
-**Eligibility / manifest pair (V1/V6).**
-- `benchmarks/results/external/ab-d95-manifests/base.json` — file sha256
-  `c0d08b7085848be95f353e4420cc3dbd973853e924d0acb81ecf71172633441c`, byte-identical to the
-  architect's `benchmarks/results/external/ab-armB-d95-base/base-manifest.json` (verified by
-  regenerating at `f954d78`; content equal).
-- `benchmarks/results/external/ab-d95-manifests/new.json` — file hash
-  `0ade27eb06f828158c90a84b35fca9181b93a3afdc3aaf6d554eae04a95904ac`.
-- `benchmarks/results/external/ab-d95-manifests/eligibility.json` → `verdict: pair_required`,
-  `reasons: ["manifest_hash_changed", "measurement_gate", "no_prior_activation"]`,
-  `activation_count: 0` (**negative: no prior recorded activation of this feature**),
-  `changed_hashes: mock_context_sha256.{repeat_turn_0,repeat_turn_1,repeat_turn_1_repair,turn_0,turn_0_repair}, structured_hint_sha256.json_object, system_prompt_sha256`;
-  `action_schema_sha256` (`37d749b2…`), `behaviour_sha256`, S2 hashes and `repair_texts_sha256`
-  are unchanged; `digest_changed: false`, `dispatch_changed: false`.
-
-**V3 collision and clean serial re-run (architect reconciliation `f288f2e`).** The architect's
-shared-DB pre-run and the first implementer base attempt collided (stale-snapshot/G3 contention);
-that contaminated pair is discarded. The clean pair was produced **serially**:
-- **Base arm**: detached checkout of `f954d78` (temp worktree `/tmp/d95-base-run`, removed after
-  the run), shared `neo4j` DB on `:7687`, `--database neo4j`, command identical to D95-D4:
-  `ab_external.py --arm B_d95_base --ticks 80 --seed 42 --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database neo4j`.
-  Artefacts: `benchmarks/results/external/ab-armB-d95-base/{summary.json,trace.jsonl}` (also copied
-  byte-identically to `benchmarks/results/external/d95-pair/base/`); summary sha256
-  `8547611d…`, trace sha256 `e8d4b398…`. `commit=f954d7842aa465df95dc6f4fe01bc4cd1ba96cb0`,
-  `dirty=false`, `reset_verified=true`, `ticks_completed=80`, `model_resolved.id=deepseek-flash`
-  (`DeepSeek-V4.1-Flash`), `capture_rejections=true`, `incomplete=false`, `budget_ok=true`.
-- **Post arm**: run immediately after the base arm on the isolated test container
-  (`NEO4J_URI=bolt://localhost:7688`, `NEO4J_PASSWORD=testpass`, `NEO4J_DATABASE=neo4j`,
-  `--database neo4j`), at implementation commit `156c03981c9519ccf90650bae6c824a452c058e6`
-  (`dirty=false`), arm `B_d95`, same flags. Artefacts:
-  `benchmarks/results/external/d95-pair/post/{summary.json,trace.jsonl}`; summary sha256
-  `7f270966…`, trace sha256 `2421f55b…`; `reset_verified=true`, `ticks_completed=80`,
-  `model_resolved.id=deepseek-flash` (`DeepSeek-V4.1-Flash`), `capture_rejections=true`,
-  `incomplete=false`, `budget_ok=true`.
-- **D95-R2 note on pair provenance (disclosed):** the recorded pair above stays the D95-D4 pair
-  measured at `156c039`; the D95-R2 remediation (`60f97af`: `MOVE_TO` speech-before-move ordering
-  and replay-path `--rejection-excerpt-chars 0`) landed after that pair and was **not** re-run
-  against the provider (audit remediation item 4 asks for the affected tests/gates and the
-  existing summary values). The deterministic tests cover the remediation; the mock matrix
-  re-stamp at `60f97af` has **0** non-stamp/non-wall cell diffs vs `156c039`; the 42 post-arm
-  `MOVE_TO` dialogue commits in the trace are the old speak-last shape disclosed in A1.
-
-**Counts table (single seed 42, single provider `deepseek-flash` — observability, not a
-distribution; the deterministic mechanism tests are the proof).**
-
-| Metric | base `B_d95_base` (`f954d78`) | post `B_d95` (`156c039`) |
-|---|---:|---:|
-| turns | 549 | 528 |
-| **degraded turns / rate** | **18 / 3.28 %** | **1 / 0.19 %** (goal ≤ 1 % **met**) |
-| degraded by code | `E_SCHEMA_TYPE` 15, `E_TARGET_LEFT` 2, `E_REPEATED_DIALOGUE` 1 | `E_REPEATED_DIALOGUE` 1 |
-| rejected attempts by code | `E_SCHEMA_TYPE` 96, `E_TARGET_LEFT` 21, `E_REPEATED_DIALOGUE` 7, `E_SCHEMA_MISSING_FIELD` 1, `E_STALE_SNAPSHOT` 1 | `E_TARGET_LEFT` 20, `E_REPEATED_DIALOGUE` 7, `E_JSON_PARSE` 1, `E_REF_UNKNOWN_NODE` 1 |
-| `E_SCHEMA_TYPE` `dialogue requires action SPEAK_TO` | **96 attempts / 15 degraded turns** | **0 / 0** (class gone) |
-| `E_SCHEMA_TYPE` (all) | 96 | 0 |
-| `E_TRUNCATED` | 0 | 0 |
-| `E_STALE_SNAPSHOT` | 1 attempt / 0 degraded | 0 |
-| `E_REPEATED_DIALOGUE` | 7 attempts / 1 degraded | 7 attempts / 1 degraded |
-| `E_TARGET_LEFT` | 21 attempts / 2 degraded | 20 attempts / 0 degraded |
-| `E_REF_UNKNOWN_NODE` | 0 | 1 attempt / 0 degraded (rendered-handle shape, see A4) |
-| `conflict_retry` | 8 | 7 |
-| `repair_applications` | `{}` | `{}` (**negative: no R3/R4/R5 repair fired in this sample**; R1-D16 drops unaffected) |
-| `target_name_repairs` | 0 | **0** (**negative: no unambiguous display-name target in this sample**; unit tests prove the repair) |
-| dialogue-on-action commits (appended speech writes) | 0 | **136**: `BEGIN_TASK` 47, `COMPLETE_TASK` 42, `MOVE_TO` 42, `WAIT` 3, `IMPROVISE` 2, `PAY_GOLD` 0 |
-| non-degraded `SPEAK_TO` turns | 373 | 358 |
-| `PYTANIA` questions / answered@5 / answered@15 | 136 / 92 (67.65 %) / 99 (72.79 %) | 107 / 68 (63.55 %) / 75 (70.09 %) (**negative: both ratios fell**, A5 negatives) |
-| answerhood lexical@5 / lexical@15 | 86/136 (63.24 %) / 92/136 (67.65 %) | 65/107 (60.75 %) / 71/107 (66.36 %) (**negative: both fell**) |
-| speech `id_leakage` (`SPEAK_TO` corpus) | 0/373 (0.00 %) | 0/358 (0.00 %) (unchanged zero) |
-| S2 summary `id_leakage` | 2/14 (14.29 %) | 0/14 (0.00 %) (improved) |
-| `name_match_ratio` (named/addresses) | 0.7105 (265/373, 0 unresolvable) | 0.5447 (195/358, 0 unresolvable) (**worse negative**) |
-| `six_gram_reuse.reused_ratio` | 0.0331 (187/5650 positions) | 0.0252 (147/5824 positions) (lower reuse) |
-| `distinct_opener_ratio` | 0.2466 | 0.2933 (more varied openers) |
-| `distinct_first_content_token_ratio` | 0.3566 | 0.3492 |
-| active max / ticks at cap 8 (`cognitive_budget=8`, 80 ticks) | 8 / 65 ticks | 8 / 63 ticks (same max, fewer at cap) |
-| S2 calls / committed / rejected (by kind) | 14 / 14 / 0 (`REFLECTION` 7, `RELATIONSHIP_DELTA` 7) | 14 / 14 / 0 (`REFLECTION` 6, `RELATIONSHIP_DELTA` 8) |
-| tick duration p50 / p95 (ms) | 9,718 / 22,259 | 6,019 / 16,337 |
-| verified task closures / claimed | 51 / 53 (precision 0.9623) | 55 / 56 (precision 0.9821) |
-| non-WAIT rate / moves / speaks / improv | 0.9454 / 34 / 373 / 2 | 0.9867 / 48 / 358 / 2 |
-| threads (both speakers) / stimulus follow-ups | 147 (71) / 288 | 173 (67) / 255 |
-| provider tokens (prompt+completion) | 4,252,655 | 3,639,522 (−14.4 %) |
-| wall seconds | 830.06 | 582.56 |
-| `incomplete` / `budget_ok` | false / true | false / true |
-
-**Metric corpus scope (D95-D4/D71/D77).** The D71 degeneracy/answerhood/name-match/speech-id-leakage
-corpus scans only committed **`SPEAK_TO` utterances** (373 base / 358 post) — it does **not** include
-the 136 appended dialogue-on-action speech writes in the post arm. The S2 summary id-leakage
-columns are a separate 14-summary corpus. Therefore the `PYTANIA`/answerhood, degeneracy, name-match
-and speech-id-leakage figures above describe `SPEAK_TO` dialogue only; no claim is made about the
-appended dialogue-on-action text for those metrics.
-
-**Negatives and disclosed causes (as results, not caveats).**
-- **Answerhood fell** (negative): `PYTANIA` answered@5 67.65 % → 63.55 % and answered@15 72.79 % →
-  70.09 %; lexical answerhood@5 63.24 % → 60.75 %, @15 67.65 % → 66.36 %. Total questions fell
-  136 → 107, in line with fewer turns (549 → 528).
-- **`name_match_ratio` fell** (negative): 0.7105 (265/373 named) → 0.5447 (195/358 named), even
-  though unresolvable addresses stayed 0 both arms. `distinct_first_content_token_ratio` was flat
-  (0.3566 → 0.3492).
-- **Speech `id_leakage` stayed 0** (0/373 → 0/358); **S2 summary `id_leakage` improved** 2/14
-  (14.29 %) → 0/14 (0 %); `six_gram_reuse` fell 0.0331 → 0.0252 and `distinct_opener_ratio` rose
-  0.2466 → 0.2933 (improvements).
-- **Active budget** max stayed 8 in both arms (65 vs 63 ticks at cap); **S2 calls/committed** were
-  14/14 both arms (0 rejected; kinds shifted `REFLECTION` 7→6, `RELATIONSHIP_DELTA` 7→8); tick
-  p50/p95 improved 9,718/22,259 ms → 6,019/16,337 ms.
-- The **post feature fired**: 136 dialogue-on-action speech writes committed across 5 action
-  types (not zero). `PAY_GOLD` + dialogue is **0** in this sample (negative; proven deterministically
-  in unit + integration tests).
-- `target_name_repairs` = **0** and `repair_applications` = **{}** in the sample (negative results;
-  the repairs themselves are proven by the baseline-failing unit tests; the single post
-  `E_REF_UNKNOWN_NODE` was the rendered-handle `a:agent_0015 (Alfred z Bramy)` shape outside the
-  display-name rule, recovered in-turn, not degraded).
-- One post degraded turn remains: `E_REPEATED_DIALOGUE` (same class as base's 1) — the repeated
-  line exhausted the 3 attempts; the gate is the D20/D50 policy, not weakened.
-- `threads with both speakers` 71 → 67 and `stimulus_followups` 288 → 255 fell; total turns fell
-  549 → 528 (base's 15 dialogue-rejected turns fell back to WAIT with no speech stimulus; base's
-  extra `E_TARGET_LEFT`/stale retries also changed graph state). Disclosed, not hidden.
-- Single-seed, single-provider pair: base and post wall times differ (830 s vs 583 s) and the
-  provider is non-deterministic; the mechanism is proven by the deterministic tests. No hard
-  threshold is invented; the ≤ 1 % goal was met at 0.19 %.
-
----
-
-## A6 — docs / API + updated pinned tests (disclosed)
-
-- **API.md**: `docs/engineering/API.md:658-724` — `### D95 extensions — dialogue on any action`
-  (schema, commit/stimulus — including the D95-R2 `MOVE_TO` speak-first order/idx 0 and witness
-  stimulus — validation, repair table R1/R3/R4/R5, target repair, diagnostics, prompt clause,
-  bridge rider including replay-path excerpt resolution).
-- **Prompt clause**: `src/socius_engine/domain/prompts_pl.py:37-39` (`SYSTEM_PROMPT`),
-  `:61` and `:89-90` (`STRUCTURED_HINT_TEXT` contract/example + rule). The
-  `dialogue requires action SPEAK_TO` rejection message no longer exists in `src/`.
-- **Updated pinned tests (disclosed):**
-  - `tests/unit/test_d63_contract_split.py` — the D63 prompt hash pins
-    `system_prompt_sha256` `c5e3385e…→1fb63bb0…` and `structured_hint_sha256.json_object`
-    `a2bcaf41…→b1b7645f…` (the D95 clause), and `DIAGNOSTIC_FIELDS` now includes
-    `repair_applications`, `target_name_repairs`, `appended_speech` (21 fields).
-  - `tests/unit/test_d64_properties_domain.py` — `_DIAGNOSTIC_STRATEGIES` for the 3 new
-    `TurnDiagnostics` fields (digest-exclusion property).
-  - `tests/unit/test_d64_properties_orchestrator.py` — the independent envelope reference now
-    models the D95 hoist/override; `counters` allowed set includes `dialogue_overridden`.
-  - `tests/unit/test_d64_schema_roundtrip.py` — 18 → 21 diagnostic fields populated/round-tripped.
-  - `tests/unit/test_d83_writer_depth.py` — the no-usable-target speak test now asserts the
-    broadcast T26-guard skip (D95-D2.2) instead of guarding an empty target key.
-  - `tests/unit/test_d87_demo_bridge.py`, `tests/unit/test_d88_playback.py` — health key set adds
-    `capture_rejections`, `rejection_excerpt_chars`.
-  - `tests/unit/test_decision.py` — `test_dialogue_requires_speak_to` replaced by
-    `test_dialogue_is_legal_on_any_action_and_speak_to_keeps_action_dialogue` (the old schema pin
-    is the opposite of D95-D2.1).
-  - `tests/unit/test_x2_closeout.py` — compact-hint length bound 2000 → 2300 (the hint grew to
-    2154 bytes with the D95 clause; still not the pydantic schema).
-  - D95-R2: `tests/unit/test_d95_dialogue_any_action.py` MOVE_TO order/key now `["speak", "move"]`
-    / `e_<turn>:speak:0`; `tests/integration/test_d95_dialogue_any_action.py` MOVE_TO event key
-    `speak:0` + origin `OCCURRED_AT` + witness edges + new next-tick stimulus test;
-    `tests/unit/test_d95_bridge_rejections.py` new replay `0` test.
-- **Test-infra rider (disclosed, `tests/**`):** `tests/conftest.py:36-58` adds an optional
-  `SOCIUS_TEST_NEO4J_URI` external-Neo4j override so the integration/concurrency suites can run
-  under the role sandbox's loopback port allowlist (only 7474/7687/7688 are permitted;
-  testcontainers maps a random port). Without the env var behaviour is unchanged (testcontainers).
-
----
-
-## A7 — green gates (exact commands and outputs on the final tree)
-
-```
-$ git -C .worktrees/d95-degradation merge main
-Already up to date.
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast
-# (pytest -qq via pyproject addopts; exit 0. Explicit same suite:)
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-2194 passed, 1 skipped in 20.06s        # the 1 skip is the D87 loopback-bind sandbox skip
-$ make lint
-All checks passed! / 346 files already formatted
-$ make typecheck
-Success: no issues found in 116 source files
-Success: no issues found in 2 source files
-$ make test-prompts
-PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
-$ make audit
-audit: 0 fail, 0 warn, 12 info
-# includes: INFO bench stamped 60f97af...; only docs/artefacts changed since
-#           for benchmarks/results/{summary,ablations/summary}.csv
-```
-
-- Plain `make test-fast` (with the launcher-exported `LLM_API_KEY`) fails **only**
-  `tests/unit/test_provider_keys.py::test_settings_defaults_to_no_key`: `Settings(_env_file=None)`
-  reads the exported environment keys. Reproduced unchanged on the base checkout
-  (`PYTHONPATH=/tmp/d95-ref/src` → same failure), so it is an environment artefact (like the
-  DOCX WARN), not a D95 finding; with the two env vars unset the suite is green above.
-- **Integration + concurrency** (separate processes as `make test-full` does; external test
-  container `:7688`):
-  ```
-  $ SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 UV_CACHE_DIR=/tmp/d95-uvcache uv run --offline pytest tests/integration -q -o addopts="" -p no:cacheprovider
-  229 passed in 50.64s
-  $ SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 UV_CACHE_DIR=/tmp/d95-uvcache uv run --offline pytest tests/concurrency -q -o addopts="" -p no:cacheprovider
-  6 passed in 4.23s
-  ```
-  (Running both directories in one pytest invocation reorders concurrency before
-  `test_consistency_check` and fails that pre-existing cross-suite assumption; `make test-full`
-  runs them as separate processes, as above. Note the new D95-R2 integration test
-  `test_move_to_with_dialogue_stimulates_colocated_witnesses_next_tick` is included in the 229.)
-- **Mock re-stamp** at the D95-R2 remediation commit `60f97af` on a clean tree: 30 rows
-  `benchmarks/results/summary.{csv,json}` + 40 rows
-  `benchmarks/results/ablations/summary.{csv,json}`, all `commit=60f97af…`, `dirty=false`;
-  non-stamp/non-wall diffs vs the prior `156c039` re-stamp = `{}` (benchmark-neutral behaviour).
-  `make bench`/`make bench-ablations` in the role sandbox needed a `/tmp` loopback-port shim
-  for testcontainers (random port blocked; 7688 allowed); the CLI arguments/output artefacts are
-  otherwise identical.
-
-**D95-R2 remediation baseline-fail evidence (pre-remediation tree `eb05ed8`).**
-- Updated MOVE_TO unit tests (`tests/unit/test_d95_dialogue_any_action.py`) on the pre-remediation
-  gatekeeper: **2 failed, 14 passed** —
-  `test_gatekeeper_appends_public_neutral_speak_with_listener_or_broadcast`:
-  `assert ['move', 'speak'] == ['speak', 'move']`; and
-  `test_turn_runner_commits_action_plus_dialogue_in_one_attempt[MOVE_TO]`:
-  `assert ['move', 'speak'] == ['speak', 'move']`.
-- Updated/new MOVE_TO integration tests (`tests/integration/test_d95_dialogue_any_action.py`) on
-  the pre-remediation gatekeeper: **2 failed, 3 passed** —
-  `test_move_to_with_dialogue_commits_move_event_and_broadcast_speech_event`:
-  `appended_speech` was `{...:speak:1}` not `{...:speak:0}`;
-  `test_move_to_with_dialogue_stimulates_colocated_witnesses_next_tick`: participants for
-  `speak:0` were `{}` (no Event/witnesses).
-- New replay-path test
-  `tests/unit/test_d95_bridge_rejections.py::test_run_replay_preserves_an_explicit_zero_rejection_excerpt_chars`
-  on the pre-fix `examples/bridge/server.py` (`eb05ed8`): **1 failed** —
-  `assert captured[-1]["rejection_excerpt_chars"] == 0` → `assert 2048 == 0`.
-
-**Baseline-fail evidence for every new test (pre-gate result on a `f954d78` checkout).**
-- `tests/unit/test_d95_dialogue_any_action.py` (16 tests): collection on base fails at
-  `ImportError: cannot import name 'repair_residual_shapes'` (the module API does not exist
-  pre-gate). Per-mechanism base probe (`/tmp/d95-baseline-probe.txt`) confirms the pre-gate
-  behaviour each test asserts against:
-  - schema test: `ValidationError -> Value error, dialogue requires action SPEAK_TO`;
-  - envelope hoist test: base puts action-level dialogue in `histogram = {'action.dialogue': 1}`, not hoisted (`dialogue in decision = False`);
-  - target-repair tests: base `E_REF_UNKNOWN_NODE`, hint `every id must exist in the EGO-SUBGRAPH; never invent ids` (no candidate keys, no repair);
-  - diagnostics/digest + stimulus tests: `TurnDiagnostics` rejects `appended_speech` (`Extra inputs are not permitted`) and `_ingest_speech_stimuli` has no `reports`/appended path;
-  - GATEKEEPER/TurnRunner one-attempt tests: base cannot construct the decision at all (`dialogue requires action SPEAK_TO` → 3 attempts → degraded `WAIT`).
-- `tests/unit/test_d95_bridge_rejections.py` (5 tests; first 4 are the D95-R1 tests): run on base → all 4 R1 FAILED:
-  `test_bridge_cli_exposes_capture_rejections_off_by_default` (argparse `error: unrecognized arguments: --capture-rejections`, SystemExit 2), `test_apply_capture_settings_threads_flag_and_bounds_the_excerpt` (`AttributeError: _apply_capture_settings`), `test_demo_bridge_health_reports_capture_rejection_fields` (no `capture_rejections`/`rejection_excerpt_chars`), `test_capture_rejections_flag_records_bounded_payload_excerpt_on_the_turn` (`AttributeError: module 'd95_bridge_server' has no attribute '_apply_capture_settings'`, checked after the `a3ca3fb` test follow-up).
-- `tests/integration/test_d95_dialogue_any_action.py` (5 tests; first 4 are the D95-R1 tests):
-  run on base with the same container → all 4 R1 FAILED at the first assertion (`result.report.degraded is True`, 3 attempts,
-  the dialogue-on-action payload rejected with `E_SCHEMA_TYPE`; no move/gold/dialogue commit).
-- `tests/unit/test_decision.py::test_dialogue_is_legal_on_any_action_and_speak_to_keeps_action_dialogue`:
-  on base raises `ValidationError: dialogue requires action SPEAK_TO`.
-
----
-
-## A8 — scope proof
-
-- `git diff --name-status main...HEAD`: `src/socius_engine/{domain/decision.py,
-  domain/diagnostics.py,domain/prompts_pl.py,graph/writer.py,
-  orchestrator/{context_builder,gatekeeper,tick_engine,tick_turns,turn,turn_envelope,turn_models,
-  validators}.py}`, `tests/**` (including the new D95 test files),
-  `examples/bridge/server.py` (the declared TD-287 rider), `docs/engineering/API.md`,
-  `docs/engineering/AUDIT_ANSWERS.md`, `docs/engineering/AUDIT_REPORT.md` (the auditor's D95-R1
-  report commit `eb05ed8`, not edited by the implementer at R2), and `benchmarks/results/**`
-  (`ImplementerWrite: benchmarks/results`: mock re-stamp, manifest pair, pair artefacts). No
-  `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `.pi/**`, `Makefile`, `tools/**`,
-  `benchmarks/harness/**`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, thesis/DOCX, new
-  dependency or new workflow script.
-- D95-R2 remediation diff (`eb05ed8..60f97af`): `src/socius_engine/orchestrator/gatekeeper.py`,
-  `examples/bridge/server.py`, `docs/engineering/API.md`, `tests/unit/test_d95_dialogue_any_action.py`,
-  `tests/unit/test_d95_bridge_rejections.py`, `tests/integration/test_d95_dialogue_any_action.py`;
-  re-stamp commit `f614713` touches only `benchmarks/results/{summary,ablations/summary}.{csv,json}`.
-- Scope check on the implementer delta after the auditor's D95-R1 report commit:
-  `bash automation/workflow/check-role-scope.sh implementer eb05ed8` → `check-role-scope: OK
-  (implementer, base=eb05ed8)`; `git diff --name-status eb05ed8..HEAD` lists exactly the 11
-  paths above (`benchmarks/results/**`, `docs/engineering/API.md`,
-  `docs/engineering/AUDIT_ANSWERS.md`, `examples/bridge/server.py`,
-  `src/socius_engine/orchestrator/gatekeeper.py`, and the three D95 test files).
-  `bash automation/workflow/check-role-scope.sh implementer main` now reports only
-  `docs/engineering/AUDIT_REPORT.md` — the auditor's D95-R1 report commit `eb05ed8`, which is
-  auditor-owned and was not edited by the implementer at R2 (the pre-audit check at `156c039`
-  was `check-role-scope: OK (implementer, base=main)`).
-- Tracked pair artefacts: base `summary.json` + force-added `trace.jsonl` at
-  `benchmarks/results/external/ab-armB-d95-base/` and `d95-pair/base/`; post `summary.json` +
-  force-added `trace.jsonl` at `d95-pair/post/`; manifests at `ab-d95-manifests/`.
-- No `examples/**` change beyond the single declared rider `examples/bridge/server.py`
-  (`--capture-rejections` / `--rejection-excerpt-chars` + health fields); `tests/conftest.py`
-  external-Neo4j env override disclosed in A6.
+1. **Hour range wording (D96-D6 vs D96-D3).** The formula fixed by D96-D3 cannot produce all 24
+   hours at 20 ticks/day; this is documented in code/API and tested as above (`0..23` full at
+   `tpd=240`, floor tables at 20/4/8). If the architect intended 20 ticks/day to cover all 24
+   hours, the formula itself would need a decision; I did not change it.
+2. **TD-105.** The env-decoder consolidation was performed as D96-D2 permits; `TECH_DEBT.md` is
+   cleaner-owned and not updated here. Suggest the cleaner notes TD-105 as resolved/obsolete.
