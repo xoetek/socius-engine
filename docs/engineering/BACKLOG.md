@@ -251,6 +251,16 @@ Scope: no player-identity change (the player stays the distinct D59 actor; D94 o
   "met without introduction" reveal, dispatch/schema health (D95), demo per-observer UI (GM view
   keeps true names), worldgen, thesis/DOCX.
 
+### D95-b — observability and run-health riders (`src/` + small `examples/` rider) — candidate, NOT authorized
+
+Split out of the D95 promotion (2026-12-28) to keep D95 focused on the degradation repair. Scope:
+**TD-268** (per-agent activation score/reason counters in the trace so D91-D5.4 is verifiable),
+**TD-274** (`system_prompt_sha256` in trace rows so the pinned clause is trace-verifiable),
+**TD-269** (S2 `RELATIONSHIP_DELTA` observability: no Event, `last_reason` prose, staging tick,
+duplicate `T8`/`T24` templates), **TD-271** (`examples/` live transit snapshot tick race → the
+`__unplaced__` flash; `_window_at_tick` fallback). Regroup or split at promotion; a fresh survey
+first; promote after cleanup-D95.
+
 ### D94 — player as a distinct, contactable speaker (owner decision 2026-12-27: option B, separate gate) — candidate, NOT authorized
 
 **Owner decision:** option B — the human stays a **distinct speaker** (`player:alice`) whom NPCs can
@@ -302,7 +312,7 @@ D93 + cleanup-D93 merge.
 8. **Out of scope for D94:** player↔player dialogue, filtered spectator projection (D59-D4
    parked), multiple bindings per agent, D90 transport, worldgen, thesis/DOCX.
 
-### D95 — dispatch, diagnostics and **lower degradation** (`src/` + small `examples/` rider) — candidate, NOT authorized
+### D95 — lower degradation + dialogue on any action (`src/` + small `examples/` rider) — PROMOTED 2026-12-28 (active, see `TASKS.md`; riders TD-268/274/269/271 split to D95-b below)
 
 **Owner direction 2026-12-28:** "That is nice, we should aim for lower degrade I think." → **lowering
 the degraded rate is the headline objective of this gate**; the other run-health / observability

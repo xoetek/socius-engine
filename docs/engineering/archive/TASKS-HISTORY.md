@@ -18783,3 +18783,58 @@ pre-run) is next after cleanup-D94.
 
 ---
 
+---
+
+---
+
+## cleanup-D94 acceptance and merge record (architect, cleanup Round D94-R2 after Round D94-R1 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D94-R2 (`Gate: cleanup-D94`), audited commit
+`f6501d10f2a4d2abed1ed47c30ee40ef13007544`, branch tip
+`0d3c3504fc9d0c6826b4865c8a46922cdf200c3f` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp (docs/register/archive
+only)`.
+
+**Round D94-R1 PARTIAL and remediation.** R1 verified the cleanup as pure docs/register/archive
+(substantive register work all PASS: TD-265/TD-270/TD-273 closed `done` + archived, TD-287 moved
+live, TD-288..TD-295 registered, 201 live rows / 88 archived, table shapes intact, ruff/mypy/
+unit-contract-e2e 2173 passed/1 skipped/`make audit` green) but flagged three cleaner-owned
+evidence defects: stale dead-ref counts in `TECH_DEBT.md`/`CLEANUP_ANSWERS.md` (1668/1702 vs the
+actual on-HEAD figure), a stale archive line range for the archived cleanup-D93 review block, and a
+"left untouched" claim contradicted by the diff (pre-existing stale TD-076/TD-127 refs had been
+shifted and stayed out of range). Remediation `ffe4d1f` fixed the counts (1709 at HEAD), the
+archive range (`:2340-2352`) and disclosed the TD-076/127 ref-shift honestly; `f6501d1` refreshed
+the handoff SHA → R2 PASS, no findings.
+
+**Cleanup scope.** Docs/register/archive-only, benchmark-neutral: `d503ad1` closed TD-265/270/273
++ archived, registered D94 candidates TD-288..TD-295, moved TD-287 into the live table, refreshed
+D94-shifted refs; `8f0e3ad`/`ffe4d1f`/`f6501d1` handoff + remediation; `0d3c350` audit. No
+`src/**`, `tests/**`, `benchmarks/**`, world/scenario/fixture, thesis/DOCX, `README.md`,
+`TASKS.md`, `BACKLOG.md` change.
+
+**Checks (auditor round).** `make audit` 0 fail, 0 warn, 12 info; ruff check + format --check
+clean; mypy strict clean; unit/contract/e2e 2173 passed, 1 skipped.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6q3vqb-a33d` (`--gate cleanup-D94`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world roadmap);
+`merge-gate.sh --require-human-approval chore/d94` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`f954d7842aa465df95dc6f4fe01bc4cd1ba96cb0` (`--no-ff` of `chore/d94` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d94^{tree}
+# a8b3d37bd48c0b3765014c455a094edd12f916eb == a8b3d37bd48c0b3765014c455a094edd12f916eb (identical)
+$ git diff --name-only f6501d1..f954d78
+docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `37d8a90..f954d78`.
+
+**Post-merge.** `.worktrees/chore-d94` removed; branch `chore/d94` deleted; cleanup-D94 merged —
+**D95 (lower degradation + dialogue on any action) promoted and opened**. Board: 134 closed gates.
+
+---
+
