@@ -25,6 +25,7 @@ from socius_engine.domain import (
     InteractWith,
     MoveTo,
     SpeakTo,
+    TurnRejected,
     ValidationStage,
     WaitAction,
 )
@@ -621,6 +622,44 @@ def test_introduce_action_mapping_writer_params_and_template_contract() -> None:
     assert "C15_calls_integrity" in CHECK_QUERIES
     inv16 = next(inv for inv in INVARIANTS if inv.code == "INV-16")
     assert inv16.check == "C15"
+
+
+def test_introduce_params_rejects_non_string_name_and_evidence_event_id() -> None:
+    from socius_engine.domain import ValidatedAction, ValidatedTurn
+
+    turn = ValidatedTurn(
+        turn_id="d93:2:kael",
+        session_id="d93",
+        tick=2,
+        agent_key="kael",
+        graph_version=0,
+    )
+    writer = Writer.__new__(Writer)
+
+    with pytest.raises(TurnRejected) as bad_name:
+        writer._params(turn, ValidatedAction(kind="introduce", params={"introduces_as": 123}), 0)
+    assert bad_name.value.code is ErrorCode.E_SCHEMA_TYPE
+
+    with pytest.raises(TurnRejected) as bad_evidence:
+        writer._params(
+            turn,
+            ValidatedAction(
+                kind="introduce",
+                params={"introduces_as": "Kael", "evidence_event_id": 123},
+            ),
+            0,
+        )
+    assert bad_evidence.value.code is ErrorCode.E_SCHEMA_TYPE
+
+    fallback = writer._params(
+        turn,
+        ValidatedAction(
+            kind="introduce",
+            params={"introduces_as": "Kael", "evidence_event_id": ""},
+        ),
+        0,
+    )
+    assert fallback["evidence_event_id"] == "e_d93:2:kael:speak:0"
 
 
 # -- D93-D4.4: engine-authored text carries no true person name ---------------

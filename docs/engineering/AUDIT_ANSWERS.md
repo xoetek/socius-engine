@@ -1,7 +1,7 @@
 # AUDIT_ANSWERS
 
 Gate: D93
-Round: D93-R1
+Round: D93-R2
 Status: READY_FOR_AUDIT
 
 Implementer handoff for **D93** (speech truth: addressee on the prompt path,
@@ -10,19 +10,29 @@ dialogue introductions with `SPEAK_TO.introduces_as`, per-observer `CALLS` name 
 allowed, strangers rendered as `nieznajomy` with the key intact, engine-authored text
 name-free), worktree `.worktrees/d93-speech-truth`, branch `feature/d93-speech-truth`, contract
 root `main` (`Gate: D93`, `Lifecycle: implementing`, `ImplementerWrite: benchmarks/results`).
-The branch contains the earlier implementation commit `b4d0d77` plus this round's hardening
-commit `e763484` (world-wide name directory + neutral prompt examples + follow-up tests). The
-recorded pair and mock re-stamp were produced on clean commit
-`e76348461f19985268d9a00d43cacd1db78b6339`; this evidence/artefact commit adds no `src/`,
-`tests/`, `benchmarks/harness/` or `bench/` changes after that stamp.
+This is remediation round **D93-R2** for the auditor's Round D93-R1 PARTIAL report (committed at
+`7754a91`). The branch contains implementation commit `b4d0d77`, hardening commit `e763484`,
+the recorded-pair/evidence commit `eeee91f`, the auditor's report commit `7754a91`, and this
+round's remediation commit (additive unit tests for the D93 `graph/writer.py` coverage gap +
+the A5 evidence corrections). The recorded pair and mock re-stamp were produced on clean commit
+`e76348461f19985268d9a00d43cacd1db78b6339`; no `src/`, `benchmarks/harness/`, `bench/` or
+benchmark-artefact change was made after that stamp (the only post-stamp code-adjacent change
+is additive unit tests, which `make audit` accepts as benchmark-neutral), so the recorded pair
+and mock re-stamp remain valid.
 
-**Subagents used:** `impl-graph` (new static `agent_names.cypher` + `GraphRepository.agent_names`
-+ query test) and `impl-orchestrator` (`agent_directory` world-wide redaction in
-`context_builder`/`turn`/`synthesizer` + unit test). Both were dispatched with
-`agentScope="both"`; file scope was reviewed by the lead. No built-in `worker`/`tester` was
-used. No new dependency, no `examples/`, `world/`, `scenarios/`, `migrations/`, `automation/`,
-`tools/`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, thesis or DOCX edit was made.
-`tools/prompt_manifest.py` and `benchmarks/harness/ab_external.py` were **not** edited.
+**Subagents used:**
+- D93-R1 implementation: `impl-graph` (new static `agent_names.cypher` +
+  `GraphRepository.agent_names` + query test) and `impl-orchestrator` (`agent_directory`
+  world-wide redaction in `context_builder`/`turn`/`synthesizer` + unit test).
+- D93-R2 remediation (audit Round D93-R1 finding 1): `impl-graph` — unit tests in
+  `tests/unit/test_d83_writer_depth.py` and `tests/unit/test_d93_speech_truth.py` covering the
+  D93 `Writer._apply` T26 guard branches and `_introduce_params` error branches (no `src/`
+  change).
+All of these were dispatched with `agentScope="both"`; file scope was reviewed by the lead. No
+built-in `worker`/`tester` was used. No new dependency, no `examples/`, `world/`, `scenarios/`,
+`migrations/`, `automation/`, `tools/`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`,
+thesis or DOCX edit was made. `tools/prompt_manifest.py` and
+`benchmarks/harness/ab_external.py` were **not** edited.
 
 ## Feature-firing counts in the recorded sample (D93-D5)
 
@@ -42,7 +52,7 @@ budget used base **3,862,451** / post **4,258,568** of 12,000,000 tokens.
 | `SPEAK_TO` commands | 371 | 323 |
 | `introduces_as` set (introduction commits) | 0 (field did not exist) | **113** of 323 `SPEAK_TO` (20 distinct actors, 28 distinct strings, ticks 12–79) |
 | Final `CALLS` edges / targets / observers | 0 / 0 / 0 | **215** / **20** / **20** (`learned_tick` 12–79; C15 bad claims **0**) |
-| Distinct claimed name strings per target | 0 | **25** across 20 targets; **5** targets had 2 variants (`Hanka`/`Hanka z Karczmy`, `Adrian`, `Albert`, `Aleksy`, `Antoni`), max 2; **0 fabricated false names** in the sample (all variants are short/full forms of the true name — lie capability proven by deterministic tests, recorded honestly) |
+| Claimed names — over-run introductions vs final active `CALLS` graph | 0 | **Over-run** (trace): 113 introductions, **28** distinct claimed strings across 20 speakers, **8** speakers used 2 variants. **Final active graph**: **25** distinct claimed strings across **20** targets; **5** targets had 2 variants (`Hanka`/`Hanka z Karczmy`, `Adrian`, `Albert`, `Aleksy`, `Antoni`), max 2 (supersede-reduced). **0 fabricated false names** in the sample (all variants are short/full forms of the true name — lie capability proven by deterministic tests, recorded honestly) |
 | Placeholder renders in S1 user context | 0 (prompt not captured; feature absent) | **5,319** `a:<key> (nieznajomy)` refs in **604 / 666** prompts; **20** distinct placeholder agents; **25,877** named refs; **0** bare agent refs |
 | Name-leak findings in S1 user context | n/a (no prompt capture) | **0** across all 666 prompts; **0** true-name hits in system prompt. Fixture/engine audit below |
 | Addressee rendering (prompt lines) | no addressee on S1 path | **4,697** directed `actor -> target` `ZDARZ` line occurrences; **1,185** `(do wszystkich)` occurrences (1,208 / 44 unique line texts) |
@@ -307,10 +317,15 @@ and `CALLS` is a directional hop-1 type only (Agent is not expandable; no raw `K
 ## A5. D93-D5 — manifest classification, recorded pair, mock re-stamp
 
 **Manifest pair** (`benchmarks/results/external/ab-d93-manifests/`):
-- `base.json` sha256 `6002e18a5c9c6d528e952e5675dc4aad500e769da9f024e27e6c9a3d78c3a309`
+- `base.json` file sha256 `6002e18a5c9c6d528e952e5675dc4aad500e769da9f024e27e6c9a3d78c3a309`
   (pre-gate commit `9f4de348`, unchanged from base snapshot);
-- `new.json` sha256 `efe8680d4d01219cff1c549bdceb34aaad87faaf6e0f163ccfdbdf0cb9c0414c`;
-- `eligibility.json` sha256 `5a6e9e014ac85ae5eb1f7efb8e0ab9679bba8b28a991c41e57f1d4d00c716198`.
+- `new.json` file sha256 `6406cf2b4dd7a2acdc6585b2f4bafb816810d8149118f42577c3628b1c5ae07d`;
+- `eligibility.json` file sha256 `f4b3948ec7b4c01cae177e35bb0aff20d3477162789e379de8941113961d74fb`;
+- canonical manifest hashes recorded in `eligibility.json.manifest_pair`:
+  base `1d7a03267b3fcb117a14b0ab716d7346f2ceafe38c28a3f19b4ff1b04f8c4eea` →
+  new `9372de0c56bb35575ac809df12e9d19cfd4bca6e89d9b22c1fc40968226026c9`.
+  (D93-R2 correction: the R1 text quoted the superseded `b4d0d77` file hashes
+  `efe8680d…`/`5a6e9e01…`; the committed HEAD blobs are those above.)
 - Classification: `verdict: "pair_required"`, `pair_required: true`, `activation_count: 0`,
   `reasons: ["manifest_hash_changed","no_prior_activation"]`, `changed_fields: []`,
   `digest_changed: false`, `dispatch_changed: false`. Changed hashes (12):
@@ -341,11 +356,13 @@ and `CALLS` is a directional hop-1 type only (Agent is not expandable; no raw `K
 
 Counts/negatives are in the table at the top; all claims above are recomputed directly from the
 committed `summary.json`/`trace.jsonl` (plus the post graph and the prompt sidecar in this
-worktree). `E_TARGET_LEFT` = **4** (recovered, 0 degraded); introduction commits = **113**;
-`CALLS` edges = **215** across 20 targets/20 observers; placeholder refs = **5,319**;
-`PYTANIA` fires = **201/666** prompts; **0** true-name leaks; negatives disclosed (degraded
-0.71 %→5.32 %, S2 id leakage 0/14→2/14, name match 0.9434→0.7492, six-gram reuse 0.0214→0.0334,
-no fabricated false name observed).
+worktree). `E_TARGET_LEFT` = **4** (recovered, 0 degraded); introduction commits = **113**
+(over-run: 28 distinct strings across 20 speakers, 8 speakers with 2 variants); final active
+`CALLS` graph = **215** edges across 20 targets/20 observers, 25 distinct claimed strings across
+20 targets, 5 targets with 2 variants; placeholder refs = **5,319**; `PYTANIA` fires =
+**201/666** prompts; **0** true-name leaks; negatives disclosed (degraded 0.71 %→5.32 %, S2 id
+leakage 0/14→2/14, name match 0.9434→0.7492, six-gram reuse 0.0214→0.0334, no fabricated false
+name observed).
 
 **Mock re-stamp** (required by `src/`/prompt/context movement; run against local Neo4j 5.26
 Community `bolt://localhost:7688` via a temporary `/tmp/d91_bench.py` wrapper replacing only
@@ -366,14 +383,16 @@ testcontainers' reaper/port, because the sandbox denies testcontainers random ho
 
 ## A6. D93-D6 / D93-T6 — baseline failures, green gates, scope proof
 
-**Baseline-fail reproduction** (`9f4de3482f55...`, extracted tree `/tmp/d93-base-git` with
-current branch test files copied in, worktree `.venv` Python, `PYTHONPATH=/tmp/audit-d91-shim`):
+**Baseline-fail reproduction** (`9f4de3482f55...`):
+
+R1 new tests (extracted tree `/tmp/d93-base-git` with R1 branch test files copied in, worktree
+`.venv` Python, `PYTHONPATH=/tmp/audit-d91-shim`):
 ```text
 $ cd /tmp/d93-base-git && env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/audit-d91-shim \
   /…/d93-speech-truth/.venv/bin/python -m pytest tests/unit/test_d93_speech_truth.py \
   tests/unit/test_queries.py -o addopts="" -q
 16 failed, 9 passed in 0.21s
-# all 11 D93 unit tests fail; query: test_all_query_files_load,
+# all 11 R1 D93 unit tests fail; query: test_all_query_files_load,
 # test_recent_events_query_carries_listener_targets_and_visibility,
 # test_recent_events_returns_targets_and_visibility_for_both_readers,
 # test_agent_names_query_is_static_and_repository_returns_mapping,
@@ -381,47 +400,111 @@ $ cd /tmp/d93-base-git && env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/
 $ ... pytest tests/integration/test_d93_speech_truth_graph.py -o addopts="" -q
 7 failed in 0.80s
 ```
-Every new test in `tests/unit/test_d93_speech_truth.py` (11), `tests/unit/test_queries.py` (4
-new/renamed) and `tests/integration/test_d93_speech_truth_graph.py` (7) fails on pre-gate
-`9f4de348`; on branch `e763484` the same modules are green (unit 11, integration 7, queries 9
-passed).
+Every R1 new test in `tests/unit/test_d93_speech_truth.py` (11),
+`tests/unit/test_queries.py` (4 new/renamed) and
+`tests/integration/test_d93_speech_truth_graph.py` (7) fails on pre-gate `9f4de348`; on branch
+`e763484` the same modules are green (unit 11, integration 7, queries 9 passed).
+
+R2-added tests (fresh `git archive 9f4de348` at `/tmp/d93-r2-base` + current two test files,
+base `src/`, same `.venv` Python):
+```text
+$ cd /tmp/d93-r2-base && env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY \
+  /…/d93-speech-truth/.venv/bin/python -m pytest tests/unit/test_d83_writer_depth.py \
+  tests/unit/test_d93_speech_truth.py -o addopts="" -q -p no:cacheprovider \
+  -k "speak_target_guard or introduce_params_rejects_non_string"
+12 failed, 178 deselected in 0.32s
+```
+All 12 R2-added cases fail on pre-gate `9f4de348` (missing T26 guard / `introduce` kind) and
+pass on the branch (`190 passed in 0.15s` for the two files together).
+
+**D93-R2 remediation of audit finding 1 (coverage ratchet).**
+Audit Round D93-R1 found `make coverage-ratchet` failed: `graph/writer.py` 100.0 → 97.44 %,
+missing lines `274,279-284,290-291` (T26 `speak`/`player_speak` guard in `Writer._apply`,
+`src/socius_engine/graph/writer.py:273-291`) and `584,590` (`_introduce_params` non-str name /
+invalid-evidence branches, `src/socius_engine/graph/writer.py:578-594`). No `src/` or baseline
+change was made; R2 adds unit tests using the existing D83 scripted fake-driver pattern:
+- `tests/unit/test_d83_writer_depth.py:673`
+  `test_speak_target_guard_present_checks_t26_then_commits_t2` — present target: T26 guard
+  row passes, then T2 commits; exact T26 params asserted.
+- `tests/unit/test_d83_writer_depth.py:687`
+  `test_speak_target_guard_departed_target_raises_regenerate` — T26 `None` raises
+  `Conflict(E_TARGET_LEFT, REGENERATE, guard='speak_target_present', node='barris',
+  expected='co_located', actual='target_left')`, no T2 write.
+- `tests/unit/test_d83_writer_depth.py:704`
+  `test_speak_target_guard_derives_target_from_targets_first_entry` (list/tuple parametrised)
+  — absent `target_key` derives `targets[0]`.
+- `tests/unit/test_d83_writer_depth.py:721`
+  `test_speak_target_guard_without_usable_target_uses_empty_target_key` (empty list/string/
+  dict/None parametrised) — guard still runs with empty target key.
+- `tests/unit/test_d83_writer_depth.py:737`
+  `test_player_speak_target_guard_uses_bound_agent_and_commits_t23` — `bound_agent_key` is the
+  T26 actor, `target_key` from params; present target commits T23.
+- `tests/unit/test_d83_writer_depth.py:751`
+  `test_player_speak_target_guard_departed_target_raises` — departed target raises typed
+  `E_TARGET_LEFT`, no T23 write.
+- `tests/unit/test_d83_writer_depth.py:767`
+  `test_player_speak_target_guard_falls_back_to_turn_agent_key` — falsy `bound_agent_key`
+  falls back to `turn.agent_key`.
+- `tests/unit/test_d93_speech_truth.py:627`
+  `test_introduce_params_rejects_non_string_name_and_evidence_event_id` — non-str
+  `introduces_as` → `E_SCHEMA_TYPE`; truthy non-str `evidence_event_id` → `E_SCHEMA_TYPE`;
+  empty string falls back to `e_<turn_id>:speak:0`.
+Result against the D64-D3 baseline (`tests/coverage_baseline.json`, unchanged) and the CI
+suite:
+```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet
+coverage ratchet (D64-D3) — baseline: tests/coverage_baseline.json
+module                                                    baseline                actual  status
+--------------------------------------------  --------------------  --------------------  ------
+src/socius_engine/graph/budget.py                            100.0                 100.0  PASS
+src/socius_engine/graph/serializer.py            99.53703703703704     99.53703703703704  PASS
+src/socius_engine/graph/writer.py                            100.0                 100.0  PASS
+src/socius_engine/orchestrator/gatekeeper.py      84.7560975609756     87.96561604584527  PASS
+src/socius_engine/orchestrator/validators.py      85.4251012145749     87.40601503759399  PASS
+PASS: all 5 modules at or above recorded baseline
+```
 
 **Green gates (all from this worktree; provider keys unset for local suites):**
 ```text
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet
+PASS: all 5 modules at or above recorded baseline   (writer.py 100.0 PASS; full output above)
+
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast
+rc=0                                       (progress reaches 100%; Makefile's extra -q suppresses summary)
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit tests/contract tests/e2e -o addopts="" -q
-2121 passed, 1 skipped in 18.42s            (skip: named loopback-bind skip d87_demo_bridge:729)
+    tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
+2133 passed, 1 skipped in 18.36s           (skip: named loopback-bind skip d87_demo_bridge:729)
 
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/audit-d91-shim \
-    .venv/bin/python -m pytest tests/integration -o addopts="" -q
-220 passed in 32.86s                        (D93 graph module 7/7; includes golden trace)
+    .venv/bin/python -m pytest tests/integration -o addopts="" -q -p no:cacheprovider
+220 passed in 32.62s                       (D93 graph module 7/7; includes golden trace)
 
 $ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/audit-d91-shim \
-    .venv/bin/python -m pytest tests/concurrency -o addopts="" -q
-6 passed in 4.61s
+    .venv/bin/python -m pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
+6 passed in 3.74s
 
-$ make lint
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make lint
 All checks passed!
 339 files already formatted
 
-$ make typecheck
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make typecheck
 Success: no issues found in 116 source files
 Success: no issues found in 2 source files
 
-$ make test-prompts
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-prompts
 PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
 
-$ make audit
-audit: 0 fail, 0 warn, 10 info          (before the artefact commit; HEAD == stamped e763484)
+$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make audit
+audit: 0 fail, 0 warn, 12 info
+INFO bench  stamped e76348461f19985268d9a00d43cacd1db78b6339; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/summary.csv
+INFO bench  stamped e76348461f19985268d9a00d43cacd1db78b6339; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/ablations/summary.csv
 ```
 *Environment note:* the role sandbox denies testcontainers' random host port/Reaper connect
 (`PermissionError: [Errno 1]`); integration/concurrency were run sequentially against the
 existing local Neo4j 5.26 test container (`bolt://localhost:7688`) through the out-of-repo
 `/tmp/audit-d91-shim` (same environment constraint recorded by D91). No repo file was changed
-by the shim. `make audit` before the artefact commit reported 0 fail/0 warn; after this
-artefact commit the two bench rows report the `e763484` stamp as only docs/artefacts changed
-since (0 fail, 0 warn, 12 info expected). The two thesis link FAILs / DOCX WARN from the role
-prompt did not appear in this worktree.
+by the shim. The two thesis link FAILs / DOCX WARN from the role prompt did not appear in this
+worktree.
 
 **Disclosed test updates (D93-D6):**
 - `tests/unit/test_d93_speech_truth.py` (new, 11 tests) and
@@ -460,16 +543,22 @@ prompt did not appear in this worktree.
 - Final branch diff vs `main` touches only: `src/socius_engine/**`, `tests/**`,
   `benchmarks/results/external/ab-d93-manifests/{base,new,eligibility}.json`,
   `benchmarks/results/external/d93-pair/{base,post}/{summary.json,trace.jsonl}`,
-  re-stamped `benchmarks/results/{summary,ablations}/{summary.csv,summary.json}`, and
-  `docs/engineering/AUDIT_ANSWERS.md`.
+  re-stamped `benchmarks/results/{summary,ablations}/{summary.csv,summary.json}`,
+  `docs/engineering/AUDIT_ANSWERS.md`, and `docs/engineering/AUDIT_REPORT.md` (the latter is
+  the auditor's Round D93-R1 report commit `7754a91`; the implementer did not modify it).
+- D93-R2 remediation commit delta (`git diff --name-only 7754a91..HEAD`): only
+  `docs/engineering/AUDIT_ANSWERS.md`, `tests/unit/test_d83_writer_depth.py` and
+  `tests/unit/test_d93_speech_truth.py` — additive unit tests plus evidence, no `src/` change.
 - Forbidden/sensitive paths **empty**: no `examples/`, `world/`, `scenarios/`, `migrations/`,
   `automation/`, `.pi/`, `tools/`, `benchmarks/harness/`, `Makefile`, lockfiles, `README.md`,
   `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, thesis/DOCX; no new dependency.
-- `bash automation/workflow/check-role-scope.sh implementer main` →
-  `check-role-scope: OK (implementer, base=main)` (run with all artefact paths staged; `git
-  diff --cached --name-only` had no path outside the allowed list).
-- `git merge main` was performed before the final commit (`Already up to date`/conductor sync;
-  branch contains current `main`). No merge, push or `main` write by the implementer.
+- `bash automation/workflow/check-role-scope.sh implementer 7754a91` → `check-role-scope: OK
+  (implementer, base=7754a91)` for the remediation delta. Running the same command with `main`
+  as base now reports only `docs/engineering/AUDIT_REPORT.md` — the auditor's report commit
+  `7754a91`, not an implementer edit; the implementer delta contains no other path outside
+  the allowed list.
+- `git merge main` was performed before the final test run and commit (`Already up to date`;
+  branch contains current `main` `f38ea92`). No merge, push or `main` write by the implementer.
 
 ## Out of scope (unchanged)
 D94 player-as-contactable-speaker (`player:alice` reply addressing/name resolution), third-party

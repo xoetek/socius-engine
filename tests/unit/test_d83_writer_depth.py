@@ -670,6 +670,127 @@ async def test_update_task_without_requires_settled_skips_guards() -> None:
     assert [name for name, _ in driver.calls] == ["T5_update_task"]
 
 
+async def test_speak_target_guard_present_checks_t26_then_commits_t2() -> None:
+    action = _action("speak", target_key="barris", summary="Cześć.")
+    turn = _turn(action, tick=3)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael", "target_key": "barris"}],
+            "T2_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T2_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "barris", "tick": 3}
+
+
+async def test_speak_target_guard_departed_target_raises_regenerate() -> None:
+    action = _action("speak", target_key="barris", summary="Cześć.")
+    turn = _turn(action, tick=3)
+    driver = _FakeDriver(script={"T26_speak_target_present": [None]})
+    with pytest.raises(Conflict) as excinfo:
+        await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    exc = excinfo.value
+    assert exc.code is ErrorCode.E_TARGET_LEFT
+    assert exc.policy is ConflictPolicy.REGENERATE
+    assert exc.guard == "speak_target_present"
+    assert exc.node == "barris"
+    assert exc.details["expected"] == "co_located"
+    assert exc.details["actual"] == "target_left"
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present"]
+
+
+@pytest.mark.parametrize("targets", [["barris", "marta"], ("barris",)])
+async def test_speak_target_guard_derives_target_from_targets_first_entry(
+    targets: list[str] | tuple[str, ...],
+) -> None:
+    action = _action("speak", targets=targets, summary="Cześć.")
+    turn = _turn(action, tick=4)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael"}],
+            "T2_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T2_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "barris", "tick": 4}
+
+
+@pytest.mark.parametrize("targets", [[], "barris", {"0": "barris"}, None])
+async def test_speak_target_guard_without_usable_target_uses_empty_target_key(
+    targets: Any,
+) -> None:
+    action = _action("speak", targets=targets, summary="Cześć.")
+    turn = _turn(action, tick=5)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael"}],
+            "T2_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T2_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "", "tick": 5}
+
+
+async def test_player_speak_target_guard_uses_bound_agent_and_commits_t23() -> None:
+    action = _action("player_speak", **_valid_player_speak())
+    turn = _turn(action, agent_key="kael", tick=6)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael"}],
+            "T23_player_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T23_player_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "barris", "tick": 6}
+
+
+async def test_player_speak_target_guard_departed_target_raises() -> None:
+    action = _action("player_speak", **_valid_player_speak())
+    turn = _turn(action, tick=7)
+    driver = _FakeDriver(script={"T26_speak_target_present": [None]})
+    with pytest.raises(Conflict) as excinfo:
+        await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    exc = excinfo.value
+    assert exc.code is ErrorCode.E_TARGET_LEFT
+    assert exc.policy is ConflictPolicy.REGENERATE
+    assert exc.guard == "speak_target_present"
+    assert exc.node == "barris"
+    assert exc.details["expected"] == "co_located"
+    assert exc.details["actual"] == "target_left"
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present"]
+
+
+async def test_player_speak_target_guard_falls_back_to_turn_agent_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = _action("player_speak", target_key="barris")
+    turn = _turn(action, agent_key="marta", tick=8)
+
+    def _stub_params(
+        _self: Writer, turn: ValidatedTurn, action: ValidatedAction, _idx: int
+    ) -> dict[str, Any]:
+        return {
+            "agent_key": turn.agent_key,
+            "tick": turn.tick,
+            "target_key": action.params.get("target_key"),
+        }
+
+    monkeypatch.setattr(Writer, "_params", _stub_params)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "marta"}],
+            "T23_player_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T23_player_speak"]
+    assert driver.calls[0][1] == {"agent_key": "marta", "target_key": "barris", "tick": 8}
+
+
 @pytest.mark.parametrize(
     ("probe_row", "expected_actual"),
     [
