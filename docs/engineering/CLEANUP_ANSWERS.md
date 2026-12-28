@@ -9,10 +9,20 @@ Worktree: .worktrees/chore-d93
 Branch: chore/d93
 Branch base: bbd7aeb (current main; `git merge main` -> Already up to date.)
 Cleanup commit: de825d1dbccd17b1fd48d7b03e66ec62e08510dd
+Remediation commit: aefe2ee1627afef1619e70c4327ba4f0240db3c5 (audit D93-R1 fixes)
 Verdict: READY
 Benchmark: neutral — no re-stamp (docs/register/archive only)
 Waiver: none
 ```
+
+> Round D93-R1 remediation (cleaner, this commit): the PARTIAL cleanup audit named exactly two
+> cleaner-owned documentation defects and the cleaner fixed only those — (1) the live register rows
+> TD-218 (line 142) and TD-284 (line 206) of the tech-debt register had one unescaped `|` inside a
+> table cell each (now `\|`, both rows back to the 6-column shape, verified programmatically
+> against `main` row pipe counts); (2) the stale dead-ref count in the Tests / audit section below
+> corrected `1667` -> `1659` to match the observed `make audit` output. No `src/`, test,
+> benchmark, automation, generated-artefact, `TASKS.md`, `BACKLOG.md`, `README.md` or
+> `AUDIT_REPORT.md` edit, and no new cleanup scope.
 
 Gate: **post-merge cleanup of D93** (after the Round D93-R2 feature PASS at `d195513`, merge
 `de03b2b`, merge record `c06bbc3`, worktree record `bbd7aeb`). Worktree `.worktrees/chore-d93`,
@@ -59,6 +69,10 @@ so **no ambiguous deletion or refactor was attempted**; every judgement call is 
 - **No `src/`, test, tooling/harness, benchmark, dependency, generated-artefact, fixture,
   thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_REPORT.md` or
   `AUDIT_ANSWERS.md` change, and no source deletion/refactor.**
+- live register (`aefe2ee`, R1 remediation): escaped the single unescaped `|` inside the
+  TD-218 (line 142, `a:<key> (<claim\|nieznajomy>)`) and TD-284 (line 206,
+  `def _normalise_agent_key\|def _strip_agent_handle`) table cells so both rows keep the
+  6-column register shape; no other row, status, count or evidence text changed.
 - `docs/engineering/TECH_DEBT.md` (`de825d1`): closed **TD-160** as `done` and moved it to the
   archive closed rows; registered **TD-278..TD-286** as `candidate`; updated D93-affected
   candidate evidence (**TD-149**, **TD-156**, **TD-159**, **TD-176**, **TD-218**, **TD-221**,
@@ -84,7 +98,8 @@ so **no ambiguous deletion or refactor was attempted**; every judgement call is 
 
 ## Tests / audit
 
-Run in `.worktrees/chore-d93` (branch `chore/d93`, HEAD `de825d1` + answers commit):
+Run in `.worktrees/chore-d93` (branch `chore/d93`, HEAD `aefe2ee` on top of `de825d1` + answers
+commit); re-run after the R1 remediation, `git merge main` -> `Already up to date.`:
 
 - `bash automation/workflow/gate-root.sh --status` -> `Gate: D93`, `Lifecycle: cleanup`,
   `Branch: chore/d93`, `Contains main: yes`, `Clean: yes`.
@@ -93,13 +108,16 @@ Run in `.worktrees/chore-d93` (branch `chore/d93`, HEAD `de825d1` + answers comm
 - `MYPY_CACHE_DIR=/tmp/chore-d93-mypy .venv/bin/mypy --strict src/socius_engine` ->
   `Success: no issues found in 116 source files`.
 - `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider`
-  -> `2133 passed, 1 skipped in 18.29s` (the named loopback-bind skip).
-- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1667 path-like tokens checked in 33
+  -> `2133 passed, 1 skipped in 18.25s` (the named loopback-bind skip; re-run after the R1
+  remediation at `aefe2ee`).
+- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1659 path-like tokens checked in 33
   docs; 26 allowlisted/historical`; both bench rows `stamped
   e76348461f19985268d9a00d43cacd1db78b6339; benchmark-neutral cleanup since
   (tests/imports/deletions)`; gate-status README block matches 131 closed gates).
-- `bash automation/workflow/check-role-scope.sh cleaner main` -> `check-role-scope: OK (cleaner,
-  base=main)`; `git diff --check` clean.
+- `bash automation/workflow/check-role-scope.sh cleaner main` -> clean for every cleaner commit
+  (`de825d1`, `aefe2ee`, this answers commit); branch-wide since `main` the script additionally
+  lists the auditor's own `AUDIT_REPORT.md` commit (`3ffb3f9`), which is auditor-owned and was not
+  edited by the cleaner. `git diff --check` clean.
 - `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they
   were not run; `rg`/AST inspection of every D93-added or changed symbol was used instead.
 - Integration/concurrency suites were not re-run in cleanup (docs-only diff; no `src/` or test
@@ -117,7 +135,8 @@ Run in `.worktrees/chore-d93` (branch `chore/d93`, HEAD `de825d1` + answers comm
 
 ## Handoff
 
-CLEANUP READY — commit `de825d1dbccd17b1fd48d7b03e66ec62e08510dd` (register/archive; this
-`CLEANUP_ANSWERS.md` is the follow-up commit on `chore/d93`). Auditor: audit against
-`TECH_DEBT.md` and this file. Architect: answer the TD-278..TD-286 candidates when the approval
+CLEANUP READY — commit `aefe2ee1627afef1619e70c4327ba4f0240db3c5` (R1 remediation of TD-218/TD-284
+pipe escaping; register/archive work is `de825d1`; this `CLEANUP_ANSWERS.md` update is the
+follow-up commit on `chore/d93`). Auditor: re-audit against `TECH_DEBT.md` and this file; both
+D93-R1 blockers are corrected. Architect: answer the TD-278..TD-286 candidates when the approval
 queue is writable; no merge or push was performed by the cleaner.
