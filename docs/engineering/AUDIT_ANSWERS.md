@@ -1,7 +1,7 @@
 # AUDIT_ANSWERS
 
 Gate: D96
-Round: D96-R1
+Round: D96-R2
 Status: READY_FOR_AUDIT
 
 Implementer handoff for **D96** (calendar, clock and day/night cycle — Living world roadmap #1),
@@ -12,9 +12,13 @@ merged `fb89e49`).
 
 **Subagents used.** All dispatched with `agentScope="both"`, `confirmProjectAgents=false`
 (trusted repo); no built-in `worker` or `tester` was used.
-- `impl-docs` — updated only `docs/engineering/API.md` (D57 pointer, new D96 section, create_engine
-  override paragraph, `TraceView`/`WorldStateSnapshot` bullet). The lead implementer wrote all
-  `src/`, tests, `.env.example`, benchmark re-stamp and this evidence.
+- D96-R1: `impl-docs` — updated only `docs/engineering/API.md` (D57 pointer, new D96 section,
+  create_engine override paragraph, `TraceView`/`WorldStateSnapshot` bullet). The lead implementer
+  wrote all `src/`, tests, `.env.example`, benchmark re-stamp and this evidence.
+- D96-R2 (remediation): `impl-docs` — corrected the `is_night` default-20 example in
+  `docs/engineering/API.md:331-334` only; `impl-graph` — added
+  `tests/unit/test_d96_calendar.py::test_is_night_default_20_tick_day_mapping` (`:240`) only. The
+  lead implementer ran the final gates and updated this evidence.
 
 **Commits on the branch.**
 - `08bc4f5` — `feat(D96): calendar, clock and day/night cycle with read-only clock view`
@@ -27,6 +31,33 @@ merged `fb89e49`).
 **Main sync / handoff state.** `main` is `80ae9f7`; `git -C .worktrees/d96-clock merge main`
 returned `Already up to date.` before the final test run. No `TASKS.md`/`BACKLOG.md`/
 `AUDIT_REPORT.md`/`TECH_DEBT.md` file was edited by the implementer.
+
+## D96-R2 — remediation of the Round D96-R1 PARTIAL finding
+
+The sole blocker was a false documentation claim in `docs/engineering/API.md:331-334` (it said
+`ticks 5-19` are day at the default 20-tick day). Corrected to the actual mapping.
+
+| Remediation item | Change | Evidence |
+|---|---|---|
+| 1. Correct `docs/engineering/API.md` default-20 `is_night` example | `docs/engineering/API.md:331-334` now states: at the default 20-tick day and `[21, 5)` window, tick offsets `0-4` (hours `0-4`) and `18-19` (hours `21-22`) are night, while ticks `5-17` (hours `6-20`) are day | `git diff main...HEAD -- docs/engineering/API.md`; `docs/engineering/API.md:331-334` |
+| 2. Add test-backed default-20 `is_night` assertion (ticks 5 and 17 day, 18-19 night) | New test `tests/unit/test_d96_calendar.py::test_is_night_default_20_tick_day_mapping` (`:240`) asserts the full 20-tick mapping for default `ticks_per_day=20` with no custom window (`0-4` and `18-19` `True`; `5-17` `False`) and checks the mapping repeats on day 2 | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d96_calendar.py -q -o addopts="" -p no:cacheprovider` → **`101 passed`** |
+| 3. Refresh shifted `AUDIT_ANSWERS.md` line references | Updated the shifted `tests/unit/test_d96_calendar.py` refs in A1/A3 (`:240`, `:292`, `:315`, `:326`, `:338`, `:375`, `:380`, `:390`, `:423`, `:435`, `:503`) and the `is_night` row | this file, A1/A3 tables below |
+
+No `src/` change, no prompt/manifest change, no benchmark re-stamp (summaries remain stamped at
+`08bc4f5`; `make audit` reports only docs/artefacts changed since the stamp). `main` is unchanged
+(`git merge main` → `Already up to date.`).
+
+**Green gates after D96-R2:**
+
+| Gate | Command | Output |
+|---|---|---|
+| targeted D96 tests | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d96_calendar.py -q -o addopts="" -p no:cacheprovider` | `101 passed in 0.14s` |
+| fast suite | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` | `2306 passed, 1 skipped in 22.45s` |
+| lint/format | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make lint` | `All checks passed!` / `347 files already formatted` |
+| typecheck | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make typecheck` | `Success: no issues found in 116 source files` / `Success: no issues found in 2 source files` |
+| audit | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make audit` | `audit: 0 fail, 0 warn, 12 info` (both bench rows: stamped `08bc4f52…`; only docs/artefacts changed) |
+
+---
 
 **Disclosures (contract vs. tree).**
 - `.env.example` was edited (3 new env keys) although D96-D1's write list omitted it by name:
@@ -52,7 +83,7 @@ returned `Already up to date.` before the final test run. No `TASKS.md`/`BACKLOG
 | Constants: `DAYS_PER_YEAR=20`, `MIN/MAX_DAYS_PER_YEAR=4/400`, `SEASONS=("wiosna","lato","jesien","zima")`, `NIGHT_START_HOUR=21`, `NIGHT_END_HOUR=5`, `HOLIDAYS={"boze_narodzenie": (0, 1)}`, `ADULT_AGE_YEARS=16`, `ELDER_AGE_YEARS=55` | `src/socius_engine/domain/day_clock.py:85-94`; test `tests/unit/test_d96_calendar.py::test_calendar_constants_match_gate_contract` (`:49`) and `tests/unit/test_d44_day_clock.py::test_d96_calendar_constants_leave_existing_default_clock_unchanged` (`:508`) |
 | Validators: `validate_days_per_year` (int 4..400, divisible by 4, bool/non-int refused) and `validate_night_window` (ints 0..23, `start != end`) | `src/socius_engine/domain/day_clock.py:136` and `:164`; tests `test_validate_days_per_year_accepts_multiples_of_four` (`:62`), `test_validate_days_per_year_refuses_bad_values` (`:67`), `test_validate_night_window_accepts_distinct_hours` (`:76`), `test_validate_night_window_refuses_bad_values` (`:95`) |
 | Derived helpers `year_for`/`day_of_year`/`season_for`/`hour_of_day`/`is_night`/`holiday_for`/`age_days`/`life_stage_for`, all pure from `tick` with explicit keyword config and no I/O/wall-clock/RNG | `src/socius_engine/domain/day_clock.py:189` (`year_for`), `:200` (`day_of_year`), `:211` (`season_for`), `:220` (`hour_of_day`), `:232` (`is_night`), `:247` (`holiday_for`), `:263` (`age_days`), `:273` (`life_stage_for`) |
-| `ClockConfig` frozen+validated, `ClockView` frozen, `clock_for` derives all eight view fields from the helpers; `config=None` = defaults; deterministic | `src/socius_engine/domain/day_clock.py:288` (`ClockConfig`), `:303` (`ClockView`), `:316` (`clock_for`); tests `test_clock_config_validation_failures` (`:343`), `test_clock_config_and_clock_view_are_frozen` (`:348`), `test_clock_for_matches_individual_helpers_and_is_deterministic` (`:358`), `test_clock_for_none_uses_default_config` (`:391`) |
+| `ClockConfig` frozen+validated, `ClockView` frozen, `clock_for` derives all eight view fields from the helpers; `config=None` = defaults; deterministic | `src/socius_engine/domain/day_clock.py:288` (`ClockConfig`), `:303` (`ClockView`), `:316` (`clock_for`); tests `test_clock_config_validation_failures` (`:375`), `test_clock_config_and_clock_view_are_frozen` (`:380`), `test_clock_for_matches_individual_helpers_and_is_deterministic` (`:390`), `test_clock_for_none_uses_default_config` (`:423`) |
 | Default-20 existing helpers are byte-identical (`day_for`/`phase_for`/`phase_window`/`day_end_tick`) and the rendered `DZIEN` line is unchanged (day + phase only) | `tests/unit/test_d44_day_clock.py::test_d96_calendar_constants_leave_existing_default_clock_unchanged` (`:508`, exercises the unchanged `_TABLE`); existing `test_d44_day_clock.py::test_day_phase_window_table`; `tests/unit/test_context_builder.py::test_dzien_line_is_second_header_at_day_phase_boundaries` (`:553`) and new `test_d96_day_header_stays_day_and_phase_only` (`:663`, tick 80 = year 2/spring still renders `DZIEN 5 | faza=rano` and no season/year token); `git diff main...HEAD -- src/socius_engine/domain/prompts_pl.py` → 0 lines |
 
 **Boundary tables exercised by the tests** (`tests/unit/test_d96_calendar.py`; parametrisation in
@@ -65,10 +96,10 @@ returned `Already up to date.` before the final test run. No `TASKS.md`/`BACKLOG
 | `day_of_year` | tick 0 → 1; tick 19 → 1; tick 20 → 2; tick 399 → 20; tick 400 → 1; `1 <= doy <= days_per_year` |
 | `season_for` | days 1-5 `wiosna`, 6-10 `lato`, 11-15 `jesien`, 16-20 `zima`; each season is exactly `days_per_year // 4` days (`test_seasons_are_four_equal_quarters` `:154`) |
 | `hour_of_day` | formula `(tick % tpd) * 24 // tpd`: tpd 20 → `[0,1,2,3,4,6,7,8,9,10,12,13,14,15,16,18,19,20,21,22]`; tpd 4 → `[0,6,12,18]`; tpd 8 → `[0,3,6,9,12,15,18,21]`; tpd 240 covers every hour `0..23` (`test_hour_of_day_full_24_hour_cycle_at_240_ticks_per_day` `:183`, `test_hour_of_day_floor_mapping_at_20_4_and_8_ticks_per_day` `:189`) |
-| `is_night` | default `[21, 5)`: hours 0-4 night, 20 day, 21-23 night (start inclusive, end exclusive, midnight wrap); custom `[22,3)` and non-wrapping `[2,6)` tested at tpd=24; coarse tpd=4 maps 0→night, tick 1 (hour 6)→day (`test_is_night_default_window_boundaries_include_start_exclude_end` `:234`, `test_is_night_custom_windows_and_midnight_wrap` `:240`) |
-| `holiday_for` | `"boze_narodzenie"` on last 2 days of year (`doy > days_per_year - 2`), `None` otherwise, repeated in year 2 (default ticks 360 and 380; dpy 4, 8, 20, 40 tested) (`test_holiday_for_is_the_last_two_days_of_the_year` `:260`) |
-| `age_days` | `(tick - birth_tick) // tpd`: birth=0 tick 19 → 0, tick 20 → 1; `tpd=8`, 0→400 → 50; `birth_tick > tick` raises (`test_age_days_is_floor_division_by_ticks_per_day` `:283`, `test_age_and_stage_reject_invalid_and_future_inputs` `:306`) |
-| `life_stage_for` | child `<16*year`, adult `16..54*year`, elder `>=55*year`: `16*dpy-1` child, `16*dpy` adult, `55*dpy-1` adult, `55*dpy` elder (dpy 20 and 400) (`test_life_stage_thresholds_child_adult_elder` `:294`) |
+| `is_night` | default `[21, 5)`: hours 0-4 night, 20 day, 21-23 night (start inclusive, end exclusive, midnight wrap); at default 20 ticks/day, tick offsets 0-4 and 18-19 are night and 5-17 are day (`test_is_night_default_20_tick_day_mapping` `:240`); custom `[22,3)` and non-wrapping `[2,6)` tested at tpd=24; coarse tpd=4 maps 0→night, tick 1 (hour 6)→day (`test_is_night_default_window_boundaries_include_start_exclude_end` `:234`, `test_is_night_custom_windows_and_midnight_wrap` `:272`) |
+| `holiday_for` | `"boze_narodzenie"` on last 2 days of year (`doy > days_per_year - 2`), `None` otherwise, repeated in year 2 (default ticks 360 and 380; dpy 4, 8, 20, 40 tested) (`test_holiday_for_is_the_last_two_days_of_the_year` `:292`) |
+| `age_days` | `(tick - birth_tick) // tpd`: birth=0 tick 19 → 0, tick 20 → 1; `tpd=8`, 0→400 → 50; `birth_tick > tick` raises (`test_age_days_is_floor_division_by_ticks_per_day` `:315`, `test_age_and_stage_reject_invalid_and_future_inputs` `:338`) |
+| `life_stage_for` | child `<16*year`, adult `16..54*year`, elder `>=55*year`: `16*dpy-1` child, `16*dpy` adult, `55*dpy-1` adult, `55*dpy` elder (dpy 20 and 400) (`test_life_stage_thresholds_child_adult_elder` `:326`) |
 
 ---
 
@@ -90,10 +121,10 @@ returned `Already up to date.` before the final test run. No `TASKS.md`/`BACKLOG
 |---|---|
 | `TickReport` gains eight additive flat fields with legacy-safe defaults and the D96 digest-exclusion comment: `day=1`, `year=1`, `day_of_year=1`, `season="wiosna"`, `holiday=None`, `phase="rano"`, `hour_of_day=0`, `is_night=False` | `src/socius_engine/domain/decision.py:555-572` |
 | All eight are excluded in `deterministic_digest()` via `True` entries | `src/socius_engine/domain/decision.py:658-666`; digest-mutation list extended in `tests/unit/test_d64_properties_domain.py::test_digest_ignores_wall_clock_trace_and_tick_observability` (`:815`, includes explicit `field in TickReport.model_fields` check so it is baseline-failing) |
-| `TickEngine` validates the calendar before state construction and populates report fields from `clock_for(tick_id, self.clock_config)` (`phase`/`day` consistent with `phase_for`/`day_for`) | `src/socius_engine/orchestrator/tick_engine.py:140-157` (init/validation/config), `:702-717` (report population); test `tests/unit/test_d96_calendar.py::test_tick_report_and_world_state_snapshot_carry_read_only_clock_view` (`:403`, also mutates all eight fields and asserts unchanged `deterministic_digest()`) |
-| `WorldStateSnapshot` carries the same eight fields; populated from `clock_for(last.tick_id, config)`, where `TraceView` uses explicit `clock_config` or derives `ClockConfig(ticks_per_day=last.ticks_per_day)` | `src/socius_engine/api/view.py:81-97` (fields), `:170-174` (`TraceView` param), `:318-335` (`world_state`); tests `tests/unit/test_d96_calendar.py::test_tick_report_and_world_state_snapshot_carry_read_only_clock_view` (`:403`, explicit config) and `test_world_state_snapshot_uses_the_reports_ticks_per_day_by_default` (`:471`) |
+| `TickEngine` validates the calendar before state construction and populates report fields from `clock_for(tick_id, self.clock_config)` (`phase`/`day` consistent with `phase_for`/`day_for`) | `src/socius_engine/orchestrator/tick_engine.py:140-157` (init/validation/config), `:702-717` (report population); test `tests/unit/test_d96_calendar.py::test_tick_report_and_world_state_snapshot_carry_read_only_clock_view` (`:435`, also mutates all eight fields and asserts unchanged `deterministic_digest()`) |
+| `WorldStateSnapshot` carries the same eight fields; populated from `clock_for(last.tick_id, config)`, where `TraceView` uses explicit `clock_config` or derives `ClockConfig(ticks_per_day=last.ticks_per_day)` | `src/socius_engine/api/view.py:81-97` (fields), `:170-174` (`TraceView` param), `:318-335` (`world_state`); tests `tests/unit/test_d96_calendar.py::test_tick_report_and_world_state_snapshot_carry_read_only_clock_view` (`:435`, explicit config) and `test_world_state_snapshot_uses_the_reports_ticks_per_day_by_default` (`:503`) |
 | Public API exports exactly the 13 new names: `clock_for`, `ClockConfig`, `ClockView`, `validate_days_per_year`, `validate_night_window`, `year_for`, `day_of_year`, `season_for`, `hour_of_day`, `is_night`, `holiday_for`, `age_days`, `life_stage_for` | `src/socius_engine/api/__init__.py:90-104` (imports), `:166-178` (`__all__`); ratchet test `tests/unit/test_d86a_docs_truth.py::test_d96_clock_names_are_pinned_and_documented` (`:90`) and existing `test_every_pinned_api_name_is_documented_in_api_md` (`:39`) |
-| Every new pinned name is documented, plus the clock config/env/CLI/session/report/snapshot contract; D57 section points at D96 | `docs/engineering/API.md:287-367` (D57 addendum + D96 section), `:29-33` (create_engine overrides), `:450-456` (`WorldStateSnapshot`/`clock_config`) |
+| Every new pinned name is documented, plus the clock config/env/CLI/session/report/snapshot contract; D57 section points at D96; default-20 `is_night` example corrected in D96-R2 (`docs/engineering/API.md:331-334`) | `docs/engineering/API.md:287-367` (D57 addendum + D96 section), `:331-334` (corrected default-20 mapping), `:29-33` (create_engine overrides), `:450-456` (`WorldStateSnapshot`/`clock_config`) |
 
 ---
 
@@ -182,7 +213,7 @@ cd /Users/marcinnisio/Repos/socius-engine/.worktrees/d96-clock
 **Full test evidence after implementation:**
 - `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast` → exit 0;
   explicit count run `... python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""` →
-  **`2305 passed, 1 skipped in 22.36s`** (the named loopback-bind skip).
+  **`2306 passed, 1 skipped in 22.45s`** (the named loopback-bind skip; re-run after D96-R2).
 - Integration (separate external Neo4j on :7688, no concurrent run):
   `SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY
   .venv/bin/python -m pytest tests/integration -q -o addopts=""` → **`229 passed in 34.45s`**.
@@ -195,7 +226,7 @@ cd /Users/marcinnisio/Repos/socius-engine/.worktrees/d96-clock
 
 | Gate | Exact command | Output |
 |---|---|---|
-| fast suite | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast` | exit 0 (dots; explicit count `2305 passed, 1 skipped in 22.36s`) |
+| fast suite | `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast` | exit 0 (dots; explicit count `2306 passed, 1 skipped in 22.45s` after D96-R2) |
 | lint/format | `make lint` | `All checks passed!` / `347 files already formatted` |
 | typecheck | `make typecheck` | `Success: no issues found in 116 source files` / `Success: no issues found in 2 source files` |
 | prompt consistency | `make test-prompts` | `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` |
@@ -216,6 +247,10 @@ reported `0 fail, 0 warn`.)
   `src/socius_engine/{api/__init__.py,api/engine.py,api/view.py,cli/commands/run.py,config/settings.py,domain/day_clock.py,domain/decision.py,orchestrator/tick_engine.py}`,
   and `tests/unit/{test_context_builder.py,test_d44_day_clock.py,test_d57_clock_granularity.py,test_d64_properties_domain.py,test_d86a_docs_truth.py,test_d96_calendar.py}`.
 - `./automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`.
+  After the auditor's R1 report commit on the branch, the R2 delta check against the
+  pre-remediation HEAD is `./automation/workflow/check-role-scope.sh implementer 2ab3cdf` →
+  `check-role-scope: OK (implementer, base=2ab3cdf)` (against `main`, the only flagged path is the
+  auditor-owned `docs/engineering/AUDIT_REPORT.md` from commit `2ab3cdf`).
 - No prompt text/template change: `git diff main...HEAD -- src/socius_engine/domain/prompts_pl.py`
   → 0 lines; manifest hashes equal (A4).
 - No edits to `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`,

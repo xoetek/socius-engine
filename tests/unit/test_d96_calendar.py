@@ -237,6 +237,38 @@ def test_is_night_default_window_boundaries_include_start_exclude_end(
     assert is_night(hour, ticks_per_day=24) is expected
 
 
+def test_is_night_default_20_tick_day_mapping() -> None:
+    # Default day length (20) and default window [21, 5), no explicit window passed:
+    # tick offsets 0-4 derive hours 0-4 and 18-19 derive hours 21-22 (night),
+    # while tick offsets 5-17 derive hours 6-20 (day).
+    expected = [
+        True,
+        True,
+        True,
+        True,
+        True,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]
+    assert len(expected) == 20
+    assert [is_night(tick, ticks_per_day=20) for tick in range(20)] == expected
+    # The same mapping repeats on the next day (tick offsets 20..39).
+    assert [is_night(20 + tick, ticks_per_day=20) for tick in range(20)] == expected
+
+
 def test_is_night_custom_windows_and_midnight_wrap() -> None:
     # Wrapping window [22, 3).
     for hour in (22, 23, 0, 1, 2):

@@ -330,8 +330,8 @@ pre-D96 behaviour):
   `18..22` (tick offsets 0-4, 5-9, 10-14, 15-19) and never crashes at short day lengths.
 - `is_night(tick, *, ticks_per_day=20, night_start_hour=21, night_end_hour=5)` — true when the
   derived hour falls in the half-open window `[start, end)` wrapping midnight. At the default
-  20-tick day and 21→5 window, hours 0-4 are night, so ticks 0-4 of each day are night and
-  ticks 5-19 are day.
+  20-tick day and 21→5 window, tick offsets 0-4 (hours 0-4) and 18-19 (hours 21-22) are night,
+  while ticks 5-17 (hours 6-20) are day.
 - `holiday_for(tick, *, ticks_per_day=20, days_per_year=20)` — `"boze_narodzenie"` on the last
   two days of the year (`day_of_year > days_per_year - 2`, i.e. default days 19 and 20 = ticks
   360 and 380), otherwise `None`.
