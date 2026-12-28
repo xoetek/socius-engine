@@ -1,6 +1,8 @@
 // T2 speak — dialogue Event + PARTICIPATED_IN for speaker, listeners and co-located witnesses
 // (A §1.6; D35-T2). Witnesses are snapshotted deterministically at commit from agents sharing
 // the speaker's location valid at $tick; no retroactive or duplicate edges are written.
+// D94-D3: a listener is an existing :Entity:Agent OR :Entity:Player node (MATCH, never MERGE —
+// a target must never create a phantom Agent); an unknown target writes no listener edge.
 MATCH (a:Entity:Agent {key: $agent_key})
 SET a.version = a.version + 1
 WITH a
@@ -12,10 +14,13 @@ ON CREATE SET e.id = $event_id, e.label = 'Event', e.visibility = $visibility,
   e.source = $source, e.dispatch_state = 'pending', e.version = 1
 MERGE (a)-[p:PARTICIPATED_IN {role: 'actor'}]->(e)
 ON CREATE SET p.valid_from_tick = $tick
-FOREACH (target_key IN $targets |
-  MERGE (t:Entity:Agent {key: target_key})
-  MERGE (t)-[l:PARTICIPATED_IN {role: 'listener'}]->(e))
 WITH a, e
+UNWIND (CASE WHEN $targets IS NULL OR size($targets) = 0 THEN [null] ELSE $targets END) AS target_key
+OPTIONAL MATCH (t:Entity {key: target_key})
+WHERE t:Agent OR t:Player
+FOREACH (_ IN CASE WHEN t IS NULL THEN [] ELSE [1] END |
+  MERGE (t)-[l:PARTICIPATED_IN {role: 'listener'}]->(e))
+WITH DISTINCT a, e
 OPTIONAL MATCH (a)-[sloc:LOCATED_IN]->(loc:Entity:Location)
 WHERE coalesce(sloc.valid_from_tick, 0) <= $tick
   AND (sloc.valid_to_tick IS NULL OR sloc.valid_to_tick > $tick)

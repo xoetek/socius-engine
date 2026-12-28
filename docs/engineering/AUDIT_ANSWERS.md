@@ -1,567 +1,335 @@
 # AUDIT_ANSWERS
 
-Gate: D93
-Round: D93-R2
+Gate: D94
+Round: D94-R1
 Status: READY_FOR_AUDIT
 
-Implementer handoff for **D93** (speech truth: addressee on the prompt path,
-departure-mid-speech repairable refusal `E_TARGET_LEFT`, identity learned only through
-dialogue introductions with `SPEAK_TO.introduces_as`, per-observer `CALLS` name claims, lies
-allowed, strangers rendered as `nieznajomy` with the key intact, engine-authored text
-name-free), worktree `.worktrees/d93-speech-truth`, branch `feature/d93-speech-truth`, contract
-root `main` (`Gate: D93`, `Lifecycle: implementing`, `ImplementerWrite: benchmarks/results`).
-This is remediation round **D93-R2** for the auditor's Round D93-R1 PARTIAL report (committed at
-`7754a91`). The branch contains implementation commit `b4d0d77`, hardening commit `e763484`,
-the recorded-pair/evidence commit `eeee91f`, the auditor's report commit `7754a91`, and this
-round's remediation commit (additive unit tests for the D93 `graph/writer.py` coverage gap +
-the A5 evidence corrections). The recorded pair and mock re-stamp were produced on clean commit
-`e76348461f19985268d9a00d43cacd1db78b6339`; no `src/`, `benchmarks/harness/`, `bench/` or
-benchmark-artefact change was made after that stamp (the only post-stamp code-adjacent change
-is additive unit tests, which `make audit` accepts as benchmark-neutral), so the recorded pair
-and mock re-stamp remain valid.
+Implementer handoff for **D94** (player as a distinct, contactable speaker — owner option B),
+worktree `.worktrees/d94-player-speaker`, branch `feature/d94-player-speaker`, contract root
+`main` (`Gate: D94`, `Lifecycle: implementing`, `ImplementerWrite: benchmarks/results`),
+baseline `main` `e0e5c12` (D93 + cleanup-D93 merged).
 
-**Subagents used:**
-- D93-R1 implementation: `impl-graph` (new static `agent_names.cypher` +
-  `GraphRepository.agent_names` + query test) and `impl-orchestrator` (`agent_directory`
-  world-wide redaction in `context_builder`/`turn`/`synthesizer` + unit test).
-- D93-R2 remediation (audit Round D93-R1 finding 1): `impl-graph` — unit tests in
-  `tests/unit/test_d83_writer_depth.py` and `tests/unit/test_d93_speech_truth.py` covering the
-  D93 `Writer._apply` T26 guard branches and `_introduce_params` error branches (no `src/`
-  change).
-All of these were dispatched with `agentScope="both"`; file scope was reviewed by the lead. No
-built-in `worker`/`tester` was used. No new dependency, no `examples/`, `world/`, `scenarios/`,
-`migrations/`, `automation/`, `tools/`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`,
-thesis or DOCX edit was made. `tools/prompt_manifest.py` and
-`benchmarks/harness/ab_external.py` were **not** edited.
+**Subagents used.**
+- Implementation (first implementer session, commit `3067aaf`): `impl-graph`,
+  `impl-simulation`, `impl-orchestrator`, `impl-docs`, all dispatched with
+  `agentScope="both"`, `confirmProjectAgents=false` (trusted repo). File scope reviewed by the
+  lead; no built-in `worker`/`tester` used.
+- Completion / evidence pass (this resumed implementer session): **no subagent dispatched** —
+  no source edit was needed; the remaining work was the recorded pair, mock re-stamp/manifest
+  verification, deterministic feature-firing samples, the green-gate runs and this evidence
+  file. All commands were run by the lead in this worktree.
 
-## Feature-firing counts in the recorded sample (D93-D5)
+**Implementation commits on the branch.**
+- `3067aaf` — `feat(D94): player as a distinct, contactable speaker (option B)` (all `src/`,
+  `tests/`, `docs/engineering/API.md`, small `examples/` label edits).
+- `39d5b3e` — conductor main sync (merge of `main` `c8698f6`; docs only).
+- This commit — recorded KEEP pair (`benchmarks/results/external/d94-pair/**`), manifest pair
+  (`benchmarks/results/external/ab-d94-manifests/**`), mock re-stamp
+  (`benchmarks/results/{summary,ablations/summary}.{csv,json}`) and this evidence file.
 
-Recorded pair: `benchmarks/results/external/d93-pair/{base,post}/` (80 ticks, seed 42,
-`deepseek-flash` resolved to **DeepSeek-V4.1-Flash**, `--scenario scenarios/scale-20.json --s2
---system2-every 5 --batch-size 16 --pause 0 --budget-tokens 12000000 --cognitive-budget 8
---capture-rejections --workers 1 --database neo4j`; base `9f4de3482f55...` pre-gate,
-`dirty=false`; post `e76348461f19985268d9a00d43cacd1db78b6339`, `dirty=false`). The post arm
-additionally passed `--capture-prompts` (evidence-only gitignored `prompts.jsonl` sidecar; it
-changes only `summary.capture_prompts/prompt_sidecar`, not the trace or deterministic digest;
-disclosed). Both arms completed **80/80 ticks**, `incomplete=false`, `reset_verified=true`,
-budget used base **3,862,451** / post **4,258,568** of 12,000,000 tokens.
+**Handoff state / main sync.** `main` advanced after the last conductor sync with two
+docs-only commits (`cb40e16`, `8b9bafa`, `8990a45` — `docs/engineering/BACKLOG.md` and
+`docs/engineering/TECH_DEBT.md` only; `git diff --name-status HEAD...main` →
+`M docs/engineering/BACKLOG.md`, `M docs/engineering/TECH_DEBT.md`). `git merge main` was
+attempted from the implementer sandbox and refused by the role write policy:
 
-| Count | Base `B_d93_base` | Post `B_d93` |
+```
+$ git -C .worktrees/d94-player-speaker merge main
+error: unable to unlink old 'docs/engineering/BACKLOG.md': Operation not permitted
+error: unable to unlink old 'docs/engineering/TECH_DEBT.md': Operation not permitted
+Merge with strategy ort failed.
+```
+
+Those are architect-owned paths the implementer sandbox must not write, so the merge cannot be
+performed in-role. The conductor's `main_sync` before the auditor step merges `main`
+(no path overlap with this branch: this branch touches no `BACKLOG.md`/`TECH_DEBT.md`). The
+auditor should verify `Contains main: yes` after that sync. No `src/`, `tests/`,
+`benchmarks/harness/`, `benchmarks/results/` or contract file differs on `main` vs this
+branch's base (`e0e5c12`..`main` is docs only), so none of the evidence below is affected.
+
+No `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `tools/**`,
+`benchmarks/harness/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
+thesis or DOCX was edited. `tools/prompt_manifest.py` and
+`benchmarks/harness/ab_external.py`/`metrics.py` were **not** edited (see A3/A7).
+No new dependency. `docs/engineering/AUDIT_REPORT.md` was not edited.
+
+---
+
+## A1 — named participant (D94-D2)
+
+| Claim | Evidence |
+|---|---|
+| Player refs render as `player:<id> (<claim\|nieznajomy>)` with the key intact; an accidental `a:` handle is stripped; never `a:player:*` | `src/socius_engine/orchestrator/context_builder.py:670-688` (`_agent_ref`, `is_player_key` branch), `src/socius_engine/orchestrator/context_builder.py:732-743` (`_edge_endpoint`), `:841-866` (`_display_ref`); test `tests/unit/test_d94_player_speaker.py:100` (`ContextBuilder._agent_ref("a:player:alice", "Maja") == "player:alice (Maja)"`) |
+| A Player node in the slice renders with its own `GRACZ <ref>\|d=<depth>` line, never an `AGENT …` line and never its true `name` prop | `context_builder.py:914-920` (`GRACZ {_agent_ref(...lookup_agent_name...)}`), `context_builder.py:552-601` (`_observer_name_map` joins Player keys but reads only the observer's `CALLS` claim/placeholder); `tests/unit/test_d94_player_speaker.py:100` asserts `not any(line.startswith("AGENT ") and "player:alice" in line …)` and `"Alicja"/"Prawdziwa" not in claimed.text/unknown.text` |
+| True-name redaction covers Player nodes too (no leak through free text) | `context_builder.py:604-668` (`_redactor` adds `node.label in {"Agent","Player"}` true names → observer display/placeholder); `tests/unit/test_d94_player_speaker.py:100` (summary contains the true name and is redacted) |
+| Player introductions reuse D93-D4: `submit_player_message(..., introduces_as=...)` (optional 1..40 validated) | `src/socius_engine/api/engine.py:478-503` (signature + `extra_parts` only when set), `src/socius_engine/orchestrator/turn_player.py:279-318` (`introduces_as` carried into the `SPEAK_TO` action payload), `src/socius_engine/orchestrator/tick_player.py:123,169-185` (adds `player_introduce` write action in the same turn commit); validation: `tests/unit/test_d94_player_speaker.py:176` (41 chars / blank / non-string rejected; Cypher tokens → `E_CYPHER_LEAK`) |
+| Per-observer `CALLS` claims (observer Agent → Player) for listener + witnesses only, `evidence_event_id` = the speech Event; re-intro supersedes in place | `src/socius_engine/graph/cypher/write/T27_player_introduce.cypher:1-15` (`PARTICIPATED_IN` role in `['listener','witness']`, `MERGE (o)-[r:CALLS]->(pl)`, `ON MATCH` bumps version), `src/socius_engine/domain/writes.py:29`, `src/socius_engine/graph/writer.py:41,598-624,955-956`; unit query contract `tests/unit/test_d94_graph_contracts.py:101`; real-graph `tests/integration/test_d94_player_speaker_graph.py:321` (`…claims_to_player_for_listener_and_witnesses_only`) |
+| C15/INV-16 accepts `:Player` as a `CALLS` target (observer stays `Agent`) | `src/socius_engine/graph/cypher/checks/C15_calls_integrity.cypher:1-4` (`NOT (t:Agent OR t:Player)`), `src/socius_engine/domain/invariants.py:126-134` (INV-16 text); `tests/unit/test_d94_graph_contracts.py:139` (`test_c15_and_inv16_accept_player_as_calls_target_only`); real-graph consistency run is green (`consistency_ok: true` in the sample below, `ConsistencyChecker` assertion in `tests/integration/test_d94_player_speaker_graph.py:566`) |
+| Player nodes readable from the graph for the prompt path (static, parameterized) | `src/socius_engine/graph/cypher/read/player_nodes.cypher:1-5`, `src/socius_engine/graph/repository.py:144-153` (`player_nodes`), `src/socius_engine/orchestrator/turn_player.py:52-121` (`_with_player_nodes` adds observed Player nodes read-only); `tests/unit/test_d94_graph_contracts.py:130,282` |
+| Pinned prompt clause (one line) | `src/socius_engine/domain/prompts_pl.py:48-51` (`SYSTEM_PROMPT`: human participant `player:...`, name only via `introduces_as`, trust/aff neutral) and `:62-63,86-87` (`STRUCTURED_HINT_TEXT`: `target_agent_id":"a:...|player:...`, neutral for `KNOWS`); `tests/unit/test_d94_player_speaker.py:394`; post prompt sidecar: **672/672 S1 prompts** carry the clause (14 S2 narrator prompts use the S2 system prompt, not `SYSTEM_PROMPT`), **0** `a:player:` occurrences |
+
+## A2 — addressable listener (D94-D3)
+
+| Claim | Evidence |
+|---|---|
+| `SPEAK_TO.target_agent_id` accepts an existing `:Entity:Player`; `PAY_GOLD` stays Agent-only | `src/socius_engine/orchestrator/validators.py:873-889` (`_reference_fields`: `SPEAK_TO → ("Agent","Player")`, `PAY_GOLD → ("Agent",)`), `:641-672` (label membership check, "expected a Agent or Player node"); non-existent `player:ghost` → typed refusal; co-location via bound agent: `validators.py:235-244` (`_location_of` follows `bound_agent_key`), `:695-710` (`E_TARGET_LEFT` at `:699-706`); unit `tests/unit/test_d94_player_speaker.py:228` (co-located ok, elsewhere `E_TARGET_LEFT` on `/action/target_agent_id`, ghost `E_REF_UNKNOWN_NODE`) |
+| `T2_speak` MATCHes an existing Agent or Player listener — never `MERGE`s a phantom Agent | `src/socius_engine/graph/cypher/write/T2_speak.cypher:1-35` (`OPTIONAL MATCH (t:Entity {key: target_key}) WHERE t:Agent OR t:Player`, `FOREACH` only when `t IS NOT NULL`); unit `tests/unit/test_d94_graph_contracts.py:61`; real graph `tests/integration/test_d94_player_speaker_graph.py:467` (`…commits_colocated_and_refuses_when_bound_agent_leaves`, asserts `MATCH (a:Agent {key:'player:alice'}) count == 0`, listener edge written, refusal after the bound agent moves) |
+| Player location follows the bound agent's open `LOCATED_IN` (`bound_agent_key` stamped/refreshed by `T23_player_speak`); commit-time guard `T26` resolves a Player through the bound agent | `src/socius_engine/graph/cypher/write/T23_player_speak.cypher:1-15` (`p.bound_agent_key` on create/match), `src/socius_engine/graph/cypher/read/T26_speak_target_present.cypher:1-22` (`OPTIONAL MATCH (b:Entity:Agent {key: t.bound_agent_key})-[bl:LOCATED_IN]->(loc)`); unit `tests/unit/test_d94_graph_contracts.py:48,84`; real graph `tests/integration/test_d94_player_speaker_graph.py:467` |
+| Public speech to a Player only; private speech addressed to a Player is parked (D94-D9) | `docs/engineering/API.md:543-544,603-604`; no private-player code path added |
+
+## A3 — reply/question closure both ways + harness metrics (D94-D4)
+
+| Claim | Evidence |
+|---|---|
+| `recent_events` collects Player listener/target rows so the S1 path sees them | `src/socius_engine/graph/cypher/read/recent_events.cypher:1-14` (`OPTIONAL MATCH (t:Entity)-[p:PARTICIPATED_IN]->(e) WHERE (t:Agent OR t:Player) AND p.role IN ['listener','target']`); unit `tests/unit/test_d94_graph_contracts.py:119` |
+| A player question surfaces in the listener's `PYTANIA` and closes when the agent's later `SPEAK_TO` targets `player:alice`; a witness to a player→agent question addressed to someone else sees none | `context_builder.py:1127-1199` (`_question_lines` predicate uses speaker/addressee keys, unchanged logic now works with `player:*` rows); unit `tests/unit/test_d94_player_speaker.py:296` (placeholder `PYTANIE od player:alice (nieznajomy) …`, closed after reply, witness sees none); real graph `tests/integration/test_d94_player_speaker_graph.py:566` (barris tick-1 prompt carries `PYTANIE od player:alice (Alicja) …`, tick-2 prompt no longer carries it; sample below: `barris_tick1_pytania` non-empty, `barris_tick2_pytania: []`, `player_question_closed_by_reply: true`) |
+| Same-tick selective closure: a reply to `player:alice` closes only the player's question, an agent's question stays open | `tests/unit/test_d94_player_speaker.py:341` |
+| A question asked by the player to the listener is counted by the harness metrics; `answered_any`/`answered_lexical` count `:Player` targets like Agent targets | **no harness line was changed**: `benchmarks/harness/metrics.py:746-774` (`utterances_from_reports` strips only the `a:` handle; `player:alice` stays intact as speaker/addressee) and `:1133-1218` (`answerhood_from_reports` compares `candidate.speaker == question.addressee` / `candidate.addressee == question.speaker`); pinned by `tests/unit/test_d94_player_speaker.py:410` (`test_answerhood_metrics_count_player_target_questions_and_replies`: player question → `barris` reply to `player:alice` counts `answered_any=1`, `answered_lexical=1`; reply to `a:kael` counts 0/0) |
+| Question candidates addressed to an agent from `player:alice` still work | `tests/integration/test_d94_player_speaker_graph.py:566` (player → `barris` question) and `tests/unit/test_d94_player_speaker.py:296,341` |
+
+## A4 — trust-neutral, same-tick attribution, labels (D94-D5/D6, TD-273)
+
+| Claim | Evidence |
+|---|---|
+| Human speech does not move `KNOWS`: no `relation_note` for a Player listener/actor, no `KNOWS` edge to a `:Player` | `src/socius_engine/orchestrator/gatekeeper.py:248-257` (returns only the `speak` action when the listener is a Player key/`Player` node), D91-D5.2 stays Agent↔Agent; unit `tests/unit/test_d94_player_speaker.py:266` (player listener → `["speak"]`; agent listener → `["speak","relation_note"]`); real graph `tests/integration/test_d94_player_speaker_graph.py:714`; deterministic sample below (public+private player speech: `KNOWS` edges 2 → 2, versions `[1,1]` → `[1,1]`, 0 edges to Player) |
+| Trust-neutral is a recorded design decision, documented | `docs/engineering/API.md:612-617`; prompt clause `src/socius_engine/domain/prompts_pl.py:49-51,86-87`; `tests/unit/test_d94_player_speaker.py:394` |
+| Same-tick player talk + bound-agent S1 turn: two distinct Actors/Events in a deterministic order (player command first), the player utterance does not suppress the agent's S1 turn; a reply links to the right asker | `src/socius_engine/orchestrator/tick_engine.py:585-670` (player results appended to `reports`/`commands` beside the bound agent's S1 result; no suppression), `src/socius_engine/orchestrator/tick_player.py:123-200`; real graph `tests/integration/test_d94_player_speaker_graph.py:566` (tick 0: `report0.commands` carries the player command AND one `kael` `SPEAK_TO`; two dialogue events at tick 0 with actors `["kael","player:alice"]`; listener prompt shows `player:alice (Alicja) -> a:barris` and `a:kael (nieznajomy) -> a:barris`); sample below (`same_tick_player_and_agent_speeches_tick0: 2`, `tick0_dialogue_event_actors: ["kael","player:alice"]`) |
+| Society speaker chart and town2d label show `you (alice)`, never the raw key | `examples/bridge/server.py:991-997,1372` (`_speaker_label`, `by_speaker`), `examples/society/index.html:479-489,1668` (`playerActorLabel`), `examples/town2d/index.html:672-673` (`actionTargetDisplay` → `actorName`); `tests/unit/test_d92_demo_truth.py:1273` (`society["speech"]["by_speaker"] == {"agent_0000": 1, "you (alice)": 1}`, society chart texts contain `you (alice)` and not `player:alice`, town2d `actionTargetDisplay("player:alice") == "you (alice)"`) |
+
+## A5 — dispatch (D94-D7, TD-265)
+
+| Claim | Evidence |
+|---|---|
+| Non-`Agent` (`player:*`) commands are excluded from `adapter.apply_actions` but stay in `TickReport.commands` (digest/replay-covered) | `src/socius_engine/orchestrator/tick_engine.py:649-663` (`dispatch_commands = [c for c in commands if not is_player_key(c.agent_id)]`); real graph `tests/integration/test_d94_player_speaker_graph.py:566` (`player_commands == [SPEAK_TO]` in `report0.commands`, `dispatch_failures == 0`, `adapter_failures == ()`, `degraded is False`, `status == "COMMIT"`); sample below (`player_dialogue_ticks: 1`, `dispatch_failures_by_tick: [0,0,0]`, `degraded_by_tick: [false,false,false]`) |
+| Per-command fault isolation: one bad command cannot void the batch | `src/socius_engine/simulation/adapter.py:139-155` (`AdapterCommandFailures`), `:244-276` (`apply_actions` dispatches one fresh command at a time; partial → `AdapterCommandFailures(failures, applied_ids)`, all-failed → original exception, all-ok → ordered ids); `src/socius_engine/orchestrator/tick_engine.py:199-232` (`_dispatch_actions` unpacks `AdapterCommandFailures` into one typed failure per rejected command, counts `len(exc.failures)`); exports `src/socius_engine/simulation/__init__.py:10,40`; unit `tests/unit/test_d94_adapter_isolation.py:29,62,77,87,120,148,180,210` and `tests/unit/test_d94_player_speaker.py:489` (`_bad` command isolated, good command applied, `dispatch_failures == 1`, typed `ValueError` failure, tick still `COMMIT`) |
+| Replay/digest unchanged when no player input is present | `docs/engineering/API.md:626-634`; existing digests green: `tests/unit/test_d59_participant.py:158` (`test_tick_digest_excludes_player_receipts_and_keeps_default_digest`), `tests/unit/test_d62_tick_truth.py:273` (`test_replay_tick_digest_equals_live_tick_digest`), both in the green unit run; base-vs-post digest probe below (identical digests and idempotency keys on base `e0e5c12` and post); `introduces_as=None` leaves the deterministic decision/context id inputs unchanged (`api/engine.py:502-524`, `extra_parts == ()`); mock re-stamp changed 0 non-stamp fields |
+
+**Base-vs-post no-player-input digest probe** (throwaway script `/tmp/d94_digest_check.py`,
+identical deterministic scripted `WAIT` ticks on `TickEngine` + `ScriptedAdapter`, no Neo4j):
+
+```
+tick 0 digest 5d1e35e5c7709ba247700e0c86e50b8d637a7999e240c0961996cca76778c96f
+       kael   idempotency 0a2c5b68a82ec6a383acdbe79c448a03c3f4eeeaf5a0fdf6b0a42148de5e07d6
+       barris idempotency 9d3bd29c77d8b0e2c1a4c7fb21996c65e8f617aaaea1d2c4f334fc2c8f037796
+tick 1 digest 6d5eef902b7164160594bf56c7568b9f32fa5c15242faa85d2e96ec4d8807684
+       barris idempotency 3803cfe8216a72622ab12d6cb8c8b1ba60810f591eb9e32dc9b28ef4eff8d05d
+       kael   idempotency cae55638176921111cbbdd198ad3dc64a9134f2a39b9c9bb84947831d9192650
+$ diff /tmp/d94-digest-base.json /tmp/d94-digest-post.json   # base e0e5c12 src vs post worktree src
+IDENTICAL
+```
+
+## A6 — docs / API / updated tests / prompt clause (D94-D8)
+
+- `docs/engineering/API.md` diff (`git diff main...HEAD -- docs/engineering/API.md`): new
+  `### D94 extensions: the player as a named, addressable speaker (D94-D2..D94-D8)`
+  (`API.md:575-641`) and `### D94 compatibility` (`API.md:643-660`): named speaker rendering,
+  `introduces_as` + `T27` claims + C15, addressable listener / bound-agent co-location /
+  `T2` MATCH / `T26` / parked private-to-Player, `PYTANIA` closure both ways + harness metrics,
+  trust-neutral rule (D94-D5, closes TD-270), same-tick attribution + `you (alice)` labels,
+  dispatch contract (D94-D7, TD-265), prompt clause + manifest `pair_required`. D59-D1 unchanged,
+  D59-D2 extended; the old "Compatibility / no prompt change" paragraph is replaced (disclosed).
+- **Prompt clause diff**: `src/socius_engine/domain/prompts_pl.py:48-51` (`SYSTEM_PROMPT`: one
+  sentence about a human participant `player:...` whose name is learned only via
+  `SPEAK_TO.introduces_as`, and that a human's words do not change the agent's recorded `KNOWS`
+  trust/affection) and `:62-63,86-87` (`STRUCTURED_HINT_TEXT`: `SPEAK_TO.target_agent_id` now
+  `a:...|player:...`, plus a short human-participant/trust-neutral line).
+- **Pinned prompt hashes updated** (`tests/unit/test_d63_contract_split.py:111-119`):
+  `system_prompt` `123699f8…` → `c5e3385e…`; `structured_hint_json_object` `b0f7b9d4…` →
+  `a2bcaf41…` (the other three hashes unchanged).
+- **Updated existing test (disclosed)**: `tests/unit/test_d92_demo_truth.py:349-386` adds the
+  existing `actionTargetDisplay` name to the town2d-injection name list (the D92 helper already
+  existed; the test's hardcoded list needed the name it now calls), plus the new D94 test at
+  `:1273`.
+- **Harness/tools lines changed**: none — `benchmarks/harness/ab_external.py`,
+  `benchmarks/harness/metrics.py`, `tools/prompt_manifest.py` are untouched (metrics already
+  count `player:*` targets; pinned by `tests/unit/test_d94_player_speaker.py:410`).
+
+## A7 — manifest, recorded pair, mock re-stamp, counts (D94-D8)
+
+**Manifest pair** — `benchmarks/results/external/ab-d94-manifests/{base,new,eligibility}.json`
+(base generated at `e0e5c12` in `/tmp/d94-base-repo`; new in this worktree):
+
+```
+$ uv run python tools/prompt_manifest.py eligibility \
+    --base benchmarks/results/external/ab-d94-manifests/base.json \
+    --new  benchmarks/results/external/ab-d94-manifests/new.json \
+    --activation-count 0 --out benchmarks/results/external/ab-d94-manifests/eligibility.json
+verdict: pair_required
+reasons: ["manifest_hash_changed", "no_prior_activation"]
+changed_hashes: mock_context_sha256.repeat_turn_0, .repeat_turn_1, .repeat_turn_1_repair,
+  .turn_0, .turn_0_repair, structured_hint_sha256.json_object, system_prompt_sha256
+base_manifest_sha256 9372de0c56bb35575ac809df12e9d19cfd4bca6e89d9b22c1fc40968226026c9
+new_manifest_sha256  be586b0093ef12f40a5905aedc08ffca11fccadf848f976f323a8f4cad8dd3ce
+digest_changed: false   dispatch_changed: false
+```
+
+**Recorded 80-tick pair** (protocol v2, D77): `benchmarks/results/external/d94-pair/{base,post}/`
+(`base/summary.json`, `base/trace.jsonl`, `post/summary.json`, `post/trace.jsonl` committed;
+`post/prompts.jsonl` is the gitignored evidence sidecar). Both arms on the isolated Neo4j
+container `socius-d43-neo4j-test` at `bolt://localhost:7688` (`NEO4J_DATABASE=neo4j`,
+`NEO4J_PASSWORD=testpass`) to avoid the shared 7687 database (a concurrent live demo reset the
+world mid-run of the first attempt, which was discarded and re-run here; both recorded arms
+have `reset_verified: true` and `dirty: false`). Flags (exact from `summary.json` `command`):
+
+```
+base: uv run python benchmarks/harness/ab_external.py --arm B_d94_base --ticks 80 --seed 42 \
+  --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 \
+  --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 \
+  --database neo4j --out …/benchmarks/results/external/d94-pair/base
+post: uv run python benchmarks/harness/ab_external.py --arm B_d94 --ticks 80 --seed 42 \
+  --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 \
+  --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --capture-prompts \
+  --workers 1 --database neo4j --out benchmarks/results/external/d94-pair/post
+```
+
+(`base` ran from a clean `/tmp/d94-base-repo` clone at `e0e5c12` with `PYTHONPATH=/tmp/d94-base-repo/src`;
+`post` ran from this worktree at clean `39d5b3e`. `--capture-prompts` on the post arm is an
+evidence-only sidecar: it changes only `summary.capture_prompts/prompt_sidecar`, not the trace
+or deterministic digest — same disclosure as D93.)
+
+| Field | Base `B_d94_base` | Post `B_d94` |
 |---|---|---|
-| `E_TARGET_LEFT` refusals (errors) | 0 (code did not exist) | **4** (all recovered, 0 degraded; `conflict_retry=4`) |
-| `SPEAK_TO` commands | 371 | 323 |
-| `introduces_as` set (introduction commits) | 0 (field did not exist) | **113** of 323 `SPEAK_TO` (20 distinct actors, 28 distinct strings, ticks 12–79) |
-| Final `CALLS` edges / targets / observers | 0 / 0 / 0 | **215** / **20** / **20** (`learned_tick` 12–79; C15 bad claims **0**) |
-| Claimed names — over-run introductions vs final active `CALLS` graph | 0 | **Over-run** (trace): 113 introductions, **28** distinct claimed strings across 20 speakers, **8** speakers used 2 variants. **Final active graph**: **25** distinct claimed strings across **20** targets; **5** targets had 2 variants (`Hanka`/`Hanka z Karczmy`, `Adrian`, `Albert`, `Aleksy`, `Antoni`), max 2 (supersede-reduced). **0 fabricated false names** in the sample (all variants are short/full forms of the true name — lie capability proven by deterministic tests, recorded honestly) |
-| Placeholder renders in S1 user context | 0 (prompt not captured; feature absent) | **5,319** `a:<key> (nieznajomy)` refs in **604 / 666** prompts; **20** distinct placeholder agents; **25,877** named refs; **0** bare agent refs |
-| Name-leak findings in S1 user context | n/a (no prompt capture) | **0** across all 666 prompts; **0** true-name hits in system prompt. Fixture/engine audit below |
-| Addressee rendering (prompt lines) | no addressee on S1 path | **4,697** directed `actor -> target` `ZDARZ` line occurrences; **1,185** `(do wszystkich)` occurrences (1,208 / 44 unique line texts) |
-| Dialogue events with / without addressee (post graph) | not measured (old query had no targets) | **323** / **0** dialogue events addressed (`PARTICIPATED_IN role:'listener'`), **173** non-dialogue events have no addressee (rendered `(do wszystkich)`) |
-| `PYTANIA` fires (post prompts) | prompt capture absent | **201 / 666** prompts carry ≥1 `PYTANIE`; **243** `PYTANIE` lines total; D74 `answered_lexical@5` 72.67 % → **84.21 %**, `answered_any@5` 82.00 % → **86.84 %** |
-| `KNOWS` edges at horizon | 155 | **150** |
-| S2 calls / committed / rejected | 14 / 14 / 0 (`REFLECTION 8`, `RELATIONSHIP_DELTA 6`) | **14 / 14 / 0** (`REFLECTION 8`, `RELATIONSHIP_DELTA 6`); S2 summary cuts 2 → 1 |
-| Degraded turns / rate | 4 / 0.0071 | **28 / 0.0532** (all `E_SCHEMA_TYPE`; disclosed negative) |
-| Turns / non-WAIT rate | 560 / 0.9643 | 526 / 0.9411 |
-| Verified task closures | 41 | **56** |
-| `name_match_ratio` | 0.9434 | **0.7492** (worse, disclosed) |
-| `dialogue_degeneracy` opener / six-gram reuse | 0.2075 / 0.0214 | 0.2508 / 0.0334 (six-gram worse, disclosed) |
-| Engine-vocabulary leakage (S1 dialogue) | 0.0 | 0.0 |
-| S2 `id_leakage` | 0/14 | **2/14 (14.29 %)** — agent keys `agent_0001/0012/0014` in S2 summaries (negative result, disclosed; D77 metric) |
-| Tokens / wall | 3,862,451 / 723.38 s | 4,258,568 / 971.22 s |
-| Tick duration p50 / p95 (ms) | 7,248 / 18,053 | 12,690 / 23,863 |
-| Activation max / ticks at cap | 8 / 70 | 8 / 57 |
-| `PAY_GOLD` / `IMPROVISE` / `INTERACT_WITH` | 0 / 4 / 0 | **4** / 5 / 1 |
+| Commit / `dirty` | `e0e5c126ef1b…` / `false` | `39d5b3e12895…` / `false` |
+| Model resolved / provider | `DeepSeek-V4.1-Flash` / `deepseek` | `DeepSeek-V4.1-Flash` / `deepseek` |
+| Ticks / `incomplete` / `reset_verified` | 80/80 / `false` / `true` | 80/80 / `false` / `true` |
+| Tokens used (declared 12,000,000) / `budget_ok` | 3,871,627 / `true` | 4,340,062 / `true` |
+| Wall s | 902.83 | 1042.12 |
+| Degraded turns / turns / rate | 10 / 522 / **1.92 %** (`E_SCHEMA_TYPE` 10) | 20 / 554 / **3.61 %** (`E_SCHEMA_TYPE` 19, `E_TRUNCATED` 1) |
+| `conflict_retry` | 1 | 2 |
+| Questions (`answerhood`) | 100 | 91 |
+| `answered_any@5` / `answered_lexical@5` | 0.7400 / 0.6900 | 0.7582 / 0.6923 |
+| `answered_any@15` / `answered_lexical@15` | 0.8400 / 0.7800 | 0.7912 / 0.7143 |
+| `reply_was_question` @5/@15 | 8 / 10 | 12 / 12 |
+| Utterances / distinct speakers | 348 / 20 | 365 / 20 |
+| `id_leakage` (speech) | 0.0000 (0/348) | 0.0000 (0/365) |
+| `id_leakage` (S2 summaries) | 0.0000 (0/14) | **0.0714** (1/14; 5 matches: `agent_0004/0008/0012/0016`, `item_0000`) |
+| `distinct_opener_ratio` / `six_gram_reuse` | 0.2500 / 0.0210 | 0.2247 / 0.0435 |
+| `engine_vocabulary.leakage_ratio` | 0.0000 | 0.0000 |
+| `verified_task_closures` | 52/56 | 57/58 |
+| `PYTANIA` prompts (prompt sidecar) | n/a | 258 / 686 (S1: 672 prompts; S2: 14) |
+| S1 prompts carrying the D94 clause | n/a | **672 / 672** |
+| Prompts with `a:player:` / raw `player:*` outside the clause | n/a | **0 / 0** |
+| Player commands in trace (harness has no player input) | 0 | 0 |
+| NPC `SPEAK_TO.introduces_as` commands (D93 agent path) | 116 | 128 |
+| Tick-level `dispatch_failures` / tick-degraded rows | 484 / 64 of 80 | 527 / 69 of 80 |
 
-**Negatives stated as results:** degraded rose 0.71 % → 5.32 % (28 `E_SCHEMA_TYPE`), the model
-spoke less (371 → 323 `SPEAK_TO`), `name_match_ratio` and six-gram reuse worsened, S2 id
-leakage rose 0/14 → 2/14, and no fabricated-name lie appeared in the sample (5/20 targets got
-two *name variants*, not conflicting false names). Single seed, single provider, single world —
-observability, not a distribution claim.
+**Mock re-stamp** — `benchmarks/results/{summary,ablations/summary}.{csv,json}`, old stamp
+`e76348461f19…` (D93) → new stamp `3067aaf15441…`, `dirty=false`; 30 bench rows + 40 ablation
+rows, **0 changed non-stamp/non-`wall_s` fields**. (Whether the pinned digest moved: the
+deterministic summary fields are identical; the prompt-context hashes moved, which is why the
+manifest is `pair_required`, not a mock-only decision.)
 
-## A1. D93-D2 / D93-T1 — addressee on the S1 prompt path + `PYTANIA` from graph rows
+**Counts table — recorded deterministic feature-firing sample** (real Neo4j on 7688,
+`ScriptedAdapter`, `mock=True`, scripted inference, tick 0: player question with
+`introduces_as="Alicja"` to `barris` + bound agent `kael` speaking to `barris`; tick 1: `barris`
+replies to `player:alice`; tick 2: idle; reproducible equivalent
+`tests/integration/test_d94_player_speaker_graph.py:566`; separate 2-tick trust sample
+equivalent `:714`):
 
-**Code.**
-- `src/socius_engine/graph/cypher/read/recent_events.cypher:1-12` — one prompt-path query now
-  projects `visibility`, `owner_id` and `collect(DISTINCT t.key) AS targets` from
-  `PARTICIPATED_IN` edges with `role IN ['listener','target']`. `recent_events_targets.cypher`
-  was deleted; `GraphRepository.recent_events_with_targets` reuses the same query/method
-  (`src/socius_engine/graph/repository.py:230-260`), so there is one source of truth.
-- `src/socius_engine/graph/repository.py:242-253` — normalises `targets`, scalar `target` and
-  boolean `private` (`visibility == 'PRIVATE'`) on every row; private rows stay participant-only.
-- `src/socius_engine/orchestrator/context_builder.py:291-331` — merges slice Event rows and
-  caller rows keeping `visibility`/`owner_id`/targets, then calls `_question_lines` and
-  `_event_lines`.
-- `src/socius_engine/orchestrator/context_builder.py:1181-1226` — `_event_lines` renders
-  `ZDARZ t=<tick> [key=… ]<actor> -> <target>: "<summary>"` when `_row_targets` finds a named
-  addressee and `ZDARZ t=<tick> [key=… ]<actor> (do wszystkich): "<summary>"` when none; S2
-  `key=` insertion is unchanged. `_row_targets` at `:1069-1099` accepts `target_key`, scalar
-  `target` and `targets`.
-- `src/socius_engine/orchestrator/context_builder.py:1106-1179` — `PYTANIA` filters to
-  `actor != me and me in targets`, skips PRIVATE rows, dedupes by asker/tokens and closes on a
-  later reply addressed to the asker; a witness to a question for someone else does not see it.
-
-**Tests.**
-- `tests/unit/test_d93_speech_truth.py:165`
-  `test_graph_only_recent_event_row_renders_directed_addressee_and_no_addressee_marker` —
-  graph-only rows render
-  `ZDARZ t=6 a:barris (nieznajomy) -> a:kael (Kael): "Czy oddasz dług?"` and
-  `ZDARZ t=5 a:kael (Kael) (do wszystkich): "czeka"`.
-- `tests/unit/test_d93_speech_truth.py:192`
-  `test_pytania_from_graph_rows_witness_scope_and_private_hidden` — PYTANIA is non-empty from
-  graph rows for the addressed agent, the witness's question addressed to another agent is
-  absent, and the PRIVATE question is absent from PYTANIA.
-- `tests/unit/test_queries.py:39,82,131` — recent-events query/row shape (targets + visibility)
-  and the shared harness reader; `tests/integration/test_d93_speech_truth_graph.py` exercises
-  the committed graph path through `recent_events`.
-- **Baseline-fail:** on pre-gate `9f4de348` with the current test file:
-  `tests/unit/test_d93_speech_truth.py` **11 failed** (incl. the two addressee/PYTANIA tests);
-  `tests/unit/test_queries.py` **5 failed** (incl. `test_recent_events_query_carries_listener_targets_and_visibility`,
-  `test_recent_events_returns_targets_and_visibility_for_both_readers`).
-
----
-
-## A2. D93-D3 / D93-T2 — departure mid-speech is repairable `E_TARGET_LEFT`
-
-**Code.**
-- `src/socius_engine/domain/errors.py:73-74,110-117` — new typed code `E_TARGET_LEFT` and
-  `TARGET_LEFT_REPAIR_HINT` / `REPAIR_HINTS`; exported via `domain/__init__.py`.
-- `src/socius_engine/orchestrator/validators.py:680-698` — semantic snapshot check for
-  `SpeakTo`: actor/target must be co-located at the event tick, else a repairable semantic
-  failure with pointer `/action/target_agent_id` and the repair hint. This is reached by the
-  player-dialogue path too (`TurnRunner.validate_player_dialogue` runs the same
-  `SemanticValidator`), producing a typed rejected receipt.
-- `src/socius_engine/graph/cypher/read/T26_speak_target_present.cypher:1-11` — commit-time
-  guard: actor and named target must share an open `LOCATED_IN` stay whose validity covers the
-  event tick in the committed graph.
-- `src/socius_engine/graph/writer.py:273-299` — `_apply` runs T26 **before** any action
-  template for `speak` and `player_speak`; a missing row raises
-  `Conflict(E_TARGET_LEFT, policy=REGENERATE, expected='co_located', actual='target_left',
-  guard='speak_target_present', node=<target>)`. Because the transaction rolls back, actor
-  version/graph version/Event/participant edges are untouched.
-- `src/socius_engine/domain/prompts_pl.py:20-50` — D93-D4.5 pinned clause in `SYSTEM_PROMPT`
-  (names only from introductions, strangers shown as `nieznajomy` and still addressable by key,
-  optional `SPEAK_TO.introduces_as`); structured hint at `:59-60` advertises the field.
-
-**Tests.**
-- `tests/unit/test_d93_speech_truth.py:475`
-  `test_e_target_left_semantic_refusal_pointer_hint_and_present_target_pass` — present target
-  passes; departed stay closed at tick (`valid_to_tick=3`) and target arrived elsewhere in the
-  same tick both return `E_TARGET_LEFT`, stage `SEMANTIC`, pointer `/action/target_agent_id`,
-  retryable, exact repair hint; present case `ok=True`.
-- `tests/unit/test_d93_speech_truth.py:519`
-  `test_player_dialogue_to_departed_target_is_typed_e_target_left` — player dialogue returns
-  `decision=None` and `code='E_TARGET_LEFT'`.
-- `tests/integration/test_d93_speech_truth_graph.py:148`
-  `test_e_target_left_commit_guard_refuses_departed_target_with_zero_writes` — present target
-  commits normally; a same-tick departure (`valid_to_tick=1`, new stay at `rynek` at tick 1)
-  raises `Conflict` with `E_TARGET_LEFT`, guard/node/expected/actual asserted; **0 writes**
-  (actor version, graph version, Event and participant edge counts unchanged), C01/C05/C07/C15
-  clean.
-- **Baseline-fail:** unit file 11 failed on `9f4de348` (the semantic test fails on missing
-  `E_TARGET_LEFT`); integration file **7 failed** on `9f4de348` (the commit-guard test fails at
-  `ValidatedAction(kind='introduce')` / missing guard).
-
----
-
-## A3. D93-D4.1/D4.2/D4.5/D4.6 / D93-T3 — `introduces_as`, `CALLS`, supersede, consistency, prompt clause
-
-**Code.**
-- `src/socius_engine/domain/actions.py:56-69` — `SpeakTo.introduces_as: str | None` (1..40,
-  stripped non-blank via before-validator); `_decision_text`/`_cypher_leak_pointer` include it
-  (`src/socius_engine/orchestrator/validators.py:287-322`), so it gets the same query-token leak
-  validation as `dialogue` with pointer `/action/introduces_as`.
-- `src/socius_engine/domain/prompts_pl.py:255-257` — `CALLS` added to `HOP1_TYPES`;
-  `src/socius_engine/domain/predicates.py:75-77` adds it to `DIRECTIONAL_TYPES` (outward-only
-  traversal); `PLACEHOLDER_UNKNOWN_AGENT = "nieznajomy"`.
-- `src/socius_engine/orchestrator/gatekeeper.py:237-278` — co-located `SPEAK_TO` with
-  `introduces_as` appends `ValidatedAction(kind='introduce')` **after** `speak` in the same
-  turn commit (so the speech Event exists before T25 runs).
-- `src/socius_engine/domain/writes.py` — `'introduce'` write kind;
-  `src/socius_engine/graph/writer.py:40` maps it to `T25_introduce`;
-  `src/socius_engine/graph/writer.py:577-594` validates `introduces_as`/`evidence_event_id`
-  (default `e_<turn_id>:speak:0` = the dialogue Event key) and `:912-913` sets optional params.
-- `src/socius_engine/graph/cypher/write/T25_introduce.cypher:1-14` — matches the speech Event
-  and its `listener`/`witness` observer edges (PRIVATE has only listener), `o.key <> actor`,
-  `MERGE (o)-[r:CALLS]->(a)` with `name`, `learned_tick`, `source_key`, `evidence_event_id`,
-  `valid_from_tick`, `version`; `ON MATCH` updates in place and bumps `version`. Replay is
-  covered by the general `G1_replay_check` audit no-op.
-- `src/socius_engine/graph/cypher/checks/C15_calls_integrity.cypher:1-17`,
-  `src/socius_engine/domain/invariants.py:125-133` (`INV-16` → `C15`, `CHECKS` length 15) and
-  `src/socius_engine/orchestrator/consistency.py:35` — both endpoints Agents, one claim per
-  `(observer,target)`, `learned_tick <= world tick`, `evidence_event_id` resolves to an Event.
-- `src/socius_engine/orchestrator/context_builder.py:340-345` — `CALLS` excluded from
-  `KRAWEDZIE`; claims are consumed only by the observer's own outward edges in
-  `_observer_name_map` (`:551-599`, `edge.source == agent_key` only).
-- `src/socius_engine/domain/prompts_pl.py:21-50,59-60` — pinned prompt clause + structured hint
-  field.
-
-**Tests.**
-- `tests/unit/test_d93_speech_truth.py:118`
-  `test_speak_to_introduces_as_optional_validation_and_cypher_leak` — default `None`,
-  strip/validation bounds (1..40, blank/type rejected), `action_field_names('SPEAK_TO')`
-  contains it, Cypher token → `E_CYPHER_LEAK` at `/action/introduces_as`.
-- `tests/unit/test_d93_speech_truth.py:449`
-  `test_first_contact_reveal_is_absent_and_claims_are_outward_only` — `CALLS` in
-  `HOP1_TYPES`/`DIRECTIONAL_TYPES`, another observer's claim never enters the observer's name
-  map; first contact with no `introduces_as` leaves the placeholder.
-- `tests/unit/test_d93_speech_truth.py:562`
-  `test_introduce_action_mapping_writer_params_and_template_contract` — action order
-  `['speak','introduce','relation_note']`, introduce params, writer params/evidence id,
-  T25/C15/INV-16 contract assertions, missing/blank params typed.
-- `tests/integration/test_d93_speech_truth_graph.py:222`
-  `test_public_introduction_writes_claims_for_listener_and_witnesses_only` — listener +
-  co-located witness get `CALLS` with exact name/learned_tick/source/evidence/version; non-witness
-  `dorian` does not; no `KNOWS` edge created; no claim without `introduces_as`.
-- `tests/integration/test_d93_speech_truth_graph.py:277`
-  `test_introduction_turn_replay_is_noop` — same turn replayed: claims, graph version and actor
-  version unchanged.
-- `tests/integration/test_d93_speech_truth_graph.py:306` `test_private_introduction_is_listener_only`
-  — PRIVATE introduction creates only the listener claim; participant edges are actor+listener.
-- `tests/integration/test_d93_speech_truth_graph.py:334`
-  `test_lie_is_per_observer_and_reintroduction_supersedes_in_place` — same speaker is “Marta”
-  for barris and “Maja” for marta; re-introduction updates the single edge in place
-  (`version=2`, new `learned_tick`), other observer's claim unchanged.
-- `tests/integration/test_d93_speech_truth_graph.py:430`
-  `test_c15_consistency_check_passes_clean_then_flags_corruption` — clean graph C15 empty and
-  `ConsistencyChecker` ok; duplicate active claim → `duplicate_claim`+`invalid_claim`; future
-  `learned_tick`/missing evidence → `invalid_claim`.
-- **Baseline-fail:** unit file 11 failed; integration 7 failed on `9f4de348` (all T25/C15 tests
-  fail on missing `introduce` kind/`ValidatedTurn` support).
-
----
-
-## A4. D93-D4.3/D4.4 / D93-T4 — observer-scoped display names, leak sweep, stored-text rework
-
-**Resolution rules.** `agent_names` is built per observer from active outgoing `CALLS`
-(`learned_tick <= tick`) plus the observer's own true name (`_observer_name_map`,
-`context_builder.py:551-599`); every other Agent renders `a:<key> (nieznajomy)`
-(`_agent_ref`, `:667-679`; `_lookup_agent_name`, `:681-690`). Self keeps its own true name
-(`_agent_line`, `:731-733`). A world-wide `key -> true-name` directory
-(`GraphRepository.agent_names`, `repository.py:144-155`; static `read/agent_names.cypher`)
-lets `_redactor` (`context_builder.py:601-665`) replace other agents' true names (full name,
-first-name token, Polish feminine inflection variant) in any rendered free text with the
-observer's claim/placeholder; it is supplied from `TurnRunner.prepare`
-(`orchestrator/turn.py:203-219`) and S2 (`orchestrator/synthesizer.py:302-310`). Claims can
-never leak across observers because only `edge.source == agent_key` outgoing claims are read,
-and `CALLS` is a directional hop-1 type only (Agent is not expandable; no raw `KRAW` line).
-
-**Complete render-site audit list.**
-1. `AGENT` self line — `context_builder.py:731-733` — own true name kept (you know who you are).
-2. `LOKALIZACJA … wspolobecni=` — `_location_line`, `:783-817` — each co-located key via
-   `_agent_ref` + observer map (claim/placeholder).
-3. `DOSTĘPNE` `AGENT …|SPEAK_TO[,PAY_GOLD]` — `_affordance_lines`, `:904-976` — observer map;
-   item names go through `redact`; task keys stay keys.
-4. `RELACJE` `AGENT a:<key> (<display>)|d=…` — `_node_line`, `:900` — observer map.
-5. `RELACJE` `FAKT …|s=…|o=…` — `_display_ref`, `:828-852` + `_node_line`, `:869-877` —
-   Agent refs observer map; literals/Location/Item names redacted; stored `statement` is never
-   rendered.
-6. `ZDARZENIA` `ZDARZ t=… <actor> -> <target>` / `(do wszystkich)` — `_event_lines`,
-   `:1181-1226` — actor/targets via `_event_ref` (observer map) and summary via `redact`.
-7. `ZDARZENIA` slice Event lines `ZDARZ <key>|…|<summary>` — `_node_line`, `:884-887` —
-   summary redacted.
-8. `PYTANIA` `PYTANIE od a:<key> (<display>) …` — `_question_lines`, `:1106-1179` — asker via
-   observer map; question text redacted.
-9. `ZADANIA` title + condition agent — `_task_lines`, `:999-1061` — title redacted; condition
-   agent via `_agent_ref` and `format_condition(..., agent_label=…)`
-   (`domain/conditions.py:89-100`); item/location slots are keys/location names, not agents.
-10. `KRAWEDZIE` endpoints — `_edge_line`, `:1282-1305` + `_edge_endpoint`, `:720-729` —
-    Agent endpoints observer map; `CALLS` edges excluded at `:340-345`.
-11. `MIEJSCE` / `ITEM` / `DALSZE` node lines — `_node_line`, `:888-899`, used in ring1/ring2
-    (`:253-279`) — names passed through `redact`.
-12. `S2` contract block (`_s2_contract_lines`, `:1228-1280`) — node keys only, never names.
-13. `_agent_ref` fallback — `:667-679` — an Agent key absent even from the directory renders
-    `a:<key> (nieznajomy)` (never a bare key); a nameless self keeps the bare-key form.
-14. Engine-authored stored text: `EVENT_SUMMARY_TEMPLATES`
-    (`domain/prompts_pl.py:339-359`) no longer contains `actor_name`/`person_label`/
-    `recipient_name`/`task_title`/payee name; `DAILY_TALK_TITLE_TEMPLATE = "Porozmawiaj z kimś"`
-    (`prompts_pl.py:322-324`, `domain/day_clock.py:351`); writer fallback summaries
-    (`graph/writer.py:781,810,844`), arrival summary (`orchestrator/tick_prompts.py:9-15`),
-    tick-turn payload summaries use actor keys (`orchestrator/tick_turns.py:150,187`), player
-    dialogue summary is the human message (`tick_player.py:160`), ambient beats are fixture
-    text (`tick_world.py:104`). Audit of fixtures: `world/demo_v1.json` ambient beats **6 with
-    0 agent-name hits**, `scenarios/scale-20.json` ambient beats **0**; seeded demo event
-    summaries/tasks/fact statements contain decorative names but are either redacted at the
-    render site (summary/title/s/o) or never rendered (`statement`); `PRACUJE_W` statements are
-    not rendered and `object_literal` goes through `redact`.
-15. Pinned prompt examples changed from `a:kael (Kael)` to neutral `a:agent_0001 (Maja)` /
-    `a:agent_0001` (`prompts_pl.py:25-27`) and `np. a:agent_0001` (`:149`) so the static prompt
-    itself carries no fixture true name.
-
-**Tests.**
-- `tests/unit/test_d93_speech_truth.py:296`
-  `test_observer_claim_placeholder_lie_and_leak_sweep_across_render_sites` — rich context with
-  an observer lie (`barris` = “Maja”), a stranger (`marta` = placeholder), another agent's
-  claim (`Fałsz`) and seeded names: asserts placeholder/claim at every site above, own `AGENT`
-  line unchanged, `Barris`/`Marta`/`Fałsz` absent from the rendered text, no `KRAW … CALLS`
-  line, and after introduction another observer still sees the placeholder; `KRAW` endpoints
-  and `FAKT s=/o=` use the observer map.
-- `tests/unit/test_d93_speech_truth.py:384`
-  `test_agent_directory_renders_absent_references_and_redacts_stranger_names` — an event actor
-  and target absent from `ctx.nodes` render `a:<key> (nieznajomy)` (no bare key), full/first/
-  feminine-inflected stranger true names (`Zdzisław`, `Halina/Halinę`) are replaced by the
-  placeholder, claimed agent renders `(Maja)`, observer self keeps `Kael`.
-- `tests/unit/test_d93_speech_truth.py:629`
-  `test_engine_summaries_and_planner_titles_carry_no_agent_names` — every gated summary
-  (move/wait/improv/use/complete) contains no agent name; no template contains
-  `actor_name`/`person_label`/`recipient_name`/`task_title`; `arrival_summary` and all
-  planner talk titles carry no agent name or key.
-- `tests/unit/test_d93_speech_truth.py:700`
-  `test_system_prompt_and_hint_carry_observer_identity_contract` — pinned clause and
-  `SPEAK_TO.introduces_as` hint present.
-- **Baseline-fail:** both new observer/redaction tests and the summary/prompt tests fail on
-  `9f4de348` (11/11 unit module tests fail); the recorded post sample independently confirms
-  **0** true-name leaks in 666 S1 user-context prompts and **0** bare agent refs.
-
----
-
-## A5. D93-D5 — manifest classification, recorded pair, mock re-stamp
-
-**Manifest pair** (`benchmarks/results/external/ab-d93-manifests/`):
-- `base.json` file sha256 `6002e18a5c9c6d528e952e5675dc4aad500e769da9f024e27e6c9a3d78c3a309`
-  (pre-gate commit `9f4de348`, unchanged from base snapshot);
-- `new.json` file sha256 `6406cf2b4dd7a2acdc6585b2f4bafb816810d8149118f42577c3628b1c5ae07d`;
-- `eligibility.json` file sha256 `f4b3948ec7b4c01cae177e35bb0aff20d3477162789e379de8941113961d74fb`;
-- canonical manifest hashes recorded in `eligibility.json.manifest_pair`:
-  base `1d7a03267b3fcb117a14b0ab716d7346f2ceafe38c28a3f19b4ff1b04f8c4eea` →
-  new `9372de0c56bb35575ac809df12e9d19cfd4bca6e89d9b22c1fc40968226026c9`.
-  (D93-R2 correction: the R1 text quoted the superseded `b4d0d77` file hashes
-  `efe8680d…`/`5a6e9e01…`; the committed HEAD blobs are those above.)
-- Classification: `verdict: "pair_required"`, `pair_required: true`, `activation_count: 0`,
-  `reasons: ["manifest_hash_changed","no_prior_activation"]`, `changed_fields: []`,
-  `digest_changed: false`, `dispatch_changed: false`. Changed hashes (12):
-  `action_schema_sha256`, `mock_context_sha256.{repeat_turn_0,repeat_turn_1,
-  repeat_turn_1_repair,s2_turn_0,turn_0,turn_0_repair}`, `repair_texts_sha256.{instruction,
-  mock_run}`, `s2_contract_hint_sha256`, `structured_hint_sha256.json_object`,
-  `system_prompt_sha256`.
-- Old → new key hashes: `action_schema 70768d3b… → 37d749b2…`; `system_prompt d3fa2aad… →
-  123699f8…`; `s2_contract_hint b68a4882… → 43d8679a…`; `structured_hint_json_object
-  a6ff2cf8… → b0f7b9d4…`; `repair instruction 79599d01… → 28c0ef04…`, `mock_run e6f83565… →
-  928ebd1e…`; mock context hashes in `new.json` (e.g. `turn_0 7e8050a6… → 5e1f92a5…`).
-- Commands: `python tools/prompt_manifest.py manifest --ticks 1 --s2 --out
-  benchmarks/results/external/ab-d93-manifests/new.json`; `python tools/prompt_manifest.py
-  eligibility --base …/base.json --new …/new.json --activation-count 0 --out
-  …/eligibility.json`.
-
-**Recorded pair** (`benchmarks/results/external/d93-pair/{base,post}/summary.json` and
-`trace.jsonl`; post `prompts.jsonl` is the gitignored D25 sidecar):
-- base command (pre-gate `9f4de3482f55bb6d1914e9e37b371c3db4e1b357`, `dirty=false`):
-  `env NEO4J_DATABASE=neo4j LLM_MODEL_ALIAS=deepseek-flash .venv/bin/python
-  benchmarks/harness/ab_external.py --arm B_d93_base --ticks 80 --seed 42 --scenario
-  scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 --budget-tokens
-  12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database neo4j --out
-  …/benchmarks/results/external/d93-pair/base`;
-- post command (clean branch commit `e76348461f19985268d9a00d43cacd1db78b6339`, `dirty=false`):
-  same flags with `--arm B_d93` and the evidence-only `--capture-prompts`, `--out
-  …/d93-pair/post`.
-
-Counts/negatives are in the table at the top; all claims above are recomputed directly from the
-committed `summary.json`/`trace.jsonl` (plus the post graph and the prompt sidecar in this
-worktree). `E_TARGET_LEFT` = **4** (recovered, 0 degraded); introduction commits = **113**
-(over-run: 28 distinct strings across 20 speakers, 8 speakers with 2 variants); final active
-`CALLS` graph = **215** edges across 20 targets/20 observers, 25 distinct claimed strings across
-20 targets, 5 targets with 2 variants; placeholder refs = **5,319**; `PYTANIA` fires =
-**201/666** prompts; **0** true-name leaks; negatives disclosed (degraded 0.71 %→5.32 %, S2 id
-leakage 0/14→2/14, name match 0.9434→0.7492, six-gram reuse 0.0214→0.0334, no fabricated false
-name observed).
-
-**Mock re-stamp** (required by `src/`/prompt/context movement; run against local Neo4j 5.26
-Community `bolt://localhost:7688` via a temporary `/tmp/d91_bench.py` wrapper replacing only
-testcontainers' reaper/port, because the sandbox denies testcontainers random host ports):
-- old stamp `9fdd67a978c8a10f85fc4e6cbc45df5454712298`, `dirty=false` → new stamp
-  `e76348461f19985268d9a00d43cacd1db78b6339`, `dirty=false`;
-  `benchmarks/results/summary.{csv,json}` **30 rows**, `ablations/summary.{csv,json}` **40
-  rows**.
-- Non-stamp movement: `summary.csv` all 30 rows `context_tokens_mean`/`context_tokens_max`
-  (e.g. graphrag s1/50 mean 1297.9→1418.9, max 1574→1750 — `nieznajomy` is longer than demo
-  names) + `commit`/`wall_s`; `ablations/summary.csv` all 40 rows `context_tokens_mean/max`,
-  plus the 10 `activation` rows changed `degraded` (1→2/3, seed 5 1→2) and `society`
-  speech/utterances (e.g. 48→46, 198→196; barris 25→23) while trust_graph edges stayed 3 and
-  all other functional fields stayed identical, and `commit`/`wall_s` on every row. No stamp
-  was hand-edited.
-
----
-
-## A6. D93-D6 / D93-T6 — baseline failures, green gates, scope proof
-
-**Baseline-fail reproduction** (`9f4de3482f55...`):
-
-R1 new tests (extracted tree `/tmp/d93-base-git` with R1 branch test files copied in, worktree
-`.venv` Python, `PYTHONPATH=/tmp/audit-d91-shim`):
-```text
-$ cd /tmp/d93-base-git && env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/audit-d91-shim \
-  /…/d93-speech-truth/.venv/bin/python -m pytest tests/unit/test_d93_speech_truth.py \
-  tests/unit/test_queries.py -o addopts="" -q
-16 failed, 9 passed in 0.21s
-# all 11 R1 D93 unit tests fail; query: test_all_query_files_load,
-# test_recent_events_query_carries_listener_targets_and_visibility,
-# test_recent_events_returns_targets_and_visibility_for_both_readers,
-# test_agent_names_query_is_static_and_repository_returns_mapping,
-# test_checks_cover_c01_to_c15 fail
-$ ... pytest tests/integration/test_d93_speech_truth_graph.py -o addopts="" -q
-7 failed in 0.80s
-```
-Every R1 new test in `tests/unit/test_d93_speech_truth.py` (11),
-`tests/unit/test_queries.py` (4 new/renamed) and
-`tests/integration/test_d93_speech_truth_graph.py` (7) fails on pre-gate `9f4de348`; on branch
-`e763484` the same modules are green (unit 11, integration 7, queries 9 passed).
-
-R2-added tests (fresh `git archive 9f4de348` at `/tmp/d93-r2-base` + current two test files,
-base `src/`, same `.venv` Python):
-```text
-$ cd /tmp/d93-r2-base && env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY \
-  /…/d93-speech-truth/.venv/bin/python -m pytest tests/unit/test_d83_writer_depth.py \
-  tests/unit/test_d93_speech_truth.py -o addopts="" -q -p no:cacheprovider \
-  -k "speak_target_guard or introduce_params_rejects_non_string"
-12 failed, 178 deselected in 0.32s
-```
-All 12 R2-added cases fail on pre-gate `9f4de348` (missing T26 guard / `introduce` kind) and
-pass on the branch (`190 passed in 0.15s` for the two files together).
-
-**D93-R2 remediation of audit finding 1 (coverage ratchet).**
-Audit Round D93-R1 found `make coverage-ratchet` failed: `graph/writer.py` 100.0 → 97.44 %,
-missing lines `274,279-284,290-291` (T26 `speak`/`player_speak` guard in `Writer._apply`,
-`src/socius_engine/graph/writer.py:273-291`) and `584,590` (`_introduce_params` non-str name /
-invalid-evidence branches, `src/socius_engine/graph/writer.py:578-594`). No `src/` or baseline
-change was made; R2 adds unit tests using the existing D83 scripted fake-driver pattern:
-- `tests/unit/test_d83_writer_depth.py:673`
-  `test_speak_target_guard_present_checks_t26_then_commits_t2` — present target: T26 guard
-  row passes, then T2 commits; exact T26 params asserted.
-- `tests/unit/test_d83_writer_depth.py:687`
-  `test_speak_target_guard_departed_target_raises_regenerate` — T26 `None` raises
-  `Conflict(E_TARGET_LEFT, REGENERATE, guard='speak_target_present', node='barris',
-  expected='co_located', actual='target_left')`, no T2 write.
-- `tests/unit/test_d83_writer_depth.py:704`
-  `test_speak_target_guard_derives_target_from_targets_first_entry` (list/tuple parametrised)
-  — absent `target_key` derives `targets[0]`.
-- `tests/unit/test_d83_writer_depth.py:721`
-  `test_speak_target_guard_without_usable_target_uses_empty_target_key` (empty list/string/
-  dict/None parametrised) — guard still runs with empty target key.
-- `tests/unit/test_d83_writer_depth.py:737`
-  `test_player_speak_target_guard_uses_bound_agent_and_commits_t23` — `bound_agent_key` is the
-  T26 actor, `target_key` from params; present target commits T23.
-- `tests/unit/test_d83_writer_depth.py:751`
-  `test_player_speak_target_guard_departed_target_raises` — departed target raises typed
-  `E_TARGET_LEFT`, no T23 write.
-- `tests/unit/test_d83_writer_depth.py:767`
-  `test_player_speak_target_guard_falls_back_to_turn_agent_key` — falsy `bound_agent_key`
-  falls back to `turn.agent_key`.
-- `tests/unit/test_d93_speech_truth.py:627`
-  `test_introduce_params_rejects_non_string_name_and_evidence_event_id` — non-str
-  `introduces_as` → `E_SCHEMA_TYPE`; truthy non-str `evidence_event_id` → `E_SCHEMA_TYPE`;
-  empty string falls back to `e_<turn_id>:speak:0`.
-Result against the D64-D3 baseline (`tests/coverage_baseline.json`, unchanged) and the CI
-suite:
-```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet
-coverage ratchet (D64-D3) — baseline: tests/coverage_baseline.json
-module                                                    baseline                actual  status
---------------------------------------------  --------------------  --------------------  ------
-src/socius_engine/graph/budget.py                            100.0                 100.0  PASS
-src/socius_engine/graph/serializer.py            99.53703703703704     99.53703703703704  PASS
-src/socius_engine/graph/writer.py                            100.0                 100.0  PASS
-src/socius_engine/orchestrator/gatekeeper.py      84.7560975609756     87.96561604584527  PASS
-src/socius_engine/orchestrator/validators.py      85.4251012145749     87.40601503759399  PASS
-PASS: all 5 modules at or above recorded baseline
+```json
+{
+ "player_messages_accepted": 1,
+ "player_speak_commands": 1,
+ "player_dialogue_ticks": 1,
+ "dispatch_failures_by_tick": [0, 0, 0],
+ "degraded_by_tick": [false, false, false],
+ "status_by_tick": ["COMMIT", "COMMIT", "COMMIT"],
+ "same_tick_player_and_agent_speeches_tick0": 2,
+ "tick0_dialogue_event_actors": ["kael", "player:alice"],
+ "player_calls_claims": 2,
+ "player_calls_observers": ["barris", "kael"],
+ "player_calls_name": ["Alicja"],
+ "phantom_player_agent_nodes": 0,
+ "npc_speeches_targeting_player": 1,
+ "reply_listener_player_edge": true,
+ "consistency_ok": true,
+ "barris_tick1_pytania": ["PYTANIE od player:alice (Alicja) (czeka na odpowiedź): \"Czy oddasz dług, Barris?\""],
+ "barris_tick1_player_ref": true,
+ "barris_tick1_raw_a_player": false,
+ "player_question_closed_by_reply": true,
+ "barris_tick2_pytania": []
+}
 ```
 
-**Green gates (all from this worktree; provider keys unset for local suites):**
-```text
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet
-PASS: all 5 modules at or above recorded baseline   (writer.py 100.0 PASS; full output above)
+Trust-neutral sample (public then private player speech, every agent `WAIT`s so no agent speech
+could move `KNOWS`): `public_receipt=accepted`, `private_receipt=accepted`,
+`status_by_tick=["COMMIT","COMMIT"]`, `dispatch_failures_by_tick=[0,0]`,
+`degraded_by_tick=[false,false]`, `knows_edges_before=2`, `knows_edges_after_public=2`,
+`knows_edges_to_player=0`, `knows_delta_after_public=0`, `knows_delta_after_private=0`,
+`knows_versions_before=[1,1]`, `knows_versions_after=[1,1]`.
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast
-rc=0                                       (progress reaches 100%; Makefile's extra -q suppresses summary)
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
-    tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider
-2133 passed, 1 skipped in 18.36s           (skip: named loopback-bind skip d87_demo_bridge:729)
+**Honest negatives / disclosures.**
+- The `ab_external` harness has **no player input channel** (and D94-D1 forbids adding one), so
+  every player-specific count in the 80-tick pair is **0** — recorded as a negative result, not
+  a caveat. The player feature is exercised by the deterministic engine samples and the 4
+  integration + 21 unit tests above; the pair measures the prompt-clause regression only.
+- Post-arm degraded turns rose 1.92 % → 3.61 % (10 → 20 turns, `E_SCHEMA_TYPE` 10 → 19 plus one
+  `E_TRUNCATED`, `conflict_retry` 1 → 2). This is within the D70 5-point regression margin vs
+  the 21.88 % baseline, but it is a rise on this pair; no claim of improvement is made.
+  Answerhood `@15` came out lower on post (`answered_any@15` 0.8400 → 0.7912,
+  `answered_lexical@15` 0.7800 → 0.7143), while `@5` `answered_any` rose slightly (0.7400 →
+  0.7582) with `answered_lexical@5` flat (0.6900 → 0.6923); `reply_was_question` rose 8→12 /
+  10→12, `six_gram_reuse` rose 0.0210 → 0.0435 and `distinct_opener_ratio` fell 0.2500 →
+  0.2247 — reported as observed, no win claimed.
+- `id_leakage` on S2 summaries was 0.0000 (0/14) on base and 0.0714 (1/14, 5 matches) on post;
+  speech `id_leakage` was 0.0000 on both. The S2 example is a single narrator summary; no
+  D94-caused mechanism is identified, and it is disclosed as a post-arm negative, not hidden.
+- Tick-level `dispatch_failures` / tick-degraded rows exist on **both** arms (64/80 vs 69/80)
+  because `ab_external` calls `run_tick(tick)` with the default 5 s tick deadline while provider
+  turns take 5–40 s, so the deadline-bounded `apply_actions`/`on_tick_end` time out — the same
+  pre-existing pattern as the merged D93 pair (`benchmarks/results/external/d93-pair/post/trace.jsonl`:
+  68/80, 482 dispatch failures). These are `TimeoutError` adapter failures, **not** the TD-265
+  `ValueError: unknown agent 'player:alice'` class; no player command is dispatched on either
+  arm.
+- `base` `wall_s`/`ab-d94-manifests/base.json` were produced from a `/tmp/d94-base-repo` clone at
+  `e0e5c12` (clean), not from `main`'s working tree.
+- One first integration run after the pair failed `tests/integration/test_consistency_check.py::test_clean_graph_has_no_violations`
+  because the shared 7688 container still held the pair's scale-20 world (`seeded` does not
+  reset); after the suite/reseed it passed and the full suite re-ran green (224 passed). The
+  container is left empty (`MATCH (n) RETURN count(n)` = 0) at handoff.
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/audit-d91-shim \
-    .venv/bin/python -m pytest tests/integration -o addopts="" -q -p no:cacheprovider
-220 passed in 32.62s                       (D93 graph module 7/7; includes golden trace)
+## A8 — green gates, baseline-fails, scope proof
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY PYTHONPATH=/tmp/audit-d91-shim \
-    .venv/bin/python -m pytest tests/concurrency -o addopts="" -q -p no:cacheprovider
-6 passed in 3.74s
+All commands from the worktree with `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY` (no provider
+keys leaked into deterministic tests) and `UV_CACHE_DIR` outside the build source for the
+packaging test.
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make lint
-All checks passed!
-339 files already formatted
+| Gate | Command | Output |
+|---|---|---|
+| Test-fast | `make test-fast` (`uv run pytest tests/unit tests/contract tests/e2e -q`) | rc=0, 100 %, one named skip (loopback bind) |
+| Unit suite count | `.venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` | **2173 passed, 1 skipped in 18.90s** |
+| Integration (real Neo4j 7688, `PYTHONPATH=/tmp/audit-d91-shim`) | `.venv/bin/python -m pytest tests/integration -o addopts="" -q -p no:cacheprovider` | **224 passed in 36.26s** |
+| Concurrency | `.venv/bin/python -m pytest tests/concurrency -o addopts="" -q -p no:cacheprovider` | **6 passed in 4.80s** |
+| Lint / format | `make lint` | `All checks passed!`, `343 files already formatted` |
+| Mypy strict | `make typecheck` | `Success: no issues found in 116 source files` + `Success: no issues found in 2 source files` |
+| Prompt consistency | `make test-prompts` | `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)` |
+| Coverage ratchet | `make coverage-ratchet` | `Total coverage: 94.36%`, `PASS: all 5 modules at or above recorded baseline` |
+| `make audit` (with re-stamped results present) | `make audit` | **`audit: 0 fail, 0 warn, 12 info`**; bench rows `stamped 3067aaf15441…; only docs/artefacts changed` |
+| Role scope | `bash automation/workflow/check-role-scope.sh implementer main` | `check-role-scope: OK (implementer, base=main)` |
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make typecheck
-Success: no issues found in 116 source files
-Success: no issues found in 2 source files
+**Baseline-fails** (new tests against base `e0e5c12` source in `/tmp/d94-base` — the new test
+files copied onto base `src/`; pre-gate result stated):
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-prompts
-PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+| Test file | Base result |
+|---|---|
+| `tests/unit/test_d94_graph_contracts.py` | collection `ImportError: cannot import name 'is_player_key' from 'socius_engine.domain.ontology'` |
+| `tests/unit/test_d94_adapter_isolation.py` | collection `ImportError: cannot import name 'AdapterCommandFailures' from 'socius_engine.simulation'` |
+| `tests/unit/test_d94_player_speaker.py` | **8 failed, 1 passed** (the single pass is `test_answerhood_metrics_count_player_target_questions_and_replies`, a pin that the unchanged metrics handle `player:*`; the other 8 fail: Player ref/GRACZ/leak, introduces_as validation, SPEAK_TO-player co-location/refusals, gatekeeper trust-neutral, PYTANIA, same-tick, prompt clause, dispatch isolation) |
+| `tests/integration/test_d94_player_speaker_graph.py` | **4 failed** (`ValidationError` for `player_introduce`, `Conflict E_TARGET_LEFT` for a `player:alice` target, `TypeError: submit_player_message() got an unexpected keyword argument 'introduces_as'` ×2) |
+| `tests/unit/test_d92_demo_truth.py::test_d94_player_speaker_labels_you_alice_in_society_and_town2d` | **1 failed** on base (raw `player:alice` in the society chart / no `you (alice)` label) |
 
-$ env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make audit
-audit: 0 fail, 0 warn, 12 info
-INFO bench  stamped e76348461f19985268d9a00d43cacd1db78b6339; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/summary.csv
-INFO bench  stamped e76348461f19985268d9a00d43cacd1db78b6339; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/ablations/summary.csv
-```
-*Environment note:* the role sandbox denies testcontainers' random host port/Reaper connect
-(`PermissionError: [Errno 1]`); integration/concurrency were run sequentially against the
-existing local Neo4j 5.26 test container (`bolt://localhost:7688`) through the out-of-repo
-`/tmp/audit-d91-shim` (same environment constraint recorded by D91). No repo file was changed
-by the shim. The two thesis link FAILs / DOCX WARN from the role prompt did not appear in this
-worktree.
-
-**Disclosed test updates (D93-D6):**
-- `tests/unit/test_d93_speech_truth.py` (new, 11 tests) and
-  `tests/integration/test_d93_speech_truth_graph.py` (new, 7 tests; renamed from
-  `test_d93_speech_truth.py` to avoid the unit/integration basename collision when both are
-  collected together — the rename surfaced when running the full integration suite).
-- `tests/unit/test_queries.py` — recent-events target/visibility shape, shared harness reader,
-  `agent_names` query, C15/15 checks.
-- `tests/fixtures/d64/golden_trace_demo.json` — tick-10 digest moves from pre-gate `f66463bd…`
-  → D93 `8fce20d6…` → final `59e8aa8f…` (last tick is the first ACTIVE prompt; prompt text
-  changed by D93 and the neutral prompt example).
-- `tests/unit/test_d63_contract_split.py` — prompt hash pins updated:
-  `system_prompt 2103020b…→123699f8…`, `s2_contract_hint b68a4882…→43d8679a…`.
-- `tests/unit/test_d57_clock_granularity.py` / `test_d73_identity_naming.py` — neutral prompt
-  example `a:agent_0001 (Maja)`; D73 fixtures gain `CALLS` introductions to keep intentional
-  named tests named, plus placeholder assertions and name-free summary expectations.
-- Placeholder/name-free shape updates: `test_d38_render.py`, `test_d74_question_followthrough.py`,
-  `test_d76_s2_contract.py`, `test_d79_s2_contract.py`, `test_d80_speech_naming.py`,
-  `test_prompt_manifest.py`, `test_d20_repair.py` (SPEAK_TO field list + co-location),
-  `test_d21_prompt_contract.py` (`introduces_as` key), `test_d50_dialogue.py` (fields),
-  `test_d41_decision_contract.py` / `test_d70_conflict_retry.py` (co-located target fixture),
-  `test_d36_tick.py` (`(do wszystkich)`), `test_d37_graph_units.py` (INV-16/C15),
-  `test_d44_day_clock.py`/`test_d44_tick.py` (neutral talk title),
-  `test_d49_movement.py`/`test_d51_improv_conditions.py`/`test_d83_writer_depth.py`
-  (summary loses actor name), `test_d52_affordances_intent.py` (placeholder + CALLS fixtures),
-  `test_d64_properties_orchestrator.py` (empty-dialogue fill semantics),
-  `test_context_builder.py` (explicit CALLS claim), `test_x2_closeout.py` (absent target now
-  placeholder).
-- Integration updates: `test_consistency_check.py` (15 checks), `test_d35_witness.py` /
-  `test_d46_stimulus.py` (witness sees `nieznajomy`, never the untold true name),
-  `test_d38_relationships.py` (KRAW placeholder), `test_d44_planner.py` (neutral talk title),
-  `test_d48_world_effects.py`/`test_d49_movement.py`/`test_d51_improv_conditions.py`/
-  `test_d52_affordances_intent.py` (name-free summaries + placeholder affordance).
-
-**Scope proof (`A7`).**
-- Final branch diff vs `main` touches only: `src/socius_engine/**`, `tests/**`,
-  `benchmarks/results/external/ab-d93-manifests/{base,new,eligibility}.json`,
-  `benchmarks/results/external/d93-pair/{base,post}/{summary.json,trace.jsonl}`,
-  re-stamped `benchmarks/results/{summary,ablations}/{summary.csv,summary.json}`,
-  `docs/engineering/AUDIT_ANSWERS.md`, and `docs/engineering/AUDIT_REPORT.md` (the latter is
-  the auditor's Round D93-R1 report commit `7754a91`; the implementer did not modify it).
-- D93-R2 remediation commit delta (`git diff --name-only 7754a91..HEAD`): only
-  `docs/engineering/AUDIT_ANSWERS.md`, `tests/unit/test_d83_writer_depth.py` and
-  `tests/unit/test_d93_speech_truth.py` — additive unit tests plus evidence, no `src/` change.
-- Forbidden/sensitive paths **empty**: no `examples/`, `world/`, `scenarios/`, `migrations/`,
-  `automation/`, `.pi/`, `tools/`, `benchmarks/harness/`, `Makefile`, lockfiles, `README.md`,
-  `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, thesis/DOCX; no new dependency.
-- `bash automation/workflow/check-role-scope.sh implementer 7754a91` → `check-role-scope: OK
-  (implementer, base=7754a91)` for the remediation delta. Running the same command with `main`
-  as base now reports only `docs/engineering/AUDIT_REPORT.md` — the auditor's report commit
-  `7754a91`, not an implementer edit; the implementer delta contains no other path outside
-  the allowed list.
-- `git merge main` was performed before the final test run and commit (`Already up to date`;
-  branch contains current `main` `f38ea92`). No merge, push or `main` write by the implementer.
-
-## Out of scope (unchanged)
-D94 player-as-contactable-speaker (`player:alice` reply addressing/name resolution), third-party
-name gossip, trust effects of introductions, `examples/**` GM UI, D95 dispatch/schema health
-(TD-266/268/269/271/274), worldgen/fixture changes, multi-proposal S2, thesis/DOCX, D90, auth and
-new dependencies.
+**Scope proof.** Changed paths (`git diff --name-only main...HEAD` plus this commit's artefacts):
+`src/socius_engine/**` (30 files: ontology, prompts_pl, writes, invariants, api/engine,
+graph/{repository,writer}, cypher/{checks/C15,read/T26,read/player_nodes (new),read/recent_events,write/T2,write/T23,write/T27 (new)},
+orchestrator/{context_builder,gatekeeper,tick_engine,tick_player,turn,turn_player,validators},
+simulation/{__init__,adapter}), `tests/**` (4 new D94 files + updated
+`test_d63_contract_split.py`, `test_d92_demo_truth.py`), `docs/engineering/API.md`,
+`docs/engineering/AUDIT_ANSWERS.md`, small `examples/` labels (`examples/bridge/server.py`,
+`examples/society/index.html`, `examples/town2d/index.html`), and (declared `ImplementerWrite:
+benchmarks/results`) `benchmarks/results/{summary,ablations/summary}.{csv,json}`,
+`benchmarks/results/external/ab-d94-manifests/{base,new,eligibility}.json`,
+`benchmarks/results/external/d94-pair/{base,post}/{summary.json,trace.jsonl}` (ignored by
+`.gitignore:43`, force-added like the merged D93 pair). `check-role-scope.sh implementer main`
+→ OK. No `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `.pi/**`, `tools/**`,
+`benchmarks/harness/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
+thesis or DOCX change.

@@ -233,6 +233,14 @@ def _resolve_routes(ctx: GraphContext, routes: Sequence[RouteEdge] | None) -> tu
 
 
 def _location_of(ctx: GraphContext, agent_key: str) -> str | None:
+    # D94-D3: a Player has no LOCATED_IN of its own; its location follows the open stay of the
+    # Agent bound to the client (bound_agent_key set by T23_player_speak).
+    node = next((n for n in ctx.nodes if n.key == agent_key), None)
+    if node is not None and node.label == "Player":
+        bound = node.props.get("bound_agent_key")
+        if isinstance(bound, str) and bound and bound != agent_key:
+            return _location_of(ctx, bound)
+        return None
     for edge in ctx.edges:
         if edge.type == "LOCATED_IN" and edge.source == agent_key and _active_edge(edge, ctx.tick):
             return edge.target
@@ -629,7 +637,7 @@ class SemanticValidator:
                     agent_id=agent_id,
                 )
 
-        for field, node_label in self._reference_fields(decision):
+        for field, allowed_labels in self._reference_fields(decision):
             handle = getattr(decision.action, field, None)
             if handle is None:
                 continue
@@ -654,12 +662,15 @@ class SemanticValidator:
                     attempt=attempt,
                     agent_id=agent_id,
                 )
-            if node_label and node.label != node_label:
+            if allowed_labels and node.label not in allowed_labels:
+                expected = (
+                    allowed_labels[0] if len(allowed_labels) == 1 else " or ".join(allowed_labels)
+                )
                 return self._fail(
                     unknown_code,
                     f"/action/{field}",
                     handle,
-                    f"expected a {node_label} node",
+                    f"expected a {expected} node",
                     attempt=attempt,
                     agent_id=agent_id,
                 )
@@ -859,18 +870,22 @@ class SemanticValidator:
         return ()
 
     @staticmethod
-    def _reference_fields(decision: AgentDecision) -> tuple[tuple[str, str | None], ...]:
+    def _reference_fields(
+        decision: AgentDecision,
+    ) -> tuple[tuple[str, tuple[str, ...]], ...]:
         action_type = decision.action.type
         if action_type == "MOVE_TO":
-            return (("target_location_id", "Location"),)
+            return (("target_location_id", ("Location",)),)
         if action_type == "SPEAK_TO":
-            return (("target_agent_id", "Agent"),)
+            # D94-D3: a human Player is an addressable SPEAK_TO listener; PAY_GOLD stays
+            # Agent-only.
+            return (("target_agent_id", ("Agent", "Player")),)
         if action_type == "INTERACT_WITH":
-            return (("target_object_id", "Item"),)
+            return (("target_object_id", ("Item",)),)
         if action_type == "PAY_GOLD":
-            return (("target_agent_id", "Agent"),)
+            return (("target_agent_id", ("Agent",)),)
         if action_type in {"BEGIN_TASK", "COMPLETE_TASK"}:
-            return (("task_id", "Task"),)
+            return (("task_id", ("Task",)),)
         return ()
 
     @staticmethod

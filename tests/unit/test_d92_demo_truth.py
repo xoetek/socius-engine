@@ -349,6 +349,7 @@ _TOWN_NAMES = (
     "isBoundAgent",
     "boundAgentKey",
     "actorName",
+    "actionTargetDisplay",
     "ensureAgent",
 )
 _SOCIETY_NAMES = (
@@ -376,7 +377,7 @@ let script = match[1];
 const names = page === 'town2d'
   ? ["state", "computeMapModel", "updateTooltip", "legalMoveDestinations",
      "updateMoveControls", "showReceipt", "updateUI", "isBoundAgent", "boundAgentKey",
-     "actorName", "ensureAgent"]
+     "actorName", "actionTargetDisplay", "ensureAgent"]
   : ["state", "computeTrustLayout", "dedupeTimeline", "updateS2Timeline", "updateUI",
      "collectTrustGraph", "drawTrustGraph", "trustNodeEntries"];
 const inject = "\nwindow.__sociusTest = {" +
@@ -1264,3 +1265,85 @@ def test_trust_layout_is_deterministic_and_topology_reflecting(tmp_path: Path) -
     assert any("255, 107, 107" in style for style in result["strokeStyles"])
     assert any("46, 204, 113" in style for style in result["strokeStyles"])
     assert result["lineWidths"]
+
+
+# -- D94-T4: society speaker chart and town2d label show the player as you (alice) ----------
+
+
+def test_d94_player_speaker_labels_you_alice_in_society_and_town2d(tmp_path: Path) -> None:
+    player_speak = SpeakTo(
+        type="SPEAK_TO",
+        rationale="player says hi",
+        target_agent_id="a:agent_0001",
+        dialogue="Cześć Barris",
+    )
+    agent_speak = SpeakTo(
+        type="SPEAK_TO",
+        rationale="agent replies",
+        target_agent_id="player:alice",
+        dialogue="Cześć alice",
+    )
+    reports = [
+        _report(
+            5,
+            commands=(
+                _command(5, "player:alice", player_speak, index=1),
+                _command(5, "agent_0000", agent_speak, index=2),
+            ),
+        )
+    ]
+    demo_bridge = _live_bridge(tmp_path, reports, player="alice", agent="agent_0000")
+    try:
+        client = _Http(demo_bridge)
+        _, society = client.get_json("/api/society")
+        health = demo_bridge.health()
+    finally:
+        demo_bridge.close()
+    assert society["speech"]["by_speaker"] == {"agent_0000": 1, "you (alice)": 1}
+
+    api = {
+        "/api/health": health,
+        "/api/world": _world_dict(),
+        "/api/feed?after=-1&limit=100": _feed_empty(5),
+        "/api/feed?after=5&limit=100": _feed_empty(5),
+        "/api/society": {
+            **society,
+            "speech": {"utterances": 1, "by_speaker": {"player:alice": 1}},
+        },
+    }
+    society_result = _run_view(
+        tmp_path,
+        "society",
+        api,
+        """
+        const t = windowObj.__sociusTest;
+        t.updateUI();
+        return { texts: ctxCalls.fillText.map(String) };
+        """,
+    )
+    assert society_result["errors"] == []
+    texts = society_result["texts"]
+    assert any("you (alice)" in text for text in texts), texts
+    assert not any("player:alice" in text for text in texts), texts
+
+    town_api = {
+        "/api/health": health,
+        "/api/world": _world_dict(),
+        "/api/feed?after=-1&limit=100": _feed_empty(5),
+        "/api/feed?after=5&limit=100": _feed_empty(5),
+    }
+    town_result = _run_view(
+        tmp_path,
+        "town2d",
+        town_api,
+        """
+        const t = windowObj.__sociusTest;
+        return {
+          playerTarget: t.actionTargetDisplay("player:alice"),
+          agentTarget: t.actionTargetDisplay("a:agent_0001"),
+        };
+        """,
+    )
+    assert town_result["errors"] == []
+    assert town_result["playerTarget"] == "you (alice)"
+    assert town_result["agentTarget"] == "Barris"

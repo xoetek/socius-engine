@@ -124,10 +124,13 @@ INVARIANTS: tuple[Invariant, ...] = (
     ),
     Invariant(
         "INV-16",
-        "Name claims (CALLS) have Agent endpoints, one active claim per (observer,target), "
-        "learned_tick <= world tick and evidence_event_id resolving to an Event",
-        "T25_introduce writes CALLS per speech observer (listener + witnesses); C15 checks "
-        "endpoints, uniqueness, temporal soundness and evidence existence",
+        "Name claims (CALLS) have an Agent observer and an Agent or Player target, one active "
+        "claim per (observer,target), learned_tick <= world tick and evidence_event_id "
+        "resolving to an Event",
+        "T25_introduce writes CALLS per speech observer (listener + witnesses) for an Agent "
+        "speaker and T27_player_introduce for a Player speaker (D94-D2); C15 checks endpoints "
+        "(observer Agent, target Agent or Player), uniqueness, temporal soundness and "
+        "evidence existence",
         "C15",
     ),
 )

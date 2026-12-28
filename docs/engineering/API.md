@@ -478,7 +478,9 @@ a cursor; no change to the default profile or digests.
 
 D59 lets a bound client talk to an agent as a player identity and possess its bound agent through
 the same validated action union. It adds no transport (D58 in-process API + JSONL + CLI only), no
-agent prompt text, no `AgentDecision` schema change and no new fixture or budget.
+agent prompt text, no `AgentDecision` schema change and no new fixture or budget. D94 extends
+participant mode — the human becomes a named, addressable speaker and listener — and does change
+the prompt text; see `### D94 extensions` and `### D94 compatibility` below.
 
 ### Player identity and authority (D59-D1)
 
@@ -507,7 +509,8 @@ event key are deterministic; the command is included in `TickReport.commands` (d
 replay re-commits it. It renders in the target's prompt as a normal `ZDARZ t=<tick> <player-key>:
 "<summary>"` line at that tick, and the target is woken at that tick. Invalid payloads
 (empty/blank, >1200 chars, Cypher tokens) are rejected with typed validator/schema codes and write
-nothing.
+nothing. D94 extends this method with an optional `introduces_as` name claim and lets an agent
+address `player:alice` with `SPEAK_TO` (see `### D94 extensions`).
 
 ### Possession: same typed actions for the bound agent (D59-D3)
 
@@ -537,7 +540,8 @@ only. Third-party retrieval and prompts cannot reach the Event (participation-ga
 visibility-owned). **Disclosure (host/GM trust level):** the trace remains the authoritative host
 evidence (D58-D3) — a private line's content is visible in `TickReport.commands[*].action.dialogue`,
 `socius view` and the JSONL trace; a filtered/redacted spectator projection is out of scope. Human
-speech is public by default.
+speech is public by default. Private speech **addressed to a Player** is parked/out of scope
+(D94-D9).
 
 ### Spectator (D59-D5)
 
@@ -568,15 +572,88 @@ submission-time validation returns a typed `rejected` receipt with the validator
 nothing (accepted input is revalidated against the fresh boundary snapshot). Each per-tick input
 is recorded as a `PlayerTurn` in the session bundle.
 
-### Compatibility / no prompt change
+### D94 extensions: the player as a named, addressable speaker (D94-D2..D94-D8)
 
-No agent prompt text, structured hint, `AgentDecision` schema, fixture or budget changed (manifest
-pair identical, mock re-stamp); default profiles and digests are byte-identical when no player
-input is submitted; session bundle decisions lines gain an additive `player_turns` field (old
-bundles read with default empty) and replay/rewind re-commits recorded participant turns. Out of
-scope: filtered spectator projection, in-flight interrupt/cancellable inference, possession of two
-agents by one client or shared control, god-mode/admin/direct writes, HTTP/WS/auth, D7 conversation
-threads, D60 geometry, prompt/schema changes at default, changing the agent-to-agent witness model.
+D94 keeps D59-D1 unchanged (`Player` is a `:Entity:Player`, never an `:Entity:Agent`, no god mode)
+and **extends** D59-D2 rather than replacing it. The human stays a distinct speaker (owner option B,
+chosen over speaking in the bound agent's voice) and becomes a participant NPCs can name, address
+and reply to; D93's identity rules apply to the player too.
+
+**Named speaker on the prompt path (D94-D2).** A `:Entity:Player` reference renders in an
+observer's context as `player:alice (<claim|nieznajomy>)`: the key stays intact, never an
+`AGENT a:...` line, never `a:player:*`, and never the Player node's true `name` prop unless the
+observer learned a claim. A Player node present in an observation slice renders as its own
+`GRACZ <ref>|d=<depth>` line. Names are learned only through introductions:
+`submit_player_message(client_id, target_agent_id, message, *, private=False,
+introduces_as=None)` accepts an optional `introduces_as` (1..40 chars, validated like dialogue
+including the Cypher-token leak check); when present, the same turn commit writes per-observer
+`(Agent)-[:CALLS]->(:Player)` name claims (`T27_player_introduce`) for the listener and the
+co-located witnesses, `evidence_event_id` = the speech `Event`; a re-introduction supersedes the
+claim in place. C15/INV-16 accepts a `:Player` target for `CALLS` (the observer stays an `Agent`).
+The deterministic decision/context ids are unchanged when `introduces_as` is `None`; when it is
+set, `("introduces_as", str(value))` is appended to the id inputs.
+
+**Addressable listener (D94-D3).** `SPEAK_TO.target_agent_id` may name an existing
+`:Entity:Player`: validators allow `Agent` or `Player` for `SPEAK_TO` (`PAY_GOLD` stays
+Agent-only). A Player has no `LOCATED_IN`; its location is derived from the bound agent's open
+`LOCATED_IN` (`bound_agent_key` stamped by `T23_player_speak`), and co-location is enforced
+against that bound-agent location. `T2_speak` MATCHes an existing Agent or Player listener (no
+phantom `:Entity:Agent` is ever created); `T26_speak_target_present` enforces the same
+co-location at commit. A non-existent `player:*` target is refused typed
+(`E_REF_UNKNOWN_NODE`). Public speech to a Player is supported; private speech addressed to a
+Player is parked/out of scope.
+
+**Replies and questions close both ways (D94-D4).** `recent_events` collects Player listener
+targets, so a player's question addressed to an agent surfaces in that agent's `PYTANIA` and
+closes when the agent's later `SPEAK_TO` targets `player:alice`; question candidates addressed to
+an agent from the player still work; a witness to a player-to-agent question addressed to someone
+else does not see it. The harness answerhood metrics count `player:*` targets like Agent targets.
+
+**Human speech is trust-neutral (D94-D5, closes TD-270).** Player speech (public or private)
+writes no `relation_note` and moves no `KNOWS` trust/affinity edge or version: a `:Player` has no
+`KNOWS` edge and D91-D5.2 stays Agent-to-Agent. An agent's `SPEAK_TO` with a Player listener also
+writes only the speech `Event` (no `relation_note`/`introduce`). This is a recorded design
+decision, not a gap: a human's words do not change an NPC's recorded trust or affection.
+
+**Same-tick attribution (D94-D6, TD-273).** Player talk and the bound agent's S1 turn may both
+happen in the same tick; they are two distinct actors/`Event`s (`player:alice` vs the bound agent)
+in a deterministic order (player talk commits before S1 turns, and player talk commands precede
+agent commands in `TickReport.commands`). A player utterance does not suppress the bound agent's
+S1 turn (only possession actions replace the turn per D59-D3); a listener sees two distinct named
+speakers and a reply addresses the right asker. The society speech chart and the town2d label show
+the human as `you (alice)`, never the raw `player:*` key.
+
+**Dispatch contract (D94-D7, TD-265).** Non-Agent actor commands (`player:*`) are excluded from
+`adapter.apply_actions` dispatch: they remain in `TickReport.commands` (digest- and
+replay-covered), `TickReport.dispatch_failures` stays 0 and a player-dialogue tick is not
+degraded. Shared adapter dispatch is per-command fault-isolated:
+`AbstractEnvironmentAdapter.apply_actions` dispatches each fresh command separately, raises
+`AdapterCommandFailures` (exported from `socius_engine.simulation`, with `.failures` and
+`.applied_ids`) when only some commands fail, and re-raises the original exception when every
+command fails. Existing session/replay digests are byte-identical when no player input is present.
+
+**Prompt and manifest (D94-D8).** The pinned S1 `SYSTEM_PROMPT` (and `STRUCTURED_HINT_TEXT`) gain
+a clause: a human participant with a `player:...` identifier may speak, their name is learned only
+when they give it via `SPEAK_TO.introduces_as`, and a human's words do not change the agent's
+recorded `KNOWS` trust/affection. The structured hint also lists
+`"target_agent_id":"a:...|player:..."` for `SPEAK_TO`. A prompt text change makes the prompt
+manifest `pair_required` (a recorded provider pair, D70 V6) with a recorded pair — not a mock-only
+re-stamp.
+
+### D94 compatibility
+
+D59's original "no prompt change" claim no longer holds after D94 (the pinned S1 prompt and
+structured hint gained the participant clause), so it is replaced by this paragraph. D94 adds no
+`AgentDecision` schema change and no new dependency; `AgentKind.PLAYER` is still inert; D59-D1 is
+preserved (the Player is never an `:Entity:Agent`, and there is no god mode). Default profiles and
+digests are byte-identical when no player input is submitted; session bundle compatibility is
+unchanged (the additive `player_turns` field and replay/rewind re-commit of participant turns are
+as in D59). Because the prompt text changed, the prompt manifest is `pair_required` with a
+recorded pair (mock re-stamp only if the pinned digest moves). Out of scope: filtered spectator
+projection, in-flight interrupt/cancellable inference, possession of two agents by one client or
+shared control, god-mode/admin/direct writes, HTTP/WS/auth, D7 conversation threads, D60 geometry,
+changing the agent-to-agent witness model, player-to-player dialogue, private speech addressed to
+a Player, multiple bindings per agent, auth/approval signatures and transport (D94-D9).
 
 ## Coordinates and geometry (D60)
 

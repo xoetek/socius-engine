@@ -39,6 +39,7 @@ __all__ = [
     "WorldFixture",
     "WorldSpec",
     "find_route",
+    "is_player_key",
     "normalize_key",
     "player_key_for",
     "route_edges_from_graph_edges",
@@ -89,6 +90,11 @@ def player_key_for(client_id: str) -> str:
         digest = hashlib.sha256(client_id.encode("utf-8")).hexdigest()[:8]
         candidate = f"player:{slug}:{digest}"
     return validate_key(candidate)
+
+
+def is_player_key(value: object) -> bool:
+    """D94: True when ``value`` is a Player graph key (``player:<id>`` namespace)."""
+    return str(value or "").startswith("player:")
 
 
 def validate_key(key: str) -> str:

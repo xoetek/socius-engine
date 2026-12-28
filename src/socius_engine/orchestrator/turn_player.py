@@ -7,7 +7,7 @@ Semantic validator chain as System 1, without inference or writes.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -16,7 +16,12 @@ from ..domain import (
     IntentAction,
     IntentRule,
 )
-from ..domain.ontology import RouteEdge, player_key_for, route_edges_from_graph_edges
+from ..domain.ontology import (
+    RouteEdge,
+    is_player_key,
+    player_key_for,
+    route_edges_from_graph_edges,
+)
 from ..graph.retriever import GraphRAGRetriever
 from ..graph.snapshot import GraphContext, GraphNode
 from .intent_rules import default_intent_rules
@@ -43,6 +48,79 @@ class TurnPlayerMixin:
     depth: int
     allowed_visibility: tuple[str, ...]
 
+    @staticmethod
+    def _player_keys_in_row(row: Mapping[str, Any]) -> set[str]:
+        """D94-D3: collect ``player:*`` keys referenced by a recent-event/observation row."""
+        keys: set[str] = set()
+
+        def _add(raw: Any) -> None:
+            text = str(raw or "").strip()
+            if text.startswith("a:"):
+                text = text[2:]
+            if is_player_key(text):
+                keys.add(text)
+
+        for field in ("actor_key", "actor"):
+            value = row.get(field)
+            if value is not None:
+                _add(value)
+        for field in ("target_key", "target"):
+            value = row.get(field)
+            if isinstance(value, str):
+                for token in value.split(","):
+                    _add(token)
+            elif value is not None:
+                _add(value)
+        targets = row.get("targets")
+        if isinstance(targets, (list, tuple, set, frozenset)):
+            for item in targets:
+                _add(item)
+        return keys
+
+    async def _with_player_nodes(
+        self, ctx: GraphContext, event_rows: Sequence[Mapping[str, Any]]
+    ) -> GraphContext:
+        """D94-D3: add observed Player nodes to the validation/prompt snapshot (read-only).
+
+        Collects ``player:*`` keys referenced by the event rows, skips keys already in ``ctx``,
+        reads the rest through the optional ``repository.player_nodes`` read and returns a copy
+        with the sorted node tuple. Any missing/failing read leaves ``ctx`` unchanged.
+        """
+        present = {node.key for node in ctx.nodes}
+        wanted: set[str] = set()
+        for row in event_rows:
+            if isinstance(row, Mapping):
+                wanted.update(self._player_keys_in_row(row))
+        wanted -= present
+        if not wanted:
+            return ctx
+        repository = getattr(self.retriever, "repository", None)
+        reader = getattr(repository, "player_nodes", None)
+        if not callable(reader):
+            return ctx
+        requested = sorted(wanted)
+        try:
+            rows = await reader(requested)
+        except Exception:
+            return ctx
+        if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes, bytearray)):
+            return ctx
+        nodes = list(ctx.nodes)
+        seen = set(present)
+        for index, props in enumerate(rows):
+            if not isinstance(props, Mapping):
+                continue
+            raw_key = props.get("key")
+            if not isinstance(raw_key, str) or not raw_key:
+                raw_key = requested[index] if index < len(requested) else ""
+            if not raw_key or raw_key in seen or not is_player_key(raw_key):
+                continue
+            nodes.append(GraphNode(key=raw_key, label="Player", props=dict(props)))
+            seen.add(raw_key)
+        if len(nodes) == len(ctx.nodes):
+            return ctx
+        return ctx.model_copy(update={"nodes": tuple(sorted(nodes, key=lambda n: n.key))})
+
     async def _player_context(
         self, agent_id: str, tick_id: int
     ) -> tuple[GraphContext, tuple[RouteEdge, ...]]:
@@ -51,6 +129,14 @@ class TurnPlayerMixin:
             agent_id, tick_id, depth=self.depth, allowed_visibility=self.allowed_visibility
         )
         repository = getattr(self.retriever, "repository", None)
+        events_reader = getattr(repository, "recent_events", None)
+        if callable(events_reader):
+            try:
+                raw_rows = await events_reader(agent_id, tick_id)
+                event_rows: tuple[Mapping[str, Any], ...] = tuple(raw_rows) if raw_rows else ()
+            except Exception:
+                event_rows = ()
+            ctx = await self._with_player_nodes(ctx, event_rows)
         routes_reader = getattr(repository, "routes", None)
         if callable(routes_reader):
             routes = tuple(await routes_reader())
@@ -190,11 +276,15 @@ class TurnPlayerMixin:
         decision_id: UUID,
         context_id: UUID,
         private: bool = False,
+        introduces_as: str | None = None,
     ) -> PlayerValidation:
-        """D59-D2: validate a human dialogue event through Grammar + Semantic validators.
+        """D59-D2/D94-D2: validate a human dialogue event through Grammar + Semantic validators.
 
         The human actor is the player identity (never an Agent); the bound agent supplies the
-        location/witness anchor. No inference is called and nothing is written here.
+        location/witness anchor. ``introduces_as`` (optional) is carried in the ``SPEAK_TO``
+        action so the normal Grammar/Semantic validators check its type, length, blankness and
+        Cypher-token leakage before it can become a per-observer name claim. No inference is
+        called and nothing is written here.
         """
         del private  # scope is applied by the write action, not the validator
         ctx, routes = await self._player_context(agent_id, tick_id)
@@ -218,6 +308,14 @@ class TurnPlayerMixin:
                 if isinstance(props, Mapping):
                     extra = GraphNode(key=plain, label="Agent", props=dict(props))
                     ctx = ctx.model_copy(update={"nodes": (*ctx.nodes, extra)})
+        action_payload: dict[str, Any] = {
+            "type": "SPEAK_TO",
+            "target_agent_id": normalized,
+            "dialogue": message,
+            "rationale": "player message",
+        }
+        if introduces_as is not None:
+            action_payload["introduces_as"] = introduces_as
         payload = {
             "schema_version": "1.0",
             "decision_id": str(decision_id),
@@ -225,12 +323,7 @@ class TurnPlayerMixin:
             "tick_id": tick_id,
             "agent_id": player_key,
             "context_id": str(context_id),
-            "action": {
-                "type": "SPEAK_TO",
-                "target_agent_id": normalized,
-                "dialogue": message,
-                "rationale": "player message",
-            },
+            "action": action_payload,
             "dialogue": message,
             "rationale": "player message",
         }

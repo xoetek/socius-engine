@@ -8,6 +8,7 @@ The tick loop stays in the ``TickEngine`` facade; cohesive phase groups live in 
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping, Sequence
 from typing import Any, TypeVar
 
@@ -28,8 +29,10 @@ from ..domain.day_clock import (
     TICKS_PER_DAY,
     validate_ticks_per_day,
 )
+from ..domain.ontology import is_player_key
 from ..graph.resources import demo_fixture_path
 from ..simulation import (
+    AdapterCommandFailures,
     BaseEnvironmentAdapter,
     WorldCommand,
     derive_seed,
@@ -60,6 +63,7 @@ from .tick_helpers import (
     _coerce_ambient_beat_list,
     _default_ambient_beats,
     _fixture_ambient_beats,
+    _timeout_failure,
 )
 from .tick_ingress import TickIngressMixin
 from .tick_lifecycle import TickLifecycleMixin
@@ -191,6 +195,41 @@ class TickEngine(
 
     async def run(self, start_tick: int = 0, num_ticks: int = 1) -> list[TickReport]:
         return [await self.run_tick(tick) for tick in range(start_tick, start_tick + num_ticks)]
+
+    async def _dispatch_actions(
+        self,
+        tick_id: int,
+        world_commands: list[WorldCommand],
+        *,
+        deadline_at: int,
+        failures: list[AdapterFailure],
+    ) -> int:
+        """D94-D7: dispatch ``apply_actions`` under the tick deadline (fault-isolated).
+
+        Mirrors ``_adapter_call`` timeout/failure semantics and additionally unpacks
+        ``AdapterCommandFailures`` into one typed failure per rejected command. Returns the
+        number of failed dispatched commands (0 on success).
+        """
+        remaining_ms = deadline_at - monotonic_ms()
+        if remaining_ms <= 0:
+            failures.append(_timeout_failure("apply_actions"))
+            return len(world_commands)
+        try:
+            await asyncio.wait_for(
+                self.adapter.apply_actions(tick_id, world_commands),
+                timeout=remaining_ms / 1000,
+            )
+        except TimeoutError:
+            failures.append(_timeout_failure("apply_actions"))
+            return len(world_commands)
+        except AdapterCommandFailures as exc:
+            for _command, failure in exc.failures:
+                failures.append(_adapter_failure("apply_actions", failure))
+            return len(exc.failures)
+        except Exception as exc:
+            failures.append(_adapter_failure("apply_actions", exc))
+            return len(world_commands)
+        return 0
 
     async def run_tick(
         self,
@@ -605,20 +644,21 @@ class TickEngine(
         # abort the tick (the graph is already committed); it is counted and the tick is degraded.
         dispatch_failures = 0
         world_commands: list[WorldCommand] = []
-        if commands:
+        # D94-D7 (TD-265): the player namespace is not an Agent-scoped adapter command; exclude it
+        # from dispatch (the player SPEAK_TO stays in TickReport.commands for digest/replay).
+        dispatch_commands = [c for c in commands if not is_player_key(c.agent_id)]
+        if dispatch_commands:
             executor = getattr(self.turn_runner, "executor", None)
             if executor is not None:
-                world_commands = [executor.to_world_command(c) for c in commands]
+                world_commands = [executor.to_world_command(c) for c in dispatch_commands]
                 # D55 replay never dispatches to the adapter (dispatch_failures stays 0).
                 if not replay:
-                    ok, _ = await self._adapter_call(
-                        "apply_actions",
-                        lambda: self.adapter.apply_actions(tick_id, world_commands),
+                    dispatch_failures = await self._dispatch_actions(
+                        tick_id,
+                        world_commands,
                         deadline_at=tick_deadline_at,
                         failures=failures,
                     )
-                    if not ok:
-                        dispatch_failures = len(world_commands)
 
         # D54-R3/R4: the previously-uncalled tick-end callback runs after dispatch, bounded by the
         # tick deadline; a failure is recorded and never aborts the tick.
