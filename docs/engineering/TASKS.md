@@ -192,18 +192,21 @@ excerpts (TD-287), so the attempted payload cannot be diagnosed from a live trac
      (unambiguous name → key; ambiguous → refusal; unknown → refusal).
   4. **Measure, do not hide**: `E_TRUNCATED`, `E_REPEATED_DIALOGUE`, `E_STALE_SNAPSHOT`/`G3`
      counts before/after; no invented hard threshold; any miss is disclosed with causes.
-- **D95-D4 — V3 base pre-run (architect) + recorded pair.** The **architect pre-runs the base
-  arm** per `WORKFLOW.md` § "Base pre-run procedure (V3)": from the branch-base commit `f954d78`
-  in a separate checkout (`/tmp/d95-base`), on the shared `neo4j` DB (`:7687`), arm
-  `B_d95_base`, 80 ticks, seed 42, `--s2 --system2-every 5 --batch-size 16 --pause 0
+- **D95-D4 — recorded pair (architect reconciliation 2026-12-28 after the V3 collision).** The
+  architect attempted the V3 base pre-run (branch-base `f954d78`, manifest at
+  `benchmarks/results/external/ab-armB-d95-base/base-manifest.json`), **but the implementer also
+  ran its own base arm on the shared `neo4j` DB at the same time — the two concurrent arms
+  collided (stale-snapshot/`G3` contention in both), so neither pre-run is usable.** Therefore
+  **the implementer re-runs the base arm serially** (`B_d95_base`, `f954d78`, `dirty=false`,
+  clean `neo4j` DB, 80 ticks, seed 42, `--s2 --system2-every 5 --batch-size 16 --pause 0
   --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database
-  neo4j`; the base `summary.json` (+ `trace.jsonl`) is placed at
-  `benchmarks/results/external/ab-armB-d95-base/` in the gate worktree with the base commit and
-  manifest recorded. **The implementer runs only the treatment arm** (`B_d95`, commit at the
-  implementation, `dirty=false`, resolved model id) on the **isolated test container**
-  (`NEO4J_URI=bolt://localhost:7688 NEO4J_PASSWORD=testpass NEO4J_DATABASE=neo4j`) so the two
-  arms never share a DB — and must not run a live demo/other reset against that DB while it runs.
-  Manifest `pair_required` (prompt/schema move); mock re-stamp if the pinned digest moves.
+  neo4j`) **and then the treatment arm** (`B_d95` at the implementation commit, `dirty=false`,
+  resolved model id) — the D93/D94 precedent, recorded as such. **Rule going forward:** the
+  architect pre-runs the base arm **before starting the conductor loop** (no concurrent
+  implementer on the DB) and the implementer uses the isolated `:7688` container for the post
+  arm; recorded in the D95 evidence and carried into D96+. Nobody runs a live demo or another
+  reset against the arm DB while an arm is running. Manifest `pair_required` (prompt/schema
+  move); mock re-stamp if the pinned digest moves.
   **Acceptance goal: degraded turns ≤ 1 %** and the `E_SCHEMA_TYPE` `dialogue requires SPEAK_TO`
   class **0** in the pair; per-code histograms before/after; counts table (degraded turns/rate,
   per-code errors, `repair` applications, name→key resolutions, `dialogue`-on-action commits per
